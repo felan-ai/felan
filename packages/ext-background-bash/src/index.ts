@@ -129,6 +129,13 @@ export function createBackgroundBashExtension(): FelanExtension {
   let completionPollTimer: ReturnType<typeof setInterval> | undefined;
   let completionPollGeneration = 0;
   let completionPollRunningGeneration: number | undefined;
+  /** Unawaited job writes; shutdown waits for them so none lands after the session's storage is released. */
+  const pendingWrites = new Set<Promise<unknown>>();
+  const trackWrite = <T>(write: Promise<T>): Promise<T> => {
+    pendingWrites.add(write);
+    void write.catch(() => {}).finally(() => { pendingWrites.delete(write); });
+    return write;
+  };
   let runtimeAvailable: boolean | undefined;
   let runtimeCheck: Promise<boolean> | undefined;
   const viewLifetime = new AbortController();
@@ -205,12 +212,16 @@ export function createBackgroundBashExtension(): FelanExtension {
     }
   };
 
+  const startCompletionPoll = (generation: number) => {
+    trackWrite(pollCompletions(generation));
+  };
+
   const ensureCompletionPolling = () => {
     if (!completionPollingEnabled || watchedJobIds.size === 0 || completionPollTimer) return;
     const generation = completionPollGeneration;
-    completionPollTimer = setInterval(() => void pollCompletions(generation), COMPLETION_POLL_MS);
+    completionPollTimer = setInterval(() => startCompletionPoll(generation), COMPLETION_POLL_MS);
     completionPollTimer.unref?.();
-    void pollCompletions(generation);
+    startCompletionPoll(generation);
   };
 
   const watchCompletion = (id: string) => {
@@ -565,7 +576,7 @@ export function createBackgroundBashExtension(): FelanExtension {
   const settleStoredNotices = () => {
     for (const id of storedNotices) {
       storedNotices.delete(id);
-      if (sessionId !== undefined) void manager.settleNotice(id, sessionId).catch(() => false);
+      if (sessionId !== undefined) trackWrite(manager.settleNotice(id, sessionId)).catch(() => false);
     }
   };
   pi.on('message_start', settleStoredNotices);
@@ -587,7 +598,11 @@ export function createBackgroundBashExtension(): FelanExtension {
   pi.on('session_shutdown', async (event) => {
     viewLifetime.abort();
     clearCompletionWatches();
-    try { await commonPresentation.dispose(); }
+    try {
+      // A settled notice can start another write, so drain until none is left.
+      while (pendingWrites.size > 0) await Promise.allSettled([...pendingWrites]);
+      await commonPresentation.dispose();
+    }
     finally {
       if (event.reason !== 'reload') await manager.shutdownInteractive();
     }
