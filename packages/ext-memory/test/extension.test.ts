@@ -7,6 +7,8 @@ import extension from '../src/extension.js';
 import { digestActiveBranch } from '../src/index.js';
 import type { LocalMemoryAttachment } from '../src/local/coordinator.js';
 import { acquireSharedLocalMemoryCoordinator } from '../src/local/shared.js';
+import { resolveLocalMemoryProject } from '../src/local/project.js';
+import { LocalMemoryStore } from '../src/local/store.js';
 
 const directories: string[] = [];
 const cleanups: Array<() => Promise<void>> = [];
@@ -144,7 +146,7 @@ it('shares a coordinator between root extension sessions and releases it through
   expect(freshDispose).not.toHaveBeenCalled();
   await third.emit('session_start');
   const attachmentC = freshAttach.mock.results[0]!.value as LocalMemoryAttachment;
-  expect(await attachmentC.status(directory)).toMatchObject({ pendingCheckpoints: 1 });
+  await expectPendingCheckpoint(attachmentC, directory);
   await third.emit('session_shutdown');
   expect(third.unregister).toHaveBeenCalledOnce();
   expect(freshDispose).toHaveBeenCalledOnce();
@@ -188,6 +190,25 @@ it('releases a failed session attachment and shared coordinator when lifetime re
   cleanups.push(() => fresh.release());
   expect(fresh.coordinator).not.toBe(shared.coordinator);
 });
+
+// Attachment status hides the store error behind a generic message, so read the store directly to report it.
+async function expectPendingCheckpoint(attachment: LocalMemoryAttachment, directory: string) {
+  const status = await attachment.status(directory);
+  if (status.pendingCheckpoints === 1) return;
+  const runtime = new HostAgentRuntime(directory, { pathAccess: 'host', sessionStorageRoot: join(directory, 'storage', 'diagnostics'), agentStorageRoot: join(directory, 'agent') });
+  const environment = { runtime, sessions: { current: { id: 'diagnostics', root: 'diagnostics' } } } as unknown as ConstructorParameters<typeof LocalMemoryStore>[0];
+  const store = new LocalMemoryStore(environment, join(directory, 'agent'), await resolveLocalMemoryProject(environment, directory));
+  const read = async (name: string, operation: () => Promise<unknown>) => {
+    try {
+      return { [name]: await operation() };
+    } catch (error) {
+      const { code, syscall, path } = error as NodeJS.ErrnoException;
+      return { [name]: { error: error instanceof Error ? `${error.name}: ${error.message}` : String(error), code, syscall, path } };
+    }
+  };
+  const diagnostics = { status, ...await read('control', () => store.readControl()), ...await read('state', () => store.status()) };
+  throw new Error(`Expected one pending checkpoint: ${JSON.stringify(diagnostics)}`);
+}
 
 async function loadRootSession(directory: string, id: string, registrationError?: Error) {
   const sessionFile = join(directory, `${id}.jsonl`);
