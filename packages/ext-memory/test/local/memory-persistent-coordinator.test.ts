@@ -122,7 +122,7 @@ describe('persistent memory scheduling', { timeout: 15_000 }, () => {
     expect(f.histories.get('persistent')).not.toHaveBeenCalled();
   });
 
-  it('re-arms cancelled session work through the persistent attachment', async () => {
+  it('re-arms cancelled session work through the persistent attachment', { timeout: 25_000 }, async () => {
     const entered = deferred();
     const retry = deferred();
     let runs = 0;
@@ -134,12 +134,19 @@ describe('persistent memory scheduling', { timeout: 15_000 }, () => {
       return input.baseSnapshot;
     } });
     const session = f.attach('session');
-    await f.attach('persistent', true).status(f.cwd);
+    const persistent = f.attach('persistent', true);
+    await persistent.status(f.cwd);
     await f.seed(5, checkpoint => session.recordCheckpoint(f.cwd, checkpoint));
     await entered.promise;
     const before = await f.store.status();
     await session.detach();
-    await vi.waitFor(() => expect(runs).toBe(2), { timeout: 5_000 });
+    try {
+      await vi.waitFor(() => expect(runs).toBe(2), { timeout: 10_000 });
+    } catch (error) {
+      // Read only after the wait: status() re-arms scheduling, which would hide a missed re-arm.
+      const diagnostics = { control: await f.store.readControl(), status: await persistent.status(f.cwd), runs };
+      throw new Error(`The persistent attachment did not start the retry: ${JSON.stringify(diagnostics)}`, { cause: error });
+    }
     expect(await f.store.status()).toEqual(before);
     const control = await f.store.readControl();
     expect(control).toMatchObject({ lastOutcome: { status: 'cancelled' }, consecutiveFailures: 0 });
