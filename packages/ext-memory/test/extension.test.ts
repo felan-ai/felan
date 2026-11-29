@@ -200,13 +200,19 @@ async function expectPendingCheckpoint(attachment: LocalMemoryAttachment, direct
   const store = new LocalMemoryStore(environment, join(directory, 'agent'), await resolveLocalMemoryProject(environment, directory));
   const read = async (name: string, operation: () => Promise<unknown>) => {
     try {
-      return { [name]: await operation() };
+      return { [name]: await operation() ?? 'ok' };
     } catch (error) {
       const { code, syscall, path } = error as NodeJS.ErrnoException;
       return { [name]: { error: error instanceof Error ? `${error.name}: ${error.message}` : String(error), code, syscall, path } };
     }
   };
-  const diagnostics = { status, ...await read('control', () => store.readControl()), ...await read('state', () => store.status()) };
+  // initialize() takes the state lock and writes; the plain reads below take neither, so probe it separately.
+  const diagnostics = {
+    status,
+    ...await read('initialize', () => store.initialize()),
+    ...await read('control', () => store.readControl()),
+    ...await read('state', () => store.status()),
+  };
   throw new Error(`Expected one pending checkpoint: ${JSON.stringify(diagnostics)}`);
 }
 
