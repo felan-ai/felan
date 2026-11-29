@@ -1,5 +1,5 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
-import { mkdir, mkdtemp, rm } from 'node:fs/promises';
+import { mkdir, mkdtemp, readdir, rm, stat } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
@@ -537,6 +537,20 @@ describe('registered Background Bash tools with live host processes', () => {
   }, TEST_TIMEOUT_MS);
 });
 
+// A failed removal means something still wrote into the fixture after shutdown, so name what it left behind.
+async function removeReportingLeftovers(root: string): Promise<void> {
+  try {
+    await rm(root, { recursive: true, force: true });
+  } catch (error) {
+    const entries = await readdir(root, { recursive: true }).catch(() => []);
+    const leftovers = await Promise.all(entries.map(async entry => {
+      const info = await stat(join(root, entry)).catch(() => undefined);
+      return `${entry}${info?.isDirectory() ? '/' : ''} mtime=${info?.mtime.toISOString() ?? '?'}`;
+    }));
+    throw new Error(`Fixture removal failed at ${new Date().toISOString()}; left: ${leftovers.join(', ') || '(none)'}`, { cause: error });
+  }
+}
+
 async function withLiveTools(run: (fixture: LiveFixture) => Promise<void>): Promise<void> {
   const root = await mkdtemp(join(tmpdir(), 'felan live bash tools-'));
   const cwd = join(root, 'workspace');
@@ -586,7 +600,7 @@ async function withLiveTools(run: (fixture: LiveFixture) => Promise<void>): Prom
       },
       { label: 'PTY cleanup', run: () => owned?.shutdown() ?? Promise.resolve() },
       { label: 'pending tool cleanup', run: () => Promise.allSettled([...pending]) },
-      { label: 'temporary directory cleanup', run: () => rm(root, { recursive: true, force: true }) },
+      { label: 'temporary directory cleanup', run: () => removeReportingLeftovers(root) },
     ];
     for (const operation of cleanup) {
       try {
