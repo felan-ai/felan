@@ -46,6 +46,15 @@ describe('Felan model defaults', () => {
     });
   });
 
+  it('uses available replacements for retired provider defaults', () => {
+    expect(FELAN_DEFAULT_MODEL_PER_PROVIDER).toMatchObject({
+      'ant-ling': 'Ling-3.1-flash',
+      mistral: 'mistral-medium-latest',
+      'cloudflare-workers-ai': '@cf/zai-org/glm-5.3',
+      'cloudflare-ai-gateway': 'workers-ai/@cf/zai-org/glm-5.3',
+    });
+  });
+
   it('references models in each non-empty built-in catalog', () => {
     for (const provider of builtinProviders()) {
       const models = provider.getModels();

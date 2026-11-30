@@ -61,7 +61,6 @@ async function initialize(
   const timeoutMs = normalizeHttpIdleTimeout(settings.httpIdleTimeoutMs, http, diagnostics);
   process.env.PI_CODING_AGENT_DIR = agentDir;
   process.env.PI_SKIP_VERSION_CHECK = '1';
-  process.env.PI_TELEMETRY = '0';
   http.applyHttpProxySettings(proxy);
   http.configureHttpDispatcher(timeoutMs);
   return Object.freeze({

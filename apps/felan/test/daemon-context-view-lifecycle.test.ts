@@ -19,6 +19,7 @@ import { serverFixture } from '../../daemon/test/fixtures/server.js';
 import { offlineModel } from '../../daemon/test/fixtures/registry.js';
 import { SessionClient } from '../src/client/client.js';
 import { waitForDaemonStop } from '../src/client/daemon-stop.js';
+import { setupDependencies } from '../src/providers/dependencies.js';
 import { FELAN_VERSION } from '../src/version.js';
 import { TERMINAL_INTERACTION_KINDS, TERMINAL_UI_CAPABILITIES } from '../src/tui/interactions.js';
 import { TuiAltScreen, type Terminal } from '@earendil-works/pi-tui';
@@ -103,6 +104,7 @@ it.each(['drain', 'force'] as const)('%s stop closes the real context command be
 });
 
 it('stops the real daemon on the first force command with an attached context view open', async () => {
+  for (const dependency of setupDependencies) vi.spyOn(dependency, 'check').mockResolvedValue({ available: false });
   const root = await mkdtemp(join(tmpdir(), 'context-stop-'));
   cleanups.push(() => rm(root, { recursive: true, force: true }));
   const directory = join(root, 'daemon');

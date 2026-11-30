@@ -36,7 +36,7 @@ it('renders the unified selector and persists extension changes through the daem
     await vi.waitFor(() => expect(component).toBeDefined());
     const screen = render();
     expect(screen).toContain('General settings'); expect(screen).toContain('Example extension'); expect(screen).toContain('3 settings');
-    expect(screen).toContain('Type to search · Enter/Space to change · Esc to cancel');
+    expect(screen).toContain('Type to search · enter/space to change · escape/ctrl+c to cancel');
     expect(screen).not.toContain('Filter choices'); expect(screen).not.toContain('Save');
     expect(screen.split('\n')[0]).toBe('─'.repeat(90)); expect(screen.split('\n').at(-1)).toBe('─'.repeat(90));
     component.handleInput!('example'); component.handleInput!('\r');

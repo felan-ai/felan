@@ -111,7 +111,7 @@ export function createLocalSettingsManager(cwd: string, agentDir: string): Setti
   settingsManager.isProjectTrusted = () => true;
   settingsManager.setProjectTrusted = () => {};
   const filteredResources = { packages: [], extensions: [], skills: [], prompts: [], themes: [] };
-  const runtimeOverrides = { ...filteredResources, enableInstallTelemetry: false, lastChangelogVersion: PI_VERSION };
+  const runtimeOverrides = { ...filteredResources, enableAnalytics: false, lastChangelogVersion: PI_VERSION };
   const reload = settingsManager.reload.bind(settingsManager);
   const getGlobalSettings = settingsManager.getGlobalSettings.bind(settingsManager);
   const getProjectSettings = settingsManager.getProjectSettings.bind(settingsManager);

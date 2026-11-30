@@ -902,7 +902,7 @@ async function assertPackedDaemonOnly(tarballs) {
       TMPDIR: temporary, TMP: temporary, TEMP: temporary, FELAN_AGENT_DIR: agent,
       NPM_CONFIG_CACHE: cache, npm_config_cache: cache, NPM_CONFIG_REGISTRY: 'https://registry.npmjs.org/',
       NPM_CONFIG_USERCONFIG: join(home, '.npmrc'), NPM_CONFIG_GLOBALCONFIG: join(home, 'global.npmrc'),
-      PI_SKIP_VERSION_CHECK: '1', PI_TELEMETRY: '0',
+      PI_SKIP_VERSION_CHECK: '1',
     };
     // Offline installs only see the cache primed by the pinned combined install.
     writeFileSync(join(prefix, 'package.json'), JSON.stringify({

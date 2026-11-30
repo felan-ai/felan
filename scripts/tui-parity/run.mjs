@@ -584,7 +584,7 @@ async function run(options, scenarios) {
     XDG_RUNTIME_DIR: path.join(home(side), '.run'),
     FELAN_AGENT_DIR: side === 'old' ? path.join(root, 'old-agent') : path.join(root, 'new/agent'),
     PI_CODING_AGENT_DIR: side === 'old' ? path.join(root, 'old-agent') : path.join(root, 'new/agent'),
-    PI_OFFLINE: '1', PI_TELEMETRY: '0', PI_SKIP_VERSION_CHECK: '1', FELAN_SKIP_VERSION_CHECK: '1',
+    PI_OFFLINE: '1', PI_SKIP_VERSION_CHECK: '1', FELAN_SKIP_VERSION_CHECK: '1',
   });
   const monitor = processMonitor(root, home, env);
   const newCli = [process.execPath, path.join(repo, 'apps/felan/dist/cli.js')];
