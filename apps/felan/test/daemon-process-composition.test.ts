@@ -36,7 +36,7 @@ class Worker {
     this.child = spawn(process.execPath, [fileURLToPath(new URL(`./fixtures/${file}`, import.meta.url)), JSON.stringify(argument)], {
       cwd: home, stdio: ['ignore', 'pipe', 'pipe', 'ipc'],
       env: { PATH: process.env.PATH ?? '', HOME: home, TMPDIR: home, XDG_CACHE_HOME: join(home, 'cache'),
-        PI_SKIP_VERSION_CHECK: '1', PI_TELEMETRY: '0', FELAN_PROCESS_ENV: environment },
+        PI_SKIP_VERSION_CHECK: '1', FELAN_PROCESS_ENV: environment },
     });
     const fail = (error: Error) => { for (const pending of this.pending.values()) pending.reject(error); this.pending.clear(); };
     this.child.stdout!.on('data', () => {});

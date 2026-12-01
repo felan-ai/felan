@@ -89,7 +89,7 @@ it('keeps settings search, values, position counter, description and delimiters'
   const screen = stripTerminalSequences(f.render());
   expect(screen).toContain('General settings'); expect(screen).toContain('open'); expect(screen).toContain('4 settings');
   expect(screen).toContain('(1/18)'); expect(screen).toContain('Description for 0');
-  expect(screen).toContain('Type to search · Enter/Space to change · Esc to cancel');
+  expect(screen).toContain('Type to search · enter/space to change · escape/ctrl+c to cancel');
   expect(screen.split('\n')[0]).toBe('─'.repeat(80)); expect(screen.split('\n').at(-1)).toBe('─'.repeat(80));
   expect(screen).not.toContain('Filter choices');
   f.input('Extension 17'); expect(stripTerminalSequences(f.render())).toContain('Description for 17');

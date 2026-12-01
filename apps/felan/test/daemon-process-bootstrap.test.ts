@@ -11,7 +11,7 @@ type HttpBootstrap = Awaited<ReturnType<NonNullable<Parameters<typeof initialize
 beforeEach(async () => {
   vi.resetModules();
   ({ initializeLocalDaemonProcess } = await import('../src/providers/process-bootstrap.js'));
-  for (const name of ['PI_CODING_AGENT_DIR', 'PI_SKIP_VERSION_CHECK', 'PI_TELEMETRY', 'HTTP_PROXY', 'HTTPS_PROXY']) {
+  for (const name of ['PI_CODING_AGENT_DIR', 'PI_SKIP_VERSION_CHECK', 'HTTP_PROXY', 'HTTPS_PROXY']) {
     vi.stubEnv(name, undefined);
   }
 });
@@ -58,7 +58,6 @@ describe('daemon process initialization from source', () => {
     expect(adapter.configureHttpDispatcher).toHaveBeenCalledExactlyOnceWith(45000);
     expect(process.env.PI_CODING_AGENT_DIR).toBe(agentDir);
     expect(process.env.PI_SKIP_VERSION_CHECK).toBe('1');
-    expect(process.env.PI_TELEMETRY).toBe('0');
     expect(process.env.HTTP_PROXY).toBe('http://127.0.0.1:9000');
     expect(process.env.HTTPS_PROXY).toBe('http://127.0.0.1:9123');
 
@@ -200,7 +199,7 @@ describe.skipIf(process.env.FELAN_TEST_DIST_SMOKE !== '1')('built package smoke 
       if (first !== second) throw new Error('initialization was repeated');
       const state = await first;
       if (state.diagnostics.length) throw new Error('unexpected diagnostics');
-      if (process.env.PI_CODING_AGENT_DIR !== agentDir || process.env.PI_SKIP_VERSION_CHECK !== '1' || process.env.PI_TELEMETRY !== '0') throw new Error('Pi setup missing');
+      if (process.env.PI_CODING_AGENT_DIR !== agentDir || process.env.PI_SKIP_VERSION_CHECK !== '1') throw new Error('Pi setup missing');
       if (process.env.HTTP_PROXY !== 'http://127.0.0.1:9000' || process.env.HTTPS_PROXY !== 'http://127.0.0.1:9123') throw new Error('proxy setup mismatch');
       const before = JSON.stringify(process.env);
       state.assertConfiguration({httpProxy:'http://127.0.0.1:9123', httpIdleTimeoutMs:45000});
@@ -222,7 +221,7 @@ describe.skipIf(process.env.FELAN_TEST_DIST_SMOKE !== '1')('built package smoke 
       await writeFile(agentDir + '/auth.json', JSON.stringify({ openai: { type:'api_key', key:'!printf synthetic-command-key' } }));
       await writeFile(agentDir + '/models.json', JSON.stringify({ providers: { openai: { headers: { 'X-Launch': '$S105_HEADER' } } } }));
       const a = await createLocalModelRuntime(agentDir);
-      if (process.env.PI_CODING_AGENT_DIR !== agentDir || process.env.PI_SKIP_VERSION_CHECK !== '1' || process.env.PI_TELEMETRY !== '0') throw new Error('Model runtime skipped process initialization');
+      if (process.env.PI_CODING_AGENT_DIR !== agentDir || process.env.PI_SKIP_VERSION_CHECK !== '1') throw new Error('Model runtime skipped process initialization');
       if (process.env.HTTPS_PROXY !== 'http://127.0.0.1:9123') throw new Error('Model runtime skipped proxy initialization');
       const b = await createLocalModelRuntime(agentDir);
       const model = a.getModels('openai')[0];

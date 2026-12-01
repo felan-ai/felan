@@ -203,15 +203,17 @@ describe('local provider runtime', () => {
       expect(fetch).toHaveBeenCalledTimes(4);
       expect(classify.mock.calls.filter(([, questions]) => Object.hasOwn(questions, 'thinking:effort'))).toHaveLength(3);
       const efforts = ['low', 'high', 'high', 'medium'];
+      const updates = [[], ['high'], ['high'], ['high', 'medium']];
       for (const [index, payload] of requests.entries()) {
-        expect(payload.reasoning?.effort).toBe('medium');
+        expect(payload.reasoning?.effort).toBe(efforts[0]);
         expect(JSON.stringify(payload)).not.toContain('<codex-reasoning-update:');
         expect(payload.input.filter((item) => item.type === 'configuration_update')).toEqual(
-          efforts.slice(0, index + 1).map((effort) => ({ type: 'configuration_update', reasoning: { effort } })),
+          updates[index]!.map((effort) => ({ type: 'configuration_update', reasoning: { effort } })),
         );
-        expect(payload.input.slice(-2)).toMatchObject([
-          { role: 'user' }, { type: 'configuration_update', reasoning: { effort: efforts[index] } },
-        ]);
+        const changed = index > 0 && efforts[index] !== efforts[index - 1];
+        expect(payload.input.slice(changed ? -2 : -1)).toMatchObject(changed
+          ? [{ role: 'user' }, { type: 'configuration_update', reasoning: { effort: efforts[index] } }]
+          : [{ role: 'user' }]);
         expect(payload.input.some((item, itemIndex) => item.type === 'configuration_update'
           && payload.input[itemIndex - 1]?.type === 'configuration_update')).toBe(false);
         if (index > 0) {

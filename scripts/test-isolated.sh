@@ -48,6 +48,6 @@ env -i \
   HOME="$isolated_root" TMPDIR="$isolated_root/tmp" \
   FELAN_AGENT_DIR="$isolated_root/.felan" PI_CODING_AGENT_DIR="$isolated_root/.felan/agent" \
   XDG_CONFIG_HOME="$isolated_root/.config" XDG_CACHE_HOME="$isolated_root/.cache" XDG_DATA_HOME="$isolated_root/.local/share" XDG_RUNTIME_DIR="$isolated_root/run" \
-  PI_OFFLINE=1 PI_TELEMETRY=0 PI_SKIP_VERSION_CHECK=1 FELAN_SKIP_VERSION_CHECK=1 CI=1 \
+  PI_OFFLINE=1 PI_SKIP_VERSION_CHECK=1 FELAN_SKIP_VERSION_CHECK=1 CI=1 \
   ${store:+npm_config_store_dir="$store"} ${PNPM_HOME:+PNPM_HOME="$PNPM_HOME"} COREPACK_HOME="$corepack_home" \
   "$@"

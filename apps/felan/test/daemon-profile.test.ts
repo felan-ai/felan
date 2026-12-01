@@ -509,7 +509,7 @@ describe('local daemon profile', () => {
 
   it('creates a profile through the real tolerant bootstrap for malformed settings and warns about invalid proxy values', async () => {
     const { cwd, agentDir } = await fixture();
-    const keys = ['PI_CODING_AGENT_DIR', 'PI_SKIP_VERSION_CHECK', 'PI_TELEMETRY'] as const;
+    const keys = ['PI_CODING_AGENT_DIR', 'PI_SKIP_VERSION_CHECK'] as const;
     const previous = keys.map(key => process.env[key]);
     try {
       await writeFile(join(agentDir, 'settings.json'), '{"broken":');

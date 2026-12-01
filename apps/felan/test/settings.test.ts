@@ -112,6 +112,7 @@ describe('local settings', () => {
       felanSubagents: { concurrency: 2 },
       felanTui: { toolDisplay: 'full' },
       cacheWarming: 'streaming',
+      enableAnalytics: true,
       packages: ['npm:untrusted-package'],
       extensions: ['/tmp/untrusted-extension.ts'],
       skills: ['/tmp/untrusted-skill'],
@@ -133,7 +134,7 @@ describe('local settings', () => {
     expect(settings.getSkillPaths()).toEqual([]);
     expect(settings.getPromptTemplatePaths()).toEqual([]);
     expect(settings.getThemePaths()).toEqual([]);
-    expect(settings.getEnableInstallTelemetry()).toBe(false);
+    expect(settings.getEnableAnalytics()).toBe(false);
     expect(settings.getCacheWarmingMode()).toBe('streaming');
     expect(settings.getLastChangelogVersion()).toBe(PI_VERSION);
     expect(settings.getGlobalSettings().packages).toEqual([]);
@@ -152,7 +153,7 @@ describe('local settings', () => {
     expect(settings.isProjectTrusted()).toBe(true);
     expect(settings.getDefaultModel()).toBe('test-model');
     expect(settings.getPackages()).toEqual([]);
-    expect(settings.getEnableInstallTelemetry()).toBe(false);
+    expect(settings.getEnableAnalytics()).toBe(false);
     expect(settings.getLastChangelogVersion()).toBe(PI_VERSION);
     expect(settings.getGlobalSettings().packages).toEqual([]);
   });

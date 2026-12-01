@@ -5,7 +5,7 @@ import { pathToFileURL } from 'node:url';
 /** @internal */
 export const FELAN_DEFAULT_MODEL_PER_PROVIDER = {
   'amazon-bedrock': 'us.anthropic.claude-opus-5',
-  'ant-ling': 'Ring-2.6-1T',
+  'ant-ling': 'Ling-3.1-flash',
   anthropic: 'claude-opus-5',
   openai: 'gpt-5.6-sol',
   azure: 'gpt-5.6-sol',
@@ -24,7 +24,7 @@ export const FELAN_DEFAULT_MODEL_PER_PROVIDER = {
   cerebras: 'gpt-oss-120b',
   zai: 'glm-5.3',
   'zai-coding-cn': 'glm-5.3',
-  mistral: 'devstral-medium-latest',
+  mistral: 'mistral-medium-latest',
   minimax: 'MiniMax-M3',
   'minimax-cn': 'MiniMax-M3',
   meta: 'muse-spark-1.3',
@@ -37,8 +37,8 @@ export const FELAN_DEFAULT_MODEL_PER_PROVIDER = {
   opencode: 'kimi-k3',
   'opencode-go': 'kimi-k3',
   'kimi-coding': 'k3',
-  'cloudflare-workers-ai': '@cf/moonshotai/kimi-k2.7-code',
-  'cloudflare-ai-gateway': 'workers-ai/@cf/moonshotai/kimi-k2.7-code',
+  'cloudflare-workers-ai': '@cf/zai-org/glm-5.3',
+  'cloudflare-ai-gateway': 'workers-ai/@cf/zai-org/glm-5.3',
   'qwen-token-plan': 'qwen3.8-max',
   'qwen-token-plan-cn': 'qwen3.8-max',
   'qwen-token-plan-individual': 'qwen3.8-max',

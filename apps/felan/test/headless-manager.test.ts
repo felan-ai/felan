@@ -121,7 +121,7 @@ function launch(script: string, root: string) {
   const child: ChildProcess = spawn(process.execPath, ['--input-type=module', '-e', script], {
     cwd: fileURLToPath(new URL('..', import.meta.url)), stdio: ['ignore', 'pipe', 'pipe'],
     env: { ...process.env, HEADLESS_MANAGER_ROOT: root, HOME: root, FELAN_AGENT_DIR: join(root, 'agent'),
-      PI_CODING_AGENT_DIR: join(root, 'agent'), PI_OFFLINE: '1', PI_TELEMETRY: '0', PI_SKIP_VERSION_CHECK: '1' },
+      PI_CODING_AGENT_DIR: join(root, 'agent'), PI_OFFLINE: '1', PI_SKIP_VERSION_CHECK: '1' },
   });
   let output = ''; let finished = false;
   const append = (bytes: Buffer) => { output = (output + bytes.toString()).slice(-32 * 1024); };

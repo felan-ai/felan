@@ -9,7 +9,7 @@ describe('@felan-ai/ext-discretestack package boundary', () => {
     const manifest = JSON.parse(await readFile(join(packageRoot, 'package.json'), 'utf8'));
     expect(manifest).toMatchObject({
       name: '@felan-ai/ext-discretestack',
-      version: '0.2.0',
+      version: '0.3.0',
       type: 'module',
       license: 'MIT',
       repository: {
@@ -17,7 +17,7 @@ describe('@felan-ai/ext-discretestack package boundary', () => {
         url: 'git+https://github.com/felan-ai/felan.git',
         directory: 'packages/ext-discretestack',
       },
-      peerDependencies: { '@felan-ai/agent-core': '^0.16.3' },
+      peerDependencies: { '@felan-ai/agent-core': '^0.17.0' },
       devDependencies: { '@felan-ai/agent-core': 'workspace:*' },
       publishConfig: { access: 'public', provenance: true },
     });
