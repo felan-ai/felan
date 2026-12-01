@@ -39,6 +39,11 @@ const chatModel = {
     supportsDeveloperRole: false,
     supportsReasoningEffort: true,
     maxTokensField: 'max_tokens',
+    // The gateway partitions its prompt cache by x-session-id. Without it, every request on a key
+    // shares one cache, so the managed key would mix all Felan customers in a single partition.
+    // Pi emits x-session-id only with the openrouter format.
+    sendSessionAffinityHeaders: true,
+    sessionAffinityFormat: 'openrouter',
   },
 } satisfies Omit<Model<'openai-completions'>, 'id' | 'name' | 'cost'>;
 

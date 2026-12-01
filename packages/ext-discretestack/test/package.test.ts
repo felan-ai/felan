@@ -9,7 +9,7 @@ describe('@felan-ai/ext-discretestack package boundary', () => {
     const manifest = JSON.parse(await readFile(join(packageRoot, 'package.json'), 'utf8'));
     expect(manifest).toMatchObject({
       name: '@felan-ai/ext-discretestack',
-      version: '0.3.0',
+      version: '0.3.1',
       type: 'module',
       license: 'MIT',
       repository: {

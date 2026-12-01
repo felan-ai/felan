@@ -100,6 +100,8 @@ describe('DiscreteStack in the Pi model runtime', () => {
           supportsDeveloperRole: false,
           supportsReasoningEffort: true,
           maxTokensField: 'max_tokens',
+          sendSessionAffinityHeaders: true,
+          sessionAffinityFormat: 'openrouter',
         },
       });
       // The gateway answers 413 when prompt plus max_tokens exceeds 1,048,576 tokens.
@@ -216,6 +218,27 @@ describe('DiscreteStack in the Pi model runtime', () => {
     });
     expect(request.url).toBe(`${DISCRETESTACK_BASE_URLS.provider}/chat/completions`);
     expect(request.headers.get('Authorization')).toBe(`Bearer ${storedKey}`);
+  });
+
+  it('sends the session ID as x-session-id so each session gets its own gateway cache', async () => {
+    vi.stubEnv(DISCRETESTACK_API_KEY_ENV, envKey);
+    vi.stubEnv(DISCRETESTACK_KEY_TYPE_ENV, 'provider');
+    const runtime = await createRuntime(authPath);
+    const model = requireModel(runtime, maxModel);
+
+    const first = await sendChat(runtime, model, { sessionId: 'session-a' });
+    const second = await sendChat(runtime, model, { sessionId: 'session-b' });
+    expect(first.headers.get('x-session-id')).toBe('session-a');
+    expect(second.headers.get('x-session-id')).toBe('session-b');
+    expect(first.headers.has('x-session-affinity')).toBe(false);
+    expect(first.headers.has('session_id')).toBe(false);
+  });
+
+  it('omits x-session-id when no session ID is given', async () => {
+    vi.stubEnv(DISCRETESTACK_API_KEY_ENV, envKey);
+    const runtime = await createRuntime(authPath);
+    const request = await sendChat(runtime, requireModel(runtime, maxModel));
+    expect(request.headers.has('x-session-id')).toBe(false);
   });
 
   describe.each([maxModel, compactModel])('%s', (modelId) => {
