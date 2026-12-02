@@ -1,0 +1,220 @@
+import assert from 'node:assert/strict';
+import { execFile } from 'node:child_process';
+import { existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
+import { parseArgs, promisify } from 'node:util';
+import { setTimeout as sleep } from 'node:timers/promises';
+import { compare, strip } from './normalize.mjs';
+import { fixture, reserve, roots, safe, stage, tmp } from './fixture.mjs';
+import { validate } from './validate.mjs';
+import catalog from './scenarios/m1.mjs';
+
+const exec = promisify(execFile), tmux = '/opt/homebrew/bin/tmux';
+const json = (file, value) => writeFileSync(file, JSON.stringify(value, null, 2) + '\n');
+let interrupted;
+for (const signal of ['SIGINT', 'SIGTERM']) process.on(signal, () => { interrupted = signal; });
+function checkSignal() { if (interrupted) throw Error(interrupted); }
+async function cmd(bin, args, side, timeout = 8000) {
+  side.check();
+  [bin, ...args].forEach(safe);
+  if (bin !== '/bin/ps') { args = ['-f', safe(side.profile), bin, ...args]; bin = '/usr/bin/sandbox-exec'; }
+  return (await exec(bin, args, { cwd: side.workspace, env: side.env, timeout, killSignal: 'SIGKILL', maxBuffer: 8 << 20 })).stdout;
+}
+const mux = (s, ...args) => cmd(tmux, ['-S', join(s.root, 'tmux.sock'), '-f', '/dev/null', ...args], s);
+const capture = s => mux(s, 'capture-pane', '-p', '-e', '-t', s.pane);
+const send = (s, ...keys) => mux(s, 'send-keys', '-t', s.pane, '--', ...keys);
+async function launch(s, build, resume = false) {
+  const name = resume ? 'second' : 'client';
+  s.pane = `${name}:0.0`;
+  await mux(s, 'new-session', '-d', '-x', '120', '-y', '40', '-s', name, '-c', s.workspace, '--', '/usr/bin/env', '-i',
+    ...Object.entries(s.env).map(([k, v]) => `${k}=${v}`), build.node, build.cli, '--daemon-runtime', s.rt, ...(resume ? ['--continue'] : []));
+  await mux(s, 'set-option', '-t', name, 'status', 'off');
+  await mux(s, 'set-window-option', '-t', name, 'remain-on-exit', 'on');
+}
+function hasSession(s) {
+  const file = join(s.agent, 'daemon-control/control.sqlite');
+  if (!existsSync(file)) return false;
+  let db;
+  try {
+    db = new DatabaseSync(file, { readOnly: true });
+    if (!db.prepare("SELECT 1 FROM sqlite_schema WHERE name='sessions'").get()) return false;
+    s.sessionId = db.prepare('SELECT id FROM sessions LIMIT 1').get()?.id;
+    return !!s.sessionId;
+  }
+  catch (error) {
+    if (error.errcode === 5 || error.errcode === 6) return false;
+    throw error;
+  } finally { db?.close(); }
+}
+const onboarding = screen => screen.includes('Manage optional extensions') && screen.includes('Esc decide later');
+async function ready(s) {
+  const end = performance.now() + 12000;
+  do {
+    checkSignal();
+    const frame = await capture(s), screen = strip(frame);
+    if (screen.includes('Pane is dead') && (await mux(s, 'display-message', '-p', '-t', s.pane, '#{pane_dead}')).trim() === '1') break;
+    if (onboarding(screen) && !s.firstLaunch) {
+      s.firstLaunch = frame;
+      await send(s, 'Escape');
+    } else if (screen.includes('Felan Code') && !onboarding(screen) && hasSession(s)) {
+      await wait(s, { settle: true, timeoutMs: 3000 });
+      s.firstLaunch ??= await capture(s);
+      return;
+    }
+    await sleep(120);
+  } while (performance.now() < end);
+  s.firstLaunch ??= await capture(s);
+  s.startFailed = true;
+  s.issues.push('Client did not open a session; no scenario input was sent');
+}
+async function wait(s, condition) {
+  if ('ms' in condition) { await sleep(condition.ms); checkSignal(); return; }
+  const end = performance.now() + condition.timeoutMs;
+  let previous, changed;
+  do {
+    checkSignal();
+    const screen = strip(await capture(s)), now = performance.now();
+    if (s.resuming && onboarding(screen)) { await send(s, 'Escape'); s.resuming = false; }
+    if (condition.text && screen.toLowerCase().includes(condition.text.toLowerCase())) return;
+    if (condition.idle || condition.settle) {
+      if (previous !== screen) { previous = screen; changed = now; }
+      const busy = /(?:working|thinking|generating|esc to (?:cancel|interrupt))/i.test(screen.trimEnd().split('\n').slice(-6).join('\n'));
+      if (now - changed >= (condition.idle ? 700 : 450) && (!condition.idle || !busy)) return;
+    }
+    await sleep(95);
+  } while (performance.now() < end);
+  s.waits.push(condition);
+}
+async function step(s, action, build) {
+  if (s.startFailed) return;
+  if ('text' in action || 'prompt' in action) {
+    await mux(s, 'send-keys', '-t', s.pane, '-l', '--', action.text ?? action.prompt);
+    if ('prompt' in action) await send(s, 'Enter');
+  } else if (action.keys) await send(s, ...[action.keys].flat());
+  else if (action.resize) await mux(s, 'resize-window', '-t', s.pane, '-x', String(action.resize[0]), '-y', String(action.resize[1]));
+  else if (action.wait) await wait(s, action.wait);
+  else if (action.resume) { s.resuming = true; await launch(s, build, true); }
+}
+async function both(sides, fn) {
+  const results = await Promise.allSettled(sides.map(fn));
+  for (const result of results) if (result.status === 'rejected') throw result.reason;
+  return results.map(r => r.value);
+}
+async function processes(s) {
+  const list = await cmd('/bin/ps', ['-axww', '-o', 'pid=,command='], s);
+  return list.split('\n').filter(line => line.includes(s.root)).map(line => Number(/^\s*(\d+)/.exec(line)[1]));
+}
+async function shutdown(s, build, dir, keep) {
+  const failures = [];
+  s.model.close();
+  if (existsSync(join(s.root, 'tmux.sock'))) {
+    try { await mux(s, 'kill-server'); } catch (e) { if (!/no server running|Connection refused/.test(e.stderr)) failures.push(`tmux stop: ${e.stderr}`); }
+  }
+  if (s.launched) {
+    try {
+      const output = await cmd(build.node, [build.cli, 'daemon', 'stop', '--daemon-runtime', s.rt], s, 12000);
+      writeFileSync(join(dir, `${s.side}.stop.txt`), output);
+    }
+    catch (e) {
+      failures.push(`daemon stop: ${e.stderr || e.code}`);
+      try { await cmd(build.node, [build.cli, 'daemon', 'stop', '--force', '--daemon-runtime', s.rt], s, 12000); }
+      catch (force) { failures.push(`force stop: ${force.stderr || force.code}`); }
+    }
+  }
+  let survivors;
+  for (let i = 0; i < 30; i++) {
+    survivors = await processes(s);
+    if (!survivors.length) break;
+    await sleep(100);
+  }
+  if (survivors.length) {
+    // A daemon that ignores stop must not outlive the run. Only processes that name this fixture root are signalled.
+    failures.push(`processes survived daemon stop and were signalled: ${survivors.join(',')}`);
+    for (const signal of ['SIGTERM', 'SIGKILL']) {
+      for (const pid of await processes(s)) { try { process.kill(pid, signal); } catch {} }
+      for (let i = 0; i < 30 && (survivors = await processes(s)).length; i++) await sleep(100);
+      if (!survivors.length) break;
+    }
+  }
+  assert.equal(survivors.length, 0, `Refusing to delete live fixture ${s.root}; surviving PIDs: ${survivors.join(',')}`);
+  s.stopped = true;
+  if (keep) {
+    json(join(dir, `${s.side}.requests.json`), s.requests);
+    for (const file of ['stdout.log', 'stderr.log']) {
+      const src = join(s.rt, 'runtime', file);
+      if (existsSync(src)) writeFileSync(join(dir, s.side + '.' + file), readFileSync(src));
+    }
+    const early = join(s.root, 'rust-daemon.stderr.log');
+    if (existsSync(early)) writeFileSync(join(dir, s.side + '.rust-daemon.stderr.log'), readFileSync(early));
+  }
+  return failures;
+}
+async function run(scenario, pair, build, out, keep, binary) {
+  const dir = join(out, scenario.id); mkdirSync(dir);
+  const result = { id: scenario.id, pair, checkpoints: [], issues: [] }, reserved = [], sides = [];
+  try {
+    for (const root of roots) reserved.push(reserve(root));
+    for (const [index, saved] of reserved.entries()) {
+      const s = await fixture(saved, pair[index], build, scenario, binary);
+      s.waits = []; s.issues = []; sides.push(s);
+    }
+    await both(sides, async s => {
+      s.launched = true;
+      await launch(s, build);
+      await ready(s);
+    });
+    for (const action of scenario.steps) {
+      checkSignal();
+      if (action.checkpoint) {
+        const frames = action.checkpoint === 'first-launch' ? sides.map(s => s.firstLaunch) : await both(sides, capture);
+        for (const [i, frame] of frames.entries()) {
+          const prefix = join(dir, `${action.checkpoint}.${sides[i].side}`);
+          writeFileSync(prefix + '.ansi', frame); writeFileSync(prefix + '.txt', strip(frame));
+        }
+        const entry = { checkpoint: action.checkpoint, ...compare(...frames, ...sides) };
+        json(join(dir, action.checkpoint + '.json'), entry); result.checkpoints.push(entry);
+      } else await both(sides, s => step(s, action, build));
+    }
+    for (const s of sides) {
+      result.issues.push(...s.issues.map(issue => `${s.side}: ${issue}`));
+      for (const condition of s.waits) if (condition.onTimeout !== 'observe') result.issues.push(`${s.side}: wait timed out ${JSON.stringify(condition)}`);
+      try { s.model.verify(); } catch (e) { result.issues.push(`${s.side}: ${e.message}`); }
+    }
+  } catch (e) { result.issues.push(e.message); }
+  finally {
+    for (const s of sides) {
+      try { result.issues.push(...(await shutdown(s, build, dir, keep)).map(issue => `${s.side}: ${issue}`)); }
+      catch (e) { result.issues.push(e.message); }
+    }
+    for (const saved of reserved) {
+      const side = sides.find(s => s.root === saved.directory);
+      if (!side?.launched || side.stopped) saved.remove();
+    }
+  }
+  result.pass = !result.issues.length && result.checkpoints.length > 0 && result.checkpoints.every(c => c.match);
+  json(join(dir, 'summary.json'), result);
+  console.log(`${result.pass ? 'PASS' : 'FAIL'} ${scenario.id}: ${result.checkpoints.map(c => c.checkpoint + (c.match ? ' match' : ` ${c.kind} line ${c.line}: ${JSON.stringify(c.left)} vs ${JSON.stringify(c.right)}`)).join(', ')}${result.issues.length ? '; ' + result.issues.join('; ').replaceAll('\n', ' ') : ''}`);
+  return result;
+}
+async function main() {
+  const { values } = parseArgs({ options: { pair: { type: 'string', default: 'ts,rust' }, scenario: { type: 'string' }, keep: { type: 'boolean' } } });
+  assert(['ts,ts', 'ts,rust'].includes(values.pair), 'Expected --pair ts,ts or ts,rust');
+  const selected = validate(catalog).filter(c => !values.scenario || c.id === values.scenario);
+  assert(selected.length, 'Unknown scenario');
+  for (const root of roots) assert(!lstatSync(root, { throwIfNoEntry: false }), `Refusing existing ${root}`);
+  process.umask(0o077);
+  const binary = process.env.FELAN_TUI_RUST_DAEMON ?? '/tmp/felan-rust-target/parent/debug/felan-daemon';
+  const out = safe(mkdtempSync(join(tmp, 'felan-tui-results-'))), results = [];
+  console.error(`Artifacts: ${out}`);
+  const build = stage();
+  try {
+    for (const scenario of selected) {
+      checkSignal();
+      results.push(await run(scenario, values.pair.split(','), build, out, values.keep, binary));
+      if (roots.some(path => existsSync(path))) throw Error('Fixture cleanup incomplete; refusing next scenario');
+    }
+  } finally { json(join(out, 'summary.json'), results); build.remove(); }
+  if (results.some(r => !r.pass)) process.exitCode = 1;
+}
+main().catch(e => { console.error(e.message); process.exitCode = 1; });
