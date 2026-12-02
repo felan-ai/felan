@@ -109,3 +109,9 @@ Status: accepted (2026-12-02)
 Context: A task added a crate with a few hundred downloads to start child processes in a new session, because the safe standard library API cannot call `setsid` in the child and `unsafe` is denied workspace-wide.
 Decision: A new third-party crate must be widely used and actively maintained. A crate is never added to avoid a small, well-understood `unsafe` block. `felan-runtime` contains one such block: a `pre_exec` closure that calls `setsid` and resets signal dispositions, with a safety comment and `#[expect(unsafe_code)]`. Any further exception needs a new ADR.
 Consequences: Task results name every third-party crate they add, and the coordinating session checks each one before committing.
+
+## ADR-019: Adopting the inherited readiness descriptor
+Status: accepted (2026-12-02)
+Context: The launch contract passes a connected, bidirectional socket to the daemon as file descriptor 3. Rust has no safe API that takes ownership of an inherited descriptor by number. `OwnedFd::from_raw_fd` and `BorrowedFd::borrow_raw` are both unsafe, and opening `/dev/fd/3` fails for sockets on Linux.
+Decision: `felan-daemon` may contain one more `unsafe` block, in the supervisor module: a function that adopts descriptor 3 with `OwnedFd::from_raw_fd`. It must be called once at process entry, before a Tokio runtime starts and before any other code opens a descriptor, and only when the launch mode expects the descriptor. Immediately after adoption it must check with `fstat` that the descriptor is an open socket. If it is not, it must release ownership without closing and return an error. The block carries a safety comment and `#[expect(unsafe_code)]`.
+Consequences: The workspace has two unsafe blocks, both listed in ADR-018 and this ADR. Foreground mode never calls the function.
