@@ -1,0 +1,54 @@
+[
+  {
+    "first": "completed",
+    "second": "completed",
+    "unchanged": true,
+    "pid": 1234,
+    "group": 1234,
+    "time": true,
+    "promoted": false,
+    "completionUnchanged": true,
+    "wrong": false,
+    "settled": true,
+    "twice": false
+  },
+  {
+    "first": "failed",
+    "second": "failed",
+    "unchanged": true,
+    "pid": 1234,
+    "group": 1234,
+    "time": true,
+    "promoted": false,
+    "completionUnchanged": true,
+    "wrong": false,
+    "settled": true,
+    "twice": false
+  },
+  {
+    "first": "killed",
+    "second": "killed",
+    "unchanged": true,
+    "pid": 1234,
+    "group": 1234,
+    "time": true,
+    "promoted": false,
+    "completionUnchanged": true,
+    "wrong": false,
+    "settled": true,
+    "twice": false
+  },
+  {
+    "first": "unknown",
+    "second": "unknown",
+    "unchanged": true,
+    "pid": 1234,
+    "group": 1234,
+    "time": true,
+    "promoted": false,
+    "completionUnchanged": true,
+    "wrong": false,
+    "settled": true,
+    "twice": false
+  }
+]

@@ -12,3 +12,23 @@ publish.workspace = true
 workspace = true
 
 [dependencies]
+felan-agent.workspace = true
+felan-extension.workspace = true
+felan-json.workspace = true
+felan-models.workspace = true
+felan-protocol.workspace = true
+felan-runtime.workspace = true
+async-trait.workspace = true
+hex.workspace = true
+indexmap.workspace = true
+rand.workspace = true
+regex.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
+time = { workspace = true, features = ["formatting", "macros"] }
+tokio = { workspace = true, features = ["sync", "time", "rt", "macros"] }
+
+uuid = { workspace = true, features = ["v7"] }
+
+[dev-dependencies]
+tempfile.workspace = true
