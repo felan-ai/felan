@@ -1,0 +1,2 @@
+Unknown command: deamon. Did you mean: felan daemon status --daemon-runtime /tmp/[..]/run?
+Use felan -- <message> to send this as a prompt.

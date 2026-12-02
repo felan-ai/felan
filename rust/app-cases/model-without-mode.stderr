@@ -1,0 +1,1 @@
+--provider, --model, and --thinking require --mode text or --mode json

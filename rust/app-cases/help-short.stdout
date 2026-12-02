@@ -1,0 +1,101 @@
+Usage: felan [options] [message]
+
+Options:
+  --mode <text|json>  Run one headless session (JSON emits machine-readable JSONL)
+  --provider <name>   Select a headless model provider
+  --model <name>      Select a headless model or provider/model reference
+  --thinking <level>  Select headless thinking: off|minimal|low|medium|high|xhigh|max
+  -e, --extension <path>  Load a local Pi extension (repeatable; interactive TUI only)
+  -c, --continue     Continue the most recent session for this directory
+  -r, --resume       Pick a session to resume
+  --session <id>     Resume a specific session
+  --session-dir <dir> Session directory for --session
+  --daemon-runtime <dir> Explicit isolated runtime directory (tests/CI only)
+  --diagnostics      Print local runtime versions and configuration mode
+  update             Update a global npm installation of Felan Code
+  update --check [--json]  Check for a newer release without installing it
+  savings            Show persisted estimated API-equivalent savings
+  acp [login]        Serve Agent Client Protocol v1 or authenticate in a terminal
+  daemon [command]   Start, inspect, stop or restart the local daemon
+  -h, --help         Show this help
+  -v, --version      Print the Felan Code version
+  --verbose          Show verbose startup details
+  --prewalk-target-model <string>  Implementation model tier or exact model
+  --prewalk-target-thinking <off|low|medium|high|xhigh|max>  Implementation thinking level
+  --prewalk-restore-planner  Restore the planner after implementation
+  --prewalk-entry-approval <ask|allow|deny>  Approval policy for model-entered Prewalk
+  --prewalk-plan-review <inherit|ask|skip>  Plan review policy; inherit asks when entry approval asks
+  --fusion-participants <json>  Distinct authenticated provider/model references; choose at least two before running /fusion.
+  --fusion-fusion-model <string>  Authenticated provider/model reference for comparisons and synthesis, or inherit the current model.
+  --fusion-concurrency <number>  Maximum simultaneous participant requests (1–8).
+  --fusion-timeout-seconds <number>  Maximum seconds for each model request (10–600).
+  --fusion-max-output-chars <number>  Maximum visible characters retained per model answer (1000–50000).
+  --fusion-thinking <off|minimal|low|medium|high|xhigh|max>  Thinking level used for participant, comparison, and fusion requests.
+  --web-access-provider <json>  Default web search provider
+  --web-access-search-provider <json>  Legacy provider alias
+  --web-access-openai-search-model <string>  OpenAI web search model
+  --web-access-searxng-base-url <string>  SearXNG base URL
+  --web-access-pdf <json>  PDF extraction limits
+  --web-access-fetch-content <json>  Fetch domain policy
+  --web-access-ssrf <json>  SSRF allow ranges
+  --browser-authorization-policy <ask|always-allow>  Whether Felan asks before reusing an existing Chrome session
+  --background-bash-foreground-timeout-seconds <number>  Seconds before a foreground Bash command is promoted to the background
+  --codex-fast  Legacy fast mode; use priority instead
+  --codex-priority <normal|fast|ultrafast>  Service priority; overrides fast when set. Unsupported ultrafast models use fast.
+  --codex-verbosity <low|medium|high>  Codex response verbosity
+  --codex-force-cached-web-sockets  Prefer cached WebSocket transport
+  --codex-post-agent-run-compaction  Defer GPT threshold compaction until the agent run settles
+  --codex-image-generation  Offer Codex subscription image models (openai-codex login) to generate_images
+  --claude-code-plan <pro|max>  Claude plan used to determine long-context model availability
+  --claude-code-long-context-extra-usage  Enable long-context models that may be billed through Claude Extra Usage
+  --claude-code-force-two-hundred-k <json>  Model IDs to limit to 200K context, without the provider prefix or [1m] suffix
+  --claude-code-strict-mcp-config  Block local Claude Code MCP configurations; use only Felan tools
+  --claude-code-auto-memory-enabled  Enable Claude Code auto-memory in addition to Felan memory
+  --claude-code-path-to-claude-code-executable <string>  Absolute path to a Claude Code executable instead of the SDK-bundled binary
+  --claude-code-inherit-anthropic-environment  Inherit exported ANTHROPIC_API_KEY, ANTHROPIC_AUTH_TOKEN and ANTHROPIC_BASE_URL; otherwise remove them from Claude Code’s environment to use the Claude plan login
+  --session-compaction-method <summary|classifier>  Summary generates a verified checkpoint; classifier selectively retains the prepared transcript when available
+  --session-compaction-model <inherit|xhigh|high|medium|low>  Model tier for verified summaries; inherit uses the active session model
+  --session-compaction-compact-before-cache-expiry  When idle, compact shortly before a known prompt-cache lifetime expires
+  --session-compaction-min-context-tokens <number>  Smallest context (tokens) worth compacting before cache expiry
+  --rtk-optimizer-enabled  Enable RTK command rewriting and compaction
+  --rtk-optimizer-mode <rewrite|suggest>  Rewrite commands or only suggest rewrites
+  --rtk-optimizer-guard-when-rtk-missing  Bypass RTK when the executable is unavailable
+  --rtk-optimizer-show-rewrite-notifications  Show rewrite notifications
+  --rtk-optimizer-compaction-enabled  Enable output compaction
+  --rtk-optimizer-strip-ansi  Strip ANSI sequences from command output
+  --rtk-optimizer-read-compaction  Enable lossy read compaction
+  --rtk-optimizer-truncate  Enable hard output truncation
+  --rtk-optimizer-truncate-max-chars <number>  Maximum characters after truncation
+  --rtk-optimizer-source-code-filtering-enabled  Enable source-code filtering
+  --rtk-optimizer-preserve-exact-skill-reads  Preserve exact skill reads
+  --rtk-optimizer-source-filtering <none|minimal|aggressive>  Source-code filtering level
+  --rtk-optimizer-smart-truncate  Enable smart truncation
+  --rtk-optimizer-smart-truncate-max-lines <number>  Maximum lines for smart truncation
+  --rtk-optimizer-aggregate-test-output  Aggregate test output
+  --rtk-optimizer-filter-build-output  Filter build output
+  --rtk-optimizer-compact-git-output  Compact Git output
+  --rtk-optimizer-aggregate-linter-output  Aggregate linter output
+  --rtk-optimizer-group-search-output  Group search output
+  --rtk-optimizer-track-savings  Track output savings
+  --codebase-memory-mode <curated|direct|proxy>  Model-facing Codebase Memory tool surface
+  --codebase-memory-auto-index-path <string>  Absolute directory to index at session startup; empty uses the Git root or runtime cwd
+  --codebase-memory-max-cache-bytes <number>  Maximum bytes retained by the Codebase Memory LRU cache; 0 uses the runtime default
+  --powerline-show-working-tree  Collect Git working-tree changes
+  --powerline-show-stash-count  Collect Git stash count
+  --powerline-period-days <number>  Savings query period in days
+  --powerline-max-windows <number>  Maximum subscription usage windows
+  --output-style <concise|explanatory|custom>  Response detail and explanation style
+  --output-style-instructions <string>  Custom system-prompt instructions used when output style is custom
+  --output-style-instructions-file <string>  Path to custom system-prompt instructions used when output style is custom
+  --ask-user-display-mode <overlay|inline>  Render questions inline or in a centered overlay
+  --ask-user-single-select-layout <auto|list>  Use a wide-terminal preview automatically or always show a list
+  --ask-user-overlay-toggle-key <string>  Shortcut for hiding or reopening an overlay; use off to disable
+  --ask-user-comment-toggle-key <string>  Shortcut for toggling optional extra context; use off to disable
+  --tasks-display-mode <inline|overlay>  Render session tasks inline or in a centered overlay
+  --prompt-history-display-mode <inline|overlay>  Render prompt history inline or in a centered overlay
+  --context-view-display-mode <inline|overlay>  Render context usage inline or in a centered overlay
+  --powerline-style <minimal|powerline|capsule>  Powerline footer style
+  --powerline-charset <text|unicode>  Powerline footer charset
+  --powerline-auto-wrap  Wrap long powerline segments
+  --powerline-padding <number>  Horizontal segment padding
+  --powerline-lines <json>  Ordered powerline lines and segments

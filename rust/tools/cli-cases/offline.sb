@@ -1,0 +1,6 @@
+(version 1)
+(allow default)
+(deny network*)
+(deny file-read* file-write* (subpath (param "REAL_STATE")))
+(deny file-write* (require-not (require-any
+    (regex #"^/(private/)?tmp/fth[.][A-Za-z0-9]+(/|$)") (literal "/dev/null"))))

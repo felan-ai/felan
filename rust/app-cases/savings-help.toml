@@ -1,0 +1,4 @@
+bin.name = "cli-reviewed-cases"
+args = ["savings", "--help", "--daemon-runtime", "@runtime@"]
+status.code = 0
+fs.sandbox = true

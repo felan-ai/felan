@@ -1,0 +1,4 @@
+bin.name = "cli-reviewed-cases"
+args = ["--daemon-runtime", "@runtime@", "--powerline-padding=1e999"]
+status.code = 1
+fs.sandbox = true
