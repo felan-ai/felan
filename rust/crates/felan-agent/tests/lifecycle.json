@@ -1,0 +1,489 @@
+{
+  "terminal": {
+    "type": "done",
+    "reason": "stop",
+    "message": {
+      "role": "assistant",
+      "content": [],
+      "api": "unknown",
+      "provider": "unknown",
+      "model": "unknown",
+      "usage": {
+        "input": 0,
+        "output": 0,
+        "cacheRead": 0,
+        "cacheWrite": 0,
+        "totalTokens": 0,
+        "cost": {
+          "input": 0,
+          "output": 0,
+          "cacheRead": 0,
+          "cacheWrite": 0,
+          "total": 0
+        }
+      },
+      "stopReason": "stop",
+      "timestamp": 5
+    }
+  },
+  "prompt": {
+    "role": "user",
+    "content": "x",
+    "timestamp": 4
+  },
+  "actions": [
+    [
+      "first",
+      true,
+      false
+    ],
+    "Agent is already processing a prompt. Use steer() or followUp() to queue messages, or wait for completion.",
+    "Agent is already processing. Wait for completion before continuing.",
+    "Agent is already processing. Wait for completion before resetting.",
+    [
+      "waiting",
+      false,
+      true,
+      true
+    ],
+    [
+      "release",
+      true,
+      true
+    ],
+    [
+      "second",
+      true
+    ],
+    [
+      "idle",
+      true,
+      false,
+      false
+    ]
+  ],
+  "low": [
+    {
+      "op": "prompt",
+      "initial": [],
+      "messages": [],
+      "events": [
+        {
+          "type": "agent_start"
+        },
+        {
+          "type": "turn_start"
+        },
+        {
+          "type": "message_start",
+          "message": {
+            "role": "user",
+            "content": "x",
+            "timestamp": 4
+          }
+        },
+        {
+          "type": "message_end",
+          "message": {
+            "role": "user",
+            "content": "x",
+            "timestamp": 4
+          }
+        },
+        {
+          "type": "message_start",
+          "message": {
+            "role": "assistant",
+            "content": [],
+            "api": "unknown",
+            "provider": "unknown",
+            "model": "unknown",
+            "usage": {
+              "input": 0,
+              "output": 0,
+              "cacheRead": 0,
+              "cacheWrite": 0,
+              "totalTokens": 0,
+              "cost": {
+                "input": 0,
+                "output": 0,
+                "cacheRead": 0,
+                "cacheWrite": 0,
+                "total": 0
+              }
+            },
+            "stopReason": "stop",
+            "timestamp": 5,
+            "thinkingLevel": "off"
+          }
+        },
+        {
+          "type": "message_end",
+          "message": {
+            "role": "assistant",
+            "content": [],
+            "api": "unknown",
+            "provider": "unknown",
+            "model": "unknown",
+            "usage": {
+              "input": 0,
+              "output": 0,
+              "cacheRead": 0,
+              "cacheWrite": 0,
+              "totalTokens": 0,
+              "cost": {
+                "input": 0,
+                "output": 0,
+                "cacheRead": 0,
+                "cacheWrite": 0,
+                "total": 0
+              }
+            },
+            "stopReason": "stop",
+            "timestamp": 5,
+            "thinkingLevel": "off"
+          }
+        },
+        {
+          "type": "turn_end",
+          "message": {
+            "role": "assistant",
+            "content": [],
+            "api": "unknown",
+            "provider": "unknown",
+            "model": "unknown",
+            "usage": {
+              "input": 0,
+              "output": 0,
+              "cacheRead": 0,
+              "cacheWrite": 0,
+              "totalTokens": 0,
+              "cost": {
+                "input": 0,
+                "output": 0,
+                "cacheRead": 0,
+                "cacheWrite": 0,
+                "total": 0
+              }
+            },
+            "stopReason": "stop",
+            "timestamp": 5,
+            "thinkingLevel": "off"
+          },
+          "toolResults": []
+        },
+        {
+          "type": "agent_end",
+          "messages": [
+            {
+              "role": "user",
+              "content": "x",
+              "timestamp": 4
+            },
+            {
+              "role": "assistant",
+              "content": [],
+              "api": "unknown",
+              "provider": "unknown",
+              "model": "unknown",
+              "usage": {
+                "input": 0,
+                "output": 0,
+                "cacheRead": 0,
+                "cacheWrite": 0,
+                "totalTokens": 0,
+                "cost": {
+                  "input": 0,
+                  "output": 0,
+                  "cacheRead": 0,
+                  "cacheWrite": 0,
+                  "total": 0
+                }
+              },
+              "stopReason": "stop",
+              "timestamp": 5,
+              "thinkingLevel": "off"
+            }
+          ]
+        }
+      ],
+      "result": [
+        {
+          "role": "user",
+          "content": "x",
+          "timestamp": 4
+        },
+        {
+          "role": "assistant",
+          "content": [],
+          "api": "unknown",
+          "provider": "unknown",
+          "model": "unknown",
+          "usage": {
+            "input": 0,
+            "output": 0,
+            "cacheRead": 0,
+            "cacheWrite": 0,
+            "totalTokens": 0,
+            "cost": {
+              "input": 0,
+              "output": 0,
+              "cacheRead": 0,
+              "cacheWrite": 0,
+              "total": 0
+            }
+          },
+          "stopReason": "stop",
+          "timestamp": 5,
+          "thinkingLevel": "off"
+        }
+      ]
+    },
+    {
+      "op": "continue",
+      "initial": [
+        {
+          "role": "user",
+          "content": "x",
+          "timestamp": 4
+        }
+      ],
+      "messages": [
+        {
+          "role": "user",
+          "content": "x",
+          "timestamp": 4
+        },
+        {
+          "role": "assistant",
+          "content": [],
+          "api": "unknown",
+          "provider": "unknown",
+          "model": "unknown",
+          "usage": {
+            "input": 0,
+            "output": 0,
+            "cacheRead": 0,
+            "cacheWrite": 0,
+            "totalTokens": 0,
+            "cost": {
+              "input": 0,
+              "output": 0,
+              "cacheRead": 0,
+              "cacheWrite": 0,
+              "total": 0
+            }
+          },
+          "stopReason": "stop",
+          "timestamp": 5,
+          "thinkingLevel": "off"
+        }
+      ],
+      "events": [
+        {
+          "type": "agent_start"
+        },
+        {
+          "type": "turn_start"
+        },
+        {
+          "type": "message_start",
+          "message": {
+            "role": "assistant",
+            "content": [],
+            "api": "unknown",
+            "provider": "unknown",
+            "model": "unknown",
+            "usage": {
+              "input": 0,
+              "output": 0,
+              "cacheRead": 0,
+              "cacheWrite": 0,
+              "totalTokens": 0,
+              "cost": {
+                "input": 0,
+                "output": 0,
+                "cacheRead": 0,
+                "cacheWrite": 0,
+                "total": 0
+              }
+            },
+            "stopReason": "stop",
+            "timestamp": 5,
+            "thinkingLevel": "off"
+          }
+        },
+        {
+          "type": "message_end",
+          "message": {
+            "role": "assistant",
+            "content": [],
+            "api": "unknown",
+            "provider": "unknown",
+            "model": "unknown",
+            "usage": {
+              "input": 0,
+              "output": 0,
+              "cacheRead": 0,
+              "cacheWrite": 0,
+              "totalTokens": 0,
+              "cost": {
+                "input": 0,
+                "output": 0,
+                "cacheRead": 0,
+                "cacheWrite": 0,
+                "total": 0
+              }
+            },
+            "stopReason": "stop",
+            "timestamp": 5,
+            "thinkingLevel": "off"
+          }
+        },
+        {
+          "type": "turn_end",
+          "message": {
+            "role": "assistant",
+            "content": [],
+            "api": "unknown",
+            "provider": "unknown",
+            "model": "unknown",
+            "usage": {
+              "input": 0,
+              "output": 0,
+              "cacheRead": 0,
+              "cacheWrite": 0,
+              "totalTokens": 0,
+              "cost": {
+                "input": 0,
+                "output": 0,
+                "cacheRead": 0,
+                "cacheWrite": 0,
+                "total": 0
+              }
+            },
+            "stopReason": "stop",
+            "timestamp": 5,
+            "thinkingLevel": "off"
+          },
+          "toolResults": []
+        },
+        {
+          "type": "agent_end",
+          "messages": [
+            {
+              "role": "assistant",
+              "content": [],
+              "api": "unknown",
+              "provider": "unknown",
+              "model": "unknown",
+              "usage": {
+                "input": 0,
+                "output": 0,
+                "cacheRead": 0,
+                "cacheWrite": 0,
+                "totalTokens": 0,
+                "cost": {
+                  "input": 0,
+                  "output": 0,
+                  "cacheRead": 0,
+                  "cacheWrite": 0,
+                  "total": 0
+                }
+              },
+              "stopReason": "stop",
+              "timestamp": 5,
+              "thinkingLevel": "off"
+            }
+          ]
+        }
+      ],
+      "result": [
+        {
+          "role": "assistant",
+          "content": [],
+          "api": "unknown",
+          "provider": "unknown",
+          "model": "unknown",
+          "usage": {
+            "input": 0,
+            "output": 0,
+            "cacheRead": 0,
+            "cacheWrite": 0,
+            "totalTokens": 0,
+            "cost": {
+              "input": 0,
+              "output": 0,
+              "cacheRead": 0,
+              "cacheWrite": 0,
+              "total": 0
+            }
+          },
+          "stopReason": "stop",
+          "timestamp": 5,
+          "thinkingLevel": "off"
+        }
+      ]
+    },
+    {
+      "op": "continue",
+      "initial": [],
+      "messages": [],
+      "error": "Cannot continue: no messages in context"
+    },
+    {
+      "op": "continue",
+      "initial": [
+        {
+          "role": "assistant",
+          "content": [],
+          "api": "unknown",
+          "provider": "unknown",
+          "model": "unknown",
+          "usage": {
+            "input": 0,
+            "output": 0,
+            "cacheRead": 0,
+            "cacheWrite": 0,
+            "totalTokens": 0,
+            "cost": {
+              "input": 0,
+              "output": 0,
+              "cacheRead": 0,
+              "cacheWrite": 0,
+              "total": 0
+            }
+          },
+          "stopReason": "stop",
+          "timestamp": 5
+        }
+      ],
+      "messages": [
+        {
+          "role": "assistant",
+          "content": [],
+          "api": "unknown",
+          "provider": "unknown",
+          "model": "unknown",
+          "usage": {
+            "input": 0,
+            "output": 0,
+            "cacheRead": 0,
+            "cacheWrite": 0,
+            "totalTokens": 0,
+            "cost": {
+              "input": 0,
+              "output": 0,
+              "cacheRead": 0,
+              "cacheWrite": 0,
+              "total": 0
+            }
+          },
+          "stopReason": "stop",
+          "timestamp": 5
+        }
+      ],
+      "error": "Cannot continue from message role: assistant"
+    }
+  ]
+}

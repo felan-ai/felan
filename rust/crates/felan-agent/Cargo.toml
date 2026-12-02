@@ -12,3 +12,12 @@ publish.workspace = true
 workspace = true
 
 [dependencies]
+async-trait.workspace = true
+felan-json.workspace = true
+felan-models.workspace = true
+futures.workspace = true
+indexmap.workspace = true
+jsonschema = { version = "0.64", default-features = false }
+serde.workspace = true
+serde_json.workspace = true
+tokio = { workspace = true, features = ["macros", "rt", "sync", "time"] }

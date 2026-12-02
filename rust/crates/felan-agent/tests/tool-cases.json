@@ -1,0 +1,1062 @@
+[
+  {
+    "name": "nested coercion and single-item arrays",
+    "parameters": {
+      "type": "object",
+      "properties": {
+        "arr": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "n": {
+                "type": "integer"
+              },
+              "yes": {
+                "type": "boolean"
+              },
+              "unused": {
+                "type": "string"
+              }
+            },
+            "required": []
+          }
+        },
+        "must": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "must"
+      ]
+    },
+    "call": {
+      "type": "toolCall",
+      "id": "n",
+      "name": "nested",
+      "arguments": {
+        "arr": {
+          "n": "0x10",
+          "yes": "TRUE",
+          "unused": null
+        },
+        "must": null
+      }
+    },
+    "options": {},
+    "actions": [
+      {
+        "before": {
+          "arr": [
+            {
+              "n": 16,
+              "yes": true,
+              "unused": "null"
+            }
+          ],
+          "must": "null"
+        }
+      },
+      {
+        "execute": {
+          "arr": [
+            {
+              "n": 16,
+              "yes": true,
+              "unused": "null"
+            }
+          ],
+          "must": "null"
+        }
+      },
+      "after"
+    ],
+    "outcome": {
+      "toolCall": {
+        "type": "toolCall",
+        "id": "n",
+        "name": "nested",
+        "arguments": {
+          "arr": {
+            "n": "0x10",
+            "yes": "TRUE",
+            "unused": null
+          },
+          "must": null
+        }
+      },
+      "result": {
+        "content": [],
+        "details": {
+          "arr": [
+            {
+              "n": 16,
+              "yes": true,
+              "unused": "null"
+            }
+          ],
+          "must": "null"
+        }
+      },
+      "isError": false,
+      "durationMs": 0
+    }
+  },
+  {
+    "name": "primitive union types",
+    "parameters": {
+      "type": "object",
+      "properties": {
+        "nullable": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "str": {
+          "type": [
+            "string",
+            "boolean"
+          ]
+        },
+        "no": {
+          "type": [
+            "boolean",
+            "number"
+          ]
+        }
+      },
+      "required": []
+    },
+    "call": {
+      "type": "toolCall",
+      "id": "n",
+      "name": "nested",
+      "arguments": {
+        "nullable": "10",
+        "str": 12,
+        "no": "false"
+      }
+    },
+    "options": {},
+    "actions": [
+      {
+        "before": {
+          "nullable": 10,
+          "str": "12",
+          "no": false
+        }
+      },
+      {
+        "execute": {
+          "nullable": 10,
+          "str": "12",
+          "no": false
+        }
+      },
+      "after"
+    ],
+    "outcome": {
+      "toolCall": {
+        "type": "toolCall",
+        "id": "n",
+        "name": "nested",
+        "arguments": {
+          "nullable": "10",
+          "str": 12,
+          "no": "false"
+        }
+      },
+      "result": {
+        "content": [],
+        "details": {
+          "nullable": 10,
+          "str": "12",
+          "no": false
+        }
+      },
+      "isError": false,
+      "durationMs": 0
+    }
+  },
+  {
+    "name": "local ref and tuple",
+    "parameters": {
+      "type": "object",
+      "properties": {
+        "arr": {
+          "type": "array",
+          "prefixItems": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "integer"
+            }
+          ],
+          "items": {
+            "type": "string"
+          }
+        },
+        "n": {
+          "$ref": "#/$defs/number"
+        }
+      },
+      "required": [],
+      "$defs": {
+        "number": {
+          "type": "integer"
+        }
+      }
+    },
+    "call": {
+      "type": "toolCall",
+      "id": "n",
+      "name": "nested",
+      "arguments": {
+        "arr": [
+          "0",
+          "-3.1",
+          2
+        ],
+        "n": "3n"
+      }
+    },
+    "options": {},
+    "actions": [
+      {
+        "before": {
+          "arr": [
+            false,
+            -3,
+            "2"
+          ],
+          "n": 3
+        }
+      },
+      {
+        "execute": {
+          "arr": [
+            false,
+            -3,
+            "2"
+          ],
+          "n": 3
+        }
+      },
+      "after"
+    ],
+    "outcome": {
+      "toolCall": {
+        "type": "toolCall",
+        "id": "n",
+        "name": "nested",
+        "arguments": {
+          "arr": [
+            "0",
+            "-3.1",
+            2
+          ],
+          "n": "3n"
+        }
+      },
+      "result": {
+        "content": [],
+        "details": {
+          "arr": [
+            false,
+            -3,
+            "2"
+          ],
+          "n": 3
+        }
+      },
+      "isError": false,
+      "durationMs": 0
+    }
+  },
+  {
+    "name": "anyOf and enum coercion",
+    "parameters": {
+      "type": "object",
+      "properties": {
+        "x": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "integer"
+            }
+          ]
+        },
+        "v": {
+          "enum": [
+            true,
+            10
+          ]
+        },
+        "tag": {
+          "const": 20
+        }
+      },
+      "required": []
+    },
+    "call": {
+      "type": "toolCall",
+      "id": "n",
+      "name": "nested",
+      "arguments": {
+        "x": "42",
+        "v": "10",
+        "tag": "20"
+      }
+    },
+    "options": {},
+    "actions": [
+      {
+        "before": {
+          "x": 42,
+          "v": 10,
+          "tag": 20
+        }
+      },
+      {
+        "execute": {
+          "x": 42,
+          "v": 10,
+          "tag": 20
+        }
+      },
+      "after"
+    ],
+    "outcome": {
+      "toolCall": {
+        "type": "toolCall",
+        "id": "n",
+        "name": "nested",
+        "arguments": {
+          "x": "42",
+          "v": "10",
+          "tag": "20"
+        }
+      },
+      "result": {
+        "content": [],
+        "details": {
+          "x": 42,
+          "v": 10,
+          "tag": 20
+        }
+      },
+      "isError": false,
+      "durationMs": 0
+    }
+  },
+  {
+    "name": "non-number strings stay invalid",
+    "parameters": {
+      "type": "object",
+      "properties": {
+        "x": {
+          "type": "integer"
+        }
+      },
+      "required": []
+    },
+    "call": {
+      "type": "toolCall",
+      "id": "n",
+      "name": "nested",
+      "arguments": {
+        "x": "5.2n"
+      }
+    },
+    "options": {},
+    "actions": [],
+    "outcome": {
+      "toolCall": {
+        "type": "toolCall",
+        "id": "n",
+        "name": "nested",
+        "arguments": {
+          "x": "5.2n"
+        }
+      },
+      "result": {
+        "content": [
+          {
+            "type": "text",
+            "text": "Validation failed for tool \"nested\":\n  - x: expected integer, got string\n\nReceived arguments:\n{\n  \"x\": \"5.2n\"\n}"
+          }
+        ],
+        "details": {}
+      },
+      "isError": true
+    }
+  },
+  {
+    "name": "negative validation by field",
+    "parameters": {
+      "type": "object",
+      "properties": {
+        "list": {
+          "type": "array",
+          "minItems": 2,
+          "items": {
+            "type": "object",
+            "properties": {
+              "v": {
+                "type": "string",
+                "minLength": 3
+              }
+            },
+            "required": [
+              "v"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "age": {
+          "type": "number",
+          "maximum": 4
+        },
+        "name": {
+          "enum": [
+            "a",
+            "b"
+          ]
+        }
+      },
+      "required": [
+        "missing",
+        "list"
+      ],
+      "additionalProperties": false
+    },
+    "call": {
+      "type": "toolCall",
+      "id": "n",
+      "name": "nested",
+      "arguments": {
+        "name": "c",
+        "list": [
+          {
+            "v": "😊",
+            "extra": true
+          }
+        ],
+        "age": 8,
+        "unknown": 1
+      }
+    },
+    "options": {},
+    "actions": [],
+    "outcome": {
+      "toolCall": {
+        "type": "toolCall",
+        "id": "n",
+        "name": "nested",
+        "arguments": {
+          "name": "c",
+          "list": [
+            {
+              "v": "😊",
+              "extra": true
+            }
+          ],
+          "age": 8,
+          "unknown": 1
+        }
+      },
+      "result": {
+        "content": [
+          {
+            "type": "text",
+            "text": "Validation failed for tool \"nested\":\n  - missing: missing\n  - list.0.v: expected at least 3 characters\n  - list.0.extra: unknown field\n  - list: expected at least 2 items\n  - age: expected <= 4\n  - name: expected one of [\"a\",\"b\"]\n  - unknown: unknown field\n\nReceived arguments:\n{\n  \"name\": \"c\",\n  \"list\": [\n    {\n      \"v\": \"😊\",\n      \"extra\": true\n    }\n  ],\n  \"age\": 8,\n  \"unknown\": 1\n}"
+          }
+        ],
+        "details": {}
+      },
+      "isError": true
+    }
+  },
+  {
+    "name": "pattern-property coercion",
+    "parameters": {
+      "type": "object",
+      "properties": {
+        "x": {
+          "type": "string"
+        }
+      },
+      "required": [],
+      "patternProperties": {
+        "^n": {
+          "type": "integer"
+        }
+      },
+      "additionalProperties": {
+        "type": "boolean"
+      }
+    },
+    "call": {
+      "type": "toolCall",
+      "id": "n",
+      "name": "nested",
+      "arguments": {
+        "x": 2,
+        "n1": "8",
+        "extra": "0"
+      }
+    },
+    "options": {},
+    "actions": [
+      {
+        "before": {
+          "x": "2",
+          "n1": 8,
+          "extra": false
+        }
+      },
+      {
+        "execute": {
+          "x": "2",
+          "n1": 8,
+          "extra": false
+        }
+      },
+      "after"
+    ],
+    "outcome": {
+      "toolCall": {
+        "type": "toolCall",
+        "id": "n",
+        "name": "nested",
+        "arguments": {
+          "x": 2,
+          "n1": "8",
+          "extra": "0"
+        }
+      },
+      "result": {
+        "content": [],
+        "details": {
+          "x": "2",
+          "n1": 8,
+          "extra": false
+        }
+      },
+      "isError": false,
+      "durationMs": 0
+    }
+  },
+  {
+    "name": "closest union diagnostic",
+    "parameters": {
+      "type": "object",
+      "properties": {
+        "entry": {
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": {
+                "path": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "path"
+              ]
+            },
+            {
+              "type": "object",
+              "properties": {
+                "command": {
+                  "type": "string"
+                },
+                "limit": {
+                  "type": "number"
+                }
+              },
+              "required": [
+                "command",
+                "limit"
+              ]
+            }
+          ]
+        }
+      },
+      "required": []
+    },
+    "call": {
+      "type": "toolCall",
+      "id": "n",
+      "name": "nested",
+      "arguments": {
+        "entry": {
+          "command": "x",
+          "limit": "invalid"
+        }
+      }
+    },
+    "options": {},
+    "actions": [],
+    "outcome": {
+      "toolCall": {
+        "type": "toolCall",
+        "id": "n",
+        "name": "nested",
+        "arguments": {
+          "entry": {
+            "command": "x",
+            "limit": "invalid"
+          }
+        }
+      },
+      "result": {
+        "content": [
+          {
+            "type": "text",
+            "text": "Validation failed for tool \"nested\":\n  - entry.limit: expected number, got string\n\nReceived arguments:\n{\n  \"entry\": {\n    \"command\": \"x\",\n    \"limit\": \"invalid\"\n  }\n}"
+          }
+        ],
+        "details": {}
+      },
+      "isError": true
+    }
+  },
+  {
+    "name": "tagged union diagnostic",
+    "parameters": {
+      "type": "object",
+      "properties": {
+        "entry": {
+          "oneOf": [
+            {
+              "type": "object",
+              "properties": {
+                "kind": {
+                  "const": "a"
+                },
+                "n": {
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "kind",
+                "n"
+              ]
+            },
+            {
+              "type": "object",
+              "properties": {
+                "kind": {
+                  "const": "b"
+                },
+                "t": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "kind",
+                "t"
+              ]
+            }
+          ]
+        }
+      },
+      "required": []
+    },
+    "call": {
+      "type": "toolCall",
+      "id": "n",
+      "name": "nested",
+      "arguments": {
+        "entry": {
+          "kind": "z"
+        }
+      }
+    },
+    "options": {},
+    "actions": [],
+    "outcome": {
+      "toolCall": {
+        "type": "toolCall",
+        "id": "n",
+        "name": "nested",
+        "arguments": {
+          "entry": {
+            "kind": "z"
+          }
+        }
+      },
+      "result": {
+        "content": [
+          {
+            "type": "text",
+            "text": "Validation failed for tool \"nested\":\n  - entry.kind: expected one of [\"a\",\"b\"]\n\nReceived arguments:\n{\n  \"entry\": {\n    \"kind\": \"z\"\n  }\n}"
+          }
+        ],
+        "details": {}
+      },
+      "isError": true
+    }
+  },
+  {
+    "name": "dangling reference leaves other properties usable",
+    "parameters": {
+      "type": "object",
+      "properties": {
+        "n": {
+          "type": "integer"
+        },
+        "dangling": {
+          "$ref": "#/$defs/missing"
+        }
+      },
+      "required": []
+    },
+    "call": {
+      "type": "toolCall",
+      "id": "n",
+      "name": "nested",
+      "arguments": {
+        "n": "7"
+      }
+    },
+    "options": {},
+    "actions": [
+      {
+        "before": {
+          "n": 7
+        }
+      },
+      {
+        "execute": {
+          "n": 7
+        }
+      },
+      "after"
+    ],
+    "outcome": {
+      "toolCall": {
+        "type": "toolCall",
+        "id": "n",
+        "name": "nested",
+        "arguments": {
+          "n": "7"
+        }
+      },
+      "result": {
+        "content": [],
+        "details": {
+          "n": 7
+        }
+      },
+      "isError": false,
+      "durationMs": 0
+    }
+  },
+  {
+    "name": "dangling reference used",
+    "parameters": {
+      "type": "object",
+      "properties": {
+        "n": {
+          "type": "integer"
+        },
+        "dangling": {
+          "$ref": "#/$defs/missing"
+        }
+      },
+      "required": []
+    },
+    "call": {
+      "type": "toolCall",
+      "id": "n",
+      "name": "nested",
+      "arguments": {
+        "dangling": 7
+      }
+    },
+    "options": {},
+    "actions": [],
+    "outcome": {
+      "toolCall": {
+        "type": "toolCall",
+        "id": "n",
+        "name": "nested",
+        "arguments": {
+          "dangling": 7
+        }
+      },
+      "result": {
+        "content": [
+          {
+            "type": "text",
+            "text": "Validation failed for tool \"nested\":\n  - dangling: unresolved reference #/$defs/missing\n\nReceived arguments:\n{\n  \"dangling\": 7\n}"
+          }
+        ],
+        "details": {}
+      },
+      "isError": true
+    }
+  },
+  {
+    "name": "invalid local ref target",
+    "parameters": {
+      "type": "object",
+      "properties": {
+        "n": {
+          "$ref": "#/$defs/myInteger"
+        }
+      },
+      "required": [],
+      "$defs": {
+        "myInteger": {
+          "type": "integer"
+        }
+      }
+    },
+    "call": {
+      "type": "toolCall",
+      "id": "n",
+      "name": "nested",
+      "arguments": {
+        "n": "no"
+      }
+    },
+    "options": {},
+    "actions": [],
+    "outcome": {
+      "toolCall": {
+        "type": "toolCall",
+        "id": "n",
+        "name": "nested",
+        "arguments": {
+          "n": "no"
+        }
+      },
+      "result": {
+        "content": [
+          {
+            "type": "text",
+            "text": "Validation failed for tool \"nested\":\n  - n: expected integer, got string\n\nReceived arguments:\n{\n  \"n\": \"no\"\n}"
+          }
+        ],
+        "details": {}
+      },
+      "isError": true
+    }
+  },
+  {
+    "name": "external tools override context",
+    "parameters": {
+      "type": "object",
+      "properties": {
+        "v": {
+          "type": "integer"
+        }
+      },
+      "required": []
+    },
+    "call": {
+      "type": "toolCall",
+      "id": "n",
+      "name": "nested",
+      "arguments": {
+        "v": "3"
+      }
+    },
+    "options": {
+      "override": true
+    },
+    "actions": [
+      {
+        "before": {
+          "v": 3
+        }
+      },
+      {
+        "execute": {
+          "v": 3
+        }
+      },
+      "after"
+    ],
+    "outcome": {
+      "toolCall": {
+        "type": "toolCall",
+        "id": "n",
+        "name": "nested",
+        "arguments": {
+          "v": "3"
+        }
+      },
+      "result": {
+        "content": [],
+        "details": {
+          "v": 3
+        }
+      },
+      "isError": false,
+      "durationMs": 0
+    }
+  },
+  {
+    "name": "pre-aborted nested call",
+    "parameters": {
+      "type": "object",
+      "properties": {
+        "v": {
+          "type": "integer"
+        }
+      },
+      "required": []
+    },
+    "call": {
+      "type": "toolCall",
+      "id": "n",
+      "name": "nested",
+      "arguments": {
+        "v": "3"
+      }
+    },
+    "options": {
+      "abort": true
+    },
+    "actions": [],
+    "outcome": {
+      "toolCall": {
+        "type": "toolCall",
+        "id": "n",
+        "name": "nested",
+        "arguments": {
+          "v": "3"
+        }
+      },
+      "result": {
+        "content": [
+          {
+            "type": "text",
+            "text": "Operation aborted"
+          }
+        ],
+        "details": {}
+      },
+      "isError": true
+    }
+  },
+  {
+    "name": "nested before hook throws",
+    "parameters": {
+      "type": "object",
+      "properties": {
+        "v": {
+          "type": "integer"
+        }
+      },
+      "required": []
+    },
+    "call": {
+      "type": "toolCall",
+      "id": "n",
+      "name": "nested",
+      "arguments": {
+        "v": "3"
+      }
+    },
+    "options": {
+      "beforeThrows": true
+    },
+    "actions": [
+      {
+        "before": {
+          "v": 3
+        }
+      }
+    ],
+    "outcome": {
+      "toolCall": {
+        "type": "toolCall",
+        "id": "n",
+        "name": "nested",
+        "arguments": {
+          "v": "3"
+        }
+      },
+      "result": {
+        "content": [
+          {
+            "type": "text",
+            "text": "before failed"
+          }
+        ],
+        "details": {}
+      },
+      "isError": true
+    }
+  },
+  {
+    "name": "await partials before final hook",
+    "parameters": {
+      "type": "object",
+      "properties": {
+        "v": {
+          "type": "integer"
+        }
+      },
+      "required": []
+    },
+    "call": {
+      "type": "toolCall",
+      "id": "n",
+      "name": "nested",
+      "arguments": {
+        "v": "3"
+      }
+    },
+    "options": {
+      "partial": true
+    },
+    "actions": [
+      {
+        "before": {
+          "v": 3
+        }
+      },
+      {
+        "execute": {
+          "v": 3
+        }
+      },
+      {
+        "partial": {
+          "content": [],
+          "details": 1
+        }
+      },
+      "settled",
+      "after"
+    ],
+    "outcome": {
+      "toolCall": {
+        "type": "toolCall",
+        "id": "n",
+        "name": "nested",
+        "arguments": {
+          "v": "3"
+        }
+      },
+      "result": {
+        "content": [],
+        "details": {
+          "v": 3
+        }
+      },
+      "isError": false,
+      "durationMs": 0
+    }
+  }
+]
