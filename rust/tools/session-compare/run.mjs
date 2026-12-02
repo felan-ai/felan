@@ -34,10 +34,21 @@ function classify(before, after) {
   return counts;
 }
 const pending = new Map(), noise = {};
+// Compare mode only: FELAN_COMPARE_ONLY=s01,s04 limits the cases, and FELAN_COMPARE_KEEP=<dir> saves what the daemon produced.
+const only = mode === 'compare' && process.env.FELAN_COMPARE_ONLY ? new Set(process.env.FELAN_COMPARE_ONLY.split(',')) : undefined;
+const keep = mode === 'compare' ? process.env.FELAN_COMPARE_KEEP : undefined;
 for (let n = 1; n <= 9; n++) {
   const id = `s0${n}`;
+  if (only && !only.has(id)) continue;
   try {
     const actual = await capture(id, cmd);
+    if (keep) {
+      for (const [name, text] of Object.entries(actual)) {
+        const path = join(keep, id, name);
+        mkdirSync(dirname(path), { recursive: true });
+        writeFileSync(path, text);
+      }
+    }
     if (mode === 'record') {
       const second = await capture(id, cmd), diff = differences(actual, second);
       if (diff.length) throw Error('Unclassified difference between TypeScript runs:\n' + diff.join('\n'));

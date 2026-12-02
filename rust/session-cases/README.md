@@ -15,6 +15,8 @@ node --test rust/tools/session-compare/compare.test.mjs
 
 `record` runs each scenario twice in separate fresh environments. It writes the first capture only after all nine pairs match under the rules below. If a reference already exists, it checks the reference instead of overwriting it. Do not edit recorded output to make a port pass. Changing the reference behavior requires approval and a new ADR.
 
+Two environment variables help while fixing a port, in compare mode only. `FELAN_COMPARE_ONLY=s01,s04` limits the run to those cases. `FELAN_COMPARE_KEEP=/tmp/some-dir` writes the artifacts the daemon produced to that directory, one folder per case, so they can be diffed against `reference/`. A case that fails before capture finishes writes nothing.
+
 `compare` runs each case once and reports the first differing line and column in each unequal artifact, or the operation that could not complete. It continues with subsequent cases and exits nonzero on any failure. A reference run is installation-specific: the provider prompt contains the canonical cwd, the protocol principal contains the UID, and the composition digests include installed module URLs. These references use macOS and `/private/tmp`. A different checkout path, OS, account or package build can produce real byte differences. The runner does not disguise them as Rust parity.
 
 ## Cases and artifacts
