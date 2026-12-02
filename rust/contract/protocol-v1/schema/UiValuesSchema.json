@@ -1,0 +1,31 @@
+{
+  "type": "object",
+  "patternProperties": {
+    "^.*$": {
+      "anyOf": [
+        {
+          "type": "string",
+          "minLength": 0
+        },
+        {
+          "type": "number",
+          "minimum": -9007199254740991,
+          "maximum": 9007199254740991
+        },
+        {
+          "type": "boolean"
+        },
+        {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128,
+            "x-maxBytes": 128
+          },
+          "uniqueItems": true
+        }
+      ]
+    }
+  }
+}

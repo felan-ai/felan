@@ -1,0 +1,31 @@
+{
+  "type": "object",
+  "required": [
+    "action",
+    "since",
+    "until"
+  ],
+  "properties": {
+    "action": {
+      "enum": [
+        "stop",
+        "restart"
+      ]
+    },
+    "since": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 9007199254740991
+    },
+    "until": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 9007199254740991
+    },
+    "runs": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 9007199254740991
+    }
+  }
+}

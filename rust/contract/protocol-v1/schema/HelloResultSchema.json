@@ -1,0 +1,153 @@
+{
+  "type": "object",
+  "required": [
+    "attachmentId",
+    "principal",
+    "daemonVersion",
+    "protocol",
+    "identity",
+    "operations",
+    "interactionKinds"
+  ],
+  "properties": {
+    "attachmentId": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128,
+      "x-maxBytes": 128
+    },
+    "principal": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128,
+      "x-maxBytes": 128
+    },
+    "daemonVersion": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128,
+      "x-maxBytes": 128
+    },
+    "protocol": {
+      "type": "number",
+      "const": 1
+    },
+    "identity": {
+      "type": "object",
+      "required": [
+        "namespaceId",
+        "instanceId",
+        "agentDir",
+        "rootSet"
+      ],
+      "properties": {
+        "namespaceId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "x-maxBytes": 128
+        },
+        "instanceId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "x-maxBytes": 128
+        },
+        "agentDir": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 4096,
+          "pattern": "^(?:/|[a-zA-Z]:[\\\\/]|\\\\\\\\)[^\u0000]*$",
+          "x-maxBytes": 4096
+        },
+        "rootSet": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 4096,
+            "pattern": "^(?:/|[a-zA-Z]:[\\\\/]|\\\\\\\\)[^\u0000]*$",
+            "x-maxBytes": 4096
+          },
+          "minItems": 1,
+          "uniqueItems": true
+        }
+      }
+    },
+    "composition": {
+      "type": "object",
+      "required": [
+        "managerPackage",
+        "managerVersion",
+        "providerDigest",
+        "configDigest"
+      ],
+      "properties": {
+        "managerPackage": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256,
+          "x-maxBytes": 256
+        },
+        "managerVersion": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "x-maxBytes": 128
+        },
+        "providerDigest": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "configDigest": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "restartRequired": {
+          "type": "boolean"
+        }
+      }
+    },
+    "operations": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 128,
+        "x-maxBytes": 128
+      },
+      "uniqueItems": true
+    },
+    "interactionKinds": {
+      "type": "array",
+      "items": {
+        "enum": [
+          "select",
+          "confirm",
+          "input",
+          "editor",
+          "tool_approval",
+          "dependency",
+          "form"
+        ]
+      },
+      "maxItems": 32,
+      "uniqueItems": true
+    },
+    "capabilities": {
+      "type": "array",
+      "items": {
+        "enum": [
+          "ui.status",
+          "ui.progress",
+          "ui.document",
+          "ui.view",
+          "ui.action",
+          "native.events"
+        ]
+      },
+      "maxItems": 32,
+      "uniqueItems": true
+    }
+  }
+}

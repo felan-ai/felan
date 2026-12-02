@@ -1,0 +1,115 @@
+{
+  "type": "object",
+  "required": [
+    "name",
+    "daemonVersion",
+    "rowSchemaVersion",
+    "capabilities",
+    "projects"
+  ],
+  "properties": {
+    "name": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128,
+      "x-maxBytes": 128
+    },
+    "daemonVersion": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128,
+      "x-maxBytes": 128
+    },
+    "rowSchemaVersion": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 9007199254740991
+    },
+    "capabilities": {
+      "type": "object",
+      "required": [
+        "operations",
+        "interactionKinds"
+      ],
+      "properties": {
+        "operations": {
+          "type": "array",
+          "items": {
+            "enum": [
+              "sessions.create",
+              "prompt",
+              "steer",
+              "follow_up",
+              "command.invoke",
+              "cancel",
+              "interaction.answer",
+              "set_model",
+              "set_thinking",
+              "compact"
+            ]
+          },
+          "uniqueItems": true
+        },
+        "interactionKinds": {
+          "type": "array",
+          "items": {
+            "enum": [
+              "select",
+              "confirm",
+              "input",
+              "editor",
+              "tool_approval",
+              "dependency",
+              "form"
+            ]
+          },
+          "maxItems": 7,
+          "uniqueItems": true
+        },
+        "features": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128,
+            "x-maxBytes": 128
+          },
+          "maxItems": 64,
+          "uniqueItems": true
+        }
+      }
+    },
+    "projects": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "path"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128,
+            "x-maxBytes": 128
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256,
+            "x-maxBytes": 256
+          },
+          "path": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 4096,
+            "x-maxBytes": 4096
+          }
+        }
+      },
+      "maxItems": 256
+    }
+  }
+}

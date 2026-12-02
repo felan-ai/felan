@@ -1,0 +1,110 @@
+{
+  "anyOf": [
+    {
+      "type": "object",
+      "required": [
+        "kind",
+        "attachment"
+      ],
+      "properties": {
+        "kind": {
+          "enum": [
+            "tui",
+            "acp",
+            "headless"
+          ]
+        },
+        "attachment": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "x-maxBytes": 128
+        }
+      }
+    },
+    {
+      "type": "object",
+      "required": [
+        "kind",
+        "source"
+      ],
+      "properties": {
+        "kind": {
+          "type": "string",
+          "const": "automation"
+        },
+        "source": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256,
+          "x-maxBytes": 256
+        },
+        "parentRunId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "x-maxBytes": 128
+        }
+      }
+    },
+    {
+      "type": "object",
+      "required": [
+        "kind",
+        "user",
+        "command"
+      ],
+      "properties": {
+        "kind": {
+          "type": "string",
+          "const": "web"
+        },
+        "user": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "x-maxBytes": 128
+        },
+        "command": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "x-maxBytes": 128
+        }
+      }
+    },
+    {
+      "type": "object",
+      "required": [
+        "kind",
+        "provider",
+        "command"
+      ],
+      "properties": {
+        "kind": {
+          "type": "string",
+          "const": "channel"
+        },
+        "provider": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "pattern": "^[a-z][a-z0-9_-]*$",
+          "x-maxBytes": 64
+        },
+        "user": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "x-maxBytes": 128
+        },
+        "command": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "x-maxBytes": 128
+        }
+      }
+    }
+  ]
+}

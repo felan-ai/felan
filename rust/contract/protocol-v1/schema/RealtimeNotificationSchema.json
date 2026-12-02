@@ -1,0 +1,102 @@
+{
+  "anyOf": [
+    {
+      "type": "object",
+      "required": [
+        "event",
+        "payload"
+      ],
+      "properties": {
+        "event": {
+          "type": "string",
+          "const": "command"
+        },
+        "payload": {
+          "type": "object",
+          "required": [
+            "id",
+            "op"
+          ],
+          "properties": {
+            "id": {
+              "type": "string",
+              "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-7[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}$"
+            },
+            "op": {
+              "enum": [
+                "sessions.create",
+                "prompt",
+                "steer",
+                "follow_up",
+                "command.invoke",
+                "cancel",
+                "interaction.answer",
+                "set_model",
+                "set_thinking",
+                "compact"
+              ]
+            }
+          }
+        }
+      }
+    },
+    {
+      "type": "object",
+      "required": [
+        "event",
+        "payload"
+      ],
+      "properties": {
+        "event": {
+          "type": "string",
+          "const": "events"
+        },
+        "payload": {
+          "type": "object",
+          "required": [
+            "seq"
+          ],
+          "properties": {
+            "seq": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            }
+          }
+        }
+      }
+    },
+    {
+      "type": "object",
+      "required": [
+        "event",
+        "payload"
+      ],
+      "properties": {
+        "event": {
+          "type": "string",
+          "const": "outcome"
+        },
+        "payload": {
+          "type": "object",
+          "required": [
+            "id",
+            "state"
+          ],
+          "properties": {
+            "id": {
+              "type": "string",
+              "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-7[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}$"
+            },
+            "state": {
+              "enum": [
+                "completed",
+                "expired"
+              ]
+            }
+          }
+        }
+      }
+    }
+  ]
+}

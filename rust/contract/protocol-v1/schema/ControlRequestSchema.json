@@ -1,0 +1,173 @@
+{
+  "anyOf": [
+    {
+      "type": "object",
+      "required": [
+        "control",
+        "id",
+        "op",
+        "params"
+      ],
+      "properties": {
+        "control": {
+          "type": "number",
+          "const": 1
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "x-maxBytes": 128
+        },
+        "op": {
+          "type": "string",
+          "const": "host.status"
+        },
+        "params": {
+          "type": "object",
+          "required": [
+            "expected"
+          ],
+          "properties": {
+            "expected": {
+              "type": "object",
+              "required": [
+                "namespaceId",
+                "instanceId",
+                "agentDir",
+                "rootSet"
+              ],
+              "properties": {
+                "namespaceId": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 128,
+                  "x-maxBytes": 128
+                },
+                "instanceId": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 128,
+                  "x-maxBytes": 128
+                },
+                "agentDir": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 4096,
+                  "pattern": "^(?:/|[a-zA-Z]:[\\\\/]|\\\\\\\\)[^\u0000]*$",
+                  "x-maxBytes": 4096
+                },
+                "rootSet": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 4096,
+                    "pattern": "^(?:/|[a-zA-Z]:[\\\\/]|\\\\\\\\)[^\u0000]*$",
+                    "x-maxBytes": 4096
+                  },
+                  "minItems": 1,
+                  "uniqueItems": true
+                }
+              }
+            }
+          },
+          "additionalProperties": false
+        }
+      },
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "required": [
+        "control",
+        "id",
+        "op",
+        "params"
+      ],
+      "properties": {
+        "control": {
+          "type": "number",
+          "const": 1
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "x-maxBytes": 128
+        },
+        "op": {
+          "enum": [
+            "host.stop",
+            "host.restart"
+          ]
+        },
+        "params": {
+          "type": "object",
+          "required": [
+            "expected",
+            "mode"
+          ],
+          "properties": {
+            "expected": {
+              "type": "object",
+              "required": [
+                "namespaceId",
+                "instanceId",
+                "agentDir",
+                "rootSet"
+              ],
+              "properties": {
+                "namespaceId": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 128,
+                  "x-maxBytes": 128
+                },
+                "instanceId": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 128,
+                  "x-maxBytes": 128
+                },
+                "agentDir": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 4096,
+                  "pattern": "^(?:/|[a-zA-Z]:[\\\\/]|\\\\\\\\)[^\u0000]*$",
+                  "x-maxBytes": 4096
+                },
+                "rootSet": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 4096,
+                    "pattern": "^(?:/|[a-zA-Z]:[\\\\/]|\\\\\\\\)[^\u0000]*$",
+                    "x-maxBytes": 4096
+                  },
+                  "minItems": 1,
+                  "uniqueItems": true
+                }
+              }
+            },
+            "mode": {
+              "enum": [
+                "drain",
+                "force",
+                "hold"
+              ]
+            },
+            "stepTimeoutMs": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 600000
+            }
+          },
+          "additionalProperties": false
+        }
+      },
+      "additionalProperties": false
+    }
+  ]
+}

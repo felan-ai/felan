@@ -1,0 +1,23 @@
+{
+  "type": "object",
+  "required": [
+    "cancelled",
+    "reason"
+  ],
+  "properties": {
+    "cancelled": {
+      "type": "boolean",
+      "const": true
+    },
+    "reason": {
+      "enum": [
+        "user",
+        "abort",
+        "timeout",
+        "unsupported",
+        "drain",
+        "restart"
+      ]
+    }
+  }
+}

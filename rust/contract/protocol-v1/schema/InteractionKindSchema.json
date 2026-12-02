@@ -1,0 +1,11 @@
+{
+  "enum": [
+    "select",
+    "confirm",
+    "input",
+    "editor",
+    "tool_approval",
+    "dependency",
+    "form"
+  ]
+}

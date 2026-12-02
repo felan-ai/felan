@@ -1,0 +1,41 @@
+{
+  "type": "object",
+  "required": [
+    "message",
+    "id",
+    "kind",
+    "text",
+    "offset"
+  ],
+  "properties": {
+    "message": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128,
+      "x-maxBytes": 128
+    },
+    "id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128,
+      "x-maxBytes": 128
+    },
+    "kind": {
+      "enum": [
+        "assistant",
+        "thinking"
+      ]
+    },
+    "text": {
+      "type": "string",
+      "minLength": 0,
+      "maxLength": 1048576,
+      "x-maxBytes": 1048576
+    },
+    "offset": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 9007199254740991
+    }
+  }
+}

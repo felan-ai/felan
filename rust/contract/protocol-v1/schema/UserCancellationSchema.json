@@ -1,0 +1,17 @@
+{
+  "type": "object",
+  "required": [
+    "cancelled",
+    "reason"
+  ],
+  "properties": {
+    "cancelled": {
+      "type": "boolean",
+      "const": true
+    },
+    "reason": {
+      "type": "string",
+      "const": "user"
+    }
+  }
+}

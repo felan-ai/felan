@@ -1,0 +1,93 @@
+{
+  "anyOf": [
+    {
+      "type": "object",
+      "required": [
+        "kind",
+        "provider"
+      ],
+      "properties": {
+        "kind": {
+          "type": "string",
+          "const": "logout"
+        },
+        "provider": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "x-maxBytes": 128
+        }
+      },
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "required": [
+        "kind",
+        "provider",
+        "method"
+      ],
+      "properties": {
+        "kind": {
+          "type": "string",
+          "const": "login"
+        },
+        "provider": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "x-maxBytes": 128
+        },
+        "method": {
+          "enum": [
+            "oauth",
+            "api_key"
+          ]
+        }
+      },
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "required": [
+        "kind",
+        "choices"
+      ],
+      "properties": {
+        "kind": {
+          "type": "string",
+          "const": "dependencies"
+        },
+        "choices": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "id",
+              "action"
+            ],
+            "properties": {
+              "id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 128,
+                "x-maxBytes": 128
+              },
+              "action": {
+                "enum": [
+                  "install",
+                  "enable",
+                  "disable",
+                  "skip"
+                ]
+              }
+            },
+            "additionalProperties": false
+          },
+          "minItems": 1
+        }
+      },
+      "additionalProperties": false
+    }
+  ]
+}

@@ -1,0 +1,91 @@
+{
+  "anyOf": [
+    {
+      "type": "object",
+      "required": [
+        "id",
+        "kind",
+        "message",
+        "secret"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "x-maxBytes": 128
+        },
+        "kind": {
+          "type": "string",
+          "const": "input"
+        },
+        "message": {
+          "type": "string",
+          "minLength": 1
+        },
+        "secret": {
+          "type": "boolean"
+        },
+        "placeholder": {
+          "type": "string",
+          "minLength": 0
+        }
+      },
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "required": [
+        "id",
+        "kind",
+        "message",
+        "choices"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "x-maxBytes": 128
+        },
+        "kind": {
+          "type": "string",
+          "const": "select"
+        },
+        "message": {
+          "type": "string",
+          "minLength": 1
+        },
+        "choices": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "id",
+              "label"
+            ],
+            "properties": {
+              "id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 128,
+                "x-maxBytes": 128
+              },
+              "label": {
+                "type": "string",
+                "minLength": 1
+              },
+              "description": {
+                "type": "string",
+                "minLength": 0
+              }
+            },
+            "additionalProperties": false
+          },
+          "minItems": 1
+        }
+      },
+      "additionalProperties": false
+    }
+  ]
+}

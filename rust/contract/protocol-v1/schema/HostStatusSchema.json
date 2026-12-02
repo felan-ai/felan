@@ -1,0 +1,290 @@
+{
+  "type": "object",
+  "required": [
+    "state",
+    "identity",
+    "daemonVersion",
+    "protocol",
+    "active",
+    "setupNeeds"
+  ],
+  "properties": {
+    "state": {
+      "enum": [
+        "starting",
+        "ready",
+        "draining",
+        "stopped",
+        "blocked"
+      ]
+    },
+    "identity": {
+      "type": "object",
+      "required": [
+        "namespaceId",
+        "instanceId",
+        "agentDir",
+        "rootSet"
+      ],
+      "properties": {
+        "namespaceId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "x-maxBytes": 128
+        },
+        "instanceId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "x-maxBytes": 128
+        },
+        "agentDir": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 4096,
+          "pattern": "^(?:/|[a-zA-Z]:[\\\\/]|\\\\\\\\)[^\u0000]*$",
+          "x-maxBytes": 4096
+        },
+        "rootSet": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 4096,
+            "pattern": "^(?:/|[a-zA-Z]:[\\\\/]|\\\\\\\\)[^\u0000]*$",
+            "x-maxBytes": 4096
+          },
+          "minItems": 1,
+          "uniqueItems": true
+        }
+      }
+    },
+    "daemonVersion": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128,
+      "x-maxBytes": 128
+    },
+    "protocol": {
+      "type": "number",
+      "const": 1
+    },
+    "composition": {
+      "type": "object",
+      "required": [
+        "managerPackage",
+        "managerVersion",
+        "providerDigest",
+        "configDigest"
+      ],
+      "properties": {
+        "managerPackage": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256,
+          "x-maxBytes": 256
+        },
+        "managerVersion": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "x-maxBytes": 128
+        },
+        "providerDigest": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "configDigest": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "restartRequired": {
+          "type": "boolean"
+        }
+      }
+    },
+    "blocked": {
+      "type": "object",
+      "required": [
+        "recoverable",
+        "since",
+        "message"
+      ],
+      "properties": {
+        "recoverable": {
+          "type": "boolean"
+        },
+        "since": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "message": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 4096,
+          "x-maxBytes": 4096,
+          "pattern": "^[^\u0000-\u001f-]*$"
+        },
+        "step": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "x-maxBytes": 128
+        },
+        "session": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "x-maxBytes": 128
+        },
+        "pid": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 2147483647
+        }
+      }
+    },
+    "held": {
+      "type": "object",
+      "required": [
+        "action",
+        "since",
+        "until"
+      ],
+      "properties": {
+        "action": {
+          "enum": [
+            "stop",
+            "restart"
+          ]
+        },
+        "since": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "until": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "runs": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        }
+      }
+    },
+    "stopModes": {
+      "type": "array",
+      "items": {
+        "enum": [
+          "drain",
+          "force",
+          "hold"
+        ]
+      },
+      "maxItems": 8,
+      "uniqueItems": true
+    },
+    "holdsRuns": {
+      "type": "boolean",
+      "const": true
+    },
+    "active": {
+      "type": "object",
+      "required": [
+        "sessions",
+        "runs",
+        "work",
+        "attachments"
+      ],
+      "properties": {
+        "sessions": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "runs": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "work": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "attachments": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "workByKind": {
+          "type": "object",
+          "required": [
+            "sessions",
+            "processes",
+            "interactions",
+            "providers"
+          ],
+          "properties": {
+            "sessions": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "processes": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "interactions": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "providers": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            }
+          }
+        }
+      }
+    },
+    "setupNeeds": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "code",
+          "message"
+        ],
+        "properties": {
+          "code": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128,
+            "x-maxBytes": 128
+          },
+          "message": {
+            "type": "string",
+            "minLength": 0,
+            "maxLength": 4096,
+            "x-maxBytes": 4096,
+            "pattern": "^[^\u0000-\u001f-]*$"
+          },
+          "provisioningId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128,
+            "x-maxBytes": 128
+          }
+        }
+      }
+    }
+  }
+}

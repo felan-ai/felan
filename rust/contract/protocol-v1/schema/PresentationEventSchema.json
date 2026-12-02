@@ -1,0 +1,39 @@
+{
+  "type": "object",
+  "required": [
+    "v",
+    "session",
+    "presentationEvent"
+  ],
+  "properties": {
+    "v": {
+      "type": "number",
+      "const": 1
+    },
+    "session": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128,
+      "x-maxBytes": 128
+    },
+    "presentationEvent": {
+      "type": "object",
+      "required": [
+        "sequence",
+        "data"
+      ],
+      "properties": {
+        "sequence": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "data": {
+          "x-jsonValue": true
+        }
+      },
+      "additionalProperties": false
+    }
+  },
+  "additionalProperties": false
+}

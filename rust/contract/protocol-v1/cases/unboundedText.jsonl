@@ -1,0 +1,3 @@
+{"id":"unboundedText/derived/type/4f53cda18c2baa0c0354/1d8fc6ceb1f94c6326d6","fn":"unboundedText","args":[null],"expect":{"ok":true,"value":{"type":"string","minLength":null}}}
+{"id":"unboundedText/example/080a9ed428559ef60266","fn":"unboundedText","args":[1],"expect":{"ok":true,"value":{"type":"string","minLength":1}}}
+{"id":"unboundedText/example/4f53cda18c2baa0c0354","fn":"unboundedText","args":[],"expect":{"ok":true,"value":{"type":"string","minLength":0}}}

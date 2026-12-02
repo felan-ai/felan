@@ -1,0 +1,17 @@
+{
+  "type": "object",
+  "required": [
+    "type"
+  ],
+  "properties": {
+    "type": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128,
+      "pattern": "^(?!(?:message\\.completed|tool\\.updated|run\\.updated|queue\\.updated|interaction\\.requested|interaction\\.resolved|metadata\\.updated|model\\.updated|branch\\.updated|policy\\.updated|child\\.updated|executions\\.changed|process\\.updated|tasks\\.updated|presentation\\.updated|presentation\\.removed|catalog\\.updated|stream\\.completion_only)$).+$"
+    }
+  },
+  "additionalProperties": {
+    "x-jsonValue": true
+  }
+}

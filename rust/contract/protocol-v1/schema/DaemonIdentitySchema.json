@@ -1,0 +1,42 @@
+{
+  "type": "object",
+  "required": [
+    "namespaceId",
+    "instanceId",
+    "agentDir",
+    "rootSet"
+  ],
+  "properties": {
+    "namespaceId": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128,
+      "x-maxBytes": 128
+    },
+    "instanceId": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128,
+      "x-maxBytes": 128
+    },
+    "agentDir": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 4096,
+      "pattern": "^(?:/|[a-zA-Z]:[\\\\/]|\\\\\\\\)[^\u0000]*$",
+      "x-maxBytes": 4096
+    },
+    "rootSet": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 4096,
+        "pattern": "^(?:/|[a-zA-Z]:[\\\\/]|\\\\\\\\)[^\u0000]*$",
+        "x-maxBytes": 4096
+      },
+      "minItems": 1,
+      "uniqueItems": true
+    }
+  }
+}

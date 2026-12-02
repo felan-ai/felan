@@ -1,0 +1,34 @@
+{
+  "type": "object",
+  "required": [
+    "managerPackage",
+    "managerVersion",
+    "providerDigest",
+    "configDigest"
+  ],
+  "properties": {
+    "managerPackage": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 256,
+      "x-maxBytes": 256
+    },
+    "managerVersion": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128,
+      "x-maxBytes": 128
+    },
+    "providerDigest": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "configDigest": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "restartRequired": {
+      "type": "boolean"
+    }
+  }
+}

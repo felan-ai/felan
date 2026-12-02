@@ -1,0 +1,46 @@
+{
+  "type": "object",
+  "required": [
+    "v",
+    "id",
+    "op",
+    "params"
+  ],
+  "properties": {
+    "v": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 9007199254740991
+    },
+    "id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128,
+      "x-maxBytes": 128
+    },
+    "op": {
+      "type": "string",
+      "const": "hello"
+    },
+    "params": {
+      "type": "object",
+      "required": [
+        "protocol",
+        "clientVersion"
+      ],
+      "properties": {
+        "protocol": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 9007199254740991
+        },
+        "clientVersion": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "x-maxBytes": 128
+        }
+      }
+    }
+  }
+}

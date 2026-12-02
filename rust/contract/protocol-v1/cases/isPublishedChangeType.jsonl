@@ -1,0 +1,4 @@
+{"id":"isPublishedChangeType/derived/surrogate/bfd5b1934b9339f09029/81181d54afe04a9d4067","fn":"isPublishedChangeType","args":[{"$felan":["utf16le","ANg="]}],"expect":{"ok":true,"value":false}}
+{"id":"isPublishedChangeType/derived/type/bfd5b1934b9339f09029/1d8fc6ceb1f94c6326d6","fn":"isPublishedChangeType","args":[null],"expect":{"ok":true,"value":false}}
+{"id":"isPublishedChangeType/example/30353ddabc6999c6a3e2","fn":"isPublishedChangeType","args":["future.change"],"expect":{"ok":true,"value":false}}
+{"id":"isPublishedChangeType/example/bfd5b1934b9339f09029","fn":"isPublishedChangeType","args":["message.completed"],"expect":{"ok":true,"value":true}}

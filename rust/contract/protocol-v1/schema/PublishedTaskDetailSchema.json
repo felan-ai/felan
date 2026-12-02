@@ -1,0 +1,44 @@
+{
+  "type": "object",
+  "required": [
+    "id"
+  ],
+  "properties": {
+    "id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128,
+      "x-maxBytes": 128
+    },
+    "description": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 16000,
+      "x-maxBytes": 16000
+    },
+    "acceptanceCriteria": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 16000,
+      "x-maxBytes": 16000
+    },
+    "notes": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 32000,
+      "x-maxBytes": 32000
+    },
+    "result": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 32000,
+      "x-maxBytes": 32000
+    },
+    "blockedReason": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 8000,
+      "x-maxBytes": 8000
+    }
+  }
+}

@@ -1,0 +1,44 @@
+{
+  "anyOf": [
+    {
+      "type": "object",
+      "required": [
+        "kind"
+      ],
+      "properties": {
+        "kind": {
+          "type": "string",
+          "const": "production"
+        }
+      }
+    },
+    {
+      "type": "object",
+      "required": [
+        "kind",
+        "runtimeDir",
+        "fixtureRoot"
+      ],
+      "properties": {
+        "kind": {
+          "type": "string",
+          "const": "isolated"
+        },
+        "runtimeDir": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 4096,
+          "pattern": "^(?:/|[a-zA-Z]:[\\\\/]|\\\\\\\\)[^\u0000]*$",
+          "x-maxBytes": 4096
+        },
+        "fixtureRoot": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 4096,
+          "pattern": "^(?:/|[a-zA-Z]:[\\\\/]|\\\\\\\\)[^\u0000]*$",
+          "x-maxBytes": 4096
+        }
+      }
+    }
+  ]
+}

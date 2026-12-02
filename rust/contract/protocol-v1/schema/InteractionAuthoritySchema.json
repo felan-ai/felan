@@ -1,0 +1,6 @@
+{
+  "enum": [
+    "owner",
+    "local-console"
+  ]
+}

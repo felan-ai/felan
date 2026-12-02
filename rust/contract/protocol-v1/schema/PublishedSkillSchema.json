@@ -1,0 +1,36 @@
+{
+  "type": "object",
+  "required": [
+    "name",
+    "description",
+    "path",
+    "scope"
+  ],
+  "properties": {
+    "name": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128,
+      "x-maxBytes": 128
+    },
+    "description": {
+      "type": "string",
+      "minLength": 0,
+      "maxLength": 1024,
+      "x-maxBytes": 1024
+    },
+    "path": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 512,
+      "x-maxBytes": 512
+    },
+    "scope": {
+      "enum": [
+        "project",
+        "user",
+        "temporary"
+      ]
+    }
+  }
+}

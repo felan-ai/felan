@@ -1,0 +1,154 @@
+{
+  "type": "object",
+  "required": [
+    "tools",
+    "commands",
+    "models"
+  ],
+  "properties": {
+    "tools": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "name",
+          "label",
+          "description",
+          "parameters",
+          "provenance",
+          "source",
+          "active"
+        ],
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128,
+            "x-maxBytes": 128
+          },
+          "label": {
+            "type": "string",
+            "minLength": 0
+          },
+          "description": {
+            "type": "string",
+            "minLength": 0
+          },
+          "parameters": {
+            "x-jsonValue": true
+          },
+          "provenance": {
+            "enum": [
+              "builtin",
+              "external"
+            ]
+          },
+          "source": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128,
+            "x-maxBytes": 128
+          },
+          "active": {
+            "type": "boolean"
+          }
+        }
+      }
+    },
+    "commands": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "name",
+          "description",
+          "source",
+          "kind"
+        ],
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128,
+            "x-maxBytes": 128
+          },
+          "description": {
+            "type": "string",
+            "minLength": 0
+          },
+          "source": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128,
+            "x-maxBytes": 128
+          },
+          "kind": {
+            "enum": [
+              "extension",
+              "skill"
+            ]
+          },
+          "scope": {
+            "enum": [
+              "temporary",
+              "project",
+              "user"
+            ]
+          }
+        }
+      }
+    },
+    "models": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "provider",
+          "id",
+          "label",
+          "thinking"
+        ],
+        "properties": {
+          "provider": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128,
+            "x-maxBytes": 128
+          },
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128,
+            "x-maxBytes": 128
+          },
+          "label": {
+            "type": "string",
+            "minLength": 0
+          },
+          "thinking": {
+            "type": "array",
+            "items": {
+              "enum": [
+                "off",
+                "minimal",
+                "low",
+                "medium",
+                "high",
+                "xhigh",
+                "max"
+              ]
+            },
+            "maxItems": 7,
+            "uniqueItems": true
+          }
+        }
+      }
+    },
+    "cursor": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 4096,
+      "x-maxBytes": 4096
+    }
+  }
+}

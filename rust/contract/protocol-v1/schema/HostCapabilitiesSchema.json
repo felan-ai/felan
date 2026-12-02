@@ -1,0 +1,54 @@
+{
+  "type": "object",
+  "required": [
+    "operations",
+    "interactionKinds"
+  ],
+  "properties": {
+    "operations": {
+      "type": "array",
+      "items": {
+        "enum": [
+          "sessions.create",
+          "prompt",
+          "steer",
+          "follow_up",
+          "command.invoke",
+          "cancel",
+          "interaction.answer",
+          "set_model",
+          "set_thinking",
+          "compact"
+        ]
+      },
+      "uniqueItems": true
+    },
+    "interactionKinds": {
+      "type": "array",
+      "items": {
+        "enum": [
+          "select",
+          "confirm",
+          "input",
+          "editor",
+          "tool_approval",
+          "dependency",
+          "form"
+        ]
+      },
+      "maxItems": 7,
+      "uniqueItems": true
+    },
+    "features": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 128,
+        "x-maxBytes": 128
+      },
+      "maxItems": 64,
+      "uniqueItems": true
+    }
+  }
+}

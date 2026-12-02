@@ -1,0 +1,7 @@
+{
+  "enum": [
+    "drain",
+    "force",
+    "hold"
+  ]
+}

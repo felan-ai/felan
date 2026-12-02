@@ -1,0 +1,10 @@
+{
+  "enum": [
+    "ui.status",
+    "ui.progress",
+    "ui.document",
+    "ui.view",
+    "ui.action",
+    "native.events"
+  ]
+}

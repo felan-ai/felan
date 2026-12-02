@@ -1,0 +1,68 @@
+{
+  "type": "object",
+  "required": [
+    "iss",
+    "aud",
+    "role",
+    "sub",
+    "iat",
+    "exp",
+    "felan"
+  ],
+  "properties": {
+    "iss": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 2048,
+      "x-maxBytes": 2048
+    },
+    "aud": {
+      "type": "string",
+      "const": "authenticated"
+    },
+    "role": {
+      "type": "string",
+      "const": "authenticated"
+    },
+    "sub": {
+      "type": "string",
+      "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+    },
+    "iat": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 9007199254740991
+    },
+    "exp": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 9007199254740991
+    },
+    "felan": {
+      "type": "object",
+      "required": [
+        "kind",
+        "host_id",
+        "team_id"
+      ],
+      "properties": {
+        "kind": {
+          "type": "string",
+          "const": "host"
+        },
+        "host_id": {
+          "type": "string",
+          "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+        },
+        "team_id": {
+          "type": "string",
+          "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+        },
+        "user_id": {
+          "type": "string",
+          "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+        }
+      }
+    }
+  }
+}

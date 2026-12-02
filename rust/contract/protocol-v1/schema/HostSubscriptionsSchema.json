@@ -1,0 +1,104 @@
+{
+  "type": "object",
+  "required": [
+    "subscriptions"
+  ],
+  "properties": {
+    "subscriptions": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "provider",
+          "modelProvider",
+          "label",
+          "windows"
+        ],
+        "properties": {
+          "provider": {
+            "enum": [
+              "anthropic",
+              "codex",
+              "xai",
+              "openai"
+            ]
+          },
+          "modelProvider": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128,
+            "x-maxBytes": 128
+          },
+          "label": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128,
+            "x-maxBytes": 128,
+            "pattern": "^[^\u0000-\u001f-]+$"
+          },
+          "windows": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "label",
+                "usedPercent"
+              ],
+              "properties": {
+                "label": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 128,
+                  "x-maxBytes": 128,
+                  "pattern": "^[^\u0000-\u001f-]+$"
+                },
+                "usedPercent": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 100
+                },
+                "resetAt": {
+                  "type": "string",
+                  "maxLength": 32,
+                  "pattern": "^(?:\\d{4}|[+-]\\d{6})-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$"
+                }
+              },
+              "additionalProperties": false
+            },
+            "maxItems": 16
+          },
+          "updatedAt": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "error": {
+            "type": "object",
+            "required": [
+              "code"
+            ],
+            "properties": {
+              "code": {
+                "enum": [
+                  "NO_CREDENTIALS",
+                  "COMPANION_UNAVAILABLE",
+                  "FETCH_FAILED",
+                  "HTTP_ERROR"
+                ]
+              },
+              "httpStatus": {
+                "type": "integer",
+                "minimum": 100,
+                "maximum": 599
+              }
+            },
+            "additionalProperties": false
+          }
+        },
+        "additionalProperties": false
+      },
+      "maxItems": 8
+    }
+  },
+  "additionalProperties": false
+}

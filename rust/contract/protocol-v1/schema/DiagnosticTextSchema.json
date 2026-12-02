@@ -1,0 +1,7 @@
+{
+  "type": "string",
+  "minLength": 0,
+  "maxLength": 4096,
+  "x-maxBytes": 4096,
+  "pattern": "^[^\u0000-\u001f-]*$"
+}

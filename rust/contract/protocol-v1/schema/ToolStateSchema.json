@@ -1,0 +1,51 @@
+{
+  "type": "object",
+  "required": [
+    "id",
+    "name",
+    "message",
+    "state",
+    "output",
+    "truncated"
+  ],
+  "properties": {
+    "id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128,
+      "x-maxBytes": 128
+    },
+    "name": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128,
+      "x-maxBytes": 128
+    },
+    "message": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128,
+      "x-maxBytes": 128
+    },
+    "state": {
+      "enum": [
+        "running",
+        "completed",
+        "failed",
+        "interrupted"
+      ]
+    },
+    "output": {
+      "type": "string",
+      "minLength": 0,
+      "maxLength": 65536,
+      "x-maxBytes": 65536
+    },
+    "truncated": {
+      "type": "boolean"
+    },
+    "details": {
+      "x-jsonValue": true
+    }
+  }
+}

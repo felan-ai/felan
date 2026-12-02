@@ -1,0 +1,111 @@
+{
+  "anyOf": [
+    {
+      "type": "object",
+      "required": [
+        "action"
+      ],
+      "properties": {
+        "action": {
+          "type": "string",
+          "const": "login"
+        },
+        "apiUrl": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2048,
+          "x-maxBytes": 2048,
+          "pattern": "^https?://[^\\s/?#@]+(?:[/?#][^\\s]*)?$"
+        }
+      }
+    },
+    {
+      "type": "object",
+      "required": [
+        "action"
+      ],
+      "properties": {
+        "action": {
+          "type": "string",
+          "const": "logout"
+        }
+      }
+    },
+    {
+      "type": "object",
+      "required": [
+        "action"
+      ],
+      "properties": {
+        "action": {
+          "type": "string",
+          "const": "cancel_pairing"
+        }
+      }
+    },
+    {
+      "type": "object",
+      "required": [
+        "action",
+        "share"
+      ],
+      "properties": {
+        "action": {
+          "type": "string",
+          "const": "share"
+        },
+        "share": {
+          "enum": [
+            "all",
+            "on-request"
+          ]
+        }
+      }
+    },
+    {
+      "type": "object",
+      "required": [
+        "action",
+        "path"
+      ],
+      "properties": {
+        "action": {
+          "type": "string",
+          "const": "open_project"
+        },
+        "path": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 4096,
+          "pattern": "^(?:/|[a-zA-Z]:[\\\\/]|\\\\\\\\)[^\u0000]*$",
+          "x-maxBytes": 4096
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256,
+          "x-maxBytes": 256
+        }
+      }
+    },
+    {
+      "type": "object",
+      "required": [
+        "action",
+        "id"
+      ],
+      "properties": {
+        "action": {
+          "type": "string",
+          "const": "close_project"
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "x-maxBytes": 128
+        }
+      }
+    }
+  ]
+}

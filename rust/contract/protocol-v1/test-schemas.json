@@ -1,0 +1,192 @@
+{
+  "test.c166afaf3fd34a01": {
+    "anyOf": [
+      {
+        "anyOf": [
+          {
+            "anyOf": [
+              {
+                "type": "object",
+                "required": [
+                  "kind",
+                  "text"
+                ],
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "const": "inner"
+                  },
+                  "text": {
+                    "type": "string"
+                  }
+                }
+              },
+              {
+                "type": "object",
+                "required": [
+                  "kind",
+                  "text"
+                ],
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "const": "other-inner"
+                  },
+                  "text": {
+                    "type": "string"
+                  }
+                }
+              }
+            ],
+            "x-maxEncodedBytes": 128
+          },
+          {
+            "type": "object",
+            "required": [
+              "kind",
+              "text"
+            ],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "const": "middle"
+              },
+              "text": {
+                "type": "string"
+              }
+            }
+          }
+        ],
+        "x-maxEncodedBytes": 256
+      },
+      {
+        "type": "object",
+        "required": [
+          "kind",
+          "text"
+        ],
+        "properties": {
+          "kind": {
+            "type": "string",
+            "const": "outer"
+          },
+          "text": {
+            "type": "string"
+          }
+        }
+      }
+    ],
+    "x-maxEncodedBytes": 512
+  },
+  "test.f407bca6d74939e1": {
+    "type": "object",
+    "required": [
+      "choice"
+    ],
+    "properties": {
+      "choice": {
+        "anyOf": [
+          {
+            "anyOf": [
+              {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "required": [
+                      "kind",
+                      "text"
+                    ],
+                    "properties": {
+                      "kind": {
+                        "type": "string",
+                        "const": "inner"
+                      },
+                      "text": {
+                        "type": "string"
+                      }
+                    }
+                  },
+                  {
+                    "type": "object",
+                    "required": [
+                      "kind",
+                      "text"
+                    ],
+                    "properties": {
+                      "kind": {
+                        "type": "string",
+                        "const": "other-inner"
+                      },
+                      "text": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                ],
+                "x-maxEncodedBytes": 128
+              },
+              {
+                "type": "object",
+                "required": [
+                  "kind",
+                  "text"
+                ],
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "const": "middle"
+                  },
+                  "text": {
+                    "type": "string"
+                  }
+                }
+              }
+            ],
+            "x-maxEncodedBytes": 256
+          },
+          {
+            "type": "object",
+            "required": [
+              "kind",
+              "text"
+            ],
+            "properties": {
+              "kind": {
+                "type": "string",
+                "const": "outer"
+              },
+              "text": {
+                "type": "string"
+              }
+            }
+          }
+        ],
+        "x-maxEncodedBytes": 512
+      }
+    }
+  },
+  "test.13e5eca748301fe8": {
+    "type": "object",
+    "required": [
+      "payload",
+      "known"
+    ],
+    "properties": {
+      "payload": {
+        "x-jsonValue": true
+      },
+      "known": {
+        "type": "object",
+        "required": [
+          "value"
+        ],
+        "properties": {
+          "value": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "additionalProperties": true
+  }
+}

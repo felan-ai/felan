@@ -1,0 +1,229 @@
+{
+  "type": "object",
+  "required": [
+    "schemaVersion",
+    "session",
+    "directory",
+    "shared",
+    "title",
+    "state",
+    "runState"
+  ],
+  "properties": {
+    "schemaVersion": {
+      "type": "number",
+      "const": 1
+    },
+    "session": {
+      "type": "string",
+      "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+    },
+    "parent": {
+      "type": "string",
+      "pattern": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+    },
+    "directory": {
+      "type": "string",
+      "minLength": 0,
+      "maxLength": 256,
+      "x-maxBytes": 256
+    },
+    "shared": {
+      "type": "boolean"
+    },
+    "title": {
+      "type": "string",
+      "minLength": 0,
+      "maxLength": 1024,
+      "x-maxBytes": 1024
+    },
+    "state": {
+      "enum": [
+        "open",
+        "closed"
+      ]
+    },
+    "runState": {
+      "enum": [
+        "idle",
+        "running",
+        "waiting",
+        "cancelling",
+        "interrupted"
+      ]
+    },
+    "lastActivity": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 9007199254740991
+    },
+    "skills": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "name",
+          "description",
+          "path",
+          "scope"
+        ],
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128,
+            "x-maxBytes": 128
+          },
+          "description": {
+            "type": "string",
+            "minLength": 0,
+            "maxLength": 1024,
+            "x-maxBytes": 1024
+          },
+          "path": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 512,
+            "x-maxBytes": 512
+          },
+          "scope": {
+            "enum": [
+              "project",
+              "user",
+              "temporary"
+            ]
+          }
+        }
+      },
+      "maxItems": 256
+    },
+    "processes": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "command",
+          "kind",
+          "state",
+          "startedAt"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128,
+            "x-maxBytes": 128
+          },
+          "command": {
+            "type": "string",
+            "minLength": 0,
+            "maxLength": 1024,
+            "x-maxBytes": 1024
+          },
+          "kind": {
+            "enum": [
+              "foreground",
+              "detached",
+              "pty"
+            ]
+          },
+          "state": {
+            "enum": [
+              "running",
+              "exited",
+              "missing",
+              "interrupted"
+            ]
+          },
+          "startedAt": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "exitCode": {
+            "type": "integer"
+          }
+        }
+      },
+      "maxItems": 256
+    },
+    "tasks": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "title",
+          "status",
+          "blockedBy"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128,
+            "x-maxBytes": 128
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "x-maxBytes": 800
+          },
+          "status": {
+            "enum": [
+              "pending",
+              "in_progress",
+              "blocked",
+              "completed",
+              "cancelled"
+            ]
+          },
+          "blockedBy": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128,
+              "x-maxBytes": 128
+            },
+            "maxItems": 32
+          },
+          "priority": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 4
+          },
+          "ownerSessionId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128,
+            "x-maxBytes": 128
+          },
+          "createdAt": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "updatedAt": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "claimedAt": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "completedAt": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          }
+        }
+      },
+      "maxItems": 256
+    }
+  }
+}

@@ -1,0 +1,387 @@
+{
+  "type": "object",
+  "required": [
+    "revision",
+    "branch",
+    "entries"
+  ],
+  "properties": {
+    "revision": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 9007199254740991
+    },
+    "branch": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128,
+      "x-maxBytes": 128
+    },
+    "entries": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "entryId",
+          "role",
+          "content",
+          "timestamp"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128,
+            "x-maxBytes": 128
+          },
+          "entryId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128,
+            "x-maxBytes": 128
+          },
+          "parentEntryId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128,
+            "x-maxBytes": 128
+          },
+          "role": {
+            "enum": [
+              "user",
+              "assistant",
+              "tool",
+              "system",
+              "custom"
+            ]
+          },
+          "content": {
+            "type": "array",
+            "items": {
+              "anyOf": [
+                {
+                  "type": "object",
+                  "required": [
+                    "type",
+                    "text"
+                  ],
+                  "properties": {
+                    "type": {
+                      "type": "string",
+                      "const": "text"
+                    },
+                    "text": {
+                      "type": "string",
+                      "minLength": 0
+                    }
+                  }
+                },
+                {
+                  "type": "object",
+                  "required": [
+                    "type",
+                    "text"
+                  ],
+                  "properties": {
+                    "type": {
+                      "type": "string",
+                      "const": "thinking"
+                    },
+                    "text": {
+                      "type": "string",
+                      "minLength": 0
+                    }
+                  }
+                },
+                {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "required": [
+                        "type",
+                        "text"
+                      ],
+                      "properties": {
+                        "type": {
+                          "type": "string",
+                          "const": "text"
+                        },
+                        "text": {
+                          "type": "string",
+                          "minLength": 0
+                        },
+                        "name": {
+                          "type": "string",
+                          "minLength": 0,
+                          "maxLength": 256,
+                          "x-maxBytes": 256
+                        }
+                      }
+                    },
+                    {
+                      "type": "object",
+                      "required": [
+                        "type",
+                        "mimeType",
+                        "data"
+                      ],
+                      "properties": {
+                        "type": {
+                          "type": "string",
+                          "const": "image"
+                        },
+                        "mimeType": {
+                          "enum": [
+                            "image/png",
+                            "image/jpeg",
+                            "image/gif",
+                            "image/webp"
+                          ]
+                        },
+                        "data": {
+                          "type": "string",
+                          "minLength": 0
+                        },
+                        "name": {
+                          "type": "string",
+                          "minLength": 0,
+                          "maxLength": 256,
+                          "x-maxBytes": 256
+                        }
+                      }
+                    },
+                    {
+                      "type": "object",
+                      "required": [
+                        "type",
+                        "uri"
+                      ],
+                      "properties": {
+                        "type": {
+                          "type": "string",
+                          "const": "resource_link"
+                        },
+                        "uri": {
+                          "type": "string",
+                          "minLength": 1
+                        },
+                        "name": {
+                          "type": "string",
+                          "minLength": 0,
+                          "maxLength": 256,
+                          "x-maxBytes": 256
+                        },
+                        "mimeType": {
+                          "type": "string",
+                          "minLength": 0,
+                          "maxLength": 256,
+                          "x-maxBytes": 256
+                        },
+                        "description": {
+                          "type": "string",
+                          "minLength": 0
+                        }
+                      }
+                    }
+                  ]
+                },
+                {
+                  "type": "object",
+                  "required": [
+                    "type",
+                    "id",
+                    "name",
+                    "arguments"
+                  ],
+                  "properties": {
+                    "type": {
+                      "type": "string",
+                      "const": "tool_call"
+                    },
+                    "id": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 128,
+                      "x-maxBytes": 128
+                    },
+                    "name": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 128,
+                      "x-maxBytes": 128
+                    },
+                    "arguments": {
+                      "x-jsonValue": true
+                    }
+                  }
+                },
+                {
+                  "type": "object",
+                  "required": [
+                    "type",
+                    "id",
+                    "text",
+                    "isError"
+                  ],
+                  "properties": {
+                    "type": {
+                      "type": "string",
+                      "const": "tool_result"
+                    },
+                    "id": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 128,
+                      "x-maxBytes": 128
+                    },
+                    "text": {
+                      "type": "string",
+                      "minLength": 0
+                    },
+                    "isError": {
+                      "type": "boolean"
+                    },
+                    "details": {
+                      "x-jsonValue": true
+                    }
+                  }
+                }
+              ]
+            }
+          },
+          "timestamp": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "customType": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128,
+            "x-maxBytes": 128
+          },
+          "details": {
+            "x-jsonValue": true
+          },
+          "origin": {
+            "anyOf": [
+              {
+                "type": "object",
+                "required": [
+                  "kind",
+                  "attachment"
+                ],
+                "properties": {
+                  "kind": {
+                    "enum": [
+                      "tui",
+                      "acp",
+                      "headless"
+                    ]
+                  },
+                  "attachment": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 128,
+                    "x-maxBytes": 128
+                  }
+                }
+              },
+              {
+                "type": "object",
+                "required": [
+                  "kind",
+                  "source"
+                ],
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "const": "automation"
+                  },
+                  "source": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 256,
+                    "x-maxBytes": 256
+                  },
+                  "parentRunId": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 128,
+                    "x-maxBytes": 128
+                  }
+                }
+              },
+              {
+                "type": "object",
+                "required": [
+                  "kind",
+                  "user",
+                  "command"
+                ],
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "const": "web"
+                  },
+                  "user": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 128,
+                    "x-maxBytes": 128
+                  },
+                  "command": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 128,
+                    "x-maxBytes": 128
+                  }
+                }
+              },
+              {
+                "type": "object",
+                "required": [
+                  "kind",
+                  "provider",
+                  "command"
+                ],
+                "properties": {
+                  "kind": {
+                    "type": "string",
+                    "const": "channel"
+                  },
+                  "provider": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 64,
+                    "pattern": "^[a-z][a-z0-9_-]*$",
+                    "x-maxBytes": 64
+                  },
+                  "user": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 128,
+                    "x-maxBytes": 128
+                  },
+                  "command": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 128,
+                    "x-maxBytes": 128
+                  }
+                }
+              }
+            ]
+          }
+        }
+      }
+    },
+    "cursor": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 4096,
+      "x-maxBytes": 4096
+    }
+  }
+}

@@ -1,0 +1,26 @@
+{
+  "type": "object",
+  "required": [
+    "code",
+    "message",
+    "retryable"
+  ],
+  "properties": {
+    "code": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128,
+      "x-maxBytes": 128
+    },
+    "message": {
+      "type": "string",
+      "minLength": 0,
+      "maxLength": 4096,
+      "x-maxBytes": 4096,
+      "pattern": "^[^\u0000-\u001f-]*$"
+    },
+    "retryable": {
+      "type": "boolean"
+    }
+  }
+}

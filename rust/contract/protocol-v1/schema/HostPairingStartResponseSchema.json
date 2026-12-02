@@ -1,0 +1,43 @@
+{
+  "type": "object",
+  "required": [
+    "deviceCode",
+    "userCode",
+    "verificationUri",
+    "verificationUriComplete",
+    "interval",
+    "expiresAt"
+  ],
+  "properties": {
+    "deviceCode": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9_-]{32,128}$"
+    },
+    "userCode": {
+      "type": "string",
+      "pattern": "^[BCDFGHJKLMNPQRSTVWXZ]{4}-[BCDFGHJKLMNPQRSTVWXZ]{4}$"
+    },
+    "verificationUri": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 2048,
+      "x-maxBytes": 2048
+    },
+    "verificationUriComplete": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 2048,
+      "x-maxBytes": 2048
+    },
+    "interval": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 60
+    },
+    "expiresAt": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 9007199254740991
+    }
+  }
+}

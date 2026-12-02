@@ -1,0 +1,14 @@
+{
+  "enum": [
+    "sessions.create",
+    "prompt",
+    "steer",
+    "follow_up",
+    "command.invoke",
+    "cancel",
+    "interaction.answer",
+    "set_model",
+    "set_thinking",
+    "compact"
+  ]
+}

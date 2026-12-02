@@ -1,0 +1,15 @@
+{
+  "type": "object",
+  "properties": {
+    "cursor": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 4096,
+      "x-maxBytes": 4096
+    },
+    "limit": {
+      "type": "integer",
+      "minimum": 1
+    }
+  }
+}

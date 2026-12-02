@@ -1,0 +1,12 @@
+{
+  "type": "object",
+  "required": [
+    "deviceCode"
+  ],
+  "properties": {
+    "deviceCode": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9_-]{32,128}$"
+    }
+  }
+}

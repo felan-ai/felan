@@ -1,0 +1,6 @@
+{
+  "type": "string",
+  "minLength": 1,
+  "maxLength": 4096,
+  "x-maxBytes": 4096
+}

@@ -1,0 +1,128 @@
+{
+  "type": "object",
+  "properties": {
+    "extensionConfig": {
+      "type": "object",
+      "patternProperties": {
+        "^.*$": {
+          "type": "object",
+          "patternProperties": {
+            "^.*$": {
+              "x-jsonValue": true
+            }
+          }
+        }
+      }
+    },
+    "codemode": {
+      "enum": [
+        "off",
+        "on",
+        "only"
+      ]
+    },
+    "imageAutoResize": {
+      "type": "boolean"
+    },
+    "blockImages": {
+      "type": "boolean"
+    },
+    "autoCompact": {
+      "type": "boolean"
+    },
+    "skillCommands": {
+      "type": "boolean"
+    },
+    "steeringMode": {
+      "enum": [
+        "one-at-a-time",
+        "all"
+      ]
+    },
+    "followUpMode": {
+      "enum": [
+        "one-at-a-time",
+        "all"
+      ]
+    },
+    "transport": {
+      "enum": [
+        "sse",
+        "websocket",
+        "websocket-cached",
+        "auto"
+      ]
+    },
+    "cacheWarming": {
+      "enum": [
+        "off",
+        "streaming",
+        "idle"
+      ]
+    },
+    "httpIdleTimeoutMs": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 2147483647
+    },
+    "modelThinkingLevels": {
+      "type": "object",
+      "patternProperties": {
+        "^.*$": {
+          "enum": [
+            "off",
+            "minimal",
+            "low",
+            "medium",
+            "high",
+            "xhigh",
+            "max"
+          ]
+        }
+      }
+    },
+    "scopedModels": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 128,
+        "x-maxBytes": 128
+      },
+      "uniqueItems": true
+    },
+    "defaultModel": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128,
+      "x-maxBytes": 128
+    },
+    "defaultThinking": {
+      "enum": [
+        "off",
+        "minimal",
+        "low",
+        "medium",
+        "high",
+        "xhigh",
+        "max"
+      ]
+    },
+    "classifierModel": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128,
+      "x-maxBytes": 128
+    },
+    "builtinExtensions": {
+      "type": "object",
+      "patternProperties": {
+        "^[A-Za-z][A-Za-z0-9_-]{0,127}$": {
+          "type": "boolean"
+        }
+      },
+      "additionalProperties": false
+    }
+  },
+  "additionalProperties": false
+}

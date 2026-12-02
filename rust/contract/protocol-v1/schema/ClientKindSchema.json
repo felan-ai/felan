@@ -1,0 +1,7 @@
+{
+  "enum": [
+    "tui",
+    "acp",
+    "headless"
+  ]
+}

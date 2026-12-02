@@ -1,0 +1,5 @@
+{"id":"validateUiMarkdown/derived/surrogate/ec12d9a4bfdd35e00bf9/81181d54afe04a9d4067","fn":"validateUiMarkdown","args":[{"$felan":["utf16le","ANg="]}],"expect":{"ok":true,"value":{"$felan":["undefined"]}}}
+{"id":"validateUiMarkdown/derived/type/ec12d9a4bfdd35e00bf9/1d8fc6ceb1f94c6326d6","fn":"validateUiMarkdown","args":[null],"expect":{"ok":false,"error":{"name":"TypeError","code":{"$felan":["undefined"]},"message":"Cannot read properties of null (reading 'matchAll')"}}}
+{"id":"validateUiMarkdown/example/4cb4ecabd753ded4ee31","fn":"validateUiMarkdown","args":["[bad](relative)"],"expect":{"ok":false,"error":{"name":"ProtocolValidationError","code":"invalid_request","message":"UI document links must be absolute HTTP(S) URLs."}}}
+{"id":"validateUiMarkdown/example/a9f928ceeeba2453bde8","fn":"validateUiMarkdown","args":["<b>bad</b>"],"expect":{"ok":false,"error":{"name":"ProtocolValidationError","code":"invalid_request","message":"UI documents cannot contain raw HTML."}}}
+{"id":"validateUiMarkdown/example/ec12d9a4bfdd35e00bf9","fn":"validateUiMarkdown","args":["[example](https://example.test)"],"expect":{"ok":true,"value":{"$felan":["undefined"]}}}

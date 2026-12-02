@@ -1,0 +1,240 @@
+{
+  "type": "object",
+  "required": [
+    "id",
+    "kind",
+    "prompt",
+    "origin"
+  ],
+  "properties": {
+    "id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128,
+      "x-maxBytes": 128
+    },
+    "kind": {
+      "enum": [
+        "steer",
+        "follow_up"
+      ]
+    },
+    "prompt": {
+      "type": "object",
+      "required": [
+        "text"
+      ],
+      "properties": {
+        "text": {
+          "type": "string",
+          "minLength": 0
+        },
+        "attachments": {
+          "type": "array",
+          "items": {
+            "anyOf": [
+              {
+                "type": "object",
+                "required": [
+                  "type",
+                  "text"
+                ],
+                "properties": {
+                  "type": {
+                    "type": "string",
+                    "const": "text"
+                  },
+                  "text": {
+                    "type": "string",
+                    "minLength": 0
+                  },
+                  "name": {
+                    "type": "string",
+                    "minLength": 0,
+                    "maxLength": 256,
+                    "x-maxBytes": 256
+                  }
+                }
+              },
+              {
+                "type": "object",
+                "required": [
+                  "type",
+                  "mimeType",
+                  "data"
+                ],
+                "properties": {
+                  "type": {
+                    "type": "string",
+                    "const": "image"
+                  },
+                  "mimeType": {
+                    "enum": [
+                      "image/png",
+                      "image/jpeg",
+                      "image/gif",
+                      "image/webp"
+                    ]
+                  },
+                  "data": {
+                    "type": "string",
+                    "minLength": 0
+                  },
+                  "name": {
+                    "type": "string",
+                    "minLength": 0,
+                    "maxLength": 256,
+                    "x-maxBytes": 256
+                  }
+                }
+              },
+              {
+                "type": "object",
+                "required": [
+                  "type",
+                  "uri"
+                ],
+                "properties": {
+                  "type": {
+                    "type": "string",
+                    "const": "resource_link"
+                  },
+                  "uri": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "name": {
+                    "type": "string",
+                    "minLength": 0,
+                    "maxLength": 256,
+                    "x-maxBytes": 256
+                  },
+                  "mimeType": {
+                    "type": "string",
+                    "minLength": 0,
+                    "maxLength": 256,
+                    "x-maxBytes": 256
+                  },
+                  "description": {
+                    "type": "string",
+                    "minLength": 0
+                  }
+                }
+              }
+            ]
+          }
+        }
+      }
+    },
+    "origin": {
+      "anyOf": [
+        {
+          "type": "object",
+          "required": [
+            "kind",
+            "attachment"
+          ],
+          "properties": {
+            "kind": {
+              "enum": [
+                "tui",
+                "acp",
+                "headless"
+              ]
+            },
+            "attachment": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128,
+              "x-maxBytes": 128
+            }
+          }
+        },
+        {
+          "type": "object",
+          "required": [
+            "kind",
+            "source"
+          ],
+          "properties": {
+            "kind": {
+              "type": "string",
+              "const": "automation"
+            },
+            "source": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 256,
+              "x-maxBytes": 256
+            },
+            "parentRunId": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128,
+              "x-maxBytes": 128
+            }
+          }
+        },
+        {
+          "type": "object",
+          "required": [
+            "kind",
+            "user",
+            "command"
+          ],
+          "properties": {
+            "kind": {
+              "type": "string",
+              "const": "web"
+            },
+            "user": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128,
+              "x-maxBytes": 128
+            },
+            "command": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128,
+              "x-maxBytes": 128
+            }
+          }
+        },
+        {
+          "type": "object",
+          "required": [
+            "kind",
+            "provider",
+            "command"
+          ],
+          "properties": {
+            "kind": {
+              "type": "string",
+              "const": "channel"
+            },
+            "provider": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 64,
+              "pattern": "^[a-z][a-z0-9_-]*$",
+              "x-maxBytes": 64
+            },
+            "user": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128,
+              "x-maxBytes": 128
+            },
+            "command": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128,
+              "x-maxBytes": 128
+            }
+          }
+        }
+      ]
+    }
+  }
+}

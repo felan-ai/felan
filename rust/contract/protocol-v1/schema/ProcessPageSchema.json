@@ -1,0 +1,86 @@
+{
+  "type": "object",
+  "required": [
+    "entries"
+  ],
+  "properties": {
+    "entries": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "session",
+          "root",
+          "kind",
+          "state",
+          "command",
+          "startedAt",
+          "controllable",
+          "outputOffset"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128,
+            "x-maxBytes": 128
+          },
+          "session": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128,
+            "x-maxBytes": 128
+          },
+          "root": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128,
+            "x-maxBytes": 128
+          },
+          "kind": {
+            "enum": [
+              "foreground",
+              "detached",
+              "pty"
+            ]
+          },
+          "state": {
+            "enum": [
+              "running",
+              "exited",
+              "missing",
+              "interrupted"
+            ]
+          },
+          "command": {
+            "type": "string",
+            "minLength": 0
+          },
+          "startedAt": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "exitCode": {
+            "type": "integer"
+          },
+          "controllable": {
+            "type": "boolean"
+          },
+          "outputOffset": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          }
+        }
+      }
+    },
+    "cursor": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 4096,
+      "x-maxBytes": 4096
+    }
+  }
+}

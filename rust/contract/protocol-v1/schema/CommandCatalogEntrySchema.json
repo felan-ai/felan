@@ -1,0 +1,40 @@
+{
+  "type": "object",
+  "required": [
+    "name",
+    "description",
+    "source",
+    "kind"
+  ],
+  "properties": {
+    "name": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128,
+      "x-maxBytes": 128
+    },
+    "description": {
+      "type": "string",
+      "minLength": 0
+    },
+    "source": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128,
+      "x-maxBytes": 128
+    },
+    "kind": {
+      "enum": [
+        "extension",
+        "skill"
+      ]
+    },
+    "scope": {
+      "enum": [
+        "temporary",
+        "project",
+        "user"
+      ]
+    }
+  }
+}

@@ -1,0 +1,4 @@
+{"id":"text/derived/type/51ad5c36f38fc1f14629/a6336ae0a33a235e9cca","fn":"text","args":[null,1],"expect":{"ok":true,"value":{"type":"string","minLength":1,"maxLength":null,"x-maxBytes":null}}}
+{"id":"text/derived/type/e68e933f4cf65ed7a360/1d8fc6ceb1f94c6326d6","fn":"text","args":[null],"expect":{"ok":true,"value":{"type":"string","minLength":0,"maxLength":null,"x-maxBytes":null}}}
+{"id":"text/example/51ad5c36f38fc1f14629","fn":"text","args":[3,1],"expect":{"ok":true,"value":{"type":"string","minLength":1,"maxLength":3,"x-maxBytes":3}}}
+{"id":"text/example/e68e933f4cf65ed7a360","fn":"text","args":[128],"expect":{"ok":true,"value":{"type":"string","minLength":0,"maxLength":128,"x-maxBytes":128}}}

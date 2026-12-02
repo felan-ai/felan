@@ -1,0 +1,5 @@
+{"id":"requestTimestamp/derived/surrogate/09d67387c202b32fc6f9/81181d54afe04a9d4067","fn":"requestTimestamp","args":[{"$felan":["utf16le","ANg="]}],"expect":{"ok":false,"error":{"name":"ProtocolValidationError","code":"invalid_request","message":"Mutation request ID must be UUIDv7"}}}
+{"id":"requestTimestamp/derived/type/09d67387c202b32fc6f9/1d8fc6ceb1f94c6326d6","fn":"requestTimestamp","args":[null],"expect":{"ok":false,"error":{"name":"ProtocolValidationError","code":"invalid_request","message":"Mutation request ID must be UUIDv7"}}}
+{"id":"requestTimestamp/derived/uuid-upper/09d67387c202b32fc6f9/6e1ac158236f03d67c49","fn":"requestTimestamp","args":["01A3185C-5000-7000-8000-000000000001"],"expect":{"ok":true,"value":1800000000000}}
+{"id":"requestTimestamp/suite/envelopes/09d67387c202b32fc6f9","fn":"requestTimestamp","args":["01a3185c-5000-7000-8000-000000000001"],"expect":{"ok":true,"value":1800000000000}}
+{"id":"requestTimestamp/suite/envelopes/d7a0079ee0ecef06178a","fn":"requestTimestamp","args":["not-v7"],"expect":{"ok":false,"error":{"name":"ProtocolValidationError","code":"invalid_request","message":"Mutation request ID must be UUIDv7"}}}

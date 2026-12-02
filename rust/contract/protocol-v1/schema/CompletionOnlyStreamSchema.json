@@ -1,0 +1,35 @@
+{
+  "type": "object",
+  "required": [
+    "message",
+    "id",
+    "kind",
+    "reason"
+  ],
+  "properties": {
+    "message": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128,
+      "x-maxBytes": 128
+    },
+    "id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128,
+      "x-maxBytes": 128
+    },
+    "kind": {
+      "enum": [
+        "assistant",
+        "thinking"
+      ]
+    },
+    "reason": {
+      "enum": [
+        "limit",
+        "lost"
+      ]
+    }
+  }
+}

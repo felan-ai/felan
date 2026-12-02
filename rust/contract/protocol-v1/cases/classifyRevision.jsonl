@@ -1,0 +1,9 @@
+{"id":"classifyRevision/derived/type/a18f20bd9b3d2616decf/d4b1fe1b5ba8acff874c","fn":"classifyRevision","args":[null,9],"expect":{"ok":false,"error":{"name":"ProtocolValidationError","code":"invalid_request","message":"Schema validation failed"}}}
+{"id":"classifyRevision/derived/type/bdb94c722349d3200644/0febd6f95955396eb481","fn":"classifyRevision","args":[null,7],"expect":{"ok":false,"error":{"name":"ProtocolValidationError","code":"invalid_request","message":"Schema validation failed"}}}
+{"id":"classifyRevision/derived/type/d2bb9d8a2e99bacbb55e/a738cdfc904b20d3470d","fn":"classifyRevision","args":[null,6],"expect":{"ok":false,"error":{"name":"ProtocolValidationError","code":"invalid_request","message":"Schema validation failed"}}}
+{"id":"classifyRevision/derived/type/def4fe4f74f38325f2f5/73ce0c4502c13188b2ee","fn":"classifyRevision","args":[null,8],"expect":{"ok":false,"error":{"name":"ProtocolValidationError","code":"invalid_request","message":"Schema validation failed"}}}
+{"id":"classifyRevision/suite/events/a18f20bd9b3d2616decf","fn":"classifyRevision","args":[7,9],"expect":{"ok":true,"value":"gap"}}
+{"id":"classifyRevision/suite/events/afcbf821fdb43400d7b8","fn":"classifyRevision","args":[7,9007199254740992],"expect":{"ok":false,"error":{"name":"ProtocolValidationError","code":"invalid_request","message":"Schema validation failed"}}}
+{"id":"classifyRevision/suite/events/bdb94c722349d3200644","fn":"classifyRevision","args":[7,7],"expect":{"ok":true,"value":"duplicate"}}
+{"id":"classifyRevision/suite/events/d2bb9d8a2e99bacbb55e","fn":"classifyRevision","args":[7,6],"expect":{"ok":true,"value":"duplicate"}}
+{"id":"classifyRevision/suite/events/def4fe4f74f38325f2f5","fn":"classifyRevision","args":[7,8],"expect":{"ok":true,"value":"next"}}

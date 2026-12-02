@@ -1,0 +1,46 @@
+{
+  "type": "object",
+  "required": [
+    "name",
+    "label",
+    "description",
+    "parameters",
+    "provenance",
+    "source",
+    "active"
+  ],
+  "properties": {
+    "name": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128,
+      "x-maxBytes": 128
+    },
+    "label": {
+      "type": "string",
+      "minLength": 0
+    },
+    "description": {
+      "type": "string",
+      "minLength": 0
+    },
+    "parameters": {
+      "x-jsonValue": true
+    },
+    "provenance": {
+      "enum": [
+        "builtin",
+        "external"
+      ]
+    },
+    "source": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128,
+      "x-maxBytes": 128
+    },
+    "active": {
+      "type": "boolean"
+    }
+  }
+}

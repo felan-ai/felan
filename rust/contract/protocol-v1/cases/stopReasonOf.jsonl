@@ -1,0 +1,4 @@
+{"id":"stopReasonOf/derived/surrogate/a57b22dfd5c342557f4b/81181d54afe04a9d4067","fn":"stopReasonOf","args":[{"$felan":["utf16le","ANg="]}],"expect":{"ok":true,"value":{"$felan":["undefined"]}}}
+{"id":"stopReasonOf/derived/type/a57b22dfd5c342557f4b/1d8fc6ceb1f94c6326d6","fn":"stopReasonOf","args":[null],"expect":{"ok":true,"value":{"$felan":["undefined"]}}}
+{"id":"stopReasonOf/example/a57b22dfd5c342557f4b","fn":"stopReasonOf","args":["stop"],"expect":{"ok":true,"value":"stop"}}
+{"id":"stopReasonOf/example/f4dab5c867327d4d11c3","fn":"stopReasonOf","args":["future"],"expect":{"ok":true,"value":{"$felan":["undefined"]}}}
