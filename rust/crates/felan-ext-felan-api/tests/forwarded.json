@@ -1,0 +1,145 @@
+[
+  {
+    "input": {},
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "bounded fixture"
+        }
+      ],
+      "details": {
+        "method": "GET",
+        "path": "/api/v1/test",
+        "ok": true,
+        "truncated": false
+      }
+    },
+    "request": {},
+    "sameSignal": true
+  },
+  {
+    "input": {
+      "path": "openapi.json",
+      "target": "api",
+      "method": "GET",
+      "query": {
+        "enabled": true
+      }
+    },
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "bounded fixture"
+        }
+      ],
+      "details": {
+        "method": "GET",
+        "path": "/api/v1/test",
+        "ok": true,
+        "truncated": false
+      }
+    },
+    "request": {
+      "path": "openapi.json",
+      "target": "api",
+      "method": "GET",
+      "query": {
+        "enabled": true
+      }
+    },
+    "sameSignal": true
+  },
+  {
+    "input": {
+      "target": "docs"
+    },
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "bounded fixture"
+        }
+      ],
+      "details": {
+        "method": "GET",
+        "path": "/api/v1/test",
+        "ok": true,
+        "truncated": false
+      }
+    },
+    "request": {
+      "target": "docs"
+    },
+    "sameSignal": true
+  },
+  {
+    "input": {
+      "path": "runs",
+      "method": "POST",
+      "query": {
+        "q": "a b",
+        "n": 1.25,
+        "b": false
+      },
+      "body": null
+    },
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "bounded fixture"
+        }
+      ],
+      "details": {
+        "method": "GET",
+        "path": "/api/v1/test",
+        "ok": true,
+        "truncated": false
+      }
+    },
+    "request": {
+      "path": "runs",
+      "method": "POST",
+      "query": {
+        "q": "a b",
+        "n": 1.25,
+        "b": false
+      },
+      "body": null
+    },
+    "sameSignal": true
+  },
+  {
+    "input": {
+      "path": "run",
+      "method": "PATCH",
+      "body": {
+        "updated": true
+      }
+    },
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "bounded fixture"
+        }
+      ],
+      "details": {
+        "method": "GET",
+        "path": "/api/v1/test",
+        "ok": true,
+        "truncated": false
+      }
+    },
+    "request": {
+      "path": "run",
+      "method": "PATCH",
+      "body": {
+        "updated": true
+      }
+    },
+    "sameSignal": true
+  }
+]

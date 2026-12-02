@@ -1,0 +1,118 @@
+{
+  "name": "@felan-ai/ext-session-title",
+  "entries": {
+    "absent": {
+      "required": [],
+      "optional": [
+        "felan.models@1"
+      ],
+      "hooks": [],
+      "tools": [],
+      "commands": [],
+      "shortcuts": [],
+      "capabilities": []
+    },
+    "models": {
+      "required": [],
+      "optional": [
+        "felan.models@1"
+      ],
+      "hooks": [
+        "before_agent_start",
+        "session_shutdown"
+      ],
+      "tools": [],
+      "commands": [],
+      "shortcuts": [],
+      "capabilities": []
+    },
+    "explicit": {
+      "required": [],
+      "optional": [],
+      "hooks": [
+        "before_agent_start",
+        "session_shutdown"
+      ],
+      "tools": [],
+      "commands": [],
+      "shortcuts": [],
+      "capabilities": []
+    }
+  },
+  "defaults": {
+    "defaultAvailable": [
+      {
+        "id": "cheap",
+        "name": "cheap",
+        "api": "openai-completions",
+        "provider": "test",
+        "input": [
+          "text"
+        ],
+        "cost": {
+          "input": 1,
+          "output": 1,
+          "cacheRead": 0,
+          "cacheWrite": 0
+        },
+        "reasoning": false,
+        "contextWindow": 32000,
+        "maxTokens": 4096
+      }
+    ],
+    "defaultModel": {
+      "id": "active",
+      "name": "active",
+      "api": "openai-completions",
+      "provider": "test",
+      "input": [
+        "text"
+      ],
+      "cost": {
+        "input": 5,
+        "output": 5,
+        "cacheRead": 0,
+        "cacheWrite": 0
+      },
+      "reasoning": false,
+      "contextWindow": 32000,
+      "maxTokens": 4096,
+      "thinkingLevelMap": {
+        "minimal": "low"
+      },
+      "baseUrl": "https://private.invalid/v1",
+      "headers": {
+        "authorization": "fixture only"
+      }
+    },
+    "defaultPrompt": "Review the authentication flow.",
+    "defaultResponse": {
+      "role": "assistant",
+      "content": [
+        {
+          "type": "text",
+          "text": "Title: \"Review authentication flow.\""
+        }
+      ],
+      "api": "openai-completions",
+      "provider": "test",
+      "model": "actual-provider-model",
+      "usage": {
+        "input": 37,
+        "output": 5,
+        "cacheRead": 7,
+        "cacheWrite": 0,
+        "totalTokens": 49,
+        "cost": {
+          "input": 0.01,
+          "output": 0.02,
+          "cacheRead": 0.003,
+          "cacheWrite": 0,
+          "total": 0.033
+        }
+      },
+      "stopReason": "stop",
+      "timestamp": 0
+    }
+  }
+}

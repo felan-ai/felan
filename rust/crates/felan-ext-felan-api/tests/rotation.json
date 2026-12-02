@@ -1,0 +1,22 @@
+[
+  {
+    "key": null,
+    "active": false,
+    "authorization": null
+  },
+  {
+    "key": "test-first",
+    "active": true,
+    "authorization": "Bearer test-first"
+  },
+  {
+    "key": "test-rotated",
+    "active": true,
+    "authorization": "Bearer test-rotated"
+  },
+  {
+    "key": null,
+    "active": false,
+    "authorization": null
+  }
+]

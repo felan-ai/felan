@@ -1,0 +1,9 @@
+{
+  "optional": [
+    {
+      "id": "felan.platform",
+      "major": 1,
+      "key": "felan.platform@1"
+    }
+  ]
+}

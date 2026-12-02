@@ -1,0 +1,18 @@
+[
+  {
+    "key": "apiKey",
+    "error": "Felan Platform service requires an explicit apiKey."
+  },
+  {
+    "key": "baseUrl",
+    "error": "Felan Platform service requires an explicit baseUrl."
+  },
+  {
+    "key": "docsBaseUrl",
+    "error": "Felan Platform service requires an explicit docsBaseUrl."
+  },
+  {
+    "key": "fetch",
+    "error": "Felan Platform service requires an explicit fetch."
+  }
+]

@@ -1,0 +1,9 @@
+{"label":"named sessions","name":"Session name","cwd":"/workspace/felan","title":"Session name"}
+{"label":"POSIX directories","name":null,"cwd":"/workspace/felan/","title":"felan"}
+{"label":"Windows directories","name":null,"cwd":"C:\\workspace\\felan\\","title":"felan"}
+{"label":"filesystem roots","name":null,"cwd":"/","title":"/"}
+{"label":"unsafe session names","name":"Deploy\u001b]0;forged\u0007 title","cwd":"/workspace/felan","title":"Deploy ]0;forged title"}
+{"label":"unsafe directories","name":null,"cwd":"/workspace/unsafe\u001b\u0007","title":"unsafe"}
+{"label":"empty after cleanup","name":"﻿","cwd":"/workspace/\u001b","title":"."}
+{"label":"mixed separators","name":null,"cwd":"C:\\workspace/felan\\","title":"felan"}
+{"label":"whitespace and controls","name":"﻿Lead Tail퟿","cwd":".","title":"Lead Tail퟿"}
