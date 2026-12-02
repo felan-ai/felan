@@ -103,3 +103,9 @@ Status: proposed (2026-12-02), needs the user's approval before M1 is accepted
 Context: Two values in the reference frames cannot be equal for a Rust thin slice. The hello result lists 53 advertised operations, and the slice implements 11. `composition.providerDigest` hashes the resolved module URLs of the TypeScript providers.
 Decision: `rust/session-cases/declared-differences.json` names these two values. `compare --daemon-cmd` replaces them with tokens on both sides, so later differences stay visible, and prints each declared difference it applied. The Rust daemon advertises only operations it implements. It reports the `daemonVersion` and manager package and version of the TypeScript build it is ported from, so the TypeScript client attaches without trying to replace it.
 Consequences: Every comparison report lists the declared differences. No other value may be added without a new ADR.
+
+## ADR-018: Third-party crates and the one unsafe exception
+Status: accepted (2026-12-02)
+Context: A task added a crate with a few hundred downloads to start child processes in a new session, because the safe standard library API cannot call `setsid` in the child and `unsafe` is denied workspace-wide.
+Decision: A new third-party crate must be widely used and actively maintained. A crate is never added to avoid a small, well-understood `unsafe` block. `felan-runtime` contains one such block: a `pre_exec` closure that calls `setsid` and resets signal dispositions, with a safety comment and `#[expect(unsafe_code)]`. Any further exception needs a new ADR.
+Consequences: Task results name every third-party crate they add, and the coordinating session checks each one before committing.

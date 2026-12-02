@@ -24,7 +24,8 @@ This directory holds the Rust port of Felan. The TypeScript code in `apps/` and 
 - Pi sources are readable JavaScript with type declarations under `node_modules/.pnpm/@earendil-works+pi-*@1.7.0*/node_modules/@earendil-works/*/dist`.
 - The TypeScript workspace is already built. Do not run `pnpm build` or `pnpm install`. Several tasks share this checkout and a rebuild deletes `dist` under them.
 - Write output that is compared with the original through the JSON writer in `felan-protocol`. See `RULES.md`.
-- `unsafe` is denied workspace-wide. Use a safe wrapper crate such as `nix` or `rustix` for system calls.
+- `unsafe` is denied workspace-wide. Use a safe wrapper from `nix` or `rustix` for system calls. If no safe wrapper exists, do not add an obscure crate to hide the `unsafe`. Stop and describe the need in your result. ADR-018 lists the one approved exception.
+- A new third-party crate must be widely used and actively maintained. Check its download count and repository on crates.io before adding it, and name it in your result.
 - Return errors where the original returns or throws. `unwrap`, `expect` and `panic!` are only for states the original also treats as impossible.
 - Default to no comments. Add one only when the reason is not obvious from the code. Never mention a task or ticket in a comment. Write prose in plain sentences without em dashes.
 

@@ -512,7 +512,6 @@ dependencies = [
  "regex",
  "serde",
  "serde_json",
- "solti-exec",
  "tempfile",
  "thiserror 2.0.21",
  "time",
@@ -1873,16 +1872,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "solti-exec"
-version = "0.0.9"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "3bde61efce3c823e571da1916e8b204c00238b1c2ade9dfc686ef24feadad844"
-dependencies = [
- "libc",
- "tracing",
-]
-
-[[package]]
 name = "sqlite-wasm-rs"
 version = "0.6.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2161,19 +2150,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "63e71662fa4b2a2c3a26f570f037eb95bb1f85397f3cd8076caed2f026a6d100"
 dependencies = [
  "pin-project-lite",
- "tracing-attributes",
  "tracing-core",
-]
-
-[[package]]
-name = "tracing-attributes"
-version = "0.1.31"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "7490cfa5ec963746568740651ac6781f701c9c5ea257c58e057f3ba8cf69e8da"
-dependencies = [
- "proc-macro2",
- "quote",
- "syn 2.0.119",
 ]
 
 [[package]]
