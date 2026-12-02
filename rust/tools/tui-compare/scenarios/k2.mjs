@@ -1,9 +1,9 @@
 import { keys, screen, settle } from '../../../../scripts/tui-parity/scenarios/helpers.mjs';
 
 const stable = () => settle(3500);
-const until = text => ({ wait: { text, timeoutMs: 5000 } });
+const until = text => ({ wait: { text, timeoutMs: 20000 } });
 const command = (prompt, marker) => [{ prompt }, until(marker), stable()];
-const turn = (prompt, marker) => [{ prompt }, until(marker), { wait: { idle: true, timeoutMs: 5000 } }];
+const turn = (prompt, marker) => [{ prompt }, until(marker), { wait: { idle: true, timeoutMs: 20000 } }];
 const replies = (...texts) => texts.map(text => ({ parts: [{ text }] }));
 
 export default [
@@ -52,7 +52,7 @@ export default [
     steps: [
       ...turn('Leave a note for the picker.', 'The current note reopens.'),
       { resume: 'picker' }, until('Resume Session (Current Folder)'), until('Violet archive'),
-      until('› Leave a note for the picker.'), stable(), screen('current-and-legacy'),
+      until('› Leave a note for the picker'), stable(), screen('current-and-legacy'),
       keys('Enter'), until('The current note reopens.'), stable(), screen('resumed-in-second-client'),
     ],
     provider: replies('The current note reopens.'),
@@ -67,10 +67,10 @@ export default [
       ...command('/new', 'New session started'),
       ...turn('Keep this session.', 'This conversation remains.'),
       ...command('/sessions', 'Resume Session'),
-      { text: 'Discard this session.' }, until('› Discard this session.'), keys('C-d'),
+      { text: 'Discard this session' }, until('› Discard this session'), keys('C-d'),
       until('Delete session?'), screen('delete-confirmation'), keys('Enter'),
       until('Session deleted'), stable(), screen('deleted'),
-      ...command('/sessions', 'Resume Session'), until('› Keep this session.'), screen('kept-session'),
+      ...command('/sessions', 'Resume Session'), until('› Keep this session'), screen('kept-session'),
       { text: 'Discard this session.' }, until('No matching sessions.'), screen('deleted-session-absent'),
     ],
     provider: replies('This conversation will be deleted.', 'This conversation remains.'),

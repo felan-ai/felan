@@ -1141,6 +1141,20 @@ dependencies = [
 [[package]]
 name = "felan-ext-rtk-optimizer"
 version = "0.0.0"
+dependencies = [
+ "async-trait",
+ "felan-agent",
+ "felan-extension",
+ "felan-json",
+ "felan-models",
+ "felan-runtime",
+ "futures",
+ "regex",
+ "serde_json",
+ "sha2",
+ "tokio",
+ "uuid",
+]
 
 [[package]]
 name = "felan-ext-session-compaction"

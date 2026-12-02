@@ -49,6 +49,8 @@ If cargo output looks summarized or cut off, call `/opt/homebrew/bin/cargo` by i
 
 Parse compared JSON with `felan_json::parse` and write it with `felan_json::to_string`. `felan-json` is complete and any crate may depend on it.
 
+Run the session comparison and the tmux comparison against a release build: `/opt/homebrew/bin/cargo build --release -p felan-daemon-bin`, then pass `$CARGO_TARGET_DIR/release/felan-daemon`. The release build is what ships, and a debug build is slow enough to cross the daemon's 25 ms projection interval and change frame order in one scenario. Run comparisons in the foreground. Never leave a comparison running after you stop.
+
 Tests that need Node helpers may call `node` on scripts inside your own scope. They must skip with a clear message when `node` or the built TypeScript `dist` is missing.
 
 ## Budget and result

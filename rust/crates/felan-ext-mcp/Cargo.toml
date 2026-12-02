@@ -12,3 +12,24 @@ publish.workspace = true
 workspace = true
 
 [dependencies]
+async-trait.workspace = true
+base64.workspace = true
+rand.workspace = true
+felan-agent.workspace = true
+felan-extension.workspace = true
+felan-json.workspace = true
+felan-models.workspace = true
+felan-runtime.workspace = true
+icu_collator.workspace = true
+indexmap.workspace = true
+hex.workspace = true
+regex.workspace = true
+reqwest = { workspace = true, features = ["native-tls", "gzip", "deflate", "brotli"] }
+serde.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
+tokio = { workspace = true, features = ["macros", "sync", "rt-multi-thread", "time", "io-util", "net"] }
+url.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true

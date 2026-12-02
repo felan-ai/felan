@@ -1,0 +1,53 @@
+{
+  "type": "object",
+  "properties": {
+    "action": {
+      "type": "string",
+      "enum": [
+        "status",
+        "reconnect",
+        "list",
+        "search",
+        "describe",
+        "call",
+        "authenticate",
+        "logout"
+      ],
+      "description": "Action to perform. Defaults to status."
+    },
+    "server": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 64,
+      "description": "Configured MCP server name. Required except for status."
+    },
+    "tool": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 256,
+      "description": "Original MCP tool name. Required for describe and call."
+    },
+    "query": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 500,
+      "description": "Case-insensitive tool name or description search text."
+    },
+    "args": {
+      "anyOf": [
+        {
+          "type": "object",
+          "patternProperties": {
+            "^.*$": {}
+          }
+        },
+        {
+          "type": "string",
+          "description": "Tool arguments as a JSON object string."
+        }
+      ],
+      "description": "Arguments for call, as an object or JSON object string."
+    }
+  },
+  "additionalProperties": false
+}

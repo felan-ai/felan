@@ -63,7 +63,7 @@ test('K4 uses the compiled host and keeps the packaged extension order', () => {
   assert.deepEqual(k4.extensions, installed.extensions.filter(e => names.has(e.package)));
   assert.deepEqual(k4.services, installed.services);
   assert.deepEqual(k4, readJson('../../crates/felan-daemon/src/provider/host.json'));
-  for (const [host, excluded] of Object.entries({ k4: ['powerline', 'session-title'], 'k4-title': ['powerline'], 'k4-powerline': ['session-title'] })) {
+  for (const [host, excluded] of Object.entries({ k4: ['powerline', 'session-title'], 'k4-title': ['powerline'] })) {
     const packages = excluded.map(name => '@felan-ai/ext-' + name);
     assert.deepEqual(readJson(`../../session-cases/host.${host}.json`), {
       ...k4, extensions: k4.extensions.filter(e => !packages.includes(e.package)),

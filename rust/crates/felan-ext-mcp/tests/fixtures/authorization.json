@@ -1,0 +1,195 @@
+{
+  "availability": [
+    {
+      "form": {
+        "title": "Authorize MCP server",
+        "fallback": "Authorize on this machine",
+        "input": {
+          "fields": []
+        },
+        "actions": [
+          {
+            "id": "cancel",
+            "label": "Cancel",
+            "target": "element",
+            "outcome": "cancel"
+          }
+        ]
+      },
+      "audience": "host"
+    }
+  ],
+  "forms": [
+    {
+      "name": "manual",
+      "url": "https://auth.example.test/authorize?state=fixture",
+      "open": null,
+      "reason": "user",
+      "calls": [
+        {
+          "form": {
+            "title": "Authorize docs",
+            "description": "Open the authorization page in a browser on this machine to authorize the docs MCP server.\n\nThis dialog closes automatically when authorization finishes.",
+            "markdown": "[Open the authorization page](https://auth.example.test/authorize?state=fixture)",
+            "fallback": "Complete MCP authorization on the host machine.",
+            "input": {
+              "fields": []
+            },
+            "actions": [
+              {
+                "id": "cancel",
+                "label": "Cancel authorization",
+                "target": "element",
+                "outcome": "cancel"
+              }
+            ]
+          },
+          "options": {
+            "audience": "host",
+            "deferrable": false,
+            "transient": true
+          },
+          "hasSignal": true
+        }
+      ]
+    },
+    {
+      "name": "opened",
+      "url": "https://auth.example.test/authorize?redirect=(x)&state=a\\b_",
+      "open": true,
+      "reason": "abort",
+      "calls": [
+        {
+          "open": "https://auth.example.test/authorize?redirect=(x)&state=a\\b_"
+        },
+        {
+          "form": {
+            "title": "Authorize docs",
+            "description": "Your browser was opened to authorize the docs MCP server.\n\nThis dialog closes automatically when authorization finishes.",
+            "markdown": "[Open the authorization page](https://auth.example.test/authorize?redirect=\\(x\\)&state=a\\\\b_)",
+            "fallback": "Complete MCP authorization on the host machine.",
+            "input": {
+              "fields": []
+            },
+            "actions": [
+              {
+                "id": "cancel",
+                "label": "Cancel authorization",
+                "target": "element",
+                "outcome": "cancel"
+              }
+            ]
+          },
+          "options": {
+            "audience": "host",
+            "deferrable": false,
+            "transient": true
+          },
+          "hasSignal": true
+        }
+      ]
+    },
+    {
+      "name": "open-error",
+      "url": "https://auth.example.test/authorize",
+      "open": false,
+      "reason": "abort",
+      "calls": [
+        {
+          "open": "https://auth.example.test/authorize"
+        },
+        {
+          "form": {
+            "title": "Authorize docs",
+            "description": "Open the authorization page in a browser on this machine to authorize the docs MCP server.\n\nThis dialog closes automatically when authorization finishes.",
+            "markdown": "[Open the authorization page](https://auth.example.test/authorize)",
+            "fallback": "Complete MCP authorization on the host machine.",
+            "input": {
+              "fields": []
+            },
+            "actions": [
+              {
+                "id": "cancel",
+                "label": "Cancel authorization",
+                "target": "element",
+                "outcome": "cancel"
+              }
+            ]
+          },
+          "options": {
+            "audience": "host",
+            "deferrable": false,
+            "transient": true
+          },
+          "hasSignal": true
+        }
+      ]
+    },
+    {
+      "name": "brackets",
+      "url": "http://[::1]:3118/authorize",
+      "open": null,
+      "reason": "user",
+      "calls": [
+        {
+          "form": {
+            "title": "Authorize docs",
+            "description": "Open the authorization page in a browser on this machine to authorize the docs MCP server.\n\nhttp://[::1]:3118/authorize\n\nThis dialog closes automatically when authorization finishes.",
+            "fallback": "Complete MCP authorization on the host machine.",
+            "input": {
+              "fields": []
+            },
+            "actions": [
+              {
+                "id": "cancel",
+                "label": "Cancel authorization",
+                "target": "element",
+                "outcome": "cancel"
+              }
+            ]
+          },
+          "options": {
+            "audience": "host",
+            "deferrable": false,
+            "transient": true
+          },
+          "hasSignal": true
+        }
+      ]
+    },
+    {
+      "name": "unsupported",
+      "url": "https://auth.example.test/authorize",
+      "open": null,
+      "reason": "unsupported",
+      "calls": [
+        {
+          "form": {
+            "title": "Authorize docs",
+            "description": "Open the authorization page in a browser on this machine to authorize the docs MCP server.\n\nThis dialog closes automatically when authorization finishes.",
+            "markdown": "[Open the authorization page](https://auth.example.test/authorize)",
+            "fallback": "Complete MCP authorization on the host machine.",
+            "input": {
+              "fields": []
+            },
+            "actions": [
+              {
+                "id": "cancel",
+                "label": "Cancel authorization",
+                "target": "element",
+                "outcome": "cancel"
+              }
+            ]
+          },
+          "options": {
+            "audience": "host",
+            "deferrable": false,
+            "transient": true
+          },
+          "hasSignal": true
+        }
+      ],
+      "error": "MCP authorization requires an eligible local console."
+    }
+  ]
+}

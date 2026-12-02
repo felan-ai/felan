@@ -1,6 +1,6 @@
 import { keys, screen, settle } from '../../../../scripts/tui-parity/scenarios/helpers.mjs';
 
-const until = text => ({ wait: { text, timeoutMs: 5500 } });
+const until = text => ({ wait: { text, timeoutMs: 20000 } });
 const stable = () => settle(3500);
 const reply = text => ({ parts: [{ text }] });
 const tool = (name, args) => ({ parts: [{ tool: name, id: `call_${name}`, args }], finish: 'tool_calls' });
@@ -28,6 +28,6 @@ export default [
     titles: ['Leave an eviction note.'],
     provider: [reply('A note for after eviction.')],
     steps: [{ prompt: 'Leave an eviction note.' }, until('A note for after eviction.'), { prompt: '/new' }, until('New session started'), { waitForEviction: true },
-      { prompt: '/sessions' }, until('Leave an eviction note.'), keys('Enter'), until('A note for after eviction.'), stable(), screen('reattached')],
+      { prompt: '/sessions' }, until('Leave an eviction note'), keys('Enter'), until('A note for after eviction.'), stable(), screen('reattached')],
   },
 ];

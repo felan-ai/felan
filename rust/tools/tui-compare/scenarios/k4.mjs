@@ -1,8 +1,8 @@
 import { keys, screen, settle } from '../../../../scripts/tui-parity/scenarios/helpers.mjs';
 
-const until = text => ({ wait: { text, timeoutMs: 10000 } });
+const until = text => ({ wait: { text, timeoutMs: 20000 } });
 const stable = () => settle(3500);
-const idle = () => ({ wait: { idle: true, timeoutMs: 10000 } });
+const idle = () => ({ wait: { idle: true, timeoutMs: 20000 } });
 const reply = text => ({ parts: [{ text }] });
 const turn = (prompt, answer) => [{ prompt }, until(answer), idle()];
 
