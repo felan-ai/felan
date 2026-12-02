@@ -1,0 +1,37 @@
+[
+  {
+    "key": "valid",
+    "source": "export function query(){return {supportedModels:async()=>[],close(){}}}\nexport class McpServer{}\nexport const CallToolRequestSchema={};\nexport const ListToolsRequestSchema={};",
+    "result": []
+  },
+  {
+    "key": "query",
+    "source": "export class McpServer{}\nexport const CallToolRequestSchema={};\nexport const ListToolsRequestSchema={};",
+    "result": "Invalid Claude Agent SDK: missing query export; run /claude-code install"
+  },
+  {
+    "key": "McpServer",
+    "source": "export function query(){return {supportedModels:async()=>[],close(){}}}\nexport const CallToolRequestSchema={};\nexport const ListToolsRequestSchema={};",
+    "result": "Invalid Claude Agent SDK: missing McpServer export; run /claude-code install"
+  },
+  {
+    "key": "CallToolRequestSchema",
+    "source": "export function query(){return {supportedModels:async()=>[],close(){}}}\nexport class McpServer{}\nexport const ListToolsRequestSchema={};",
+    "result": "Invalid Claude Agent SDK: missing CallToolRequestSchema export; run /claude-code install"
+  },
+  {
+    "key": "ListToolsRequestSchema",
+    "source": "export function query(){return {supportedModels:async()=>[],close(){}}}\nexport class McpServer{}\nexport const CallToolRequestSchema={};",
+    "result": "Invalid Claude Agent SDK: missing ListToolsRequestSchema export; run /claude-code install"
+  },
+  {
+    "key": "invalid-schema",
+    "source": "export function query(){return {supportedModels:async()=>[],close(){}}}\nexport class McpServer{}\nexport const CallToolRequestSchema=null;\nexport const ListToolsRequestSchema={};",
+    "result": "Invalid Claude Agent SDK: missing CallToolRequestSchema export; run /claude-code install"
+  },
+  {
+    "key": "throw",
+    "source": "throw Error(\"broken entry\");",
+    "result": "Could not load Claude Agent SDK; run /claude-code install"
+  }
+]

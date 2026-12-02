@@ -1,0 +1,590 @@
+use crate::{
+    events::{self, Turn},
+    models,
+    pipe::Pipe,
+    prompts::{self, Prompts},
+    transcript,
+};
+use felan_extension::{
+    Init, Result,
+    config::Config,
+    hooks::*,
+    ui::{ContextUi, PresentationChange, UiStatusSeverity},
+};
+use felan_models::{
+    AssistantMessageEvent as Event, AssistantMessageEventStream, CancellationToken, Context,
+    EventSender, Message, Model, StopReason, StreamFn, StreamOptions,
+};
+use felan_runtime::AgentRuntime;
+use indexmap::IndexMap;
+use serde_json::{Value, json};
+use std::{
+    collections::HashMap,
+    path::PathBuf,
+    sync::{Arc, Mutex},
+};
+
+struct Live {
+    pipe: Pipe,
+    number: u64,
+    ids: Vec<String>,
+    model: String,
+    key: Value,
+    effort: Option<String>,
+    inherited: bool,
+    session_id: Option<String>,
+    cursor: usize,
+}
+#[derive(Default)]
+struct Session {
+    live: Option<Live>,
+    resume: Option<(String, usize)>,
+    rewritten: bool,
+    rotate: bool,
+}
+async fn retire(state: &mut Session, live: Live) {
+    if live.ids.is_empty() {
+        let (stale, rotate) = live.pipe.retire().await;
+        state.rewritten |= stale;
+        state.rotate |= rotate;
+    } else {
+        live.pipe.close().await;
+    }
+}
+#[derive(Default)]
+struct Slot {
+    state: tokio::sync::Mutex<Session>,
+    cancel: CancellationToken,
+}
+#[derive(Default)]
+struct Sessions {
+    slots: HashMap<String, Arc<Slot>>,
+    cwds: HashMap<String, String>,
+    ui: HashMap<String, Arc<dyn ContextUi>>,
+    summary: Option<String>,
+}
+#[derive(Clone)]
+pub struct Provider {
+    runtime: Arc<dyn AgentRuntime>,
+    entry: PathBuf,
+    config: Arc<Config>,
+    prompts: Arc<Prompts>,
+    sessions: Arc<Mutex<Sessions>>,
+    cwd: Option<PathBuf>,
+}
+impl Provider {
+    pub(crate) fn owns_runtime(&self, rt: &Arc<dyn AgentRuntime>) -> bool {
+        Arc::ptr_eq(&self.runtime, rt)
+    }
+    pub fn new(
+        runtime: Arc<dyn AgentRuntime>,
+        entry: PathBuf,
+        config: Arc<Config>,
+        cwd: Option<PathBuf>,
+    ) -> Self {
+        Self {
+            runtime,
+            entry,
+            config,
+            cwd,
+            prompts: Default::default(),
+            sessions: Default::default(),
+        }
+    }
+    async fn clear(&self, id: &str, forget: bool) {
+        let slot = {
+            let mut s = self.sessions.lock().unwrap();
+            if forget {
+                if s.summary.as_deref() == Some(id) {
+                    s.summary = None;
+                }
+                s.cwds.remove(id);
+                s.ui.remove(id);
+            }
+            if forget {
+                s.slots.remove(id)
+            } else {
+                s.slots.get(id).cloned()
+            }
+        };
+        if let Some(slot) = slot {
+            if forget {
+                slot.cancel.cancel();
+            }
+            let mut state = slot.state.lock().await;
+            if !forget {
+                state.rewritten = true;
+                state.rotate |= state.live.as_ref().is_some_and(|l| !l.ids.is_empty());
+            }
+            if let Some(live) = state.live.take() {
+                retire(&mut state, live).await;
+            }
+        }
+    }
+    pub fn hooks(&self, init: &Init<'_>) -> Result<()> {
+        let p = self.clone();
+        let reg = &init.api.registration;
+        reg.on::<SessionStart>(move |e, ctx| {
+            let p = p.clone();
+            Box::pin(async move {
+                if matches!(
+                    e.reason,
+                    StartReason::New | StartReason::Resume | StartReason::Fork
+                ) {
+                    p.clear(&ctx.session_id, true).await;
+                }
+                let mut s = p.sessions.lock().unwrap();
+                s.cwds.insert(ctx.session_id.clone(), ctx.cwd.clone());
+                if let Some(ui) = ctx.ui.clone() {
+                    s.ui.insert(ctx.session_id.clone(), ui);
+                }
+                Ok(None)
+            })
+        })?;
+        macro_rules! summary {
+            ($t:ty) => {{
+                let p = self.clone();
+                reg.on::<$t>(move |_, ctx| {
+                    let p = p.clone();
+                    Box::pin(async move {
+                        p.sessions.lock().unwrap().summary = Some(ctx.session_id.clone());
+                        Ok(None)
+                    })
+                })?;
+            }};
+        }
+        summary!(SessionBeforeCompact);
+        summary!(SessionBeforeTree);
+        self.prompts.register(init)?;
+        let p = self.clone();
+        reg.on::<SessionShutdown>(move |_, ctx| {
+            let p = p.clone();
+            Box::pin(async move {
+                p.clear(&ctx.session_id, true).await;
+                Ok(None)
+            })
+        })?;
+        let p = self.clone();
+        reg.on::<ModelSelect>(move |e, ctx| {
+            let p = p.clone();
+            Box::pin(async move {
+                let slot = p
+                    .sessions
+                    .lock()
+                    .unwrap()
+                    .slots
+                    .get(&ctx.session_id)
+                    .cloned();
+                if let Some(slot) = slot {
+                    let mut s = slot.state.lock().await;
+                    if s.live
+                        .as_ref()
+                        .is_some_and(|l| e.model.provider != "claude-code" || e.model.id != l.model)
+                        && let Some(l) = s.live.take()
+                    {
+                        retire(&mut s, l).await;
+                    }
+                }
+                Ok(None)
+            })
+        })?;
+        macro_rules! rewrite {
+            ($t:ty) => {{
+                let p = self.clone();
+                reg.on::<$t>(move |_, ctx| {
+                    let p = p.clone();
+                    Box::pin(async move {
+                        p.clear(&ctx.session_id, false).await;
+                        Ok(None)
+                    })
+                })?;
+            }};
+        }
+        rewrite!(SessionCompact);
+        rewrite!(SessionTree);
+        Ok(())
+    }
+    fn options(
+        &self,
+        summary: bool,
+        cwd: &str,
+        m: &Model,
+        o: &StreamOptions,
+        system: Option<&str>,
+    ) -> Value {
+        let id = models::cli_id(&m.id, &self.config);
+        let effort = models::effort(m, o.reasoning.as_deref());
+        let mut options = if summary {
+            let mut v = json!({"cwd":cwd,"settings":{"autoMemoryEnabled":false},"tools":[],"strictMcpConfig":true,"settingSources":[],"skills":[],"persistSession":false,"model":id,"maxTurns":1});
+            if let Some(sys) = system {
+                v["systemPrompt"] = json!(sys);
+            }
+            v
+        } else {
+            let mut args = json!({"model":id});
+            if self.config.get("strictMcpConfig").and_then(Value::as_bool) != Some(false) {
+                args["strict-mcp-config"] = Value::Null;
+            }
+            if effort.is_some() {
+                args["thinking-display"] = json!("summarized");
+            }
+            let mut sp = json!({"type":"preset","preset":"claude_code"});
+            if let Some(sys) = system {
+                sp["append"] = json!(sys);
+            }
+            let mut v = json!({"cwd":cwd,"tools":[],"permissionMode":"bypassPermissions","includePartialMessages":true,"settings":{"autoMemoryEnabled":self.config.get("autoMemoryEnabled").and_then(Value::as_bool).unwrap_or(false),"claudeMdExcludes":["**/CLAUDE.md","**/AGENTS.md","**/.claude/rules/**"],"includeGitInstructions":false},"systemPrompt":sp,"extraArgs":args});
+            if o.reasoning.is_none()
+                && m.reasoning
+                && !m
+                    .thinking_level_map
+                    .as_ref()
+                    .is_some_and(|map| map.get("off") == Some(&None))
+            {
+                v["thinking"] = json!({"type":"disabled"});
+            }
+            v
+        };
+        if let Some(e) = effort {
+            options["effort"] = json!(e);
+        }
+        if let Some(path) = self.config.get("pathToClaudeCodeExecutable") {
+            options["pathToClaudeCodeExecutable"] = path.clone();
+        }
+        options
+    }
+    async fn run(
+        &self,
+        m: &Model,
+        c: &Context,
+        o: &StreamOptions,
+        t: &mut Turn,
+        out: &EventSender,
+    ) -> Result<()> {
+        let id = o.session_id.as_deref().unwrap_or_default();
+        let tools = c.tools.as_deref().unwrap_or_default();
+        let (cwd, live, summary, slot, ui) = {
+            let mut s = self.sessions.lock().unwrap();
+            let live =
+                !id.is_empty() && !id.starts_with("felan-models:") && s.cwds.contains_key(id);
+            let summary = o.cache_retention.as_deref() == Some("none")
+                || (!live
+                    && tools.is_empty()
+                    && matches!(c.messages.as_slice(), [Message::User(_)]));
+            let cwd = self
+                .cwd
+                .clone()
+                .or_else(|| s.cwds.get(id).map(PathBuf::from))
+                .or_else(|| {
+                    if summary && s.cwds.len() == 1 {
+                        s.summary
+                            .as_ref()
+                            .and_then(|id| s.cwds.get(id))
+                            .map(PathBuf::from)
+                    } else {
+                        None
+                    }
+                })
+                .unwrap_or_else(|| self.runtime.cwd().into());
+            let slot = if summary {
+                Arc::new(Slot::default())
+            } else {
+                s.slots.entry(id.into()).or_default().clone()
+            };
+            (cwd, live, summary, slot, s.ui.get(id).cloned())
+        };
+        let mut state = tokio::select! {biased;_=o.signal.cancelled()=>return Err("Operation aborted".into()),_=slot.cancel.cancelled()=>return Err("Operation aborted".into()),state=slot.state.lock()=>state};
+        let work = async {
+            let system = if summary {
+                prompts::guard(c.system_prompt.as_deref().unwrap_or_default())?;
+                c.system_prompt.clone()
+            } else {
+                self.prompts.project(
+                    c.system_prompt.as_deref().unwrap_or_default(),
+                    tools.iter().any(|t| t.name == "read"),
+                )?
+            };
+            let mut options =
+                self.options(summary, &cwd.to_string_lossy(), m, o, system.as_deref());
+            let prompt = transcript::prompt(c);
+            let results = transcript::results(c);
+            let prior = transcript::prior(c);
+            let mut key = options.clone();
+            let effort = key
+                .as_object_mut()
+                .unwrap()
+                .remove("effort")
+                .and_then(|v| v.as_str().map(str::to_owned));
+            let key = json!([key, tools]);
+            'attempt: loop {
+                let mut old = state.live.take();
+                let mut resumed = false;
+                let mut unanswered = false;
+                if let Some(l) = &mut old {
+                    let tool_result = !l.ids.is_empty()
+                        && l.ids
+                            .iter()
+                            .all(|id| results.iter().any(|r| r["toolCallId"] == *id));
+                    let next_prompt = l.ids.is_empty()
+                        && live
+                        && l.key == key
+                        && l.effort.is_some() == effort.is_some()
+                        && prior >= l.cursor
+                        && (prior == l.cursor
+                            || prior == l.cursor + 1
+                                && matches!(c.messages[prior - 1], Message::Assistant(_)))
+                        && prompt.is_some();
+                    if tool_result || next_prompt {
+                        let mut control = json!({"op":"continue","results":results,"prompt":prompt.clone().map(transcript::as_blocks)});
+                        if next_prompt && l.effort != effort {
+                            control["effort"] = json!(effort);
+                        }
+                        if let Err(error) = l.pipe.send(&control).await {
+                            if !next_prompt {
+                                return Err(error);
+                            }
+                            retire(&mut state, old.take().unwrap()).await;
+                            continue 'attempt;
+                        }
+                        unanswered = next_prompt;
+                        l.number += 1;
+                        l.effort = effort.clone();
+                        l.ids.clear();
+                        resumed = true;
+                    }
+                }
+                if !resumed && let Some(live) = old.take() {
+                    retire(&mut state, live).await;
+                }
+                let previous = state.resume.clone();
+                let preserve = !state.rewritten
+                    && !resumed
+                    && previous.as_ref().is_some_and(|(_, cursor)| prior < *cursor);
+                let mut l = if resumed {
+                    old.take().unwrap()
+                } else {
+                    let mut history = None;
+                    if !summary && prior > 0 && !preserve {
+                        if let Some((id, cursor)) = &previous
+                            && !state.rewritten
+                            && !state.rotate
+                            && (prior == *cursor
+                                || prior == cursor + 1
+                                    && matches!(c.messages[prior - 1], Message::Assistant(_)))
+                        {
+                            options["resume"] = json!(id);
+                        } else {
+                            history = Some(crate::history::convert(c, prior)?);
+                        }
+                    }
+                    let p = if summary {
+                        prompt.clone().ok_or("runIsolatedSummary: one-off summary without a user prompt (last message is not user?)")?
+                    } else {
+                        transcript::as_blocks(prompt.clone().unwrap_or_else(||json!(if state.rewritten {"[Your context was compacted. What precedes this is a summary plus the most recent messages, ending with the tool result you were waiting for. Continue the task from there.]"}else if matches!(c.messages.last(),Some(Message::ToolResult(_))){"[Your session was interrupted and resumed. What precedes this ends with the tool result you were waiting for. Continue the task from there.]"}else{"[continue]"})))
+                    };
+                    let pipe = Pipe::start(self.runtime.as_ref()).await?;
+                    pipe.send(&json!({"op":if summary{"summary"}else{"query"},"history":history,"rotate":state.rotate,"previous":previous.as_ref().map(|(id,_)|id),"entry":self.entry,"settings":self.config.as_ref(),"options":options,"tools":if summary{&[][..]}else{tools},"prompt":p,"live":live&&!summary&&!preserve})).await?;
+                    Live {
+                        pipe,
+                        number: 0,
+                        model: m.id.clone(),
+                        session_id: None,
+                        cursor: 0,
+                        key: key.clone(),
+                        effort: effort.clone(),
+                        ids: vec![],
+                        inherited: false,
+                    }
+                };
+                t.inherited = l.inherited;
+                let mut assistant_text = String::new();
+                loop {
+                    let frame = match l.pipe.next().await {
+                        Ok(v) => v,
+                        Err(_) if unanswered => {
+                            l.pipe.close().await;
+                            continue 'attempt;
+                        }
+                        Err(e) => return Err(e),
+                    };
+                    if unanswered
+                        && (frame["retry"] == true
+                            || frame["end"] == true
+                            || frame["stale"] == true)
+                    {
+                        state.rewritten |= frame["stale"] == true;
+                        state.rotate |= frame["rotate"] == true;
+                        retire(&mut state, l).await;
+                        continue 'attempt;
+                    }
+                    if frame["end"] == true {
+                        if summary {
+                            return Err("Claude Code summary returned empty text".into());
+                        }
+                        t.finish(out);
+                        break;
+                    }
+                    if let Some(b) = frame["inherited"].as_bool() {
+                        l.inherited = b;
+                        t.inherited = b;
+                        continue;
+                    }
+                    if frame["turn"].as_u64() != Some(l.number) {
+                        continue;
+                    }
+                    unanswered = false;
+                    let v = &frame["message"];
+                    if summary {
+                        match v["type"].as_str() {
+                            Some("assistant") => {
+                                for b in v["message"]["content"].as_array().into_iter().flatten() {
+                                    if b["type"] == "text" {
+                                        assistant_text
+                                            .push_str(b["text"].as_str().unwrap_or_default());
+                                    }
+                                }
+                            }
+                            Some("result") => {
+                                if let Some(err) = events::failure(v, t.inherited) {
+                                    return Err(err);
+                                }
+                                let text = v["result"]
+                                    .as_str()
+                                    .filter(|s| !s.is_empty())
+                                    .unwrap_or(&assistant_text);
+                                if text.trim().is_empty() {
+                                    return Err("Claude Code summary returned empty text".into());
+                                }
+                                t.msg.content.push(felan_models::ContentBlock::Text {
+                                    text: text.into(),
+                                    text_signature: None,
+                                });
+                                t.stamp();
+                                out.push(Event::Done {
+                                    reason: StopReason::Stop,
+                                    message: t.msg.clone(),
+                                });
+                                break;
+                            }
+                            _ => {}
+                        }
+                        continue;
+                    }
+                    if v["type"] == "system" && v["subtype"] == "init" {
+                        if let Some(s) = v["session_id"].as_str() {
+                            l.session_id = Some(s.into());
+                        }
+                        if let Some(active) = v["per_turn_effort_active"].as_bool() {
+                            models::report_effort(&m.id, active);
+                        }
+                    }
+                    if v["type"] == "rate_limit_event" {
+                        rate_limit(
+                            &v["rate_limit_info"],
+                            frame["resetTime"].as_str(),
+                            o,
+                            m,
+                            ui.as_deref(),
+                        )
+                        .await;
+                    }
+                    if t.accept(v, out) {
+                        l.cursor = c.messages.len();
+                        if !preserve
+                            && t.msg.stop_reason != StopReason::Error
+                            && let Some(sid) = &l.session_id
+                        {
+                            state.resume = Some((sid.clone(), l.cursor));
+                            state.rewritten = false;
+                            state.rotate = false;
+                        }
+                        l.ids = t.tool_ids();
+                        if t.msg.stop_reason != StopReason::Error
+                            && (!l.ids.is_empty() || live && !preserve)
+                        {
+                            state.live = Some(l);
+                            return Ok(());
+                        }
+                        break;
+                    }
+                }
+                l.pipe.close().await;
+                return Ok(());
+            }
+        };
+        tokio::select! {biased;_=o.signal.cancelled()=>{state.rotate=true;state.rewritten=true;Err("Operation aborted".into())},_=slot.cancel.cancelled()=>Err("Operation aborted".into()),r=work=>r}
+    }
+}
+async fn rate_limit(
+    info: &Value,
+    reset: Option<&str>,
+    o: &StreamOptions,
+    m: &Model,
+    ui: Option<&dyn ContextUi>,
+) {
+    if let Some(cb) = &o.on_response {
+        let mut h = IndexMap::new();
+        let mut set = |k: &str, v: &Value| {
+            if !v.is_null() {
+                h.insert(
+                    format!("anthropic-ratelimit-unified-{k}"),
+                    v.as_str()
+                        .map(str::to_owned)
+                        .unwrap_or_else(|| felan_json::to_string(v)),
+                );
+            }
+        };
+        for (k, name) in [
+            ("status", "status"),
+            ("reset", "resetsAt"),
+            ("representative-claim", "rateLimitType"),
+            ("overage-status", "overageStatus"),
+            ("overage-reset", "overageResetsAt"),
+        ] {
+            set(k, &info[name]);
+        }
+        for (k, v) in info["unifiedWindows"].as_object().into_iter().flatten() {
+            let prefix = match k.as_str() {
+                "five_hour" => "5h",
+                "seven_day" => "7d",
+                "seven_day_overage_included" => "7d_oi",
+                v => v,
+            };
+            set(&format!("{prefix}-utilization"), &v["utilization"]);
+            set(&format!("{prefix}-reset"), &v["resetsAt"]);
+        }
+        let _ = cb(200, h, m.clone()).await;
+    }
+    if info["status"] == "rejected"
+        && let Some(ui) = ui
+    {
+        let _ = ui.present(PresentationChange::Notify(
+            UiStatusSeverity::Warning,
+            &format!(
+                "Claude subscription rate limit reached ({}) — resets at {}",
+                info["rateLimitType"].as_str().unwrap_or("unknown"),
+                reset.unwrap_or("unknown")
+            ),
+        ));
+    }
+}
+impl StreamFn for Provider {
+    fn stream(
+        &self,
+        m: &Model,
+        c: &Context,
+        o: StreamOptions,
+    ) -> Result<AssistantMessageEventStream> {
+        let p = self.clone();
+        let m = m.clone();
+        let c = transcript::normalize(c.clone());
+        let (out, stream) = AssistantMessageEventStream::channel();
+        tokio::spawn(async move {
+            let mut t = Turn::new(m.clone(), c.tools.as_deref().unwrap_or_default());
+            if let Err(err) = p.run(&m, &c, &o, &mut t, &out).await {
+                let aborted = err == "Operation aborted";
+                t.fail(err, aborted, &out);
+            }
+        });
+        Ok(stream)
+    }
+}

@@ -1,0 +1,224 @@
+{
+  "files": [
+    [
+      "claude-code/agent-sdk-0.3.322/felan-claude-agent-sdk.mjs",
+      "export {};"
+    ],
+    [
+      "claude-code/agent-sdk-0.3.322/node_modules/@anthropic-ai/claude-agent-sdk/package.json",
+      "{\"version\":\"0.3.322\"}"
+    ],
+    [
+      "claude-code/agent-sdk-0.3.322/node_modules/@anthropic-ai/sdk/package.json",
+      "{\"version\":\"0.124.0\"}"
+    ],
+    [
+      "claude-code/agent-sdk-0.3.322/node_modules/@modelcontextprotocol/sdk/package.json",
+      "{\"version\":\"1.31.0\"}"
+    ],
+    [
+      "claude-code/agent-sdk-0.3.322/node_modules/zod/package.json",
+      "{\"version\":\"4.6.5\"}"
+    ],
+    [
+      "claude-code/agent-sdk-0.3.322/node_modules/$platform/package.json",
+      "{\"version\":\"0.3.322\"}"
+    ],
+    [
+      "claude-code/agent-sdk-0.3.322/node_modules/$platform/claude",
+      ""
+    ]
+  ],
+  "cases": [
+    {
+      "name": "installed",
+      "edits": [],
+      "result": {
+        "available": true,
+        "version": "0.3.322",
+        "entryPath": "claude-code/agent-sdk-0.3.322/felan-claude-agent-sdk.mjs"
+      }
+    },
+    {
+      "name": "version @anthropic-ai/claude-agent-sdk",
+      "edits": [
+        [
+          "claude-code/agent-sdk-0.3.322/node_modules/@anthropic-ai/claude-agent-sdk/package.json",
+          "{\"version\":\"0.0.0\"}"
+        ]
+      ],
+      "result": {
+        "available": false,
+        "reason": "Claude Agent SDK is not installed or is incomplete; run /claude-code install. @anthropic-ai/claude-agent-sdk reported 0.0.0 instead of 0.3.322."
+      }
+    },
+    {
+      "name": "version @anthropic-ai/sdk",
+      "edits": [
+        [
+          "claude-code/agent-sdk-0.3.322/node_modules/@anthropic-ai/sdk/package.json",
+          "{\"version\":\"0.0.0\"}"
+        ]
+      ],
+      "result": {
+        "available": false,
+        "reason": "Claude Agent SDK is not installed or is incomplete; run /claude-code install. @anthropic-ai/sdk reported 0.0.0 instead of 0.124.0."
+      }
+    },
+    {
+      "name": "version @modelcontextprotocol/sdk",
+      "edits": [
+        [
+          "claude-code/agent-sdk-0.3.322/node_modules/@modelcontextprotocol/sdk/package.json",
+          "{\"version\":\"0.0.0\"}"
+        ]
+      ],
+      "result": {
+        "available": false,
+        "reason": "Claude Agent SDK is not installed or is incomplete; run /claude-code install. @modelcontextprotocol/sdk reported 0.0.0 instead of 1.31.0."
+      }
+    },
+    {
+      "name": "version zod",
+      "edits": [
+        [
+          "claude-code/agent-sdk-0.3.322/node_modules/zod/package.json",
+          "{\"version\":\"0.0.0\"}"
+        ]
+      ],
+      "result": {
+        "available": false,
+        "reason": "Claude Agent SDK is not installed or is incomplete; run /claude-code install. zod reported 0.0.0 instead of 4.6.5."
+      }
+    },
+    {
+      "name": "manifest null",
+      "edits": [
+        [
+          "claude-code/agent-sdk-0.3.322/node_modules/@anthropic-ai/claude-agent-sdk/package.json",
+          "null"
+        ]
+      ],
+      "result": {
+        "available": false,
+        "reason": "Claude Agent SDK is not installed or is incomplete; run /claude-code install. @anthropic-ai/claude-agent-sdk reported no version instead of 0.3.322."
+      }
+    },
+    {
+      "name": "manifest {}",
+      "edits": [
+        [
+          "claude-code/agent-sdk-0.3.322/node_modules/@anthropic-ai/claude-agent-sdk/package.json",
+          "{}"
+        ]
+      ],
+      "result": {
+        "available": false,
+        "reason": "Claude Agent SDK is not installed or is incomplete; run /claude-code install. @anthropic-ai/claude-agent-sdk reported no version instead of 0.3.322."
+      }
+    },
+    {
+      "name": "manifest {\"version\":293}",
+      "edits": [
+        [
+          "claude-code/agent-sdk-0.3.322/node_modules/@anthropic-ai/claude-agent-sdk/package.json",
+          "{\"version\":293}"
+        ]
+      ],
+      "result": {
+        "available": false,
+        "reason": "Claude Agent SDK is not installed or is incomplete; run /claude-code install. @anthropic-ai/claude-agent-sdk reported no version instead of 0.3.322."
+      }
+    },
+    {
+      "name": "platform-version",
+      "edits": [
+        [
+          "claude-code/agent-sdk-0.3.322/node_modules/$platform/package.json",
+          "{\"version\":\"older\"}"
+        ]
+      ],
+      "result": {
+        "available": false,
+        "reason": "Claude Agent SDK is not installed or is incomplete; run /claude-code install. No usable Claude Agent SDK platform binary for $host: $platform reported older instead of 0.3.322."
+      }
+    },
+    {
+      "name": "missing-binary",
+      "edits": [
+        [
+          "claude-code/agent-sdk-0.3.322/node_modules/$platform/claude",
+          null
+        ]
+      ],
+      "result": {
+        "available": false,
+        "reason": "Claude Agent SDK is not installed or is incomplete; run /claude-code install. No usable Claude Agent SDK platform binary for $host: $platform is missing its claude binary."
+      }
+    },
+    {
+      "name": "older-installed",
+      "edits": [
+        [
+          "claude-code/agent-sdk-0.3.322/felan-claude-agent-sdk.mjs",
+          null
+        ],
+        [
+          "claude-code/agent-sdk-0.2.9/felan-claude-agent-sdk.mjs",
+          "export {};"
+        ],
+        [
+          "claude-code/agent-sdk-0.2.9/node_modules/@anthropic-ai/claude-agent-sdk/package.json",
+          "{\"version\":\"0.2.9\"}"
+        ]
+      ],
+      "result": {
+        "available": false,
+        "installedVersion": "0.2.9",
+        "reason": "Claude Agent SDK 0.2.9 is installed, but Felan requires 0.3.322. Run /claude-code install to approve the update."
+      }
+    },
+    {
+      "name": "newest-complete",
+      "edits": [
+        [
+          "claude-code/agent-sdk-0.3.322/felan-claude-agent-sdk.mjs",
+          null
+        ],
+        [
+          "claude-code/agent-sdk-0.2.9/felan-claude-agent-sdk.mjs",
+          "export {};"
+        ],
+        [
+          "claude-code/agent-sdk-0.2.9/node_modules/@anthropic-ai/claude-agent-sdk/package.json",
+          "{\"version\":\"0.2.9\"}"
+        ],
+        [
+          "claude-code/agent-sdk-0.2.10/felan-claude-agent-sdk.mjs",
+          "export {};"
+        ],
+        [
+          "claude-code/agent-sdk-0.2.10/node_modules/@anthropic-ai/claude-agent-sdk/package.json",
+          "{\"version\":\"0.2.10\"}"
+        ],
+        [
+          "claude-code/agent-sdk-staging-1/felan-claude-agent-sdk.mjs",
+          "export {};"
+        ],
+        [
+          "claude-code/agent-sdk-staging-1/node_modules/@anthropic-ai/claude-agent-sdk/package.json",
+          "{\"version\":\"staging-1\"}"
+        ],
+        [
+          "claude-code/agent-sdk-0.3.111/felan-claude-agent-sdk.mjs",
+          "export {};"
+        ]
+      ],
+      "result": {
+        "available": false,
+        "installedVersion": "0.2.10",
+        "reason": "Claude Agent SDK 0.2.10 is installed, but Felan requires 0.3.322. Run /claude-code install to approve the update."
+      }
+    }
+  ]
+}

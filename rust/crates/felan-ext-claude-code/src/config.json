@@ -1,0 +1,45 @@
+{
+  "id": "claude-code",
+  "title": "Claude Code",
+  "fields": {
+    "plan": {
+      "type": "string",
+      "default": "pro",
+      "description": "Claude plan used to determine long-context model availability",
+      "values": [
+        "pro",
+        "max"
+      ]
+    },
+    "longContextExtraUsage": {
+      "type": "boolean",
+      "default": false,
+      "description": "Enable long-context models that may be billed through Claude Extra Usage"
+    },
+    "forceTwoHundredK": {
+      "type": "json",
+      "default": [],
+      "description": "Model IDs to limit to 200K context, without the provider prefix or [1m] suffix"
+    },
+    "strictMcpConfig": {
+      "type": "boolean",
+      "default": true,
+      "description": "Block local Claude Code MCP configurations; use only Felan tools"
+    },
+    "autoMemoryEnabled": {
+      "type": "boolean",
+      "default": false,
+      "description": "Enable Claude Code auto-memory in addition to Felan memory"
+    },
+    "pathToClaudeCodeExecutable": {
+      "type": "string",
+      "optional": true,
+      "description": "Absolute path to a Claude Code executable instead of the SDK-bundled binary"
+    },
+    "inheritAnthropicEnvironment": {
+      "type": "boolean",
+      "default": false,
+      "description": "Inherit exported ANTHROPIC_API_KEY, ANTHROPIC_AUTH_TOKEN and ANTHROPIC_BASE_URL; otherwise remove them from Claude Code’s environment to use the Claude plan login"
+    }
+  }
+}

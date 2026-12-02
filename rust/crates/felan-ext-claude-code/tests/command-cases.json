@@ -1,0 +1,1382 @@
+[
+  {
+    "overrides": {},
+    "install": "absent",
+    "name": "claude-code",
+    "description": "Inspect or install the Claude Code model provider",
+    "completions": [
+      {
+        "prefix": "",
+        "items": [
+          {
+            "value": "status",
+            "label": "status",
+            "description": "Show Claude Agent SDK, provider and plan settings"
+          },
+          {
+            "value": "install",
+            "label": "install",
+            "description": "Install the managed Claude Agent SDK through the local Felan host"
+          }
+        ]
+      },
+      {
+        "prefix": "  S",
+        "items": [
+          {
+            "value": "status",
+            "label": "status",
+            "description": "Show Claude Agent SDK, provider and plan settings"
+          }
+        ]
+      },
+      {
+        "prefix": "STATUS",
+        "items": [
+          {
+            "value": "status",
+            "label": "status",
+            "description": "Show Claude Agent SDK, provider and plan settings"
+          }
+        ]
+      },
+      {
+        "prefix": " install",
+        "items": [
+          {
+            "value": "install",
+            "label": "install",
+            "description": "Install the managed Claude Agent SDK through the local Felan host"
+          }
+        ]
+      },
+      {
+        "prefix": "status ",
+        "items": null
+      },
+      {
+        "prefix": "missing",
+        "items": null
+      },
+      {
+        "prefix": "sta\t",
+        "items": null
+      }
+    ],
+    "replies": [
+      {
+        "args": "",
+        "notifications": [
+          {
+            "text": "Claude Agent SDK: unavailable (The managed Claude Agent SDK supports macOS and Linux only; Windows paths are not supported.)\nProvider: not registered\nplan=pro\nlongContextExtraUsage=false\nforceTwoHundredK=[]",
+            "level": "warning"
+          }
+        ]
+      },
+      {
+        "args": " StAtUs ",
+        "notifications": [
+          {
+            "text": "Claude Agent SDK: unavailable (The managed Claude Agent SDK supports macOS and Linux only; Windows paths are not supported.)\nProvider: not registered\nplan=pro\nlongContextExtraUsage=false\nforceTwoHundredK=[]",
+            "level": "warning"
+          }
+        ]
+      },
+      {
+        "args": "install",
+        "notifications": [
+          {
+            "text": "Claude Code installation requires the local Felan host with a runtime-dependencies provider.",
+            "level": "warning"
+          }
+        ]
+      },
+      {
+        "args": "help",
+        "notifications": [
+          {
+            "text": "Usage: /claude-code [status|install]",
+            "level": "warning"
+          }
+        ]
+      },
+      {
+        "args": "install x",
+        "notifications": [
+          {
+            "text": "Usage: /claude-code [status|install]",
+            "level": "warning"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "overrides": {},
+    "install": "installed",
+    "name": "claude-code",
+    "description": "Inspect or install the Claude Code model provider",
+    "completions": [
+      {
+        "prefix": "",
+        "items": [
+          {
+            "value": "status",
+            "label": "status",
+            "description": "Show Claude Agent SDK, provider and plan settings"
+          },
+          {
+            "value": "install",
+            "label": "install",
+            "description": "Install the managed Claude Agent SDK through the local Felan host"
+          }
+        ]
+      },
+      {
+        "prefix": "  S",
+        "items": [
+          {
+            "value": "status",
+            "label": "status",
+            "description": "Show Claude Agent SDK, provider and plan settings"
+          }
+        ]
+      },
+      {
+        "prefix": "STATUS",
+        "items": [
+          {
+            "value": "status",
+            "label": "status",
+            "description": "Show Claude Agent SDK, provider and plan settings"
+          }
+        ]
+      },
+      {
+        "prefix": " install",
+        "items": [
+          {
+            "value": "install",
+            "label": "install",
+            "description": "Install the managed Claude Agent SDK through the local Felan host"
+          }
+        ]
+      },
+      {
+        "prefix": "status ",
+        "items": null
+      },
+      {
+        "prefix": "missing",
+        "items": null
+      },
+      {
+        "prefix": "sta\t",
+        "items": null
+      }
+    ],
+    "replies": [
+      {
+        "args": "",
+        "notifications": [
+          {
+            "text": "Claude Agent SDK: unavailable (The managed Claude Agent SDK supports macOS and Linux only; Windows paths are not supported.)\nProvider: not registered\nplan=pro\nlongContextExtraUsage=false\nforceTwoHundredK=[]",
+            "level": "warning"
+          }
+        ]
+      },
+      {
+        "args": " StAtUs ",
+        "notifications": [
+          {
+            "text": "Claude Agent SDK: unavailable (The managed Claude Agent SDK supports macOS and Linux only; Windows paths are not supported.)\nProvider: not registered\nplan=pro\nlongContextExtraUsage=false\nforceTwoHundredK=[]",
+            "level": "warning"
+          }
+        ]
+      },
+      {
+        "args": "install",
+        "notifications": [
+          {
+            "text": "Claude Agent SDK installed successfully. Start a new session or reload to load Claude models.",
+            "level": "info"
+          }
+        ]
+      },
+      {
+        "args": "help",
+        "notifications": [
+          {
+            "text": "Usage: /claude-code [status|install]",
+            "level": "warning"
+          }
+        ]
+      },
+      {
+        "args": "install x",
+        "notifications": [
+          {
+            "text": "Usage: /claude-code [status|install]",
+            "level": "warning"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "overrides": {},
+    "install": "cancelled",
+    "name": "claude-code",
+    "description": "Inspect or install the Claude Code model provider",
+    "completions": [
+      {
+        "prefix": "",
+        "items": [
+          {
+            "value": "status",
+            "label": "status",
+            "description": "Show Claude Agent SDK, provider and plan settings"
+          },
+          {
+            "value": "install",
+            "label": "install",
+            "description": "Install the managed Claude Agent SDK through the local Felan host"
+          }
+        ]
+      },
+      {
+        "prefix": "  S",
+        "items": [
+          {
+            "value": "status",
+            "label": "status",
+            "description": "Show Claude Agent SDK, provider and plan settings"
+          }
+        ]
+      },
+      {
+        "prefix": "STATUS",
+        "items": [
+          {
+            "value": "status",
+            "label": "status",
+            "description": "Show Claude Agent SDK, provider and plan settings"
+          }
+        ]
+      },
+      {
+        "prefix": " install",
+        "items": [
+          {
+            "value": "install",
+            "label": "install",
+            "description": "Install the managed Claude Agent SDK through the local Felan host"
+          }
+        ]
+      },
+      {
+        "prefix": "status ",
+        "items": null
+      },
+      {
+        "prefix": "missing",
+        "items": null
+      },
+      {
+        "prefix": "sta\t",
+        "items": null
+      }
+    ],
+    "replies": [
+      {
+        "args": "",
+        "notifications": [
+          {
+            "text": "Claude Agent SDK: unavailable (The managed Claude Agent SDK supports macOS and Linux only; Windows paths are not supported.)\nProvider: not registered\nplan=pro\nlongContextExtraUsage=false\nforceTwoHundredK=[]",
+            "level": "warning"
+          }
+        ]
+      },
+      {
+        "args": " StAtUs ",
+        "notifications": [
+          {
+            "text": "Claude Agent SDK: unavailable (The managed Claude Agent SDK supports macOS and Linux only; Windows paths are not supported.)\nProvider: not registered\nplan=pro\nlongContextExtraUsage=false\nforceTwoHundredK=[]",
+            "level": "warning"
+          }
+        ]
+      },
+      {
+        "args": "install",
+        "notifications": [
+          {
+            "text": "not approved",
+            "level": "warning"
+          }
+        ]
+      },
+      {
+        "args": "help",
+        "notifications": [
+          {
+            "text": "Usage: /claude-code [status|install]",
+            "level": "warning"
+          }
+        ]
+      },
+      {
+        "args": "install x",
+        "notifications": [
+          {
+            "text": "Usage: /claude-code [status|install]",
+            "level": "warning"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "overrides": {},
+    "install": "unavailable",
+    "name": "claude-code",
+    "description": "Inspect or install the Claude Code model provider",
+    "completions": [
+      {
+        "prefix": "",
+        "items": [
+          {
+            "value": "status",
+            "label": "status",
+            "description": "Show Claude Agent SDK, provider and plan settings"
+          },
+          {
+            "value": "install",
+            "label": "install",
+            "description": "Install the managed Claude Agent SDK through the local Felan host"
+          }
+        ]
+      },
+      {
+        "prefix": "  S",
+        "items": [
+          {
+            "value": "status",
+            "label": "status",
+            "description": "Show Claude Agent SDK, provider and plan settings"
+          }
+        ]
+      },
+      {
+        "prefix": "STATUS",
+        "items": [
+          {
+            "value": "status",
+            "label": "status",
+            "description": "Show Claude Agent SDK, provider and plan settings"
+          }
+        ]
+      },
+      {
+        "prefix": " install",
+        "items": [
+          {
+            "value": "install",
+            "label": "install",
+            "description": "Install the managed Claude Agent SDK through the local Felan host"
+          }
+        ]
+      },
+      {
+        "prefix": "status ",
+        "items": null
+      },
+      {
+        "prefix": "missing",
+        "items": null
+      },
+      {
+        "prefix": "sta\t",
+        "items": null
+      }
+    ],
+    "replies": [
+      {
+        "args": "",
+        "notifications": [
+          {
+            "text": "Claude Agent SDK: unavailable (The managed Claude Agent SDK supports macOS and Linux only; Windows paths are not supported.)\nProvider: not registered\nplan=pro\nlongContextExtraUsage=false\nforceTwoHundredK=[]",
+            "level": "warning"
+          }
+        ]
+      },
+      {
+        "args": " StAtUs ",
+        "notifications": [
+          {
+            "text": "Claude Agent SDK: unavailable (The managed Claude Agent SDK supports macOS and Linux only; Windows paths are not supported.)\nProvider: not registered\nplan=pro\nlongContextExtraUsage=false\nforceTwoHundredK=[]",
+            "level": "warning"
+          }
+        ]
+      },
+      {
+        "args": "install",
+        "notifications": [
+          {
+            "text": "not approved",
+            "level": "warning"
+          }
+        ]
+      },
+      {
+        "args": "help",
+        "notifications": [
+          {
+            "text": "Usage: /claude-code [status|install]",
+            "level": "warning"
+          }
+        ]
+      },
+      {
+        "args": "install x",
+        "notifications": [
+          {
+            "text": "Usage: /claude-code [status|install]",
+            "level": "warning"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "overrides": {},
+    "install": "failed",
+    "name": "claude-code",
+    "description": "Inspect or install the Claude Code model provider",
+    "completions": [
+      {
+        "prefix": "",
+        "items": [
+          {
+            "value": "status",
+            "label": "status",
+            "description": "Show Claude Agent SDK, provider and plan settings"
+          },
+          {
+            "value": "install",
+            "label": "install",
+            "description": "Install the managed Claude Agent SDK through the local Felan host"
+          }
+        ]
+      },
+      {
+        "prefix": "  S",
+        "items": [
+          {
+            "value": "status",
+            "label": "status",
+            "description": "Show Claude Agent SDK, provider and plan settings"
+          }
+        ]
+      },
+      {
+        "prefix": "STATUS",
+        "items": [
+          {
+            "value": "status",
+            "label": "status",
+            "description": "Show Claude Agent SDK, provider and plan settings"
+          }
+        ]
+      },
+      {
+        "prefix": " install",
+        "items": [
+          {
+            "value": "install",
+            "label": "install",
+            "description": "Install the managed Claude Agent SDK through the local Felan host"
+          }
+        ]
+      },
+      {
+        "prefix": "status ",
+        "items": null
+      },
+      {
+        "prefix": "missing",
+        "items": null
+      },
+      {
+        "prefix": "sta\t",
+        "items": null
+      }
+    ],
+    "replies": [
+      {
+        "args": "",
+        "notifications": [
+          {
+            "text": "Claude Agent SDK: unavailable (The managed Claude Agent SDK supports macOS and Linux only; Windows paths are not supported.)\nProvider: not registered\nplan=pro\nlongContextExtraUsage=false\nforceTwoHundredK=[]",
+            "level": "warning"
+          }
+        ]
+      },
+      {
+        "args": " StAtUs ",
+        "notifications": [
+          {
+            "text": "Claude Agent SDK: unavailable (The managed Claude Agent SDK supports macOS and Linux only; Windows paths are not supported.)\nProvider: not registered\nplan=pro\nlongContextExtraUsage=false\nforceTwoHundredK=[]",
+            "level": "warning"
+          }
+        ]
+      },
+      {
+        "args": "install",
+        "notifications": [
+          {
+            "text": "Claude Code installation failed: offline",
+            "level": "error"
+          }
+        ]
+      },
+      {
+        "args": "help",
+        "notifications": [
+          {
+            "text": "Usage: /claude-code [status|install]",
+            "level": "warning"
+          }
+        ]
+      },
+      {
+        "args": "install x",
+        "notifications": [
+          {
+            "text": "Usage: /claude-code [status|install]",
+            "level": "warning"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "overrides": {},
+    "install": "aborted",
+    "name": "claude-code",
+    "description": "Inspect or install the Claude Code model provider",
+    "completions": [
+      {
+        "prefix": "",
+        "items": [
+          {
+            "value": "status",
+            "label": "status",
+            "description": "Show Claude Agent SDK, provider and plan settings"
+          },
+          {
+            "value": "install",
+            "label": "install",
+            "description": "Install the managed Claude Agent SDK through the local Felan host"
+          }
+        ]
+      },
+      {
+        "prefix": "  S",
+        "items": [
+          {
+            "value": "status",
+            "label": "status",
+            "description": "Show Claude Agent SDK, provider and plan settings"
+          }
+        ]
+      },
+      {
+        "prefix": "STATUS",
+        "items": [
+          {
+            "value": "status",
+            "label": "status",
+            "description": "Show Claude Agent SDK, provider and plan settings"
+          }
+        ]
+      },
+      {
+        "prefix": " install",
+        "items": [
+          {
+            "value": "install",
+            "label": "install",
+            "description": "Install the managed Claude Agent SDK through the local Felan host"
+          }
+        ]
+      },
+      {
+        "prefix": "status ",
+        "items": null
+      },
+      {
+        "prefix": "missing",
+        "items": null
+      },
+      {
+        "prefix": "sta\t",
+        "items": null
+      }
+    ],
+    "replies": [
+      {
+        "args": "",
+        "notifications": [
+          {
+            "text": "Claude Agent SDK: unavailable (The managed Claude Agent SDK supports macOS and Linux only; Windows paths are not supported.)\nProvider: not registered\nplan=pro\nlongContextExtraUsage=false\nforceTwoHundredK=[]",
+            "level": "warning"
+          }
+        ]
+      },
+      {
+        "args": " StAtUs ",
+        "notifications": [
+          {
+            "text": "Claude Agent SDK: unavailable (The managed Claude Agent SDK supports macOS and Linux only; Windows paths are not supported.)\nProvider: not registered\nplan=pro\nlongContextExtraUsage=false\nforceTwoHundredK=[]",
+            "level": "warning"
+          }
+        ]
+      },
+      {
+        "args": "install",
+        "notifications": [
+          {
+            "text": "Claude Code installation request cancelled.",
+            "level": "warning"
+          }
+        ]
+      },
+      {
+        "args": "help",
+        "notifications": [
+          {
+            "text": "Usage: /claude-code [status|install]",
+            "level": "warning"
+          }
+        ]
+      },
+      {
+        "args": "install x",
+        "notifications": [
+          {
+            "text": "Usage: /claude-code [status|install]",
+            "level": "warning"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "overrides": {
+      "plan": "max",
+      "forceTwoHundredK": [
+        "a"
+      ],
+      "longContextExtraUsage": true
+    },
+    "install": "absent",
+    "name": "claude-code",
+    "description": "Inspect or install the Claude Code model provider",
+    "completions": [
+      {
+        "prefix": "",
+        "items": [
+          {
+            "value": "status",
+            "label": "status",
+            "description": "Show Claude Agent SDK, provider and plan settings"
+          },
+          {
+            "value": "install",
+            "label": "install",
+            "description": "Install the managed Claude Agent SDK through the local Felan host"
+          }
+        ]
+      },
+      {
+        "prefix": "  S",
+        "items": [
+          {
+            "value": "status",
+            "label": "status",
+            "description": "Show Claude Agent SDK, provider and plan settings"
+          }
+        ]
+      },
+      {
+        "prefix": "STATUS",
+        "items": [
+          {
+            "value": "status",
+            "label": "status",
+            "description": "Show Claude Agent SDK, provider and plan settings"
+          }
+        ]
+      },
+      {
+        "prefix": " install",
+        "items": [
+          {
+            "value": "install",
+            "label": "install",
+            "description": "Install the managed Claude Agent SDK through the local Felan host"
+          }
+        ]
+      },
+      {
+        "prefix": "status ",
+        "items": null
+      },
+      {
+        "prefix": "missing",
+        "items": null
+      },
+      {
+        "prefix": "sta\t",
+        "items": null
+      }
+    ],
+    "replies": [
+      {
+        "args": "",
+        "notifications": [
+          {
+            "text": "Claude Agent SDK: unavailable (The managed Claude Agent SDK supports macOS and Linux only; Windows paths are not supported.)\nProvider: not registered\nplan=max\nlongContextExtraUsage=true\nforceTwoHundredK=[\"a\"]",
+            "level": "warning"
+          }
+        ]
+      },
+      {
+        "args": " StAtUs ",
+        "notifications": [
+          {
+            "text": "Claude Agent SDK: unavailable (The managed Claude Agent SDK supports macOS and Linux only; Windows paths are not supported.)\nProvider: not registered\nplan=max\nlongContextExtraUsage=true\nforceTwoHundredK=[\"a\"]",
+            "level": "warning"
+          }
+        ]
+      },
+      {
+        "args": "install",
+        "notifications": [
+          {
+            "text": "Claude Code installation requires the local Felan host with a runtime-dependencies provider.",
+            "level": "warning"
+          }
+        ]
+      },
+      {
+        "args": "help",
+        "notifications": [
+          {
+            "text": "Usage: /claude-code [status|install]",
+            "level": "warning"
+          }
+        ]
+      },
+      {
+        "args": "install x",
+        "notifications": [
+          {
+            "text": "Usage: /claude-code [status|install]",
+            "level": "warning"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "overrides": {
+      "plan": "max",
+      "forceTwoHundredK": [
+        "a"
+      ],
+      "longContextExtraUsage": true
+    },
+    "install": "installed",
+    "name": "claude-code",
+    "description": "Inspect or install the Claude Code model provider",
+    "completions": [
+      {
+        "prefix": "",
+        "items": [
+          {
+            "value": "status",
+            "label": "status",
+            "description": "Show Claude Agent SDK, provider and plan settings"
+          },
+          {
+            "value": "install",
+            "label": "install",
+            "description": "Install the managed Claude Agent SDK through the local Felan host"
+          }
+        ]
+      },
+      {
+        "prefix": "  S",
+        "items": [
+          {
+            "value": "status",
+            "label": "status",
+            "description": "Show Claude Agent SDK, provider and plan settings"
+          }
+        ]
+      },
+      {
+        "prefix": "STATUS",
+        "items": [
+          {
+            "value": "status",
+            "label": "status",
+            "description": "Show Claude Agent SDK, provider and plan settings"
+          }
+        ]
+      },
+      {
+        "prefix": " install",
+        "items": [
+          {
+            "value": "install",
+            "label": "install",
+            "description": "Install the managed Claude Agent SDK through the local Felan host"
+          }
+        ]
+      },
+      {
+        "prefix": "status ",
+        "items": null
+      },
+      {
+        "prefix": "missing",
+        "items": null
+      },
+      {
+        "prefix": "sta\t",
+        "items": null
+      }
+    ],
+    "replies": [
+      {
+        "args": "",
+        "notifications": [
+          {
+            "text": "Claude Agent SDK: unavailable (The managed Claude Agent SDK supports macOS and Linux only; Windows paths are not supported.)\nProvider: not registered\nplan=max\nlongContextExtraUsage=true\nforceTwoHundredK=[\"a\"]",
+            "level": "warning"
+          }
+        ]
+      },
+      {
+        "args": " StAtUs ",
+        "notifications": [
+          {
+            "text": "Claude Agent SDK: unavailable (The managed Claude Agent SDK supports macOS and Linux only; Windows paths are not supported.)\nProvider: not registered\nplan=max\nlongContextExtraUsage=true\nforceTwoHundredK=[\"a\"]",
+            "level": "warning"
+          }
+        ]
+      },
+      {
+        "args": "install",
+        "notifications": [
+          {
+            "text": "Claude Agent SDK installed successfully. Start a new session or reload to load Claude models.",
+            "level": "info"
+          }
+        ]
+      },
+      {
+        "args": "help",
+        "notifications": [
+          {
+            "text": "Usage: /claude-code [status|install]",
+            "level": "warning"
+          }
+        ]
+      },
+      {
+        "args": "install x",
+        "notifications": [
+          {
+            "text": "Usage: /claude-code [status|install]",
+            "level": "warning"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "overrides": {
+      "plan": "max",
+      "forceTwoHundredK": [
+        "a"
+      ],
+      "longContextExtraUsage": true
+    },
+    "install": "cancelled",
+    "name": "claude-code",
+    "description": "Inspect or install the Claude Code model provider",
+    "completions": [
+      {
+        "prefix": "",
+        "items": [
+          {
+            "value": "status",
+            "label": "status",
+            "description": "Show Claude Agent SDK, provider and plan settings"
+          },
+          {
+            "value": "install",
+            "label": "install",
+            "description": "Install the managed Claude Agent SDK through the local Felan host"
+          }
+        ]
+      },
+      {
+        "prefix": "  S",
+        "items": [
+          {
+            "value": "status",
+            "label": "status",
+            "description": "Show Claude Agent SDK, provider and plan settings"
+          }
+        ]
+      },
+      {
+        "prefix": "STATUS",
+        "items": [
+          {
+            "value": "status",
+            "label": "status",
+            "description": "Show Claude Agent SDK, provider and plan settings"
+          }
+        ]
+      },
+      {
+        "prefix": " install",
+        "items": [
+          {
+            "value": "install",
+            "label": "install",
+            "description": "Install the managed Claude Agent SDK through the local Felan host"
+          }
+        ]
+      },
+      {
+        "prefix": "status ",
+        "items": null
+      },
+      {
+        "prefix": "missing",
+        "items": null
+      },
+      {
+        "prefix": "sta\t",
+        "items": null
+      }
+    ],
+    "replies": [
+      {
+        "args": "",
+        "notifications": [
+          {
+            "text": "Claude Agent SDK: unavailable (The managed Claude Agent SDK supports macOS and Linux only; Windows paths are not supported.)\nProvider: not registered\nplan=max\nlongContextExtraUsage=true\nforceTwoHundredK=[\"a\"]",
+            "level": "warning"
+          }
+        ]
+      },
+      {
+        "args": " StAtUs ",
+        "notifications": [
+          {
+            "text": "Claude Agent SDK: unavailable (The managed Claude Agent SDK supports macOS and Linux only; Windows paths are not supported.)\nProvider: not registered\nplan=max\nlongContextExtraUsage=true\nforceTwoHundredK=[\"a\"]",
+            "level": "warning"
+          }
+        ]
+      },
+      {
+        "args": "install",
+        "notifications": [
+          {
+            "text": "not approved",
+            "level": "warning"
+          }
+        ]
+      },
+      {
+        "args": "help",
+        "notifications": [
+          {
+            "text": "Usage: /claude-code [status|install]",
+            "level": "warning"
+          }
+        ]
+      },
+      {
+        "args": "install x",
+        "notifications": [
+          {
+            "text": "Usage: /claude-code [status|install]",
+            "level": "warning"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "overrides": {
+      "plan": "max",
+      "forceTwoHundredK": [
+        "a"
+      ],
+      "longContextExtraUsage": true
+    },
+    "install": "unavailable",
+    "name": "claude-code",
+    "description": "Inspect or install the Claude Code model provider",
+    "completions": [
+      {
+        "prefix": "",
+        "items": [
+          {
+            "value": "status",
+            "label": "status",
+            "description": "Show Claude Agent SDK, provider and plan settings"
+          },
+          {
+            "value": "install",
+            "label": "install",
+            "description": "Install the managed Claude Agent SDK through the local Felan host"
+          }
+        ]
+      },
+      {
+        "prefix": "  S",
+        "items": [
+          {
+            "value": "status",
+            "label": "status",
+            "description": "Show Claude Agent SDK, provider and plan settings"
+          }
+        ]
+      },
+      {
+        "prefix": "STATUS",
+        "items": [
+          {
+            "value": "status",
+            "label": "status",
+            "description": "Show Claude Agent SDK, provider and plan settings"
+          }
+        ]
+      },
+      {
+        "prefix": " install",
+        "items": [
+          {
+            "value": "install",
+            "label": "install",
+            "description": "Install the managed Claude Agent SDK through the local Felan host"
+          }
+        ]
+      },
+      {
+        "prefix": "status ",
+        "items": null
+      },
+      {
+        "prefix": "missing",
+        "items": null
+      },
+      {
+        "prefix": "sta\t",
+        "items": null
+      }
+    ],
+    "replies": [
+      {
+        "args": "",
+        "notifications": [
+          {
+            "text": "Claude Agent SDK: unavailable (The managed Claude Agent SDK supports macOS and Linux only; Windows paths are not supported.)\nProvider: not registered\nplan=max\nlongContextExtraUsage=true\nforceTwoHundredK=[\"a\"]",
+            "level": "warning"
+          }
+        ]
+      },
+      {
+        "args": " StAtUs ",
+        "notifications": [
+          {
+            "text": "Claude Agent SDK: unavailable (The managed Claude Agent SDK supports macOS and Linux only; Windows paths are not supported.)\nProvider: not registered\nplan=max\nlongContextExtraUsage=true\nforceTwoHundredK=[\"a\"]",
+            "level": "warning"
+          }
+        ]
+      },
+      {
+        "args": "install",
+        "notifications": [
+          {
+            "text": "not approved",
+            "level": "warning"
+          }
+        ]
+      },
+      {
+        "args": "help",
+        "notifications": [
+          {
+            "text": "Usage: /claude-code [status|install]",
+            "level": "warning"
+          }
+        ]
+      },
+      {
+        "args": "install x",
+        "notifications": [
+          {
+            "text": "Usage: /claude-code [status|install]",
+            "level": "warning"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "overrides": {
+      "plan": "max",
+      "forceTwoHundredK": [
+        "a"
+      ],
+      "longContextExtraUsage": true
+    },
+    "install": "failed",
+    "name": "claude-code",
+    "description": "Inspect or install the Claude Code model provider",
+    "completions": [
+      {
+        "prefix": "",
+        "items": [
+          {
+            "value": "status",
+            "label": "status",
+            "description": "Show Claude Agent SDK, provider and plan settings"
+          },
+          {
+            "value": "install",
+            "label": "install",
+            "description": "Install the managed Claude Agent SDK through the local Felan host"
+          }
+        ]
+      },
+      {
+        "prefix": "  S",
+        "items": [
+          {
+            "value": "status",
+            "label": "status",
+            "description": "Show Claude Agent SDK, provider and plan settings"
+          }
+        ]
+      },
+      {
+        "prefix": "STATUS",
+        "items": [
+          {
+            "value": "status",
+            "label": "status",
+            "description": "Show Claude Agent SDK, provider and plan settings"
+          }
+        ]
+      },
+      {
+        "prefix": " install",
+        "items": [
+          {
+            "value": "install",
+            "label": "install",
+            "description": "Install the managed Claude Agent SDK through the local Felan host"
+          }
+        ]
+      },
+      {
+        "prefix": "status ",
+        "items": null
+      },
+      {
+        "prefix": "missing",
+        "items": null
+      },
+      {
+        "prefix": "sta\t",
+        "items": null
+      }
+    ],
+    "replies": [
+      {
+        "args": "",
+        "notifications": [
+          {
+            "text": "Claude Agent SDK: unavailable (The managed Claude Agent SDK supports macOS and Linux only; Windows paths are not supported.)\nProvider: not registered\nplan=max\nlongContextExtraUsage=true\nforceTwoHundredK=[\"a\"]",
+            "level": "warning"
+          }
+        ]
+      },
+      {
+        "args": " StAtUs ",
+        "notifications": [
+          {
+            "text": "Claude Agent SDK: unavailable (The managed Claude Agent SDK supports macOS and Linux only; Windows paths are not supported.)\nProvider: not registered\nplan=max\nlongContextExtraUsage=true\nforceTwoHundredK=[\"a\"]",
+            "level": "warning"
+          }
+        ]
+      },
+      {
+        "args": "install",
+        "notifications": [
+          {
+            "text": "Claude Code installation failed: offline",
+            "level": "error"
+          }
+        ]
+      },
+      {
+        "args": "help",
+        "notifications": [
+          {
+            "text": "Usage: /claude-code [status|install]",
+            "level": "warning"
+          }
+        ]
+      },
+      {
+        "args": "install x",
+        "notifications": [
+          {
+            "text": "Usage: /claude-code [status|install]",
+            "level": "warning"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "overrides": {
+      "plan": "max",
+      "forceTwoHundredK": [
+        "a"
+      ],
+      "longContextExtraUsage": true
+    },
+    "install": "aborted",
+    "name": "claude-code",
+    "description": "Inspect or install the Claude Code model provider",
+    "completions": [
+      {
+        "prefix": "",
+        "items": [
+          {
+            "value": "status",
+            "label": "status",
+            "description": "Show Claude Agent SDK, provider and plan settings"
+          },
+          {
+            "value": "install",
+            "label": "install",
+            "description": "Install the managed Claude Agent SDK through the local Felan host"
+          }
+        ]
+      },
+      {
+        "prefix": "  S",
+        "items": [
+          {
+            "value": "status",
+            "label": "status",
+            "description": "Show Claude Agent SDK, provider and plan settings"
+          }
+        ]
+      },
+      {
+        "prefix": "STATUS",
+        "items": [
+          {
+            "value": "status",
+            "label": "status",
+            "description": "Show Claude Agent SDK, provider and plan settings"
+          }
+        ]
+      },
+      {
+        "prefix": " install",
+        "items": [
+          {
+            "value": "install",
+            "label": "install",
+            "description": "Install the managed Claude Agent SDK through the local Felan host"
+          }
+        ]
+      },
+      {
+        "prefix": "status ",
+        "items": null
+      },
+      {
+        "prefix": "missing",
+        "items": null
+      },
+      {
+        "prefix": "sta\t",
+        "items": null
+      }
+    ],
+    "replies": [
+      {
+        "args": "",
+        "notifications": [
+          {
+            "text": "Claude Agent SDK: unavailable (The managed Claude Agent SDK supports macOS and Linux only; Windows paths are not supported.)\nProvider: not registered\nplan=max\nlongContextExtraUsage=true\nforceTwoHundredK=[\"a\"]",
+            "level": "warning"
+          }
+        ]
+      },
+      {
+        "args": " StAtUs ",
+        "notifications": [
+          {
+            "text": "Claude Agent SDK: unavailable (The managed Claude Agent SDK supports macOS and Linux only; Windows paths are not supported.)\nProvider: not registered\nplan=max\nlongContextExtraUsage=true\nforceTwoHundredK=[\"a\"]",
+            "level": "warning"
+          }
+        ]
+      },
+      {
+        "args": "install",
+        "notifications": [
+          {
+            "text": "Claude Code installation request cancelled.",
+            "level": "warning"
+          }
+        ]
+      },
+      {
+        "args": "help",
+        "notifications": [
+          {
+            "text": "Usage: /claude-code [status|install]",
+            "level": "warning"
+          }
+        ]
+      },
+      {
+        "args": "install x",
+        "notifications": [
+          {
+            "text": "Usage: /claude-code [status|install]",
+            "level": "warning"
+          }
+        ]
+      }
+    ]
+  }
+]

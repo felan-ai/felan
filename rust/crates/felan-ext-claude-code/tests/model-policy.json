@@ -1,0 +1,1302 @@
+{
+  "cli": [
+    {
+      "id": "claude-fable-5-2",
+      "settings": {},
+      "result": "claude-fable-5-2[1m]"
+    },
+    {
+      "id": "claude-fable-5-1",
+      "settings": {},
+      "result": "claude-fable-5-1[1m]"
+    },
+    {
+      "id": "claude-fable-5",
+      "settings": {},
+      "result": "claude-fable-5[1m]"
+    },
+    {
+      "id": "claude-opus-5-5",
+      "settings": {},
+      "result": "claude-opus-5-5[1m]"
+    },
+    {
+      "id": "claude-opus-5",
+      "settings": {},
+      "result": "claude-opus-5[1m]"
+    },
+    {
+      "id": "claude-opus-4-8",
+      "settings": {},
+      "result": "claude-opus-4-8[1m]"
+    },
+    {
+      "id": "claude-opus-4-7",
+      "settings": {},
+      "result": "claude-opus-4-7[1m]"
+    },
+    {
+      "id": "claude-opus-4-6",
+      "settings": {},
+      "result": "claude-opus-4-6"
+    },
+    {
+      "id": "claude-opus-4-5",
+      "settings": {},
+      "result": "claude-opus-4-5"
+    },
+    {
+      "id": "claude-sonnet-5-5",
+      "settings": {},
+      "result": "claude-sonnet-5-5[1m]"
+    },
+    {
+      "id": "claude-sonnet-5",
+      "settings": {},
+      "result": "claude-sonnet-5[1m]"
+    },
+    {
+      "id": "claude-sonnet-4-6",
+      "settings": {},
+      "result": "claude-sonnet-4-6"
+    },
+    {
+      "id": "claude-sonnet-4-5",
+      "settings": {},
+      "result": "claude-sonnet-4-5"
+    },
+    {
+      "id": "claude-haiku-5-5",
+      "settings": {},
+      "result": "claude-haiku-5-5[1m]"
+    },
+    {
+      "id": "claude-haiku-4-5",
+      "settings": {},
+      "result": "claude-haiku-4-5"
+    },
+    {
+      "id": "claude-future-9",
+      "settings": {},
+      "result": "claude-future-9"
+    },
+    {
+      "id": "claude-fable-5-2",
+      "settings": {
+        "plan": "max"
+      },
+      "result": "claude-fable-5-2[1m]"
+    },
+    {
+      "id": "claude-fable-5-1",
+      "settings": {
+        "plan": "max"
+      },
+      "result": "claude-fable-5-1[1m]"
+    },
+    {
+      "id": "claude-fable-5",
+      "settings": {
+        "plan": "max"
+      },
+      "result": "claude-fable-5[1m]"
+    },
+    {
+      "id": "claude-opus-5-5",
+      "settings": {
+        "plan": "max"
+      },
+      "result": "claude-opus-5-5[1m]"
+    },
+    {
+      "id": "claude-opus-5",
+      "settings": {
+        "plan": "max"
+      },
+      "result": "claude-opus-5[1m]"
+    },
+    {
+      "id": "claude-opus-4-8",
+      "settings": {
+        "plan": "max"
+      },
+      "result": "claude-opus-4-8[1m]"
+    },
+    {
+      "id": "claude-opus-4-7",
+      "settings": {
+        "plan": "max"
+      },
+      "result": "claude-opus-4-7[1m]"
+    },
+    {
+      "id": "claude-opus-4-6",
+      "settings": {
+        "plan": "max"
+      },
+      "result": "claude-opus-4-6[1m]"
+    },
+    {
+      "id": "claude-opus-4-5",
+      "settings": {
+        "plan": "max"
+      },
+      "result": "claude-opus-4-5"
+    },
+    {
+      "id": "claude-sonnet-5-5",
+      "settings": {
+        "plan": "max"
+      },
+      "result": "claude-sonnet-5-5[1m]"
+    },
+    {
+      "id": "claude-sonnet-5",
+      "settings": {
+        "plan": "max"
+      },
+      "result": "claude-sonnet-5[1m]"
+    },
+    {
+      "id": "claude-sonnet-4-6",
+      "settings": {
+        "plan": "max"
+      },
+      "result": "claude-sonnet-4-6"
+    },
+    {
+      "id": "claude-sonnet-4-5",
+      "settings": {
+        "plan": "max"
+      },
+      "result": "claude-sonnet-4-5"
+    },
+    {
+      "id": "claude-haiku-5-5",
+      "settings": {
+        "plan": "max"
+      },
+      "result": "claude-haiku-5-5[1m]"
+    },
+    {
+      "id": "claude-haiku-4-5",
+      "settings": {
+        "plan": "max"
+      },
+      "result": "claude-haiku-4-5"
+    },
+    {
+      "id": "claude-future-9",
+      "settings": {
+        "plan": "max"
+      },
+      "result": "claude-future-9"
+    },
+    {
+      "id": "claude-fable-5-2",
+      "settings": {
+        "longContextExtraUsage": true
+      },
+      "result": "claude-fable-5-2[1m]"
+    },
+    {
+      "id": "claude-fable-5-1",
+      "settings": {
+        "longContextExtraUsage": true
+      },
+      "result": "claude-fable-5-1[1m]"
+    },
+    {
+      "id": "claude-fable-5",
+      "settings": {
+        "longContextExtraUsage": true
+      },
+      "result": "claude-fable-5[1m]"
+    },
+    {
+      "id": "claude-opus-5-5",
+      "settings": {
+        "longContextExtraUsage": true
+      },
+      "result": "claude-opus-5-5[1m]"
+    },
+    {
+      "id": "claude-opus-5",
+      "settings": {
+        "longContextExtraUsage": true
+      },
+      "result": "claude-opus-5[1m]"
+    },
+    {
+      "id": "claude-opus-4-8",
+      "settings": {
+        "longContextExtraUsage": true
+      },
+      "result": "claude-opus-4-8[1m]"
+    },
+    {
+      "id": "claude-opus-4-7",
+      "settings": {
+        "longContextExtraUsage": true
+      },
+      "result": "claude-opus-4-7[1m]"
+    },
+    {
+      "id": "claude-opus-4-6",
+      "settings": {
+        "longContextExtraUsage": true
+      },
+      "result": "claude-opus-4-6[1m]"
+    },
+    {
+      "id": "claude-opus-4-5",
+      "settings": {
+        "longContextExtraUsage": true
+      },
+      "result": "claude-opus-4-5"
+    },
+    {
+      "id": "claude-sonnet-5-5",
+      "settings": {
+        "longContextExtraUsage": true
+      },
+      "result": "claude-sonnet-5-5[1m]"
+    },
+    {
+      "id": "claude-sonnet-5",
+      "settings": {
+        "longContextExtraUsage": true
+      },
+      "result": "claude-sonnet-5[1m]"
+    },
+    {
+      "id": "claude-sonnet-4-6",
+      "settings": {
+        "longContextExtraUsage": true
+      },
+      "result": "claude-sonnet-4-6[1m]"
+    },
+    {
+      "id": "claude-sonnet-4-5",
+      "settings": {
+        "longContextExtraUsage": true
+      },
+      "result": "claude-sonnet-4-5"
+    },
+    {
+      "id": "claude-haiku-5-5",
+      "settings": {
+        "longContextExtraUsage": true
+      },
+      "result": "claude-haiku-5-5[1m]"
+    },
+    {
+      "id": "claude-haiku-4-5",
+      "settings": {
+        "longContextExtraUsage": true
+      },
+      "result": "claude-haiku-4-5"
+    },
+    {
+      "id": "claude-future-9",
+      "settings": {
+        "longContextExtraUsage": true
+      },
+      "result": "claude-future-9"
+    },
+    {
+      "id": "claude-fable-5-2",
+      "settings": {
+        "forceTwoHundredK": [
+          "claude-opus-5",
+          "claude-future-9"
+        ]
+      },
+      "result": "claude-fable-5-2[1m]"
+    },
+    {
+      "id": "claude-fable-5-1",
+      "settings": {
+        "forceTwoHundredK": [
+          "claude-opus-5",
+          "claude-future-9"
+        ]
+      },
+      "result": "claude-fable-5-1[1m]"
+    },
+    {
+      "id": "claude-fable-5",
+      "settings": {
+        "forceTwoHundredK": [
+          "claude-opus-5",
+          "claude-future-9"
+        ]
+      },
+      "result": "claude-fable-5[1m]"
+    },
+    {
+      "id": "claude-opus-5-5",
+      "settings": {
+        "forceTwoHundredK": [
+          "claude-opus-5",
+          "claude-future-9"
+        ]
+      },
+      "result": "claude-opus-5-5[1m]"
+    },
+    {
+      "id": "claude-opus-5",
+      "settings": {
+        "forceTwoHundredK": [
+          "claude-opus-5",
+          "claude-future-9"
+        ]
+      },
+      "result": "claude-opus-5"
+    },
+    {
+      "id": "claude-opus-4-8",
+      "settings": {
+        "forceTwoHundredK": [
+          "claude-opus-5",
+          "claude-future-9"
+        ]
+      },
+      "result": "claude-opus-4-8[1m]"
+    },
+    {
+      "id": "claude-opus-4-7",
+      "settings": {
+        "forceTwoHundredK": [
+          "claude-opus-5",
+          "claude-future-9"
+        ]
+      },
+      "result": "claude-opus-4-7[1m]"
+    },
+    {
+      "id": "claude-opus-4-6",
+      "settings": {
+        "forceTwoHundredK": [
+          "claude-opus-5",
+          "claude-future-9"
+        ]
+      },
+      "result": "claude-opus-4-6"
+    },
+    {
+      "id": "claude-opus-4-5",
+      "settings": {
+        "forceTwoHundredK": [
+          "claude-opus-5",
+          "claude-future-9"
+        ]
+      },
+      "result": "claude-opus-4-5"
+    },
+    {
+      "id": "claude-sonnet-5-5",
+      "settings": {
+        "forceTwoHundredK": [
+          "claude-opus-5",
+          "claude-future-9"
+        ]
+      },
+      "result": "claude-sonnet-5-5[1m]"
+    },
+    {
+      "id": "claude-sonnet-5",
+      "settings": {
+        "forceTwoHundredK": [
+          "claude-opus-5",
+          "claude-future-9"
+        ]
+      },
+      "result": "claude-sonnet-5[1m]"
+    },
+    {
+      "id": "claude-sonnet-4-6",
+      "settings": {
+        "forceTwoHundredK": [
+          "claude-opus-5",
+          "claude-future-9"
+        ]
+      },
+      "result": "claude-sonnet-4-6"
+    },
+    {
+      "id": "claude-sonnet-4-5",
+      "settings": {
+        "forceTwoHundredK": [
+          "claude-opus-5",
+          "claude-future-9"
+        ]
+      },
+      "result": "claude-sonnet-4-5"
+    },
+    {
+      "id": "claude-haiku-5-5",
+      "settings": {
+        "forceTwoHundredK": [
+          "claude-opus-5",
+          "claude-future-9"
+        ]
+      },
+      "result": "claude-haiku-5-5[1m]"
+    },
+    {
+      "id": "claude-haiku-4-5",
+      "settings": {
+        "forceTwoHundredK": [
+          "claude-opus-5",
+          "claude-future-9"
+        ]
+      },
+      "result": "claude-haiku-4-5"
+    },
+    {
+      "id": "claude-future-9",
+      "settings": {
+        "forceTwoHundredK": [
+          "claude-opus-5",
+          "claude-future-9"
+        ]
+      },
+      "result": "claude-future-9"
+    },
+    {
+      "id": "claude-fable-5-2",
+      "settings": {
+        "forceTwoHundredK": "malformed"
+      },
+      "result": "claude-fable-5-2[1m]"
+    },
+    {
+      "id": "claude-fable-5-1",
+      "settings": {
+        "forceTwoHundredK": "malformed"
+      },
+      "result": "claude-fable-5-1[1m]"
+    },
+    {
+      "id": "claude-fable-5",
+      "settings": {
+        "forceTwoHundredK": "malformed"
+      },
+      "result": "claude-fable-5[1m]"
+    },
+    {
+      "id": "claude-opus-5-5",
+      "settings": {
+        "forceTwoHundredK": "malformed"
+      },
+      "result": "claude-opus-5-5[1m]"
+    },
+    {
+      "id": "claude-opus-5",
+      "settings": {
+        "forceTwoHundredK": "malformed"
+      },
+      "result": "claude-opus-5[1m]"
+    },
+    {
+      "id": "claude-opus-4-8",
+      "settings": {
+        "forceTwoHundredK": "malformed"
+      },
+      "result": "claude-opus-4-8[1m]"
+    },
+    {
+      "id": "claude-opus-4-7",
+      "settings": {
+        "forceTwoHundredK": "malformed"
+      },
+      "result": "claude-opus-4-7[1m]"
+    },
+    {
+      "id": "claude-opus-4-6",
+      "settings": {
+        "forceTwoHundredK": "malformed"
+      },
+      "result": "claude-opus-4-6"
+    },
+    {
+      "id": "claude-opus-4-5",
+      "settings": {
+        "forceTwoHundredK": "malformed"
+      },
+      "result": "claude-opus-4-5"
+    },
+    {
+      "id": "claude-sonnet-5-5",
+      "settings": {
+        "forceTwoHundredK": "malformed"
+      },
+      "result": "claude-sonnet-5-5[1m]"
+    },
+    {
+      "id": "claude-sonnet-5",
+      "settings": {
+        "forceTwoHundredK": "malformed"
+      },
+      "result": "claude-sonnet-5[1m]"
+    },
+    {
+      "id": "claude-sonnet-4-6",
+      "settings": {
+        "forceTwoHundredK": "malformed"
+      },
+      "result": "claude-sonnet-4-6"
+    },
+    {
+      "id": "claude-sonnet-4-5",
+      "settings": {
+        "forceTwoHundredK": "malformed"
+      },
+      "result": "claude-sonnet-4-5"
+    },
+    {
+      "id": "claude-haiku-5-5",
+      "settings": {
+        "forceTwoHundredK": "malformed"
+      },
+      "result": "claude-haiku-5-5[1m]"
+    },
+    {
+      "id": "claude-haiku-4-5",
+      "settings": {
+        "forceTwoHundredK": "malformed"
+      },
+      "result": "claude-haiku-4-5"
+    },
+    {
+      "id": "claude-future-9",
+      "settings": {
+        "forceTwoHundredK": "malformed"
+      },
+      "result": "claude-future-9"
+    }
+  ],
+  "levels": [
+    {
+      "id": "claude-fable-5-2",
+      "level": null,
+      "effort": null,
+      "native": true
+    },
+    {
+      "id": "claude-fable-5-2",
+      "level": "off",
+      "effort": null,
+      "native": true
+    },
+    {
+      "id": "claude-fable-5-2",
+      "level": "minimal",
+      "effort": "low",
+      "native": true
+    },
+    {
+      "id": "claude-fable-5-2",
+      "level": "low",
+      "effort": "low",
+      "native": true
+    },
+    {
+      "id": "claude-fable-5-2",
+      "level": "medium",
+      "effort": "medium",
+      "native": true
+    },
+    {
+      "id": "claude-fable-5-2",
+      "level": "high",
+      "effort": "high",
+      "native": true
+    },
+    {
+      "id": "claude-fable-5-2",
+      "level": "xhigh",
+      "effort": "xhigh",
+      "native": true
+    },
+    {
+      "id": "claude-fable-5-2",
+      "level": "max",
+      "effort": "max",
+      "native": true
+    },
+    {
+      "id": "claude-fable-5-1",
+      "level": null,
+      "effort": null,
+      "native": true
+    },
+    {
+      "id": "claude-fable-5-1",
+      "level": "off",
+      "effort": null,
+      "native": true
+    },
+    {
+      "id": "claude-fable-5-1",
+      "level": "minimal",
+      "effort": "low",
+      "native": true
+    },
+    {
+      "id": "claude-fable-5-1",
+      "level": "low",
+      "effort": "low",
+      "native": true
+    },
+    {
+      "id": "claude-fable-5-1",
+      "level": "medium",
+      "effort": "medium",
+      "native": true
+    },
+    {
+      "id": "claude-fable-5-1",
+      "level": "high",
+      "effort": "high",
+      "native": true
+    },
+    {
+      "id": "claude-fable-5-1",
+      "level": "xhigh",
+      "effort": "xhigh",
+      "native": true
+    },
+    {
+      "id": "claude-fable-5-1",
+      "level": "max",
+      "effort": "max",
+      "native": true
+    },
+    {
+      "id": "claude-fable-5",
+      "level": null,
+      "effort": null,
+      "native": false
+    },
+    {
+      "id": "claude-fable-5",
+      "level": "off",
+      "effort": null,
+      "native": false
+    },
+    {
+      "id": "claude-fable-5",
+      "level": "minimal",
+      "effort": "low",
+      "native": false
+    },
+    {
+      "id": "claude-fable-5",
+      "level": "low",
+      "effort": "low",
+      "native": false
+    },
+    {
+      "id": "claude-fable-5",
+      "level": "medium",
+      "effort": "medium",
+      "native": false
+    },
+    {
+      "id": "claude-fable-5",
+      "level": "high",
+      "effort": "high",
+      "native": false
+    },
+    {
+      "id": "claude-fable-5",
+      "level": "xhigh",
+      "effort": "xhigh",
+      "native": false
+    },
+    {
+      "id": "claude-fable-5",
+      "level": "max",
+      "effort": "max",
+      "native": false
+    },
+    {
+      "id": "claude-opus-5-5",
+      "level": null,
+      "effort": null,
+      "native": true
+    },
+    {
+      "id": "claude-opus-5-5",
+      "level": "off",
+      "effort": null,
+      "native": true
+    },
+    {
+      "id": "claude-opus-5-5",
+      "level": "minimal",
+      "effort": null,
+      "native": true
+    },
+    {
+      "id": "claude-opus-5-5",
+      "level": "low",
+      "effort": "low",
+      "native": true
+    },
+    {
+      "id": "claude-opus-5-5",
+      "level": "medium",
+      "effort": "medium",
+      "native": true
+    },
+    {
+      "id": "claude-opus-5-5",
+      "level": "high",
+      "effort": "high",
+      "native": true
+    },
+    {
+      "id": "claude-opus-5-5",
+      "level": "xhigh",
+      "effort": "xhigh",
+      "native": true
+    },
+    {
+      "id": "claude-opus-5-5",
+      "level": "max",
+      "effort": "max",
+      "native": true
+    },
+    {
+      "id": "claude-opus-5",
+      "level": null,
+      "effort": null,
+      "native": true
+    },
+    {
+      "id": "claude-opus-5",
+      "level": "off",
+      "effort": null,
+      "native": true
+    },
+    {
+      "id": "claude-opus-5",
+      "level": "minimal",
+      "effort": "low",
+      "native": true
+    },
+    {
+      "id": "claude-opus-5",
+      "level": "low",
+      "effort": "low",
+      "native": true
+    },
+    {
+      "id": "claude-opus-5",
+      "level": "medium",
+      "effort": "medium",
+      "native": true
+    },
+    {
+      "id": "claude-opus-5",
+      "level": "high",
+      "effort": "high",
+      "native": true
+    },
+    {
+      "id": "claude-opus-5",
+      "level": "xhigh",
+      "effort": "xhigh",
+      "native": true
+    },
+    {
+      "id": "claude-opus-5",
+      "level": "max",
+      "effort": "max",
+      "native": true
+    },
+    {
+      "id": "claude-opus-4-8",
+      "level": null,
+      "effort": null,
+      "native": false
+    },
+    {
+      "id": "claude-opus-4-8",
+      "level": "off",
+      "effort": null,
+      "native": false
+    },
+    {
+      "id": "claude-opus-4-8",
+      "level": "minimal",
+      "effort": "low",
+      "native": false
+    },
+    {
+      "id": "claude-opus-4-8",
+      "level": "low",
+      "effort": "low",
+      "native": false
+    },
+    {
+      "id": "claude-opus-4-8",
+      "level": "medium",
+      "effort": "medium",
+      "native": false
+    },
+    {
+      "id": "claude-opus-4-8",
+      "level": "high",
+      "effort": "high",
+      "native": false
+    },
+    {
+      "id": "claude-opus-4-8",
+      "level": "xhigh",
+      "effort": "xhigh",
+      "native": false
+    },
+    {
+      "id": "claude-opus-4-8",
+      "level": "max",
+      "effort": "max",
+      "native": false
+    },
+    {
+      "id": "claude-opus-4-7",
+      "level": null,
+      "effort": null,
+      "native": false
+    },
+    {
+      "id": "claude-opus-4-7",
+      "level": "off",
+      "effort": null,
+      "native": false
+    },
+    {
+      "id": "claude-opus-4-7",
+      "level": "minimal",
+      "effort": "low",
+      "native": false
+    },
+    {
+      "id": "claude-opus-4-7",
+      "level": "low",
+      "effort": "low",
+      "native": false
+    },
+    {
+      "id": "claude-opus-4-7",
+      "level": "medium",
+      "effort": "medium",
+      "native": false
+    },
+    {
+      "id": "claude-opus-4-7",
+      "level": "high",
+      "effort": "high",
+      "native": false
+    },
+    {
+      "id": "claude-opus-4-7",
+      "level": "xhigh",
+      "effort": "xhigh",
+      "native": false
+    },
+    {
+      "id": "claude-opus-4-7",
+      "level": "max",
+      "effort": "max",
+      "native": false
+    },
+    {
+      "id": "claude-opus-4-6",
+      "level": null,
+      "effort": null,
+      "native": false
+    },
+    {
+      "id": "claude-opus-4-6",
+      "level": "off",
+      "effort": null,
+      "native": false
+    },
+    {
+      "id": "claude-opus-4-6",
+      "level": "minimal",
+      "effort": "low",
+      "native": false
+    },
+    {
+      "id": "claude-opus-4-6",
+      "level": "low",
+      "effort": "low",
+      "native": false
+    },
+    {
+      "id": "claude-opus-4-6",
+      "level": "medium",
+      "effort": "medium",
+      "native": false
+    },
+    {
+      "id": "claude-opus-4-6",
+      "level": "high",
+      "effort": "high",
+      "native": false
+    },
+    {
+      "id": "claude-opus-4-6",
+      "level": "xhigh",
+      "effort": "max",
+      "native": false
+    },
+    {
+      "id": "claude-opus-4-6",
+      "level": "max",
+      "effort": "max",
+      "native": false
+    },
+    {
+      "id": "claude-opus-4-5",
+      "level": null,
+      "effort": null,
+      "native": false
+    },
+    {
+      "id": "claude-opus-4-5",
+      "level": "off",
+      "effort": null,
+      "native": false
+    },
+    {
+      "id": "claude-opus-4-5",
+      "level": "minimal",
+      "effort": "low",
+      "native": false
+    },
+    {
+      "id": "claude-opus-4-5",
+      "level": "low",
+      "effort": "low",
+      "native": false
+    },
+    {
+      "id": "claude-opus-4-5",
+      "level": "medium",
+      "effort": "medium",
+      "native": false
+    },
+    {
+      "id": "claude-opus-4-5",
+      "level": "high",
+      "effort": "high",
+      "native": false
+    },
+    {
+      "id": "claude-opus-4-5",
+      "level": "xhigh",
+      "effort": "max",
+      "native": false
+    },
+    {
+      "id": "claude-opus-4-5",
+      "level": "max",
+      "effort": "max",
+      "native": false
+    },
+    {
+      "id": "claude-sonnet-5-5",
+      "level": null,
+      "effort": null,
+      "native": true
+    },
+    {
+      "id": "claude-sonnet-5-5",
+      "level": "off",
+      "effort": null,
+      "native": true
+    },
+    {
+      "id": "claude-sonnet-5-5",
+      "level": "minimal",
+      "effort": null,
+      "native": true
+    },
+    {
+      "id": "claude-sonnet-5-5",
+      "level": "low",
+      "effort": "low",
+      "native": true
+    },
+    {
+      "id": "claude-sonnet-5-5",
+      "level": "medium",
+      "effort": "medium",
+      "native": true
+    },
+    {
+      "id": "claude-sonnet-5-5",
+      "level": "high",
+      "effort": "high",
+      "native": true
+    },
+    {
+      "id": "claude-sonnet-5-5",
+      "level": "xhigh",
+      "effort": "xhigh",
+      "native": true
+    },
+    {
+      "id": "claude-sonnet-5-5",
+      "level": "max",
+      "effort": "max",
+      "native": true
+    },
+    {
+      "id": "claude-sonnet-5",
+      "level": null,
+      "effort": null,
+      "native": false
+    },
+    {
+      "id": "claude-sonnet-5",
+      "level": "off",
+      "effort": null,
+      "native": false
+    },
+    {
+      "id": "claude-sonnet-5",
+      "level": "minimal",
+      "effort": "low",
+      "native": false
+    },
+    {
+      "id": "claude-sonnet-5",
+      "level": "low",
+      "effort": "low",
+      "native": false
+    },
+    {
+      "id": "claude-sonnet-5",
+      "level": "medium",
+      "effort": "medium",
+      "native": false
+    },
+    {
+      "id": "claude-sonnet-5",
+      "level": "high",
+      "effort": "high",
+      "native": false
+    },
+    {
+      "id": "claude-sonnet-5",
+      "level": "xhigh",
+      "effort": "xhigh",
+      "native": false
+    },
+    {
+      "id": "claude-sonnet-5",
+      "level": "max",
+      "effort": "max",
+      "native": false
+    },
+    {
+      "id": "claude-sonnet-4-6",
+      "level": null,
+      "effort": null,
+      "native": false
+    },
+    {
+      "id": "claude-sonnet-4-6",
+      "level": "off",
+      "effort": null,
+      "native": false
+    },
+    {
+      "id": "claude-sonnet-4-6",
+      "level": "minimal",
+      "effort": "low",
+      "native": false
+    },
+    {
+      "id": "claude-sonnet-4-6",
+      "level": "low",
+      "effort": "low",
+      "native": false
+    },
+    {
+      "id": "claude-sonnet-4-6",
+      "level": "medium",
+      "effort": "medium",
+      "native": false
+    },
+    {
+      "id": "claude-sonnet-4-6",
+      "level": "high",
+      "effort": "high",
+      "native": false
+    },
+    {
+      "id": "claude-sonnet-4-6",
+      "level": "xhigh",
+      "effort": "max",
+      "native": false
+    },
+    {
+      "id": "claude-sonnet-4-6",
+      "level": "max",
+      "effort": "max",
+      "native": false
+    },
+    {
+      "id": "claude-sonnet-4-5",
+      "level": null,
+      "effort": null,
+      "native": false
+    },
+    {
+      "id": "claude-sonnet-4-5",
+      "level": "off",
+      "effort": null,
+      "native": false
+    },
+    {
+      "id": "claude-sonnet-4-5",
+      "level": "minimal",
+      "effort": "low",
+      "native": false
+    },
+    {
+      "id": "claude-sonnet-4-5",
+      "level": "low",
+      "effort": "low",
+      "native": false
+    },
+    {
+      "id": "claude-sonnet-4-5",
+      "level": "medium",
+      "effort": "medium",
+      "native": false
+    },
+    {
+      "id": "claude-sonnet-4-5",
+      "level": "high",
+      "effort": "high",
+      "native": false
+    },
+    {
+      "id": "claude-sonnet-4-5",
+      "level": "xhigh",
+      "effort": "max",
+      "native": false
+    },
+    {
+      "id": "claude-sonnet-4-5",
+      "level": "max",
+      "effort": "max",
+      "native": false
+    },
+    {
+      "id": "claude-haiku-5-5",
+      "level": null,
+      "effort": null,
+      "native": true
+    },
+    {
+      "id": "claude-haiku-5-5",
+      "level": "off",
+      "effort": null,
+      "native": true
+    },
+    {
+      "id": "claude-haiku-5-5",
+      "level": "minimal",
+      "effort": null,
+      "native": true
+    },
+    {
+      "id": "claude-haiku-5-5",
+      "level": "low",
+      "effort": "low",
+      "native": true
+    },
+    {
+      "id": "claude-haiku-5-5",
+      "level": "medium",
+      "effort": "medium",
+      "native": true
+    },
+    {
+      "id": "claude-haiku-5-5",
+      "level": "high",
+      "effort": "high",
+      "native": true
+    },
+    {
+      "id": "claude-haiku-5-5",
+      "level": "xhigh",
+      "effort": "xhigh",
+      "native": true
+    },
+    {
+      "id": "claude-haiku-5-5",
+      "level": "max",
+      "effort": "max",
+      "native": true
+    },
+    {
+      "id": "claude-haiku-4-5",
+      "level": null,
+      "effort": null,
+      "native": false
+    },
+    {
+      "id": "claude-haiku-4-5",
+      "level": "off",
+      "effort": null,
+      "native": false
+    },
+    {
+      "id": "claude-haiku-4-5",
+      "level": "minimal",
+      "effort": "low",
+      "native": false
+    },
+    {
+      "id": "claude-haiku-4-5",
+      "level": "low",
+      "effort": "low",
+      "native": false
+    },
+    {
+      "id": "claude-haiku-4-5",
+      "level": "medium",
+      "effort": "medium",
+      "native": false
+    },
+    {
+      "id": "claude-haiku-4-5",
+      "level": "high",
+      "effort": "high",
+      "native": false
+    },
+    {
+      "id": "claude-haiku-4-5",
+      "level": "xhigh",
+      "effort": "max",
+      "native": false
+    },
+    {
+      "id": "claude-haiku-4-5",
+      "level": "max",
+      "effort": "max",
+      "native": false
+    }
+  ]
+}

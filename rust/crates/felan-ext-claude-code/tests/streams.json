@@ -1,0 +1,6469 @@
+[
+  {
+    "name": "text",
+    "model": {
+      "id": "claude-haiku-4-5",
+      "name": "Claude Haiku 4.5 (latest)",
+      "reasoning": true,
+      "input": [
+        "text",
+        "image"
+      ],
+      "contextWindow": 200000,
+      "maxTokens": 64000,
+      "cost": {
+        "input": 1,
+        "output": 5,
+        "cacheRead": 0.1,
+        "cacheWrite": 1.25
+      },
+      "provider": "claude-code",
+      "api": "claude-code",
+      "baseUrl": "claude-code"
+    },
+    "context": {
+      "messages": [
+        {
+          "role": "user",
+          "content": "question",
+          "timestamp": 0
+        }
+      ],
+      "tools": [
+        {
+          "name": "read",
+          "description": "Read a file",
+          "parameters": {
+            "type": "object",
+            "properties": {}
+          }
+        }
+      ]
+    },
+    "options": {
+      "sessionId": "test:text",
+      "reasoning": "high"
+    },
+    "fixture": "text",
+    "request": {
+      "options": {
+        "tools": [],
+        "permissionMode": "bypassPermissions",
+        "includePartialMessages": true,
+        "settings": {
+          "autoMemoryEnabled": false,
+          "claudeMdExcludes": [
+            "**/CLAUDE.md",
+            "**/AGENTS.md",
+            "**/.claude/rules/**"
+          ],
+          "includeGitInstructions": false
+        },
+        "systemPrompt": {
+          "type": "preset",
+          "preset": "claude_code"
+        },
+        "extraArgs": {
+          "model": "claude-haiku-4-5",
+          "strict-mcp-config": null,
+          "thinking-display": "summarized"
+        },
+        "effort": "high"
+      },
+      "prompt": {
+        "type": "user",
+        "message": {
+          "role": "user",
+          "content": [
+            {
+              "type": "text",
+              "text": "question"
+            }
+          ]
+        },
+        "parent_tool_use_id": null
+      },
+      "tools": [
+        {
+          "name": "read",
+          "description": "Read a file",
+          "inputSchema": {
+            "type": "object",
+            "properties": {}
+          }
+        }
+      ]
+    },
+    "events": [
+      {
+        "type": "start"
+      },
+      {
+        "type": "thinking_start",
+        "contentIndex": 0
+      },
+      {
+        "type": "thinking_delta",
+        "contentIndex": 0,
+        "delta": "The user is"
+      },
+      {
+        "type": "thinking_delta",
+        "contentIndex": 0,
+        "delta": " asking me to reply"
+      },
+      {
+        "type": "thinking_delta",
+        "contentIndex": 0,
+        "delta": " with exactly the word"
+      },
+      {
+        "type": "thinking_delta",
+        "contentIndex": 0,
+        "delta": " \"ALPHA\""
+      },
+      {
+        "type": "thinking_delta",
+        "contentIndex": 0,
+        "delta": " and nothing else."
+      },
+      {
+        "type": "thinking_delta",
+        "contentIndex": 0,
+        "delta": " This"
+      },
+      {
+        "type": "thinking_delta",
+        "contentIndex": 0,
+        "delta": " is a straight"
+      },
+      {
+        "type": "thinking_delta",
+        "contentIndex": 0,
+        "delta": "forward instruction"
+      },
+      {
+        "type": "thinking_delta",
+        "contentIndex": 0,
+        "delta": "."
+      },
+      {
+        "type": "thinking_delta",
+        "contentIndex": 0,
+        "delta": " I should"
+      },
+      {
+        "type": "thinking_delta",
+        "contentIndex": 0,
+        "delta": " respond with just"
+      },
+      {
+        "type": "thinking_delta",
+        "contentIndex": 0,
+        "delta": " that"
+      },
+      {
+        "type": "thinking_delta",
+        "contentIndex": 0,
+        "delta": " word."
+      },
+      {
+        "type": "thinking_end",
+        "contentIndex": 0,
+        "content": "The user is asking me to reply with exactly the word \"ALPHA\" and nothing else. This is a straightforward instruction. I should respond with just that word."
+      },
+      {
+        "type": "text_start",
+        "contentIndex": 1
+      },
+      {
+        "type": "text_delta",
+        "contentIndex": 1,
+        "delta": "ALPHA"
+      },
+      {
+        "type": "text_end",
+        "contentIndex": 1,
+        "content": "ALPHA"
+      },
+      {
+        "type": "done",
+        "reason": "stop"
+      }
+    ],
+    "result": {
+      "role": "assistant",
+      "content": [
+        {
+          "type": "thinking",
+          "thinking": "The user is asking me to reply with exactly the word \"ALPHA\" and nothing else. This is a straightforward instruction. I should respond with just that word.",
+          "thinkingSignature": "ErEDCrIBCBEYAipA4ozvebxlD2ZHXD4ywkLAVbIGBA/eCpaeUOIkoK0wDRasjPCEJn9xO5YjeTKAmsQDMRWVB9EI1Pe3N+e0oLbpXDIZY2xhdWRlLWhhaWt1LTQtNS0yMDI1MTAwMTgAQgh0aGlua2luZ1okZjA4NmZjZTYtZTVkNS00ZDVmLWJkNDUtODU0NjMxNWZmODc0chDP8hOnKJukML/rh9pLWgp7iAEBqAHln7bVBrABAhIMq4KRBIohg9rpdmAkGgzb8J3hjLiyMGFuUeMiMOchfiDTzl4WvFzqvhczH2AhvbHnLeqoh7kYDUmeO6koDc55YpVLK00y1oRpsumBdSqrAWBtLIvNe9qeimxEa6ipg+WXbVQVuEkp60LOhRQsgFj+WxOqy1anUqJIHpatRPBbHOQjan1AptKmNeih719oUVRtRAePh/C8PnOoWDyUWXaSz/EDB7R/64IfAFfxXvlyjT44aLQufaRr5Q0Jgrv7PyfeDmF+IdVXk8pl9ZQTmkObW7gQOZisO5Ky6koef7UXOjKHQTXeJZeFXSeflRjp1SDVW+47+PB11SJHtRgB"
+        },
+        {
+          "type": "text",
+          "text": "ALPHA"
+        }
+      ],
+      "api": "claude-code",
+      "provider": "claude-code",
+      "model": "claude-haiku-4-5",
+      "usage": {
+        "input": 10,
+        "output": 47,
+        "cacheRead": 0,
+        "cacheWrite": 10088,
+        "totalTokens": 10145,
+        "cost": {
+          "input": 0.000009999999999999999,
+          "output": 0.000235,
+          "cacheRead": 0,
+          "cacheWrite": 0.020176,
+          "total": 0.020420999999999998,
+          "totalFromProvider": false
+        },
+        "cacheWrite1h": 10088,
+        "reasoning": 39
+      },
+      "stopReason": "stop"
+    },
+    "responses": [
+      {
+        "response": {
+          "status": 200,
+          "headers": {
+            "anthropic-ratelimit-unified-status": "allowed",
+            "anthropic-ratelimit-unified-reset": "1789770600",
+            "anthropic-ratelimit-unified-representative-claim": "five_hour",
+            "anthropic-ratelimit-unified-overage-status": "allowed",
+            "anthropic-ratelimit-unified-overage-reset": "1790812800",
+            "anthropic-ratelimit-unified-5h-utilization": "0.14",
+            "anthropic-ratelimit-unified-5h-reset": "1789770600",
+            "anthropic-ratelimit-unified-7d-utilization": "0.01",
+            "anthropic-ratelimit-unified-7d-reset": "1790042400"
+          }
+        },
+        "model": "claude-haiku-4-5"
+      }
+    ]
+  },
+  {
+    "name": "single-tool",
+    "model": {
+      "id": "claude-haiku-4-5",
+      "name": "Claude Haiku 4.5 (latest)",
+      "reasoning": true,
+      "input": [
+        "text",
+        "image"
+      ],
+      "contextWindow": 200000,
+      "maxTokens": 64000,
+      "cost": {
+        "input": 1,
+        "output": 5,
+        "cacheRead": 0.1,
+        "cacheWrite": 1.25
+      },
+      "provider": "claude-code",
+      "api": "claude-code",
+      "baseUrl": "claude-code"
+    },
+    "context": {
+      "messages": [
+        {
+          "role": "user",
+          "content": "question",
+          "timestamp": 0
+        }
+      ],
+      "tools": [
+        {
+          "name": "read",
+          "description": "Read a file",
+          "parameters": {
+            "type": "object",
+            "properties": {}
+          }
+        }
+      ]
+    },
+    "options": {
+      "sessionId": "test:single-tool",
+      "reasoning": "high"
+    },
+    "fixture": "single-tool",
+    "request": {
+      "options": {
+        "tools": [],
+        "permissionMode": "bypassPermissions",
+        "includePartialMessages": true,
+        "settings": {
+          "autoMemoryEnabled": false,
+          "claudeMdExcludes": [
+            "**/CLAUDE.md",
+            "**/AGENTS.md",
+            "**/.claude/rules/**"
+          ],
+          "includeGitInstructions": false
+        },
+        "systemPrompt": {
+          "type": "preset",
+          "preset": "claude_code"
+        },
+        "extraArgs": {
+          "model": "claude-haiku-4-5",
+          "strict-mcp-config": null,
+          "thinking-display": "summarized"
+        },
+        "effort": "high"
+      },
+      "prompt": {
+        "type": "user",
+        "message": {
+          "role": "user",
+          "content": [
+            {
+              "type": "text",
+              "text": "question"
+            }
+          ]
+        },
+        "parent_tool_use_id": null
+      },
+      "tools": [
+        {
+          "name": "read",
+          "description": "Read a file",
+          "inputSchema": {
+            "type": "object",
+            "properties": {}
+          }
+        }
+      ]
+    },
+    "events": [
+      {
+        "type": "start"
+      },
+      {
+        "type": "thinking_start",
+        "contentIndex": 0
+      },
+      {
+        "type": "thinking_delta",
+        "contentIndex": 0,
+        "delta": "The user wants"
+      },
+      {
+        "type": "thinking_delta",
+        "contentIndex": 0,
+        "delta": " me to read a"
+      },
+      {
+        "type": "thinking_delta",
+        "contentIndex": 0,
+        "delta": " file called \"one"
+      },
+      {
+        "type": "thinking_delta",
+        "contentIndex": 0,
+        "delta": ".txt\" and"
+      },
+      {
+        "type": "thinking_delta",
+        "contentIndex": 0,
+        "delta": " reply with exactly its"
+      },
+      {
+        "type": "thinking_delta",
+        "contentIndex": 0,
+        "delta": " contents,"
+      },
+      {
+        "type": "thinking_delta",
+        "contentIndex": 0,
+        "delta": " nothing else. Let"
+      },
+      {
+        "type": "thinking_delta",
+        "contentIndex": 0,
+        "delta": " me use"
+      },
+      {
+        "type": "thinking_delta",
+        "contentIndex": 0,
+        "delta": " the read tool"
+      },
+      {
+        "type": "thinking_delta",
+        "contentIndex": 0,
+        "delta": " to get the contents"
+      },
+      {
+        "type": "thinking_delta",
+        "contentIndex": 0,
+        "delta": " of this"
+      },
+      {
+        "type": "thinking_delta",
+        "contentIndex": 0,
+        "delta": " file."
+      },
+      {
+        "type": "thinking_end",
+        "contentIndex": 0,
+        "content": "The user wants me to read a file called \"one.txt\" and reply with exactly its contents, nothing else. Let me use the read tool to get the contents of this file."
+      },
+      {
+        "type": "toolcall_start",
+        "contentIndex": 1
+      },
+      {
+        "type": "toolcall_delta",
+        "contentIndex": 1,
+        "delta": ""
+      },
+      {
+        "type": "toolcall_delta",
+        "contentIndex": 1,
+        "delta": "{\"path\""
+      },
+      {
+        "type": "toolcall_delta",
+        "contentIndex": 1,
+        "delta": ": \"one."
+      },
+      {
+        "type": "toolcall_delta",
+        "contentIndex": 1,
+        "delta": "txt\"}"
+      },
+      {
+        "type": "toolcall_end",
+        "contentIndex": 1,
+        "toolCall": {
+          "type": "toolCall",
+          "id": "toolu_01KCnGX5eVzeZnojYoR65pZz",
+          "name": "read",
+          "arguments": {
+            "path": "one.txt"
+          }
+        }
+      },
+      {
+        "type": "done",
+        "reason": "toolUse"
+      }
+    ],
+    "result": {
+      "role": "assistant",
+      "content": [
+        {
+          "type": "thinking",
+          "thinking": "The user wants me to read a file called \"one.txt\" and reply with exactly its contents, nothing else. Let me use the read tool to get the contents of this file.",
+          "thinkingSignature": "ErUDCrIBCBEYAipAxqXmTyGwmvyvG+lHfqV0bRsDj+tFKhaDsv71WGioV2Js3GVROE98tnceCXGBqtIUKLyqN5/sBT6JiCZrDa0rGTIZY2xhdWRlLWhhaWt1LTQtNS0yMDI1MTAwMTgAQgh0aGlua2luZ1okZjA4NmZjZTYtZTVkNS00ZDVmLWJkNDUtODU0NjMxNWZmODc0chDP8hOnKJukML/rh9pLWgp7iAEBqAHpn7bVBrABAhIMIOGNVsSBp6ajZkCgGgzDtCBZ41kcIlTcwYgiMIeSwQdx/F1sDKkeWIXfEmEfUj0yDfjSAjmtVjuDEJaaDGtAv22NVXr36nx0bossrCqvASRoh5y7AWwfTLIPt+2hDWORZyaYH0ro7+nI0Rjgmfju1aLa9Qvf/6tdpjKSoyaRWAa187Cu1ApQ6+S3PTtvJd06tgtsbja4xChzJYwPXlU8PWsqW2HxkGMGvzM62NKZ9+eytlAP+G0wpC7UGgoJmuGsi9x7NAMS1BbrvoLrJ7VAZknurpBEwy4XjRzmg0r0V2CHGV0vula3izZtGiRFesz2ydoJ0Xrp4j1KIe6n2J4YAQ=="
+        },
+        {
+          "type": "toolCall",
+          "id": "toolu_01KCnGX5eVzeZnojYoR65pZz",
+          "name": "read",
+          "arguments": {
+            "path": "one.txt"
+          }
+        }
+      ],
+      "api": "claude-code",
+      "provider": "claude-code",
+      "model": "claude-haiku-4-5",
+      "usage": {
+        "input": 10,
+        "output": 106,
+        "cacheRead": 9410,
+        "cacheWrite": 683,
+        "totalTokens": 10209,
+        "cost": {
+          "input": 0.000009999999999999999,
+          "output": 0.00053,
+          "cacheRead": 0.0009410000000000001,
+          "cacheWrite": 0.001366,
+          "total": 0.002847,
+          "totalFromProvider": false
+        },
+        "cacheWrite1h": 683,
+        "reasoning": 43
+      },
+      "stopReason": "toolUse"
+    },
+    "responses": []
+  },
+  {
+    "name": "parallel-tools",
+    "model": {
+      "id": "claude-haiku-4-5",
+      "name": "Claude Haiku 4.5 (latest)",
+      "reasoning": true,
+      "input": [
+        "text",
+        "image"
+      ],
+      "contextWindow": 200000,
+      "maxTokens": 64000,
+      "cost": {
+        "input": 1,
+        "output": 5,
+        "cacheRead": 0.1,
+        "cacheWrite": 1.25
+      },
+      "provider": "claude-code",
+      "api": "claude-code",
+      "baseUrl": "claude-code"
+    },
+    "context": {
+      "messages": [
+        {
+          "role": "user",
+          "content": "question",
+          "timestamp": 0
+        }
+      ],
+      "tools": [
+        {
+          "name": "read",
+          "description": "Read a file",
+          "parameters": {
+            "type": "object",
+            "properties": {}
+          }
+        }
+      ]
+    },
+    "options": {
+      "sessionId": "test:parallel-tools",
+      "reasoning": "high"
+    },
+    "fixture": "parallel-tools",
+    "request": {
+      "options": {
+        "tools": [],
+        "permissionMode": "bypassPermissions",
+        "includePartialMessages": true,
+        "settings": {
+          "autoMemoryEnabled": false,
+          "claudeMdExcludes": [
+            "**/CLAUDE.md",
+            "**/AGENTS.md",
+            "**/.claude/rules/**"
+          ],
+          "includeGitInstructions": false
+        },
+        "systemPrompt": {
+          "type": "preset",
+          "preset": "claude_code"
+        },
+        "extraArgs": {
+          "model": "claude-haiku-4-5",
+          "strict-mcp-config": null,
+          "thinking-display": "summarized"
+        },
+        "effort": "high"
+      },
+      "prompt": {
+        "type": "user",
+        "message": {
+          "role": "user",
+          "content": [
+            {
+              "type": "text",
+              "text": "question"
+            }
+          ]
+        },
+        "parent_tool_use_id": null
+      },
+      "tools": [
+        {
+          "name": "read",
+          "description": "Read a file",
+          "inputSchema": {
+            "type": "object",
+            "properties": {}
+          }
+        }
+      ]
+    },
+    "events": [
+      {
+        "type": "start"
+      },
+      {
+        "type": "thinking_start",
+        "contentIndex": 0
+      },
+      {
+        "type": "thinking_delta",
+        "contentIndex": 0,
+        "delta": "The user wants me"
+      },
+      {
+        "type": "thinking_delta",
+        "contentIndex": 0,
+        "delta": " to read three files"
+      },
+      {
+        "type": "thinking_delta",
+        "contentIndex": 0,
+        "delta": " (one.txt"
+      },
+      {
+        "type": "thinking_delta",
+        "contentIndex": 0,
+        "delta": ", two.txt"
+      },
+      {
+        "type": "thinking_delta",
+        "contentIndex": 0,
+        "delta": ", and three."
+      },
+      {
+        "type": "thinking_delta",
+        "contentIndex": 0,
+        "delta": "txt) in parallel"
+      },
+      {
+        "type": "thinking_delta",
+        "contentIndex": 0,
+        "delta": ", then"
+      },
+      {
+        "type": "thinking_delta",
+        "contentIndex": 0,
+        "delta": " output"
+      },
+      {
+        "type": "thinking_delta",
+        "contentIndex": 0,
+        "delta": " their"
+      },
+      {
+        "type": "thinking_delta",
+        "contentIndex": 0,
+        "delta": " contents separated by com"
+      },
+      {
+        "type": "thinking_delta",
+        "contentIndex": 0,
+        "delta": "mas."
+      },
+      {
+        "type": "thinking_delta",
+        "contentIndex": 0,
+        "delta": "\n\nSince"
+      },
+      {
+        "type": "thinking_delta",
+        "contentIndex": 0,
+        "delta": " these are independent read"
+      },
+      {
+        "type": "thinking_delta",
+        "contentIndex": 0,
+        "delta": " operations with"
+      },
+      {
+        "type": "thinking_delta",
+        "contentIndex": 0,
+        "delta": " no dependencies between them"
+      },
+      {
+        "type": "thinking_delta",
+        "contentIndex": 0,
+        "delta": ", I should"
+      },
+      {
+        "type": "thinking_delta",
+        "contentIndex": 0,
+        "delta": " make all three read"
+      },
+      {
+        "type": "thinking_delta",
+        "contentIndex": 0,
+        "delta": " tool"
+      },
+      {
+        "type": "thinking_delta",
+        "contentIndex": 0,
+        "delta": " calls in the same"
+      },
+      {
+        "type": "thinking_delta",
+        "contentIndex": 0,
+        "delta": " function_calls block"
+      },
+      {
+        "type": "thinking_delta",
+        "contentIndex": 0,
+        "delta": ".\n\nLet me"
+      },
+      {
+        "type": "thinking_delta",
+        "contentIndex": 0,
+        "delta": " read all"
+      },
+      {
+        "type": "thinking_delta",
+        "contentIndex": 0,
+        "delta": " three files in"
+      },
+      {
+        "type": "thinking_delta",
+        "contentIndex": 0,
+        "delta": " parallel."
+      },
+      {
+        "type": "thinking_end",
+        "contentIndex": 0,
+        "content": "The user wants me to read three files (one.txt, two.txt, and three.txt) in parallel, then output their contents separated by commas.\n\nSince these are independent read operations with no dependencies between them, I should make all three read tool calls in the same function_calls block.\n\nLet me read all three files in parallel."
+      },
+      {
+        "type": "toolcall_start",
+        "contentIndex": 1
+      },
+      {
+        "type": "toolcall_delta",
+        "contentIndex": 1,
+        "delta": ""
+      },
+      {
+        "type": "toolcall_delta",
+        "contentIndex": 1,
+        "delta": "{\"path\""
+      },
+      {
+        "type": "toolcall_delta",
+        "contentIndex": 1,
+        "delta": ": \"one."
+      },
+      {
+        "type": "toolcall_delta",
+        "contentIndex": 1,
+        "delta": "txt\"}"
+      },
+      {
+        "type": "toolcall_end",
+        "contentIndex": 1,
+        "toolCall": {
+          "type": "toolCall",
+          "id": "toolu_01CfUmCdUXKRUi9ao5ZHsjWn",
+          "name": "read",
+          "arguments": {
+            "path": "one.txt"
+          }
+        }
+      },
+      {
+        "type": "toolcall_start",
+        "contentIndex": 2
+      },
+      {
+        "type": "toolcall_delta",
+        "contentIndex": 2,
+        "delta": ""
+      },
+      {
+        "type": "toolcall_delta",
+        "contentIndex": 2,
+        "delta": "{\"path\""
+      },
+      {
+        "type": "toolcall_delta",
+        "contentIndex": 2,
+        "delta": ": \"two."
+      },
+      {
+        "type": "toolcall_delta",
+        "contentIndex": 2,
+        "delta": "txt\"}"
+      },
+      {
+        "type": "toolcall_end",
+        "contentIndex": 2,
+        "toolCall": {
+          "type": "toolCall",
+          "id": "toolu_01NGPi3nrvstMqcxUMzqUBzc",
+          "name": "read",
+          "arguments": {
+            "path": "two.txt"
+          }
+        }
+      },
+      {
+        "type": "toolcall_start",
+        "contentIndex": 3
+      },
+      {
+        "type": "toolcall_delta",
+        "contentIndex": 3,
+        "delta": ""
+      },
+      {
+        "type": "toolcall_delta",
+        "contentIndex": 3,
+        "delta": "{\"path\""
+      },
+      {
+        "type": "toolcall_delta",
+        "contentIndex": 3,
+        "delta": ": \"thre"
+      },
+      {
+        "type": "toolcall_delta",
+        "contentIndex": 3,
+        "delta": "e.txt\"}"
+      },
+      {
+        "type": "toolcall_end",
+        "contentIndex": 3,
+        "toolCall": {
+          "type": "toolCall",
+          "id": "toolu_01JCvqboLqcpnctFBRKBBszp",
+          "name": "read",
+          "arguments": {
+            "path": "three.txt"
+          }
+        }
+      },
+      {
+        "type": "done",
+        "reason": "toolUse"
+      }
+    ],
+    "result": {
+      "role": "assistant",
+      "content": [
+        {
+          "type": "thinking",
+          "thinking": "The user wants me to read three files (one.txt, two.txt, and three.txt) in parallel, then output their contents separated by commas.\n\nSince these are independent read operations with no dependencies between them, I should make all three read tool calls in the same function_calls block.\n\nLet me read all three files in parallel.",
+          "thinkingSignature": "Et4ECrIBCBEYAipAqJD6GNAZOsT2INbRSVnfsuxD//+UdUoD1Fk2FzF+ETbUZsgxks6Sq38j78hDrJ6F/2GKuo+qThX7JmSgvkIsJzIZY2xhdWRlLWhhaWt1LTQtNS0yMDI1MTAwMTgAQgh0aGlua2luZ1okZjA4NmZjZTYtZTVkNS00ZDVmLWJkNDUtODU0NjMxNWZmODc0chDP8hOnKJukML/rh9pLWgp7iAEBqAHun7bVBrABAhIM+2yy2qArkubPnNnqGgxDECoDnYuNe8gQEuciMARB8RzViJcRmF1Sg1jYg4cosX9upT+yl8uR+GWRJ45JE2kcy+rEwUi7DNxa0paeZyrYArEmm4o3VEFgxnVHm5YdQ4neFfGTf8WboqRS+kFS9AC0PlhYj0ORmuz67SsUl2PddoGmtcI4MF9FlXGhWqMrp+Rj+AVBxIxzIiST1nfuvPJaoazKeA5m0WeUh0rQuWaLKT0sqt/MBabMOSBiAdtZyGNKFru1H3q1dA+9VUOaBca5EHeJc1nziEU4XNiRVz3G7H94TAlczbxs5QMB6LwTKuQD1vkrj1XdUDJrMGJwXuaWhoaf4LSwmBuUcQZ+NtLSADmXoqR+RPtYtMVkljshXsgUzi8enOusJID4oxR5ZHWlmrufW9246EVi/3z1xfS0YwQfoLZvm6zRYcNNGsijjBweWZlOLyefyTn5xqI1IyNq7gwtc7+jkT04cHYM2K6fbsLAbDCsr30auIxqUyqpwmoXF5lrH/ZGskfS3y1fHfUKZuV3BITuUmzugOSS29w9sO4J5bUus8wDGAE="
+        },
+        {
+          "type": "toolCall",
+          "id": "toolu_01CfUmCdUXKRUi9ao5ZHsjWn",
+          "name": "read",
+          "arguments": {
+            "path": "one.txt"
+          }
+        },
+        {
+          "type": "toolCall",
+          "id": "toolu_01NGPi3nrvstMqcxUMzqUBzc",
+          "name": "read",
+          "arguments": {
+            "path": "two.txt"
+          }
+        },
+        {
+          "type": "toolCall",
+          "id": "toolu_01JCvqboLqcpnctFBRKBBszp",
+          "name": "read",
+          "arguments": {
+            "path": "three.txt"
+          }
+        }
+      ],
+      "api": "claude-code",
+      "provider": "claude-code",
+      "model": "claude-haiku-4-5",
+      "usage": {
+        "input": 10,
+        "output": 227,
+        "cacheRead": 9410,
+        "cacheWrite": 696,
+        "totalTokens": 10343,
+        "cost": {
+          "input": 0.000009999999999999999,
+          "output": 0.001135,
+          "cacheRead": 0.0009410000000000001,
+          "cacheWrite": 0.001392,
+          "total": 0.003478,
+          "totalFromProvider": false
+        },
+        "cacheWrite1h": 696,
+        "reasoning": 78
+      },
+      "stopReason": "toolUse"
+    },
+    "responses": []
+  },
+  {
+    "name": "summary",
+    "model": {
+      "id": "claude-haiku-4-5",
+      "name": "Claude Haiku 4.5 (latest)",
+      "reasoning": true,
+      "input": [
+        "text",
+        "image"
+      ],
+      "contextWindow": 200000,
+      "maxTokens": 64000,
+      "cost": {
+        "input": 1,
+        "output": 5,
+        "cacheRead": 0.1,
+        "cacheWrite": 1.25
+      },
+      "provider": "claude-code",
+      "api": "claude-code",
+      "baseUrl": "claude-code"
+    },
+    "context": {
+      "messages": [
+        {
+          "role": "user",
+          "content": "question",
+          "timestamp": 0
+        }
+      ],
+      "systemPrompt": "You are an advisor."
+    },
+    "options": {
+      "sessionId": "test:summary",
+      "reasoning": "high",
+      "cacheRetention": "none"
+    },
+    "messages": [
+      {
+        "type": "result",
+        "subtype": "success",
+        "result": "summary answer"
+      }
+    ],
+    "request": {
+      "options": {
+        "settings": {
+          "autoMemoryEnabled": false
+        },
+        "tools": [],
+        "strictMcpConfig": true,
+        "settingSources": [],
+        "skills": [],
+        "persistSession": false,
+        "systemPrompt": "You are an advisor.",
+        "model": "claude-haiku-4-5",
+        "maxTurns": 1,
+        "effort": "high"
+      },
+      "prompt": "question"
+    },
+    "events": [
+      {
+        "type": "done",
+        "reason": "stop"
+      }
+    ],
+    "result": {
+      "role": "assistant",
+      "content": [
+        {
+          "type": "text",
+          "text": "summary answer"
+        }
+      ],
+      "api": "claude-code",
+      "provider": "claude-code",
+      "model": "claude-haiku-4-5",
+      "usage": {
+        "input": 0,
+        "output": 0,
+        "cacheRead": 0,
+        "cacheWrite": 0,
+        "totalTokens": 0,
+        "cost": {
+          "input": 0,
+          "output": 0,
+          "cacheRead": 0,
+          "cacheWrite": 0,
+          "total": 0
+        }
+      },
+      "stopReason": "stop"
+    },
+    "responses": []
+  },
+  {
+    "name": "error",
+    "model": {
+      "id": "claude-haiku-4-5",
+      "name": "Claude Haiku 4.5 (latest)",
+      "reasoning": true,
+      "input": [
+        "text",
+        "image"
+      ],
+      "contextWindow": 200000,
+      "maxTokens": 64000,
+      "cost": {
+        "input": 1,
+        "output": 5,
+        "cacheRead": 0.1,
+        "cacheWrite": 1.25
+      },
+      "provider": "claude-code",
+      "api": "claude-code",
+      "baseUrl": "claude-code"
+    },
+    "context": {
+      "messages": [
+        {
+          "role": "user",
+          "content": "question",
+          "timestamp": 0
+        }
+      ],
+      "tools": [
+        {
+          "name": "read",
+          "description": "Read a file",
+          "parameters": {
+            "type": "object",
+            "properties": {}
+          }
+        }
+      ]
+    },
+    "options": {
+      "sessionId": "test:error",
+      "reasoning": "high"
+    },
+    "messages": [
+      {
+        "type": "result",
+        "subtype": "error_during_execution",
+        "errors": [
+          "offline"
+        ]
+      }
+    ],
+    "request": {
+      "options": {
+        "tools": [],
+        "permissionMode": "bypassPermissions",
+        "includePartialMessages": true,
+        "settings": {
+          "autoMemoryEnabled": false,
+          "claudeMdExcludes": [
+            "**/CLAUDE.md",
+            "**/AGENTS.md",
+            "**/.claude/rules/**"
+          ],
+          "includeGitInstructions": false
+        },
+        "systemPrompt": {
+          "type": "preset",
+          "preset": "claude_code"
+        },
+        "extraArgs": {
+          "model": "claude-haiku-4-5",
+          "strict-mcp-config": null,
+          "thinking-display": "summarized"
+        },
+        "effort": "high"
+      },
+      "prompt": {
+        "type": "user",
+        "message": {
+          "role": "user",
+          "content": [
+            {
+              "type": "text",
+              "text": "question"
+            }
+          ]
+        },
+        "parent_tool_use_id": null
+      },
+      "tools": [
+        {
+          "name": "read",
+          "description": "Read a file",
+          "inputSchema": {
+            "type": "object",
+            "properties": {}
+          }
+        }
+      ]
+    },
+    "events": [
+      {
+        "type": "start"
+      },
+      {
+        "type": "error",
+        "reason": "error"
+      }
+    ],
+    "result": {
+      "role": "assistant",
+      "content": [],
+      "api": "claude-code",
+      "provider": "claude-code",
+      "model": "claude-haiku-4-5",
+      "usage": {
+        "input": 0,
+        "output": 0,
+        "cacheRead": 0,
+        "cacheWrite": 0,
+        "totalTokens": 0,
+        "cost": {
+          "input": 0,
+          "output": 0,
+          "cacheRead": 0,
+          "cacheWrite": 0,
+          "total": 0
+        }
+      },
+      "stopReason": "error",
+      "errorMessage": "offline"
+    },
+    "responses": []
+  },
+  {
+    "name": "invalid-login",
+    "model": {
+      "id": "claude-haiku-4-5",
+      "name": "Claude Haiku 4.5 (latest)",
+      "reasoning": true,
+      "input": [
+        "text",
+        "image"
+      ],
+      "contextWindow": 200000,
+      "maxTokens": 64000,
+      "cost": {
+        "input": 1,
+        "output": 5,
+        "cacheRead": 0.1,
+        "cacheWrite": 1.25
+      },
+      "provider": "claude-code",
+      "api": "claude-code",
+      "baseUrl": "claude-code"
+    },
+    "context": {
+      "messages": [
+        {
+          "role": "user",
+          "content": "question",
+          "timestamp": 0
+        }
+      ],
+      "tools": [
+        {
+          "name": "read",
+          "description": "Read a file",
+          "parameters": {
+            "type": "object",
+            "properties": {}
+          }
+        }
+      ]
+    },
+    "options": {
+      "sessionId": "test:invalid-login",
+      "reasoning": "high"
+    },
+    "messages": [
+      {
+        "type": "result",
+        "subtype": "success",
+        "is_error": true,
+        "result": "Invalid API key"
+      }
+    ],
+    "request": {
+      "options": {
+        "tools": [],
+        "permissionMode": "bypassPermissions",
+        "includePartialMessages": true,
+        "settings": {
+          "autoMemoryEnabled": false,
+          "claudeMdExcludes": [
+            "**/CLAUDE.md",
+            "**/AGENTS.md",
+            "**/.claude/rules/**"
+          ],
+          "includeGitInstructions": false
+        },
+        "systemPrompt": {
+          "type": "preset",
+          "preset": "claude_code"
+        },
+        "extraArgs": {
+          "model": "claude-haiku-4-5",
+          "strict-mcp-config": null,
+          "thinking-display": "summarized"
+        },
+        "effort": "high"
+      },
+      "prompt": {
+        "type": "user",
+        "message": {
+          "role": "user",
+          "content": [
+            {
+              "type": "text",
+              "text": "question"
+            }
+          ]
+        },
+        "parent_tool_use_id": null
+      },
+      "tools": [
+        {
+          "name": "read",
+          "description": "Read a file",
+          "inputSchema": {
+            "type": "object",
+            "properties": {}
+          }
+        }
+      ]
+    },
+    "events": [
+      {
+        "type": "start"
+      },
+      {
+        "type": "error",
+        "reason": "error"
+      }
+    ],
+    "result": {
+      "role": "assistant",
+      "content": [],
+      "api": "claude-code",
+      "provider": "claude-code",
+      "model": "claude-haiku-4-5",
+      "usage": {
+        "input": 0,
+        "output": 0,
+        "cacheRead": 0,
+        "cacheWrite": 0,
+        "totalTokens": 0,
+        "cost": {
+          "input": 0,
+          "output": 0,
+          "cacheRead": 0,
+          "cacheWrite": 0,
+          "total": 0
+        }
+      },
+      "stopReason": "error",
+      "errorMessage": "Claude Code is not signed in on this machine; run `claude` and then `/login`, then retry.\nInvalid API key"
+    },
+    "responses": []
+  },
+  {
+    "name": "unserved-tool",
+    "model": {
+      "id": "claude-haiku-4-5",
+      "name": "Claude Haiku 4.5 (latest)",
+      "reasoning": true,
+      "input": [
+        "text",
+        "image"
+      ],
+      "contextWindow": 200000,
+      "maxTokens": 64000,
+      "cost": {
+        "input": 1,
+        "output": 5,
+        "cacheRead": 0.1,
+        "cacheWrite": 1.25
+      },
+      "provider": "claude-code",
+      "api": "claude-code",
+      "baseUrl": "claude-code"
+    },
+    "context": {
+      "messages": [
+        {
+          "role": "user",
+          "content": "question",
+          "timestamp": 0
+        }
+      ],
+      "tools": [
+        {
+          "name": "read",
+          "description": "Read a file",
+          "parameters": {
+            "type": "object",
+            "properties": {}
+          }
+        }
+      ]
+    },
+    "options": {
+      "sessionId": "test:unserved-tool",
+      "reasoning": "high"
+    },
+    "messages": [
+      {
+        "type": "assistant",
+        "message": {
+          "id": "m1",
+          "content": [
+            {
+              "type": "tool_use",
+              "id": "u1",
+              "name": "Bash",
+              "input": {}
+            }
+          ]
+        }
+      },
+      {
+        "type": "result",
+        "subtype": "success",
+        "result": "recovered"
+      }
+    ],
+    "request": {
+      "options": {
+        "tools": [],
+        "permissionMode": "bypassPermissions",
+        "includePartialMessages": true,
+        "settings": {
+          "autoMemoryEnabled": false,
+          "claudeMdExcludes": [
+            "**/CLAUDE.md",
+            "**/AGENTS.md",
+            "**/.claude/rules/**"
+          ],
+          "includeGitInstructions": false
+        },
+        "systemPrompt": {
+          "type": "preset",
+          "preset": "claude_code"
+        },
+        "extraArgs": {
+          "model": "claude-haiku-4-5",
+          "strict-mcp-config": null,
+          "thinking-display": "summarized"
+        },
+        "effort": "high"
+      },
+      "prompt": {
+        "type": "user",
+        "message": {
+          "role": "user",
+          "content": [
+            {
+              "type": "text",
+              "text": "question"
+            }
+          ]
+        },
+        "parent_tool_use_id": null
+      },
+      "tools": [
+        {
+          "name": "read",
+          "description": "Read a file",
+          "inputSchema": {
+            "type": "object",
+            "properties": {}
+          }
+        }
+      ]
+    },
+    "events": [
+      {
+        "type": "start"
+      },
+      {
+        "type": "text_start",
+        "contentIndex": 0
+      },
+      {
+        "type": "text_delta",
+        "contentIndex": 0,
+        "delta": "recovered"
+      },
+      {
+        "type": "text_end",
+        "contentIndex": 0,
+        "content": "recovered"
+      },
+      {
+        "type": "done",
+        "reason": "stop"
+      }
+    ],
+    "result": {
+      "role": "assistant",
+      "content": [
+        {
+          "type": "text",
+          "text": "recovered"
+        }
+      ],
+      "api": "claude-code",
+      "provider": "claude-code",
+      "model": "claude-haiku-4-5",
+      "usage": {
+        "input": 0,
+        "output": 0,
+        "cacheRead": 0,
+        "cacheWrite": 0,
+        "totalTokens": 0,
+        "cost": {
+          "input": 0,
+          "output": 0,
+          "cacheRead": 0,
+          "cacheWrite": 0,
+          "total": 0
+        }
+      },
+      "stopReason": "stop"
+    },
+    "responses": []
+  },
+  {
+    "name": "fallback",
+    "model": {
+      "id": "claude-haiku-4-5",
+      "name": "Claude Haiku 4.5 (latest)",
+      "reasoning": true,
+      "input": [
+        "text",
+        "image"
+      ],
+      "contextWindow": 200000,
+      "maxTokens": 64000,
+      "cost": {
+        "input": 1,
+        "output": 5,
+        "cacheRead": 0.1,
+        "cacheWrite": 1.25
+      },
+      "provider": "claude-code",
+      "api": "claude-code",
+      "baseUrl": "claude-code"
+    },
+    "context": {
+      "messages": [
+        {
+          "role": "user",
+          "content": "question",
+          "timestamp": 0
+        }
+      ],
+      "tools": [
+        {
+          "name": "read",
+          "description": "Read a file",
+          "parameters": {
+            "type": "object",
+            "properties": {}
+          }
+        }
+      ]
+    },
+    "options": {
+      "sessionId": "test:fallback",
+      "reasoning": "high"
+    },
+    "messages": [
+      {
+        "type": "assistant",
+        "message": {
+          "id": "m1",
+          "content": [
+            {
+              "type": "thinking",
+              "thinking": "think",
+              "signature": "sig"
+            },
+            {
+              "type": "text",
+              "text": "Hi"
+            }
+          ]
+        }
+      },
+      {
+        "type": "result",
+        "subtype": "success",
+        "result": "Hi"
+      }
+    ],
+    "request": {
+      "options": {
+        "tools": [],
+        "permissionMode": "bypassPermissions",
+        "includePartialMessages": true,
+        "settings": {
+          "autoMemoryEnabled": false,
+          "claudeMdExcludes": [
+            "**/CLAUDE.md",
+            "**/AGENTS.md",
+            "**/.claude/rules/**"
+          ],
+          "includeGitInstructions": false
+        },
+        "systemPrompt": {
+          "type": "preset",
+          "preset": "claude_code"
+        },
+        "extraArgs": {
+          "model": "claude-haiku-4-5",
+          "strict-mcp-config": null,
+          "thinking-display": "summarized"
+        },
+        "effort": "high"
+      },
+      "prompt": {
+        "type": "user",
+        "message": {
+          "role": "user",
+          "content": [
+            {
+              "type": "text",
+              "text": "question"
+            }
+          ]
+        },
+        "parent_tool_use_id": null
+      },
+      "tools": [
+        {
+          "name": "read",
+          "description": "Read a file",
+          "inputSchema": {
+            "type": "object",
+            "properties": {}
+          }
+        }
+      ]
+    },
+    "events": [
+      {
+        "type": "start"
+      },
+      {
+        "type": "thinking_start",
+        "contentIndex": 0
+      },
+      {
+        "type": "thinking_delta",
+        "contentIndex": 0,
+        "delta": "think"
+      },
+      {
+        "type": "thinking_end",
+        "contentIndex": 0,
+        "content": "think"
+      },
+      {
+        "type": "text_start",
+        "contentIndex": 1
+      },
+      {
+        "type": "text_delta",
+        "contentIndex": 1,
+        "delta": "Hi"
+      },
+      {
+        "type": "text_end",
+        "contentIndex": 1,
+        "content": "Hi"
+      },
+      {
+        "type": "text_start",
+        "contentIndex": 2
+      },
+      {
+        "type": "text_delta",
+        "contentIndex": 2,
+        "delta": "Hi"
+      },
+      {
+        "type": "text_end",
+        "contentIndex": 2,
+        "content": "Hi"
+      },
+      {
+        "type": "done",
+        "reason": "stop"
+      }
+    ],
+    "result": {
+      "role": "assistant",
+      "content": [
+        {
+          "type": "thinking",
+          "thinking": "think",
+          "thinkingSignature": "sig"
+        },
+        {
+          "type": "text",
+          "text": "Hi"
+        },
+        {
+          "type": "text",
+          "text": "Hi"
+        }
+      ],
+      "api": "claude-code",
+      "provider": "claude-code",
+      "model": "claude-haiku-4-5",
+      "usage": {
+        "input": 0,
+        "output": 0,
+        "cacheRead": 0,
+        "cacheWrite": 0,
+        "totalTokens": 0,
+        "cost": {
+          "input": 0,
+          "output": 0,
+          "cacheRead": 0,
+          "cacheWrite": 0,
+          "total": 0
+        }
+      },
+      "stopReason": "stop"
+    },
+    "responses": []
+  },
+  {
+    "name": "history",
+    "model": {
+      "id": "claude-haiku-4-5",
+      "name": "Claude Haiku 4.5 (latest)",
+      "reasoning": true,
+      "input": [
+        "text",
+        "image"
+      ],
+      "contextWindow": 200000,
+      "maxTokens": 64000,
+      "cost": {
+        "input": 1,
+        "output": 5,
+        "cacheRead": 0.1,
+        "cacheWrite": 1.25
+      },
+      "provider": "claude-code",
+      "api": "claude-code",
+      "baseUrl": "claude-code"
+    },
+    "context": {
+      "messages": [
+        {
+          "role": "user",
+          "timestamp": 0,
+          "content": "first"
+        },
+        {
+          "role": "assistant",
+          "api": "claude-code",
+          "provider": "other",
+          "model": "claude-haiku-4-5",
+          "timestamp": 1,
+          "usage": {
+            "input": 0,
+            "output": 0,
+            "cacheRead": 0,
+            "cacheWrite": 0,
+            "totalTokens": 0,
+            "cost": {
+              "input": 0,
+              "output": 0,
+              "cacheRead": 0,
+              "cacheWrite": 0,
+              "total": 0
+            }
+          },
+          "stopReason": "toolUse",
+          "content": [
+            {
+              "type": "thinking",
+              "thinking": "foreign",
+              "thinkingSignature": "omit"
+            },
+            {
+              "type": "toolCall",
+              "id": "a.b",
+              "name": "read",
+              "arguments": {
+                "path": "a.b"
+              }
+            },
+            {
+              "type": "toolCall",
+              "id": "c.d",
+              "name": "read",
+              "arguments": {
+                "path": "c.d"
+              }
+            }
+          ]
+        },
+        {
+          "role": "user",
+          "timestamp": 0,
+          "content": "steer"
+        },
+        {
+          "role": "toolResult",
+          "toolCallId": "a.b",
+          "toolName": "read",
+          "isError": false,
+          "timestamp": 2,
+          "content": [
+            {
+              "type": "text",
+              "text": "a.b"
+            }
+          ]
+        },
+        {
+          "role": "toolResult",
+          "toolCallId": "c.d",
+          "toolName": "read",
+          "isError": false,
+          "timestamp": 2,
+          "content": [
+            {
+              "type": "text",
+              "text": "c.d"
+            }
+          ]
+        },
+        {
+          "role": "user",
+          "content": "question",
+          "timestamp": 0
+        }
+      ],
+      "tools": [
+        {
+          "name": "read",
+          "description": "Read a file",
+          "parameters": {
+            "type": "object",
+            "properties": {}
+          }
+        }
+      ]
+    },
+    "options": {
+      "sessionId": "test:history",
+      "reasoning": "high"
+    },
+    "messages": [
+      {
+        "type": "result",
+        "subtype": "success",
+        "result": "summary answer"
+      }
+    ],
+    "request": {
+      "options": {
+        "tools": [],
+        "permissionMode": "bypassPermissions",
+        "includePartialMessages": true,
+        "settings": {
+          "autoMemoryEnabled": false,
+          "claudeMdExcludes": [
+            "**/CLAUDE.md",
+            "**/AGENTS.md",
+            "**/.claude/rules/**"
+          ],
+          "includeGitInstructions": false
+        },
+        "systemPrompt": {
+          "type": "preset",
+          "preset": "claude_code"
+        },
+        "extraArgs": {
+          "model": "claude-haiku-4-5",
+          "strict-mcp-config": null,
+          "thinking-display": "summarized"
+        },
+        "effort": "high",
+        "resume": "<resume>"
+      },
+      "prompt": {
+        "type": "user",
+        "message": {
+          "role": "user",
+          "content": [
+            {
+              "type": "text",
+              "text": "question"
+            }
+          ]
+        },
+        "parent_tool_use_id": null
+      },
+      "history": [
+        {
+          "uuid": 0,
+          "parentUuid": null,
+          "sessionId": true,
+          "timestamp": true,
+          "slug": true,
+          "message": {
+            "role": "user",
+            "content": "first"
+          },
+          "type": "user",
+          "isSidechain": false,
+          "userType": "external",
+          "version": "2.1.83",
+          "gitBranch": "HEAD",
+          "entrypoint": "cli"
+        },
+        {
+          "uuid": 1,
+          "parentUuid": 0,
+          "sessionId": true,
+          "timestamp": true,
+          "slug": true,
+          "requestId": true,
+          "message": {
+            "id": true,
+            "type": "message",
+            "role": "assistant",
+            "model": "claude-haiku-4-5",
+            "content": [
+              {
+                "type": "tool_use",
+                "id": "a_b",
+                "name": "mcp__custom-tools__read",
+                "input": {
+                  "path": "a.b"
+                }
+              },
+              {
+                "type": "tool_use",
+                "id": "c_d",
+                "name": "mcp__custom-tools__read",
+                "input": {
+                  "path": "c.d"
+                }
+              }
+            ],
+            "stop_reason": "tool_use",
+            "stop_sequence": null,
+            "usage": {
+              "input_tokens": 0,
+              "output_tokens": 0
+            }
+          },
+          "type": "assistant",
+          "isSidechain": false,
+          "userType": "external",
+          "version": "2.1.83",
+          "gitBranch": "HEAD",
+          "entrypoint": "cli"
+        },
+        {
+          "uuid": 2,
+          "parentUuid": 1,
+          "sessionId": true,
+          "timestamp": true,
+          "slug": true,
+          "message": {
+            "role": "user",
+            "content": [
+              {
+                "type": "tool_result",
+                "tool_use_id": "a_b",
+                "content": "a.b"
+              },
+              {
+                "type": "tool_result",
+                "tool_use_id": "c_d",
+                "content": "c.d"
+              }
+            ]
+          },
+          "type": "user",
+          "isSidechain": false,
+          "userType": "external",
+          "version": "2.1.83",
+          "gitBranch": "HEAD",
+          "entrypoint": "cli"
+        },
+        {
+          "uuid": 3,
+          "parentUuid": 2,
+          "sessionId": true,
+          "timestamp": true,
+          "slug": true,
+          "message": {
+            "role": "user",
+            "content": "steer"
+          },
+          "type": "user",
+          "isSidechain": false,
+          "userType": "external",
+          "version": "2.1.83",
+          "gitBranch": "HEAD",
+          "entrypoint": "cli"
+        }
+      ],
+      "tools": [
+        {
+          "name": "read",
+          "description": "Read a file",
+          "inputSchema": {
+            "type": "object",
+            "properties": {}
+          }
+        }
+      ]
+    },
+    "events": [
+      {
+        "type": "start"
+      },
+      {
+        "type": "text_start",
+        "contentIndex": 0
+      },
+      {
+        "type": "text_delta",
+        "contentIndex": 0,
+        "delta": "summary answer"
+      },
+      {
+        "type": "text_end",
+        "contentIndex": 0,
+        "content": "summary answer"
+      },
+      {
+        "type": "done",
+        "reason": "stop"
+      }
+    ],
+    "result": {
+      "role": "assistant",
+      "content": [
+        {
+          "type": "text",
+          "text": "summary answer"
+        }
+      ],
+      "api": "claude-code",
+      "provider": "claude-code",
+      "model": "claude-haiku-4-5",
+      "usage": {
+        "input": 0,
+        "output": 0,
+        "cacheRead": 0,
+        "cacheWrite": 0,
+        "totalTokens": 0,
+        "cost": {
+          "input": 0,
+          "output": 0,
+          "cacheRead": 0,
+          "cacheWrite": 0,
+          "total": 0
+        }
+      },
+      "stopReason": "stop"
+    },
+    "responses": []
+  },
+  {
+    "name": "capture",
+    "model": {
+      "id": "claude-haiku-4-5",
+      "name": "Claude Haiku 4.5 (latest)",
+      "reasoning": true,
+      "input": [
+        "text",
+        "image"
+      ],
+      "contextWindow": 200000,
+      "maxTokens": 64000,
+      "cost": {
+        "input": 1,
+        "output": 5,
+        "cacheRead": 0.1,
+        "cacheWrite": 1.25
+      },
+      "provider": "claude-code",
+      "api": "claude-code",
+      "baseUrl": "claude-code"
+    },
+    "context": {
+      "messages": [
+        {
+          "role": "user",
+          "content": "question",
+          "timestamp": 0
+        }
+      ],
+      "tools": [
+        {
+          "name": "read",
+          "description": "Read a file",
+          "parameters": {
+            "type": "object",
+            "properties": {}
+          }
+        }
+      ],
+      "systemPrompt": "assembled test prompt"
+    },
+    "options": {
+      "sessionId": "test:capture",
+      "reasoning": "high"
+    },
+    "capture": {
+      "customPrompt": "Use local rules",
+      "appendSystemPrompt": "Stay in scope",
+      "contextFiles": [
+        {
+          "path": "/test/AGENTS.md",
+          "content": "Project rule"
+        }
+      ],
+      "skills": [
+        {
+          "name": "a&b",
+          "description": "Use <x>",
+          "filePath": "/test/s.md"
+        }
+      ],
+      "sections": {
+        "policy": "policy text"
+      },
+      "selectedTools": [
+        "read"
+      ]
+    },
+    "messages": [
+      {
+        "type": "result",
+        "subtype": "success",
+        "result": "summary answer"
+      }
+    ],
+    "request": {
+      "options": {
+        "tools": [],
+        "permissionMode": "bypassPermissions",
+        "includePartialMessages": true,
+        "settings": {
+          "autoMemoryEnabled": false,
+          "claudeMdExcludes": [
+            "**/CLAUDE.md",
+            "**/AGENTS.md",
+            "**/.claude/rules/**"
+          ],
+          "includeGitInstructions": false
+        },
+        "systemPrompt": {
+          "type": "preset",
+          "preset": "claude_code",
+          "append": "<project_context>\n\nProject-specific instructions and guidelines:\n\n<project_instructions path=\"/test/AGENTS.md\">\nProject rule\n</project_instructions>\n\n</project_context>\n\nThe following skills provide specialized instructions for specific tasks.\nUse the read tool (mcp__custom-tools__read) to load a skill's file when the task matches its description.\nResolve relative paths against the skill's directory (parent of SKILL.md). Use absolute paths in tool calls.\n\n<available_skills>\n  <skill>\n    <name>a&amp;b</name>\n    <description>Use &lt;x&gt;</description>\n    <location>/test/s.md</location>\n  </skill>\n</available_skills>\n\nUse local rules\n\nStay in scope\n\n<policy>\npolicy text\n</policy>"
+        },
+        "extraArgs": {
+          "model": "claude-haiku-4-5",
+          "strict-mcp-config": null,
+          "thinking-display": "summarized"
+        },
+        "effort": "high"
+      },
+      "prompt": {
+        "type": "user",
+        "message": {
+          "role": "user",
+          "content": [
+            {
+              "type": "text",
+              "text": "question"
+            }
+          ]
+        },
+        "parent_tool_use_id": null
+      },
+      "tools": [
+        {
+          "name": "read",
+          "description": "Read a file",
+          "inputSchema": {
+            "type": "object",
+            "properties": {}
+          }
+        }
+      ]
+    },
+    "events": [
+      {
+        "type": "start"
+      },
+      {
+        "type": "text_start",
+        "contentIndex": 0
+      },
+      {
+        "type": "text_delta",
+        "contentIndex": 0,
+        "delta": "summary answer"
+      },
+      {
+        "type": "text_end",
+        "contentIndex": 0,
+        "content": "summary answer"
+      },
+      {
+        "type": "done",
+        "reason": "stop"
+      }
+    ],
+    "result": {
+      "role": "assistant",
+      "content": [
+        {
+          "type": "text",
+          "text": "summary answer"
+        }
+      ],
+      "api": "claude-code",
+      "provider": "claude-code",
+      "model": "claude-haiku-4-5",
+      "usage": {
+        "input": 0,
+        "output": 0,
+        "cacheRead": 0,
+        "cacheWrite": 0,
+        "totalTokens": 0,
+        "cost": {
+          "input": 0,
+          "output": 0,
+          "cacheRead": 0,
+          "cacheWrite": 0,
+          "total": 0
+        }
+      },
+      "stopReason": "stop"
+    },
+    "responses": []
+  },
+  {
+    "name": "image-summary",
+    "model": {
+      "id": "claude-haiku-4-5",
+      "name": "Claude Haiku 4.5 (latest)",
+      "reasoning": true,
+      "input": [
+        "text",
+        "image"
+      ],
+      "contextWindow": 200000,
+      "maxTokens": 64000,
+      "cost": {
+        "input": 1,
+        "output": 5,
+        "cacheRead": 0.1,
+        "cacheWrite": 1.25
+      },
+      "provider": "claude-code",
+      "api": "claude-code",
+      "baseUrl": "claude-code"
+    },
+    "context": {
+      "messages": [
+        {
+          "role": "user",
+          "content": [
+            {
+              "type": "text",
+              "text": "describe"
+            },
+            {
+              "type": "image",
+              "mimeType": "image/png",
+              "data": "eA=="
+            }
+          ],
+          "timestamp": 0
+        }
+      ],
+      "systemPrompt": "You are an advisor."
+    },
+    "options": {
+      "sessionId": "test:image-summary",
+      "reasoning": "high",
+      "cacheRetention": "none"
+    },
+    "messages": [
+      {
+        "type": "result",
+        "subtype": "success",
+        "result": "summary answer"
+      }
+    ],
+    "request": {
+      "options": {
+        "settings": {
+          "autoMemoryEnabled": false
+        },
+        "tools": [],
+        "strictMcpConfig": true,
+        "settingSources": [],
+        "skills": [],
+        "persistSession": false,
+        "systemPrompt": "You are an advisor.",
+        "model": "claude-haiku-4-5",
+        "maxTurns": 1,
+        "effort": "high"
+      },
+      "prompt": {
+        "type": "user",
+        "message": {
+          "role": "user",
+          "content": [
+            {
+              "type": "text",
+              "text": "describe"
+            },
+            {
+              "type": "image",
+              "source": {
+                "type": "base64",
+                "media_type": "image/png",
+                "data": "eA=="
+              }
+            }
+          ]
+        },
+        "parent_tool_use_id": null
+      }
+    },
+    "events": [
+      {
+        "type": "done",
+        "reason": "stop"
+      }
+    ],
+    "result": {
+      "role": "assistant",
+      "content": [
+        {
+          "type": "text",
+          "text": "summary answer"
+        }
+      ],
+      "api": "claude-code",
+      "provider": "claude-code",
+      "model": "claude-haiku-4-5",
+      "usage": {
+        "input": 0,
+        "output": 0,
+        "cacheRead": 0,
+        "cacheWrite": 0,
+        "totalTokens": 0,
+        "cost": {
+          "input": 0,
+          "output": 0,
+          "cacheRead": 0,
+          "cacheWrite": 0,
+          "total": 0
+        }
+      },
+      "stopReason": "stop"
+    },
+    "responses": []
+  },
+  {
+    "name": "image-only-summary",
+    "model": {
+      "id": "claude-haiku-4-5",
+      "name": "Claude Haiku 4.5 (latest)",
+      "reasoning": true,
+      "input": [
+        "text",
+        "image"
+      ],
+      "contextWindow": 200000,
+      "maxTokens": 64000,
+      "cost": {
+        "input": 1,
+        "output": 5,
+        "cacheRead": 0.1,
+        "cacheWrite": 1.25
+      },
+      "provider": "claude-code",
+      "api": "claude-code",
+      "baseUrl": "claude-code"
+    },
+    "context": {
+      "messages": [
+        {
+          "role": "user",
+          "content": [
+            {
+              "type": "image",
+              "mimeType": "image/png",
+              "data": "eA=="
+            }
+          ],
+          "timestamp": 0
+        }
+      ],
+      "systemPrompt": "You are an advisor."
+    },
+    "options": {
+      "sessionId": "test:image-only-summary",
+      "reasoning": "high",
+      "cacheRetention": "none"
+    },
+    "messages": [
+      {
+        "type": "result",
+        "subtype": "success",
+        "result": "summary answer"
+      }
+    ],
+    "request": {
+      "options": {
+        "settings": {
+          "autoMemoryEnabled": false
+        },
+        "tools": [],
+        "strictMcpConfig": true,
+        "settingSources": [],
+        "skills": [],
+        "persistSession": false,
+        "systemPrompt": "You are an advisor.",
+        "model": "claude-haiku-4-5",
+        "maxTurns": 1,
+        "effort": "high"
+      },
+      "prompt": {
+        "type": "user",
+        "message": {
+          "role": "user",
+          "content": [
+            {
+              "type": "image",
+              "source": {
+                "type": "base64",
+                "media_type": "image/png",
+                "data": "eA=="
+              }
+            }
+          ]
+        },
+        "parent_tool_use_id": null
+      }
+    },
+    "events": [
+      {
+        "type": "done",
+        "reason": "stop"
+      }
+    ],
+    "result": {
+      "role": "assistant",
+      "content": [
+        {
+          "type": "text",
+          "text": "summary answer"
+        }
+      ],
+      "api": "claude-code",
+      "provider": "claude-code",
+      "model": "claude-haiku-4-5",
+      "usage": {
+        "input": 0,
+        "output": 0,
+        "cacheRead": 0,
+        "cacheWrite": 0,
+        "totalTokens": 0,
+        "cost": {
+          "input": 0,
+          "output": 0,
+          "cacheRead": 0,
+          "cacheWrite": 0,
+          "total": 0
+        }
+      },
+      "stopReason": "stop"
+    },
+    "responses": []
+  },
+  {
+    "name": "orphan-result",
+    "model": {
+      "id": "claude-haiku-4-5",
+      "name": "Claude Haiku 4.5 (latest)",
+      "reasoning": true,
+      "input": [
+        "text",
+        "image"
+      ],
+      "contextWindow": 200000,
+      "maxTokens": 64000,
+      "cost": {
+        "input": 1,
+        "output": 5,
+        "cacheRead": 0.1,
+        "cacheWrite": 1.25
+      },
+      "provider": "claude-code",
+      "api": "claude-code",
+      "baseUrl": "claude-code"
+    },
+    "context": {
+      "messages": [
+        {
+          "role": "user",
+          "timestamp": 0,
+          "content": "first"
+        },
+        {
+          "role": "assistant",
+          "api": "claude-code",
+          "provider": "other",
+          "model": "claude-haiku-4-5",
+          "timestamp": 1,
+          "usage": {
+            "input": 0,
+            "output": 0,
+            "cacheRead": 0,
+            "cacheWrite": 0,
+            "totalTokens": 0,
+            "cost": {
+              "input": 0,
+              "output": 0,
+              "cacheRead": 0,
+              "cacheWrite": 0,
+              "total": 0
+            }
+          },
+          "stopReason": "toolUse",
+          "content": [
+            {
+              "type": "thinking",
+              "thinking": "foreign",
+              "thinkingSignature": "omit"
+            },
+            {
+              "type": "toolCall",
+              "id": "a.b",
+              "name": "read",
+              "arguments": {
+                "path": "a.b"
+              }
+            },
+            {
+              "type": "toolCall",
+              "id": "c.d",
+              "name": "read",
+              "arguments": {
+                "path": "c.d"
+              }
+            }
+          ]
+        },
+        {
+          "role": "user",
+          "timestamp": 0,
+          "content": "steer"
+        },
+        {
+          "role": "toolResult",
+          "toolCallId": "a.b",
+          "toolName": "read",
+          "isError": false,
+          "timestamp": 2,
+          "content": [
+            {
+              "type": "text",
+              "text": "a.b"
+            }
+          ]
+        },
+        {
+          "role": "toolResult",
+          "toolCallId": "c.d",
+          "toolName": "read",
+          "isError": false,
+          "timestamp": 2,
+          "content": [
+            {
+              "type": "text",
+              "text": "c.d"
+            }
+          ]
+        }
+      ],
+      "tools": [
+        {
+          "name": "read",
+          "description": "Read a file",
+          "parameters": {
+            "type": "object",
+            "properties": {}
+          }
+        }
+      ]
+    },
+    "options": {
+      "sessionId": "test:orphan-result",
+      "reasoning": "high"
+    },
+    "messages": [
+      {
+        "type": "result",
+        "subtype": "success",
+        "result": "summary answer"
+      }
+    ],
+    "request": {
+      "options": {
+        "tools": [],
+        "permissionMode": "bypassPermissions",
+        "includePartialMessages": true,
+        "settings": {
+          "autoMemoryEnabled": false,
+          "claudeMdExcludes": [
+            "**/CLAUDE.md",
+            "**/AGENTS.md",
+            "**/.claude/rules/**"
+          ],
+          "includeGitInstructions": false
+        },
+        "systemPrompt": {
+          "type": "preset",
+          "preset": "claude_code"
+        },
+        "extraArgs": {
+          "model": "claude-haiku-4-5",
+          "strict-mcp-config": null,
+          "thinking-display": "summarized"
+        },
+        "effort": "high",
+        "resume": "<resume>"
+      },
+      "prompt": {
+        "type": "user",
+        "message": {
+          "role": "user",
+          "content": [
+            {
+              "type": "text",
+              "text": "[Your session was interrupted and resumed. What precedes this ends with the tool result you were waiting for. Continue the task from there.]"
+            }
+          ]
+        },
+        "parent_tool_use_id": null
+      },
+      "history": [
+        {
+          "uuid": 0,
+          "parentUuid": null,
+          "sessionId": true,
+          "timestamp": true,
+          "slug": true,
+          "message": {
+            "role": "user",
+            "content": "first"
+          },
+          "type": "user",
+          "isSidechain": false,
+          "userType": "external",
+          "version": "2.1.83",
+          "gitBranch": "HEAD",
+          "entrypoint": "cli"
+        },
+        {
+          "uuid": 1,
+          "parentUuid": 0,
+          "sessionId": true,
+          "timestamp": true,
+          "slug": true,
+          "requestId": true,
+          "message": {
+            "id": true,
+            "type": "message",
+            "role": "assistant",
+            "model": "claude-haiku-4-5",
+            "content": [
+              {
+                "type": "tool_use",
+                "id": "a_b",
+                "name": "mcp__custom-tools__read",
+                "input": {
+                  "path": "a.b"
+                }
+              },
+              {
+                "type": "tool_use",
+                "id": "c_d",
+                "name": "mcp__custom-tools__read",
+                "input": {
+                  "path": "c.d"
+                }
+              }
+            ],
+            "stop_reason": "tool_use",
+            "stop_sequence": null,
+            "usage": {
+              "input_tokens": 0,
+              "output_tokens": 0
+            }
+          },
+          "type": "assistant",
+          "isSidechain": false,
+          "userType": "external",
+          "version": "2.1.83",
+          "gitBranch": "HEAD",
+          "entrypoint": "cli"
+        },
+        {
+          "uuid": 2,
+          "parentUuid": 1,
+          "sessionId": true,
+          "timestamp": true,
+          "slug": true,
+          "message": {
+            "role": "user",
+            "content": [
+              {
+                "type": "tool_result",
+                "tool_use_id": "a_b",
+                "content": "a.b"
+              },
+              {
+                "type": "tool_result",
+                "tool_use_id": "c_d",
+                "content": "c.d"
+              }
+            ]
+          },
+          "type": "user",
+          "isSidechain": false,
+          "userType": "external",
+          "version": "2.1.83",
+          "gitBranch": "HEAD",
+          "entrypoint": "cli"
+        },
+        {
+          "uuid": 3,
+          "parentUuid": 2,
+          "sessionId": true,
+          "timestamp": true,
+          "slug": true,
+          "message": {
+            "role": "user",
+            "content": "steer"
+          },
+          "type": "user",
+          "isSidechain": false,
+          "userType": "external",
+          "version": "2.1.83",
+          "gitBranch": "HEAD",
+          "entrypoint": "cli"
+        }
+      ],
+      "tools": [
+        {
+          "name": "read",
+          "description": "Read a file",
+          "inputSchema": {
+            "type": "object",
+            "properties": {}
+          }
+        }
+      ]
+    },
+    "events": [
+      {
+        "type": "start"
+      },
+      {
+        "type": "text_start",
+        "contentIndex": 0
+      },
+      {
+        "type": "text_delta",
+        "contentIndex": 0,
+        "delta": "summary answer"
+      },
+      {
+        "type": "text_end",
+        "contentIndex": 0,
+        "content": "summary answer"
+      },
+      {
+        "type": "done",
+        "reason": "stop"
+      }
+    ],
+    "result": {
+      "role": "assistant",
+      "content": [
+        {
+          "type": "text",
+          "text": "summary answer"
+        }
+      ],
+      "api": "claude-code",
+      "provider": "claude-code",
+      "model": "claude-haiku-4-5",
+      "usage": {
+        "input": 0,
+        "output": 0,
+        "cacheRead": 0,
+        "cacheWrite": 0,
+        "totalTokens": 0,
+        "cost": {
+          "input": 0,
+          "output": 0,
+          "cacheRead": 0,
+          "cacheWrite": 0,
+          "total": 0
+        }
+      },
+      "stopReason": "stop"
+    },
+    "responses": []
+  },
+  {
+    "name": "fallback-after-stall",
+    "model": {
+      "id": "claude-haiku-4-5",
+      "name": "Claude Haiku 4.5 (latest)",
+      "reasoning": true,
+      "input": [
+        "text",
+        "image"
+      ],
+      "contextWindow": 200000,
+      "maxTokens": 64000,
+      "cost": {
+        "input": 1,
+        "output": 5,
+        "cacheRead": 0.1,
+        "cacheWrite": 1.25
+      },
+      "provider": "claude-code",
+      "api": "claude-code",
+      "baseUrl": "claude-code"
+    },
+    "context": {
+      "messages": [
+        {
+          "role": "user",
+          "content": "question",
+          "timestamp": 0
+        }
+      ],
+      "tools": [
+        {
+          "name": "read",
+          "description": "Read a file",
+          "parameters": {
+            "type": "object",
+            "properties": {}
+          }
+        }
+      ]
+    },
+    "options": {
+      "sessionId": "test:fallback-after-stall",
+      "reasoning": "high"
+    },
+    "messages": [
+      {
+        "type": "stream_event",
+        "event": {
+          "type": "message_start",
+          "message": {
+            "id": "stalled"
+          }
+        }
+      },
+      {
+        "type": "stream_event",
+        "event": {
+          "type": "content_block_start",
+          "index": 0,
+          "content_block": {
+            "type": "thinking",
+            "thinking": ""
+          }
+        }
+      },
+      {
+        "type": "stream_event",
+        "event": {
+          "type": "content_block_delta",
+          "index": 0,
+          "delta": {
+            "type": "thinking_delta",
+            "thinking": "partial"
+          }
+        }
+      },
+      {
+        "type": "stream_event",
+        "event": {
+          "type": "content_block_start",
+          "index": 1,
+          "content_block": {
+            "type": "tool_use",
+            "id": "broken",
+            "name": "mcp__custom-tools__read",
+            "input": {}
+          }
+        }
+      },
+      {
+        "type": "stream_event",
+        "event": {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": "{\"p"
+          }
+        }
+      },
+      {
+        "type": "assistant",
+        "message": {
+          "id": "new",
+          "content": [
+            {
+              "type": "thinking",
+              "thinking": "done",
+              "signature": "s"
+            },
+            {
+              "type": "tool_use",
+              "id": "a",
+              "name": "mcp__custom-tools__read",
+              "input": {}
+            },
+            {
+              "type": "tool_use",
+              "id": "b",
+              "name": "mcp__custom-tools__read",
+              "input": {}
+            }
+          ]
+        }
+      }
+    ],
+    "request": {
+      "options": {
+        "tools": [],
+        "permissionMode": "bypassPermissions",
+        "includePartialMessages": true,
+        "settings": {
+          "autoMemoryEnabled": false,
+          "claudeMdExcludes": [
+            "**/CLAUDE.md",
+            "**/AGENTS.md",
+            "**/.claude/rules/**"
+          ],
+          "includeGitInstructions": false
+        },
+        "systemPrompt": {
+          "type": "preset",
+          "preset": "claude_code"
+        },
+        "extraArgs": {
+          "model": "claude-haiku-4-5",
+          "strict-mcp-config": null,
+          "thinking-display": "summarized"
+        },
+        "effort": "high"
+      },
+      "prompt": {
+        "type": "user",
+        "message": {
+          "role": "user",
+          "content": [
+            {
+              "type": "text",
+              "text": "question"
+            }
+          ]
+        },
+        "parent_tool_use_id": null
+      },
+      "tools": [
+        {
+          "name": "read",
+          "description": "Read a file",
+          "inputSchema": {
+            "type": "object",
+            "properties": {}
+          }
+        }
+      ]
+    },
+    "events": [
+      {
+        "type": "start"
+      },
+      {
+        "type": "thinking_start",
+        "contentIndex": 0
+      },
+      {
+        "type": "thinking_delta",
+        "contentIndex": 0,
+        "delta": "partial"
+      },
+      {
+        "type": "toolcall_start",
+        "contentIndex": 1
+      },
+      {
+        "type": "toolcall_delta",
+        "contentIndex": 1,
+        "delta": "{\"p"
+      },
+      {
+        "type": "thinking_start",
+        "contentIndex": 0
+      },
+      {
+        "type": "thinking_delta",
+        "contentIndex": 0,
+        "delta": "done"
+      },
+      {
+        "type": "thinking_end",
+        "contentIndex": 0,
+        "content": "done"
+      },
+      {
+        "type": "toolcall_start",
+        "contentIndex": 1
+      },
+      {
+        "type": "toolcall_end",
+        "contentIndex": 1,
+        "toolCall": {
+          "type": "toolCall",
+          "id": "a",
+          "name": "read",
+          "arguments": {}
+        }
+      },
+      {
+        "type": "toolcall_start",
+        "contentIndex": 2
+      },
+      {
+        "type": "toolcall_end",
+        "contentIndex": 2,
+        "toolCall": {
+          "type": "toolCall",
+          "id": "b",
+          "name": "read",
+          "arguments": {}
+        }
+      },
+      {
+        "type": "done",
+        "reason": "toolUse"
+      }
+    ],
+    "result": {
+      "role": "assistant",
+      "content": [
+        {
+          "type": "thinking",
+          "thinking": "done",
+          "thinkingSignature": "s"
+        },
+        {
+          "type": "toolCall",
+          "id": "a",
+          "name": "read",
+          "arguments": {}
+        },
+        {
+          "type": "toolCall",
+          "id": "b",
+          "name": "read",
+          "arguments": {}
+        }
+      ],
+      "api": "claude-code",
+      "provider": "claude-code",
+      "model": "claude-haiku-4-5",
+      "usage": {
+        "input": 0,
+        "output": 0,
+        "cacheRead": 0,
+        "cacheWrite": 0,
+        "totalTokens": 0,
+        "cost": {
+          "input": 0,
+          "output": 0,
+          "cacheRead": 0,
+          "cacheWrite": 0,
+          "total": 0
+        }
+      },
+      "stopReason": "toolUse"
+    },
+    "responses": []
+  },
+  {
+    "name": "stream-after-stall",
+    "model": {
+      "id": "claude-haiku-4-5",
+      "name": "Claude Haiku 4.5 (latest)",
+      "reasoning": true,
+      "input": [
+        "text",
+        "image"
+      ],
+      "contextWindow": 200000,
+      "maxTokens": 64000,
+      "cost": {
+        "input": 1,
+        "output": 5,
+        "cacheRead": 0.1,
+        "cacheWrite": 1.25
+      },
+      "provider": "claude-code",
+      "api": "claude-code",
+      "baseUrl": "claude-code"
+    },
+    "context": {
+      "messages": [
+        {
+          "role": "user",
+          "content": "question",
+          "timestamp": 0
+        }
+      ],
+      "tools": [
+        {
+          "name": "read",
+          "description": "Read a file",
+          "parameters": {
+            "type": "object",
+            "properties": {}
+          }
+        }
+      ]
+    },
+    "options": {
+      "sessionId": "test:stream-after-stall",
+      "reasoning": "high"
+    },
+    "messages": [
+      {
+        "type": "stream_event",
+        "event": {
+          "type": "message_start",
+          "message": {
+            "id": "stalled"
+          }
+        }
+      },
+      {
+        "type": "stream_event",
+        "event": {
+          "type": "content_block_start",
+          "index": 0,
+          "content_block": {
+            "type": "thinking",
+            "thinking": ""
+          }
+        }
+      },
+      {
+        "type": "stream_event",
+        "event": {
+          "type": "content_block_delta",
+          "index": 0,
+          "delta": {
+            "type": "thinking_delta",
+            "thinking": "partial"
+          }
+        }
+      },
+      {
+        "type": "stream_event",
+        "event": {
+          "type": "content_block_start",
+          "index": 1,
+          "content_block": {
+            "type": "tool_use",
+            "id": "broken",
+            "name": "mcp__custom-tools__read",
+            "input": {}
+          }
+        }
+      },
+      {
+        "type": "stream_event",
+        "event": {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": "{\"p"
+          }
+        }
+      },
+      {
+        "type": "stream_event",
+        "event": {
+          "type": "message_start",
+          "message": {
+            "id": "new"
+          }
+        }
+      },
+      {
+        "type": "stream_event",
+        "event": {
+          "type": "content_block_start",
+          "index": 0,
+          "content_block": {
+            "type": "tool_use",
+            "id": "retry",
+            "name": "mcp__custom-tools__read",
+            "input": {}
+          }
+        }
+      },
+      {
+        "type": "stream_event",
+        "event": {
+          "type": "content_block_delta",
+          "index": 0,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": "{\"path\":\"file\"}"
+          }
+        }
+      },
+      {
+        "type": "stream_event",
+        "event": {
+          "type": "content_block_stop",
+          "index": 0
+        }
+      },
+      {
+        "type": "stream_event",
+        "event": {
+          "type": "message_stop"
+        }
+      }
+    ],
+    "request": {
+      "options": {
+        "tools": [],
+        "permissionMode": "bypassPermissions",
+        "includePartialMessages": true,
+        "settings": {
+          "autoMemoryEnabled": false,
+          "claudeMdExcludes": [
+            "**/CLAUDE.md",
+            "**/AGENTS.md",
+            "**/.claude/rules/**"
+          ],
+          "includeGitInstructions": false
+        },
+        "systemPrompt": {
+          "type": "preset",
+          "preset": "claude_code"
+        },
+        "extraArgs": {
+          "model": "claude-haiku-4-5",
+          "strict-mcp-config": null,
+          "thinking-display": "summarized"
+        },
+        "effort": "high"
+      },
+      "prompt": {
+        "type": "user",
+        "message": {
+          "role": "user",
+          "content": [
+            {
+              "type": "text",
+              "text": "question"
+            }
+          ]
+        },
+        "parent_tool_use_id": null
+      },
+      "tools": [
+        {
+          "name": "read",
+          "description": "Read a file",
+          "inputSchema": {
+            "type": "object",
+            "properties": {}
+          }
+        }
+      ]
+    },
+    "events": [
+      {
+        "type": "start"
+      },
+      {
+        "type": "thinking_start",
+        "contentIndex": 0
+      },
+      {
+        "type": "thinking_delta",
+        "contentIndex": 0,
+        "delta": "partial"
+      },
+      {
+        "type": "toolcall_start",
+        "contentIndex": 1
+      },
+      {
+        "type": "toolcall_delta",
+        "contentIndex": 1,
+        "delta": "{\"p"
+      },
+      {
+        "type": "toolcall_start",
+        "contentIndex": 0
+      },
+      {
+        "type": "toolcall_delta",
+        "contentIndex": 0,
+        "delta": "{\"path\":\"file\"}"
+      },
+      {
+        "type": "toolcall_end",
+        "contentIndex": 0,
+        "toolCall": {
+          "type": "toolCall",
+          "id": "retry",
+          "name": "read",
+          "arguments": {
+            "path": "file"
+          }
+        }
+      },
+      {
+        "type": "done",
+        "reason": "toolUse"
+      }
+    ],
+    "result": {
+      "role": "assistant",
+      "content": [
+        {
+          "type": "toolCall",
+          "id": "retry",
+          "name": "read",
+          "arguments": {
+            "path": "file"
+          }
+        }
+      ],
+      "api": "claude-code",
+      "provider": "claude-code",
+      "model": "claude-haiku-4-5",
+      "usage": {
+        "input": 0,
+        "output": 0,
+        "cacheRead": 0,
+        "cacheWrite": 0,
+        "totalTokens": 0,
+        "cost": {
+          "input": 0,
+          "output": 0,
+          "cacheRead": 0,
+          "cacheWrite": 0,
+          "total": 0
+        }
+      },
+      "stopReason": "toolUse"
+    },
+    "responses": []
+  },
+  {
+    "name": "repeat-assistant",
+    "model": {
+      "id": "claude-haiku-4-5",
+      "name": "Claude Haiku 4.5 (latest)",
+      "reasoning": true,
+      "input": [
+        "text",
+        "image"
+      ],
+      "contextWindow": 200000,
+      "maxTokens": 64000,
+      "cost": {
+        "input": 1,
+        "output": 5,
+        "cacheRead": 0.1,
+        "cacheWrite": 1.25
+      },
+      "provider": "claude-code",
+      "api": "claude-code",
+      "baseUrl": "claude-code"
+    },
+    "context": {
+      "messages": [
+        {
+          "role": "user",
+          "content": "question",
+          "timestamp": 0
+        }
+      ],
+      "tools": [
+        {
+          "name": "read",
+          "description": "Read a file",
+          "parameters": {
+            "type": "object",
+            "properties": {}
+          }
+        }
+      ]
+    },
+    "options": {
+      "sessionId": "test:repeat-assistant",
+      "reasoning": "high"
+    },
+    "messages": [
+      {
+        "type": "stream_event",
+        "event": {
+          "type": "message_start",
+          "message": {
+            "id": "kept"
+          }
+        }
+      },
+      {
+        "type": "stream_event",
+        "event": {
+          "type": "content_block_start",
+          "index": 0,
+          "content_block": {
+            "type": "text",
+            "text": ""
+          }
+        }
+      },
+      {
+        "type": "stream_event",
+        "event": {
+          "type": "content_block_delta",
+          "index": 0,
+          "delta": {
+            "type": "text_delta",
+            "text": "Hi"
+          }
+        }
+      },
+      {
+        "type": "stream_event",
+        "event": {
+          "type": "content_block_stop",
+          "index": 0
+        }
+      },
+      {
+        "type": "assistant",
+        "message": {
+          "id": "kept",
+          "content": [
+            {
+              "type": "text",
+              "text": "Hi"
+            }
+          ]
+        }
+      },
+      {
+        "type": "stream_event",
+        "event": {
+          "type": "message_stop"
+        }
+      },
+      {
+        "type": "result",
+        "subtype": "success",
+        "result": "Hi"
+      }
+    ],
+    "request": {
+      "options": {
+        "tools": [],
+        "permissionMode": "bypassPermissions",
+        "includePartialMessages": true,
+        "settings": {
+          "autoMemoryEnabled": false,
+          "claudeMdExcludes": [
+            "**/CLAUDE.md",
+            "**/AGENTS.md",
+            "**/.claude/rules/**"
+          ],
+          "includeGitInstructions": false
+        },
+        "systemPrompt": {
+          "type": "preset",
+          "preset": "claude_code"
+        },
+        "extraArgs": {
+          "model": "claude-haiku-4-5",
+          "strict-mcp-config": null,
+          "thinking-display": "summarized"
+        },
+        "effort": "high"
+      },
+      "prompt": {
+        "type": "user",
+        "message": {
+          "role": "user",
+          "content": [
+            {
+              "type": "text",
+              "text": "question"
+            }
+          ]
+        },
+        "parent_tool_use_id": null
+      },
+      "tools": [
+        {
+          "name": "read",
+          "description": "Read a file",
+          "inputSchema": {
+            "type": "object",
+            "properties": {}
+          }
+        }
+      ]
+    },
+    "events": [
+      {
+        "type": "start"
+      },
+      {
+        "type": "text_start",
+        "contentIndex": 0
+      },
+      {
+        "type": "text_delta",
+        "contentIndex": 0,
+        "delta": "Hi"
+      },
+      {
+        "type": "text_end",
+        "contentIndex": 0,
+        "content": "Hi"
+      },
+      {
+        "type": "done",
+        "reason": "stop"
+      }
+    ],
+    "result": {
+      "role": "assistant",
+      "content": [
+        {
+          "type": "text",
+          "text": "Hi"
+        }
+      ],
+      "api": "claude-code",
+      "provider": "claude-code",
+      "model": "claude-haiku-4-5",
+      "usage": {
+        "input": 0,
+        "output": 0,
+        "cacheRead": 0,
+        "cacheWrite": 0,
+        "totalTokens": 0,
+        "cost": {
+          "input": 0,
+          "output": 0,
+          "cacheRead": 0,
+          "cacheWrite": 0,
+          "total": 0
+        }
+      },
+      "stopReason": "stop"
+    },
+    "responses": []
+  },
+  {
+    "name": "cut-and-resume",
+    "model": {
+      "id": "claude-haiku-4-5",
+      "name": "Claude Haiku 4.5 (latest)",
+      "reasoning": true,
+      "input": [
+        "text",
+        "image"
+      ],
+      "contextWindow": 200000,
+      "maxTokens": 64000,
+      "cost": {
+        "input": 1,
+        "output": 5,
+        "cacheRead": 0.1,
+        "cacheWrite": 1.25
+      },
+      "provider": "claude-code",
+      "api": "claude-code",
+      "baseUrl": "claude-code"
+    },
+    "context": {
+      "messages": [
+        {
+          "role": "user",
+          "content": "question",
+          "timestamp": 0
+        }
+      ],
+      "tools": [
+        {
+          "name": "read",
+          "description": "Read a file",
+          "parameters": {
+            "type": "object",
+            "properties": {}
+          }
+        }
+      ]
+    },
+    "options": {
+      "sessionId": "test:cut-and-resume",
+      "reasoning": "high"
+    },
+    "messages": [
+      {
+        "type": "stream_event",
+        "event": {
+          "type": "message_start",
+          "message": {
+            "id": "cut"
+          }
+        }
+      },
+      {
+        "type": "stream_event",
+        "event": {
+          "type": "content_block_start",
+          "index": 0,
+          "content_block": {
+            "type": "text",
+            "text": ""
+          }
+        }
+      },
+      {
+        "type": "stream_event",
+        "event": {
+          "type": "content_block_delta",
+          "index": 0,
+          "delta": {
+            "type": "text_delta",
+            "text": "Hi"
+          }
+        }
+      },
+      {
+        "type": "stream_event",
+        "event": {
+          "type": "content_block_stop",
+          "index": 0
+        }
+      },
+      {
+        "type": "stream_event",
+        "event": {
+          "type": "content_block_start",
+          "index": 1,
+          "content_block": {
+            "type": "tool_use",
+            "id": "no-result",
+            "name": "mcp__custom-tools__read",
+            "input": {}
+          }
+        }
+      },
+      {
+        "type": "stream_event",
+        "event": {
+          "type": "message_stop"
+        }
+      },
+      {
+        "type": "stream_event",
+        "event": {
+          "type": "message_start",
+          "message": {
+            "id": "resumed"
+          }
+        }
+      },
+      {
+        "type": "stream_event",
+        "event": {
+          "type": "content_block_start",
+          "index": 0,
+          "content_block": {
+            "type": "tool_use",
+            "id": "retry",
+            "name": "mcp__custom-tools__read",
+            "input": {}
+          }
+        }
+      },
+      {
+        "type": "stream_event",
+        "event": {
+          "type": "content_block_delta",
+          "index": 0,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": "{\"path\":\"file\"}"
+          }
+        }
+      },
+      {
+        "type": "stream_event",
+        "event": {
+          "type": "content_block_stop",
+          "index": 0
+        }
+      },
+      {
+        "type": "stream_event",
+        "event": {
+          "type": "message_stop"
+        }
+      }
+    ],
+    "request": {
+      "options": {
+        "tools": [],
+        "permissionMode": "bypassPermissions",
+        "includePartialMessages": true,
+        "settings": {
+          "autoMemoryEnabled": false,
+          "claudeMdExcludes": [
+            "**/CLAUDE.md",
+            "**/AGENTS.md",
+            "**/.claude/rules/**"
+          ],
+          "includeGitInstructions": false
+        },
+        "systemPrompt": {
+          "type": "preset",
+          "preset": "claude_code"
+        },
+        "extraArgs": {
+          "model": "claude-haiku-4-5",
+          "strict-mcp-config": null,
+          "thinking-display": "summarized"
+        },
+        "effort": "high"
+      },
+      "prompt": {
+        "type": "user",
+        "message": {
+          "role": "user",
+          "content": [
+            {
+              "type": "text",
+              "text": "question"
+            }
+          ]
+        },
+        "parent_tool_use_id": null
+      },
+      "tools": [
+        {
+          "name": "read",
+          "description": "Read a file",
+          "inputSchema": {
+            "type": "object",
+            "properties": {}
+          }
+        }
+      ]
+    },
+    "events": [
+      {
+        "type": "start"
+      },
+      {
+        "type": "text_start",
+        "contentIndex": 0
+      },
+      {
+        "type": "text_delta",
+        "contentIndex": 0,
+        "delta": "Hi"
+      },
+      {
+        "type": "text_end",
+        "contentIndex": 0,
+        "content": "Hi"
+      },
+      {
+        "type": "toolcall_start",
+        "contentIndex": 1
+      },
+      {
+        "type": "toolcall_start",
+        "contentIndex": 1
+      },
+      {
+        "type": "toolcall_delta",
+        "contentIndex": 1,
+        "delta": "{\"path\":\"file\"}"
+      },
+      {
+        "type": "toolcall_end",
+        "contentIndex": 1,
+        "toolCall": {
+          "type": "toolCall",
+          "id": "retry",
+          "name": "read",
+          "arguments": {
+            "path": "file"
+          }
+        }
+      },
+      {
+        "type": "done",
+        "reason": "toolUse"
+      }
+    ],
+    "result": {
+      "role": "assistant",
+      "content": [
+        {
+          "type": "text",
+          "text": "Hi"
+        },
+        {
+          "type": "toolCall",
+          "id": "retry",
+          "name": "read",
+          "arguments": {
+            "path": "file"
+          }
+        }
+      ],
+      "api": "claude-code",
+      "provider": "claude-code",
+      "model": "claude-haiku-4-5",
+      "usage": {
+        "input": 0,
+        "output": 0,
+        "cacheRead": 0,
+        "cacheWrite": 0,
+        "totalTokens": 0,
+        "cost": {
+          "input": 0,
+          "output": 0,
+          "cacheRead": 0,
+          "cacheWrite": 0,
+          "total": 0
+        }
+      },
+      "stopReason": "toolUse"
+    },
+    "responses": []
+  },
+  {
+    "name": "cut-and-fallback",
+    "model": {
+      "id": "claude-haiku-4-5",
+      "name": "Claude Haiku 4.5 (latest)",
+      "reasoning": true,
+      "input": [
+        "text",
+        "image"
+      ],
+      "contextWindow": 200000,
+      "maxTokens": 64000,
+      "cost": {
+        "input": 1,
+        "output": 5,
+        "cacheRead": 0.1,
+        "cacheWrite": 1.25
+      },
+      "provider": "claude-code",
+      "api": "claude-code",
+      "baseUrl": "claude-code"
+    },
+    "context": {
+      "messages": [
+        {
+          "role": "user",
+          "content": "question",
+          "timestamp": 0
+        }
+      ],
+      "tools": [
+        {
+          "name": "read",
+          "description": "Read a file",
+          "parameters": {
+            "type": "object",
+            "properties": {}
+          }
+        }
+      ]
+    },
+    "options": {
+      "sessionId": "test:cut-and-fallback",
+      "reasoning": "high"
+    },
+    "messages": [
+      {
+        "type": "stream_event",
+        "event": {
+          "type": "message_start",
+          "message": {
+            "id": "cut"
+          }
+        }
+      },
+      {
+        "type": "stream_event",
+        "event": {
+          "type": "content_block_start",
+          "index": 0,
+          "content_block": {
+            "type": "text",
+            "text": ""
+          }
+        }
+      },
+      {
+        "type": "stream_event",
+        "event": {
+          "type": "content_block_delta",
+          "index": 0,
+          "delta": {
+            "type": "text_delta",
+            "text": "Hi"
+          }
+        }
+      },
+      {
+        "type": "stream_event",
+        "event": {
+          "type": "content_block_stop",
+          "index": 0
+        }
+      },
+      {
+        "type": "stream_event",
+        "event": {
+          "type": "content_block_start",
+          "index": 1,
+          "content_block": {
+            "type": "tool_use",
+            "id": "no-result",
+            "name": "mcp__custom-tools__read",
+            "input": {}
+          }
+        }
+      },
+      {
+        "type": "stream_event",
+        "event": {
+          "type": "message_stop"
+        }
+      },
+      {
+        "type": "assistant",
+        "message": {
+          "id": "resumed",
+          "content": [
+            {
+              "type": "tool_use",
+              "id": "retry",
+              "name": "mcp__custom-tools__read",
+              "input": {}
+            }
+          ]
+        }
+      }
+    ],
+    "request": {
+      "options": {
+        "tools": [],
+        "permissionMode": "bypassPermissions",
+        "includePartialMessages": true,
+        "settings": {
+          "autoMemoryEnabled": false,
+          "claudeMdExcludes": [
+            "**/CLAUDE.md",
+            "**/AGENTS.md",
+            "**/.claude/rules/**"
+          ],
+          "includeGitInstructions": false
+        },
+        "systemPrompt": {
+          "type": "preset",
+          "preset": "claude_code"
+        },
+        "extraArgs": {
+          "model": "claude-haiku-4-5",
+          "strict-mcp-config": null,
+          "thinking-display": "summarized"
+        },
+        "effort": "high"
+      },
+      "prompt": {
+        "type": "user",
+        "message": {
+          "role": "user",
+          "content": [
+            {
+              "type": "text",
+              "text": "question"
+            }
+          ]
+        },
+        "parent_tool_use_id": null
+      },
+      "tools": [
+        {
+          "name": "read",
+          "description": "Read a file",
+          "inputSchema": {
+            "type": "object",
+            "properties": {}
+          }
+        }
+      ]
+    },
+    "events": [
+      {
+        "type": "start"
+      },
+      {
+        "type": "text_start",
+        "contentIndex": 0
+      },
+      {
+        "type": "text_delta",
+        "contentIndex": 0,
+        "delta": "Hi"
+      },
+      {
+        "type": "text_end",
+        "contentIndex": 0,
+        "content": "Hi"
+      },
+      {
+        "type": "toolcall_start",
+        "contentIndex": 1
+      },
+      {
+        "type": "toolcall_start",
+        "contentIndex": 1
+      },
+      {
+        "type": "toolcall_end",
+        "contentIndex": 1,
+        "toolCall": {
+          "type": "toolCall",
+          "id": "retry",
+          "name": "read",
+          "arguments": {}
+        }
+      },
+      {
+        "type": "done",
+        "reason": "toolUse"
+      }
+    ],
+    "result": {
+      "role": "assistant",
+      "content": [
+        {
+          "type": "text",
+          "text": "Hi"
+        },
+        {
+          "type": "toolCall",
+          "id": "retry",
+          "name": "read",
+          "arguments": {}
+        }
+      ],
+      "api": "claude-code",
+      "provider": "claude-code",
+      "model": "claude-haiku-4-5",
+      "usage": {
+        "input": 0,
+        "output": 0,
+        "cacheRead": 0,
+        "cacheWrite": 0,
+        "totalTokens": 0,
+        "cost": {
+          "input": 0,
+          "output": 0,
+          "cacheRead": 0,
+          "cacheWrite": 0,
+          "total": 0
+        }
+      },
+      "stopReason": "toolUse"
+    },
+    "responses": []
+  },
+  {
+    "name": "completed-sibling",
+    "model": {
+      "id": "claude-haiku-4-5",
+      "name": "Claude Haiku 4.5 (latest)",
+      "reasoning": true,
+      "input": [
+        "text",
+        "image"
+      ],
+      "contextWindow": 200000,
+      "maxTokens": 64000,
+      "cost": {
+        "input": 1,
+        "output": 5,
+        "cacheRead": 0.1,
+        "cacheWrite": 1.25
+      },
+      "provider": "claude-code",
+      "api": "claude-code",
+      "baseUrl": "claude-code"
+    },
+    "context": {
+      "messages": [
+        {
+          "role": "user",
+          "content": "question",
+          "timestamp": 0
+        }
+      ],
+      "tools": [
+        {
+          "name": "read",
+          "description": "Read a file",
+          "parameters": {
+            "type": "object",
+            "properties": {}
+          }
+        }
+      ]
+    },
+    "options": {
+      "sessionId": "test:completed-sibling",
+      "reasoning": "high"
+    },
+    "messages": [
+      {
+        "type": "stream_event",
+        "event": {
+          "type": "message_start",
+          "message": {
+            "id": "batch"
+          }
+        }
+      },
+      {
+        "type": "stream_event",
+        "event": {
+          "type": "content_block_start",
+          "index": 0,
+          "content_block": {
+            "type": "tool_use",
+            "id": "kept",
+            "name": "mcp__custom-tools__read",
+            "input": {}
+          }
+        }
+      },
+      {
+        "type": "stream_event",
+        "event": {
+          "type": "content_block_delta",
+          "index": 0,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": "{\"path\":\"file\"}"
+          }
+        }
+      },
+      {
+        "type": "stream_event",
+        "event": {
+          "type": "content_block_stop",
+          "index": 0
+        }
+      },
+      {
+        "type": "stream_event",
+        "event": {
+          "type": "content_block_start",
+          "index": 1,
+          "content_block": {
+            "type": "tool_use",
+            "id": "cut",
+            "name": "mcp__custom-tools__read",
+            "input": {}
+          }
+        }
+      },
+      {
+        "type": "stream_event",
+        "event": {
+          "type": "message_stop"
+        }
+      }
+    ],
+    "request": {
+      "options": {
+        "tools": [],
+        "permissionMode": "bypassPermissions",
+        "includePartialMessages": true,
+        "settings": {
+          "autoMemoryEnabled": false,
+          "claudeMdExcludes": [
+            "**/CLAUDE.md",
+            "**/AGENTS.md",
+            "**/.claude/rules/**"
+          ],
+          "includeGitInstructions": false
+        },
+        "systemPrompt": {
+          "type": "preset",
+          "preset": "claude_code"
+        },
+        "extraArgs": {
+          "model": "claude-haiku-4-5",
+          "strict-mcp-config": null,
+          "thinking-display": "summarized"
+        },
+        "effort": "high"
+      },
+      "prompt": {
+        "type": "user",
+        "message": {
+          "role": "user",
+          "content": [
+            {
+              "type": "text",
+              "text": "question"
+            }
+          ]
+        },
+        "parent_tool_use_id": null
+      },
+      "tools": [
+        {
+          "name": "read",
+          "description": "Read a file",
+          "inputSchema": {
+            "type": "object",
+            "properties": {}
+          }
+        }
+      ]
+    },
+    "events": [
+      {
+        "type": "start"
+      },
+      {
+        "type": "toolcall_start",
+        "contentIndex": 0
+      },
+      {
+        "type": "toolcall_delta",
+        "contentIndex": 0,
+        "delta": "{\"path\":\"file\"}"
+      },
+      {
+        "type": "toolcall_end",
+        "contentIndex": 0,
+        "toolCall": {
+          "type": "toolCall",
+          "id": "kept",
+          "name": "read",
+          "arguments": {
+            "path": "file"
+          }
+        }
+      },
+      {
+        "type": "toolcall_start",
+        "contentIndex": 1
+      },
+      {
+        "type": "done",
+        "reason": "toolUse"
+      }
+    ],
+    "result": {
+      "role": "assistant",
+      "content": [
+        {
+          "type": "toolCall",
+          "id": "kept",
+          "name": "read",
+          "arguments": {
+            "path": "file"
+          }
+        }
+      ],
+      "api": "claude-code",
+      "provider": "claude-code",
+      "model": "claude-haiku-4-5",
+      "usage": {
+        "input": 0,
+        "output": 0,
+        "cacheRead": 0,
+        "cacheWrite": 0,
+        "totalTokens": 0,
+        "cost": {
+          "input": 0,
+          "output": 0,
+          "cacheRead": 0,
+          "cacheWrite": 0,
+          "total": 0
+        }
+      },
+      "stopReason": "toolUse"
+    },
+    "responses": []
+  },
+  {
+    "name": "served-retry",
+    "model": {
+      "id": "claude-haiku-4-5",
+      "name": "Claude Haiku 4.5 (latest)",
+      "reasoning": true,
+      "input": [
+        "text",
+        "image"
+      ],
+      "contextWindow": 200000,
+      "maxTokens": 64000,
+      "cost": {
+        "input": 1,
+        "output": 5,
+        "cacheRead": 0.1,
+        "cacheWrite": 1.25
+      },
+      "provider": "claude-code",
+      "api": "claude-code",
+      "baseUrl": "claude-code"
+    },
+    "context": {
+      "messages": [
+        {
+          "role": "user",
+          "content": "question",
+          "timestamp": 0
+        }
+      ],
+      "tools": [
+        {
+          "name": "read",
+          "description": "Read a file",
+          "parameters": {
+            "type": "object",
+            "properties": {}
+          }
+        }
+      ]
+    },
+    "options": {
+      "sessionId": "test:served-retry",
+      "reasoning": "high"
+    },
+    "messages": [
+      {
+        "type": "stream_event",
+        "event": {
+          "type": "message_start",
+          "message": {
+            "id": "unserved"
+          }
+        }
+      },
+      {
+        "type": "stream_event",
+        "event": {
+          "type": "content_block_start",
+          "index": 0,
+          "content_block": {
+            "type": "tool_use",
+            "id": "phantom",
+            "name": "Read",
+            "input": {}
+          }
+        }
+      },
+      {
+        "type": "stream_event",
+        "event": {
+          "type": "content_block_delta",
+          "index": 0,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": "{\"path\":\"file\"}"
+          }
+        }
+      },
+      {
+        "type": "stream_event",
+        "event": {
+          "type": "content_block_stop",
+          "index": 0
+        }
+      },
+      {
+        "type": "stream_event",
+        "event": {
+          "type": "message_stop"
+        }
+      },
+      {
+        "type": "stream_event",
+        "event": {
+          "type": "message_start",
+          "message": {
+            "id": "fresh"
+          }
+        }
+      },
+      {
+        "type": "stream_event",
+        "event": {
+          "type": "content_block_start",
+          "index": 0,
+          "content_block": {
+            "type": "tool_use",
+            "id": "served",
+            "name": "mcp__custom-tools__read",
+            "input": {}
+          }
+        }
+      },
+      {
+        "type": "stream_event",
+        "event": {
+          "type": "content_block_delta",
+          "index": 0,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": "{\"path\":\"file\"}"
+          }
+        }
+      },
+      {
+        "type": "stream_event",
+        "event": {
+          "type": "content_block_stop",
+          "index": 0
+        }
+      },
+      {
+        "type": "stream_event",
+        "event": {
+          "type": "message_stop"
+        }
+      }
+    ],
+    "request": {
+      "options": {
+        "tools": [],
+        "permissionMode": "bypassPermissions",
+        "includePartialMessages": true,
+        "settings": {
+          "autoMemoryEnabled": false,
+          "claudeMdExcludes": [
+            "**/CLAUDE.md",
+            "**/AGENTS.md",
+            "**/.claude/rules/**"
+          ],
+          "includeGitInstructions": false
+        },
+        "systemPrompt": {
+          "type": "preset",
+          "preset": "claude_code"
+        },
+        "extraArgs": {
+          "model": "claude-haiku-4-5",
+          "strict-mcp-config": null,
+          "thinking-display": "summarized"
+        },
+        "effort": "high"
+      },
+      "prompt": {
+        "type": "user",
+        "message": {
+          "role": "user",
+          "content": [
+            {
+              "type": "text",
+              "text": "question"
+            }
+          ]
+        },
+        "parent_tool_use_id": null
+      },
+      "tools": [
+        {
+          "name": "read",
+          "description": "Read a file",
+          "inputSchema": {
+            "type": "object",
+            "properties": {}
+          }
+        }
+      ]
+    },
+    "events": [
+      {
+        "type": "start"
+      },
+      {
+        "type": "toolcall_start",
+        "contentIndex": 0
+      },
+      {
+        "type": "toolcall_delta",
+        "contentIndex": 0,
+        "delta": "{\"path\":\"file\"}"
+      },
+      {
+        "type": "toolcall_end",
+        "contentIndex": 0,
+        "toolCall": {
+          "type": "toolCall",
+          "id": "served",
+          "name": "read",
+          "arguments": {
+            "path": "file"
+          }
+        }
+      },
+      {
+        "type": "done",
+        "reason": "toolUse"
+      }
+    ],
+    "result": {
+      "role": "assistant",
+      "content": [
+        {
+          "type": "toolCall",
+          "id": "served",
+          "name": "read",
+          "arguments": {
+            "path": "file"
+          }
+        }
+      ],
+      "api": "claude-code",
+      "provider": "claude-code",
+      "model": "claude-haiku-4-5",
+      "usage": {
+        "input": 0,
+        "output": 0,
+        "cacheRead": 0,
+        "cacheWrite": 0,
+        "totalTokens": 0,
+        "cost": {
+          "input": 0,
+          "output": 0,
+          "cacheRead": 0,
+          "cacheWrite": 0,
+          "total": 0
+        }
+      },
+      "stopReason": "toolUse"
+    },
+    "responses": []
+  },
+  {
+    "name": "served-fallback",
+    "model": {
+      "id": "claude-haiku-4-5",
+      "name": "Claude Haiku 4.5 (latest)",
+      "reasoning": true,
+      "input": [
+        "text",
+        "image"
+      ],
+      "contextWindow": 200000,
+      "maxTokens": 64000,
+      "cost": {
+        "input": 1,
+        "output": 5,
+        "cacheRead": 0.1,
+        "cacheWrite": 1.25
+      },
+      "provider": "claude-code",
+      "api": "claude-code",
+      "baseUrl": "claude-code"
+    },
+    "context": {
+      "messages": [
+        {
+          "role": "user",
+          "content": "question",
+          "timestamp": 0
+        }
+      ],
+      "tools": [
+        {
+          "name": "read",
+          "description": "Read a file",
+          "parameters": {
+            "type": "object",
+            "properties": {}
+          }
+        }
+      ]
+    },
+    "options": {
+      "sessionId": "test:served-fallback",
+      "reasoning": "high"
+    },
+    "messages": [
+      {
+        "type": "assistant",
+        "message": {
+          "id": "msg",
+          "content": [
+            {
+              "type": "tool_use",
+              "id": "unknown",
+              "name": "Read",
+              "input": {}
+            },
+            {
+              "type": "tool_use",
+              "id": "served",
+              "name": "mcp__custom-tools__read",
+              "input": {}
+            }
+          ]
+        }
+      }
+    ],
+    "request": {
+      "options": {
+        "tools": [],
+        "permissionMode": "bypassPermissions",
+        "includePartialMessages": true,
+        "settings": {
+          "autoMemoryEnabled": false,
+          "claudeMdExcludes": [
+            "**/CLAUDE.md",
+            "**/AGENTS.md",
+            "**/.claude/rules/**"
+          ],
+          "includeGitInstructions": false
+        },
+        "systemPrompt": {
+          "type": "preset",
+          "preset": "claude_code"
+        },
+        "extraArgs": {
+          "model": "claude-haiku-4-5",
+          "strict-mcp-config": null,
+          "thinking-display": "summarized"
+        },
+        "effort": "high"
+      },
+      "prompt": {
+        "type": "user",
+        "message": {
+          "role": "user",
+          "content": [
+            {
+              "type": "text",
+              "text": "question"
+            }
+          ]
+        },
+        "parent_tool_use_id": null
+      },
+      "tools": [
+        {
+          "name": "read",
+          "description": "Read a file",
+          "inputSchema": {
+            "type": "object",
+            "properties": {}
+          }
+        }
+      ]
+    },
+    "events": [
+      {
+        "type": "start"
+      },
+      {
+        "type": "toolcall_start",
+        "contentIndex": 0
+      },
+      {
+        "type": "toolcall_end",
+        "contentIndex": 0,
+        "toolCall": {
+          "type": "toolCall",
+          "id": "served",
+          "name": "read",
+          "arguments": {}
+        }
+      },
+      {
+        "type": "done",
+        "reason": "toolUse"
+      }
+    ],
+    "result": {
+      "role": "assistant",
+      "content": [
+        {
+          "type": "toolCall",
+          "id": "served",
+          "name": "read",
+          "arguments": {}
+        }
+      ],
+      "api": "claude-code",
+      "provider": "claude-code",
+      "model": "claude-haiku-4-5",
+      "usage": {
+        "input": 0,
+        "output": 0,
+        "cacheRead": 0,
+        "cacheWrite": 0,
+        "totalTokens": 0,
+        "cost": {
+          "input": 0,
+          "output": 0,
+          "cacheRead": 0,
+          "cacheWrite": 0,
+          "total": 0
+        }
+      },
+      "stopReason": "toolUse"
+    },
+    "responses": []
+  },
+  {
+    "name": "usage-patches",
+    "model": {
+      "id": "claude-haiku-4-5",
+      "name": "Claude Haiku 4.5 (latest)",
+      "reasoning": true,
+      "input": [
+        "text",
+        "image"
+      ],
+      "contextWindow": 200000,
+      "maxTokens": 64000,
+      "cost": {
+        "input": 1,
+        "output": 5,
+        "cacheRead": 0.1,
+        "cacheWrite": 1.25
+      },
+      "provider": "claude-code",
+      "api": "claude-code",
+      "baseUrl": "claude-code"
+    },
+    "context": {
+      "messages": [
+        {
+          "role": "user",
+          "content": "question",
+          "timestamp": 0
+        }
+      ],
+      "tools": [
+        {
+          "name": "read",
+          "description": "Read a file",
+          "parameters": {
+            "type": "object",
+            "properties": {}
+          }
+        }
+      ]
+    },
+    "options": {
+      "sessionId": "test:usage-patches",
+      "reasoning": "high"
+    },
+    "messages": [
+      {
+        "type": "stream_event",
+        "event": {
+          "type": "message_start",
+          "message": {
+            "id": "usage",
+            "usage": {
+              "input_tokens": 10,
+              "cache_read_input_tokens": 15,
+              "cache_creation_input_tokens": 7,
+              "cache_creation": {
+                "ephemeral_1h_input_tokens": 4
+              },
+              "output_tokens": 100,
+              "output_tokens_details": {
+                "thinking_tokens": 40
+              }
+            }
+          }
+        }
+      },
+      {
+        "type": "stream_event",
+        "event": {
+          "type": "message_delta",
+          "usage": {
+            "output_tokens": 120
+          }
+        }
+      },
+      {
+        "type": "stream_event",
+        "event": {
+          "type": "message_stop"
+        }
+      },
+      {
+        "type": "result",
+        "subtype": "success",
+        "result": "Hi"
+      }
+    ],
+    "request": {
+      "options": {
+        "tools": [],
+        "permissionMode": "bypassPermissions",
+        "includePartialMessages": true,
+        "settings": {
+          "autoMemoryEnabled": false,
+          "claudeMdExcludes": [
+            "**/CLAUDE.md",
+            "**/AGENTS.md",
+            "**/.claude/rules/**"
+          ],
+          "includeGitInstructions": false
+        },
+        "systemPrompt": {
+          "type": "preset",
+          "preset": "claude_code"
+        },
+        "extraArgs": {
+          "model": "claude-haiku-4-5",
+          "strict-mcp-config": null,
+          "thinking-display": "summarized"
+        },
+        "effort": "high"
+      },
+      "prompt": {
+        "type": "user",
+        "message": {
+          "role": "user",
+          "content": [
+            {
+              "type": "text",
+              "text": "question"
+            }
+          ]
+        },
+        "parent_tool_use_id": null
+      },
+      "tools": [
+        {
+          "name": "read",
+          "description": "Read a file",
+          "inputSchema": {
+            "type": "object",
+            "properties": {}
+          }
+        }
+      ]
+    },
+    "events": [
+      {
+        "type": "start"
+      },
+      {
+        "type": "done",
+        "reason": "stop"
+      }
+    ],
+    "result": {
+      "role": "assistant",
+      "content": [],
+      "api": "claude-code",
+      "provider": "claude-code",
+      "model": "claude-haiku-4-5",
+      "usage": {
+        "input": 10,
+        "output": 120,
+        "cacheRead": 15,
+        "cacheWrite": 7,
+        "totalTokens": 152,
+        "cost": {
+          "input": 0.000009999999999999999,
+          "output": 0.0006,
+          "cacheRead": 0.0000015,
+          "cacheWrite": 0.00001175,
+          "total": 0.00062325,
+          "totalFromProvider": false
+        },
+        "cacheWrite1h": 4,
+        "reasoning": 40
+      },
+      "stopReason": "stop"
+    },
+    "responses": []
+  },
+  {
+    "name": "callback-error",
+    "model": {
+      "id": "claude-haiku-4-5",
+      "name": "Claude Haiku 4.5 (latest)",
+      "reasoning": true,
+      "input": [
+        "text",
+        "image"
+      ],
+      "contextWindow": 200000,
+      "maxTokens": 64000,
+      "cost": {
+        "input": 1,
+        "output": 5,
+        "cacheRead": 0.1,
+        "cacheWrite": 1.25
+      },
+      "provider": "claude-code",
+      "api": "claude-code",
+      "baseUrl": "claude-code"
+    },
+    "context": {
+      "messages": [
+        {
+          "role": "user",
+          "content": "question",
+          "timestamp": 0
+        }
+      ],
+      "tools": [
+        {
+          "name": "read",
+          "description": "Read a file",
+          "parameters": {
+            "type": "object",
+            "properties": {}
+          }
+        }
+      ]
+    },
+    "options": {
+      "sessionId": "test:callback-error",
+      "reasoning": "high"
+    },
+    "messages": [
+      {
+        "type": "rate_limit_event",
+        "rate_limit_info": {
+          "status": "allowed",
+          "resetsAt": 1789770600,
+          "unifiedWindows": {
+            "five_hour": {
+              "utilization": 0.14,
+              "resetsAt": 1789770600
+            },
+            "seven_day": {
+              "utilization": 0.01,
+              "resetsAt": 1790042400
+            },
+            "seven_day_overage_included": {
+              "utilization": 0.5
+            },
+            "seven_day_opus": {
+              "utilization": 0.3
+            }
+          }
+        }
+      },
+      {
+        "type": "result",
+        "subtype": "success",
+        "result": "Hi"
+      }
+    ],
+    "request": {
+      "options": {
+        "tools": [],
+        "permissionMode": "bypassPermissions",
+        "includePartialMessages": true,
+        "settings": {
+          "autoMemoryEnabled": false,
+          "claudeMdExcludes": [
+            "**/CLAUDE.md",
+            "**/AGENTS.md",
+            "**/.claude/rules/**"
+          ],
+          "includeGitInstructions": false
+        },
+        "systemPrompt": {
+          "type": "preset",
+          "preset": "claude_code"
+        },
+        "extraArgs": {
+          "model": "claude-haiku-4-5",
+          "strict-mcp-config": null,
+          "thinking-display": "summarized"
+        },
+        "effort": "high"
+      },
+      "prompt": {
+        "type": "user",
+        "message": {
+          "role": "user",
+          "content": [
+            {
+              "type": "text",
+              "text": "question"
+            }
+          ]
+        },
+        "parent_tool_use_id": null
+      },
+      "tools": [
+        {
+          "name": "read",
+          "description": "Read a file",
+          "inputSchema": {
+            "type": "object",
+            "properties": {}
+          }
+        }
+      ]
+    },
+    "events": [
+      {
+        "type": "start"
+      },
+      {
+        "type": "text_start",
+        "contentIndex": 0
+      },
+      {
+        "type": "text_delta",
+        "contentIndex": 0,
+        "delta": "Hi"
+      },
+      {
+        "type": "text_end",
+        "contentIndex": 0,
+        "content": "Hi"
+      },
+      {
+        "type": "done",
+        "reason": "stop"
+      }
+    ],
+    "result": {
+      "role": "assistant",
+      "content": [
+        {
+          "type": "text",
+          "text": "Hi"
+        }
+      ],
+      "api": "claude-code",
+      "provider": "claude-code",
+      "model": "claude-haiku-4-5",
+      "usage": {
+        "input": 0,
+        "output": 0,
+        "cacheRead": 0,
+        "cacheWrite": 0,
+        "totalTokens": 0,
+        "cost": {
+          "input": 0,
+          "output": 0,
+          "cacheRead": 0,
+          "cacheWrite": 0,
+          "total": 0
+        }
+      },
+      "stopReason": "stop"
+    },
+    "responses": [
+      {
+        "response": {
+          "status": 200,
+          "headers": {
+            "anthropic-ratelimit-unified-status": "allowed",
+            "anthropic-ratelimit-unified-reset": "1789770600",
+            "anthropic-ratelimit-unified-5h-utilization": "0.14",
+            "anthropic-ratelimit-unified-5h-reset": "1789770600",
+            "anthropic-ratelimit-unified-7d-utilization": "0.01",
+            "anthropic-ratelimit-unified-7d-reset": "1790042400",
+            "anthropic-ratelimit-unified-7d_oi-utilization": "0.5",
+            "anthropic-ratelimit-unified-seven_day_opus-utilization": "0.3"
+          }
+        },
+        "model": "claude-haiku-4-5"
+      }
+    ]
+  },
+  {
+    "name": "rate-rejection",
+    "model": {
+      "id": "claude-haiku-4-5",
+      "name": "Claude Haiku 4.5 (latest)",
+      "reasoning": true,
+      "input": [
+        "text",
+        "image"
+      ],
+      "contextWindow": 200000,
+      "maxTokens": 64000,
+      "cost": {
+        "input": 1,
+        "output": 5,
+        "cacheRead": 0.1,
+        "cacheWrite": 1.25
+      },
+      "provider": "claude-code",
+      "api": "claude-code",
+      "baseUrl": "claude-code"
+    },
+    "context": {
+      "messages": [
+        {
+          "role": "user",
+          "content": "question",
+          "timestamp": 0
+        }
+      ],
+      "tools": [
+        {
+          "name": "read",
+          "description": "Read a file",
+          "parameters": {
+            "type": "object",
+            "properties": {}
+          }
+        }
+      ]
+    },
+    "options": {
+      "sessionId": "test:rate-rejection",
+      "reasoning": "high"
+    },
+    "messages": [
+      {
+        "type": "rate_limit_event",
+        "rate_limit_info": {
+          "status": "rejected",
+          "rateLimitType": "five_hour"
+        }
+      },
+      {
+        "type": "result",
+        "subtype": "success",
+        "is_error": true,
+        "result": "Temporary error"
+      }
+    ],
+    "request": {
+      "options": {
+        "tools": [],
+        "permissionMode": "bypassPermissions",
+        "includePartialMessages": true,
+        "settings": {
+          "autoMemoryEnabled": false,
+          "claudeMdExcludes": [
+            "**/CLAUDE.md",
+            "**/AGENTS.md",
+            "**/.claude/rules/**"
+          ],
+          "includeGitInstructions": false
+        },
+        "systemPrompt": {
+          "type": "preset",
+          "preset": "claude_code"
+        },
+        "extraArgs": {
+          "model": "claude-haiku-4-5",
+          "strict-mcp-config": null,
+          "thinking-display": "summarized"
+        },
+        "effort": "high"
+      },
+      "prompt": {
+        "type": "user",
+        "message": {
+          "role": "user",
+          "content": [
+            {
+              "type": "text",
+              "text": "question"
+            }
+          ]
+        },
+        "parent_tool_use_id": null
+      },
+      "tools": [
+        {
+          "name": "read",
+          "description": "Read a file",
+          "inputSchema": {
+            "type": "object",
+            "properties": {}
+          }
+        }
+      ]
+    },
+    "events": [
+      {
+        "type": "start"
+      },
+      {
+        "type": "error",
+        "reason": "error"
+      }
+    ],
+    "result": {
+      "role": "assistant",
+      "content": [],
+      "api": "claude-code",
+      "provider": "claude-code",
+      "model": "claude-haiku-4-5",
+      "usage": {
+        "input": 0,
+        "output": 0,
+        "cacheRead": 0,
+        "cacheWrite": 0,
+        "totalTokens": 0,
+        "cost": {
+          "input": 0,
+          "output": 0,
+          "cacheRead": 0,
+          "cacheWrite": 0,
+          "total": 0
+        }
+      },
+      "stopReason": "error",
+      "errorMessage": "Claude quota exceeded — rate limit (five_hour): Temporary error"
+    },
+    "responses": [
+      {
+        "response": {
+          "status": 200,
+          "headers": {
+            "anthropic-ratelimit-unified-status": "rejected",
+            "anthropic-ratelimit-unified-representative-claim": "five_hour"
+          }
+        },
+        "model": "claude-haiku-4-5"
+      }
+    ]
+  },
+  {
+    "name": "synthetic-error",
+    "model": {
+      "id": "claude-haiku-4-5",
+      "name": "Claude Haiku 4.5 (latest)",
+      "reasoning": true,
+      "input": [
+        "text",
+        "image"
+      ],
+      "contextWindow": 200000,
+      "maxTokens": 64000,
+      "cost": {
+        "input": 1,
+        "output": 5,
+        "cacheRead": 0.1,
+        "cacheWrite": 1.25
+      },
+      "provider": "claude-code",
+      "api": "claude-code",
+      "baseUrl": "claude-code"
+    },
+    "context": {
+      "messages": [
+        {
+          "role": "user",
+          "content": "question",
+          "timestamp": 0
+        }
+      ],
+      "tools": [
+        {
+          "name": "read",
+          "description": "Read a file",
+          "parameters": {
+            "type": "object",
+            "properties": {}
+          }
+        }
+      ]
+    },
+    "options": {
+      "sessionId": "test:synthetic-error",
+      "reasoning": "high"
+    },
+    "messages": [
+      {
+        "type": "assistant",
+        "message": {
+          "model": "<synthetic>",
+          "content": [
+            {
+              "type": "text",
+              "text": "Temporary error"
+            }
+          ]
+        }
+      },
+      {
+        "type": "result",
+        "subtype": "success",
+        "is_error": true,
+        "result": "Temporary error"
+      }
+    ],
+    "request": {
+      "options": {
+        "tools": [],
+        "permissionMode": "bypassPermissions",
+        "includePartialMessages": true,
+        "settings": {
+          "autoMemoryEnabled": false,
+          "claudeMdExcludes": [
+            "**/CLAUDE.md",
+            "**/AGENTS.md",
+            "**/.claude/rules/**"
+          ],
+          "includeGitInstructions": false
+        },
+        "systemPrompt": {
+          "type": "preset",
+          "preset": "claude_code"
+        },
+        "extraArgs": {
+          "model": "claude-haiku-4-5",
+          "strict-mcp-config": null,
+          "thinking-display": "summarized"
+        },
+        "effort": "high"
+      },
+      "prompt": {
+        "type": "user",
+        "message": {
+          "role": "user",
+          "content": [
+            {
+              "type": "text",
+              "text": "question"
+            }
+          ]
+        },
+        "parent_tool_use_id": null
+      },
+      "tools": [
+        {
+          "name": "read",
+          "description": "Read a file",
+          "inputSchema": {
+            "type": "object",
+            "properties": {}
+          }
+        }
+      ]
+    },
+    "events": [
+      {
+        "type": "start"
+      },
+      {
+        "type": "error",
+        "reason": "error"
+      }
+    ],
+    "result": {
+      "role": "assistant",
+      "content": [
+        {
+          "type": "text",
+          "text": "Temporary error"
+        }
+      ],
+      "api": "claude-code",
+      "provider": "claude-code",
+      "model": "claude-haiku-4-5",
+      "usage": {
+        "input": 0,
+        "output": 0,
+        "cacheRead": 0,
+        "cacheWrite": 0,
+        "totalTokens": 0,
+        "cost": {
+          "input": 0,
+          "output": 0,
+          "cacheRead": 0,
+          "cacheWrite": 0,
+          "total": 0
+        }
+      },
+      "stopReason": "error",
+      "errorMessage": "Temporary error"
+    },
+    "responses": []
+  },
+  {
+    "name": "stalled-synthetic",
+    "model": {
+      "id": "claude-haiku-4-5",
+      "name": "Claude Haiku 4.5 (latest)",
+      "reasoning": true,
+      "input": [
+        "text",
+        "image"
+      ],
+      "contextWindow": 200000,
+      "maxTokens": 64000,
+      "cost": {
+        "input": 1,
+        "output": 5,
+        "cacheRead": 0.1,
+        "cacheWrite": 1.25
+      },
+      "provider": "claude-code",
+      "api": "claude-code",
+      "baseUrl": "claude-code"
+    },
+    "context": {
+      "messages": [
+        {
+          "role": "user",
+          "content": "question",
+          "timestamp": 0
+        }
+      ],
+      "tools": [
+        {
+          "name": "read",
+          "description": "Read a file",
+          "parameters": {
+            "type": "object",
+            "properties": {}
+          }
+        }
+      ]
+    },
+    "options": {
+      "sessionId": "test:stalled-synthetic",
+      "reasoning": "high"
+    },
+    "messages": [
+      {
+        "type": "stream_event",
+        "event": {
+          "type": "message_start",
+          "message": {
+            "id": "stalled"
+          }
+        }
+      },
+      {
+        "type": "stream_event",
+        "event": {
+          "type": "content_block_start",
+          "index": 0,
+          "content_block": {
+            "type": "thinking",
+            "thinking": ""
+          }
+        }
+      },
+      {
+        "type": "stream_event",
+        "event": {
+          "type": "content_block_delta",
+          "index": 0,
+          "delta": {
+            "type": "thinking_delta",
+            "thinking": "partial"
+          }
+        }
+      },
+      {
+        "type": "stream_event",
+        "event": {
+          "type": "content_block_start",
+          "index": 1,
+          "content_block": {
+            "type": "tool_use",
+            "id": "broken",
+            "name": "mcp__custom-tools__read",
+            "input": {}
+          }
+        }
+      },
+      {
+        "type": "stream_event",
+        "event": {
+          "type": "content_block_delta",
+          "index": 1,
+          "delta": {
+            "type": "input_json_delta",
+            "partial_json": "{\"p"
+          }
+        }
+      },
+      {
+        "type": "assistant",
+        "message": {
+          "model": "<synthetic>",
+          "content": [
+            {
+              "type": "text",
+              "text": "Temporary error"
+            }
+          ]
+        }
+      },
+      {
+        "type": "result",
+        "subtype": "success",
+        "is_error": true,
+        "result": "Temporary error"
+      }
+    ],
+    "request": {
+      "options": {
+        "tools": [],
+        "permissionMode": "bypassPermissions",
+        "includePartialMessages": true,
+        "settings": {
+          "autoMemoryEnabled": false,
+          "claudeMdExcludes": [
+            "**/CLAUDE.md",
+            "**/AGENTS.md",
+            "**/.claude/rules/**"
+          ],
+          "includeGitInstructions": false
+        },
+        "systemPrompt": {
+          "type": "preset",
+          "preset": "claude_code"
+        },
+        "extraArgs": {
+          "model": "claude-haiku-4-5",
+          "strict-mcp-config": null,
+          "thinking-display": "summarized"
+        },
+        "effort": "high"
+      },
+      "prompt": {
+        "type": "user",
+        "message": {
+          "role": "user",
+          "content": [
+            {
+              "type": "text",
+              "text": "question"
+            }
+          ]
+        },
+        "parent_tool_use_id": null
+      },
+      "tools": [
+        {
+          "name": "read",
+          "description": "Read a file",
+          "inputSchema": {
+            "type": "object",
+            "properties": {}
+          }
+        }
+      ]
+    },
+    "events": [
+      {
+        "type": "start"
+      },
+      {
+        "type": "thinking_start",
+        "contentIndex": 0
+      },
+      {
+        "type": "thinking_delta",
+        "contentIndex": 0,
+        "delta": "partial"
+      },
+      {
+        "type": "toolcall_start",
+        "contentIndex": 1
+      },
+      {
+        "type": "toolcall_delta",
+        "contentIndex": 1,
+        "delta": "{\"p"
+      },
+      {
+        "type": "error",
+        "reason": "error"
+      }
+    ],
+    "result": {
+      "role": "assistant",
+      "content": [
+        {
+          "type": "text",
+          "text": "Temporary error"
+        }
+      ],
+      "api": "claude-code",
+      "provider": "claude-code",
+      "model": "claude-haiku-4-5",
+      "usage": {
+        "input": 0,
+        "output": 0,
+        "cacheRead": 0,
+        "cacheWrite": 0,
+        "totalTokens": 0,
+        "cost": {
+          "input": 0,
+          "output": 0,
+          "cacheRead": 0,
+          "cacheWrite": 0,
+          "total": 0
+        }
+      },
+      "stopReason": "error",
+      "errorMessage": "Temporary error"
+    },
+    "responses": []
+  },
+  {
+    "name": "joined-errors",
+    "model": {
+      "id": "claude-haiku-4-5",
+      "name": "Claude Haiku 4.5 (latest)",
+      "reasoning": true,
+      "input": [
+        "text",
+        "image"
+      ],
+      "contextWindow": 200000,
+      "maxTokens": 64000,
+      "cost": {
+        "input": 1,
+        "output": 5,
+        "cacheRead": 0.1,
+        "cacheWrite": 1.25
+      },
+      "provider": "claude-code",
+      "api": "claude-code",
+      "baseUrl": "claude-code"
+    },
+    "context": {
+      "messages": [
+        {
+          "role": "user",
+          "content": "question",
+          "timestamp": 0
+        }
+      ],
+      "tools": [
+        {
+          "name": "read",
+          "description": "Read a file",
+          "parameters": {
+            "type": "object",
+            "properties": {}
+          }
+        }
+      ]
+    },
+    "options": {
+      "sessionId": "test:joined-errors",
+      "reasoning": "high"
+    },
+    "messages": [
+      {
+        "type": "result",
+        "subtype": "error_during_execution",
+        "errors": [
+          "one",
+          "two"
+        ]
+      }
+    ],
+    "request": {
+      "options": {
+        "tools": [],
+        "permissionMode": "bypassPermissions",
+        "includePartialMessages": true,
+        "settings": {
+          "autoMemoryEnabled": false,
+          "claudeMdExcludes": [
+            "**/CLAUDE.md",
+            "**/AGENTS.md",
+            "**/.claude/rules/**"
+          ],
+          "includeGitInstructions": false
+        },
+        "systemPrompt": {
+          "type": "preset",
+          "preset": "claude_code"
+        },
+        "extraArgs": {
+          "model": "claude-haiku-4-5",
+          "strict-mcp-config": null,
+          "thinking-display": "summarized"
+        },
+        "effort": "high"
+      },
+      "prompt": {
+        "type": "user",
+        "message": {
+          "role": "user",
+          "content": [
+            {
+              "type": "text",
+              "text": "question"
+            }
+          ]
+        },
+        "parent_tool_use_id": null
+      },
+      "tools": [
+        {
+          "name": "read",
+          "description": "Read a file",
+          "inputSchema": {
+            "type": "object",
+            "properties": {}
+          }
+        }
+      ]
+    },
+    "events": [
+      {
+        "type": "start"
+      },
+      {
+        "type": "error",
+        "reason": "error"
+      }
+    ],
+    "result": {
+      "role": "assistant",
+      "content": [],
+      "api": "claude-code",
+      "provider": "claude-code",
+      "model": "claude-haiku-4-5",
+      "usage": {
+        "input": 0,
+        "output": 0,
+        "cacheRead": 0,
+        "cacheWrite": 0,
+        "totalTokens": 0,
+        "cost": {
+          "input": 0,
+          "output": 0,
+          "cacheRead": 0,
+          "cacheWrite": 0,
+          "total": 0
+        }
+      },
+      "stopReason": "error",
+      "errorMessage": "one\ntwo"
+    },
+    "responses": []
+  },
+  {
+    "name": "empty-error",
+    "model": {
+      "id": "claude-haiku-4-5",
+      "name": "Claude Haiku 4.5 (latest)",
+      "reasoning": true,
+      "input": [
+        "text",
+        "image"
+      ],
+      "contextWindow": 200000,
+      "maxTokens": 64000,
+      "cost": {
+        "input": 1,
+        "output": 5,
+        "cacheRead": 0.1,
+        "cacheWrite": 1.25
+      },
+      "provider": "claude-code",
+      "api": "claude-code",
+      "baseUrl": "claude-code"
+    },
+    "context": {
+      "messages": [
+        {
+          "role": "user",
+          "content": "question",
+          "timestamp": 0
+        }
+      ],
+      "tools": [
+        {
+          "name": "read",
+          "description": "Read a file",
+          "parameters": {
+            "type": "object",
+            "properties": {}
+          }
+        }
+      ]
+    },
+    "options": {
+      "sessionId": "test:empty-error",
+      "reasoning": "high"
+    },
+    "messages": [
+      {
+        "type": "result",
+        "subtype": "success",
+        "is_error": true,
+        "result": ""
+      }
+    ],
+    "request": {
+      "options": {
+        "tools": [],
+        "permissionMode": "bypassPermissions",
+        "includePartialMessages": true,
+        "settings": {
+          "autoMemoryEnabled": false,
+          "claudeMdExcludes": [
+            "**/CLAUDE.md",
+            "**/AGENTS.md",
+            "**/.claude/rules/**"
+          ],
+          "includeGitInstructions": false
+        },
+        "systemPrompt": {
+          "type": "preset",
+          "preset": "claude_code"
+        },
+        "extraArgs": {
+          "model": "claude-haiku-4-5",
+          "strict-mcp-config": null,
+          "thinking-display": "summarized"
+        },
+        "effort": "high"
+      },
+      "prompt": {
+        "type": "user",
+        "message": {
+          "role": "user",
+          "content": [
+            {
+              "type": "text",
+              "text": "question"
+            }
+          ]
+        },
+        "parent_tool_use_id": null
+      },
+      "tools": [
+        {
+          "name": "read",
+          "description": "Read a file",
+          "inputSchema": {
+            "type": "object",
+            "properties": {}
+          }
+        }
+      ]
+    },
+    "events": [
+      {
+        "type": "start"
+      },
+      {
+        "type": "error",
+        "reason": "error"
+      }
+    ],
+    "result": {
+      "role": "assistant",
+      "content": [],
+      "api": "claude-code",
+      "provider": "claude-code",
+      "model": "claude-haiku-4-5",
+      "usage": {
+        "input": 0,
+        "output": 0,
+        "cacheRead": 0,
+        "cacheWrite": 0,
+        "totalTokens": 0,
+        "cost": {
+          "input": 0,
+          "output": 0,
+          "cacheRead": 0,
+          "cacheWrite": 0,
+          "total": 0
+        }
+      },
+      "stopReason": "error",
+      "errorMessage": "Claude Code reported an error"
+    },
+    "responses": []
+  },
+  {
+    "name": "no-errors",
+    "model": {
+      "id": "claude-haiku-4-5",
+      "name": "Claude Haiku 4.5 (latest)",
+      "reasoning": true,
+      "input": [
+        "text",
+        "image"
+      ],
+      "contextWindow": 200000,
+      "maxTokens": 64000,
+      "cost": {
+        "input": 1,
+        "output": 5,
+        "cacheRead": 0.1,
+        "cacheWrite": 1.25
+      },
+      "provider": "claude-code",
+      "api": "claude-code",
+      "baseUrl": "claude-code"
+    },
+    "context": {
+      "messages": [
+        {
+          "role": "user",
+          "content": "question",
+          "timestamp": 0
+        }
+      ],
+      "tools": [
+        {
+          "name": "read",
+          "description": "Read a file",
+          "parameters": {
+            "type": "object",
+            "properties": {}
+          }
+        }
+      ]
+    },
+    "options": {
+      "sessionId": "test:no-errors",
+      "reasoning": "high"
+    },
+    "messages": [
+      {
+        "type": "result",
+        "subtype": "error_during_execution",
+        "errors": []
+      }
+    ],
+    "request": {
+      "options": {
+        "tools": [],
+        "permissionMode": "bypassPermissions",
+        "includePartialMessages": true,
+        "settings": {
+          "autoMemoryEnabled": false,
+          "claudeMdExcludes": [
+            "**/CLAUDE.md",
+            "**/AGENTS.md",
+            "**/.claude/rules/**"
+          ],
+          "includeGitInstructions": false
+        },
+        "systemPrompt": {
+          "type": "preset",
+          "preset": "claude_code"
+        },
+        "extraArgs": {
+          "model": "claude-haiku-4-5",
+          "strict-mcp-config": null,
+          "thinking-display": "summarized"
+        },
+        "effort": "high"
+      },
+      "prompt": {
+        "type": "user",
+        "message": {
+          "role": "user",
+          "content": [
+            {
+              "type": "text",
+              "text": "question"
+            }
+          ]
+        },
+        "parent_tool_use_id": null
+      },
+      "tools": [
+        {
+          "name": "read",
+          "description": "Read a file",
+          "inputSchema": {
+            "type": "object",
+            "properties": {}
+          }
+        }
+      ]
+    },
+    "events": [
+      {
+        "type": "start"
+      },
+      {
+        "type": "error",
+        "reason": "error"
+      }
+    ],
+    "result": {
+      "role": "assistant",
+      "content": [],
+      "api": "claude-code",
+      "provider": "claude-code",
+      "model": "claude-haiku-4-5",
+      "usage": {
+        "input": 0,
+        "output": 0,
+        "cacheRead": 0,
+        "cacheWrite": 0,
+        "totalTokens": 0,
+        "cost": {
+          "input": 0,
+          "output": 0,
+          "cacheRead": 0,
+          "cacheWrite": 0,
+          "total": 0
+        }
+      },
+      "stopReason": "error",
+      "errorMessage": "Claude Code failed: error_during_execution"
+    },
+    "responses": []
+  },
+  {
+    "name": "budget-error",
+    "model": {
+      "id": "claude-haiku-4-5",
+      "name": "Claude Haiku 4.5 (latest)",
+      "reasoning": true,
+      "input": [
+        "text",
+        "image"
+      ],
+      "contextWindow": 200000,
+      "maxTokens": 64000,
+      "cost": {
+        "input": 1,
+        "output": 5,
+        "cacheRead": 0.1,
+        "cacheWrite": 1.25
+      },
+      "provider": "claude-code",
+      "api": "claude-code",
+      "baseUrl": "claude-code"
+    },
+    "context": {
+      "messages": [
+        {
+          "role": "user",
+          "content": "question",
+          "timestamp": 0
+        }
+      ],
+      "tools": [
+        {
+          "name": "read",
+          "description": "Read a file",
+          "parameters": {
+            "type": "object",
+            "properties": {}
+          }
+        }
+      ]
+    },
+    "options": {
+      "sessionId": "test:budget-error",
+      "reasoning": "high"
+    },
+    "messages": [
+      {
+        "type": "result",
+        "subtype": "error_max_budget_usd"
+      }
+    ],
+    "request": {
+      "options": {
+        "tools": [],
+        "permissionMode": "bypassPermissions",
+        "includePartialMessages": true,
+        "settings": {
+          "autoMemoryEnabled": false,
+          "claudeMdExcludes": [
+            "**/CLAUDE.md",
+            "**/AGENTS.md",
+            "**/.claude/rules/**"
+          ],
+          "includeGitInstructions": false
+        },
+        "systemPrompt": {
+          "type": "preset",
+          "preset": "claude_code"
+        },
+        "extraArgs": {
+          "model": "claude-haiku-4-5",
+          "strict-mcp-config": null,
+          "thinking-display": "summarized"
+        },
+        "effort": "high"
+      },
+      "prompt": {
+        "type": "user",
+        "message": {
+          "role": "user",
+          "content": [
+            {
+              "type": "text",
+              "text": "question"
+            }
+          ]
+        },
+        "parent_tool_use_id": null
+      },
+      "tools": [
+        {
+          "name": "read",
+          "description": "Read a file",
+          "inputSchema": {
+            "type": "object",
+            "properties": {}
+          }
+        }
+      ]
+    },
+    "events": [
+      {
+        "type": "start"
+      },
+      {
+        "type": "error",
+        "reason": "error"
+      }
+    ],
+    "result": {
+      "role": "assistant",
+      "content": [],
+      "api": "claude-code",
+      "provider": "claude-code",
+      "model": "claude-haiku-4-5",
+      "usage": {
+        "input": 0,
+        "output": 0,
+        "cacheRead": 0,
+        "cacheWrite": 0,
+        "totalTokens": 0,
+        "cost": {
+          "input": 0,
+          "output": 0,
+          "cacheRead": 0,
+          "cacheWrite": 0,
+          "total": 0
+        }
+      },
+      "stopReason": "error",
+      "errorMessage": "Claude Code failed: error_max_budget_usd"
+    },
+    "responses": []
+  },
+  {
+    "name": "auth-mention",
+    "model": {
+      "id": "claude-haiku-4-5",
+      "name": "Claude Haiku 4.5 (latest)",
+      "reasoning": true,
+      "input": [
+        "text",
+        "image"
+      ],
+      "contextWindow": 200000,
+      "maxTokens": 64000,
+      "cost": {
+        "input": 1,
+        "output": 5,
+        "cacheRead": 0.1,
+        "cacheWrite": 1.25
+      },
+      "provider": "claude-code",
+      "api": "claude-code",
+      "baseUrl": "claude-code"
+    },
+    "context": {
+      "messages": [
+        {
+          "role": "user",
+          "content": "question",
+          "timestamp": 0
+        }
+      ],
+      "tools": [
+        {
+          "name": "read",
+          "description": "Read a file",
+          "parameters": {
+            "type": "object",
+            "properties": {}
+          }
+        }
+      ]
+    },
+    "options": {
+      "sessionId": "test:auth-mention",
+      "reasoning": "high"
+    },
+    "messages": [
+      {
+        "type": "result",
+        "subtype": "success",
+        "result": "What is an invalid API key?"
+      }
+    ],
+    "request": {
+      "options": {
+        "tools": [],
+        "permissionMode": "bypassPermissions",
+        "includePartialMessages": true,
+        "settings": {
+          "autoMemoryEnabled": false,
+          "claudeMdExcludes": [
+            "**/CLAUDE.md",
+            "**/AGENTS.md",
+            "**/.claude/rules/**"
+          ],
+          "includeGitInstructions": false
+        },
+        "systemPrompt": {
+          "type": "preset",
+          "preset": "claude_code"
+        },
+        "extraArgs": {
+          "model": "claude-haiku-4-5",
+          "strict-mcp-config": null,
+          "thinking-display": "summarized"
+        },
+        "effort": "high"
+      },
+      "prompt": {
+        "type": "user",
+        "message": {
+          "role": "user",
+          "content": [
+            {
+              "type": "text",
+              "text": "question"
+            }
+          ]
+        },
+        "parent_tool_use_id": null
+      },
+      "tools": [
+        {
+          "name": "read",
+          "description": "Read a file",
+          "inputSchema": {
+            "type": "object",
+            "properties": {}
+          }
+        }
+      ]
+    },
+    "events": [
+      {
+        "type": "start"
+      },
+      {
+        "type": "text_start",
+        "contentIndex": 0
+      },
+      {
+        "type": "text_delta",
+        "contentIndex": 0,
+        "delta": "What is an invalid API key?"
+      },
+      {
+        "type": "text_end",
+        "contentIndex": 0,
+        "content": "What is an invalid API key?"
+      },
+      {
+        "type": "done",
+        "reason": "stop"
+      }
+    ],
+    "result": {
+      "role": "assistant",
+      "content": [
+        {
+          "type": "text",
+          "text": "What is an invalid API key?"
+        }
+      ],
+      "api": "claude-code",
+      "provider": "claude-code",
+      "model": "claude-haiku-4-5",
+      "usage": {
+        "input": 0,
+        "output": 0,
+        "cacheRead": 0,
+        "cacheWrite": 0,
+        "totalTokens": 0,
+        "cost": {
+          "input": 0,
+          "output": 0,
+          "cacheRead": 0,
+          "cacheWrite": 0,
+          "total": 0
+        }
+      },
+      "stopReason": "stop"
+    },
+    "responses": []
+  },
+  {
+    "name": "error-summary",
+    "model": {
+      "id": "claude-haiku-4-5",
+      "name": "Claude Haiku 4.5 (latest)",
+      "reasoning": true,
+      "input": [
+        "text",
+        "image"
+      ],
+      "contextWindow": 200000,
+      "maxTokens": 64000,
+      "cost": {
+        "input": 1,
+        "output": 5,
+        "cacheRead": 0.1,
+        "cacheWrite": 1.25
+      },
+      "provider": "claude-code",
+      "api": "claude-code",
+      "baseUrl": "claude-code"
+    },
+    "context": {
+      "messages": [
+        {
+          "role": "user",
+          "content": "question",
+          "timestamp": 0
+        }
+      ],
+      "systemPrompt": "You are an advisor."
+    },
+    "options": {
+      "sessionId": "test:error-summary",
+      "reasoning": "high",
+      "cacheRetention": "none"
+    },
+    "messages": [
+      {
+        "type": "result",
+        "subtype": "success",
+        "is_error": true,
+        "result": "Temporary error"
+      }
+    ],
+    "request": {
+      "options": {
+        "settings": {
+          "autoMemoryEnabled": false
+        },
+        "tools": [],
+        "strictMcpConfig": true,
+        "settingSources": [],
+        "skills": [],
+        "persistSession": false,
+        "systemPrompt": "You are an advisor.",
+        "model": "claude-haiku-4-5",
+        "maxTurns": 1,
+        "effort": "high"
+      },
+      "prompt": "question"
+    },
+    "events": [
+      {
+        "type": "error",
+        "reason": "error"
+      }
+    ],
+    "result": {
+      "role": "assistant",
+      "content": [],
+      "api": "claude-code",
+      "provider": "claude-code",
+      "model": "claude-haiku-4-5",
+      "usage": {
+        "input": 0,
+        "output": 0,
+        "cacheRead": 0,
+        "cacheWrite": 0,
+        "totalTokens": 0,
+        "cost": {
+          "input": 0,
+          "output": 0,
+          "cacheRead": 0,
+          "cacheWrite": 0,
+          "total": 0
+        }
+      },
+      "stopReason": "error",
+      "errorMessage": "Temporary error"
+    },
+    "responses": []
+  },
+  {
+    "name": "default-effort-summary",
+    "model": {
+      "id": "claude-haiku-4-5",
+      "name": "Claude Haiku 4.5 (latest)",
+      "reasoning": true,
+      "input": [
+        "text",
+        "image"
+      ],
+      "contextWindow": 200000,
+      "maxTokens": 64000,
+      "cost": {
+        "input": 1,
+        "output": 5,
+        "cacheRead": 0.1,
+        "cacheWrite": 1.25
+      },
+      "provider": "claude-code",
+      "api": "claude-code",
+      "baseUrl": "claude-code"
+    },
+    "context": {
+      "messages": [
+        {
+          "role": "user",
+          "content": "question",
+          "timestamp": 0
+        }
+      ],
+      "systemPrompt": "You are an advisor."
+    },
+    "options": {
+      "sessionId": "test:default-effort-summary",
+      "cacheRetention": "none"
+    },
+    "messages": [
+      {
+        "type": "result",
+        "subtype": "success",
+        "result": "Hi"
+      }
+    ],
+    "request": {
+      "options": {
+        "settings": {
+          "autoMemoryEnabled": false
+        },
+        "tools": [],
+        "strictMcpConfig": true,
+        "settingSources": [],
+        "skills": [],
+        "persistSession": false,
+        "systemPrompt": "You are an advisor.",
+        "model": "claude-haiku-4-5",
+        "maxTurns": 1
+      },
+      "prompt": "question"
+    },
+    "events": [
+      {
+        "type": "done",
+        "reason": "stop"
+      }
+    ],
+    "result": {
+      "role": "assistant",
+      "content": [
+        {
+          "type": "text",
+          "text": "Hi"
+        }
+      ],
+      "api": "claude-code",
+      "provider": "claude-code",
+      "model": "claude-haiku-4-5",
+      "usage": {
+        "input": 0,
+        "output": 0,
+        "cacheRead": 0,
+        "cacheWrite": 0,
+        "totalTokens": 0,
+        "cost": {
+          "input": 0,
+          "output": 0,
+          "cacheRead": 0,
+          "cacheWrite": 0,
+          "total": 0
+        }
+      },
+      "stopReason": "stop"
+    },
+    "responses": []
+  }
+]

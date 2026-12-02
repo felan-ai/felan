@@ -1,0 +1,604 @@
+[
+  {
+    "label": "no-known-captures",
+    "key": "uncaptured",
+    "read": true,
+    "summary": false,
+    "result": {
+      "stop": "error",
+      "request": null,
+      "error": "prompt-capture: no capture for this 10-char system prompt, and it embeds none of the 0 known. No known captures to compare against. Claude Code would receive none of this turn's context files, skills or custom instructions. When the divergence sits at a section's opening tag, the capture and this prompt disagree about that section — pi's mcp_servers since pi 0.99.2, or one an extension added. Otherwise an extension loaded after Felan's Claude Code extension rewrote the system prompt from before_agent_start — one that wraps it is fine, one that rebuilds or strips it leaves nothing to match — or pi rebuilt the prompt outside before_agent_start (a late-registered tool or fresh resource discovery). See the @felan-ai/ext-claude-code README (Compatibility section) and run /claude-code status for prompt compatibility troubleshooting."
+    }
+  },
+  {
+    "key": "[harness base 🌍]",
+    "options": {
+      "contextFiles": [
+        {
+          "path": "/A",
+          "content": "rule1"
+        },
+        {
+          "path": "/B",
+          "content": "rule2"
+        }
+      ],
+      "skills": [
+        {
+          "name": "ancestor",
+          "description": "ancestor help",
+          "filePath": "/skills/ancestor",
+          "disableModelInvocation": false
+        },
+        {
+          "name": "hidden",
+          "description": "hidden help",
+          "filePath": "/skills/hidden",
+          "disableModelInvocation": true
+        }
+      ],
+      "sections": {
+        "one": "section 1",
+        "none": ""
+      },
+      "appendSystemPrompt": "tail"
+    },
+    "source": "before_agent_start"
+  },
+  {
+    "key": "[harness base 🌍] [child environment]",
+    "options": {
+      "customPrompt": "pre [harness base 🌍] post",
+      "skills": [
+        {
+          "name": "ancestor",
+          "description": "ancestor help",
+          "filePath": "/skills/ancestor",
+          "disableModelInvocation": false
+        },
+        {
+          "name": "hidden",
+          "description": "hidden help",
+          "filePath": "/skills/hidden",
+          "disableModelInvocation": false
+        },
+        {
+          "name": "child",
+          "description": "child help",
+          "filePath": "/skills/child",
+          "disableModelInvocation": false
+        }
+      ],
+      "sections": {
+        "two": "section 2"
+      }
+    },
+    "source": "before_agent_start"
+  },
+  {
+    "key": "[harness base 🌍] [child environment] [grandchild environment]",
+    "options": {
+      "customPrompt": "before [harness base 🌍] [child environment] between [harness base 🌍] after"
+    },
+    "source": "before_agent_start"
+  },
+  {
+    "label": "nested-longest-and-skills",
+    "key": "[harness base 🌍] [child environment] [grandchild environment]",
+    "read": true,
+    "summary": false,
+    "result": {
+      "stop": "stop",
+      "request": {
+        "append": "before The following skills provide specialized instructions for specific tasks.\nUse the read tool (mcp__custom-tools__read) to load a skill's file when the task matches its description.\nResolve relative paths against the skill's directory (parent of SKILL.md). Use absolute paths in tool calls.\n\n<available_skills>\n  <skill>\n    <name>hidden</name>\n    <description>hidden help</description>\n    <location>/skills/hidden</location>\n  </skill>\n  <skill>\n    <name>child</name>\n    <description>child help</description>\n    <location>/skills/child</location>\n  </skill>\n</available_skills>\n\npre <project_context>\n\nProject-specific instructions and guidelines:\n\n<project_instructions path=\"/A\">\nrule1\n</project_instructions>\n\n<project_instructions path=\"/B\">\nrule2\n</project_instructions>\n\n</project_context>\n\nThe following skills provide specialized instructions for specific tasks.\nUse the read tool (mcp__custom-tools__read) to load a skill's file when the task matches its description.\nResolve relative paths against the skill's directory (parent of SKILL.md). Use absolute paths in tool calls.\n\n<available_skills>\n  <skill>\n    <name>ancestor</name>\n    <description>ancestor help</description>\n    <location>/skills/ancestor</location>\n  </skill>\n</available_skills>\n\ntail\n\n<one>\nsection 1\n</one> post\n\n<two>\nsection 2\n</two> between <project_context>\n\nProject-specific instructions and guidelines:\n\n<project_instructions path=\"/A\">\nrule1\n</project_instructions>\n\n<project_instructions path=\"/B\">\nrule2\n</project_instructions>\n\n</project_context>\n\nThe following skills provide specialized instructions for specific tasks.\nUse the read tool (mcp__custom-tools__read) to load a skill's file when the task matches its description.\nResolve relative paths against the skill's directory (parent of SKILL.md). Use absolute paths in tool calls.\n\n<available_skills>\n  <skill>\n    <name>ancestor</name>\n    <description>ancestor help</description>\n    <location>/skills/ancestor</location>\n  </skill>\n</available_skills>\n\ntail\n\n<one>\nsection 1\n</one> after"
+      }
+    }
+  },
+  {
+    "label": "query-without-read",
+    "key": "[harness base 🌍] [child environment]",
+    "read": false,
+    "summary": false,
+    "result": {
+      "stop": "stop",
+      "request": {
+        "append": "pre <project_context>\n\nProject-specific instructions and guidelines:\n\n<project_instructions path=\"/A\">\nrule1\n</project_instructions>\n\n<project_instructions path=\"/B\">\nrule2\n</project_instructions>\n\n</project_context>\n\ntail\n\n<one>\nsection 1\n</one> post\n\n<two>\nsection 2\n</two>"
+      }
+    }
+  },
+  {
+    "label": "wrapped-multiple",
+    "key": "[harness base 🌍] [child environment]\nwrapper[harness base 🌍] [child environment]",
+    "read": true,
+    "summary": false,
+    "result": {
+      "stop": "stop",
+      "request": {
+        "append": "The following skills provide specialized instructions for specific tasks.\nUse the read tool (mcp__custom-tools__read) to load a skill's file when the task matches its description.\nResolve relative paths against the skill's directory (parent of SKILL.md). Use absolute paths in tool calls.\n\n<available_skills>\n  <skill>\n    <name>hidden</name>\n    <description>hidden help</description>\n    <location>/skills/hidden</location>\n  </skill>\n  <skill>\n    <name>child</name>\n    <description>child help</description>\n    <location>/skills/child</location>\n  </skill>\n</available_skills>\n\npre <project_context>\n\nProject-specific instructions and guidelines:\n\n<project_instructions path=\"/A\">\nrule1\n</project_instructions>\n\n<project_instructions path=\"/B\">\nrule2\n</project_instructions>\n\n</project_context>\n\nThe following skills provide specialized instructions for specific tasks.\nUse the read tool (mcp__custom-tools__read) to load a skill's file when the task matches its description.\nResolve relative paths against the skill's directory (parent of SKILL.md). Use absolute paths in tool calls.\n\n<available_skills>\n  <skill>\n    <name>ancestor</name>\n    <description>ancestor help</description>\n    <location>/skills/ancestor</location>\n  </skill>\n</available_skills>\n\ntail\n\n<one>\nsection 1\n</one> post\n\n<two>\nsection 2\n</two>\nwrapperThe following skills provide specialized instructions for specific tasks.\nUse the read tool (mcp__custom-tools__read) to load a skill's file when the task matches its description.\nResolve relative paths against the skill's directory (parent of SKILL.md). Use absolute paths in tool calls.\n\n<available_skills>\n  <skill>\n    <name>hidden</name>\n    <description>hidden help</description>\n    <location>/skills/hidden</location>\n  </skill>\n  <skill>\n    <name>child</name>\n    <description>child help</description>\n    <location>/skills/child</location>\n  </skill>\n</available_skills>\n\npre <project_context>\n\nProject-specific instructions and guidelines:\n\n<project_instructions path=\"/A\">\nrule1\n</project_instructions>\n\n<project_instructions path=\"/B\">\nrule2\n</project_instructions>\n\n</project_context>\n\nThe following skills provide specialized instructions for specific tasks.\nUse the read tool (mcp__custom-tools__read) to load a skill's file when the task matches its description.\nResolve relative paths against the skill's directory (parent of SKILL.md). Use absolute paths in tool calls.\n\n<available_skills>\n  <skill>\n    <name>ancestor</name>\n    <description>ancestor help</description>\n    <location>/skills/ancestor</location>\n  </skill>\n</available_skills>\n\ntail\n\n<one>\nsection 1\n</one> post\n\n<two>\nsection 2\n</two>"
+      }
+    }
+  },
+  {
+    "label": "parent-isolated",
+    "key": "[harness base 🌍]",
+    "read": true,
+    "summary": false,
+    "result": {
+      "stop": "stop",
+      "request": {
+        "append": "<project_context>\n\nProject-specific instructions and guidelines:\n\n<project_instructions path=\"/A\">\nrule1\n</project_instructions>\n\n<project_instructions path=\"/B\">\nrule2\n</project_instructions>\n\n</project_context>\n\nThe following skills provide specialized instructions for specific tasks.\nUse the read tool (mcp__custom-tools__read) to load a skill's file when the task matches its description.\nResolve relative paths against the skill's directory (parent of SKILL.md). Use absolute paths in tool calls.\n\n<available_skills>\n  <skill>\n    <name>ancestor</name>\n    <description>ancestor help</description>\n    <location>/skills/ancestor</location>\n  </skill>\n</available_skills>\n\ntail\n\n<one>\nsection 1\n</one>"
+      }
+    }
+  },
+  {
+    "key": "[harness base 🌍]",
+    "options": {
+      "contextFiles": [
+        {
+          "path": "/A",
+          "content": "rule1"
+        },
+        {
+          "path": "/B",
+          "content": "rule2"
+        }
+      ],
+      "skills": [
+        {
+          "name": "ancestor",
+          "description": "ancestor help",
+          "filePath": "/skills/ancestor",
+          "disableModelInvocation": false
+        },
+        {
+          "name": "hidden",
+          "description": "hidden help",
+          "filePath": "/skills/hidden",
+          "disableModelInvocation": true
+        }
+      ],
+      "sections": {},
+      "appendSystemPrompt": "new tail"
+    },
+    "source": "before_agent_start"
+  },
+  {
+    "label": "live-parent-update",
+    "key": "[harness base 🌍] [child environment]",
+    "read": true,
+    "summary": false,
+    "result": {
+      "stop": "stop",
+      "request": {
+        "append": "The following skills provide specialized instructions for specific tasks.\nUse the read tool (mcp__custom-tools__read) to load a skill's file when the task matches its description.\nResolve relative paths against the skill's directory (parent of SKILL.md). Use absolute paths in tool calls.\n\n<available_skills>\n  <skill>\n    <name>hidden</name>\n    <description>hidden help</description>\n    <location>/skills/hidden</location>\n  </skill>\n  <skill>\n    <name>child</name>\n    <description>child help</description>\n    <location>/skills/child</location>\n  </skill>\n</available_skills>\n\npre <project_context>\n\nProject-specific instructions and guidelines:\n\n<project_instructions path=\"/A\">\nrule1\n</project_instructions>\n\n<project_instructions path=\"/B\">\nrule2\n</project_instructions>\n\n</project_context>\n\nThe following skills provide specialized instructions for specific tasks.\nUse the read tool (mcp__custom-tools__read) to load a skill's file when the task matches its description.\nResolve relative paths against the skill's directory (parent of SKILL.md). Use absolute paths in tool calls.\n\n<available_skills>\n  <skill>\n    <name>ancestor</name>\n    <description>ancestor help</description>\n    <location>/skills/ancestor</location>\n  </skill>\n</available_skills>\n\nnew tail post\n\n<two>\nsection 2\n</two>"
+      }
+    }
+  },
+  {
+    "key": "unique replace key",
+    "options": {
+      "customPrompt": "operator text\n",
+      "appendSystemPrompt": "post",
+      "skills": [
+        {
+          "name": "not selected",
+          "description": "not selected help",
+          "filePath": "/skills/not selected",
+          "disableModelInvocation": false
+        }
+      ],
+      "selectedTools": [
+        "write"
+      ]
+    },
+    "source": "before_agent_start"
+  },
+  {
+    "label": "direct-custom-and-selected-tools",
+    "key": "unique replace key",
+    "read": true,
+    "summary": false,
+    "result": {
+      "stop": "stop",
+      "request": {
+        "append": "operator text\n\n\npost"
+      }
+    }
+  },
+  {
+    "key": "forced replacement",
+    "options": {
+      "customPrompt": "operator text\n",
+      "appendSystemPrompt": "post",
+      "skills": [
+        {
+          "name": "not selected",
+          "description": "not selected help",
+          "filePath": "/skills/not selected",
+          "disableModelInvocation": false
+        }
+      ],
+      "selectedTools": [
+        "write"
+      ]
+    },
+    "source": "agent_start"
+  },
+  {
+    "label": "agent-start-rekeys",
+    "key": "forced replacement",
+    "read": true,
+    "summary": false,
+    "result": {
+      "stop": "stop",
+      "request": {
+        "append": "operator text\n\n\npost"
+      }
+    }
+  },
+  {
+    "key": "tool list changed",
+    "options": {
+      "customPrompt": "operator text\n",
+      "appendSystemPrompt": "post",
+      "skills": [
+        {
+          "name": "not selected",
+          "description": "not selected help",
+          "filePath": "/skills/not selected",
+          "disableModelInvocation": false
+        }
+      ],
+      "selectedTools": [
+        "write"
+      ]
+    },
+    "source": "turn_start"
+  },
+  {
+    "label": "turn-start-rekeys",
+    "key": "tool list changed",
+    "read": true,
+    "summary": false,
+    "result": {
+      "stop": "stop",
+      "request": {
+        "append": "operator text\n\n\npost"
+      }
+    }
+  },
+  {
+    "key": "key mid-line",
+    "options": {
+      "customPrompt": "Mention: You are a coding assistant running inside pi."
+    },
+    "source": "before_agent_start"
+  },
+  {
+    "label": "mid-line",
+    "key": "key mid-line",
+    "read": true,
+    "summary": false,
+    "result": {
+      "stop": "stop",
+      "request": {
+        "append": "Mention: You are a coding assistant running inside pi."
+      }
+    }
+  },
+  {
+    "key": "key singleton-doc",
+    "options": {
+      "customPrompt": "docs/packages.md"
+    },
+    "source": "before_agent_start"
+  },
+  {
+    "label": "singleton-doc",
+    "key": "key singleton-doc",
+    "read": true,
+    "summary": false,
+    "result": {
+      "stop": "stop",
+      "request": {
+        "append": "docs/packages.md"
+      }
+    }
+  },
+  {
+    "key": "key split-docs",
+    "options": {
+      "customPrompt": "docs/custom-provider.md",
+      "appendSystemPrompt": "docs/packages.md"
+    },
+    "source": "before_agent_start"
+  },
+  {
+    "label": "split-docs",
+    "key": "key split-docs",
+    "read": true,
+    "summary": false,
+    "result": {
+      "stop": "stop",
+      "request": {
+        "append": "docs/custom-provider.md\n\ndocs/packages.md"
+      }
+    }
+  },
+  {
+    "key": "key guard-custom",
+    "options": {
+      "customPrompt": "📎\nYou are a coding assistant running inside pi"
+    },
+    "source": "before_agent_start"
+  },
+  {
+    "label": "guard-custom",
+    "key": "key guard-custom",
+    "read": true,
+    "summary": false,
+    "result": {
+      "stop": "error",
+      "request": null,
+      "error": "prompt-capture: refusing to send this prompt. Claude Code's Anthropic path reads a request\n  carrying pi's harness, or the phrase pair its subscription gate rejects, as a third-party\n  app: it fails with 400 or is billed as extra usage.\n  Found: pi's preamble (\"You are a coding assistant running inside pi\") in the custom prompt, at offset 3 of 47 chars.\n  Capture: before_agent_start, 0 inherited capture(s) substituted.\n  If this came from an inherited prompt, see the @felan-ai/ext-claude-code README (Compatibility section) and run /claude-code status.\n  If it is your own text, reword or remove it. CLAUDE_BRIDGE_DEBUG=1 writes the full prompt to\n  <agent>/claude-bridge.log."
+    }
+  },
+  {
+    "key": "key guard-context",
+    "options": {
+      "contextFiles": [
+        {
+          "path": "/policy",
+          "content": "docs/custom-provider.md docs/packages.md"
+        }
+      ]
+    },
+    "source": "before_agent_start"
+  },
+  {
+    "label": "guard-context",
+    "key": "key guard-context",
+    "read": true,
+    "summary": false,
+    "result": {
+      "stop": "error",
+      "request": null,
+      "error": "prompt-capture: refusing to send this prompt. Claude Code's Anthropic path reads a request\n  carrying pi's harness, or the phrase pair its subscription gate rejects, as a third-party\n  app: it fails with 400 or is billed as extra usage.\n  Found: docs/custom-provider.md and docs/packages.md in the project context block.\n  Capture: before_agent_start, 0 inherited capture(s) substituted.\n  If this came from an inherited prompt, see the @felan-ai/ext-claude-code README (Compatibility section) and run /claude-code status.\n  If it is your own text, reword or remove it. CLAUDE_BRIDGE_DEBUG=1 writes the full prompt to\n  <agent>/claude-bridge.log."
+    }
+  },
+  {
+    "key": "key guard-section",
+    "options": {
+      "sections": {
+        "policy": "You are a coding assistant running inside pi"
+      }
+    },
+    "source": "before_agent_start"
+  },
+  {
+    "label": "guard-section",
+    "key": "key guard-section",
+    "read": true,
+    "summary": false,
+    "result": {
+      "stop": "error",
+      "request": null,
+      "error": "prompt-capture: refusing to send this prompt. Claude Code's Anthropic path reads a request\n  carrying pi's harness, or the phrase pair its subscription gate rejects, as a third-party\n  app: it fails with 400 or is billed as extra usage.\n  Found: pi's preamble (\"You are a coding assistant running inside pi\") in the policy section, at offset 9 of 63 chars.\n  Capture: before_agent_start, 0 inherited capture(s) substituted.\n  If this came from an inherited prompt, see the @felan-ai/ext-claude-code README (Compatibility section) and run /claude-code status.\n  If it is your own text, reword or remove it. CLAUDE_BRIDGE_DEBUG=1 writes the full prompt to\n  <agent>/claude-bridge.log."
+    }
+  },
+  {
+    "key": "key guard-nested",
+    "options": {
+      "customPrompt": "[harness base 🌍]\nYou are a coding assistant running inside pi"
+    },
+    "source": "before_agent_start"
+  },
+  {
+    "label": "guard-nested",
+    "key": "key guard-nested",
+    "read": true,
+    "summary": false,
+    "result": {
+      "stop": "error",
+      "request": null,
+      "error": "prompt-capture: refusing to send this prompt. Claude Code's Anthropic path reads a request\n  carrying pi's harness, or the phrase pair its subscription gate rejects, as a third-party\n  app: it fails with 400 or is billed as extra usage.\n  Found: pi's preamble (\"You are a coding assistant running inside pi\") in the custom prompt, at offset 687 of 731 chars.\n  Capture: before_agent_start, 1 inherited capture(s) substituted.\n  If this came from an inherited prompt, see the @felan-ai/ext-claude-code README (Compatibility section) and run /claude-code status.\n  If it is your own text, reword or remove it. CLAUDE_BRIDGE_DEBUG=1 writes the full prompt to\n  <agent>/claude-bridge.log."
+    }
+  },
+  {
+    "label": "guard-summary",
+    "key": "You are a coding assistant running inside pi",
+    "read": true,
+    "summary": true,
+    "result": {
+      "stop": "error",
+      "request": null,
+      "error": "prompt-capture: refusing to send this prompt. Claude Code's Anthropic path reads a request\n  carrying pi's harness, or the phrase pair its subscription gate rejects, as a third-party\n  app: it fails with 400 or is billed as extra usage.\n  Found: pi's preamble (\"You are a coding assistant running inside pi\") in the isolated system prompt, at offset 0 of 44 chars.\n  Source: isolated system prompt.\n  If this came from an inherited prompt, see the @felan-ai/ext-claude-code README (Compatibility section) and run /claude-code status.\n  If it is your own text, reword or remove it. CLAUDE_BRIDGE_DEBUG=1 writes the full prompt to\n  <agent>/claude-bridge.log."
+    }
+  },
+  {
+    "label": "truncated",
+    "key": "[harness base 🌍",
+    "read": true,
+    "summary": false,
+    "result": {
+      "stop": "error",
+      "request": null,
+      "error": "prompt-capture: this 16-char prompt is the 62-char capture recorded at before_agent_start with its final 46 chars missing. Closest known match offset 16 (3 tied, 0 same length): 62-char key, last recorded at before_agent_start; 17-char key, last recorded at before_agent_start; 37-char key, last recorded at before_agent_start. The prompt lacks extension additions present at capture time. The turn fails; later turns may resolve."
+    }
+  },
+  {
+    "label": "closest",
+    "key": "nobody knows",
+    "read": true,
+    "summary": false,
+    "result": {
+      "stop": "error",
+      "request": null,
+      "error": "prompt-capture: no capture for this 12-char system prompt, and it embeds none of the 13 known. Closest known match offset 0 (13 tied, 1 same length): 62-char key, last recorded at before_agent_start; 17-char key, last recorded at before_agent_start; 12-char key, last recorded at before_agent_start; 10 more. Claude Code would receive none of this turn's context files, skills or custom instructions. When the divergence sits at a section's opening tag, the capture and this prompt disagree about that section — pi's mcp_servers since pi 0.99.2, or one an extension added. Otherwise an extension loaded after Felan's Claude Code extension rewrote the system prompt from before_agent_start — one that wraps it is fine, one that rebuilds or strips it leaves nothing to match — or pi rebuilt the prompt outside before_agent_start (a late-registered tool or fresh resource discovery). See the @felan-ai/ext-claude-code README (Compatibility section) and run /claude-code status for prompt compatibility troubleshooting."
+    }
+  },
+  {
+    "key": "tie 🌱: one",
+    "options": {},
+    "source": "before_agent_start"
+  },
+  {
+    "key": "tie 🌱: two",
+    "options": {},
+    "source": "before_agent_start"
+  },
+  {
+    "key": "tie 🌱: a",
+    "options": {},
+    "source": "before_agent_start"
+  },
+  {
+    "key": "tie 🌱: b",
+    "options": {},
+    "source": "before_agent_start"
+  },
+  {
+    "key": "tie 🌱: c",
+    "options": {},
+    "source": "before_agent_start"
+  },
+  {
+    "key": "tie 🌱: d",
+    "options": {},
+    "source": "before_agent_start"
+  },
+  {
+    "key": "tie 🌱: equal",
+    "options": {},
+    "source": "before_agent_start"
+  },
+  {
+    "label": "same-length-diagnostic",
+    "key": "tie 🌱: other",
+    "read": true,
+    "summary": false,
+    "result": {
+      "stop": "error",
+      "request": null,
+      "error": "prompt-capture: no capture for this 13-char system prompt, and it embeds none of the 20 known. Closest known match offset 9 (1 tied, 0 same length): 11-char key, last recorded at before_agent_start. Claude Code would receive none of this turn's context files, skills or custom instructions. When the divergence sits at a section's opening tag, the capture and this prompt disagree about that section — pi's mcp_servers since pi 0.99.2, or one an extension added. Otherwise an extension loaded after Felan's Claude Code extension rewrote the system prompt from before_agent_start — one that wraps it is fine, one that rebuilds or strips it leaves nothing to match — or pi rebuilt the prompt outside before_agent_start (a late-registered tool or fresh resource discovery). See the @felan-ai/ext-claude-code README (Compatibility section) and run /claude-code status for prompt compatibility troubleshooting."
+    }
+  },
+  {
+    "key": "You are a coding assistant running inside pi with additions",
+    "options": {
+      "appendSystemPrompt": "project-specific rules"
+    },
+    "source": "before_agent_start"
+  },
+  {
+    "key": "You are a coding assistant running inside pi child environment",
+    "options": {
+      "customPrompt": "You are a coding assistant running inside pi child environment"
+    },
+    "source": "before_agent_start"
+  },
+  {
+    "label": "recorded-tail-stripped-child",
+    "key": "You are a coding assistant running inside pi child environment",
+    "read": true,
+    "summary": false,
+    "result": {
+      "stop": "error",
+      "request": null,
+      "error": "prompt-capture: refusing to send this prompt. Claude Code's Anthropic path reads a request\n  carrying pi's harness, or the phrase pair its subscription gate rejects, as a third-party\n  app: it fails with 400 or is billed as extra usage.\n  Found: pi's preamble (\"You are a coding assistant running inside pi\") in the custom prompt, at offset 0 of 62 chars.\n  Capture: before_agent_start, 0 inherited capture(s) substituted.\n  If this came from an inherited prompt, see the @felan-ai/ext-claude-code README (Compatibility section) and run /claude-code status.\n  If it is your own text, reword or remove it. CLAUDE_BRIDGE_DEBUG=1 writes the full prompt to\n  <agent>/claude-bridge.log."
+    }
+  },
+  {
+    "key": "original head before tools",
+    "options": {
+      "appendSystemPrompt": "project-specific rules"
+    },
+    "source": "before_agent_start"
+  },
+  {
+    "key": "widened head after tools",
+    "options": {
+      "appendSystemPrompt": "project-specific rules"
+    },
+    "source": "agent_start"
+  },
+  {
+    "key": "child after widening",
+    "options": {
+      "customPrompt": "widened head after tools child"
+    },
+    "source": "before_agent_start"
+  },
+  {
+    "label": "child-after-widening",
+    "key": "child after widening",
+    "read": true,
+    "summary": false,
+    "result": {
+      "stop": "stop",
+      "request": {
+        "append": "project-specific rules child"
+      }
+    }
+  },
+  {
+    "key": "@PARENT@",
+    "options": {
+      "customPrompt": "persist"
+    },
+    "source": "before_agent_start"
+  },
+  {
+    "key": "@CHILD@",
+    "options": {
+      "customPrompt": "@PARENT@ first child"
+    },
+    "source": "before_agent_start"
+  },
+  {
+    "fill": 255
+  },
+  {
+    "label": "evicted-parent-child",
+    "key": "@CHILD@",
+    "read": true,
+    "summary": false,
+    "result": {
+      "stop": "stop",
+      "request": {
+        "append": "persist first child"
+      }
+    }
+  },
+  {
+    "key": "@NEXT@",
+    "options": {
+      "customPrompt": "@PARENT@ linked after eviction"
+    },
+    "source": "before_agent_start"
+  },
+  {
+    "label": "relink-evicted",
+    "key": "@NEXT@",
+    "read": true,
+    "summary": false,
+    "result": {
+      "stop": "stop",
+      "request": {
+        "append": "persist linked after eviction"
+      }
+    }
+  },
+  {
+    "label": "revive-evicted",
+    "key": "@PARENT@",
+    "read": true,
+    "summary": false,
+    "result": {
+      "stop": "stop",
+      "request": {
+        "append": "persist"
+      }
+    }
+  }
+]

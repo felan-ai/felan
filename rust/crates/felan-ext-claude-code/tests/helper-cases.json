@@ -1,0 +1,292 @@
+{
+  "nested": {
+    "result": {
+      "tools": [
+        {
+          "name": "nested",
+          "description": "Tool nested",
+          "inputSchema": {
+            "type": "object",
+            "properties": {
+              "items": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "x": {
+                      "type": "string",
+                      "enum": [
+                        "a",
+                        "b"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "x"
+                  ]
+                }
+              },
+              "choice": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "x": {
+                        "type": "string",
+                        "enum": [
+                          "a",
+                          "b"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "x"
+                    ]
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "y": {
+                        "type": "string",
+                        "enum": [
+                          "a",
+                          "b"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "y"
+                    ]
+                  }
+                ]
+              },
+              "nested": {
+                "type": "object",
+                "properties": {
+                  "y": {
+                    "type": "string",
+                    "enum": [
+                      "a",
+                      "b"
+                    ]
+                  }
+                },
+                "required": [
+                  "y"
+                ]
+              }
+            },
+            "required": [
+              "items"
+            ]
+          }
+        }
+      ]
+    }
+  },
+  "any": {
+    "result": {
+      "tools": [
+        {
+          "name": "any",
+          "description": "Input constraint: Provide parameters for at least one of: (x) or (y).\n\nTool any",
+          "inputSchema": {
+            "type": "object",
+            "properties": {
+              "x": {
+                "type": "string",
+                "enum": [
+                  "a",
+                  "b"
+                ]
+              },
+              "y": {
+                "type": "string",
+                "enum": [
+                  "a",
+                  "b"
+                ]
+              }
+            },
+            "required": [
+              "x"
+            ]
+          }
+        }
+      ]
+    }
+  },
+  "all": {
+    "result": {
+      "tools": [
+        {
+          "name": "all",
+          "description": "Input constraint: all listed parameters apply together (flattened from a JSON Schema allOf).\n\nTool all",
+          "inputSchema": {
+            "type": "object",
+            "properties": {
+              "x": {
+                "type": "string",
+                "enum": [
+                  "a",
+                  "b"
+                ]
+              },
+              "y": {
+                "type": "string",
+                "enum": [
+                  "a",
+                  "b"
+                ]
+              }
+            },
+            "required": [
+              "x",
+              "y"
+            ]
+          }
+        }
+      ]
+    }
+  },
+  "refs": {
+    "result": {
+      "tools": [
+        {
+          "name": "refs",
+          "description": "Input constraint: Provide parameters for exactly one of: (x) or (y).\n\nTool refs",
+          "inputSchema": {
+            "type": "object",
+            "$defs": {
+              "a": {
+                "type": "object",
+                "properties": {
+                  "x": {
+                    "type": "string",
+                    "enum": [
+                      "a",
+                      "b"
+                    ]
+                  }
+                },
+                "required": [
+                  "x"
+                ]
+              },
+              "b": {
+                "type": "object",
+                "properties": {
+                  "y": {
+                    "type": "string",
+                    "enum": [
+                      "a",
+                      "b"
+                    ]
+                  }
+                },
+                "required": [
+                  "y"
+                ]
+              }
+            },
+            "properties": {
+              "x": {
+                "type": "string",
+                "enum": [
+                  "a",
+                  "b"
+                ]
+              },
+              "y": {
+                "type": "string",
+                "enum": [
+                  "a",
+                  "b"
+                ]
+              }
+            }
+          }
+        }
+      ]
+    }
+  },
+  "bad": {
+    "error": "bad: MCP tool parameters must be an object schema, got {\"type\":\"integer\"}"
+  },
+  "nested second": {
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "nested:second"
+        }
+      ],
+      "isError": true
+    }
+  },
+  "any first": {
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "any:first"
+        }
+      ],
+      "isError": false
+    }
+  },
+  "nested null": {
+    "error": "nested: tools/call is missing _meta[\"claudecode/toolUseId\"] — cannot pair the result with its tool call"
+  },
+  "unknown unserved": {
+    "error": "Unknown tool: unknown"
+  },
+  "first": {
+    "type": "user",
+    "message": {
+      "role": "user",
+      "content": [
+        {
+          "type": "text",
+          "text": "input"
+        }
+      ]
+    },
+    "parent_tool_use_id": null,
+    "priority": "next"
+  },
+  "beforeAck": false,
+  "second": {
+    "type": "user",
+    "message": {
+      "role": "user",
+      "content": [
+        {
+          "type": "text",
+          "text": "second"
+        }
+      ]
+    },
+    "parent_tool_use_id": null
+  },
+  "afterAck": true,
+  "ended": true,
+  "after-end": {
+    "error": "prompt stream closed"
+  },
+  "queued-failure": {
+    "error": "first failure"
+  },
+  "inflight-failure": {
+    "error": "first failure"
+  },
+  "late-failure": {
+    "error": "first failure"
+  },
+  "abandon": {
+    "error": "prompt stream closed"
+  },
+  "after-abandon": {
+    "error": "prompt stream closed"
+  }
+}

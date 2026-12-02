@@ -1,0 +1,1545 @@
+[
+  {
+    "name": "user-content",
+    "context": {
+      "messages": [
+        {
+          "role": "user",
+          "timestamp": 0,
+          "content": ""
+        },
+        {
+          "role": "user",
+          "timestamp": 0,
+          "content": [
+            {
+              "type": "text",
+              "text": ""
+            }
+          ]
+        },
+        {
+          "role": "user",
+          "timestamp": 0,
+          "content": [
+            {
+              "type": "text",
+              "text": "hello"
+            },
+            {
+              "type": "image",
+              "data": "eA==",
+              "mimeType": "image/png"
+            }
+          ]
+        }
+      ],
+      "tools": [
+        {
+          "name": "read",
+          "description": "Read",
+          "parameters": {
+            "type": "object",
+            "properties": {}
+          }
+        }
+      ]
+    },
+    "result": [
+      {
+        "role": "user",
+        "content": "[empty]"
+      },
+      {
+        "role": "user",
+        "content": "[image]"
+      },
+      {
+        "role": "user",
+        "content": [
+          {
+            "type": "text",
+            "text": "hello"
+          },
+          {
+            "type": "image",
+            "source": {
+              "type": "base64",
+              "media_type": "image/png",
+              "data": "eA=="
+            }
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "name": "assistant-content",
+    "context": {
+      "messages": [
+        {
+          "role": "assistant",
+          "content": [
+            {
+              "type": "text",
+              "text": ""
+            },
+            {
+              "type": "toolCall",
+              "id": "tool",
+              "name": "read",
+              "arguments": {
+                "from": "tool"
+              }
+            }
+          ],
+          "provider": "other",
+          "model": "fixture",
+          "api": "mock",
+          "timestamp": 0,
+          "stopReason": "stop",
+          "usage": {
+            "input": 0,
+            "output": 0,
+            "cacheRead": 0,
+            "cacheWrite": 0,
+            "totalTokens": 0,
+            "cost": {
+              "input": 0,
+              "output": 0,
+              "cacheRead": 0,
+              "cacheWrite": 0,
+              "total": 0
+            }
+          }
+        },
+        {
+          "role": "assistant",
+          "content": [
+            {
+              "type": "text",
+              "text": ""
+            }
+          ],
+          "provider": "other",
+          "model": "fixture",
+          "api": "mock",
+          "timestamp": 0,
+          "stopReason": "stop",
+          "usage": {
+            "input": 0,
+            "output": 0,
+            "cacheRead": 0,
+            "cacheWrite": 0,
+            "totalTokens": 0,
+            "cost": {
+              "input": 0,
+              "output": 0,
+              "cacheRead": 0,
+              "cacheWrite": 0,
+              "total": 0
+            }
+          }
+        },
+        {
+          "role": "assistant",
+          "content": [
+            {
+              "type": "text",
+              "text": "one"
+            },
+            {
+              "type": "text",
+              "text": ""
+            },
+            {
+              "type": "text",
+              "text": "two"
+            }
+          ],
+          "provider": "other",
+          "model": "fixture",
+          "api": "mock",
+          "timestamp": 0,
+          "stopReason": "stop",
+          "usage": {
+            "input": 0,
+            "output": 0,
+            "cacheRead": 0,
+            "cacheWrite": 0,
+            "totalTokens": 0,
+            "cost": {
+              "input": 0,
+              "output": 0,
+              "cacheRead": 0,
+              "cacheWrite": 0,
+              "total": 0
+            }
+          }
+        }
+      ],
+      "tools": [
+        {
+          "name": "read",
+          "description": "Read",
+          "parameters": {
+            "type": "object",
+            "properties": {}
+          }
+        }
+      ]
+    },
+    "result": [
+      {
+        "role": "assistant",
+        "content": [
+          {
+            "type": "tool_use",
+            "id": "tool",
+            "name": "mcp__custom-tools__read",
+            "input": {
+              "from": "tool"
+            }
+          }
+        ]
+      },
+      {
+        "role": "assistant",
+        "content": [
+          {
+            "type": "text",
+            "text": "[incompatible content omitted]"
+          }
+        ]
+      },
+      {
+        "role": "assistant",
+        "content": [
+          {
+            "type": "text",
+            "text": "one"
+          },
+          {
+            "type": "text",
+            "text": "two"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "name": "provider-thinking",
+    "context": {
+      "messages": [
+        {
+          "role": "assistant",
+          "content": [
+            {
+              "type": "thinking",
+              "thinking": "memo",
+              "thinkingSignature": "signature"
+            }
+          ],
+          "provider": "claude-code",
+          "model": "fixture",
+          "api": "mock",
+          "timestamp": 0,
+          "stopReason": "stop",
+          "usage": {
+            "input": 0,
+            "output": 0,
+            "cacheRead": 0,
+            "cacheWrite": 0,
+            "totalTokens": 0,
+            "cost": {
+              "input": 0,
+              "output": 0,
+              "cacheRead": 0,
+              "cacheWrite": 0,
+              "total": 0
+            }
+          }
+        },
+        {
+          "role": "assistant",
+          "content": [
+            {
+              "type": "thinking",
+              "thinking": "memo",
+              "thinkingSignature": "signature"
+            }
+          ],
+          "provider": "anthropic",
+          "model": "fixture",
+          "api": "mock",
+          "timestamp": 0,
+          "stopReason": "stop",
+          "usage": {
+            "input": 0,
+            "output": 0,
+            "cacheRead": 0,
+            "cacheWrite": 0,
+            "totalTokens": 0,
+            "cost": {
+              "input": 0,
+              "output": 0,
+              "cacheRead": 0,
+              "cacheWrite": 0,
+              "total": 0
+            }
+          }
+        },
+        {
+          "role": "assistant",
+          "content": [
+            {
+              "type": "thinking",
+              "thinking": "memo",
+              "thinkingSignature": "signature"
+            }
+          ],
+          "provider": "other",
+          "model": "fixture",
+          "api": "mock",
+          "timestamp": 0,
+          "stopReason": "stop",
+          "usage": {
+            "input": 0,
+            "output": 0,
+            "cacheRead": 0,
+            "cacheWrite": 0,
+            "totalTokens": 0,
+            "cost": {
+              "input": 0,
+              "output": 0,
+              "cacheRead": 0,
+              "cacheWrite": 0,
+              "total": 0
+            }
+          }
+        },
+        {
+          "role": "assistant",
+          "content": [
+            {
+              "type": "thinking",
+              "thinking": "unsigned"
+            }
+          ],
+          "provider": "claude-code",
+          "model": "fixture",
+          "api": "mock",
+          "timestamp": 0,
+          "stopReason": "stop",
+          "usage": {
+            "input": 0,
+            "output": 0,
+            "cacheRead": 0,
+            "cacheWrite": 0,
+            "totalTokens": 0,
+            "cost": {
+              "input": 0,
+              "output": 0,
+              "cacheRead": 0,
+              "cacheWrite": 0,
+              "total": 0
+            }
+          }
+        }
+      ],
+      "tools": [
+        {
+          "name": "read",
+          "description": "Read",
+          "parameters": {
+            "type": "object",
+            "properties": {}
+          }
+        }
+      ]
+    },
+    "result": [
+      {
+        "role": "assistant",
+        "content": [
+          {
+            "type": "thinking",
+            "thinking": "memo",
+            "signature": "signature"
+          }
+        ]
+      },
+      {
+        "role": "assistant",
+        "content": [
+          {
+            "type": "text",
+            "text": "[incompatible content omitted]"
+          }
+        ]
+      },
+      {
+        "role": "assistant",
+        "content": [
+          {
+            "type": "text",
+            "text": "[incompatible content omitted]"
+          }
+        ]
+      },
+      {
+        "role": "assistant",
+        "content": [
+          {
+            "type": "text",
+            "text": "[incompatible content omitted]"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "name": "parallel-steered",
+    "context": {
+      "messages": [
+        {
+          "role": "user",
+          "timestamp": 0,
+          "content": "go"
+        },
+        {
+          "role": "assistant",
+          "content": [
+            {
+              "type": "toolCall",
+              "id": "fn.read:0",
+              "name": "read",
+              "arguments": {
+                "from": "fn.read:0"
+              }
+            },
+            {
+              "type": "toolCall",
+              "id": "second.call #@2",
+              "name": "read",
+              "arguments": {
+                "from": "second.call #@2"
+              }
+            },
+            {
+              "type": "toolCall",
+              "id": "toolu_abc-XYZ",
+              "name": "read",
+              "arguments": {
+                "from": "toolu_abc-XYZ"
+              }
+            }
+          ],
+          "provider": "other",
+          "model": "fixture",
+          "api": "mock",
+          "timestamp": 0,
+          "stopReason": "stop",
+          "usage": {
+            "input": 0,
+            "output": 0,
+            "cacheRead": 0,
+            "cacheWrite": 0,
+            "totalTokens": 0,
+            "cost": {
+              "input": 0,
+              "output": 0,
+              "cacheRead": 0,
+              "cacheWrite": 0,
+              "total": 0
+            }
+          }
+        },
+        {
+          "role": "toolResult",
+          "toolName": "read",
+          "toolCallId": "fn.read:0",
+          "isError": false,
+          "content": [
+            {
+              "type": "text",
+              "text": "line1"
+            },
+            {
+              "type": "text",
+              "text": "line2"
+            }
+          ],
+          "timestamp": 0
+        },
+        {
+          "role": "user",
+          "timestamp": 0,
+          "content": "steer"
+        },
+        {
+          "role": "toolResult",
+          "toolName": "read",
+          "toolCallId": "second.call #@2",
+          "isError": true,
+          "content": [
+            {
+              "type": "text",
+              "text": "failure"
+            }
+          ],
+          "timestamp": 0
+        },
+        {
+          "role": "toolResult",
+          "toolName": "read",
+          "toolCallId": "toolu_abc-XYZ",
+          "isError": false,
+          "content": [
+            {
+              "type": "image",
+              "data": "eA==",
+              "mimeType": "image/png"
+            }
+          ],
+          "timestamp": 0
+        },
+        {
+          "role": "assistant",
+          "content": [
+            {
+              "type": "text",
+              "text": "finished"
+            }
+          ],
+          "provider": "other",
+          "model": "fixture",
+          "api": "mock",
+          "timestamp": 0,
+          "stopReason": "stop",
+          "usage": {
+            "input": 0,
+            "output": 0,
+            "cacheRead": 0,
+            "cacheWrite": 0,
+            "totalTokens": 0,
+            "cost": {
+              "input": 0,
+              "output": 0,
+              "cacheRead": 0,
+              "cacheWrite": 0,
+              "total": 0
+            }
+          }
+        }
+      ],
+      "tools": [
+        {
+          "name": "read",
+          "description": "Read",
+          "parameters": {
+            "type": "object",
+            "properties": {}
+          }
+        }
+      ]
+    },
+    "result": [
+      {
+        "role": "user",
+        "content": "go"
+      },
+      {
+        "role": "assistant",
+        "content": [
+          {
+            "type": "tool_use",
+            "id": "fn_read_0",
+            "name": "mcp__custom-tools__read",
+            "input": {
+              "from": "fn.read:0"
+            }
+          },
+          {
+            "type": "tool_use",
+            "id": "second_call___2",
+            "name": "mcp__custom-tools__read",
+            "input": {
+              "from": "second.call #@2"
+            }
+          },
+          {
+            "type": "tool_use",
+            "id": "toolu_abc-XYZ",
+            "name": "mcp__custom-tools__read",
+            "input": {
+              "from": "toolu_abc-XYZ"
+            }
+          }
+        ]
+      },
+      {
+        "role": "user",
+        "content": [
+          {
+            "type": "tool_result",
+            "tool_use_id": "fn_read_0",
+            "content": "line1\nline2",
+            "is_error": false
+          },
+          {
+            "type": "tool_result",
+            "tool_use_id": "second_call___2",
+            "content": "failure",
+            "is_error": true
+          },
+          {
+            "type": "tool_result",
+            "tool_use_id": "toolu_abc-XYZ",
+            "content": [
+              {
+                "type": "image",
+                "source": {
+                  "type": "base64",
+                  "media_type": "image/png",
+                  "data": "eA=="
+                }
+              }
+            ],
+            "is_error": false
+          }
+        ]
+      },
+      {
+        "role": "user",
+        "content": "steer"
+      },
+      {
+        "role": "assistant",
+        "content": [
+          {
+            "type": "text",
+            "text": "finished"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "name": "steer-before-results",
+    "context": {
+      "messages": [
+        {
+          "role": "assistant",
+          "content": [
+            {
+              "type": "toolCall",
+              "id": "fn.read:0",
+              "name": "read",
+              "arguments": {
+                "from": "fn.read:0"
+              }
+            },
+            {
+              "type": "toolCall",
+              "id": "second.call #@2",
+              "name": "read",
+              "arguments": {
+                "from": "second.call #@2"
+              }
+            },
+            {
+              "type": "toolCall",
+              "id": "toolu_abc-XYZ",
+              "name": "read",
+              "arguments": {
+                "from": "toolu_abc-XYZ"
+              }
+            }
+          ],
+          "provider": "other",
+          "model": "fixture",
+          "api": "mock",
+          "timestamp": 0,
+          "stopReason": "stop",
+          "usage": {
+            "input": 0,
+            "output": 0,
+            "cacheRead": 0,
+            "cacheWrite": 0,
+            "totalTokens": 0,
+            "cost": {
+              "input": 0,
+              "output": 0,
+              "cacheRead": 0,
+              "cacheWrite": 0,
+              "total": 0
+            }
+          }
+        },
+        {
+          "role": "user",
+          "timestamp": 0,
+          "content": "steer"
+        },
+        {
+          "role": "toolResult",
+          "toolName": "read",
+          "toolCallId": "fn.read:0",
+          "isError": false,
+          "content": [
+            {
+              "type": "text",
+              "text": "fn.read:0"
+            }
+          ],
+          "timestamp": 0
+        },
+        {
+          "role": "toolResult",
+          "toolName": "read",
+          "toolCallId": "second.call #@2",
+          "isError": false,
+          "content": [
+            {
+              "type": "text",
+              "text": "second.call #@2"
+            }
+          ],
+          "timestamp": 0
+        },
+        {
+          "role": "toolResult",
+          "toolName": "read",
+          "toolCallId": "toolu_abc-XYZ",
+          "isError": false,
+          "content": [
+            {
+              "type": "text",
+              "text": "toolu_abc-XYZ"
+            }
+          ],
+          "timestamp": 0
+        }
+      ],
+      "tools": [
+        {
+          "name": "read",
+          "description": "Read",
+          "parameters": {
+            "type": "object",
+            "properties": {}
+          }
+        }
+      ]
+    },
+    "result": [
+      {
+        "role": "assistant",
+        "content": [
+          {
+            "type": "tool_use",
+            "id": "fn_read_0",
+            "name": "mcp__custom-tools__read",
+            "input": {
+              "from": "fn.read:0"
+            }
+          },
+          {
+            "type": "tool_use",
+            "id": "second_call___2",
+            "name": "mcp__custom-tools__read",
+            "input": {
+              "from": "second.call #@2"
+            }
+          },
+          {
+            "type": "tool_use",
+            "id": "toolu_abc-XYZ",
+            "name": "mcp__custom-tools__read",
+            "input": {
+              "from": "toolu_abc-XYZ"
+            }
+          }
+        ]
+      },
+      {
+        "role": "user",
+        "content": [
+          {
+            "type": "tool_result",
+            "tool_use_id": "fn_read_0",
+            "content": "fn.read:0",
+            "is_error": false
+          },
+          {
+            "type": "tool_result",
+            "tool_use_id": "second_call___2",
+            "content": "second.call #@2",
+            "is_error": false
+          },
+          {
+            "type": "tool_result",
+            "tool_use_id": "toolu_abc-XYZ",
+            "content": "toolu_abc-XYZ",
+            "is_error": false
+          }
+        ]
+      },
+      {
+        "role": "user",
+        "content": "steer"
+      }
+    ]
+  },
+  {
+    "name": "tool-content",
+    "context": {
+      "messages": [
+        {
+          "role": "assistant",
+          "content": [
+            {
+              "type": "toolCall",
+              "id": "fn.read:0",
+              "name": "read",
+              "arguments": {
+                "from": "fn.read:0"
+              }
+            },
+            {
+              "type": "toolCall",
+              "id": "second.call #@2",
+              "name": "read",
+              "arguments": {
+                "from": "second.call #@2"
+              }
+            },
+            {
+              "type": "toolCall",
+              "id": "toolu_abc-XYZ",
+              "name": "read",
+              "arguments": {
+                "from": "toolu_abc-XYZ"
+              }
+            }
+          ],
+          "provider": "other",
+          "model": "fixture",
+          "api": "mock",
+          "timestamp": 0,
+          "stopReason": "stop",
+          "usage": {
+            "input": 0,
+            "output": 0,
+            "cacheRead": 0,
+            "cacheWrite": 0,
+            "totalTokens": 0,
+            "cost": {
+              "input": 0,
+              "output": 0,
+              "cacheRead": 0,
+              "cacheWrite": 0,
+              "total": 0
+            }
+          }
+        },
+        {
+          "role": "toolResult",
+          "toolName": "read",
+          "toolCallId": "fn.read:0",
+          "isError": false,
+          "content": [
+            {
+              "type": "text",
+              "text": "line 1"
+            },
+            {
+              "type": "thinking",
+              "thinking": "memo",
+              "thinkingSignature": "signature"
+            },
+            {
+              "type": "text",
+              "text": "line 2"
+            }
+          ],
+          "timestamp": 0
+        },
+        {
+          "role": "toolResult",
+          "toolName": "read",
+          "toolCallId": "second.call #@2",
+          "isError": false,
+          "content": [
+            {
+              "type": "image",
+              "data": "eA==",
+              "mimeType": "image/png"
+            },
+            {
+              "type": "text",
+              "text": "screenshot"
+            }
+          ],
+          "timestamp": 0
+        },
+        {
+          "role": "toolResult",
+          "toolName": "read",
+          "toolCallId": "toolu_abc-XYZ",
+          "isError": false,
+          "content": [
+            {
+              "type": "image",
+              "data": "eA==",
+              "mimeType": "image/png"
+            }
+          ],
+          "timestamp": 0
+        }
+      ],
+      "tools": [
+        {
+          "name": "read",
+          "description": "Read",
+          "parameters": {
+            "type": "object",
+            "properties": {}
+          }
+        }
+      ]
+    },
+    "result": [
+      {
+        "role": "assistant",
+        "content": [
+          {
+            "type": "tool_use",
+            "id": "fn_read_0",
+            "name": "mcp__custom-tools__read",
+            "input": {
+              "from": "fn.read:0"
+            }
+          },
+          {
+            "type": "tool_use",
+            "id": "second_call___2",
+            "name": "mcp__custom-tools__read",
+            "input": {
+              "from": "second.call #@2"
+            }
+          },
+          {
+            "type": "tool_use",
+            "id": "toolu_abc-XYZ",
+            "name": "mcp__custom-tools__read",
+            "input": {
+              "from": "toolu_abc-XYZ"
+            }
+          }
+        ]
+      },
+      {
+        "role": "user",
+        "content": [
+          {
+            "type": "tool_result",
+            "tool_use_id": "fn_read_0",
+            "content": "line 1\n[thinking]\nline 2",
+            "is_error": false
+          },
+          {
+            "type": "tool_result",
+            "tool_use_id": "second_call___2",
+            "content": [
+              {
+                "type": "image",
+                "source": {
+                  "type": "base64",
+                  "media_type": "image/png",
+                  "data": "eA=="
+                }
+              },
+              {
+                "type": "text",
+                "text": "screenshot"
+              }
+            ],
+            "is_error": false
+          },
+          {
+            "type": "tool_result",
+            "tool_use_id": "toolu_abc-XYZ",
+            "content": [
+              {
+                "type": "image",
+                "source": {
+                  "type": "base64",
+                  "media_type": "image/png",
+                  "data": "eA=="
+                }
+              }
+            ],
+            "is_error": false
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "name": "result-turn-boundary",
+    "context": {
+      "messages": [
+        {
+          "role": "assistant",
+          "content": [
+            {
+              "type": "toolCall",
+              "id": "fn.read:0",
+              "name": "read",
+              "arguments": {
+                "from": "fn.read:0"
+              }
+            }
+          ],
+          "provider": "other",
+          "model": "fixture",
+          "api": "mock",
+          "timestamp": 0,
+          "stopReason": "stop",
+          "usage": {
+            "input": 0,
+            "output": 0,
+            "cacheRead": 0,
+            "cacheWrite": 0,
+            "totalTokens": 0,
+            "cost": {
+              "input": 0,
+              "output": 0,
+              "cacheRead": 0,
+              "cacheWrite": 0,
+              "total": 0
+            }
+          }
+        },
+        {
+          "role": "toolResult",
+          "toolName": "read",
+          "toolCallId": "fn.read:0",
+          "isError": false,
+          "content": [
+            {
+              "type": "text",
+              "text": "A"
+            }
+          ],
+          "timestamp": 0
+        },
+        {
+          "role": "user",
+          "timestamp": 0,
+          "content": "next"
+        },
+        {
+          "role": "assistant",
+          "content": [
+            {
+              "type": "toolCall",
+              "id": "second.call #@2",
+              "name": "read",
+              "arguments": {
+                "from": "second.call #@2"
+              }
+            }
+          ],
+          "provider": "other",
+          "model": "fixture",
+          "api": "mock",
+          "timestamp": 0,
+          "stopReason": "stop",
+          "usage": {
+            "input": 0,
+            "output": 0,
+            "cacheRead": 0,
+            "cacheWrite": 0,
+            "totalTokens": 0,
+            "cost": {
+              "input": 0,
+              "output": 0,
+              "cacheRead": 0,
+              "cacheWrite": 0,
+              "total": 0
+            }
+          }
+        },
+        {
+          "role": "toolResult",
+          "toolName": "read",
+          "toolCallId": "second.call #@2",
+          "isError": false,
+          "content": [
+            {
+              "type": "text",
+              "text": "B"
+            }
+          ],
+          "timestamp": 0
+        }
+      ],
+      "tools": [
+        {
+          "name": "read",
+          "description": "Read",
+          "parameters": {
+            "type": "object",
+            "properties": {}
+          }
+        }
+      ]
+    },
+    "result": [
+      {
+        "role": "assistant",
+        "content": [
+          {
+            "type": "tool_use",
+            "id": "fn_read_0",
+            "name": "mcp__custom-tools__read",
+            "input": {
+              "from": "fn.read:0"
+            }
+          }
+        ]
+      },
+      {
+        "role": "user",
+        "content": [
+          {
+            "type": "tool_result",
+            "tool_use_id": "fn_read_0",
+            "content": "A",
+            "is_error": false
+          }
+        ]
+      },
+      {
+        "role": "user",
+        "content": "next"
+      },
+      {
+        "role": "assistant",
+        "content": [
+          {
+            "type": "tool_use",
+            "id": "second_call___2",
+            "name": "mcp__custom-tools__read",
+            "input": {
+              "from": "second.call #@2"
+            }
+          }
+        ]
+      },
+      {
+        "role": "user",
+        "content": [
+          {
+            "type": "tool_result",
+            "tool_use_id": "second_call___2",
+            "content": "B",
+            "is_error": false
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "name": "tool-namespace",
+    "context": {
+      "messages": [
+        {
+          "role": "assistant",
+          "content": [
+            {
+              "type": "toolCall",
+              "id": "1",
+              "name": "read",
+              "arguments": {
+                "from": "1"
+              }
+            },
+            {
+              "type": "toolCall",
+              "id": "2",
+              "name": "unserved",
+              "arguments": {
+                "from": "2"
+              }
+            }
+          ],
+          "provider": "other",
+          "model": "fixture",
+          "api": "mock",
+          "timestamp": 0,
+          "stopReason": "stop",
+          "usage": {
+            "input": 0,
+            "output": 0,
+            "cacheRead": 0,
+            "cacheWrite": 0,
+            "totalTokens": 0,
+            "cost": {
+              "input": 0,
+              "output": 0,
+              "cacheRead": 0,
+              "cacheWrite": 0,
+              "total": 0
+            }
+          }
+        }
+      ],
+      "tools": [
+        {
+          "name": "read",
+          "description": "Read",
+          "parameters": {
+            "type": "object",
+            "properties": {}
+          }
+        }
+      ]
+    },
+    "result": [
+      {
+        "role": "assistant",
+        "content": [
+          {
+            "type": "tool_use",
+            "id": "1",
+            "name": "mcp__custom-tools__read",
+            "input": {
+              "from": "1"
+            }
+          },
+          {
+            "type": "tool_use",
+            "id": "2",
+            "name": "mcp__custom-tools__unserved",
+            "input": {
+              "from": "2"
+            }
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "name": "already-prefixed",
+    "context": {
+      "messages": [
+        {
+          "role": "assistant",
+          "content": [
+            {
+              "type": "toolCall",
+              "id": "1",
+              "name": "mcp__custom-tools__read",
+              "arguments": {
+                "from": "1"
+              }
+            }
+          ],
+          "provider": "other",
+          "model": "fixture",
+          "api": "mock",
+          "timestamp": 0,
+          "stopReason": "stop",
+          "usage": {
+            "input": 0,
+            "output": 0,
+            "cacheRead": 0,
+            "cacheWrite": 0,
+            "totalTokens": 0,
+            "cost": {
+              "input": 0,
+              "output": 0,
+              "cacheRead": 0,
+              "cacheWrite": 0,
+              "total": 0
+            }
+          }
+        }
+      ],
+      "tools": [
+        {
+          "name": "read",
+          "description": "Read",
+          "parameters": {
+            "type": "object",
+            "properties": {}
+          }
+        }
+      ]
+    },
+    "result": "mapPiToolNameToSdk: \"mcp__custom-tools__read\" is already an SDK tool name — pi history holds pi tool names"
+  },
+  {
+    "name": "aborted-prefix",
+    "context": {
+      "messages": [
+        {
+          "role": "user",
+          "timestamp": 0,
+          "content": "first"
+        },
+        {
+          "role": "assistant",
+          "content": [],
+          "provider": "other",
+          "model": "fixture",
+          "api": "mock",
+          "timestamp": 0,
+          "stopReason": "stop",
+          "usage": {
+            "input": 0,
+            "output": 0,
+            "cacheRead": 0,
+            "cacheWrite": 0,
+            "totalTokens": 0,
+            "cost": {
+              "input": 0,
+              "output": 0,
+              "cacheRead": 0,
+              "cacheWrite": 0,
+              "total": 0
+            }
+          }
+        },
+        {
+          "role": "user",
+          "timestamp": 0,
+          "content": "second"
+        },
+        {
+          "role": "assistant",
+          "content": [
+            {
+              "type": "text",
+              "text": "next"
+            }
+          ],
+          "provider": "other",
+          "model": "fixture",
+          "api": "mock",
+          "timestamp": 0,
+          "stopReason": "stop",
+          "usage": {
+            "input": 0,
+            "output": 0,
+            "cacheRead": 0,
+            "cacheWrite": 0,
+            "totalTokens": 0,
+            "cost": {
+              "input": 0,
+              "output": 0,
+              "cacheRead": 0,
+              "cacheWrite": 0,
+              "total": 0
+            }
+          }
+        }
+      ],
+      "tools": [
+        {
+          "name": "read",
+          "description": "Read",
+          "parameters": {
+            "type": "object",
+            "properties": {}
+          }
+        }
+      ]
+    },
+    "result": [
+      {
+        "role": "user",
+        "content": "first"
+      },
+      {
+        "role": "user",
+        "content": "second"
+      },
+      {
+        "role": "assistant",
+        "content": [
+          {
+            "type": "text",
+            "text": "next"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "name": "result-across-abort",
+    "context": {
+      "messages": [
+        {
+          "role": "assistant",
+          "content": [
+            {
+              "type": "toolCall",
+              "id": "fn.read:0",
+              "name": "read",
+              "arguments": {
+                "from": "fn.read:0"
+              }
+            },
+            {
+              "type": "toolCall",
+              "id": "second.call #@2",
+              "name": "read",
+              "arguments": {
+                "from": "second.call #@2"
+              }
+            },
+            {
+              "type": "toolCall",
+              "id": "toolu_abc-XYZ",
+              "name": "read",
+              "arguments": {
+                "from": "toolu_abc-XYZ"
+              }
+            }
+          ],
+          "provider": "other",
+          "model": "fixture",
+          "api": "mock",
+          "timestamp": 0,
+          "stopReason": "stop",
+          "usage": {
+            "input": 0,
+            "output": 0,
+            "cacheRead": 0,
+            "cacheWrite": 0,
+            "totalTokens": 0,
+            "cost": {
+              "input": 0,
+              "output": 0,
+              "cacheRead": 0,
+              "cacheWrite": 0,
+              "total": 0
+            }
+          }
+        },
+        {
+          "role": "toolResult",
+          "toolName": "read",
+          "toolCallId": "fn.read:0",
+          "isError": false,
+          "content": [
+            {
+              "type": "text",
+              "text": "first"
+            }
+          ],
+          "timestamp": 0
+        },
+        {
+          "role": "assistant",
+          "content": [],
+          "provider": "other",
+          "model": "fixture",
+          "api": "mock",
+          "timestamp": 0,
+          "stopReason": "stop",
+          "usage": {
+            "input": 0,
+            "output": 0,
+            "cacheRead": 0,
+            "cacheWrite": 0,
+            "totalTokens": 0,
+            "cost": {
+              "input": 0,
+              "output": 0,
+              "cacheRead": 0,
+              "cacheWrite": 0,
+              "total": 0
+            }
+          }
+        },
+        {
+          "role": "toolResult",
+          "toolName": "read",
+          "toolCallId": "second.call #@2",
+          "isError": false,
+          "content": [
+            {
+              "type": "text",
+              "text": "next"
+            }
+          ],
+          "timestamp": 0
+        }
+      ],
+      "tools": [
+        {
+          "name": "read",
+          "description": "Read",
+          "parameters": {
+            "type": "object",
+            "properties": {}
+          }
+        }
+      ]
+    },
+    "result": [
+      {
+        "role": "assistant",
+        "content": [
+          {
+            "type": "tool_use",
+            "id": "fn_read_0",
+            "name": "mcp__custom-tools__read",
+            "input": {
+              "from": "fn.read:0"
+            }
+          },
+          {
+            "type": "tool_use",
+            "id": "second_call___2",
+            "name": "mcp__custom-tools__read",
+            "input": {
+              "from": "second.call #@2"
+            }
+          },
+          {
+            "type": "tool_use",
+            "id": "toolu_abc-XYZ",
+            "name": "mcp__custom-tools__read",
+            "input": {
+              "from": "toolu_abc-XYZ"
+            }
+          }
+        ]
+      },
+      {
+        "role": "user",
+        "content": [
+          {
+            "type": "tool_result",
+            "tool_use_id": "fn_read_0",
+            "content": "first",
+            "is_error": false
+          },
+          {
+            "type": "tool_result",
+            "tool_use_id": "second_call___2",
+            "content": "next",
+            "is_error": false
+          }
+        ]
+      }
+    ]
+  }
+]

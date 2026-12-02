@@ -1,0 +1,123 @@
+[
+  {
+    "input": {},
+    "values": {
+      "plan": "pro",
+      "longContextExtraUsage": false,
+      "forceTwoHundredK": [],
+      "strictMcpConfig": true,
+      "autoMemoryEnabled": false,
+      "inheritAnthropicEnvironment": false
+    }
+  },
+  {
+    "input": {
+      "plan": "max",
+      "forceTwoHundredK": [
+        "claude-opus-4-6"
+      ],
+      "strictMcpConfig": false,
+      "autoMemoryEnabled": true,
+      "longContextExtraUsage": true,
+      "pathToClaudeCodeExecutable": "/opt/claude/bin/claude",
+      "inheritAnthropicEnvironment": true
+    },
+    "values": {
+      "plan": "max",
+      "longContextExtraUsage": true,
+      "forceTwoHundredK": [
+        "claude-opus-4-6"
+      ],
+      "strictMcpConfig": false,
+      "autoMemoryEnabled": true,
+      "pathToClaudeCodeExecutable": "/opt/claude/bin/claude",
+      "inheritAnthropicEnvironment": true
+    }
+  },
+  {
+    "input": {
+      "plan": "team"
+    },
+    "error": "Claude Code settings.plan must be one of: pro, max"
+  },
+  {
+    "input": {
+      "longContextExtraUsage": "true"
+    },
+    "error": "Claude Code settings.longContextExtraUsage must be a boolean"
+  },
+  {
+    "input": {
+      "forceTwoHundredK": "claude-opus-4-6"
+    },
+    "error": "Claude Code settings.forceTwoHundredK must be an array of strings"
+  },
+  {
+    "input": {
+      "forceTwoHundredK": [
+        42
+      ]
+    },
+    "error": "Claude Code settings.forceTwoHundredK must be an array of strings"
+  },
+  {
+    "input": {
+      "forceTwoHundredK": null
+    },
+    "error": "Claude Code settings.forceTwoHundredK must be an array of strings"
+  },
+  {
+    "input": {
+      "strictMcpConfig": 1
+    },
+    "error": "Claude Code settings.strictMcpConfig must be a boolean"
+  },
+  {
+    "input": {
+      "autoMemoryEnabled": null
+    },
+    "error": "Claude Code settings.autoMemoryEnabled must be a boolean"
+  },
+  {
+    "input": {
+      "pathToClaudeCodeExecutable": "bin/claude"
+    },
+    "error": "Claude Code settings.pathToClaudeCodeExecutable must be an absolute path"
+  },
+  {
+    "input": {
+      "pathToClaudeCodeExecutable": "~/bin/claude"
+    },
+    "error": "Claude Code settings.pathToClaudeCodeExecutable must be an absolute path"
+  },
+  {
+    "input": {
+      "pathToClaudeCodeExecutable": ""
+    },
+    "error": "Claude Code settings.pathToClaudeCodeExecutable must be an absolute path"
+  },
+  {
+    "input": {
+      "pathToClaudeCodeExecutable": 1
+    },
+    "error": "Claude Code settings.pathToClaudeCodeExecutable must be a string"
+  },
+  {
+    "input": {
+      "pathToClaudeCodeExecutable": "/bin/claude\u0000"
+    },
+    "error": "Claude Code settings.pathToClaudeCodeExecutable must be an absolute path"
+  },
+  {
+    "input": {
+      "inheritAnthropicEnvironment": "false"
+    },
+    "error": "Claude Code settings.inheritAnthropicEnvironment must be a boolean"
+  },
+  {
+    "input": {
+      "unknown": true
+    },
+    "error": "Claude Code settings contains unknown field: claude-code.unknown"
+  }
+]

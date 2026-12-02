@@ -1,0 +1,89 @@
+[
+  {
+    "scenario": "no-npm",
+    "result": {
+      "available": false,
+      "reason": "npm is required to install the Claude Agent SDK: Offline fixture"
+    },
+    "status": [
+      "Checking npm availability..."
+    ],
+    "calls": [
+      {
+        "command": "npm",
+        "args": [
+          "--version"
+        ],
+        "cwd": "workspace",
+        "timeout": 5000
+      }
+    ]
+  },
+  {
+    "scenario": "ci-fails",
+    "result": {
+      "available": false,
+      "reason": "Managed Claude Agent SDK installation failed: npm ci failed: Offline fixture"
+    },
+    "status": [
+      "Checking npm availability...",
+      "Preparing the managed Claude Agent SDK staging directory...",
+      "Installing Claude Agent SDK 0.3.322 in Felan agent storage..."
+    ],
+    "calls": [
+      {
+        "command": "npm",
+        "args": [
+          "--version"
+        ],
+        "cwd": "workspace",
+        "timeout": 5000
+      },
+      {
+        "command": "npm",
+        "args": [
+          "ci",
+          "--ignore-scripts",
+          "--no-audit",
+          "--no-fund"
+        ],
+        "cwd": "staging",
+        "timeout": 900000
+      }
+    ]
+  },
+  {
+    "scenario": "installed",
+    "result": {
+      "available": true,
+      "version": "0.3.322"
+    },
+    "status": [
+      "Checking npm availability...",
+      "Preparing the managed Claude Agent SDK staging directory...",
+      "Installing Claude Agent SDK 0.3.322 in Felan agent storage...",
+      "Verifying the installed Claude Agent SDK and its dependencies..."
+    ],
+    "calls": [
+      {
+        "command": "npm",
+        "args": [
+          "--version"
+        ],
+        "cwd": "workspace",
+        "timeout": 5000
+      },
+      {
+        "command": "npm",
+        "args": [
+          "ci",
+          "--ignore-scripts",
+          "--no-audit",
+          "--no-fund"
+        ],
+        "cwd": "staging",
+        "timeout": 900000
+      }
+    ]
+  }
+]
