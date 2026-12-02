@@ -1,0 +1,22 @@
+{
+  "name": "Continue the same transcript after switching daemons in both directions",
+  "steps": [
+    {"send": {"op": "hello", "params": {"clientVersion": "$version", "protocol": 1, "kind": "headless", "interactionKinds": ["form"], "capabilities": [], "target": "$target"}}},
+    {"send": {"op": "sessions.create", "params": {"cwd": "$cwd"}}, "save": {"session": "result.sessionId"}},
+    {"send": {"op": "attach", "session": "$session", "params": {"expected": "$identity"}}},
+    {"send": {"op": "prompt", "session": "$session", "params": {"text": "Write the first turn."}}, "save": {"run": "result.runId"}},
+    {"wait": {"change.type": "run.updated", "change.run.state": "idle", "change.run.id": "$run"}},
+    {"restart": "ts"},
+    {"send": {"op": "hello", "params": {"clientVersion": "$version", "protocol": 1, "kind": "headless", "interactionKinds": ["form"], "capabilities": [], "target": "$target"}}},
+    {"send": {"op": "attach", "session": "$session", "params": {"expected": "$identity"}}, "expect": {"result.snapshot.history.entries.2.content.0.text": "First daemon answer."}},
+    {"send": {"op": "prompt", "session": "$session", "params": {"text": "Continue on the TypeScript daemon."}}, "save": {"run": "result.runId"}},
+    {"wait": {"change.type": "run.updated", "change.run.state": "idle", "change.run.id": "$run"}},
+    {"restart": true},
+    {"send": {"op": "hello", "params": {"clientVersion": "$version", "protocol": 1, "kind": "headless", "interactionKinds": ["form"], "capabilities": [], "target": "$target"}}},
+    {"send": {"op": "attach", "session": "$session", "params": {"expected": "$identity"}}, "expect": {"result.snapshot.history.entries.2.content.0.text": "First daemon answer.", "result.snapshot.history.entries.4.content.0.text": "TypeScript answer."}}
+  ],
+  "provider": [
+    {"parts": [{"text": "First daemon answer."}]},
+    {"parts": [{"text": "TypeScript answer."}]}
+  ]
+}

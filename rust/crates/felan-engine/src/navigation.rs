@@ -1,0 +1,148 @@
+use super::*;
+use felan_compaction::{SummaryModel, collect_branch_entries, generate_branch_summary};
+
+impl AgentSession {
+    pub async fn navigate_tree(&self, target: &str, summarize: bool) -> Result<bool> {
+        if *self.busy.borrow() {
+            return Err(
+                "Wait for the current response to finish before navigating the session tree."
+                    .into(),
+            );
+        }
+        let old = self.read_transcript(|t| t.leaf_id().map(String::from));
+        if old.as_deref() == Some(target) {
+            return Ok(true);
+        }
+        let prep = self.read_transcript(|t| {
+            let path = collect_branch_entries(t, old.as_deref(), target);
+            h::TreePreparation {
+                target_id: target.into(),
+                old_leaf_id: old.clone(),
+                common_ancestor_id: path.common_ancestor_id.map(String::from),
+                entries_to_summarize: path.entries.into_iter().cloned().collect(),
+                user_wants_summary: summarize,
+                custom_instructions: None,
+                replace_instructions: None,
+                label: None,
+            }
+        });
+        let signal = felan_models::CancellationToken::new();
+        let mut event = h::SessionBeforeTree {
+            preparation: prep,
+            signal: signal.clone(),
+        };
+        let reply = self
+            .runner
+            .session_before(&mut event, &self.context())
+            .await
+            .unwrap_or_default();
+        if reply.cancel == Some(true) {
+            return Ok(false);
+        }
+        let mut summary = None;
+        if summarize {
+            if let Some(ext) = reply.summary {
+                summary = Some((
+                    ext.summary,
+                    felan_session::SummaryOptions {
+                        details: ext.details,
+                        usage: ext.usage.map(|u| json!(u)),
+                        from_hook: Some(true),
+                    },
+                ));
+            } else if !event.preparation.entries_to_summarize.is_empty() {
+                let m = self
+                    .context()
+                    .model
+                    .ok_or("No model available for summarization")?;
+                let settings = self.settings();
+                let opts = felan_models::StreamOptions {
+                    signal,
+                    ..Default::default()
+                };
+                let sm = SummaryModel {
+                    model: &m,
+                    stream: &*self.stream,
+                    options: opts,
+                    retry: Some(
+                        serde_json::from_value(settings["retry"].clone()).unwrap_or_default(),
+                    ),
+                };
+                let entries = event
+                    .preparation
+                    .entries_to_summarize
+                    .iter()
+                    .collect::<Vec<_>>();
+                let Some(result) = generate_branch_summary(
+                    &entries,
+                    &sm,
+                    settings["branchSummary"]["reserveTokens"]
+                        .as_u64()
+                        .unwrap_or(16384),
+                    reply.custom_instructions.as_deref(),
+                    reply.replace_instructions == Some(true),
+                    &mut |e| self.emit(e),
+                )
+                .await?
+                else {
+                    return Ok(false);
+                };
+                summary = Some((
+                    result.summary,
+                    felan_session::SummaryOptions {
+                        details: Some(json!(result.files.unwrap_or_default())),
+                        from_hook: Some(false),
+                        usage: result.usage.map(|u| json!(u)),
+                    },
+                ));
+            }
+        }
+        let (mut event, messages, tools) = {
+            let mut t = self.transcript.lock().unwrap();
+            let e = t
+                .entry(target)
+                .ok_or_else(|| format!("Entry {target} not found"))?;
+            let leaf = if e["type"] == "custom_message"
+                || e["type"] == "message" && e["message"]["role"] == "user"
+            {
+                e["parentId"].as_str()
+            } else {
+                Some(target)
+            }
+            .map(String::from);
+            let mut item = None;
+            let mut from_extension = None;
+            if let Some((s, o)) = summary.filter(|(s, _)| !s.is_empty()) {
+                from_extension = o.from_hook;
+                let id = t.branch_with_summary(leaf.as_deref(), &s, o).map_err(err)?;
+                item = t.entry(&id).cloned();
+            } else if let Some(id) = &leaf {
+                t.branch(id).map_err(err)?;
+            } else {
+                t.reset_leaf();
+            }
+            if let Some(label) = reply.label.as_deref().filter(|s| !s.is_empty()) {
+                let id = item
+                    .as_ref()
+                    .and_then(|e| e["id"].as_str())
+                    .unwrap_or(target);
+                t.append_label_change(id, Some(label)).map_err(err)?;
+            }
+            let tools = transcript_tools(&t, defaults(&self.registry.lock().unwrap()));
+            (
+                h::SessionTree {
+                    new_leaf_id: t.leaf_id().map(String::from),
+                    old_leaf_id: old,
+                    summary_entry: item,
+                    from_extension,
+                },
+                t.build_session_context().messages,
+                tools,
+            )
+        };
+        self.agent.set_messages(messages);
+        self.apply_tools(&tools);
+        self.runner.notify(&mut event, &self.context()).await;
+        Ok(true)
+    }
+}

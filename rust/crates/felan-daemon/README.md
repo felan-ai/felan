@@ -28,3 +28,7 @@ env -i PATH="$PATH" HOME="$R/home" TMPDIR="$R/tmp" FELAN_AGENT_DIR="$R/rt/agent"
 ```
 
 [TypeScript test map](tests/REFERENCE.md)
+
+## Session files
+
+`session.export` writes the active branch for JSONL and the full tree for HTML. HTML exports use Pi 1.7.0's standalone viewer with its system, dark and light styles. `node rust/crates/felan-daemon/tests/export-template.mjs` regenerates the embedded viewer from the pinned Pi installation. Its licenses are in `src/session_files/html/NOTICE`. An unknown theme uses the system colors. The native exporter does not run JavaScript extension renderers for custom tool blocks.

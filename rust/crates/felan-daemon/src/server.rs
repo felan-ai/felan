@@ -251,7 +251,9 @@ mod local {
                     if params.get("requirePolicy").is_some() {
                         return Err(reject("unavailable"));
                     }
-                    let e = self.restore(sid).await?;
+                    let e = self
+                        .restore_from(sid, params["sessionDir"].as_str().map(std::path::Path::new))
+                        .await?;
                     let snapshot = e.projection.with_state(|p, v, s| {
                         let pending = s
                             .interactions()?
@@ -302,7 +304,24 @@ mod local {
                     Ok(accepted(&req, json!({})))
                 }
                 _ => {
-                    if !retained && !sid.is_empty() && !client.attachments.contains_key(sid) {
+                    if !retained
+                        && !sid.is_empty()
+                        && op != "session.delete"
+                        && self
+                            .input
+                            .store
+                            .lock()
+                            .unwrap()
+                            .find_session_metadata(sid)?
+                            .is_some_and(|r| r.get("deletedAt").is_some())
+                    {
+                        return Err(reject("not_found"));
+                    }
+                    if !retained
+                        && !sid.is_empty()
+                        && !matches!(op, "session.delete" | "session.reload")
+                        && !client.attachments.contains_key(sid)
+                    {
                         return Err(reject("forbidden"));
                     }
                     if op == "config.get" {
@@ -310,6 +329,9 @@ mod local {
                     }
                     if op == "sessions.list" {
                         return Ok(accepted(&req, self.list(params)?));
+                    }
+                    if op == "session.tree" {
+                        return Ok(accepted(&req, self.tree(&req)?));
                     }
                     if op == "session.history" {
                         return Ok(accepted(&req, self.history(&req)?));
@@ -415,6 +437,8 @@ mod local {
                         let sent = client.out.send_and_flush(&v).await;
                         lc.after_response(raw["id"].as_str().unwrap(), v["outcome"] == "accepted");
                         sent
+                    } else if raw["op"] == "session.entry.label" {
+                        client.out.send_and_flush(&v).await
                     } else {
                         client.out.send(&v)
                     };

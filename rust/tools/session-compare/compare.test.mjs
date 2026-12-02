@@ -38,7 +38,9 @@ test('provider bytes are not normalized and the M1 tools are the only tools offe
   ]);
   for (const id of readdirSync(refs)) {
     const ref = read(id), key = 'provider-requests.jsonl';
-    const lines = ref[key].trim().split('\n').map((l) => JSON.parse(l));
+    const lines = ref[key].split('\n').filter(Boolean).map((l) => JSON.parse(l));
+    const scenario = JSON.parse(readFileSync(new URL(`../scenarios/${id}.json`, refs), 'utf8'));
+    assert.equal(lines.length, scenario.provider.length, id);
     for (const req of lines) {
       assert.equal(req.method, 'POST');
       assert.equal(req.path, '/v1/chat/completions');
@@ -46,6 +48,7 @@ test('provider bytes are not normalized and the M1 tools are the only tools offe
       assert.equal(names.length, tools.size);
       assert.deepEqual(new Set(names), tools);
     }
+    if (!lines.length) continue;
     lines[0].body += ' ';
     const candidate = { ...ref, [key]: lines.map((r) => JSON.stringify(r) + '\n').join('') };
     assert(differences(ref, candidate).some((s) => s.startsWith(key + ':')));
@@ -66,6 +69,55 @@ test('changing a frame, removing a SQL row or breaking a Pi parent link fails', 
   };
   const errors = differences(ref, candidate);
   for (const file of [server, transcript, store]) assert(errors.some((e) => e.startsWith(file + ':')), file);
+});
+test('tree, clone and export identities agree across numbered transcripts', options, () => {
+  const rows = (...list) => list.map((row) => JSON.stringify(row) + '\n').join('');
+  function capture(root, child, exported, id, date) {
+    const source = `/fixture/sessions/${date}_${id}.jsonl`;
+    return {
+      'transcripts/1.jsonl': rows({ id }, { id: root }),
+      'transcripts/2.jsonl': rows({ parentSession: source }, { id: root }, { id: child, parentId: root }),
+      'transcripts/paths.json': rows([source]),
+      'exports/session.jsonl': rows({ id }, { id: root }, { id: exported, targetId: root }),
+      'server-frames.jsonl': rows({ frame: { result: { entries: [{ id: child, parent: root }] } } }),
+    };
+  }
+  const a = capture('aaaaaaaa', 'bbbbbbbb', 'eeeeeeee', '11111111-1111-4111-8111-111111111111', '2022-01-02T03-04-05-000Z');
+  const b = capture('cccccccc', 'dddddddd', 'ffffffff', '22222222-2222-4222-8222-222222222222', '2023-02-03T04-05-06-000Z');
+  assert.deepEqual(differences(a, b), []);
+  for (const [file, field] of [['server-frames.jsonl', 'parent'], ['exports/session.jsonl', 'targetId'], ['transcripts/2.jsonl', 'parentId']]) {
+    const candidate = { ...b, [file]: b[file].replace(`"${field}":"cccccccc"`, `"${field}":"dddddddd"`) };
+    assert(differences(a, candidate).some((error) => error.startsWith(`${file}:`)));
+  }
+  const clone = 'transcripts/2.jsonl';
+  const badPath = { ...b, [clone]: b[clone].replace('22222222-2222-4222-8222-222222222222', '33333333-3333-4333-8333-333333333333') };
+  assert(differences(a, badPath).some((error) => error.startsWith(`${clone}:`)));
+});
+test('HTML compares the full template and embedded session data', options, () => {
+  const file = 'exports/session.html';
+  const template = (payload) => `<!doctype html>\n<script id="session-data" type="application/json">${payload}</script>\n`;
+  const capture = (id, leafId, timestamp) => {
+    const header = { id, timestamp }, entries = [{ id: leafId, timestamp, message: { content: 'Hello 🌍' } }];
+    const data = JSON.stringify({ header, entries, leafId });
+    return {
+      [file]: template(Buffer.from(data).toString('base64')),
+      'transcripts/1.jsonl': [header, ...entries].map((row) => JSON.stringify(row) + '\n').join(''),
+    };
+  };
+  const a = capture('11111111-1111-4111-8111-111111111111', 'aaaaaaaa', 1700000000000);
+  const b = capture('22222222-2222-4222-8222-222222222222', 'bbbbbbbb', 1800000000000);
+  assert.deepEqual(differences(a, b), []);
+  for (const html of [b[file].replace('<!doctype html>', '<!DOCTYPE html>'), b[file].trimEnd()]) {
+    assert(differences(a, { ...b, [file]: html }).some((error) => error.startsWith(`${file}:`)));
+  }
+  const payload = JSON.parse(Buffer.from(b[file].match(/>([A-Za-z0-9+/=]+)<\/script>/)[1], 'base64'));
+  const json = JSON.stringify(payload);
+  for (const changed of [json.replace('Hello 🌍', 'Hello car'), json.replace('"leafId":"bbbbbbbb"', '"leafId":"cccccccc"'), json + ' ']) {
+    const html = template(Buffer.from(changed).toString('base64'));
+    assert(differences(a, { ...b, [file]: html }).some((error) => error.startsWith(`${file}#session-data:`)));
+  }
+  assert.throws(() => differences(a, { ...b, [file]: template('not base64') }), /Invalid HTML session data base64/);
+  assert.throws(() => differences(a, { ...b, [file]: b[file] + b[file] }), /Expected one HTML session data block/);
 });
 test('queue and shell tokens preserve repeated ids and start times', options, () => {
   const [a, b] = ['11111111-1111-4111-8111-111111111111', '22222222-2222-4222-8222-222222222222'];

@@ -24,12 +24,21 @@ pub(crate) const OPERATIONS: &[&str] = &[
     "cancel",
     "set_model",
     "set_thinking",
+    "fork",
     "command.invoke",
     "session.rename",
+    "session.tree",
+    "session.branch.select",
+    "session.entry.label",
     "session.history",
+    "session.clone",
     "shell.execute",
     "config.get",
     "config.set",
+    "session.delete",
+    "session.reload",
+    "session.import",
+    "session.export",
     "queue.clear",
     "ui.action",
     "host.stop",
@@ -272,6 +281,30 @@ impl Registry {
                         }
                         json!({})
                     }
+                    Some("fork" | "session.clone") => {
+                        json!({"sessionId":r.copy_session(cmd,session).await?})
+                    }
+                    Some("session.import") => {
+                        json!({"sessionId":r.import_session(cmd,params).await?})
+                    }
+                    Some("session.export") => {
+                        let path = r.export_destination(params["destination"].as_str().unwrap())?;
+                        r.commit(cmd, session)?;
+                        r.publish_export(session, &path, params["format"].as_str().unwrap())?;
+                        json!({"destination":path})
+                    }
+                    Some("session.branch.select" | "session.entry.label") => {
+                        r.change_tree(cmd, session, response_sent).await?;
+                        json!({})
+                    }
+                    Some("session.delete") => {
+                        r.delete(cmd, session).await?;
+                        json!({})
+                    }
+                    Some("session.reload") => {
+                        r.reload(cmd, session).await?;
+                        json!({})
+                    }
                     Some("close") => {
                         r.commit(cmd, session)?;
                         r.close(session, true).await?;
@@ -304,9 +337,7 @@ impl Registry {
     }
 }
 
-fn preview<'a>(rows: impl Iterator<Item = &'a Value>) -> String {
-    static SPACES: std::sync::LazyLock<regex::Regex> =
-        std::sync::LazyLock::new(|| regex::Regex::new(r"[\p{Cc}\p{Cf}\s]+").unwrap());
+pub(crate) fn preview<'a>(rows: impl Iterator<Item = &'a Value>) -> String {
     let Some(text) = rows
         .filter(|r| r["type"] == "message" && r["message"]["role"] == "user")
         .map(|r| {
@@ -329,7 +360,12 @@ fn preview<'a>(rows: impl Iterator<Item = &'a Value>) -> String {
     else {
         return String::new();
     };
-    let flat = SPACES.replace_all(&text, " ");
+    snippet(&text)
+}
+pub(crate) fn snippet(text: &str) -> String {
+    static SPACES: std::sync::LazyLock<regex::Regex> =
+        std::sync::LazyLock::new(|| regex::Regex::new(r"[\p{Cc}\p{Cf}\s]+").unwrap());
+    let flat = SPACES.replace_all(text, " ");
     let flat = flat.trim();
     if flat.chars().count() > 120 {
         format!("{}…", flat.chars().take(119).collect::<String>().trim_end())
@@ -353,12 +389,23 @@ impl Registry {
             })
             .transpose()?;
         let mut rows = self.input.store.lock().unwrap().session_metadatas()?;
+        if params.get("root").is_none() {
+            rows.extend(self.legacy_rows(&rows, None)?);
+        }
+        let cwd = params["cwd"].as_str().map(|p| {
+            self.input
+                .owner
+                .target()
+                .canonical(std::path::Path::new(p))
+                .unwrap_or_else(|_| p.into())
+        });
         rows.retain(|r| {
             r.get("deletedAt").is_none()
                 && r["draft"] != true
-                && ["cwd", "root"]
-                    .iter()
-                    .all(|k| params.get(k).is_none_or(|v| v == &r[k]))
+                && cwd
+                    .as_deref()
+                    .is_none_or(|p| p.to_str() == r["cwd"].as_str())
+                && params.get("root").is_none_or(|v| v == &r["root"])
         });
         let activity = |r: &Value| {
             r["activityAt"]
@@ -420,9 +467,14 @@ impl Registry {
                     .input
                     .owner
                     .assert_owns_path(std::path::Path::new(r["piPath"].as_str().unwrap()))?;
-                felan_session::load_entries_from_file(&path)
-                    .map(|t| preview(t.iter()))
-                    .unwrap_or_default()
+                let legacy = r["legacy"] == true;
+                let (title, preview) =
+                    crate::legacy::summary(&path, id, self.input.owner.target().uid(), legacy)
+                        .unwrap_or_default();
+                if legacy {
+                    item["title"] = json!(title);
+                }
+                preview
             };
             if !text.is_empty() {
                 item["preview"] = json!(text);

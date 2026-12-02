@@ -28,12 +28,13 @@ process.on('exit', () => {
 });
 for (const [signal, code] of [['SIGINT', 130], ['SIGTERM', 143]]) process.once(signal, () => process.exit(code));
 
-export function isolate() {
+export function isolate(exportFormat = 'jsonl') {
   assert(['darwin', 'linux'].includes(process.platform), 'M1 uses POSIX local IPC');
+  assert(['jsonl', 'html'].includes(exportFormat), 'Unknown export format');
   const root = join(realpathSync('/tmp'), 'felan-session-compare-m1');
   mkdirSync(root, { mode: 0o700 });
   const directory = join(root, 'rt'), agent = join(directory, 'agent'), work = join(root, 'work');
-  const i = { root, directory, work, agent, ino: lstatSync(root).ino, children: new Set() };
+  const i = { root, directory, work, agent, exportPath: join(work, `session.${exportFormat}`), ino: lstatSync(root).ino, children: new Set() };
   active.add(i);
   for (const path of [agent, work, ...['home', 'tmp', 'config', 'cache', 'data', 'run'].map((p) => join(root, p))]) {
     mkdirSync(path, { recursive: true, mode: 0o700 });

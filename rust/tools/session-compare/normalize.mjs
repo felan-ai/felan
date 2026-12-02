@@ -1,3 +1,4 @@
+import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { canonicalRequestPayload } from '../../../packages/session-protocol/dist/requests.js';
@@ -13,10 +14,24 @@ function compact(text, indent, fn) {
   if (original !== text) return `noncanonical:${text}`;
   return JSON.stringify(fn(value), null, indent);
 }
+function htmlSession(raw) {
+  const blocks = [...raw.matchAll(/(<script id="session-data" type="application\/json">)([^<]*)<\/script>/g)];
+  assert.equal(blocks.length, 1, 'Expected one HTML session data block');
+  const [{ index, 1: tag, 2: base64 }] = blocks;
+  const bytes = Buffer.from(base64, 'base64');
+  assert(base64 && bytes.toString('base64') === base64, 'Invalid HTML session data base64');
+  const start = index + tag.length;
+  return {
+    html: raw.slice(0, start) + raw.slice(start + base64.length),
+    data: new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(bytes),
+  };
+}
 export function normalized(files) {
   const ids = new Map(), entries = new Map(), requests = new Map();
-  for (const row of lines(files['transcripts/1.jsonl'])) {
-    if (/^[a-f0-9]{8}$/.test(row.id)) entries.set(row.id, `<entry:${entries.size + 1}>`);
+  for (const file of Object.keys(files).filter((name) => /^(?:transcripts\/\d+|exports\/session)\.jsonl$/.test(name)).sort()) {
+    for (const row of lines(files[file])) {
+      if (/^[a-f0-9]{8}$/.test(row.id) && !entries.has(row.id)) entries.set(row.id, `<entry:${entries.size + 1}>`);
+    }
   }
   for (const { frame } of lines(files['client-frames.jsonl'])) requests.set(frame.id, frame.control ? { v: 1, id: frame.id, op: frame.op, params: frame.params } : frame);
   const owners = new Map();
@@ -68,7 +83,7 @@ export function normalized(files) {
     if (!rules.idFields.includes(k) && !pathList && !(k === 'value' && parent?.key === rules.sqliteStoreIdKey)) {
       return o;
     }
-    if (k === 'piPath' || pathList) o = o.replace(filenameDate, '<file-time>');
+    if (k === 'piPath' || k === 'parentSession' || pathList) o = o.replace(filenameDate, '<file-time>');
     return o.replace(uuid, (id, version) => {
       if (!ids.has(id)) ids.set(id, `<uuid${version}:${ids.size + 1}>`);
       return ids.get(id);
@@ -82,7 +97,15 @@ export function normalized(files) {
       continue;
     }
     const fn = (v) => visit(v, '', null, file);
-    if (file.endsWith('.jsonl')) {
+    if (file === 'exports/session.html') {
+      const { html, data } = htmlSession(raw);
+      result[file] = html;
+      result[`${file}#session-data`] = compact(data, undefined, (value) => {
+        assert(value && typeof value === 'object' && !Array.isArray(value), 'Expected an HTML session data object');
+        return Object.fromEntries(Object.entries(value).map(([field, v]) =>
+          [field, visit(v, field === 'leafId' ? 'branch' : field, value, file)]));
+      });
+    } else if (file.endsWith('.jsonl')) {
       result[file] = raw.split('\n').map((l) => l ? compact(l, undefined, fn) : '').join('\n');
     } else {
       const text = raw.trimEnd();

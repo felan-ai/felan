@@ -615,6 +615,7 @@ version = "0.0.0"
 dependencies = [
  "async-trait",
  "felan-agent",
+ "felan-compaction",
  "felan-extension",
  "felan-json",
  "felan-models",
@@ -769,6 +770,23 @@ version = "0.0.0"
 [[package]]
 name = "felan-ext-markitdown"
 version = "0.0.0"
+dependencies = [
+ "async-trait",
+ "felan-agent",
+ "felan-extension",
+ "felan-json",
+ "felan-models",
+ "felan-protocol",
+ "felan-runtime",
+ "futures",
+ "hex",
+ "regex",
+ "serde_json",
+ "sha2",
+ "tempfile",
+ "tokio",
+ "uuid",
+]
 
 [[package]]
 name = "felan-ext-mcp"
@@ -811,14 +829,58 @@ dependencies = [
 [[package]]
 name = "felan-ext-powerline"
 version = "0.0.0"
+dependencies = [
+ "async-trait",
+ "felan-agent",
+ "felan-extension",
+ "felan-json",
+ "felan-models",
+ "felan-protocol",
+ "felan-runtime",
+ "regex",
+ "serde_json",
+ "time",
+ "tokio",
+]
 
 [[package]]
 name = "felan-ext-prewalk"
 version = "0.0.0"
+dependencies = [
+ "async-trait",
+ "felan-agent",
+ "felan-extension",
+ "felan-json",
+ "felan-models",
+ "felan-runtime",
+ "regex",
+ "serde",
+ "serde_json",
+ "sha2",
+ "tempfile",
+ "tokio",
+]
 
 [[package]]
 name = "felan-ext-prompt-history"
 version = "0.0.0"
+dependencies = [
+ "async-trait",
+ "felan-extension",
+ "felan-json",
+ "felan-models",
+ "felan-protocol",
+ "felan-runtime",
+ "felan-session",
+ "futures",
+ "serde",
+ "serde_json",
+ "sha2",
+ "time",
+ "tokio",
+ "tokio-util",
+ "uuid",
+]
 
 [[package]]
 name = "felan-ext-rtk-optimizer"
@@ -827,10 +889,39 @@ version = "0.0.0"
 [[package]]
 name = "felan-ext-session-compaction"
 version = "0.0.0"
+dependencies = [
+ "async-trait",
+ "felan-agent",
+ "felan-extension",
+ "felan-json",
+ "felan-models",
+ "felan-protocol",
+ "felan-runtime",
+ "felan-session",
+ "icu_collator",
+ "regex",
+ "serde_json",
+ "tempfile",
+ "tokio",
+ "uuid",
+]
 
 [[package]]
 name = "felan-ext-session-title"
 version = "0.0.0"
+dependencies = [
+ "async-trait",
+ "felan-extension",
+ "felan-json",
+ "felan-models",
+ "felan-runtime",
+ "felan-session",
+ "icu_collator",
+ "regex",
+ "serde_json",
+ "tokio",
+ "uuid",
+]
 
 [[package]]
 name = "felan-ext-subagents"
@@ -2784,6 +2875,7 @@ dependencies = [
  "bytes",
  "futures-core",
  "futures-sink",
+ "futures-util",
  "pin-project-lite",
  "tokio",
 ]

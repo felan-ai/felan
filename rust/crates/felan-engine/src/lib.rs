@@ -2,6 +2,7 @@
 mod actions;
 mod bridge;
 mod events;
+mod navigation;
 mod nested;
 pub mod prompt;
 pub mod resources;
@@ -99,6 +100,7 @@ struct Pending {
 }
 pub struct AgentSession {
     agent: Agent,
+    stream: Arc<dyn StreamFn>,
     rt: Arc<dyn AgentRuntime>,
     models: Arc<felan_extension::providers::SessionModels>,
     transcript: Mutex<Transcript>,
@@ -231,7 +233,8 @@ impl AgentSession {
         for ext in o.runner.execution_contributions() {
             stream = ext.wrap_stream_fn(stream);
         }
-        config.stream_fn = Some(o.stream_fn.unwrap_or(stream));
+        let stream = o.stream_fn.unwrap_or(stream);
+        config.stream_fn = Some(stream.clone());
         let opts = &mut config.options;
         opts.reasoning = Some(level);
         opts.session_id = Some(o.transcript.session_id().into());
@@ -259,41 +262,7 @@ impl AgentSession {
         options.follow_up_mode = mode("followUpMode");
         let agent = Agent::new(options)?;
         let registry = tools::registry(o.runtime.clone(), model, &o.runner, &o.custom_tools);
-        let mut names = defaults(&registry);
-        let system: Vec<_> = o
-            .transcript
-            .get_branch(None)
-            .into_iter()
-            .filter(|e| e["type"] == "message" && e["message"]["role"] == "system")
-            .map(|e| e["message"].clone())
-            .collect();
-        if let Some(head) = prompt::current_system(&system) {
-            let mentioned: IndexSet<&str> = system
-                .iter()
-                .flat_map(|m| {
-                    ["toolsAdded", "toolsRemoved"]
-                        .into_iter()
-                        .flat_map(move |k| {
-                            m[k].as_array()
-                                .into_iter()
-                                .flatten()
-                                .filter_map(|t| t["name"].as_str())
-                        })
-                })
-                .collect();
-            let recorded = head["toolsAdded"]
-                .as_array()
-                .into_iter()
-                .flatten()
-                .filter_map(|t| t["name"].as_str().map(str::to_owned));
-            names = recorded
-                .chain(
-                    names
-                        .into_iter()
-                        .filter(|n| !mentioned.contains(n.as_str())),
-                )
-                .collect();
-        }
+        let names = transcript_tools(&o.transcript, defaults(&registry));
         let addendum = format_capabilities(o.runner.capabilities())
             .into_iter()
             .chain(
@@ -320,6 +289,7 @@ impl AgentSession {
         o.context.tool_host = Some(Arc::new(handle.clone()));
         let s = Arc::new(Self {
             agent,
+            stream,
             rt: o.runtime,
             models,
             transcript: Mutex::new(o.transcript),
@@ -600,4 +570,41 @@ fn defaults(map: &IndexMap<String, RegisteredTool>) -> Vec<String> {
 }
 fn err(e: impl std::fmt::Display) -> String {
     e.to_string()
+}
+
+fn transcript_tools(transcript: &Transcript, mut names: Vec<String>) -> Vec<String> {
+    let system: Vec<_> = transcript
+        .get_branch(None)
+        .into_iter()
+        .filter(|e| e["type"] == "message" && e["message"]["role"] == "system")
+        .map(|e| e["message"].clone())
+        .collect();
+    if let Some(head) = prompt::current_system(&system) {
+        let mentioned: IndexSet<&str> = system
+            .iter()
+            .flat_map(|m| {
+                ["toolsAdded", "toolsRemoved"]
+                    .into_iter()
+                    .flat_map(move |k| {
+                        m[k].as_array()
+                            .into_iter()
+                            .flatten()
+                            .filter_map(|t| t["name"].as_str())
+                    })
+            })
+            .collect();
+        let recorded = head["toolsAdded"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter_map(|t| t["name"].as_str().map(str::to_owned));
+        names = recorded
+            .chain(
+                names
+                    .into_iter()
+                    .filter(|n| !mentioned.contains(n.as_str())),
+            )
+            .collect();
+    }
+    names
 }

@@ -1,0 +1,9 @@
+{
+  "name": "List a pre-daemon Pi transcript with its title and first user message",
+  "legacyTranscript": "legacy-violet",
+  "steps": [
+    {"send": {"op": "hello", "params": {"clientVersion": "$version", "protocol": 1, "kind": "headless", "interactionKinds": ["form"], "capabilities": [], "target": "$target"}}},
+    {"send": {"op": "sessions.list", "params": {"cwd": "$cwd"}}, "expect": {"result.entries.length": 1, "result.entries.0.session": "legacy-violet", "result.entries.0.title": "Violet archive", "result.entries.0.preview": "Can you find the violet bicycle?", "result.entries.0.residency": "evicted"}}
+  ],
+  "provider": []
+}

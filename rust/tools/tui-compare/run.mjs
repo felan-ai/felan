@@ -8,7 +8,7 @@ import { setTimeout as sleep } from 'node:timers/promises';
 import { compare, strip } from './normalize.mjs';
 import { fixture, reserve, roots, safe, stage, tmp } from './fixture.mjs';
 import { validate } from './validate.mjs';
-import catalog from './scenarios/m1.mjs';
+import catalog from './scenarios/catalog.mjs';
 
 const exec = promisify(execFile), tmux = '/opt/homebrew/bin/tmux';
 const json = (file, value) => writeFileSync(file, JSON.stringify(value, null, 2) + '\n');
@@ -26,9 +26,10 @@ const capture = s => mux(s, 'capture-pane', '-p', '-e', '-t', s.pane);
 const send = (s, ...keys) => mux(s, 'send-keys', '-t', s.pane, '--', ...keys);
 async function launch(s, build, resume = false) {
   const name = resume ? 'second' : 'client';
+  const args = resume === 'picker' ? ['--resume'] : resume ? ['--continue'] : [];
   s.pane = `${name}:0.0`;
   await mux(s, 'new-session', '-d', '-x', '120', '-y', '40', '-s', name, '-c', s.workspace, '--', '/usr/bin/env', '-i',
-    ...Object.entries(s.env).map(([k, v]) => `${k}=${v}`), build.node, build.cli, '--daemon-runtime', s.rt, ...(resume ? ['--continue'] : []));
+    ...Object.entries(s.env).map(([k, v]) => `${k}=${v}`), build.node, build.cli, '--daemon-runtime', s.rt, ...args);
   await mux(s, 'set-option', '-t', name, 'status', 'off');
   await mux(s, 'set-window-option', '-t', name, 'remain-on-exit', 'on');
 }
@@ -43,7 +44,8 @@ function hasSession(s) {
     return !!s.sessionId;
   }
   catch (error) {
-    if (error.errcode === 5 || error.errcode === 6) return false;
+    // SQLite reports busy and locked with extended codes too, such as busy during recovery.
+    if ([5, 6].includes(error.errcode & 0xff) || /database is locked/.test(error.message)) return false;
     throw error;
   } finally { db?.close(); }
 }
@@ -94,7 +96,7 @@ async function step(s, action, build) {
   } else if (action.keys) await send(s, ...[action.keys].flat());
   else if (action.resize) await mux(s, 'resize-window', '-t', s.pane, '-x', String(action.resize[0]), '-y', String(action.resize[1]));
   else if (action.wait) await wait(s, action.wait);
-  else if (action.resume) { s.resuming = true; await launch(s, build, true); }
+  else if (action.resume) { s.resuming = true; await launch(s, build, action.resume); }
 }
 async function both(sides, fn) {
   const results = await Promise.allSettled(sides.map(fn));
@@ -139,8 +141,8 @@ async function shutdown(s, build, dir, keep) {
   }
   assert.equal(survivors.length, 0, `Refusing to delete live fixture ${s.root}; surviving PIDs: ${survivors.join(',')}`);
   s.stopped = true;
-  if (keep) {
-    json(join(dir, `${s.side}.requests.json`), s.requests);
+  if (keep) json(join(dir, `${s.side}.requests.json`), s.requests);
+  if (keep || s.startFailed) {
     for (const file of ['stdout.log', 'stderr.log']) {
       const src = join(s.rt, 'runtime', file);
       if (existsSync(src)) writeFileSync(join(dir, s.side + '.' + file), readFileSync(src));

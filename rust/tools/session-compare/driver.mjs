@@ -93,7 +93,9 @@ async function connection(i, id, art) {
   };
 }
 export async function drive(i, cmd, scenario, art, provider) {
-  const vars = { cwd: i.work, version: FELAN_VERSION, target: protocolTarget(i.resolved) };
+  const vars = {
+    cwd: i.work, version: FELAN_VERSION, target: protocolTarget(i.resolved), exportPath: i.exportPath,
+  };
   const clients = new Map();
   let d;
   try {
@@ -127,10 +129,11 @@ export async function drive(i, cmd, scenario, art, provider) {
         continue;
       }
       if (step.restart) {
+        assert(step.restart === true || step.restart === 'ts', 'Unknown daemon restart mode');
         for (const x of clients.values()) x.socket.destroy();
         clients.clear();
         await stop(d.child);
-        d = await daemon(i, cmd);
+        d = await daemon(i, step.restart === 'ts' ? undefined : cmd);
         vars.identity = d.identity;
         continue;
       }
@@ -149,8 +152,12 @@ export async function drive(i, cmd, scenario, art, provider) {
         const request = { ...(step.control ? { control: 1 } : { v: 1 }), id: uuid7(), ...fill(step.send ?? step.control, vars) };
         c.send(request);
         frame = await c.wait({ re: request.id });
-        assert.equal(frame.outcome, 'accepted', `${request.op}: ${JSON.stringify(frame.error)}`);
+        assert.equal(frame.outcome, step.reject ? 'rejected' : 'accepted', `${request.op}: ${JSON.stringify(frame.error)}`);
+        if (step.reject) assert.equal(frame.error?.code, step.reject, request.op);
       } else frame = await c.wait(fill(step.wait, vars));
+      for (const [p, v] of Object.entries(fill(step.expect ?? {}, vars))) {
+        assert.deepEqual(path(frame, p), v, `${step.send?.op ?? 'frame'}: ${p}`);
+      }
       for (const [k, p] of Object.entries(step.save ?? {})) {
         vars[k] = path(frame, p);
         assert.notEqual(vars[k], undefined, `No ${p}`);

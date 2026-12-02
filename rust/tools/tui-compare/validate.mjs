@@ -5,12 +5,13 @@ const ms = n => Number.isInteger(n) && n > 0 && n <= 300000;
 
 export function validate(catalog) {
   const ids = new Set();
-  for (const { id, steps, provider = [], files = {} } of catalog) {
+  for (const { id, steps, provider = [], files = {}, legacy } of catalog) {
     assert(name(id) && !ids.has(id), 'Invalid or duplicate scenario ID');
     ids.add(id);
     assert(Array.isArray(provider) && provider.every(reply => Array.isArray(reply.parts)), 'Expected scripted replies');
     assert(files && !Array.isArray(files) && typeof files === 'object');
     for (const [file, contents] of Object.entries(files)) assert(file.split('/').every(part => /^[\w.-]+$/.test(part) && !['.', '..'].includes(part)) && typeof contents === 'string', 'Invalid fixture file');
+    if (legacy !== undefined) assert(legacy && name(legacy.id) && text(legacy.title) && text(legacy.prompt), 'Invalid legacy session');
     assert(Array.isArray(steps));
     const checkpoints = new Set();
     for (const step of steps) {
@@ -22,7 +23,7 @@ export function validate(catalog) {
       } else if (kind === 'text' || kind === 'prompt') assert(text(value));
       else if (kind === 'keys') assert(text(value) || (Array.isArray(value) && value.length && value.every(text)), 'Invalid keys');
       else if (kind === 'resize') assert(Array.isArray(value) && value.length === 2 && value.every(n => Number.isInteger(n) && n >= 20 && n <= 300));
-      else if (kind === 'resume') assert.equal(value, true);
+      else if (kind === 'resume') assert(value === true || value === 'picker', 'Invalid second-client resume mode');
       else if (kind === 'wait') {
         const modes = ['ms', 'text', 'idle', 'settle'].filter(k => Object.hasOwn(value, k));
         assert.equal(modes.length, 1);

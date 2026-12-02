@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { constants, copyFileSync, cpSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, readlinkSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { constants, copyFileSync, cpSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, readlinkSync, realpathSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
 import { userInfo } from 'node:os';
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -78,6 +78,19 @@ export function reserve(root) {
   assert(roots.includes(root));
   return ownedDir(root, p => { mkdirSync(p, { mode: 0o700 }); return p; });
 }
+function seedLegacySession(agent, cwd, { id, title, prompt }) {
+  const timestamp = '2022-01-02T03:04:05.000Z';
+  const directory = join(agent, 'sessions', `--${cwd.slice(1).replaceAll('/', '-')}--`);
+  mkdirSync(directory, { recursive: true });
+  const file = join(directory, `${timestamp.replace(/[:.]/g, '-')}_${id}.jsonl`);
+  const entries = [
+    { type: 'session', version: 3, id, timestamp, cwd },
+    { type: 'message', id: 'ab12cd34', parentId: null, timestamp, message: { role: 'user', content: [{ type: 'text', text: prompt }], timestamp: Date.parse(timestamp) } },
+    { type: 'session_info', id: 'ab12cd35', parentId: 'ab12cd34', timestamp, name: title },
+  ];
+  writeFileSync(file, entries.map(entry => JSON.stringify(entry)).join('\n') + '\n', { flag: 'wx' });
+  utimesSync(file, new Date(timestamp), new Date(timestamp));
+}
 export async function fixture(saved, runtime, build, scenario, binary) {
   const root = saved.directory, rt = join(root, 'rt'), agent = join(rt, 'agent'), workspace = join(root, 'work');
   const env = {
@@ -99,6 +112,7 @@ export async function fixture(saved, runtime, build, scenario, binary) {
   }
   copyFileSync(resolve(tool, '../../session-cases/host.m1.json'), join(agent, 'host.json'));
   writeFileSync(join(agent, 'auth.json'), '{}', { mode: 0o600 });
+  if (scenario.legacy) seedLegacySession(agent, workspace, scenario.legacy);
   for (const [file, contents] of Object.entries(scenario.files ?? {})) {
     assert(!isAbsolute(file) && !file.split('/').includes('..') && inside(workspace, join(workspace, file)));
     mkdirSync(dirname(join(workspace, file)), { recursive: true });

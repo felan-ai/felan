@@ -14,7 +14,7 @@ node rust/tools/tui-compare/run.mjs --scenario tool --keep
 
 The runner prints the output directory under `/tmp`. It writes the original `capture-pane -p -e` bytes and stripped text for each side at each checkpoint. The checkpoint JSON gives the first differing line, numbered starting at 1. Text differences take precedence over color differences. For a color difference, each entry gives the text offset and SGR parameters. The per-scenario and run summaries also record failed waits, provider request count errors and cleanup failures. Any such failure or screen difference sets a nonzero exit code. A client launch failure leaves the failed pane available for capture, but the runner does not send scenario input to that pane. Those captures are startup diagnostics, not comparisons of feature behavior.
 
-`--keep` adds the fixture provider requests and bounded daemon logs to the output directory. Both modes keep checkpoint evidence and remove stopped fixtures. Do not copy real credentials into these directories.
+`--keep` adds the fixture provider requests and bounded daemon logs to the output directory. On startup failure the runner saves any available daemon logs even without `--keep`. Both modes keep checkpoint evidence and remove stopped fixtures. Do not copy real credentials into these directories.
 
 ## Isolation and launch
 
@@ -49,9 +49,21 @@ The raw artifacts retain every value. The comparison changes only these values:
 
 Versions, costs, token counts, arbitrary dates, whitespace, errors and model prose are not noise. After comparing normalized text, the runner compares the SGR sequence and its character position on each line. It does not ignore colors on matching text.
 
+## Session tree and session files
+
+| Scenario | What the TypeScript TUI does |
+| --- | --- |
+| `session-tree` | Opens `/tree`, selects an earlier assistant message, and chooses `No summary`. Sends a prompt on the new branch, then returns to the original branch and checks its active marker. |
+| `session-fork` | Uses `/fork` to select the second of three user messages. The fork keeps the first turn and puts the selected prompt back in the editor as a draft. It then accepts a revised prompt. |
+| `session-rename` | Enters a name in `/rename` and checks that `/sessions` shows it. |
+| `session-resume-list` | Starts a second client with `--resume` while the first is still attached. The picker lists the current conversation and an unregistered Pi transcript from the fixture's agent directory. The second client resumes the current conversation. |
+| `session-delete` | Closes one session, opens another, then deletes the closed session with Ctrl+D in `/sessions` and confirms with Enter. The picker still shows the kept session and no longer finds the deleted one. |
+
+The TypeScript daemon exposes `session.clone`, `session.export` and `session.import` over the protocol. The daemon TUI has no built-in command or picker action for them. `/fork` calls `fork`, not `session.clone`, and `--resume` lists existing sessions without calling `session.import`. The protocol scenarios [`session-tree`](../../session-cases/scenarios/session-tree.json) and [`session-files`](../../session-cases/scenarios/session-files.json) cover clone and the JSONL export/import round trip. There are no tmux checkpoints for those operations.
+
 ## Add a scenario
 
-Add a record to `scenarios/m1.mjs` with a unique `id`, `steps` and an optional `files` map of relative workspace paths to text. `provider` contains one `session-compare/provider.mjs` reply per expected POST. For example:
+Add a record to the appropriate scenario file under `scenarios/`, with a unique `id`, `steps` and an optional `files` map of relative workspace paths to text. `provider` contains one `session-compare/provider.mjs` reply per expected POST. For example:
 
 ```js
 scenario('read-note', [
@@ -61,6 +73,6 @@ scenario('read-note', [
 ], [call('read', { path: 'note.txt' }), reply('Finished reading.')], { 'note.txt': 'A violet bicycle.\n' })
 ```
 
-The parity steps are `text`, `keys`, `prompt`, `wait`, `checkpoint` and `resize`. Use one action per step. A prompt sends text and Enter. `keys` accepts a tmux key or a list of keys. Wait for a fixed `ms`, for `text`, or use `idle: true` or `settle: true` with a bounded `timeoutMs`. A text wait may set `onTimeout: 'observe'`. Prefer waiting for a distinctive model response or dialog label to sleeping. A `resume: true` step launches a second TUI with `--continue` in the same fixture without closing the first. The resume case waits for the previous assistant message in that new pane.
+The parity steps are `text`, `keys`, `prompt`, `wait`, `checkpoint` and `resize`. Use one action per step. A prompt sends text and Enter. `keys` accepts a tmux key or a list of keys. Wait for a fixed `ms`, for `text`, or use `idle: true` or `settle: true` with a bounded `timeoutMs`. A text wait may set `onTimeout: 'observe'`. Prefer waiting for a distinctive model response or dialog label to sleeping. A `resume: true` step opens a second TUI with `--continue`. Use `resume: 'picker'` for `--resume`. Both modes leave the first TUI running in the same fixture. An optional `legacy` record with `id`, `title` and `prompt` seeds a pre-daemon Pi transcript for the fixture's working directory before launch. The runner does not create a control database row for the transcript.
 
 For cancellation, gate the second text part with `after` and never release it. For background bash the completion notice starts another model turn, so script a reply to that notice as well. This case requests a PTY so the process has a real terminal and the macOS sandbox does not need the set-ID `ps` executable to allocate a process group. Run the new case against `ts,ts` twice before treating a mixed-pair difference as a Rust finding.

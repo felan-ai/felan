@@ -33,12 +33,14 @@ function classify(before, after) {
   }
   return counts;
 }
-const pending = new Map(), noise = {};
-// Compare mode only: FELAN_COMPARE_ONLY=s01,s04 limits the cases, and FELAN_COMPARE_KEEP=<dir> saves what the daemon produced.
-const only = mode === 'compare' && process.env.FELAN_COMPARE_ONLY ? new Set(process.env.FELAN_COMPARE_ONLY.split(',')) : undefined;
+const pending = new Map();
+const noisePath = join(cases, 'record-noise.json');
+const noise = mode === 'record' ? JSON.parse(readFileSync(noisePath, 'utf8')) : undefined;
+const scenarios = readdirSync(join(cases, 'scenarios')).filter(f => f.endsWith('.json')).sort().map(f => f.slice(0, -5));
+const only = process.env.FELAN_COMPARE_ONLY ? new Set(process.env.FELAN_COMPARE_ONLY.split(',')) : undefined;
+for (const id of only ?? []) assert(scenarios.includes(id), `Unknown scenario: ${id}`);
 const keep = mode === 'compare' ? process.env.FELAN_COMPARE_KEEP : undefined;
-for (const filename of readdirSync(join(cases, 'scenarios')).filter(f => f.endsWith('.json')).sort()) {
-  const id = filename.slice(0, -5);
+for (const id of scenarios) {
   if (only && !only.has(id)) continue;
   try {
     const actual = await capture(id, cmd);
@@ -52,8 +54,10 @@ for (const filename of readdirSync(join(cases, 'scenarios')).filter(f => f.endsW
     if (mode === 'record') {
       const second = await capture(id, cmd), diff = differences(actual, second);
       if (diff.length) throw Error('Unclassified difference between TypeScript runs:\n' + diff.join('\n'));
-      noise[id] = classify(actual, second);
-      if (!existsSync(join(root, id))) pending.set(id, actual);
+      if (!existsSync(join(root, id))) {
+        noise[id] = classify(actual, second);
+        pending.set(id, actual);
+      }
     }
     if (!pending.has(id)) {
       const diff = differences(readReference(id), actual, declared, declaredUsed);
@@ -73,7 +77,7 @@ if (!process.exitCode && pending.size) {
       writeFileSync(path, text, { flag: 'wx' });
     }
   }
-  writeFileSync(join(cases, 'record-noise.json'), JSON.stringify(noise, null, 2) + '\n');
+  writeFileSync(noisePath, JSON.stringify(noise, null, 2) + '\n');
 }
 if (declared) {
   for (const item of [...declared.serverFrames, ...(declared.clientFrames ?? []), ...(declared.nativeEvents ?? [])].filter((d) => declaredUsed.has(d.name))) {

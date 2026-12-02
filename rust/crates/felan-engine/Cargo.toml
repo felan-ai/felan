@@ -14,6 +14,7 @@ workspace = true
 [dependencies]
 async-trait.workspace = true
 felan-agent.workspace = true
+felan-compaction.workspace = true
 felan-extension.workspace = true
 felan-json.workspace = true
 felan-models.workspace = true

@@ -23,7 +23,10 @@
     "key",
     "piPath",
     "itemId",
-    "resourceId"
+    "resourceId",
+    "parent",
+    "targetId",
+    "parentSession"
   ],
   "epochFields": [
     "timestamp",
@@ -33,7 +36,9 @@
     "updatedAt",
     "activityAt",
     "resolvedAt",
-    "lastActivity"
+    "lastActivity",
+    "labelTimestamp",
+    "deletedAt"
   ],
   "isoField": "timestamp",
   "isoPattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$",
@@ -52,6 +57,11 @@
   "fieldReasons": {
     "itemId": "The daemon allocates a fresh UUID for each queued input. Responses and queue changes must refer to the same item.",
     "resourceId": "A foreground shell resource embeds its request UUID. The resource row, presentation and response must agree.",
-    "startedAt": "Each shell launch records wall-clock milliseconds. Repeated observations of each start time must agree."
+    "startedAt": "Each shell launch records wall-clock milliseconds. Repeated observations of each start time must agree.",
+    "parent": "A tree row refers to its parent entry, and a child session to its parent session.",
+    "targetId": "A Pi label entry refers to the entry identified by the label request.",
+    "parentSession": "A fork or clone header records the path of the source transcript.",
+    "labelTimestamp": "A tree row reports the wall-clock timestamp of its current label.",
+    "deletedAt": "A deletion tombstone records when the daemon committed the deletion."
   }
 }

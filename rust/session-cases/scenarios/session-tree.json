@@ -1,0 +1,43 @@
+{
+  "name": "Fork from an earlier user message, label and branch, clone the tree and reload",
+  "transcriptCount": 3,
+  "steps": [
+    {"send": {"op": "hello", "params": {"clientVersion": "$version", "protocol": 1, "kind": "headless", "interactionKinds": ["form"], "capabilities": [], "target": "$target"}}},
+    {"send": {"op": "sessions.create", "params": {"cwd": "$cwd"}}, "save": {"session": "result.sessionId"}},
+    {"send": {"op": "attach", "session": "$session", "params": {"expected": "$identity"}}},
+    {"send": {"op": "prompt", "session": "$session", "params": {"text": "First turn."}}, "save": {"run": "result.runId"}},
+    {"wait": {"change.type": "run.updated", "change.run.state": "idle", "change.run.id": "$run"}},
+    {"send": {"op": "prompt", "session": "$session", "params": {"text": "Continue on the original branch."}}, "save": {"run": "result.runId"}},
+    {"wait": {"change.type": "run.updated", "change.run.state": "idle", "change.run.id": "$run"}},
+    {"send": {"op": "session.tree", "session": "$session", "params": {}}, "save": {"earlierReply": "result.entries.4.id", "laterUser": "result.entries.5.id"}, "expect": {"result.entries.4.summary": "First answer.", "result.entries.5.summary": "Continue on the original branch."}},
+    {"send": {"op": "fork", "session": "$session", "params": {"from": {"kind": "entry", "entryId": "$laterUser"}}}, "save": {"forked": "result.sessionId"}},
+    {"send": {"op": "hello", "params": {"clientVersion": "$version", "protocol": 1, "kind": "headless", "interactionKinds": ["form"], "capabilities": [], "target": "$target"}}, "on": "fork"},
+    {"send": {"op": "attach", "session": "$forked", "params": {"expected": "$identity"}}, "on": "fork"},
+    {"send": {"op": "session.tree", "session": "$forked", "params": {}}, "on": "fork", "expect": {"result.entries.length": 5, "result.branch": "$earlierReply"}},
+    {"disconnect": true, "on": "fork"},
+    {"send": {"op": "session.entry.label", "session": "$session", "params": {"entryId": "$earlierReply", "label": "Branch point"}}},
+    {"disconnect": true},
+    {"send": {"op": "hello", "params": {"clientVersion": "$version", "protocol": 1, "kind": "headless", "interactionKinds": ["form"], "capabilities": [], "target": "$target"}}},
+    {"send": {"op": "attach", "session": "$session", "params": {"expected": "$identity"}}},
+    {"send": {"op": "session.tree", "session": "$session", "params": {}}, "expect": {"result.entries.4.label": "Branch point"}},
+    {"send": {"op": "session.branch.select", "session": "$session", "params": {"entryId": "$earlierReply", "summarize": false}}},
+    {"send": {"op": "prompt", "session": "$session", "params": {"text": "Start the alternate branch."}}, "save": {"run": "result.runId"}},
+    {"wait": {"change.type": "run.updated", "change.run.state": "idle", "change.run.id": "$run"}},
+    {"send": {"op": "session.tree", "session": "$session", "params": {}}, "save": {"alternateTip": "result.branch"}, "expect": {"result.entries.length": 10}},
+    {"send": {"op": "session.clone", "session": "$session", "params": {}}, "save": {"clone": "result.sessionId"}},
+    {"send": {"op": "hello", "params": {"clientVersion": "$version", "protocol": 1, "kind": "headless", "interactionKinds": ["form"], "capabilities": [], "target": "$target"}}, "on": "clone"},
+    {"send": {"op": "attach", "session": "$clone", "params": {"expected": "$identity"}}, "on": "clone"},
+    {"send": {"op": "session.tree", "session": "$clone", "params": {}}, "on": "clone", "expect": {"result.entries.length": 10, "result.entries.4.label": "Branch point", "result.branch": "$alternateTip"}},
+    {"disconnect": true, "on": "clone"},
+    {"disconnect": true},
+    {"send": {"op": "hello", "params": {"clientVersion": "$version", "protocol": 1, "kind": "headless", "interactionKinds": ["form"], "capabilities": [], "target": "$target"}}},
+    {"send": {"op": "session.reload", "session": "$session", "params": {}}},
+    {"send": {"op": "attach", "session": "$session", "params": {"expected": "$identity"}}, "expect": {"result.snapshot.branch": "$alternateTip"}},
+    {"send": {"op": "session.tree", "session": "$session", "params": {}}, "expect": {"result.entries.4.label": "Branch point", "result.branch": "$alternateTip"}}
+  ],
+  "provider": [
+    {"parts": [{"text": "First answer."}]},
+    {"parts": [{"text": "Original answer."}]},
+    {"parts": [{"text": "Alternate answer."}]}
+  ]
+}

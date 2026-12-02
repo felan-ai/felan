@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { compare, normalize } from './normalize.mjs';
 import { validate } from './validate.mjs';
-import catalog from './scenarios/m1.mjs';
+import catalog from './scenarios/catalog.mjs';
 
 const a = { root: '/tmp/fixture-a', port: '55555', sessionId: '01234567-aaaa-7000-8000-0123456789ab' };
 const b = { root: '/tmp/fixture-b', port: '55556', sessionId: '89abcdef-bbbb-7000-8000-0123456789ab' };
@@ -42,9 +42,10 @@ test('the catalog validates, including bounded waits, resize and second-client r
 test('rejects ambiguous steps, unbounded waits, traversal and duplicate checkpoints', () => {
   const check = { checkpoint: 'check' };
   for (const step of [{ text: 'x', keys: 'Tab' }, { keys: [] }, { wait: { text: 'ready' } }, { wait: { idle: false, timeoutMs: 10 } },
-    { wait: { ms: -1 } }, { wait: { idle: true, settle: true, timeoutMs: 100 } }, { resize: [80, 0] }, { checkpoint: '../oops' }, check, { restart: true }]) {
+    { wait: { ms: -1 } }, { wait: { idle: true, settle: true, timeoutMs: 100 } }, { resize: [80, 0] }, { checkpoint: '../oops' }, check, { resume: '--session' }, { restart: true }]) {
     assert.throws(() => validate([{ id: 'test', steps: [step, check] }]));
   }
   assert.throws(() => validate([{ id: 'test', steps: [check], files: { '../host.json': '' } }]));
+  assert.throws(() => validate([{ id: 'test', steps: [check], legacy: { id: '../oops', title: 'Legacy', prompt: 'Old note' } }]));
   assert.throws(() => validate([catalog[0], catalog[0]]));
 });

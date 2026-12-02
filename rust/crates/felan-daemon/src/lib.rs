@@ -20,6 +20,8 @@ pub mod client {
 pub mod host_config;
 #[cfg(unix)]
 pub mod ipc;
+#[cfg(unix)]
+mod legacy;
 pub mod lifecycle;
 #[cfg(unix)]
 pub mod lock;
@@ -36,11 +38,17 @@ pub mod registry;
 pub mod server;
 #[cfg(unix)]
 mod session_actions;
+#[cfg(unix)]
+mod session_files;
 pub mod session_history;
 #[cfg(unix)]
 pub mod session_lifecycle;
 #[cfg(unix)]
+mod session_management;
+#[cfg(unix)]
 pub mod session_services;
+#[cfg(unix)]
+mod session_tree;
 #[cfg(unix)]
 mod shell;
 pub mod supervisor;

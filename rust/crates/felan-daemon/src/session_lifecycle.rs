@@ -79,11 +79,32 @@ fn catalog(
     }
     inputs.catalog(|_| true)
 }
+#[derive(Clone, Copy)]
+pub(crate) enum OpenTarget<'a> {
+    New,
+    Resume {
+        id: &'a str,
+        path: &'a Path,
+        registered: bool,
+    },
+    Copy {
+        path: &'a Path,
+        before: Option<&'a str>,
+    },
+    Import(&'a crate::admission::Command),
+}
 impl Registry {
     pub async fn create(self: &Arc<Self>, params: &Value) -> Result<String> {
-        self.open(params, None).await
+        self.open(params, OpenTarget::New).await
     }
     pub async fn restore(self: &Arc<Self>, id: &str) -> Result<Arc<Entry>> {
+        self.restore_from(id, None).await
+    }
+    pub(crate) async fn restore_from(
+        self: &Arc<Self>,
+        id: &str,
+        directory: Option<&Path>,
+    ) -> Result<Arc<Entry>> {
         if let Ok(e) = self.entry(id) {
             return Ok(e);
         }
@@ -91,7 +112,17 @@ impl Registry {
         if let Ok(e) = self.entry(id) {
             return Ok(e);
         }
-        let row = self.input.store.lock().unwrap().session_metadata(id)?;
+        let stored = self.input.store.lock().unwrap().find_session_metadata(id)?;
+        let registered = stored.is_some();
+        let row = if let Some(row) = stored {
+            row
+        } else {
+            let rows = self.input.store.lock().unwrap().session_metadatas()?;
+            self.legacy_rows(&rows, directory)?
+                .into_iter()
+                .find(|r| r["id"] == id)
+                .ok_or_else(|| Error::new("not_found", "Session is not registered."))?
+        };
         if row.get("deletedAt").is_some() {
             return Err(Error::new("not_found", "Session was deleted."));
         }
@@ -99,14 +130,22 @@ impl Registry {
             .input
             .owner
             .assert_owns_path(Path::new(row["piPath"].as_str().unwrap()))?;
-        let params = json!({"cwd":row["cwd"],"sessionDir":path.parent()});
-        self.open(&params, Some((id, &path))).await?;
+        let params = json!({"cwd":row["cwd"],"sessionDir":path.parent(),"profile":row["profile"]});
+        self.open(
+            &params,
+            OpenTarget::Resume {
+                id,
+                path: &path,
+                registered,
+            },
+        )
+        .await?;
         self.entry(id)
     }
-    async fn open(
+    pub(crate) async fn open(
         self: &Arc<Self>,
         params: &Value,
-        resume: Option<(&str, &Path)>,
+        source: OpenTarget<'_>,
     ) -> Result<String> {
         self.check()?;
         let services = self.input.providers.services().await;
@@ -116,22 +155,24 @@ impl Registry {
         let owner = &self.input.owner;
         let target = owner.target();
         let dir = target.agent_dir();
-        let cwd = Path::new(
+        let requested = Path::new(
             params["cwd"]
                 .as_str()
                 .ok_or_else(|| unavailable("Missing session cwd."))?,
-        )
-        .canonicalize()?;
-        if !target
-            .directory()
-            .parent()
-            .is_some_and(|root| cwd.starts_with(root))
-        {
-            return Err(Error::new(
-                "forbidden",
-                "Session cwd must be inside the isolated fixture.",
-            ));
-        }
+        );
+        let cwd = target
+            .canonical(requested)
+            .map_err(|error| {
+                if error.code == "invalid_target" {
+                    Error::new(
+                        "forbidden",
+                        "Session cwd must be inside the isolated fixture.",
+                    )
+                } else {
+                    error
+                }
+            })?
+            .canonicalize()?;
         let env = provider.resolve_environment(EnvironmentRequest {
             cwd: cwd.clone(),
             agent_dir: dir.into(),
@@ -148,20 +189,93 @@ impl Registry {
             .iter()
             .map(|e| e["package"].as_str().unwrap().to_string())
             .collect::<Vec<_>>();
-        let overrides = if let Some((id, _)) = resume {
-            self.input.store.lock().unwrap().session_metadata(id)?["profile"]["extensionConfigOverrides"].as_array().cloned().unwrap_or_default()
-        } else {
-            Vec::new()
-        };
+        let overrides = params["profile"]["extensionConfigOverrides"]
+            .as_array()
+            .cloned()
+            .unwrap_or_default();
         provider.validate_configuration(&env, &packages, &overrides)?;
-        let transcript = if let Some((id, path)) = resume {
-            let t = Transcript::open(path)?;
-            if t.session_id() != id || t.cwd() != cwd {
-                return Err(unavailable("Restored session identity changed."));
+        if !matches!(
+            source,
+            OpenTarget::Resume {
+                registered: true,
+                ..
+            } | OpenTarget::Copy { .. }
+        ) {
+            let dest = &env.session_dir;
+            if dest == dir
+                || dest.starts_with(target.runtime_directory())
+                || dest.starts_with(self.input.store.lock().unwrap().directory())
+                || env
+                    .writable_roots
+                    .iter()
+                    .any(|r| r != dest && dest.starts_with(r))
+                || dest.starts_with(&env.session_storage_base)
+                || dest.starts_with(&env.agent_storage_root)
+            {
+                return Err(Error::new(
+                    "forbidden",
+                    "Client session directory is reserved for daemon state.",
+                ));
             }
-            t
-        } else {
-            Transcript::create(&cwd, &env.session_dir)?
+        }
+        let mut transcript = match source {
+            OpenTarget::New => Transcript::create(&cwd, &env.session_dir)?,
+            OpenTarget::Resume { id, path, .. } => {
+                let t = Transcript::open_with(
+                    path,
+                    Some(&env.session_dir),
+                    Some(&cwd),
+                    Box::new(felan_session::SystemSources),
+                )?;
+                if t.session_id() != id
+                    || t.header()
+                        .and_then(|h| h["cwd"].as_str())
+                        .and_then(|p| target.canonical(Path::new(p)).ok())
+                        .as_ref()
+                        != Some(&cwd)
+                {
+                    return Err(unavailable("Restored session identity changed."));
+                }
+                t
+            }
+            OpenTarget::Import(cmd) => {
+                if params.get("requirePolicy").is_some() {
+                    return Err(crate::commands::reject("unavailable"));
+                }
+                let bytes = crate::session_files::prepare_import(
+                    owner,
+                    Path::new(params["path"].as_str().unwrap()),
+                )?;
+                cmd.dispatch(|| ())?;
+                crate::session_files::import(owner, &env.session_dir, &cwd, &bytes)?
+            }
+            OpenTarget::Copy { path, before: None } => Transcript::fork_from(
+                path,
+                &cwd,
+                &env.session_dir,
+                Default::default(),
+                Box::new(felan_session::SystemSources),
+            )?,
+            OpenTarget::Copy {
+                path,
+                before: Some(entry),
+            } => {
+                let mut t = Transcript::open(path)?;
+                let parent = t
+                    .entry(entry)
+                    .ok_or_else(|| unavailable("Invalid entry ID for forking"))?["parentId"]
+                    .as_str()
+                    .map(str::to_owned);
+                if let Some(parent) = parent {
+                    t.create_branched_session(&parent)?;
+                } else {
+                    t.new_session(felan_session::SessionOptions {
+                        id: None,
+                        parent_session: Some(path.to_string_lossy().into_owned()),
+                    })?;
+                }
+                t
+            }
         };
         let id = transcript.session_id().to_owned();
         let path = transcript
@@ -169,6 +283,19 @@ impl Registry {
             .ok_or_else(|| unavailable("Session has no transcript path."))?
             .to_owned();
         owner.assert_owns_path(&path)?;
+        if !path.try_exists()? {
+            use std::os::unix::fs::OpenOptionsExt;
+            let f = std::fs::OpenOptions::new()
+                .write(true)
+                .create_new(true)
+                .mode(0o600)
+                .custom_flags(nix::libc::O_NOFOLLOW)
+                .open(&path)?;
+            transcript.write_to(&f)?;
+            f.sync_all()?;
+            felan_store::sync_owned_directory(owner, path.parent().unwrap())?;
+            transcript.set_session_file(&path)?;
+        }
         let comp = provider.prepare(SessionCompositionRequest {
             environment: env,
             root_id: id.clone(),
@@ -214,7 +341,7 @@ impl Registry {
             opts.thinking_level = comp.thinking_level;
             opts.skill_paths = comp.skill_paths;
             opts.append_system_prompt = comp.append_system_prompt;
-            if let Some(s) = params["instructions"].as_str() {
+            if let Some(s) = params["instructions"].as_str().or(params["profile"]["instructions"].as_str()) {
                 opts.append_system_prompt.push(s.into());
             }
             let overrides = comp
@@ -274,13 +401,14 @@ impl Registry {
                 .collect::<Vec<_>>();
             let slot = Arc::new(OnceLock::<Weak<Entry>>::new());
             let before_request = slot.clone();
+            let first_request = AtomicBool::new(true);
             opts.runner
                 .add_group("<inline:daemon-projection>")
                 .map_err(unavailable)?
                 .on::<felan_extension::hooks::BeforeProviderRequest>(move |_, _| {
-                    let slot = before_request.clone();
+                    let slot = first_request.swap(false,Ordering::AcqRel).then(||before_request.clone());
                     Box::pin(async move {
-                        if let Some(entry) = slot.get().and_then(Weak::upgrade) {
+                        if let Some(entry) = slot.as_ref().and_then(|s|s.get()).and_then(Weak::upgrade) {
                             entry
                                 .projection
                                 .with_state(|p, v, s| {
@@ -318,14 +446,30 @@ impl Registry {
             });
             let view = reader(&engine)?;
             let branch = view.leaf.as_deref().unwrap_or(&id);
-            if resume.is_some() {
+            if matches!(source,OpenTarget::Resume{registered:true,..}) {
                 self.input
                     .store
                     .lock()
                     .unwrap()
                     .update_session(&id, json!({"state":"open","residency":"warm"}))?;
             } else {
-                self.input.store.lock().unwrap().create_session(json!({"id":id,"root":id,"cwd":cwd,"piPath":path,"title":view.title,"state":"open","residency":"warm","run":{"state":"idle"},"draft":true,"policy":{"effective":"host-default","generation":0},"branch":branch,"observedTip":branch,"model":view.model,"thinking":view.thinking}))?;
+                let mut row = json!({
+                    "id":id,"root":id,"cwd":cwd,"piPath":path,"title":view.title,
+                    "state":"open","residency":"warm","run":{"state":"idle"},"draft":true,
+                    "policy":{"effective":params["requirePolicy"].as_str().unwrap_or("host-default"),"generation":0},
+                    "branch":branch,"observedTip":view.entries.last().map_or_else(||json!(id),|r|r["id"].clone()),
+                    "model":view.model,"thinking":view.thinking
+                });
+                if !matches!(source, OpenTarget::New) {
+                    row.as_object_mut().unwrap().shift_remove("draft");
+                }
+                if params["profile"].is_object() {
+                    row["profile"] = params["profile"].clone();
+                }
+                if let Some(text) = params["instructions"].as_str() {
+                    row["profile"]["instructions"] = json!(text);
+                }
+                self.input.store.lock().unwrap().create_session(row)?;
             }
             let (projection, frames) =
                 LiveProjection::bind(&id, engine.clone(), self.input.store.clone(), reader)?;
