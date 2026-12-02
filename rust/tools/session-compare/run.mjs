@@ -6,11 +6,12 @@ import { cases, scenarioDirectories } from './isolation.mjs';
 import { differences } from './normalize.mjs';
 
 const [mode, flag, arg, ...extra] = process.argv.slice(2);
+const refresh = mode === 'record' && extra.length === 1 && extra[0] === '--refresh';
 if (
-  !['record', 'compare'].includes(mode) || extra.length ||
+  !['record', 'compare'].includes(mode) || extra.length && !refresh ||
   !(flag === '--daemon' && arg === 'ts' || mode === 'compare' && flag === '--daemon-cmd' && arg)
 ) {
-  throw Error('Usage: run.mjs record --daemon ts | compare (--daemon ts | --daemon-cmd <executable>)');
+  throw Error('Usage: run.mjs record --daemon ts [--refresh] | compare (--daemon ts | --daemon-cmd <executable>)');
 }
 const cmd = flag === '--daemon-cmd' ? realpathSync(arg) : undefined;
 const declared = cmd ? JSON.parse(readFileSync(join(cases, 'declared-differences.json'), 'utf8')) : undefined;
@@ -58,7 +59,7 @@ for (const id of scenarios) {
     if (mode === 'record') {
       const second = await capture(id, cmd, host), diff = differences(actual, second);
       if (diff.length) throw Error('Unclassified difference between TypeScript runs:\n' + diff.join('\n'));
-      if (!existsSync(join(root, id))) {
+      if (refresh || !existsSync(join(root, id))) {
         noise[id] = classify(actual, second);
         pending.set(id, actual);
       }
@@ -78,7 +79,7 @@ if (!process.exitCode && pending.size) {
     for (const [name, text] of Object.entries(files)) {
       const path = join(root, id, name);
       mkdirSync(dirname(path), { recursive: true });
-      writeFileSync(path, text, { flag: 'wx' });
+      writeFileSync(path, text, { flag: refresh ? 'w' : 'wx' });
     }
   }
   writeFileSync(noisePath, JSON.stringify(noise, null, 2) + '\n');

@@ -40,6 +40,13 @@ export function normalized(files) {
       owners.set(frame.result.identity.instanceId, frame.result.identity);
     }
   }
+  const executionIds = new Set((JSON.parse(files['control-store.json'] ?? '{}').sessions ?? [])
+    .map(({ data }) => JSON.parse(data)).filter((row) => row.execution).map((row) => row.id));
+  const executionGenerations = new Map();
+  const identifier = (id, version) => {
+    if (!ids.has(id)) ids.set(id, `<uuid${version}:${ids.size + 1}>`);
+    return ids.get(id);
+  };
   const interactionIds = new Set(lines(files['server-frames.jsonl']).map(({frame}) => frame.change?.interaction?.id).filter(Boolean));
   const generations = [...owners.values()];
   const starts = new Map();
@@ -81,6 +88,14 @@ export function normalized(files) {
       return '<epoch-ms>';
     }
     if (k === rules.isoField && iso.test(o)) return '<iso-time>';
+    if (['createdAt', 'startedAt', 'completedAt'].includes(k) && iso.test(o) && (parent?.deliveryId || executionIds.has(parent?.id) || executionIds.has(parent?.agentId))) return '<iso-time>';
+    if ((k === 'generation' && parent?.type === 'executions.changed' || k === 'executionsGeneration') && /^[0-9a-f]{64}$/.test(o)) {
+      if (!executionGenerations.has(o)) executionGenerations.set(o, `<execution-generation:${executionGenerations.size + 1}>`);
+      return executionGenerations.get(o);
+    }
+    if (executionIds.size && ['text', 'content', 'output'].includes(k) && /^(?:agent_id: |Execution completion(?:s)?:)/.test(o)) {
+      return o.replace(uuid, (id, version) => executionIds.has(id) ? identifier(id, version) : id);
+    }
     if (k === 'interaction' && parent?.phase && interactionIds.has(o)) return visit(o, 'interactionId', parent, file);
     if (k === 'source' && parent?.kind === 'automation' && o.startsWith('interaction:') && interactionIds.has(o.slice(12))) {
       return 'interaction:' + visit(o.slice(12), 'interactionId', parent, file);
@@ -94,10 +109,7 @@ export function normalized(files) {
       return o;
     }
     if (k === 'piPath' || k === 'parentSession' || pathList) o = o.replace(filenameDate, '<file-time>');
-    return o.replace(uuid, (id, version) => {
-      if (!ids.has(id)) ids.set(id, `<uuid${version}:${ids.size + 1}>`);
-      return ids.get(id);
-    })
+    return o.replace(uuid, identifier)
       .replace(entry, (id) => entries.get(id) ?? id);
   }
   for (const file of Object.keys(files).sort()) {

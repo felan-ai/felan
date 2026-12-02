@@ -1,0 +1,930 @@
+mod records;
+
+use crate::{
+    Error, Result,
+    commands::reject,
+    registry::{Entry, Registry},
+    session_lifecycle::OpenTarget,
+};
+use felan_extension::{
+    Delivery, HostActions, MessageOptions,
+    hooks::CustomMessage,
+    services::{
+        Execution, ExecutionInput, ExecutionState, Page, PageOptions, SessionError,
+        SessionErrorCode as Code, SessionRef, SessionResult, SessionsEvent,
+    },
+};
+use felan_models::CancellationToken;
+use indexmap::IndexMap;
+use serde_json::{Value, json};
+use sha2::{Digest, Sha256};
+use std::{
+    path::Path,
+    sync::{Arc, Mutex, atomic::Ordering},
+    time::Duration,
+};
+use tokio::sync::{Mutex as AsyncMutex, watch};
+use uuid::Uuid;
+
+const COMPLETION: &str = "felan-execution-completion";
+const SYNTHESIS: &str = "Stop using tools. Summarize the work completed, findings, and any remaining uncertainty in a concise final response.";
+const CONCURRENCY: usize = 4;
+const MAX_DEPTH: usize = 3;
+const PROMPT_BYTES: usize = 128 * 1024;
+
+type Listener = Arc<dyn Fn(SessionsEvent) + Send + Sync>;
+struct Job {
+    root: String,
+    stop: CancellationToken,
+    done: watch::Receiver<bool>,
+}
+
+pub(crate) struct Executions {
+    control: AsyncMutex<()>,
+    jobs: Mutex<IndexMap<String, Job>>,
+    listeners: Arc<Mutex<IndexMap<Uuid, (String, Listener)>>>,
+    deliveries: Mutex<IndexMap<String, String>>,
+    key: [u8; 32],
+}
+impl Default for Executions {
+    fn default() -> Self {
+        Self {
+            control: Default::default(),
+            jobs: Default::default(),
+            listeners: Default::default(),
+            deliveries: Default::default(),
+            key: rand::random(),
+        }
+    }
+}
+
+fn text(value: &Value) -> &str {
+    value.as_str().unwrap_or_default()
+}
+fn stamp() -> String {
+    let t = time::OffsetDateTime::now_utc();
+    format!(
+        "{:04}-{:02}-{:02}T{:02}:{:02}:{:02}.{:03}Z",
+        t.year(),
+        u8::from(t.month()),
+        t.day(),
+        t.hour(),
+        t.minute(),
+        t.second(),
+        t.millisecond()
+    )
+}
+fn error(code: Code) -> SessionError {
+    SessionError::new(code, None)
+}
+fn failure(code: Code, name: &str, message: &str) -> SessionError {
+    SessionError::new(code, Some(format!("{name}: {message}")))
+}
+fn unavailable(e: impl ToString) -> SessionError {
+    SessionError::new(Code::Unavailable, Some(e.to_string()))
+}
+pub(crate) fn command_error(e: SessionError) -> Error {
+    reject(match e.code {
+        Code::Stale => "resync_required",
+        Code::Inaccessible => "forbidden",
+        Code::Unavailable | Code::Unsupported => "unavailable",
+        Code::Invalid | Code::Oversize => "invalid_request",
+    })
+}
+pub(super) fn check_signal(signal: Option<&CancellationToken>) -> SessionResult<()> {
+    if signal.is_some_and(CancellationToken::is_cancelled) {
+        return Err(unavailable("Session request aborted."));
+    }
+    Ok(())
+}
+
+impl Registry {
+    fn execution_rows(&self, parent: &str, nested: bool) -> Result<Vec<Value>> {
+        let store = self.input.store.lock().unwrap();
+        let root = store.session_metadata(parent)?["root"].clone();
+        let all: Vec<_> = store
+            .session_metadatas()?
+            .into_iter()
+            .filter(|r| {
+                r["root"] == root && r.get("execution").is_some() && r.get("deletedAt").is_none()
+            })
+            .collect();
+        let mut ids = std::collections::HashSet::from([parent]);
+        if nested {
+            loop {
+                let size = ids.len();
+                for r in &all {
+                    if ids.contains(text(&r["parent"])) {
+                        ids.insert(text(&r["id"]));
+                    }
+                }
+                if ids.len() == size {
+                    break;
+                }
+            }
+        }
+        let mut rows: Vec<_> = all
+            .iter()
+            .filter(|r| ids.contains(text(&r["parent"])))
+            .cloned()
+            .collect();
+        rows.sort_by(|a, b| {
+            text(&a["execution"]["createdAt"]).cmp(text(&b["execution"]["createdAt"]))
+        });
+        Ok(rows)
+    }
+
+    fn direct_execution(&self, parent: &str, id: &str) -> SessionResult<Value> {
+        self.input
+            .store
+            .lock()
+            .unwrap()
+            .find_session_metadata(id)
+            .map_err(unavailable)?
+            .filter(|r| {
+                r["parent"] == parent
+                    && r.get("execution").is_some()
+                    && r.get("deletedAt").is_none()
+            })
+            .ok_or_else(|| error(Code::Inaccessible))
+    }
+
+    fn execution_entry(&self, id: &str) -> SessionResult<Arc<Entry>> {
+        self.check().map_err(unavailable)?;
+        self.entry(id).map_err(unavailable)
+    }
+
+    pub(crate) fn execution_read(
+        &self,
+        parent: &str,
+        id: &str,
+        acknowledge: bool,
+    ) -> SessionResult<Execution> {
+        self.execution_entry(parent)?;
+        let row = self.direct_execution(parent, id)?;
+        let result = records::view(self, &row);
+        if acknowledge && row["execution"]["completionPending"] == true {
+            let mut execution = row["execution"].clone();
+            execution["completionPending"] = false.into();
+            self.update_execution(&row, execution)
+                .map_err(unavailable)?;
+        }
+        Ok(result)
+    }
+
+    pub(crate) fn execution_list(
+        &self,
+        parent: &str,
+        nested: bool,
+        opts: PageOptions,
+    ) -> SessionResult<Page<Execution>> {
+        check_signal(opts.signal.as_ref())?;
+        self.execution_entry(parent)?;
+        let rows = self.execution_rows(parent, nested).map_err(unavailable)?;
+        records::page(
+            parent,
+            &self.executions.key,
+            rows.iter().map(|r| records::view(self, r)).collect(),
+            opts,
+        )
+    }
+
+    pub(crate) fn execution_query(&self, req: &Value) -> Result<Value> {
+        let parent = text(&req["session"]);
+        let params = &req["params"];
+        if req["op"] == "executions.read" {
+            let item = self
+                .execution_read(parent, text(&params["executionId"]), false)
+                .map_err(command_error)?;
+            return Ok(records::wire(&item));
+        }
+        let page = self
+            .execution_list(
+                parent,
+                params["includeDescendants"] == true,
+                PageOptions {
+                    cursor: params["cursor"].as_str().map(str::to_owned),
+                    limit: params["limit"].as_u64().map(|v| v as u32),
+                    signal: None,
+                },
+            )
+            .map_err(command_error)?;
+        let mut result = json!({"items":page.items.iter().map(records::wire).collect::<Vec<_>>()});
+        if let Some(cursor) = page.next_cursor {
+            result["nextCursor"] = cursor.into();
+        }
+        Ok(result)
+    }
+
+    pub(crate) fn subscribe_executions(
+        &self,
+        parent: &str,
+        listener: Listener,
+    ) -> Box<dyn Fn() + Send + Sync> {
+        let id = Uuid::new_v4();
+        let listeners = self.executions.listeners.clone();
+        listeners
+            .lock()
+            .unwrap()
+            .insert(id, (parent.into(), listener));
+        Box::new(move || {
+            listeners.lock().unwrap().shift_remove(&id);
+        })
+    }
+
+    fn publish_executions(&self, root: &str, id: &str) -> Result<()> {
+        for (sid, entry) in self.residents() {
+            entry.projection.with_state(|p, _, store| {
+                if store.session_metadata(&sid)?["root"] == root {
+                    let generation = hex::encode(Sha256::digest(Uuid::new_v4().as_bytes()));
+                    p.set_executions_generation(store, &generation)?;
+                }
+                Ok(())
+            })?;
+        }
+        let mut parents = Vec::new();
+        let store = self.input.store.lock().unwrap();
+        let mut row = store.session_metadata(id)?;
+        while let Some(parent) = row["parent"].as_str() {
+            parents.push(parent.to_owned());
+            row = store.session_metadata(parent)?;
+        }
+        drop(store);
+        let listeners = self
+            .executions
+            .listeners
+            .lock()
+            .unwrap()
+            .values()
+            .filter(|(parent, _)| parents.contains(parent))
+            .map(|(_, f)| f.clone())
+            .collect::<Vec<_>>();
+        for listener in listeners {
+            listener(SessionsEvent::Execution(id.into()));
+        }
+        Ok(())
+    }
+
+    fn update_execution(&self, row: &Value, execution: Value) -> Result<()> {
+        let id = text(&row["id"]);
+        let commit = self
+            .input
+            .store
+            .lock()
+            .unwrap()
+            .update_session(id, json!({"execution":execution}))?;
+        if let Ok(e) = self.entry(id) {
+            e.publish(json!({"v":1,"session":id,"rev":commit.value["revision"],"change":{"type":"run.updated","run":commit.value["run"]}}));
+        }
+        self.publish_executions(text(&row["root"]), id)
+    }
+
+    pub(crate) async fn create_execution(
+        self: &Arc<Self>,
+        parent: &str,
+        input: ExecutionInput,
+        signal: Option<&CancellationToken>,
+    ) -> SessionResult<Execution> {
+        check_signal(signal)?;
+        records::validate(&input)?;
+        let _lane = self.executions.control.lock().await;
+        let _opening = self.opening.lock().await;
+        check_signal(signal)?;
+        let entry = self.execution_entry(parent)?;
+        if self.draining.load(Ordering::Acquire) || entry.cancelling.load(Ordering::Acquire) {
+            return Err(error(Code::Unavailable));
+        }
+        let (root, owner) = {
+            let store = self.input.store.lock().unwrap();
+            let owner = store.session_metadata(parent).map_err(unavailable)?;
+            if owner["execution"].get("completedAt").is_some() {
+                return Err(failure(
+                    Code::Inaccessible,
+                    "parent_unavailable",
+                    "Parent execution is no longer active",
+                ));
+            }
+            if owner["execution"]["request"]["allowChildren"] == false {
+                return Err(failure(
+                    Code::Invalid,
+                    "depth_exceeded",
+                    "Parent does not allow child executions",
+                ));
+            }
+            let mut row = owner.clone();
+            let mut depth = 0;
+            while let Some(parent) = row["parent"].as_str() {
+                depth += 1;
+                if depth >= MAX_DEPTH {
+                    return Err(failure(
+                        Code::Invalid,
+                        "depth_exceeded",
+                        "Maximum execution depth reached",
+                    ));
+                }
+                row = store.session_metadata(parent).map_err(unavailable)?;
+            }
+            (row, owner)
+        };
+        let ctx = entry.engine.context();
+        let models = ctx.model_registry.ok_or_else(|| error(Code::Unavailable))?;
+        let model = if let Some(m) = &input.model {
+            let found = models.find(&m.provider, &m.id);
+            if found.is_none()
+                || !models
+                    .has_configured_auth(&m.provider)
+                    .await
+                    .map_err(unavailable)?
+            {
+                return Err(failure(
+                    Code::Invalid,
+                    "unsupported_model",
+                    "The requested model is unavailable or unauthenticated",
+                ));
+            }
+            found
+        } else {
+            None
+        };
+        if let Some(t) = input.thinking.as_deref().filter(|t| *t != "off")
+            && model
+                .as_ref()
+                .is_none_or(|m| !m.reasoning || felan_models::clamp_thinking_level(m, t) != t)
+        {
+            return Err(failure(
+                Code::Invalid,
+                "unsupported_thinking",
+                "The resolved model does not support the requested thinking level",
+            ));
+        }
+        let request = records::request(&input);
+        let child = json!({"root":root["id"],"parent":parent,"policy":root["policy"],"execution":{"request":request,"createdAt":stamp(),"deliveryId":Uuid::new_v4().to_string(),"completionPending":false}});
+        let path = Path::new(text(&root["piPath"]));
+        let mut params = json!({"cwd":root["cwd"],"sessionDir":path.parent()});
+        if let Some(config) = root["profile"].get("extensionConfigOverrides") {
+            params["profile"] = json!({"extensionConfigOverrides":config});
+        }
+        if let Some(m) = input.model {
+            params["model"] = json!(m);
+        }
+        if let Some(t) = input.thinking {
+            params["thinking"] = t.into();
+        }
+        let id = self
+            .open(&params, OpenTarget::Child(&child))
+            .await
+            .map_err(unavailable)?;
+        let row = self.direct_execution(parent, &id)?;
+        if check_signal(signal).is_err()
+            || owner["state"] != "open"
+            || entry.cancelling.load(Ordering::Acquire)
+        {
+            self.finish_execution(
+                &row,
+                "cancelled",
+                Some(("host_shutdown", "Execution startup was interrupted")),
+            )
+            .map_err(unavailable)?;
+            return Err(failure(
+                Code::Invalid,
+                "invalid_request",
+                "Execution startup was aborted",
+            ));
+        }
+        let result = records::view(self, &row);
+        self.publish_executions(text(&root["id"]), &id)
+            .map_err(unavailable)?;
+        self.start_queued(text(&root["id"])).map_err(unavailable)?;
+        Ok(result)
+    }
+
+    fn start_queued(self: &Arc<Self>, root: &str) -> Result<()> {
+        if self.draining.load(Ordering::Acquire) {
+            return Ok(());
+        }
+        let rows = self.execution_rows(root, true)?;
+        for row in rows {
+            let id = text(&row["id"]);
+            let mut execution = row["execution"].clone();
+            if execution.get("startedAt").is_some() || execution.get("completedAt").is_some() {
+                continue;
+            }
+            let Ok(parent) = self.entry(text(&row["parent"])) else {
+                continue;
+            };
+            if parent.cancelling.load(Ordering::Acquire) {
+                continue;
+            }
+            let Ok(entry) = self.entry(id) else { continue };
+            let stop = CancellationToken::new();
+            let (done, receiver) = watch::channel(false);
+            {
+                let mut jobs = self.executions.jobs.lock().unwrap();
+                if jobs.values().filter(|job| job.root == root).count() >= CONCURRENCY {
+                    break;
+                }
+                if jobs.contains_key(id) {
+                    continue;
+                }
+                jobs.insert(
+                    id.into(),
+                    Job {
+                        root: root.into(),
+                        stop: stop.clone(),
+                        done: receiver,
+                    },
+                );
+            }
+            execution["startedAt"] = stamp().into();
+            if let Err(e) = self.update_execution(&row, execution.clone()) {
+                self.executions.jobs.lock().unwrap().shift_remove(id);
+                return Err(e);
+            }
+            let registry = self.clone();
+            let id = id.to_owned();
+            entry.busy.store(true, Ordering::Release);
+            entry.run_done.send_replace(false);
+            tokio::spawn(async move {
+                if let Err(e) = registry.run_execution(&id, &entry, &execution, stop).await {
+                    registry.fenced.store(true, Ordering::Release);
+                    eprintln!(
+                        "Execution failed to settle: {}",
+                        crate::admission::diagnostic_message(&e.message)
+                    );
+                }
+                registry.executions.jobs.lock().unwrap().shift_remove(&id);
+                done.send_replace(true);
+                entry.run_done.send_replace(true);
+            });
+        }
+        Ok(())
+    }
+
+    async fn run_execution(
+        self: &Arc<Self>,
+        id: &str,
+        entry: &Arc<Entry>,
+        execution: &Value,
+        stop: CancellationToken,
+    ) -> Result<()> {
+        let engine = &entry.engine;
+        let request = &execution["request"];
+        let mut prompt = execution["message"]
+            .as_str()
+            .unwrap_or_else(|| text(&request["prompt"]))
+            .to_owned();
+        let old_tools = engine.active_tools();
+        let max_turns = request["maxTurns"].as_u64();
+        if max_turns == Some(1) {
+            engine.apply_tools(&[]);
+            prompt.push_str("\n\n");
+            prompt.push_str(SYNTHESIS);
+        } else if let Some(excluded) = request["excludedTools"].as_array() {
+            engine.apply_tools(
+                &old_tools
+                    .iter()
+                    .filter(|name| !excluded.iter().any(|e| e == *name))
+                    .cloned()
+                    .collect::<Vec<_>>(),
+            );
+        }
+        let start = engine.read_transcript(|t| t.entries().count());
+        entry.projection.with_state(|p, _, _| {
+            p.set_origin(json!({"kind":"automation","source":"execution"}));
+            Ok(())
+        })?;
+        let timer = async {
+            match request["timeoutMs"].as_u64() {
+                Some(ms) => tokio::time::sleep(Duration::from_millis(ms)).await,
+                None => std::future::pending().await,
+            }
+        };
+        let mut run = std::pin::pin!(engine.prompt(&prompt));
+        let result = if stop.is_cancelled() {
+            Ok(felan_engine::Submission::Handled)
+        } else {
+            tokio::select! { biased;
+                result = &mut run => result,
+                () = stop.cancelled() => { engine.abort().await; run.await }
+                () = timer => {
+                    let message = format!("Execution timed out after {} milliseconds", request["timeoutMs"]);
+                    self.cancel_execution_tree(id, "timed_out", "timed_out", &message, false).await?;
+                    engine.abort().await;
+                    run.await
+                }
+            }
+        };
+        entry.busy.store(false, Ordering::Release);
+        engine.apply_tools(&old_tools);
+        entry.projection.with_state(|p, v, s| {
+            p.settle_run(s, v, s.session_metadata(id)?["run"]["id"].as_str())?;
+            p.refresh(v, s)
+        })?;
+        let row = self.input.store.lock().unwrap().session_metadata(id)?;
+        if !entry.held.load(Ordering::Acquire) && row["execution"].get("completedAt").is_none() {
+            let response = engine.read_transcript(|t| {
+                t.entries()
+                    .skip(start)
+                    .filter(|r| r["type"] == "message" && r["message"]["role"] == "assistant")
+                    .last()
+                    .map(|r| r["message"].clone())
+            });
+            match response.as_ref() {
+                _ if result.is_err() => self.finish_execution(
+                    &row,
+                    "failed",
+                    Some(("internal_error", "Execution failed unexpectedly")),
+                )?,
+                None => self.finish_execution(
+                    &row,
+                    "failed",
+                    Some((
+                        "internal_error",
+                        "Execution completed without an assistant response",
+                    )),
+                )?,
+                Some(m) if m["stopReason"] == "error" => {
+                    let error = crate::admission::diagnostic_message(
+                        m["errorMessage"]
+                            .as_str()
+                            .unwrap_or("unknown provider error"),
+                    );
+                    let message = format!(
+                        "Model request failed: {}",
+                        error.chars().take(300).collect::<String>().trim()
+                    );
+                    self.finish_execution(
+                        &row,
+                        "failed",
+                        Some(("model_request_failed", &message)),
+                    )?;
+                }
+                Some(m) if m["stopReason"] != "stop" => {
+                    let message = format!(
+                        "Execution ended without a final response ({})",
+                        text(&m["stopReason"])
+                    );
+                    self.finish_execution(&row, "failed", Some(("internal_error", &message)))?;
+                }
+                Some(m) if records::result_text(m).trim().is_empty() => self.finish_execution(
+                    &row,
+                    "failed",
+                    Some((
+                        "internal_error",
+                        "Execution completed without a final result",
+                    )),
+                )?,
+                Some(_) => self.finish_execution(&row, "completed", None)?,
+            }
+        }
+        Ok(())
+    }
+
+    fn finish_execution(
+        &self,
+        row: &Value,
+        outcome: &str,
+        failure: Option<(&str, &str)>,
+    ) -> Result<()> {
+        let mut e = row["execution"].clone();
+        e.as_object_mut()
+            .expect("validated execution row")
+            .shift_remove("message");
+        e["completedAt"] = stamp().into();
+        e["outcome"] = outcome.into();
+        if let Some((code, message)) = failure {
+            e["error"] = json!({"code":code,"message":message});
+        }
+        e["completionPending"] = json!(e["request"]["notifyOnCompletion"] == true);
+        self.update_execution(row, e)?;
+        self.deliver_completions(text(&row["parent"]), false)
+    }
+
+    pub(crate) async fn steer_execution(
+        self: &Arc<Self>,
+        parent: &str,
+        id: &str,
+        message: &str,
+    ) -> SessionResult<()> {
+        if message.trim().is_empty() || message.len() > 32 * 1024 {
+            return Err(error(Code::Invalid));
+        }
+        let _lane = self.executions.control.lock().await;
+        self.execution_entry(parent)?;
+        let row = self.direct_execution(parent, id)?;
+        let mut e = row["execution"].clone();
+        if e.get("completedAt").is_some() {
+            if e["outcome"] != "completed"
+                && !matches!(
+                    text(&e["error"]["code"]),
+                    "model_request_failed" | "turn_limit_reached" | "host_shutdown"
+                )
+            {
+                return Err(failure(
+                    Code::Stale,
+                    "not_steerable",
+                    "Only retained completed or recoverable executions can be continued",
+                ));
+            }
+            self.restore(id).await.map_err(|_| {
+                failure(
+                    Code::Stale,
+                    "not_steerable",
+                    "The retained execution session is unavailable",
+                )
+            })?;
+            e = json!({"request":e["request"],"createdAt":e["createdAt"],"deliveryId":Uuid::new_v4().to_string(),"completionPending":false,"message":message});
+        } else if self.executions.jobs.lock().unwrap().contains_key(id)
+            && self.entry(id).is_ok_and(|e| e.engine.is_streaming())
+        {
+            self.entry(id)
+                .map_err(unavailable)?
+                .engine
+                .steer(message)
+                .await
+                .map_err(unavailable)?;
+            return Ok(());
+        } else {
+            let prompt = e["message"]
+                .as_str()
+                .unwrap_or_else(|| text(&e["request"]["prompt"]));
+            let queued = format!("{prompt}\n\n{message}");
+            if queued.len() > PROMPT_BYTES {
+                return Err(failure(
+                    Code::Invalid,
+                    "invalid_request",
+                    "Queued execution input exceeds the prompt limit",
+                ));
+            }
+            e["message"] = queued.into();
+        }
+        self.update_execution(&row, e).map_err(unavailable)?;
+        self.start_queued(text(&row["root"])).map_err(unavailable)
+    }
+
+    pub(crate) async fn cancel_execution(
+        self: &Arc<Self>,
+        parent: &str,
+        id: &str,
+        reason: Option<&str>,
+    ) -> SessionResult<()> {
+        if reason.is_some_and(|s| s.len() > 4096) {
+            return Err(error(Code::Invalid));
+        }
+        self.execution_entry(parent)?;
+        let row = self.direct_execution(parent, id)?;
+        if row["execution"].get("completedAt").is_none() {
+            self.cancel_execution_tree(
+                id,
+                "cancelled",
+                "cancelled_by_parent",
+                reason.unwrap_or("Cancelled by parent"),
+                true,
+            )
+            .await
+            .map_err(unavailable)?;
+            self.start_queued(text(&row["root"])).map_err(unavailable)?;
+        }
+        Ok(())
+    }
+
+    pub(crate) async fn cancel_execution_tree(
+        &self,
+        id: &str,
+        outcome: &str,
+        code: &str,
+        reason: &str,
+        wait: bool,
+    ) -> Result<()> {
+        let mut rows = self.execution_rows(id, true)?;
+        let row = self.input.store.lock().unwrap().session_metadata(id)?;
+        if row.get("execution").is_some() {
+            rows.insert(0, row);
+        }
+        let mut done = Vec::new();
+        for row in rows {
+            let id = text(&row["id"]);
+            if row["execution"].get("completedAt").is_some()
+                || self.entry(id).is_ok_and(|e| e.held.load(Ordering::Acquire))
+            {
+                continue;
+            }
+            self.finish_execution(&row, outcome, Some((code, reason)))?;
+            if let Some(job) = self.executions.jobs.lock().unwrap().get(id) {
+                job.stop.cancel();
+                if wait {
+                    done.push(job.done.clone());
+                }
+            }
+            if let Ok(e) = self.entry(id) {
+                e.context_ui.cancel_dialogs();
+            }
+        }
+        for mut job in done {
+            let _ = job.wait_for(|done| *done).await;
+        }
+        Ok(())
+    }
+
+    pub(crate) async fn close_tree(&self, id: &str) -> Result<()> {
+        let descendants = {
+            let _opening = self.opening.lock().await;
+            let children = self.execution_rows(id, true)?;
+            for sid in std::iter::once(id).chain(children.iter().map(|r| text(&r["id"]))) {
+                if let Ok(e) = self.entry(sid) {
+                    e.cancelling.store(true, Ordering::Release);
+                }
+            }
+            children
+        };
+        self.cancel_execution_tree(
+            id,
+            "cancelled",
+            "host_shutdown",
+            "Daemon execution host stopped",
+            true,
+        )
+        .await?;
+        for row in descendants.iter().rev() {
+            let sid = text(&row["id"]);
+            if self.entry(sid).is_ok() {
+                self.close(sid, true).await?;
+            }
+        }
+        self.close(id, true).await
+    }
+
+    pub(crate) fn execution_mutation_preflight(&self, parent: &str, req: &Value) -> Result<()> {
+        self.execution_read(parent, text(&req["params"]["executionId"]), false)
+            .map_err(command_error)?;
+        Ok(())
+    }
+
+    pub(crate) async fn execution_mutation(
+        self: &Arc<Self>,
+        parent: &str,
+        req: &Value,
+    ) -> Result<Value> {
+        let args = &req["params"];
+        let id = text(&args["executionId"]);
+        if req["op"] == "executions.steer" {
+            self.steer_execution(parent, id, text(&args["message"]))
+                .await
+                .map_err(command_error)?;
+        } else {
+            self.cancel_execution(parent, id, args["reason"].as_str())
+                .await
+                .map_err(command_error)?;
+        }
+        Ok(records::wire(
+            &self
+                .execution_read(parent, id, false)
+                .map_err(command_error)?,
+        ))
+    }
+
+    pub(crate) fn bind_execution_events(self: &Arc<Self>, identity: &SessionRef, entry: &Entry) {
+        let registry = Arc::downgrade(self);
+        let identity = identity.clone();
+        entry.engine.subscribe(Arc::new(move |event| {
+            let turn = event["type"] == "turn_end";
+            let settled = event["type"] == "agent_settled";
+            let completion =
+                event["type"] == "message_end" && event["message"]["customType"] == COMPLETION;
+            if !turn && !settled && !completion {
+                return;
+            }
+            let registry = registry.clone();
+            let identity = identity.clone();
+            tokio::spawn(async move {
+                let Some(r) = registry.upgrade() else { return };
+                let work = || -> Result<()> {
+                    if turn
+                        && identity.parent.is_some()
+                        && r.entry(&identity.id)
+                            .is_ok_and(|e| !e.held.load(Ordering::Acquire))
+                    {
+                        r.publish_executions(&identity.root, &identity.id)?;
+                    }
+                    if settled {
+                        r.start_queued(&identity.root)?;
+                    }
+                    r.deliver_completions(&identity.id, turn)
+                };
+                if let Err(e) = work() {
+                    eprintln!(
+                        "Execution event failed: {}",
+                        crate::admission::diagnostic_message(&e.message)
+                    );
+                }
+            });
+        }));
+    }
+
+    fn deliver_completions(&self, parent: &str, at_turn_end: bool) -> Result<()> {
+        let Ok(entry) = self.entry(parent) else {
+            return Ok(());
+        };
+        let active = entry.engine.is_streaming();
+        let rows = self.execution_rows(parent, false)?;
+        let mut notices = Vec::new();
+        for row in rows
+            .iter()
+            .filter(|r| r["execution"]["completionPending"] == true)
+        {
+            let e = &row["execution"];
+            let id = text(&row["id"]);
+            let delivery = text(&e["deliveryId"]);
+            let persisted = entry.engine.read_transcript(|t| {
+                t.entries().any(|m| {
+                    if m["type"] != "custom_message" || m["customType"] != COMPLETION {
+                        return false;
+                    }
+                    let details = &m["details"];
+                    details["notice"]["deliveryId"] == delivery
+                        || details["notices"]
+                            .as_array()
+                            .is_some_and(|a| a.iter().any(|n| n["deliveryId"] == delivery))
+                })
+            });
+            if persisted {
+                self.executions.deliveries.lock().unwrap().shift_remove(id);
+                let mut updated = e.clone();
+                updated["completionPending"] = false.into();
+                self.update_execution(row, updated)?;
+            } else if (!active || at_turn_end) && !entry.cancelling.load(Ordering::Acquire) {
+                let mut deliveries = self.executions.deliveries.lock().unwrap();
+                if deliveries.get(id).is_some_and(|d| d == delivery) {
+                    continue;
+                }
+                deliveries.insert(id.into(), delivery.into());
+                drop(deliveries);
+                let view = records::view(self, row);
+                let mut notice = json!({"deliveryId":delivery,"executionId":id,"parentSessionId":parent,"label":view.label,"status":e["outcome"]});
+                if matches!(view.state, ExecutionState::Completed)
+                    && let Some(result) = view.result
+                {
+                    let mut size = 0;
+                    let summary: String = result
+                        .text
+                        .chars()
+                        .take_while(|c| {
+                            size += c.len_utf16();
+                            size <= 4000
+                        })
+                        .collect();
+                    notice["summary"] = summary.into();
+                }
+                if let Some(error) = e.get("error") {
+                    notice["error"] = error.clone();
+                }
+                notices.push(notice);
+            }
+        }
+        if !notices.is_empty() {
+            let format = |n: &Value| {
+                format!(
+                    "Execution completion: {} {}: {} — {}",
+                    text(&n["label"]),
+                    text(&n["executionId"]),
+                    text(&n["status"]),
+                    n["summary"]
+                        .as_str()
+                        .or(n["error"]["message"].as_str())
+                        .unwrap_or_else(|| text(&n["status"]))
+                )
+            };
+            let (content, details) = if notices.len() == 1 {
+                (format(&notices[0]), json!({"notice":notices[0]}))
+            } else {
+                (
+                    format!(
+                        "Execution completions:\n{}",
+                        notices
+                            .iter()
+                            .map(|n| format!("- {}", format(n)))
+                            .collect::<Vec<_>>()
+                            .join("\n")
+                    ),
+                    json!({"notices":notices}),
+                )
+            };
+            entry
+                .actions
+                .send_message(
+                    CustomMessage {
+                        custom_type: COMPLETION.into(),
+                        content: felan_models::InputContent::Text(content),
+                        display: true,
+                        details: Some(details),
+                    },
+                    MessageOptions {
+                        trigger_turn: Some(true),
+                        deliver_as: Some(Delivery::Steer),
+                    },
+                )
+                .map_err(|e| Error::new("unavailable", e))?;
+        }
+        Ok(())
+    }
+}

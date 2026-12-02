@@ -21,6 +21,8 @@ pub mod client {
 }
 #[cfg(unix)]
 mod eviction;
+#[cfg(unix)]
+mod executions;
 pub mod host_config;
 #[cfg(unix)]
 pub mod ipc;

@@ -194,17 +194,14 @@ impl HistoryReader for Reader {
 }
 pub(super) fn backend(
     registry: &Arc<Registry>,
-    id: &str,
+    identity: SessionRef,
     cwd: &Path,
 ) -> Result<Arc<SessionHistoryBackend>> {
+    let id = identity.id.clone();
     SessionHistoryBackend::new(
-        SessionRef {
-            id: id.into(),
-            root: id.into(),
-            parent: None,
-        },
+        identity,
         cwd.to_string_lossy().into(),
-        Arc::new(Reader(Arc::downgrade(registry), id.into())),
+        Arc::new(Reader(Arc::downgrade(registry), id)),
     )
     .map(Arc::new)
     .map_err(|e| Error::new("unavailable", e.message))

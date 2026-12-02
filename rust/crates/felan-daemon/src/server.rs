@@ -215,6 +215,7 @@ mod local {
                         | "host.stop"
                         | "host.restart"
                         | "cancel"
+                        | "executions.cancel"
                         | "close"
                         | "detach"
                         | "interaction.answer"
@@ -274,10 +275,11 @@ mod local {
                             })
                             .map(|i| (*i).clone())
                             .collect::<Vec<_>>();
+                        let children = s.session_metadatas()?.into_iter().filter(|row| row["parent"] == sid && row.get("deletedAt").is_none()).map(|r| json!({"session":r["id"],"parent":sid,"root":r["root"],"title":r["title"],"state":r["state"],"run":r["run"]})).collect::<Vec<_>>();
                         p.snapshot(
                             v,
                             s,
-                            &json!({"children":[],"processes":self.processes.views(&s.resources(s.session_metadata(sid)?["root"].as_str())?),"interactions":pending}),
+                            &json!({"children":children,"processes":self.processes.views(&s.resources(s.session_metadata(sid)?["root"].as_str())?),"interactions":pending}),
                         )
                     })?;
                     e.flush().await?;
@@ -336,6 +338,9 @@ mod local {
                     }
                     if matches!(op, "processes.list" | "processes.read") {
                         return Ok(accepted(&req, self.process_query(&req).await?));
+                    }
+                    if matches!(op, "executions.list" | "executions.read") {
+                        return Ok(accepted(&req, self.execution_query(&req)?));
                     }
                     if op == "config.get" {
                         return Ok(accepted(&req, self.configuration(&req).await?));

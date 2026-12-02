@@ -12,6 +12,9 @@ const EXTENSIONS: &[(&str, Factory)] = &[
     ("@felan-ai/ext-ask-user", |_| {
         Box::new(felan_ext_ask_user::AskUserExtension::default())
     }),
+    ("@felan-ai/ext-subagents", |_| {
+        Box::new(felan_ext_subagents::SubagentsExtension)
+    }),
     ("@felan-ai/ext-tasks", |_| {
         Box::new(felan_ext_tasks::TasksExtension)
     }),
@@ -24,8 +27,14 @@ const EXTENSIONS: &[(&str, Factory)] = &[
     ("@felan-ai/ext-model-tools", |_| {
         Box::new(felan_ext_model_tools::ModelToolsExtension)
     }),
+    ("@felan-ai/ext-fusion", |_| {
+        Box::new(felan_ext_fusion::FusionExtension)
+    }),
     ("@felan-ai/ext-background-bash", |_| {
         Box::new(felan_ext_background_bash::BackgroundBashExtension)
+    }),
+    ("@felan-ai/ext-codex", |_| {
+        Box::new(felan_ext_codex::CodexExtension)
     }),
     ("@felan-ai/ext-discretestack", |credentials| {
         Box::new(

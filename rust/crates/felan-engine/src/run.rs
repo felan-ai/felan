@@ -347,6 +347,10 @@ impl AgentSession {
             .before_agent_start(&mut e, &self.context())
             .await;
         let mut opts = e.options();
+        if let Some(text) = &self.child_instructions {
+            opts.sections
+                .insert("child_instructions".into(), text.clone());
+        }
         if opts.selected_tools == selected {
             opts.selected_tools = self.active_tools();
         }

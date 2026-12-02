@@ -1,0 +1,186 @@
+{
+  "name": "Read a completed child execution after a tool call",
+  "transcriptCount": 2,
+  "steps": [
+    {
+      "send": {
+        "op": "hello",
+        "params": {
+          "clientVersion": "$version",
+          "protocol": 1,
+          "kind": "headless",
+          "interactionKinds": [
+            "form"
+          ],
+          "capabilities": [],
+          "target": "$target"
+        }
+      }
+    },
+    {
+      "send": {
+        "op": "host.status",
+        "params": {}
+      }
+    },
+    {
+      "send": {
+        "op": "sessions.create",
+        "params": {
+          "cwd": "$cwd"
+        }
+      },
+      "save": {
+        "session": "result.sessionId"
+      }
+    },
+    {
+      "send": {
+        "op": "attach",
+        "session": "$session",
+        "params": {
+          "expected": "$identity"
+        }
+      },
+      "save": {
+        "attachment": "result.attachmentId",
+        "branch": "result.snapshot.branch"
+      }
+    },
+    {
+      "send": {
+        "op": "prompt",
+        "session": "$session",
+        "params": {
+          "text": "Ask me before continuing, and start a child to read the note."
+        }
+      },
+      "save": {
+        "run": "result.runId"
+      }
+    },
+    {
+      "wait": {
+        "change.type": "interaction.requested"
+      },
+      "save": {
+        "interaction": "change.interaction.id"
+      }
+    },
+    {
+      "wait": {
+        "change.type": "tool.updated",
+        "change.tool.name": "ask_user",
+        "change.tool.output": "Waiting for user input..."
+      }
+    },
+    {
+      "release": "child-tool"
+    },
+    {
+      "waitForRequests": 3
+    },
+    {
+      "send": {
+        "op": "executions.list",
+        "session": "$session",
+        "params": {}
+      },
+      "save": {
+        "child": "result.items.0.id"
+      }
+    },
+    {
+      "waitExecution": {
+        "id": "$child",
+        "state": "running"
+      }
+    },
+    {
+      "send": {
+        "op": "executions.read",
+        "session": "$session",
+        "params": {
+          "executionId": "$child"
+        }
+      },
+      "expect": {
+        "result.state": "running",
+        "result.parent": "$session"
+      }
+    },
+    {
+      "release": "child-answer"
+    },
+    {
+      "waitExecution": {
+        "id": "$child",
+        "state": "completed"
+      }
+    },
+    {
+      "send": {
+        "op": "executions.read",
+        "session": "$session",
+        "params": {
+          "executionId": "$child"
+        }
+      },
+      "expect": {
+        "result.state": "completed",
+        "result.result.text": "The note describes a violet bicycle."
+      }
+    },
+    {
+      "send": {
+        "op": "close",
+        "session": "$session",
+        "params": {}
+      }
+    }
+  ],
+  "provider": [
+    {
+      "parts": [
+        {
+          "tool": "Agent",
+          "args": {
+            "prompt": "Read fixture.txt and report what it describes.",
+            "description": "Read the note",
+            "subagent_type": "general"
+          },
+          "id": "call_agent"
+        },
+        {
+          "tool": "ask_user",
+          "args": {
+            "question": "Which color?"
+          },
+          "id": "call_ask_user"
+        }
+      ],
+      "finish": "tool_calls"
+    },
+    {
+      "parts": [
+        {
+          "tool": "read",
+          "args": {
+            "path": "fixture.txt"
+          },
+          "id": "call_read",
+          "after": "child-tool"
+        }
+      ],
+      "finish": "tool_calls"
+    },
+    {
+      "parts": [
+        {
+          "after": "child-answer",
+          "text": "The note describes a violet bicycle."
+        }
+      ]
+    }
+  ]
+}

@@ -15,10 +15,12 @@ pub(crate) type Sender = Arc<crate::server::output::Output>;
 pub(crate) struct Entry {
     pub last_detached: std::sync::atomic::AtomicU64,
     pub continuation_lane: tokio::sync::Mutex<()>,
+    pub title_lane: tokio::sync::Mutex<()>,
     pub ui: crate::ui_vocabulary::UiVocabulary,
     pub services: felan_extension::services::Services,
     pub context_ui: Arc<crate::context_ui::DaemonUi>,
     pub engine: Arc<AgentSession>,
+    pub actions: Arc<crate::session_services::OpeningActions>,
     pub process_runtime: Arc<crate::process_runtime::ProcessRuntime>,
     pub runtime: Arc<dyn felan_runtime::AgentRuntime>,
     pub shells: tokio::sync::watch::Sender<IndexMap<String, felan_models::CancellationToken>>,
@@ -97,6 +99,7 @@ pub(crate) struct Registry {
     pub recovery: Mutex<felan_store::RecoveryPlan>,
     pub restoring: AtomicBool,
     pub processes: crate::processes::Processes,
+    pub executions: crate::executions::Executions,
     pub broker: crate::broker::Broker,
     pub host: std::sync::OnceLock<crate::provider::HostServices>,
     pub input: RegistryInputs,
@@ -134,6 +137,7 @@ impl Registry {
             recovery: Mutex::new(recovery),
             opening: Default::default(),
             processes: Default::default(),
+            executions: Default::default(),
             broker: Default::default(),
             host: Default::default(),
             agent_logs: crate::agent_logs::AgentLogs::new(input.owner.clone()),
@@ -181,6 +185,7 @@ impl Registry {
         e.wait_shells().await;
         if e.busy.load(Ordering::Acquire) {
             e.engine.abort().await;
+            let _ = e.run_done.subscribe().wait_for(|done| *done).await;
         }
         e.engine.wait_for_idle().await;
         e.engine
@@ -203,6 +208,9 @@ impl Registry {
             if e.held.load(Ordering::Acquire) && !closed {
                 s.evict_held_session(id)?;
                 return Ok(());
+            }
+            if closed {
+                p.settle_run(s, v, s.session_metadata(id)?["run"]["id"].as_str())?;
             }
             p.refresh(v, s)?;
             p.transition_for_safety(s, if closed { "closed" } else { "evicted" }, None)

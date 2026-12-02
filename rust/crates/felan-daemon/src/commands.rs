@@ -50,6 +50,10 @@ pub(crate) const OPERATIONS: &[&str] = &[
     "host.restart",
     "host.logs",
     "interaction.answer",
+    "executions.list",
+    "executions.read",
+    "executions.steer",
+    "executions.cancel",
 ];
 pub(crate) fn reject(code: &'static str) -> Error {
     Error::new(code, "Operation unavailable or rejected.")
@@ -294,6 +298,16 @@ impl Registry {
                         "steer" | "follow_up" | "queue.clear" | "session.rename" | "set_model"
                         | "set_thinking",
                     ) => r.session_action(cmd, session, &origin).await?,
+                    Some("executions.steer" | "executions.cancel") => {
+                        r.execution_mutation_preflight(session, req)?;
+                        r.commit(cmd, session)?;
+                        let parent = session.to_owned();
+                        let request = req.clone();
+                        return Ok(Outcome::pending(async move {
+                            let result = r.execution_mutation(&parent, &request).await?;
+                            Ok(accepted(&request, result))
+                        }));
+                    }
                     Some("processes.write" | "processes.stop") => {
                         r.process_mutation(cmd, session).await?
                     }
@@ -383,7 +397,7 @@ impl Registry {
                     }
                     Some("close") => {
                         r.commit(cmd, session)?;
-                        r.close(session, true).await?;
+                        r.close_tree(session).await?;
                         json!({})
                     }
                     _ => return Err(reject("unavailable").into()),

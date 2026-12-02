@@ -25,6 +25,7 @@ export async function provider(i, scripts, records, host = 'm1', titles = [], { 
     const title = ['k4', 'k4-title'].includes(host) && JSON.parse(body).messages?.[0]?.content?.startsWith?.('Generate a concise navigation title for this work session.');
     const script = title ? { parts: [{ text: titles[titleIndex++] ?? 'Scripted session title' }] } : scripts[next++];
     records.push({ method: req.method, path: req.url, headers, body });
+    gates.emit('request');
     if (!script || req.method !== 'POST' || req.url !== '/v1/chat/completions') {
       throw Error(`Unexpected provider request ${records.length}: ${req.method} ${req.url}`);
     }
@@ -48,6 +49,7 @@ export async function provider(i, scripts, records, host = 'm1', titles = [], { 
       );
     }
     emit({ role: 'assistant' });
+    let toolIndex = 0;
     for (const part of script.parts) {
       if (part.after && !released.has(part.after)) {
         const abort = new AbortController();
@@ -61,7 +63,7 @@ export async function provider(i, scripts, records, host = 'm1', titles = [], { 
       if (part.tool) {
         emit({
           tool_calls: [{
-            index: 0,
+            index: toolIndex++,
             id: part.id,
             type: 'function',
             function: { name: part.tool, arguments: JSON.stringify(part.args) },
@@ -97,6 +99,10 @@ export async function provider(i, scripts, records, host = 'm1', titles = [], { 
   );
   writeFileSync(join(i.agent, 'settings.json'), JSON.stringify({ defaultProvider: 'm1', defaultModel: 'script', ...settings }));
   return {
+    async waitForRequests(count) {
+      const signal = AbortSignal.timeout(20000);
+      while (next < count) await once(gates, 'request', { signal });
+    },
     release(name) {
       released.add(name);
       gates.emit(name);

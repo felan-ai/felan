@@ -98,7 +98,7 @@ export async function drive(i, cmd, scenario, art, provider) {
     cwd: i.work, version: FELAN_VERSION, target: protocolTarget(i.resolved), exportPath: i.exportPath,
   };
   const clients = new Map();
-  let d;
+  let d, failure;
   try {
     d = await daemon(i, cmd);
     vars.identity = d.identity;
@@ -138,6 +138,27 @@ export async function drive(i, cmd, scenario, art, provider) {
           while (JSON.parse(query.get(fill(step.waitForEviction, vars)).data).residency !== 'evicted') {
             assert(performance.now() < deadline, 'Session was not evicted');
             await sleep(250);
+          }
+        } finally { db.close(); }
+        continue;
+      }
+      if (step.waitForRequests) {
+        await provider.waitForRequests(step.waitForRequests);
+        continue;
+      }
+      if (step.waitExecution) {
+        check(i);
+        const { id, state } = fill(step.waitExecution, vars);
+        const db = new DatabaseSync(join(i.agent, 'daemon-control/control.sqlite'), { readOnly: true });
+        try {
+          const query = db.prepare('SELECT data FROM sessions WHERE id = ?');
+          const deadline = performance.now() + 20000;
+          for (;;) {
+            const row = query.get(id);
+            const execution = row ? JSON.parse(row.data).execution : undefined;
+            if ((execution?.outcome ?? (execution?.startedAt ? 'running' : execution ? 'queued' : undefined)) === state) break;
+            assert(performance.now() < deadline, `Execution did not become ${state}`);
+            await sleep(20);
           }
         } finally { db.close(); }
         continue;
@@ -182,8 +203,14 @@ export async function drive(i, cmd, scenario, art, provider) {
         assert.notEqual(vars[k], undefined, `No ${p}`);
       }
     }
+  } catch (error) {
+    failure = error;
+    throw error;
   } finally {
     for (const c of clients.values()) c.socket.destroy();
-    if (d) await stop(d.child);
+    if (d) {
+      try { await stop(d.child); }
+      catch (error) { throw failure ? new AggregateError([failure, error], `${failure.message}\n${error.message}`) : error; }
+    }
   }
 }

@@ -56,6 +56,8 @@ pub struct SessionOptions {
     pub skill_paths: Vec<std::path::PathBuf>,
     pub custom_tools: Vec<RegisteredTool>,
     pub append_system_prompt: Vec<String>,
+    pub child_instructions: Option<String>,
+    pub initial_name: Option<String>,
     pub clock: Option<Arc<dyn Clock>>,
     pub preview_sources: PreviewSources,
     pub stream_fn: Option<Arc<dyn StreamFn>>,
@@ -83,6 +85,8 @@ impl SessionOptions {
             skill_paths: vec![],
             custom_tools: vec![],
             append_system_prompt: vec![],
+            child_instructions: None,
+            initial_name: None,
             clock: None,
             preview_sources: Arc::new(|| Box::new(felan_session::SystemSources)),
             stream_fn: None,
@@ -116,6 +120,7 @@ pub struct AgentSession {
     write_settings: Option<SettingsWriter>,
     base: Mutex<PromptOptions>,
     run_options: Mutex<Option<PromptOptions>>,
+    child_instructions: Option<String>,
     project: Option<Value>,
     custom_tools: Vec<RegisteredTool>,
     registry: Mutex<IndexMap<String, RegisteredTool>>,
@@ -228,6 +233,9 @@ impl AgentSession {
                 .append_thinking_level_change(&level)
                 .map_err(err)?;
         }
+        if let Some(name) = o.initial_name.as_deref() {
+            o.transcript.append_session_info(name).map_err(err)?;
+        }
         let mut config = AgentLoopConfig::new(model.clone());
         if let Some(c) = o.clock {
             config.clock = c;
@@ -312,6 +320,7 @@ impl AgentSession {
             write_settings: o.write_settings,
             base: Mutex::new(base),
             run_options: Mutex::new(None),
+            child_instructions: o.child_instructions,
             project,
             custom_tools: o.custom_tools,
             registry: Mutex::new(registry),

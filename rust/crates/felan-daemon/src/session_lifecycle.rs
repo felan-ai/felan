@@ -91,6 +91,7 @@ fn catalog(
 #[derive(Clone, Copy)]
 pub(crate) enum OpenTarget<'a> {
     New,
+    Child(&'a Value),
     Resume {
         id: &'a str,
         path: &'a Path,
@@ -208,6 +209,7 @@ impl Registry {
                 registered: true,
                 ..
             } | OpenTarget::Copy { .. }
+                | OpenTarget::Child(_)
         ) {
             let dest = &env.session_dir;
             if dest == dir
@@ -226,8 +228,30 @@ impl Registry {
                 ));
             }
         }
+        let retained = match source {
+            OpenTarget::Resume {
+                registered: true,
+                id,
+                ..
+            } => Some(self.input.store.lock().unwrap().session_metadata(id)?),
+            _ => None,
+        };
+        let lineage = match source {
+            OpenTarget::Child(child) => Some(child),
+            _ => retained.as_ref(),
+        };
+        let execution = lineage.and_then(|row| row.get("execution"));
         let mut transcript = match source {
             OpenTarget::New => Transcript::create(&cwd, &env.session_dir)?,
+            OpenTarget::Child(_) => Transcript::create_with(
+                &cwd,
+                &env.session_dir,
+                felan_session::SessionOptions {
+                    id: Some(uuid::Uuid::new_v4().to_string()),
+                    parent_session: None,
+                },
+                Box::new(felan_session::SystemSources),
+            )?,
             OpenTarget::Resume { id, path, .. } => {
                 let t = Transcript::open_with(
                     path,
@@ -286,6 +310,16 @@ impl Registry {
             }
         };
         let id = transcript.session_id().to_owned();
+        let identity = felan_extension::services::SessionRef {
+            id: id.clone(),
+            root: lineage
+                .and_then(|r| r["root"].as_str())
+                .unwrap_or(&id)
+                .to_owned(),
+            parent: lineage
+                .and_then(|r| r["parent"].as_str())
+                .map(str::to_owned),
+        };
         let path = transcript
             .session_file()
             .ok_or_else(|| unavailable("Session has no transcript path."))?
@@ -306,7 +340,7 @@ impl Registry {
         }
         let comp = provider.prepare(SessionCompositionRequest {
             environment: env,
-            root_id: id.clone(),
+            root_id: identity.root.clone(),
             packages,
             overrides,
             model: params.get("model").cloned(),
@@ -320,11 +354,11 @@ impl Registry {
             .providers
             .open_session(SessionInputs {
                 session_id: id.clone(),
-                root_id: id.clone(),
+                root_id: identity.root.clone(),
                 runtime: runtime.clone(),
                 models: models.clone(),
                 session_models: session_models.clone(),
-                ports: ports(self, &id, &cwd)?,
+                ports: ports(self, identity.clone(), &cwd)?,
                 secrets: None,
                 allowed_models: None,
             })
@@ -348,6 +382,10 @@ impl Registry {
             opts.append_system_prompt = comp.append_system_prompt;
             if let Some(s) = params["instructions"].as_str().or(params["profile"]["instructions"].as_str()) {
                 opts.append_system_prompt.push(s.into());
+            }
+            opts.child_instructions = execution.and_then(|v| v["request"]["appendSystemPrompt"].as_str()).filter(|s| !s.is_empty()).map(str::to_owned);
+            if let OpenTarget::Child(child) = source {
+                opts.initial_name = child["execution"]["request"]["description"].as_str().map(|s| s.split_whitespace().collect::<Vec<_>>().join(" "));
             }
             let overrides = comp
                 .overrides
@@ -457,12 +495,17 @@ impl Registry {
                     .update_session(&id, json!({"state":"open","residency":"warm"}))?;
             } else {
                 let mut row = json!({
-                    "id":id,"root":id,"cwd":cwd,"piPath":path,"title":view.title,
+                    "id":id,"root":identity.root,"cwd":cwd,"piPath":path,"title":view.title,
                     "state":"open","residency":"warm","run":{"state":"idle"},"draft":true,
                     "policy":{"effective":params["requirePolicy"].as_str().unwrap_or("host-default"),"generation":0},
                     "branch":branch,"observedTip":view.entries.last().map_or_else(||json!(id),|r|r["id"].clone()),
                     "model":view.model,"thinking":view.thinking
                 });
+                if let OpenTarget::Child(child) = source {
+                    row["parent"] = child["parent"].clone();
+                    row["execution"] = child["execution"].clone();
+                    row["policy"] = child["policy"].clone();
+                }
                 if !matches!(source, OpenTarget::New) {
                     row.as_object_mut().unwrap().shift_remove("draft");
                 }
@@ -484,6 +527,7 @@ impl Registry {
             let entry = Arc::new(Entry {
                 last_detached: crate::lifecycle::now().into(),
                 continuation_lane: Default::default(),
+                title_lane: Default::default(),
                 runtime:comp.runtime.clone(),
                 process_runtime:runtime.clone(),
                 shells: tokio::sync::watch::channel(Default::default()).0,
@@ -494,6 +538,7 @@ impl Registry {
                 context_ui,
                 services,
                 engine: engine.clone(),
+                actions,
                 projection,
                 scope: scope_id,
                 busy,
@@ -546,7 +591,8 @@ impl Registry {
             engine.activate().await;
             entry.projection.with_state(|p, v, s| p.refresh(v, s))?;
             entry.flush().await?;
-            self.entries.lock().unwrap().insert(id.clone(), entry);
+            self.entries.lock().unwrap().insert(id.clone(), entry.clone());
+            self.bind_execution_events(&identity, &entry);
             Ok(())
         }.await;
         if let Err(e) = opened {

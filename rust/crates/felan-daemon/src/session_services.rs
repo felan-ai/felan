@@ -1,29 +1,199 @@
 mod history;
-use crate::{Error, Result, provider::ServicePort};
+use crate::{Error, Result, executions::check_signal, provider::ServicePort, registry::Registry};
 use async_trait::async_trait;
-use felan_extension::services::{ProvidedService, SESSIONS_HISTORY_SERVICE, SessionsHistory};
+use felan_extension::services::*;
 use felan_models::CancellationToken;
 use serde_json::{Value, json};
-use std::sync::Arc;
+use std::sync::{Arc, Weak};
 
-pub(crate) struct SessionServices {
-    pub session: String,
-    pub history: Arc<dyn SessionsHistory>,
+struct SessionServices {
+    registry: Weak<Registry>,
+    history: Arc<dyn SessionsHistory>,
+}
+impl SessionServices {
+    fn registry(&self) -> SessionResult<Arc<Registry>> {
+        let error = || SessionError::new(SessionErrorCode::Unavailable, None);
+        let registry = self.registry.upgrade().ok_or_else(error)?;
+        registry.check().map_err(|_| error())?;
+        registry.entry(&self.current().id).map_err(|_| error())?;
+        Ok(registry)
+    }
 }
 #[async_trait]
 impl ServicePort for SessionServices {
     fn extension(self: Arc<Self>, key: &str) -> Option<ProvidedService> {
-        (key == "felan.sessions.history@1")
-            .then(|| ProvidedService::new(&SESSIONS_HISTORY_SERVICE, self.history.clone()))
+        match key {
+            "felan.sessions.history@1" => Some(ProvidedService::new(
+                &SESSIONS_HISTORY_SERVICE,
+                self.history.clone(),
+            )),
+            "felan.sessions@1" => Some(ProvidedService::new(&SESSIONS_SERVICE, self)),
+            _ => None,
+        }
     }
     async fn call(&self, op: &str, _: Value, _: CancellationToken) -> Result<Value> {
         match op {
-            "current" => Ok(json!({"id":self.session,"root":self.session})),
+            "current" => {
+                let session = self.current();
+                let mut value = json!({"id":session.id,"root":session.root});
+                if let Some(parent) = session.parent {
+                    value["parent"] = parent.into();
+                }
+                Ok(value)
+            }
             _ => Err(Error::new(
                 "unsupported",
                 "Session operation or format is unsupported.",
             )),
         }
+    }
+}
+#[async_trait]
+impl SessionsHistory for SessionServices {
+    fn current(&self) -> SessionRef {
+        self.history.current()
+    }
+    async fn list(
+        &self,
+        scope: HistoryScope,
+        options: PageOptions,
+    ) -> SessionResult<Page<HistoryInfo>> {
+        self.history.list(scope, options).await
+    }
+    async fn history(
+        &self,
+        id: &str,
+        at: Option<&Revision>,
+        options: PageOptions,
+    ) -> SessionResult<HistoryPage> {
+        self.history.history(id, at, options).await
+    }
+    async fn checkpoint(
+        &self,
+        id: &str,
+        signal: Option<&CancellationToken>,
+    ) -> SessionResult<Checkpoint> {
+        self.history.checkpoint(id, signal).await
+    }
+}
+#[async_trait]
+impl SessionsService for SessionServices {
+    async fn set_title_if_missing(
+        &self,
+        title: &str,
+        request_id: &str,
+        signal: Option<&CancellationToken>,
+    ) -> SessionResult<bool> {
+        check_signal(signal)?;
+        let invalid = || SessionError::new(SessionErrorCode::Invalid, None);
+        if title.trim().is_empty()
+            || title.len() > 4096
+            || request_id.is_empty()
+            || request_id.len() > 128
+        {
+            return Err(invalid());
+        }
+        let registry = self.registry()?;
+        let unavailable = |message| SessionError::new(SessionErrorCode::Unavailable, Some(message));
+        let entry = registry
+            .entry(&self.current().id)
+            .map_err(|e| unavailable(e.message))?;
+        let _lane = entry.title_lane.lock().await;
+        check_signal(signal)?;
+        let kind = "sessions.set-title-outcome";
+        let (previous, applied) = entry.engine.read_transcript(|t| {
+            (
+                t.entries()
+                    .find(|e| {
+                        e["type"] == "custom"
+                            && e["customType"] == kind
+                            && e["data"]["requestId"] == request_id
+                    })
+                    .map(|e| e["data"].clone()),
+                t.session_name().is_none_or(|name| name.trim().is_empty()),
+            )
+        });
+        if let Some(old) = previous {
+            return if old["title"] == title {
+                Ok(old["applied"] == true)
+            } else {
+                Err(invalid())
+            };
+        }
+        let context = entry.engine.context();
+        let access = context.session().map_err(unavailable)?;
+        if applied {
+            access.set_session_name(title).await.map_err(unavailable)?;
+        }
+        access
+            .append_entry(
+                kind,
+                Some(json!({"requestId":request_id,"title":title,"applied":applied})),
+            )
+            .map_err(unavailable)?;
+        entry
+            .projection
+            .with_state(|p, v, s| p.refresh(v, s))
+            .map_err(|e| unavailable(e.message))?;
+        Ok(applied)
+    }
+    async fn create(
+        &self,
+        input: ExecutionInput,
+        signal: Option<&CancellationToken>,
+    ) -> SessionResult<Execution> {
+        self.registry()?
+            .create_execution(&self.current().id, input, signal)
+            .await
+    }
+    async fn executions(
+        &self,
+        include_descendants: bool,
+        options: PageOptions,
+    ) -> SessionResult<Page<Execution>> {
+        self.registry()?
+            .execution_list(&self.current().id, include_descendants, options)
+    }
+    async fn execution(
+        &self,
+        id: &str,
+        acknowledge: bool,
+        signal: Option<&CancellationToken>,
+    ) -> SessionResult<Execution> {
+        check_signal(signal)?;
+        self.registry()?
+            .execution_read(&self.current().id, id, acknowledge)
+    }
+    async fn steer(
+        &self,
+        id: &str,
+        message: &str,
+        signal: Option<&CancellationToken>,
+    ) -> SessionResult<()> {
+        check_signal(signal)?;
+        self.registry()?
+            .steer_execution(&self.current().id, id, message)
+            .await
+    }
+    async fn cancel(
+        &self,
+        id: &str,
+        reason: Option<&str>,
+        signal: Option<&CancellationToken>,
+    ) -> SessionResult<()> {
+        check_signal(signal)?;
+        self.registry()?
+            .cancel_execution(&self.current().id, id, reason)
+            .await
+    }
+    fn subscribe(
+        &self,
+        listener: Arc<dyn Fn(SessionsEvent) + Send + Sync>,
+    ) -> Box<dyn Fn() + Send + Sync> {
+        let Ok(registry) = self.registry() else {
+            return Box::new(|| {});
+        };
+        registry.subscribe_executions(&self.current().id, listener)
     }
 }
 pub(crate) struct Unavailable;
@@ -38,15 +208,15 @@ impl ServicePort for Unavailable {
 }
 pub(crate) fn ports(
     registry: &Arc<crate::registry::Registry>,
-    id: &str,
+    identity: SessionRef,
     cwd: &std::path::Path,
 ) -> Result<indexmap::IndexMap<String, Arc<dyn ServicePort>>> {
-    let history = history::backend(registry, id, cwd)?;
+    let history = history::backend(registry, identity, cwd)?;
     Ok([
         (
             "felan.sessions@1".into(),
             Arc::new(SessionServices {
-                session: id.into(),
+                registry: Arc::downgrade(registry),
                 history,
             }) as Arc<dyn ServicePort>,
         ),

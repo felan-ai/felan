@@ -1,0 +1,92 @@
+{
+  "name": "Scope execution operations to direct children",
+  "steps": [
+    {
+      "send": {
+        "op": "hello",
+        "params": {
+          "clientVersion": "$version",
+          "protocol": 1,
+          "kind": "headless",
+          "interactionKinds": [
+            "form"
+          ],
+          "capabilities": [],
+          "target": "$target"
+        }
+      }
+    },
+    {
+      "send": {
+        "op": "host.status",
+        "params": {}
+      }
+    },
+    {
+      "send": {
+        "op": "sessions.create",
+        "params": {
+          "cwd": "$cwd"
+        }
+      },
+      "save": {
+        "session": "result.sessionId"
+      }
+    },
+    {
+      "send": {
+        "op": "attach",
+        "session": "$session",
+        "params": {
+          "expected": "$identity"
+        }
+      },
+      "save": {
+        "attachment": "result.attachmentId",
+        "branch": "result.snapshot.branch"
+      }
+    },
+    {
+      "send": {
+        "op": "executions.list",
+        "session": "$session",
+        "params": {}
+      },
+      "expect": {
+        "result.items": []
+      }
+    },
+    {
+      "send": {
+        "op": "executions.read",
+        "session": "$session",
+        "params": {
+          "executionId": "no-child"
+        }
+      },
+      "reject": "forbidden"
+    },
+    {
+      "send": {
+        "op": "executions.steer",
+        "session": "$session",
+        "params": {
+          "executionId": "no-child",
+          "message": "Continue."
+        }
+      },
+      "reject": "forbidden"
+    },
+    {
+      "send": {
+        "op": "executions.cancel",
+        "session": "$session",
+        "params": {
+          "executionId": "no-child"
+        }
+      },
+      "reject": "forbidden"
+    }
+  ],
+  "provider": []
+}

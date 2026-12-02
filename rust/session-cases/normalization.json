@@ -26,7 +26,13 @@
     "resourceId",
     "parent",
     "targetId",
-    "parentSession"
+    "parentSession",
+    "executionId",
+    "agentId",
+    "rootSessionId",
+    "parentSessionId",
+    "deliveryId",
+    "turnId"
   ],
   "epochFields": [
     "timestamp",
