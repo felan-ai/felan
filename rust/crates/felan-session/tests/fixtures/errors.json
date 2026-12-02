@@ -1,0 +1,9 @@
+{
+  "missing": "Entry no-such-id not found",
+  "badReplacement": "Context edit replacement must be null or contain string/array content",
+  "badTarget": "Entry ea6c35a0 does not contribute editable model content",
+  "badId": "Session id must be non-empty, contain only alphanumeric characters, '-', '_', and '.', and start and end with an alphanumeric character",
+  "offBranch": "Entry 50cfae9d is not on the active branch",
+  "userId": "4686b5ac",
+  "customId": "50cfae9d"
+}

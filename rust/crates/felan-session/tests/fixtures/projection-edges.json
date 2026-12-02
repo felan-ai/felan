@@ -1,0 +1,222 @@
+{
+  "entries": [
+    {
+      "type": "message",
+      "id": "orphan",
+      "parentId": "missing",
+      "timestamp": "2026-12-02T05:23:26.885Z",
+      "message": {
+        "role": "user"
+      }
+    },
+    {
+      "type": "message",
+      "id": "system",
+      "parentId": null,
+      "timestamp": "2026-12-02T05:23:26.885Z",
+      "message": {
+        "role": "system"
+      }
+    },
+    {
+      "type": "message",
+      "id": "child",
+      "parentId": "system",
+      "timestamp": "2026-12-02T05:23:26.885Z",
+      "message": {
+        "role": "assistant",
+        "content": null
+      }
+    }
+  ],
+  "tree": [
+    {
+      "entry": {
+        "type": "message",
+        "id": "orphan",
+        "parentId": "missing",
+        "timestamp": "2026-12-02T05:23:26.885Z",
+        "message": {
+          "role": "user"
+        }
+      },
+      "children": []
+    },
+    {
+      "entry": {
+        "type": "message",
+        "id": "system",
+        "parentId": null,
+        "timestamp": "2026-12-02T05:23:26.885Z",
+        "message": {
+          "role": "system"
+        }
+      },
+      "children": [
+        {
+          "entry": {
+            "type": "message",
+            "id": "child",
+            "parentId": "system",
+            "timestamp": "2026-12-02T05:23:26.885Z",
+            "message": {
+              "role": "assistant",
+              "content": null
+            }
+          },
+          "children": []
+        }
+      ]
+    }
+  ],
+  "cases": [
+    {
+      "projection": {
+        "entries": [
+          {
+            "sourceEntry": {
+              "type": "message",
+              "id": "system",
+              "parentId": null,
+              "timestamp": "2026-12-02T05:23:26.885Z",
+              "message": {
+                "role": "system"
+              }
+            },
+            "messages": [
+              {
+                "role": "system",
+                "content": ""
+              }
+            ]
+          },
+          {
+            "sourceEntry": {
+              "type": "message",
+              "id": "child",
+              "parentId": "system",
+              "timestamp": "2026-12-02T05:23:26.885Z",
+              "message": {
+                "role": "assistant",
+                "content": null
+              }
+            },
+            "messages": [
+              {
+                "role": "assistant",
+                "content": []
+              }
+            ]
+          }
+        ],
+        "messages": [
+          {
+            "role": "system",
+            "content": ""
+          },
+          {
+            "role": "assistant",
+            "content": []
+          }
+        ],
+        "thinkingLevel": "off",
+        "model": {}
+      }
+    },
+    {
+      "leaf": null,
+      "projection": {
+        "entries": [],
+        "messages": [],
+        "thinkingLevel": "off",
+        "model": null
+      }
+    },
+    {
+      "leaf": "orphan",
+      "projection": {
+        "entries": [
+          {
+            "sourceEntry": {
+              "type": "message",
+              "id": "orphan",
+              "parentId": "missing",
+              "timestamp": "2026-12-02T05:23:26.885Z",
+              "message": {
+                "role": "user"
+              }
+            },
+            "messages": [
+              {
+                "role": "user",
+                "content": []
+              }
+            ]
+          }
+        ],
+        "messages": [
+          {
+            "role": "user",
+            "content": []
+          }
+        ],
+        "thinkingLevel": "off",
+        "model": null
+      }
+    },
+    {
+      "leaf": "missing",
+      "projection": {
+        "entries": [
+          {
+            "sourceEntry": {
+              "type": "message",
+              "id": "system",
+              "parentId": null,
+              "timestamp": "2026-12-02T05:23:26.885Z",
+              "message": {
+                "role": "system"
+              }
+            },
+            "messages": [
+              {
+                "role": "system",
+                "content": ""
+              }
+            ]
+          },
+          {
+            "sourceEntry": {
+              "type": "message",
+              "id": "child",
+              "parentId": "system",
+              "timestamp": "2026-12-02T05:23:26.885Z",
+              "message": {
+                "role": "assistant",
+                "content": null
+              }
+            },
+            "messages": [
+              {
+                "role": "assistant",
+                "content": []
+              }
+            ]
+          }
+        ],
+        "messages": [
+          {
+            "role": "system",
+            "content": ""
+          },
+          {
+            "role": "assistant",
+            "content": []
+          }
+        ],
+        "thinkingLevel": "off",
+        "model": {}
+      }
+    }
+  ]
+}

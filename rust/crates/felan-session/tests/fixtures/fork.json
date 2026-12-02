@@ -1,0 +1,654 @@
+{
+  "tree": [
+    {
+      "entry": {
+        "type": "model_change",
+        "id": "ea6c35a0",
+        "parentId": null,
+        "timestamp": "2026-12-02T05:23:26.885Z",
+        "provider": "provider",
+        "modelId": "m0"
+      },
+      "children": [
+        {
+          "entry": {
+            "type": "thinking_level_change",
+            "id": "a6eeae12",
+            "parentId": "ea6c35a0",
+            "timestamp": "2026-12-02T05:23:26.886Z",
+            "thinkingLevel": "high"
+          },
+          "children": [
+            {
+              "entry": {
+                "type": "message",
+                "id": "774884de",
+                "parentId": "a6eeae12",
+                "timestamp": "2026-12-02T05:23:26.886Z",
+                "message": {
+                  "role": "system",
+                  "content": "base",
+                  "sections": {
+                    "remove": "old",
+                    "keep": "yes"
+                  },
+                  "toolsAdded": [
+                    {
+                      "name": "read"
+                    },
+                    {
+                      "name": "old"
+                    }
+                  ],
+                  "timestamp": 0
+                }
+              },
+              "children": [
+                {
+                  "entry": {
+                    "type": "message",
+                    "id": "4686b5ac",
+                    "parentId": "774884de",
+                    "timestamp": "2026-12-02T05:23:26.886Z",
+                    "message": {
+                      "role": "user",
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "one 🐈\n\"two\""
+                        }
+                      ],
+                      "timestamp": 1200
+                    }
+                  },
+                  "children": [
+                    {
+                      "entry": {
+                        "type": "branch_summary",
+                        "id": "f9628fb0",
+                        "parentId": "4686b5ac",
+                        "timestamp": "2026-12-02T05:23:26.887Z",
+                        "fromId": "8634fb97",
+                        "summary": "left branch",
+                        "details": {
+                          "source": "test"
+                        },
+                        "usage": {
+                          "input": 100,
+                          "output": 9,
+                          "cacheRead": 4,
+                          "cacheWrite": 2,
+                          "totalTokens": 115,
+                          "cost": {
+                            "input": 1e-8,
+                            "output": 2,
+                            "total": 2.00000001
+                          }
+                        },
+                        "fromHook": false
+                      },
+                      "children": [
+                        {
+                          "entry": {
+                            "type": "custom_message",
+                            "customType": "hidden",
+                            "content": [
+                              {
+                                "type": "text",
+                                "text": "omit me"
+                              }
+                            ],
+                            "display": false,
+                            "id": "50cfae9d",
+                            "parentId": "f9628fb0",
+                            "timestamp": "2026-12-02T05:23:26.887Z"
+                          },
+                          "children": [
+                            {
+                              "entry": {
+                                "type": "context_edit",
+                                "id": "c4d6f5d7",
+                                "parentId": "50cfae9d",
+                                "timestamp": "2026-12-02T05:23:26.887Z",
+                                "targetId": "50cfae9d",
+                                "replacement": null
+                              },
+                              "children": [
+                                {
+                                  "entry": {
+                                    "type": "message",
+                                    "id": "fe2bfbf6",
+                                    "parentId": "c4d6f5d7",
+                                    "timestamp": "2026-12-02T05:23:26.887Z",
+                                    "message": {
+                                      "role": "system",
+                                      "content": [
+                                        {
+                                          "type": "text",
+                                          "text": "next"
+                                        },
+                                        {
+                                          "type": "text",
+                                          "text": "line"
+                                        }
+                                      ],
+                                      "sections": {
+                                        "remove": null,
+                                        "more": "new"
+                                      },
+                                      "toolsRemoved": [
+                                        {
+                                          "name": "old"
+                                        }
+                                      ],
+                                      "toolsAdded": [
+                                        {
+                                          "name": "edit"
+                                        }
+                                      ],
+                                      "timestamp": 1600
+                                    }
+                                  },
+                                  "children": [
+                                    {
+                                      "entry": {
+                                        "type": "compaction",
+                                        "id": "14e3bbfb",
+                                        "parentId": "fe2bfbf6",
+                                        "timestamp": "2026-12-02T05:23:26.887Z",
+                                        "summary": "first checkpoint",
+                                        "firstKeptEntryId": "f9628fb0",
+                                        "tokensBefore": 100,
+                                        "details": {
+                                          "reason": "budget"
+                                        },
+                                        "usage": {
+                                          "input": 100,
+                                          "output": 9,
+                                          "cacheRead": 4,
+                                          "cacheWrite": 2,
+                                          "totalTokens": 115,
+                                          "cost": {
+                                            "input": 1e-8,
+                                            "output": 2,
+                                            "total": 2.00000001
+                                          }
+                                        },
+                                        "fromHook": true,
+                                        "systemMessage": {
+                                          "role": "system",
+                                          "content": "base\n\nnext\nline",
+                                          "sections": {
+                                            "keep": "yes",
+                                            "more": "new"
+                                          },
+                                          "toolsAdded": [
+                                            {
+                                              "name": "read"
+                                            },
+                                            {
+                                              "name": "edit"
+                                            }
+                                          ],
+                                          "timestamp": 1796189006887
+                                        }
+                                      },
+                                      "children": [
+                                        {
+                                          "entry": {
+                                            "type": "message",
+                                            "id": "3ab16b1a",
+                                            "parentId": "14e3bbfb",
+                                            "timestamp": "2026-12-02T05:23:26.887Z",
+                                            "message": {
+                                              "role": "user",
+                                              "content": "after checkpoint",
+                                              "timestamp": 1800
+                                            }
+                                          },
+                                          "children": [
+                                            {
+                                              "entry": {
+                                                "type": "compaction",
+                                                "id": "b9015b6f",
+                                                "parentId": "3ab16b1a",
+                                                "timestamp": "2026-12-02T05:23:26.887Z",
+                                                "summary": "second checkpoint",
+                                                "firstKeptEntryId": "f9628fb0",
+                                                "tokensBefore": 140,
+                                                "systemMessage": {
+                                                  "role": "system",
+                                                  "content": "base\n\nnext\nline",
+                                                  "sections": {
+                                                    "keep": "yes",
+                                                    "more": "new"
+                                                  },
+                                                  "toolsAdded": [
+                                                    {
+                                                      "name": "read"
+                                                    },
+                                                    {
+                                                      "name": "edit"
+                                                    }
+                                                  ],
+                                                  "timestamp": 1796189006887
+                                                }
+                                              },
+                                              "children": [
+                                                {
+                                                  "entry": {
+                                                    "type": "session_info",
+                                                    "id": "cbf9508e",
+                                                    "parentId": "b9015b6f",
+                                                    "timestamp": "2026-12-02T05:23:26.887Z",
+                                                    "name": ""
+                                                  },
+                                                  "children": [
+                                                    {
+                                                      "entry": {
+                                                        "type": "label",
+                                                        "id": "aba4b6c0",
+                                                        "parentId": "cbf9508e",
+                                                        "timestamp": "2026-12-02T05:23:26.886Z",
+                                                        "targetId": "4686b5ac",
+                                                        "label": "user"
+                                                      },
+                                                      "children": [
+                                                        {
+                                                          "entry": {
+                                                            "type": "label",
+                                                            "id": "9a62bd76",
+                                                            "parentId": "aba4b6c0",
+                                                            "timestamp": "2026-12-02T05:23:26.887Z",
+                                                            "targetId": "50cfae9d",
+                                                            "label": "bookmark"
+                                                          },
+                                                          "children": [
+                                                            {
+                                                              "entry": {
+                                                                "type": "message",
+                                                                "id": "10c6acab",
+                                                                "parentId": "9a62bd76",
+                                                                "timestamp": "2026-12-02T05:23:26.888Z",
+                                                                "message": {
+                                                                  "role": "assistant",
+                                                                  "provider": "final",
+                                                                  "model": "fork",
+                                                                  "content": null,
+                                                                  "timestamp": 2000
+                                                                }
+                                                              },
+                                                              "children": []
+                                                            }
+                                                          ]
+                                                        }
+                                                      ]
+                                                    }
+                                                  ]
+                                                }
+                                              ]
+                                            }
+                                          ]
+                                        }
+                                      ]
+                                    }
+                                  ]
+                                }
+                              ]
+                            }
+                          ],
+                          "label": "bookmark",
+                          "labelTimestamp": "2026-12-02T05:23:26.887Z"
+                        }
+                      ]
+                    }
+                  ],
+                  "label": "user",
+                  "labelTimestamp": "2026-12-02T05:23:26.886Z"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "context": {
+    "messages": [
+      {
+        "role": "system",
+        "content": "base\n\nnext\nline",
+        "sections": {
+          "keep": "yes",
+          "more": "new"
+        },
+        "toolsAdded": [
+          {
+            "name": "read"
+          },
+          {
+            "name": "edit"
+          }
+        ],
+        "timestamp": 1796189006887
+      },
+      {
+        "role": "compactionSummary",
+        "summary": "second checkpoint",
+        "tokensBefore": 140,
+        "timestamp": 1796189006887
+      },
+      {
+        "role": "branchSummary",
+        "summary": "left branch",
+        "fromId": "8634fb97",
+        "timestamp": 1796189006887
+      },
+      {
+        "role": "user",
+        "content": "after checkpoint",
+        "timestamp": 1800
+      },
+      {
+        "role": "assistant",
+        "provider": "final",
+        "model": "fork",
+        "content": [],
+        "timestamp": 2000
+      }
+    ],
+    "thinkingLevel": "high",
+    "model": {
+      "provider": "final",
+      "modelId": "fork"
+    }
+  },
+  "projection": {
+    "entries": [
+      {
+        "sourceEntry": {
+          "type": "compaction",
+          "id": "b9015b6f",
+          "parentId": "3ab16b1a",
+          "timestamp": "2026-12-02T05:23:26.887Z",
+          "summary": "second checkpoint",
+          "firstKeptEntryId": "f9628fb0",
+          "tokensBefore": 140,
+          "systemMessage": {
+            "role": "system",
+            "content": "base\n\nnext\nline",
+            "sections": {
+              "keep": "yes",
+              "more": "new"
+            },
+            "toolsAdded": [
+              {
+                "name": "read"
+              },
+              {
+                "name": "edit"
+              }
+            ],
+            "timestamp": 1796189006887
+          }
+        },
+        "messages": [
+          {
+            "role": "system",
+            "content": "base\n\nnext\nline",
+            "sections": {
+              "keep": "yes",
+              "more": "new"
+            },
+            "toolsAdded": [
+              {
+                "name": "read"
+              },
+              {
+                "name": "edit"
+              }
+            ],
+            "timestamp": 1796189006887
+          },
+          {
+            "role": "compactionSummary",
+            "summary": "second checkpoint",
+            "tokensBefore": 140,
+            "timestamp": 1796189006887
+          }
+        ]
+      },
+      {
+        "sourceEntry": {
+          "type": "branch_summary",
+          "id": "f9628fb0",
+          "parentId": "4686b5ac",
+          "timestamp": "2026-12-02T05:23:26.887Z",
+          "fromId": "8634fb97",
+          "summary": "left branch",
+          "details": {
+            "source": "test"
+          },
+          "usage": {
+            "input": 100,
+            "output": 9,
+            "cacheRead": 4,
+            "cacheWrite": 2,
+            "totalTokens": 115,
+            "cost": {
+              "input": 1e-8,
+              "output": 2,
+              "total": 2.00000001
+            }
+          },
+          "fromHook": false
+        },
+        "messages": [
+          {
+            "role": "branchSummary",
+            "summary": "left branch",
+            "fromId": "8634fb97",
+            "timestamp": 1796189006887
+          }
+        ]
+      },
+      {
+        "sourceEntry": {
+          "type": "custom_message",
+          "customType": "hidden",
+          "content": [
+            {
+              "type": "text",
+              "text": "omit me"
+            }
+          ],
+          "display": false,
+          "id": "50cfae9d",
+          "parentId": "f9628fb0",
+          "timestamp": "2026-12-02T05:23:26.887Z"
+        },
+        "messages": []
+      },
+      {
+        "sourceEntry": {
+          "type": "context_edit",
+          "id": "c4d6f5d7",
+          "parentId": "50cfae9d",
+          "timestamp": "2026-12-02T05:23:26.887Z",
+          "targetId": "50cfae9d",
+          "replacement": null
+        },
+        "messages": []
+      },
+      {
+        "sourceEntry": {
+          "type": "compaction",
+          "id": "14e3bbfb",
+          "parentId": "fe2bfbf6",
+          "timestamp": "2026-12-02T05:23:26.887Z",
+          "summary": "first checkpoint",
+          "firstKeptEntryId": "f9628fb0",
+          "tokensBefore": 100,
+          "details": {
+            "reason": "budget"
+          },
+          "usage": {
+            "input": 100,
+            "output": 9,
+            "cacheRead": 4,
+            "cacheWrite": 2,
+            "totalTokens": 115,
+            "cost": {
+              "input": 1e-8,
+              "output": 2,
+              "total": 2.00000001
+            }
+          },
+          "fromHook": true,
+          "systemMessage": {
+            "role": "system",
+            "content": "base\n\nnext\nline",
+            "sections": {
+              "keep": "yes",
+              "more": "new"
+            },
+            "toolsAdded": [
+              {
+                "name": "read"
+              },
+              {
+                "name": "edit"
+              }
+            ],
+            "timestamp": 1796189006887
+          }
+        },
+        "messages": []
+      },
+      {
+        "sourceEntry": {
+          "type": "message",
+          "id": "3ab16b1a",
+          "parentId": "14e3bbfb",
+          "timestamp": "2026-12-02T05:23:26.887Z",
+          "message": {
+            "role": "user",
+            "content": "after checkpoint",
+            "timestamp": 1800
+          }
+        },
+        "messages": [
+          {
+            "role": "user",
+            "content": "after checkpoint",
+            "timestamp": 1800
+          }
+        ]
+      },
+      {
+        "sourceEntry": {
+          "type": "session_info",
+          "id": "cbf9508e",
+          "parentId": "b9015b6f",
+          "timestamp": "2026-12-02T05:23:26.887Z",
+          "name": ""
+        },
+        "messages": []
+      },
+      {
+        "sourceEntry": {
+          "type": "label",
+          "id": "aba4b6c0",
+          "parentId": "cbf9508e",
+          "timestamp": "2026-12-02T05:23:26.886Z",
+          "targetId": "4686b5ac",
+          "label": "user"
+        },
+        "messages": []
+      },
+      {
+        "sourceEntry": {
+          "type": "label",
+          "id": "9a62bd76",
+          "parentId": "aba4b6c0",
+          "timestamp": "2026-12-02T05:23:26.887Z",
+          "targetId": "50cfae9d",
+          "label": "bookmark"
+        },
+        "messages": []
+      },
+      {
+        "sourceEntry": {
+          "type": "message",
+          "id": "10c6acab",
+          "parentId": "9a62bd76",
+          "timestamp": "2026-12-02T05:23:26.888Z",
+          "message": {
+            "role": "assistant",
+            "provider": "final",
+            "model": "fork",
+            "content": null,
+            "timestamp": 2000
+          }
+        },
+        "messages": [
+          {
+            "role": "assistant",
+            "provider": "final",
+            "model": "fork",
+            "content": [],
+            "timestamp": 2000
+          }
+        ]
+      }
+    ],
+    "messages": [
+      {
+        "role": "system",
+        "content": "base\n\nnext\nline",
+        "sections": {
+          "keep": "yes",
+          "more": "new"
+        },
+        "toolsAdded": [
+          {
+            "name": "read"
+          },
+          {
+            "name": "edit"
+          }
+        ],
+        "timestamp": 1796189006887
+      },
+      {
+        "role": "compactionSummary",
+        "summary": "second checkpoint",
+        "tokensBefore": 140,
+        "timestamp": 1796189006887
+      },
+      {
+        "role": "branchSummary",
+        "summary": "left branch",
+        "fromId": "8634fb97",
+        "timestamp": 1796189006887
+      },
+      {
+        "role": "user",
+        "content": "after checkpoint",
+        "timestamp": 1800
+      },
+      {
+        "role": "assistant",
+        "provider": "final",
+        "model": "fork",
+        "content": [],
+        "timestamp": 2000
+      }
+    ],
+    "thinkingLevel": "high",
+    "model": {
+      "provider": "final",
+      "modelId": "fork"
+    }
+  }
+}

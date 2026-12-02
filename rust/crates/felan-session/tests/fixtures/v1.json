@@ -1,0 +1,106 @@
+{
+  "tree": [
+    {
+      "entry": {
+        "type": "message",
+        "timestamp": "2026-12-02T05:23:26.885Z",
+        "message": {
+          "role": "custom",
+          "content": "legacy",
+          "timestamp": 400
+        },
+        "id": "3d46439f",
+        "parentId": null
+      },
+      "children": [
+        {
+          "entry": {
+            "type": "compaction",
+            "timestamp": "2026-12-02T05:23:26.885Z",
+            "summary": "old",
+            "tokensBefore": 4,
+            "id": "502b8639",
+            "parentId": "3d46439f",
+            "firstKeptEntryId": "3d46439f"
+          },
+          "children": []
+        }
+      ]
+    }
+  ],
+  "context": {
+    "messages": [
+      {
+        "role": "compactionSummary",
+        "summary": "old",
+        "tokensBefore": 4,
+        "timestamp": 1796189006885
+      },
+      {
+        "role": "custom",
+        "content": "legacy",
+        "timestamp": 400
+      }
+    ],
+    "thinkingLevel": "off",
+    "model": null
+  },
+  "projection": {
+    "entries": [
+      {
+        "sourceEntry": {
+          "type": "compaction",
+          "timestamp": "2026-12-02T05:23:26.885Z",
+          "summary": "old",
+          "tokensBefore": 4,
+          "id": "502b8639",
+          "parentId": "3d46439f",
+          "firstKeptEntryId": "3d46439f"
+        },
+        "messages": [
+          {
+            "role": "compactionSummary",
+            "summary": "old",
+            "tokensBefore": 4,
+            "timestamp": 1796189006885
+          }
+        ]
+      },
+      {
+        "sourceEntry": {
+          "type": "message",
+          "timestamp": "2026-12-02T05:23:26.885Z",
+          "message": {
+            "role": "custom",
+            "content": "legacy",
+            "timestamp": 400
+          },
+          "id": "3d46439f",
+          "parentId": null
+        },
+        "messages": [
+          {
+            "role": "custom",
+            "content": "legacy",
+            "timestamp": 400
+          }
+        ]
+      }
+    ],
+    "messages": [
+      {
+        "role": "compactionSummary",
+        "summary": "old",
+        "tokensBefore": 4,
+        "timestamp": 1796189006885
+      },
+      {
+        "role": "custom",
+        "content": "legacy",
+        "timestamp": 400
+      }
+    ],
+    "thinkingLevel": "off",
+    "model": null
+  }
+}

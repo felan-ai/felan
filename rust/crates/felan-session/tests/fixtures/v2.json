@@ -1,0 +1,62 @@
+{
+  "tree": [
+    {
+      "entry": {
+        "type": "message",
+        "timestamp": "2026-12-02T05:23:26.885Z",
+        "message": {
+          "role": "custom",
+          "content": "legacy",
+          "timestamp": 400
+        },
+        "id": "abcd",
+        "parentId": null
+      },
+      "children": []
+    }
+  ],
+  "context": {
+    "messages": [
+      {
+        "role": "custom",
+        "content": "legacy",
+        "timestamp": 400
+      }
+    ],
+    "thinkingLevel": "off",
+    "model": null
+  },
+  "projection": {
+    "entries": [
+      {
+        "sourceEntry": {
+          "type": "message",
+          "timestamp": "2026-12-02T05:23:26.885Z",
+          "message": {
+            "role": "custom",
+            "content": "legacy",
+            "timestamp": 400
+          },
+          "id": "abcd",
+          "parentId": null
+        },
+        "messages": [
+          {
+            "role": "custom",
+            "content": "legacy",
+            "timestamp": 400
+          }
+        ]
+      }
+    ],
+    "messages": [
+      {
+        "role": "custom",
+        "content": "legacy",
+        "timestamp": 400
+      }
+    ],
+    "thinkingLevel": "off",
+    "model": null
+  }
+}

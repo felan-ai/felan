@@ -1,0 +1,467 @@
+{
+  "cwd": "/project/session-fixture",
+  "dir": "sessions",
+  "header": {
+    "type": "session",
+    "version": 3,
+    "id": "01a23535-2c24-72da-b322-00f94f8a61eb",
+    "timestamp": "2026-12-02T05:23:26.885Z",
+    "cwd": "/project/session-fixture"
+  },
+  "operations": [
+    {
+      "method": "appendModelChange",
+      "args": [
+        "provider",
+        "m0"
+      ],
+      "id": "ea6c35a0",
+      "timestamp": "2026-12-02T05:23:26.885Z",
+      "persisted": false
+    },
+    {
+      "method": "appendThinkingLevelChange",
+      "args": [
+        "high"
+      ],
+      "id": "a6eeae12",
+      "timestamp": "2026-12-02T05:23:26.886Z",
+      "persisted": false
+    },
+    {
+      "method": "appendMessage",
+      "args": [
+        {
+          "role": "system",
+          "content": "base",
+          "sections": {
+            "remove": "old",
+            "keep": "yes"
+          },
+          "toolsAdded": [
+            {
+              "name": "read"
+            },
+            {
+              "name": "old"
+            }
+          ],
+          "timestamp": 0
+        }
+      ],
+      "id": "774884de",
+      "timestamp": "2026-12-02T05:23:26.886Z",
+      "persisted": false
+    },
+    {
+      "method": "appendMessage",
+      "args": [
+        {
+          "role": "user",
+          "content": [
+            {
+              "type": "text",
+              "text": "one 🐈\n\"two\""
+            }
+          ],
+          "timestamp": 1200
+        }
+      ],
+      "id": "4686b5ac",
+      "timestamp": "2026-12-02T05:23:26.886Z",
+      "persisted": true
+    },
+    {
+      "method": "appendLabelChange",
+      "args": [
+        "4686b5ac",
+        "initial"
+      ],
+      "id": "53b0819d",
+      "timestamp": "2026-12-02T05:23:26.886Z",
+      "persisted": true
+    },
+    {
+      "method": "appendCustomEntry",
+      "args": [
+        "state",
+        {
+          "2": 2,
+          "10": 1,
+          "priority": 1e-7
+        }
+      ],
+      "id": "8cdb522b",
+      "timestamp": "2026-12-02T05:23:26.886Z",
+      "persisted": true
+    },
+    {
+      "method": "appendMessage",
+      "args": [
+        {
+          "role": "assistant",
+          "content": [
+            {
+              "type": "toolCall",
+              "id": "c1",
+              "name": "read",
+              "arguments": {
+                "path": "a"
+              }
+            }
+          ],
+          "api": "test",
+          "provider": "alternate",
+          "model": "m1",
+          "usage": {
+            "input": 100,
+            "output": 9,
+            "cacheRead": 4,
+            "cacheWrite": 2,
+            "totalTokens": 115,
+            "cost": {
+              "input": 1e-8,
+              "output": 2,
+              "total": 2.00000001
+            }
+          },
+          "stopReason": "toolUse",
+          "timestamp": 1400
+        }
+      ],
+      "id": "8634fb97",
+      "timestamp": "2026-12-02T05:23:26.886Z",
+      "persisted": true
+    },
+    {
+      "method": "appendMessage",
+      "args": [
+        {
+          "role": "toolResult",
+          "toolCallId": "c1",
+          "toolName": "read",
+          "content": [
+            {
+              "type": "text",
+              "text": "return"
+            }
+          ],
+          "isError": false,
+          "timestamp": 1500
+        }
+      ],
+      "id": "6a7b7a47",
+      "timestamp": "2026-12-02T05:23:26.886Z",
+      "persisted": true
+    },
+    {
+      "method": "appendContextEdit",
+      "args": [
+        "6a7b7a47",
+        {
+          "content": "replacement"
+        }
+      ],
+      "id": "b0268930",
+      "timestamp": "2026-12-02T05:23:26.886Z",
+      "persisted": true
+    },
+    {
+      "method": "appendUsage",
+      "args": [
+        "cache_warm",
+        "provider",
+        "m0",
+        {
+          "input": 100,
+          "output": 9,
+          "cacheRead": 4,
+          "cacheWrite": 2,
+          "totalTokens": 115,
+          "cost": {
+            "input": 1e-8,
+            "output": 2,
+            "total": 2.00000001
+          }
+        },
+        "metered"
+      ],
+      "id": "61d3bfa6",
+      "timestamp": "2026-12-02T05:23:26.886Z",
+      "persisted": true
+    },
+    {
+      "method": "appendCustomMessageEntry",
+      "args": [
+        "notice",
+        "🔔",
+        true,
+        null
+      ],
+      "id": "2ade6793",
+      "timestamp": "2026-12-02T05:23:26.886Z",
+      "persisted": true
+    },
+    {
+      "method": "appendSessionInfo",
+      "args": [
+        "  named\r\n\nsession  "
+      ],
+      "id": "47f911cf",
+      "timestamp": "2026-12-02T05:23:26.886Z",
+      "persisted": true
+    },
+    {
+      "method": "appendLabelChange",
+      "args": [
+        "8634fb97",
+        "off-branch"
+      ],
+      "id": "cce16672",
+      "timestamp": "2026-12-02T05:23:26.886Z",
+      "persisted": true
+    },
+    {
+      "method": "appendLabelChange",
+      "args": [
+        "4686b5ac"
+      ],
+      "id": "eb74bca9",
+      "timestamp": "2026-12-02T05:23:26.886Z",
+      "persisted": true
+    },
+    {
+      "method": "appendLabelChange",
+      "args": [
+        "4686b5ac",
+        "user"
+      ],
+      "id": "a95a66e5",
+      "timestamp": "2026-12-02T05:23:26.886Z",
+      "persisted": true
+    },
+    {
+      "method": "snapshot",
+      "name": "before-branch"
+    },
+    {
+      "method": "branch",
+      "args": [
+        "8634fb97"
+      ],
+      "persisted": true
+    },
+    {
+      "method": "branchWithSummary",
+      "args": [
+        "53b0819d",
+        "left branch",
+        {
+          "source": "test"
+        },
+        false,
+        {
+          "input": 100,
+          "output": 9,
+          "cacheRead": 4,
+          "cacheWrite": 2,
+          "totalTokens": 115,
+          "cost": {
+            "input": 1e-8,
+            "output": 2,
+            "total": 2.00000001
+          }
+        }
+      ],
+      "id": "f9628fb0",
+      "timestamp": "2026-12-02T05:23:26.887Z",
+      "persisted": true
+    },
+    {
+      "method": "appendCustomMessageEntry",
+      "args": [
+        "hidden",
+        [
+          {
+            "type": "text",
+            "text": "omit me"
+          }
+        ],
+        false
+      ],
+      "id": "50cfae9d",
+      "timestamp": "2026-12-02T05:23:26.887Z",
+      "persisted": true
+    },
+    {
+      "method": "appendContextEdit",
+      "args": [
+        "50cfae9d",
+        null
+      ],
+      "id": "c4d6f5d7",
+      "timestamp": "2026-12-02T05:23:26.887Z",
+      "persisted": true
+    },
+    {
+      "method": "appendMessage",
+      "args": [
+        {
+          "role": "system",
+          "content": [
+            {
+              "type": "text",
+              "text": "next"
+            },
+            {
+              "type": "text",
+              "text": "line"
+            }
+          ],
+          "sections": {
+            "remove": null,
+            "more": "new"
+          },
+          "toolsRemoved": [
+            {
+              "name": "old"
+            }
+          ],
+          "toolsAdded": [
+            {
+              "name": "edit"
+            }
+          ],
+          "timestamp": 1600
+        }
+      ],
+      "id": "fe2bfbf6",
+      "timestamp": "2026-12-02T05:23:26.887Z",
+      "persisted": true
+    },
+    {
+      "method": "appendCompaction",
+      "args": [
+        "first checkpoint",
+        "53b0819d",
+        100,
+        {
+          "reason": "budget"
+        },
+        true,
+        {
+          "input": 100,
+          "output": 9,
+          "cacheRead": 4,
+          "cacheWrite": 2,
+          "totalTokens": 115,
+          "cost": {
+            "input": 1e-8,
+            "output": 2,
+            "total": 2.00000001
+          }
+        }
+      ],
+      "id": "14e3bbfb",
+      "timestamp": "2026-12-02T05:23:26.887Z",
+      "persisted": true
+    },
+    {
+      "method": "appendMessage",
+      "args": [
+        {
+          "role": "user",
+          "content": "after checkpoint",
+          "timestamp": 1800
+        }
+      ],
+      "id": "3ab16b1a",
+      "timestamp": "2026-12-02T05:23:26.887Z",
+      "persisted": true
+    },
+    {
+      "method": "appendCompaction",
+      "args": [
+        "second checkpoint",
+        "53b0819d",
+        140
+      ],
+      "id": "b9015b6f",
+      "timestamp": "2026-12-02T05:23:26.887Z",
+      "persisted": true
+    },
+    {
+      "method": "appendLabelChange",
+      "args": [
+        "50cfae9d",
+        "bookmark"
+      ],
+      "id": "459671b6",
+      "timestamp": "2026-12-02T05:23:26.887Z",
+      "persisted": true
+    },
+    {
+      "method": "appendSessionInfo",
+      "args": [
+        "  "
+      ],
+      "id": "cbf9508e",
+      "timestamp": "2026-12-02T05:23:26.887Z",
+      "persisted": true
+    },
+    {
+      "method": "snapshot",
+      "name": "main"
+    },
+    {
+      "method": "createBranchedSession",
+      "args": [
+        "cbf9508e"
+      ],
+      "header": {
+        "type": "session",
+        "version": 3,
+        "id": "01a23535-2c28-72da-b322-00fa610a4b5a",
+        "timestamp": "2026-12-02T05:23:26.888Z",
+        "cwd": "/project/session-fixture",
+        "parentSession": "sessions/2026-12-02T05-23-26-885Z_01a23535-2c24-72da-b322-00f94f8a61eb.jsonl"
+      },
+      "labelIds": [
+        "aba4b6c0",
+        "9a62bd76"
+      ],
+      "persisted": true
+    },
+    {
+      "method": "appendMessage",
+      "args": [
+        {
+          "role": "assistant",
+          "provider": "final",
+          "model": "fork",
+          "content": null,
+          "timestamp": 2000
+        }
+      ],
+      "id": "10c6acab",
+      "timestamp": "2026-12-02T05:23:26.888Z",
+      "persisted": true
+    },
+    {
+      "method": "snapshot",
+      "name": "fork"
+    }
+  ],
+  "listed": [
+    {
+      "path": "sessions/2026-12-02T05-23-26-885Z_01a23535-2c24-72da-b322-00f94f8a61eb.jsonl",
+      "id": "01a23535-2c24-72da-b322-00f94f8a61eb",
+      "cwd": "/project/session-fixture",
+      "created": "2026-12-02T05:23:26.885Z",
+      "modified": "1970-01-01T00:00:01.800Z",
+      "messageCount": 6,
+      "firstMessage": "one 🐈\n\"two\"",
+      "allMessagesText": "one 🐈\n\"two\" after checkpoint"
+    }
+  ]
+}

@@ -1,0 +1,23 @@
+{
+  "lines": [
+    {
+      "type": "session",
+      "id": "legacy",
+      "timestamp": "2026-12-02T05:23:26.885Z",
+      "cwd": "/project/session-fixture",
+      "version": 2
+    },
+    {
+      "type": "message",
+      "timestamp": "2026-12-02T05:23:26.885Z",
+      "message": {
+        "role": "hookMessage",
+        "content": "legacy",
+        "timestamp": 400
+      },
+      "id": "abcd",
+      "parentId": null
+    }
+  ],
+  "ids": []
+}

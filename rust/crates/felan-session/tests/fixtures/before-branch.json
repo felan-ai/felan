@@ -1,0 +1,783 @@
+{
+  "tree": [
+    {
+      "entry": {
+        "type": "model_change",
+        "id": "ea6c35a0",
+        "parentId": null,
+        "timestamp": "2026-12-02T05:23:26.885Z",
+        "provider": "provider",
+        "modelId": "m0"
+      },
+      "children": [
+        {
+          "entry": {
+            "type": "thinking_level_change",
+            "id": "a6eeae12",
+            "parentId": "ea6c35a0",
+            "timestamp": "2026-12-02T05:23:26.886Z",
+            "thinkingLevel": "high"
+          },
+          "children": [
+            {
+              "entry": {
+                "type": "message",
+                "id": "774884de",
+                "parentId": "a6eeae12",
+                "timestamp": "2026-12-02T05:23:26.886Z",
+                "message": {
+                  "role": "system",
+                  "content": "base",
+                  "sections": {
+                    "remove": "old",
+                    "keep": "yes"
+                  },
+                  "toolsAdded": [
+                    {
+                      "name": "read"
+                    },
+                    {
+                      "name": "old"
+                    }
+                  ],
+                  "timestamp": 0
+                }
+              },
+              "children": [
+                {
+                  "entry": {
+                    "type": "message",
+                    "id": "4686b5ac",
+                    "parentId": "774884de",
+                    "timestamp": "2026-12-02T05:23:26.886Z",
+                    "message": {
+                      "role": "user",
+                      "content": [
+                        {
+                          "type": "text",
+                          "text": "one 🐈\n\"two\""
+                        }
+                      ],
+                      "timestamp": 1200
+                    }
+                  },
+                  "children": [
+                    {
+                      "entry": {
+                        "type": "label",
+                        "id": "53b0819d",
+                        "parentId": "4686b5ac",
+                        "timestamp": "2026-12-02T05:23:26.886Z",
+                        "targetId": "4686b5ac",
+                        "label": "initial"
+                      },
+                      "children": [
+                        {
+                          "entry": {
+                            "type": "custom",
+                            "customType": "state",
+                            "data": {
+                              "2": 2,
+                              "10": 1,
+                              "priority": 1e-7
+                            },
+                            "id": "8cdb522b",
+                            "parentId": "53b0819d",
+                            "timestamp": "2026-12-02T05:23:26.886Z"
+                          },
+                          "children": [
+                            {
+                              "entry": {
+                                "type": "message",
+                                "id": "8634fb97",
+                                "parentId": "8cdb522b",
+                                "timestamp": "2026-12-02T05:23:26.886Z",
+                                "message": {
+                                  "role": "assistant",
+                                  "content": [
+                                    {
+                                      "type": "toolCall",
+                                      "id": "c1",
+                                      "name": "read",
+                                      "arguments": {
+                                        "path": "a"
+                                      }
+                                    }
+                                  ],
+                                  "api": "test",
+                                  "provider": "alternate",
+                                  "model": "m1",
+                                  "usage": {
+                                    "input": 100,
+                                    "output": 9,
+                                    "cacheRead": 4,
+                                    "cacheWrite": 2,
+                                    "totalTokens": 115,
+                                    "cost": {
+                                      "input": 1e-8,
+                                      "output": 2,
+                                      "total": 2.00000001
+                                    }
+                                  },
+                                  "stopReason": "toolUse",
+                                  "timestamp": 1400
+                                }
+                              },
+                              "children": [
+                                {
+                                  "entry": {
+                                    "type": "message",
+                                    "id": "6a7b7a47",
+                                    "parentId": "8634fb97",
+                                    "timestamp": "2026-12-02T05:23:26.886Z",
+                                    "message": {
+                                      "role": "toolResult",
+                                      "toolCallId": "c1",
+                                      "toolName": "read",
+                                      "content": [
+                                        {
+                                          "type": "text",
+                                          "text": "return"
+                                        }
+                                      ],
+                                      "isError": false,
+                                      "timestamp": 1500
+                                    }
+                                  },
+                                  "children": [
+                                    {
+                                      "entry": {
+                                        "type": "context_edit",
+                                        "id": "b0268930",
+                                        "parentId": "6a7b7a47",
+                                        "timestamp": "2026-12-02T05:23:26.886Z",
+                                        "targetId": "6a7b7a47",
+                                        "replacement": {
+                                          "content": [
+                                            {
+                                              "type": "text",
+                                              "text": "replacement"
+                                            }
+                                          ]
+                                        }
+                                      },
+                                      "children": [
+                                        {
+                                          "entry": {
+                                            "type": "usage",
+                                            "id": "61d3bfa6",
+                                            "parentId": "b0268930",
+                                            "timestamp": "2026-12-02T05:23:26.886Z",
+                                            "kind": "cache_warm",
+                                            "provider": "provider",
+                                            "model": "m0",
+                                            "usage": {
+                                              "input": 100,
+                                              "output": 9,
+                                              "cacheRead": 4,
+                                              "cacheWrite": 2,
+                                              "totalTokens": 115,
+                                              "cost": {
+                                                "input": 1e-8,
+                                                "output": 2,
+                                                "total": 2.00000001
+                                              }
+                                            },
+                                            "note": "metered"
+                                          },
+                                          "children": [
+                                            {
+                                              "entry": {
+                                                "type": "custom_message",
+                                                "customType": "notice",
+                                                "content": "🔔",
+                                                "display": true,
+                                                "details": null,
+                                                "id": "2ade6793",
+                                                "parentId": "61d3bfa6",
+                                                "timestamp": "2026-12-02T05:23:26.886Z"
+                                              },
+                                              "children": [
+                                                {
+                                                  "entry": {
+                                                    "type": "session_info",
+                                                    "id": "47f911cf",
+                                                    "parentId": "2ade6793",
+                                                    "timestamp": "2026-12-02T05:23:26.886Z",
+                                                    "name": "named session"
+                                                  },
+                                                  "children": [
+                                                    {
+                                                      "entry": {
+                                                        "type": "label",
+                                                        "id": "cce16672",
+                                                        "parentId": "47f911cf",
+                                                        "timestamp": "2026-12-02T05:23:26.886Z",
+                                                        "targetId": "8634fb97",
+                                                        "label": "off-branch"
+                                                      },
+                                                      "children": [
+                                                        {
+                                                          "entry": {
+                                                            "type": "label",
+                                                            "id": "eb74bca9",
+                                                            "parentId": "cce16672",
+                                                            "timestamp": "2026-12-02T05:23:26.886Z",
+                                                            "targetId": "4686b5ac"
+                                                          },
+                                                          "children": [
+                                                            {
+                                                              "entry": {
+                                                                "type": "label",
+                                                                "id": "a95a66e5",
+                                                                "parentId": "eb74bca9",
+                                                                "timestamp": "2026-12-02T05:23:26.886Z",
+                                                                "targetId": "4686b5ac",
+                                                                "label": "user"
+                                                              },
+                                                              "children": []
+                                                            }
+                                                          ]
+                                                        }
+                                                      ]
+                                                    }
+                                                  ]
+                                                }
+                                              ]
+                                            }
+                                          ]
+                                        }
+                                      ]
+                                    }
+                                  ]
+                                }
+                              ],
+                              "label": "off-branch",
+                              "labelTimestamp": "2026-12-02T05:23:26.886Z"
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ],
+                  "label": "user",
+                  "labelTimestamp": "2026-12-02T05:23:26.886Z"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "context": {
+    "messages": [
+      {
+        "role": "system",
+        "content": "base",
+        "sections": {
+          "remove": "old",
+          "keep": "yes"
+        },
+        "toolsAdded": [
+          {
+            "name": "read"
+          },
+          {
+            "name": "old"
+          }
+        ],
+        "timestamp": 0
+      },
+      {
+        "role": "user",
+        "content": [
+          {
+            "type": "text",
+            "text": "one 🐈\n\"two\""
+          }
+        ],
+        "timestamp": 1200
+      },
+      {
+        "role": "assistant",
+        "content": [
+          {
+            "type": "toolCall",
+            "id": "c1",
+            "name": "read",
+            "arguments": {
+              "path": "a"
+            }
+          }
+        ],
+        "api": "test",
+        "provider": "alternate",
+        "model": "m1",
+        "usage": {
+          "input": 100,
+          "output": 9,
+          "cacheRead": 4,
+          "cacheWrite": 2,
+          "totalTokens": 115,
+          "cost": {
+            "input": 1e-8,
+            "output": 2,
+            "total": 2.00000001
+          }
+        },
+        "stopReason": "toolUse",
+        "timestamp": 1400
+      },
+      {
+        "role": "toolResult",
+        "toolCallId": "c1",
+        "toolName": "read",
+        "content": [
+          {
+            "type": "text",
+            "text": "replacement"
+          }
+        ],
+        "isError": false,
+        "timestamp": 1500
+      },
+      {
+        "role": "custom",
+        "customType": "notice",
+        "content": "🔔",
+        "display": true,
+        "details": null,
+        "timestamp": 1796189006886
+      }
+    ],
+    "thinkingLevel": "high",
+    "model": {
+      "provider": "alternate",
+      "modelId": "m1"
+    }
+  },
+  "projection": {
+    "entries": [
+      {
+        "sourceEntry": {
+          "type": "model_change",
+          "id": "ea6c35a0",
+          "parentId": null,
+          "timestamp": "2026-12-02T05:23:26.885Z",
+          "provider": "provider",
+          "modelId": "m0"
+        },
+        "messages": []
+      },
+      {
+        "sourceEntry": {
+          "type": "thinking_level_change",
+          "id": "a6eeae12",
+          "parentId": "ea6c35a0",
+          "timestamp": "2026-12-02T05:23:26.886Z",
+          "thinkingLevel": "high"
+        },
+        "messages": []
+      },
+      {
+        "sourceEntry": {
+          "type": "message",
+          "id": "774884de",
+          "parentId": "a6eeae12",
+          "timestamp": "2026-12-02T05:23:26.886Z",
+          "message": {
+            "role": "system",
+            "content": "base",
+            "sections": {
+              "remove": "old",
+              "keep": "yes"
+            },
+            "toolsAdded": [
+              {
+                "name": "read"
+              },
+              {
+                "name": "old"
+              }
+            ],
+            "timestamp": 0
+          }
+        },
+        "messages": [
+          {
+            "role": "system",
+            "content": "base",
+            "sections": {
+              "remove": "old",
+              "keep": "yes"
+            },
+            "toolsAdded": [
+              {
+                "name": "read"
+              },
+              {
+                "name": "old"
+              }
+            ],
+            "timestamp": 0
+          }
+        ]
+      },
+      {
+        "sourceEntry": {
+          "type": "message",
+          "id": "4686b5ac",
+          "parentId": "774884de",
+          "timestamp": "2026-12-02T05:23:26.886Z",
+          "message": {
+            "role": "user",
+            "content": [
+              {
+                "type": "text",
+                "text": "one 🐈\n\"two\""
+              }
+            ],
+            "timestamp": 1200
+          }
+        },
+        "messages": [
+          {
+            "role": "user",
+            "content": [
+              {
+                "type": "text",
+                "text": "one 🐈\n\"two\""
+              }
+            ],
+            "timestamp": 1200
+          }
+        ]
+      },
+      {
+        "sourceEntry": {
+          "type": "label",
+          "id": "53b0819d",
+          "parentId": "4686b5ac",
+          "timestamp": "2026-12-02T05:23:26.886Z",
+          "targetId": "4686b5ac",
+          "label": "initial"
+        },
+        "messages": []
+      },
+      {
+        "sourceEntry": {
+          "type": "custom",
+          "customType": "state",
+          "data": {
+            "2": 2,
+            "10": 1,
+            "priority": 1e-7
+          },
+          "id": "8cdb522b",
+          "parentId": "53b0819d",
+          "timestamp": "2026-12-02T05:23:26.886Z"
+        },
+        "messages": []
+      },
+      {
+        "sourceEntry": {
+          "type": "message",
+          "id": "8634fb97",
+          "parentId": "8cdb522b",
+          "timestamp": "2026-12-02T05:23:26.886Z",
+          "message": {
+            "role": "assistant",
+            "content": [
+              {
+                "type": "toolCall",
+                "id": "c1",
+                "name": "read",
+                "arguments": {
+                  "path": "a"
+                }
+              }
+            ],
+            "api": "test",
+            "provider": "alternate",
+            "model": "m1",
+            "usage": {
+              "input": 100,
+              "output": 9,
+              "cacheRead": 4,
+              "cacheWrite": 2,
+              "totalTokens": 115,
+              "cost": {
+                "input": 1e-8,
+                "output": 2,
+                "total": 2.00000001
+              }
+            },
+            "stopReason": "toolUse",
+            "timestamp": 1400
+          }
+        },
+        "messages": [
+          {
+            "role": "assistant",
+            "content": [
+              {
+                "type": "toolCall",
+                "id": "c1",
+                "name": "read",
+                "arguments": {
+                  "path": "a"
+                }
+              }
+            ],
+            "api": "test",
+            "provider": "alternate",
+            "model": "m1",
+            "usage": {
+              "input": 100,
+              "output": 9,
+              "cacheRead": 4,
+              "cacheWrite": 2,
+              "totalTokens": 115,
+              "cost": {
+                "input": 1e-8,
+                "output": 2,
+                "total": 2.00000001
+              }
+            },
+            "stopReason": "toolUse",
+            "timestamp": 1400
+          }
+        ]
+      },
+      {
+        "sourceEntry": {
+          "type": "message",
+          "id": "6a7b7a47",
+          "parentId": "8634fb97",
+          "timestamp": "2026-12-02T05:23:26.886Z",
+          "message": {
+            "role": "toolResult",
+            "toolCallId": "c1",
+            "toolName": "read",
+            "content": [
+              {
+                "type": "text",
+                "text": "return"
+              }
+            ],
+            "isError": false,
+            "timestamp": 1500
+          }
+        },
+        "messages": [
+          {
+            "role": "toolResult",
+            "toolCallId": "c1",
+            "toolName": "read",
+            "content": [
+              {
+                "type": "text",
+                "text": "replacement"
+              }
+            ],
+            "isError": false,
+            "timestamp": 1500
+          }
+        ]
+      },
+      {
+        "sourceEntry": {
+          "type": "context_edit",
+          "id": "b0268930",
+          "parentId": "6a7b7a47",
+          "timestamp": "2026-12-02T05:23:26.886Z",
+          "targetId": "6a7b7a47",
+          "replacement": {
+            "content": [
+              {
+                "type": "text",
+                "text": "replacement"
+              }
+            ]
+          }
+        },
+        "messages": []
+      },
+      {
+        "sourceEntry": {
+          "type": "usage",
+          "id": "61d3bfa6",
+          "parentId": "b0268930",
+          "timestamp": "2026-12-02T05:23:26.886Z",
+          "kind": "cache_warm",
+          "provider": "provider",
+          "model": "m0",
+          "usage": {
+            "input": 100,
+            "output": 9,
+            "cacheRead": 4,
+            "cacheWrite": 2,
+            "totalTokens": 115,
+            "cost": {
+              "input": 1e-8,
+              "output": 2,
+              "total": 2.00000001
+            }
+          },
+          "note": "metered"
+        },
+        "messages": []
+      },
+      {
+        "sourceEntry": {
+          "type": "custom_message",
+          "customType": "notice",
+          "content": "🔔",
+          "display": true,
+          "details": null,
+          "id": "2ade6793",
+          "parentId": "61d3bfa6",
+          "timestamp": "2026-12-02T05:23:26.886Z"
+        },
+        "messages": [
+          {
+            "role": "custom",
+            "customType": "notice",
+            "content": "🔔",
+            "display": true,
+            "details": null,
+            "timestamp": 1796189006886
+          }
+        ]
+      },
+      {
+        "sourceEntry": {
+          "type": "session_info",
+          "id": "47f911cf",
+          "parentId": "2ade6793",
+          "timestamp": "2026-12-02T05:23:26.886Z",
+          "name": "named session"
+        },
+        "messages": []
+      },
+      {
+        "sourceEntry": {
+          "type": "label",
+          "id": "cce16672",
+          "parentId": "47f911cf",
+          "timestamp": "2026-12-02T05:23:26.886Z",
+          "targetId": "8634fb97",
+          "label": "off-branch"
+        },
+        "messages": []
+      },
+      {
+        "sourceEntry": {
+          "type": "label",
+          "id": "eb74bca9",
+          "parentId": "cce16672",
+          "timestamp": "2026-12-02T05:23:26.886Z",
+          "targetId": "4686b5ac"
+        },
+        "messages": []
+      },
+      {
+        "sourceEntry": {
+          "type": "label",
+          "id": "a95a66e5",
+          "parentId": "eb74bca9",
+          "timestamp": "2026-12-02T05:23:26.886Z",
+          "targetId": "4686b5ac",
+          "label": "user"
+        },
+        "messages": []
+      }
+    ],
+    "messages": [
+      {
+        "role": "system",
+        "content": "base",
+        "sections": {
+          "remove": "old",
+          "keep": "yes"
+        },
+        "toolsAdded": [
+          {
+            "name": "read"
+          },
+          {
+            "name": "old"
+          }
+        ],
+        "timestamp": 0
+      },
+      {
+        "role": "user",
+        "content": [
+          {
+            "type": "text",
+            "text": "one 🐈\n\"two\""
+          }
+        ],
+        "timestamp": 1200
+      },
+      {
+        "role": "assistant",
+        "content": [
+          {
+            "type": "toolCall",
+            "id": "c1",
+            "name": "read",
+            "arguments": {
+              "path": "a"
+            }
+          }
+        ],
+        "api": "test",
+        "provider": "alternate",
+        "model": "m1",
+        "usage": {
+          "input": 100,
+          "output": 9,
+          "cacheRead": 4,
+          "cacheWrite": 2,
+          "totalTokens": 115,
+          "cost": {
+            "input": 1e-8,
+            "output": 2,
+            "total": 2.00000001
+          }
+        },
+        "stopReason": "toolUse",
+        "timestamp": 1400
+      },
+      {
+        "role": "toolResult",
+        "toolCallId": "c1",
+        "toolName": "read",
+        "content": [
+          {
+            "type": "text",
+            "text": "replacement"
+          }
+        ],
+        "isError": false,
+        "timestamp": 1500
+      },
+      {
+        "role": "custom",
+        "customType": "notice",
+        "content": "🔔",
+        "display": true,
+        "details": null,
+        "timestamp": 1796189006886
+      }
+    ],
+    "thinkingLevel": "high",
+    "model": {
+      "provider": "alternate",
+      "modelId": "m1"
+    }
+  }
+}

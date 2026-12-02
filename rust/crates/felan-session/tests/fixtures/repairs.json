@@ -1,0 +1,64 @@
+[
+  {
+    "input": "{\"type\":\"session\",\"version\":3,\"id\":\"01a23535-2c24-72da-b322-00f94f8a61eb\",\"timestamp\":\"2026-12-02T05:23:26.885Z\",\"cwd\":\"/project/session-fixture\"}",
+    "entries": [
+      {
+        "type": "session",
+        "version": 3,
+        "id": "01a23535-2c24-72da-b322-00f94f8a61eb",
+        "timestamp": "2026-12-02T05:23:26.885Z",
+        "cwd": "/project/session-fixture"
+      }
+    ],
+    "output": "{\"type\":\"session\",\"version\":3,\"id\":\"01a23535-2c24-72da-b322-00f94f8a61eb\",\"timestamp\":\"2026-12-02T05:23:26.885Z\",\"cwd\":\"/project/session-fixture\"}\n"
+  },
+  {
+    "input": "bad\n{\"type\":\"session\",\"version\":3,\"id\":\"01a23535-2c24-72da-b322-00f94f8a61eb\",\"timestamp\":\"2026-12-02T05:23:26.885Z\",\"cwd\":\"/project/session-fixture\"}\n{",
+    "entries": [
+      {
+        "type": "session",
+        "version": 3,
+        "id": "01a23535-2c24-72da-b322-00f94f8a61eb",
+        "timestamp": "2026-12-02T05:23:26.885Z",
+        "cwd": "/project/session-fixture"
+      }
+    ],
+    "output": "bad\n{\"type\":\"session\",\"version\":3,\"id\":\"01a23535-2c24-72da-b322-00f94f8a61eb\",\"timestamp\":\"2026-12-02T05:23:26.885Z\",\"cwd\":\"/project/session-fixture\"}\n{\n"
+  },
+  {
+    "input": "{\"type\":\"session\",\"version\":3,\"id\":\"01a23535-2c24-72da-b322-00f94f8a61eb\",\"timestamp\":\"2026-12-02T05:23:26.885Z\",\"cwd\":\"/project/session-fixture\"}\n\n",
+    "entries": [
+      {
+        "type": "session",
+        "version": 3,
+        "id": "01a23535-2c24-72da-b322-00f94f8a61eb",
+        "timestamp": "2026-12-02T05:23:26.885Z",
+        "cwd": "/project/session-fixture"
+      }
+    ],
+    "output": "{\"type\":\"session\",\"version\":3,\"id\":\"01a23535-2c24-72da-b322-00f94f8a61eb\",\"timestamp\":\"2026-12-02T05:23:26.885Z\",\"cwd\":\"/project/session-fixture\"}\n\n"
+  },
+  {
+    "input": "{}",
+    "entries": [],
+    "output": "{}"
+  },
+  {
+    "input": "null\nfalse\n{\"type\":\"session\",\"version\":3,\"id\":\"01a23535-2c24-72da-b322-00f94f8a61eb\",\"timestamp\":\"2026-12-02T05:23:26.885Z\",\"cwd\":\"/project/session-fixture\"}",
+    "entries": [
+      {
+        "type": "session",
+        "version": 3,
+        "id": "01a23535-2c24-72da-b322-00f94f8a61eb",
+        "timestamp": "2026-12-02T05:23:26.885Z",
+        "cwd": "/project/session-fixture"
+      }
+    ],
+    "output": "null\nfalse\n{\"type\":\"session\",\"version\":3,\"id\":\"01a23535-2c24-72da-b322-00f94f8a61eb\",\"timestamp\":\"2026-12-02T05:23:26.885Z\",\"cwd\":\"/project/session-fixture\"}\n"
+  },
+  {
+    "input": "",
+    "entries": [],
+    "output": ""
+  }
+]
