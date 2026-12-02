@@ -1,0 +1,638 @@
+{
+  "streams": [
+    {
+      "ops": [
+        {
+          "event": {
+            "v": 1,
+            "session": "01900000-0000-7000-8000-000000000001",
+            "stream": {
+              "message": "m",
+              "id": "s",
+              "kind": "assistant",
+              "offset": 0
+            },
+            "text": "Hello 🌍 "
+          },
+          "expected": {
+            "v": 1,
+            "session": "01900000-0000-7000-8000-000000000001",
+            "stream": {
+              "message": "m",
+              "id": "s",
+              "kind": "assistant",
+              "offset": 0
+            },
+            "text": "Hello 🌍 "
+          }
+        },
+        {
+          "event": {
+            "v": 1,
+            "session": "01900000-0000-7000-8000-000000000001",
+            "stream": {
+              "message": "m",
+              "id": "s",
+              "kind": "assistant",
+              "offset": 8
+            },
+            "text": "step"
+          },
+          "expected": {
+            "v": 1,
+            "session": "01900000-0000-7000-8000-000000000001",
+            "stream": {
+              "message": "m",
+              "id": "s",
+              "kind": "assistant",
+              "offset": 8
+            },
+            "text": "step"
+          }
+        }
+      ],
+      "end": []
+    },
+    {
+      "ops": [
+        {
+          "event": {
+            "v": 1,
+            "session": "01900000-0000-7000-8000-000000000001",
+            "stream": {
+              "message": "m",
+              "id": "s",
+              "kind": "assistant",
+              "offset": 0
+            },
+            "text": "fln_"
+          },
+          "expected": null
+        },
+        {
+          "event": {
+            "v": 1,
+            "session": "01900000-0000-7000-8000-000000000001",
+            "stream": {
+              "message": "m",
+              "id": "s",
+              "kind": "assistant",
+              "offset": 4
+            },
+            "text": "pat_56b24332078086cbc0177019d91e4c86"
+          },
+          "expected": {
+            "v": 1,
+            "session": "01900000-0000-7000-8000-000000000001",
+            "stream": {
+              "message": "m",
+              "id": "s",
+              "kind": "assistant",
+              "offset": 0
+            },
+            "text": "****************************************"
+          }
+        },
+        {
+          "event": {
+            "v": 1,
+            "session": "01900000-0000-7000-8000-000000000001",
+            "stream": {
+              "message": "m",
+              "id": "s",
+              "kind": "assistant",
+              "offset": 40
+            },
+            "text": " end"
+          },
+          "expected": {
+            "v": 1,
+            "session": "01900000-0000-7000-8000-000000000001",
+            "stream": {
+              "message": "m",
+              "id": "s",
+              "kind": "assistant",
+              "offset": 40
+            },
+            "text": " end"
+          }
+        }
+      ],
+      "end": []
+    },
+    {
+      "ops": [
+        {
+          "event": {
+            "v": 1,
+            "session": "01900000-0000-7000-8000-000000000001",
+            "stream": {
+              "message": "m",
+              "id": "s",
+              "kind": "assistant",
+              "offset": 0
+            },
+            "text": "Bear"
+          },
+          "expected": null
+        },
+        {
+          "event": {
+            "v": 1,
+            "session": "01900000-0000-7000-8000-000000000001",
+            "stream": {
+              "message": "m",
+              "id": "s",
+              "kind": "assistant",
+              "offset": 4
+            },
+            "text": "er "
+          },
+          "expected": {
+            "v": 1,
+            "session": "01900000-0000-7000-8000-000000000001",
+            "stream": {
+              "message": "m",
+              "id": "s",
+              "kind": "assistant",
+              "offset": 0
+            },
+            "text": "Bearer "
+          }
+        },
+        {
+          "event": {
+            "v": 1,
+            "session": "01900000-0000-7000-8000-000000000001",
+            "stream": {
+              "message": "m",
+              "id": "s",
+              "kind": "assistant",
+              "offset": 7
+            },
+            "text": "56b24332078086cbc0177019d91e4c86"
+          },
+          "expected": {
+            "v": 1,
+            "session": "01900000-0000-7000-8000-000000000001",
+            "stream": {
+              "message": "m",
+              "id": "s",
+              "kind": "assistant",
+              "offset": 7
+            },
+            "text": "********************************"
+          }
+        },
+        {
+          "event": {
+            "v": 1,
+            "session": "01900000-0000-7000-8000-000000000001",
+            "stream": {
+              "message": "m",
+              "id": "s",
+              "kind": "assistant",
+              "offset": 39
+            },
+            "text": "; ok"
+          },
+          "expected": {
+            "v": 1,
+            "session": "01900000-0000-7000-8000-000000000001",
+            "stream": {
+              "message": "m",
+              "id": "s",
+              "kind": "assistant",
+              "offset": 39
+            },
+            "text": "; ok"
+          }
+        }
+      ],
+      "end": []
+    },
+    {
+      "ops": [
+        {
+          "event": {
+            "v": 1,
+            "session": "01900000-0000-7000-8000-000000000001",
+            "stream": {
+              "message": "m",
+              "id": "s",
+              "kind": "assistant",
+              "offset": 0
+            },
+            "text": "?co"
+          },
+          "expected": {
+            "v": 1,
+            "session": "01900000-0000-7000-8000-000000000001",
+            "stream": {
+              "message": "m",
+              "id": "s",
+              "kind": "assistant",
+              "offset": 0
+            },
+            "text": "?co"
+          }
+        },
+        {
+          "event": {
+            "v": 1,
+            "session": "01900000-0000-7000-8000-000000000001",
+            "stream": {
+              "message": "m",
+              "id": "s",
+              "kind": "assistant",
+              "offset": 3
+            },
+            "text": "de="
+          },
+          "expected": {
+            "v": 1,
+            "session": "01900000-0000-7000-8000-000000000001",
+            "stream": {
+              "message": "m",
+              "id": "s",
+              "kind": "assistant",
+              "offset": 3
+            },
+            "text": "de="
+          }
+        },
+        {
+          "event": {
+            "v": 1,
+            "session": "01900000-0000-7000-8000-000000000001",
+            "stream": {
+              "message": "m",
+              "id": "s",
+              "kind": "assistant",
+              "offset": 6
+            },
+            "text": "yes &state=ok"
+          },
+          "expected": {
+            "v": 1,
+            "session": "01900000-0000-7000-8000-000000000001",
+            "stream": {
+              "message": "m",
+              "id": "s",
+              "kind": "assistant",
+              "offset": 6
+            },
+            "text": "*************"
+          }
+        }
+      ],
+      "end": []
+    },
+    {
+      "ops": [
+        {
+          "event": {
+            "v": 1,
+            "session": "01900000-0000-7000-8000-000000000001",
+            "stream": {
+              "message": "m",
+              "id": "s",
+              "kind": "assistant",
+              "offset": 0
+            },
+            "text": "credentials: \""
+          },
+          "expected": {
+            "v": 1,
+            "session": "01900000-0000-7000-8000-000000000001",
+            "stream": {
+              "message": "m",
+              "id": "s",
+              "kind": "assistant",
+              "offset": 0
+            },
+            "text": "**************"
+          }
+        },
+        {
+          "event": {
+            "v": 1,
+            "session": "01900000-0000-7000-8000-000000000001",
+            "stream": {
+              "message": "m",
+              "id": "s",
+              "kind": "assistant",
+              "offset": 14
+            },
+            "text": "quoted secret"
+          },
+          "expected": {
+            "v": 1,
+            "session": "01900000-0000-7000-8000-000000000001",
+            "stream": {
+              "message": "m",
+              "id": "s",
+              "kind": "assistant",
+              "offset": 14
+            },
+            "text": "*************"
+          }
+        },
+        {
+          "event": {
+            "v": 1,
+            "session": "01900000-0000-7000-8000-000000000001",
+            "stream": {
+              "message": "m",
+              "id": "s",
+              "kind": "assistant",
+              "offset": 27
+            },
+            "text": "\"!"
+          },
+          "expected": {
+            "v": 1,
+            "session": "01900000-0000-7000-8000-000000000001",
+            "stream": {
+              "message": "m",
+              "id": "s",
+              "kind": "assistant",
+              "offset": 27
+            },
+            "text": "\"!"
+          }
+        }
+      ],
+      "end": []
+    },
+    {
+      "ops": [
+        {
+          "event": {
+            "v": 1,
+            "session": "01900000-0000-7000-8000-000000000001",
+            "stream": {
+              "message": "m",
+              "id": "s",
+              "kind": "assistant",
+              "offset": 0
+            },
+            "text": "sk-abc"
+          },
+          "expected": null
+        },
+        {
+          "event": {
+            "v": 1,
+            "session": "01900000-0000-7000-8000-000000000001",
+            "stream": {
+              "message": "m",
+              "id": "s",
+              "kind": "assistant",
+              "offset": 6
+            },
+            "text": "de"
+          },
+          "expected": null
+        },
+        {
+          "event": {
+            "v": 1,
+            "session": "01900000-0000-7000-8000-000000000001",
+            "stream": {
+              "message": "m",
+              "id": "s",
+              "kind": "assistant",
+              "offset": 8
+            },
+            "text": "fgh"
+          },
+          "expected": {
+            "v": 1,
+            "session": "01900000-0000-7000-8000-000000000001",
+            "stream": {
+              "message": "m",
+              "id": "s",
+              "kind": "assistant",
+              "offset": 0
+            },
+            "text": "***********"
+          }
+        },
+        {
+          "event": {
+            "v": 1,
+            "session": "01900000-0000-7000-8000-000000000001",
+            "stream": {
+              "message": "m",
+              "id": "s",
+              "kind": "assistant",
+              "offset": 11
+            },
+            "text": "ij 🔐"
+          },
+          "expected": {
+            "v": 1,
+            "session": "01900000-0000-7000-8000-000000000001",
+            "stream": {
+              "message": "m",
+              "id": "s",
+              "kind": "assistant",
+              "offset": 11
+            },
+            "text": "** 🔐"
+          }
+        }
+      ],
+      "end": []
+    },
+    {
+      "ops": [
+        {
+          "event": {
+            "v": 1,
+            "session": "01900000-0000-7000-8000-000000000001",
+            "stream": {
+              "message": "m",
+              "id": "s",
+              "kind": "assistant",
+              "offset": 0
+            },
+            "text": "last sk-"
+          },
+          "expected": {
+            "v": 1,
+            "session": "01900000-0000-7000-8000-000000000001",
+            "stream": {
+              "message": "m",
+              "id": "s",
+              "kind": "assistant",
+              "offset": 0
+            },
+            "text": "last "
+          }
+        }
+      ],
+      "end": [
+        {
+          "v": 1,
+          "session": "01900000-0000-7000-8000-000000000001",
+          "stream": {
+            "message": "m",
+            "id": "s",
+            "kind": "assistant",
+            "offset": 5
+          },
+          "text": "sk-"
+        }
+      ]
+    }
+  ],
+  "changes": [
+    {
+      "input": {
+        "type": "metadata.updated",
+        "title": "fln_pat_56b24332078086cbc0177019d91e4c86",
+        "state": "open",
+        "residency": "warm"
+      },
+      "result": {
+        "type": "metadata.updated",
+        "title": "[redacted]",
+        "state": "open",
+        "residency": "warm"
+      }
+    },
+    {
+      "input": {
+        "type": "run.updated",
+        "run": {
+          "state": "running",
+          "id": "run",
+          "origin": {
+            "kind": "web",
+            "user": "01900000-0000-7000-8000-000000000001",
+            "command": "01900000-0000-7000-8000-000000000001"
+          }
+        }
+      },
+      "result": {
+        "type": "run.updated",
+        "run": {
+          "state": "running",
+          "id": "run",
+          "origin": {
+            "kind": "web",
+            "user": "01900000-0000-7000-8000-000000000001",
+            "command": "01900000-0000-7000-8000-000000000001"
+          }
+        }
+      }
+    },
+    {
+      "input": {
+        "type": "message.completed",
+        "message": {
+          "id": "m",
+          "entryId": "e",
+          "role": "assistant",
+          "content": [
+            {
+              "type": "text",
+              "text": "Bearer 56b24332078086cbc0177019d91e4c86"
+            }
+          ],
+          "timestamp": 12
+        }
+      },
+      "result": {
+        "type": "message.completed",
+        "message": {
+          "id": "m",
+          "entryId": "e",
+          "role": "assistant",
+          "content": [
+            {
+              "type": "text",
+              "text": "Bearer [redacted]"
+            }
+          ],
+          "timestamp": 12
+        }
+      }
+    }
+  ],
+  "tasks": [
+    {
+      "id": "T-ABC123",
+      "title": "Task",
+      "status": "pending",
+      "blockedBy": [],
+      "result": "sk-56b24332078086cbc0177019d91e4c86",
+      "createdAt": "2026-03-04T00:00:00.000Z"
+    }
+  ],
+  "details": [
+    {
+      "id": "T-ABC123",
+      "result": "[redacted]"
+    }
+  ],
+  "session": {
+    "session": "01900000-0000-7000-8000-000000000001",
+    "cwd": "/test/project",
+    "home": "/test/user",
+    "shared": true,
+    "title": "Project",
+    "run": {
+      "state": "idle"
+    },
+    "state": "open",
+    "tasks": [
+      {
+        "id": "T-ABC123",
+        "title": "Task",
+        "status": "pending",
+        "blockedBy": [],
+        "result": "sk-56b24332078086cbc0177019d91e4c86",
+        "createdAt": "2026-03-04T00:00:00.000Z"
+      }
+    ],
+    "skills": [
+      {
+        "name": "a",
+        "filePath": "/test/user/skills/a/SKILL.md",
+        "description": "helper",
+        "scope": "user"
+      }
+    ],
+    "processes": []
+  },
+  "row": {
+    "schemaVersion": 1,
+    "session": "01900000-0000-7000-8000-000000000001",
+    "directory": "project",
+    "shared": true,
+    "title": "Project",
+    "state": "open",
+    "runState": "idle",
+    "skills": [
+      {
+        "name": "a",
+        "description": "helper",
+        "path": "~/skills/a/SKILL.md",
+        "scope": "user"
+      }
+    ],
+    "processes": [],
+    "tasks": [
+      {
+        "id": "T-ABC123",
+        "title": "Task",
+        "status": "pending",
+        "blockedBy": [],
+        "createdAt": 1772582400000
+      }
+    ]
+  }
+}

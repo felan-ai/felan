@@ -595,7 +595,6 @@ dependencies = [
  "tempfile",
  "time",
  "tokio",
- "url",
  "uuid",
 ]
 
@@ -725,6 +724,19 @@ version = "0.0.0"
 [[package]]
 name = "felan-ext-model-tools"
 version = "0.0.0"
+dependencies = [
+ "async-trait",
+ "base64",
+ "felan-agent",
+ "felan-extension",
+ "felan-json",
+ "felan-models",
+ "felan-runtime",
+ "serde",
+ "serde_json",
+ "tokio",
+ "uuid",
+]
 
 [[package]]
 name = "felan-ext-output-style"
@@ -888,7 +900,6 @@ name = "felan-remote"
 version = "0.0.0"
 dependencies = [
  "async-trait",
- "base64",
  "felan-json",
  "felan-protocol",
  "felan-store",
@@ -898,14 +909,12 @@ dependencies = [
  "rand",
  "regex",
  "reqwest",
- "rusqlite",
  "serde_json",
  "sha2",
  "tempfile",
  "time",
  "tokio",
  "tokio-tungstenite",
- "tokio-util",
  "url",
  "uuid",
 ]

@@ -12,3 +12,23 @@ publish.workspace = true
 workspace = true
 
 [dependencies]
+felan-json.workspace = true
+felan-protocol.workspace = true
+felan-store.workspace = true
+async-trait.workspace = true
+futures.workspace = true
+hex.workspace = true
+indexmap.workspace = true
+rand.workspace = true
+regex.workspace = true
+reqwest = { workspace = true, features = ["native-tls", "stream"] }
+serde_json.workspace = true
+sha2.workspace = true
+time = { workspace = true, features = ["parsing"] }
+tokio = { workspace = true, features = ["rt", "sync", "macros", "time", "net", "io-util"] }
+tokio-tungstenite = { version = "0.30", features = ["native-tls"] }
+url.workspace = true
+uuid = { workspace = true, features = ["v4"] }
+
+[dev-dependencies]
+tempfile.workspace = true
