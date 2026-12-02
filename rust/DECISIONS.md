@@ -27,7 +27,7 @@ Decision: Keep the Claude Code provider through an optional Node helper process 
 Consequences: Dropping Pi extensions is a known behavior difference. Neither feature is in scope before M1.
 
 ## ADR-005: Equivalence bar
-Status: accepted (2026-12-02)
+Status: accepted (2026-12-02), amended by ADR-021
 Context: A port is only useful if behavior is the same.
 Decision: Server frames, transcript files and control store rows must be equal after normalizing IDs, timestamps and temporary paths. Request bodies sent to the model must be byte-identical. Command-line output must be byte-identical. The TUI must pass the parity scripts and a review by the user.
 Consequences: A mismatch is a defect in the port. Recorded cases change only with the user's approval and a new ADR.
@@ -99,7 +99,7 @@ Decision: The ownership and claims code is ported with the coordinator directory
 Consequences: A defect in the port cannot damage the production daemon's claims. Two Rust daemons on different fixtures do not see each other's claims, which is acceptable for disposable test roots. Cutover needs a separate review of this code against the TypeScript ledger format.
 
 ## ADR-017: Declared differences in the session comparison
-Status: proposed (2026-12-02), needs the user's approval before M1 is accepted
+Status: accepted (2026-12-02) through ADR-021. ADR-023 changes how the provider digest is supplied.
 Context: Three things in the reference cannot be equal for a Rust thin slice. The hello result lists 53 advertised operations, and the slice implements 11. `composition.providerDigest` hashes the resolved module URLs of the TypeScript providers. Because that digest differs, the real TypeScript client sends one extra `host.status` request after each hello, which it skips when the digests are equal.
 Decision: `rust/session-cases/declared-differences.json` names these three. `compare --daemon-cmd` replaces the two values with tokens on both sides and drops the extra request with its reply, only on connections of the real client and only directly after hello. It prints each declared difference it applied. The Rust daemon advertises only operations it implements. It reports the `daemonVersion` and manager package and version of the TypeScript build it is ported from, so the TypeScript client attaches without trying to replace it.
 Consequences: Every comparison report lists the declared differences. No other value may be added without a new ADR. A TypeScript client attached to a Rust daemon makes one extra read-only request per connection until both sides are Rust.
@@ -117,7 +117,37 @@ Decision: `felan-daemon` may contain one more `unsafe` block, in the supervisor 
 Consequences: The workspace has two unsafe blocks, both listed in ADR-018 and this ADR. Foreground mode never calls the function.
 
 ## ADR-020: Provider events are batched until the pipeline is idle
-Status: accepted for M1 (2026-12-02), to be revisited at the checkpoint
+Status: superseded by ADR-022 (2026-12-02)
 Context: Pi queues streaming events that all point at one live message object. A listener that serializes an event later sees every change made since, so what a client receives depends on which provider chunks arrived in the same network read. The recorded cases include this: the last text delta already carries the final usage. Rust events hold owned snapshots.
 Decision: `felan-engine` collects provider events that are ready together and gives each the latest snapshot in the batch. Because the HTTP client passes each body chunk through its own task, the batch stays open until three scheduler passes bring nothing new.
 Consequences: The nine cases match. The boundary depends on the Tokio current-thread scheduler and on the HTTP client's internals, so an upgrade of either can move it. In the original the same values depend on network timing, so clients cannot rely on them. If the user decides intermediate snapshots are not part of the contract, remove the batching and declare the difference instead.
+
+## ADR-021: Compatibility may break for a fix or for speed, and every break is recorded
+Status: accepted (2026-12-02)
+Context: At the M1 checkpoint the user told the coordinating session to continue, to decide the open questions itself, to prioritize speed, and that breaking compatibility is fine when it improves the product or fixes a bug, as long as each incompatibility is recorded. ADR-005 and the port rules required equality, including known bugs.
+Decision: The default is still to match the original, because the comparison against the original is how defects in the port are found. A difference is allowed when it fixes a bug in the original, makes the Rust build faster, or removes dependence on JavaScript runtime behavior that no client can rely on. Each difference gets an entry in `INCOMPATIBILITIES.md` and, when a comparison tool has to tolerate it, a named rule that the tool prints on every run. A task never widens a comparison rule by itself. It reports the difference in its result and the coordinating session records it. The three differences of ADR-017 are accepted under this rule.
+Consequences: "Speed" is read as the runtime speed of the Rust build first. Wire format, stored formats and command-line flags stay as ADR-006 says unless an entry in the register says otherwise. A difference that is neither a fix nor a speed gain is still a defect in the port.
+
+## ADR-022: A streaming event carries the message as of that event
+Status: accepted (2026-12-02), supersedes ADR-020
+Context: ADR-020 reproduced a JavaScript effect. Pi hands listeners one live message object, so a streaming event that is serialized later shows usage and content from provider chunks that arrived after it. Which chunks those are depends on network timing. Reproducing it needed a batch that stayed open across scheduler passes and depended on Tokio and hyper internals.
+Decision: The engine forwards provider events unchanged. Every event holds the message as it was when the event was produced. The batching module is removed. The session comparison declares `streaming-usage`: usage on a `message_update` for a delta or start is replaced by a token on both sides. The engine fixture test compares deltas, final messages and transcripts, and skips the message snapshot inside streaming updates.
+Consequences: Output no longer depends on scheduler behavior. The final usage arrives on the end event, one event later than the TypeScript daemon sometimes shows it. The owned snapshot per delta costs a copy of the partial message. That cost is to be measured before the engine is used for long responses.
+
+## ADR-023: The host binary supplies the composition identity
+Status: accepted (2026-12-02)
+Context: The TypeScript daemon reports a provider digest that hashes the file URLs of its provider modules. The M1 binary rebuilt those URLs from the TypeScript checkout it was compiled in, so it could not run anywhere else, and its digest still differed. A TypeScript client that sees a different digest shows a build warning, asks `host.status` after every hello, and offers a restart that would replace the Rust daemon with the TypeScript one.
+Decision: A Rust host computes its provider digest from the manager package and version, the service configuration, and the compiled identity of each provider. It reads nothing from a TypeScript installation. The daemon accepts one optional launch argument, `--provider-digest <hex>`, with which a launcher states the digest its clients expect. The daemon then reports that value. Only a TypeScript client that manages a Rust daemon uses it, which today means the comparison tools. A Rust client and a Rust daemon built together agree without it.
+Consequences: The mixed pair used for every comparison shows no build warning and sends no extra request. Without the argument a TypeScript client treats a Rust daemon as a different build. `INCOMPATIBILITIES.md` records that. The daemon keeps reporting the `daemonVersion` and manager version of the TypeScript release it is ported from until the Rust client exists.
+
+## ADR-024: The tmux comparison is the end-to-end gate
+Status: accepted (2026-12-02)
+Context: The session comparison checks frames, transcripts, stored rows and model requests. It does not show what a person sees. The repository has a tmux harness, `scripts/tui-parity`, that compares the released in-process TUI with the daemon TUI using real credentials and paid prompts. The user asked for end-to-end testing through tmux.
+Decision: `rust/tools/tui-compare` runs the current TypeScript TUI twice in tmux, once attached to the TypeScript daemon and once to the Rust daemon, with the scripted model and isolated fixtures. It takes scenarios in the step format of `scripts/tui-parity`, captures each checkpoint as text and as ANSI, normalizes values that differ between two TypeScript runs, and fails on any other difference. On the Rust side a Node module loader hook redirects the client's daemon entry point to a small script that replaces itself with the Rust binary, so the real client starts, stops and restarts the Rust daemon through its own code. No TypeScript source changes.
+Consequences: A milestone is reached only when its tmux scenarios match. A run with real credentials through `scripts/tui-parity` needs the user's go-ahead each time, because it copies credentials into a sandbox and makes paid requests.
+
+## ADR-025: Core tasks own several crates, and adapters are separate crates
+Status: accepted (2026-12-02), extends ADR-015
+Context: `felan-daemon` depends on every other crate, so a task that edits a lower crate breaks the daemon build while it works. Before M1 this forced one task at a time through the daemon and engine.
+Decision: At most one core task runs at a time. It owns `felan-daemon`, `felan-daemon-bin` and `felan-engine`, and may own `felan-extension`, `felan-agent`, `felan-session`, `felan-models` or `felan-store` when its description says so. Leaf tasks run beside it. A leaf task owns one new crate or one tool directory and reads the lower crates without changing them. A leaf task that needs a change in a lower crate reports the need. While leaf tasks that depend on a lower crate are running, no core task may own that crate. Each provider adapter after completions is its own crate.
+Consequences: Extension crates and adapter crates can be written while the daemon grows. Changes to the extension contract are collected and applied between waves.

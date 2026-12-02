@@ -265,6 +265,24 @@ fn compare_json(path: &str, actual: &Value, expected: &Value) {
         ),
     }
 }
+/// Pi hands listeners one live message, so a recorded streaming event already shows content from
+/// provider chunks that arrived after it. Rust events hold the message as of the event. The
+/// deltas, the final message and the transcript are still compared.
+fn without_streaming_snapshots(mut events: Value) -> Value {
+    for event in events.as_array_mut().into_iter().flatten() {
+        if event["type"] == "message_update" {
+            let fields = event.as_object_mut().unwrap();
+            fields.shift_remove("message");
+            if let Some(inner) = fields
+                .get_mut("assistantMessageEvent")
+                .and_then(Value::as_object_mut)
+            {
+                inner.shift_remove("partial");
+            }
+        }
+    }
+    events
+}
 struct Dir(PathBuf);
 impl Drop for Dir {
     fn drop(&mut self) {
@@ -406,7 +424,11 @@ async fn original_sessions() {
                 .map(parse)
                 .collect();
             compare_json("transcript", &json!(actual), &json!(expected));
-            compare_json("event", &json!(events), &p["events"]);
+            compare_json(
+                "event",
+                &without_streaming_snapshots(json!(events)),
+                &without_streaming_snapshots(p["events"].clone()),
+            );
             let expected_text = p["transcript"].as_str().unwrap();
             if text != expected_text {
                 let n = text

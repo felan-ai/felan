@@ -76,7 +76,7 @@ if (!process.exitCode && pending.size) {
   writeFileSync(join(cases, 'record-noise.json'), JSON.stringify(noise, null, 2) + '\n');
 }
 if (declared) {
-  for (const item of [...declared.serverFrames, ...(declared.clientFrames ?? [])].filter((d) => declaredUsed.has(d.name))) {
+  for (const item of [...declared.serverFrames, ...(declared.clientFrames ?? []), ...(declared.nativeEvents ?? [])].filter((d) => declaredUsed.has(d.name))) {
     console.log(`declared difference applied (${item.status}): ${item.name}: ${item.reason}`);
   }
 }

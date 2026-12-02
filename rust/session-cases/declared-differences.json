@@ -1,28 +1,46 @@
 {
   "appliesTo": "compare --daemon-cmd only. The TypeScript reference runs never use this file.",
-  "rule": "A declared difference is shown in every comparison report and needs the user's approval before M1 is accepted. Adding one requires a new ADR.",
+  "rule": "A declared difference is shown in every comparison report. Each one has an entry in rust/INCOMPATIBILITIES.md. Adding one requires a new ADR.",
   "clientFrames": [
     {
       "name": "client-build-probe",
       "when": "a host.status request with empty params that directly follows hello on a connection of the real TypeScript client (cli1, cli2), together with its reply",
       "reason": "The TypeScript client checks host.status after hello when the daemon's provider digest differs from its own. With the TypeScript daemon the digests are equal and the client skips the check.",
-      "status": "pending approval"
+      "status": "accepted (ADR-021)"
     }
   ],
   "serverFrames": [
     {
       "name": "advertised-operations",
       "when": "an accepted hello result",
-      "path": ["result", "operations"],
-      "reason": "The thin slice advertises only the operations it implements (ADR-014). The TypeScript daemon advertises 53.",
-      "status": "pending approval"
+      "path": [
+        "result",
+        "operations"
+      ],
+      "reason": "The Rust daemon advertises only the operations it implements. The TypeScript daemon advertises 53.",
+      "status": "accepted (ADR-021)"
     },
     {
       "name": "provider-digest",
       "when": "any accepted result with a composition",
-      "path": ["result", "composition", "providerDigest"],
+      "path": [
+        "result",
+        "composition",
+        "providerDigest"
+      ],
       "reason": "The digest hashes the resolved module URLs of the TypeScript providers. A Rust build has compiled-in providers and cannot produce those URLs.",
-      "status": "pending approval"
+      "status": "accepted (ADR-021)"
+    }
+  ],
+  "nativeEvents": [
+    {
+      "name": "streaming-usage",
+      "when": "a message_update event for a delta or start, in JSON mode output and in presentation event frames",
+      "path": [
+        "usage"
+      ],
+      "reason": "TypeScript serializes a streaming event after later provider chunks have changed the message it points at, so usage on a delta depends on network timing. Rust reports usage as of the event (ADR-022).",
+      "status": "accepted (ADR-022)"
     }
   ]
 }

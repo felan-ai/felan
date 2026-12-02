@@ -134,7 +134,33 @@ export function applyDeclared(files, declared, used = new Set()) {
     }
     return changed ? JSON.stringify(row) : line;
   }).join('\n');
-  return { ...files, [name]: text, ...(typeof clientText === 'string' && { [client]: clientText }) };
+  return streamingUsage(
+    { ...files, [name]: text, ...(typeof clientText === 'string' && { [client]: clientText }) }, declared, used);
+}
+
+// TypeScript serializes a streaming event after later provider chunks have changed the message it
+// points at, so usage on a delta depends on network timing. Rust reports usage as of the event.
+function streamingUsage(files, declared, used) {
+  if (!declared?.nativeEvents?.some((d) => d.name === 'streaming-usage')) return files;
+  const token = (event) => {
+    if (event?.type !== 'message_update' || !/_(?:delta|start)$/.test(event.assistantMessageEvent?.type ?? '') ||
+      event.usage === undefined) return false;
+    event.usage = '<declared:streaming-usage>';
+    used.add('streaming-usage');
+    return true;
+  };
+  const rewrite = (text, pick) => text.split('\n').map((line) => {
+    if (!line) return line;
+    let row;
+    try { row = JSON.parse(line); } catch { return line; }
+    return JSON.stringify(row) === line && token(pick(row)) ? JSON.stringify(row) : line;
+  }).join('\n');
+  const out = { ...files };
+  if (typeof out['server-frames.jsonl'] === 'string') {
+    out['server-frames.jsonl'] = rewrite(out['server-frames.jsonl'], (row) => row.frame?.presentationEvent?.data);
+  }
+  if (typeof out['cli-output.jsonl'] === 'string') out['cli-output.jsonl'] = rewrite(out['cli-output.jsonl'], (row) => row);
+  return out;
 }
 export function differences(expected, actual, declared, used) {
   if (declared) {

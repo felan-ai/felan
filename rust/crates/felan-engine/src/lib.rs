@@ -7,7 +7,6 @@ pub mod resources;
 mod retry;
 mod run;
 pub mod selection;
-mod stream;
 pub mod tiers;
 pub mod tools;
 
@@ -223,9 +222,7 @@ impl AgentSession {
         for ext in o.runner.execution_contributions() {
             stream = ext.wrap_stream_fn(stream);
         }
-        config.stream_fn = Some(Arc::new(stream::SessionStream(
-            o.stream_fn.unwrap_or(stream),
-        )));
+        config.stream_fn = Some(o.stream_fn.unwrap_or(stream));
         let opts = &mut config.options;
         opts.reasoning = Some(level);
         opts.session_id = Some(o.transcript.session_id().into());

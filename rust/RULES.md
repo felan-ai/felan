@@ -6,7 +6,7 @@ Behavior the port must keep exactly, learned from corrections. Every agent promp
 - Keep the unit each text limit uses. Protocol limits count UTF-8 bytes and stream offsets count Unicode code points, while TypeScript length, slice and indexOf count UTF-16 code units. Port each offset with the unit the original used.
 - Regexes keep JavaScript semantics. Without the u flag, \w, \d, \b and case-insensitive matching are ASCII-only, so use (?-u) classes in the regex crate, and fancy-regex for lookaround or backreferences.
 - Never start, stop, restart or attach to the production daemon and never read or write ~/.felan. Every daemon or client runs with an explicit isolated runtime directory under a fresh /tmp directory with isolated HOME and FELAN_AGENT_DIR.
-- A port keeps behavior, including known bugs. Do not fix or improve the original while porting. Record a suspected bug in the task result.
+- Match the original by default. A difference is allowed only when it fixes a bug in the original, makes the Rust build faster, or removes dependence on JavaScript runtime behavior (ADR-021). Report every difference under an "Incompatibilities" heading in the task result. Do not edit INCOMPATIBILITIES.md and do not widen a comparison rule.
 - Error codes and messages that reach the wire or the command line must match the original exactly.
 - Use indexmap where the order of a Map, Set or object reaches output. JavaScript puts integer-like object keys first in ascending numeric order.
 - Timestamps are milliseconds since the epoch as in the original. Do not parse or format dates in local time unless the original does.
