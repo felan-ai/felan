@@ -1,5 +1,6 @@
 pub mod checkpoint;
 pub mod contracts;
+pub mod daemon_provider;
 mod extension;
 pub mod hydration;
 pub mod input_materializer;

@@ -1,4 +1,5 @@
 use super::*;
+use crate::local::ui::open_directory;
 use std::sync::atomic::{AtomicBool, Ordering};
 
 use felan_extension::{

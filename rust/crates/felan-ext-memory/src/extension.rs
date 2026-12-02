@@ -6,20 +6,19 @@ use std::{
 use async_trait::async_trait;
 use felan_extension::{
     Command, Extension, ExtensionContext, HostActions, Init, MessageOptions, Result,
+    automation::Release,
     hooks::{
         AgentSettled, CustomMessage, SessionCompact, SessionShutdown, SessionStart, SessionTree,
     },
     services::{
         HOST_WORKERS_SERVICE, MODELS_SERVICE, RUNTIME_LIFETIME_SERVICE, Requirements,
-        SESSIONS_SERVICE,
+        RuntimeLifecycle, SESSIONS_SERVICE, SettleMode,
     },
     ui::{ExtensionUi, UiStatus, UiStatusSeverity},
 };
 use felan_models::InputContent;
 use felan_protocol::{UiStatusValue, UiStatusValueText, literal};
-use felan_runtime::{AgentRuntime, StorageScope};
 use futures::future::BoxFuture;
-use time::OffsetDateTime;
 use tokio::sync::OnceCell;
 
 use crate::{
@@ -27,11 +26,10 @@ use crate::{
     contracts::{
         MemoryProcessingState, MemoryRole, MemorySnapshot, MemoryStatus, SessionCheckpoint,
     },
-    hydration::create_memory_projection_snapshot,
     local::{
-        project::resolve_local_memory_project,
-        store::LocalMemoryStore,
-        ui::{MemoryHistoryView, open_directory},
+        control::register_control,
+        coordinator::{AttachmentOptions, LocalMemoryAttachment, LocalMemoryCoordinator, lock},
+        dreamer::MemoryWorkerFactory,
     },
     schema::format_memory_prompt_context,
 };
@@ -53,9 +51,17 @@ pub trait MemoryHost: Send + Sync {
 #[derive(Default)]
 pub struct MemoryExtension {
     host: Option<(MemoryRole, Arc<dyn MemoryHost>, String)>,
+    worker_factory: Option<Arc<dyn MemoryWorkerFactory>>,
 }
 
 impl MemoryExtension {
+    pub fn with_worker_factory(factory: Arc<dyn MemoryWorkerFactory>) -> Self {
+        Self {
+            host: None,
+            worker_factory: Some(factory),
+        }
+    }
+
     pub fn with_host(
         role: MemoryRole,
         host: Arc<dyn MemoryHost>,
@@ -63,6 +69,7 @@ impl MemoryExtension {
     ) -> Self {
         Self {
             host: Some((role, host, label.into())),
+            worker_factory: None,
         }
     }
 }
@@ -109,7 +116,7 @@ impl Extension for MemoryExtension {
                 },
             );
         }
-        register_local(init)
+        register_local(init, self.worker_factory.clone()).await
     }
 }
 
@@ -280,187 +287,117 @@ impl MemoryHost for UnavailableHost {
     }
 }
 
-fn register_local(init: &mut Init<'_>) -> Result<()> {
+async fn register_local(
+    init: &mut Init<'_>,
+    worker_factory: Option<Arc<dyn MemoryWorkerFactory>>,
+) -> Result<()> {
     let sessions = init
         .api
         .services
         .get(&SESSIONS_SERVICE)?
         .ok_or("Session service is unavailable")?;
+    let models = init
+        .api
+        .services
+        .get(&MODELS_SERVICE)?
+        .ok_or("Models service is unavailable")?;
     let session = sessions.current();
     let root = session.id == session.root;
-    let host = Arc::new(LocalStoreHost {
-        runtime: init.api.runtime.clone(),
-        agent_dir: PathBuf::from(&init.api.agent_dir),
-        store: OnceCell::new(),
-        projection: tokio::sync::Mutex::new(None),
+    let workers = init.api.services.get(&HOST_WORKERS_SERVICE)?;
+    let lifetime = init.api.services.get(&RUNTIME_LIFETIME_SERVICE)?;
+    let available = workers.is_some() && lifetime.is_some() && worker_factory.is_some();
+    let coordinator = LocalMemoryCoordinator::shared(PathBuf::from(&init.api.agent_dir))
+        .map_err(|error| error.to_string())?;
+    let attachment = coordinator
+        .attach(AttachmentOptions {
+            runtime: init.api.runtime.clone(),
+            sessions: sessions.clone(),
+            workers,
+            models: Some(models),
+            worker_factory,
+            persistent: false,
+            scheduling: root && available,
+            unavailable_reason: (root && !available).then(|| SCHEDULING_UNAVAILABLE.into()),
+            selected_model: None,
+            scoped_models: None,
+        })
+        .map_err(|error| error.to_string())?;
+    let lifecycle = Arc::new(LocalLifecycle {
+        attachment: attachment.clone(),
+        release: Mutex::default(),
+        closed: tokio::sync::Mutex::new(false),
     });
-    register_memory_context(
-        init,
+    let register = || -> Result<()> {
+        let host = attachment.session_host(init.api.runtime.cwd().to_owned());
+        register_memory_context(
+            init,
+            if root {
+                MemoryRole::Root
+            } else {
+                MemoryRole::Reader
+            },
+            host,
+            "Project".into(),
+        )?;
         if root {
-            MemoryRole::Root
-        } else {
-            MemoryRole::Reader
-        },
-        host.clone(),
-        "Project".into(),
-    )?;
-    if root {
-        let ui = init.api.ui.clone();
-        let history = Arc::new(MemoryHistoryView::new(
-            init.api.runtime.clone(),
-            sessions,
-            ui.clone(),
-            host.agent_dir.clone(),
-        ));
-        let shutdown = history.clone();
-        init.api.registration.on::<SessionShutdown>(move |_, _| {
-            let shutdown = shutdown.clone();
+            register_control(init, attachment, sessions)?;
+            if let Some(lifetime) = lifetime {
+                let release = lifetime.register(lifecycle.clone())?;
+                *lock(&lifecycle.release) = Some(release);
+            }
+        }
+        let owner = lifecycle.clone();
+        let bound_id = session.id;
+        init.api.registration.on::<SessionShutdown>(move |_, ctx| {
+            let owner = owner.clone();
+            let applies = ctx.session_id == bound_id;
             Box::pin(async move {
-                shutdown.shutdown().await;
+                if applies {
+                    owner.dispose().await?;
+                }
                 Ok(None)
             })
         })?;
-        init.api.registration.register_command(
-            "memory",
-            Command {
-                description: Some(
-                    "Inspect local memory, run processing, or open the memory directory".into(),
-                ),
-                handler: Arc::new(move |args, ctx| {
-                    let host = host.clone();
-                    let history = history.clone();
-                    let ui = ui.clone();
-                    Box::pin(async move {
-                        match crate::schema::js_trim(args).to_lowercase().as_str() {
-                            "" => {
-                                let result = async {
-                                    let status = host.status().await?;
-                                    let label = format!(
-                                        "Local memory: disabled · disabled · {} pending · {}",
-                                        status.pending_checkpoints,
-                                        status.message.as_deref().unwrap_or(SCHEDULING_UNAVAILABLE)
-                                    );
-                                    let session_dir =
-                                        ctx.read_transcript(|t| t.session_dir().to_owned())?;
-                                    history
-                                        .show_history(PathBuf::from(&ctx.cwd), session_dir, &label)
-                                        .await
-                                }
-                                .await;
-                                if result.is_err() {
-                                    let _ = ui
-                                        .notify(
-                                            UiStatusSeverity::Warning,
-                                            "Memory overview could not be opened.",
-                                        )
-                                        .await;
-                                }
-                            }
-                            "run" => {
-                                let _ = ui
-                                    .notify(UiStatusSeverity::Warning, SCHEDULING_UNAVAILABLE)
-                                    .await;
-                            }
-                            "open" => {
-                                let store = host.store().await?;
-                                if let Err(message) = open_directory(
-                                    ui.as_ref(),
-                                    &store.current_directory,
-                                    ctx.signal.clone(),
-                                )
-                                .await
-                                {
-                                    let _ = ui.notify(UiStatusSeverity::Warning, &message).await;
-                                }
-                            }
-                            _ => {
-                                let _ = ui
-                                    .notify(
-                                        UiStatusSeverity::Warning,
-                                        "Usage: /memory | /memory run | /memory open",
-                                    )
-                                    .await;
-                            }
-                        }
-                        Ok(())
-                    })
-                }),
-            },
-        )?;
+        Ok(())
+    };
+    let outcome = register();
+    if outcome.is_err() {
+        let _ = lifecycle.dispose().await;
     }
-    Ok(())
+    outcome
 }
 
-struct LocalStoreHost {
-    runtime: Arc<dyn AgentRuntime>,
-    agent_dir: PathBuf,
-    store: OnceCell<LocalMemoryStore>,
-    projection: tokio::sync::Mutex<Option<String>>,
-}
-
-impl LocalStoreHost {
-    async fn store(&self) -> Result<&LocalMemoryStore> {
-        self.store
-            .get_or_try_init(|| async {
-                let project =
-                    resolve_local_memory_project(self.runtime.as_ref(), self.runtime.cwd()).await;
-                let store =
-                    LocalMemoryStore::new(self.runtime.clone(), &self.agent_dir, project, None)
-                        .map_err(|error| error.to_string())?;
-                store
-                    .initialize(OffsetDateTime::now_utc())
-                    .await
-                    .map_err(|error| error.to_string())?;
-                Ok(store)
-            })
-            .await
-    }
+struct LocalLifecycle {
+    attachment: LocalMemoryAttachment,
+    release: Mutex<Option<Release>>,
+    closed: tokio::sync::Mutex<bool>,
 }
 
 #[async_trait]
-impl MemoryHost for LocalStoreHost {
-    async fn read_current(&self) -> Result<Option<MemorySnapshot>> {
-        let store = self.store().await?;
-        let root = self.runtime.storage(StorageScope::Session).root();
-        let mut projection = self.projection.lock().await;
-        let snapshot = store
-            .read_current()
+impl RuntimeLifecycle for LocalLifecycle {
+    fn busy(&self) -> bool {
+        self.attachment.busy()
+    }
+
+    async fn settle(&self, mode: SettleMode) -> Result<()> {
+        self.attachment
+            .settle(mode)
             .await
-            .map_err(|error| error.to_string())?;
-        if projection.as_deref() == Some(snapshot.fingerprint.as_str()) {
-            let path = root.join(".memory");
-            return create_memory_projection_snapshot(snapshot, &path.to_string_lossy()).map(Some);
+            .map_err(|error| error.to_string())
+    }
+
+    async fn dispose(&self) -> Result<()> {
+        let mut closed = self.closed.lock().await;
+        if *closed {
+            return Ok(());
         }
-        let snapshot = store
-            .project_to(root, Some(snapshot))
-            .await
-            .map_err(|error| error.to_string())?;
-        *projection = Some(snapshot.fingerprint.clone());
-        Ok(Some(snapshot))
-    }
-
-    async fn record_checkpoint(&self, checkpoint: SessionCheckpoint) -> Result<()> {
-        self.store()
-            .await?
-            .record_checkpoint(checkpoint)
-            .await
-            .map_err(|error| error.to_string())?;
-        Ok(())
-    }
-
-    async fn status(&self) -> Result<MemoryStatus> {
-        let state = match self.store().await {
-            Ok(store) => store.read_state().await.ok().flatten(),
-            Err(_) => None,
-        };
-        Ok(match state {
-            Some(state) => disabled_status(
-                state["pending"].as_object().map_or(0, serde_json::Map::len),
-                state["memoryFingerprint"].as_str().map(str::to_owned),
-                Some(SCHEDULING_UNAVAILABLE.into()),
-            ),
-            None => disabled_status(0, None, Some("Local memory storage is unavailable".into())),
-        })
+        let result = self.attachment.detach().await;
+        let release = lock(&self.release).take();
+        if let Some(release) = release {
+            release();
+        }
+        *closed = true;
+        result.map_err(|error| error.to_string())
     }
 }
 

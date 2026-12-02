@@ -65,9 +65,10 @@ pub struct MemoryInputProjection {
     pub previous_checkpoint: Option<SessionCheckpoint>,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum MemoryProcessingState {
+    #[default]
     Disabled,
     Idle,
     Scheduled,
@@ -76,7 +77,7 @@ pub enum MemoryProcessingState {
     Error,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct MemoryStatus {
     pub enabled: bool,
@@ -90,11 +91,26 @@ pub struct MemoryStatus {
     pub message: Option<String>,
 }
 
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct LocalMemoryStatus {
+    #[serde(flatten)]
+    pub status: MemoryStatus,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub consecutive_failures: Option<u64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub next_retry_at: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub auto_disabled: Option<serde_json::Value>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub last_run_id: Option<String>,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct MemorySchedulerProjectStatus {
     pub project_root: String,
-    pub status: MemoryStatus,
+    pub status: LocalMemoryStatus,
 }
 
 #[async_trait]

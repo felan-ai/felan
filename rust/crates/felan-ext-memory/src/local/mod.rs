@@ -1,8 +1,13 @@
+pub(crate) mod control;
+pub mod coordinator;
+pub mod dreamer;
 pub mod history;
 pub mod hydration;
 pub mod lease;
 pub mod lock;
 pub mod project;
+pub mod run;
+pub mod run_retention;
 pub mod store;
 pub mod transcript_pages;
 pub mod ui;

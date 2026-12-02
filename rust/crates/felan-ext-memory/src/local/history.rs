@@ -725,7 +725,7 @@ pub fn valid_memory_run_id(value: &str) -> bool {
             .all(|c| c.is_ascii_alphanumeric() || matches!(c, b'_' | b'-'))
 }
 
-fn sanitize_diagnostic(text: &str) -> String {
+pub(super) fn sanitize_diagnostic(text: &str) -> String {
     static RULES: LazyLock<[(Regex, &str); 4]> = LazyLock::new(|| {
         [
         (Regex::new(r"(?s:-----BEGIN [^-]*PRIVATE KEY-----.*?-----END [^-]*PRIVATE KEY-----)").unwrap(), "[REDACTED_PRIVATE_KEY]"),
