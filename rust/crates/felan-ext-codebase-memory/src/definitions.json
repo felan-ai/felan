@@ -1,0 +1,1332 @@
+{
+  "disabled": {
+    "tools": [],
+    "capabilities": [],
+    "commands": [
+      {
+        "name": "codebase-memory",
+        "description": "Refresh the repository index or explicitly install Codebase Memory",
+        "completions": false
+      }
+    ],
+    "hooks": [
+      "session_start",
+      "session_shutdown"
+    ]
+  },
+  "curated": {
+    "tools": [
+      {
+        "name": "codebase_memory",
+        "label": "codebase_memory",
+        "description": "Proxy a Codebase Memory structural query or explicitly refresh the current repository with command index_repository.",
+        "promptSnippet": "Structural code query or explicit repository index refresh",
+        "parameters": {
+          "type": "object",
+          "required": [
+            "command"
+          ],
+          "properties": {
+            "command": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "const": "index_repository"
+                },
+                {
+                  "type": "string",
+                  "const": "search_graph"
+                },
+                {
+                  "type": "string",
+                  "const": "query_graph"
+                },
+                {
+                  "type": "string",
+                  "const": "trace_path"
+                },
+                {
+                  "type": "string",
+                  "const": "get_graph_schema"
+                },
+                {
+                  "type": "string",
+                  "const": "get_architecture"
+                },
+                {
+                  "type": "string",
+                  "const": "index_status"
+                },
+                {
+                  "type": "string",
+                  "const": "check_index_coverage"
+                },
+                {
+                  "type": "string",
+                  "const": "detect_changes"
+                }
+              ]
+            },
+            "arguments": {
+              "type": "object",
+              "patternProperties": {
+                "^.*$": {}
+              }
+            }
+          },
+          "additionalProperties": false
+        }
+      },
+      {
+        "name": "read_symbol",
+        "label": "read_symbol",
+        "description": "Resolve and read one function, method, class, type, route, or other named symbol.",
+        "promptSnippet": "Resolve and read a named code symbol",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "name": {
+              "type": "string"
+            },
+            "qualified_name": {
+              "type": "string"
+            },
+            "file_path": {
+              "type": "string"
+            },
+            "max_symbol_lines": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 220,
+              "default": 220
+            }
+          },
+          "additionalProperties": false
+        }
+      },
+      {
+        "name": "search_and_read_symbols",
+        "label": "search_and_read_symbols",
+        "description": "Find likely symbols and return focused source for the best matches.",
+        "promptSnippet": "Search for symbols and read the best matches",
+        "parameters": {
+          "type": "object",
+          "required": [
+            "query"
+          ],
+          "properties": {
+            "query": {
+              "type": "string"
+            },
+            "file_pattern": {
+              "type": "string"
+            },
+            "limit": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 50,
+              "default": 20
+            },
+            "read_limit": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 12,
+              "default": 6
+            },
+            "max_symbol_lines": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 220,
+              "default": 120
+            }
+          },
+          "additionalProperties": false
+        }
+      },
+      {
+        "name": "search_code",
+        "label": "search_code",
+        "description": "Search indexed code for literal or regular-expression text with graph-aware context.",
+        "promptSnippet": "Search indexed source text",
+        "parameters": {
+          "type": "object",
+          "required": [
+            "pattern"
+          ],
+          "properties": {
+            "pattern": {
+              "type": "string"
+            },
+            "file_pattern": {
+              "type": "string"
+            },
+            "path_filter": {
+              "type": "string"
+            },
+            "regex": {
+              "type": "boolean"
+            },
+            "context": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 20,
+              "default": 2
+            },
+            "limit": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20
+            },
+            "max_symbol_lines": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 220,
+              "default": 220
+            }
+          },
+          "additionalProperties": false
+        }
+      }
+    ],
+    "capabilities": [
+      {
+        "id": "codebase-memory",
+        "instructions": "Use Codebase Memory for structural code exploration before broad raw searches: read_symbol reads a known symbol, search_and_read_symbols finds and reads likely implementations, search_code searches indexed text, and codebase_memory proxies other structural queries or refreshes with {command:\"index_repository\"}. A background index starts at session startup through a lazy root-session MCP frontend shared with subagents and refreshes only when the model calls index_repository or the user invokes /codebase-memory. It may be stale after edits. Direct reads, grep, compiler output, and tests remain authoritative; grep output can include bounded Codebase Memory augmentation. Keep symbol reads focused and at no more than 220 lines per symbol."
+      }
+    ],
+    "commands": [
+      {
+        "name": "codebase-memory",
+        "description": "Refresh the repository index or explicitly install Codebase Memory",
+        "completions": false
+      }
+    ],
+    "hooks": [
+      "tool_call",
+      "tool_result",
+      "session_start",
+      "session_shutdown"
+    ]
+  },
+  "direct": {
+    "tools": [
+      {
+        "name": "index_repository",
+        "label": "index_repository",
+        "description": "Fully index the current repository into the knowledge graph. Coverage metadata is best-effort; missing flags do not guarantee completeness.",
+        "promptSnippet": "Fully index the current repository into the knowledge graph. Coverage metadata is best-effort; missing flags do not guarantee completeness.",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "repo_path": {
+              "type": "string",
+              "minLength": 1,
+              "description": "Path to the repository. Omit to index the current repository."
+            }
+          },
+          "additionalProperties": false
+        }
+      },
+      {
+        "name": "search_graph",
+        "label": "search_graph",
+        "description": "Find symbols via BM25 query, regex name or qualified-name filters, or semantic keywords. Results are paginated; inspect totals and continuation metadata.",
+        "promptSnippet": "Find symbols via BM25 query, regex name or qualified-name filters, or semantic keywords. Results are paginated; inspect totals and continuation metadata.",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "project": {
+              "type": "string",
+              "description": "Current project. May be omitted; the host injects it and rejects a different project."
+            },
+            "query": {
+              "type": "string",
+              "description": "Natural-language or keyword full-text search using BM25 ranking. Tokens are split on whitespace; camelCase identifiers are indexed as individual words (updateCloudClient → update, cloud, client). Results are ranked with structural boosting: Functions/Methods +10, Routes +8, Classes/Interfaces +5. Noise labels (File/Folder/Module/Variable) are filtered out. When provided, name_pattern is ignored."
+            },
+            "label": {
+              "type": "string"
+            },
+            "name_pattern": {
+              "type": "string"
+            },
+            "qn_pattern": {
+              "type": "string"
+            },
+            "file_pattern": {
+              "type": "string"
+            },
+            "relationship": {
+              "type": "string"
+            },
+            "min_degree": {
+              "type": "integer"
+            },
+            "max_degree": {
+              "type": "integer"
+            },
+            "exclude_entry_points": {
+              "type": "boolean"
+            },
+            "include_connected": {
+              "type": "boolean"
+            },
+            "semantic_query": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "description": "Semantic keywords; cannot be combined with query."
+            },
+            "semantic_limit": {
+              "type": "integer",
+              "default": 50,
+              "minimum": 0,
+              "maximum": 500
+            },
+            "semantic_offset": {
+              "type": "integer",
+              "default": 0,
+              "minimum": 0,
+              "maximum": 99998
+            },
+            "limit": {
+              "type": "integer",
+              "default": 50,
+              "minimum": 1,
+              "maximum": 500
+            },
+            "offset": {
+              "type": "integer",
+              "default": 0,
+              "minimum": 0
+            },
+            "max_output_tokens": {
+              "type": "integer",
+              "default": 3200,
+              "minimum": 128,
+              "maximum": 1000000
+            },
+            "format": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "const": "tree"
+                },
+                {
+                  "type": "string",
+                  "const": "json"
+                }
+              ],
+              "default": "tree",
+              "description": "Response encoding. tree (default): prefix-grouped text rows. json: the SAME tree model as structured JSON (groups + column-ordered row arrays)."
+            },
+            "fields": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "description": "Extra per-node property columns, e.g. complexity, cognitive, signature, docstring, return_type, is_test, lines(int). Core row columns (qn/label/file/lines/in/out) are always present — do not request them here. Missing values emit as empty cells."
+            },
+            "detail": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "const": "ids"
+                },
+                {
+                  "type": "string",
+                  "const": "default"
+                }
+              ],
+              "default": "default",
+              "description": "ids: bare qualified-name enumeration (one column) — cheapest form for wide sweeps where per-row metadata is noise. default: full rows."
+            }
+          },
+          "additionalProperties": false
+        }
+      },
+      {
+        "name": "query_graph",
+        "label": "query_graph",
+        "description": "Execute read-only Cypher for multi-hop, aggregation, complexity, or cross-service analysis with bounded paging.",
+        "promptSnippet": "Execute read-only Cypher for multi-hop, aggregation, complexity, or cross-service analysis with bounded paging.",
+        "parameters": {
+          "type": "object",
+          "required": [
+            "query"
+          ],
+          "properties": {
+            "query": {
+              "type": "string",
+              "description": "Cypher query"
+            },
+            "project": {
+              "type": "string",
+              "description": "Current project. May be omitted; the host injects it and rejects a different project."
+            },
+            "graph": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "const": "code"
+                },
+                {
+                  "type": "string",
+                  "const": "missed"
+                }
+              ],
+              "default": "code",
+              "description": "Which graph to query: the code knowledge graph (default) or the missed graph (only files not fully indexed, laid out as their file structure)."
+            },
+            "max_rows": {
+              "type": "integer",
+              "default": 200,
+              "minimum": 0,
+              "description": "Visible rows; 0 uses the legacy maximum."
+            },
+            "offset": {
+              "type": "integer",
+              "default": 0,
+              "minimum": 0,
+              "description": "Live compatibility paging; cannot be combined with cursor."
+            },
+            "cursor": {
+              "type": "string",
+              "description": "Snapshot continuation cursor."
+            },
+            "max_output_tokens": {
+              "type": "integer",
+              "minimum": 128,
+              "maximum": 1000000
+            },
+            "format": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "const": "tree"
+                },
+                {
+                  "type": "string",
+                  "const": "json"
+                }
+              ],
+              "default": "tree"
+            }
+          },
+          "additionalProperties": false
+        }
+      },
+      {
+        "name": "trace_path",
+        "label": "trace_path",
+        "description": "Trace callers, callees, data flow, or cross-service paths from a function. Results support bounded pages and continuation cursors.",
+        "promptSnippet": "Trace callers, callees, data flow, or cross-service paths from a function. Results support bounded pages and continuation cursors.",
+        "parameters": {
+          "type": "object",
+          "required": [
+            "function_name"
+          ],
+          "properties": {
+            "function_name": {
+              "type": "string"
+            },
+            "project": {
+              "type": "string",
+              "description": "Current project. May be omitted; the host injects it and rejects a different project."
+            },
+            "direction": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "const": "inbound"
+                },
+                {
+                  "type": "string",
+                  "const": "outbound"
+                },
+                {
+                  "type": "string",
+                  "const": "both"
+                }
+              ],
+              "default": "both"
+            },
+            "depth": {
+              "type": "integer",
+              "default": 3,
+              "minimum": 1,
+              "maximum": 15
+            },
+            "limit": {
+              "type": "integer",
+              "default": 100,
+              "minimum": 1,
+              "maximum": 5000,
+              "description": "Rows per page. callees_total/callers_total always carry the exact full counts; when a page is truncated the response carries next — see cursor."
+            },
+            "cursor": {
+              "type": "string",
+              "description": "Resume token from a previous response's 'next' field. Pass it back with ALL other arguments identical to get the following page with no duplicates. Cursors outlive nothing: after a reindex you get a stale_cursor error — just re-run the original query."
+            },
+            "max_output_tokens": {
+              "type": "integer",
+              "default": 3200,
+              "minimum": 128,
+              "maximum": 1000000
+            },
+            "mode": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "const": "calls"
+                },
+                {
+                  "type": "string",
+                  "const": "data_flow"
+                },
+                {
+                  "type": "string",
+                  "const": "cross_service"
+                }
+              ],
+              "default": "calls",
+              "description": "calls: follow CALLS edges. data_flow: follow CALLS+DATA_FLOWS with arg expressions. cross_service: follow HTTP_CALLS+ASYNC_CALLS+DATA_FLOWS through Routes, plus CROSS_* cross-repo edges (CROSS_HTTP_CALLS/ASYNC_CALLS/CHANNEL/GRPC_CALLS/GRAPHQL_CALLS/TRPC_CALLS) to hop into other services."
+            },
+            "parameter_name": {
+              "type": "string",
+              "description": "For data_flow mode: scope trace to a specific parameter name"
+            },
+            "edge_types": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "risk_labels": {
+              "type": "boolean",
+              "default": false,
+              "description": "Add risk classification (CRITICAL/HIGH/MEDIUM/LOW) based on hop distance"
+            },
+            "include_tests": {
+              "type": "boolean",
+              "default": false,
+              "description": "Include test files in results. When false (default), test files are filtered out. When true, test nodes are included with a test column/marker."
+            },
+            "format": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "const": "tree"
+                },
+                {
+                  "type": "string",
+                  "const": "json"
+                }
+              ],
+              "default": "tree",
+              "description": "Response encoding. tree (default): prefix-grouped text rows. json: the SAME tree model as structured JSON (groups + column-ordered row arrays)."
+            },
+            "include_evidence": {
+              "type": "boolean",
+              "default": false,
+              "description": "Add how each hop was resolved: a strategy class (lsp | language_rule | heuristic | unresolved) and the resolver's confidence. Off by default — it adds two columns per row. Use it to judge whether an edge is trustworthy, not to find edges."
+            }
+          },
+          "additionalProperties": false
+        }
+      },
+      {
+        "name": "get_graph_schema",
+        "label": "get_graph_schema",
+        "description": "Get graph node-label and edge-type counts; full diagnostics also list queryable properties.",
+        "promptSnippet": "Get graph node-label and edge-type counts; full diagnostics also list queryable properties.",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "project": {
+              "type": "string",
+              "description": "Current project. May be omitted; the host injects it and rejects a different project."
+            },
+            "format": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "const": "tree"
+                },
+                {
+                  "type": "string",
+                  "const": "json"
+                }
+              ],
+              "default": "tree"
+            },
+            "diagnostics": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "const": "none"
+                },
+                {
+                  "type": "string",
+                  "const": "full"
+                }
+              ],
+              "default": "none"
+            },
+            "limit": {
+              "type": "integer",
+              "default": 50,
+              "minimum": 1,
+              "maximum": 500
+            },
+            "offset": {
+              "type": "integer",
+              "default": 0,
+              "minimum": 0
+            }
+          },
+          "additionalProperties": false
+        }
+      },
+      {
+        "name": "get_architecture",
+        "label": "get_architecture",
+        "description": "Get architecture summaries, directory structure, dependencies, and selected architectural aspects.",
+        "promptSnippet": "Get architecture summaries, directory structure, dependencies, and selected architectural aspects.",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "project": {
+              "type": "string",
+              "description": "Current project. May be omitted; the host injects it and rejects a different project."
+            },
+            "path": {
+              "type": "string",
+              "description": "Optional directory prefix to scope architecture (e.g. apps/hoa)"
+            },
+            "aspects": {
+              "type": "array",
+              "items": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "const": "all"
+                  },
+                  {
+                    "type": "string",
+                    "const": "overview"
+                  },
+                  {
+                    "type": "string",
+                    "const": "structure"
+                  },
+                  {
+                    "type": "string",
+                    "const": "dependencies"
+                  },
+                  {
+                    "type": "string",
+                    "const": "routes"
+                  },
+                  {
+                    "type": "string",
+                    "const": "languages"
+                  },
+                  {
+                    "type": "string",
+                    "const": "packages"
+                  },
+                  {
+                    "type": "string",
+                    "const": "entry_points"
+                  },
+                  {
+                    "type": "string",
+                    "const": "hotspots"
+                  },
+                  {
+                    "type": "string",
+                    "const": "boundaries"
+                  },
+                  {
+                    "type": "string",
+                    "const": "layers"
+                  },
+                  {
+                    "type": "string",
+                    "const": "file_tree"
+                  },
+                  {
+                    "type": "string",
+                    "const": "clusters"
+                  },
+                  {
+                    "type": "string",
+                    "const": "cycles"
+                  }
+                ]
+              },
+              "description": "Aspects to include. 'all' = everything; 'overview' = compact summary (all except file_tree); omit = all. 'cycles' is opt-in ONLY (never via all/overview): it scans the whole call graph for circular CALLS dependencies (SCCs of size > 1)."
+            },
+            "format": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "const": "tree"
+                },
+                {
+                  "type": "string",
+                  "const": "json"
+                }
+              ],
+              "default": "tree"
+            }
+          },
+          "additionalProperties": false
+        }
+      },
+      {
+        "name": "index_status",
+        "label": "index_status",
+        "description": "Get indexing status and best-effort coverage metadata, including skipped, partially parsed, and deliberately excluded files.",
+        "promptSnippet": "Get indexing status and best-effort coverage metadata, including skipped, partially parsed, and deliberately excluded files.",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "project": {
+              "type": "string",
+              "description": "Current project. May be omitted; the host injects it and rejects a different project."
+            },
+            "verbose": {
+              "type": "boolean",
+              "default": false,
+              "description": "Include the git context block (worktree/shadow path variants). Only needed when debugging where an index lives — omitted by default to keep the status lean."
+            },
+            "diagnostics": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "const": "none"
+                },
+                {
+                  "type": "string",
+                  "const": "summary"
+                },
+                {
+                  "type": "string",
+                  "const": "full"
+                }
+              ],
+              "default": "none"
+            },
+            "format": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "const": "tree"
+                },
+                {
+                  "type": "string",
+                  "const": "json"
+                }
+              ],
+              "default": "tree"
+            }
+          },
+          "additionalProperties": false
+        }
+      },
+      {
+        "name": "check_index_coverage",
+        "label": "check_index_coverage",
+        "description": "Check authoritative coverage metadata for repository-relative paths or bounded scopes. At least one of paths or scopes is required by the backend. Absence of recorded gaps does not guarantee completeness.",
+        "promptSnippet": "Check authoritative coverage metadata for repository-relative paths or bounded scopes. At least one of paths or scopes is required by the backend. Absence of recorded gaps does not guarantee completeness.",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "project": {
+              "type": "string",
+              "description": "Current project. May be omitted; the host injects it and rejects a different project."
+            },
+            "paths": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "maxItems": 128,
+              "description": "Repository-relative files to check exactly. Required if 'scopes' is omitted."
+            },
+            "path_limit": {
+              "type": "integer",
+              "default": 20,
+              "minimum": 1,
+              "maximum": 128
+            },
+            "path_offset": {
+              "type": "integer",
+              "default": 0,
+              "minimum": 0
+            },
+            "scopes": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "maxItems": 32,
+              "description": "Repository-relative path prefixes; use . for the project root. Required if 'paths' is omitted."
+            },
+            "scope_limit": {
+              "type": "integer",
+              "default": 20,
+              "minimum": 1,
+              "maximum": 1000
+            },
+            "scope_offset": {
+              "type": "integer",
+              "default": 0,
+              "minimum": 0
+            },
+            "diagnostics": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "const": "none"
+                },
+                {
+                  "type": "string",
+                  "const": "full"
+                }
+              ],
+              "default": "none"
+            },
+            "format": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "const": "tree"
+                },
+                {
+                  "type": "string",
+                  "const": "json"
+                }
+              ],
+              "default": "tree"
+            }
+          },
+          "additionalProperties": false
+        }
+      },
+      {
+        "name": "detect_changes",
+        "label": "detect_changes",
+        "description": "Map a git diff to changed files and transitive graph impact. Inspect impacted_total and truncated for result completeness.",
+        "promptSnippet": "Map a git diff to changed files and transitive graph impact. Inspect impacted_total and truncated for result completeness.",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "project": {
+              "type": "string",
+              "description": "Current project. May be omitted; the host injects it and rejects a different project."
+            },
+            "scope": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "const": "files"
+                },
+                {
+                  "type": "string",
+                  "const": "impact"
+                }
+              ],
+              "description": "files: changed files only (no traversal). impact (default): files + the transitive impact set."
+            },
+            "direction": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "const": "inbound"
+                },
+                {
+                  "type": "string",
+                  "const": "outbound"
+                },
+                {
+                  "type": "string",
+                  "const": "both"
+                }
+              ],
+              "default": "inbound",
+              "description": "inbound (default) = the blast radius: transitive CALLERS of the changed symbols. outbound = what the changed code depends on. both = union."
+            },
+            "depth": {
+              "type": "integer",
+              "default": 2,
+              "description": "Max traversal hops from the changed symbols."
+            },
+            "limit": {
+              "type": "integer",
+              "default": 200,
+              "maximum": 5000,
+              "description": "Per-symbol impacted rows shown (nearest hops first). impacted_total is always exact and the impacted_modules rollup always complete regardless."
+            },
+            "impact_offset": {
+              "type": "integer",
+              "default": 0,
+              "minimum": 0
+            },
+            "impact_cursor": {
+              "type": "string"
+            },
+            "changed_limit": {
+              "type": "integer",
+              "default": 20,
+              "minimum": 0,
+              "maximum": 5000
+            },
+            "changed_offset": {
+              "type": "integer",
+              "default": 0,
+              "minimum": 0
+            },
+            "changed_cursor": {
+              "type": "string"
+            },
+            "module_limit": {
+              "type": "integer",
+              "default": 20,
+              "minimum": 0,
+              "maximum": 256
+            },
+            "module_offset": {
+              "type": "integer",
+              "default": 0,
+              "minimum": 0
+            },
+            "module_cursor": {
+              "type": "string"
+            },
+            "max_output_tokens": {
+              "type": "integer",
+              "default": 3200,
+              "minimum": 128,
+              "maximum": 1000000
+            },
+            "base_branch": {
+              "type": "string",
+              "default": "main"
+            },
+            "since": {
+              "type": "string",
+              "description": "Git ref or tag to compare from (e.g. HEAD~5, v0.5.0). Diffs <ref>...HEAD."
+            },
+            "format": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "const": "tree"
+                },
+                {
+                  "type": "string",
+                  "const": "json"
+                }
+              ],
+              "default": "tree"
+            }
+          },
+          "additionalProperties": false
+        }
+      },
+      {
+        "name": "get_code_snippet",
+        "label": "get_code_snippet",
+        "description": "Read source for a search_graph symbol with bounded source and outline paging.",
+        "promptSnippet": "Read source for a search_graph symbol with bounded source and outline paging.",
+        "parameters": {
+          "type": "object",
+          "required": [
+            "qualified_name"
+          ],
+          "properties": {
+            "qualified_name": {
+              "type": "string",
+              "description": "Full qualified_name from search_graph, or short function name"
+            },
+            "project": {
+              "type": "string",
+              "description": "Current project. May be omitted; the host injects it and rejects a different project."
+            },
+            "include_neighbors": {
+              "type": "boolean",
+              "default": false
+            },
+            "source_mode": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "const": "auto"
+                },
+                {
+                  "type": "string",
+                  "const": "full"
+                },
+                {
+                  "type": "string",
+                  "const": "outline"
+                }
+              ],
+              "default": "auto"
+            },
+            "member_limit": {
+              "type": "integer",
+              "default": 50,
+              "minimum": 1,
+              "maximum": 500
+            },
+            "member_offset": {
+              "type": "integer",
+              "default": 0,
+              "minimum": 0
+            },
+            "start_line": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "max_lines": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 500
+            },
+            "max_output_tokens": {
+              "type": "integer",
+              "minimum": 128,
+              "maximum": 1000000
+            },
+            "format": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "const": "tree"
+                },
+                {
+                  "type": "string",
+                  "const": "json"
+                }
+              ],
+              "default": "tree"
+            }
+          },
+          "additionalProperties": false
+        }
+      },
+      {
+        "name": "search_code",
+        "label": "search_code",
+        "description": "Search repository source text with optional regex and path filters. Returns enriched symbol context; inspect total_grep_matches and total_results for truncation.",
+        "promptSnippet": "Search repository source text with optional regex and path filters. Returns enriched symbol context; inspect total_grep_matches and total_results for truncation.",
+        "parameters": {
+          "type": "object",
+          "required": [
+            "pattern"
+          ],
+          "properties": {
+            "pattern": {
+              "type": "string"
+            },
+            "project": {
+              "type": "string",
+              "description": "Current project. May be omitted; the host injects it and rejects a different project."
+            },
+            "file_pattern": {
+              "type": "string",
+              "description": "Glob for grep --include (e.g. *.go)"
+            },
+            "path_filter": {
+              "type": "string",
+              "description": "Regex filter on result file paths (e.g. ^src/ or \\.(go|ts)$)"
+            },
+            "mode": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "const": "compact"
+                },
+                {
+                  "type": "string",
+                  "const": "full"
+                },
+                {
+                  "type": "string",
+                  "const": "files"
+                }
+              ],
+              "default": "compact",
+              "description": "compact: signatures+metadata (default). full: with source. files: just file list."
+            },
+            "context": {
+              "type": "integer",
+              "description": "Lines of context around each match (like grep -C). Only used in compact mode."
+            },
+            "regex": {
+              "type": "boolean",
+              "default": false
+            },
+            "debug": {
+              "type": "boolean",
+              "default": false,
+              "description": "Include scope_ms, scan_ms, and enrich_ms phase timing diagnostics."
+            },
+            "limit": {
+              "type": "integer",
+              "default": 10,
+              "minimum": 1,
+              "maximum": 500
+            },
+            "result_limit": {
+              "type": "integer",
+              "default": 10,
+              "minimum": 1,
+              "maximum": 500
+            },
+            "result_offset": {
+              "type": "integer",
+              "default": 0,
+              "minimum": 0
+            },
+            "raw_limit": {
+              "type": "integer",
+              "default": 5,
+              "minimum": 0,
+              "maximum": 100
+            },
+            "raw_offset": {
+              "type": "integer",
+              "default": 0,
+              "minimum": 0
+            },
+            "raw_content_offset": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "directory_limit": {
+              "type": "integer",
+              "default": 20,
+              "minimum": 0,
+              "maximum": 64
+            },
+            "directory_offset": {
+              "type": "integer",
+              "default": 0,
+              "minimum": 0
+            },
+            "match_limit": {
+              "type": "integer",
+              "default": 8,
+              "minimum": 1,
+              "maximum": 500
+            },
+            "source_max_lines": {
+              "type": "integer",
+              "default": 20,
+              "minimum": 1,
+              "maximum": 200
+            },
+            "max_output_tokens": {
+              "type": "integer",
+              "minimum": 128,
+              "maximum": 1000000
+            },
+            "format": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "const": "tree"
+                },
+                {
+                  "type": "string",
+                  "const": "json"
+                }
+              ],
+              "default": "tree"
+            }
+          },
+          "additionalProperties": false
+        }
+      },
+      {
+        "name": "list_projects",
+        "label": "list_projects",
+        "description": "List indexed projects with stable paging; optional stats add graph sizes.",
+        "promptSnippet": "List indexed projects with stable paging; optional stats add graph sizes.",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "format": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "const": "tree"
+                },
+                {
+                  "type": "string",
+                  "const": "json"
+                }
+              ],
+              "default": "tree"
+            },
+            "detail": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "const": "identity"
+                },
+                {
+                  "type": "string",
+                  "const": "stats"
+                }
+              ],
+              "default": "identity"
+            },
+            "offset": {
+              "type": "integer",
+              "minimum": 0,
+              "default": 0
+            },
+            "limit": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 500,
+              "default": 50
+            },
+            "include_details": {
+              "type": "boolean",
+              "default": false,
+              "description": "Include branch, node/edge counts and database size. Slower."
+            },
+            "metadata_only": {
+              "type": "boolean",
+              "description": "Deprecated compatibility alias for include_details=false."
+            }
+          },
+          "additionalProperties": false
+        }
+      }
+    ],
+    "capabilities": [
+      {
+        "id": "codebase-memory",
+        "instructions": "Use the Codebase Memory tools for structural code exploration. These tools map directly to the bounded codebase-memory-mcp command surface."
+      }
+    ],
+    "commands": [
+      {
+        "name": "codebase-memory",
+        "description": "Refresh the repository index or explicitly install Codebase Memory",
+        "completions": false
+      }
+    ],
+    "hooks": [
+      "tool_call",
+      "tool_result",
+      "session_start",
+      "session_shutdown"
+    ]
+  },
+  "proxy": {
+    "tools": [
+      {
+        "name": "codebase_memory",
+        "label": "codebase_memory",
+        "description": "Proxy an allowed Codebase Memory command. Pass the command's own fields in \"arguments\"; a trailing \"?\" marks an optional field and unknown fields are rejected. Commands: index_repository(repo_path?); search_graph(project?, query?, label?, name_pattern?, qn_pattern?, file_pattern?, relationship?, min_degree?, max_degree?, exclude_entry_points?, include_connected?, semantic_query?, semantic_limit?, semantic_offset?, limit?, offset?, max_output_tokens?, format?, fields?, detail?); query_graph(query, project?, graph?, max_rows?, offset?, cursor?, max_output_tokens?, format?); trace_path(function_name, project?, direction?, depth?, limit?, cursor?, max_output_tokens?, mode?, parameter_name?, edge_types?, risk_labels?, include_tests?, format?, include_evidence?); get_graph_schema(project?, format?, diagnostics?, limit?, offset?); get_architecture(project?, path?, aspects?, format?); index_status(project?, verbose?, diagnostics?, format?); check_index_coverage(project?, paths?, path_limit?, path_offset?, scopes?, scope_limit?, scope_offset?, diagnostics?, format?); detect_changes(project?, scope?, direction?, depth?, limit?, impact_offset?, impact_cursor?, changed_limit?, changed_offset?, changed_cursor?, module_limit?, module_offset?, module_cursor?, max_output_tokens?, base_branch?, since?, format?); get_code_snippet(qualified_name, project?, include_neighbors?, source_mode?, member_limit?, member_offset?, start_line?, max_lines?, max_output_tokens?, format?); search_code(pattern, project?, file_pattern?, path_filter?, mode?, context?, regex?, debug?, limit?, result_limit?, result_offset?, raw_limit?, raw_offset?, raw_content_offset?, directory_limit?, directory_offset?, match_limit?, source_max_lines?, max_output_tokens?, format?); list_projects(format?, detail?, offset?, limit?, include_details?, metadata_only?).",
+        "promptSnippet": "Run an allowed Codebase Memory command",
+        "parameters": {
+          "type": "object",
+          "required": [
+            "command"
+          ],
+          "properties": {
+            "command": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "const": "index_repository"
+                },
+                {
+                  "type": "string",
+                  "const": "search_graph"
+                },
+                {
+                  "type": "string",
+                  "const": "query_graph"
+                },
+                {
+                  "type": "string",
+                  "const": "trace_path"
+                },
+                {
+                  "type": "string",
+                  "const": "get_graph_schema"
+                },
+                {
+                  "type": "string",
+                  "const": "get_architecture"
+                },
+                {
+                  "type": "string",
+                  "const": "index_status"
+                },
+                {
+                  "type": "string",
+                  "const": "check_index_coverage"
+                },
+                {
+                  "type": "string",
+                  "const": "detect_changes"
+                },
+                {
+                  "type": "string",
+                  "const": "get_code_snippet"
+                },
+                {
+                  "type": "string",
+                  "const": "search_code"
+                },
+                {
+                  "type": "string",
+                  "const": "list_projects"
+                }
+              ]
+            },
+            "arguments": {
+              "type": "object",
+              "patternProperties": {
+                "^.*$": {}
+              }
+            }
+          },
+          "additionalProperties": false
+        }
+      }
+    ],
+    "capabilities": [
+      {
+        "id": "codebase-memory",
+        "instructions": "Use codebase_memory with an allowed command and arguments for structural code exploration. The command surface is bounded."
+      }
+    ],
+    "commands": [
+      {
+        "name": "codebase-memory",
+        "description": "Refresh the repository index or explicitly install Codebase Memory",
+        "completions": false
+      }
+    ],
+    "hooks": [
+      "tool_call",
+      "tool_result",
+      "session_start",
+      "session_shutdown"
+    ]
+  }
+}

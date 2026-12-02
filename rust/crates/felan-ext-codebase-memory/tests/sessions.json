@@ -1,0 +1,2653 @@
+[
+  {
+    "spec": {
+      "id": "missing",
+      "version": ""
+    },
+    "steps": [
+      {
+        "step": {
+          "op": "start"
+        },
+        "result": null
+      },
+      {
+        "step": {
+          "op": "start"
+        },
+        "result": null
+      },
+      {
+        "step": {
+          "op": "command",
+          "args": ""
+        },
+        "result": null
+      },
+      {
+        "step": {
+          "op": "command",
+          "args": " INSTALL "
+        },
+        "result": null
+      },
+      {
+        "step": {
+          "op": "command",
+          "args": "help"
+        },
+        "result": null
+      }
+    ],
+    "ui": [
+      [
+        "notify",
+        "info",
+        "Codebase Memory is unavailable. Run /codebase-memory install to install the reviewed binary."
+      ],
+      [
+        "notify",
+        "warning",
+        "Compatible codebase-memory-mcp 0.11.0 is not installed. Use /codebase-memory install to install it."
+      ],
+      [
+        "notify",
+        "warning",
+        "Codebase Memory installation is unavailable: no runtime-dependencies provider is configured."
+      ],
+      [
+        "notify",
+        "warning",
+        "Usage: /codebase-memory [refresh|install]"
+      ],
+      [
+        "status",
+        "codebase-memory",
+        null
+      ]
+    ],
+    "installs": [],
+    "releases": 1,
+    "exchanges": [],
+    "probes": [
+      {
+        "program": "/fixture/missing/agent/codebase-memory/bin/codebase-memory-mcp",
+        "args": [
+          "--version"
+        ],
+        "cwd": "/work/repo",
+        "maxOutputBytes": 65536,
+        "timeout": 5000,
+        "result": {
+          "stdout": "",
+          "code": 127,
+          "stderr": "not found",
+          "killed": false
+        }
+      },
+      {
+        "program": "codebase-memory-mcp",
+        "args": [
+          "--version"
+        ],
+        "cwd": "/work/repo",
+        "maxOutputBytes": 65536,
+        "timeout": 5000,
+        "result": {
+          "stdout": "",
+          "code": 127,
+          "stderr": "not found",
+          "killed": false
+        }
+      }
+    ],
+    "registration": "disabled",
+    "logs": []
+  },
+  {
+    "spec": {
+      "id": "obsolete",
+      "version": "0.10.0"
+    },
+    "steps": [
+      {
+        "step": {
+          "op": "command",
+          "args": "refresh"
+        },
+        "result": null
+      }
+    ],
+    "ui": [
+      [
+        "notify",
+        "warning",
+        "Installed codebase-memory-mcp 0.10.0 is incompatible; reviewed version 0.11.0 is required. Use /codebase-memory install to install it."
+      ],
+      [
+        "status",
+        "codebase-memory",
+        null
+      ]
+    ],
+    "installs": [],
+    "releases": 1,
+    "exchanges": [],
+    "probes": [
+      {
+        "program": "/fixture/obsolete/agent/codebase-memory/bin/codebase-memory-mcp",
+        "args": [
+          "--version"
+        ],
+        "cwd": "/work/repo",
+        "maxOutputBytes": 65536,
+        "timeout": 5000,
+        "result": {
+          "stdout": "codebase-memory-mcp 0.10.0\n",
+          "code": 0,
+          "stderr": "",
+          "killed": false
+        }
+      },
+      {
+        "program": "codebase-memory-mcp",
+        "args": [
+          "--version"
+        ],
+        "cwd": "/work/repo",
+        "maxOutputBytes": 65536,
+        "timeout": 5000,
+        "result": {
+          "stdout": "codebase-memory-mcp 0.10.0\n",
+          "code": 0,
+          "stderr": "",
+          "killed": false
+        }
+      }
+    ],
+    "registration": "disabled",
+    "logs": []
+  },
+  {
+    "spec": {
+      "id": "installed",
+      "version": "",
+      "install": "installed"
+    },
+    "steps": [
+      {
+        "step": {
+          "op": "command",
+          "args": "install"
+        },
+        "result": null
+      },
+      {
+        "step": {
+          "op": "command",
+          "args": "refresh"
+        },
+        "result": null
+      },
+      {
+        "step": {
+          "op": "start"
+        },
+        "result": null
+      }
+    ],
+    "ui": [
+      [
+        "notify",
+        "info",
+        "Codebase Memory installed. Restart Felan to activate it."
+      ],
+      [
+        "notify",
+        "warning",
+        "Codebase Memory was installed after this session started. Restart Felan to activate it."
+      ],
+      [
+        "notify",
+        "info",
+        "Codebase Memory is unavailable. Run /codebase-memory install to install the reviewed binary."
+      ],
+      [
+        "status",
+        "codebase-memory",
+        null
+      ]
+    ],
+    "installs": [
+      "codebase-memory"
+    ],
+    "releases": 1,
+    "exchanges": [],
+    "probes": [
+      {
+        "program": "/fixture/installed/agent/codebase-memory/bin/codebase-memory-mcp",
+        "args": [
+          "--version"
+        ],
+        "cwd": "/work/repo",
+        "maxOutputBytes": 65536,
+        "timeout": 5000,
+        "result": {
+          "stdout": "",
+          "code": 127,
+          "stderr": "not found",
+          "killed": false
+        }
+      },
+      {
+        "program": "codebase-memory-mcp",
+        "args": [
+          "--version"
+        ],
+        "cwd": "/work/repo",
+        "maxOutputBytes": 65536,
+        "timeout": 5000,
+        "result": {
+          "stdout": "",
+          "code": 127,
+          "stderr": "not found",
+          "killed": false
+        }
+      },
+      {
+        "program": "/fixture/installed/agent/codebase-memory/bin/codebase-memory-mcp",
+        "args": [
+          "--version"
+        ],
+        "cwd": "/work/repo",
+        "maxOutputBytes": 65536,
+        "timeout": 5000,
+        "result": {
+          "stdout": "codebase-memory-mcp 0.11.0\n",
+          "code": 0,
+          "stderr": "",
+          "killed": false
+        }
+      }
+    ],
+    "registration": "disabled",
+    "logs": []
+  },
+  {
+    "spec": {
+      "id": "unavailable",
+      "version": "",
+      "install": "unavailable"
+    },
+    "steps": [
+      {
+        "step": {
+          "op": "command",
+          "args": "install"
+        },
+        "result": null
+      }
+    ],
+    "ui": [
+      [
+        "notify",
+        "warning",
+        "fixture setup reply"
+      ],
+      [
+        "status",
+        "codebase-memory",
+        null
+      ]
+    ],
+    "installs": [
+      "codebase-memory"
+    ],
+    "releases": 1,
+    "exchanges": [],
+    "probes": [
+      {
+        "program": "/fixture/unavailable/agent/codebase-memory/bin/codebase-memory-mcp",
+        "args": [
+          "--version"
+        ],
+        "cwd": "/work/repo",
+        "maxOutputBytes": 65536,
+        "timeout": 5000,
+        "result": {
+          "stdout": "",
+          "code": 127,
+          "stderr": "not found",
+          "killed": false
+        }
+      },
+      {
+        "program": "codebase-memory-mcp",
+        "args": [
+          "--version"
+        ],
+        "cwd": "/work/repo",
+        "maxOutputBytes": 65536,
+        "timeout": 5000,
+        "result": {
+          "stdout": "",
+          "code": 127,
+          "stderr": "not found",
+          "killed": false
+        }
+      }
+    ],
+    "registration": "disabled",
+    "logs": []
+  },
+  {
+    "spec": {
+      "id": "cancelled",
+      "version": "",
+      "install": "cancelled"
+    },
+    "steps": [
+      {
+        "step": {
+          "op": "command",
+          "args": "install"
+        },
+        "result": null
+      }
+    ],
+    "ui": [
+      [
+        "notify",
+        "warning",
+        "fixture setup reply"
+      ],
+      [
+        "status",
+        "codebase-memory",
+        null
+      ]
+    ],
+    "installs": [
+      "codebase-memory"
+    ],
+    "releases": 1,
+    "exchanges": [],
+    "probes": [
+      {
+        "program": "/fixture/cancelled/agent/codebase-memory/bin/codebase-memory-mcp",
+        "args": [
+          "--version"
+        ],
+        "cwd": "/work/repo",
+        "maxOutputBytes": 65536,
+        "timeout": 5000,
+        "result": {
+          "stdout": "",
+          "code": 127,
+          "stderr": "not found",
+          "killed": false
+        }
+      },
+      {
+        "program": "codebase-memory-mcp",
+        "args": [
+          "--version"
+        ],
+        "cwd": "/work/repo",
+        "maxOutputBytes": 65536,
+        "timeout": 5000,
+        "result": {
+          "stdout": "",
+          "code": 127,
+          "stderr": "not found",
+          "killed": false
+        }
+      }
+    ],
+    "registration": "disabled",
+    "logs": []
+  },
+  {
+    "spec": {
+      "id": "remote",
+      "kind": "docker",
+      "version": ""
+    },
+    "steps": [
+      {
+        "step": {
+          "op": "start"
+        },
+        "result": null
+      },
+      {
+        "step": {
+          "op": "command",
+          "args": "refresh"
+        },
+        "result": null
+      }
+    ],
+    "ui": [
+      [
+        "notify",
+        "warning",
+        "Compatible codebase-memory-mcp 0.11.0 is not installed. Use /codebase-memory install to install it."
+      ],
+      [
+        "status",
+        "codebase-memory",
+        null
+      ]
+    ],
+    "installs": [],
+    "releases": 1,
+    "exchanges": [],
+    "probes": [
+      {
+        "program": "/fixture/remote/agent/codebase-memory/bin/codebase-memory-mcp",
+        "args": [
+          "--version"
+        ],
+        "cwd": "/work/repo",
+        "maxOutputBytes": 65536,
+        "timeout": 5000,
+        "result": {
+          "stdout": "",
+          "code": 127,
+          "stderr": "not found",
+          "killed": false
+        }
+      },
+      {
+        "program": "codebase-memory-mcp",
+        "args": [
+          "--version"
+        ],
+        "cwd": "/work/repo",
+        "maxOutputBytes": 65536,
+        "timeout": 5000,
+        "result": {
+          "stdout": "",
+          "code": 127,
+          "stderr": "not found",
+          "killed": false
+        }
+      }
+    ],
+    "registration": "disabled",
+    "logs": [
+      {
+        "level": "error",
+        "message": "Compatible codebase-memory-mcp binary is unavailable; extension disabled nonfatally.",
+        "fields": {
+          "runtimeKind": "docker",
+          "reason": "Compatible codebase-memory-mcp 0.11.0 is not installed."
+        }
+      }
+    ]
+  },
+  {
+    "spec": {
+      "id": "curated"
+    },
+    "steps": [
+      {
+        "step": {
+          "op": "start"
+        },
+        "result": null
+      },
+      {
+        "step": {
+          "op": "command",
+          "args": " REFRESH "
+        },
+        "result": null
+      },
+      {
+        "step": {
+          "op": "tool",
+          "name": "codebase_memory",
+          "args": {
+            "command": "get_architecture",
+            "arguments": {}
+          }
+        },
+        "result": {
+          "content": [
+            {
+              "type": "text",
+              "text": "{\n  \"name\": \"get_architecture\",\n  \"args\": {\n    \"project\": \"fixture\"\n  }\n}"
+            }
+          ],
+          "details": {
+            "data": {
+              "name": "get_architecture",
+              "args": {
+                "project": "fixture"
+              }
+            }
+          }
+        }
+      },
+      {
+        "step": {
+          "op": "tool",
+          "name": "codebase_memory",
+          "args": {
+            "command": "drop_graph",
+            "arguments": {}
+          }
+        },
+        "error": "Unsupported Codebase Memory command: drop_graph"
+      },
+      {
+        "step": {
+          "op": "tool",
+          "name": "read_symbol",
+          "args": {
+            "name": "answer",
+            "max_symbol_lines": 1
+          }
+        },
+        "result": {
+          "content": [
+            {
+              "type": "text",
+              "text": "{\n  \"project\": \"fixture\",\n  \"symbol\": {\n    \"name\": \"answer\",\n    \"label\": \"Function\",\n    \"file\": \"src/lib.rs\",\n    \"qualified_name\": \"lib.answer\"\n  },\n  \"snippet\": {\n    \"source\": \"fn answer() {\",\n    \"truncated\": true,\n    \"original_lines\": 3\n  }\n}"
+            }
+          ],
+          "details": {
+            "data": {
+              "project": "fixture",
+              "symbol": {
+                "name": "answer",
+                "label": "Function",
+                "file": "src/lib.rs",
+                "qualified_name": "lib.answer"
+              },
+              "snippet": {
+                "source": "fn answer() {",
+                "truncated": true,
+                "original_lines": 3
+              }
+            }
+          }
+        }
+      },
+      {
+        "step": {
+          "op": "tool",
+          "name": "read_symbol",
+          "args": {
+            "name": "other"
+          }
+        },
+        "result": {
+          "content": [
+            {
+              "type": "text",
+              "text": "{\n  \"project\": \"fixture\",\n  \"candidates\": [\n    {\n      \"name\": \"answer\",\n      \"label\": \"Function\",\n      \"file\": \"src/lib.rs\",\n      \"qualified_name\": \"lib.answer\"\n    }\n  ],\n  \"error\": \"No matching symbol found\"\n}"
+            }
+          ],
+          "details": {
+            "data": {
+              "project": "fixture",
+              "candidates": [
+                {
+                  "name": "answer",
+                  "label": "Function",
+                  "file": "src/lib.rs",
+                  "qualified_name": "lib.answer"
+                }
+              ],
+              "error": "No matching symbol found"
+            }
+          }
+        }
+      },
+      {
+        "step": {
+          "op": "tool",
+          "name": "search_and_read_symbols",
+          "args": {
+            "query": "answer",
+            "file_pattern": "*.rs"
+          }
+        },
+        "result": {
+          "content": [
+            {
+              "type": "text",
+              "text": "{\n  \"project\": \"fixture\",\n  \"total_candidates\": 1,\n  \"read_candidates\": 1,\n  \"omitted_candidates\": 0,\n  \"symbols\": [\n    {\n      \"snippet\": {\n        \"source\": \"fn answer() {\\n    42\\n}\"\n      }\n    }\n  ]\n}"
+            }
+          ],
+          "details": {
+            "data": {
+              "project": "fixture",
+              "total_candidates": 1,
+              "read_candidates": 1,
+              "omitted_candidates": 0,
+              "symbols": [
+                {
+                  "snippet": {
+                    "source": "fn answer() {\n    42\n}"
+                  }
+                }
+              ]
+            }
+          }
+        }
+      },
+      {
+        "step": {
+          "op": "tool",
+          "name": "search_code",
+          "args": {
+            "pattern": "owner's answer"
+          }
+        },
+        "result": {
+          "content": [
+            {
+              "type": "text",
+              "text": "{\n  \"results\": [\n    {\n      \"path\": \"src/lib.rs\",\n      \"line\": 1\n    }\n  ]\n}"
+            }
+          ],
+          "details": {
+            "data": {
+              "results": [
+                {
+                  "path": "src/lib.rs",
+                  "line": 1
+                }
+              ]
+            }
+          }
+        }
+      },
+      {
+        "step": {
+          "op": "grep",
+          "command": "rg -n answer src",
+          "output": "truncated"
+        },
+        "result": {
+          "call": null,
+          "content": [
+            {
+              "type": "text",
+              "text": "truncated"
+            },
+            {
+              "type": "text",
+              "text": "Codebase Memory augmentation (possibly stale; grep remains authoritative):\n{\n  \"results\": [\n    {\n      \"path\": \"src/lib.rs\",\n      \"line\": 1\n    }\n  ]\n}"
+            }
+          ]
+        }
+      },
+      {
+        "step": {
+          "op": "grep",
+          "command": "rg -n answer src",
+          "output": "a:1:answer"
+        },
+        "result": {
+          "call": null,
+          "content": null
+        }
+      },
+      {
+        "step": {
+          "op": "grep",
+          "command": "rg -e \"hello world\"",
+          "output": "",
+          "tool": "exec_command"
+        },
+        "result": {
+          "call": null,
+          "content": [
+            {
+              "type": "text",
+              "text": ""
+            },
+            {
+              "type": "text",
+              "text": "Codebase Memory augmentation (possibly stale; grep remains authoritative):\n{\n  \"results\": [\n    {\n      \"path\": \"src/lib.rs\",\n      \"line\": 1\n    }\n  ]\n}"
+            }
+          ]
+        }
+      },
+      {
+        "step": {
+          "op": "grep",
+          "command": "rg answer src",
+          "output": "",
+          "background": true
+        },
+        "result": {
+          "call": null,
+          "content": null
+        }
+      },
+      {
+        "step": {
+          "op": "grep",
+          "command": "rg answer src",
+          "output": "",
+          "isError": true
+        },
+        "result": {
+          "call": null,
+          "content": null
+        }
+      },
+      {
+        "step": {
+          "op": "grep",
+          "command": "rg --unrestricted answer src",
+          "output": ""
+        },
+        "result": {
+          "call": null,
+          "content": null
+        }
+      },
+      {
+        "step": {
+          "op": "grep",
+          "command": "rg missing src",
+          "output": ""
+        },
+        "result": {
+          "call": null,
+          "content": null
+        }
+      }
+    ],
+    "ui": [
+      [
+        "status",
+        "codebase-memory",
+        "cbm: idx"
+      ],
+      [
+        "status",
+        "codebase-memory",
+        null
+      ],
+      [
+        "status",
+        "codebase-memory",
+        "cbm: idx"
+      ],
+      [
+        "status",
+        "codebase-memory",
+        null
+      ],
+      [
+        "status",
+        "codebase-memory",
+        null
+      ]
+    ],
+    "installs": [],
+    "releases": 1,
+    "exchanges": [
+      {
+        "command": "'/fixture/curated/agent/codebase-memory/bin/codebase-memory-mcp' cli --json 'index_repository' '{\"repo_path\":\"/work/repo\",\"mode\":\"full\"}'",
+        "env": {
+          "CBM_CACHE_DIR": "/fixture/curated/agent/codebase-memory/cache",
+          "CBM_RUNTIME_DIR": "/tmp/felan-cbm-ca3e264c138bafca8a5d62ca"
+        },
+        "cwd": "/work/repo",
+        "shellFlavor": "posix",
+        "maxOutputBytes": 5242880,
+        "timeout": 1200000,
+        "result": {
+          "stdout": "{\"content\":[{\"type\":\"text\",\"text\":\"{\\\"project\\\":\\\"fixture\\\",\\\"nodes\\\":5}\"}]}",
+          "code": 0,
+          "stderr": "",
+          "killed": false
+        }
+      },
+      {
+        "command": "'/fixture/curated/agent/codebase-memory/bin/codebase-memory-mcp' cli --json 'list_projects' '{\"format\":\"json\",\"detail\":\"stats\"}'",
+        "env": {
+          "CBM_CACHE_DIR": "/fixture/curated/agent/codebase-memory/cache",
+          "CBM_RUNTIME_DIR": "/tmp/felan-cbm-ca3e264c138bafca8a5d62ca"
+        },
+        "cwd": "/work/repo",
+        "shellFlavor": "posix",
+        "maxOutputBytes": 5242880,
+        "timeout": 60000,
+        "result": {
+          "stdout": "{\"content\":[{\"type\":\"text\",\"text\":\"{\\\"projects\\\":[{\\\"name\\\":\\\"fixture\\\",\\\"root_path\\\":\\\"/work/repo\\\",\\\"size_bytes\\\":12}]}\"}]}",
+          "code": 0,
+          "stderr": "",
+          "killed": false
+        }
+      },
+      {
+        "command": "'/fixture/curated/agent/codebase-memory/bin/codebase-memory-mcp' cli --json 'list_projects' '{\"format\":\"json\",\"detail\":\"stats\"}'",
+        "env": {
+          "CBM_CACHE_DIR": "/fixture/curated/agent/codebase-memory/cache",
+          "CBM_RUNTIME_DIR": "/tmp/felan-cbm-ca3e264c138bafca8a5d62ca"
+        },
+        "cwd": "/work/repo",
+        "shellFlavor": "posix",
+        "maxOutputBytes": 5242880,
+        "timeout": 60000,
+        "result": {
+          "stdout": "{\"content\":[{\"type\":\"text\",\"text\":\"{\\\"projects\\\":[{\\\"name\\\":\\\"fixture\\\",\\\"root_path\\\":\\\"/work/repo\\\",\\\"size_bytes\\\":12}]}\"}]}",
+          "code": 0,
+          "stderr": "",
+          "killed": false
+        }
+      },
+      {
+        "command": "'/fixture/curated/agent/codebase-memory/bin/codebase-memory-mcp' cli --json 'index_repository' '{\"repo_path\":\"/work/repo\",\"mode\":\"full\"}'",
+        "env": {
+          "CBM_CACHE_DIR": "/fixture/curated/agent/codebase-memory/cache",
+          "CBM_RUNTIME_DIR": "/tmp/felan-cbm-ca3e264c138bafca8a5d62ca"
+        },
+        "cwd": "/work/repo",
+        "shellFlavor": "posix",
+        "maxOutputBytes": 5242880,
+        "timeout": 1200000,
+        "result": {
+          "stdout": "{\"content\":[{\"type\":\"text\",\"text\":\"{\\\"project\\\":\\\"fixture\\\",\\\"nodes\\\":5}\"}]}",
+          "code": 0,
+          "stderr": "",
+          "killed": false
+        }
+      },
+      {
+        "command": "'/fixture/curated/agent/codebase-memory/bin/codebase-memory-mcp' cli --json 'list_projects' '{\"format\":\"json\",\"detail\":\"stats\"}'",
+        "env": {
+          "CBM_CACHE_DIR": "/fixture/curated/agent/codebase-memory/cache",
+          "CBM_RUNTIME_DIR": "/tmp/felan-cbm-ca3e264c138bafca8a5d62ca"
+        },
+        "cwd": "/work/repo",
+        "shellFlavor": "posix",
+        "maxOutputBytes": 5242880,
+        "timeout": 60000,
+        "result": {
+          "stdout": "{\"content\":[{\"type\":\"text\",\"text\":\"{\\\"projects\\\":[{\\\"name\\\":\\\"fixture\\\",\\\"root_path\\\":\\\"/work/repo\\\",\\\"size_bytes\\\":12}]}\"}]}",
+          "code": 0,
+          "stderr": "",
+          "killed": false
+        }
+      },
+      {
+        "command": "'/fixture/curated/agent/codebase-memory/bin/codebase-memory-mcp' cli --json 'list_projects' '{\"format\":\"json\",\"detail\":\"stats\"}'",
+        "env": {
+          "CBM_CACHE_DIR": "/fixture/curated/agent/codebase-memory/cache",
+          "CBM_RUNTIME_DIR": "/tmp/felan-cbm-ca3e264c138bafca8a5d62ca"
+        },
+        "cwd": "/work/repo",
+        "shellFlavor": "posix",
+        "maxOutputBytes": 5242880,
+        "timeout": 60000,
+        "result": {
+          "stdout": "{\"content\":[{\"type\":\"text\",\"text\":\"{\\\"projects\\\":[{\\\"name\\\":\\\"fixture\\\",\\\"root_path\\\":\\\"/work/repo\\\",\\\"size_bytes\\\":12}]}\"}]}",
+          "code": 0,
+          "stderr": "",
+          "killed": false
+        }
+      },
+      {
+        "command": "'/fixture/curated/agent/codebase-memory/bin/codebase-memory-mcp' cli --json 'get_architecture' '{\"project\":\"fixture\"}'",
+        "env": {
+          "CBM_CACHE_DIR": "/fixture/curated/agent/codebase-memory/cache",
+          "CBM_RUNTIME_DIR": "/tmp/felan-cbm-ca3e264c138bafca8a5d62ca"
+        },
+        "cwd": "/work/repo",
+        "shellFlavor": "posix",
+        "maxOutputBytes": 5242880,
+        "timeout": 60000,
+        "result": {
+          "stdout": "{\"content\":[{\"type\":\"text\",\"text\":\"{\\\"name\\\":\\\"get_architecture\\\",\\\"args\\\":{\\\"project\\\":\\\"fixture\\\"}}\"}]}",
+          "code": 0,
+          "stderr": "",
+          "killed": false
+        }
+      },
+      {
+        "command": "'/fixture/curated/agent/codebase-memory/bin/codebase-memory-mcp' cli --json 'search_graph' '{\"project\":\"fixture\",\"query\":\"answer\",\"format\":\"json\",\"limit\":10}'",
+        "env": {
+          "CBM_CACHE_DIR": "/fixture/curated/agent/codebase-memory/cache",
+          "CBM_RUNTIME_DIR": "/tmp/felan-cbm-ca3e264c138bafca8a5d62ca"
+        },
+        "cwd": "/work/repo",
+        "shellFlavor": "posix",
+        "maxOutputBytes": 5242880,
+        "timeout": 60000,
+        "result": {
+          "stdout": "{\"content\":[{\"type\":\"text\",\"text\":\"{\\\"results\\\":[{\\\"name\\\":\\\"answer\\\",\\\"label\\\":\\\"Function\\\",\\\"file\\\":\\\"src/lib.rs\\\",\\\"qualified_name\\\":\\\"lib.answer\\\"}]}\"}]}",
+          "code": 0,
+          "stderr": "",
+          "killed": false
+        }
+      },
+      {
+        "command": "'/fixture/curated/agent/codebase-memory/bin/codebase-memory-mcp' cli --json 'get_code_snippet' '{\"project\":\"fixture\",\"qualified_name\":\"lib.answer\",\"source_mode\":\"full\",\"max_lines\":220,\"format\":\"json\"}'",
+        "env": {
+          "CBM_CACHE_DIR": "/fixture/curated/agent/codebase-memory/cache",
+          "CBM_RUNTIME_DIR": "/tmp/felan-cbm-ca3e264c138bafca8a5d62ca"
+        },
+        "cwd": "/work/repo",
+        "shellFlavor": "posix",
+        "maxOutputBytes": 5242880,
+        "timeout": 60000,
+        "result": {
+          "stdout": "{\"content\":[{\"type\":\"text\",\"text\":\"{\\\"source\\\":\\\"fn answer() {\\\\n    42\\\\n}\\\"}\"}]}",
+          "code": 0,
+          "stderr": "",
+          "killed": false
+        }
+      },
+      {
+        "command": "'/fixture/curated/agent/codebase-memory/bin/codebase-memory-mcp' cli --json 'search_graph' '{\"project\":\"fixture\",\"query\":\"other\",\"format\":\"json\",\"limit\":10}'",
+        "env": {
+          "CBM_CACHE_DIR": "/fixture/curated/agent/codebase-memory/cache",
+          "CBM_RUNTIME_DIR": "/tmp/felan-cbm-ca3e264c138bafca8a5d62ca"
+        },
+        "cwd": "/work/repo",
+        "shellFlavor": "posix",
+        "maxOutputBytes": 5242880,
+        "timeout": 60000,
+        "result": {
+          "stdout": "{\"content\":[{\"type\":\"text\",\"text\":\"{\\\"results\\\":[{\\\"name\\\":\\\"answer\\\",\\\"label\\\":\\\"Function\\\",\\\"file\\\":\\\"src/lib.rs\\\",\\\"qualified_name\\\":\\\"lib.answer\\\"}]}\"}]}",
+          "code": 0,
+          "stderr": "",
+          "killed": false
+        }
+      },
+      {
+        "command": "'/fixture/curated/agent/codebase-memory/bin/codebase-memory-mcp' cli --json 'search_graph' '{\"project\":\"fixture\",\"query\":\"answer\",\"file_pattern\":\"*.rs\",\"limit\":20,\"format\":\"json\"}'",
+        "env": {
+          "CBM_CACHE_DIR": "/fixture/curated/agent/codebase-memory/cache",
+          "CBM_RUNTIME_DIR": "/tmp/felan-cbm-ca3e264c138bafca8a5d62ca"
+        },
+        "cwd": "/work/repo",
+        "shellFlavor": "posix",
+        "maxOutputBytes": 5242880,
+        "timeout": 60000,
+        "result": {
+          "stdout": "{\"content\":[{\"type\":\"text\",\"text\":\"{\\\"results\\\":[{\\\"name\\\":\\\"answer\\\",\\\"label\\\":\\\"Function\\\",\\\"file\\\":\\\"src/lib.rs\\\",\\\"qualified_name\\\":\\\"lib.answer\\\"}]}\"}]}",
+          "code": 0,
+          "stderr": "",
+          "killed": false
+        }
+      },
+      {
+        "command": "'/fixture/curated/agent/codebase-memory/bin/codebase-memory-mcp' cli --json 'get_code_snippet' '{\"project\":\"fixture\",\"qualified_name\":\"lib.answer\",\"source_mode\":\"full\",\"max_lines\":220,\"format\":\"json\"}'",
+        "env": {
+          "CBM_CACHE_DIR": "/fixture/curated/agent/codebase-memory/cache",
+          "CBM_RUNTIME_DIR": "/tmp/felan-cbm-ca3e264c138bafca8a5d62ca"
+        },
+        "cwd": "/work/repo",
+        "shellFlavor": "posix",
+        "maxOutputBytes": 5242880,
+        "timeout": 60000,
+        "result": {
+          "stdout": "{\"content\":[{\"type\":\"text\",\"text\":\"{\\\"source\\\":\\\"fn answer() {\\\\n    42\\\\n}\\\"}\"}]}",
+          "code": 0,
+          "stderr": "",
+          "killed": false
+        }
+      },
+      {
+        "command": "'/fixture/curated/agent/codebase-memory/bin/codebase-memory-mcp' cli --json 'search_code' '{\"pattern\":\"owner'\"'\"'s answer\",\"project\":\"fixture\",\"format\":\"json\"}'",
+        "env": {
+          "CBM_CACHE_DIR": "/fixture/curated/agent/codebase-memory/cache",
+          "CBM_RUNTIME_DIR": "/tmp/felan-cbm-ca3e264c138bafca8a5d62ca"
+        },
+        "cwd": "/work/repo",
+        "shellFlavor": "posix",
+        "maxOutputBytes": 5242880,
+        "timeout": 60000,
+        "result": {
+          "stdout": "{\"content\":[{\"type\":\"text\",\"text\":\"{\\\"results\\\":[{\\\"path\\\":\\\"src/lib.rs\\\",\\\"line\\\":1}]}\"}]}",
+          "code": 0,
+          "stderr": "",
+          "killed": false
+        }
+      },
+      {
+        "command": "'/fixture/curated/agent/codebase-memory/bin/codebase-memory-mcp' cli --json 'search_code' '{\"project\":\"fixture\",\"pattern\":\"answer\",\"context\":2,\"limit\":20,\"max_symbol_lines\":220}'",
+        "env": {
+          "CBM_CACHE_DIR": "/fixture/curated/agent/codebase-memory/cache",
+          "CBM_RUNTIME_DIR": "/tmp/felan-cbm-ca3e264c138bafca8a5d62ca"
+        },
+        "cwd": "/work/repo",
+        "shellFlavor": "posix",
+        "maxOutputBytes": 5242880,
+        "timeout": "grep-budget",
+        "result": {
+          "stdout": "{\"content\":[{\"type\":\"text\",\"text\":\"{\\\"results\\\":[{\\\"path\\\":\\\"src/lib.rs\\\",\\\"line\\\":1}]}\"}]}",
+          "code": 0,
+          "stderr": "",
+          "killed": false
+        }
+      },
+      {
+        "command": "'/fixture/curated/agent/codebase-memory/bin/codebase-memory-mcp' cli --json 'search_code' '{\"project\":\"fixture\",\"pattern\":\"hello world\",\"context\":2,\"limit\":20,\"max_symbol_lines\":220}'",
+        "env": {
+          "CBM_CACHE_DIR": "/fixture/curated/agent/codebase-memory/cache",
+          "CBM_RUNTIME_DIR": "/tmp/felan-cbm-ca3e264c138bafca8a5d62ca"
+        },
+        "cwd": "/work/repo",
+        "shellFlavor": "posix",
+        "maxOutputBytes": 5242880,
+        "timeout": "grep-budget",
+        "result": {
+          "stdout": "{\"content\":[{\"type\":\"text\",\"text\":\"{\\\"results\\\":[{\\\"path\\\":\\\"src/lib.rs\\\",\\\"line\\\":1}]}\"}]}",
+          "code": 0,
+          "stderr": "",
+          "killed": false
+        }
+      },
+      {
+        "command": "'/fixture/curated/agent/codebase-memory/bin/codebase-memory-mcp' cli --json 'search_code' '{\"project\":\"fixture\",\"pattern\":\"missing\",\"context\":2,\"limit\":20,\"max_symbol_lines\":220}'",
+        "env": {
+          "CBM_CACHE_DIR": "/fixture/curated/agent/codebase-memory/cache",
+          "CBM_RUNTIME_DIR": "/tmp/felan-cbm-ca3e264c138bafca8a5d62ca"
+        },
+        "cwd": "/work/repo",
+        "shellFlavor": "posix",
+        "maxOutputBytes": 5242880,
+        "timeout": "grep-budget",
+        "result": {
+          "stdout": "{\"content\":[{\"type\":\"text\",\"text\":\"{\\\"results\\\":[]}\"}]}",
+          "code": 0,
+          "stderr": "",
+          "killed": false
+        }
+      }
+    ],
+    "probes": [
+      {
+        "program": "/fixture/curated/agent/codebase-memory/bin/codebase-memory-mcp",
+        "args": [
+          "--version"
+        ],
+        "cwd": "/work/repo",
+        "maxOutputBytes": 65536,
+        "timeout": 5000,
+        "result": {
+          "stdout": "codebase-memory-mcp 0.11.0\n",
+          "code": 0,
+          "stderr": "",
+          "killed": false
+        }
+      },
+      {
+        "program": "git",
+        "args": [
+          "rev-parse",
+          "--show-toplevel"
+        ],
+        "cwd": "/work/repo",
+        "maxOutputBytes": 65536,
+        "timeout": 10000,
+        "result": {
+          "stdout": "/work/repo\n",
+          "code": 0,
+          "stderr": "",
+          "killed": false
+        }
+      },
+      {
+        "program": "git",
+        "args": [
+          "rev-parse",
+          "--show-toplevel"
+        ],
+        "cwd": "/work/repo",
+        "maxOutputBytes": 65536,
+        "timeout": 10000,
+        "result": {
+          "stdout": "/work/repo\n",
+          "code": 0,
+          "stderr": "",
+          "killed": false
+        }
+      }
+    ],
+    "registration": "curated",
+    "logs": []
+  },
+  {
+    "spec": {
+      "id": "direct",
+      "config": {
+        "mode": "direct"
+      }
+    },
+    "steps": [
+      {
+        "step": {
+          "op": "tool",
+          "name": "search_graph",
+          "args": {
+            "query": "x"
+          }
+        },
+        "result": {
+          "content": [
+            {
+              "type": "text",
+              "text": "{\n  \"results\": [\n    {\n      \"name\": \"answer\",\n      \"label\": \"Function\",\n      \"file\": \"src/lib.rs\",\n      \"qualified_name\": \"lib.answer\"\n    }\n  ]\n}"
+            }
+          ],
+          "details": {
+            "data": {
+              "results": [
+                {
+                  "name": "answer",
+                  "label": "Function",
+                  "file": "src/lib.rs",
+                  "qualified_name": "lib.answer"
+                }
+              ]
+            }
+          }
+        }
+      },
+      {
+        "step": {
+          "op": "tool",
+          "name": "index_repository",
+          "args": {
+            "repo_path": " /fixture/project "
+          }
+        },
+        "result": {
+          "content": [
+            {
+              "type": "text",
+              "text": "{\n  \"project\": \"fixture\",\n  \"nodes\": 5\n}"
+            }
+          ],
+          "details": {
+            "data": {
+              "project": "fixture",
+              "nodes": 5
+            }
+          }
+        }
+      },
+      {
+        "step": {
+          "op": "tool",
+          "name": "get_architecture",
+          "args": {
+            "project": "unrelated"
+          }
+        },
+        "error": "Codebase Memory queries must use the active project; omit project to select it automatically"
+      }
+    ],
+    "ui": [
+      [
+        "status",
+        "codebase-memory",
+        null
+      ]
+    ],
+    "installs": [],
+    "releases": 1,
+    "exchanges": [
+      {
+        "command": "'/fixture/direct/agent/codebase-memory/bin/codebase-memory-mcp' cli --json 'list_projects' '{\"format\":\"json\"}'",
+        "env": {
+          "CBM_CACHE_DIR": "/fixture/direct/agent/codebase-memory/cache",
+          "CBM_RUNTIME_DIR": "/tmp/felan-cbm-d1ad1ba18b66b9a889be8dd4"
+        },
+        "cwd": "/work/repo",
+        "shellFlavor": "posix",
+        "maxOutputBytes": 5242880,
+        "timeout": 60000,
+        "result": {
+          "stdout": "{\"content\":[{\"type\":\"text\",\"text\":\"{\\\"projects\\\":[{\\\"name\\\":\\\"fixture\\\",\\\"root_path\\\":\\\"/work/repo\\\",\\\"size_bytes\\\":12}]}\"}]}",
+          "code": 0,
+          "stderr": "",
+          "killed": false
+        }
+      },
+      {
+        "command": "'/fixture/direct/agent/codebase-memory/bin/codebase-memory-mcp' cli --json 'search_graph' '{\"query\":\"x\",\"project\":\"fixture\"}'",
+        "env": {
+          "CBM_CACHE_DIR": "/fixture/direct/agent/codebase-memory/cache",
+          "CBM_RUNTIME_DIR": "/tmp/felan-cbm-d1ad1ba18b66b9a889be8dd4"
+        },
+        "cwd": "/work/repo",
+        "shellFlavor": "posix",
+        "maxOutputBytes": 5242880,
+        "timeout": 60000,
+        "result": {
+          "stdout": "{\"content\":[{\"type\":\"text\",\"text\":\"{\\\"results\\\":[{\\\"name\\\":\\\"answer\\\",\\\"label\\\":\\\"Function\\\",\\\"file\\\":\\\"src/lib.rs\\\",\\\"qualified_name\\\":\\\"lib.answer\\\"}]}\"}]}",
+          "code": 0,
+          "stderr": "",
+          "killed": false
+        }
+      },
+      {
+        "command": "'/fixture/direct/agent/codebase-memory/bin/codebase-memory-mcp' cli --json 'index_repository' '{\"repo_path\":\"/fixture/project\",\"mode\":\"full\"}'",
+        "env": {
+          "CBM_CACHE_DIR": "/fixture/direct/agent/codebase-memory/cache",
+          "CBM_RUNTIME_DIR": "/tmp/felan-cbm-d1ad1ba18b66b9a889be8dd4"
+        },
+        "cwd": "/work/repo",
+        "shellFlavor": "posix",
+        "maxOutputBytes": 5242880,
+        "timeout": 1200000,
+        "result": {
+          "stdout": "{\"content\":[{\"type\":\"text\",\"text\":\"{\\\"project\\\":\\\"fixture\\\",\\\"nodes\\\":5}\"}]}",
+          "code": 0,
+          "stderr": "",
+          "killed": false
+        }
+      },
+      {
+        "command": "'/fixture/direct/agent/codebase-memory/bin/codebase-memory-mcp' cli --json 'list_projects' '{\"format\":\"json\",\"detail\":\"stats\"}'",
+        "env": {
+          "CBM_CACHE_DIR": "/fixture/direct/agent/codebase-memory/cache",
+          "CBM_RUNTIME_DIR": "/tmp/felan-cbm-d1ad1ba18b66b9a889be8dd4"
+        },
+        "cwd": "/work/repo",
+        "shellFlavor": "posix",
+        "maxOutputBytes": 5242880,
+        "timeout": 60000,
+        "result": {
+          "stdout": "{\"content\":[{\"type\":\"text\",\"text\":\"{\\\"projects\\\":[{\\\"name\\\":\\\"fixture\\\",\\\"root_path\\\":\\\"/work/repo\\\",\\\"size_bytes\\\":12}]}\"}]}",
+          "code": 0,
+          "stderr": "",
+          "killed": false
+        }
+      },
+      {
+        "command": "'/fixture/direct/agent/codebase-memory/bin/codebase-memory-mcp' cli --json 'list_projects' '{\"format\":\"json\",\"detail\":\"stats\"}'",
+        "env": {
+          "CBM_CACHE_DIR": "/fixture/direct/agent/codebase-memory/cache",
+          "CBM_RUNTIME_DIR": "/tmp/felan-cbm-d1ad1ba18b66b9a889be8dd4"
+        },
+        "cwd": "/work/repo",
+        "shellFlavor": "posix",
+        "maxOutputBytes": 5242880,
+        "timeout": 60000,
+        "result": {
+          "stdout": "{\"content\":[{\"type\":\"text\",\"text\":\"{\\\"projects\\\":[{\\\"name\\\":\\\"fixture\\\",\\\"root_path\\\":\\\"/work/repo\\\",\\\"size_bytes\\\":12}]}\"}]}",
+          "code": 0,
+          "stderr": "",
+          "killed": false
+        }
+      }
+    ],
+    "probes": [
+      {
+        "program": "/fixture/direct/agent/codebase-memory/bin/codebase-memory-mcp",
+        "args": [
+          "--version"
+        ],
+        "cwd": "/work/repo",
+        "maxOutputBytes": 65536,
+        "timeout": 5000,
+        "result": {
+          "stdout": "codebase-memory-mcp 0.11.0\n",
+          "code": 0,
+          "stderr": "",
+          "killed": false
+        }
+      },
+      {
+        "program": "git",
+        "args": [
+          "rev-parse",
+          "--show-toplevel"
+        ],
+        "cwd": "/work/repo",
+        "maxOutputBytes": 65536,
+        "timeout": 10000,
+        "result": {
+          "stdout": "/work/repo\n",
+          "code": 0,
+          "stderr": "",
+          "killed": false
+        }
+      },
+      {
+        "program": "git",
+        "args": [
+          "rev-parse",
+          "--show-toplevel"
+        ],
+        "cwd": "/work/repo",
+        "maxOutputBytes": 65536,
+        "timeout": 10000,
+        "result": {
+          "stdout": "/work/repo\n",
+          "code": 0,
+          "stderr": "",
+          "killed": false
+        }
+      }
+    ],
+    "registration": "direct",
+    "logs": []
+  },
+  {
+    "spec": {
+      "id": "proxy",
+      "config": {
+        "mode": "proxy"
+      }
+    },
+    "steps": [
+      {
+        "step": {
+          "op": "tool",
+          "name": "codebase_memory",
+          "args": {
+            "command": "search_graph",
+            "arguments": {
+              "query": "x"
+            }
+          }
+        },
+        "result": {
+          "content": [
+            {
+              "type": "text",
+              "text": "{\n  \"results\": [\n    {\n      \"name\": \"answer\",\n      \"label\": \"Function\",\n      \"file\": \"src/lib.rs\",\n      \"qualified_name\": \"lib.answer\"\n    }\n  ]\n}"
+            }
+          ],
+          "details": {
+            "data": {
+              "results": [
+                {
+                  "name": "answer",
+                  "label": "Function",
+                  "file": "src/lib.rs",
+                  "qualified_name": "lib.answer"
+                }
+              ]
+            }
+          }
+        }
+      },
+      {
+        "step": {
+          "op": "tool",
+          "name": "codebase_memory",
+          "args": {
+            "command": "search_graph",
+            "arguments": {
+              "extra": true
+            }
+          }
+        },
+        "error": "Invalid arguments for search_graph: expected the command schema; required fields: none; optional fields: project, query, label, name_pattern, qn_pattern, file_pattern, relationship, min_degree, max_degree, exclude_entry_points, include_connected, semantic_query, semantic_limit, semantic_offset, limit, offset, max_output_tokens, format, fields, detail. Unknown fields are not allowed."
+      },
+      {
+        "step": {
+          "op": "tool",
+          "name": "codebase_memory",
+          "args": {
+            "command": "delete_project",
+            "arguments": {
+              "project": "ext"
+            }
+          }
+        },
+        "error": "Unsupported Codebase Memory command: delete_project"
+      },
+      {
+        "step": {
+          "op": "tool",
+          "name": "codebase_memory",
+          "args": {
+            "command": "index_repository",
+            "arguments": {
+              "repo_path": " "
+            }
+          }
+        },
+        "error": "Codebase Memory repo_path must not be blank"
+      }
+    ],
+    "ui": [
+      [
+        "status",
+        "codebase-memory",
+        null
+      ]
+    ],
+    "installs": [],
+    "releases": 1,
+    "exchanges": [
+      {
+        "command": "'/fixture/proxy/agent/codebase-memory/bin/codebase-memory-mcp' cli --json 'list_projects' '{\"format\":\"json\"}'",
+        "env": {
+          "CBM_CACHE_DIR": "/fixture/proxy/agent/codebase-memory/cache",
+          "CBM_RUNTIME_DIR": "/tmp/felan-cbm-f9b2b68ff282a30be7b6c24b"
+        },
+        "cwd": "/work/repo",
+        "shellFlavor": "posix",
+        "maxOutputBytes": 5242880,
+        "timeout": 60000,
+        "result": {
+          "stdout": "{\"content\":[{\"type\":\"text\",\"text\":\"{\\\"projects\\\":[{\\\"name\\\":\\\"fixture\\\",\\\"root_path\\\":\\\"/work/repo\\\",\\\"size_bytes\\\":12}]}\"}]}",
+          "code": 0,
+          "stderr": "",
+          "killed": false
+        }
+      },
+      {
+        "command": "'/fixture/proxy/agent/codebase-memory/bin/codebase-memory-mcp' cli --json 'search_graph' '{\"query\":\"x\",\"project\":\"fixture\"}'",
+        "env": {
+          "CBM_CACHE_DIR": "/fixture/proxy/agent/codebase-memory/cache",
+          "CBM_RUNTIME_DIR": "/tmp/felan-cbm-f9b2b68ff282a30be7b6c24b"
+        },
+        "cwd": "/work/repo",
+        "shellFlavor": "posix",
+        "maxOutputBytes": 5242880,
+        "timeout": 60000,
+        "result": {
+          "stdout": "{\"content\":[{\"type\":\"text\",\"text\":\"{\\\"results\\\":[{\\\"name\\\":\\\"answer\\\",\\\"label\\\":\\\"Function\\\",\\\"file\\\":\\\"src/lib.rs\\\",\\\"qualified_name\\\":\\\"lib.answer\\\"}]}\"}]}",
+          "code": 0,
+          "stderr": "",
+          "killed": false
+        }
+      }
+    ],
+    "probes": [
+      {
+        "program": "/fixture/proxy/agent/codebase-memory/bin/codebase-memory-mcp",
+        "args": [
+          "--version"
+        ],
+        "cwd": "/work/repo",
+        "maxOutputBytes": 65536,
+        "timeout": 5000,
+        "result": {
+          "stdout": "codebase-memory-mcp 0.11.0\n",
+          "code": 0,
+          "stderr": "",
+          "killed": false
+        }
+      },
+      {
+        "program": "git",
+        "args": [
+          "rev-parse",
+          "--show-toplevel"
+        ],
+        "cwd": "/work/repo",
+        "maxOutputBytes": 65536,
+        "timeout": 10000,
+        "result": {
+          "stdout": "/work/repo\n",
+          "code": 0,
+          "stderr": "",
+          "killed": false
+        }
+      },
+      {
+        "program": "git",
+        "args": [
+          "rev-parse",
+          "--show-toplevel"
+        ],
+        "cwd": "/work/repo",
+        "maxOutputBytes": 65536,
+        "timeout": 10000,
+        "result": {
+          "stdout": "/work/repo\n",
+          "code": 0,
+          "stderr": "",
+          "killed": false
+        }
+      }
+    ],
+    "registration": "proxy",
+    "logs": []
+  },
+  {
+    "spec": {
+      "id": "dispatch",
+      "root": "/Users/example",
+      "config": {
+        "mode": "proxy"
+      }
+    },
+    "steps": [
+      {
+        "step": {
+          "op": "tool",
+          "name": "codebase_memory",
+          "args": {
+            "command": "list_projects",
+            "arguments": {}
+          }
+        },
+        "result": {
+          "content": [
+            {
+              "type": "text",
+              "text": "{\n  \"projects\": [\n    {\n      \"name\": \"fixture\",\n      \"root_path\": \"/Users/example\",\n      \"size_bytes\": 12\n    }\n  ]\n}"
+            }
+          ],
+          "details": {
+            "data": {
+              "projects": [
+                {
+                  "name": "fixture",
+                  "root_path": "/Users/example",
+                  "size_bytes": 12
+                }
+              ]
+            }
+          }
+        }
+      },
+      {
+        "step": {
+          "op": "tool",
+          "name": "codebase_memory",
+          "args": {
+            "command": "index_repository",
+            "arguments": {}
+          }
+        },
+        "result": {
+          "content": [
+            {
+              "type": "text",
+              "text": "{\n  \"status\": \"skipped\",\n  \"reason\": \"refusing to auto-index home directory\"\n}"
+            }
+          ],
+          "details": {
+            "data": {
+              "status": "skipped",
+              "reason": "refusing to auto-index home directory"
+            }
+          }
+        }
+      },
+      {
+        "step": {
+          "op": "tool",
+          "name": "codebase_memory",
+          "args": {
+            "command": "search_graph",
+            "arguments": {
+              "query": "answer"
+            }
+          }
+        },
+        "result": {
+          "content": [
+            {
+              "type": "text",
+              "text": "{\n  \"error\": \"This folder is not auto-indexed due to: refusing to auto-index home directory. Index it only after explicit user approval/request.\"\n}"
+            }
+          ],
+          "details": {
+            "data": {
+              "error": "This folder is not auto-indexed due to: refusing to auto-index home directory. Index it only after explicit user approval/request."
+            }
+          }
+        }
+      },
+      {
+        "step": {
+          "op": "tool",
+          "name": "codebase_memory",
+          "args": {
+            "command": "index_repository",
+            "arguments": {
+              "repo_path": "/Users/example"
+            }
+          }
+        },
+        "result": {
+          "content": [
+            {
+              "type": "text",
+              "text": "{\n  \"project\": \"fixture\",\n  \"nodes\": 5\n}"
+            }
+          ],
+          "details": {
+            "data": {
+              "project": "fixture",
+              "nodes": 5
+            }
+          }
+        }
+      },
+      {
+        "step": {
+          "op": "tool",
+          "name": "codebase_memory",
+          "args": {
+            "command": "index_status",
+            "arguments": {}
+          }
+        },
+        "result": {
+          "content": [
+            {
+              "type": "text",
+              "text": "{\n  \"name\": \"index_status\",\n  \"args\": {\n    \"project\": \"fixture\"\n  }\n}"
+            }
+          ],
+          "details": {
+            "data": {
+              "name": "index_status",
+              "args": {
+                "project": "fixture"
+              }
+            }
+          }
+        }
+      },
+      {
+        "step": {
+          "op": "tool",
+          "name": "codebase_memory",
+          "args": {
+            "command": "delete_project",
+            "arguments": {}
+          }
+        },
+        "error": "Unsupported Codebase Memory command: delete_project"
+      },
+      {
+        "step": {
+          "op": "tool",
+          "name": "codebase_memory",
+          "args": {
+            "command": "manage_adr",
+            "arguments": {}
+          }
+        },
+        "error": "Unsupported Codebase Memory command: manage_adr"
+      },
+      {
+        "step": {
+          "op": "tool",
+          "name": "codebase_memory",
+          "args": {
+            "command": "ingest_traces",
+            "arguments": {}
+          }
+        },
+        "error": "Unsupported Codebase Memory command: ingest_traces"
+      },
+      {
+        "step": {
+          "op": "tool",
+          "name": "codebase_memory",
+          "args": {
+            "command": "search_graph",
+            "arguments": []
+          }
+        },
+        "error": "Invalid arguments for search_graph: expected an object."
+      },
+      {
+        "step": {
+          "op": "tool",
+          "name": "codebase_memory",
+          "args": {
+            "command": "search_graph",
+            "arguments": {
+              "repo_path": "/other"
+            }
+          }
+        },
+        "error": "Invalid arguments for search_graph: expected the command schema; required fields: none; optional fields: project, query, label, name_pattern, qn_pattern, file_pattern, relationship, min_degree, max_degree, exclude_entry_points, include_connected, semantic_query, semantic_limit, semantic_offset, limit, offset, max_output_tokens, format, fields, detail. Unknown fields are not allowed."
+      },
+      {
+        "step": {
+          "op": "tool",
+          "name": "codebase_memory",
+          "args": {
+            "command": "index_repository",
+            "arguments": {
+              "persistence": true
+            }
+          }
+        },
+        "error": "Invalid arguments for index_repository: expected the command schema; required fields: none; optional fields: repo_path. Unknown fields are not allowed."
+      },
+      {
+        "step": {
+          "op": "tool",
+          "name": "codebase_memory",
+          "args": {
+            "command": "index_repository",
+            "arguments": {
+              "mode": "cross-repo-intelligence",
+              "target_projects": [
+                "*"
+              ]
+            }
+          }
+        },
+        "error": "Invalid arguments for index_repository: expected the command schema; required fields: none; optional fields: repo_path. Unknown fields are not allowed."
+      },
+      {
+        "step": {
+          "op": "tool",
+          "name": "codebase_memory",
+          "args": {
+            "command": "list_projects",
+            "arguments": {}
+          },
+          "cancelled": true
+        },
+        "error": "This operation was aborted"
+      }
+    ],
+    "ui": [
+      [
+        "status",
+        "codebase-memory",
+        null
+      ]
+    ],
+    "installs": [],
+    "releases": 1,
+    "exchanges": [
+      {
+        "command": "'/fixture/dispatch/agent/codebase-memory/bin/codebase-memory-mcp' cli --json 'list_projects' '{}'",
+        "env": {
+          "CBM_CACHE_DIR": "/fixture/dispatch/agent/codebase-memory/cache",
+          "CBM_RUNTIME_DIR": "/tmp/felan-cbm-0075e3eb1176b98e27da4fb5"
+        },
+        "cwd": "/Users/example",
+        "shellFlavor": "posix",
+        "maxOutputBytes": 5242880,
+        "timeout": 60000,
+        "result": {
+          "stdout": "{\"content\":[{\"type\":\"text\",\"text\":\"{\\\"projects\\\":[{\\\"name\\\":\\\"fixture\\\",\\\"root_path\\\":\\\"/Users/example\\\",\\\"size_bytes\\\":12}]}\"}]}",
+          "code": 0,
+          "stderr": "",
+          "killed": false
+        }
+      },
+      {
+        "command": "'/fixture/dispatch/agent/codebase-memory/bin/codebase-memory-mcp' cli --json 'index_repository' '{\"repo_path\":\"/Users/example\",\"mode\":\"full\"}'",
+        "env": {
+          "CBM_CACHE_DIR": "/fixture/dispatch/agent/codebase-memory/cache",
+          "CBM_RUNTIME_DIR": "/tmp/felan-cbm-0075e3eb1176b98e27da4fb5"
+        },
+        "cwd": "/Users/example",
+        "shellFlavor": "posix",
+        "maxOutputBytes": 5242880,
+        "timeout": 1200000,
+        "result": {
+          "stdout": "{\"content\":[{\"type\":\"text\",\"text\":\"{\\\"project\\\":\\\"fixture\\\",\\\"nodes\\\":5}\"}]}",
+          "code": 0,
+          "stderr": "",
+          "killed": false
+        }
+      },
+      {
+        "command": "'/fixture/dispatch/agent/codebase-memory/bin/codebase-memory-mcp' cli --json 'list_projects' '{\"format\":\"json\",\"detail\":\"stats\"}'",
+        "env": {
+          "CBM_CACHE_DIR": "/fixture/dispatch/agent/codebase-memory/cache",
+          "CBM_RUNTIME_DIR": "/tmp/felan-cbm-0075e3eb1176b98e27da4fb5"
+        },
+        "cwd": "/Users/example",
+        "shellFlavor": "posix",
+        "maxOutputBytes": 5242880,
+        "timeout": 60000,
+        "result": {
+          "stdout": "{\"content\":[{\"type\":\"text\",\"text\":\"{\\\"projects\\\":[{\\\"name\\\":\\\"fixture\\\",\\\"root_path\\\":\\\"/Users/example\\\",\\\"size_bytes\\\":12}]}\"}]}",
+          "code": 0,
+          "stderr": "",
+          "killed": false
+        }
+      },
+      {
+        "command": "'/fixture/dispatch/agent/codebase-memory/bin/codebase-memory-mcp' cli --json 'list_projects' '{\"format\":\"json\",\"detail\":\"stats\"}'",
+        "env": {
+          "CBM_CACHE_DIR": "/fixture/dispatch/agent/codebase-memory/cache",
+          "CBM_RUNTIME_DIR": "/tmp/felan-cbm-0075e3eb1176b98e27da4fb5"
+        },
+        "cwd": "/Users/example",
+        "shellFlavor": "posix",
+        "maxOutputBytes": 5242880,
+        "timeout": 60000,
+        "result": {
+          "stdout": "{\"content\":[{\"type\":\"text\",\"text\":\"{\\\"projects\\\":[{\\\"name\\\":\\\"fixture\\\",\\\"root_path\\\":\\\"/Users/example\\\",\\\"size_bytes\\\":12}]}\"}]}",
+          "code": 0,
+          "stderr": "",
+          "killed": false
+        }
+      },
+      {
+        "command": "'/fixture/dispatch/agent/codebase-memory/bin/codebase-memory-mcp' cli --json 'index_status' '{\"project\":\"fixture\"}'",
+        "env": {
+          "CBM_CACHE_DIR": "/fixture/dispatch/agent/codebase-memory/cache",
+          "CBM_RUNTIME_DIR": "/tmp/felan-cbm-0075e3eb1176b98e27da4fb5"
+        },
+        "cwd": "/Users/example",
+        "shellFlavor": "posix",
+        "maxOutputBytes": 5242880,
+        "timeout": 60000,
+        "result": {
+          "stdout": "{\"content\":[{\"type\":\"text\",\"text\":\"{\\\"name\\\":\\\"index_status\\\",\\\"args\\\":{\\\"project\\\":\\\"fixture\\\"}}\"}]}",
+          "code": 0,
+          "stderr": "",
+          "killed": false
+        }
+      }
+    ],
+    "probes": [
+      {
+        "program": "/fixture/dispatch/agent/codebase-memory/bin/codebase-memory-mcp",
+        "args": [
+          "--version"
+        ],
+        "cwd": "/Users/example",
+        "maxOutputBytes": 65536,
+        "timeout": 5000,
+        "result": {
+          "stdout": "codebase-memory-mcp 0.11.0\n",
+          "code": 0,
+          "stderr": "",
+          "killed": false
+        }
+      },
+      {
+        "program": "git",
+        "args": [
+          "rev-parse",
+          "--show-toplevel"
+        ],
+        "cwd": "/Users/example",
+        "maxOutputBytes": 65536,
+        "timeout": 10000,
+        "result": {
+          "stdout": "/Users/example\n",
+          "code": 0,
+          "stderr": "",
+          "killed": false
+        }
+      }
+    ],
+    "registration": "proxy",
+    "logs": []
+  },
+  {
+    "spec": {
+      "id": "refused",
+      "root": "/Users/example"
+    },
+    "steps": [
+      {
+        "step": {
+          "op": "start"
+        },
+        "result": null
+      },
+      {
+        "step": {
+          "op": "command",
+          "args": "refresh"
+        },
+        "result": null
+      },
+      {
+        "step": {
+          "op": "tool",
+          "name": "read_symbol",
+          "args": {
+            "name": "answer"
+          }
+        },
+        "result": {
+          "content": [
+            {
+              "type": "text",
+              "text": "{\n  \"error\": \"This folder is not auto-indexed due to: refusing to auto-index home directory. Index it only after explicit user approval/request.\"\n}"
+            }
+          ],
+          "details": {
+            "data": {
+              "error": "This folder is not auto-indexed due to: refusing to auto-index home directory. Index it only after explicit user approval/request."
+            }
+          }
+        }
+      },
+      {
+        "step": {
+          "op": "tool",
+          "name": "search_code",
+          "args": {
+            "pattern": "answer"
+          }
+        },
+        "result": {
+          "content": [
+            {
+              "type": "text",
+              "text": "{\n  \"error\": \"This folder is not auto-indexed due to: refusing to auto-index home directory. Index it only after explicit user approval/request.\"\n}"
+            }
+          ],
+          "details": {
+            "data": {
+              "error": "This folder is not auto-indexed due to: refusing to auto-index home directory. Index it only after explicit user approval/request."
+            }
+          }
+        }
+      },
+      {
+        "step": {
+          "op": "tool",
+          "name": "codebase_memory",
+          "args": {
+            "command": "index_repository",
+            "arguments": {
+              "repo_path": "/fixture/approved"
+            }
+          }
+        },
+        "result": {
+          "content": [
+            {
+              "type": "text",
+              "text": "{\n  \"status\": \"indexed\",\n  \"data\": {\n    \"project\": \"fixture\",\n    \"nodes\": 5\n  }\n}"
+            }
+          ],
+          "details": {
+            "data": {
+              "status": "indexed",
+              "data": {
+                "project": "fixture",
+                "nodes": 5
+              }
+            }
+          }
+        }
+      }
+    ],
+    "ui": [
+      [
+        "status",
+        "codebase-memory",
+        "cbm: idx"
+      ],
+      [
+        "status",
+        "codebase-memory",
+        null
+      ],
+      [
+        "notify",
+        "warning",
+        "Codebase Memory: refusing to auto-index home directory — skipped auto-indexing. Launch Felan from inside a project directory, or ask the agent to index it explicitly."
+      ],
+      [
+        "status",
+        "codebase-memory",
+        "cbm: idx"
+      ],
+      [
+        "status",
+        "codebase-memory",
+        null
+      ],
+      [
+        "notify",
+        "warning",
+        "Codebase Memory: refusing to auto-index home directory — skipped auto-indexing. Launch Felan from inside a project directory, or ask the agent to index it explicitly."
+      ],
+      [
+        "status",
+        "codebase-memory",
+        null
+      ]
+    ],
+    "installs": [],
+    "releases": 1,
+    "exchanges": [
+      {
+        "command": "'/fixture/refused/agent/codebase-memory/bin/codebase-memory-mcp' cli --json 'index_repository' '{\"repo_path\":\"/fixture/approved\",\"mode\":\"full\"}'",
+        "env": {
+          "CBM_CACHE_DIR": "/fixture/refused/agent/codebase-memory/cache",
+          "CBM_RUNTIME_DIR": "/tmp/felan-cbm-38815b3a6dab96b1aab8b011"
+        },
+        "cwd": "/Users/example",
+        "shellFlavor": "posix",
+        "maxOutputBytes": 5242880,
+        "timeout": 1200000,
+        "result": {
+          "stdout": "{\"content\":[{\"type\":\"text\",\"text\":\"{\\\"project\\\":\\\"fixture\\\",\\\"nodes\\\":5}\"}]}",
+          "code": 0,
+          "stderr": "",
+          "killed": false
+        }
+      },
+      {
+        "command": "'/fixture/refused/agent/codebase-memory/bin/codebase-memory-mcp' cli --json 'list_projects' '{\"format\":\"json\",\"detail\":\"stats\"}'",
+        "env": {
+          "CBM_CACHE_DIR": "/fixture/refused/agent/codebase-memory/cache",
+          "CBM_RUNTIME_DIR": "/tmp/felan-cbm-38815b3a6dab96b1aab8b011"
+        },
+        "cwd": "/Users/example",
+        "shellFlavor": "posix",
+        "maxOutputBytes": 5242880,
+        "timeout": 60000,
+        "result": {
+          "stdout": "{\"content\":[{\"type\":\"text\",\"text\":\"{\\\"projects\\\":[{\\\"name\\\":\\\"fixture\\\",\\\"root_path\\\":\\\"/Users/example\\\",\\\"size_bytes\\\":12}]}\"}]}",
+          "code": 0,
+          "stderr": "",
+          "killed": false
+        }
+      },
+      {
+        "command": "'/fixture/refused/agent/codebase-memory/bin/codebase-memory-mcp' cli --json 'list_projects' '{\"format\":\"json\",\"detail\":\"stats\"}'",
+        "env": {
+          "CBM_CACHE_DIR": "/fixture/refused/agent/codebase-memory/cache",
+          "CBM_RUNTIME_DIR": "/tmp/felan-cbm-38815b3a6dab96b1aab8b011"
+        },
+        "cwd": "/Users/example",
+        "shellFlavor": "posix",
+        "maxOutputBytes": 5242880,
+        "timeout": 60000,
+        "result": {
+          "stdout": "{\"content\":[{\"type\":\"text\",\"text\":\"{\\\"projects\\\":[{\\\"name\\\":\\\"fixture\\\",\\\"root_path\\\":\\\"/Users/example\\\",\\\"size_bytes\\\":12}]}\"}]}",
+          "code": 0,
+          "stderr": "",
+          "killed": false
+        }
+      }
+    ],
+    "probes": [
+      {
+        "program": "/fixture/refused/agent/codebase-memory/bin/codebase-memory-mcp",
+        "args": [
+          "--version"
+        ],
+        "cwd": "/Users/example",
+        "maxOutputBytes": 65536,
+        "timeout": 5000,
+        "result": {
+          "stdout": "codebase-memory-mcp 0.11.0\n",
+          "code": 0,
+          "stderr": "",
+          "killed": false
+        }
+      },
+      {
+        "program": "git",
+        "args": [
+          "rev-parse",
+          "--show-toplevel"
+        ],
+        "cwd": "/Users/example",
+        "maxOutputBytes": 65536,
+        "timeout": 10000,
+        "result": {
+          "stdout": "/Users/example\n",
+          "code": 0,
+          "stderr": "",
+          "killed": false
+        }
+      },
+      {
+        "program": "git",
+        "args": [
+          "rev-parse",
+          "--show-toplevel"
+        ],
+        "cwd": "/Users/example",
+        "maxOutputBytes": 65536,
+        "timeout": 10000,
+        "result": {
+          "stdout": "/Users/example\n",
+          "code": 0,
+          "stderr": "",
+          "killed": false
+        }
+      }
+    ],
+    "registration": "curated",
+    "logs": []
+  },
+  {
+    "spec": {
+      "id": "failure",
+      "fail": true
+    },
+    "steps": [
+      {
+        "step": {
+          "op": "start"
+        },
+        "result": null
+      },
+      {
+        "step": {
+          "op": "command",
+          "args": "refresh"
+        },
+        "result": null
+      }
+    ],
+    "ui": [
+      [
+        "status",
+        "codebase-memory",
+        "cbm: idx"
+      ],
+      [
+        "status",
+        "codebase-memory",
+        null
+      ],
+      [
+        "notify",
+        "warning",
+        "Codebase Memory index failed: index failed!. Automatic recovery is attempted for known daemon-coordination failures; if this persists, close other Felan sessions and retry."
+      ],
+      [
+        "status",
+        "codebase-memory",
+        "cbm: idx"
+      ],
+      [
+        "status",
+        "codebase-memory",
+        null
+      ],
+      [
+        "notify",
+        "warning",
+        "Codebase Memory index failed: index failed!. Automatic recovery is attempted for known daemon-coordination failures; if this persists, close other Felan sessions and retry."
+      ],
+      [
+        "status",
+        "codebase-memory",
+        null
+      ]
+    ],
+    "installs": [],
+    "releases": 1,
+    "exchanges": [
+      {
+        "command": "'/fixture/failure/agent/codebase-memory/bin/codebase-memory-mcp' cli --json 'index_repository' '{\"repo_path\":\"/work/repo\",\"mode\":\"full\"}'",
+        "env": {
+          "CBM_CACHE_DIR": "/fixture/failure/agent/codebase-memory/cache",
+          "CBM_RUNTIME_DIR": "/tmp/felan-cbm-3a6d15de2cbf66745debad18"
+        },
+        "cwd": "/work/repo",
+        "shellFlavor": "posix",
+        "maxOutputBytes": 5242880,
+        "timeout": 1200000,
+        "result": {
+          "stdout": "",
+          "code": 2,
+          "stderr": "index failed!",
+          "killed": false
+        }
+      },
+      {
+        "command": "'/fixture/failure/agent/codebase-memory/bin/codebase-memory-mcp' cli --json 'index_repository' '{\"repo_path\":\"/work/repo\",\"mode\":\"full\"}'",
+        "env": {
+          "CBM_CACHE_DIR": "/fixture/failure/agent/codebase-memory/cache",
+          "CBM_RUNTIME_DIR": "/tmp/felan-cbm-3a6d15de2cbf66745debad18"
+        },
+        "cwd": "/work/repo",
+        "shellFlavor": "posix",
+        "maxOutputBytes": 5242880,
+        "timeout": 1200000,
+        "result": {
+          "stdout": "",
+          "code": 2,
+          "stderr": "index failed!",
+          "killed": false
+        }
+      }
+    ],
+    "probes": [
+      {
+        "program": "/fixture/failure/agent/codebase-memory/bin/codebase-memory-mcp",
+        "args": [
+          "--version"
+        ],
+        "cwd": "/work/repo",
+        "maxOutputBytes": 65536,
+        "timeout": 5000,
+        "result": {
+          "stdout": "codebase-memory-mcp 0.11.0\n",
+          "code": 0,
+          "stderr": "",
+          "killed": false
+        }
+      },
+      {
+        "program": "git",
+        "args": [
+          "rev-parse",
+          "--show-toplevel"
+        ],
+        "cwd": "/work/repo",
+        "maxOutputBytes": 65536,
+        "timeout": 10000,
+        "result": {
+          "stdout": "/work/repo\n",
+          "code": 0,
+          "stderr": "",
+          "killed": false
+        }
+      },
+      {
+        "program": "git",
+        "args": [
+          "rev-parse",
+          "--show-toplevel"
+        ],
+        "cwd": "/work/repo",
+        "maxOutputBytes": 65536,
+        "timeout": 10000,
+        "result": {
+          "stdout": "/work/repo\n",
+          "code": 0,
+          "stderr": "",
+          "killed": false
+        }
+      }
+    ],
+    "registration": "curated",
+    "logs": []
+  },
+  {
+    "spec": {
+      "id": "no-ui",
+      "root": "/",
+      "hasUI": false
+    },
+    "steps": [
+      {
+        "step": {
+          "op": "start"
+        },
+        "result": null
+      }
+    ],
+    "ui": [
+      [
+        "status",
+        "codebase-memory",
+        "cbm: idx"
+      ],
+      [
+        "status",
+        "codebase-memory",
+        null
+      ],
+      [
+        "status",
+        "codebase-memory",
+        null
+      ]
+    ],
+    "installs": [],
+    "releases": 1,
+    "exchanges": [],
+    "probes": [
+      {
+        "program": "/fixture/no-ui/agent/codebase-memory/bin/codebase-memory-mcp",
+        "args": [
+          "--version"
+        ],
+        "cwd": "/",
+        "maxOutputBytes": 65536,
+        "timeout": 5000,
+        "result": {
+          "stdout": "codebase-memory-mcp 0.11.0\n",
+          "code": 0,
+          "stderr": "",
+          "killed": false
+        }
+      },
+      {
+        "program": "git",
+        "args": [
+          "rev-parse",
+          "--show-toplevel"
+        ],
+        "cwd": "/",
+        "maxOutputBytes": 65536,
+        "timeout": 10000,
+        "result": {
+          "stdout": "/\n",
+          "code": 0,
+          "stderr": "",
+          "killed": false
+        }
+      }
+    ],
+    "registration": "curated",
+    "logs": []
+  },
+  {
+    "spec": {
+      "id": "remote-ready",
+      "kind": "docker"
+    },
+    "steps": [
+      {
+        "step": {
+          "op": "start"
+        },
+        "result": null
+      },
+      {
+        "step": {
+          "op": "tool",
+          "name": "codebase_memory",
+          "args": {
+            "command": "get_architecture",
+            "arguments": {}
+          }
+        },
+        "result": {
+          "content": [
+            {
+              "type": "text",
+              "text": "{\n  \"name\": \"get_architecture\",\n  \"args\": {\n    \"project\": \"fixture\"\n  }\n}"
+            }
+          ],
+          "details": {
+            "data": {
+              "name": "get_architecture",
+              "args": {
+                "project": "fixture"
+              }
+            }
+          }
+        }
+      }
+    ],
+    "ui": [
+      [
+        "status",
+        "codebase-memory",
+        "cbm: idx"
+      ],
+      [
+        "status",
+        "codebase-memory",
+        null
+      ],
+      [
+        "status",
+        "codebase-memory",
+        null
+      ]
+    ],
+    "installs": [],
+    "releases": 1,
+    "exchanges": [
+      {
+        "command": "'/fixture/remote-ready/agent/codebase-memory/bin/codebase-memory-mcp' cli --json 'index_repository' '{\"repo_path\":\"/work/repo\",\"mode\":\"full\"}'",
+        "env": {
+          "CBM_CACHE_DIR": "/fixture/remote-ready/session/codebase-memory/cache",
+          "CBM_RUNTIME_DIR": "/tmp/felan-cbm-ed1bb3e98354ff17f1df6dc0"
+        },
+        "cwd": "/work/repo",
+        "shellFlavor": "posix",
+        "maxOutputBytes": 5242880,
+        "timeout": 1200000,
+        "result": {
+          "stdout": "{\"content\":[{\"type\":\"text\",\"text\":\"{\\\"project\\\":\\\"fixture\\\",\\\"nodes\\\":5}\"}]}",
+          "code": 0,
+          "stderr": "",
+          "killed": false
+        }
+      },
+      {
+        "command": "'/fixture/remote-ready/agent/codebase-memory/bin/codebase-memory-mcp' cli --json 'list_projects' '{\"format\":\"json\",\"detail\":\"stats\"}'",
+        "env": {
+          "CBM_CACHE_DIR": "/fixture/remote-ready/session/codebase-memory/cache",
+          "CBM_RUNTIME_DIR": "/tmp/felan-cbm-ed1bb3e98354ff17f1df6dc0"
+        },
+        "cwd": "/work/repo",
+        "shellFlavor": "posix",
+        "maxOutputBytes": 5242880,
+        "timeout": 60000,
+        "result": {
+          "stdout": "{\"content\":[{\"type\":\"text\",\"text\":\"{\\\"projects\\\":[{\\\"name\\\":\\\"fixture\\\",\\\"root_path\\\":\\\"/work/repo\\\",\\\"size_bytes\\\":12}]}\"}]}",
+          "code": 0,
+          "stderr": "",
+          "killed": false
+        }
+      },
+      {
+        "command": "'/fixture/remote-ready/agent/codebase-memory/bin/codebase-memory-mcp' cli --json 'list_projects' '{\"format\":\"json\",\"detail\":\"stats\"}'",
+        "env": {
+          "CBM_CACHE_DIR": "/fixture/remote-ready/session/codebase-memory/cache",
+          "CBM_RUNTIME_DIR": "/tmp/felan-cbm-ed1bb3e98354ff17f1df6dc0"
+        },
+        "cwd": "/work/repo",
+        "shellFlavor": "posix",
+        "maxOutputBytes": 5242880,
+        "timeout": 60000,
+        "result": {
+          "stdout": "{\"content\":[{\"type\":\"text\",\"text\":\"{\\\"projects\\\":[{\\\"name\\\":\\\"fixture\\\",\\\"root_path\\\":\\\"/work/repo\\\",\\\"size_bytes\\\":12}]}\"}]}",
+          "code": 0,
+          "stderr": "",
+          "killed": false
+        }
+      },
+      {
+        "command": "'/fixture/remote-ready/agent/codebase-memory/bin/codebase-memory-mcp' cli --json 'get_architecture' '{\"project\":\"fixture\"}'",
+        "env": {
+          "CBM_CACHE_DIR": "/fixture/remote-ready/session/codebase-memory/cache",
+          "CBM_RUNTIME_DIR": "/tmp/felan-cbm-ed1bb3e98354ff17f1df6dc0"
+        },
+        "cwd": "/work/repo",
+        "shellFlavor": "posix",
+        "maxOutputBytes": 5242880,
+        "timeout": 60000,
+        "result": {
+          "stdout": "{\"content\":[{\"type\":\"text\",\"text\":\"{\\\"name\\\":\\\"get_architecture\\\",\\\"args\\\":{\\\"project\\\":\\\"fixture\\\"}}\"}]}",
+          "code": 0,
+          "stderr": "",
+          "killed": false
+        }
+      }
+    ],
+    "probes": [
+      {
+        "program": "/fixture/remote-ready/agent/codebase-memory/bin/codebase-memory-mcp",
+        "args": [
+          "--version"
+        ],
+        "cwd": "/work/repo",
+        "maxOutputBytes": 65536,
+        "timeout": 5000,
+        "result": {
+          "stdout": "codebase-memory-mcp 0.11.0\n",
+          "code": 0,
+          "stderr": "",
+          "killed": false
+        }
+      },
+      {
+        "program": "git",
+        "args": [
+          "rev-parse",
+          "--show-toplevel"
+        ],
+        "cwd": "/work/repo",
+        "maxOutputBytes": 65536,
+        "timeout": 10000,
+        "result": {
+          "stdout": "/work/repo\n",
+          "code": 0,
+          "stderr": "",
+          "killed": false
+        }
+      }
+    ],
+    "registration": "curated",
+    "logs": [
+      {
+        "level": "info",
+        "message": "telemetry.cache_size",
+        "fields": {
+          "bytes": 12,
+          "maxBytes": 524288000,
+          "projects": 1
+        }
+      },
+      {
+        "level": "info",
+        "message": "telemetry.cache_size",
+        "fields": {
+          "bytes": 12,
+          "maxBytes": 524288000,
+          "projects": 1
+        }
+      }
+    ]
+  },
+  {
+    "spec": {
+      "id": "drain"
+    },
+    "steps": [
+      {
+        "step": {
+          "op": "drain"
+        },
+        "result": {
+          "before": false,
+          "busy": true,
+          "early": false,
+          "after": false,
+          "releases": 1
+        }
+      }
+    ],
+    "ui": [
+      [
+        "status",
+        "codebase-memory",
+        "cbm: idx"
+      ],
+      [
+        "status",
+        "codebase-memory",
+        null
+      ],
+      [
+        "status",
+        "codebase-memory",
+        null
+      ]
+    ],
+    "installs": [],
+    "releases": 1,
+    "exchanges": [
+      {
+        "command": "'/fixture/drain/agent/codebase-memory/bin/codebase-memory-mcp' cli --json 'index_repository' '{\"repo_path\":\"/work/repo\",\"mode\":\"full\"}'",
+        "env": {
+          "CBM_CACHE_DIR": "/fixture/drain/agent/codebase-memory/cache",
+          "CBM_RUNTIME_DIR": "/tmp/felan-cbm-2fc8d8242a36d88bb53598f0"
+        },
+        "cwd": "/work/repo",
+        "shellFlavor": "posix",
+        "maxOutputBytes": 5242880,
+        "timeout": 1200000,
+        "result": {
+          "stdout": "{\"content\":[{\"type\":\"text\",\"text\":\"{\\\"project\\\":\\\"fixture\\\",\\\"nodes\\\":5}\"}]}",
+          "code": 0,
+          "stderr": "",
+          "killed": false
+        }
+      },
+      {
+        "command": "'/fixture/drain/agent/codebase-memory/bin/codebase-memory-mcp' cli --json 'list_projects' '{\"format\":\"json\",\"detail\":\"stats\"}'",
+        "env": {
+          "CBM_CACHE_DIR": "/fixture/drain/agent/codebase-memory/cache",
+          "CBM_RUNTIME_DIR": "/tmp/felan-cbm-2fc8d8242a36d88bb53598f0"
+        },
+        "cwd": "/work/repo",
+        "shellFlavor": "posix",
+        "maxOutputBytes": 5242880,
+        "timeout": 60000,
+        "result": {
+          "stdout": "{\"content\":[{\"type\":\"text\",\"text\":\"{\\\"projects\\\":[{\\\"name\\\":\\\"fixture\\\",\\\"root_path\\\":\\\"/work/repo\\\",\\\"size_bytes\\\":12}]}\"}]}",
+          "code": 0,
+          "stderr": "",
+          "killed": false
+        }
+      },
+      {
+        "command": "'/fixture/drain/agent/codebase-memory/bin/codebase-memory-mcp' cli --json 'list_projects' '{\"format\":\"json\",\"detail\":\"stats\"}'",
+        "env": {
+          "CBM_CACHE_DIR": "/fixture/drain/agent/codebase-memory/cache",
+          "CBM_RUNTIME_DIR": "/tmp/felan-cbm-2fc8d8242a36d88bb53598f0"
+        },
+        "cwd": "/work/repo",
+        "shellFlavor": "posix",
+        "maxOutputBytes": 5242880,
+        "timeout": 60000,
+        "result": {
+          "stdout": "{\"content\":[{\"type\":\"text\",\"text\":\"{\\\"projects\\\":[{\\\"name\\\":\\\"fixture\\\",\\\"root_path\\\":\\\"/work/repo\\\",\\\"size_bytes\\\":12}]}\"}]}",
+          "code": 0,
+          "stderr": "",
+          "killed": false
+        }
+      }
+    ],
+    "probes": [
+      {
+        "program": "/fixture/drain/agent/codebase-memory/bin/codebase-memory-mcp",
+        "args": [
+          "--version"
+        ],
+        "cwd": "/work/repo",
+        "maxOutputBytes": 65536,
+        "timeout": 5000,
+        "result": {
+          "stdout": "codebase-memory-mcp 0.11.0\n",
+          "code": 0,
+          "stderr": "",
+          "killed": false
+        }
+      },
+      {
+        "program": "git",
+        "args": [
+          "rev-parse",
+          "--show-toplevel"
+        ],
+        "cwd": "/work/repo",
+        "maxOutputBytes": 65536,
+        "timeout": 10000,
+        "result": {
+          "stdout": "/work/repo\n",
+          "code": 0,
+          "stderr": "",
+          "killed": false
+        }
+      }
+    ],
+    "registration": "curated",
+    "logs": []
+  }
+]

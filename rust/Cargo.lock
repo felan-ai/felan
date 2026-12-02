@@ -605,7 +605,19 @@ dependencies = [
  "felan-daemon",
  "felan-ext-ask-user",
  "felan-ext-background-bash",
+ "felan-ext-context",
+ "felan-ext-context-view",
+ "felan-ext-discretestack",
+ "felan-ext-felan-api",
+ "felan-ext-markitdown",
+ "felan-ext-model-tools",
+ "felan-ext-output-style",
+ "felan-ext-powerline",
+ "felan-ext-prewalk",
+ "felan-ext-prompt-history",
+ "felan-ext-session-title",
  "felan-ext-tasks",
+ "felan-extension",
  "tempfile",
 ]
 
@@ -677,6 +689,20 @@ version = "0.0.0"
 [[package]]
 name = "felan-ext-claude-code"
 version = "0.0.0"
+dependencies = [
+ "async-trait",
+ "felan-extension",
+ "felan-json",
+ "felan-models",
+ "felan-runtime",
+ "futures",
+ "indexmap",
+ "regex",
+ "serde_json",
+ "tempfile",
+ "tokio",
+ "uuid",
+]
 
 [[package]]
 name = "felan-ext-codebase-memory"
@@ -690,6 +716,7 @@ dependencies = [
  "felan-runtime",
  "futures",
  "hex",
+ "jsonschema",
  "regex",
  "serde_json",
  "sha2",

@@ -1,0 +1,26 @@
+{
+  "id": "codebaseMemory",
+  "title": "Codebase Memory",
+  "fields": {
+    "mode": {
+      "type": "string",
+      "default": "curated",
+      "description": "Model-facing Codebase Memory tool surface",
+      "values": [
+        "curated",
+        "direct",
+        "proxy"
+      ]
+    },
+    "autoIndexPath": {
+      "type": "string",
+      "default": "",
+      "description": "Absolute directory to index at session startup; empty uses the Git root or runtime cwd"
+    },
+    "maxCacheBytes": {
+      "type": "number",
+      "default": 0,
+      "description": "Maximum bytes retained by the Codebase Memory LRU cache; 0 uses the runtime default"
+    }
+  }
+}

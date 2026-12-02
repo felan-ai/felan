@@ -1,0 +1,775 @@
+[
+  {
+    "command": "index_repository",
+    "args": {},
+    "result": {}
+  },
+  {
+    "command": "index_repository",
+    "args": {
+      "unexpected": true
+    },
+    "error": "Invalid arguments for index_repository: expected the command schema; required fields: none; optional fields: repo_path. Unknown fields are not allowed."
+  },
+  {
+    "command": "index_repository",
+    "args": {
+      "project": "current-project"
+    },
+    "error": "Invalid arguments for index_repository: expected the command schema; required fields: none; optional fields: repo_path. Unknown fields are not allowed."
+  },
+  {
+    "command": "search_graph",
+    "args": {},
+    "result": {}
+  },
+  {
+    "command": "search_graph",
+    "args": {
+      "unexpected": true
+    },
+    "error": "Invalid arguments for search_graph: expected the command schema; required fields: none; optional fields: project, query, label, name_pattern, qn_pattern, file_pattern, relationship, min_degree, max_degree, exclude_entry_points, include_connected, semantic_query, semantic_limit, semantic_offset, limit, offset, max_output_tokens, format, fields, detail. Unknown fields are not allowed."
+  },
+  {
+    "command": "search_graph",
+    "args": {
+      "project": "current-project"
+    },
+    "result": {
+      "project": "current-project"
+    }
+  },
+  {
+    "command": "search_graph",
+    "args": {
+      "project": 1
+    },
+    "error": "Invalid arguments for search_graph: expected the command schema; required fields: none; optional fields: project, query, label, name_pattern, qn_pattern, file_pattern, relationship, min_degree, max_degree, exclude_entry_points, include_connected, semantic_query, semantic_limit, semantic_offset, limit, offset, max_output_tokens, format, fields, detail. Unknown fields are not allowed."
+  },
+  {
+    "command": "query_graph",
+    "args": {
+      "query": "MATCH (n) RETURN n LIMIT 1"
+    },
+    "result": {
+      "query": "MATCH (n) RETURN n LIMIT 1"
+    }
+  },
+  {
+    "command": "query_graph",
+    "args": {
+      "query": "MATCH (n) RETURN n LIMIT 1",
+      "unexpected": true
+    },
+    "error": "Invalid arguments for query_graph: expected the command schema; required fields: query; optional fields: project, graph, max_rows, offset, cursor, max_output_tokens, format. Unknown fields are not allowed."
+  },
+  {
+    "command": "query_graph",
+    "args": {
+      "query": "MATCH (n) RETURN n LIMIT 1",
+      "project": "current-project"
+    },
+    "result": {
+      "query": "MATCH (n) RETURN n LIMIT 1",
+      "project": "current-project"
+    }
+  },
+  {
+    "command": "query_graph",
+    "args": {
+      "query": "MATCH (n) RETURN n LIMIT 1",
+      "project": 1
+    },
+    "error": "Invalid arguments for query_graph: expected the command schema; required fields: query; optional fields: project, graph, max_rows, offset, cursor, max_output_tokens, format. Unknown fields are not allowed."
+  },
+  {
+    "command": "query_graph",
+    "args": {},
+    "error": "Invalid arguments for query_graph: expected the command schema; required fields: query; optional fields: project, graph, max_rows, offset, cursor, max_output_tokens, format. Unknown fields are not allowed."
+  },
+  {
+    "command": "query_graph",
+    "args": {
+      "query": 42
+    },
+    "error": "Invalid arguments for query_graph: expected the command schema; required fields: query; optional fields: project, graph, max_rows, offset, cursor, max_output_tokens, format. Unknown fields are not allowed."
+  },
+  {
+    "command": "trace_path",
+    "args": {
+      "function_name": "main"
+    },
+    "result": {
+      "function_name": "main"
+    }
+  },
+  {
+    "command": "trace_path",
+    "args": {
+      "function_name": "main",
+      "unexpected": true
+    },
+    "error": "Invalid arguments for trace_path: expected the command schema; required fields: function_name; optional fields: project, direction, depth, limit, cursor, max_output_tokens, mode, parameter_name, edge_types, risk_labels, include_tests, format, include_evidence. Unknown fields are not allowed."
+  },
+  {
+    "command": "trace_path",
+    "args": {
+      "function_name": "main",
+      "project": "current-project"
+    },
+    "result": {
+      "function_name": "main",
+      "project": "current-project"
+    }
+  },
+  {
+    "command": "trace_path",
+    "args": {
+      "function_name": "main",
+      "project": 1
+    },
+    "error": "Invalid arguments for trace_path: expected the command schema; required fields: function_name; optional fields: project, direction, depth, limit, cursor, max_output_tokens, mode, parameter_name, edge_types, risk_labels, include_tests, format, include_evidence. Unknown fields are not allowed."
+  },
+  {
+    "command": "trace_path",
+    "args": {},
+    "error": "Invalid arguments for trace_path: expected the command schema; required fields: function_name; optional fields: project, direction, depth, limit, cursor, max_output_tokens, mode, parameter_name, edge_types, risk_labels, include_tests, format, include_evidence. Unknown fields are not allowed."
+  },
+  {
+    "command": "trace_path",
+    "args": {
+      "function_name": 42
+    },
+    "error": "Invalid arguments for trace_path: expected the command schema; required fields: function_name; optional fields: project, direction, depth, limit, cursor, max_output_tokens, mode, parameter_name, edge_types, risk_labels, include_tests, format, include_evidence. Unknown fields are not allowed."
+  },
+  {
+    "command": "get_graph_schema",
+    "args": {},
+    "result": {}
+  },
+  {
+    "command": "get_graph_schema",
+    "args": {
+      "unexpected": true
+    },
+    "error": "Invalid arguments for get_graph_schema: expected the command schema; required fields: none; optional fields: project, format, diagnostics, limit, offset. Unknown fields are not allowed."
+  },
+  {
+    "command": "get_graph_schema",
+    "args": {
+      "project": "current-project"
+    },
+    "result": {
+      "project": "current-project"
+    }
+  },
+  {
+    "command": "get_graph_schema",
+    "args": {
+      "project": 1
+    },
+    "error": "Invalid arguments for get_graph_schema: expected the command schema; required fields: none; optional fields: project, format, diagnostics, limit, offset. Unknown fields are not allowed."
+  },
+  {
+    "command": "get_architecture",
+    "args": {},
+    "result": {}
+  },
+  {
+    "command": "get_architecture",
+    "args": {
+      "unexpected": true
+    },
+    "error": "Invalid arguments for get_architecture: expected the command schema; required fields: none; optional fields: project, path, aspects, format. Unknown fields are not allowed."
+  },
+  {
+    "command": "get_architecture",
+    "args": {
+      "project": "current-project"
+    },
+    "result": {
+      "project": "current-project"
+    }
+  },
+  {
+    "command": "get_architecture",
+    "args": {
+      "project": 1
+    },
+    "error": "Invalid arguments for get_architecture: expected the command schema; required fields: none; optional fields: project, path, aspects, format. Unknown fields are not allowed."
+  },
+  {
+    "command": "index_status",
+    "args": {},
+    "result": {}
+  },
+  {
+    "command": "index_status",
+    "args": {
+      "unexpected": true
+    },
+    "error": "Invalid arguments for index_status: expected the command schema; required fields: none; optional fields: project, verbose, diagnostics, format. Unknown fields are not allowed."
+  },
+  {
+    "command": "index_status",
+    "args": {
+      "project": "current-project"
+    },
+    "result": {
+      "project": "current-project"
+    }
+  },
+  {
+    "command": "index_status",
+    "args": {
+      "project": 1
+    },
+    "error": "Invalid arguments for index_status: expected the command schema; required fields: none; optional fields: project, verbose, diagnostics, format. Unknown fields are not allowed."
+  },
+  {
+    "command": "check_index_coverage",
+    "args": {},
+    "result": {}
+  },
+  {
+    "command": "check_index_coverage",
+    "args": {
+      "unexpected": true
+    },
+    "error": "Invalid arguments for check_index_coverage: expected the command schema; required fields: none; optional fields: project, paths, path_limit, path_offset, scopes, scope_limit, scope_offset, diagnostics, format. Unknown fields are not allowed."
+  },
+  {
+    "command": "check_index_coverage",
+    "args": {
+      "project": "current-project"
+    },
+    "result": {
+      "project": "current-project"
+    }
+  },
+  {
+    "command": "check_index_coverage",
+    "args": {
+      "project": 1
+    },
+    "error": "Invalid arguments for check_index_coverage: expected the command schema; required fields: none; optional fields: project, paths, path_limit, path_offset, scopes, scope_limit, scope_offset, diagnostics, format. Unknown fields are not allowed."
+  },
+  {
+    "command": "detect_changes",
+    "args": {},
+    "result": {}
+  },
+  {
+    "command": "detect_changes",
+    "args": {
+      "unexpected": true
+    },
+    "error": "Invalid arguments for detect_changes: expected the command schema; required fields: none; optional fields: project, scope, direction, depth, limit, impact_offset, impact_cursor, changed_limit, changed_offset, changed_cursor, module_limit, module_offset, module_cursor, max_output_tokens, base_branch, since, format. Unknown fields are not allowed."
+  },
+  {
+    "command": "detect_changes",
+    "args": {
+      "project": "current-project"
+    },
+    "result": {
+      "project": "current-project"
+    }
+  },
+  {
+    "command": "detect_changes",
+    "args": {
+      "project": 1
+    },
+    "error": "Invalid arguments for detect_changes: expected the command schema; required fields: none; optional fields: project, scope, direction, depth, limit, impact_offset, impact_cursor, changed_limit, changed_offset, changed_cursor, module_limit, module_offset, module_cursor, max_output_tokens, base_branch, since, format. Unknown fields are not allowed."
+  },
+  {
+    "command": "get_code_snippet",
+    "args": {
+      "qualified_name": "project.main"
+    },
+    "result": {
+      "qualified_name": "project.main"
+    }
+  },
+  {
+    "command": "get_code_snippet",
+    "args": {
+      "qualified_name": "project.main",
+      "unexpected": true
+    },
+    "error": "Invalid arguments for get_code_snippet: expected the command schema; required fields: qualified_name; optional fields: project, include_neighbors, source_mode, member_limit, member_offset, start_line, max_lines, max_output_tokens, format. Unknown fields are not allowed."
+  },
+  {
+    "command": "get_code_snippet",
+    "args": {
+      "qualified_name": "project.main",
+      "project": "current-project"
+    },
+    "result": {
+      "qualified_name": "project.main",
+      "project": "current-project"
+    }
+  },
+  {
+    "command": "get_code_snippet",
+    "args": {
+      "qualified_name": "project.main",
+      "project": 1
+    },
+    "error": "Invalid arguments for get_code_snippet: expected the command schema; required fields: qualified_name; optional fields: project, include_neighbors, source_mode, member_limit, member_offset, start_line, max_lines, max_output_tokens, format. Unknown fields are not allowed."
+  },
+  {
+    "command": "get_code_snippet",
+    "args": {},
+    "error": "Invalid arguments for get_code_snippet: expected the command schema; required fields: qualified_name; optional fields: project, include_neighbors, source_mode, member_limit, member_offset, start_line, max_lines, max_output_tokens, format. Unknown fields are not allowed."
+  },
+  {
+    "command": "get_code_snippet",
+    "args": {
+      "qualified_name": 42
+    },
+    "error": "Invalid arguments for get_code_snippet: expected the command schema; required fields: qualified_name; optional fields: project, include_neighbors, source_mode, member_limit, member_offset, start_line, max_lines, max_output_tokens, format. Unknown fields are not allowed."
+  },
+  {
+    "command": "search_code",
+    "args": {
+      "pattern": "main"
+    },
+    "result": {
+      "pattern": "main"
+    }
+  },
+  {
+    "command": "search_code",
+    "args": {
+      "pattern": "main",
+      "unexpected": true
+    },
+    "error": "Invalid arguments for search_code: expected the command schema; required fields: pattern; optional fields: project, file_pattern, path_filter, mode, context, regex, debug, limit, result_limit, result_offset, raw_limit, raw_offset, raw_content_offset, directory_limit, directory_offset, match_limit, source_max_lines, max_output_tokens, format. Unknown fields are not allowed."
+  },
+  {
+    "command": "search_code",
+    "args": {
+      "pattern": "main",
+      "project": "current-project"
+    },
+    "result": {
+      "pattern": "main",
+      "project": "current-project"
+    }
+  },
+  {
+    "command": "search_code",
+    "args": {
+      "pattern": "main",
+      "project": 1
+    },
+    "error": "Invalid arguments for search_code: expected the command schema; required fields: pattern; optional fields: project, file_pattern, path_filter, mode, context, regex, debug, limit, result_limit, result_offset, raw_limit, raw_offset, raw_content_offset, directory_limit, directory_offset, match_limit, source_max_lines, max_output_tokens, format. Unknown fields are not allowed."
+  },
+  {
+    "command": "search_code",
+    "args": {},
+    "error": "Invalid arguments for search_code: expected the command schema; required fields: pattern; optional fields: project, file_pattern, path_filter, mode, context, regex, debug, limit, result_limit, result_offset, raw_limit, raw_offset, raw_content_offset, directory_limit, directory_offset, match_limit, source_max_lines, max_output_tokens, format. Unknown fields are not allowed."
+  },
+  {
+    "command": "search_code",
+    "args": {
+      "pattern": 42
+    },
+    "error": "Invalid arguments for search_code: expected the command schema; required fields: pattern; optional fields: project, file_pattern, path_filter, mode, context, regex, debug, limit, result_limit, result_offset, raw_limit, raw_offset, raw_content_offset, directory_limit, directory_offset, match_limit, source_max_lines, max_output_tokens, format. Unknown fields are not allowed."
+  },
+  {
+    "command": "list_projects",
+    "args": {},
+    "result": {}
+  },
+  {
+    "command": "list_projects",
+    "args": {
+      "unexpected": true
+    },
+    "error": "Invalid arguments for list_projects: expected the command schema; required fields: none; optional fields: format, detail, offset, limit, include_details, metadata_only. Unknown fields are not allowed."
+  },
+  {
+    "command": "list_projects",
+    "args": {
+      "project": "current-project"
+    },
+    "error": "Invalid arguments for list_projects: expected the command schema; required fields: none; optional fields: format, detail, offset, limit, include_details, metadata_only. Unknown fields are not allowed."
+  },
+  {
+    "command": "search_graph",
+    "args": null,
+    "error": "Invalid arguments for search_graph: expected an object."
+  },
+  {
+    "command": "search_graph",
+    "args": [],
+    "error": "Invalid arguments for search_graph: expected an object."
+  },
+  {
+    "command": "search_graph",
+    "args": "value",
+    "error": "Invalid arguments for search_graph: expected an object."
+  },
+  {
+    "command": "search_graph",
+    "args": 1,
+    "error": "Invalid arguments for search_graph: expected an object."
+  },
+  {
+    "command": "search_graph",
+    "args": true,
+    "error": "Invalid arguments for search_graph: expected an object."
+  },
+  {
+    "command": "index_repository",
+    "args": {
+      "repo_path": "/repo"
+    },
+    "result": {
+      "repo_path": "/repo"
+    }
+  },
+  {
+    "command": "index_repository",
+    "args": {
+      "repo_path": ""
+    },
+    "error": "Invalid arguments for index_repository: expected the command schema; required fields: none; optional fields: repo_path. Unknown fields are not allowed."
+  },
+  {
+    "command": "index_repository",
+    "args": {
+      "repo_path": 1
+    },
+    "error": "Invalid arguments for index_repository: expected the command schema; required fields: none; optional fields: repo_path. Unknown fields are not allowed."
+  },
+  {
+    "command": "index_repository",
+    "args": {
+      "mode": "full"
+    },
+    "error": "Invalid arguments for index_repository: expected the command schema; required fields: none; optional fields: repo_path. Unknown fields are not allowed."
+  },
+  {
+    "command": "index_repository",
+    "args": {
+      "name": "override"
+    },
+    "error": "Invalid arguments for index_repository: expected the command schema; required fields: none; optional fields: repo_path. Unknown fields are not allowed."
+  },
+  {
+    "command": "index_repository",
+    "args": {
+      "persistence": false
+    },
+    "error": "Invalid arguments for index_repository: expected the command schema; required fields: none; optional fields: repo_path. Unknown fields are not allowed."
+  },
+  {
+    "command": "index_repository",
+    "args": {
+      "target_projects": [
+        "*"
+      ]
+    },
+    "error": "Invalid arguments for index_repository: expected the command schema; required fields: none; optional fields: repo_path. Unknown fields are not allowed."
+  },
+  {
+    "command": "search_graph",
+    "args": {
+      "semantic_query": "word"
+    },
+    "error": "Invalid arguments for search_graph: expected the command schema; required fields: none; optional fields: project, query, label, name_pattern, qn_pattern, file_pattern, relationship, min_degree, max_degree, exclude_entry_points, include_connected, semantic_query, semantic_limit, semantic_offset, limit, offset, max_output_tokens, format, fields, detail. Unknown fields are not allowed."
+  },
+  {
+    "command": "search_graph",
+    "args": {
+      "format": "xml"
+    },
+    "error": "Invalid arguments for search_graph: expected the command schema; required fields: none; optional fields: project, query, label, name_pattern, qn_pattern, file_pattern, relationship, min_degree, max_degree, exclude_entry_points, include_connected, semantic_query, semantic_limit, semantic_offset, limit, offset, max_output_tokens, format, fields, detail. Unknown fields are not allowed."
+  },
+  {
+    "command": "query_graph",
+    "args": {
+      "query": "RETURN 1",
+      "graph": "other"
+    },
+    "error": "Invalid arguments for query_graph: expected the command schema; required fields: query; optional fields: project, graph, max_rows, offset, cursor, max_output_tokens, format. Unknown fields are not allowed."
+  },
+  {
+    "command": "trace_path",
+    "args": {
+      "function_name": "main",
+      "limit": 5001
+    },
+    "error": "Invalid arguments for trace_path: expected the command schema; required fields: function_name; optional fields: project, direction, depth, limit, cursor, max_output_tokens, mode, parameter_name, edge_types, risk_labels, include_tests, format, include_evidence. Unknown fields are not allowed."
+  },
+  {
+    "command": "get_architecture",
+    "args": {
+      "aspects": [
+        "unknown"
+      ]
+    },
+    "error": "Invalid arguments for get_architecture: expected the command schema; required fields: none; optional fields: project, path, aspects, format. Unknown fields are not allowed."
+  },
+  {
+    "command": "check_index_coverage",
+    "args": {
+      "paths": [
+        "file.ts",
+        "file.ts",
+        "file.ts",
+        "file.ts",
+        "file.ts",
+        "file.ts",
+        "file.ts",
+        "file.ts",
+        "file.ts",
+        "file.ts",
+        "file.ts",
+        "file.ts",
+        "file.ts",
+        "file.ts",
+        "file.ts",
+        "file.ts",
+        "file.ts",
+        "file.ts",
+        "file.ts",
+        "file.ts",
+        "file.ts",
+        "file.ts",
+        "file.ts",
+        "file.ts",
+        "file.ts",
+        "file.ts",
+        "file.ts",
+        "file.ts",
+        "file.ts",
+        "file.ts",
+        "file.ts",
+        "file.ts",
+        "file.ts",
+        "file.ts",
+        "file.ts",
+        "file.ts",
+        "file.ts",
+        "file.ts",
+        "file.ts",
+        "file.ts",
+        "file.ts",
+        "file.ts",
+        "file.ts",
+        "file.ts",
+        "file.ts",
+        "file.ts",
+        "file.ts",
+        "file.ts",
+        "file.ts",
+        "file.ts",
+        "file.ts",
+        "file.ts",
+        "file.ts",
+        "file.ts",
+        "file.ts",
+        "file.ts",
+        "file.ts",
+        "file.ts",
+        "file.ts",
+        "file.ts",
+        "file.ts",
+        "file.ts",
+        "file.ts",
+        "file.ts",
+        "file.ts",
+        "file.ts",
+        "file.ts",
+        "file.ts",
+        "file.ts",
+        "file.ts",
+        "file.ts",
+        "file.ts",
+        "file.ts",
+        "file.ts",
+        "file.ts",
+        "file.ts",
+        "file.ts",
+        "file.ts",
+        "file.ts",
+        "file.ts",
+        "file.ts",
+        "file.ts",
+        "file.ts",
+        "file.ts",
+        "file.ts",
+        "file.ts",
+        "file.ts",
+        "file.ts",
+        "file.ts",
+        "file.ts",
+        "file.ts",
+        "file.ts",
+        "file.ts",
+        "file.ts",
+        "file.ts",
+        "file.ts",
+        "file.ts",
+        "file.ts",
+        "file.ts",
+        "file.ts",
+        "file.ts",
+        "file.ts",
+        "file.ts",
+        "file.ts",
+        "file.ts",
+        "file.ts",
+        "file.ts",
+        "file.ts",
+        "file.ts",
+        "file.ts",
+        "file.ts",
+        "file.ts",
+        "file.ts",
+        "file.ts",
+        "file.ts",
+        "file.ts",
+        "file.ts",
+        "file.ts",
+        "file.ts",
+        "file.ts",
+        "file.ts",
+        "file.ts",
+        "file.ts",
+        "file.ts",
+        "file.ts",
+        "file.ts",
+        "file.ts",
+        "file.ts",
+        "file.ts"
+      ]
+    },
+    "error": "Invalid arguments for check_index_coverage: expected the command schema; required fields: none; optional fields: project, paths, path_limit, path_offset, scopes, scope_limit, scope_offset, diagnostics, format. Unknown fields are not allowed."
+  },
+  {
+    "command": "check_index_coverage",
+    "args": {
+      "scopes": [
+        "src",
+        "src",
+        "src",
+        "src",
+        "src",
+        "src",
+        "src",
+        "src",
+        "src",
+        "src",
+        "src",
+        "src",
+        "src",
+        "src",
+        "src",
+        "src",
+        "src",
+        "src",
+        "src",
+        "src",
+        "src",
+        "src",
+        "src",
+        "src",
+        "src",
+        "src",
+        "src",
+        "src",
+        "src",
+        "src",
+        "src",
+        "src",
+        "src"
+      ]
+    },
+    "error": "Invalid arguments for check_index_coverage: expected the command schema; required fields: none; optional fields: project, paths, path_limit, path_offset, scopes, scope_limit, scope_offset, diagnostics, format. Unknown fields are not allowed."
+  },
+  {
+    "command": "check_index_coverage",
+    "args": {
+      "scope_limit": 0
+    },
+    "error": "Invalid arguments for check_index_coverage: expected the command schema; required fields: none; optional fields: project, paths, path_limit, path_offset, scopes, scope_limit, scope_offset, diagnostics, format. Unknown fields are not allowed."
+  },
+  {
+    "command": "check_index_coverage",
+    "args": {
+      "scope_offset": -1
+    },
+    "error": "Invalid arguments for check_index_coverage: expected the command schema; required fields: none; optional fields: project, paths, path_limit, path_offset, scopes, scope_limit, scope_offset, diagnostics, format. Unknown fields are not allowed."
+  },
+  {
+    "command": "detect_changes",
+    "args": {
+      "direction": "sideways"
+    },
+    "error": "Invalid arguments for detect_changes: expected the command schema; required fields: none; optional fields: project, scope, direction, depth, limit, impact_offset, impact_cursor, changed_limit, changed_offset, changed_cursor, module_limit, module_offset, module_cursor, max_output_tokens, base_branch, since, format. Unknown fields are not allowed."
+  },
+  {
+    "command": "search_code",
+    "args": {
+      "pattern": "main",
+      "limit": 0
+    },
+    "error": "Invalid arguments for search_code: expected the command schema; required fields: pattern; optional fields: project, file_pattern, path_filter, mode, context, regex, debug, limit, result_limit, result_offset, raw_limit, raw_offset, raw_content_offset, directory_limit, directory_offset, match_limit, source_max_lines, max_output_tokens, format. Unknown fields are not allowed."
+  },
+  {
+    "command": "list_projects",
+    "args": {
+      "limit": 501
+    },
+    "error": "Invalid arguments for list_projects: expected the command schema; required fields: none; optional fields: format, detail, offset, limit, include_details, metadata_only. Unknown fields are not allowed."
+  },
+  {
+    "command": "list_projects",
+    "args": {
+      "offset": 0.5
+    },
+    "error": "Invalid arguments for list_projects: expected the command schema; required fields: none; optional fields: format, detail, offset, limit, include_details, metadata_only. Unknown fields are not allowed."
+  },
+  {
+    "command": "search_code",
+    "args": {
+      "query": "FelanExtensionAPI",
+      "path": "packages",
+      "max_results": 100
+    },
+    "error": "Invalid arguments for search_code: expected the command schema; required fields: pattern; optional fields: project, file_pattern, path_filter, mode, context, regex, debug, limit, result_limit, result_offset, raw_limit, raw_offset, raw_content_offset, directory_limit, directory_offset, match_limit, source_max_lines, max_output_tokens, format. Unknown fields are not allowed."
+  },
+  {
+    "command": "delete_project",
+    "args": {
+      "secret": "private-value"
+    },
+    "error": "Unsupported Codebase Memory command: delete_project"
+  },
+  {
+    "command": "manage_projects",
+    "args": {
+      "secret": "private-value"
+    },
+    "error": "Unsupported Codebase Memory command: manage_projects"
+  },
+  {
+    "command": "toString",
+    "args": {
+      "secret": "private-value"
+    },
+    "error": "Unsupported Codebase Memory command: toString"
+  },
+  {
+    "command": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+    "args": {
+      "secret": "private-value"
+    },
+    "error": "Unsupported Codebase Memory command: xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+  }
+]
