@@ -30,6 +30,35 @@ felan-ext-background-bash = { path = "crates/felan-ext-background-bash" }
 felan-ext-ask-user = { path = "crates/felan-ext-ask-user" }
 felan-ext-tasks = { path = "crates/felan-ext-tasks" }
 felan-daemon = { path = "crates/felan-daemon" }
+felan-models-responses = { path = "crates/felan-models-responses" }
+felan-models-anthropic = { path = "crates/felan-models-anthropic" }
+felan-auth = { path = "crates/felan-auth" }
+felan-catalog = { path = "crates/felan-catalog" }
+felan-compaction = { path = "crates/felan-compaction" }
+felan-remote = { path = "crates/felan-remote" }
+felan-ext-context = { path = "crates/felan-ext-context" }
+felan-ext-context-view = { path = "crates/felan-ext-context-view" }
+felan-ext-output-style = { path = "crates/felan-ext-output-style" }
+felan-ext-model-tools = { path = "crates/felan-ext-model-tools" }
+felan-ext-discretestack = { path = "crates/felan-ext-discretestack" }
+felan-ext-session-title = { path = "crates/felan-ext-session-title" }
+felan-ext-prompt-history = { path = "crates/felan-ext-prompt-history" }
+felan-ext-felan-api = { path = "crates/felan-ext-felan-api" }
+felan-ext-subagents = { path = "crates/felan-ext-subagents" }
+felan-ext-fusion = { path = "crates/felan-ext-fusion" }
+felan-ext-codex = { path = "crates/felan-ext-codex" }
+felan-ext-markitdown = { path = "crates/felan-ext-markitdown" }
+felan-ext-powerline = { path = "crates/felan-ext-powerline" }
+felan-ext-prewalk = { path = "crates/felan-ext-prewalk" }
+felan-ext-codebase-memory = { path = "crates/felan-ext-codebase-memory" }
+felan-ext-browser = { path = "crates/felan-ext-browser" }
+felan-ext-web-access = { path = "crates/felan-ext-web-access" }
+felan-ext-mcp = { path = "crates/felan-ext-mcp" }
+felan-ext-session-compaction = { path = "crates/felan-ext-session-compaction" }
+felan-ext-insights = { path = "crates/felan-ext-insights" }
+felan-ext-rtk-optimizer = { path = "crates/felan-ext-rtk-optimizer" }
+felan-ext-claude-code = { path = "crates/felan-ext-claude-code" }
+felan-ext-memory = { path = "crates/felan-ext-memory" }
 
 async-trait = "0.1"
 base64 = "0.23"

@@ -6,7 +6,7 @@ Written on 2026-12-02 for a session that continues the port. It points to files 
 
 - All 22 tasks up to M1 are done. `MAP.md` has the table and the open questions.
 - The thin slice works end to end: `felan-daemon` runs the nine cases in `rust/session-cases/` and matches the TypeScript daemon with three declared differences (ADR-017, proposed).
-- Work is stopped at the checkpoint by the user's decision (ADR-001). Do not start new units until the user answers the open questions in `MAP.md`.
+- The user ended the checkpoint on 2026-12-02 and told the coordinating session to continue and decide for itself (ADR-021). `MAP.md` has the units after M1. `INCOMPATIBILITIES.md` records every accepted difference.
 
 ## Check the state
 
@@ -43,5 +43,4 @@ The comparison runner uses one fixed `/tmp` directory. Never run two comparisons
 
 - `RULES.md` holds the port rules. Read `AGENTS.md` before starting a daemon or a client.
 - The M1 binary resolves its installation from the checkout it was compiled in (`crates/felan-daemon-bin/src/main.rs`). It is a comparison stand-in, not a distributable daemon.
-- ADR-020 describes event batching that depends on scheduler behavior.
 - Subagents ran out of turns in six of 22 tasks. Tell each task to stop adding features by turn 75 and to run the full checks before anything optional.

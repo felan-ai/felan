@@ -4,11 +4,11 @@ The plan and the claims. `rust-anything map --write` generates `PORT_MAP.md` wit
 
 ## Goal
 
-A standalone Rust Felan that behaves like the TypeScript original, reached in stages. The current stage ends at milestone M1: the Rust daemon runs the reference scenarios in an isolated namespace, the TypeScript client attaches to it, and frames, transcripts, store rows and model requests match the TypeScript daemon. Work stops there for a decision.
+A standalone Rust Felan that behaves like the TypeScript original, reached in stages. Milestone M1 was reached on 2026-12-02. The user then told the coordinating session to continue and to decide the open questions itself (ADR-021). The current stage makes the Rust daemon a full replacement for the TypeScript daemon under the TypeScript clients. Each milestone ends with a tmux comparison (ADR-024).
 
 ## Decisions
 
-See `DECISIONS.md`: ADR-001 engine, ADR-002 protocol contract, ADR-003 cloud providers, ADR-004 JavaScript-only features, ADR-005 equivalence bar, ADR-006 formats, ADR-007 swap boundary, ADR-008 isolation, ADR-009 layout, ADR-010 dependencies, ADR-011 adapters, ADR-012 toolchain, ADR-013 changes on main, ADR-014 slice scope, ADR-015 crates and parallel work, ADR-016 coordinator isolation, ADR-017 declared differences, ADR-018 crates and unsafe, ADR-019 readiness descriptor, ADR-020 event batching.
+See `DECISIONS.md`: ADR-001 engine, ADR-002 protocol contract, ADR-003 cloud providers, ADR-004 JavaScript-only features, ADR-005 equivalence bar, ADR-006 formats, ADR-007 swap boundary, ADR-008 isolation, ADR-009 layout, ADR-010 dependencies, ADR-011 adapters, ADR-012 toolchain, ADR-013 changes on main, ADR-014 slice scope, ADR-015 crates and parallel work, ADR-016 coordinator isolation, ADR-017 declared differences, ADR-018 crates and unsafe, ADR-019 readiness descriptor, ADR-020 event batching (superseded), ADR-021 compatibility rule, ADR-022 streaming snapshots, ADR-023 composition identity, ADR-024 tmux gate, ADR-025 core and leaf tasks.
 
 ## Units up to M1
 
@@ -39,22 +39,61 @@ State is `open`, `claimed`, or `done` with results. The session task list holds 
 | C5 | `felan-daemon` lifecycle, host config, provider traits | `rust/crates/felan-daemon/` | C3 | done |
 | C4a | `felan-daemon` projection, history, UI vocabulary | `rust/crates/felan-daemon/` | C5, C1c | done |
 | C4b | `felan-daemon` registry, broker, operations, and the binary | `rust/crates/felan-daemon/`, `rust/crates/felan-daemon-bin/` | C4a, C6a, C6b, C6c | done |
-| M1 | Integration, comparison run, review, report | whole workspace | C4b, A3 | done, waiting for the user |
+| M1 | Integration, comparison run, review, report | whole workspace | C4b, A3 | done |
 
-## Out of scope before the checkpoint
+## Units after M1
 
-Responses, Codex and Anthropic adapters. Compaction. Remote connector. Windows IPC. Subagents and executions. Process panel operations. The other 23 extensions. Rust clients and TUI. Cloud host. Distribution.
+The session task list holds the live state. "Kind" follows ADR-025: one core task runs at a time, leaf tasks run beside it.
+
+| Key | Unit | Scope | Needs | Kind | State |
+| --- | --- | --- | --- | --- | --- |
+| K0 | Complete the extension contract | felan-extension, felan-agent, felan-engine, daemon |  | core | open |
+| T1 | tmux comparison tool and scenarios | rust/tools/tui-compare/ |  | leaf | open |
+| P1 | OpenAI Responses and Codex adapters | felan-models-responses |  | leaf | open |
+| P2 | Anthropic Messages adapter | felan-models-anthropic |  | leaf | open |
+| P3 | Logins, token refresh, credential storage | felan-auth |  | leaf | open |
+| P4 | Built-in catalog and model resolution | felan-catalog |  | leaf | open |
+| L1 | Compaction and branch summaries | felan-compaction |  | leaf | open |
+| R1 | Remote connector library | felan-remote |  | leaf | open |
+| K1 | Run control, configuration, shell, commands, self-contained host | core crates | K0 | core | open |
+| K2 | Session tree and session files | core crates, felan-session | K1 | core | open |
+| K3 | Processes, restart recovery, run hold, eviction | core crates | K2 | core | open |
+| M2 | tmux scenarios match with the three-extension host config | coordinating session | K3, T1 | gate | open |
+| X1 | context, context-view, output-style, model-tools, discretestack | five extension crates | K0 | leaf | open |
+| X2 | session-title, prompt-history, felan-api | three extension crates | K0 | leaf | open |
+| X3 | subagents | felan-ext-subagents | K0 | leaf | open |
+| X4 | fusion, codex | two extension crates | K0 | leaf | open |
+| X5 | markitdown, powerline | two extension crates | K0 | leaf | open |
+| X6 | prewalk | felan-ext-prewalk | K0 | leaf | open |
+| X7 | codebase-memory | felan-ext-codebase-memory | K0 | leaf | open |
+| X8 | browser | felan-ext-browser | K0 | leaf | open |
+| X9 | web-access | felan-ext-web-access | K0 | leaf | open |
+| X10 | mcp | felan-ext-mcp | K0 | leaf | open |
+| X11 | session-compaction | felan-ext-session-compaction | K0 | leaf | open |
+| X12 | insights | felan-ext-insights | K0 | leaf | open |
+| X13 | rtk-optimizer | felan-ext-rtk-optimizer | K0 | leaf | open |
+| X14 | claude-code through a Node helper | felan-ext-claude-code | K0 | leaf | open |
+| X15 | memory | felan-ext-memory | K0 | leaf | open |
+| K4 | First extension wave in the binary | core crates | K3, X1, X2, X5, X6 | core | open |
+| K5 | Compaction in the engine, compact operation | core crates | K4, L1, X11 | core | open |
+| K6 | Executions and subagents | core crates | K5, X3, X4 | core | open |
+| K7 | Real providers, logins, setup operations | core crates, felan-models | K6, P1, P2, P3, P4, X14 | core | open |
+| K8 | Remaining extensions, default host configuration | core crates | K7, X7, X8, X9, X10, X12, X13, X15 | core | open |
+| M3 | tmux catalogs A to D match with the scripted model and the default host config | coordinating session | K8 | gate | open |
+| K9 | Remote connector in the daemon | core crates | K8, R1 | core | open |
+| M4 | Live run through scripts/tui-parity with real credentials | needs the user each time | K8 | gate | open |
+
+## Not planned yet
+
+Rust clients and the Rust TUI (phase 6 of the plan), the cloud host in felan-platform (phase 7), Windows IPC, the Google, Bedrock, Vertex and Mistral adapters, distribution and cutover.
 
 ## State at the M1 checkpoint (2026-12-02)
 
 - Workspace: 15 crates, about 52,600 lines of Rust in `src`, 151 tests, format and lint clean.
-- Session comparison: all nine cases match against the `felan-daemon` binary, with the three declared differences of ADR-017 printed on every run.
-- The real TypeScript client attaches in JSON mode (case s09) and as the interactive TUI, which shows a build warning because the provider digest differs.
-- `HANDOFF.md` lists what a new session needs to continue.
+- Session comparison: all nine cases match against the `felan-daemon` binary.
+- The real TypeScript client attaches in JSON mode (case s09) and as the interactive TUI.
 
 ## Open questions
 
-- ADR-017 is proposed and needs the user's approval: advertised operations, provider digest, client build probe.
-- ADR-020: whether intermediate streaming snapshots are part of the contract.
-- What a Rust host reports as its composition. The M1 binary derives provider module URLs from the TypeScript build in the checkout it was compiled from, so it only runs beside that checkout.
-- Whether to continue past the checkpoint, and in which order.
+- Whether a live run with real credentials (M4) may copy `auth.json` into a sandbox and make paid requests. The existing harness does this by design. Ask the user before the first run.
+- The cost of an owned message snapshot per streaming event (ADR-022) has not been measured.

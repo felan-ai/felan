@@ -8,6 +8,8 @@ This directory holds the Rust port of Felan. The TypeScript code in `apps/` and 
 - Never write to `/Users/milkoslavov/workspace/felan-ai/felan`, `~/.felan`, or any path outside this worktree, except scratch files under `/tmp` and your own `CARGO_TARGET_DIR`.
 - A task owns the files named in its scope. Do not edit `rust/Cargo.toml`, `rust/DECISIONS.md`, `rust/GLOSSARY.md`, `rust/MAP.md`, or another task's crate. You may edit your own crate's `Cargo.toml`. If you need a new third-party crate, add it there and name it in your result. If you need a change in another crate, do not make it. Describe the need in your result.
 - Depend only on workspace crates whose owning tasks are complete. A crate that another task is still editing may not compile.
+- ADR-025 sets who owns what. A core task owns `felan-daemon`, `felan-daemon-bin`, `felan-engine` and the other crates its description names. A leaf task owns one new crate or one tool directory and only reads the crates below it. If a crate you do not own fails to compile, do not fix it. Wait two minutes and try again once, then report it.
+- Cargo rewrites `rust/Cargo.lock` when a manifest changes. That is expected. Do not edit the lock file by hand and do not revert it.
 - Do not commit. The coordinating session commits after it has checked a task.
 
 ## The daemon on this machine
@@ -19,7 +21,8 @@ This directory holds the Rust port of Felan. The TypeScript code in `apps/` and 
 
 ## Porting rules
 
-- A port keeps behavior, including known bugs. Do not fix, improve or simplify while porting. Report suspected bugs in your result.
+- Match the original by default. ADR-021 allows a difference only when it fixes a bug in the original, makes the Rust build faster, or removes dependence on JavaScript runtime behavior. Report every difference under an "Incompatibilities" heading in your result. Do not edit `INCOMPATIBILITIES.md` and do not widen a comparison rule to hide a difference.
+- Runtime speed matters. Do not copy large values per event or per frame when a reference or an `Arc` works, and do not add waits, polling or sleeps to reproduce JavaScript timing.
 - Expected results come from running the original. Do not write an expected value by hand, and do not edit a recorded case to make a port pass.
 - Pi sources are readable JavaScript with type declarations under `node_modules/.pnpm/@earendil-works+pi-*@1.7.0*/node_modules/@earendil-works/*/dist`.
 - The TypeScript workspace is already built. Do not run `pnpm build` or `pnpm install`. Several tasks share this checkout and a rebuild deletes `dist` under them.
@@ -47,3 +50,10 @@ If cargo output looks summarized or cut off, call `/opt/homebrew/bin/cargo` by i
 Parse compared JSON with `felan_json::parse` and write it with `felan_json::to_string`. `felan-json` is complete and any crate may depend on it.
 
 Tests that need Node helpers may call `node` on scripts inside your own scope. They must skip with a clear message when `node` or the built TypeScript `dist` is missing.
+
+## Budget and result
+
+- Work in this order: the behavior the acceptance criteria name, then its tests, then the full checks, then anything optional. Run format, lint and tests for your crates before you spend turns on extras.
+- When four fifths of your turn budget is used, stop adding features. Make what exists compile, pass its checks and leave no half-written module.
+- End with a result that has these headings: Done, Checks run with their output, Not done, Needs in crates I do not own, Third-party crates added, Incompatibilities. Write "none" under a heading that is empty. Name numbers you measured, not estimates.
+- Do not ask questions. Pick the most reasonable option, continue, and record the assumption in the result.

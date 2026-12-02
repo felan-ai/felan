@@ -518,6 +518,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "felan-auth"
+version = "0.0.0"
+
+[[package]]
+name = "felan-catalog"
+version = "0.0.0"
+
+[[package]]
+name = "felan-compaction"
+version = "0.0.0"
+
+[[package]]
 name = "felan-daemon"
 version = "0.0.0"
 dependencies = [
@@ -620,6 +632,94 @@ dependencies = [
 ]
 
 [[package]]
+name = "felan-ext-browser"
+version = "0.0.0"
+
+[[package]]
+name = "felan-ext-claude-code"
+version = "0.0.0"
+
+[[package]]
+name = "felan-ext-codebase-memory"
+version = "0.0.0"
+
+[[package]]
+name = "felan-ext-codex"
+version = "0.0.0"
+
+[[package]]
+name = "felan-ext-context"
+version = "0.0.0"
+
+[[package]]
+name = "felan-ext-context-view"
+version = "0.0.0"
+
+[[package]]
+name = "felan-ext-discretestack"
+version = "0.0.0"
+
+[[package]]
+name = "felan-ext-felan-api"
+version = "0.0.0"
+
+[[package]]
+name = "felan-ext-fusion"
+version = "0.0.0"
+
+[[package]]
+name = "felan-ext-insights"
+version = "0.0.0"
+
+[[package]]
+name = "felan-ext-markitdown"
+version = "0.0.0"
+
+[[package]]
+name = "felan-ext-mcp"
+version = "0.0.0"
+
+[[package]]
+name = "felan-ext-memory"
+version = "0.0.0"
+
+[[package]]
+name = "felan-ext-model-tools"
+version = "0.0.0"
+
+[[package]]
+name = "felan-ext-output-style"
+version = "0.0.0"
+
+[[package]]
+name = "felan-ext-powerline"
+version = "0.0.0"
+
+[[package]]
+name = "felan-ext-prewalk"
+version = "0.0.0"
+
+[[package]]
+name = "felan-ext-prompt-history"
+version = "0.0.0"
+
+[[package]]
+name = "felan-ext-rtk-optimizer"
+version = "0.0.0"
+
+[[package]]
+name = "felan-ext-session-compaction"
+version = "0.0.0"
+
+[[package]]
+name = "felan-ext-session-title"
+version = "0.0.0"
+
+[[package]]
+name = "felan-ext-subagents"
+version = "0.0.0"
+
+[[package]]
 name = "felan-ext-tasks"
 version = "0.0.0"
 dependencies = [
@@ -638,6 +738,10 @@ dependencies = [
  "time",
  "tokio",
 ]
+
+[[package]]
+name = "felan-ext-web-access"
+version = "0.0.0"
 
 [[package]]
 name = "felan-extension"
@@ -687,6 +791,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "felan-models-anthropic"
+version = "0.0.0"
+
+[[package]]
+name = "felan-models-responses"
+version = "0.0.0"
+
+[[package]]
 name = "felan-protocol"
 version = "0.0.0"
 dependencies = [
@@ -700,6 +812,10 @@ dependencies = [
  "serde_json",
  "url",
 ]
+
+[[package]]
+name = "felan-remote"
+version = "0.0.0"
 
 [[package]]
 name = "felan-runtime"
