@@ -1,0 +1,34 @@
+# Felan model catalog
+
+`builtin_catalog()` loads the checked-in Pi catalog once. `models()` returns chat models in Pi registration order. `find(provider, id)` looks up an exact chat model for a `felan_models` adapter. Use `provider_models(provider)` for the full JSON definitions, including image models, classifiers and Radius metadata that the adapter's `Model` type does not carry.
+
+`default_models()` preserves Pi's provider priority for initial selection. `supported_thinking_levels` and `clamp_thinking_level` honor each model's `thinkingLevelMap`. `find_env_keys` reports configured variable names in priority order. `env_api_key` takes the effective provider environment and the result of the caller's Google ADC file check. The catalog does not inspect the process environment or the user's home to discover credentials.
+
+## Resolving models
+
+Pass an explicit `models.json` path to `registry::ModelRegistry::load`. `get_all()` includes the built-ins and custom chat models. `find_of_type` returns the full model definition. If the file fails schema validation, the registry keeps the built-ins. If just one provider fails to compose, the others remain available. Check `diagnostics()` after loading. `get_api_key_and_headers` resolves request headers separately from public model metadata.
+
+Use `resolver::resolve_cli` for CLI input. Pass `registry.get_all()` so an unauthenticated provider can still match, then supply a predicate for configured providers. An inline key does not break ties. `resolve_scope` instead expects only the available models. It returns matching models in scope order and diagnostics for ambiguous or unmatched patterns. `resolver::initial_model` uses Pi defaults. `host::select_initial_model` uses Felan's defaults, which differ for some providers. `host::ModelsView` projects model information without publishing credentials.
+
+`host::FileModelsStore` reads and writes an explicit `models-store.json` path. Pass its decoded `ModelsCache` to `ModelRegistry::load_with_store` to apply offline entries before user overrides. Most providers overlay newer cached model definitions. OpenRouter uses a nonempty saved personal catalog instead of the baseline. Radius uses a saved catalog even when it is empty.
+
+## Updating Pi
+
+After updating the pinned Pi packages, run this command from the repository root with Node 22.23.4:
+
+```sh
+node rust/crates/felan-catalog/scripts/generate.mjs --write
+```
+
+Without `--write`, the script prints the same JSON to stdout. It reads Pi's provider definitions, ordered model lists, configuration schema, thinking levels, environment key order and provider defaults. It does not call a model service. The Pi 1.7.0 snapshot contains 43 providers, 1,701 chat models, 74 image models and 83 classifiers.
+
+Run `cargo test -p felan-catalog` from `rust/`. The generator test compares every provider and model with the installed Pi package and checks the full generated file byte for byte. The thinking-level test checks Pi's supported levels and clamping for every chat model. Live reference tests print a skip reason if Node or their reference package is missing.
+
+`tests/resolver.mjs` exercises reference matching, scope patterns, ambiguous providers, CLI errors and startup settings. `tests/selection.mjs` passes synthetic `models.json` files through Pi's runtime and compares the resulting selections, warnings, thinking levels and request credentials. All credentials in the tests are fixtures.
+
+## Not ported
+
+- The catalog does not stream responses, run login flows, refresh OAuth tokens, or fetch remote catalogs. The host supplies availability and resolved OAuth credentials. `account_allows_model` applies Pi's OpenAI and Copilot filters to a supplied credential. The daemon does not use this crate yet.
+- The scope matcher supports ordinary shell wildcards, path globstars, character ranges, brace alternatives and positive extended groups. It does not implement all of JavaScript `minimatch`, including numeric brace ranges and negative extended groups. It bounds pattern length and brace expansion. Fuzzy ties use ICU's default collation rather than the process locale.
+- The file store uses synchronous I/O rather than Pi's abortable, coalesced reads. It rejects non-object cache roots. It does not renew Pi's 30-second lock during a stalled operation. Do not rely on a long-running writer retaining its lock.
+- Parse and schema validation errors identify `models.json` and its path, but the Rust parser and validator supply the diagnostic details. This is the existing invalid-model-configuration difference in `rust/INCOMPATIBILITIES.md`. The catalog does not execute `!command` itself. Supply a host callback to resolve command-backed values.

@@ -12,3 +12,14 @@ publish.workspace = true
 workspace = true
 
 [dependencies]
+felan-json.workspace = true
+felan-models.workspace = true
+indexmap.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+regex.workspace = true
+icu_collator.workspace = true
+jsonschema.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true
