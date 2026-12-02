@@ -1,0 +1,138 @@
+[
+  {
+    "frame": "{\"x\":\"\\ud800\"}",
+    "error": {
+      "code": "invalid_request",
+      "message": "Invalid Unicode string"
+    }
+  },
+  {
+    "frame": "{\"x\":\"\\udc00\"}",
+    "error": {
+      "code": "invalid_request",
+      "message": "Invalid Unicode string"
+    }
+  },
+  {
+    "frame": "{\"\\udfff\":0}",
+    "error": {
+      "code": "invalid_request",
+      "message": "Unsafe JSON property"
+    }
+  },
+  {
+    "frame": "{\"x\":\"\\ud800\",\"x\":0}",
+    "value": [
+      {
+        "x": 0
+      }
+    ]
+  },
+  {
+    "frame": "{\"x\":1e400,\"x\":true}",
+    "value": [
+      {
+        "x": true
+      }
+    ]
+  },
+  {
+    "frame": "{\"x\":1e999,\"y\":\"\\udfff\"}",
+    "error": {
+      "code": "invalid_request",
+      "message": "Expected finite, acyclic JSON data"
+    }
+  },
+  {
+    "frame": "{\"x\":\"\\udfff\",\"1\":1e999}",
+    "error": {
+      "code": "invalid_request",
+      "message": "Expected finite, acyclic JSON data"
+    }
+  },
+  {
+    "frame": "{\"x\":\"\\ud800\",\"y\":}",
+    "error": {
+      "code": "invalid_request",
+      "message": "Invalid UTF-8 or JSON frame"
+    }
+  },
+  {
+    "frame": "{\"x\":\"\\ud800\\q\"}",
+    "error": {
+      "code": "invalid_request",
+      "message": "Invalid UTF-8 or JSON frame"
+    }
+  },
+  {
+    "frame": "{\"x\":\"\\u12qq\"}",
+    "error": {
+      "code": "invalid_request",
+      "message": "Invalid UTF-8 or JSON frame"
+    }
+  },
+  {
+    "frame": "{\"x\":01}",
+    "error": {
+      "code": "invalid_request",
+      "message": "Invalid UTF-8 or JSON frame"
+    }
+  },
+  {
+    "frame": "{\"x\":1e-}",
+    "error": {
+      "code": "invalid_request",
+      "message": "Invalid UTF-8 or JSON frame"
+    }
+  },
+  {
+    "frame": "{\"x\":\"\\ud800\\u0000\"}",
+    "error": {
+      "code": "invalid_request",
+      "message": "Invalid Unicode string"
+    }
+  },
+  {
+    "frame": "{\"x\":1e999,\"1\":\"\\udfff\"}",
+    "error": {
+      "code": "invalid_request",
+      "message": "Invalid Unicode string"
+    }
+  },
+  {
+    "frame": "{\"x\":\"\\u0000\"}",
+    "value": [
+      {
+        "x": "\u0000"
+      }
+    ]
+  },
+  {
+    "frame": "{\"2\":{},\"1\":{},\"bad\":1e999,\"0\":\"\\ud800\"}",
+    "error": {
+      "code": "invalid_request",
+      "message": "Invalid Unicode string"
+    }
+  },
+  {
+    "frame": "{\"\\udfff\":1,\"2\":\"\\ud800\"}",
+    "error": {
+      "code": "invalid_request",
+      "message": "Invalid Unicode string"
+    }
+  },
+  {
+    "frame": "{\"x\":[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[0]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]}",
+    "error": {
+      "code": "invalid_request",
+      "message": "JSON nesting limit exceeded"
+    }
+  },
+  {
+    "frame": "{\"x\":[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[[0]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]]}",
+    "error": {
+      "code": "invalid_request",
+      "message": "Invalid UTF-8 or JSON frame"
+    }
+  }
+]

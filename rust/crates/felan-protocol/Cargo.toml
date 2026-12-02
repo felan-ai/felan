@@ -12,3 +12,14 @@ publish.workspace = true
 workspace = true
 
 [dependencies]
+felan-json.workspace = true
+fancy-regex.workspace = true
+regex.workspace = true
+serde = { workspace = true, features = ["rc"] }
+serde_json.workspace = true
+url.workspace = true
+indexmap.workspace = true
+
+[dev-dependencies]
+flate2 = "1"
+base64.workspace = true

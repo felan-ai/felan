@@ -1,0 +1,82 @@
+[
+  {
+    "schema": {
+      "type": "object",
+      "properties": {
+        "x": {
+          "type": "number"
+        }
+      },
+      "patternProperties": {
+        "^x$": {
+          "type": "string"
+        }
+      }
+    },
+    "input": "{\"x\":\"hi\"}",
+    "error": {
+      "code": "invalid_request",
+      "message": "Schema validation failed"
+    }
+  },
+  {
+    "schema": {
+      "type": "array",
+      "items": {},
+      "uniqueItems": true
+    },
+    "input": "[{\"a\":1,\"b\":2},{\"b\":2,\"a\":1}]",
+    "error": {
+      "code": "invalid_request",
+      "message": "Schema validation failed"
+    }
+  },
+  {
+    "schema": {
+      "type": "array",
+      "items": {},
+      "uniqueItems": true
+    },
+    "input": "[{}, {\"constructor\":1}]",
+    "error": {
+      "code": "invalid_request",
+      "message": "Schema validation failed"
+    }
+  },
+  {
+    "schema": {
+      "type": "array",
+      "items": {},
+      "uniqueItems": true
+    },
+    "input": "[0,-0]",
+    "value": [
+      0,
+      0
+    ]
+  },
+  {
+    "schema": {
+      "type": "array",
+      "items": {},
+      "uniqueItems": true
+    },
+    "input": "[[[],[]],[[[]]]]",
+    "error": {
+      "code": "invalid_request",
+      "message": "Schema validation failed"
+    }
+  },
+  {
+    "schema": {
+      "type": "array",
+      "items": {},
+      "uniqueItems": true
+    },
+    "input": "[1,1.0]",
+    "error": {
+      "code": "invalid_request",
+      "message": "Schema validation failed"
+    }
+  }
+]
