@@ -3,7 +3,7 @@ import { spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { chmodSync, copyFileSync, lstatSync, mkdirSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { assertTargetIdentity, resolveDaemonTarget } from '../../../apps/daemon/dist/daemon/target.js';
 import { probeDaemon, readControlFrame } from '../../../apps/daemon/dist/daemon/ipc.js';
@@ -124,12 +124,18 @@ export function jsonClient(i, prompt) {
     prompt,
   ], ['ignore', 'pipe', 'pipe']);
 }
+// A launcher tells a Rust daemon which provider digest its TypeScript clients expect (ADR-023).
+export async function expectedProviderDigest(target, host) {
+  const { resolveClientHostComposition } = await import(pathToFileURL(join(dist, 'daemon-entrypoint.js')).href);
+  return (await resolveClientHostComposition(target, host)).providerDigest;
+}
 export async function daemon(i, cmd) {
   const c = child(i, cmd ?? process.execPath, [
     ...(cmd ? [] : [join(dist, 'daemon-host.js')]),
     JSON.stringify(i.target),
     '--host-config',
     i.host,
+    ...(cmd ? ['--provider-digest', await expectedProviderDigest(i.target, i.host)] : []),
   ], ['ignore', 'ignore', 'pipe', 'pipe']);
   const deadline = performance.now() + 10_000;
   const channel = c.stdio[3];

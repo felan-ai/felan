@@ -68,6 +68,7 @@ pub fn local_installation(
             anchor,
             packaged_default: Some(dist.join("host.json")),
             exports,
+            reported_digest: Default::default(),
         },
         factories,
     ))

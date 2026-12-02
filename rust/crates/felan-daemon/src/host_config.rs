@@ -224,6 +224,30 @@ pub struct HostManager {
     pub anchor: Url,
     pub packaged_default: Option<PathBuf>,
     pub exports: IndexMap<String, ProviderExport>,
+    pub reported_digest: ReportedDigest,
+}
+/// The provider digest a launcher's clients expect (ADR-023). The daemon reports it while the
+/// configuration loaded at launch is current, so a later configuration change still shows.
+#[derive(Clone, Debug, Default)]
+pub struct ReportedDigest {
+    expected: Option<String>,
+    at_launch: std::sync::Arc<std::sync::OnceLock<String>>,
+}
+impl ReportedDigest {
+    pub fn new(expected: Option<String>) -> Self {
+        Self {
+            expected,
+            at_launch: Default::default(),
+        }
+    }
+    fn apply(&self, computed: String) -> String {
+        match &self.expected {
+            Some(expected) if *self.at_launch.get_or_init(|| computed.clone()) == computed => {
+                expected.clone()
+            }
+            _ => computed,
+        }
+    }
 }
 #[derive(Clone, Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -299,9 +323,9 @@ impl HostManager {
             config_digest: digest(
                 &json!({"manager":manager,"config":config.value(),"providers":urls}),
             ),
-            provider_digest: digest(
+            provider_digest: self.reported_digest.apply(digest(
                 &json!({"manager":manager,"services":config.services(),"providers":codes}),
-            ),
+            )),
         })
     }
 }

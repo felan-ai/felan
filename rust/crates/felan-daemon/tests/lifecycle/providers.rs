@@ -114,6 +114,7 @@ async fn graph_scope_hooks_and_log_bytes() {
             anchor: "file:///test/manager.js".parse().unwrap(),
             packaged_default: None,
             exports: Default::default(),
+            reported_digest: Default::default(),
         };
         let mut factories = Factories::new();
         let mut services = Vec::new();

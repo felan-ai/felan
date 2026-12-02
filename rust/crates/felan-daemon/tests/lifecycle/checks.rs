@@ -209,6 +209,7 @@ async fn durable_hold_and_drain() {
         foreground: true,
         host_config: Some(host_json()),
         replacing: None,
+        provider_digest: None,
     };
     let svc = start_service(args, options(f.coord()), work.clone())
         .await
