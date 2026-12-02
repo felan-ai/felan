@@ -161,7 +161,7 @@ pub struct Prompts {
     captures: Mutex<Captures>,
 }
 impl Prompts {
-    fn record(&self, key: String, options: PromptOptions, source: &'static str) {
+    pub(crate) fn record(&self, key: String, options: PromptOptions, source: &'static str) {
         self.captures.lock().unwrap().record(key, options, source);
     }
     pub fn register(self: &Arc<Self>, init: &Init<'_>) -> Result<()> {
@@ -201,6 +201,51 @@ impl Prompts {
         boundary!(AgentStart, "agent_start");
         boundary!(TurnStart, "turn_start");
         Ok(())
+    }
+    pub fn restore_order(
+        &self,
+        canonical: String,
+        base: &[String],
+        sections: &IndexMap<String, String>,
+        built_in: usize,
+    ) -> String {
+        let map = self.captures.lock().unwrap();
+        if map.keys.contains_key(&canonical) || map.keys.is_empty() {
+            return canonical;
+        }
+        let mut tried = HashSet::from([sections
+            .keys()
+            .skip(built_in)
+            .map(String::as_str)
+            .collect::<Vec<_>>()]);
+        for id in map.keys.values() {
+            let order: Vec<_> = map.nodes[id]
+                .options
+                .sections
+                .keys()
+                .filter_map(|name| {
+                    sections
+                        .get_index_of(name)
+                        .filter(|&i| i >= built_in)
+                        .map(|_| name.as_str())
+                })
+                .collect();
+            if order.len() != sections.len() - built_in || tried.contains(&order) {
+                continue;
+            }
+            let candidate = base
+                .iter()
+                .chain(sections.values().take(built_in))
+                .map(String::as_str)
+                .chain(order.iter().map(|name| sections[*name].as_str()))
+                .collect::<Vec<_>>()
+                .join("\n\n");
+            if map.keys.contains_key(&candidate) {
+                return candidate;
+            }
+            tried.insert(order);
+        }
+        canonical
     }
     pub fn project(&self, key: &str, read: bool) -> Result<Option<String>> {
         if key.is_empty() {

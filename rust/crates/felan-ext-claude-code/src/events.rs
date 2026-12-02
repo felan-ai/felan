@@ -360,7 +360,7 @@ impl Turn {
             false
         }
     }
-    pub fn accept(&mut self, v: &Value, out: &EventSender) -> bool {
+    pub fn accept(&mut self, v: &Value, out: &EventSender, finish_result: bool) -> bool {
         match s(&v["type"]) {
             "result" => {
                 if let Some(mut error) = failure(v, self.inherited) {
@@ -382,6 +382,9 @@ impl Turn {
                             },
                             out,
                         );
+                    }
+                    if !finish_result {
+                        return false;
                     }
                     self.finish(out);
                 }

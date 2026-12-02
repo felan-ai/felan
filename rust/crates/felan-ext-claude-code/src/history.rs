@@ -1,6 +1,7 @@
 use felan_extension::Result;
 use felan_models::{ContentBlock as Block, Context, InputContent, Message};
 use serde_json::{Value, json};
+use std::collections::HashMap;
 fn id(s: &str) -> String {
     s.encode_utf16()
         .map(|u| {
@@ -55,6 +56,11 @@ fn result_content(bs: &[Block]) -> Value {
 }
 pub(crate) fn convert(c: &Context, prior: usize) -> Result<Vec<Value>> {
     let tools = c.tools.as_deref().unwrap_or_default();
+    let mut names = HashMap::with_capacity(tools.len() * 2);
+    for tool in tools {
+        names.insert(tool.name.clone(), tool.name.as_str());
+        names.insert(tool.name.to_lowercase(), tool.name.as_str());
+    }
     let mut messages: Vec<Value> = vec![];
     let mut asst = None;
     let mut results: Option<usize> = None;
@@ -98,7 +104,8 @@ pub(crate) fn convert(c: &Context, prior: usize) -> Result<Vec<Value>> {
                             arguments,
                             ..
                         } => {
-                            if name.to_lowercase().starts_with("mcp__custom-tools__") {
+                            let normalized = name.to_lowercase();
+                            if normalized.starts_with("mcp__custom-tools__") {
                                 return Err(format!(
                                     "mapPiToolNameToSdk: \"{name}\" is already an SDK tool name — pi history holds pi tool names"
                                 ));
@@ -108,13 +115,10 @@ pub(crate) fn convert(c: &Context, prior: usize) -> Result<Vec<Value>> {
                             } else {
                                 format!(
                                     "mcp__custom-tools__{}",
-                                    tools
-                                        .iter()
-                                        .find(|t| t.name == *name)
-                                        .or_else(|| tools
-                                            .iter()
-                                            .find(|t| t.name.eq_ignore_ascii_case(name)))
-                                        .map(|t| t.name.as_str())
+                                    names
+                                        .get(name)
+                                        .or_else(|| names.get(&normalized))
+                                        .copied()
                                         .unwrap_or(name)
                                 )
                             };
@@ -150,6 +154,12 @@ pub(crate) fn convert(c: &Context, prior: usize) -> Result<Vec<Value>> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::{
+        io::{BufWriter, Write},
+        path::Path,
+        process::{Command, Stdio},
+    };
+
     #[test]
     fn original_history_matrix() {
         for case in felan_json::parse(include_str!("../tests/history.json"))
@@ -164,5 +174,78 @@ mod tests {
             };
             assert_eq!(result, case["result"], "{}", case["name"]);
         }
+    }
+
+    #[test]
+    fn original_import_every_prefix() {
+        let usage = json!({
+            "input":0,"output":0,"cacheRead":0,"cacheWrite":0,"totalTokens":0,
+            "cost":{"input":0,"output":0,"cacheRead":0,"cacheWrite":0,"total":0}
+        });
+        let corpus: Vec<Value> = include_str!(
+            "../../../../packages/ext-claude-code/test/upstream/fixtures/pi-history-310.jsonl"
+        )
+        .lines()
+        .map(|line| {
+            let mut message = felan_json::parse(line).unwrap();
+            message["timestamp"] = json!(0);
+            match message["role"].as_str().unwrap() {
+                "assistant" => {
+                    message["api"] = json!("mock");
+                    message["model"] = json!("fixture");
+                    message["usage"] = usage.clone();
+                    message["stopReason"] = json!("stop");
+                }
+                "toolResult" => message["toolName"] = json!("fixture"),
+                "user" => (),
+                role => panic!("Unexpected fixture role {role}"),
+            }
+            message
+        })
+        .collect();
+        assert_eq!(corpus.len(), 310);
+        let cases = felan_json::parse(include_str!("../tests/history.json")).unwrap();
+        let exotic = &cases
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|case| case["name"] == "exotic-import")
+            .unwrap()["context"];
+        let corpus: Context = serde_json::from_value(json!({
+            "messages": corpus, "tools": exotic["tools"]
+        }))
+        .unwrap();
+        let exotic: Context = serde_json::from_value(exotic.clone()).unwrap();
+        let script = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/history-import.mjs");
+        let mut child = match Command::new("node")
+            .arg(script)
+            .arg("--replay-import")
+            .stdin(Stdio::piped())
+            .spawn()
+        {
+            Ok(child) => child,
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
+                eprintln!("Skipping Claude Code import replay: node is missing");
+                return;
+            }
+            Err(error) => panic!("Could not start Claude Code import replay: {error}"),
+        };
+        let written = (|| -> Result<()> {
+            let mut input = BufWriter::new(child.stdin.take().unwrap());
+            for (name, context) in [("corpus", corpus), ("exotic-import", exotic)] {
+                for prefix in 0..=context.messages.len() {
+                    let converted = convert(&context, prefix)?;
+                    let row = json!({"name":name,"prefix":prefix,"converted":converted});
+                    writeln!(input, "{}", felan_json::to_string(&row))
+                        .map_err(|e| e.to_string())?;
+                }
+            }
+            input.flush().map_err(|e| e.to_string())
+        })();
+        assert!(
+            child.wait().unwrap().success(),
+            "Claude Code import replay failed"
+        );
+        written.unwrap();
     }
 }

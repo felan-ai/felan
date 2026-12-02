@@ -1541,5 +1541,588 @@
         ]
       }
     ]
+  },
+  {
+    "name": "tool-casing",
+    "context": {
+      "messages": [
+        {
+          "role": "assistant",
+          "content": [
+            {
+              "type": "toolCall",
+              "id": "read",
+              "name": "read",
+              "arguments": {
+                "from": "read"
+              }
+            },
+            {
+              "type": "toolCall",
+              "id": "READ",
+              "name": "READ",
+              "arguments": {
+                "from": "READ"
+              }
+            },
+            {
+              "type": "toolCall",
+              "id": "Read",
+              "name": "Read",
+              "arguments": {
+                "from": "Read"
+              }
+            },
+            {
+              "type": "toolCall",
+              "id": "rEaD",
+              "name": "rEaD",
+              "arguments": {
+                "from": "rEaD"
+              }
+            },
+            {
+              "type": "toolCall",
+              "id": "écho",
+              "name": "écho",
+              "arguments": {
+                "from": "écho"
+              }
+            },
+            {
+              "type": "toolCall",
+              "id": "ÉCHO",
+              "name": "ÉCHO",
+              "arguments": {
+                "from": "ÉCHO"
+              }
+            }
+          ],
+          "provider": "other",
+          "model": "fixture",
+          "api": "mock",
+          "timestamp": 0,
+          "stopReason": "stop",
+          "usage": {
+            "input": 0,
+            "output": 0,
+            "cacheRead": 0,
+            "cacheWrite": 0,
+            "totalTokens": 0,
+            "cost": {
+              "input": 0,
+              "output": 0,
+              "cacheRead": 0,
+              "cacheWrite": 0,
+              "total": 0
+            }
+          }
+        }
+      ],
+      "tools": [
+        {
+          "name": "read",
+          "description": "read",
+          "parameters": {
+            "type": "object",
+            "properties": {}
+          }
+        },
+        {
+          "name": "Read",
+          "description": "Read",
+          "parameters": {
+            "type": "object",
+            "properties": {}
+          }
+        },
+        {
+          "name": "Écho",
+          "description": "Écho",
+          "parameters": {
+            "type": "object",
+            "properties": {}
+          }
+        }
+      ]
+    },
+    "result": [
+      {
+        "role": "assistant",
+        "content": [
+          {
+            "type": "tool_use",
+            "id": "read",
+            "name": "mcp__custom-tools__Read",
+            "input": {
+              "from": "read"
+            }
+          },
+          {
+            "type": "tool_use",
+            "id": "READ",
+            "name": "mcp__custom-tools__Read",
+            "input": {
+              "from": "READ"
+            }
+          },
+          {
+            "type": "tool_use",
+            "id": "Read",
+            "name": "mcp__custom-tools__Read",
+            "input": {
+              "from": "Read"
+            }
+          },
+          {
+            "type": "tool_use",
+            "id": "rEaD",
+            "name": "mcp__custom-tools__Read",
+            "input": {
+              "from": "rEaD"
+            }
+          },
+          {
+            "type": "tool_use",
+            "id": "_cho",
+            "name": "mcp__custom-tools__Écho",
+            "input": {
+              "from": "écho"
+            }
+          },
+          {
+            "type": "tool_use",
+            "id": "_CHO",
+            "name": "mcp__custom-tools__Écho",
+            "input": {
+              "from": "ÉCHO"
+            }
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "name": "exotic-import",
+    "context": {
+      "messages": [
+        {
+          "role": "user",
+          "timestamp": 0,
+          "content": "start"
+        },
+        {
+          "role": "assistant",
+          "content": [
+            {
+              "type": "thinking",
+              "thinking": "memo",
+              "thinkingSignature": "signature"
+            },
+            {
+              "type": "text",
+              "text": "reading"
+            },
+            {
+              "type": "toolCall",
+              "id": "fn.read:0",
+              "name": "read",
+              "arguments": {
+                "from": "fn.read:0"
+              }
+            },
+            {
+              "type": "toolCall",
+              "id": "second.call #@2",
+              "name": "read",
+              "arguments": {
+                "from": "second.call #@2"
+              }
+            }
+          ],
+          "provider": "claude-code",
+          "model": "fixture",
+          "api": "mock",
+          "timestamp": 0,
+          "stopReason": "stop",
+          "usage": {
+            "input": 0,
+            "output": 0,
+            "cacheRead": 0,
+            "cacheWrite": 0,
+            "totalTokens": 0,
+            "cost": {
+              "input": 0,
+              "output": 0,
+              "cacheRead": 0,
+              "cacheWrite": 0,
+              "total": 0
+            }
+          }
+        },
+        {
+          "role": "toolResult",
+          "toolName": "read",
+          "toolCallId": "fn.read:0",
+          "isError": false,
+          "content": [
+            {
+              "type": "text",
+              "text": "first"
+            }
+          ],
+          "timestamp": 0
+        },
+        {
+          "role": "user",
+          "timestamp": 0,
+          "content": "also check c"
+        },
+        {
+          "role": "toolResult",
+          "toolName": "read",
+          "toolCallId": "second.call #@2",
+          "isError": false,
+          "content": [
+            {
+              "type": "text",
+              "text": "shot"
+            },
+            {
+              "type": "image",
+              "data": "eA==",
+              "mimeType": "image/png"
+            }
+          ],
+          "timestamp": 0
+        },
+        {
+          "role": "assistant",
+          "content": [
+            {
+              "type": "thinking",
+              "thinking": "memo",
+              "thinkingSignature": "signature"
+            },
+            {
+              "type": "toolCall",
+              "id": "toolu_abc-XYZ",
+              "name": "custom_tool",
+              "arguments": {
+                "from": "toolu_abc-XYZ"
+              }
+            }
+          ],
+          "provider": "other",
+          "model": "fixture",
+          "api": "mock",
+          "timestamp": 0,
+          "stopReason": "stop",
+          "usage": {
+            "input": 0,
+            "output": 0,
+            "cacheRead": 0,
+            "cacheWrite": 0,
+            "totalTokens": 0,
+            "cost": {
+              "input": 0,
+              "output": 0,
+              "cacheRead": 0,
+              "cacheWrite": 0,
+              "total": 0
+            }
+          }
+        },
+        {
+          "role": "toolResult",
+          "toolName": "read",
+          "toolCallId": "toolu_abc-XYZ",
+          "isError": true,
+          "content": [],
+          "timestamp": 0
+        },
+        {
+          "role": "assistant",
+          "content": [
+            {
+              "type": "thinking",
+              "thinking": "unsigned"
+            }
+          ],
+          "provider": "claude-code",
+          "model": "fixture",
+          "api": "mock",
+          "timestamp": 0,
+          "stopReason": "stop",
+          "usage": {
+            "input": 0,
+            "output": 0,
+            "cacheRead": 0,
+            "cacheWrite": 0,
+            "totalTokens": 0,
+            "cost": {
+              "input": 0,
+              "output": 0,
+              "cacheRead": 0,
+              "cacheWrite": 0,
+              "total": 0
+            }
+          }
+        },
+        {
+          "role": "user",
+          "timestamp": 0,
+          "content": ""
+        },
+        {
+          "role": "user",
+          "timestamp": 0,
+          "content": [
+            {
+              "type": "image",
+              "data": "eA==",
+              "mimeType": "image/png"
+            }
+          ]
+        },
+        {
+          "role": "assistant",
+          "content": [
+            {
+              "type": "toolCall",
+              "id": "t9",
+              "name": "bash",
+              "arguments": {
+                "from": "t9"
+              }
+            }
+          ],
+          "provider": "other",
+          "model": "fixture",
+          "api": "mock",
+          "timestamp": 0,
+          "stopReason": "stop",
+          "usage": {
+            "input": 0,
+            "output": 0,
+            "cacheRead": 0,
+            "cacheWrite": 0,
+            "totalTokens": 0,
+            "cost": {
+              "input": 0,
+              "output": 0,
+              "cacheRead": 0,
+              "cacheWrite": 0,
+              "total": 0
+            }
+          }
+        },
+        {
+          "role": "toolResult",
+          "toolName": "read",
+          "toolCallId": "t9",
+          "isError": false,
+          "content": [
+            {
+              "type": "thinking",
+              "thinking": "memo",
+              "thinkingSignature": "signature"
+            }
+          ],
+          "timestamp": 0
+        },
+        {
+          "role": "assistant",
+          "content": [
+            {
+              "type": "text",
+              "text": "done"
+            }
+          ],
+          "provider": "other",
+          "model": "fixture",
+          "api": "mock",
+          "timestamp": 0,
+          "stopReason": "stop",
+          "usage": {
+            "input": 0,
+            "output": 0,
+            "cacheRead": 0,
+            "cacheWrite": 0,
+            "totalTokens": 0,
+            "cost": {
+              "input": 0,
+              "output": 0,
+              "cacheRead": 0,
+              "cacheWrite": 0,
+              "total": 0
+            }
+          }
+        }
+      ],
+      "tools": [
+        {
+          "name": "read",
+          "description": "Read",
+          "parameters": {
+            "type": "object",
+            "properties": {}
+          }
+        }
+      ]
+    },
+    "result": [
+      {
+        "role": "user",
+        "content": "start"
+      },
+      {
+        "role": "assistant",
+        "content": [
+          {
+            "type": "thinking",
+            "thinking": "memo",
+            "signature": "signature"
+          },
+          {
+            "type": "text",
+            "text": "reading"
+          },
+          {
+            "type": "tool_use",
+            "id": "fn_read_0",
+            "name": "mcp__custom-tools__read",
+            "input": {
+              "from": "fn.read:0"
+            }
+          },
+          {
+            "type": "tool_use",
+            "id": "second_call___2",
+            "name": "mcp__custom-tools__read",
+            "input": {
+              "from": "second.call #@2"
+            }
+          }
+        ]
+      },
+      {
+        "role": "user",
+        "content": [
+          {
+            "type": "tool_result",
+            "tool_use_id": "fn_read_0",
+            "content": "first",
+            "is_error": false
+          },
+          {
+            "type": "tool_result",
+            "tool_use_id": "second_call___2",
+            "content": [
+              {
+                "type": "text",
+                "text": "shot"
+              },
+              {
+                "type": "image",
+                "source": {
+                  "type": "base64",
+                  "media_type": "image/png",
+                  "data": "eA=="
+                }
+              }
+            ],
+            "is_error": false
+          }
+        ]
+      },
+      {
+        "role": "user",
+        "content": "also check c"
+      },
+      {
+        "role": "assistant",
+        "content": [
+          {
+            "type": "tool_use",
+            "id": "toolu_abc-XYZ",
+            "name": "mcp__custom-tools__custom_tool",
+            "input": {
+              "from": "toolu_abc-XYZ"
+            }
+          }
+        ]
+      },
+      {
+        "role": "user",
+        "content": [
+          {
+            "type": "tool_result",
+            "tool_use_id": "toolu_abc-XYZ",
+            "content": "",
+            "is_error": true
+          }
+        ]
+      },
+      {
+        "role": "assistant",
+        "content": [
+          {
+            "type": "text",
+            "text": "[incompatible content omitted]"
+          }
+        ]
+      },
+      {
+        "role": "user",
+        "content": "[empty]"
+      },
+      {
+        "role": "user",
+        "content": [
+          {
+            "type": "image",
+            "source": {
+              "type": "base64",
+              "media_type": "image/png",
+              "data": "eA=="
+            }
+          }
+        ]
+      },
+      {
+        "role": "assistant",
+        "content": [
+          {
+            "type": "tool_use",
+            "id": "t9",
+            "name": "mcp__custom-tools__bash",
+            "input": {
+              "from": "t9"
+            }
+          }
+        ]
+      },
+      {
+        "role": "user",
+        "content": [
+          {
+            "type": "tool_result",
+            "tool_use_id": "t9",
+            "content": "",
+            "is_error": false
+          }
+        ]
+      },
+      {
+        "role": "assistant",
+        "content": [
+          {
+            "type": "text",
+            "text": "done"
+          }
+        ]
+      }
+    ]
   }
 ]

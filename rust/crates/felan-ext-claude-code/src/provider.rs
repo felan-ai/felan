@@ -1,7 +1,7 @@
 use crate::{
     events::{self, Turn},
     models,
-    pipe::Pipe,
+    pipe::{self, Pipe},
     prompts::{self, Prompts},
     transcript,
 };
@@ -15,7 +15,7 @@ use felan_models::{
     AssistantMessageEvent as Event, AssistantMessageEventStream, CancellationToken, Context,
     EventSender, Message, Model, StopReason, StreamFn, StreamOptions,
 };
-use felan_runtime::AgentRuntime;
+use felan_runtime::{AgentRuntime, StorageScope};
 use indexmap::IndexMap;
 use serde_json::{Value, json};
 use std::{
@@ -23,6 +23,9 @@ use std::{
     path::PathBuf,
     sync::{Arc, Mutex},
 };
+
+const CONTINUE_AFTER_REWRITE: &str = "[Your context was compacted. What precedes this is a summary plus the most recent messages, ending with the tool result you were waiting for. Continue the task from there.]";
+const CONTINUE_AFTER_RESUME: &str = "[Your session was interrupted and resumed. What precedes this ends with the tool result you were waiting for. Continue the task from there.]";
 
 struct Live {
     pipe: Pipe,
@@ -61,7 +64,7 @@ struct Sessions {
     slots: HashMap<String, Arc<Slot>>,
     cwds: HashMap<String, String>,
     ui: HashMap<String, Arc<dyn ContextUi>>,
-    summary: Option<String>,
+    summaries: HashMap<String, CancellationToken>,
 }
 #[derive(Clone)]
 pub struct Provider {
@@ -95,28 +98,38 @@ impl Provider {
         let slot = {
             let mut s = self.sessions.lock().unwrap();
             if forget {
-                if s.summary.as_deref() == Some(id) {
-                    s.summary = None;
-                }
+                s.summaries.remove(id);
                 s.cwds.remove(id);
                 s.ui.remove(id);
             }
             if forget {
-                s.slots.remove(id)
+                s.slots.remove(id).inspect(|slot| slot.cancel.cancel())
+            } else if id.is_empty() {
+                None
             } else {
-                s.slots.get(id).cloned()
+                Some(s.slots.entry(id.into()).or_default().clone())
             }
         };
-        if let Some(slot) = slot {
-            if forget {
-                slot.cancel.cancel();
+        let Some(slot) = slot else { return };
+        if forget {
+            if let Ok(mut state) = slot.state.try_lock() {
+                if let Some(live) = state.live.take() {
+                    retire(&mut state, live).await;
+                }
+            } else {
+                tokio::spawn(async move {
+                    let mut state = slot.state.lock().await;
+                    if let Some(live) = state.live.take() {
+                        retire(&mut state, live).await;
+                    }
+                });
             }
+        } else {
             let mut state = slot.state.lock().await;
-            if !forget {
-                state.rewritten = true;
-                state.rotate |= state.live.as_ref().is_some_and(|l| !l.ids.is_empty());
-            }
-            if let Some(live) = state.live.take() {
+            state.rewritten = true;
+            if state.live.as_ref().is_some_and(|l| l.ids.is_empty())
+                && let Some(live) = state.live.take()
+            {
                 retire(&mut state, live).await;
             }
         }
@@ -144,10 +157,14 @@ impl Provider {
         macro_rules! summary {
             ($t:ty) => {{
                 let p = self.clone();
-                reg.on::<$t>(move |_, ctx| {
+                reg.on::<$t>(move |event, ctx| {
                     let p = p.clone();
                     Box::pin(async move {
-                        p.sessions.lock().unwrap().summary = Some(ctx.session_id.clone());
+                        p.sessions
+                            .lock()
+                            .unwrap()
+                            .summaries
+                            .insert(ctx.session_id.clone(), event.signal.clone());
                         Ok(None)
                     })
                 })?;
@@ -270,20 +287,18 @@ impl Provider {
                 || (!live
                     && tools.is_empty()
                     && matches!(c.messages.as_slice(), [Message::User(_)]));
+            let owner = if summary {
+                s.summaries
+                    .iter()
+                    .find(|(_, signal)| *signal == &o.signal)
+                    .map_or(id, |(id, _)| id)
+            } else {
+                id
+            };
             let cwd = self
                 .cwd
                 .clone()
-                .or_else(|| s.cwds.get(id).map(PathBuf::from))
-                .or_else(|| {
-                    if summary && s.cwds.len() == 1 {
-                        s.summary
-                            .as_ref()
-                            .and_then(|id| s.cwds.get(id))
-                            .map(PathBuf::from)
-                    } else {
-                        None
-                    }
-                })
+                .or_else(|| s.cwds.get(owner).map(PathBuf::from))
                 .unwrap_or_else(|| self.runtime.cwd().into());
             let slot = if summary {
                 Arc::new(Slot::default())
@@ -298,13 +313,27 @@ impl Provider {
                 prompts::guard(c.system_prompt.as_deref().unwrap_or_default())?;
                 c.system_prompt.clone()
             } else {
-                self.prompts.project(
-                    c.system_prompt.as_deref().unwrap_or_default(),
-                    tools.iter().any(|t| t.name == "read"),
-                )?
+                let key = c.system_prompt.as_deref().unwrap_or_default();
+                match self
+                    .prompts
+                    .project(key, tools.iter().any(|t| t.name == "read"))
+                {
+                    Ok(prompt) => prompt,
+                    Err(error) => {
+                        pipe::diagnostic(
+                            self.runtime.as_ref(),
+                            "prompt_capture_unresolved",
+                            json!({
+                                "promptChars":key.encode_utf16().count(),
+                                "error":error,
+                            }),
+                        )
+                        .await;
+                        return Err(error);
+                    }
+                }
             };
-            let mut options =
-                self.options(summary, &cwd.to_string_lossy(), m, o, system.as_deref());
+            let options = self.options(summary, &cwd.to_string_lossy(), m, o, system.as_deref());
             let prompt = transcript::prompt(c);
             let results = transcript::results(c);
             let prior = transcript::prior(c);
@@ -317,8 +346,14 @@ impl Provider {
             let key = json!([key, tools]);
             'attempt: loop {
                 let mut old = state.live.take();
+                if state.rewritten && old.as_ref().is_some_and(|l| !l.ids.is_empty()) {
+                    state.rotate = true;
+                    old.take().unwrap().pipe.discard().await;
+                }
                 let mut resumed = false;
                 let mut unanswered = false;
+                let mut steered = false;
+                let mut missed_steer = false;
                 if let Some(l) = &mut old {
                     let tool_result = !l.ids.is_empty()
                         && l.ids
@@ -345,6 +380,7 @@ impl Provider {
                             retire(&mut state, old.take().unwrap()).await;
                             continue 'attempt;
                         }
+                        steered = tool_result && prompt.is_some();
                         unanswered = next_prompt;
                         l.number += 1;
                         l.effort = effort.clone();
@@ -362,6 +398,7 @@ impl Provider {
                 let mut l = if resumed {
                     old.take().unwrap()
                 } else {
+                    let mut options = options.clone();
                     let mut history = None;
                     if !summary && prior > 0 && !preserve {
                         if let Some((id, cursor)) = &previous
@@ -376,13 +413,35 @@ impl Provider {
                             history = Some(crate::history::convert(c, prior)?);
                         }
                     }
-                    let p = if summary {
-                        prompt.clone().ok_or("runIsolatedSummary: one-off summary without a user prompt (last message is not user?)")?
+                    let plain_continuation = prompt.is_none()
+                        && !summary
+                        && !state.rewritten
+                        && !matches!(c.messages.last(), Some(Message::ToolResult(_)));
+                    let p = if let Some(prompt) = &prompt {
+                        if summary {
+                            prompt.clone()
+                        } else {
+                            transcript::as_blocks(prompt.clone())
+                        }
+                    } else if summary {
+                        return Err(if o.cache_retention.as_deref() == Some("none") {
+                            "runIsolatedSummary: one-off summary without a user prompt (last message is not user?)"
+                        } else { "isolatedStreamFn: summarization prompt is empty" }.into());
                     } else {
-                        transcript::as_blocks(prompt.clone().unwrap_or_else(||json!(if state.rewritten {"[Your context was compacted. What precedes this is a summary plus the most recent messages, ending with the tool result you were waiting for. Continue the task from there.]"}else if matches!(c.messages.last(),Some(Message::ToolResult(_))){"[Your session was interrupted and resumed. What precedes this ends with the tool result you were waiting for. Continue the task from there.]"}else{"[continue]"})))
+                        transcript::as_blocks(json!(if state.rewritten {
+                            CONTINUE_AFTER_REWRITE
+                        } else if plain_continuation {
+                            "[continue]"
+                        } else {
+                            CONTINUE_AFTER_RESUME
+                        }))
                     };
+                    let diagnostic = plain_continuation.then(|| json!({
+                        "contextLength":c.messages.len(),
+                        "messageRoles":c.messages.iter().enumerate().map(|(i,m)| format!("[{i}]{}", match m {Message::User(_)=>"user",Message::Assistant(_)=>"assistant",Message::ToolResult(_)=>"toolResult",Message::System(_)=>"system"})).collect::<Vec<_>>().join(" "),
+                    }));
                     let pipe = Pipe::start(self.runtime.as_ref()).await?;
-                    pipe.send(&json!({"op":if summary{"summary"}else{"query"},"history":history,"rotate":state.rotate,"previous":previous.as_ref().map(|(id,_)|id),"entry":self.entry,"settings":self.config.as_ref(),"options":options,"tools":if summary{&[][..]}else{tools},"prompt":p,"live":live&&!summary&&!preserve})).await?;
+                    pipe.send(&json!({"op":if summary{"summary"}else{"query"},"history":history,"rotate":state.rotate,"previous":previous.as_ref().map(|(id,_)|id),"entry":self.entry,"agentDir":self.runtime.storage(StorageScope::Agent).root(),"diagnostic":diagnostic,"settings":self.config.as_ref(),"options":options,"tools":if summary{&[][..]}else{tools},"prompt":p,"live":live&&!summary&&!preserve})).await?;
                     Live {
                         pipe,
                         number: 0,
@@ -397,6 +456,7 @@ impl Provider {
                 };
                 t.inherited = l.inherited;
                 let mut assistant_text = String::new();
+                let mut completed_steer = false;
                 loop {
                     let frame = match l.pipe.next().await {
                         Ok(v) => v,
@@ -421,7 +481,27 @@ impl Provider {
                             return Err("Claude Code summary returned empty text".into());
                         }
                         t.finish(out);
+                        if completed_steer && let Some(sid) = &l.session_id {
+                            state.resume = Some((sid.clone(), c.messages.len()));
+                            state.rewritten = missed_steer;
+                            state.rotate = false;
+                        }
                         break;
+                    }
+                    if let Some(warning) = frame["sessionWarning"].as_str() {
+                        if !slot.cancel.is_cancelled()
+                            && let Some(ui) = ui.as_ref()
+                        {
+                            let _ = ui.present(PresentationChange::Notify(
+                                UiStatusSeverity::Warning,
+                                warning,
+                            ));
+                        }
+                        continue;
+                    }
+                    if frame["missedSteer"] == true {
+                        missed_steer = true;
+                        continue;
                     }
                     if let Some(b) = frame["inherited"].as_bool() {
                         l.inherited = b;
@@ -484,21 +564,27 @@ impl Provider {
                             o,
                             m,
                             ui.as_deref(),
+                            &slot.cancel,
                         )
                         .await;
                     }
-                    if t.accept(v, out) {
+                    if steered && v["type"] == "result" && events::failure(v, t.inherited).is_none()
+                    {
+                        completed_steer = true;
+                    }
+                    if t.accept(v, out, !steered) {
                         l.cursor = c.messages.len();
                         if !preserve
                             && t.msg.stop_reason != StopReason::Error
                             && let Some(sid) = &l.session_id
                         {
                             state.resume = Some((sid.clone(), l.cursor));
-                            state.rewritten = false;
+                            state.rewritten = missed_steer;
                             state.rotate = false;
                         }
                         l.ids = t.tool_ids();
                         if t.msg.stop_reason != StopReason::Error
+                            && !slot.cancel.is_cancelled()
                             && (!l.ids.is_empty() || live && !preserve)
                         {
                             state.live = Some(l);
@@ -511,7 +597,7 @@ impl Provider {
                 return Ok(());
             }
         };
-        tokio::select! {biased;_=o.signal.cancelled()=>{state.rotate=true;state.rewritten=true;Err("Operation aborted".into())},_=slot.cancel.cancelled()=>Err("Operation aborted".into()),r=work=>r}
+        tokio::select! {biased;_=o.signal.cancelled()=>{state.rotate=true;state.rewritten=true;Err("Operation aborted".into())},r=work=>r}
     }
 }
 async fn rate_limit(
@@ -520,6 +606,7 @@ async fn rate_limit(
     o: &StreamOptions,
     m: &Model,
     ui: Option<&dyn ContextUi>,
+    cleared: &CancellationToken,
 ) {
     if let Some(cb) = &o.on_response {
         let mut h = IndexMap::new();
@@ -555,6 +642,7 @@ async fn rate_limit(
         let _ = cb(200, h, m.clone()).await;
     }
     if info["status"] == "rejected"
+        && !cleared.is_cancelled()
         && let Some(ui) = ui
     {
         let _ = ui.present(PresentationChange::Notify(
@@ -576,7 +664,7 @@ impl StreamFn for Provider {
     ) -> Result<AssistantMessageEventStream> {
         let p = self.clone();
         let m = m.clone();
-        let c = transcript::normalize(c.clone());
+        let c = transcript::normalize(c.clone(), &self.prompts);
         let (out, stream) = AssistantMessageEventStream::channel();
         tokio::spawn(async move {
             let mut t = Turn::new(m.clone(), c.tools.as_deref().unwrap_or_default());

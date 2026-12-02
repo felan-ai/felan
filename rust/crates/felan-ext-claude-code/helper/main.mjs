@@ -11,6 +11,8 @@ let query;
 let turn = 0;
 let idle = false;
 let stale = false;
+let steered = false;
+let discarding = false;
 
 async function send(frame) {
   if (!process.stdout.write(JSON.stringify(frame) + '\n')) await once(process.stdout, 'drain');
@@ -37,6 +39,18 @@ function toolResult(id) {
 async function controls() {
   for await (const line of lines) {
     const request = JSON.parse(line);
+    if (request.op === 'discard') {
+      discarding = true;
+      prompts.fail(Error('conversation rewritten'));
+      for (const resolve of pending.values()) resolve({content:[{type:'text',text:'Context was compacted; this query was discarded.'}]});
+      pending.clear();
+      delivered.clear();
+      void query.interrupt?.().catch(()=>{});
+      // Let the released MCP handlers return before Rust disposes this helper.
+      await new Promise(setImmediate);
+      await send({discarded:true});
+      return true;
+    }
     if (request.op !== 'continue') throw Error('Invalid Claude helper request');
     if (stale) break;
     if (request.effort) {
@@ -53,7 +67,14 @@ async function controls() {
     if (stale) break;
     idle = false;
     turn++;
-    if (request.prompt) await prompts.push(userMessage(request.prompt, request.results?.length ? 'next' : undefined));
+    steered = !!request.prompt && !!request.results?.length;
+    if (request.prompt) {
+      try { await prompts.push(userMessage(request.prompt, steered ? 'next' : undefined)); }
+      catch (error) {
+        if (!steered) throw error;
+        await send({missedSteer:true});
+      }
+    }
     for (const result of request.results ?? []) {
       if (pending.has(result.toolCallId)) {
         pending.get(result.toolCallId)(result);
@@ -66,6 +87,12 @@ async function main() {
   const first = await lines.next();
   if (first.done) return;
   const request = JSON.parse(first.value);
+  const logs = queryLogs(request.agentDir, request.op);
+  if (request.op === 'diagnostic') {
+    logs.diagnostic(request.label, request.data);
+    await send({end:true});
+    return;
+  }
   let sdk;
   try { sdk = await import(pathToFileURL(request.entry).href); }
   catch { throw Error('Could not load Claude Agent SDK; run /claude-code install'); }
@@ -76,8 +103,16 @@ async function main() {
   }
   const probe = request.op === 'probe';
   const env = childEnv(request.settings, probe);
-  const options = { ...request.options, env };
-  if (request.history) { const resume=rebuild(options.cwd,options.extraArgs.model,request.history,request.previous,request.rotate); if(resume) options.resume=resume; }
+  const options = { ...request.options, ...logs.cli, env };
+  if (request.diagnostic) logs.diagnostic('empty_prompt', request.diagnostic);
+  if (request.history) {
+    const warnings = [];
+    const resume = rebuild(options.cwd, options.extraArgs.model, request.history, request.previous, request.rotate,
+      (message, path) => warnings.push(logs.integrity(message, options.cwd, path)));
+    if (resume) options.resume = resume;
+    for (const warning of warnings) await send({sessionWarning:warning});
+  }
+  logs.debug(`spawn Claude Code ${request.op}`);
   let prompt = prompts.stream;
   if (request.tools?.length) {
     options.mcpServers = {'custom-tools':createToolServer(sdk, 'custom-tools', request.tools.map(t=>({
@@ -99,18 +134,25 @@ async function main() {
   await send({inherited:['ANTHROPIC_API_KEY','ANTHROPIC_AUTH_TOKEN','ANTHROPIC_BASE_URL'].some(k=>env[k] !== undefined)});
   const stream = (async () => {
     for await (const message of query) {
+      logs.record(message);
+      if (logs.enabled) logs.debug(`SDK event: ${message.type}${message.subtype ? `/${message.subtype}` : ''}`);
       if (idle && message.type !== 'system') {
         if (!stale) { stale=true; await send({stale:true}); prompts.end(); }
         continue;
       }
-      if (message.type==='result' && request.live && message.subtype==='success' && !message.is_error) idle=true;
+      if (message.type==='result' && message.subtype==='success' && !message.is_error) {
+        if (steered) prompts.end();
+        else if (request.live) idle=true;
+      }
       const reset = message.rate_limit_info?.resetsAt;
       await send({turn, message, ...(reset ? {resetTime:new Date(reset*1000).toLocaleTimeString()} : {})});
-      if (message.type === 'result' && (!request.live || message.subtype !== 'success' || message.is_error)) break;
+      if (message.type === 'result' && ((!request.live && !steered) || message.subtype !== 'success' || message.is_error)) break;
     }
     await send({end:true});
   })();
-  await Promise.race([stream, controls().then(() => {prompts.end();return stream;})]);
+  const control = controls().then(discarded => {if (!discarded) {prompts.end();return stream;}});
+  await Promise.race([stream, control]);
+  if (discarding) await control;
 }
 try { await main(); }
 catch (err) { await send(idle ? {stale:true,rotate:true} : {error:err instanceof Error ? err.message : String(err)}); }

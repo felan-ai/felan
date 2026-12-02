@@ -92,6 +92,7 @@ fn install(agent: &Path) {
         include_bytes!("recovery-sdk.mjs"),
     )
     .unwrap();
+    fs::write(dir.join("race-sdk.mjs"), include_bytes!("race-sdk.mjs")).unwrap();
     fs::write(dir.join("live-sdk.mjs"), include_bytes!("live-sdk.mjs")).unwrap();
     fs::write(dir.join("records.mjs"), include_bytes!("records.mjs")).unwrap();
     fs::write(
@@ -220,10 +221,34 @@ async fn original_provider_through_stdio() {
                 }
             })
         }));
-        let id = o.session_id.clone().unwrap();
+        let id = o.session_id.clone().unwrap_or_default();
+        let session = ExtensionContext {
+            session_id: id,
+            cwd: root.to_string_lossy().into(),
+            ..Default::default()
+        };
+        if let Some(reason) = c["lifecycle"].as_str() {
+            runner
+                .notify(
+                    &mut hooks::SessionStart {
+                        reason: race_start_reason(reason),
+                        previous_session_file: None,
+                    },
+                    &session,
+                )
+                .await;
+        }
+        let request_path = root.join("sdk-request.json");
+        if request_path.exists() {
+            fs::remove_file(&request_path).unwrap();
+        }
         if let Some(capture) = c.get("capture") {
             let opts = serde_json::from_value(capture.clone()).unwrap();
-            let key = ctx.system_prompt.clone().unwrap();
+            let key = c["captureKey"]
+                .as_str()
+                .map(str::to_owned)
+                .or(ctx.system_prompt.clone())
+                .unwrap();
             let mut event = hooks::BeforeAgentStart::new(
                 hooks::Trigger::User {
                     prompt: "question".into(),
@@ -273,20 +298,27 @@ async fn original_provider_through_stdio() {
             "{name} onResponse"
         );
         assert_eq!(
-            read(&root.join("sdk-request.json")),
+            if request_path.exists() {
+                read(&request_path)
+            } else {
+                Value::Null
+            },
             c["request"],
             "{name} SDK options and prompt"
         );
+        if name.starts_with("routing-") && c["result"]["stopReason"] == "error" {
+            let records = race_trace(&agent.join("claude-bridge-diag.log"));
+            let record = records.last().unwrap();
+            assert_eq!(record["label"], "prompt_capture_unresolved");
+            assert_eq!(record["error"], c["result"]["errorMessage"]);
+        }
         runner
             .notify(
                 &mut hooks::SessionShutdown {
                     reason: hooks::ShutdownReason::Quit,
                     target_session_file: None,
                 },
-                &ExtensionContext {
-                    session_id: id,
-                    ..Default::default()
-                },
+                &session,
             )
             .await;
     }
@@ -579,6 +611,23 @@ fn original_helper_matrix() {
     );
 }
 
+#[test]
+fn original_logging_paths_and_helper_logs() {
+    if !node() {
+        return;
+    }
+    let output = Command::new("node")
+        .arg(Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/logging.mjs"))
+        .arg("--replay")
+        .output()
+        .unwrap();
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+}
+
 #[tokio::test]
 async fn original_inspection_matrix() {
     let rows = felan_json::parse(include_str!("inspect.json")).unwrap();
@@ -635,5 +684,260 @@ async fn original_inspection_matrix() {
                 case["name"]
             ),
         }
+    }
+}
+
+#[tokio::test]
+async fn original_provider_races() {
+    if !node() {
+        return;
+    }
+    let cases = felan_json::parse(include_str!("races.json")).unwrap();
+    let cases = cases.as_array().unwrap();
+    let rewrite_control = cases
+        .iter()
+        .find(|case| case["name"] == "rewrite-siblings")
+        .unwrap()["actions"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|row| row["finish"] == "after-A")
+        .unwrap();
+    for case in cases {
+        tokio::time::timeout(Duration::from_secs(20), replay_race(case, rewrite_control))
+            .await
+            .unwrap_or_else(|_| panic!("{} timed out", case["name"]));
+    }
+}
+
+async fn replay_race(case: &Value, rewrite_control: &Value) {
+    use felan_models::{AssistantMessageEventStream, CancellationToken};
+    use std::collections::HashMap;
+    let name = case["name"].as_str().unwrap();
+    let temp = tempfile::tempdir_in("/tmp").unwrap();
+    let root = temp.path();
+    let agent = root.join("agent");
+    install(&agent);
+    let runtime: Arc<dyn rt::AgentRuntime> = Arc::new(
+        HostAgentRuntime::new(
+            root,
+            HostAgentRuntimeOptions::new(root.join("session"), &agent),
+        )
+        .unwrap(),
+    );
+    let extension = ClaudeCodeExtension::default();
+    let mut runner = Runner::default();
+    runner
+        .load(&extension, &[], Binding::new(runtime, Arc::new(Actions)))
+        .await
+        .unwrap();
+    let runner = Arc::new(runner);
+    let registry = runner.model_registry(Arc::new(ModelRegistry::load(&agent)));
+    let model = registry.find("claude-code", "claude-haiku-4-5").unwrap();
+    fs::write(root.join("race-script"), name).unwrap();
+    let trace = root.join("race-trace");
+    fs::write(&trace, []).unwrap();
+    let mut contexts = HashMap::<&str, ExtensionContext>::new();
+    let mut streams = HashMap::<&str, (AssistantMessageEventStream, CancellationToken)>::new();
+    let mut signals = HashMap::<&str, CancellationToken>::new();
+    let mut retirement = None;
+    for action in case["actions"].as_array().unwrap() {
+        if let Some(id) = action["start"].as_str() {
+            let cwd = root.join(action["cwd"].as_str().unwrap());
+            fs::create_dir(&cwd).unwrap();
+            let ctx = ExtensionContext {
+                session_id: id.into(),
+                cwd: cwd.to_string_lossy().into(),
+                ..Default::default()
+            };
+            let reason = race_start_reason(action["reason"].as_str().unwrap());
+            runner
+                .notify(
+                    &mut hooks::SessionStart {
+                        reason,
+                        previous_session_file: None,
+                    },
+                    &ctx,
+                )
+                .await;
+            contexts.insert(id, ctx);
+        } else if let Some(id) = action["shutdown"].as_str() {
+            runner
+                .notify(
+                    &mut hooks::SessionShutdown {
+                        reason: hooks::ShutdownReason::Quit,
+                        target_session_file: None,
+                    },
+                    &contexts.remove(id).unwrap(),
+                )
+                .await;
+        } else if let Some(key) = action["begin"].as_str() {
+            let context: Context = serde_json::from_value(action["context"].clone()).unwrap();
+            let mut opts: StreamOptions = serde_json::from_value(action["opts"].clone()).unwrap();
+            if let Some(id) = action["signal"].as_str() {
+                opts.signal = signals[id].clone();
+            }
+            let signal = opts.signal.clone();
+            streams.insert(
+                key,
+                (registry.stream(&model, &context, opts).unwrap(), signal),
+            );
+        } else if let Some(key) = action["finish"].as_str() {
+            let (stream, _) = streams.remove(key).unwrap();
+            let mut result = json!(stream.result().await.unwrap());
+            result.as_object_mut().unwrap().remove("timestamp");
+            result.as_object_mut().unwrap().remove("durationMs");
+            let result = felan_json::parse(&felan_json::to_string(&result)).unwrap();
+            if name == "rewrite-late-result" && key == "after-A" {
+                // The original reuses a query context, so a discarded process can add text to its replacement.
+                assert_eq!(action["result"]["content"][0]["text"], "Abandoned answer");
+                assert_eq!(result, rewrite_control["result"], "{name}/{key}");
+                eprintln!(
+                    "Declared difference: the discarded query cannot emit text into the replacement stream"
+                );
+            } else {
+                assert_eq!(result, action["result"], "{name}/{key}");
+            }
+        } else if let Some(key) = action["abort"].as_str() {
+            streams[key].1.cancel();
+        } else if let Some(key) = action["release"].as_str() {
+            if key != "effort" {
+                fs::write(root.join(format!("race-release-{key}")), []).unwrap();
+            }
+            if let Some(retirement) = retirement.take() {
+                let retirement: tokio::task::JoinHandle<()> = retirement;
+                retirement.await.unwrap();
+            }
+        } else if let Some(key) = action["reached"].as_str() {
+            loop {
+                let rows = race_trace(&trace);
+                if if key == "spawn" && name.starts_with("summary") {
+                    rows.iter().filter(|row| row.get(key).is_some()).count() == 2
+                } else {
+                    rows.iter().any(|row| {
+                        row.get(key).is_some_and(|item| {
+                            action.get("value").is_none_or(|value| item == value)
+                        })
+                    })
+                } {
+                    break;
+                }
+                tokio::time::sleep(Duration::from_millis(10)).await;
+            }
+        } else if let Some(id) = action["rewrite"].as_str() {
+            runner
+                .notify(
+                    &mut hooks::SessionCompact {
+                        compaction_entry: json!({}),
+                        from_extension: false,
+                        reason: hooks::CompactReason::Manual,
+                        will_retry: false,
+                    },
+                    contexts.get(id).unwrap_or(&ExtensionContext::default()),
+                )
+                .await;
+        } else if let Some(id) = action["retire"].as_str() {
+            let runner = runner.clone();
+            let ctx = contexts[id].clone();
+            let mut other = model.clone();
+            "anthropic".clone_into(&mut other.provider);
+            retirement = Some(tokio::spawn(async move {
+                runner
+                    .notify(
+                        &mut hooks::ModelSelect {
+                            model: other,
+                            previous_model: None,
+                            source: hooks::ModelSelectSource::Set,
+                        },
+                        &ctx,
+                    )
+                    .await;
+            }));
+        } else if let Some(hook) = action["summary"].as_str() {
+            let id = action["id"].as_str().unwrap();
+            let signal = CancellationToken::new();
+            if hook == "session_before_compact" {
+                let _ = runner
+                    .session_before(
+                        &mut hooks::SessionBeforeCompact {
+                            preparation: hooks::CompactionPreparation {
+                                first_kept_entry_id: String::new(),
+                                messages_to_summarize: vec![],
+                                turn_prefix_messages: vec![],
+                                is_split_turn: false,
+                                tokens_before: 0.,
+                                previous_summary: None,
+                                file_ops: Default::default(),
+                                settings: hooks::CompactionSettings {
+                                    enabled: true,
+                                    reserve_tokens: 0.,
+                                    keep_recent_tokens: 0.,
+                                },
+                            },
+                            branch_entries: vec![],
+                            custom_instructions: None,
+                            reason: hooks::CompactReason::Manual,
+                            will_retry: false,
+                            signal: signal.clone(),
+                        },
+                        &contexts[id],
+                    )
+                    .await;
+            } else {
+                let _ = runner
+                    .session_before(
+                        &mut hooks::SessionBeforeTree {
+                            preparation: hooks::TreePreparation {
+                                target_id: String::new(),
+                                old_leaf_id: None,
+                                common_ancestor_id: None,
+                                entries_to_summarize: vec![],
+                                user_wants_summary: true,
+                                custom_instructions: None,
+                                replace_instructions: None,
+                                label: None,
+                            },
+                            signal: signal.clone(),
+                        },
+                        &contexts[id],
+                    )
+                    .await;
+            }
+            signals.insert(id, signal);
+        } else {
+            panic!("{name} unexpected action {action}");
+        }
+    }
+    assert!(streams.is_empty());
+    let actual = race_trace(&trace);
+    let expected = case["trace"].as_array().unwrap().clone();
+    let normalize = |mut rows: Vec<Value>| {
+        if name.starts_with("summary") {
+            for row in &mut rows {
+                row.as_object_mut().unwrap().remove("spawn");
+            }
+            rows.sort_by_cached_key(felan_json::to_string);
+        } else if name.starts_with("rewrite") {
+            rows.sort_by_key(|row| row.get("tool").is_some());
+        }
+        rows
+    };
+    assert_eq!(normalize(actual), normalize(expected), "{name} SDK trace");
+}
+
+fn race_trace(path: &Path) -> Vec<Value> {
+    let data = fs::read_to_string(path).unwrap();
+    data.split_inclusive('\n')
+        .filter(|line| line.ends_with('\n'))
+        .map(|line| felan_json::parse(line).unwrap())
+        .collect()
+}
+
+fn race_start_reason(reason: &str) -> hooks::StartReason {
+    match reason {
+        "new" => hooks::StartReason::New,
+        "resume" => hooks::StartReason::Resume,
+        "fork" => hooks::StartReason::Fork,
+        reason => panic!("unexpected start reason {reason}"),
     }
 }

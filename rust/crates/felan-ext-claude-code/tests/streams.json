@@ -6465,5 +6465,2902 @@
       "stopReason": "stop"
     },
     "responses": []
+  },
+  {
+    "name": "routing-undefined-tools-omitted",
+    "model": {
+      "id": "claude-haiku-4-5",
+      "name": "Claude Haiku 4.5 (latest)",
+      "reasoning": true,
+      "input": [
+        "text",
+        "image"
+      ],
+      "contextWindow": 200000,
+      "maxTokens": 64000,
+      "cost": {
+        "input": 1,
+        "output": 5,
+        "cacheRead": 0.1,
+        "cacheWrite": 1.25
+      },
+      "provider": "claude-code",
+      "api": "claude-code",
+      "baseUrl": "claude-code"
+    },
+    "context": {
+      "messages": [
+        {
+          "role": "user",
+          "timestamp": 0,
+          "content": "One-off question"
+        }
+      ],
+      "systemPrompt": "An uncaptured advisor prompt."
+    },
+    "options": {
+      "reasoning": "high"
+    },
+    "messages": [
+      {
+        "type": "result",
+        "subtype": "success",
+        "result": "summary answer"
+      }
+    ],
+    "request": {
+      "options": {
+        "settings": {
+          "autoMemoryEnabled": false
+        },
+        "tools": [],
+        "strictMcpConfig": true,
+        "settingSources": [],
+        "skills": [],
+        "persistSession": false,
+        "systemPrompt": "An uncaptured advisor prompt.",
+        "model": "claude-haiku-4-5",
+        "maxTurns": 1,
+        "effort": "high"
+      },
+      "prompt": "One-off question"
+    },
+    "events": [
+      {
+        "type": "done",
+        "reason": "stop"
+      }
+    ],
+    "result": {
+      "role": "assistant",
+      "content": [
+        {
+          "type": "text",
+          "text": "summary answer"
+        }
+      ],
+      "api": "claude-code",
+      "provider": "claude-code",
+      "model": "claude-haiku-4-5",
+      "usage": {
+        "input": 0,
+        "output": 0,
+        "cacheRead": 0,
+        "cacheWrite": 0,
+        "totalTokens": 0,
+        "cost": {
+          "input": 0,
+          "output": 0,
+          "cacheRead": 0,
+          "cacheWrite": 0,
+          "total": 0
+        }
+      },
+      "stopReason": "stop"
+    },
+    "responses": []
+  },
+  {
+    "name": "routing-undefined-tools-empty",
+    "model": {
+      "id": "claude-haiku-4-5",
+      "name": "Claude Haiku 4.5 (latest)",
+      "reasoning": true,
+      "input": [
+        "text",
+        "image"
+      ],
+      "contextWindow": 200000,
+      "maxTokens": 64000,
+      "cost": {
+        "input": 1,
+        "output": 5,
+        "cacheRead": 0.1,
+        "cacheWrite": 1.25
+      },
+      "provider": "claude-code",
+      "api": "claude-code",
+      "baseUrl": "claude-code"
+    },
+    "context": {
+      "messages": [
+        {
+          "role": "user",
+          "timestamp": 0,
+          "content": "One-off question"
+        }
+      ],
+      "systemPrompt": "An uncaptured advisor prompt.",
+      "tools": []
+    },
+    "options": {
+      "reasoning": "high"
+    },
+    "messages": [
+      {
+        "type": "result",
+        "subtype": "success",
+        "result": "summary answer"
+      }
+    ],
+    "request": {
+      "options": {
+        "settings": {
+          "autoMemoryEnabled": false
+        },
+        "tools": [],
+        "strictMcpConfig": true,
+        "settingSources": [],
+        "skills": [],
+        "persistSession": false,
+        "systemPrompt": "An uncaptured advisor prompt.",
+        "model": "claude-haiku-4-5",
+        "maxTurns": 1,
+        "effort": "high"
+      },
+      "prompt": "One-off question"
+    },
+    "events": [
+      {
+        "type": "done",
+        "reason": "stop"
+      }
+    ],
+    "result": {
+      "role": "assistant",
+      "content": [
+        {
+          "type": "text",
+          "text": "summary answer"
+        }
+      ],
+      "api": "claude-code",
+      "provider": "claude-code",
+      "model": "claude-haiku-4-5",
+      "usage": {
+        "input": 0,
+        "output": 0,
+        "cacheRead": 0,
+        "cacheWrite": 0,
+        "totalTokens": 0,
+        "cost": {
+          "input": 0,
+          "output": 0,
+          "cacheRead": 0,
+          "cacheWrite": 0,
+          "total": 0
+        }
+      },
+      "stopReason": "stop"
+    },
+    "responses": []
+  },
+  {
+    "name": "routing-undefined-tools-null",
+    "model": {
+      "id": "claude-haiku-4-5",
+      "name": "Claude Haiku 4.5 (latest)",
+      "reasoning": true,
+      "input": [
+        "text",
+        "image"
+      ],
+      "contextWindow": 200000,
+      "maxTokens": 64000,
+      "cost": {
+        "input": 1,
+        "output": 5,
+        "cacheRead": 0.1,
+        "cacheWrite": 1.25
+      },
+      "provider": "claude-code",
+      "api": "claude-code",
+      "baseUrl": "claude-code"
+    },
+    "context": {
+      "messages": [
+        {
+          "role": "user",
+          "timestamp": 0,
+          "content": "One-off question"
+        }
+      ],
+      "systemPrompt": "An uncaptured advisor prompt.",
+      "tools": null
+    },
+    "options": {
+      "reasoning": "high"
+    },
+    "messages": [
+      {
+        "type": "result",
+        "subtype": "success",
+        "result": "summary answer"
+      }
+    ],
+    "request": {
+      "options": {
+        "settings": {
+          "autoMemoryEnabled": false
+        },
+        "tools": [],
+        "strictMcpConfig": true,
+        "settingSources": [],
+        "skills": [],
+        "persistSession": false,
+        "systemPrompt": "An uncaptured advisor prompt.",
+        "model": "claude-haiku-4-5",
+        "maxTurns": 1,
+        "effort": "high"
+      },
+      "prompt": "One-off question"
+    },
+    "events": [
+      {
+        "type": "done",
+        "reason": "stop"
+      }
+    ],
+    "result": {
+      "role": "assistant",
+      "content": [
+        {
+          "type": "text",
+          "text": "summary answer"
+        }
+      ],
+      "api": "claude-code",
+      "provider": "claude-code",
+      "model": "claude-haiku-4-5",
+      "usage": {
+        "input": 0,
+        "output": 0,
+        "cacheRead": 0,
+        "cacheWrite": 0,
+        "totalTokens": 0,
+        "cost": {
+          "input": 0,
+          "output": 0,
+          "cacheRead": 0,
+          "cacheWrite": 0,
+          "total": 0
+        }
+      },
+      "stopReason": "stop"
+    },
+    "responses": []
+  },
+  {
+    "name": "routing-undefined-exact",
+    "model": {
+      "id": "claude-haiku-4-5",
+      "name": "Claude Haiku 4.5 (latest)",
+      "reasoning": true,
+      "input": [
+        "text",
+        "image"
+      ],
+      "contextWindow": 200000,
+      "maxTokens": 64000,
+      "cost": {
+        "input": 1,
+        "output": 5,
+        "cacheRead": 0.1,
+        "cacheWrite": 1.25
+      },
+      "provider": "claude-code",
+      "api": "claude-code",
+      "baseUrl": "claude-code"
+    },
+    "context": {
+      "messages": [
+        {
+          "role": "user",
+          "timestamp": 0,
+          "content": "One-off question"
+        }
+      ],
+      "systemPrompt": "Bridge routing capture key"
+    },
+    "options": {
+      "reasoning": "high"
+    },
+    "capture": {
+      "customPrompt": "Retain the captured instructions."
+    },
+    "captureKey": "Bridge routing capture key",
+    "messages": [
+      {
+        "type": "result",
+        "subtype": "success",
+        "result": "summary answer"
+      }
+    ],
+    "request": {
+      "options": {
+        "settings": {
+          "autoMemoryEnabled": false
+        },
+        "tools": [],
+        "strictMcpConfig": true,
+        "settingSources": [],
+        "skills": [],
+        "persistSession": false,
+        "systemPrompt": "Bridge routing capture key",
+        "model": "claude-haiku-4-5",
+        "maxTurns": 1,
+        "effort": "high"
+      },
+      "prompt": "One-off question"
+    },
+    "events": [
+      {
+        "type": "done",
+        "reason": "stop"
+      }
+    ],
+    "result": {
+      "role": "assistant",
+      "content": [
+        {
+          "type": "text",
+          "text": "summary answer"
+        }
+      ],
+      "api": "claude-code",
+      "provider": "claude-code",
+      "model": "claude-haiku-4-5",
+      "usage": {
+        "input": 0,
+        "output": 0,
+        "cacheRead": 0,
+        "cacheWrite": 0,
+        "totalTokens": 0,
+        "cost": {
+          "input": 0,
+          "output": 0,
+          "cacheRead": 0,
+          "cacheWrite": 0,
+          "total": 0
+        }
+      },
+      "stopReason": "stop"
+    },
+    "responses": []
+  },
+  {
+    "name": "routing-undefined-embedded",
+    "model": {
+      "id": "claude-haiku-4-5",
+      "name": "Claude Haiku 4.5 (latest)",
+      "reasoning": true,
+      "input": [
+        "text",
+        "image"
+      ],
+      "contextWindow": 200000,
+      "maxTokens": 64000,
+      "cost": {
+        "input": 1,
+        "output": 5,
+        "cacheRead": 0.1,
+        "cacheWrite": 1.25
+      },
+      "provider": "claude-code",
+      "api": "claude-code",
+      "baseUrl": "claude-code"
+    },
+    "context": {
+      "messages": [
+        {
+          "role": "user",
+          "timestamp": 0,
+          "content": "One-off question"
+        }
+      ],
+      "systemPrompt": "Wrapper\nBridge routing capture key\nInstructions."
+    },
+    "options": {
+      "reasoning": "high"
+    },
+    "capture": {
+      "customPrompt": "Retain the captured instructions."
+    },
+    "captureKey": "Bridge routing capture key",
+    "messages": [
+      {
+        "type": "result",
+        "subtype": "success",
+        "result": "summary answer"
+      }
+    ],
+    "request": {
+      "options": {
+        "settings": {
+          "autoMemoryEnabled": false
+        },
+        "tools": [],
+        "strictMcpConfig": true,
+        "settingSources": [],
+        "skills": [],
+        "persistSession": false,
+        "systemPrompt": "Wrapper\nBridge routing capture key\nInstructions.",
+        "model": "claude-haiku-4-5",
+        "maxTurns": 1,
+        "effort": "high"
+      },
+      "prompt": "One-off question"
+    },
+    "events": [
+      {
+        "type": "done",
+        "reason": "stop"
+      }
+    ],
+    "result": {
+      "role": "assistant",
+      "content": [
+        {
+          "type": "text",
+          "text": "summary answer"
+        }
+      ],
+      "api": "claude-code",
+      "provider": "claude-code",
+      "model": "claude-haiku-4-5",
+      "usage": {
+        "input": 0,
+        "output": 0,
+        "cacheRead": 0,
+        "cacheWrite": 0,
+        "totalTokens": 0,
+        "cost": {
+          "input": 0,
+          "output": 0,
+          "cacheRead": 0,
+          "cacheWrite": 0,
+          "total": 0
+        }
+      },
+      "stopReason": "stop"
+    },
+    "responses": []
+  },
+  {
+    "name": "routing-synthetic-tools-omitted",
+    "model": {
+      "id": "claude-haiku-4-5",
+      "name": "Claude Haiku 4.5 (latest)",
+      "reasoning": true,
+      "input": [
+        "text",
+        "image"
+      ],
+      "contextWindow": 200000,
+      "maxTokens": 64000,
+      "cost": {
+        "input": 1,
+        "output": 5,
+        "cacheRead": 0.1,
+        "cacheWrite": 1.25
+      },
+      "provider": "claude-code",
+      "api": "claude-code",
+      "baseUrl": "claude-code"
+    },
+    "context": {
+      "messages": [
+        {
+          "role": "user",
+          "timestamp": 0,
+          "content": "One-off question"
+        }
+      ],
+      "systemPrompt": "An uncaptured advisor prompt."
+    },
+    "options": {
+      "sessionId": "felan-models:synthetic",
+      "reasoning": "high"
+    },
+    "messages": [
+      {
+        "type": "result",
+        "subtype": "success",
+        "result": "summary answer"
+      }
+    ],
+    "request": {
+      "options": {
+        "settings": {
+          "autoMemoryEnabled": false
+        },
+        "tools": [],
+        "strictMcpConfig": true,
+        "settingSources": [],
+        "skills": [],
+        "persistSession": false,
+        "systemPrompt": "An uncaptured advisor prompt.",
+        "model": "claude-haiku-4-5",
+        "maxTurns": 1,
+        "effort": "high"
+      },
+      "prompt": "One-off question"
+    },
+    "events": [
+      {
+        "type": "done",
+        "reason": "stop"
+      }
+    ],
+    "result": {
+      "role": "assistant",
+      "content": [
+        {
+          "type": "text",
+          "text": "summary answer"
+        }
+      ],
+      "api": "claude-code",
+      "provider": "claude-code",
+      "model": "claude-haiku-4-5",
+      "usage": {
+        "input": 0,
+        "output": 0,
+        "cacheRead": 0,
+        "cacheWrite": 0,
+        "totalTokens": 0,
+        "cost": {
+          "input": 0,
+          "output": 0,
+          "cacheRead": 0,
+          "cacheWrite": 0,
+          "total": 0
+        }
+      },
+      "stopReason": "stop"
+    },
+    "responses": []
+  },
+  {
+    "name": "routing-synthetic-tools-empty",
+    "model": {
+      "id": "claude-haiku-4-5",
+      "name": "Claude Haiku 4.5 (latest)",
+      "reasoning": true,
+      "input": [
+        "text",
+        "image"
+      ],
+      "contextWindow": 200000,
+      "maxTokens": 64000,
+      "cost": {
+        "input": 1,
+        "output": 5,
+        "cacheRead": 0.1,
+        "cacheWrite": 1.25
+      },
+      "provider": "claude-code",
+      "api": "claude-code",
+      "baseUrl": "claude-code"
+    },
+    "context": {
+      "messages": [
+        {
+          "role": "user",
+          "timestamp": 0,
+          "content": "One-off question"
+        }
+      ],
+      "systemPrompt": "An uncaptured advisor prompt.",
+      "tools": []
+    },
+    "options": {
+      "sessionId": "felan-models:synthetic",
+      "reasoning": "high"
+    },
+    "messages": [
+      {
+        "type": "result",
+        "subtype": "success",
+        "result": "summary answer"
+      }
+    ],
+    "request": {
+      "options": {
+        "settings": {
+          "autoMemoryEnabled": false
+        },
+        "tools": [],
+        "strictMcpConfig": true,
+        "settingSources": [],
+        "skills": [],
+        "persistSession": false,
+        "systemPrompt": "An uncaptured advisor prompt.",
+        "model": "claude-haiku-4-5",
+        "maxTurns": 1,
+        "effort": "high"
+      },
+      "prompt": "One-off question"
+    },
+    "events": [
+      {
+        "type": "done",
+        "reason": "stop"
+      }
+    ],
+    "result": {
+      "role": "assistant",
+      "content": [
+        {
+          "type": "text",
+          "text": "summary answer"
+        }
+      ],
+      "api": "claude-code",
+      "provider": "claude-code",
+      "model": "claude-haiku-4-5",
+      "usage": {
+        "input": 0,
+        "output": 0,
+        "cacheRead": 0,
+        "cacheWrite": 0,
+        "totalTokens": 0,
+        "cost": {
+          "input": 0,
+          "output": 0,
+          "cacheRead": 0,
+          "cacheWrite": 0,
+          "total": 0
+        }
+      },
+      "stopReason": "stop"
+    },
+    "responses": []
+  },
+  {
+    "name": "routing-synthetic-tools-null",
+    "model": {
+      "id": "claude-haiku-4-5",
+      "name": "Claude Haiku 4.5 (latest)",
+      "reasoning": true,
+      "input": [
+        "text",
+        "image"
+      ],
+      "contextWindow": 200000,
+      "maxTokens": 64000,
+      "cost": {
+        "input": 1,
+        "output": 5,
+        "cacheRead": 0.1,
+        "cacheWrite": 1.25
+      },
+      "provider": "claude-code",
+      "api": "claude-code",
+      "baseUrl": "claude-code"
+    },
+    "context": {
+      "messages": [
+        {
+          "role": "user",
+          "timestamp": 0,
+          "content": "One-off question"
+        }
+      ],
+      "systemPrompt": "An uncaptured advisor prompt.",
+      "tools": null
+    },
+    "options": {
+      "sessionId": "felan-models:synthetic",
+      "reasoning": "high"
+    },
+    "messages": [
+      {
+        "type": "result",
+        "subtype": "success",
+        "result": "summary answer"
+      }
+    ],
+    "request": {
+      "options": {
+        "settings": {
+          "autoMemoryEnabled": false
+        },
+        "tools": [],
+        "strictMcpConfig": true,
+        "settingSources": [],
+        "skills": [],
+        "persistSession": false,
+        "systemPrompt": "An uncaptured advisor prompt.",
+        "model": "claude-haiku-4-5",
+        "maxTurns": 1,
+        "effort": "high"
+      },
+      "prompt": "One-off question"
+    },
+    "events": [
+      {
+        "type": "done",
+        "reason": "stop"
+      }
+    ],
+    "result": {
+      "role": "assistant",
+      "content": [
+        {
+          "type": "text",
+          "text": "summary answer"
+        }
+      ],
+      "api": "claude-code",
+      "provider": "claude-code",
+      "model": "claude-haiku-4-5",
+      "usage": {
+        "input": 0,
+        "output": 0,
+        "cacheRead": 0,
+        "cacheWrite": 0,
+        "totalTokens": 0,
+        "cost": {
+          "input": 0,
+          "output": 0,
+          "cacheRead": 0,
+          "cacheWrite": 0,
+          "total": 0
+        }
+      },
+      "stopReason": "stop"
+    },
+    "responses": []
+  },
+  {
+    "name": "routing-synthetic-exact",
+    "model": {
+      "id": "claude-haiku-4-5",
+      "name": "Claude Haiku 4.5 (latest)",
+      "reasoning": true,
+      "input": [
+        "text",
+        "image"
+      ],
+      "contextWindow": 200000,
+      "maxTokens": 64000,
+      "cost": {
+        "input": 1,
+        "output": 5,
+        "cacheRead": 0.1,
+        "cacheWrite": 1.25
+      },
+      "provider": "claude-code",
+      "api": "claude-code",
+      "baseUrl": "claude-code"
+    },
+    "context": {
+      "messages": [
+        {
+          "role": "user",
+          "timestamp": 0,
+          "content": "One-off question"
+        }
+      ],
+      "systemPrompt": "Bridge routing capture key"
+    },
+    "options": {
+      "sessionId": "felan-models:synthetic",
+      "reasoning": "high"
+    },
+    "capture": {
+      "customPrompt": "Retain the captured instructions."
+    },
+    "captureKey": "Bridge routing capture key",
+    "messages": [
+      {
+        "type": "result",
+        "subtype": "success",
+        "result": "summary answer"
+      }
+    ],
+    "request": {
+      "options": {
+        "settings": {
+          "autoMemoryEnabled": false
+        },
+        "tools": [],
+        "strictMcpConfig": true,
+        "settingSources": [],
+        "skills": [],
+        "persistSession": false,
+        "systemPrompt": "Bridge routing capture key",
+        "model": "claude-haiku-4-5",
+        "maxTurns": 1,
+        "effort": "high"
+      },
+      "prompt": "One-off question"
+    },
+    "events": [
+      {
+        "type": "done",
+        "reason": "stop"
+      }
+    ],
+    "result": {
+      "role": "assistant",
+      "content": [
+        {
+          "type": "text",
+          "text": "summary answer"
+        }
+      ],
+      "api": "claude-code",
+      "provider": "claude-code",
+      "model": "claude-haiku-4-5",
+      "usage": {
+        "input": 0,
+        "output": 0,
+        "cacheRead": 0,
+        "cacheWrite": 0,
+        "totalTokens": 0,
+        "cost": {
+          "input": 0,
+          "output": 0,
+          "cacheRead": 0,
+          "cacheWrite": 0,
+          "total": 0
+        }
+      },
+      "stopReason": "stop"
+    },
+    "responses": []
+  },
+  {
+    "name": "routing-synthetic-embedded",
+    "model": {
+      "id": "claude-haiku-4-5",
+      "name": "Claude Haiku 4.5 (latest)",
+      "reasoning": true,
+      "input": [
+        "text",
+        "image"
+      ],
+      "contextWindow": 200000,
+      "maxTokens": 64000,
+      "cost": {
+        "input": 1,
+        "output": 5,
+        "cacheRead": 0.1,
+        "cacheWrite": 1.25
+      },
+      "provider": "claude-code",
+      "api": "claude-code",
+      "baseUrl": "claude-code"
+    },
+    "context": {
+      "messages": [
+        {
+          "role": "user",
+          "timestamp": 0,
+          "content": "One-off question"
+        }
+      ],
+      "systemPrompt": "Wrapper\nBridge routing capture key\nInstructions."
+    },
+    "options": {
+      "sessionId": "felan-models:synthetic",
+      "reasoning": "high"
+    },
+    "capture": {
+      "customPrompt": "Retain the captured instructions."
+    },
+    "captureKey": "Bridge routing capture key",
+    "messages": [
+      {
+        "type": "result",
+        "subtype": "success",
+        "result": "summary answer"
+      }
+    ],
+    "request": {
+      "options": {
+        "settings": {
+          "autoMemoryEnabled": false
+        },
+        "tools": [],
+        "strictMcpConfig": true,
+        "settingSources": [],
+        "skills": [],
+        "persistSession": false,
+        "systemPrompt": "Wrapper\nBridge routing capture key\nInstructions.",
+        "model": "claude-haiku-4-5",
+        "maxTurns": 1,
+        "effort": "high"
+      },
+      "prompt": "One-off question"
+    },
+    "events": [
+      {
+        "type": "done",
+        "reason": "stop"
+      }
+    ],
+    "result": {
+      "role": "assistant",
+      "content": [
+        {
+          "type": "text",
+          "text": "summary answer"
+        }
+      ],
+      "api": "claude-code",
+      "provider": "claude-code",
+      "model": "claude-haiku-4-5",
+      "usage": {
+        "input": 0,
+        "output": 0,
+        "cacheRead": 0,
+        "cacheWrite": 0,
+        "totalTokens": 0,
+        "cost": {
+          "input": 0,
+          "output": 0,
+          "cacheRead": 0,
+          "cacheWrite": 0,
+          "total": 0
+        }
+      },
+      "stopReason": "stop"
+    },
+    "responses": []
+  },
+  {
+    "name": "routing-untracked-tools-omitted",
+    "model": {
+      "id": "claude-haiku-4-5",
+      "name": "Claude Haiku 4.5 (latest)",
+      "reasoning": true,
+      "input": [
+        "text",
+        "image"
+      ],
+      "contextWindow": 200000,
+      "maxTokens": 64000,
+      "cost": {
+        "input": 1,
+        "output": 5,
+        "cacheRead": 0.1,
+        "cacheWrite": 1.25
+      },
+      "provider": "claude-code",
+      "api": "claude-code",
+      "baseUrl": "claude-code"
+    },
+    "context": {
+      "messages": [
+        {
+          "role": "user",
+          "timestamp": 0,
+          "content": "One-off question"
+        }
+      ],
+      "systemPrompt": "An uncaptured advisor prompt."
+    },
+    "options": {
+      "sessionId": "untracked",
+      "reasoning": "high"
+    },
+    "messages": [
+      {
+        "type": "result",
+        "subtype": "success",
+        "result": "summary answer"
+      }
+    ],
+    "request": {
+      "options": {
+        "settings": {
+          "autoMemoryEnabled": false
+        },
+        "tools": [],
+        "strictMcpConfig": true,
+        "settingSources": [],
+        "skills": [],
+        "persistSession": false,
+        "systemPrompt": "An uncaptured advisor prompt.",
+        "model": "claude-haiku-4-5",
+        "maxTurns": 1,
+        "effort": "high"
+      },
+      "prompt": "One-off question"
+    },
+    "events": [
+      {
+        "type": "done",
+        "reason": "stop"
+      }
+    ],
+    "result": {
+      "role": "assistant",
+      "content": [
+        {
+          "type": "text",
+          "text": "summary answer"
+        }
+      ],
+      "api": "claude-code",
+      "provider": "claude-code",
+      "model": "claude-haiku-4-5",
+      "usage": {
+        "input": 0,
+        "output": 0,
+        "cacheRead": 0,
+        "cacheWrite": 0,
+        "totalTokens": 0,
+        "cost": {
+          "input": 0,
+          "output": 0,
+          "cacheRead": 0,
+          "cacheWrite": 0,
+          "total": 0
+        }
+      },
+      "stopReason": "stop"
+    },
+    "responses": []
+  },
+  {
+    "name": "routing-untracked-tools-empty",
+    "model": {
+      "id": "claude-haiku-4-5",
+      "name": "Claude Haiku 4.5 (latest)",
+      "reasoning": true,
+      "input": [
+        "text",
+        "image"
+      ],
+      "contextWindow": 200000,
+      "maxTokens": 64000,
+      "cost": {
+        "input": 1,
+        "output": 5,
+        "cacheRead": 0.1,
+        "cacheWrite": 1.25
+      },
+      "provider": "claude-code",
+      "api": "claude-code",
+      "baseUrl": "claude-code"
+    },
+    "context": {
+      "messages": [
+        {
+          "role": "user",
+          "timestamp": 0,
+          "content": "One-off question"
+        }
+      ],
+      "systemPrompt": "An uncaptured advisor prompt.",
+      "tools": []
+    },
+    "options": {
+      "sessionId": "untracked",
+      "reasoning": "high"
+    },
+    "messages": [
+      {
+        "type": "result",
+        "subtype": "success",
+        "result": "summary answer"
+      }
+    ],
+    "request": {
+      "options": {
+        "settings": {
+          "autoMemoryEnabled": false
+        },
+        "tools": [],
+        "strictMcpConfig": true,
+        "settingSources": [],
+        "skills": [],
+        "persistSession": false,
+        "systemPrompt": "An uncaptured advisor prompt.",
+        "model": "claude-haiku-4-5",
+        "maxTurns": 1,
+        "effort": "high"
+      },
+      "prompt": "One-off question"
+    },
+    "events": [
+      {
+        "type": "done",
+        "reason": "stop"
+      }
+    ],
+    "result": {
+      "role": "assistant",
+      "content": [
+        {
+          "type": "text",
+          "text": "summary answer"
+        }
+      ],
+      "api": "claude-code",
+      "provider": "claude-code",
+      "model": "claude-haiku-4-5",
+      "usage": {
+        "input": 0,
+        "output": 0,
+        "cacheRead": 0,
+        "cacheWrite": 0,
+        "totalTokens": 0,
+        "cost": {
+          "input": 0,
+          "output": 0,
+          "cacheRead": 0,
+          "cacheWrite": 0,
+          "total": 0
+        }
+      },
+      "stopReason": "stop"
+    },
+    "responses": []
+  },
+  {
+    "name": "routing-untracked-tools-null",
+    "model": {
+      "id": "claude-haiku-4-5",
+      "name": "Claude Haiku 4.5 (latest)",
+      "reasoning": true,
+      "input": [
+        "text",
+        "image"
+      ],
+      "contextWindow": 200000,
+      "maxTokens": 64000,
+      "cost": {
+        "input": 1,
+        "output": 5,
+        "cacheRead": 0.1,
+        "cacheWrite": 1.25
+      },
+      "provider": "claude-code",
+      "api": "claude-code",
+      "baseUrl": "claude-code"
+    },
+    "context": {
+      "messages": [
+        {
+          "role": "user",
+          "timestamp": 0,
+          "content": "One-off question"
+        }
+      ],
+      "systemPrompt": "An uncaptured advisor prompt.",
+      "tools": null
+    },
+    "options": {
+      "sessionId": "untracked",
+      "reasoning": "high"
+    },
+    "messages": [
+      {
+        "type": "result",
+        "subtype": "success",
+        "result": "summary answer"
+      }
+    ],
+    "request": {
+      "options": {
+        "settings": {
+          "autoMemoryEnabled": false
+        },
+        "tools": [],
+        "strictMcpConfig": true,
+        "settingSources": [],
+        "skills": [],
+        "persistSession": false,
+        "systemPrompt": "An uncaptured advisor prompt.",
+        "model": "claude-haiku-4-5",
+        "maxTurns": 1,
+        "effort": "high"
+      },
+      "prompt": "One-off question"
+    },
+    "events": [
+      {
+        "type": "done",
+        "reason": "stop"
+      }
+    ],
+    "result": {
+      "role": "assistant",
+      "content": [
+        {
+          "type": "text",
+          "text": "summary answer"
+        }
+      ],
+      "api": "claude-code",
+      "provider": "claude-code",
+      "model": "claude-haiku-4-5",
+      "usage": {
+        "input": 0,
+        "output": 0,
+        "cacheRead": 0,
+        "cacheWrite": 0,
+        "totalTokens": 0,
+        "cost": {
+          "input": 0,
+          "output": 0,
+          "cacheRead": 0,
+          "cacheWrite": 0,
+          "total": 0
+        }
+      },
+      "stopReason": "stop"
+    },
+    "responses": []
+  },
+  {
+    "name": "routing-untracked-exact",
+    "model": {
+      "id": "claude-haiku-4-5",
+      "name": "Claude Haiku 4.5 (latest)",
+      "reasoning": true,
+      "input": [
+        "text",
+        "image"
+      ],
+      "contextWindow": 200000,
+      "maxTokens": 64000,
+      "cost": {
+        "input": 1,
+        "output": 5,
+        "cacheRead": 0.1,
+        "cacheWrite": 1.25
+      },
+      "provider": "claude-code",
+      "api": "claude-code",
+      "baseUrl": "claude-code"
+    },
+    "context": {
+      "messages": [
+        {
+          "role": "user",
+          "timestamp": 0,
+          "content": "One-off question"
+        }
+      ],
+      "systemPrompt": "Bridge routing capture key"
+    },
+    "options": {
+      "sessionId": "untracked",
+      "reasoning": "high"
+    },
+    "capture": {
+      "customPrompt": "Retain the captured instructions."
+    },
+    "captureKey": "Bridge routing capture key",
+    "messages": [
+      {
+        "type": "result",
+        "subtype": "success",
+        "result": "summary answer"
+      }
+    ],
+    "request": {
+      "options": {
+        "settings": {
+          "autoMemoryEnabled": false
+        },
+        "tools": [],
+        "strictMcpConfig": true,
+        "settingSources": [],
+        "skills": [],
+        "persistSession": false,
+        "systemPrompt": "Bridge routing capture key",
+        "model": "claude-haiku-4-5",
+        "maxTurns": 1,
+        "effort": "high"
+      },
+      "prompt": "One-off question"
+    },
+    "events": [
+      {
+        "type": "done",
+        "reason": "stop"
+      }
+    ],
+    "result": {
+      "role": "assistant",
+      "content": [
+        {
+          "type": "text",
+          "text": "summary answer"
+        }
+      ],
+      "api": "claude-code",
+      "provider": "claude-code",
+      "model": "claude-haiku-4-5",
+      "usage": {
+        "input": 0,
+        "output": 0,
+        "cacheRead": 0,
+        "cacheWrite": 0,
+        "totalTokens": 0,
+        "cost": {
+          "input": 0,
+          "output": 0,
+          "cacheRead": 0,
+          "cacheWrite": 0,
+          "total": 0
+        }
+      },
+      "stopReason": "stop"
+    },
+    "responses": []
+  },
+  {
+    "name": "routing-untracked-embedded",
+    "model": {
+      "id": "claude-haiku-4-5",
+      "name": "Claude Haiku 4.5 (latest)",
+      "reasoning": true,
+      "input": [
+        "text",
+        "image"
+      ],
+      "contextWindow": 200000,
+      "maxTokens": 64000,
+      "cost": {
+        "input": 1,
+        "output": 5,
+        "cacheRead": 0.1,
+        "cacheWrite": 1.25
+      },
+      "provider": "claude-code",
+      "api": "claude-code",
+      "baseUrl": "claude-code"
+    },
+    "context": {
+      "messages": [
+        {
+          "role": "user",
+          "timestamp": 0,
+          "content": "One-off question"
+        }
+      ],
+      "systemPrompt": "Wrapper\nBridge routing capture key\nInstructions."
+    },
+    "options": {
+      "sessionId": "untracked",
+      "reasoning": "high"
+    },
+    "capture": {
+      "customPrompt": "Retain the captured instructions."
+    },
+    "captureKey": "Bridge routing capture key",
+    "messages": [
+      {
+        "type": "result",
+        "subtype": "success",
+        "result": "summary answer"
+      }
+    ],
+    "request": {
+      "options": {
+        "settings": {
+          "autoMemoryEnabled": false
+        },
+        "tools": [],
+        "strictMcpConfig": true,
+        "settingSources": [],
+        "skills": [],
+        "persistSession": false,
+        "systemPrompt": "Wrapper\nBridge routing capture key\nInstructions.",
+        "model": "claude-haiku-4-5",
+        "maxTurns": 1,
+        "effort": "high"
+      },
+      "prompt": "One-off question"
+    },
+    "events": [
+      {
+        "type": "done",
+        "reason": "stop"
+      }
+    ],
+    "result": {
+      "role": "assistant",
+      "content": [
+        {
+          "type": "text",
+          "text": "summary answer"
+        }
+      ],
+      "api": "claude-code",
+      "provider": "claude-code",
+      "model": "claude-haiku-4-5",
+      "usage": {
+        "input": 0,
+        "output": 0,
+        "cacheRead": 0,
+        "cacheWrite": 0,
+        "totalTokens": 0,
+        "cost": {
+          "input": 0,
+          "output": 0,
+          "cacheRead": 0,
+          "cacheWrite": 0,
+          "total": 0
+        }
+      },
+      "stopReason": "stop"
+    },
+    "responses": []
+  },
+  {
+    "name": "routing-live-uncaptured-new",
+    "model": {
+      "id": "claude-haiku-4-5",
+      "name": "Claude Haiku 4.5 (latest)",
+      "reasoning": true,
+      "input": [
+        "text",
+        "image"
+      ],
+      "contextWindow": 200000,
+      "maxTokens": 64000,
+      "cost": {
+        "input": 1,
+        "output": 5,
+        "cacheRead": 0.1,
+        "cacheWrite": 1.25
+      },
+      "provider": "claude-code",
+      "api": "claude-code",
+      "baseUrl": "claude-code"
+    },
+    "context": {
+      "messages": [
+        {
+          "role": "user",
+          "timestamp": 0,
+          "content": "One-off question"
+        }
+      ],
+      "systemPrompt": "An uncaptured advisor prompt."
+    },
+    "options": {
+      "sessionId": "tracked",
+      "reasoning": "high"
+    },
+    "lifecycle": "new",
+    "messages": [
+      {
+        "type": "result",
+        "subtype": "success",
+        "result": "summary answer"
+      }
+    ],
+    "events": [
+      {
+        "type": "error",
+        "reason": "error"
+      }
+    ],
+    "result": {
+      "role": "assistant",
+      "content": [],
+      "api": "claude-code",
+      "provider": "claude-code",
+      "model": "claude-haiku-4-5",
+      "usage": {
+        "input": 0,
+        "output": 0,
+        "cacheRead": 0,
+        "cacheWrite": 0,
+        "totalTokens": 0,
+        "cost": {
+          "input": 0,
+          "output": 0,
+          "cacheRead": 0,
+          "cacheWrite": 0,
+          "total": 0
+        }
+      },
+      "stopReason": "error",
+      "errorMessage": "prompt-capture: no capture for this 29-char system prompt, and it embeds none of the 2 known. Closest known match offset 0 (2 tied, 0 same length): 21-char key, last recorded at before_agent_start; 26-char key, last recorded at before_agent_start. Claude Code would receive none of this turn's context files, skills or custom instructions. When the divergence sits at a section's opening tag, the capture and this prompt disagree about that section — pi's mcp_servers since pi 0.99.2, or one an extension added. Otherwise an extension loaded after Felan's Claude Code extension rewrote the system prompt from before_agent_start — one that wraps it is fine, one that rebuilds or strips it leaves nothing to match — or pi rebuilt the prompt outside before_agent_start (a late-registered tool or fresh resource discovery). See the @felan-ai/ext-claude-code README (Compatibility section) and run /claude-code status for prompt compatibility troubleshooting."
+    },
+    "responses": []
+  },
+  {
+    "name": "routing-live-uncaptured-resume",
+    "model": {
+      "id": "claude-haiku-4-5",
+      "name": "Claude Haiku 4.5 (latest)",
+      "reasoning": true,
+      "input": [
+        "text",
+        "image"
+      ],
+      "contextWindow": 200000,
+      "maxTokens": 64000,
+      "cost": {
+        "input": 1,
+        "output": 5,
+        "cacheRead": 0.1,
+        "cacheWrite": 1.25
+      },
+      "provider": "claude-code",
+      "api": "claude-code",
+      "baseUrl": "claude-code"
+    },
+    "context": {
+      "messages": [
+        {
+          "role": "user",
+          "timestamp": 0,
+          "content": "One-off question"
+        }
+      ],
+      "systemPrompt": "An uncaptured advisor prompt."
+    },
+    "options": {
+      "sessionId": "tracked",
+      "reasoning": "high"
+    },
+    "lifecycle": "resume",
+    "messages": [
+      {
+        "type": "result",
+        "subtype": "success",
+        "result": "summary answer"
+      }
+    ],
+    "events": [
+      {
+        "type": "error",
+        "reason": "error"
+      }
+    ],
+    "result": {
+      "role": "assistant",
+      "content": [],
+      "api": "claude-code",
+      "provider": "claude-code",
+      "model": "claude-haiku-4-5",
+      "usage": {
+        "input": 0,
+        "output": 0,
+        "cacheRead": 0,
+        "cacheWrite": 0,
+        "totalTokens": 0,
+        "cost": {
+          "input": 0,
+          "output": 0,
+          "cacheRead": 0,
+          "cacheWrite": 0,
+          "total": 0
+        }
+      },
+      "stopReason": "error",
+      "errorMessage": "prompt-capture: no capture for this 29-char system prompt, and it embeds none of the 2 known. Closest known match offset 0 (2 tied, 0 same length): 21-char key, last recorded at before_agent_start; 26-char key, last recorded at before_agent_start. Claude Code would receive none of this turn's context files, skills or custom instructions. When the divergence sits at a section's opening tag, the capture and this prompt disagree about that section — pi's mcp_servers since pi 0.99.2, or one an extension added. Otherwise an extension loaded after Felan's Claude Code extension rewrote the system prompt from before_agent_start — one that wraps it is fine, one that rebuilds or strips it leaves nothing to match — or pi rebuilt the prompt outside before_agent_start (a late-registered tool or fresh resource discovery). See the @felan-ai/ext-claude-code README (Compatibility section) and run /claude-code status for prompt compatibility troubleshooting."
+    },
+    "responses": []
+  },
+  {
+    "name": "routing-live-uncaptured-fork",
+    "model": {
+      "id": "claude-haiku-4-5",
+      "name": "Claude Haiku 4.5 (latest)",
+      "reasoning": true,
+      "input": [
+        "text",
+        "image"
+      ],
+      "contextWindow": 200000,
+      "maxTokens": 64000,
+      "cost": {
+        "input": 1,
+        "output": 5,
+        "cacheRead": 0.1,
+        "cacheWrite": 1.25
+      },
+      "provider": "claude-code",
+      "api": "claude-code",
+      "baseUrl": "claude-code"
+    },
+    "context": {
+      "messages": [
+        {
+          "role": "user",
+          "timestamp": 0,
+          "content": "One-off question"
+        }
+      ],
+      "systemPrompt": "An uncaptured advisor prompt."
+    },
+    "options": {
+      "sessionId": "tracked",
+      "reasoning": "high"
+    },
+    "lifecycle": "fork",
+    "messages": [
+      {
+        "type": "result",
+        "subtype": "success",
+        "result": "summary answer"
+      }
+    ],
+    "events": [
+      {
+        "type": "error",
+        "reason": "error"
+      }
+    ],
+    "result": {
+      "role": "assistant",
+      "content": [],
+      "api": "claude-code",
+      "provider": "claude-code",
+      "model": "claude-haiku-4-5",
+      "usage": {
+        "input": 0,
+        "output": 0,
+        "cacheRead": 0,
+        "cacheWrite": 0,
+        "totalTokens": 0,
+        "cost": {
+          "input": 0,
+          "output": 0,
+          "cacheRead": 0,
+          "cacheWrite": 0,
+          "total": 0
+        }
+      },
+      "stopReason": "error",
+      "errorMessage": "prompt-capture: no capture for this 29-char system prompt, and it embeds none of the 2 known. Closest known match offset 0 (2 tied, 0 same length): 21-char key, last recorded at before_agent_start; 26-char key, last recorded at before_agent_start. Claude Code would receive none of this turn's context files, skills or custom instructions. When the divergence sits at a section's opening tag, the capture and this prompt disagree about that section — pi's mcp_servers since pi 0.99.2, or one an extension added. Otherwise an extension loaded after Felan's Claude Code extension rewrote the system prompt from before_agent_start — one that wraps it is fine, one that rebuilds or strips it leaves nothing to match — or pi rebuilt the prompt outside before_agent_start (a late-registered tool or fresh resource discovery). See the @felan-ai/ext-claude-code README (Compatibility section) and run /claude-code status for prompt compatibility troubleshooting."
+    },
+    "responses": []
+  },
+  {
+    "name": "routing-captured-session-exact",
+    "model": {
+      "id": "claude-haiku-4-5",
+      "name": "Claude Haiku 4.5 (latest)",
+      "reasoning": true,
+      "input": [
+        "text",
+        "image"
+      ],
+      "contextWindow": 200000,
+      "maxTokens": 64000,
+      "cost": {
+        "input": 1,
+        "output": 5,
+        "cacheRead": 0.1,
+        "cacheWrite": 1.25
+      },
+      "provider": "claude-code",
+      "api": "claude-code",
+      "baseUrl": "claude-code"
+    },
+    "context": {
+      "messages": [
+        {
+          "role": "user",
+          "timestamp": 0,
+          "content": "One-off question"
+        }
+      ],
+      "systemPrompt": "Bridge routing capture key"
+    },
+    "options": {
+      "sessionId": "captured-session",
+      "reasoning": "high"
+    },
+    "capture": {
+      "customPrompt": "Retain the captured instructions."
+    },
+    "captureKey": "Bridge routing capture key",
+    "lifecycle": "new",
+    "messages": [
+      {
+        "type": "result",
+        "subtype": "success",
+        "result": "summary answer"
+      }
+    ],
+    "request": {
+      "options": {
+        "tools": [],
+        "permissionMode": "bypassPermissions",
+        "includePartialMessages": true,
+        "settings": {
+          "autoMemoryEnabled": false,
+          "claudeMdExcludes": [
+            "**/CLAUDE.md",
+            "**/AGENTS.md",
+            "**/.claude/rules/**"
+          ],
+          "includeGitInstructions": false
+        },
+        "systemPrompt": {
+          "type": "preset",
+          "preset": "claude_code",
+          "append": "Retain the captured instructions."
+        },
+        "extraArgs": {
+          "model": "claude-haiku-4-5",
+          "strict-mcp-config": null,
+          "thinking-display": "summarized"
+        },
+        "effort": "high"
+      },
+      "prompt": {
+        "type": "user",
+        "message": {
+          "role": "user",
+          "content": [
+            {
+              "type": "text",
+              "text": "One-off question"
+            }
+          ]
+        },
+        "parent_tool_use_id": null
+      }
+    },
+    "events": [
+      {
+        "type": "start"
+      },
+      {
+        "type": "text_start",
+        "contentIndex": 0
+      },
+      {
+        "type": "text_delta",
+        "contentIndex": 0,
+        "delta": "summary answer"
+      },
+      {
+        "type": "text_end",
+        "contentIndex": 0,
+        "content": "summary answer"
+      },
+      {
+        "type": "done",
+        "reason": "stop"
+      }
+    ],
+    "result": {
+      "role": "assistant",
+      "content": [
+        {
+          "type": "text",
+          "text": "summary answer"
+        }
+      ],
+      "api": "claude-code",
+      "provider": "claude-code",
+      "model": "claude-haiku-4-5",
+      "usage": {
+        "input": 0,
+        "output": 0,
+        "cacheRead": 0,
+        "cacheWrite": 0,
+        "totalTokens": 0,
+        "cost": {
+          "input": 0,
+          "output": 0,
+          "cacheRead": 0,
+          "cacheWrite": 0,
+          "total": 0
+        }
+      },
+      "stopReason": "stop"
+    },
+    "responses": []
+  },
+  {
+    "name": "routing-captured-session-embedded",
+    "model": {
+      "id": "claude-haiku-4-5",
+      "name": "Claude Haiku 4.5 (latest)",
+      "reasoning": true,
+      "input": [
+        "text",
+        "image"
+      ],
+      "contextWindow": 200000,
+      "maxTokens": 64000,
+      "cost": {
+        "input": 1,
+        "output": 5,
+        "cacheRead": 0.1,
+        "cacheWrite": 1.25
+      },
+      "provider": "claude-code",
+      "api": "claude-code",
+      "baseUrl": "claude-code"
+    },
+    "context": {
+      "messages": [
+        {
+          "role": "user",
+          "timestamp": 0,
+          "content": "One-off question"
+        }
+      ],
+      "systemPrompt": "Child wrapper\nBridge routing capture key\nInstructions."
+    },
+    "options": {
+      "sessionId": "captured-session",
+      "reasoning": "high"
+    },
+    "capture": {
+      "customPrompt": "Retain the captured instructions."
+    },
+    "captureKey": "Bridge routing capture key",
+    "lifecycle": "new",
+    "messages": [
+      {
+        "type": "result",
+        "subtype": "success",
+        "result": "summary answer"
+      }
+    ],
+    "request": {
+      "options": {
+        "tools": [],
+        "permissionMode": "bypassPermissions",
+        "includePartialMessages": true,
+        "settings": {
+          "autoMemoryEnabled": false,
+          "claudeMdExcludes": [
+            "**/CLAUDE.md",
+            "**/AGENTS.md",
+            "**/.claude/rules/**"
+          ],
+          "includeGitInstructions": false
+        },
+        "systemPrompt": {
+          "type": "preset",
+          "preset": "claude_code",
+          "append": "Child wrapper\nRetain the captured instructions.\nInstructions."
+        },
+        "extraArgs": {
+          "model": "claude-haiku-4-5",
+          "strict-mcp-config": null,
+          "thinking-display": "summarized"
+        },
+        "effort": "high"
+      },
+      "prompt": {
+        "type": "user",
+        "message": {
+          "role": "user",
+          "content": [
+            {
+              "type": "text",
+              "text": "One-off question"
+            }
+          ]
+        },
+        "parent_tool_use_id": null
+      }
+    },
+    "events": [
+      {
+        "type": "start"
+      },
+      {
+        "type": "text_start",
+        "contentIndex": 0
+      },
+      {
+        "type": "text_delta",
+        "contentIndex": 0,
+        "delta": "summary answer"
+      },
+      {
+        "type": "text_end",
+        "contentIndex": 0,
+        "content": "summary answer"
+      },
+      {
+        "type": "done",
+        "reason": "stop"
+      }
+    ],
+    "result": {
+      "role": "assistant",
+      "content": [
+        {
+          "type": "text",
+          "text": "summary answer"
+        }
+      ],
+      "api": "claude-code",
+      "provider": "claude-code",
+      "model": "claude-haiku-4-5",
+      "usage": {
+        "input": 0,
+        "output": 0,
+        "cacheRead": 0,
+        "cacheWrite": 0,
+        "totalTokens": 0,
+        "cost": {
+          "input": 0,
+          "output": 0,
+          "cacheRead": 0,
+          "cacheWrite": 0,
+          "total": 0
+        }
+      },
+      "stopReason": "stop"
+    },
+    "responses": []
+  },
+  {
+    "name": "routing-child-session-exact",
+    "model": {
+      "id": "claude-haiku-4-5",
+      "name": "Claude Haiku 4.5 (latest)",
+      "reasoning": true,
+      "input": [
+        "text",
+        "image"
+      ],
+      "contextWindow": 200000,
+      "maxTokens": 64000,
+      "cost": {
+        "input": 1,
+        "output": 5,
+        "cacheRead": 0.1,
+        "cacheWrite": 1.25
+      },
+      "provider": "claude-code",
+      "api": "claude-code",
+      "baseUrl": "claude-code"
+    },
+    "context": {
+      "messages": [
+        {
+          "role": "user",
+          "timestamp": 0,
+          "content": "One-off question"
+        }
+      ],
+      "systemPrompt": "Bridge routing capture key"
+    },
+    "options": {
+      "sessionId": "child-session",
+      "reasoning": "high"
+    },
+    "capture": {
+      "customPrompt": "Retain the captured instructions."
+    },
+    "captureKey": "Bridge routing capture key",
+    "lifecycle": "new",
+    "messages": [
+      {
+        "type": "result",
+        "subtype": "success",
+        "result": "summary answer"
+      }
+    ],
+    "request": {
+      "options": {
+        "tools": [],
+        "permissionMode": "bypassPermissions",
+        "includePartialMessages": true,
+        "settings": {
+          "autoMemoryEnabled": false,
+          "claudeMdExcludes": [
+            "**/CLAUDE.md",
+            "**/AGENTS.md",
+            "**/.claude/rules/**"
+          ],
+          "includeGitInstructions": false
+        },
+        "systemPrompt": {
+          "type": "preset",
+          "preset": "claude_code",
+          "append": "Retain the captured instructions."
+        },
+        "extraArgs": {
+          "model": "claude-haiku-4-5",
+          "strict-mcp-config": null,
+          "thinking-display": "summarized"
+        },
+        "effort": "high"
+      },
+      "prompt": {
+        "type": "user",
+        "message": {
+          "role": "user",
+          "content": [
+            {
+              "type": "text",
+              "text": "One-off question"
+            }
+          ]
+        },
+        "parent_tool_use_id": null
+      }
+    },
+    "events": [
+      {
+        "type": "start"
+      },
+      {
+        "type": "text_start",
+        "contentIndex": 0
+      },
+      {
+        "type": "text_delta",
+        "contentIndex": 0,
+        "delta": "summary answer"
+      },
+      {
+        "type": "text_end",
+        "contentIndex": 0,
+        "content": "summary answer"
+      },
+      {
+        "type": "done",
+        "reason": "stop"
+      }
+    ],
+    "result": {
+      "role": "assistant",
+      "content": [
+        {
+          "type": "text",
+          "text": "summary answer"
+        }
+      ],
+      "api": "claude-code",
+      "provider": "claude-code",
+      "model": "claude-haiku-4-5",
+      "usage": {
+        "input": 0,
+        "output": 0,
+        "cacheRead": 0,
+        "cacheWrite": 0,
+        "totalTokens": 0,
+        "cost": {
+          "input": 0,
+          "output": 0,
+          "cacheRead": 0,
+          "cacheWrite": 0,
+          "total": 0
+        }
+      },
+      "stopReason": "stop"
+    },
+    "responses": []
+  },
+  {
+    "name": "routing-child-session-embedded",
+    "model": {
+      "id": "claude-haiku-4-5",
+      "name": "Claude Haiku 4.5 (latest)",
+      "reasoning": true,
+      "input": [
+        "text",
+        "image"
+      ],
+      "contextWindow": 200000,
+      "maxTokens": 64000,
+      "cost": {
+        "input": 1,
+        "output": 5,
+        "cacheRead": 0.1,
+        "cacheWrite": 1.25
+      },
+      "provider": "claude-code",
+      "api": "claude-code",
+      "baseUrl": "claude-code"
+    },
+    "context": {
+      "messages": [
+        {
+          "role": "user",
+          "timestamp": 0,
+          "content": "One-off question"
+        }
+      ],
+      "systemPrompt": "Child wrapper\nBridge routing capture key\nInstructions."
+    },
+    "options": {
+      "sessionId": "child-session",
+      "reasoning": "high"
+    },
+    "capture": {
+      "customPrompt": "Retain the captured instructions."
+    },
+    "captureKey": "Bridge routing capture key",
+    "lifecycle": "new",
+    "messages": [
+      {
+        "type": "result",
+        "subtype": "success",
+        "result": "summary answer"
+      }
+    ],
+    "request": {
+      "options": {
+        "tools": [],
+        "permissionMode": "bypassPermissions",
+        "includePartialMessages": true,
+        "settings": {
+          "autoMemoryEnabled": false,
+          "claudeMdExcludes": [
+            "**/CLAUDE.md",
+            "**/AGENTS.md",
+            "**/.claude/rules/**"
+          ],
+          "includeGitInstructions": false
+        },
+        "systemPrompt": {
+          "type": "preset",
+          "preset": "claude_code",
+          "append": "Child wrapper\nRetain the captured instructions.\nInstructions."
+        },
+        "extraArgs": {
+          "model": "claude-haiku-4-5",
+          "strict-mcp-config": null,
+          "thinking-display": "summarized"
+        },
+        "effort": "high"
+      },
+      "prompt": {
+        "type": "user",
+        "message": {
+          "role": "user",
+          "content": [
+            {
+              "type": "text",
+              "text": "One-off question"
+            }
+          ]
+        },
+        "parent_tool_use_id": null
+      }
+    },
+    "events": [
+      {
+        "type": "start"
+      },
+      {
+        "type": "text_start",
+        "contentIndex": 0
+      },
+      {
+        "type": "text_delta",
+        "contentIndex": 0,
+        "delta": "summary answer"
+      },
+      {
+        "type": "text_end",
+        "contentIndex": 0,
+        "content": "summary answer"
+      },
+      {
+        "type": "done",
+        "reason": "stop"
+      }
+    ],
+    "result": {
+      "role": "assistant",
+      "content": [
+        {
+          "type": "text",
+          "text": "summary answer"
+        }
+      ],
+      "api": "claude-code",
+      "provider": "claude-code",
+      "model": "claude-haiku-4-5",
+      "usage": {
+        "input": 0,
+        "output": 0,
+        "cacheRead": 0,
+        "cacheWrite": 0,
+        "totalTokens": 0,
+        "cost": {
+          "input": 0,
+          "output": 0,
+          "cacheRead": 0,
+          "cacheWrite": 0,
+          "total": 0
+        }
+      },
+      "stopReason": "stop"
+    },
+    "responses": []
+  },
+  {
+    "name": "routing-empty-lifecycle",
+    "model": {
+      "id": "claude-haiku-4-5",
+      "name": "Claude Haiku 4.5 (latest)",
+      "reasoning": true,
+      "input": [
+        "text",
+        "image"
+      ],
+      "contextWindow": 200000,
+      "maxTokens": 64000,
+      "cost": {
+        "input": 1,
+        "output": 5,
+        "cacheRead": 0.1,
+        "cacheWrite": 1.25
+      },
+      "provider": "claude-code",
+      "api": "claude-code",
+      "baseUrl": "claude-code"
+    },
+    "context": {
+      "messages": [
+        {
+          "role": "user",
+          "timestamp": 0,
+          "content": "One-off question"
+        }
+      ],
+      "systemPrompt": "An uncaptured advisor prompt."
+    },
+    "options": {
+      "reasoning": "high"
+    },
+    "lifecycle": "new",
+    "messages": [
+      {
+        "type": "result",
+        "subtype": "success",
+        "result": "summary answer"
+      }
+    ],
+    "request": {
+      "options": {
+        "settings": {
+          "autoMemoryEnabled": false
+        },
+        "tools": [],
+        "strictMcpConfig": true,
+        "settingSources": [],
+        "skills": [],
+        "persistSession": false,
+        "systemPrompt": "An uncaptured advisor prompt.",
+        "model": "claude-haiku-4-5",
+        "maxTurns": 1,
+        "effort": "high"
+      },
+      "prompt": "One-off question"
+    },
+    "events": [
+      {
+        "type": "done",
+        "reason": "stop"
+      }
+    ],
+    "result": {
+      "role": "assistant",
+      "content": [
+        {
+          "type": "text",
+          "text": "summary answer"
+        }
+      ],
+      "api": "claude-code",
+      "provider": "claude-code",
+      "model": "claude-haiku-4-5",
+      "usage": {
+        "input": 0,
+        "output": 0,
+        "cacheRead": 0,
+        "cacheWrite": 0,
+        "totalTokens": 0,
+        "cost": {
+          "input": 0,
+          "output": 0,
+          "cacheRead": 0,
+          "cacheWrite": 0,
+          "total": 0
+        }
+      },
+      "stopReason": "stop"
+    },
+    "responses": []
+  },
+  {
+    "name": "routing-synthetic-lifecycle",
+    "model": {
+      "id": "claude-haiku-4-5",
+      "name": "Claude Haiku 4.5 (latest)",
+      "reasoning": true,
+      "input": [
+        "text",
+        "image"
+      ],
+      "contextWindow": 200000,
+      "maxTokens": 64000,
+      "cost": {
+        "input": 1,
+        "output": 5,
+        "cacheRead": 0.1,
+        "cacheWrite": 1.25
+      },
+      "provider": "claude-code",
+      "api": "claude-code",
+      "baseUrl": "claude-code"
+    },
+    "context": {
+      "messages": [
+        {
+          "role": "user",
+          "timestamp": 0,
+          "content": "One-off question"
+        }
+      ],
+      "systemPrompt": "An uncaptured advisor prompt."
+    },
+    "options": {
+      "sessionId": "felan-models:lifecycle",
+      "reasoning": "high"
+    },
+    "lifecycle": "new",
+    "messages": [
+      {
+        "type": "result",
+        "subtype": "success",
+        "result": "summary answer"
+      }
+    ],
+    "request": {
+      "options": {
+        "settings": {
+          "autoMemoryEnabled": false
+        },
+        "tools": [],
+        "strictMcpConfig": true,
+        "settingSources": [],
+        "skills": [],
+        "persistSession": false,
+        "systemPrompt": "An uncaptured advisor prompt.",
+        "model": "claude-haiku-4-5",
+        "maxTurns": 1,
+        "effort": "high"
+      },
+      "prompt": "One-off question"
+    },
+    "events": [
+      {
+        "type": "done",
+        "reason": "stop"
+      }
+    ],
+    "result": {
+      "role": "assistant",
+      "content": [
+        {
+          "type": "text",
+          "text": "summary answer"
+        }
+      ],
+      "api": "claude-code",
+      "provider": "claude-code",
+      "model": "claude-haiku-4-5",
+      "usage": {
+        "input": 0,
+        "output": 0,
+        "cacheRead": 0,
+        "cacheWrite": 0,
+        "totalTokens": 0,
+        "cost": {
+          "input": 0,
+          "output": 0,
+          "cacheRead": 0,
+          "cacheWrite": 0,
+          "total": 0
+        }
+      },
+      "stopReason": "stop"
+    },
+    "responses": []
+  },
+  {
+    "name": "routing-tools-uncaptured",
+    "model": {
+      "id": "claude-haiku-4-5",
+      "name": "Claude Haiku 4.5 (latest)",
+      "reasoning": true,
+      "input": [
+        "text",
+        "image"
+      ],
+      "contextWindow": 200000,
+      "maxTokens": 64000,
+      "cost": {
+        "input": 1,
+        "output": 5,
+        "cacheRead": 0.1,
+        "cacheWrite": 1.25
+      },
+      "provider": "claude-code",
+      "api": "claude-code",
+      "baseUrl": "claude-code"
+    },
+    "context": {
+      "messages": [
+        {
+          "role": "user",
+          "timestamp": 0,
+          "content": "One-off question"
+        }
+      ],
+      "systemPrompt": "An uncaptured advisor prompt.",
+      "tools": [
+        {
+          "name": "read",
+          "description": "Read",
+          "parameters": {
+            "type": "object",
+            "properties": {}
+          }
+        }
+      ]
+    },
+    "options": {
+      "reasoning": "high"
+    },
+    "messages": [
+      {
+        "type": "result",
+        "subtype": "success",
+        "result": "summary answer"
+      }
+    ],
+    "events": [
+      {
+        "type": "error",
+        "reason": "error"
+      }
+    ],
+    "result": {
+      "role": "assistant",
+      "content": [],
+      "api": "claude-code",
+      "provider": "claude-code",
+      "model": "claude-haiku-4-5",
+      "usage": {
+        "input": 0,
+        "output": 0,
+        "cacheRead": 0,
+        "cacheWrite": 0,
+        "totalTokens": 0,
+        "cost": {
+          "input": 0,
+          "output": 0,
+          "cacheRead": 0,
+          "cacheWrite": 0,
+          "total": 0
+        }
+      },
+      "stopReason": "error",
+      "errorMessage": "prompt-capture: no capture for this 29-char system prompt, and it embeds none of the 2 known. Closest known match offset 0 (2 tied, 0 same length): 21-char key, last recorded at before_agent_start; 26-char key, last recorded at before_agent_start. Claude Code would receive none of this turn's context files, skills or custom instructions. When the divergence sits at a section's opening tag, the capture and this prompt disagree about that section — pi's mcp_servers since pi 0.99.2, or one an extension added. Otherwise an extension loaded after Felan's Claude Code extension rewrote the system prompt from before_agent_start — one that wraps it is fine, one that rebuilds or strips it leaves nothing to match — or pi rebuilt the prompt outside before_agent_start (a late-registered tool or fresh resource discovery). See the @felan-ai/ext-claude-code README (Compatibility section) and run /claude-code status for prompt compatibility troubleshooting."
+    },
+    "responses": []
+  },
+  {
+    "name": "routing-multi-uncaptured",
+    "model": {
+      "id": "claude-haiku-4-5",
+      "name": "Claude Haiku 4.5 (latest)",
+      "reasoning": true,
+      "input": [
+        "text",
+        "image"
+      ],
+      "contextWindow": 200000,
+      "maxTokens": 64000,
+      "cost": {
+        "input": 1,
+        "output": 5,
+        "cacheRead": 0.1,
+        "cacheWrite": 1.25
+      },
+      "provider": "claude-code",
+      "api": "claude-code",
+      "baseUrl": "claude-code"
+    },
+    "context": {
+      "messages": [
+        {
+          "role": "user",
+          "timestamp": 0,
+          "content": "One-off question"
+        },
+        {
+          "role": "user",
+          "timestamp": 0,
+          "content": "One-off question"
+        }
+      ],
+      "systemPrompt": "An uncaptured advisor prompt."
+    },
+    "options": {
+      "reasoning": "high"
+    },
+    "messages": [
+      {
+        "type": "result",
+        "subtype": "success",
+        "result": "summary answer"
+      }
+    ],
+    "events": [
+      {
+        "type": "error",
+        "reason": "error"
+      }
+    ],
+    "result": {
+      "role": "assistant",
+      "content": [],
+      "api": "claude-code",
+      "provider": "claude-code",
+      "model": "claude-haiku-4-5",
+      "usage": {
+        "input": 0,
+        "output": 0,
+        "cacheRead": 0,
+        "cacheWrite": 0,
+        "totalTokens": 0,
+        "cost": {
+          "input": 0,
+          "output": 0,
+          "cacheRead": 0,
+          "cacheWrite": 0,
+          "total": 0
+        }
+      },
+      "stopReason": "error",
+      "errorMessage": "prompt-capture: no capture for this 29-char system prompt, and it embeds none of the 2 known. Closest known match offset 0 (2 tied, 0 same length): 21-char key, last recorded at before_agent_start; 26-char key, last recorded at before_agent_start. Claude Code would receive none of this turn's context files, skills or custom instructions. When the divergence sits at a section's opening tag, the capture and this prompt disagree about that section — pi's mcp_servers since pi 0.99.2, or one an extension added. Otherwise an extension loaded after Felan's Claude Code extension rewrote the system prompt from before_agent_start — one that wraps it is fine, one that rebuilds or strips it leaves nothing to match — or pi rebuilt the prompt outside before_agent_start (a late-registered tool or fresh resource discovery). See the @felan-ai/ext-claude-code README (Compatibility section) and run /claude-code status for prompt compatibility troubleshooting."
+    },
+    "responses": []
+  },
+  {
+    "name": "routing-non-user-uncaptured",
+    "model": {
+      "id": "claude-haiku-4-5",
+      "name": "Claude Haiku 4.5 (latest)",
+      "reasoning": true,
+      "input": [
+        "text",
+        "image"
+      ],
+      "contextWindow": 200000,
+      "maxTokens": 64000,
+      "cost": {
+        "input": 1,
+        "output": 5,
+        "cacheRead": 0.1,
+        "cacheWrite": 1.25
+      },
+      "provider": "claude-code",
+      "api": "claude-code",
+      "baseUrl": "claude-code"
+    },
+    "context": {
+      "messages": [
+        {
+          "role": "assistant",
+          "content": [],
+          "provider": "claude-code",
+          "model": "test",
+          "api": "claude-code",
+          "timestamp": 0,
+          "stopReason": "stop",
+          "usage": {
+            "input": 0,
+            "output": 0,
+            "cacheRead": 0,
+            "cacheWrite": 0,
+            "totalTokens": 0,
+            "cost": {
+              "input": 0,
+              "output": 0,
+              "cacheRead": 0,
+              "cacheWrite": 0,
+              "total": 0
+            }
+          }
+        }
+      ],
+      "systemPrompt": "An uncaptured advisor prompt."
+    },
+    "options": {
+      "reasoning": "high"
+    },
+    "messages": [
+      {
+        "type": "result",
+        "subtype": "success",
+        "result": "summary answer"
+      }
+    ],
+    "events": [
+      {
+        "type": "error",
+        "reason": "error"
+      }
+    ],
+    "result": {
+      "role": "assistant",
+      "content": [],
+      "api": "claude-code",
+      "provider": "claude-code",
+      "model": "claude-haiku-4-5",
+      "usage": {
+        "input": 0,
+        "output": 0,
+        "cacheRead": 0,
+        "cacheWrite": 0,
+        "totalTokens": 0,
+        "cost": {
+          "input": 0,
+          "output": 0,
+          "cacheRead": 0,
+          "cacheWrite": 0,
+          "total": 0
+        }
+      },
+      "stopReason": "error",
+      "errorMessage": "prompt-capture: no capture for this 29-char system prompt, and it embeds none of the 2 known. Closest known match offset 0 (2 tied, 0 same length): 21-char key, last recorded at before_agent_start; 26-char key, last recorded at before_agent_start. Claude Code would receive none of this turn's context files, skills or custom instructions. When the divergence sits at a section's opening tag, the capture and this prompt disagree about that section — pi's mcp_servers since pi 0.99.2, or one an extension added. Otherwise an extension loaded after Felan's Claude Code extension rewrote the system prompt from before_agent_start — one that wraps it is fine, one that rebuilds or strips it leaves nothing to match — or pi rebuilt the prompt outside before_agent_start (a late-registered tool or fresh resource discovery). See the @felan-ai/ext-claude-code README (Compatibility section) and run /claude-code status for prompt compatibility troubleshooting."
+    },
+    "responses": []
+  },
+  {
+    "name": "routing-multi-exact-summary",
+    "model": {
+      "id": "claude-haiku-4-5",
+      "name": "Claude Haiku 4.5 (latest)",
+      "reasoning": true,
+      "input": [
+        "text",
+        "image"
+      ],
+      "contextWindow": 200000,
+      "maxTokens": 64000,
+      "cost": {
+        "input": 1,
+        "output": 5,
+        "cacheRead": 0.1,
+        "cacheWrite": 1.25
+      },
+      "provider": "claude-code",
+      "api": "claude-code",
+      "baseUrl": "claude-code"
+    },
+    "context": {
+      "messages": [
+        {
+          "role": "user",
+          "timestamp": 0,
+          "content": "One-off question"
+        },
+        {
+          "role": "assistant",
+          "content": [],
+          "provider": "claude-code",
+          "model": "test",
+          "api": "claude-code",
+          "timestamp": 0,
+          "stopReason": "stop",
+          "usage": {
+            "input": 0,
+            "output": 0,
+            "cacheRead": 0,
+            "cacheWrite": 0,
+            "totalTokens": 0,
+            "cost": {
+              "input": 0,
+              "output": 0,
+              "cacheRead": 0,
+              "cacheWrite": 0,
+              "total": 0
+            }
+          }
+        },
+        {
+          "role": "user",
+          "timestamp": 0,
+          "content": "One-off question"
+        }
+      ],
+      "systemPrompt": "An uncaptured advisor prompt."
+    },
+    "options": {
+      "sessionId": "tracked",
+      "cacheRetention": "none",
+      "reasoning": "high"
+    },
+    "lifecycle": "new",
+    "messages": [
+      {
+        "type": "result",
+        "subtype": "success",
+        "result": "summary answer"
+      }
+    ],
+    "request": {
+      "options": {
+        "settings": {
+          "autoMemoryEnabled": false
+        },
+        "tools": [],
+        "strictMcpConfig": true,
+        "settingSources": [],
+        "skills": [],
+        "persistSession": false,
+        "systemPrompt": "An uncaptured advisor prompt.",
+        "model": "claude-haiku-4-5",
+        "maxTurns": 1,
+        "effort": "high"
+      },
+      "prompt": "One-off question"
+    },
+    "events": [
+      {
+        "type": "done",
+        "reason": "stop"
+      }
+    ],
+    "result": {
+      "role": "assistant",
+      "content": [
+        {
+          "type": "text",
+          "text": "summary answer"
+        }
+      ],
+      "api": "claude-code",
+      "provider": "claude-code",
+      "model": "claude-haiku-4-5",
+      "usage": {
+        "input": 0,
+        "output": 0,
+        "cacheRead": 0,
+        "cacheWrite": 0,
+        "totalTokens": 0,
+        "cost": {
+          "input": 0,
+          "output": 0,
+          "cacheRead": 0,
+          "cacheWrite": 0,
+          "total": 0
+        }
+      },
+      "stopReason": "stop"
+    },
+    "responses": []
+  },
+  {
+    "name": "routing-non-harness-keyword",
+    "model": {
+      "id": "claude-haiku-4-5",
+      "name": "Claude Haiku 4.5 (latest)",
+      "reasoning": true,
+      "input": [
+        "text",
+        "image"
+      ],
+      "contextWindow": 200000,
+      "maxTokens": 64000,
+      "cost": {
+        "input": 1,
+        "output": 5,
+        "cacheRead": 0.1,
+        "cacheWrite": 1.25
+      },
+      "provider": "claude-code",
+      "api": "claude-code",
+      "baseUrl": "claude-code"
+    },
+    "context": {
+      "messages": [
+        {
+          "role": "user",
+          "timestamp": 0,
+          "content": "One-off question"
+        }
+      ],
+      "systemPrompt": "You are an advisor. Explain why pi is useful."
+    },
+    "options": {
+      "reasoning": "high"
+    },
+    "messages": [
+      {
+        "type": "result",
+        "subtype": "success",
+        "result": "summary answer"
+      }
+    ],
+    "request": {
+      "options": {
+        "settings": {
+          "autoMemoryEnabled": false
+        },
+        "tools": [],
+        "strictMcpConfig": true,
+        "settingSources": [],
+        "skills": [],
+        "persistSession": false,
+        "systemPrompt": "You are an advisor. Explain why pi is useful.",
+        "model": "claude-haiku-4-5",
+        "maxTurns": 1,
+        "effort": "high"
+      },
+      "prompt": "One-off question"
+    },
+    "events": [
+      {
+        "type": "done",
+        "reason": "stop"
+      }
+    ],
+    "result": {
+      "role": "assistant",
+      "content": [
+        {
+          "type": "text",
+          "text": "summary answer"
+        }
+      ],
+      "api": "claude-code",
+      "provider": "claude-code",
+      "model": "claude-haiku-4-5",
+      "usage": {
+        "input": 0,
+        "output": 0,
+        "cacheRead": 0,
+        "cacheWrite": 0,
+        "totalTokens": 0,
+        "cost": {
+          "input": 0,
+          "output": 0,
+          "cacheRead": 0,
+          "cacheWrite": 0,
+          "total": 0
+        }
+      },
+      "stopReason": "stop"
+    },
+    "responses": []
   }
 ]

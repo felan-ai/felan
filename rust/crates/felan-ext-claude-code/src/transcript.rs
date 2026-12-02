@@ -1,8 +1,9 @@
+use crate::prompts::Prompts;
 use felan_models::{ContentBlock, Context, InputContent, Message};
 use indexmap::IndexMap;
 use serde_json::{Value, json};
 
-pub fn normalize(mut c: Context) -> Context {
+pub fn normalize(mut c: Context, captures: &Prompts) -> Context {
     let mut sections = IndexMap::new();
     let mut tools = IndexMap::new();
     let mut parts = vec![];
@@ -55,10 +56,25 @@ pub fn normalize(mut c: Context) -> Context {
             "skills",
             "cwd",
         ];
+        sections.retain(|_, v| !v.is_empty());
         sections
             .sort_by_cached_key(|k, _| order.iter().position(|v| v == k).unwrap_or(order.len()));
-        parts.extend(sections.into_values().filter(|v| !v.is_empty()));
-        c.system_prompt = (!parts.is_empty()).then(|| parts.join("\n\n"));
+        let built_in = sections
+            .keys()
+            .take_while(|key| order.contains(&key.as_str()))
+            .count();
+        c.system_prompt = (!parts.is_empty() || !sections.is_empty()).then(|| {
+            let canonical = parts
+                .iter()
+                .chain(sections.values())
+                .map(String::as_str)
+                .collect::<Vec<_>>()
+                .join("\n\n");
+            if sections.len() - built_in < 2 {
+                return canonical;
+            }
+            captures.restore_order(canonical, &parts, &sections, built_in)
+        });
         c.tools = (!tools.is_empty()).then(|| tools.into_values().collect());
     }
     c
@@ -152,4 +168,46 @@ pub fn results(c: &Context) -> Vec<Value> {
             Some(json!({"content":content,"isError":r.is_error,"toolCallId":r.tool_call_id}))
         })
         .collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn original_transcript_matrix() {
+        let data = felan_json::parse(include_str!("../tests/transcript.json")).unwrap();
+        let captures = Prompts::default();
+        captures.record(
+            data["capture"]["key"].as_str().unwrap().into(),
+            serde_json::from_value(data["capture"].clone()).unwrap(),
+            "turn_start",
+        );
+        for row in data["contexts"].as_array().unwrap() {
+            let context: Context = serde_json::from_value(row["input"].clone()).unwrap();
+            let c = normalize(context, &captures);
+            let result = felan_json::parse(&felan_json::to_string(&json!(c))).unwrap();
+            assert_eq!(result, row["expected"], "{}", row["name"]);
+            if row["name"] == "recorded-order" {
+                assert!(
+                    captures
+                        .project(c.system_prompt.as_deref().unwrap(), false)
+                        .is_ok()
+                );
+            } else if row["name"] == "same-length-changed" {
+                assert!(
+                    captures
+                        .project(c.system_prompt.as_deref().unwrap(), false)
+                        .is_err()
+                );
+            }
+        }
+        for row in data["toolResults"].as_array().unwrap() {
+            let c = Context {
+                messages: serde_json::from_value(row["messages"].clone()).unwrap(),
+                ..Default::default()
+            };
+            assert_eq!(json!(results(&c)), row["expected"], "{}", row["name"]);
+        }
+    }
 }

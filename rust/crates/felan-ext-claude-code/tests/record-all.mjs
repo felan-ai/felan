@@ -5,7 +5,7 @@ if (!existsSync(new URL('../../../../packages/ext-claude-code/dist/index.js',imp
   console.error('Skipping Claude Code oracles: built TypeScript dist is missing');
   process.exit(77);
 }
-for (const name of ['generate','provider-record','managed','inspect','sdk-entry','history','helper-cases','prompts','streams','live','recovery']) {
+for (const name of ['generate','provider-record','managed','inspect','sdk-entry','history','helper-cases','prompts','transcript','logging','streams','live','recovery','races']) {
   const child=spawnSync(process.execPath,[fileURLToPath(new URL(`${name}.mjs`,import.meta.url)),...process.argv.slice(2)],{stdio:'inherit'});
   if(child.error)throw child.error;
   if(child.status!==0)process.exit(child.status??1);

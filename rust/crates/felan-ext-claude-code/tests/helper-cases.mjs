@@ -1,5 +1,7 @@
 import {mkdtemp, mkdir, readFile, rm, writeFile} from 'node:fs/promises';
 import {isDeepStrictEqual} from 'node:util';
+import assert from 'node:assert/strict';
+import {seededHistoryCases} from './history-seeded.mjs';
 const dir=await mkdtemp('/tmp/felan-claude-helper-cases-'),cwd=process.cwd();
 const replay=process.argv.includes('--replay');
 try {
@@ -31,5 +33,15 @@ try {
  ps.end();trace.ended=(await it.next()).done;await second;await outcome('after-end',()=>ps.push(message));
  const failed=makePromptStream(), f=failed.stream[Symbol.asyncIterator]();const active=outcome('inflight-failure',()=>failed.push(message));await f.next();const queued=outcome('queued-failure',()=>failed.push(message));failed.fail(Error('first failure'));failed.fail(Error('second failure'));await Promise.all([active,queued]);await outcome('late-failure',()=>failed.push(message));
  const abandoned=makePromptStream(),iter=abandoned.stream[Symbol.asyncIterator]();const a1=outcome('abandon',()=>abandoned.push(message));await iter.next();await iter.return();await a1;await outcome('after-abandon',()=>abandoned.push(message));
- const target=new URL('helper-cases.json',import.meta.url), data=JSON.stringify(trace,null,2)+'\n';if(process.argv.includes('--write'))await writeFile(target,data);else if(!isDeepStrictEqual(JSON.parse(await readFile(target,'utf8')),JSON.parse(data)))throw Error('Helper behavior differs from original');
+ trace.history=await seededHistoryCases(dir,replay);
+ const target=new URL('helper-cases.json',import.meta.url), data=JSON.stringify(trace,null,2)+'\n';
+ if(process.argv.includes('--write'))await writeFile(target,data);
+ else {
+   const expected=JSON.parse(await readFile(target,'utf8'));
+   assert.deepEqual(trace.history,expected.history);
+   for(const name of Object.keys(trace.history.attachments)){
+     assert.equal(JSON.stringify(trace.history.attachments[name]),JSON.stringify(expected.history.attachments[name]),name);
+   }
+   if(!isDeepStrictEqual(expected,JSON.parse(data)))throw Error('Helper behavior differs from original');
+ }
 } finally {process.chdir(cwd);await rm(dir,{recursive:true,force:true});}

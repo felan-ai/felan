@@ -1,0 +1,14 @@
+[
+  {
+    "debug": "first-agent/claude-bridge.log",
+    "diagnostic": "first-agent/claude-bridge-diag.log"
+  },
+  {
+    "debug": "custom/test.log",
+    "diagnostic": "second-agent/claude-bridge-diag.log"
+  },
+  {
+    "debug": "next-agent/claude-bridge.log",
+    "diagnostic": "next-agent/claude-bridge-diag.log"
+  }
+]

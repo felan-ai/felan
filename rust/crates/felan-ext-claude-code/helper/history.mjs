@@ -1,4 +1,4 @@
-import { mkdirSync, readFileSync, realpathSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, realpathSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { randomUUID } from 'node:crypto';
@@ -29,11 +29,7 @@ function getSessionPath(sessionId, projectPath, claudeDir) {
 }
 
 function repairToolPairing(messages) {
-  return repairWithOrigin(messages).messages;
-}
-function repairWithOrigin(messages) {
   const result = [];
-  const origin = [];
   let pending = null;
   const synthetic = (id) => ({
     type: "tool_result",
@@ -44,11 +40,10 @@ function repairWithOrigin(messages) {
   const flushPending = () => {
     if (pending && pending.size > 0) {
       result.push({ role: "user", content: [...pending].map(synthetic) });
-      origin.push(null);
     }
     pending = null;
   };
-  for (const [index, msg] of messages.entries()) {
+  for (const msg of messages) {
     if (msg.role === "assistant") {
       flushPending();
       const ids = /* @__PURE__ */ new Set();
@@ -58,7 +53,6 @@ function repairWithOrigin(messages) {
         }
       }
       result.push(msg);
-      origin.push(index);
       pending = ids.size > 0 ? ids : null;
       continue;
     }
@@ -66,7 +60,6 @@ function repairWithOrigin(messages) {
     const hasToolResults = blocks?.some((b) => b.type === "tool_result") ?? false;
     if (!pending && !hasToolResults) {
       result.push(msg);
-      origin.push(index);
       continue;
     }
     const input = blocks ?? (typeof msg.content === "string" && msg.content ? [{ type: "text", text: msg.content }] : []);
@@ -87,15 +80,13 @@ function repairWithOrigin(messages) {
     if (kept.length === 0) {
       if (result.length === 0) {
         result.push({ role: "user", content: [{ type: "text", text: "[orphaned tool result removed]" }] });
-        origin.push(null);
       }
       continue;
     }
     result.push({ ...msg, content: kept });
-    origin.push(index);
   }
   flushPending();
-  return { messages: result, origin };
+  return result;
 }
 
 // src/session.ts
@@ -190,8 +181,18 @@ function syntheticRequestId() {
 
 function promptText(content) {
   if (typeof content === 'string') return content;
-  if (!Array.isArray(content) || content.some(b => b.type === 'tool_result')) return '';
-  return content.filter(b=>b.type === 'text' && b.text).map(b=>b.text).join('\n');
+  if (!Array.isArray(content) || content.some(b => b?.type === 'tool_result')) return '';
+  const parts = [];
+  let hasText = false;
+  for (const block of content) {
+    if (block.type === 'text' && block.text) {
+      hasText = true;
+      parts.push(block.text);
+    } else if (block.type !== 'text' && block.type !== 'image') {
+      parts.push(`[${block.type}]`);
+    }
+  }
+  return hasText ? parts.join('\n') : '';
 }
 function validId(id) { return typeof id === 'string' && id.length === 36 && /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(id); }
 function previousAttachments(cwd, id) {
@@ -203,26 +204,50 @@ function previousAttachments(cwd, id) {
       if (!line.trim()) continue;
       const r=JSON.parse(line);
       if(r.type==='user') { const text=promptText(r.message?.content); if(text) parents.set(r.uuid,{ordinal:ordinal++,text}); }
-      if(r.type==='attachment' && parents.has(r.parentUuid)) {
+      if(r.type==='attachment' && r.parentUuid !== null && parents.has(r.parentUuid)) {
         const parent=parents.get(r.parentUuid); parents.set(r.uuid,parent);
         if(r.attachment?.type==='file') attachments.push({...parent,attachment:r.attachment});
       }
     }
-  } catch(error) { if(error.code!=='ENOENT') throw error; }
+  } catch {
+    // A killed SDK process can leave a partial line. Rebuild without attachments.
+    return [];
+  }
   return attachments;
 }
-function rebuild(cwd, model, history, previous, rotate) {
+function verifyWrittenSession(path, expectedSessionId, expectedRecordCount) {
+  let stat, content;
+  try { stat = statSync(path); }
+  catch (error) { return [`file missing after save — path=${path} err=${error.message}`]; }
+  try { content = readFileSync(path, 'utf8'); }
+  catch (error) { return [`file unreadable — path=${path} size=${stat.size} err=${error.message}`]; }
+  const lines = content.split('\n').filter(line => line.trim());
+  if (lines.length !== expectedRecordCount) {
+    return [`record count mismatch — expected=${expectedRecordCount} actual=${lines.length} path=${path} bytes=${content.length}`];
+  }
+  try {
+    const first = JSON.parse(lines[0]).sessionId;
+    const last = JSON.parse(lines.at(-1)).sessionId;
+    if (first !== expectedSessionId || last !== expectedSessionId) {
+      return [`sessionId drift — expected=${expectedSessionId} first=${first} last=${last}`];
+    }
+  } catch (error) { return [`malformed JSONL — path=${path} err=${error.message}`]; }
+  return [];
+}
+function rebuild(cwd, model, history, previous, rotate, onWarning) {
   cwd=normalizeProjectPath(cwd);
   const carried=previousAttachments(cwd,previous), records=[], sessionId=validId(previous) && !rotate ? previous : randomUUID(), slug=generateSlug();
   let parentUuid=null, timestamp=Date.now(), ordinal=0;
   const add=(type,data)=>{
     const uuid=randomUUID();
-    records.push({type,uuid,parentUuid,sessionId,timestamp:new Date(timestamp++).toISOString(),isSidechain:false,cwd,userType:'external',version:'2.1.83',gitBranch:'HEAD',slug,entrypoint:'cli',...data});
+    const base={uuid,parentUuid,sessionId,timestamp:new Date(timestamp++).toISOString(),isSidechain:false,cwd,userType:'external',version:'2.1.83',gitBranch:'HEAD',slug,entrypoint:'cli'};
+    records.push(type==='attachment' ? {type,...data,...base} : {type,...base,...data});
     parentUuid=uuid;
   };
   for(const {role,content} of repairToolPairing(history)) {
     if(role==='assistant') {
-      add(role,{requestId:syntheticRequestId(),message:{id:syntheticMessageId(),type:'message',role,model,content,stop_reason:content.some(b=>b.type==='tool_use')?'tool_use':'end_turn',stop_sequence:null,usage:{input_tokens:0,output_tokens:0}}});
+      const blocks=typeof content==='string' ? [{type:'text',text:content}] : content;
+      add(role,{requestId:syntheticRequestId(),message:{id:syntheticMessageId(),type:'message',role,model:model ?? 'claude-sonnet-4-6',content:blocks,stop_reason:blocks.some(b=>b.type==='tool_use')?'tool_use':'end_turn',stop_sequence:null,usage:{input_tokens:0,output_tokens:0}}});
     } else {
       if(Array.isArray(content)) {
         const results=content.filter(b=>b.type==='tool_result').map(b=>({type:b.type,tool_use_id:b.tool_use_id,content:b.content,...(b.is_error?{is_error:true}:{})}));
@@ -247,5 +272,10 @@ function rebuild(cwd, model, history, previous, rotate) {
     try { renameSync(staging,target); } finally { rmSync(staging,{force:true}); }
     rmSync(join(getProjectDir(cwd),sessionId),{force:true,recursive:true});
   } else writeFileSync(target,data,{flag:'wx',mode:0o600});
+  if (onWarning) {
+    for (const warning of verifyWrittenSession(target, sessionId, records.length)) onWarning(warning, target);
+  }
   return sessionId;
 }
+
+export { getSessionPath, rebuild, repairToolPairing, verifyWrittenSession };

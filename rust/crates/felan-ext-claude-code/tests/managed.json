@@ -17,6 +17,117 @@
         "cwd": "workspace",
         "timeout": 5000
       }
+    ],
+    "replay": [
+      {
+        "name": "no-npm",
+        "kind": "host",
+        "root": "/agent-storage",
+        "noMove": false,
+        "passive": false,
+        "trace": [
+          [["read","claude-code/agent-sdk-0.3.322/felan-claude-agent-sdk.mjs"],{"error":{"code":"ENOENT","message":"Missing claude-code/agent-sdk-0.3.322/felan-claude-agent-sdk.mjs"}}],
+          [["list","claude-code","agent-sdk-*",true,false,null],[]],
+          [["status","Checking npm availability..."],null],
+          [["exec","npm",["--version"],"/workspace",5000],{"code":1,"stdout":"","stderr":"\u001b[33mOffline\u001b[0m\nfixture","killed":false}]
+        ],
+        "result": {
+          "available": false,
+          "reason": "npm is required to install the Claude Agent SDK: Offline fixture"
+        }
+      },
+      {
+        "name": "probe-exception",
+        "kind": "host",
+        "root": "/agent-storage",
+        "noMove": false,
+        "passive": false,
+        "trace": [
+          [["read","claude-code/agent-sdk-0.3.322/felan-claude-agent-sdk.mjs"],{"error":{"code":"ENOENT","message":"Missing claude-code/agent-sdk-0.3.322/felan-claude-agent-sdk.mjs"}}],
+          [["list","claude-code","agent-sdk-*",true,false,null],[]],
+          [["status","Checking npm availability..."],null],
+          [["exec","npm",["--version"],"/workspace",5000],{"error":{"message":"spawn npm ENOENT"}}]
+        ],
+        "result": {
+          "available": false,
+          "reason": "npm is required to install the Claude Agent SDK: spawn npm ENOENT"
+        }
+      },
+      {
+        "name": "no-move",
+        "kind": "host",
+        "root": "/agent-storage",
+        "noMove": true,
+        "passive": false,
+        "trace": [
+          [["read","claude-code/agent-sdk-0.3.322/felan-claude-agent-sdk.mjs"],{"error":{"code":"ENOENT","message":"Missing claude-code/agent-sdk-0.3.322/felan-claude-agent-sdk.mjs"}}],
+          [["list","claude-code","agent-sdk-*",true,false,null],[]]
+        ],
+        "result": {
+          "available": false,
+          "reason": "The managed Claude Agent SDK requires runtime file move support for installation."
+        }
+      },
+      {
+        "name": "docker-install",
+        "kind": "docker",
+        "root": "/agent-storage",
+        "noMove": false,
+        "passive": true,
+        "trace": [],
+        "result": {
+          "available": false,
+          "reason": "The managed Claude Agent SDK installs only on a host runtime; preinstall version 0.3.322 in the docker runtime image instead."
+        }
+      },
+      {
+        "name": "daytona-install",
+        "kind": "daytona",
+        "root": "/agent-storage",
+        "noMove": false,
+        "passive": true,
+        "trace": [],
+        "result": {
+          "available": false,
+          "reason": "The managed Claude Agent SDK installs only on a host runtime; preinstall version 0.3.322 in the daytona runtime image instead."
+        }
+      },
+      {
+        "name": "windows-storage C:\\agent-storage",
+        "kind": "host",
+        "root": "C:\\agent-storage",
+        "noMove": false,
+        "passive": false,
+        "trace": [],
+        "result": {
+          "available": false,
+          "reason": "The managed Claude Agent SDK supports macOS and Linux only; Windows paths are not supported."
+        }
+      },
+      {
+        "name": "windows-storage C:/agent-storage",
+        "kind": "host",
+        "root": "C:/agent-storage",
+        "noMove": false,
+        "passive": false,
+        "trace": [],
+        "result": {
+          "available": false,
+          "reason": "The managed Claude Agent SDK supports macOS and Linux only; Windows paths are not supported."
+        }
+      },
+      {
+        "name": "windows-storage \\\\server\\share",
+        "kind": "host",
+        "root": "\\\\server\\share",
+        "noMove": false,
+        "passive": false,
+        "trace": [],
+        "result": {
+          "available": false,
+          "reason": "The managed Claude Agent SDK supports macOS and Linux only; Windows paths are not supported."
+        }
+      }
     ]
   },
   {
@@ -49,6 +160,441 @@
         ],
         "cwd": "staging",
         "timeout": 900000
+      }
+    ],
+    "replay": [
+      {
+        "name": "ci-fails",
+        "kind": "host",
+        "root": "/agent-storage",
+        "noMove": false,
+        "passive": false,
+        "trace": [
+          [["read","claude-code/agent-sdk-0.3.322/felan-claude-agent-sdk.mjs"],{"error":{"code":"ENOENT","message":"Missing claude-code/agent-sdk-0.3.322/felan-claude-agent-sdk.mjs"}}],
+          [["list","claude-code","agent-sdk-*",true,false,null],[]],
+          [["status","Checking npm availability..."],null],
+          [["exec","npm",["--version"],"/workspace",5000],{"code":0,"stdout":"","stderr":"","killed":false}],
+          [["list","claude-code","agent-sdk-*.staging-*",true,false,null],[]],
+          [["status","Preparing the managed Claude Agent SDK staging directory..."],null],
+          [["mkdir","$staging",true],null],
+          [["write","$staging/package.json","{\n  \"private\": true,\n  \"type\": \"module\",\n  \"dependencies\": {\n    \"@anthropic-ai/claude-agent-sdk\": \"0.3.322\",\n    \"@anthropic-ai/sdk\": \"0.124.0\",\n    \"@modelcontextprotocol/sdk\": \"1.31.0\",\n    \"zod\": \"4.6.5\"\n  }\n}\n"],null],
+          [["write-lock","$staging/package-lock.json"],null],
+          [["status","Installing Claude Agent SDK 0.3.322 in Felan agent storage..."],null],
+          [["exec","npm",["ci","--ignore-scripts","--no-audit","--no-fund"],"$staging",900000],{"code":1,"stdout":"","stderr":"\u001b[33mOffline\u001b[0m\nfixture","killed":false}],
+          [["remove","$staging",true],null]
+        ],
+        "result": {
+          "available": false,
+          "reason": "Managed Claude Agent SDK installation failed: npm ci failed: Offline fixture"
+        }
+      },
+      {
+        "name": "failed-update",
+        "kind": "host",
+        "root": "/agent-storage",
+        "noMove": false,
+        "passive": false,
+        "trace": [
+          [["read","claude-code/agent-sdk-0.3.322/felan-claude-agent-sdk.mjs"],{"error":{"code":"ENOENT","message":"Missing claude-code/agent-sdk-0.3.322/felan-claude-agent-sdk.mjs"}}],
+          [["list","claude-code","agent-sdk-*",true,false,null],["agent-sdk-0.2.9"]],
+          [["read","claude-code/agent-sdk-0.2.9/node_modules/@anthropic-ai/claude-agent-sdk/package.json"],"{\"version\":\"0.2.9\"}"],
+          [["read","claude-code/agent-sdk-0.2.9/felan-claude-agent-sdk.mjs"],"export { query } from '@anthropic-ai/claude-agent-sdk';\nexport { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';\nexport { CallToolRequestSchema, ListToolsRequestSchema } from '@modelcontextprotocol/sdk/types.js';\n"],
+          [["status","Checking npm availability..."],null],
+          [["exec","npm",["--version"],"/workspace",5000],{"code":0,"stdout":"","stderr":"","killed":false}],
+          [["list","claude-code","agent-sdk-*.staging-*",true,false,null],[]],
+          [["status","Preparing the managed Claude Agent SDK staging directory..."],null],
+          [["mkdir","$staging",true],null],
+          [["write","$staging/package.json","{\n  \"private\": true,\n  \"type\": \"module\",\n  \"dependencies\": {\n    \"@anthropic-ai/claude-agent-sdk\": \"0.3.322\",\n    \"@anthropic-ai/sdk\": \"0.124.0\",\n    \"@modelcontextprotocol/sdk\": \"1.31.0\",\n    \"zod\": \"4.6.5\"\n  }\n}\n"],null],
+          [["write-lock","$staging/package-lock.json"],null],
+          [["status","Installing Claude Agent SDK 0.3.322 in Felan agent storage..."],null],
+          [["exec","npm",["ci","--ignore-scripts","--no-audit","--no-fund"],"$staging",900000],{"code":1,"stdout":"","stderr":"\u001b[33mOffline\u001b[0m\nfixture","killed":false}],
+          [["remove","$staging",true],null],
+          [["read","claude-code/agent-sdk-0.3.322/felan-claude-agent-sdk.mjs"],{"error":{"code":"ENOENT","message":"Missing claude-code/agent-sdk-0.3.322/felan-claude-agent-sdk.mjs"}}],
+          [["list","claude-code","agent-sdk-*",true,false,null],["agent-sdk-0.2.9"]],
+          [["read","claude-code/agent-sdk-0.2.9/node_modules/@anthropic-ai/claude-agent-sdk/package.json"],"{\"version\":\"0.2.9\"}"],
+          [["read","claude-code/agent-sdk-0.2.9/felan-claude-agent-sdk.mjs"],"export { query } from '@anthropic-ai/claude-agent-sdk';\nexport { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';\nexport { CallToolRequestSchema, ListToolsRequestSchema } from '@modelcontextprotocol/sdk/types.js';\n"]
+        ],
+        "result": {
+          "available": false,
+          "reason": "Managed Claude Agent SDK installation failed: npm ci failed: Offline fixture"
+        },
+        "followup": {
+          "available": false,
+          "installedVersion": "0.2.9",
+          "reason": "Claude Agent SDK 0.2.9 is installed, but Felan requires 0.3.322. Run /claude-code install to approve the update."
+        }
+      },
+      {
+        "name": "ci-failure",
+        "kind": "host",
+        "root": "/agent-storage",
+        "noMove": false,
+        "passive": false,
+        "trace": [
+          [["read","claude-code/agent-sdk-0.3.322/felan-claude-agent-sdk.mjs"],{"error":{"code":"ENOENT","message":"Missing claude-code/agent-sdk-0.3.322/felan-claude-agent-sdk.mjs"}}],
+          [["list","claude-code","agent-sdk-*",true,false,null],[]],
+          [["status","Checking npm availability..."],null],
+          [["exec","npm",["--version"],"/workspace",5000],{"code":0,"stdout":"","stderr":"","killed":false}],
+          [["list","claude-code","agent-sdk-*.staging-*",true,false,null],[]],
+          [["status","Preparing the managed Claude Agent SDK staging directory..."],null],
+          [["mkdir","$staging",true],null],
+          [["write","$staging/package.json","{\n  \"private\": true,\n  \"type\": \"module\",\n  \"dependencies\": {\n    \"@anthropic-ai/claude-agent-sdk\": \"0.3.322\",\n    \"@anthropic-ai/sdk\": \"0.124.0\",\n    \"@modelcontextprotocol/sdk\": \"1.31.0\",\n    \"zod\": \"4.6.5\"\n  }\n}\n"],null],
+          [["write-lock","$staging/package-lock.json"],null],
+          [["status","Installing Claude Agent SDK 0.3.322 in Felan agent storage..."],null],
+          [["exec","npm",["ci","--ignore-scripts","--no-audit","--no-fund"],"$staging",900000],{"code":1,"stdout":"","stderr":"\u001b[33mOffline\u001b[0m\nfixture","killed":false}],
+          [["remove","$staging",true],null]
+        ],
+        "result": {
+          "available": false,
+          "reason": "Managed Claude Agent SDK installation failed: npm ci failed: Offline fixture"
+        }
+      },
+      {
+        "name": "ci-exception",
+        "kind": "host",
+        "root": "/agent-storage",
+        "noMove": false,
+        "passive": false,
+        "trace": [
+          [["read","claude-code/agent-sdk-0.3.322/felan-claude-agent-sdk.mjs"],{"error":{"code":"ENOENT","message":"Missing claude-code/agent-sdk-0.3.322/felan-claude-agent-sdk.mjs"}}],
+          [["list","claude-code","agent-sdk-*",true,false,null],[]],
+          [["status","Checking npm availability..."],null],
+          [["exec","npm",["--version"],"/workspace",5000],{"code":0,"stdout":"","stderr":"","killed":false}],
+          [["list","claude-code","agent-sdk-*.staging-*",true,false,null],[]],
+          [["status","Preparing the managed Claude Agent SDK staging directory..."],null],
+          [["mkdir","$staging",true],null],
+          [["write","$staging/package.json","{\n  \"private\": true,\n  \"type\": \"module\",\n  \"dependencies\": {\n    \"@anthropic-ai/claude-agent-sdk\": \"0.3.322\",\n    \"@anthropic-ai/sdk\": \"0.124.0\",\n    \"@modelcontextprotocol/sdk\": \"1.31.0\",\n    \"zod\": \"4.6.5\"\n  }\n}\n"],null],
+          [["write-lock","$staging/package-lock.json"],null],
+          [["status","Installing Claude Agent SDK 0.3.322 in Felan agent storage..."],null],
+          [["exec","npm",["ci","--ignore-scripts","--no-audit","--no-fund"],"$staging",900000],{"error":{"message":"spawn npm ENOENT"}}],
+          [["remove","$staging",true],null]
+        ],
+        "result": {
+          "available": false,
+          "reason": "Managed Claude Agent SDK installation failed: npm ci failed: spawn npm ENOENT"
+        }
+      },
+      {
+        "name": "ci-timeout",
+        "kind": "host",
+        "root": "/agent-storage",
+        "noMove": false,
+        "passive": false,
+        "trace": [
+          [["read","claude-code/agent-sdk-0.3.322/felan-claude-agent-sdk.mjs"],{"error":{"code":"ENOENT","message":"Missing claude-code/agent-sdk-0.3.322/felan-claude-agent-sdk.mjs"}}],
+          [["list","claude-code","agent-sdk-*",true,false,null],[]],
+          [["status","Checking npm availability..."],null],
+          [["exec","npm",["--version"],"/workspace",5000],{"code":0,"stdout":"","stderr":"","killed":false}],
+          [["list","claude-code","agent-sdk-*.staging-*",true,false,null],[]],
+          [["status","Preparing the managed Claude Agent SDK staging directory..."],null],
+          [["mkdir","$staging",true],null],
+          [["write","$staging/package.json","{\n  \"private\": true,\n  \"type\": \"module\",\n  \"dependencies\": {\n    \"@anthropic-ai/claude-agent-sdk\": \"0.3.322\",\n    \"@anthropic-ai/sdk\": \"0.124.0\",\n    \"@modelcontextprotocol/sdk\": \"1.31.0\",\n    \"zod\": \"4.6.5\"\n  }\n}\n"],null],
+          [["write-lock","$staging/package-lock.json"],null],
+          [["status","Installing Claude Agent SDK 0.3.322 in Felan agent storage..."],null],
+          [["exec","npm",["ci","--ignore-scripts","--no-audit","--no-fund"],"$staging",900000],{"code":0,"stdout":"","stderr":"","killed":true}],
+          [["remove","$staging",true],null]
+        ],
+        "result": {
+          "available": false,
+          "reason": "Managed Claude Agent SDK installation failed: npm ci failed: command timed out or was terminated"
+        }
+      },
+      {
+        "name": "failed-cleanup",
+        "kind": "host",
+        "root": "/agent-storage",
+        "noMove": false,
+        "passive": false,
+        "trace": [
+          [["read","claude-code/agent-sdk-0.3.322/felan-claude-agent-sdk.mjs"],{"error":{"code":"ENOENT","message":"Missing claude-code/agent-sdk-0.3.322/felan-claude-agent-sdk.mjs"}}],
+          [["list","claude-code","agent-sdk-*",true,false,null],[]],
+          [["status","Checking npm availability..."],null],
+          [["exec","npm",["--version"],"/workspace",5000],{"code":0,"stdout":"","stderr":"","killed":false}],
+          [["list","claude-code","agent-sdk-*.staging-*",true,false,null],[]],
+          [["status","Preparing the managed Claude Agent SDK staging directory..."],null],
+          [["mkdir","$staging",true],null],
+          [["write","$staging/package.json","{\n  \"private\": true,\n  \"type\": \"module\",\n  \"dependencies\": {\n    \"@anthropic-ai/claude-agent-sdk\": \"0.3.322\",\n    \"@anthropic-ai/sdk\": \"0.124.0\",\n    \"@modelcontextprotocol/sdk\": \"1.31.0\",\n    \"zod\": \"4.6.5\"\n  }\n}\n"],null],
+          [["write-lock","$staging/package-lock.json"],null],
+          [["status","Installing Claude Agent SDK 0.3.322 in Felan agent storage..."],null],
+          [["exec","npm",["ci","--ignore-scripts","--no-audit","--no-fund"],"$staging",900000],{"code":1,"stdout":"","stderr":"\u001b[33mOffline\u001b[0m\nfixture","killed":false}],
+          [["remove","$staging",true],{"error":{"code":"EACCES","message":"permission denied"}}]
+        ],
+        "result": {
+          "available": false,
+          "reason": "Managed Claude Agent SDK installation failed: npm ci failed: Offline fixture Could not remove the staging installation: permission denied"
+        }
+      },
+      {
+        "name": "install-wrong-version @anthropic-ai/claude-agent-sdk",
+        "kind": "host",
+        "root": "/agent-storage",
+        "noMove": false,
+        "passive": false,
+        "trace": [
+          [["read","claude-code/agent-sdk-0.3.322/felan-claude-agent-sdk.mjs"],{"error":{"code":"ENOENT","message":"Missing claude-code/agent-sdk-0.3.322/felan-claude-agent-sdk.mjs"}}],
+          [["list","claude-code","agent-sdk-*",true,false,null],[]],
+          [["status","Checking npm availability..."],null],
+          [["exec","npm",["--version"],"/workspace",5000],{"code":0,"stdout":"","stderr":"","killed":false}],
+          [["list","claude-code","agent-sdk-*.staging-*",true,false,null],[]],
+          [["status","Preparing the managed Claude Agent SDK staging directory..."],null],
+          [["mkdir","$staging",true],null],
+          [["write","$staging/package.json","{\n  \"private\": true,\n  \"type\": \"module\",\n  \"dependencies\": {\n    \"@anthropic-ai/claude-agent-sdk\": \"0.3.322\",\n    \"@anthropic-ai/sdk\": \"0.124.0\",\n    \"@modelcontextprotocol/sdk\": \"1.31.0\",\n    \"zod\": \"4.6.5\"\n  }\n}\n"],null],
+          [["write-lock","$staging/package-lock.json"],null],
+          [["status","Installing Claude Agent SDK 0.3.322 in Felan agent storage..."],null],
+          [["exec","npm",["ci","--ignore-scripts","--no-audit","--no-fund"],"$staging",900000],{"code":0,"stdout":"","stderr":"","killed":false}],
+          [["status","Verifying the installed Claude Agent SDK and its dependencies..."],null],
+          [["read","$staging/node_modules/@anthropic-ai/claude-agent-sdk/package.json"],"{\"version\":\"0.0.0\"}"],
+          [["remove","$staging",true],null]
+        ],
+        "result": {
+          "available": false,
+          "reason": "Managed Claude Agent SDK installation failed: @anthropic-ai/claude-agent-sdk reported 0.0.0 instead of 0.3.322."
+        }
+      },
+      {
+        "name": "install-wrong-version @anthropic-ai/sdk",
+        "kind": "host",
+        "root": "/agent-storage",
+        "noMove": false,
+        "passive": false,
+        "trace": [
+          [["read","claude-code/agent-sdk-0.3.322/felan-claude-agent-sdk.mjs"],{"error":{"code":"ENOENT","message":"Missing claude-code/agent-sdk-0.3.322/felan-claude-agent-sdk.mjs"}}],
+          [["list","claude-code","agent-sdk-*",true,false,null],[]],
+          [["status","Checking npm availability..."],null],
+          [["exec","npm",["--version"],"/workspace",5000],{"code":0,"stdout":"","stderr":"","killed":false}],
+          [["list","claude-code","agent-sdk-*.staging-*",true,false,null],[]],
+          [["status","Preparing the managed Claude Agent SDK staging directory..."],null],
+          [["mkdir","$staging",true],null],
+          [["write","$staging/package.json","{\n  \"private\": true,\n  \"type\": \"module\",\n  \"dependencies\": {\n    \"@anthropic-ai/claude-agent-sdk\": \"0.3.322\",\n    \"@anthropic-ai/sdk\": \"0.124.0\",\n    \"@modelcontextprotocol/sdk\": \"1.31.0\",\n    \"zod\": \"4.6.5\"\n  }\n}\n"],null],
+          [["write-lock","$staging/package-lock.json"],null],
+          [["status","Installing Claude Agent SDK 0.3.322 in Felan agent storage..."],null],
+          [["exec","npm",["ci","--ignore-scripts","--no-audit","--no-fund"],"$staging",900000],{"code":0,"stdout":"","stderr":"","killed":false}],
+          [["status","Verifying the installed Claude Agent SDK and its dependencies..."],null],
+          [["read","$staging/node_modules/@anthropic-ai/claude-agent-sdk/package.json"],"{\"version\":\"0.3.322\"}"],
+          [["read","$staging/node_modules/@anthropic-ai/sdk/package.json"],"{\"version\":\"0.0.0\"}"],
+          [["remove","$staging",true],null]
+        ],
+        "result": {
+          "available": false,
+          "reason": "Managed Claude Agent SDK installation failed: @anthropic-ai/sdk reported 0.0.0 instead of 0.124.0."
+        }
+      },
+      {
+        "name": "install-wrong-version @modelcontextprotocol/sdk",
+        "kind": "host",
+        "root": "/agent-storage",
+        "noMove": false,
+        "passive": false,
+        "trace": [
+          [["read","claude-code/agent-sdk-0.3.322/felan-claude-agent-sdk.mjs"],{"error":{"code":"ENOENT","message":"Missing claude-code/agent-sdk-0.3.322/felan-claude-agent-sdk.mjs"}}],
+          [["list","claude-code","agent-sdk-*",true,false,null],[]],
+          [["status","Checking npm availability..."],null],
+          [["exec","npm",["--version"],"/workspace",5000],{"code":0,"stdout":"","stderr":"","killed":false}],
+          [["list","claude-code","agent-sdk-*.staging-*",true,false,null],[]],
+          [["status","Preparing the managed Claude Agent SDK staging directory..."],null],
+          [["mkdir","$staging",true],null],
+          [["write","$staging/package.json","{\n  \"private\": true,\n  \"type\": \"module\",\n  \"dependencies\": {\n    \"@anthropic-ai/claude-agent-sdk\": \"0.3.322\",\n    \"@anthropic-ai/sdk\": \"0.124.0\",\n    \"@modelcontextprotocol/sdk\": \"1.31.0\",\n    \"zod\": \"4.6.5\"\n  }\n}\n"],null],
+          [["write-lock","$staging/package-lock.json"],null],
+          [["status","Installing Claude Agent SDK 0.3.322 in Felan agent storage..."],null],
+          [["exec","npm",["ci","--ignore-scripts","--no-audit","--no-fund"],"$staging",900000],{"code":0,"stdout":"","stderr":"","killed":false}],
+          [["status","Verifying the installed Claude Agent SDK and its dependencies..."],null],
+          [["read","$staging/node_modules/@anthropic-ai/claude-agent-sdk/package.json"],"{\"version\":\"0.3.322\"}"],
+          [["read","$staging/node_modules/@anthropic-ai/sdk/package.json"],"{\"version\":\"0.124.0\"}"],
+          [["read","$staging/node_modules/@modelcontextprotocol/sdk/package.json"],"{\"version\":\"0.0.0\"}"],
+          [["remove","$staging",true],null]
+        ],
+        "result": {
+          "available": false,
+          "reason": "Managed Claude Agent SDK installation failed: @modelcontextprotocol/sdk reported 0.0.0 instead of 1.31.0."
+        }
+      },
+      {
+        "name": "install-wrong-version zod",
+        "kind": "host",
+        "root": "/agent-storage",
+        "noMove": false,
+        "passive": false,
+        "trace": [
+          [["read","claude-code/agent-sdk-0.3.322/felan-claude-agent-sdk.mjs"],{"error":{"code":"ENOENT","message":"Missing claude-code/agent-sdk-0.3.322/felan-claude-agent-sdk.mjs"}}],
+          [["list","claude-code","agent-sdk-*",true,false,null],[]],
+          [["status","Checking npm availability..."],null],
+          [["exec","npm",["--version"],"/workspace",5000],{"code":0,"stdout":"","stderr":"","killed":false}],
+          [["list","claude-code","agent-sdk-*.staging-*",true,false,null],[]],
+          [["status","Preparing the managed Claude Agent SDK staging directory..."],null],
+          [["mkdir","$staging",true],null],
+          [["write","$staging/package.json","{\n  \"private\": true,\n  \"type\": \"module\",\n  \"dependencies\": {\n    \"@anthropic-ai/claude-agent-sdk\": \"0.3.322\",\n    \"@anthropic-ai/sdk\": \"0.124.0\",\n    \"@modelcontextprotocol/sdk\": \"1.31.0\",\n    \"zod\": \"4.6.5\"\n  }\n}\n"],null],
+          [["write-lock","$staging/package-lock.json"],null],
+          [["status","Installing Claude Agent SDK 0.3.322 in Felan agent storage..."],null],
+          [["exec","npm",["ci","--ignore-scripts","--no-audit","--no-fund"],"$staging",900000],{"code":0,"stdout":"","stderr":"","killed":false}],
+          [["status","Verifying the installed Claude Agent SDK and its dependencies..."],null],
+          [["read","$staging/node_modules/@anthropic-ai/claude-agent-sdk/package.json"],"{\"version\":\"0.3.322\"}"],
+          [["read","$staging/node_modules/@anthropic-ai/sdk/package.json"],"{\"version\":\"0.124.0\"}"],
+          [["read","$staging/node_modules/@modelcontextprotocol/sdk/package.json"],"{\"version\":\"1.31.0\"}"],
+          [["read","$staging/node_modules/zod/package.json"],"{\"version\":\"0.0.0\"}"],
+          [["remove","$staging",true],null]
+        ],
+        "result": {
+          "available": false,
+          "reason": "Managed Claude Agent SDK installation failed: zod reported 0.0.0 instead of 4.6.5."
+        }
+      },
+      {
+        "name": "missing-platform",
+        "kind": "host",
+        "root": "/agent-storage",
+        "noMove": false,
+        "passive": false,
+        "trace": [
+          [["read","claude-code/agent-sdk-0.3.322/felan-claude-agent-sdk.mjs"],{"error":{"code":"ENOENT","message":"Missing claude-code/agent-sdk-0.3.322/felan-claude-agent-sdk.mjs"}}],
+          [["list","claude-code","agent-sdk-*",true,false,null],[]],
+          [["status","Checking npm availability..."],null],
+          [["exec","npm",["--version"],"/workspace",5000],{"code":0,"stdout":"","stderr":"","killed":false}],
+          [["list","claude-code","agent-sdk-*.staging-*",true,false,null],[]],
+          [["status","Preparing the managed Claude Agent SDK staging directory..."],null],
+          [["mkdir","$staging",true],null],
+          [["write","$staging/package.json","{\n  \"private\": true,\n  \"type\": \"module\",\n  \"dependencies\": {\n    \"@anthropic-ai/claude-agent-sdk\": \"0.3.322\",\n    \"@anthropic-ai/sdk\": \"0.124.0\",\n    \"@modelcontextprotocol/sdk\": \"1.31.0\",\n    \"zod\": \"4.6.5\"\n  }\n}\n"],null],
+          [["write-lock","$staging/package-lock.json"],null],
+          [["status","Installing Claude Agent SDK 0.3.322 in Felan agent storage..."],null],
+          [["exec","npm",["ci","--ignore-scripts","--no-audit","--no-fund"],"$staging",900000],{"code":0,"stdout":"","stderr":"","killed":false}],
+          [["status","Verifying the installed Claude Agent SDK and its dependencies..."],null],
+          [["read","$staging/node_modules/@anthropic-ai/claude-agent-sdk/package.json"],"{\"version\":\"0.3.322\"}"],
+          [["read","$staging/node_modules/@anthropic-ai/sdk/package.json"],"{\"version\":\"0.124.0\"}"],
+          [["read","$staging/node_modules/@modelcontextprotocol/sdk/package.json"],"{\"version\":\"1.31.0\"}"],
+          [["read","$staging/node_modules/zod/package.json"],"{\"version\":\"4.6.5\"}"],
+          [["read","$staging/node_modules/$platform/package.json"],{"error":{"code":"ENOENT","message":"Missing $staging/node_modules/$platform/package.json"}}],
+          [["remove","$staging",true],null]
+        ],
+        "result": {
+          "available": false,
+          "reason": "Managed Claude Agent SDK installation failed: No usable Claude Agent SDK platform binary for $host: Missing $staging/node_modules/$platform/package.json"
+        }
+      },
+      {
+        "name": "wrong-platform-version",
+        "kind": "host",
+        "root": "/agent-storage",
+        "noMove": false,
+        "passive": false,
+        "trace": [
+          [["read","claude-code/agent-sdk-0.3.322/felan-claude-agent-sdk.mjs"],{"error":{"code":"ENOENT","message":"Missing claude-code/agent-sdk-0.3.322/felan-claude-agent-sdk.mjs"}}],
+          [["list","claude-code","agent-sdk-*",true,false,null],[]],
+          [["status","Checking npm availability..."],null],
+          [["exec","npm",["--version"],"/workspace",5000],{"code":0,"stdout":"","stderr":"","killed":false}],
+          [["list","claude-code","agent-sdk-*.staging-*",true,false,null],[]],
+          [["status","Preparing the managed Claude Agent SDK staging directory..."],null],
+          [["mkdir","$staging",true],null],
+          [["write","$staging/package.json","{\n  \"private\": true,\n  \"type\": \"module\",\n  \"dependencies\": {\n    \"@anthropic-ai/claude-agent-sdk\": \"0.3.322\",\n    \"@anthropic-ai/sdk\": \"0.124.0\",\n    \"@modelcontextprotocol/sdk\": \"1.31.0\",\n    \"zod\": \"4.6.5\"\n  }\n}\n"],null],
+          [["write-lock","$staging/package-lock.json"],null],
+          [["status","Installing Claude Agent SDK 0.3.322 in Felan agent storage..."],null],
+          [["exec","npm",["ci","--ignore-scripts","--no-audit","--no-fund"],"$staging",900000],{"code":0,"stdout":"","stderr":"","killed":false}],
+          [["status","Verifying the installed Claude Agent SDK and its dependencies..."],null],
+          [["read","$staging/node_modules/@anthropic-ai/claude-agent-sdk/package.json"],"{\"version\":\"0.3.322\"}"],
+          [["read","$staging/node_modules/@anthropic-ai/sdk/package.json"],"{\"version\":\"0.124.0\"}"],
+          [["read","$staging/node_modules/@modelcontextprotocol/sdk/package.json"],"{\"version\":\"1.31.0\"}"],
+          [["read","$staging/node_modules/zod/package.json"],"{\"version\":\"4.6.5\"}"],
+          [["read","$staging/node_modules/$platform/package.json"],"{\"version\":\"0.0.0\"}"],
+          [["remove","$staging",true],null]
+        ],
+        "result": {
+          "available": false,
+          "reason": "Managed Claude Agent SDK installation failed: No usable Claude Agent SDK platform binary for $host: $platform reported 0.0.0 instead of 0.3.322."
+        }
+      },
+      {
+        "name": "missing-binary",
+        "kind": "host",
+        "root": "/agent-storage",
+        "noMove": false,
+        "passive": false,
+        "trace": [
+          [["read","claude-code/agent-sdk-0.3.322/felan-claude-agent-sdk.mjs"],{"error":{"code":"ENOENT","message":"Missing claude-code/agent-sdk-0.3.322/felan-claude-agent-sdk.mjs"}}],
+          [["list","claude-code","agent-sdk-*",true,false,null],[]],
+          [["status","Checking npm availability..."],null],
+          [["exec","npm",["--version"],"/workspace",5000],{"code":0,"stdout":"","stderr":"","killed":false}],
+          [["list","claude-code","agent-sdk-*.staging-*",true,false,null],[]],
+          [["status","Preparing the managed Claude Agent SDK staging directory..."],null],
+          [["mkdir","$staging",true],null],
+          [["write","$staging/package.json","{\n  \"private\": true,\n  \"type\": \"module\",\n  \"dependencies\": {\n    \"@anthropic-ai/claude-agent-sdk\": \"0.3.322\",\n    \"@anthropic-ai/sdk\": \"0.124.0\",\n    \"@modelcontextprotocol/sdk\": \"1.31.0\",\n    \"zod\": \"4.6.5\"\n  }\n}\n"],null],
+          [["write-lock","$staging/package-lock.json"],null],
+          [["status","Installing Claude Agent SDK 0.3.322 in Felan agent storage..."],null],
+          [["exec","npm",["ci","--ignore-scripts","--no-audit","--no-fund"],"$staging",900000],{"code":0,"stdout":"","stderr":"","killed":false}],
+          [["status","Verifying the installed Claude Agent SDK and its dependencies..."],null],
+          [["read","$staging/node_modules/@anthropic-ai/claude-agent-sdk/package.json"],"{\"version\":\"0.3.322\"}"],
+          [["read","$staging/node_modules/@anthropic-ai/sdk/package.json"],"{\"version\":\"0.124.0\"}"],
+          [["read","$staging/node_modules/@modelcontextprotocol/sdk/package.json"],"{\"version\":\"1.31.0\"}"],
+          [["read","$staging/node_modules/zod/package.json"],"{\"version\":\"4.6.5\"}"],
+          [["read","$staging/node_modules/$platform/package.json"],"{\"version\":\"0.3.322\"}"],
+          [["list","$staging/node_modules/$platform","claude",false,false,1],[]],
+          [["remove","$staging",true],null]
+        ],
+        "result": {
+          "available": false,
+          "reason": "Managed Claude Agent SDK installation failed: No usable Claude Agent SDK platform binary for $host: $platform is missing its claude binary."
+        }
+      },
+      {
+        "name": "no-manifests",
+        "kind": "host",
+        "root": "/agent-storage",
+        "noMove": false,
+        "passive": false,
+        "trace": [
+          [["read","claude-code/agent-sdk-0.3.322/felan-claude-agent-sdk.mjs"],{"error":{"code":"ENOENT","message":"Missing claude-code/agent-sdk-0.3.322/felan-claude-agent-sdk.mjs"}}],
+          [["list","claude-code","agent-sdk-*",true,false,null],[]],
+          [["status","Checking npm availability..."],null],
+          [["exec","npm",["--version"],"/workspace",5000],{"code":0,"stdout":"","stderr":"","killed":false}],
+          [["list","claude-code","agent-sdk-*.staging-*",true,false,null],[]],
+          [["status","Preparing the managed Claude Agent SDK staging directory..."],null],
+          [["mkdir","$staging",true],null],
+          [["write","$staging/package.json","{\n  \"private\": true,\n  \"type\": \"module\",\n  \"dependencies\": {\n    \"@anthropic-ai/claude-agent-sdk\": \"0.3.322\",\n    \"@anthropic-ai/sdk\": \"0.124.0\",\n    \"@modelcontextprotocol/sdk\": \"1.31.0\",\n    \"zod\": \"4.6.5\"\n  }\n}\n"],null],
+          [["write-lock","$staging/package-lock.json"],null],
+          [["status","Installing Claude Agent SDK 0.3.322 in Felan agent storage..."],null],
+          [["exec","npm",["ci","--ignore-scripts","--no-audit","--no-fund"],"$staging",900000],{"code":0,"stdout":"","stderr":"","killed":false}],
+          [["status","Verifying the installed Claude Agent SDK and its dependencies..."],null],
+          [["read","$staging/node_modules/@anthropic-ai/claude-agent-sdk/package.json"],{"error":{"code":"ENOENT","message":"Missing $staging/node_modules/@anthropic-ai/claude-agent-sdk/package.json"}}],
+          [["remove","$staging",true],null]
+        ],
+        "result": {
+          "available": false,
+          "reason": "Managed Claude Agent SDK installation failed: Missing $staging/node_modules/@anthropic-ai/claude-agent-sdk/package.json"
+        }
+      },
+      {
+        "name": "promotion-fails",
+        "kind": "host",
+        "root": "/agent-storage",
+        "noMove": false,
+        "passive": false,
+        "trace": [
+          [["read","claude-code/agent-sdk-0.3.322/felan-claude-agent-sdk.mjs"],{"error":{"code":"ENOENT","message":"Missing claude-code/agent-sdk-0.3.322/felan-claude-agent-sdk.mjs"}}],
+          [["list","claude-code","agent-sdk-*",true,false,null],[]],
+          [["status","Checking npm availability..."],null],
+          [["exec","npm",["--version"],"/workspace",5000],{"code":0,"stdout":"","stderr":"","killed":false}],
+          [["list","claude-code","agent-sdk-*.staging-*",true,false,null],[]],
+          [["status","Preparing the managed Claude Agent SDK staging directory..."],null],
+          [["mkdir","$staging",true],null],
+          [["write","$staging/package.json","{\n  \"private\": true,\n  \"type\": \"module\",\n  \"dependencies\": {\n    \"@anthropic-ai/claude-agent-sdk\": \"0.3.322\",\n    \"@anthropic-ai/sdk\": \"0.124.0\",\n    \"@modelcontextprotocol/sdk\": \"1.31.0\",\n    \"zod\": \"4.6.5\"\n  }\n}\n"],null],
+          [["write-lock","$staging/package-lock.json"],null],
+          [["status","Installing Claude Agent SDK 0.3.322 in Felan agent storage..."],null],
+          [["exec","npm",["ci","--ignore-scripts","--no-audit","--no-fund"],"$staging",900000],{"code":0,"stdout":"","stderr":"","killed":false}],
+          [["status","Verifying the installed Claude Agent SDK and its dependencies..."],null],
+          [["read","$staging/node_modules/@anthropic-ai/claude-agent-sdk/package.json"],"{\"version\":\"0.3.322\"}"],
+          [["read","$staging/node_modules/@anthropic-ai/sdk/package.json"],"{\"version\":\"0.124.0\"}"],
+          [["read","$staging/node_modules/@modelcontextprotocol/sdk/package.json"],"{\"version\":\"1.31.0\"}"],
+          [["read","$staging/node_modules/zod/package.json"],"{\"version\":\"4.6.5\"}"],
+          [["read","$staging/node_modules/$platform/package.json"],"{\"version\":\"0.3.322\"}"],
+          [["list","$staging/node_modules/$platform","claude",false,false,1],["claude"]],
+          [["write","$staging/felan-claude-agent-sdk.mjs","export { query } from '@anthropic-ai/claude-agent-sdk';\nexport { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';\nexport { CallToolRequestSchema, ListToolsRequestSchema } from '@modelcontextprotocol/sdk/types.js';\n"],null],
+          [["read","claude-code/agent-sdk-0.3.322/felan-claude-agent-sdk.mjs"],{"error":{"code":"ENOENT","message":"Missing claude-code/agent-sdk-0.3.322/felan-claude-agent-sdk.mjs"}}],
+          [["list","claude-code","agent-sdk-*",true,false,null],["$staging-name"]],
+          [["remove","claude-code/agent-sdk-0.3.322",true],{"error":{"code":"ENOENT","message":"Missing claude-code/agent-sdk-0.3.322"}}],
+          [["move","$staging","claude-code/agent-sdk-0.3.322"],{"error":{"message":"rename failed"}}],
+          [["remove","$staging",true],null]
+        ],
+        "result": {
+          "available": false,
+          "reason": "Managed Claude Agent SDK installation failed: rename failed"
+        }
       }
     ]
   },
@@ -83,6 +629,494 @@
         ],
         "cwd": "staging",
         "timeout": 900000
+      }
+    ],
+    "replay": [
+      {
+        "name": "installed",
+        "kind": "host",
+        "root": "/agent-storage",
+        "noMove": false,
+        "passive": false,
+        "trace": [
+          [["read","claude-code/agent-sdk-0.3.322/felan-claude-agent-sdk.mjs"],{"error":{"code":"ENOENT","message":"Missing claude-code/agent-sdk-0.3.322/felan-claude-agent-sdk.mjs"}}],
+          [["list","claude-code","agent-sdk-*",true,false,null],[]],
+          [["status","Checking npm availability..."],null],
+          [["exec","npm",["--version"],"/workspace",5000],{"code":0,"stdout":"","stderr":"","killed":false}],
+          [["list","claude-code","agent-sdk-*.staging-*",true,false,null],[]],
+          [["status","Preparing the managed Claude Agent SDK staging directory..."],null],
+          [["mkdir","$staging",true],null],
+          [["write","$staging/package.json","{\n  \"private\": true,\n  \"type\": \"module\",\n  \"dependencies\": {\n    \"@anthropic-ai/claude-agent-sdk\": \"0.3.322\",\n    \"@anthropic-ai/sdk\": \"0.124.0\",\n    \"@modelcontextprotocol/sdk\": \"1.31.0\",\n    \"zod\": \"4.6.5\"\n  }\n}\n"],null],
+          [["write-lock","$staging/package-lock.json"],null],
+          [["status","Installing Claude Agent SDK 0.3.322 in Felan agent storage..."],null],
+          [["exec","npm",["ci","--ignore-scripts","--no-audit","--no-fund"],"$staging",900000],{"code":0,"stdout":"","stderr":"","killed":false}],
+          [["status","Verifying the installed Claude Agent SDK and its dependencies..."],null],
+          [["read","$staging/node_modules/@anthropic-ai/claude-agent-sdk/package.json"],"{\"version\":\"0.3.322\"}"],
+          [["read","$staging/node_modules/@anthropic-ai/sdk/package.json"],"{\"version\":\"0.124.0\"}"],
+          [["read","$staging/node_modules/@modelcontextprotocol/sdk/package.json"],"{\"version\":\"1.31.0\"}"],
+          [["read","$staging/node_modules/zod/package.json"],"{\"version\":\"4.6.5\"}"],
+          [["read","$staging/node_modules/$platform/package.json"],"{\"version\":\"0.3.322\"}"],
+          [["list","$staging/node_modules/$platform","claude",false,false,1],["claude"]],
+          [["write","$staging/felan-claude-agent-sdk.mjs","export { query } from '@anthropic-ai/claude-agent-sdk';\nexport { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';\nexport { CallToolRequestSchema, ListToolsRequestSchema } from '@modelcontextprotocol/sdk/types.js';\n"],null],
+          [["read","claude-code/agent-sdk-0.3.322/felan-claude-agent-sdk.mjs"],{"error":{"code":"ENOENT","message":"Missing claude-code/agent-sdk-0.3.322/felan-claude-agent-sdk.mjs"}}],
+          [["list","claude-code","agent-sdk-*",true,false,null],["$staging-name"]],
+          [["remove","claude-code/agent-sdk-0.3.322",true],{"error":{"code":"ENOENT","message":"Missing claude-code/agent-sdk-0.3.322"}}],
+          [["move","$staging","claude-code/agent-sdk-0.3.322"],null]
+        ],
+        "result": {
+          "available": true,
+          "version": "0.3.322",
+          "entryPath": "claude-code/agent-sdk-0.3.322/felan-claude-agent-sdk.mjs"
+        }
+      },
+      {
+        "name": "replace-incomplete",
+        "kind": "host",
+        "root": "/agent-storage",
+        "noMove": false,
+        "passive": false,
+        "trace": [
+          [["read","claude-code/agent-sdk-0.3.322/felan-claude-agent-sdk.mjs"],"export { query } from '@anthropic-ai/claude-agent-sdk';\nexport { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';\nexport { CallToolRequestSchema, ListToolsRequestSchema } from '@modelcontextprotocol/sdk/types.js';\n"],
+          [["read","claude-code/agent-sdk-0.3.322/node_modules/@anthropic-ai/claude-agent-sdk/package.json"],{"error":{"code":"ENOENT","message":"Missing claude-code/agent-sdk-0.3.322/node_modules/@anthropic-ai/claude-agent-sdk/package.json"}}],
+          [["list","claude-code","agent-sdk-*",true,false,null],[]],
+          [["status","Checking npm availability..."],null],
+          [["exec","npm",["--version"],"/workspace",5000],{"code":0,"stdout":"","stderr":"","killed":false}],
+          [["list","claude-code","agent-sdk-*.staging-*",true,false,null],[]],
+          [["status","Preparing the managed Claude Agent SDK staging directory..."],null],
+          [["mkdir","$staging",true],null],
+          [["write","$staging/package.json","{\n  \"private\": true,\n  \"type\": \"module\",\n  \"dependencies\": {\n    \"@anthropic-ai/claude-agent-sdk\": \"0.3.322\",\n    \"@anthropic-ai/sdk\": \"0.124.0\",\n    \"@modelcontextprotocol/sdk\": \"1.31.0\",\n    \"zod\": \"4.6.5\"\n  }\n}\n"],null],
+          [["write-lock","$staging/package-lock.json"],null],
+          [["status","Installing Claude Agent SDK 0.3.322 in Felan agent storage..."],null],
+          [["exec","npm",["ci","--ignore-scripts","--no-audit","--no-fund"],"$staging",900000],{"code":0,"stdout":"","stderr":"","killed":false}],
+          [["status","Verifying the installed Claude Agent SDK and its dependencies..."],null],
+          [["read","$staging/node_modules/@anthropic-ai/claude-agent-sdk/package.json"],"{\"version\":\"0.3.322\"}"],
+          [["read","$staging/node_modules/@anthropic-ai/sdk/package.json"],"{\"version\":\"0.124.0\"}"],
+          [["read","$staging/node_modules/@modelcontextprotocol/sdk/package.json"],"{\"version\":\"1.31.0\"}"],
+          [["read","$staging/node_modules/zod/package.json"],"{\"version\":\"4.6.5\"}"],
+          [["read","$staging/node_modules/$platform/package.json"],"{\"version\":\"0.3.322\"}"],
+          [["list","$staging/node_modules/$platform","claude",false,false,1],["claude"]],
+          [["write","$staging/felan-claude-agent-sdk.mjs","export { query } from '@anthropic-ai/claude-agent-sdk';\nexport { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';\nexport { CallToolRequestSchema, ListToolsRequestSchema } from '@modelcontextprotocol/sdk/types.js';\n"],null],
+          [["read","claude-code/agent-sdk-0.3.322/felan-claude-agent-sdk.mjs"],"export { query } from '@anthropic-ai/claude-agent-sdk';\nexport { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';\nexport { CallToolRequestSchema, ListToolsRequestSchema } from '@modelcontextprotocol/sdk/types.js';\n"],
+          [["read","claude-code/agent-sdk-0.3.322/node_modules/@anthropic-ai/claude-agent-sdk/package.json"],{"error":{"code":"ENOENT","message":"Missing claude-code/agent-sdk-0.3.322/node_modules/@anthropic-ai/claude-agent-sdk/package.json"}}],
+          [["list","claude-code","agent-sdk-*",true,false,null],["$staging-name"]],
+          [["remove","claude-code/agent-sdk-0.3.322",true],null],
+          [["move","$staging","claude-code/agent-sdk-0.3.322"],null],
+          [["read","claude-code/agent-sdk-0.3.322/felan-claude-agent-sdk.mjs"],"export { query } from '@anthropic-ai/claude-agent-sdk';\nexport { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';\nexport { CallToolRequestSchema, ListToolsRequestSchema } from '@modelcontextprotocol/sdk/types.js';\n"],
+          [["read","claude-code/agent-sdk-0.3.322/node_modules/@anthropic-ai/claude-agent-sdk/package.json"],"{\"version\":\"0.3.322\"}"],
+          [["read","claude-code/agent-sdk-0.3.322/node_modules/@anthropic-ai/sdk/package.json"],"{\"version\":\"0.124.0\"}"],
+          [["read","claude-code/agent-sdk-0.3.322/node_modules/@modelcontextprotocol/sdk/package.json"],"{\"version\":\"1.31.0\"}"],
+          [["read","claude-code/agent-sdk-0.3.322/node_modules/zod/package.json"],"{\"version\":\"4.6.5\"}"],
+          [["read","claude-code/agent-sdk-0.3.322/node_modules/$platform/package.json"],"{\"version\":\"0.3.322\"}"],
+          [["list","claude-code/agent-sdk-0.3.322/node_modules/$platform","claude",false,false,1],["claude"]]
+        ],
+        "result": {
+          "available": true,
+          "version": "0.3.322",
+          "entryPath": "claude-code/agent-sdk-0.3.322/felan-claude-agent-sdk.mjs"
+        },
+        "followup": {
+          "available": true,
+          "version": "0.3.322",
+          "entryPath": "claude-code/agent-sdk-0.3.322/felan-claude-agent-sdk.mjs"
+        }
+      },
+      {
+        "name": "successful-update",
+        "kind": "host",
+        "root": "/agent-storage",
+        "noMove": false,
+        "passive": false,
+        "trace": [
+          [["read","claude-code/agent-sdk-0.3.322/felan-claude-agent-sdk.mjs"],{"error":{"code":"ENOENT","message":"Missing claude-code/agent-sdk-0.3.322/felan-claude-agent-sdk.mjs"}}],
+          [["list","claude-code","agent-sdk-*",true,false,null],["agent-sdk-0.2.9"]],
+          [["read","claude-code/agent-sdk-0.2.9/node_modules/@anthropic-ai/claude-agent-sdk/package.json"],"{\"version\":\"0.2.9\"}"],
+          [["read","claude-code/agent-sdk-0.2.9/felan-claude-agent-sdk.mjs"],"export { query } from '@anthropic-ai/claude-agent-sdk';\nexport { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';\nexport { CallToolRequestSchema, ListToolsRequestSchema } from '@modelcontextprotocol/sdk/types.js';\n"],
+          [["status","Checking npm availability..."],null],
+          [["exec","npm",["--version"],"/workspace",5000],{"code":0,"stdout":"","stderr":"","killed":false}],
+          [["list","claude-code","agent-sdk-*.staging-*",true,false,null],[]],
+          [["status","Preparing the managed Claude Agent SDK staging directory..."],null],
+          [["mkdir","$staging",true],null],
+          [["write","$staging/package.json","{\n  \"private\": true,\n  \"type\": \"module\",\n  \"dependencies\": {\n    \"@anthropic-ai/claude-agent-sdk\": \"0.3.322\",\n    \"@anthropic-ai/sdk\": \"0.124.0\",\n    \"@modelcontextprotocol/sdk\": \"1.31.0\",\n    \"zod\": \"4.6.5\"\n  }\n}\n"],null],
+          [["write-lock","$staging/package-lock.json"],null],
+          [["status","Installing Claude Agent SDK 0.3.322 in Felan agent storage..."],null],
+          [["exec","npm",["ci","--ignore-scripts","--no-audit","--no-fund"],"$staging",900000],{"code":0,"stdout":"","stderr":"","killed":false}],
+          [["status","Verifying the installed Claude Agent SDK and its dependencies..."],null],
+          [["read","$staging/node_modules/@anthropic-ai/claude-agent-sdk/package.json"],"{\"version\":\"0.3.322\"}"],
+          [["read","$staging/node_modules/@anthropic-ai/sdk/package.json"],"{\"version\":\"0.124.0\"}"],
+          [["read","$staging/node_modules/@modelcontextprotocol/sdk/package.json"],"{\"version\":\"1.31.0\"}"],
+          [["read","$staging/node_modules/zod/package.json"],"{\"version\":\"4.6.5\"}"],
+          [["read","$staging/node_modules/$platform/package.json"],"{\"version\":\"0.3.322\"}"],
+          [["list","$staging/node_modules/$platform","claude",false,false,1],["claude"]],
+          [["write","$staging/felan-claude-agent-sdk.mjs","export { query } from '@anthropic-ai/claude-agent-sdk';\nexport { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';\nexport { CallToolRequestSchema, ListToolsRequestSchema } from '@modelcontextprotocol/sdk/types.js';\n"],null],
+          [["read","claude-code/agent-sdk-0.3.322/felan-claude-agent-sdk.mjs"],{"error":{"code":"ENOENT","message":"Missing claude-code/agent-sdk-0.3.322/felan-claude-agent-sdk.mjs"}}],
+          [["list","claude-code","agent-sdk-*",true,false,null],["agent-sdk-0.2.9","$staging-name"]],
+          [["read","claude-code/agent-sdk-0.2.9/node_modules/@anthropic-ai/claude-agent-sdk/package.json"],"{\"version\":\"0.2.9\"}"],
+          [["read","claude-code/agent-sdk-0.2.9/felan-claude-agent-sdk.mjs"],"export { query } from '@anthropic-ai/claude-agent-sdk';\nexport { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';\nexport { CallToolRequestSchema, ListToolsRequestSchema } from '@modelcontextprotocol/sdk/types.js';\n"],
+          [["remove","claude-code/agent-sdk-0.3.322",true],{"error":{"code":"ENOENT","message":"Missing claude-code/agent-sdk-0.3.322"}}],
+          [["move","$staging","claude-code/agent-sdk-0.3.322"],null],
+          [["read","claude-code/agent-sdk-0.3.322/felan-claude-agent-sdk.mjs"],"export { query } from '@anthropic-ai/claude-agent-sdk';\nexport { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';\nexport { CallToolRequestSchema, ListToolsRequestSchema } from '@modelcontextprotocol/sdk/types.js';\n"],
+          [["read","claude-code/agent-sdk-0.3.322/node_modules/@anthropic-ai/claude-agent-sdk/package.json"],"{\"version\":\"0.3.322\"}"],
+          [["read","claude-code/agent-sdk-0.3.322/node_modules/@anthropic-ai/sdk/package.json"],"{\"version\":\"0.124.0\"}"],
+          [["read","claude-code/agent-sdk-0.3.322/node_modules/@modelcontextprotocol/sdk/package.json"],"{\"version\":\"1.31.0\"}"],
+          [["read","claude-code/agent-sdk-0.3.322/node_modules/zod/package.json"],"{\"version\":\"4.6.5\"}"],
+          [["read","claude-code/agent-sdk-0.3.322/node_modules/$platform/package.json"],"{\"version\":\"0.3.322\"}"],
+          [["list","claude-code/agent-sdk-0.3.322/node_modules/$platform","claude",false,false,1],["claude"]]
+        ],
+        "result": {
+          "available": true,
+          "version": "0.3.322",
+          "entryPath": "claude-code/agent-sdk-0.3.322/felan-claude-agent-sdk.mjs"
+        },
+        "followup": {
+          "available": true,
+          "version": "0.3.322",
+          "entryPath": "claude-code/agent-sdk-0.3.322/felan-claude-agent-sdk.mjs"
+        }
+      },
+      {
+        "name": "available-without-move",
+        "kind": "host",
+        "root": "/agent-storage",
+        "noMove": true,
+        "passive": false,
+        "trace": [
+          [["read","claude-code/agent-sdk-0.3.322/felan-claude-agent-sdk.mjs"],"export { query } from '@anthropic-ai/claude-agent-sdk';\nexport { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';\nexport { CallToolRequestSchema, ListToolsRequestSchema } from '@modelcontextprotocol/sdk/types.js';\n"],
+          [["read","claude-code/agent-sdk-0.3.322/node_modules/@anthropic-ai/claude-agent-sdk/package.json"],"{\"version\":\"0.3.322\"}"],
+          [["read","claude-code/agent-sdk-0.3.322/node_modules/@anthropic-ai/sdk/package.json"],"{\"version\":\"0.124.0\"}"],
+          [["read","claude-code/agent-sdk-0.3.322/node_modules/@modelcontextprotocol/sdk/package.json"],"{\"version\":\"1.31.0\"}"],
+          [["read","claude-code/agent-sdk-0.3.322/node_modules/zod/package.json"],"{\"version\":\"4.6.5\"}"],
+          [["read","claude-code/agent-sdk-0.3.322/node_modules/$platform/package.json"],"{\"version\":\"0.3.322\"}"],
+          [["list","claude-code/agent-sdk-0.3.322/node_modules/$platform","claude",false,false,1],["claude"]]
+        ],
+        "result": {
+          "available": true,
+          "version": "0.3.322",
+          "entryPath": "claude-code/agent-sdk-0.3.322/felan-claude-agent-sdk.mjs"
+        }
+      },
+      {
+        "name": "staging-expiry",
+        "kind": "host",
+        "root": "/agent-storage",
+        "noMove": false,
+        "passive": false,
+        "trace": [
+          [["read","claude-code/agent-sdk-0.3.322/felan-claude-agent-sdk.mjs"],{"error":{"code":"ENOENT","message":"Missing claude-code/agent-sdk-0.3.322/felan-claude-agent-sdk.mjs"}}],
+          [["list","claude-code","agent-sdk-*",true,false,null],["agent-sdk-0.1.0.staging-crashed","agent-sdk-0.3.322.staging-expired","agent-sdk-0.3.322.staging-recent","agent-sdk-0.1.0","agent-sdk-0.3.322.staging-invalid-date","agent-sdk-0.3.322.staging-file"]],
+          [["read","claude-code/agent-sdk-0.1.0/node_modules/@anthropic-ai/claude-agent-sdk/package.json"],"{\"version\":\"0.3.322\"}"],
+          [["status","Checking npm availability..."],null],
+          [["exec","npm",["--version"],"/workspace",5000],{"code":0,"stdout":"","stderr":"","killed":false}],
+          [["list","claude-code","agent-sdk-*.staging-*",true,false,null],["agent-sdk-0.1.0.staging-crashed","agent-sdk-0.3.322.staging-expired","agent-sdk-0.3.322.staging-recent","agent-sdk-0.3.322.staging-invalid-date","agent-sdk-0.3.322.staging-file"]],
+          [["inspect","claude-code/agent-sdk-0.1.0.staging-crashed"],{"kind":"directory","age":1800000}],
+          [["remove","claude-code/agent-sdk-0.1.0.staging-crashed",true],null],
+          [["inspect","claude-code/agent-sdk-0.3.322.staging-expired"],{"kind":"directory","age":1800000}],
+          [["remove","claude-code/agent-sdk-0.3.322.staging-expired",true],null],
+          [["inspect","claude-code/agent-sdk-0.3.322.staging-recent"],{"kind":"directory","age":60000}],
+          [["inspect","claude-code/agent-sdk-0.3.322.staging-invalid-date"],{"kind":"directory","age":"non-finite"}],
+          [["inspect","claude-code/agent-sdk-0.3.322.staging-file"],{"kind":"file","age":0}],
+          [["status","Preparing the managed Claude Agent SDK staging directory..."],null],
+          [["mkdir","$staging",true],null],
+          [["write","$staging/package.json","{\n  \"private\": true,\n  \"type\": \"module\",\n  \"dependencies\": {\n    \"@anthropic-ai/claude-agent-sdk\": \"0.3.322\",\n    \"@anthropic-ai/sdk\": \"0.124.0\",\n    \"@modelcontextprotocol/sdk\": \"1.31.0\",\n    \"zod\": \"4.6.5\"\n  }\n}\n"],null],
+          [["write-lock","$staging/package-lock.json"],null],
+          [["status","Installing Claude Agent SDK 0.3.322 in Felan agent storage..."],null],
+          [["exec","npm",["ci","--ignore-scripts","--no-audit","--no-fund"],"$staging",900000],{"code":0,"stdout":"","stderr":"","killed":false}],
+          [["status","Verifying the installed Claude Agent SDK and its dependencies..."],null],
+          [["read","$staging/node_modules/@anthropic-ai/claude-agent-sdk/package.json"],"{\"version\":\"0.3.322\"}"],
+          [["read","$staging/node_modules/@anthropic-ai/sdk/package.json"],"{\"version\":\"0.124.0\"}"],
+          [["read","$staging/node_modules/@modelcontextprotocol/sdk/package.json"],"{\"version\":\"1.31.0\"}"],
+          [["read","$staging/node_modules/zod/package.json"],"{\"version\":\"4.6.5\"}"],
+          [["read","$staging/node_modules/$platform/package.json"],"{\"version\":\"0.3.322\"}"],
+          [["list","$staging/node_modules/$platform","claude",false,false,1],["claude"]],
+          [["write","$staging/felan-claude-agent-sdk.mjs","export { query } from '@anthropic-ai/claude-agent-sdk';\nexport { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';\nexport { CallToolRequestSchema, ListToolsRequestSchema } from '@modelcontextprotocol/sdk/types.js';\n"],null],
+          [["read","claude-code/agent-sdk-0.3.322/felan-claude-agent-sdk.mjs"],{"error":{"code":"ENOENT","message":"Missing claude-code/agent-sdk-0.3.322/felan-claude-agent-sdk.mjs"}}],
+          [["list","claude-code","agent-sdk-*",true,false,null],["agent-sdk-0.3.322.staging-recent","agent-sdk-0.1.0","agent-sdk-0.3.322.staging-invalid-date","$staging-name","agent-sdk-0.3.322.staging-file"]],
+          [["read","claude-code/agent-sdk-0.1.0/node_modules/@anthropic-ai/claude-agent-sdk/package.json"],"{\"version\":\"0.3.322\"}"],
+          [["remove","claude-code/agent-sdk-0.3.322",true],{"error":{"code":"ENOENT","message":"Missing claude-code/agent-sdk-0.3.322"}}],
+          [["move","$staging","claude-code/agent-sdk-0.3.322"],null]
+        ],
+        "result": {
+          "available": true,
+          "version": "0.3.322",
+          "entryPath": "claude-code/agent-sdk-0.3.322/felan-claude-agent-sdk.mjs"
+        }
+      },
+      {
+        "name": "sweep-list-fails",
+        "kind": "host",
+        "root": "/agent-storage",
+        "noMove": false,
+        "passive": false,
+        "trace": [
+          [["read","claude-code/agent-sdk-0.3.322/felan-claude-agent-sdk.mjs"],{"error":{"code":"ENOENT","message":"Missing claude-code/agent-sdk-0.3.322/felan-claude-agent-sdk.mjs"}}],
+          [["list","claude-code","agent-sdk-*",true,false,null],["agent-sdk-0.3.322.staging-failure","agent-sdk-0.3.322.staging-other"]],
+          [["status","Checking npm availability..."],null],
+          [["exec","npm",["--version"],"/workspace",5000],{"code":0,"stdout":"","stderr":"","killed":false}],
+          [["list","claude-code","agent-sdk-*.staging-*",true,false,null],{"error":{"code":"EACCES","message":"permission denied"}}],
+          [["warn","Could not list stale Claude Agent SDK staging installations: permission denied"],null],
+          [["status","Preparing the managed Claude Agent SDK staging directory..."],null],
+          [["mkdir","$staging",true],null],
+          [["write","$staging/package.json","{\n  \"private\": true,\n  \"type\": \"module\",\n  \"dependencies\": {\n    \"@anthropic-ai/claude-agent-sdk\": \"0.3.322\",\n    \"@anthropic-ai/sdk\": \"0.124.0\",\n    \"@modelcontextprotocol/sdk\": \"1.31.0\",\n    \"zod\": \"4.6.5\"\n  }\n}\n"],null],
+          [["write-lock","$staging/package-lock.json"],null],
+          [["status","Installing Claude Agent SDK 0.3.322 in Felan agent storage..."],null],
+          [["exec","npm",["ci","--ignore-scripts","--no-audit","--no-fund"],"$staging",900000],{"code":0,"stdout":"","stderr":"","killed":false}],
+          [["status","Verifying the installed Claude Agent SDK and its dependencies..."],null],
+          [["read","$staging/node_modules/@anthropic-ai/claude-agent-sdk/package.json"],"{\"version\":\"0.3.322\"}"],
+          [["read","$staging/node_modules/@anthropic-ai/sdk/package.json"],"{\"version\":\"0.124.0\"}"],
+          [["read","$staging/node_modules/@modelcontextprotocol/sdk/package.json"],"{\"version\":\"1.31.0\"}"],
+          [["read","$staging/node_modules/zod/package.json"],"{\"version\":\"4.6.5\"}"],
+          [["read","$staging/node_modules/$platform/package.json"],"{\"version\":\"0.3.322\"}"],
+          [["list","$staging/node_modules/$platform","claude",false,false,1],["claude"]],
+          [["write","$staging/felan-claude-agent-sdk.mjs","export { query } from '@anthropic-ai/claude-agent-sdk';\nexport { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';\nexport { CallToolRequestSchema, ListToolsRequestSchema } from '@modelcontextprotocol/sdk/types.js';\n"],null],
+          [["read","claude-code/agent-sdk-0.3.322/felan-claude-agent-sdk.mjs"],{"error":{"code":"ENOENT","message":"Missing claude-code/agent-sdk-0.3.322/felan-claude-agent-sdk.mjs"}}],
+          [["list","claude-code","agent-sdk-*",true,false,null],["agent-sdk-0.3.322.staging-failure","agent-sdk-0.3.322.staging-other","$staging-name"]],
+          [["remove","claude-code/agent-sdk-0.3.322",true],{"error":{"code":"ENOENT","message":"Missing claude-code/agent-sdk-0.3.322"}}],
+          [["move","$staging","claude-code/agent-sdk-0.3.322"],null]
+        ],
+        "result": {
+          "available": true,
+          "version": "0.3.322",
+          "entryPath": "claude-code/agent-sdk-0.3.322/felan-claude-agent-sdk.mjs"
+        }
+      },
+      {
+        "name": "sweep-inspect-fails",
+        "kind": "host",
+        "root": "/agent-storage",
+        "noMove": false,
+        "passive": false,
+        "trace": [
+          [["read","claude-code/agent-sdk-0.3.322/felan-claude-agent-sdk.mjs"],{"error":{"code":"ENOENT","message":"Missing claude-code/agent-sdk-0.3.322/felan-claude-agent-sdk.mjs"}}],
+          [["list","claude-code","agent-sdk-*",true,false,null],["agent-sdk-0.3.322.staging-failure","agent-sdk-0.3.322.staging-other"]],
+          [["status","Checking npm availability..."],null],
+          [["exec","npm",["--version"],"/workspace",5000],{"code":0,"stdout":"","stderr":"","killed":false}],
+          [["list","claude-code","agent-sdk-*.staging-*",true,false,null],["agent-sdk-0.3.322.staging-failure","agent-sdk-0.3.322.staging-other"]],
+          [["inspect","claude-code/agent-sdk-0.3.322.staging-failure"],{"error":{"code":"EACCES","message":"permission denied"}}],
+          [["warn","Could not remove a stale Claude Agent SDK staging installation: permission denied"],null],
+          [["inspect","claude-code/agent-sdk-0.3.322.staging-other"],{"kind":"directory","age":1800000}],
+          [["remove","claude-code/agent-sdk-0.3.322.staging-other",true],null],
+          [["status","Preparing the managed Claude Agent SDK staging directory..."],null],
+          [["mkdir","$staging",true],null],
+          [["write","$staging/package.json","{\n  \"private\": true,\n  \"type\": \"module\",\n  \"dependencies\": {\n    \"@anthropic-ai/claude-agent-sdk\": \"0.3.322\",\n    \"@anthropic-ai/sdk\": \"0.124.0\",\n    \"@modelcontextprotocol/sdk\": \"1.31.0\",\n    \"zod\": \"4.6.5\"\n  }\n}\n"],null],
+          [["write-lock","$staging/package-lock.json"],null],
+          [["status","Installing Claude Agent SDK 0.3.322 in Felan agent storage..."],null],
+          [["exec","npm",["ci","--ignore-scripts","--no-audit","--no-fund"],"$staging",900000],{"code":0,"stdout":"","stderr":"","killed":false}],
+          [["status","Verifying the installed Claude Agent SDK and its dependencies..."],null],
+          [["read","$staging/node_modules/@anthropic-ai/claude-agent-sdk/package.json"],"{\"version\":\"0.3.322\"}"],
+          [["read","$staging/node_modules/@anthropic-ai/sdk/package.json"],"{\"version\":\"0.124.0\"}"],
+          [["read","$staging/node_modules/@modelcontextprotocol/sdk/package.json"],"{\"version\":\"1.31.0\"}"],
+          [["read","$staging/node_modules/zod/package.json"],"{\"version\":\"4.6.5\"}"],
+          [["read","$staging/node_modules/$platform/package.json"],"{\"version\":\"0.3.322\"}"],
+          [["list","$staging/node_modules/$platform","claude",false,false,1],["claude"]],
+          [["write","$staging/felan-claude-agent-sdk.mjs","export { query } from '@anthropic-ai/claude-agent-sdk';\nexport { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';\nexport { CallToolRequestSchema, ListToolsRequestSchema } from '@modelcontextprotocol/sdk/types.js';\n"],null],
+          [["read","claude-code/agent-sdk-0.3.322/felan-claude-agent-sdk.mjs"],{"error":{"code":"ENOENT","message":"Missing claude-code/agent-sdk-0.3.322/felan-claude-agent-sdk.mjs"}}],
+          [["list","claude-code","agent-sdk-*",true,false,null],["agent-sdk-0.3.322.staging-failure","$staging-name"]],
+          [["remove","claude-code/agent-sdk-0.3.322",true],{"error":{"code":"ENOENT","message":"Missing claude-code/agent-sdk-0.3.322"}}],
+          [["move","$staging","claude-code/agent-sdk-0.3.322"],null]
+        ],
+        "result": {
+          "available": true,
+          "version": "0.3.322",
+          "entryPath": "claude-code/agent-sdk-0.3.322/felan-claude-agent-sdk.mjs"
+        }
+      },
+      {
+        "name": "sweep-remove-fails",
+        "kind": "host",
+        "root": "/agent-storage",
+        "noMove": false,
+        "passive": false,
+        "trace": [
+          [["read","claude-code/agent-sdk-0.3.322/felan-claude-agent-sdk.mjs"],{"error":{"code":"ENOENT","message":"Missing claude-code/agent-sdk-0.3.322/felan-claude-agent-sdk.mjs"}}],
+          [["list","claude-code","agent-sdk-*",true,false,null],["agent-sdk-0.3.322.staging-failure","agent-sdk-0.3.322.staging-other"]],
+          [["status","Checking npm availability..."],null],
+          [["exec","npm",["--version"],"/workspace",5000],{"code":0,"stdout":"","stderr":"","killed":false}],
+          [["list","claude-code","agent-sdk-*.staging-*",true,false,null],["agent-sdk-0.3.322.staging-failure","agent-sdk-0.3.322.staging-other"]],
+          [["inspect","claude-code/agent-sdk-0.3.322.staging-failure"],{"kind":"directory","age":1800000}],
+          [["remove","claude-code/agent-sdk-0.3.322.staging-failure",true],{"error":{"code":"EACCES","message":"permission denied"}}],
+          [["warn","Could not remove a stale Claude Agent SDK staging installation: permission denied"],null],
+          [["inspect","claude-code/agent-sdk-0.3.322.staging-other"],{"kind":"directory","age":1800000}],
+          [["remove","claude-code/agent-sdk-0.3.322.staging-other",true],null],
+          [["status","Preparing the managed Claude Agent SDK staging directory..."],null],
+          [["mkdir","$staging",true],null],
+          [["write","$staging/package.json","{\n  \"private\": true,\n  \"type\": \"module\",\n  \"dependencies\": {\n    \"@anthropic-ai/claude-agent-sdk\": \"0.3.322\",\n    \"@anthropic-ai/sdk\": \"0.124.0\",\n    \"@modelcontextprotocol/sdk\": \"1.31.0\",\n    \"zod\": \"4.6.5\"\n  }\n}\n"],null],
+          [["write-lock","$staging/package-lock.json"],null],
+          [["status","Installing Claude Agent SDK 0.3.322 in Felan agent storage..."],null],
+          [["exec","npm",["ci","--ignore-scripts","--no-audit","--no-fund"],"$staging",900000],{"code":0,"stdout":"","stderr":"","killed":false}],
+          [["status","Verifying the installed Claude Agent SDK and its dependencies..."],null],
+          [["read","$staging/node_modules/@anthropic-ai/claude-agent-sdk/package.json"],"{\"version\":\"0.3.322\"}"],
+          [["read","$staging/node_modules/@anthropic-ai/sdk/package.json"],"{\"version\":\"0.124.0\"}"],
+          [["read","$staging/node_modules/@modelcontextprotocol/sdk/package.json"],"{\"version\":\"1.31.0\"}"],
+          [["read","$staging/node_modules/zod/package.json"],"{\"version\":\"4.6.5\"}"],
+          [["read","$staging/node_modules/$platform/package.json"],"{\"version\":\"0.3.322\"}"],
+          [["list","$staging/node_modules/$platform","claude",false,false,1],["claude"]],
+          [["write","$staging/felan-claude-agent-sdk.mjs","export { query } from '@anthropic-ai/claude-agent-sdk';\nexport { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';\nexport { CallToolRequestSchema, ListToolsRequestSchema } from '@modelcontextprotocol/sdk/types.js';\n"],null],
+          [["read","claude-code/agent-sdk-0.3.322/felan-claude-agent-sdk.mjs"],{"error":{"code":"ENOENT","message":"Missing claude-code/agent-sdk-0.3.322/felan-claude-agent-sdk.mjs"}}],
+          [["list","claude-code","agent-sdk-*",true,false,null],["agent-sdk-0.3.322.staging-failure","$staging-name"]],
+          [["remove","claude-code/agent-sdk-0.3.322",true],{"error":{"code":"ENOENT","message":"Missing claude-code/agent-sdk-0.3.322"}}],
+          [["move","$staging","claude-code/agent-sdk-0.3.322"],null]
+        ],
+        "result": {
+          "available": true,
+          "version": "0.3.322",
+          "entryPath": "claude-code/agent-sdk-0.3.322/felan-claude-agent-sdk.mjs"
+        }
+      },
+      {
+        "name": "missing-staging-storage",
+        "kind": "host",
+        "root": "/agent-storage",
+        "noMove": false,
+        "passive": false,
+        "trace": [
+          [["read","claude-code/agent-sdk-0.3.322/felan-claude-agent-sdk.mjs"],{"error":{"code":"ENOENT","message":"Missing claude-code/agent-sdk-0.3.322/felan-claude-agent-sdk.mjs"}}],
+          [["list","claude-code","agent-sdk-*",true,false,null],[]],
+          [["status","Checking npm availability..."],null],
+          [["exec","npm",["--version"],"/workspace",5000],{"code":0,"stdout":"","stderr":"","killed":false}],
+          [["list","claude-code","agent-sdk-*.staging-*",true,false,null],{"error":{"code":"ENOENT","message":"Missing claude-code"}}],
+          [["status","Preparing the managed Claude Agent SDK staging directory..."],null],
+          [["mkdir","$staging",true],null],
+          [["write","$staging/package.json","{\n  \"private\": true,\n  \"type\": \"module\",\n  \"dependencies\": {\n    \"@anthropic-ai/claude-agent-sdk\": \"0.3.322\",\n    \"@anthropic-ai/sdk\": \"0.124.0\",\n    \"@modelcontextprotocol/sdk\": \"1.31.0\",\n    \"zod\": \"4.6.5\"\n  }\n}\n"],null],
+          [["write-lock","$staging/package-lock.json"],null],
+          [["status","Installing Claude Agent SDK 0.3.322 in Felan agent storage..."],null],
+          [["exec","npm",["ci","--ignore-scripts","--no-audit","--no-fund"],"$staging",900000],{"code":0,"stdout":"","stderr":"","killed":false}],
+          [["status","Verifying the installed Claude Agent SDK and its dependencies..."],null],
+          [["read","$staging/node_modules/@anthropic-ai/claude-agent-sdk/package.json"],"{\"version\":\"0.3.322\"}"],
+          [["read","$staging/node_modules/@anthropic-ai/sdk/package.json"],"{\"version\":\"0.124.0\"}"],
+          [["read","$staging/node_modules/@modelcontextprotocol/sdk/package.json"],"{\"version\":\"1.31.0\"}"],
+          [["read","$staging/node_modules/zod/package.json"],"{\"version\":\"4.6.5\"}"],
+          [["read","$staging/node_modules/$platform/package.json"],"{\"version\":\"0.3.322\"}"],
+          [["list","$staging/node_modules/$platform","claude",false,false,1],["claude"]],
+          [["write","$staging/felan-claude-agent-sdk.mjs","export { query } from '@anthropic-ai/claude-agent-sdk';\nexport { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';\nexport { CallToolRequestSchema, ListToolsRequestSchema } from '@modelcontextprotocol/sdk/types.js';\n"],null],
+          [["read","claude-code/agent-sdk-0.3.322/felan-claude-agent-sdk.mjs"],{"error":{"code":"ENOENT","message":"Missing claude-code/agent-sdk-0.3.322/felan-claude-agent-sdk.mjs"}}],
+          [["list","claude-code","agent-sdk-*",true,false,null],["$staging-name"]],
+          [["remove","claude-code/agent-sdk-0.3.322",true],{"error":{"code":"ENOENT","message":"Missing claude-code/agent-sdk-0.3.322"}}],
+          [["move","$staging","claude-code/agent-sdk-0.3.322"],null]
+        ],
+        "result": {
+          "available": true,
+          "version": "0.3.322",
+          "entryPath": "claude-code/agent-sdk-0.3.322/felan-claude-agent-sdk.mjs"
+        }
+      },
+      {
+        "name": "unexpected-staging-paths",
+        "kind": "host",
+        "root": "/agent-storage",
+        "noMove": false,
+        "passive": false,
+        "trace": [
+          [["read","claude-code/agent-sdk-0.3.322/felan-claude-agent-sdk.mjs"],{"error":{"code":"ENOENT","message":"Missing claude-code/agent-sdk-0.3.322/felan-claude-agent-sdk.mjs"}}],
+          [["list","claude-code","agent-sdk-*",true,false,null],[]],
+          [["status","Checking npm availability..."],null],
+          [["exec","npm",["--version"],"/workspace",5000],{"code":0,"stdout":"","stderr":"","killed":false}],
+          [["list","claude-code","agent-sdk-*.staging-*",true,false,null],["../agent-sdk-0.1.0.staging-escape","agent-sdk-0.1.0.staging-nested/child","agent-sdk-0.1.0.staging-back\\slash","agent-sdk-0.1.0.staging-trailing/","/agent-sdk-0.1.0.staging-absolute","agent-sdk-.staging-empty-version","agent-sdk-0.1.0.staging-","claude-code/agent-sdk-0.3.322"]],
+          [["status","Preparing the managed Claude Agent SDK staging directory..."],null],
+          [["mkdir","$staging",true],null],
+          [["write","$staging/package.json","{\n  \"private\": true,\n  \"type\": \"module\",\n  \"dependencies\": {\n    \"@anthropic-ai/claude-agent-sdk\": \"0.3.322\",\n    \"@anthropic-ai/sdk\": \"0.124.0\",\n    \"@modelcontextprotocol/sdk\": \"1.31.0\",\n    \"zod\": \"4.6.5\"\n  }\n}\n"],null],
+          [["write-lock","$staging/package-lock.json"],null],
+          [["status","Installing Claude Agent SDK 0.3.322 in Felan agent storage..."],null],
+          [["exec","npm",["ci","--ignore-scripts","--no-audit","--no-fund"],"$staging",900000],{"code":0,"stdout":"","stderr":"","killed":false}],
+          [["status","Verifying the installed Claude Agent SDK and its dependencies..."],null],
+          [["read","$staging/node_modules/@anthropic-ai/claude-agent-sdk/package.json"],"{\"version\":\"0.3.322\"}"],
+          [["read","$staging/node_modules/@anthropic-ai/sdk/package.json"],"{\"version\":\"0.124.0\"}"],
+          [["read","$staging/node_modules/@modelcontextprotocol/sdk/package.json"],"{\"version\":\"1.31.0\"}"],
+          [["read","$staging/node_modules/zod/package.json"],"{\"version\":\"4.6.5\"}"],
+          [["read","$staging/node_modules/$platform/package.json"],"{\"version\":\"0.3.322\"}"],
+          [["list","$staging/node_modules/$platform","claude",false,false,1],["claude"]],
+          [["write","$staging/felan-claude-agent-sdk.mjs","export { query } from '@anthropic-ai/claude-agent-sdk';\nexport { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';\nexport { CallToolRequestSchema, ListToolsRequestSchema } from '@modelcontextprotocol/sdk/types.js';\n"],null],
+          [["read","claude-code/agent-sdk-0.3.322/felan-claude-agent-sdk.mjs"],{"error":{"code":"ENOENT","message":"Missing claude-code/agent-sdk-0.3.322/felan-claude-agent-sdk.mjs"}}],
+          [["list","claude-code","agent-sdk-*",true,false,null],["$staging-name"]],
+          [["remove","claude-code/agent-sdk-0.3.322",true],{"error":{"code":"ENOENT","message":"Missing claude-code/agent-sdk-0.3.322"}}],
+          [["move","$staging","claude-code/agent-sdk-0.3.322"],null]
+        ],
+        "result": {
+          "available": true,
+          "version": "0.3.322",
+          "entryPath": "claude-code/agent-sdk-0.3.322/felan-claude-agent-sdk.mjs"
+        }
+      },
+      {
+        "name": "promotion-race-cleanup-false",
+        "kind": "host",
+        "root": "/agent-storage",
+        "noMove": false,
+        "passive": false,
+        "trace": [
+          [["read","claude-code/agent-sdk-0.3.322/felan-claude-agent-sdk.mjs"],{"error":{"code":"ENOENT","message":"Missing claude-code/agent-sdk-0.3.322/felan-claude-agent-sdk.mjs"}}],
+          [["list","claude-code","agent-sdk-*",true,false,null],[]],
+          [["status","Checking npm availability..."],null],
+          [["exec","npm",["--version"],"/workspace",5000],{"code":0,"stdout":"","stderr":"","killed":false}],
+          [["list","claude-code","agent-sdk-*.staging-*",true,false,null],[]],
+          [["status","Preparing the managed Claude Agent SDK staging directory..."],null],
+          [["mkdir","$staging",true],null],
+          [["write","$staging/package.json","{\n  \"private\": true,\n  \"type\": \"module\",\n  \"dependencies\": {\n    \"@anthropic-ai/claude-agent-sdk\": \"0.3.322\",\n    \"@anthropic-ai/sdk\": \"0.124.0\",\n    \"@modelcontextprotocol/sdk\": \"1.31.0\",\n    \"zod\": \"4.6.5\"\n  }\n}\n"],null],
+          [["write-lock","$staging/package-lock.json"],null],
+          [["status","Installing Claude Agent SDK 0.3.322 in Felan agent storage..."],null],
+          [["exec","npm",["ci","--ignore-scripts","--no-audit","--no-fund"],"$staging",900000],{"code":0,"stdout":"","stderr":"","killed":false}],
+          [["status","Verifying the installed Claude Agent SDK and its dependencies..."],null],
+          [["read","$staging/node_modules/@anthropic-ai/claude-agent-sdk/package.json"],"{\"version\":\"0.3.322\"}"],
+          [["read","$staging/node_modules/@anthropic-ai/sdk/package.json"],"{\"version\":\"0.124.0\"}"],
+          [["read","$staging/node_modules/@modelcontextprotocol/sdk/package.json"],"{\"version\":\"1.31.0\"}"],
+          [["read","$staging/node_modules/zod/package.json"],"{\"version\":\"4.6.5\"}"],
+          [["read","$staging/node_modules/$platform/package.json"],"{\"version\":\"0.3.322\"}"],
+          [["list","$staging/node_modules/$platform","claude",false,false,1],["claude"]],
+          [["write","$staging/felan-claude-agent-sdk.mjs","export { query } from '@anthropic-ai/claude-agent-sdk';\nexport { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';\nexport { CallToolRequestSchema, ListToolsRequestSchema } from '@modelcontextprotocol/sdk/types.js';\n"],null],
+          [["read","claude-code/agent-sdk-0.3.322/felan-claude-agent-sdk.mjs"],"concurrent installer"],
+          [["read","claude-code/agent-sdk-0.3.322/node_modules/@anthropic-ai/claude-agent-sdk/package.json"],"{\"version\":\"0.3.322\"}"],
+          [["read","claude-code/agent-sdk-0.3.322/node_modules/@anthropic-ai/sdk/package.json"],"{\"version\":\"0.124.0\"}"],
+          [["read","claude-code/agent-sdk-0.3.322/node_modules/@modelcontextprotocol/sdk/package.json"],"{\"version\":\"1.31.0\"}"],
+          [["read","claude-code/agent-sdk-0.3.322/node_modules/zod/package.json"],"{\"version\":\"4.6.5\"}"],
+          [["read","claude-code/agent-sdk-0.3.322/node_modules/$platform/package.json"],"{\"version\":\"0.3.322\"}"],
+          [["list","claude-code/agent-sdk-0.3.322/node_modules/$platform","claude",false,false,1],["claude"]],
+          [["remove","$staging",true],null]
+        ],
+        "result": {
+          "available": true,
+          "version": "0.3.322",
+          "entryPath": "claude-code/agent-sdk-0.3.322/felan-claude-agent-sdk.mjs"
+        }
+      },
+      {
+        "name": "promotion-race-cleanup-true",
+        "kind": "host",
+        "root": "/agent-storage",
+        "noMove": false,
+        "passive": false,
+        "trace": [
+          [["read","claude-code/agent-sdk-0.3.322/felan-claude-agent-sdk.mjs"],{"error":{"code":"ENOENT","message":"Missing claude-code/agent-sdk-0.3.322/felan-claude-agent-sdk.mjs"}}],
+          [["list","claude-code","agent-sdk-*",true,false,null],[]],
+          [["status","Checking npm availability..."],null],
+          [["exec","npm",["--version"],"/workspace",5000],{"code":0,"stdout":"","stderr":"","killed":false}],
+          [["list","claude-code","agent-sdk-*.staging-*",true,false,null],[]],
+          [["status","Preparing the managed Claude Agent SDK staging directory..."],null],
+          [["mkdir","$staging",true],null],
+          [["write","$staging/package.json","{\n  \"private\": true,\n  \"type\": \"module\",\n  \"dependencies\": {\n    \"@anthropic-ai/claude-agent-sdk\": \"0.3.322\",\n    \"@anthropic-ai/sdk\": \"0.124.0\",\n    \"@modelcontextprotocol/sdk\": \"1.31.0\",\n    \"zod\": \"4.6.5\"\n  }\n}\n"],null],
+          [["write-lock","$staging/package-lock.json"],null],
+          [["status","Installing Claude Agent SDK 0.3.322 in Felan agent storage..."],null],
+          [["exec","npm",["ci","--ignore-scripts","--no-audit","--no-fund"],"$staging",900000],{"code":0,"stdout":"","stderr":"","killed":false}],
+          [["status","Verifying the installed Claude Agent SDK and its dependencies..."],null],
+          [["read","$staging/node_modules/@anthropic-ai/claude-agent-sdk/package.json"],"{\"version\":\"0.3.322\"}"],
+          [["read","$staging/node_modules/@anthropic-ai/sdk/package.json"],"{\"version\":\"0.124.0\"}"],
+          [["read","$staging/node_modules/@modelcontextprotocol/sdk/package.json"],"{\"version\":\"1.31.0\"}"],
+          [["read","$staging/node_modules/zod/package.json"],"{\"version\":\"4.6.5\"}"],
+          [["read","$staging/node_modules/$platform/package.json"],"{\"version\":\"0.3.322\"}"],
+          [["list","$staging/node_modules/$platform","claude",false,false,1],["claude"]],
+          [["write","$staging/felan-claude-agent-sdk.mjs","export { query } from '@anthropic-ai/claude-agent-sdk';\nexport { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';\nexport { CallToolRequestSchema, ListToolsRequestSchema } from '@modelcontextprotocol/sdk/types.js';\n"],null],
+          [["read","claude-code/agent-sdk-0.3.322/felan-claude-agent-sdk.mjs"],"concurrent installer"],
+          [["read","claude-code/agent-sdk-0.3.322/node_modules/@anthropic-ai/claude-agent-sdk/package.json"],"{\"version\":\"0.3.322\"}"],
+          [["read","claude-code/agent-sdk-0.3.322/node_modules/@anthropic-ai/sdk/package.json"],"{\"version\":\"0.124.0\"}"],
+          [["read","claude-code/agent-sdk-0.3.322/node_modules/@modelcontextprotocol/sdk/package.json"],"{\"version\":\"1.31.0\"}"],
+          [["read","claude-code/agent-sdk-0.3.322/node_modules/zod/package.json"],"{\"version\":\"4.6.5\"}"],
+          [["read","claude-code/agent-sdk-0.3.322/node_modules/$platform/package.json"],"{\"version\":\"0.3.322\"}"],
+          [["list","claude-code/agent-sdk-0.3.322/node_modules/$platform","claude",false,false,1],["claude"]],
+          [["remove","$staging",true],{"error":{"code":"EACCES","message":"permission denied"}}],
+          [["warn","Could not remove the unused Claude Agent SDK staging installation: permission denied"],null]
+        ],
+        "result": {
+          "available": true,
+          "version": "0.3.322",
+          "entryPath": "claude-code/agent-sdk-0.3.322/felan-claude-agent-sdk.mjs"
+        }
       }
     ]
   }

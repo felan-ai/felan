@@ -220,5 +220,473 @@
         "reason": "Claude Agent SDK 0.2.10 is installed, but Felan requires 0.3.322. Run /claude-code install to approve the update."
       }
     }
+  ],
+  "replay": [
+    {
+      "name": "empty",
+      "kind": "host",
+      "root": "/agent-storage",
+      "noMove": false,
+      "passive": false,
+      "trace": [
+        [["read","claude-code/agent-sdk-0.3.322/felan-claude-agent-sdk.mjs"],{"error":{"code":"ENOENT","message":"Missing claude-code/agent-sdk-0.3.322/felan-claude-agent-sdk.mjs"}}],
+        [["list","claude-code","agent-sdk-*",true,false,null],[]]
+      ],
+      "result": {
+        "available": false,
+        "reason": "Claude Agent SDK is not installed or is incomplete; run /claude-code install. Missing claude-code/agent-sdk-0.3.322/felan-claude-agent-sdk.mjs"
+      }
+    },
+    {
+      "name": "entry-missing",
+      "kind": "host",
+      "root": "/agent-storage",
+      "noMove": false,
+      "passive": false,
+      "trace": [
+        [["read","claude-code/agent-sdk-0.3.322/felan-claude-agent-sdk.mjs"],{"error":{"code":"ENOENT","message":"Missing claude-code/agent-sdk-0.3.322/felan-claude-agent-sdk.mjs"}}],
+        [["list","claude-code","agent-sdk-*",true,false,null],[]]
+      ],
+      "result": {
+        "available": false,
+        "reason": "Claude Agent SDK is not installed or is incomplete; run /claude-code install. Missing claude-code/agent-sdk-0.3.322/felan-claude-agent-sdk.mjs"
+      }
+    },
+    {
+      "name": "manifest-missing",
+      "kind": "host",
+      "root": "/agent-storage",
+      "noMove": false,
+      "passive": false,
+      "trace": [
+        [["read","claude-code/agent-sdk-0.3.322/felan-claude-agent-sdk.mjs"],"export { query } from '@anthropic-ai/claude-agent-sdk';\nexport { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';\nexport { CallToolRequestSchema, ListToolsRequestSchema } from '@modelcontextprotocol/sdk/types.js';\n"],
+        [["read","claude-code/agent-sdk-0.3.322/node_modules/@anthropic-ai/claude-agent-sdk/package.json"],{"error":{"code":"ENOENT","message":"Missing claude-code/agent-sdk-0.3.322/node_modules/@anthropic-ai/claude-agent-sdk/package.json"}}],
+        [["list","claude-code","agent-sdk-*",true,false,null],[]]
+      ],
+      "result": {
+        "available": false,
+        "reason": "Claude Agent SDK is not installed or is incomplete; run /claude-code install. Missing claude-code/agent-sdk-0.3.322/node_modules/@anthropic-ai/claude-agent-sdk/package.json"
+      }
+    },
+    {
+      "name": "staging-only",
+      "kind": "host",
+      "root": "/agent-storage",
+      "noMove": false,
+      "passive": false,
+      "trace": [
+        [["read","claude-code/agent-sdk-0.3.322/felan-claude-agent-sdk.mjs"],{"error":{"code":"ENOENT","message":"Missing claude-code/agent-sdk-0.3.322/felan-claude-agent-sdk.mjs"}}],
+        [["list","claude-code","agent-sdk-*",true,false,null],["agent-sdk-0.3.322.staging-old"]]
+      ],
+      "result": {
+        "available": false,
+        "reason": "Claude Agent SDK is not installed or is incomplete; run /claude-code install. Missing claude-code/agent-sdk-0.3.322/felan-claude-agent-sdk.mjs"
+      }
+    },
+    {
+      "name": "wrong version @anthropic-ai/claude-agent-sdk",
+      "kind": "host",
+      "root": "/agent-storage",
+      "noMove": false,
+      "passive": false,
+      "trace": [
+        [["read","claude-code/agent-sdk-0.3.322/felan-claude-agent-sdk.mjs"],"export { query } from '@anthropic-ai/claude-agent-sdk';\nexport { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';\nexport { CallToolRequestSchema, ListToolsRequestSchema } from '@modelcontextprotocol/sdk/types.js';\n"],
+        [["read","claude-code/agent-sdk-0.3.322/node_modules/@anthropic-ai/claude-agent-sdk/package.json"],"{\"version\":\"0.0.0\"}"],
+        [["list","claude-code","agent-sdk-*",true,false,null],["agent-sdk-0.3.322"]],
+        [["read","claude-code/agent-sdk-0.3.322/node_modules/@anthropic-ai/claude-agent-sdk/package.json"],"{\"version\":\"0.0.0\"}"]
+      ],
+      "result": {
+        "available": false,
+        "reason": "Claude Agent SDK is not installed or is incomplete; run /claude-code install. @anthropic-ai/claude-agent-sdk reported 0.0.0 instead of 0.3.322."
+      }
+    },
+    {
+      "name": "wrong version @anthropic-ai/sdk",
+      "kind": "host",
+      "root": "/agent-storage",
+      "noMove": false,
+      "passive": false,
+      "trace": [
+        [["read","claude-code/agent-sdk-0.3.322/felan-claude-agent-sdk.mjs"],"export { query } from '@anthropic-ai/claude-agent-sdk';\nexport { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';\nexport { CallToolRequestSchema, ListToolsRequestSchema } from '@modelcontextprotocol/sdk/types.js';\n"],
+        [["read","claude-code/agent-sdk-0.3.322/node_modules/@anthropic-ai/claude-agent-sdk/package.json"],"{\"version\":\"0.3.322\"}"],
+        [["read","claude-code/agent-sdk-0.3.322/node_modules/@anthropic-ai/sdk/package.json"],"{\"version\":\"0.0.0\"}"],
+        [["list","claude-code","agent-sdk-*",true,false,null],["agent-sdk-0.3.322"]],
+        [["read","claude-code/agent-sdk-0.3.322/node_modules/@anthropic-ai/claude-agent-sdk/package.json"],"{\"version\":\"0.3.322\"}"],
+        [["read","claude-code/agent-sdk-0.3.322/felan-claude-agent-sdk.mjs"],"export { query } from '@anthropic-ai/claude-agent-sdk';\nexport { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';\nexport { CallToolRequestSchema, ListToolsRequestSchema } from '@modelcontextprotocol/sdk/types.js';\n"]
+      ],
+      "result": {
+        "available": false,
+        "reason": "Claude Agent SDK is not installed or is incomplete; run /claude-code install. @anthropic-ai/sdk reported 0.0.0 instead of 0.124.0."
+      }
+    },
+    {
+      "name": "wrong version @modelcontextprotocol/sdk",
+      "kind": "host",
+      "root": "/agent-storage",
+      "noMove": false,
+      "passive": false,
+      "trace": [
+        [["read","claude-code/agent-sdk-0.3.322/felan-claude-agent-sdk.mjs"],"export { query } from '@anthropic-ai/claude-agent-sdk';\nexport { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';\nexport { CallToolRequestSchema, ListToolsRequestSchema } from '@modelcontextprotocol/sdk/types.js';\n"],
+        [["read","claude-code/agent-sdk-0.3.322/node_modules/@anthropic-ai/claude-agent-sdk/package.json"],"{\"version\":\"0.3.322\"}"],
+        [["read","claude-code/agent-sdk-0.3.322/node_modules/@anthropic-ai/sdk/package.json"],"{\"version\":\"0.124.0\"}"],
+        [["read","claude-code/agent-sdk-0.3.322/node_modules/@modelcontextprotocol/sdk/package.json"],"{\"version\":\"0.0.0\"}"],
+        [["list","claude-code","agent-sdk-*",true,false,null],["agent-sdk-0.3.322"]],
+        [["read","claude-code/agent-sdk-0.3.322/node_modules/@anthropic-ai/claude-agent-sdk/package.json"],"{\"version\":\"0.3.322\"}"],
+        [["read","claude-code/agent-sdk-0.3.322/felan-claude-agent-sdk.mjs"],"export { query } from '@anthropic-ai/claude-agent-sdk';\nexport { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';\nexport { CallToolRequestSchema, ListToolsRequestSchema } from '@modelcontextprotocol/sdk/types.js';\n"]
+      ],
+      "result": {
+        "available": false,
+        "reason": "Claude Agent SDK is not installed or is incomplete; run /claude-code install. @modelcontextprotocol/sdk reported 0.0.0 instead of 1.31.0."
+      }
+    },
+    {
+      "name": "wrong version zod",
+      "kind": "host",
+      "root": "/agent-storage",
+      "noMove": false,
+      "passive": false,
+      "trace": [
+        [["read","claude-code/agent-sdk-0.3.322/felan-claude-agent-sdk.mjs"],"export { query } from '@anthropic-ai/claude-agent-sdk';\nexport { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';\nexport { CallToolRequestSchema, ListToolsRequestSchema } from '@modelcontextprotocol/sdk/types.js';\n"],
+        [["read","claude-code/agent-sdk-0.3.322/node_modules/@anthropic-ai/claude-agent-sdk/package.json"],"{\"version\":\"0.3.322\"}"],
+        [["read","claude-code/agent-sdk-0.3.322/node_modules/@anthropic-ai/sdk/package.json"],"{\"version\":\"0.124.0\"}"],
+        [["read","claude-code/agent-sdk-0.3.322/node_modules/@modelcontextprotocol/sdk/package.json"],"{\"version\":\"1.31.0\"}"],
+        [["read","claude-code/agent-sdk-0.3.322/node_modules/zod/package.json"],"{\"version\":\"0.0.0\"}"],
+        [["list","claude-code","agent-sdk-*",true,false,null],["agent-sdk-0.3.322"]],
+        [["read","claude-code/agent-sdk-0.3.322/node_modules/@anthropic-ai/claude-agent-sdk/package.json"],"{\"version\":\"0.3.322\"}"],
+        [["read","claude-code/agent-sdk-0.3.322/felan-claude-agent-sdk.mjs"],"export { query } from '@anthropic-ai/claude-agent-sdk';\nexport { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';\nexport { CallToolRequestSchema, ListToolsRequestSchema } from '@modelcontextprotocol/sdk/types.js';\n"]
+      ],
+      "result": {
+        "available": false,
+        "reason": "Claude Agent SDK is not installed or is incomplete; run /claude-code install. zod reported 0.0.0 instead of 4.6.5."
+      }
+    },
+    {
+      "name": "manifest null",
+      "kind": "host",
+      "root": "/agent-storage",
+      "noMove": false,
+      "passive": false,
+      "trace": [
+        [["read","claude-code/agent-sdk-0.3.322/felan-claude-agent-sdk.mjs"],"export { query } from '@anthropic-ai/claude-agent-sdk';\nexport { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';\nexport { CallToolRequestSchema, ListToolsRequestSchema } from '@modelcontextprotocol/sdk/types.js';\n"],
+        [["read","claude-code/agent-sdk-0.3.322/node_modules/@anthropic-ai/claude-agent-sdk/package.json"],"null"],
+        [["list","claude-code","agent-sdk-*",true,false,null],["agent-sdk-0.3.322"]],
+        [["read","claude-code/agent-sdk-0.3.322/node_modules/@anthropic-ai/claude-agent-sdk/package.json"],"null"]
+      ],
+      "result": {
+        "available": false,
+        "reason": "Claude Agent SDK is not installed or is incomplete; run /claude-code install. @anthropic-ai/claude-agent-sdk reported no version instead of 0.3.322."
+      }
+    },
+    {
+      "name": "manifest {}",
+      "kind": "host",
+      "root": "/agent-storage",
+      "noMove": false,
+      "passive": false,
+      "trace": [
+        [["read","claude-code/agent-sdk-0.3.322/felan-claude-agent-sdk.mjs"],"export { query } from '@anthropic-ai/claude-agent-sdk';\nexport { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';\nexport { CallToolRequestSchema, ListToolsRequestSchema } from '@modelcontextprotocol/sdk/types.js';\n"],
+        [["read","claude-code/agent-sdk-0.3.322/node_modules/@anthropic-ai/claude-agent-sdk/package.json"],"{}"],
+        [["list","claude-code","agent-sdk-*",true,false,null],["agent-sdk-0.3.322"]],
+        [["read","claude-code/agent-sdk-0.3.322/node_modules/@anthropic-ai/claude-agent-sdk/package.json"],"{}"]
+      ],
+      "result": {
+        "available": false,
+        "reason": "Claude Agent SDK is not installed or is incomplete; run /claude-code install. @anthropic-ai/claude-agent-sdk reported no version instead of 0.3.322."
+      }
+    },
+    {
+      "name": "manifest {\"version\":293}",
+      "kind": "host",
+      "root": "/agent-storage",
+      "noMove": false,
+      "passive": false,
+      "trace": [
+        [["read","claude-code/agent-sdk-0.3.322/felan-claude-agent-sdk.mjs"],"export { query } from '@anthropic-ai/claude-agent-sdk';\nexport { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';\nexport { CallToolRequestSchema, ListToolsRequestSchema } from '@modelcontextprotocol/sdk/types.js';\n"],
+        [["read","claude-code/agent-sdk-0.3.322/node_modules/@anthropic-ai/claude-agent-sdk/package.json"],"{\"version\":293}"],
+        [["list","claude-code","agent-sdk-*",true,false,null],["agent-sdk-0.3.322"]],
+        [["read","claude-code/agent-sdk-0.3.322/node_modules/@anthropic-ai/claude-agent-sdk/package.json"],"{\"version\":293}"]
+      ],
+      "result": {
+        "available": false,
+        "reason": "Claude Agent SDK is not installed or is incomplete; run /claude-code install. @anthropic-ai/claude-agent-sdk reported no version instead of 0.3.322."
+      }
+    },
+    {
+      "name": "manifest not json",
+      "kind": "host",
+      "root": "/agent-storage",
+      "noMove": false,
+      "passive": false,
+      "trace": [
+        [["read","claude-code/agent-sdk-0.3.322/felan-claude-agent-sdk.mjs"],"export { query } from '@anthropic-ai/claude-agent-sdk';\nexport { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';\nexport { CallToolRequestSchema, ListToolsRequestSchema } from '@modelcontextprotocol/sdk/types.js';\n"],
+        [["read","claude-code/agent-sdk-0.3.322/node_modules/@anthropic-ai/claude-agent-sdk/package.json"],"not json"],
+        [["list","claude-code","agent-sdk-*",true,false,null],["agent-sdk-0.3.322"]],
+        [["read","claude-code/agent-sdk-0.3.322/node_modules/@anthropic-ai/claude-agent-sdk/package.json"],"not json"]
+      ],
+      "result": {
+        "available": false,
+        "reason": "Claude Agent SDK is not installed or is incomplete; run /claude-code install. Unexpected token 'o', \"not json\" is not valid JSON"
+      }
+    },
+    {
+      "name": "accepted-native-platform",
+      "kind": "host",
+      "root": "/agent-storage",
+      "noMove": false,
+      "passive": false,
+      "trace": [
+        [["read","claude-code/agent-sdk-0.3.322/felan-claude-agent-sdk.mjs"],"export { query } from '@anthropic-ai/claude-agent-sdk';\nexport { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';\nexport { CallToolRequestSchema, ListToolsRequestSchema } from '@modelcontextprotocol/sdk/types.js';\n"],
+        [["read","claude-code/agent-sdk-0.3.322/node_modules/@anthropic-ai/claude-agent-sdk/package.json"],"{\"version\":\"0.3.322\"}"],
+        [["read","claude-code/agent-sdk-0.3.322/node_modules/@anthropic-ai/sdk/package.json"],"{\"version\":\"0.124.0\"}"],
+        [["read","claude-code/agent-sdk-0.3.322/node_modules/@modelcontextprotocol/sdk/package.json"],"{\"version\":\"1.31.0\"}"],
+        [["read","claude-code/agent-sdk-0.3.322/node_modules/zod/package.json"],"{\"version\":\"4.6.5\"}"],
+        [["read","claude-code/agent-sdk-0.3.322/node_modules/$platform/package.json"],"{\"version\":\"0.3.322\"}"],
+        [["list","claude-code/agent-sdk-0.3.322/node_modules/$platform","claude",false,false,1],["claude"]]
+      ],
+      "result": {
+        "available": true,
+        "version": "0.3.322",
+        "entryPath": "claude-code/agent-sdk-0.3.322/felan-claude-agent-sdk.mjs"
+      }
+    },
+    {
+      "name": "absolute-root",
+      "kind": "host",
+      "root": "/",
+      "noMove": false,
+      "passive": false,
+      "trace": [
+        [["read","claude-code/agent-sdk-0.3.322/felan-claude-agent-sdk.mjs"],"export { query } from '@anthropic-ai/claude-agent-sdk';\nexport { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';\nexport { CallToolRequestSchema, ListToolsRequestSchema } from '@modelcontextprotocol/sdk/types.js';\n"],
+        [["read","claude-code/agent-sdk-0.3.322/node_modules/@anthropic-ai/claude-agent-sdk/package.json"],"{\"version\":\"0.3.322\"}"],
+        [["read","claude-code/agent-sdk-0.3.322/node_modules/@anthropic-ai/sdk/package.json"],"{\"version\":\"0.124.0\"}"],
+        [["read","claude-code/agent-sdk-0.3.322/node_modules/@modelcontextprotocol/sdk/package.json"],"{\"version\":\"1.31.0\"}"],
+        [["read","claude-code/agent-sdk-0.3.322/node_modules/zod/package.json"],"{\"version\":\"4.6.5\"}"],
+        [["read","claude-code/agent-sdk-0.3.322/node_modules/$platform/package.json"],"{\"version\":\"0.3.322\"}"],
+        [["list","claude-code/agent-sdk-0.3.322/node_modules/$platform","claude",false,false,1],["claude"]]
+      ],
+      "result": {
+        "available": true,
+        "version": "0.3.322",
+        "entryPath": "claude-code/agent-sdk-0.3.322/felan-claude-agent-sdk.mjs"
+      }
+    },
+    {
+      "name": "not-a-windows-drive",
+      "kind": "host",
+      "root": "9:/agent-storage",
+      "noMove": false,
+      "passive": false,
+      "trace": [
+        [["read","claude-code/agent-sdk-0.3.322/felan-claude-agent-sdk.mjs"],"export { query } from '@anthropic-ai/claude-agent-sdk';\nexport { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';\nexport { CallToolRequestSchema, ListToolsRequestSchema } from '@modelcontextprotocol/sdk/types.js';\n"],
+        [["read","claude-code/agent-sdk-0.3.322/node_modules/@anthropic-ai/claude-agent-sdk/package.json"],"{\"version\":\"0.3.322\"}"],
+        [["read","claude-code/agent-sdk-0.3.322/node_modules/@anthropic-ai/sdk/package.json"],"{\"version\":\"0.124.0\"}"],
+        [["read","claude-code/agent-sdk-0.3.322/node_modules/@modelcontextprotocol/sdk/package.json"],"{\"version\":\"1.31.0\"}"],
+        [["read","claude-code/agent-sdk-0.3.322/node_modules/zod/package.json"],"{\"version\":\"4.6.5\"}"],
+        [["read","claude-code/agent-sdk-0.3.322/node_modules/$platform/package.json"],"{\"version\":\"0.3.322\"}"],
+        [["list","claude-code/agent-sdk-0.3.322/node_modules/$platform","claude",false,false,1],["claude"]]
+      ],
+      "result": {
+        "available": true,
+        "version": "0.3.322",
+        "entryPath": "claude-code/agent-sdk-0.3.322/felan-claude-agent-sdk.mjs"
+      }
+    },
+    {
+      "name": "missing-platform",
+      "kind": "host",
+      "root": "/agent-storage",
+      "noMove": false,
+      "passive": false,
+      "trace": [
+        [["read","claude-code/agent-sdk-0.3.322/felan-claude-agent-sdk.mjs"],"export { query } from '@anthropic-ai/claude-agent-sdk';\nexport { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';\nexport { CallToolRequestSchema, ListToolsRequestSchema } from '@modelcontextprotocol/sdk/types.js';\n"],
+        [["read","claude-code/agent-sdk-0.3.322/node_modules/@anthropic-ai/claude-agent-sdk/package.json"],"{\"version\":\"0.3.322\"}"],
+        [["read","claude-code/agent-sdk-0.3.322/node_modules/@anthropic-ai/sdk/package.json"],"{\"version\":\"0.124.0\"}"],
+        [["read","claude-code/agent-sdk-0.3.322/node_modules/@modelcontextprotocol/sdk/package.json"],"{\"version\":\"1.31.0\"}"],
+        [["read","claude-code/agent-sdk-0.3.322/node_modules/zod/package.json"],"{\"version\":\"4.6.5\"}"],
+        [["read","claude-code/agent-sdk-0.3.322/node_modules/$platform/package.json"],{"error":{"code":"ENOENT","message":"Missing claude-code/agent-sdk-0.3.322/node_modules/$platform/package.json"}}],
+        [["list","claude-code","agent-sdk-*",true,false,null],["agent-sdk-0.3.322"]],
+        [["read","claude-code/agent-sdk-0.3.322/node_modules/@anthropic-ai/claude-agent-sdk/package.json"],"{\"version\":\"0.3.322\"}"],
+        [["read","claude-code/agent-sdk-0.3.322/felan-claude-agent-sdk.mjs"],"export { query } from '@anthropic-ai/claude-agent-sdk';\nexport { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';\nexport { CallToolRequestSchema, ListToolsRequestSchema } from '@modelcontextprotocol/sdk/types.js';\n"]
+      ],
+      "result": {
+        "available": false,
+        "reason": "Claude Agent SDK is not installed or is incomplete; run /claude-code install. No usable Claude Agent SDK platform binary for $host: Missing claude-code/agent-sdk-0.3.322/node_modules/$platform/package.json"
+      }
+    },
+    {
+      "name": "wrong-platform-version",
+      "kind": "host",
+      "root": "/agent-storage",
+      "noMove": false,
+      "passive": false,
+      "trace": [
+        [["read","claude-code/agent-sdk-0.3.322/felan-claude-agent-sdk.mjs"],"export { query } from '@anthropic-ai/claude-agent-sdk';\nexport { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';\nexport { CallToolRequestSchema, ListToolsRequestSchema } from '@modelcontextprotocol/sdk/types.js';\n"],
+        [["read","claude-code/agent-sdk-0.3.322/node_modules/@anthropic-ai/claude-agent-sdk/package.json"],"{\"version\":\"0.3.322\"}"],
+        [["read","claude-code/agent-sdk-0.3.322/node_modules/@anthropic-ai/sdk/package.json"],"{\"version\":\"0.124.0\"}"],
+        [["read","claude-code/agent-sdk-0.3.322/node_modules/@modelcontextprotocol/sdk/package.json"],"{\"version\":\"1.31.0\"}"],
+        [["read","claude-code/agent-sdk-0.3.322/node_modules/zod/package.json"],"{\"version\":\"4.6.5\"}"],
+        [["read","claude-code/agent-sdk-0.3.322/node_modules/$platform/package.json"],"{\"version\":\"0.0.0\"}"],
+        [["list","claude-code","agent-sdk-*",true,false,null],["agent-sdk-0.3.322"]],
+        [["read","claude-code/agent-sdk-0.3.322/node_modules/@anthropic-ai/claude-agent-sdk/package.json"],"{\"version\":\"0.3.322\"}"],
+        [["read","claude-code/agent-sdk-0.3.322/felan-claude-agent-sdk.mjs"],"export { query } from '@anthropic-ai/claude-agent-sdk';\nexport { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';\nexport { CallToolRequestSchema, ListToolsRequestSchema } from '@modelcontextprotocol/sdk/types.js';\n"]
+      ],
+      "result": {
+        "available": false,
+        "reason": "Claude Agent SDK is not installed or is incomplete; run /claude-code install. No usable Claude Agent SDK platform binary for $host: $platform reported 0.0.0 instead of 0.3.322."
+      }
+    },
+    {
+      "name": "missing-binary",
+      "kind": "host",
+      "root": "/agent-storage",
+      "noMove": false,
+      "passive": false,
+      "trace": [
+        [["read","claude-code/agent-sdk-0.3.322/felan-claude-agent-sdk.mjs"],"export { query } from '@anthropic-ai/claude-agent-sdk';\nexport { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';\nexport { CallToolRequestSchema, ListToolsRequestSchema } from '@modelcontextprotocol/sdk/types.js';\n"],
+        [["read","claude-code/agent-sdk-0.3.322/node_modules/@anthropic-ai/claude-agent-sdk/package.json"],"{\"version\":\"0.3.322\"}"],
+        [["read","claude-code/agent-sdk-0.3.322/node_modules/@anthropic-ai/sdk/package.json"],"{\"version\":\"0.124.0\"}"],
+        [["read","claude-code/agent-sdk-0.3.322/node_modules/@modelcontextprotocol/sdk/package.json"],"{\"version\":\"1.31.0\"}"],
+        [["read","claude-code/agent-sdk-0.3.322/node_modules/zod/package.json"],"{\"version\":\"4.6.5\"}"],
+        [["read","claude-code/agent-sdk-0.3.322/node_modules/$platform/package.json"],"{\"version\":\"0.3.322\"}"],
+        [["list","claude-code/agent-sdk-0.3.322/node_modules/$platform","claude",false,false,1],[]],
+        [["list","claude-code","agent-sdk-*",true,false,null],["agent-sdk-0.3.322"]],
+        [["read","claude-code/agent-sdk-0.3.322/node_modules/@anthropic-ai/claude-agent-sdk/package.json"],"{\"version\":\"0.3.322\"}"],
+        [["read","claude-code/agent-sdk-0.3.322/felan-claude-agent-sdk.mjs"],"export { query } from '@anthropic-ai/claude-agent-sdk';\nexport { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';\nexport { CallToolRequestSchema, ListToolsRequestSchema } from '@modelcontextprotocol/sdk/types.js';\n"]
+      ],
+      "result": {
+        "available": false,
+        "reason": "Claude Agent SDK is not installed or is incomplete; run /claude-code install. No usable Claude Agent SDK platform binary for $host: $platform is missing its claude binary."
+      }
+    },
+    {
+      "name": "wrong-architecture",
+      "kind": "host",
+      "root": "/agent-storage",
+      "noMove": false,
+      "passive": false,
+      "trace": [
+        [["read","claude-code/agent-sdk-0.3.322/felan-claude-agent-sdk.mjs"],"export { query } from '@anthropic-ai/claude-agent-sdk';\nexport { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';\nexport { CallToolRequestSchema, ListToolsRequestSchema } from '@modelcontextprotocol/sdk/types.js';\n"],
+        [["read","claude-code/agent-sdk-0.3.322/node_modules/@anthropic-ai/claude-agent-sdk/package.json"],"{\"version\":\"0.3.322\"}"],
+        [["read","claude-code/agent-sdk-0.3.322/node_modules/@anthropic-ai/sdk/package.json"],"{\"version\":\"0.124.0\"}"],
+        [["read","claude-code/agent-sdk-0.3.322/node_modules/@modelcontextprotocol/sdk/package.json"],"{\"version\":\"1.31.0\"}"],
+        [["read","claude-code/agent-sdk-0.3.322/node_modules/zod/package.json"],"{\"version\":\"4.6.5\"}"],
+        [["read","claude-code/agent-sdk-0.3.322/node_modules/$platform/package.json"],{"error":{"code":"ENOENT","message":"Missing claude-code/agent-sdk-0.3.322/node_modules/$platform/package.json"}}],
+        [["list","claude-code","agent-sdk-*",true,false,null],["agent-sdk-0.3.322"]],
+        [["read","claude-code/agent-sdk-0.3.322/node_modules/@anthropic-ai/claude-agent-sdk/package.json"],"{\"version\":\"0.3.322\"}"],
+        [["read","claude-code/agent-sdk-0.3.322/felan-claude-agent-sdk.mjs"],"export { query } from '@anthropic-ai/claude-agent-sdk';\nexport { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';\nexport { CallToolRequestSchema, ListToolsRequestSchema } from '@modelcontextprotocol/sdk/types.js';\n"]
+      ],
+      "result": {
+        "available": false,
+        "reason": "Claude Agent SDK is not installed or is incomplete; run /claude-code install. No usable Claude Agent SDK platform binary for $host: Missing claude-code/agent-sdk-0.3.322/node_modules/$platform/package.json"
+      }
+    },
+    {
+      "name": "docker-preinstalled",
+      "kind": "docker",
+      "root": "/agent-storage",
+      "noMove": false,
+      "passive": false,
+      "trace": [
+        [["read","claude-code/agent-sdk-0.3.322/felan-claude-agent-sdk.mjs"],"export { query } from '@anthropic-ai/claude-agent-sdk';\nexport { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';\nexport { CallToolRequestSchema, ListToolsRequestSchema } from '@modelcontextprotocol/sdk/types.js';\n"],
+        [["read","claude-code/agent-sdk-0.3.322/node_modules/@anthropic-ai/claude-agent-sdk/package.json"],"{\"version\":\"0.3.322\"}"],
+        [["read","claude-code/agent-sdk-0.3.322/node_modules/@anthropic-ai/sdk/package.json"],"{\"version\":\"0.124.0\"}"],
+        [["read","claude-code/agent-sdk-0.3.322/node_modules/@modelcontextprotocol/sdk/package.json"],"{\"version\":\"1.31.0\"}"],
+        [["read","claude-code/agent-sdk-0.3.322/node_modules/zod/package.json"],"{\"version\":\"4.6.5\"}"],
+        [["read","claude-code/agent-sdk-0.3.322/node_modules/$platform/package.json"],"{\"version\":\"0.3.322\"}"],
+        [["list","claude-code/agent-sdk-0.3.322/node_modules/$platform","claude",false,false,1],["claude"]]
+      ],
+      "result": {
+        "available": true,
+        "version": "0.3.322",
+        "entryPath": "claude-code/agent-sdk-0.3.322/felan-claude-agent-sdk.mjs"
+      }
+    },
+    {
+      "name": "docker-missing",
+      "kind": "docker",
+      "root": "/agent-storage",
+      "noMove": false,
+      "passive": false,
+      "trace": [
+        [["read","claude-code/agent-sdk-0.3.322/felan-claude-agent-sdk.mjs"],{"error":{"code":"ENOENT","message":"Missing claude-code/agent-sdk-0.3.322/felan-claude-agent-sdk.mjs"}}],
+        [["list","claude-code","agent-sdk-*",true,false,null],[]]
+      ],
+      "result": {
+        "available": false,
+        "reason": "Claude Agent SDK is not installed or is incomplete; run /claude-code install. Missing claude-code/agent-sdk-0.3.322/felan-claude-agent-sdk.mjs"
+      }
+    },
+    {
+      "name": "daytona-preinstalled",
+      "kind": "daytona",
+      "root": "/agent-storage",
+      "noMove": false,
+      "passive": false,
+      "trace": [
+        [["read","claude-code/agent-sdk-0.3.322/felan-claude-agent-sdk.mjs"],"export { query } from '@anthropic-ai/claude-agent-sdk';\nexport { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';\nexport { CallToolRequestSchema, ListToolsRequestSchema } from '@modelcontextprotocol/sdk/types.js';\n"],
+        [["read","claude-code/agent-sdk-0.3.322/node_modules/@anthropic-ai/claude-agent-sdk/package.json"],"{\"version\":\"0.3.322\"}"],
+        [["read","claude-code/agent-sdk-0.3.322/node_modules/@anthropic-ai/sdk/package.json"],"{\"version\":\"0.124.0\"}"],
+        [["read","claude-code/agent-sdk-0.3.322/node_modules/@modelcontextprotocol/sdk/package.json"],"{\"version\":\"1.31.0\"}"],
+        [["read","claude-code/agent-sdk-0.3.322/node_modules/zod/package.json"],"{\"version\":\"4.6.5\"}"],
+        [["read","claude-code/agent-sdk-0.3.322/node_modules/$platform/package.json"],"{\"version\":\"0.3.322\"}"],
+        [["list","claude-code/agent-sdk-0.3.322/node_modules/$platform","claude",false,false,1],["claude"]]
+      ],
+      "result": {
+        "available": true,
+        "version": "0.3.322",
+        "entryPath": "claude-code/agent-sdk-0.3.322/felan-claude-agent-sdk.mjs"
+      }
+    },
+    {
+      "name": "daytona-missing",
+      "kind": "daytona",
+      "root": "/agent-storage",
+      "noMove": false,
+      "passive": false,
+      "trace": [
+        [["read","claude-code/agent-sdk-0.3.322/felan-claude-agent-sdk.mjs"],{"error":{"code":"ENOENT","message":"Missing claude-code/agent-sdk-0.3.322/felan-claude-agent-sdk.mjs"}}],
+        [["list","claude-code","agent-sdk-*",true,false,null],[]]
+      ],
+      "result": {
+        "available": false,
+        "reason": "Claude Agent SDK is not installed or is incomplete; run /claude-code install. Missing claude-code/agent-sdk-0.3.322/felan-claude-agent-sdk.mjs"
+      }
+    },
+    {
+      "name": "windows-storage C:\\agent-storage",
+      "kind": "host",
+      "root": "C:\\agent-storage",
+      "noMove": false,
+      "passive": false,
+      "trace": [],
+      "result": {
+        "available": false,
+        "reason": "The managed Claude Agent SDK supports macOS and Linux only; Windows paths are not supported."
+      }
+    },
+    {
+      "name": "windows-storage C:/agent-storage",
+      "kind": "host",
+      "root": "C:/agent-storage",
+      "noMove": false,
+      "passive": false,
+      "trace": [],
+      "result": {
+        "available": false,
+        "reason": "The managed Claude Agent SDK supports macOS and Linux only; Windows paths are not supported."
+      }
+    },
+    {
+      "name": "windows-storage \\\\server\\share",
+      "kind": "host",
+      "root": "\\\\server\\share",
+      "noMove": false,
+      "passive": false,
+      "trace": [],
+      "result": {
+        "available": false,
+        "reason": "The managed Claude Agent SDK supports macOS and Linux only; Windows paths are not supported."
+      }
+    }
   ]
 }

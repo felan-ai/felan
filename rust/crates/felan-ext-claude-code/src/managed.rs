@@ -1,7 +1,7 @@
 use felan_extension::Result;
 use felan_runtime::{
-    AgentRuntime, AgentRuntimeStorage, ExecOptions, FileKind, ListFilesOptions, RuntimeKind,
-    StorageScope,
+    AgentRuntime, AgentRuntimeStorage, ExecOptions, FileKind, ListFilesOptions, RuntimeFiles,
+    RuntimeKind, StorageScope,
 };
 use regex::Regex;
 use serde_json::{Value, json};
@@ -15,6 +15,7 @@ const DIR: &str = "claude-code/agent-sdk-0.3.322";
 const ENTRY: &str = "felan-claude-agent-sdk.mjs";
 const SOURCE: &str = "export { query } from '@anthropic-ai/claude-agent-sdk';\nexport { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';\nexport { CallToolRequestSchema, ListToolsRequestSchema } from '@modelcontextprotocol/sdk/types.js';\n";
 const LOCK: &str = include_str!("agent-sdk-package-lock.json");
+const INSTALL_TIMEOUT_MS: u64 = 900_000;
 static DEPS: LazyLock<Value> =
     LazyLock::new(|| felan_json::parse(LOCK).unwrap()["packages"][""]["dependencies"].clone());
 fn diag(error: impl ToString) -> String {
@@ -48,10 +49,10 @@ fn platform() -> (&'static str, &'static str) {
 fn supported(root: &Path) -> Result<()> {
     let path = root.to_string_lossy();
     if cfg!(windows)
-        || path
-            .as_bytes()
-            .get(1..3)
-            .is_some_and(|s| s == b":\\" || s == b":/")
+        || matches!(
+            path.as_bytes(),
+            [b'A'..=b'Z' | b'a'..=b'z', b':', b'\\' | b'/', ..]
+        )
         || path.starts_with("\\\\")
         || (path.contains('\\') && !path.contains('/'))
     {
@@ -219,6 +220,69 @@ async fn remove(s: &dyn AgentRuntimeStorage, path: &Path) -> Result<()> {
         r => r.map_err(|e| e.to_string()),
     }
 }
+fn expired_staging(modified_at: f64, cutoff: f64) -> bool {
+    modified_at.is_finite() && modified_at <= cutoff
+}
+async fn sweep_stale_staging(
+    rt: &dyn AgentRuntime,
+    s: &dyn AgentRuntimeStorage,
+    files: &dyn RuntimeFiles,
+) {
+    static STAGING: LazyLock<Regex> =
+        LazyLock::new(|| Regex::new(r"^agent-sdk-[^/\\]+\.staging-[^/\\]+$").unwrap());
+    let entries = match s
+        .list_files(
+            Path::new("claude-code"),
+            &ListFilesOptions {
+                pattern: Some("agent-sdk-*.staging-*".into()),
+                include_directories: true,
+                ..Default::default()
+            },
+        )
+        .await
+    {
+        Ok(entries) => entries,
+        Err(e) if e.code().as_deref() == Some("ENOENT") => return,
+        Err(e) => {
+            rt.logger().warn(
+                Default::default(),
+                Some(&format!(
+                    "Could not list stale Claude Agent SDK staging installations: {}",
+                    diag(e)
+                )),
+            );
+            return;
+        }
+    };
+    let cutoff = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .unwrap_or_default()
+        .as_millis() as f64
+        - INSTALL_TIMEOUT_MS as f64;
+    for entry in entries {
+        if !entry.to_str().is_some_and(|v| STAGING.is_match(v)) {
+            continue;
+        }
+        let dir = Path::new("claude-code").join(entry);
+        let checked = async {
+            let info = files.inspect(&s.root().join(&dir)).await.map_err(diag)?;
+            if info.kind == FileKind::Directory && expired_staging(info.modified_at, cutoff) {
+                remove(s, &dir).await?;
+            }
+            Ok::<_, String>(())
+        }
+        .await;
+        if let Err(e) = checked {
+            rt.logger().warn(
+                Default::default(),
+                Some(&format!(
+                    "Could not remove a stale Claude Agent SDK staging installation: {}",
+                    diag(e)
+                )),
+            );
+        }
+    }
+}
 pub async fn install(rt: &dyn AgentRuntime, status: impl Fn(&str)) -> Result<PathBuf> {
     if rt.kind() != RuntimeKind::Host {
         return Err(format!(
@@ -242,39 +306,7 @@ pub async fn install(rt: &dyn AgentRuntime, status: impl Fn(&str)) -> Result<Pat
     npm(rt, &["--version"], rt.cwd(), 5000)
         .await
         .map_err(|e| format!("npm is required to install the Claude Agent SDK: {e}"))?;
-    let cutoff = SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .unwrap_or_default()
-        .as_millis() as f64
-        - 900_000.;
-    for entry in s
-        .list_files(
-            Path::new("claude-code"),
-            &ListFilesOptions {
-                pattern: Some("agent-sdk-*.staging-*".into()),
-                include_directories: true,
-                ..Default::default()
-            },
-        )
-        .await
-        .unwrap_or_default()
-    {
-        if entry.components().count() != 1
-            || !entry.to_str().is_some_and(|v| {
-                v.starts_with("agent-sdk-") && v.contains(".staging-") && !v.contains('\\')
-            })
-        {
-            continue;
-        }
-        let dir = Path::new("claude-code").join(entry);
-        if files
-            .inspect(&s.root().join(&dir))
-            .await
-            .is_ok_and(|i| i.kind == FileKind::Directory && i.modified_at <= cutoff)
-        {
-            let _ = remove(s, &dir).await;
-        }
-    }
+    sweep_stale_staging(rt, s, files).await;
     let staging = PathBuf::from(format!("{DIR}.staging-{}", uuid::Uuid::new_v4()));
     let attempt: Result<PathBuf> = async {
         status("Preparing the managed Claude Agent SDK staging directory...");
@@ -296,7 +328,7 @@ pub async fn install(rt: &dyn AgentRuntime, status: impl Fn(&str)) -> Result<Pat
             rt,
             &["ci", "--ignore-scripts", "--no-audit", "--no-fund"],
             &s.root().join(&staging),
-            900_000,
+            INSTALL_TIMEOUT_MS,
         )
         .await
         .map_err(|e| format!("npm ci failed: {e}"))?;
@@ -306,7 +338,15 @@ pub async fn install(rt: &dyn AgentRuntime, status: impl Fn(&str)) -> Result<Pat
             .await
             .map_err(diag)?;
         if let Ok(p) = inspect(rt).await {
-            let _ = remove(s, &staging).await;
+            if let Err(e) = remove(s, &staging).await {
+                rt.logger().warn(
+                    Default::default(),
+                    Some(&format!(
+                        "Could not remove the unused Claude Agent SDK staging installation: {}",
+                        diag(e)
+                    )),
+                );
+            }
             return Ok(p);
         }
         remove(s, Path::new(DIR)).await?;
@@ -328,6 +368,22 @@ pub async fn install(rt: &dyn AgentRuntime, status: impl Fn(&str)) -> Result<Pat
                 ));
             }
             Err(msg)
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::expired_staging;
+
+    #[test]
+    fn staging_expires_at_the_cutoff_and_requires_a_finite_timestamp() {
+        let cutoff = 2_000_000.0 - super::INSTALL_TIMEOUT_MS as f64;
+        assert!(expired_staging(cutoff - 1.0, cutoff));
+        assert!(expired_staging(cutoff, cutoff));
+        assert!(!expired_staging(cutoff + 1.0, cutoff));
+        for value in [f64::NEG_INFINITY, f64::INFINITY, f64::NAN] {
+            assert!(!expired_staging(value, cutoff));
         }
     }
 }

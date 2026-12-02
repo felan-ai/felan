@@ -1,3 +1,5 @@
+import { raceQuery } from './race-sdk.mjs';
+import { setTimeout as sleep } from 'node:timers/promises';
 import { recoveryQuery } from './recovery-sdk.mjs';
 import { liveQuery } from './live-sdk.mjs';
 import { history } from './records.mjs';
@@ -11,6 +13,12 @@ export class McpServer {
   server={setRequestHandler:(schema,handler)=>this.handlers.set(schema.method,handler)};
 }
 export function query({prompt,options}) {
+ if(existsSync('race-script') && (options.includePartialMessages || options.maxTurns===1)) {
+   const generation=readFileSync('race-trace','utf8').trim().split('\n').filter(l=>l && JSON.parse(l).spawn).length+1;
+   return raceQuery({prompt,options},readFileSync('race-script','utf8'),generation,e=>appendFileSync('race-trace',JSON.stringify(e)+'\n'),async key=>{
+     while(!existsSync(`race-release-${key}`)) await sleep(10);
+   });
+ }
  if(existsSync('recovery-script') && options.includePartialMessages) {
    const generation=readFileSync('recovery-trace','utf8').trim().split('\n').filter(l=>l && JSON.parse(l).spawn).length+1;
    return recoveryQuery({prompt,options},readFileSync('recovery-script','utf8'),generation,e=>appendFileSync('recovery-trace',JSON.stringify(e)+'\n'),true);

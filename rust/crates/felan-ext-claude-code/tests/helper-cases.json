@@ -288,5 +288,718 @@
   },
   "after-abandon": {
     "error": "prompt stream closed"
+  },
+  "history": {
+    "attachments": {
+      "rebuild-carries-seeded-files": {
+        "records": [
+          {
+            "type": "user",
+            "isSidechain": false,
+            "cwd": "<CWD>",
+            "userType": "external",
+            "version": "2.1.83",
+            "gitBranch": "HEAD",
+            "entrypoint": "cli",
+            "message": {
+              "role": "user",
+              "content": "first"
+            }
+          },
+          {
+            "type": "user",
+            "isSidechain": false,
+            "cwd": "<CWD>",
+            "userType": "external",
+            "version": "2.1.83",
+            "gitBranch": "HEAD",
+            "entrypoint": "cli",
+            "message": {
+              "role": "user",
+              "content": [
+                {
+                  "type": "image",
+                  "source": {
+                    "type": "base64",
+                    "media_type": "image/png",
+                    "data": "eA=="
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "type": "assistant",
+            "isSidechain": false,
+            "cwd": "<CWD>",
+            "userType": "external",
+            "version": "2.1.83",
+            "gitBranch": "HEAD",
+            "entrypoint": "cli",
+            "message": {
+              "type": "message",
+              "role": "assistant",
+              "model": "claude-sonnet-4-6",
+              "content": [
+                {
+                  "type": "tool_use",
+                  "id": "t1",
+                  "name": "mcp__custom-tools__read",
+                  "input": {}
+                }
+              ],
+              "stop_reason": "tool_use",
+              "stop_sequence": null,
+              "usage": {
+                "input_tokens": 0,
+                "output_tokens": 0
+              }
+            }
+          },
+          {
+            "type": "user",
+            "isSidechain": false,
+            "cwd": "<CWD>",
+            "userType": "external",
+            "version": "2.1.83",
+            "gitBranch": "HEAD",
+            "entrypoint": "cli",
+            "message": {
+              "role": "user",
+              "content": [
+                {
+                  "type": "tool_result",
+                  "tool_use_id": "t1",
+                  "content": "ok"
+                }
+              ]
+            }
+          },
+          {
+            "type": "user",
+            "isSidechain": false,
+            "cwd": "<CWD>",
+            "userType": "external",
+            "version": "2.1.83",
+            "gitBranch": "HEAD",
+            "entrypoint": "cli",
+            "message": {
+              "role": "user",
+              "content": "review @a.js\nand @c.js"
+            }
+          },
+          {
+            "type": "attachment",
+            "attachment": {
+              "type": "file",
+              "filename": "/a.js",
+              "content": {
+                "type": "text",
+                "file": {
+                  "filePath": "/a.js",
+                  "content": "Body of /a.js"
+                }
+              }
+            },
+            "isSidechain": false,
+            "cwd": "<CWD>",
+            "userType": "external",
+            "version": "2.1.83",
+            "gitBranch": "HEAD",
+            "entrypoint": "cli"
+          },
+          {
+            "type": "attachment",
+            "attachment": {
+              "type": "file",
+              "filename": "/c.js",
+              "content": {
+                "type": "text",
+                "file": {
+                  "filePath": "/c.js",
+                  "content": "Body of /c.js"
+                }
+              }
+            },
+            "isSidechain": false,
+            "cwd": "<CWD>",
+            "userType": "external",
+            "version": "2.1.83",
+            "gitBranch": "HEAD",
+            "entrypoint": "cli"
+          },
+          {
+            "type": "assistant",
+            "isSidechain": false,
+            "cwd": "<CWD>",
+            "userType": "external",
+            "version": "2.1.83",
+            "gitBranch": "HEAD",
+            "entrypoint": "cli",
+            "message": {
+              "type": "message",
+              "role": "assistant",
+              "model": "claude-sonnet-4-6",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Noted."
+                }
+              ],
+              "stop_reason": "end_turn",
+              "stop_sequence": null,
+              "usage": {
+                "input_tokens": 0,
+                "output_tokens": 0
+              }
+            }
+          }
+        ],
+        "preserved": true,
+        "priorUntouched": false,
+        "warnings": []
+      },
+      "rotate-carries-seeded-files": {
+        "records": [
+          {
+            "type": "user",
+            "isSidechain": false,
+            "cwd": "<CWD>",
+            "userType": "external",
+            "version": "2.1.83",
+            "gitBranch": "HEAD",
+            "entrypoint": "cli",
+            "message": {
+              "role": "user",
+              "content": "first"
+            }
+          },
+          {
+            "type": "user",
+            "isSidechain": false,
+            "cwd": "<CWD>",
+            "userType": "external",
+            "version": "2.1.83",
+            "gitBranch": "HEAD",
+            "entrypoint": "cli",
+            "message": {
+              "role": "user",
+              "content": [
+                {
+                  "type": "image",
+                  "source": {
+                    "type": "base64",
+                    "media_type": "image/png",
+                    "data": "eA=="
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "type": "assistant",
+            "isSidechain": false,
+            "cwd": "<CWD>",
+            "userType": "external",
+            "version": "2.1.83",
+            "gitBranch": "HEAD",
+            "entrypoint": "cli",
+            "message": {
+              "type": "message",
+              "role": "assistant",
+              "model": "claude-sonnet-4-6",
+              "content": [
+                {
+                  "type": "tool_use",
+                  "id": "t1",
+                  "name": "mcp__custom-tools__read",
+                  "input": {}
+                }
+              ],
+              "stop_reason": "tool_use",
+              "stop_sequence": null,
+              "usage": {
+                "input_tokens": 0,
+                "output_tokens": 0
+              }
+            }
+          },
+          {
+            "type": "user",
+            "isSidechain": false,
+            "cwd": "<CWD>",
+            "userType": "external",
+            "version": "2.1.83",
+            "gitBranch": "HEAD",
+            "entrypoint": "cli",
+            "message": {
+              "role": "user",
+              "content": [
+                {
+                  "type": "tool_result",
+                  "tool_use_id": "t1",
+                  "content": "ok"
+                }
+              ]
+            }
+          },
+          {
+            "type": "user",
+            "isSidechain": false,
+            "cwd": "<CWD>",
+            "userType": "external",
+            "version": "2.1.83",
+            "gitBranch": "HEAD",
+            "entrypoint": "cli",
+            "message": {
+              "role": "user",
+              "content": "review @a.js\nand @c.js"
+            }
+          },
+          {
+            "type": "attachment",
+            "attachment": {
+              "type": "file",
+              "filename": "/a.js",
+              "content": {
+                "type": "text",
+                "file": {
+                  "filePath": "/a.js",
+                  "content": "Body of /a.js"
+                }
+              }
+            },
+            "isSidechain": false,
+            "cwd": "<CWD>",
+            "userType": "external",
+            "version": "2.1.83",
+            "gitBranch": "HEAD",
+            "entrypoint": "cli"
+          },
+          {
+            "type": "attachment",
+            "attachment": {
+              "type": "file",
+              "filename": "/c.js",
+              "content": {
+                "type": "text",
+                "file": {
+                  "filePath": "/c.js",
+                  "content": "Body of /c.js"
+                }
+              }
+            },
+            "isSidechain": false,
+            "cwd": "<CWD>",
+            "userType": "external",
+            "version": "2.1.83",
+            "gitBranch": "HEAD",
+            "entrypoint": "cli"
+          },
+          {
+            "type": "assistant",
+            "isSidechain": false,
+            "cwd": "<CWD>",
+            "userType": "external",
+            "version": "2.1.83",
+            "gitBranch": "HEAD",
+            "entrypoint": "cli",
+            "message": {
+              "type": "message",
+              "role": "assistant",
+              "model": "claude-sonnet-4-6",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Noted."
+                }
+              ],
+              "stop_reason": "end_turn",
+              "stop_sequence": null,
+              "usage": {
+                "input_tokens": 0,
+                "output_tokens": 0
+              }
+            }
+          }
+        ],
+        "preserved": false,
+        "priorUntouched": true,
+        "warnings": []
+      },
+      "changed-prompt-is-not-reassigned": {
+        "records": [
+          {
+            "type": "user",
+            "isSidechain": false,
+            "cwd": "<CWD>",
+            "userType": "external",
+            "version": "2.1.83",
+            "gitBranch": "HEAD",
+            "entrypoint": "cli",
+            "message": {
+              "role": "user",
+              "content": "first"
+            }
+          },
+          {
+            "type": "user",
+            "isSidechain": false,
+            "cwd": "<CWD>",
+            "userType": "external",
+            "version": "2.1.83",
+            "gitBranch": "HEAD",
+            "entrypoint": "cli",
+            "message": {
+              "role": "user",
+              "content": [
+                {
+                  "type": "image",
+                  "source": {
+                    "type": "base64",
+                    "media_type": "image/png",
+                    "data": "eA=="
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "type": "assistant",
+            "isSidechain": false,
+            "cwd": "<CWD>",
+            "userType": "external",
+            "version": "2.1.83",
+            "gitBranch": "HEAD",
+            "entrypoint": "cli",
+            "message": {
+              "type": "message",
+              "role": "assistant",
+              "model": "claude-sonnet-4-6",
+              "content": [
+                {
+                  "type": "tool_use",
+                  "id": "t1",
+                  "name": "mcp__custom-tools__read",
+                  "input": {}
+                }
+              ],
+              "stop_reason": "tool_use",
+              "stop_sequence": null,
+              "usage": {
+                "input_tokens": 0,
+                "output_tokens": 0
+              }
+            }
+          },
+          {
+            "type": "user",
+            "isSidechain": false,
+            "cwd": "<CWD>",
+            "userType": "external",
+            "version": "2.1.83",
+            "gitBranch": "HEAD",
+            "entrypoint": "cli",
+            "message": {
+              "role": "user",
+              "content": [
+                {
+                  "type": "tool_result",
+                  "tool_use_id": "t1",
+                  "content": "ok"
+                }
+              ]
+            }
+          },
+          {
+            "type": "user",
+            "isSidechain": false,
+            "cwd": "<CWD>",
+            "userType": "external",
+            "version": "2.1.83",
+            "gitBranch": "HEAD",
+            "entrypoint": "cli",
+            "message": {
+              "role": "user",
+              "content": "new prompt"
+            }
+          },
+          {
+            "type": "user",
+            "isSidechain": false,
+            "cwd": "<CWD>",
+            "userType": "external",
+            "version": "2.1.83",
+            "gitBranch": "HEAD",
+            "entrypoint": "cli",
+            "message": {
+              "role": "user",
+              "content": "review @a.js\nand @c.js"
+            }
+          },
+          {
+            "type": "assistant",
+            "isSidechain": false,
+            "cwd": "<CWD>",
+            "userType": "external",
+            "version": "2.1.83",
+            "gitBranch": "HEAD",
+            "entrypoint": "cli",
+            "message": {
+              "type": "message",
+              "role": "assistant",
+              "model": "claude-sonnet-4-6",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Noted."
+                }
+              ],
+              "stop_reason": "end_turn",
+              "stop_sequence": null,
+              "usage": {
+                "input_tokens": 0,
+                "output_tokens": 0
+              }
+            }
+          }
+        ],
+        "preserved": true,
+        "priorUntouched": false,
+        "warnings": []
+      },
+      "missing-prompt": {
+        "records": [
+          {
+            "type": "user",
+            "isSidechain": false,
+            "cwd": "<CWD>",
+            "userType": "external",
+            "version": "2.1.83",
+            "gitBranch": "HEAD",
+            "entrypoint": "cli",
+            "message": {
+              "role": "user",
+              "content": "first"
+            }
+          },
+          {
+            "type": "user",
+            "isSidechain": false,
+            "cwd": "<CWD>",
+            "userType": "external",
+            "version": "2.1.83",
+            "gitBranch": "HEAD",
+            "entrypoint": "cli",
+            "message": {
+              "role": "user",
+              "content": [
+                {
+                  "type": "image",
+                  "source": {
+                    "type": "base64",
+                    "media_type": "image/png",
+                    "data": "eA=="
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "type": "assistant",
+            "isSidechain": false,
+            "cwd": "<CWD>",
+            "userType": "external",
+            "version": "2.1.83",
+            "gitBranch": "HEAD",
+            "entrypoint": "cli",
+            "message": {
+              "type": "message",
+              "role": "assistant",
+              "model": "claude-sonnet-4-6",
+              "content": [
+                {
+                  "type": "tool_use",
+                  "id": "t1",
+                  "name": "mcp__custom-tools__read",
+                  "input": {}
+                }
+              ],
+              "stop_reason": "tool_use",
+              "stop_sequence": null,
+              "usage": {
+                "input_tokens": 0,
+                "output_tokens": 0
+              }
+            }
+          },
+          {
+            "type": "user",
+            "isSidechain": false,
+            "cwd": "<CWD>",
+            "userType": "external",
+            "version": "2.1.83",
+            "gitBranch": "HEAD",
+            "entrypoint": "cli",
+            "message": {
+              "role": "user",
+              "content": [
+                {
+                  "type": "tool_result",
+                  "tool_use_id": "t1",
+                  "content": "ok"
+                }
+              ]
+            }
+          }
+        ],
+        "preserved": true,
+        "priorUntouched": false,
+        "warnings": []
+      },
+      "torn-prior-drops-attachments": {
+        "records": [
+          {
+            "type": "user",
+            "isSidechain": false,
+            "cwd": "<CWD>",
+            "userType": "external",
+            "version": "2.1.83",
+            "gitBranch": "HEAD",
+            "entrypoint": "cli",
+            "message": {
+              "role": "user",
+              "content": "first"
+            }
+          },
+          {
+            "type": "user",
+            "isSidechain": false,
+            "cwd": "<CWD>",
+            "userType": "external",
+            "version": "2.1.83",
+            "gitBranch": "HEAD",
+            "entrypoint": "cli",
+            "message": {
+              "role": "user",
+              "content": [
+                {
+                  "type": "image",
+                  "source": {
+                    "type": "base64",
+                    "media_type": "image/png",
+                    "data": "eA=="
+                  }
+                }
+              ]
+            }
+          },
+          {
+            "type": "assistant",
+            "isSidechain": false,
+            "cwd": "<CWD>",
+            "userType": "external",
+            "version": "2.1.83",
+            "gitBranch": "HEAD",
+            "entrypoint": "cli",
+            "message": {
+              "type": "message",
+              "role": "assistant",
+              "model": "claude-sonnet-4-6",
+              "content": [
+                {
+                  "type": "tool_use",
+                  "id": "t1",
+                  "name": "mcp__custom-tools__read",
+                  "input": {}
+                }
+              ],
+              "stop_reason": "tool_use",
+              "stop_sequence": null,
+              "usage": {
+                "input_tokens": 0,
+                "output_tokens": 0
+              }
+            }
+          },
+          {
+            "type": "user",
+            "isSidechain": false,
+            "cwd": "<CWD>",
+            "userType": "external",
+            "version": "2.1.83",
+            "gitBranch": "HEAD",
+            "entrypoint": "cli",
+            "message": {
+              "role": "user",
+              "content": [
+                {
+                  "type": "tool_result",
+                  "tool_use_id": "t1",
+                  "content": "ok"
+                }
+              ]
+            }
+          },
+          {
+            "type": "user",
+            "isSidechain": false,
+            "cwd": "<CWD>",
+            "userType": "external",
+            "version": "2.1.83",
+            "gitBranch": "HEAD",
+            "entrypoint": "cli",
+            "message": {
+              "role": "user",
+              "content": "review @a.js\nand @c.js"
+            }
+          },
+          {
+            "type": "assistant",
+            "isSidechain": false,
+            "cwd": "<CWD>",
+            "userType": "external",
+            "version": "2.1.83",
+            "gitBranch": "HEAD",
+            "entrypoint": "cli",
+            "message": {
+              "type": "message",
+              "role": "assistant",
+              "model": "claude-sonnet-4-6",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Noted."
+                }
+              ],
+              "stop_reason": "end_turn",
+              "stop_sequence": null,
+              "usage": {
+                "input_tokens": 0,
+                "output_tokens": 0
+              }
+            }
+          }
+        ],
+        "preserved": false,
+        "priorUntouched": true,
+        "warnings": []
+      }
+    },
+    "integrity": {
+      "round-trip": [],
+      "missing-file": [
+        "file missing after save — path=<CWD>/missing-file.jsonl err=ENOENT: no such file or directory, stat '<CWD>/missing-file.jsonl'"
+      ],
+      "count-mismatch": [
+        "record count mismatch — expected=5 actual=1 path=<CWD>/count-mismatch.jsonl bytes=40"
+      ],
+      "session-id-drift": [
+        "sessionId drift — expected=abc-123 first=abc-123 last=different-sid"
+      ],
+      "malformed-jsonl": [
+        "malformed JSONL — path=<CWD>/malformed-jsonl.jsonl err=Expected property name or '}' in JSON at position 1 (line 1 column 2)"
+      ]
+    }
   }
 }

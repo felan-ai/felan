@@ -1,0 +1,720 @@
+{
+  "capture": {
+    "key": "Base instructions.\n\nPreamble\n\n/recorded\n\n<mcp_servers>Connected servers</mcp_servers>\n\n<output_style>Keep replies short.</output_style>",
+    "sections": {
+      "mcp_servers": "Connected servers",
+      "output_style": "Keep replies short."
+    }
+  },
+  "contexts": [
+    {
+      "name": "delete-readd",
+      "input": {
+        "messages": [
+          {
+            "role": "system",
+            "content": "",
+            "timestamp": 0,
+            "toolsAdded": [
+              {
+                "name": "read",
+                "description": "Read",
+                "parameters": {}
+              }
+            ]
+          },
+          {
+            "role": "system",
+            "content": "",
+            "timestamp": 0,
+            "sections": {
+              "preamble": "P",
+              "tools": "T",
+              "rules": "R",
+              "docs": "D",
+              "cwd": "/w"
+            }
+          },
+          {
+            "role": "system",
+            "content": "",
+            "timestamp": 0,
+            "sections": {
+              "skills": "S"
+            }
+          },
+          {
+            "role": "system",
+            "content": "",
+            "timestamp": 0,
+            "sections": {
+              "skills": null
+            }
+          },
+          {
+            "role": "system",
+            "content": "",
+            "timestamp": 0,
+            "sections": {
+              "skills": "S"
+            }
+          },
+          {
+            "role": "user",
+            "content": "go",
+            "timestamp": 0
+          }
+        ]
+      },
+      "expected": {
+        "messages": [
+          {
+            "role": "user",
+            "content": "go",
+            "timestamp": 0
+          }
+        ],
+        "systemPrompt": "P\n\nT\n\nR\n\nD\n\nS\n\n/w",
+        "tools": [
+          {
+            "name": "read",
+            "description": "Read",
+            "parameters": {}
+          }
+        ]
+      }
+    },
+    {
+      "name": "unknown-section",
+      "input": {
+        "messages": [
+          {
+            "role": "system",
+            "content": "",
+            "timestamp": 0,
+            "sections": {
+              "environment": "E",
+              "preamble": "P",
+              "tools": "T",
+              "rules": "R",
+              "docs": "D",
+              "cwd": "/w"
+            }
+          },
+          {
+            "role": "user",
+            "content": "go",
+            "timestamp": 0
+          }
+        ]
+      },
+      "expected": {
+        "messages": [
+          {
+            "role": "user",
+            "content": "go",
+            "timestamp": 0
+          }
+        ],
+        "systemPrompt": "P\n\nT\n\nR\n\nD\n\n/w\n\nE"
+      }
+    },
+    {
+      "name": "late-custom",
+      "input": {
+        "messages": [
+          {
+            "role": "system",
+            "content": "",
+            "timestamp": 0,
+            "sections": {
+              "preamble": "P",
+              "tools": "T",
+              "rules": "R",
+              "docs": "D",
+              "cwd": "/w",
+              "project_context": "C",
+              "skills": "S"
+            }
+          },
+          {
+            "role": "system",
+            "content": "",
+            "timestamp": 0,
+            "sections": {
+              "addendum": "A",
+              "mcp_servers": "M"
+            }
+          },
+          {
+            "role": "user",
+            "content": "go",
+            "timestamp": 0
+          }
+        ]
+      },
+      "expected": {
+        "messages": [
+          {
+            "role": "user",
+            "content": "go",
+            "timestamp": 0
+          }
+        ],
+        "systemPrompt": "P\n\nT\n\nR\n\nD\n\nA\n\nC\n\nS\n\n/w\n\nM"
+      }
+    },
+    {
+      "name": "custom-after-built-ins",
+      "input": {
+        "messages": [
+          {
+            "role": "system",
+            "content": "",
+            "timestamp": 0,
+            "sections": {
+              "preamble": "P",
+              "tools": "T",
+              "myextension": "X",
+              "cwd": "/w"
+            }
+          },
+          {
+            "role": "user",
+            "content": "go",
+            "timestamp": 0
+          }
+        ]
+      },
+      "expected": {
+        "messages": [
+          {
+            "role": "user",
+            "content": "go",
+            "timestamp": 0
+          }
+        ],
+        "systemPrompt": "P\n\nT\n\n/w\n\nX"
+      }
+    },
+    {
+      "name": "recorded-order",
+      "input": {
+        "messages": [
+          {
+            "role": "system",
+            "content": "Base instructions.",
+            "timestamp": 0,
+            "sections": {
+              "cwd": "/recorded",
+              "preamble": "Preamble",
+              "output_style": "<output_style>Keep replies short.</output_style>",
+              "mcp_servers": "<mcp_servers>Connected servers</mcp_servers>"
+            }
+          },
+          {
+            "role": "user",
+            "content": "go",
+            "timestamp": 0
+          }
+        ]
+      },
+      "expected": {
+        "messages": [
+          {
+            "role": "user",
+            "content": "go",
+            "timestamp": 0
+          }
+        ],
+        "systemPrompt": "Base instructions.\n\nPreamble\n\n/recorded\n\n<mcp_servers>Connected servers</mcp_servers>\n\n<output_style>Keep replies short.</output_style>"
+      }
+    },
+    {
+      "name": "same-length-changed",
+      "input": {
+        "messages": [
+          {
+            "role": "system",
+            "content": "Base instructions.",
+            "timestamp": 0,
+            "sections": {
+              "cwd": "/recorded",
+              "preamble": "Preamble",
+              "output_style": "<output_style>Keep replies plain.</output_style>",
+              "mcp_servers": "<mcp_servers>Connected servers</mcp_servers>"
+            }
+          },
+          {
+            "role": "user",
+            "content": "go",
+            "timestamp": 0
+          }
+        ]
+      },
+      "expected": {
+        "messages": [
+          {
+            "role": "user",
+            "content": "go",
+            "timestamp": 0
+          }
+        ],
+        "systemPrompt": "Base instructions.\n\nPreamble\n\n/recorded\n\n<output_style>Keep replies plain.</output_style>\n\n<mcp_servers>Connected servers</mcp_servers>"
+      }
+    },
+    {
+      "name": "canonical-head",
+      "input": {
+        "messages": [
+          {
+            "role": "system",
+            "content": "",
+            "timestamp": 0,
+            "sections": {
+              "preamble": "P",
+              "tools": "T",
+              "rules": "R",
+              "docs": "D",
+              "cwd": "/w",
+              "skills": "S"
+            }
+          },
+          {
+            "role": "user",
+            "content": "go",
+            "timestamp": 0
+          }
+        ]
+      },
+      "expected": {
+        "messages": [
+          {
+            "role": "user",
+            "content": "go",
+            "timestamp": 0
+          }
+        ],
+        "systemPrompt": "P\n\nT\n\nR\n\nD\n\nS\n\n/w"
+      }
+    },
+    {
+      "name": "block-content",
+      "input": {
+        "messages": [
+          {
+            "role": "system",
+            "content": [
+              {
+                "type": "text",
+                "text": "A"
+              },
+              {
+                "type": "text",
+                "text": "B"
+              }
+            ],
+            "timestamp": 0
+          },
+          {
+            "role": "system",
+            "content": "Follow-up instructions.",
+            "timestamp": 0,
+            "sections": {
+              "cwd": "/w"
+            }
+          },
+          {
+            "role": "user",
+            "content": "go",
+            "timestamp": 0
+          }
+        ]
+      },
+      "expected": {
+        "messages": [
+          {
+            "role": "user",
+            "content": "go",
+            "timestamp": 0
+          }
+        ],
+        "systemPrompt": "A\nB\n\nFollow-up instructions.\n\n/w"
+      }
+    },
+    {
+      "name": "tool-readd",
+      "input": {
+        "messages": [
+          {
+            "role": "system",
+            "content": "",
+            "timestamp": 0,
+            "toolsAdded": [
+              {
+                "name": "read",
+                "description": "Read",
+                "parameters": {}
+              },
+              {
+                "name": "grep",
+                "description": "Search",
+                "parameters": {}
+              }
+            ]
+          },
+          {
+            "role": "system",
+            "content": "",
+            "timestamp": 0,
+            "toolsRemoved": [
+              {
+                "name": "read"
+              }
+            ]
+          },
+          {
+            "role": "system",
+            "content": "",
+            "timestamp": 0,
+            "toolsAdded": [
+              {
+                "name": "read",
+                "description": "Read",
+                "parameters": {}
+              }
+            ]
+          },
+          {
+            "role": "user",
+            "content": "go",
+            "timestamp": 0
+          }
+        ]
+      },
+      "expected": {
+        "messages": [
+          {
+            "role": "user",
+            "content": "go",
+            "timestamp": 0
+          }
+        ],
+        "tools": [
+          {
+            "name": "grep",
+            "description": "Search",
+            "parameters": {}
+          },
+          {
+            "name": "read",
+            "description": "Read",
+            "parameters": {}
+          }
+        ]
+      }
+    },
+    {
+      "name": "systemless",
+      "input": {
+        "messages": [
+          {
+            "role": "user",
+            "content": "go",
+            "timestamp": 0
+          }
+        ],
+        "systemPrompt": "P",
+        "tools": []
+      },
+      "expected": {
+        "messages": [
+          {
+            "role": "user",
+            "content": "go",
+            "timestamp": 0
+          }
+        ],
+        "systemPrompt": "P",
+        "tools": []
+      }
+    }
+  ],
+  "toolResults": [
+    {
+      "name": "stop-at-previous-turn",
+      "messages": [
+        {
+          "role": "user",
+          "content": "go",
+          "timestamp": 0
+        },
+        {
+          "role": "assistant",
+          "content": [],
+          "provider": "claude-code",
+          "model": "test",
+          "api": "claude-code",
+          "timestamp": 0,
+          "stopReason": "toolUse",
+          "usage": {
+            "input": 0,
+            "output": 0,
+            "cacheRead": 0,
+            "cacheWrite": 0,
+            "totalTokens": 0,
+            "cost": {
+              "input": 0,
+              "output": 0,
+              "cacheRead": 0,
+              "cacheWrite": 0,
+              "total": 0
+            }
+          }
+        },
+        {
+          "role": "toolResult",
+          "toolCallId": "old",
+          "isError": false,
+          "toolName": "read",
+          "content": [
+            {
+              "type": "text",
+              "text": "old"
+            }
+          ],
+          "timestamp": 0
+        },
+        {
+          "role": "assistant",
+          "content": [],
+          "provider": "claude-code",
+          "model": "test",
+          "api": "claude-code",
+          "timestamp": 0,
+          "stopReason": "toolUse",
+          "usage": {
+            "input": 0,
+            "output": 0,
+            "cacheRead": 0,
+            "cacheWrite": 0,
+            "totalTokens": 0,
+            "cost": {
+              "input": 0,
+              "output": 0,
+              "cacheRead": 0,
+              "cacheWrite": 0,
+              "total": 0
+            }
+          }
+        },
+        {
+          "role": "toolResult",
+          "toolCallId": "next 1",
+          "isError": false,
+          "toolName": "read",
+          "content": [
+            {
+              "type": "text",
+              "text": "next 1"
+            }
+          ],
+          "timestamp": 0
+        },
+        {
+          "role": "toolResult",
+          "toolCallId": "next 2",
+          "isError": true,
+          "toolName": "read",
+          "content": [
+            {
+              "type": "text",
+              "text": "next 2"
+            }
+          ],
+          "timestamp": 0
+        }
+      ],
+      "expected": [
+        {
+          "content": [
+            {
+              "type": "text",
+              "text": "next 1"
+            }
+          ],
+          "isError": false,
+          "toolCallId": "next 1"
+        },
+        {
+          "content": [
+            {
+              "type": "text",
+              "text": "next 2"
+            }
+          ],
+          "isError": true,
+          "toolCallId": "next 2"
+        }
+      ]
+    },
+    {
+      "name": "walk-past-early-steers",
+      "messages": [
+        {
+          "role": "user",
+          "content": "go",
+          "timestamp": 0
+        },
+        {
+          "role": "assistant",
+          "content": [],
+          "provider": "claude-code",
+          "model": "test",
+          "api": "claude-code",
+          "timestamp": 0,
+          "stopReason": "toolUse",
+          "usage": {
+            "input": 0,
+            "output": 0,
+            "cacheRead": 0,
+            "cacheWrite": 0,
+            "totalTokens": 0,
+            "cost": {
+              "input": 0,
+              "output": 0,
+              "cacheRead": 0,
+              "cacheWrite": 0,
+              "total": 0
+            }
+          }
+        },
+        {
+          "role": "user",
+          "content": "steer",
+          "timestamp": 0
+        },
+        {
+          "role": "toolResult",
+          "toolCallId": "1",
+          "isError": false,
+          "toolName": "read",
+          "content": [
+            {
+              "type": "text",
+              "text": "1"
+            }
+          ],
+          "timestamp": 0
+        },
+        {
+          "role": "toolResult",
+          "toolCallId": "2",
+          "isError": true,
+          "toolName": "read",
+          "content": [
+            {
+              "type": "text",
+              "text": "2"
+            }
+          ],
+          "timestamp": 0
+        },
+        {
+          "role": "user",
+          "content": "steer again",
+          "timestamp": 0
+        },
+        {
+          "role": "toolResult",
+          "toolCallId": "3",
+          "isError": false,
+          "toolName": "read",
+          "content": [
+            {
+              "type": "text",
+              "text": "3"
+            }
+          ],
+          "timestamp": 0
+        },
+        {
+          "role": "user",
+          "content": "last steer",
+          "timestamp": 0
+        }
+      ],
+      "expected": [
+        {
+          "content": [
+            {
+              "type": "text",
+              "text": "1"
+            }
+          ],
+          "isError": false,
+          "toolCallId": "1"
+        },
+        {
+          "content": [
+            {
+              "type": "text",
+              "text": "2"
+            }
+          ],
+          "isError": true,
+          "toolCallId": "2"
+        },
+        {
+          "content": [
+            {
+              "type": "text",
+              "text": "3"
+            }
+          ],
+          "isError": false,
+          "toolCallId": "3"
+        }
+      ]
+    },
+    {
+      "name": "no-results",
+      "messages": [
+        {
+          "role": "assistant",
+          "content": [],
+          "provider": "claude-code",
+          "model": "test",
+          "api": "claude-code",
+          "timestamp": 0,
+          "stopReason": "toolUse",
+          "usage": {
+            "input": 0,
+            "output": 0,
+            "cacheRead": 0,
+            "cacheWrite": 0,
+            "totalTokens": 0,
+            "cost": {
+              "input": 0,
+              "output": 0,
+              "cacheRead": 0,
+              "cacheWrite": 0,
+              "total": 0
+            }
+          }
+        },
+        {
+          "role": "user",
+          "content": "nothing",
+          "timestamp": 0
+        }
+      ],
+      "expected": []
+    },
+    {
+      "name": "empty",
+      "messages": [],
+      "expected": []
+    }
+  ]
+}

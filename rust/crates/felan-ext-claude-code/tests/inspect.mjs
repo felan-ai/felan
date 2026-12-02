@@ -1,5 +1,11 @@
 import {mkdtemp,mkdir,readFile,rm,writeFile} from 'node:fs/promises';
+import {existsSync} from 'node:fs';
 import {dirname,join} from 'node:path';
+if (!existsSync(new URL('../../../../packages/agent-core/dist/index.js',import.meta.url))) {
+  console.error('Skipping Claude SDK inspection oracle: built agent-core dist is missing');
+  process.exit(77);
+}
+const {formatRecording, inspectCases, oracle}=await import('./managed.mjs');
 const root=await mkdtemp('/tmp/felan-claude-inspect-');
 try {
  for(const k of ['HOME','CLAUDE_CONFIG_DIR','FELAN_AGENT_DIR','PI_CODING_AGENT_DIR']){process.env[k]=join(root,k);await mkdir(process.env[k]);}
@@ -25,5 +31,6 @@ try {
    if(result.reason)result.reason=result.reason.replaceAll(binary,'$platform').replace(`for ${process.platform}/${process.arch}${binary.endsWith('-musl')?'-musl':''}:`,'for $host:');
    cases.push({name,edits,result});
  }
- const targetFile=new URL('inspect.json',import.meta.url), data=JSON.stringify({files,cases},null,2)+'\n';if(process.argv.includes('--write'))await writeFile(targetFile,data);else if(await readFile(targetFile,'utf8')!==data)throw Error('Inspection oracle changed');
+ const replay=await Promise.all(inspectCases.map(([name,options])=>oracle(name,options,'inspect')));
+ const targetFile=new URL('inspect.json',import.meta.url), data=formatRecording({files,cases,replay});if(process.argv.includes('--write'))await writeFile(targetFile,data);else if(await readFile(targetFile,'utf8')!==data)throw Error('Inspection oracle changed');
 } finally {await rm(root,{recursive:true,force:true});}

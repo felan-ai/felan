@@ -1,5 +1,5 @@
 use felan_extension::{Result, config::Config};
-use felan_runtime::{AgentRuntime, AgentRuntimeStdioProcess, ProcessReadOptions};
+use felan_runtime::{AgentRuntime, AgentRuntimeStdioProcess, ProcessReadOptions, StorageScope};
 use serde_json::{Value, json};
 use std::{collections::VecDeque, path::Path, sync::Arc, time::Duration};
 const HELPER: &str = concat!(
@@ -8,6 +8,8 @@ const HELPER: &str = concat!(
     include_str!("../helper/mcp-server.mjs"),
     "\n",
     include_str!("../helper/prompt-stream.mjs"),
+    "\n",
+    include_str!("../helper/logging.mjs"),
     "\n",
     include_str!("../helper/main.mjs")
 );
@@ -114,6 +116,19 @@ impl Pipe {
         self.close().await;
         (stale, rotate)
     }
+    pub async fn discard(mut self) {
+        let release = async {
+            if self.send(&json!({"op":"discard"})).await.is_ok() {
+                while let Ok(frame) = self.next().await {
+                    if frame["discarded"] == true {
+                        break;
+                    }
+                }
+            }
+        };
+        let _ = tokio::time::timeout(Duration::from_secs(10), release).await;
+        self.close().await;
+    }
     pub async fn close(mut self) {
         if let Some(process) = self.process.take() {
             let _ = process.dispose().await;
@@ -131,6 +146,18 @@ impl Drop for Pipe {
         }
     }
 }
+pub async fn diagnostic(runtime: &dyn AgentRuntime, label: &str, data: Value) {
+    let write = async {
+        let mut pipe = Pipe::start(runtime).await?;
+        let reply = async {
+            pipe.send(&json!({"op":"diagnostic","agentDir":runtime.storage(StorageScope::Agent).root(),"label":label,"data":data})).await?;
+            pipe.next().await
+        }.await;
+        pipe.close().await;
+        reply
+    };
+    let _ = tokio::time::timeout(Duration::from_secs(2), write).await;
+}
 pub async fn probe(runtime: &dyn AgentRuntime, entry: &Path, c: &Config) -> Result<Vec<Value>> {
     let mut pipe = Pipe::start(runtime).await?;
     let mut options =
@@ -139,7 +166,7 @@ pub async fn probe(runtime: &dyn AgentRuntime, entry: &Path, c: &Config) -> Resu
         options["pathToClaudeCodeExecutable"] = path.clone();
     }
     let result = tokio::time::timeout(Duration::from_secs(20), async {
-        pipe.send(&json!({"op":"probe","entry":entry,"settings":c,"options":options}))
+        pipe.send(&json!({"op":"probe","entry":entry,"settings":c,"options":options,"agentDir":runtime.storage(StorageScope::Agent).root()}))
             .await?;
         pipe.next().await
     })
