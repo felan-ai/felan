@@ -1,0 +1,856 @@
+{
+  "canonical": [
+    "https://example.test/b?q=1",
+    "http://example.test/",
+    "https://example.test:8443/path?",
+    "http://xn--bcher-kva.test./%3a?a=%2b",
+    "http://[2001:4860::8844]/",
+    "http://127.0.0.1/",
+    "custom://upper.test:80/a",
+    "mailto:Someone@DOMAIN.test",
+    "not a URL #unchanged"
+  ],
+  "settings": [
+    {
+      "ok": {
+        "allowRanges": [],
+        "domainPolicy": {
+          "allow": [],
+          "deny": []
+        }
+      }
+    },
+    {
+      "ok": {
+        "allowRanges": [
+          "127.0.0.1",
+          "2001:4860::1/128"
+        ],
+        "domainPolicy": {
+          "allow": [
+            "docs.example"
+          ],
+          "deny": []
+        }
+      }
+    },
+    {
+      "error": "Invalid CIDR in ssrf.allowRanges: 127.0.0.1/99"
+    },
+    {
+      "error": "Invalid CIDR in ssrf.allowRanges: 0.0.0.0/0"
+    },
+    {
+      "error": "Invalid CIDR in ssrf.allowRanges: 127.0.0.1/+32"
+    },
+    {
+      "ok": {
+        "allowRanges": [
+          "::ffff:127.0.0.1/000128"
+        ],
+        "domainPolicy": {
+          "allow": [],
+          "deny": []
+        }
+      }
+    },
+    {
+      "error": "Invalid CIDR in ssrf.allowRanges: fe80::1%lo0/128"
+    },
+    {
+      "error": "ssrf.allowRanges must be an array of strings"
+    },
+    {
+      "error": "ssrf.allowRanges must be an array of strings"
+    },
+    {
+      "error": "fetchContent.domainPolicy.allow must be an array of strings"
+    },
+    {
+      "error": "fetchContent.domainPolicy.deny contains an invalid hostname"
+    }
+  ],
+  "validation": [
+    {
+      "error": "URL must be an absolute HTTP(S) URL",
+      "lookups": []
+    },
+    {
+      "error": "Only HTTP and HTTPS URLs are supported",
+      "lookups": []
+    },
+    {
+      "error": "URLs with embedded credentials are not supported",
+      "lookups": []
+    },
+    {
+      "error": "URL must include a hostname",
+      "lookups": []
+    },
+    {
+      "error": "Blocked internal hostname: localhost",
+      "lookups": []
+    },
+    {
+      "error": "Blocked internal hostname: api.localhost",
+      "lookups": []
+    },
+    {
+      "error": "Blocked internal address for 127.0.0.1: 127.0.0.1",
+      "lookups": []
+    },
+    {
+      "error": "Blocked internal address for 127.0.0.1: 127.0.0.1",
+      "lookups": []
+    },
+    {
+      "error": "Blocked internal address for 127.0.0.1: 127.0.0.1",
+      "lookups": []
+    },
+    {
+      "error": "Blocked internal address for 169.254.10.20: 169.254.10.20",
+      "lookups": []
+    },
+    {
+      "error": "Blocked internal address for 10.0.0.1: 10.0.0.1",
+      "lookups": []
+    },
+    {
+      "error": "Blocked internal address for ::1: ::1",
+      "lookups": []
+    },
+    {
+      "error": "Blocked internal address for fe80::1: fe80::1",
+      "lookups": []
+    },
+    {
+      "error": "Blocked internal address for ::ffff:7f00:1: 127.0.0.1",
+      "lookups": []
+    },
+    {
+      "error": "Blocked internal address for 64:ff9b::7f00:1: 127.0.0.1",
+      "lookups": []
+    },
+    {
+      "error": "Blocked internal address for 64:ff9b:1::1: 64:ff9b:1::1",
+      "lookups": []
+    },
+    {
+      "error": "Blocked internal address for 2002:7f00:100::: 127.0.1.0",
+      "lookups": []
+    },
+    {
+      "ok": "http://[2002:808:808::]/",
+      "lookups": []
+    },
+    {
+      "ok": "https://[2001:4860::8844]/",
+      "lookups": []
+    },
+    {
+      "ok": "https://[::ffff:808:808]/",
+      "lookups": []
+    },
+    {
+      "ok": "http://[::ffff:7f00:1]/",
+      "lookups": []
+    },
+    {
+      "ok": "http://127.0.0.1/",
+      "lookups": []
+    },
+    {
+      "ok": "http://198.18.1.12/",
+      "lookups": []
+    },
+    {
+      "error": "Blocked internal address for 198.18.2.12: 198.18.2.12",
+      "lookups": []
+    },
+    {
+      "error": "Blocked internal hostname: localhost",
+      "lookups": []
+    },
+    {
+      "error": "Blocked internal address for docs.example.test: 192.168.1.10",
+      "lookups": [
+        "docs.example.test"
+      ]
+    },
+    {
+      "error": "Blocked internal address for docs.example.test: 127.0.0.1",
+      "lookups": [
+        "docs.example.test"
+      ]
+    },
+    {
+      "error": "Failed to resolve docs.example.test: no addresses returned",
+      "lookups": [
+        "docs.example.test"
+      ]
+    },
+    {
+      "error": "Failed to resolve docs.example.test: test resolver failure",
+      "lookups": [
+        "docs.example.test"
+      ]
+    },
+    {
+      "ok": "https://docs.example.test./",
+      "lookups": [
+        "docs.example.test"
+      ]
+    },
+    {
+      "error": "Blocked hostname by fetch_content domain policy: blocked.example.test",
+      "lookups": []
+    },
+    {
+      "error": "Hostname not allowed by fetch_content domain policy: notexample.test",
+      "lookups": []
+    }
+  ],
+  "transport": [
+    {
+      "ok": {
+        "status": 200,
+        "url": "http://redirect.test:PORT/echo",
+        "text": "done"
+      },
+      "lookups": [
+        "fetch.test",
+        "redirect.test"
+      ],
+      "requests": [
+        {
+          "host": "fetch.test.:PORT",
+          "path": "/redirect/302",
+          "method": "POST",
+          "body": "fixture body",
+          "headers": {
+            "authorization": "fixture-authorization",
+            "proxy-authorization": "fixture-proxy-authorization",
+            "cookie": "fixture-cookie",
+            "x-api-key": "fixture-x-api-key",
+            "x-subscription-token": "fixture-x-subscription-token",
+            "chatgpt-account-id": "fixture-chatgpt-account-id",
+            "cf-access-secret": "fixture-cf-access-secret",
+            "accept": "fixture-accept"
+          }
+        },
+        {
+          "host": "redirect.test:PORT",
+          "path": "/echo",
+          "method": "GET",
+          "body": "",
+          "headers": {
+            "authorization": null,
+            "proxy-authorization": null,
+            "cookie": null,
+            "x-api-key": null,
+            "x-subscription-token": null,
+            "chatgpt-account-id": null,
+            "cf-access-secret": null,
+            "accept": "fixture-accept"
+          }
+        }
+      ]
+    },
+    {
+      "ok": {
+        "status": 200,
+        "url": "http://redirect.test:PORT/echo",
+        "text": "done"
+      },
+      "lookups": [
+        "fetch.test",
+        "redirect.test"
+      ],
+      "requests": [
+        {
+          "host": "fetch.test.:PORT",
+          "path": "/redirect/302",
+          "method": "PUT",
+          "body": "fixture body",
+          "headers": {
+            "authorization": "fixture-authorization",
+            "proxy-authorization": "fixture-proxy-authorization",
+            "cookie": "fixture-cookie",
+            "x-api-key": "fixture-x-api-key",
+            "x-subscription-token": "fixture-x-subscription-token",
+            "chatgpt-account-id": "fixture-chatgpt-account-id",
+            "cf-access-secret": "fixture-cf-access-secret",
+            "accept": "fixture-accept"
+          }
+        },
+        {
+          "host": "redirect.test:PORT",
+          "path": "/echo",
+          "method": "PUT",
+          "body": "fixture body",
+          "headers": {
+            "authorization": null,
+            "proxy-authorization": null,
+            "cookie": null,
+            "x-api-key": null,
+            "x-subscription-token": null,
+            "chatgpt-account-id": null,
+            "cf-access-secret": null,
+            "accept": "fixture-accept"
+          }
+        }
+      ]
+    },
+    {
+      "ok": {
+        "status": 200,
+        "url": "http://redirect.test:PORT/echo",
+        "text": "done"
+      },
+      "lookups": [
+        "fetch.test",
+        "redirect.test"
+      ],
+      "requests": [
+        {
+          "host": "fetch.test.:PORT",
+          "path": "/redirect/301",
+          "method": "POST",
+          "body": "fixture body",
+          "headers": {
+            "authorization": "fixture-authorization",
+            "proxy-authorization": "fixture-proxy-authorization",
+            "cookie": "fixture-cookie",
+            "x-api-key": "fixture-x-api-key",
+            "x-subscription-token": "fixture-x-subscription-token",
+            "chatgpt-account-id": "fixture-chatgpt-account-id",
+            "cf-access-secret": "fixture-cf-access-secret",
+            "accept": "fixture-accept"
+          }
+        },
+        {
+          "host": "redirect.test:PORT",
+          "path": "/echo",
+          "method": "GET",
+          "body": "",
+          "headers": {
+            "authorization": null,
+            "proxy-authorization": null,
+            "cookie": null,
+            "x-api-key": null,
+            "x-subscription-token": null,
+            "chatgpt-account-id": null,
+            "cf-access-secret": null,
+            "accept": "fixture-accept"
+          }
+        }
+      ]
+    },
+    {
+      "ok": {
+        "status": 200,
+        "url": "http://redirect.test:PORT/echo",
+        "text": "done"
+      },
+      "lookups": [
+        "fetch.test",
+        "redirect.test"
+      ],
+      "requests": [
+        {
+          "host": "fetch.test.:PORT",
+          "path": "/redirect/303",
+          "method": "HEAD",
+          "body": "",
+          "headers": {
+            "authorization": "fixture-authorization",
+            "proxy-authorization": "fixture-proxy-authorization",
+            "cookie": "fixture-cookie",
+            "x-api-key": "fixture-x-api-key",
+            "x-subscription-token": "fixture-x-subscription-token",
+            "chatgpt-account-id": "fixture-chatgpt-account-id",
+            "cf-access-secret": "fixture-cf-access-secret",
+            "accept": "fixture-accept"
+          }
+        },
+        {
+          "host": "redirect.test:PORT",
+          "path": "/echo",
+          "method": "GET",
+          "body": "",
+          "headers": {
+            "authorization": null,
+            "proxy-authorization": null,
+            "cookie": null,
+            "x-api-key": null,
+            "x-subscription-token": null,
+            "chatgpt-account-id": null,
+            "cf-access-secret": null,
+            "accept": "fixture-accept"
+          }
+        }
+      ]
+    },
+    {
+      "ok": {
+        "status": 200,
+        "url": "http://redirect.test:PORT/echo",
+        "text": "done"
+      },
+      "lookups": [
+        "fetch.test",
+        "redirect.test"
+      ],
+      "requests": [
+        {
+          "host": "fetch.test.:PORT",
+          "path": "/redirect/307",
+          "method": "POST",
+          "body": "fixture body",
+          "headers": {
+            "authorization": "fixture-authorization",
+            "proxy-authorization": "fixture-proxy-authorization",
+            "cookie": "fixture-cookie",
+            "x-api-key": "fixture-x-api-key",
+            "x-subscription-token": "fixture-x-subscription-token",
+            "chatgpt-account-id": "fixture-chatgpt-account-id",
+            "cf-access-secret": "fixture-cf-access-secret",
+            "accept": "fixture-accept"
+          }
+        },
+        {
+          "host": "redirect.test:PORT",
+          "path": "/echo",
+          "method": "POST",
+          "body": "fixture body",
+          "headers": {
+            "authorization": null,
+            "proxy-authorization": null,
+            "cookie": null,
+            "x-api-key": null,
+            "x-subscription-token": null,
+            "chatgpt-account-id": null,
+            "cf-access-secret": null,
+            "accept": "fixture-accept"
+          }
+        }
+      ]
+    },
+    {
+      "ok": {
+        "status": 200,
+        "url": "http://redirect.test:PORT/echo",
+        "text": "done"
+      },
+      "lookups": [
+        "fetch.test",
+        "redirect.test"
+      ],
+      "requests": [
+        {
+          "host": "fetch.test.:PORT",
+          "path": "/redirect/308",
+          "method": "POST",
+          "body": "fixture body",
+          "headers": {
+            "authorization": "fixture-authorization",
+            "proxy-authorization": "fixture-proxy-authorization",
+            "cookie": "fixture-cookie",
+            "x-api-key": "fixture-x-api-key",
+            "x-subscription-token": "fixture-x-subscription-token",
+            "chatgpt-account-id": "fixture-chatgpt-account-id",
+            "cf-access-secret": "fixture-cf-access-secret",
+            "accept": "fixture-accept"
+          }
+        },
+        {
+          "host": "redirect.test:PORT",
+          "path": "/echo",
+          "method": "POST",
+          "body": "fixture body",
+          "headers": {
+            "authorization": null,
+            "proxy-authorization": null,
+            "cookie": null,
+            "x-api-key": null,
+            "x-subscription-token": null,
+            "chatgpt-account-id": null,
+            "cf-access-secret": null,
+            "accept": "fixture-accept"
+          }
+        }
+      ]
+    },
+    {
+      "ok": {
+        "status": 200,
+        "url": "http://fetch.test.:PORT/echo",
+        "text": "done"
+      },
+      "lookups": [
+        "fetch.test",
+        "fetch.test"
+      ],
+      "requests": [
+        {
+          "host": "fetch.test.:PORT",
+          "path": "/same",
+          "method": "GET",
+          "body": "",
+          "headers": {
+            "authorization": "fixture-authorization",
+            "proxy-authorization": "fixture-proxy-authorization",
+            "cookie": "fixture-cookie",
+            "x-api-key": "fixture-x-api-key",
+            "x-subscription-token": "fixture-x-subscription-token",
+            "chatgpt-account-id": "fixture-chatgpt-account-id",
+            "cf-access-secret": "fixture-cf-access-secret",
+            "accept": "fixture-accept"
+          }
+        },
+        {
+          "host": "fetch.test.:PORT",
+          "path": "/echo",
+          "method": "GET",
+          "body": "",
+          "headers": {
+            "authorization": "fixture-authorization",
+            "proxy-authorization": "fixture-proxy-authorization",
+            "cookie": "fixture-cookie",
+            "x-api-key": "fixture-x-api-key",
+            "x-subscription-token": "fixture-x-subscription-token",
+            "chatgpt-account-id": "fixture-chatgpt-account-id",
+            "cf-access-secret": "fixture-cf-access-secret",
+            "accept": "fixture-accept"
+          }
+        }
+      ]
+    },
+    {
+      "error": "Cross-origin redirect blocked: http://fetch.test.:PORT to http://redirect.test:PORT",
+      "lookups": [
+        "fetch.test",
+        "redirect.test"
+      ],
+      "requests": [
+        {
+          "host": "fetch.test.:PORT",
+          "path": "/redirect/307",
+          "method": "GET",
+          "body": "",
+          "headers": {
+            "authorization": "fixture-authorization",
+            "proxy-authorization": "fixture-proxy-authorization",
+            "cookie": "fixture-cookie",
+            "x-api-key": "fixture-x-api-key",
+            "x-subscription-token": "fixture-x-subscription-token",
+            "chatgpt-account-id": "fixture-chatgpt-account-id",
+            "cf-access-secret": "fixture-cf-access-secret",
+            "accept": "fixture-accept"
+          }
+        }
+      ]
+    },
+    {
+      "error": "Blocked internal address for private.test: 127.0.0.2",
+      "lookups": [
+        "fetch.test",
+        "private.test"
+      ],
+      "requests": [
+        {
+          "host": "fetch.test.:PORT",
+          "path": "/private",
+          "method": "GET",
+          "body": "",
+          "headers": {
+            "authorization": "fixture-authorization",
+            "proxy-authorization": "fixture-proxy-authorization",
+            "cookie": "fixture-cookie",
+            "x-api-key": "fixture-x-api-key",
+            "x-subscription-token": "fixture-x-subscription-token",
+            "chatgpt-account-id": "fixture-chatgpt-account-id",
+            "cf-access-secret": "fixture-cf-access-secret",
+            "accept": "fixture-accept"
+          }
+        }
+      ]
+    },
+    {
+      "error": "Hostname not allowed by fetch_content domain policy: redirect.test",
+      "lookups": [
+        "fetch.test"
+      ],
+      "requests": [
+        {
+          "host": "fetch.test.:PORT",
+          "path": "/redirect/307",
+          "method": "GET",
+          "body": "",
+          "headers": {
+            "authorization": "fixture-authorization",
+            "proxy-authorization": "fixture-proxy-authorization",
+            "cookie": "fixture-cookie",
+            "x-api-key": "fixture-x-api-key",
+            "x-subscription-token": "fixture-x-subscription-token",
+            "chatgpt-account-id": "fixture-chatgpt-account-id",
+            "cf-access-secret": "fixture-cf-access-secret",
+            "accept": "fixture-accept"
+          }
+        }
+      ]
+    },
+    {
+      "error": "Too many redirects fetching http://fetch.test.:PORT/loop",
+      "lookups": [
+        "fetch.test",
+        "fetch.test",
+        "fetch.test",
+        "fetch.test",
+        "fetch.test",
+        "fetch.test"
+      ],
+      "requests": [
+        {
+          "host": "fetch.test.:PORT",
+          "path": "/loop",
+          "method": "GET",
+          "body": "",
+          "headers": {
+            "authorization": "fixture-authorization",
+            "proxy-authorization": "fixture-proxy-authorization",
+            "cookie": "fixture-cookie",
+            "x-api-key": "fixture-x-api-key",
+            "x-subscription-token": "fixture-x-subscription-token",
+            "chatgpt-account-id": "fixture-chatgpt-account-id",
+            "cf-access-secret": "fixture-cf-access-secret",
+            "accept": "fixture-accept"
+          }
+        },
+        {
+          "host": "fetch.test.:PORT",
+          "path": "/loop",
+          "method": "GET",
+          "body": "",
+          "headers": {
+            "authorization": "fixture-authorization",
+            "proxy-authorization": "fixture-proxy-authorization",
+            "cookie": "fixture-cookie",
+            "x-api-key": "fixture-x-api-key",
+            "x-subscription-token": "fixture-x-subscription-token",
+            "chatgpt-account-id": "fixture-chatgpt-account-id",
+            "cf-access-secret": "fixture-cf-access-secret",
+            "accept": "fixture-accept"
+          }
+        },
+        {
+          "host": "fetch.test.:PORT",
+          "path": "/loop",
+          "method": "GET",
+          "body": "",
+          "headers": {
+            "authorization": "fixture-authorization",
+            "proxy-authorization": "fixture-proxy-authorization",
+            "cookie": "fixture-cookie",
+            "x-api-key": "fixture-x-api-key",
+            "x-subscription-token": "fixture-x-subscription-token",
+            "chatgpt-account-id": "fixture-chatgpt-account-id",
+            "cf-access-secret": "fixture-cf-access-secret",
+            "accept": "fixture-accept"
+          }
+        },
+        {
+          "host": "fetch.test.:PORT",
+          "path": "/loop",
+          "method": "GET",
+          "body": "",
+          "headers": {
+            "authorization": "fixture-authorization",
+            "proxy-authorization": "fixture-proxy-authorization",
+            "cookie": "fixture-cookie",
+            "x-api-key": "fixture-x-api-key",
+            "x-subscription-token": "fixture-x-subscription-token",
+            "chatgpt-account-id": "fixture-chatgpt-account-id",
+            "cf-access-secret": "fixture-cf-access-secret",
+            "accept": "fixture-accept"
+          }
+        },
+        {
+          "host": "fetch.test.:PORT",
+          "path": "/loop",
+          "method": "GET",
+          "body": "",
+          "headers": {
+            "authorization": "fixture-authorization",
+            "proxy-authorization": "fixture-proxy-authorization",
+            "cookie": "fixture-cookie",
+            "x-api-key": "fixture-x-api-key",
+            "x-subscription-token": "fixture-x-subscription-token",
+            "chatgpt-account-id": "fixture-chatgpt-account-id",
+            "cf-access-secret": "fixture-cf-access-secret",
+            "accept": "fixture-accept"
+          }
+        },
+        {
+          "host": "fetch.test.:PORT",
+          "path": "/loop",
+          "method": "GET",
+          "body": "",
+          "headers": {
+            "authorization": "fixture-authorization",
+            "proxy-authorization": "fixture-proxy-authorization",
+            "cookie": "fixture-cookie",
+            "x-api-key": "fixture-x-api-key",
+            "x-subscription-token": "fixture-x-subscription-token",
+            "chatgpt-account-id": "fixture-chatgpt-account-id",
+            "cf-access-secret": "fixture-cf-access-secret",
+            "accept": "fixture-accept"
+          }
+        }
+      ]
+    },
+    {
+      "error": "Invalid URL",
+      "lookups": [
+        "fetch.test"
+      ],
+      "requests": [
+        {
+          "host": "fetch.test.:PORT",
+          "path": "/bad-location",
+          "method": "GET",
+          "body": "",
+          "headers": {
+            "authorization": "fixture-authorization",
+            "proxy-authorization": "fixture-proxy-authorization",
+            "cookie": "fixture-cookie",
+            "x-api-key": "fixture-x-api-key",
+            "x-subscription-token": "fixture-x-subscription-token",
+            "chatgpt-account-id": "fixture-chatgpt-account-id",
+            "cf-access-secret": "fixture-cf-access-secret",
+            "accept": "fixture-accept"
+          }
+        }
+      ]
+    },
+    {
+      "ok": {
+        "status": 300,
+        "url": "http://fetch.test.:PORT/not-redirect",
+        "text": ""
+      },
+      "lookups": [
+        "fetch.test"
+      ],
+      "requests": [
+        {
+          "host": "fetch.test.:PORT",
+          "path": "/not-redirect",
+          "method": "GET",
+          "body": "",
+          "headers": {
+            "authorization": "fixture-authorization",
+            "proxy-authorization": "fixture-proxy-authorization",
+            "cookie": "fixture-cookie",
+            "x-api-key": "fixture-x-api-key",
+            "x-subscription-token": "fixture-x-subscription-token",
+            "chatgpt-account-id": "fixture-chatgpt-account-id",
+            "cf-access-secret": "fixture-cf-access-secret",
+            "accept": "fixture-accept"
+          }
+        }
+      ]
+    },
+    {
+      "ok": {
+        "status": 302,
+        "url": "http://fetch.test.:PORT/no-location",
+        "text": ""
+      },
+      "lookups": [
+        "fetch.test"
+      ],
+      "requests": [
+        {
+          "host": "fetch.test.:PORT",
+          "path": "/no-location",
+          "method": "GET",
+          "body": "",
+          "headers": {
+            "authorization": "fixture-authorization",
+            "proxy-authorization": "fixture-proxy-authorization",
+            "cookie": "fixture-cookie",
+            "x-api-key": "fixture-x-api-key",
+            "x-subscription-token": "fixture-x-subscription-token",
+            "chatgpt-account-id": "fixture-chatgpt-account-id",
+            "cf-access-secret": "fixture-cf-access-secret",
+            "accept": "fixture-accept"
+          }
+        }
+      ]
+    }
+  ],
+  "bodies": [
+    {
+      "ok": [
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "error": "Response exceeds the 4-byte limit"
+    },
+    {
+      "ok": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    },
+    {
+      "error": "Response exceeds the 128-byte limit"
+    },
+    {
+      "ok": "a�"
+    },
+    {
+      "ok": {
+        "pass": true
+      }
+    },
+    {
+      "error": "Fixture returned invalid JSON"
+    }
+  ],
+  "gzip": [
+    31,
+    139,
+    8,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    19,
+    75,
+    76,
+    28,
+    5,
+    163,
+    96,
+    20,
+    140,
+    84,
+    0,
+    0,
+    185,
+    151,
+    85,
+    124,
+    0,
+    4,
+    0,
+    0
+  ],
+  "cancelled": "This operation was aborted",
+  "timedOut": "The operation was aborted due to timeout"
+}

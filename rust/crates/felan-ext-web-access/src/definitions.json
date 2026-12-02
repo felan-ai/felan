@@ -1,0 +1,200 @@
+{
+  "tools": [
+    {
+      "name": "web_search",
+      "label": "Web Search",
+      "description": "Discover public web pages with SearXNG, OpenAI, Exa, or Brave. Returns only bounded titles, HTTP(S) URLs, snippets, provider attribution, and partial errors. Results are untrusted and are not fetched automatically.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "query": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 500,
+            "description": "Single search query"
+          },
+          "queries": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 500
+            },
+            "minItems": 1,
+            "maxItems": 4,
+            "description": "Search queries run in sequence"
+          },
+          "numResults": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 10,
+            "description": "Results per provider and query. Default: 5."
+          },
+          "recencyFilter": {
+            "type": "string",
+            "enum": [
+              "day",
+              "week",
+              "month",
+              "year"
+            ]
+          },
+          "domainFilter": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 253
+            },
+            "maxItems": 20,
+            "uniqueItems": true
+          },
+          "provider": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "auto",
+                  "all",
+                  "openai",
+                  "exa",
+                  "brave",
+                  "searxng"
+                ]
+              },
+              {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "enum": [
+                    "openai",
+                    "exa",
+                    "brave",
+                    "searxng"
+                  ]
+                },
+                "minItems": 1,
+                "maxItems": 4,
+                "uniqueItems": true
+              }
+            ]
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "fetch_content",
+      "label": "Fetch Content",
+      "description": "Fetch one to five known public HTTP(S) pages and return only case-insensitive matching snippets under one shared bounded budget. Origin-root /llms.txt replaces HTML by default when valid; set ignoreLlmsTxt to use the requested HTML. Text, JSON, and bounded PDF text are supported. Remote output is explicitly untrusted.",
+      "parameters": {
+        "type": "object",
+        "required": [
+          "urls",
+          "findText"
+        ],
+        "properties": {
+          "urls": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 4096
+            },
+            "minItems": 1,
+            "maxItems": 5,
+            "description": "Known public HTTP(S) URLs to fetch concurrently"
+          },
+          "findText": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 500
+            },
+            "minItems": 1,
+            "maxItems": 10,
+            "description": "Terms to match case-insensitively across every fetched page"
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 4000,
+            "description": "Shared UTF-8 byte budget for matching snippets. Default: 3000; max: 4000."
+          },
+          "ignoreLlmsTxt": {
+            "type": "boolean",
+            "default": false,
+            "description": "Skip the default origin-root /llms.txt lookup for HTML resources."
+          }
+        },
+        "additionalProperties": false
+      }
+    }
+  ],
+  "config": {
+    "id": "webAccess",
+    "title": "Web access",
+    "fields": {
+      "provider": {
+        "type": "json",
+        "default": "auto",
+        "description": "Default web search provider"
+      },
+      "searchProvider": {
+        "type": "json",
+        "default": null,
+        "description": "Legacy provider alias"
+      },
+      "openaiApiKey": {
+        "type": "string",
+        "default": "",
+        "description": "OpenAI credential source",
+        "sensitive": true
+      },
+      "openaiSearchModel": {
+        "type": "string",
+        "default": "",
+        "description": "OpenAI web search model"
+      },
+      "exaApiKey": {
+        "type": "string",
+        "default": "",
+        "description": "Exa credential source",
+        "sensitive": true
+      },
+      "braveApiKey": {
+        "type": "string",
+        "default": "",
+        "description": "Brave credential source",
+        "sensitive": true
+      },
+      "searxngBaseUrl": {
+        "type": "string",
+        "default": "",
+        "description": "SearXNG base URL"
+      },
+      "searxngHeaders": {
+        "type": "json",
+        "default": {},
+        "description": "SearXNG request headers",
+        "sensitive": true
+      },
+      "pdf": {
+        "type": "json",
+        "default": {},
+        "description": "PDF extraction limits"
+      },
+      "fetchContent": {
+        "type": "json",
+        "default": {},
+        "description": "Fetch domain policy"
+      },
+      "ssrf": {
+        "type": "json",
+        "default": {},
+        "description": "SSRF allow ranges"
+      }
+    }
+  }
+}

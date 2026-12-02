@@ -1010,7 +1010,6 @@ dependencies = [
  "async-trait",
  "base64",
  "felan-agent",
- "felan-auth",
  "felan-extension",
  "felan-json",
  "felan-models",
