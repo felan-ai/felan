@@ -1,0 +1,9 @@
+{
+  "events": [
+    "entered",
+    "independent",
+    "settled",
+    "alias read settled"
+  ],
+  "error": "Operation aborted"
+}
