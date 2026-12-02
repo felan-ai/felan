@@ -752,8 +752,11 @@ async fn original_provider_races() {
 }
 
 async fn replay_race(case: &Value, rewrite_control: &Value) {
+    use felan_extension::ExecutionContribution;
     use felan_models::{AssistantMessageEventStream, CancellationToken};
+    use futures::FutureExt;
     use std::collections::HashMap;
+    use tokio::sync::{mpsc, oneshot};
     let name = case["name"].as_str().unwrap();
     let temp = tempfile::tempdir_in("/tmp").unwrap();
     let root = temp.path();
@@ -767,6 +770,7 @@ async fn replay_race(case: &Value, rewrite_control: &Value) {
         .unwrap(),
     );
     let extension = ClaudeCodeExtension::default();
+    fs::write(root.join("race-script"), name).unwrap();
     let mut runner = Runner::default();
     runner
         .load(&extension, &[], Binding::new(runtime, Arc::new(Actions)))
@@ -774,8 +778,12 @@ async fn replay_race(case: &Value, rewrite_control: &Value) {
         .unwrap();
     let runner = Arc::new(runner);
     let registry = runner.model_registry(Arc::new(ModelRegistry::load(&agent)));
-    let model = registry.find("claude-code", "claude-haiku-4-5").unwrap();
-    fs::write(root.join("race-script"), name).unwrap();
+    let id = if name == "effort-report" {
+        "claude-opus-5-5"
+    } else {
+        "claude-haiku-4-5"
+    };
+    let model = registry.find("claude-code", id).unwrap();
     let trace = root.join("race-trace");
     fs::write(&trace, []).unwrap();
     let mut contexts = HashMap::<&str, ExtensionContext>::new();
@@ -783,6 +791,8 @@ async fn replay_race(case: &Value, rewrite_control: &Value) {
     let mut signals = HashMap::<&str, CancellationToken>::new();
     let mut finished_signals = HashMap::<&str, CancellationToken>::new();
     let mut retirement = None;
+    let (report, mut reports) = mpsc::unbounded_channel::<(String, Value, oneshot::Sender<()>)>();
+    let mut usage = HashMap::<&str, String>::new();
     for action in case["actions"].as_array().unwrap() {
         if let Some(id) = action["start"].as_str() {
             let cwd = root.join(action["cwd"].as_str().unwrap());
@@ -819,14 +829,52 @@ async fn replay_race(case: &Value, rewrite_control: &Value) {
             if let Some(id) = action["signal"].as_str() {
                 opts.signal = signals[id].clone();
             }
+            if action["collectEvents"] == true {
+                let report = report.clone();
+                let key = key.to_owned();
+                opts.on_response = Some(Arc::new(move |status, headers, model| {
+                    let report = report.clone();
+                    let key = key.clone();
+                    Box::pin(async move {
+                        let (ack, wait) = oneshot::channel();
+                        report.send((key, json!({"response":{"status":status,"headers":headers},"model":model.id}), ack)).unwrap();
+                        wait.await.unwrap();
+                        Ok(())
+                    })
+                }));
+            }
             let signal = opts.signal.clone();
             streams.insert(
                 key,
                 (registry.stream(&model, &context, opts).unwrap(), signal),
             );
+        } else if let Some(key) = action["report"].as_str() {
+            let (owner, item, ack) = reports.recv().await.unwrap();
+            assert_eq!(owner, key, "{name} response owner");
+            assert_eq!(item["response"], action["response"], "{name} response");
+            assert_eq!(item["model"], action["model"], "{name} response model");
+            let mut events: Vec<String> = usage.remove(key).into_iter().collect();
+            let (stream, _) = streams.get_mut(key).unwrap();
+            while let Some(Some(event)) = stream.next().now_or_never() {
+                events.push(json!(event)["type"].as_str().unwrap().into());
+            }
+            assert_eq!(json!(events), action["events"], "{name} events before ack");
+            let utilization =
+                item["response"]["headers"]["anthropic-ratelimit-unified-5h-utilization"]
+                    .as_str()
+                    .unwrap();
+            usage.insert(key, format!("usage {utilization}"));
+            ack.send(()).unwrap();
         } else if let Some(key) = action["finish"].as_str() {
-            let (stream, signal) = streams.remove(key).unwrap();
+            let (mut stream, signal) = streams.remove(key).unwrap();
             finished_signals.insert(key, signal);
+            if action.get("events").is_some() {
+                let mut events: Vec<String> = usage.remove(key).into_iter().collect();
+                while let Some(event) = stream.next().await {
+                    events.push(json!(event)["type"].as_str().unwrap().into());
+                }
+                assert_eq!(json!(events), action["events"], "{name}/{key} events");
+            }
             let mut result = json!(stream.result().await.unwrap());
             result.as_object_mut().unwrap().remove("timestamp");
             result.as_object_mut().unwrap().remove("durationMs");
@@ -957,6 +1005,12 @@ async fn replay_race(case: &Value, rewrite_control: &Value) {
                     .await;
             }
             signals.insert(id, signal);
+        } else if let Some(expected) = action["native"].as_bool() {
+            assert_eq!(
+                extension.supports_native_thinking_updates(&model),
+                expected,
+                "{name}"
+            );
         } else {
             panic!("{name} unexpected action {action}");
         }

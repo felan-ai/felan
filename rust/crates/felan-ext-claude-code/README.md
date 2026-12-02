@@ -319,13 +319,13 @@ The package contains 38 upstream test files and six first-party test files. The 
 | [joins errors\[\] for the dedicated error subtypes](../../../packages/ext-claude-code/test/upstream/unit-error-result.test.mjs#L51) | `streams/joined-errors` |
 | [never returns an empty message for a failure](../../../packages/ext-claude-code/test/upstream/unit-error-result.test.mjs#L55) | `streams/empty-error`, `no-errors`, `budget-error` |
 | [is named as a rate limit so fallback chains fire](../../../packages/ext-claude-code/test/upstream/unit-error-result.test.mjs#L82) | `streams/rate-rejection` |
-| [labels only the failure it caused, not a later one](../../../packages/ext-claude-code/test/upstream/unit-error-result.test.mjs#L92) | Not ported. No script holds a late result on a previously finished or failed turn. |
+| [labels only the failure it caused, not a later one](../../../packages/ext-claude-code/test/upstream/unit-error-result.test.mjs#L92) | `races/rate-rejected-followup` checks the limit label on the failed continuation and the original error text on the next query. The helper stops at the first terminal failure instead of processing multiple failures on one query. |
 | [marks the turn errored and finalizes with an error event](../../../packages/ext-claude-code/test/upstream/unit-error-result.test.mjs#L102) | `streams/invalid-login`, `synthetic-error` |
 | [does not re-emit text the synthetic assistant message already delivered](../../../packages/ext-claude-code/test/upstream/unit-error-result.test.mjs#L117) | `streams/synthetic-error` |
 | [keeps a synthetic report off the stream, so failover is still possible](../../../packages/ext-claude-code/test/upstream/unit-error-result.test.mjs#L133) | `streams/synthetic-error` |
 | [synthetic report after a stalled stream drops the abandoned partial blocks](../../../packages/ext-claude-code/test/upstream/unit-error-result.test.mjs#L159) | `streams/stalled-synthetic` |
 | [still streams and finalizes a successful result normally](../../../packages/ext-claude-code/test/upstream/unit-error-result.test.mjs#L180) | `streams/text` and `summary` |
-| [records a failure that arrives after the turn ended on a tool call](../../../packages/ext-claude-code/test/upstream/unit-error-result.test.mjs#L197) | Not ported. No script holds a late result on a previously finished or failed turn. |
+| [records a failure that arrives after the turn ended on a tool call](../../../packages/ext-claude-code/test/upstream/unit-error-result.test.mjs#L197) | `races/orphan-late` drops the failed query before tool delivery and rebuilds from the full checkpoint. Rust cannot mutate the assistant message already returned at the tool boundary. |
 | [reports the dedicated error subtypes](../../../packages/ext-claude-code/test/upstream/unit-error-result.test.mjs#L207) | `streams/joined-errors` |
 
 #### `upstream/unit-import.test.mjs`
@@ -437,8 +437,8 @@ The package contains 38 upstream test files and six first-party test files. The 
 | [after compaction rewrote the history, tells Claude Code its context was compacted](../../../packages/ext-claude-code/test/upstream/unit-orphan-result-after-restart.test.mjs#L109) | `races/rewrite-before-query` |
 | [after an abort, ends the turn without a query](../../../packages/ext-claude-code/test/upstream/unit-orphan-result-after-restart.test.mjs#L121) | `races/orphan-aborted` |
 | [a session aborted earlier still resumes a later retry ending at a tool result](../../../packages/ext-claude-code/test/upstream/unit-orphan-result-after-restart.test.mjs#L140) | `races/orphan-retry` |
-| [a parked query that fails resumes on pi's retry, even after an earlier abort (#192)](../../../packages/ext-claude-code/test/upstream/unit-orphan-result-after-restart.test.mjs#L161) | Not ported. `recovery/exit-before-answer` covers loss of an idle helper. This test ends at a checkpointed tool result, which the recovery fixture does not simulate. |
-| [an abort in one session does not orphan another session's resumed result](../../../packages/ext-claude-code/test/upstream/unit-orphan-result-after-restart.test.mjs#L193) | Not ported. `recovery/exit-before-answer` covers loss of an idle helper. This test ends at a checkpointed tool result, which the recovery fixture does not simulate. |
+| [a parked query that fails resumes on pi's retry, even after an earlier abort (#192)](../../../packages/ext-claude-code/test/upstream/unit-orphan-result-after-restart.test.mjs#L161) | `races/orphan-failed` aborts a parked query, fails the next one after tool delivery and retries the same checkpointed history. |
+| [an abort in one session does not orphan another session's resumed result](../../../packages/ext-claude-code/test/upstream/unit-orphan-result-after-restart.test.mjs#L193) | `races/orphan-sibling` aborts A while parked and resumes B from a checkpointed result. |
 
 #### `upstream/unit-prompt-blocks.test.mjs`
 
@@ -545,8 +545,8 @@ The package contains 38 upstream test files and six first-party test files. The 
 | [reports a rejection in the headers, not the status code](../../../packages/ext-claude-code/test/upstream/unit-rate-limit.test.mjs#L57) | `streams/rate-rejection` |
 | [hands every recorded event to the provider call's onResponse](../../../packages/ext-claude-code/test/upstream/unit-rate-limit.test.mjs#L80) | `streams/text` records the SDK rate-limit callback and model ID. |
 | [finishes the turn when onResponse throws](../../../packages/ext-claude-code/test/upstream/unit-rate-limit.test.mjs#L92) | `streams/callback-error` |
-| [reports each event before the next event of the call that owns the stream](../../../packages/ext-claude-code/test/upstream/unit-rate-limit.test.mjs#L146) | Not ported. No two active streams competing for held rate-limit events in the recording. |
-| [drops an aborted query's held event instead of reporting it on the next query](../../../packages/ext-claude-code/test/upstream/unit-rate-limit.test.mjs#L196) | Not ported. No two active streams competing for held rate-limit events in the recording. |
+| [reports each event before the next event of the call that owns the stream](../../../packages/ext-claude-code/test/upstream/unit-rate-limit.test.mjs#L146) | `races/rate-held` checks that only the latest held response is delivered to the continuation and that the stream waits for each response callback. |
+| [drops an aborted query's held event instead of reporting it on the next query](../../../packages/ext-claude-code/test/upstream/unit-rate-limit.test.mjs#L196) | `races/rate-aborted` checks that the replacement query receives no callback from the aborted one. |
 
 #### `upstream/unit-session-cwd.test.mjs`
 

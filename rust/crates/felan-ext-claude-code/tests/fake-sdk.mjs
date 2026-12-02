@@ -49,5 +49,6 @@ export function query({prompt,options}) {
   if(mcpServers)request.tools=(await mcpServers['custom-tools'].instance.handlers.get('tools/list')({})).tools;
   writeFileSync('sdk-request.json',JSON.stringify(request));
   for(const m of JSON.parse(readFileSync('messages.json','utf8')))yield m;
- })();q.close=()=>{};q.supportedModels=async()=>[{value:'haiku',resolvedModel:'claude-haiku-4-5'},null,{value:3}];return q;
+ })();q.close=()=>{};q.supportedModels=async()=>existsSync('race-script') && readFileSync('race-script','utf8')==='effort-report'
+   ? [{value:'claude-opus-5-5'}] : [{value:'haiku',resolvedModel:'claude-haiku-4-5'},null,{value:3}];return q;
 }

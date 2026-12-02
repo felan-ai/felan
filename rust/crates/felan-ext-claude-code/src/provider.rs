@@ -387,6 +387,7 @@ impl Provider {
                 }
                 let mut resumed = false;
                 let mut unanswered = false;
+                let mut awaiting_tools = false;
                 let mut steered = false;
                 let mut missed_steer = false;
                 if let Some(l) = &mut old {
@@ -408,14 +409,15 @@ impl Provider {
                         if next_prompt && l.effort != effort {
                             control["effort"] = json!(effort);
                         }
-                        if let Err(error) = l.pipe.send(&control).await {
-                            if !next_prompt {
-                                return Err(error);
+                        if l.pipe.send(&control).await.is_err() {
+                            if tool_result {
+                                state.resume = None;
                             }
                             retire(&mut state, old.take().unwrap()).await;
                             continue 'attempt;
                         }
                         steered = tool_result && prompt.is_some();
+                        awaiting_tools = tool_result;
                         unanswered = next_prompt;
                         l.number += 1;
                         l.effort = effort.clone();
@@ -494,14 +496,26 @@ impl Provider {
                 t.inherited = l.inherited;
                 let mut assistant_text = String::new();
                 let mut completed_steer = false;
+                let mut held_rate_limit: Option<Value> = None;
                 loop {
                     let frame = match l.pipe.next().await {
                         Ok(v) => v,
+                        Err(_) if awaiting_tools => {
+                            state.resume = None;
+                            l.pipe.close().await;
+                            continue 'attempt;
+                        }
                         Err(_) if unanswered => {
                             l.pipe.close().await;
                             continue 'attempt;
                         }
-                        Err(e) => return Err(events::describe_failure(e, t.inherited)),
+                        Err(e) => {
+                            if resumed && !slot.cancel.is_cancelled() {
+                                state.resume = None;
+                            }
+                            l.pipe.close().await;
+                            return Err(events::describe_failure(e, t.inherited));
+                        }
                     };
                     if unanswered
                         && (frame["retry"] == true
@@ -514,6 +528,11 @@ impl Provider {
                         continue 'attempt;
                     }
                     if frame["end"] == true {
+                        if awaiting_tools {
+                            state.resume = None;
+                            l.pipe.close().await;
+                            continue 'attempt;
+                        }
                         if summary {
                             return Err("Claude Code summary returned empty text".into());
                         }
@@ -551,7 +570,28 @@ impl Provider {
                         }
                         return Err(events::describe_failure(error.into(), t.inherited));
                     }
-                    if frame["turn"].as_u64() != Some(l.number) {
+                    if frame["continued"].as_u64() == Some(l.number) {
+                        awaiting_tools = false;
+                    } else if frame["turn"].as_u64() != Some(l.number) {
+                        if awaiting_tools && frame["message"]["type"] == "rate_limit_event" {
+                            held_rate_limit = Some(frame);
+                        }
+                        continue;
+                    }
+                    if let Some(held) = held_rate_limit.take() {
+                        let event = &held["message"];
+                        rate_limit(
+                            &event["rate_limit_info"],
+                            held["resetTime"].as_str(),
+                            o,
+                            m,
+                            ui.as_deref(),
+                            &slot.cancel,
+                        )
+                        .await;
+                        t.accept(event, out, !steered);
+                    }
+                    if frame.get("continued").is_some() {
                         continue;
                     }
                     unanswered = false;
@@ -616,21 +656,19 @@ impl Provider {
                         completed_steer = true;
                     }
                     if t.accept(v, out, !steered) {
+                        if t.msg.stop_reason == StopReason::Error {
+                            let _ = l.pipe.retire().await;
+                            return Ok(());
+                        }
                         l.cursor = c.messages.len();
-                        if !preserve
-                            && t.msg.stop_reason != StopReason::Error
-                            && let Some(sid) = &l.session_id
-                        {
+                        if !preserve && let Some(sid) = &l.session_id {
                             state.resume = Some((sid.clone(), l.cursor));
                             state.rewritten = missed_steer;
                             state.rotate = false;
                         }
                         l.ids = t.tool_ids();
                         l.parked_signal = (!l.ids.is_empty()).then(|| o.signal.clone());
-                        if t.msg.stop_reason != StopReason::Error
-                            && !slot.cancel.is_cancelled()
-                            && (!l.ids.is_empty() || live && !preserve)
-                        {
+                        if !slot.cancel.is_cancelled() && (!l.ids.is_empty() || live && !preserve) {
                             state.live = Some(l);
                             return Ok(());
                         }

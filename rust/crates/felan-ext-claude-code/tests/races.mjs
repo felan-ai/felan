@@ -18,14 +18,15 @@ try {
   for (const k of ['CLAUDE_BRIDGE_DEBUG','CLAUDE_BRIDGE_RECORD_STREAM','ANTHROPIC_AUTH_TOKEN','ANTHROPIC_API_KEY','ANTHROPIC_BASE_URL']) delete process.env[k];
   process.chdir(dir);
   const {activateClaudeCodeBridge,setClaudeAgentSdk}=await import(new URL('dist/index.js',pkg));
-  const {__test}=await import(new URL('dist/bridge/index.js',pkg));
+  const {__test,supportsPerTurnEffort}=await import(new URL('dist/bridge/index.js',pkg));
   const {fakeSdk}=await import(new URL('test/upstream/lib/fake-sdk.mjs',pkg));
   setClaudeAgentSdk(fakeSdk());
   let cfg;
   const hooks={}, cases=[];
-  activateClaudeCodeBridge({on(n,f){hooks[n]=f;},registerProvider(_n,v){cfg=v;}},{settings:{},agentDir:dir,supportedModels:[{value:'claude-haiku-4-5'}]});
-  const model={...cfg.models[0],provider:'claude-code',api:'claude-code',baseUrl:'claude-code'};
-  for (const name of ['rewrite-once','rewrite-before-query','rewrite-twice','rewrite-siblings','rewrite-late-result','rewrite-both','rewrite-unattributed','steer-image','steer-undrained','steer-rejected','cancel-retire','cancel-effort','late-new','late-resume','late-fork','late-shutdown','late-success','late-error','late-abort','summary-compact','summary-tree','cursor-system','cursor-short','clear-sibling','clear-shutdown','failed-retry','untracked','orphan-start','orphan-aborted','orphan-retry','cross-child','thinking-off']) {
+  activateClaudeCodeBridge({on(n,f){hooks[n]=f;},registerProvider(_n,v){cfg=v;}},{settings:{},agentDir:dir,supportedModels:[{value:'claude-haiku-4-5'},{value:'claude-opus-5-5'}]});
+  for (const name of ['rewrite-once','rewrite-before-query','rewrite-twice','rewrite-siblings','rewrite-late-result','rewrite-both','rewrite-unattributed','steer-image','steer-undrained','steer-rejected','cancel-retire','cancel-effort','late-new','late-resume','late-fork','late-shutdown','late-success','late-error','late-abort','summary-compact','summary-tree','cursor-system','cursor-short','clear-sibling','clear-shutdown','failed-retry','untracked','orphan-start','orphan-aborted','orphan-retry','cross-child','thinking-off','rate-held','rate-aborted','orphan-failed','orphan-sibling','orphan-late','rate-rejected-followup','effort-report','queue-interleaved']) {
+    const modelId=name==='effort-report'?'claude-opus-5-5':'claude-haiku-4-5';
+    const model={...cfg.models.find(m=>m.id===modelId),provider:'claude-code',api:'claude-code',baseUrl:'claude-code'};
     const ctx = {}, actions = [], trace = [];
     const gates = Object.fromEntries(['late','child','retire','effort','summary'].map(key=>[key,Promise.withResolvers()]));
     let generation=0;
@@ -37,13 +38,31 @@ try {
     }
     function begin(key, context, opts={sessionId:'A',reasoning:'high'}, signalName) {
       const controller=signalName ? gates[signalName].controller : new AbortController();
-      actions.push({begin:key,context,opts,...(signalName && {signal:signalName})});
-      const stream=cfg.streamSimple(model,context,{...opts,signal:controller.signal});
-      return {key,controller,stream};
+      const log = name.startsWith('rate-') ? [] : undefined;
+      const reports = [];
+      actions.push({begin:key,context,opts,...(signalName && {signal:signalName}),...(log && {collectEvents:true})});
+      const onResponse = log && (async (response, served) => {
+        const ack = Promise.withResolvers();
+        reports.push({ack,response,model:served.id});
+        await ack.promise;
+        log.push(`usage ${response.headers['anthropic-ratelimit-unified-5h-utilization']}`);
+      });
+      const stream=cfg.streamSimple(model,context,{...opts,signal:controller.signal,onResponse});
+      const drain = log && (async () => {for await (const event of stream) log.push(event.type);})();
+      return {key,controller,stream,log,reports,drain};
     }
-    async function finish({key,stream}) {
+    async function finish({key,stream,log,drain}) {
       const result=clean(await stream.result());
-      actions.push({finish:key,result}); await tick(); return result;
+      await drain;
+      actions.push({finish:key,result,...(log && {events:log.splice(0)})}); await tick(); return result;
+    }
+    async function acknowledge(run) {
+      const expires=Date.now()+5000;
+      while(!run.reports.length) {if(Date.now()>expires) throw Error(`${name}: response missing`); await tick();}
+      await tick();
+      const {ack,response,model}=run.reports.shift();
+      actions.push({report:run.key,response,model,events:run.log.splice(0)});
+      ack.resolve();
     }
     async function reached(marker, value) {
       const matches=()=>trace.filter(row=>(value === undefined ? marker in row : row[marker]===value)).length;
@@ -117,10 +136,33 @@ try {
       await finish(begin('retry',first));
     } else if(name==='untracked') {
       for(const i of [1,2]) await finish(begin(`untracked-${i}`,first,{sessionId:'untracked',reasoning:'high'}));
+    } else if(name.startsWith('rate-')) {
+      const initial=begin('first',first);
+      const parked=await finish(initial);
+      await reached('parked','toolu_1');
+      if(name==='rate-aborted') {
+        abort(initial);
+        await finish(begin('next',append(first,parked,user('next'))));
+      } else {
+        const next=begin('continued',append(first,parked,tool('toolu_1')));
+        await acknowledge(next);
+        if(name==='rate-held') await acknowledge(next);
+        await finish(next);
+        if(name==='rate-rejected-followup') {
+          await reached('closed',1);
+          await finish(begin('unrelated',{...first,messages:[user('new prompt')]}));
+        }
+      }
     } else if(name.startsWith('orphan-')) {
       const assistant={role:'assistant',provider:'claude-code',api:'claude-code',model:model.id,stopReason:'toolUse',content:[{type:'toolCall',id:'toolu_checkpoint',name:'read',arguments:{path:'seeded'}}],usage:{input:0,output:0,cacheRead:0,cacheWrite:0,totalTokens:0,cost:{input:0,output:0,cacheRead:0,cacheWrite:0,total:0}}};
       if(name==='orphan-start') {
         await finish(begin('restart',append(first,assistant,tool('toolu_checkpoint'))));
+      } else if(name==='orphan-late') {
+        const parked=await finish(begin('parked',first));
+        await reached('parked','toolu_1');
+        release('late');
+        await reached('closed',1);
+        await finish(begin('retry',append(first,parked,tool('toolu_1'))));
       } else {
         const p=begin('before-abort',first);
         await finish(p);await reached('parked','toolu_1');
@@ -129,6 +171,17 @@ try {
           actions.push({reuseSignal:p.key,id:'aborted'});
           gates.aborted={controller:p.controller};
           await finish(begin('aborted-result',append(first,assistant,tool('toolu_checkpoint')),undefined,'aborted'));
+        } else if(name==='orphan-failed') {
+          const second={...first,messages:[user('second')]};
+          const parked=await finish(begin('parked',second));
+          await reached('parked','toolu_2');
+          const history=append(second,parked,tool('toolu_2'));
+          await finish(begin('failed-continuation',history));
+          await reached('closed',2);
+          await finish(begin('retry',history));
+        } else if(name==='orphan-sibling') {
+          await start('B');
+          await finish(begin('sibling',append(first,assistant,tool('toolu_checkpoint')),{sessionId:'B',reasoning:'high'}));
         } else await finish(begin('later-result',append(first,assistant,tool('toolu_checkpoint'))));
       }
     } else if(name==='cross-child') {
@@ -144,6 +197,16 @@ try {
         const answer=await finish(begin(key,c,{sessionId:'A',reasoning}));
         c=append(c,answer,user(key));
       }
+    } else if(name==='effort-report') {
+      actions.push({native:supportsPerTurnEffort(model)});
+      await finish(begin('downgrade',first));
+      actions.push({native:supportsPerTurnEffort(model)});
+      await start('A','resume','new-cwd');
+      await finish(begin('restore',first));
+      actions.push({native:supportsPerTurnEffort(model)});
+    } else if(name==='queue-interleaved') {
+      const parked=await finish(begin('parallel',first));
+      await finish(begin('results',append(first,parked,tool('alpha'),user('steer'),tool('beta'))));
     } else if(name.startsWith('summary')) {
       await start('B');
       for(const id of ['A','B']) {

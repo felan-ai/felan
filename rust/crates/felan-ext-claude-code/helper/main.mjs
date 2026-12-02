@@ -56,6 +56,7 @@ async function controls() {
     if (stale) break;
     idle = false;
     turn++;
+    if (request.results?.length) await send({continued:turn});
     steered = !!request.prompt && !!request.results?.length;
     if (request.prompt) {
       try { await prompts.push(userMessage(request.prompt, steered ? 'next' : undefined)); }
@@ -156,8 +157,9 @@ async function main() {
   await Promise.race([stream, control]);
   if (discarding) await control;
 }
+let failure;
 try { await main(); }
-catch (err) { await send(idle ? {stale:true,rotate:true} : {error:err instanceof Error ? err.message : String(err)}); }
+catch (err) { failure = idle ? {stale:true,rotate:true} : {error:err instanceof Error ? err.message : String(err)}; }
 finally {
   prompts.fail(Error('Query ended'));
   toolMailbox.release('Query ended');
@@ -165,3 +167,4 @@ finally {
   input.close();
   process.stdin.destroy();
 }
+if (failure) await send(failure);
