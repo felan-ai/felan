@@ -15,6 +15,11 @@ workspace = true
 default = ["tokio/signal", "nix/process"]
 
 [dependencies]
+base64.workspace = true
+felan-engine.workspace = true
+
+felan-extension.workspace = true
+felan-session.workspace = true
 felan-runtime.workspace = true
 felan-models.workspace = true
 url.workspace = true

@@ -1,0 +1,1192 @@
+{
+  "doc": {
+    "id": "shared",
+    "revision": 1,
+    "fallback": "Review this plan.",
+    "kind": "document",
+    "title": "Plan",
+    "markdown": "Review this plan.",
+    "actions": [
+      {
+        "id": "approve",
+        "label": "Approve",
+        "target": "element",
+        "outcome": "submit"
+      }
+    ]
+  },
+  "status": {
+    "id": "shared",
+    "kind": "status",
+    "key": "shared",
+    "value": {
+      "kind": "tokens",
+      "value": 3
+    },
+    "fallback": "3 tokens"
+  },
+  "form": {
+    "title": "Review",
+    "fallback": "Approve or cancel.",
+    "input": {
+      "fields": [
+        {
+          "id": "note",
+          "kind": "string",
+          "label": "Note",
+          "required": true,
+          "maxLength": 100
+        }
+      ],
+      "defaults": {
+        "note": "Default"
+      }
+    },
+    "actions": [
+      {
+        "id": "approve",
+        "label": "Approve",
+        "target": "element",
+        "outcome": "submit"
+      },
+      {
+        "id": "cancel",
+        "label": "Cancel",
+        "target": "element",
+        "outcome": "cancel"
+      }
+    ]
+  },
+  "view": {
+    "id": "view",
+    "kind": "view",
+    "revision": 1,
+    "title": "Rows",
+    "fallback": "Choose a row.",
+    "fields": [
+      {
+        "id": "name",
+        "label": "Name",
+        "valueKind": "text"
+      }
+    ],
+    "items": [
+      {
+        "id": "row",
+        "values": {
+          "name": "Example"
+        },
+        "fallback": "Example"
+      }
+    ],
+    "actions": [
+      {
+        "id": "approve",
+        "label": "Edit",
+        "target": "item",
+        "outcome": "submit",
+        "input": {
+          "fields": [
+            {
+              "id": "note",
+              "kind": "string",
+              "label": "Note",
+              "required": true,
+              "maxLength": 100
+            }
+          ],
+          "defaults": {
+            "note": "Default"
+          }
+        }
+      }
+    ]
+  },
+  "action": {
+    "elementId": "shared",
+    "revision": 1,
+    "actionId": "approve",
+    "outcome": "submit",
+    "values": {}
+  },
+  "errors": {
+    "noHandler": "Interactive UI requires an action handler.",
+    "unsafe": "UI documents cannot contain raw HTML.",
+    "duplicate": "UI element is already presented.",
+    "foreign": "UI element is stale or foreign.",
+    "fields": "UI values contain an undeclared field.",
+    "outcome": "UI action outcome mismatch.",
+    "revision": "UI update revision must increase.",
+    "id": "UI update must preserve id and kind.",
+    "stale": "UI action is undeclared or its element revision is stale.",
+    "closed": "UI element is stale or foreign.",
+    "item": "UI action item is not in the current view.",
+    "missing": "UI field note is required.",
+    "status": "Schema validation failed",
+    "notification": "Encoded field limit exceeded",
+    "inactive": "UI binding is inactive.",
+    "disposed": "UI vocabulary is disposed."
+  },
+  "requests": [
+    {
+      "options": {},
+      "form": {
+        "title": "Review",
+        "fallback": "Approve or cancel.",
+        "input": {
+          "fields": [
+            {
+              "id": "note",
+              "kind": "string",
+              "label": "Note",
+              "required": true,
+              "maxLength": 100
+            }
+          ],
+          "defaults": {
+            "note": "Default"
+          }
+        },
+        "actions": [
+          {
+            "id": "approve",
+            "label": "Approve",
+            "target": "element",
+            "outcome": "submit"
+          },
+          {
+            "id": "cancel",
+            "label": "Cancel",
+            "target": "element",
+            "outcome": "cancel"
+          }
+        ]
+      },
+      "response": {
+        "state": "cancelled",
+        "reason": "user"
+      },
+      "preabort": false,
+      "result": {
+        "state": "cancelled",
+        "reason": "user"
+      },
+      "calls": [
+        {
+          "audience": "session"
+        }
+      ]
+    },
+    {
+      "options": {
+        "transient": true
+      },
+      "form": {
+        "title": "Review",
+        "fallback": "Approve or cancel.",
+        "input": {
+          "fields": [
+            {
+              "id": "note",
+              "kind": "string",
+              "label": "Note",
+              "required": true,
+              "maxLength": 100
+            }
+          ],
+          "defaults": {
+            "note": "Default"
+          }
+        },
+        "actions": [
+          {
+            "id": "approve",
+            "label": "Approve",
+            "target": "element",
+            "outcome": "submit"
+          },
+          {
+            "id": "cancel",
+            "label": "Cancel",
+            "target": "element",
+            "outcome": "cancel"
+          }
+        ]
+      },
+      "response": {
+        "state": "cancelled",
+        "reason": "user"
+      },
+      "preabort": false,
+      "error": "Transient UI requests require the host audience.",
+      "calls": []
+    },
+    {
+      "options": {
+        "audience": "session"
+      },
+      "form": {
+        "title": "Review",
+        "fallback": "Approve or cancel.",
+        "input": {
+          "fields": [
+            {
+              "id": "note",
+              "kind": "string",
+              "label": "Note",
+              "required": true,
+              "maxLength": 100
+            }
+          ],
+          "defaults": {
+            "note": "Default"
+          }
+        },
+        "actions": [
+          {
+            "id": "approve",
+            "label": "Approve",
+            "target": "element",
+            "outcome": "submit"
+          },
+          {
+            "id": "cancel",
+            "label": "Cancel",
+            "target": "element",
+            "outcome": "cancel"
+          }
+        ]
+      },
+      "response": {
+        "state": "cancelled",
+        "reason": "user"
+      },
+      "preabort": false,
+      "result": {
+        "state": "cancelled",
+        "reason": "user"
+      },
+      "calls": [
+        {
+          "audience": "session"
+        }
+      ]
+    },
+    {
+      "options": {
+        "audience": "session",
+        "transient": true
+      },
+      "form": {
+        "title": "Review",
+        "fallback": "Approve or cancel.",
+        "input": {
+          "fields": [
+            {
+              "id": "note",
+              "kind": "string",
+              "label": "Note",
+              "required": true,
+              "maxLength": 100
+            }
+          ],
+          "defaults": {
+            "note": "Default"
+          }
+        },
+        "actions": [
+          {
+            "id": "approve",
+            "label": "Approve",
+            "target": "element",
+            "outcome": "submit"
+          },
+          {
+            "id": "cancel",
+            "label": "Cancel",
+            "target": "element",
+            "outcome": "cancel"
+          }
+        ]
+      },
+      "response": {
+        "state": "cancelled",
+        "reason": "user"
+      },
+      "preabort": false,
+      "error": "Transient UI requests require the host audience.",
+      "calls": []
+    },
+    {
+      "options": {
+        "audience": "owner"
+      },
+      "form": {
+        "title": "Review",
+        "fallback": "Approve or cancel.",
+        "input": {
+          "fields": [
+            {
+              "id": "note",
+              "kind": "string",
+              "label": "Note",
+              "required": true,
+              "maxLength": 100
+            }
+          ],
+          "defaults": {
+            "note": "Default"
+          }
+        },
+        "actions": [
+          {
+            "id": "approve",
+            "label": "Approve",
+            "target": "element",
+            "outcome": "submit"
+          },
+          {
+            "id": "cancel",
+            "label": "Cancel",
+            "target": "element",
+            "outcome": "cancel"
+          }
+        ]
+      },
+      "response": {
+        "state": "cancelled",
+        "reason": "user"
+      },
+      "preabort": false,
+      "result": {
+        "state": "cancelled",
+        "reason": "user"
+      },
+      "calls": [
+        {
+          "audience": "owner"
+        }
+      ]
+    },
+    {
+      "options": {
+        "audience": "owner",
+        "transient": true
+      },
+      "form": {
+        "title": "Review",
+        "fallback": "Approve or cancel.",
+        "input": {
+          "fields": [
+            {
+              "id": "note",
+              "kind": "string",
+              "label": "Note",
+              "required": true,
+              "maxLength": 100
+            }
+          ],
+          "defaults": {
+            "note": "Default"
+          }
+        },
+        "actions": [
+          {
+            "id": "approve",
+            "label": "Approve",
+            "target": "element",
+            "outcome": "submit"
+          },
+          {
+            "id": "cancel",
+            "label": "Cancel",
+            "target": "element",
+            "outcome": "cancel"
+          }
+        ]
+      },
+      "response": {
+        "state": "cancelled",
+        "reason": "user"
+      },
+      "preabort": false,
+      "error": "Transient UI requests require the host audience.",
+      "calls": []
+    },
+    {
+      "options": {
+        "audience": "host"
+      },
+      "form": {
+        "title": "Review",
+        "fallback": "Approve or cancel.",
+        "input": {
+          "fields": [
+            {
+              "id": "note",
+              "kind": "string",
+              "label": "Note",
+              "required": true,
+              "maxLength": 100
+            }
+          ],
+          "defaults": {
+            "note": "Default"
+          }
+        },
+        "actions": [
+          {
+            "id": "approve",
+            "label": "Approve",
+            "target": "element",
+            "outcome": "submit"
+          },
+          {
+            "id": "cancel",
+            "label": "Cancel",
+            "target": "element",
+            "outcome": "cancel"
+          }
+        ]
+      },
+      "response": {
+        "state": "cancelled",
+        "reason": "user"
+      },
+      "preabort": false,
+      "result": {
+        "state": "cancelled",
+        "reason": "user"
+      },
+      "calls": [
+        {
+          "audience": "host"
+        }
+      ]
+    },
+    {
+      "options": {
+        "audience": "host",
+        "transient": true
+      },
+      "form": {
+        "title": "Review",
+        "fallback": "Approve or cancel.",
+        "input": {
+          "fields": [
+            {
+              "id": "note",
+              "kind": "string",
+              "label": "Note",
+              "required": true,
+              "maxLength": 100
+            }
+          ],
+          "defaults": {
+            "note": "Default"
+          }
+        },
+        "actions": [
+          {
+            "id": "approve",
+            "label": "Approve",
+            "target": "element",
+            "outcome": "submit"
+          },
+          {
+            "id": "cancel",
+            "label": "Cancel",
+            "target": "element",
+            "outcome": "cancel"
+          }
+        ]
+      },
+      "response": {
+        "state": "cancelled",
+        "reason": "user"
+      },
+      "preabort": false,
+      "result": {
+        "state": "cancelled",
+        "reason": "user"
+      },
+      "calls": [
+        {
+          "audience": "host",
+          "transient": true
+        }
+      ]
+    },
+    {
+      "options": {
+        "deferrable": true
+      },
+      "form": {
+        "title": "Review",
+        "fallback": "Approve or cancel.",
+        "input": {
+          "fields": [
+            {
+              "id": "note",
+              "kind": "string",
+              "label": "Note",
+              "required": true,
+              "maxLength": 100
+            }
+          ],
+          "defaults": {
+            "note": "Default"
+          }
+        },
+        "actions": [
+          {
+            "id": "approve",
+            "label": "Approve",
+            "target": "element",
+            "outcome": "submit"
+          },
+          {
+            "id": "cancel",
+            "label": "Cancel",
+            "target": "element",
+            "outcome": "cancel"
+          }
+        ],
+        "hint": {
+          "id": "unknown.renderer",
+          "version": "999"
+        }
+      },
+      "response": {
+        "state": "deferred",
+        "interactionId": "deferred-form"
+      },
+      "preabort": false,
+      "result": {
+        "state": "deferred",
+        "interactionId": "deferred-form"
+      },
+      "calls": [
+        {
+          "audience": "session",
+          "deferrable": true
+        }
+      ]
+    },
+    {
+      "options": {
+        "deferrable": false
+      },
+      "form": {
+        "title": "Review",
+        "fallback": "Approve or cancel.",
+        "input": {
+          "fields": [
+            {
+              "id": "note",
+              "kind": "string",
+              "label": "Note",
+              "required": true,
+              "maxLength": 100
+            }
+          ],
+          "defaults": {
+            "note": "Default"
+          }
+        },
+        "actions": [
+          {
+            "id": "approve",
+            "label": "Approve",
+            "target": "element",
+            "outcome": "submit"
+          },
+          {
+            "id": "cancel",
+            "label": "Cancel",
+            "target": "element",
+            "outcome": "cancel"
+          }
+        ],
+        "hint": {
+          "id": "unknown.renderer",
+          "version": "999"
+        }
+      },
+      "response": {
+        "state": "cancelled",
+        "reason": "drain"
+      },
+      "preabort": false,
+      "result": {
+        "state": "cancelled",
+        "reason": "drain"
+      },
+      "calls": [
+        {
+          "audience": "session",
+          "deferrable": false
+        }
+      ]
+    },
+    {
+      "options": {},
+      "form": {
+        "title": "Review",
+        "fallback": "Approve or cancel.",
+        "input": {
+          "fields": [
+            {
+              "id": "note",
+              "kind": "string",
+              "label": "Note",
+              "required": true,
+              "maxLength": 100
+            }
+          ],
+          "defaults": {
+            "note": "Default"
+          }
+        },
+        "actions": [
+          {
+            "id": "approve",
+            "label": "Approve",
+            "target": "element",
+            "outcome": "submit"
+          },
+          {
+            "id": "cancel",
+            "label": "Cancel",
+            "target": "element",
+            "outcome": "cancel"
+          }
+        ],
+        "hint": {
+          "id": "unknown.renderer",
+          "version": "999"
+        }
+      },
+      "response": {
+        "state": "cancelled",
+        "reason": "drain"
+      },
+      "preabort": false,
+      "result": {
+        "state": "cancelled",
+        "reason": "drain"
+      },
+      "calls": [
+        {
+          "audience": "session"
+        }
+      ]
+    },
+    {
+      "options": {
+        "audience": "host",
+        "transient": true,
+        "deferrable": true
+      },
+      "form": {
+        "title": "Review",
+        "fallback": "Approve or cancel.",
+        "input": {
+          "fields": [
+            {
+              "id": "note",
+              "kind": "string",
+              "label": "Note",
+              "required": true,
+              "maxLength": 100
+            }
+          ],
+          "defaults": {
+            "note": "Default"
+          }
+        },
+        "actions": [
+          {
+            "id": "approve",
+            "label": "Approve",
+            "target": "element",
+            "outcome": "submit"
+          },
+          {
+            "id": "cancel",
+            "label": "Cancel",
+            "target": "element",
+            "outcome": "cancel"
+          }
+        ]
+      },
+      "response": {
+        "state": "cancelled",
+        "reason": "user"
+      },
+      "preabort": false,
+      "error": "Transient UI requests cannot be deferred.",
+      "calls": []
+    },
+    {
+      "options": {
+        "timeoutMs": 0
+      },
+      "form": {
+        "title": "Review",
+        "fallback": "Approve or cancel.",
+        "input": {
+          "fields": [
+            {
+              "id": "note",
+              "kind": "string",
+              "label": "Note",
+              "required": true,
+              "maxLength": 100
+            }
+          ],
+          "defaults": {
+            "note": "Default"
+          }
+        },
+        "actions": [
+          {
+            "id": "approve",
+            "label": "Approve",
+            "target": "element",
+            "outcome": "submit"
+          },
+          {
+            "id": "cancel",
+            "label": "Cancel",
+            "target": "element",
+            "outcome": "cancel"
+          }
+        ]
+      },
+      "response": {
+        "state": "cancelled",
+        "reason": "user"
+      },
+      "preabort": false,
+      "error": "Invalid UI timeout.",
+      "calls": []
+    },
+    {
+      "options": {
+        "timeoutMs": 2147483648
+      },
+      "form": {
+        "title": "Review",
+        "fallback": "Approve or cancel.",
+        "input": {
+          "fields": [
+            {
+              "id": "note",
+              "kind": "string",
+              "label": "Note",
+              "required": true,
+              "maxLength": 100
+            }
+          ],
+          "defaults": {
+            "note": "Default"
+          }
+        },
+        "actions": [
+          {
+            "id": "approve",
+            "label": "Approve",
+            "target": "element",
+            "outcome": "submit"
+          },
+          {
+            "id": "cancel",
+            "label": "Cancel",
+            "target": "element",
+            "outcome": "cancel"
+          }
+        ]
+      },
+      "response": {
+        "state": "cancelled",
+        "reason": "user"
+      },
+      "preabort": false,
+      "error": "Invalid UI timeout.",
+      "calls": []
+    },
+    {
+      "options": {},
+      "form": {
+        "title": "Review",
+        "fallback": "Approve or cancel.",
+        "input": {
+          "fields": [
+            {
+              "id": "note",
+              "kind": "string",
+              "label": "Note",
+              "required": true,
+              "maxLength": 100
+            }
+          ],
+          "defaults": {
+            "note": "Default"
+          }
+        },
+        "actions": [
+          {
+            "id": "approve",
+            "label": "Approve",
+            "target": "element",
+            "outcome": "submit"
+          },
+          {
+            "id": "cancel",
+            "label": "Cancel",
+            "target": "element",
+            "outcome": "cancel"
+          }
+        ]
+      },
+      "response": {
+        "state": "cancelled",
+        "reason": "user"
+      },
+      "preabort": true,
+      "result": {
+        "state": "cancelled",
+        "reason": "abort"
+      },
+      "calls": []
+    },
+    {
+      "options": {},
+      "form": {
+        "title": "Review",
+        "fallback": "Approve or cancel.",
+        "input": {
+          "fields": [
+            {
+              "id": "note",
+              "kind": "string",
+              "label": "Note",
+              "required": true,
+              "maxLength": 100
+            }
+          ],
+          "defaults": {
+            "note": "Default"
+          }
+        },
+        "actions": [
+          {
+            "id": "approve",
+            "label": "Approve",
+            "target": "element",
+            "outcome": "submit"
+          },
+          {
+            "id": "cancel",
+            "label": "Cancel",
+            "target": "element",
+            "outcome": "cancel"
+          }
+        ],
+        "markdown": "<script>unsafe</script>"
+      },
+      "response": {
+        "state": "cancelled",
+        "reason": "user"
+      },
+      "preabort": false,
+      "error": "UI documents cannot contain raw HTML.",
+      "calls": []
+    },
+    {
+      "options": {},
+      "form": {
+        "title": "Review",
+        "fallback": "Approve or cancel.",
+        "input": {
+          "fields": [
+            {
+              "id": "note",
+              "kind": "string",
+              "label": "Note",
+              "required": true,
+              "maxLength": 100
+            }
+          ],
+          "defaults": {
+            "other": "Unknown"
+          }
+        },
+        "actions": [
+          {
+            "id": "approve",
+            "label": "Approve",
+            "target": "element",
+            "outcome": "submit"
+          },
+          {
+            "id": "cancel",
+            "label": "Cancel",
+            "target": "element",
+            "outcome": "cancel"
+          }
+        ]
+      },
+      "response": {
+        "state": "cancelled",
+        "reason": "user"
+      },
+      "preabort": false,
+      "error": "UI values contain an undeclared field.",
+      "calls": []
+    },
+    {
+      "options": {
+        "audience": "owner",
+        "timeoutMs": 500
+      },
+      "form": {
+        "title": "Review",
+        "fallback": "Approve or cancel.",
+        "input": {
+          "fields": [
+            {
+              "id": "note",
+              "kind": "string",
+              "label": "Note",
+              "required": true,
+              "maxLength": 100
+            }
+          ],
+          "defaults": {
+            "note": "Default"
+          }
+        },
+        "actions": [
+          {
+            "id": "approve",
+            "label": "Approve",
+            "target": "element",
+            "outcome": "submit"
+          },
+          {
+            "id": "cancel",
+            "label": "Cancel",
+            "target": "element",
+            "outcome": "cancel"
+          }
+        ]
+      },
+      "response": {
+        "state": "answered",
+        "answer": {
+          "kind": "form",
+          "actionId": "approve",
+          "outcome": "submit",
+          "values": {}
+        }
+      },
+      "preabort": false,
+      "error": "UI field note is required.",
+      "calls": [
+        {
+          "audience": "owner",
+          "timeoutMs": 500
+        }
+      ]
+    },
+    {
+      "options": {
+        "audience": "owner",
+        "timeoutMs": 500
+      },
+      "form": {
+        "title": "Review",
+        "fallback": "Approve or cancel.",
+        "input": {
+          "fields": [
+            {
+              "id": "note",
+              "kind": "string",
+              "label": "Note",
+              "required": true,
+              "maxLength": 100
+            }
+          ],
+          "defaults": {
+            "note": "Default"
+          }
+        },
+        "actions": [
+          {
+            "id": "approve",
+            "label": "Approve",
+            "target": "element",
+            "outcome": "submit"
+          },
+          {
+            "id": "cancel",
+            "label": "Cancel",
+            "target": "element",
+            "outcome": "cancel"
+          }
+        ]
+      },
+      "response": {
+        "state": "answered",
+        "answer": {
+          "kind": "form",
+          "actionId": "cancel",
+          "outcome": "submit",
+          "values": {
+            "note": "x"
+          }
+        }
+      },
+      "preabort": false,
+      "error": "UI form action or outcome mismatch.",
+      "calls": [
+        {
+          "audience": "owner",
+          "timeoutMs": 500
+        }
+      ]
+    },
+    {
+      "options": {
+        "audience": "owner",
+        "timeoutMs": 500
+      },
+      "form": {
+        "title": "Review",
+        "fallback": "Approve or cancel.",
+        "input": {
+          "fields": [
+            {
+              "id": "note",
+              "kind": "string",
+              "label": "Note",
+              "required": true,
+              "maxLength": 100
+            }
+          ],
+          "defaults": {
+            "note": "Default"
+          }
+        },
+        "actions": [
+          {
+            "id": "approve",
+            "label": "Approve",
+            "target": "element",
+            "outcome": "submit"
+          },
+          {
+            "id": "cancel",
+            "label": "Cancel",
+            "target": "element",
+            "outcome": "cancel"
+          }
+        ]
+      },
+      "response": {
+        "state": "answered",
+        "answer": {
+          "kind": "form",
+          "actionId": "cancel",
+          "outcome": "cancel",
+          "values": {}
+        }
+      },
+      "preabort": false,
+      "result": {
+        "state": "answered",
+        "answer": {
+          "kind": "form",
+          "actionId": "cancel",
+          "outcome": "cancel",
+          "values": {}
+        }
+      },
+      "calls": [
+        {
+          "audience": "owner",
+          "timeoutMs": 500
+        }
+      ]
+    },
+    {
+      "options": {
+        "audience": "owner",
+        "timeoutMs": 500
+      },
+      "form": {
+        "title": "Review",
+        "fallback": "Approve or cancel.",
+        "input": {
+          "fields": [
+            {
+              "id": "note",
+              "kind": "string",
+              "label": "Note",
+              "required": true,
+              "maxLength": 100
+            }
+          ],
+          "defaults": {
+            "note": "Default"
+          }
+        },
+        "actions": [
+          {
+            "id": "approve",
+            "label": "Approve",
+            "target": "element",
+            "outcome": "submit"
+          },
+          {
+            "id": "cancel",
+            "label": "Cancel",
+            "target": "element",
+            "outcome": "cancel"
+          }
+        ]
+      },
+      "response": {
+        "state": "answered",
+        "answer": {
+          "kind": "form",
+          "actionId": "approve",
+          "outcome": "submit",
+          "values": {
+            "note": "OK"
+          }
+        }
+      },
+      "preabort": false,
+      "result": {
+        "state": "answered",
+        "answer": {
+          "kind": "form",
+          "actionId": "approve",
+          "outcome": "submit",
+          "values": {
+            "note": "OK"
+          }
+        }
+      },
+      "calls": [
+        {
+          "audience": "owner",
+          "timeoutMs": 500
+        }
+      ]
+    }
+  ]
+}

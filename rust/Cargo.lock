@@ -522,10 +522,14 @@ name = "felan-daemon"
 version = "0.0.0"
 dependencies = [
  "async-trait",
+ "base64",
+ "felan-engine",
+ "felan-extension",
  "felan-json",
  "felan-models",
  "felan-protocol",
  "felan-runtime",
+ "felan-session",
  "felan-store",
  "futures",
  "hex",
