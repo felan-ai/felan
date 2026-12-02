@@ -100,9 +100,9 @@ Consequences: A defect in the port cannot damage the production daemon's claims.
 
 ## ADR-017: Declared differences in the session comparison
 Status: proposed (2026-12-02), needs the user's approval before M1 is accepted
-Context: Two values in the reference frames cannot be equal for a Rust thin slice. The hello result lists 53 advertised operations, and the slice implements 11. `composition.providerDigest` hashes the resolved module URLs of the TypeScript providers.
-Decision: `rust/session-cases/declared-differences.json` names these two values. `compare --daemon-cmd` replaces them with tokens on both sides, so later differences stay visible, and prints each declared difference it applied. The Rust daemon advertises only operations it implements. It reports the `daemonVersion` and manager package and version of the TypeScript build it is ported from, so the TypeScript client attaches without trying to replace it.
-Consequences: Every comparison report lists the declared differences. No other value may be added without a new ADR.
+Context: Three things in the reference cannot be equal for a Rust thin slice. The hello result lists 53 advertised operations, and the slice implements 11. `composition.providerDigest` hashes the resolved module URLs of the TypeScript providers. Because that digest differs, the real TypeScript client sends one extra `host.status` request after each hello, which it skips when the digests are equal.
+Decision: `rust/session-cases/declared-differences.json` names these three. `compare --daemon-cmd` replaces the two values with tokens on both sides and drops the extra request with its reply, only on connections of the real client and only directly after hello. It prints each declared difference it applied. The Rust daemon advertises only operations it implements. It reports the `daemonVersion` and manager package and version of the TypeScript build it is ported from, so the TypeScript client attaches without trying to replace it.
+Consequences: Every comparison report lists the declared differences. No other value may be added without a new ADR. A TypeScript client attached to a Rust daemon makes one extra read-only request per connection until both sides are Rust.
 
 ## ADR-018: Third-party crates and the one unsafe exception
 Status: accepted (2026-12-02)

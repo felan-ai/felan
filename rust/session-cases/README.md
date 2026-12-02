@@ -56,7 +56,7 @@ Each `reference/sNN/` has:
 
 ## Declared differences
 
-`declared-differences.json` lists values a Rust daemon cannot reproduce in the thin slice: the advertised operation list in a hello result, and `composition.providerDigest`. ADR-017 in `rust/DECISIONS.md` explains each. `compare --daemon-cmd` replaces these values with tokens on both sides before comparing, so differences after them stay visible, and prints every declared difference it applied. `record` and `compare --daemon ts` never read the file. Adding an entry needs a new ADR and the user's approval.
+`declared-differences.json` lists what a Rust daemon cannot reproduce in the thin slice: the advertised operation list in a hello result, `composition.providerDigest`, and the extra `host.status` request the real TypeScript client sends after hello when that digest differs from its own. ADR-017 in `rust/DECISIONS.md` explains each. `compare --daemon-cmd` replaces the two values with tokens on both sides and drops the extra request with its reply before comparing, so differences after them stay visible, and prints every declared difference it applied. `record` and `compare --daemon ts` never read the file. Adding an entry needs a new ADR and the user's approval.
 
 ## Isolation and launch contract
 

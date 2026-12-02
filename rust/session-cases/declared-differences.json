@@ -1,6 +1,14 @@
 {
   "appliesTo": "compare --daemon-cmd only. The TypeScript reference runs never use this file.",
   "rule": "A declared difference is shown in every comparison report and needs the user's approval before M1 is accepted. Adding one requires a new ADR.",
+  "clientFrames": [
+    {
+      "name": "client-build-probe",
+      "when": "a host.status request with empty params that directly follows hello on a connection of the real TypeScript client (cli1, cli2), together with its reply",
+      "reason": "The TypeScript client checks host.status after hello when the daemon's provider digest differs from its own. With the TypeScript daemon the digests are equal and the client skips the check.",
+      "status": "pending approval"
+    }
+  ],
   "serverFrames": [
     {
       "name": "advertised-operations",

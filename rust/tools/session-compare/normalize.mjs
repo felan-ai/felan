@@ -89,9 +89,32 @@ export function normalized(files) {
 // Replaces declared values with a token on both sides so later differences stay visible.
 // A line that is not canonical JSON is left alone, so the canonical check still reports it.
 export function applyDeclared(files, declared, used = new Set()) {
-  const name = 'server-frames.jsonl';
+  const name = 'server-frames.jsonl', client = 'client-frames.jsonl';
   if (!declared?.serverFrames?.length || typeof files[name] !== 'string') return files;
-  const text = files[name].split('\n').map((line) => {
+  // The real TypeScript client asks for host.status right after hello when the daemon's provider
+  // digest differs from its own. Drop exactly those requests and their replies.
+  const probes = new Set(), previous = new Map();
+  let clientText = files[client];
+  if (declared.clientFrames?.length && typeof clientText === 'string') {
+    clientText = clientText.split('\n').filter((line) => {
+      if (!line) return true;
+      let row;
+      try { row = JSON.parse(line); } catch { return true; }
+      const before = previous.get(row.connection);
+      previous.set(row.connection, row.frame?.op);
+      const probe = /^cli\d+$/.test(row.connection ?? '') && before === 'hello' && row.frame?.op === 'host.status' &&
+        JSON.stringify(row.frame.params) === '{}';
+      if (probe) {
+        probes.add(row.frame.id);
+        used.add('client-build-probe');
+      }
+      return !probe;
+    }).join('\n');
+  }
+  const text = files[name].split('\n').filter((line) => {
+    if (!line || !probes.size) return true;
+    try { return !probes.has(JSON.parse(line).frame?.re); } catch { return true; }
+  }).map((line) => {
     if (!line) return line;
     let row;
     try { row = JSON.parse(line); } catch { return line; }
@@ -111,7 +134,7 @@ export function applyDeclared(files, declared, used = new Set()) {
     }
     return changed ? JSON.stringify(row) : line;
   }).join('\n');
-  return { ...files, [name]: text };
+  return { ...files, [name]: text, ...(typeof clientText === 'string' && { [client]: clientText }) };
 }
 export function differences(expected, actual, declared, used) {
   if (declared) {

@@ -104,3 +104,24 @@ test('declared differences hide only the declared values', options, () => {
   assert(differences(ref, other, declared).some((s) => s.startsWith(key + ':')));
   assert.equal(applyDeclared(ref, undefined), ref);
 });
+test('the client build probe rule drops only a status request that follows hello on the real client', options, () => {
+  const declared = JSON.parse(readFileSync(new URL('../../session-cases/declared-differences.json', import.meta.url)));
+  const ref = read('s09'), client = 'client-frames.jsonl', server = 'server-frames.jsonl';
+  assert.deepEqual(applyDeclared(ref, declared)[client], ref[client]);
+  const rows = ref[client].trim().split('\n').map((l) => JSON.parse(l));
+  const replies = ref[server].trim().split('\n').map((l) => JSON.parse(l));
+  const probe = { connection: 'cli1', frame: { v: 1, id: '11111111-1111-4111-8111-111111111111', op: 'host.status', params: {} } };
+  const status = replies.find((r) => r.frame.result?.active);
+  const reply = { connection: 'cli1', frame: { ...status.frame, re: probe.frame.id } };
+  const text = (list) => list.map((r) => JSON.stringify(r) + '\n').join('');
+  const withProbe = { ...ref, [client]: text([rows[0], probe, ...rows.slice(1)]), [server]: text([replies[0], reply, ...replies.slice(1)]) };
+  assert(differences(ref, withProbe).length > 0);
+  const used = new Set();
+  assert.deepEqual(differences(ref, withProbe, declared, used), []);
+  assert(used.has('client-build-probe'));
+  const late = { ...ref, [client]: text([...rows.slice(0, 2), probe, ...rows.slice(2)]) };
+  assert(differences(ref, late, declared).some((s) => s.startsWith(client + ':')));
+  const driver = { ...probe, connection: 'a' };
+  const onDriver = { ...ref, [client]: text([rows[0], driver, ...rows.slice(1)]) };
+  assert(differences(ref, onDriver, declared).some((s) => s.startsWith(client + ':')));
+});
