@@ -18,7 +18,7 @@ felan-agent.workspace = true
 felan-json.workspace = true
 felan-models.workspace = true
 felan-runtime.workspace = true
-icu_collator = "2"
+icu_collator.workspace = true
 icu_normalizer = "2"
 image = { version = "0.24.9", default-features = false, features = ["png", "jpeg", "gif", "webp", "bmp"] }
 regex.workspace = true

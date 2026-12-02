@@ -23,7 +23,7 @@ eventsource-stream.workspace = true
 reqwest = { workspace = true, features = ["stream", "native-tls", "gzip", "deflate", "brotli"] }
 rand.workspace = true
 httpdate = "1"
-jsonschema = { version = "0.64", default-features = false }
+jsonschema.workspace = true
 
 [dev-dependencies]
 tempfile.workspace = true
