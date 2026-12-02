@@ -12,3 +12,22 @@ publish.workspace = true
 workspace = true
 
 [dependencies]
+async-trait.workspace = true
+felan-agent.workspace = true
+felan-extension.workspace = true
+felan-json.workspace = true
+felan-models.workspace = true
+felan-runtime.workspace = true
+felan-session.workspace = true
+felan-tools.workspace = true
+futures.workspace = true
+ignore.workspace = true
+indexmap.workspace = true
+regex.workspace = true
+serde_json.workspace = true
+tokio = { workspace = true, features = ["sync", "time"] }
+
+yaml-rust2 = { version = "0.13", default-features = false }
+
+[dev-dependencies]
+tokio = { workspace = true, features = ["macros", "rt-multi-thread", "net", "io-util"] }

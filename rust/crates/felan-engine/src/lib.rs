@@ -1,1 +1,592 @@
-//! Agent session: prompt flow, queues, persistence, model selection, prompt and context composition.
+//! Felan's in-process session over a Pi transcript and a host runtime.
+mod actions;
+mod bridge;
+mod events;
+pub mod prompt;
+pub mod resources;
+mod retry;
+mod run;
+pub mod selection;
+mod stream;
+pub mod tiers;
+pub mod tools;
+
+pub use actions::SessionHandle;
+use felan_agent::{Agent, AgentLoopConfig, AgentOptions, AgentState, Clock, QueueMode};
+pub use felan_extension::hooks::{PromptOptions, StreamingBehavior};
+use felan_extension::{
+    ExtensionContext, RegisteredTool, Runner, ToolExposure, format_capabilities, hooks as h,
+};
+use felan_models::{Model, ModelRegistry, StreamFn, clamp_thinking_level};
+use felan_runtime::AgentRuntime;
+use felan_session::Transcript;
+use futures::FutureExt;
+use indexmap::{IndexMap, IndexSet};
+pub use run::{PromptInput, Submission};
+use selection::{ScopedModel, Selection};
+use serde_json::{Value, json};
+use std::sync::{
+    Arc, Mutex,
+    atomic::{AtomicBool, AtomicU64, Ordering},
+};
+use tokio::sync::watch;
+
+type Result<T> = std::result::Result<T, String>;
+pub type Listener = Arc<dyn Fn(&Value) + Send + Sync>;
+pub type PreviewSources = Arc<dyn Fn() -> Box<dyn felan_session::Sources> + Send + Sync>;
+pub type SettingsWriter = Arc<dyn Fn(&Value) -> Result<()> + Send + Sync>;
+pub struct SessionOptions {
+    pub runtime: Arc<dyn AgentRuntime>,
+    pub transcript: Transcript,
+    pub models: Arc<ModelRegistry>,
+    pub model: Option<Model>,
+    pub scoped_models: Vec<ScopedModel>,
+    pub thinking_level: Option<String>,
+    pub settings: Value,
+    pub write_settings: Option<SettingsWriter>,
+    pub runner: Runner,
+    pub actions: SessionHandle,
+    pub context: ExtensionContext,
+    pub skills: Option<Vec<Value>>,
+    pub skill_paths: Vec<std::path::PathBuf>,
+    pub custom_tools: Vec<RegisteredTool>,
+    pub append_system_prompt: Vec<String>,
+    pub clock: Option<Arc<dyn Clock>>,
+    pub preview_sources: PreviewSources,
+    pub stream_fn: Option<Arc<dyn StreamFn>>,
+    pub start: h::SessionStart,
+}
+impl SessionOptions {
+    pub fn new(
+        runtime: Arc<dyn AgentRuntime>,
+        transcript: Transcript,
+        models: Arc<ModelRegistry>,
+    ) -> Self {
+        Self {
+            runtime,
+            transcript,
+            models,
+            model: None,
+            scoped_models: vec![],
+            thinking_level: None,
+            settings: json!({}),
+            write_settings: None,
+            runner: Runner::default(),
+            actions: SessionHandle::default(),
+            context: Default::default(),
+            skills: None,
+            skill_paths: vec![],
+            custom_tools: vec![],
+            append_system_prompt: vec![],
+            clock: None,
+            preview_sources: Arc::new(|| Box::new(felan_session::SystemSources)),
+            stream_fn: None,
+            start: h::SessionStart {
+                reason: h::StartReason::Startup,
+                previous_session_file: None,
+            },
+        }
+    }
+}
+#[derive(Default)]
+struct Pending {
+    steering: Vec<String>,
+    follow_up: Vec<String>,
+    custom: Vec<Value>,
+    next_turn: Vec<Value>,
+}
+pub struct AgentSession {
+    agent: Agent,
+    rt: Arc<dyn AgentRuntime>,
+    models: Arc<ModelRegistry>,
+    transcript: Mutex<Transcript>,
+    runner: Runner,
+    clock: Arc<dyn Clock>,
+    preview_sources: PreviewSources,
+    settings: Mutex<Value>,
+    write_settings: Option<SettingsWriter>,
+    base: Mutex<PromptOptions>,
+    run_options: Mutex<Option<PromptOptions>>,
+    project: Option<Value>,
+    custom_tools: Vec<RegisteredTool>,
+    registry: Mutex<IndexMap<String, RegisteredTool>>,
+    arguments: tools::Arguments,
+    finalized: Mutex<Vec<(Value, String)>>,
+    edited: AtomicBool,
+    listeners: Mutex<IndexMap<u64, Listener>>,
+    serial: AtomicU64,
+    pending: Mutex<Pending>,
+    busy: watch::Sender<bool>,
+    activities: watch::Sender<usize>,
+    deferred: Mutex<Option<Vec<run::Deferred>>>,
+    aborted: AtomicBool,
+    closed: AtomicBool,
+    turn: AtomicU64,
+    attempt: AtomicU64,
+    last_assistant: Mutex<Option<(Value, String)>>,
+    retry_cancel: watch::Sender<()>,
+    context: ExtensionContext,
+    outcome: Mutex<h::Outcome>,
+    pub model_fallback: Option<String>,
+    pub diagnostics: Mutex<Vec<Value>>,
+    start: Mutex<Option<h::SessionStart>>,
+    skill_paths: Vec<std::path::PathBuf>,
+    explicit_skills: bool,
+    selected: AtomicBool,
+    pub selection: Selection,
+    scoped: Mutex<Vec<ScopedModel>>,
+    invalidated: AtomicBool,
+}
+impl AgentSession {
+    pub async fn create(o: SessionOptions) -> Result<Arc<Self>> {
+        let s = Self::compose(o).await?;
+        s.activate().await;
+        Ok(s)
+    }
+    pub async fn compose(mut o: SessionOptions) -> Result<Arc<Self>> {
+        let history = o.transcript.build_session_context();
+        let existing = !history.messages.is_empty();
+        let available = |p: &str, id: &str| {
+            o.models
+                .get_available()
+                .find(|m| m.provider == p && m.id == id)
+                .cloned()
+        };
+        let mut fallback = None;
+        let mut model = o.model.take();
+        if model.is_none()
+            && existing
+            && let Some(old) = history.model
+        {
+            let p = old["provider"].as_str().unwrap_or_default();
+            let id = old["modelId"].as_str().unwrap_or_default();
+            model = available(p, id);
+            if model.is_none() {
+                fallback = Some(format!("Could not restore model {p}/{id}"));
+            }
+        }
+        if model.is_none() {
+            model = o.settings["defaultProvider"]
+                .as_str()
+                .zip(o.settings["defaultModel"].as_str())
+                .and_then(|(p, id)| available(p, id))
+                .or_else(|| o.models.get_available().next().cloned());
+            if let (Some(s), Some(m)) = (&mut fallback, &model) {
+                s.push_str(&format!(". Using {}/{}", m.provider, m.id));
+            }
+        }
+        let selected = model.is_some();
+        let model = model.unwrap_or_else(|| AgentOptions::default().config.model);
+        if !selected {
+            fallback = Some("No models available.".into());
+        }
+        let has_level = o
+            .transcript
+            .get_branch(None)
+            .iter()
+            .any(|e| e["type"] == "thinking_level_change");
+        let level = o
+            .thinking_level
+            .as_deref()
+            .or_else(|| (existing && has_level).then_some(history.thinking_level.as_str()))
+            .or_else(|| {
+                (!existing)
+                    .then(|| {
+                        o.settings["modelThinkingLevels"]
+                            [format!("{}/{}", model.provider, model.id)]
+                        .as_str()
+                    })
+                    .flatten()
+            })
+            .or(o.settings["defaultThinkingLevel"].as_str())
+            .unwrap_or("medium");
+        let level = clamp_thinking_level(&model, level).to_owned();
+        if !existing && selected {
+            o.transcript
+                .append_model_change(&model.provider, &model.id)
+                .map_err(err)?;
+        }
+        if !existing || !has_level {
+            o.transcript
+                .append_thinking_level_change(&level)
+                .map_err(err)?;
+        }
+        let mut config = AgentLoopConfig::new(model.clone());
+        if let Some(c) = o.clock {
+            config.clock = c;
+        }
+        let clock = config.clock.clone();
+        let project = prompt::project(&*o.runtime, clock.timestamp()).await;
+        let handle = o.actions.clone();
+        config.hooks = Arc::new(handle.clone());
+        let mut stream: Arc<dyn StreamFn> = o.models.clone();
+        for ext in o.runner.execution_contributions() {
+            stream = ext.wrap_stream_fn(stream);
+        }
+        config.stream_fn = Some(Arc::new(stream::SessionStream(
+            o.stream_fn.unwrap_or(stream),
+        )));
+        let opts = &mut config.options;
+        opts.reasoning = Some(level);
+        opts.session_id = Some(o.transcript.session_id().into());
+        opts.thinking_budgets =
+            serde_json::from_value(o.settings["thinkingBudgets"].clone()).unwrap_or_default();
+        let retry = &o.settings["retry"]["provider"];
+        opts.max_retry_delay_ms = Some(retry["maxRetryDelayMs"].as_u64().unwrap_or(60000));
+        opts.max_retries = retry["maxRetries"].as_u64().and_then(|v| v.try_into().ok());
+        opts.timeout_ms = retry["timeoutMs"].as_u64().or_else(|| {
+            o.settings["httpIdleTimeoutMs"]
+                .as_u64()
+                .map(|n| if n == 0 { 2147483647 } else { n })
+        });
+        bridge::install_provider_hooks(opts, &handle);
+        let mut options = AgentOptions::new(config);
+        options.context.messages = history.messages;
+        let mode = |key: &str| {
+            if o.settings[key] == "all" {
+                QueueMode::All
+            } else {
+                QueueMode::OneAtATime
+            }
+        };
+        options.steering_mode = mode("steeringMode");
+        options.follow_up_mode = mode("followUpMode");
+        let agent = Agent::new(options)?;
+        let registry = tools::registry(o.runtime.clone(), model, &o.runner, &o.custom_tools);
+        let mut names = defaults(&registry);
+        let system: Vec<_> = o
+            .transcript
+            .get_branch(None)
+            .into_iter()
+            .filter(|e| e["type"] == "message" && e["message"]["role"] == "system")
+            .map(|e| e["message"].clone())
+            .collect();
+        if let Some(head) = prompt::current_system(&system) {
+            let mentioned: IndexSet<&str> = system
+                .iter()
+                .flat_map(|m| {
+                    ["toolsAdded", "toolsRemoved"]
+                        .into_iter()
+                        .flat_map(move |k| {
+                            m[k].as_array()
+                                .into_iter()
+                                .flatten()
+                                .filter_map(|t| t["name"].as_str())
+                        })
+                })
+                .collect();
+            let recorded = head["toolsAdded"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .filter_map(|t| t["name"].as_str().map(str::to_owned));
+            names = recorded
+                .chain(
+                    names
+                        .into_iter()
+                        .filter(|n| !mentioned.contains(n.as_str())),
+                )
+                .collect();
+        }
+        let addendum = format_capabilities(o.runner.capabilities())
+            .into_iter()
+            .chain(
+                o.append_system_prompt
+                    .into_iter()
+                    .filter(|s| !prompt::trim(s).is_empty()),
+            )
+            .collect::<Vec<_>>()
+            .join("\n\n");
+        let resources = resources::load_skills(&*o.runtime, &o.skill_paths).await;
+        let explicit_skills = o.skills.is_some();
+        let base = PromptOptions {
+            cwd: o.runtime.cwd().to_string_lossy().into(),
+            custom_prompt: Some(prompt::PREAMBLE.into()),
+            skills: o.skills.unwrap_or(resources.skills),
+            append_system_prompt: addendum,
+            selected_tools: vec![],
+            ..Default::default()
+        };
+        o.context.cwd = base.cwd.clone();
+        o.context.session_id = o.transcript.session_id().into();
+        let s = Arc::new(Self {
+            agent,
+            rt: o.runtime,
+            models: o.models,
+            transcript: Mutex::new(o.transcript),
+            runner: o.runner,
+            clock,
+            preview_sources: o.preview_sources,
+            settings: Mutex::new(o.settings),
+            write_settings: o.write_settings,
+            base: Mutex::new(base),
+            run_options: Mutex::new(None),
+            project,
+            custom_tools: o.custom_tools,
+            registry: Mutex::new(registry),
+            arguments: Default::default(),
+            finalized: Default::default(),
+            edited: false.into(),
+            listeners: Default::default(),
+            serial: 1.into(),
+            pending: Default::default(),
+            busy: watch::channel(false).0,
+            activities: watch::channel(0).0,
+            deferred: Default::default(),
+            aborted: false.into(),
+            closed: false.into(),
+            turn: 0.into(),
+            attempt: 0.into(),
+            last_assistant: Default::default(),
+            retry_cancel: watch::channel(()).0,
+            context: o.context,
+            outcome: Mutex::new(h::Outcome::Completed),
+            model_fallback: fallback,
+            diagnostics: Mutex::new(resources.diagnostics),
+            start: Mutex::new(Some(o.start)),
+            skill_paths: o.skill_paths,
+            explicit_skills,
+            selected: selected.into(),
+            selection: handle.selection.clone(),
+            scoped: Mutex::new(o.scoped_models),
+            invalidated: false.into(),
+        });
+        handle.bind(&s)?;
+        s.apply_tools(&names);
+        let cb = handle.clone();
+        s.agent.subscribe(Arc::new(move |event, _| {
+            let h = cb.clone();
+            async move { h.session()?.event(event).await }.boxed()
+        }));
+        Ok(s)
+    }
+    pub async fn activate(&self) {
+        let Some(mut start) = self.start.lock().unwrap().take() else {
+            return;
+        };
+        self.runner.notify(&mut start, &self.context()).await;
+        let paths = self
+            .runner
+            .resources(
+                &h::ResourcesDiscover {
+                    cwd: self.context.cwd.clone(),
+                    reason: if matches!(start.reason, h::StartReason::Reload) {
+                        h::DiscoverReason::Reload
+                    } else {
+                        h::DiscoverReason::Startup
+                    },
+                },
+                &self.context(),
+            )
+            .await;
+        if !self.explicit_skills && !paths.skill_paths.is_empty() {
+            let mut all = self.skill_paths.clone();
+            for r in paths.skill_paths {
+                let p = std::path::Path::new(&r.extension_path);
+                all.push(p.parent().unwrap_or(self.rt.cwd()).join(r.path));
+            }
+            let resources = resources::load_skills(&*self.rt, &all).await;
+            self.base.lock().unwrap().skills = resources.skills;
+            self.diagnostics
+                .lock()
+                .unwrap()
+                .extend(resources.diagnostics);
+        }
+        self.refresh_tools();
+    }
+    pub fn state(&self) -> AgentState {
+        self.agent.state()
+    }
+    pub fn is_streaming(&self) -> bool {
+        *self.busy.borrow() && self.deferred.lock().unwrap().is_none()
+    }
+    pub fn read_transcript<T>(&self, f: impl FnOnce(&Transcript) -> T) -> T {
+        f(&self.transcript.lock().unwrap())
+    }
+    pub fn context(&self) -> ExtensionContext {
+        let state = self.state();
+        let opts = self.options();
+        ExtensionContext {
+            signal: self.agent.signal(),
+            model: self.selected.load(Ordering::Acquire).then_some(state.model),
+            thinking_level: Some(state.thinking_level),
+            get_system_prompt: Some(Arc::new(move || prompt::render(&opts))),
+            ..self.context.clone()
+        }
+    }
+    pub fn options(&self) -> PromptOptions {
+        self.run_options
+            .lock()
+            .unwrap()
+            .clone()
+            .unwrap_or_else(|| self.base.lock().unwrap().clone())
+    }
+    pub fn subscribe(&self, listener: Listener) -> u64 {
+        let id = self.serial.fetch_add(1, Ordering::Relaxed);
+        self.listeners.lock().unwrap().insert(id, listener);
+        id
+    }
+    pub fn unsubscribe(&self, id: u64) {
+        self.listeners.lock().unwrap().shift_remove(&id);
+    }
+    fn emit(&self, v: Value) {
+        let mut id = 0;
+        loop {
+            let next = self
+                .listeners
+                .lock()
+                .unwrap()
+                .iter()
+                .find(|(k, _)| **k > id)
+                .map(|(k, f)| (*k, f.clone()));
+            let Some((k, f)) = next else { break };
+            id = k;
+            f(&v);
+        }
+    }
+    pub fn active_tools(&self) -> Vec<String> {
+        self.base.lock().unwrap().selected_tools.clone()
+    }
+    pub fn apply_tools(&self, names: &[String]) {
+        let map = self.registry.lock().unwrap().clone();
+        let previous = self.active_tools();
+        let active: IndexSet<_> = previous
+            .iter()
+            .filter(|n| names.contains(n))
+            .chain(names)
+            .filter(|n| {
+                map.get(*n)
+                    .is_some_and(|t| !matches!(t.metadata.exposure, ToolExposure::Hidden))
+            })
+            .cloned()
+            .collect();
+        let (tools, hidden) = tools::loadout(
+            &map,
+            &active,
+            &self.arguments,
+            self.runner.has_handlers::<h::ToolCall>(),
+        );
+        self.agent.set_tools(tools);
+        let mut b = self.base.lock().unwrap();
+        b.hidden_tools = hidden;
+        b.selected_tools = active.into_iter().collect();
+        b.tool_snippets = map
+            .iter()
+            .filter_map(|(n, t)| Some((n.clone(), t.metadata.prompt_snippet.clone()?)))
+            .collect();
+        b.tool_guidelines = map
+            .iter()
+            .filter(|(_, t)| !t.metadata.prompt_guidelines.is_empty())
+            .map(|(n, t)| (n.clone(), t.metadata.prompt_guidelines.clone()))
+            .collect();
+    }
+    pub fn refresh_tools(&self) {
+        let fresh = tools::registry(
+            self.rt.clone(),
+            self.state().model,
+            &self.runner,
+            &self.custom_tools,
+        );
+        let mut active = self.active_tools();
+        {
+            let mut map = self.registry.lock().unwrap();
+            active.extend(
+                defaults(&fresh)
+                    .into_iter()
+                    .filter(|n| !map.contains_key(n)),
+            );
+            *map = fresh;
+        }
+        self.apply_tools(&active);
+    }
+    pub fn settings(&self) -> Value {
+        self.settings.lock().unwrap().clone()
+    }
+    fn update_settings(&self, f: impl FnOnce(&mut Value)) -> Result<()> {
+        let settings = {
+            let mut s = self.settings.lock().unwrap();
+            f(&mut s);
+            s.clone()
+        };
+        if let Some(w) = &self.write_settings {
+            w(&settings)?;
+        }
+        Ok(())
+    }
+    fn change_thinking(
+        &self,
+        level: &str,
+        persist: bool,
+    ) -> Result<Option<h::ThinkingLevelSelect>> {
+        let state = self.state();
+        let v = clamp_thinking_level(&state.model, level);
+        self.agent.set_thinking_level(v.into());
+        if persist {
+            self.update_settings(|s| s["defaultThinkingLevel"] = json!(level))?;
+        }
+        if state.thinking_level == v {
+            return Ok(None);
+        }
+        self.transcript
+            .lock()
+            .unwrap()
+            .append_thinking_level_change(v)
+            .map_err(err)?;
+        self.emit(json!({"type":"thinking_level_changed","level":v}));
+        Ok(Some(h::ThinkingLevelSelect {
+            level: serde_json::from_value(json!(v)).map_err(err)?,
+            previous_level: serde_json::from_value(json!(state.thinking_level)).map_err(err)?,
+        }))
+    }
+    pub async fn set_thinking_level(&self, level: &str, persist: bool) -> Result<()> {
+        let event = self.change_thinking(level, persist)?;
+        self.selection.manual_thinking();
+        if let Some(mut event) = event {
+            self.runner.notify(&mut event, &self.context()).await;
+        }
+        Ok(())
+    }
+    pub async fn wait_for_idle(&self) {
+        let mut rx = self.activities.subscribe();
+        let _ = rx.wait_for(|n| *n == 0).await;
+    }
+    pub async fn abort(&self) {
+        if self.is_streaming() {
+            self.aborted.store(true, Ordering::Release);
+            self.retry_cancel.send_replace(());
+            self.agent.abort();
+        }
+        self.wait_for_idle().await;
+    }
+    pub async fn shutdown(&self, reason: h::ShutdownReason, target_session_file: Option<String>) {
+        if !self.closed.swap(true, Ordering::AcqRel) {
+            self.abort().await;
+            self.runner
+                .notify(
+                    &mut h::SessionShutdown {
+                        reason,
+                        target_session_file,
+                    },
+                    &self.context(),
+                )
+                .await;
+            self.selection.reset();
+            self.invalidated.store(true, Ordering::Release);
+            self.listeners.lock().unwrap().clear();
+        }
+    }
+}
+fn defaults(map: &IndexMap<String, RegisteredTool>) -> Vec<String> {
+    map.iter()
+        .filter(|(_, t)| {
+            matches!(
+                t.metadata.exposure,
+                ToolExposure::Direct | ToolExposure::ModelOnly
+            ) && t.metadata.default_active != Some(false)
+        })
+        .map(|(k, _)| k.clone())
+        .collect()
+}
+fn err(e: impl std::fmt::Display) -> String {
+    e.to_string()
+}

@@ -1,0 +1,1234 @@
+{
+  "models": [
+    {
+      "provider": "openai",
+      "id": "gpt-6.2-sol",
+      "family": "openai",
+      "strength": "high"
+    },
+    {
+      "provider": "openai",
+      "id": "gpt-6.1-sol",
+      "family": "openai",
+      "strength": "high"
+    },
+    {
+      "provider": "openai",
+      "id": "gpt-6.3-astra",
+      "family": "openai",
+      "strength": "xhigh"
+    },
+    {
+      "provider": "openai",
+      "id": "gpt-6.2-terra",
+      "family": "openai",
+      "strength": "medium"
+    },
+    {
+      "provider": "openai",
+      "id": "gpt-6.2-luna",
+      "family": "openai",
+      "strength": "low"
+    },
+    {
+      "provider": "openai-codex",
+      "id": "gpt-5.5",
+      "family": "openai",
+      "strength": "high"
+    },
+    {
+      "provider": "anthropic",
+      "id": "claude-opus-5",
+      "family": "anthropic",
+      "strength": "high"
+    },
+    {
+      "provider": "anthropic",
+      "id": "claude-haiku-4",
+      "family": "anthropic",
+      "strength": "low"
+    },
+    {
+      "provider": "deepseek",
+      "id": "deepseek-r1",
+      "family": "deepseek",
+      "strength": "high"
+    },
+    {
+      "provider": "zai",
+      "id": "glm-5.1",
+      "family": "zai",
+      "strength": "high"
+    },
+    {
+      "provider": "zai",
+      "id": "glm-5-air",
+      "family": "zai",
+      "strength": "low"
+    },
+    {
+      "provider": "openrouter",
+      "id": "vendor/qwen-100b",
+      "family": "qwen",
+      "strength": "high"
+    },
+    {
+      "provider": "openrouter",
+      "id": "vendor/qwen-14b",
+      "family": "qwen",
+      "strength": "low"
+    },
+    {
+      "provider": "moonshotai",
+      "id": "kimi-k2",
+      "family": "kimi",
+      "strength": "low"
+    },
+    {
+      "provider": "minimax-cn",
+      "id": "model-m3",
+      "family": "minimax",
+      "strength": "high"
+    },
+    {
+      "provider": "mistral",
+      "id": "ministral-large",
+      "family": "mistral",
+      "strength": "low"
+    },
+    {
+      "provider": "google-vertex",
+      "id": "gemini-flash_lite",
+      "family": "google",
+      "strength": "low"
+    },
+    {
+      "provider": "google",
+      "id": "gemini-pro",
+      "family": "google",
+      "strength": "high"
+    },
+    {
+      "provider": "custom",
+      "id": "nova-micro",
+      "family": "amazon",
+      "strength": "low"
+    },
+    {
+      "provider": "xai",
+      "id": "grok-non-reasoning",
+      "family": "xai",
+      "strength": "low"
+    },
+    {
+      "provider": "custom",
+      "id": "llama-70b",
+      "family": "meta",
+      "strength": "medium"
+    },
+    {
+      "provider": "xiaomi",
+      "id": "mimo-pro",
+      "family": "xiaomi",
+      "strength": "high"
+    },
+    {
+      "provider": "nvidia",
+      "id": "nemotron-ultra",
+      "family": "nvidia",
+      "strength": "high"
+    },
+    {
+      "provider": "proxy",
+      "id": "~o1",
+      "family": "proxy",
+      "strength": "medium"
+    }
+  ],
+  "choices": [
+    {
+      "tier": "xhigh",
+      "model": {
+        "provider": "openai",
+        "id": "gpt-6.3-astra"
+      }
+    },
+    {
+      "tier": "xhigh",
+      "preferredModel": {
+        "provider": "openai",
+        "id": "gpt-6.2-sol"
+      },
+      "model": {
+        "provider": "openai",
+        "id": "gpt-6.3-astra"
+      }
+    },
+    {
+      "tier": "xhigh",
+      "preferredModel": {
+        "provider": "openai",
+        "id": "gpt-6.1-sol"
+      },
+      "model": {
+        "provider": "openai",
+        "id": "gpt-6.3-astra"
+      }
+    },
+    {
+      "tier": "xhigh",
+      "preferredModel": {
+        "provider": "openai",
+        "id": "gpt-6.3-astra"
+      },
+      "model": {
+        "provider": "openai",
+        "id": "gpt-6.3-astra"
+      }
+    },
+    {
+      "tier": "xhigh",
+      "preferredModel": {
+        "provider": "openai",
+        "id": "gpt-6.2-terra"
+      },
+      "model": {
+        "provider": "openai",
+        "id": "gpt-6.3-astra"
+      }
+    },
+    {
+      "tier": "xhigh",
+      "preferredModel": {
+        "provider": "openai",
+        "id": "gpt-6.2-luna"
+      },
+      "model": {
+        "provider": "openai",
+        "id": "gpt-6.3-astra"
+      }
+    },
+    {
+      "tier": "xhigh",
+      "preferredModel": {
+        "provider": "openai-codex",
+        "id": "gpt-5.5"
+      },
+      "model": {
+        "provider": "openai",
+        "id": "gpt-6.3-astra"
+      }
+    },
+    {
+      "tier": "xhigh",
+      "preferredModel": {
+        "provider": "anthropic",
+        "id": "claude-opus-5"
+      },
+      "model": {
+        "provider": "openai",
+        "id": "gpt-6.3-astra"
+      }
+    },
+    {
+      "tier": "xhigh",
+      "preferredModel": {
+        "provider": "anthropic",
+        "id": "claude-haiku-4"
+      },
+      "model": {
+        "provider": "openai",
+        "id": "gpt-6.3-astra"
+      }
+    },
+    {
+      "tier": "xhigh",
+      "preferredModel": {
+        "provider": "deepseek",
+        "id": "deepseek-r1"
+      },
+      "model": {
+        "provider": "openai",
+        "id": "gpt-6.3-astra"
+      }
+    },
+    {
+      "tier": "xhigh",
+      "preferredModel": {
+        "provider": "zai",
+        "id": "glm-5.1"
+      },
+      "model": {
+        "provider": "openai",
+        "id": "gpt-6.3-astra"
+      }
+    },
+    {
+      "tier": "xhigh",
+      "preferredModel": {
+        "provider": "zai",
+        "id": "glm-5-air"
+      },
+      "model": {
+        "provider": "openai",
+        "id": "gpt-6.3-astra"
+      }
+    },
+    {
+      "tier": "xhigh",
+      "preferredModel": {
+        "provider": "openrouter",
+        "id": "vendor/qwen-100b"
+      },
+      "model": {
+        "provider": "openai",
+        "id": "gpt-6.3-astra"
+      }
+    },
+    {
+      "tier": "xhigh",
+      "preferredModel": {
+        "provider": "openrouter",
+        "id": "vendor/qwen-14b"
+      },
+      "model": {
+        "provider": "openai",
+        "id": "gpt-6.3-astra"
+      }
+    },
+    {
+      "tier": "xhigh",
+      "preferredModel": {
+        "provider": "moonshotai",
+        "id": "kimi-k2"
+      },
+      "model": {
+        "provider": "openai",
+        "id": "gpt-6.3-astra"
+      }
+    },
+    {
+      "tier": "xhigh",
+      "preferredModel": {
+        "provider": "minimax-cn",
+        "id": "model-m3"
+      },
+      "model": {
+        "provider": "openai",
+        "id": "gpt-6.3-astra"
+      }
+    },
+    {
+      "tier": "xhigh",
+      "preferredModel": {
+        "provider": "mistral",
+        "id": "ministral-large"
+      },
+      "model": {
+        "provider": "openai",
+        "id": "gpt-6.3-astra"
+      }
+    },
+    {
+      "tier": "xhigh",
+      "preferredModel": {
+        "provider": "google-vertex",
+        "id": "gemini-flash_lite"
+      },
+      "model": {
+        "provider": "openai",
+        "id": "gpt-6.3-astra"
+      }
+    },
+    {
+      "tier": "xhigh",
+      "preferredModel": {
+        "provider": "google",
+        "id": "gemini-pro"
+      },
+      "model": {
+        "provider": "openai",
+        "id": "gpt-6.3-astra"
+      }
+    },
+    {
+      "tier": "xhigh",
+      "preferredModel": {
+        "provider": "custom",
+        "id": "nova-micro"
+      },
+      "model": {
+        "provider": "openai",
+        "id": "gpt-6.3-astra"
+      }
+    },
+    {
+      "tier": "xhigh",
+      "preferredModel": {
+        "provider": "xai",
+        "id": "grok-non-reasoning"
+      },
+      "model": {
+        "provider": "openai",
+        "id": "gpt-6.3-astra"
+      }
+    },
+    {
+      "tier": "xhigh",
+      "preferredModel": {
+        "provider": "custom",
+        "id": "llama-70b"
+      },
+      "model": {
+        "provider": "openai",
+        "id": "gpt-6.3-astra"
+      }
+    },
+    {
+      "tier": "xhigh",
+      "preferredModel": {
+        "provider": "xiaomi",
+        "id": "mimo-pro"
+      },
+      "model": {
+        "provider": "openai",
+        "id": "gpt-6.3-astra"
+      }
+    },
+    {
+      "tier": "xhigh",
+      "preferredModel": {
+        "provider": "nvidia",
+        "id": "nemotron-ultra"
+      },
+      "model": {
+        "provider": "openai",
+        "id": "gpt-6.3-astra"
+      }
+    },
+    {
+      "tier": "xhigh",
+      "preferredModel": {
+        "provider": "proxy",
+        "id": "~o1"
+      },
+      "model": {
+        "provider": "openai",
+        "id": "gpt-6.3-astra"
+      }
+    },
+    {
+      "tier": "high",
+      "model": {
+        "provider": "openai",
+        "id": "gpt-6.2-sol"
+      }
+    },
+    {
+      "tier": "high",
+      "preferredModel": {
+        "provider": "openai",
+        "id": "gpt-6.2-sol"
+      },
+      "model": {
+        "provider": "openai",
+        "id": "gpt-6.2-sol"
+      }
+    },
+    {
+      "tier": "high",
+      "preferredModel": {
+        "provider": "openai",
+        "id": "gpt-6.1-sol"
+      },
+      "model": {
+        "provider": "openai",
+        "id": "gpt-6.1-sol"
+      }
+    },
+    {
+      "tier": "high",
+      "preferredModel": {
+        "provider": "openai",
+        "id": "gpt-6.3-astra"
+      },
+      "model": {
+        "provider": "openai",
+        "id": "gpt-6.2-sol"
+      }
+    },
+    {
+      "tier": "high",
+      "preferredModel": {
+        "provider": "openai",
+        "id": "gpt-6.2-terra"
+      },
+      "model": {
+        "provider": "openai",
+        "id": "gpt-6.2-sol"
+      }
+    },
+    {
+      "tier": "high",
+      "preferredModel": {
+        "provider": "openai",
+        "id": "gpt-6.2-luna"
+      },
+      "model": {
+        "provider": "openai",
+        "id": "gpt-6.2-sol"
+      }
+    },
+    {
+      "tier": "high",
+      "preferredModel": {
+        "provider": "openai-codex",
+        "id": "gpt-5.5"
+      },
+      "model": {
+        "provider": "openai-codex",
+        "id": "gpt-5.5"
+      }
+    },
+    {
+      "tier": "high",
+      "preferredModel": {
+        "provider": "anthropic",
+        "id": "claude-opus-5"
+      },
+      "model": {
+        "provider": "anthropic",
+        "id": "claude-opus-5"
+      }
+    },
+    {
+      "tier": "high",
+      "preferredModel": {
+        "provider": "anthropic",
+        "id": "claude-haiku-4"
+      },
+      "model": {
+        "provider": "anthropic",
+        "id": "claude-opus-5"
+      }
+    },
+    {
+      "tier": "high",
+      "preferredModel": {
+        "provider": "deepseek",
+        "id": "deepseek-r1"
+      },
+      "model": {
+        "provider": "deepseek",
+        "id": "deepseek-r1"
+      }
+    },
+    {
+      "tier": "high",
+      "preferredModel": {
+        "provider": "zai",
+        "id": "glm-5.1"
+      },
+      "model": {
+        "provider": "zai",
+        "id": "glm-5.1"
+      }
+    },
+    {
+      "tier": "high",
+      "preferredModel": {
+        "provider": "zai",
+        "id": "glm-5-air"
+      },
+      "model": {
+        "provider": "zai",
+        "id": "glm-5.1"
+      }
+    },
+    {
+      "tier": "high",
+      "preferredModel": {
+        "provider": "openrouter",
+        "id": "vendor/qwen-100b"
+      },
+      "model": {
+        "provider": "openrouter",
+        "id": "vendor/qwen-100b"
+      }
+    },
+    {
+      "tier": "high",
+      "preferredModel": {
+        "provider": "openrouter",
+        "id": "vendor/qwen-14b"
+      },
+      "model": {
+        "provider": "openrouter",
+        "id": "vendor/qwen-100b"
+      }
+    },
+    {
+      "tier": "high",
+      "preferredModel": {
+        "provider": "moonshotai",
+        "id": "kimi-k2"
+      },
+      "model": {
+        "provider": "openai",
+        "id": "gpt-6.2-sol"
+      }
+    },
+    {
+      "tier": "high",
+      "preferredModel": {
+        "provider": "minimax-cn",
+        "id": "model-m3"
+      },
+      "model": {
+        "provider": "minimax-cn",
+        "id": "model-m3"
+      }
+    },
+    {
+      "tier": "high",
+      "preferredModel": {
+        "provider": "mistral",
+        "id": "ministral-large"
+      },
+      "model": {
+        "provider": "openai",
+        "id": "gpt-6.2-sol"
+      }
+    },
+    {
+      "tier": "high",
+      "preferredModel": {
+        "provider": "google-vertex",
+        "id": "gemini-flash_lite"
+      },
+      "model": {
+        "provider": "google",
+        "id": "gemini-pro"
+      }
+    },
+    {
+      "tier": "high",
+      "preferredModel": {
+        "provider": "google",
+        "id": "gemini-pro"
+      },
+      "model": {
+        "provider": "google",
+        "id": "gemini-pro"
+      }
+    },
+    {
+      "tier": "high",
+      "preferredModel": {
+        "provider": "custom",
+        "id": "nova-micro"
+      },
+      "model": {
+        "provider": "openai",
+        "id": "gpt-6.2-sol"
+      }
+    },
+    {
+      "tier": "high",
+      "preferredModel": {
+        "provider": "xai",
+        "id": "grok-non-reasoning"
+      },
+      "model": {
+        "provider": "openai",
+        "id": "gpt-6.2-sol"
+      }
+    },
+    {
+      "tier": "high",
+      "preferredModel": {
+        "provider": "custom",
+        "id": "llama-70b"
+      },
+      "model": {
+        "provider": "openai",
+        "id": "gpt-6.2-sol"
+      }
+    },
+    {
+      "tier": "high",
+      "preferredModel": {
+        "provider": "xiaomi",
+        "id": "mimo-pro"
+      },
+      "model": {
+        "provider": "xiaomi",
+        "id": "mimo-pro"
+      }
+    },
+    {
+      "tier": "high",
+      "preferredModel": {
+        "provider": "nvidia",
+        "id": "nemotron-ultra"
+      },
+      "model": {
+        "provider": "nvidia",
+        "id": "nemotron-ultra"
+      }
+    },
+    {
+      "tier": "high",
+      "preferredModel": {
+        "provider": "proxy",
+        "id": "~o1"
+      },
+      "model": {
+        "provider": "openai",
+        "id": "gpt-6.2-sol"
+      }
+    },
+    {
+      "tier": "medium",
+      "model": {
+        "provider": "openai",
+        "id": "gpt-6.2-terra"
+      }
+    },
+    {
+      "tier": "medium",
+      "preferredModel": {
+        "provider": "openai",
+        "id": "gpt-6.2-sol"
+      },
+      "model": {
+        "provider": "openai",
+        "id": "gpt-6.2-terra"
+      }
+    },
+    {
+      "tier": "medium",
+      "preferredModel": {
+        "provider": "openai",
+        "id": "gpt-6.1-sol"
+      },
+      "model": {
+        "provider": "openai",
+        "id": "gpt-6.2-terra"
+      }
+    },
+    {
+      "tier": "medium",
+      "preferredModel": {
+        "provider": "openai",
+        "id": "gpt-6.3-astra"
+      },
+      "model": {
+        "provider": "openai",
+        "id": "gpt-6.2-terra"
+      }
+    },
+    {
+      "tier": "medium",
+      "preferredModel": {
+        "provider": "openai",
+        "id": "gpt-6.2-terra"
+      },
+      "model": {
+        "provider": "openai",
+        "id": "gpt-6.2-terra"
+      }
+    },
+    {
+      "tier": "medium",
+      "preferredModel": {
+        "provider": "openai",
+        "id": "gpt-6.2-luna"
+      },
+      "model": {
+        "provider": "openai",
+        "id": "gpt-6.2-terra"
+      }
+    },
+    {
+      "tier": "medium",
+      "preferredModel": {
+        "provider": "openai-codex",
+        "id": "gpt-5.5"
+      },
+      "model": {
+        "provider": "openai",
+        "id": "gpt-6.2-terra"
+      }
+    },
+    {
+      "tier": "medium",
+      "preferredModel": {
+        "provider": "anthropic",
+        "id": "claude-opus-5"
+      },
+      "model": {
+        "provider": "openai",
+        "id": "gpt-6.2-terra"
+      }
+    },
+    {
+      "tier": "medium",
+      "preferredModel": {
+        "provider": "anthropic",
+        "id": "claude-haiku-4"
+      },
+      "model": {
+        "provider": "openai",
+        "id": "gpt-6.2-terra"
+      }
+    },
+    {
+      "tier": "medium",
+      "preferredModel": {
+        "provider": "deepseek",
+        "id": "deepseek-r1"
+      },
+      "model": {
+        "provider": "openai",
+        "id": "gpt-6.2-terra"
+      }
+    },
+    {
+      "tier": "medium",
+      "preferredModel": {
+        "provider": "zai",
+        "id": "glm-5.1"
+      },
+      "model": {
+        "provider": "openai",
+        "id": "gpt-6.2-terra"
+      }
+    },
+    {
+      "tier": "medium",
+      "preferredModel": {
+        "provider": "zai",
+        "id": "glm-5-air"
+      },
+      "model": {
+        "provider": "openai",
+        "id": "gpt-6.2-terra"
+      }
+    },
+    {
+      "tier": "medium",
+      "preferredModel": {
+        "provider": "openrouter",
+        "id": "vendor/qwen-100b"
+      },
+      "model": {
+        "provider": "openai",
+        "id": "gpt-6.2-terra"
+      }
+    },
+    {
+      "tier": "medium",
+      "preferredModel": {
+        "provider": "openrouter",
+        "id": "vendor/qwen-14b"
+      },
+      "model": {
+        "provider": "openai",
+        "id": "gpt-6.2-terra"
+      }
+    },
+    {
+      "tier": "medium",
+      "preferredModel": {
+        "provider": "moonshotai",
+        "id": "kimi-k2"
+      },
+      "model": {
+        "provider": "openai",
+        "id": "gpt-6.2-terra"
+      }
+    },
+    {
+      "tier": "medium",
+      "preferredModel": {
+        "provider": "minimax-cn",
+        "id": "model-m3"
+      },
+      "model": {
+        "provider": "openai",
+        "id": "gpt-6.2-terra"
+      }
+    },
+    {
+      "tier": "medium",
+      "preferredModel": {
+        "provider": "mistral",
+        "id": "ministral-large"
+      },
+      "model": {
+        "provider": "openai",
+        "id": "gpt-6.2-terra"
+      }
+    },
+    {
+      "tier": "medium",
+      "preferredModel": {
+        "provider": "google-vertex",
+        "id": "gemini-flash_lite"
+      },
+      "model": {
+        "provider": "openai",
+        "id": "gpt-6.2-terra"
+      }
+    },
+    {
+      "tier": "medium",
+      "preferredModel": {
+        "provider": "google",
+        "id": "gemini-pro"
+      },
+      "model": {
+        "provider": "openai",
+        "id": "gpt-6.2-terra"
+      }
+    },
+    {
+      "tier": "medium",
+      "preferredModel": {
+        "provider": "custom",
+        "id": "nova-micro"
+      },
+      "model": {
+        "provider": "custom",
+        "id": "llama-70b"
+      }
+    },
+    {
+      "tier": "medium",
+      "preferredModel": {
+        "provider": "xai",
+        "id": "grok-non-reasoning"
+      },
+      "model": {
+        "provider": "openai",
+        "id": "gpt-6.2-terra"
+      }
+    },
+    {
+      "tier": "medium",
+      "preferredModel": {
+        "provider": "custom",
+        "id": "llama-70b"
+      },
+      "model": {
+        "provider": "custom",
+        "id": "llama-70b"
+      }
+    },
+    {
+      "tier": "medium",
+      "preferredModel": {
+        "provider": "xiaomi",
+        "id": "mimo-pro"
+      },
+      "model": {
+        "provider": "openai",
+        "id": "gpt-6.2-terra"
+      }
+    },
+    {
+      "tier": "medium",
+      "preferredModel": {
+        "provider": "nvidia",
+        "id": "nemotron-ultra"
+      },
+      "model": {
+        "provider": "openai",
+        "id": "gpt-6.2-terra"
+      }
+    },
+    {
+      "tier": "medium",
+      "preferredModel": {
+        "provider": "proxy",
+        "id": "~o1"
+      },
+      "model": {
+        "provider": "proxy",
+        "id": "~o1"
+      }
+    },
+    {
+      "tier": "low",
+      "model": {
+        "provider": "openai",
+        "id": "gpt-6.2-luna"
+      }
+    },
+    {
+      "tier": "low",
+      "preferredModel": {
+        "provider": "openai",
+        "id": "gpt-6.2-sol"
+      },
+      "model": {
+        "provider": "openai",
+        "id": "gpt-6.2-luna"
+      }
+    },
+    {
+      "tier": "low",
+      "preferredModel": {
+        "provider": "openai",
+        "id": "gpt-6.1-sol"
+      },
+      "model": {
+        "provider": "openai",
+        "id": "gpt-6.2-luna"
+      }
+    },
+    {
+      "tier": "low",
+      "preferredModel": {
+        "provider": "openai",
+        "id": "gpt-6.3-astra"
+      },
+      "model": {
+        "provider": "openai",
+        "id": "gpt-6.2-luna"
+      }
+    },
+    {
+      "tier": "low",
+      "preferredModel": {
+        "provider": "openai",
+        "id": "gpt-6.2-terra"
+      },
+      "model": {
+        "provider": "openai",
+        "id": "gpt-6.2-luna"
+      }
+    },
+    {
+      "tier": "low",
+      "preferredModel": {
+        "provider": "openai",
+        "id": "gpt-6.2-luna"
+      },
+      "model": {
+        "provider": "openai",
+        "id": "gpt-6.2-luna"
+      }
+    },
+    {
+      "tier": "low",
+      "preferredModel": {
+        "provider": "openai-codex",
+        "id": "gpt-5.5"
+      },
+      "model": {
+        "provider": "openai",
+        "id": "gpt-6.2-luna"
+      }
+    },
+    {
+      "tier": "low",
+      "preferredModel": {
+        "provider": "anthropic",
+        "id": "claude-opus-5"
+      },
+      "model": {
+        "provider": "anthropic",
+        "id": "claude-haiku-4"
+      }
+    },
+    {
+      "tier": "low",
+      "preferredModel": {
+        "provider": "anthropic",
+        "id": "claude-haiku-4"
+      },
+      "model": {
+        "provider": "anthropic",
+        "id": "claude-haiku-4"
+      }
+    },
+    {
+      "tier": "low",
+      "preferredModel": {
+        "provider": "deepseek",
+        "id": "deepseek-r1"
+      },
+      "model": {
+        "provider": "openai",
+        "id": "gpt-6.2-luna"
+      }
+    },
+    {
+      "tier": "low",
+      "preferredModel": {
+        "provider": "zai",
+        "id": "glm-5.1"
+      },
+      "model": {
+        "provider": "zai",
+        "id": "glm-5-air"
+      }
+    },
+    {
+      "tier": "low",
+      "preferredModel": {
+        "provider": "zai",
+        "id": "glm-5-air"
+      },
+      "model": {
+        "provider": "zai",
+        "id": "glm-5-air"
+      }
+    },
+    {
+      "tier": "low",
+      "preferredModel": {
+        "provider": "openrouter",
+        "id": "vendor/qwen-100b"
+      },
+      "model": {
+        "provider": "openrouter",
+        "id": "vendor/qwen-14b"
+      }
+    },
+    {
+      "tier": "low",
+      "preferredModel": {
+        "provider": "openrouter",
+        "id": "vendor/qwen-14b"
+      },
+      "model": {
+        "provider": "openrouter",
+        "id": "vendor/qwen-14b"
+      }
+    },
+    {
+      "tier": "low",
+      "preferredModel": {
+        "provider": "moonshotai",
+        "id": "kimi-k2"
+      },
+      "model": {
+        "provider": "moonshotai",
+        "id": "kimi-k2"
+      }
+    },
+    {
+      "tier": "low",
+      "preferredModel": {
+        "provider": "minimax-cn",
+        "id": "model-m3"
+      },
+      "model": {
+        "provider": "openai",
+        "id": "gpt-6.2-luna"
+      }
+    },
+    {
+      "tier": "low",
+      "preferredModel": {
+        "provider": "mistral",
+        "id": "ministral-large"
+      },
+      "model": {
+        "provider": "mistral",
+        "id": "ministral-large"
+      }
+    },
+    {
+      "tier": "low",
+      "preferredModel": {
+        "provider": "google-vertex",
+        "id": "gemini-flash_lite"
+      },
+      "model": {
+        "provider": "google-vertex",
+        "id": "gemini-flash_lite"
+      }
+    },
+    {
+      "tier": "low",
+      "preferredModel": {
+        "provider": "google",
+        "id": "gemini-pro"
+      },
+      "model": {
+        "provider": "google-vertex",
+        "id": "gemini-flash_lite"
+      }
+    },
+    {
+      "tier": "low",
+      "preferredModel": {
+        "provider": "custom",
+        "id": "nova-micro"
+      },
+      "model": {
+        "provider": "custom",
+        "id": "nova-micro"
+      }
+    },
+    {
+      "tier": "low",
+      "preferredModel": {
+        "provider": "xai",
+        "id": "grok-non-reasoning"
+      },
+      "model": {
+        "provider": "xai",
+        "id": "grok-non-reasoning"
+      }
+    },
+    {
+      "tier": "low",
+      "preferredModel": {
+        "provider": "custom",
+        "id": "llama-70b"
+      },
+      "model": {
+        "provider": "custom",
+        "id": "nova-micro"
+      }
+    },
+    {
+      "tier": "low",
+      "preferredModel": {
+        "provider": "xiaomi",
+        "id": "mimo-pro"
+      },
+      "model": {
+        "provider": "openai",
+        "id": "gpt-6.2-luna"
+      }
+    },
+    {
+      "tier": "low",
+      "preferredModel": {
+        "provider": "nvidia",
+        "id": "nemotron-ultra"
+      },
+      "model": {
+        "provider": "openai",
+        "id": "gpt-6.2-luna"
+      }
+    },
+    {
+      "tier": "low",
+      "preferredModel": {
+        "provider": "proxy",
+        "id": "~o1"
+      },
+      "model": {
+        "provider": "openai",
+        "id": "gpt-6.2-luna"
+      }
+    }
+  ]
+}

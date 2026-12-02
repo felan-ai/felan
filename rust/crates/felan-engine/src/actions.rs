@@ -1,0 +1,102 @@
+use crate::*;
+use async_trait::async_trait;
+use felan_extension::{Delivery, HostActions, MessageOptions};
+use std::sync::{OnceLock, Weak};
+
+#[derive(Clone, Default)]
+pub struct SessionHandle {
+    session: Arc<OnceLock<Weak<AgentSession>>>,
+    pub selection: Selection,
+}
+impl SessionHandle {
+    pub fn binding(&self, runtime: Arc<dyn AgentRuntime>) -> felan_extension::Binding {
+        let mut b = felan_extension::Binding::new(runtime, Arc::new(self.clone()));
+        b.automation.selection = Some(Arc::new(self.selection.clone()));
+        b
+    }
+    pub(crate) fn bind(&self, s: &Arc<AgentSession>) -> Result<()> {
+        self.session
+            .set(Arc::downgrade(s))
+            .map_err(|_| "Session handle is already bound".into())
+    }
+    pub fn session(&self) -> Result<Arc<AgentSession>> {
+        self.session
+            .get()
+            .and_then(Weak::upgrade)
+            .filter(|s| !s.invalidated.load(Ordering::Acquire))
+            .ok_or_else(|| "Session is unavailable".into())
+    }
+}
+#[async_trait]
+impl HostActions for SessionHandle {
+    fn context(&self) -> ExtensionContext {
+        self.session().map(|s| s.context()).unwrap_or_default()
+    }
+    fn send_message(&self, m: h::CustomMessage, o: MessageOptions) -> Result<()> {
+        let s = self.session()?;
+        let app = s.custom(m);
+        if matches!(o.deliver_as, Some(Delivery::NextTurn)) {
+            s.pending.lock().unwrap().next_turn.push(app);
+        } else if s.is_streaming() && o.trigger_turn != Some(false) {
+            if matches!(o.deliver_as, Some(Delivery::FollowUp)) {
+                s.agent.follow_up(app);
+            } else {
+                s.agent.steer(app);
+            }
+        } else if o.trigger_turn == Some(true) {
+            if let Some(actions) = s.deferred.lock().unwrap().as_mut() {
+                actions.push(crate::run::Deferred::Custom(app));
+                return Ok(());
+            }
+            tokio::spawn(async move { s.start(h::Trigger::Custom { message: app }).await });
+        } else if s.is_streaming() {
+            s.pending.lock().unwrap().custom.push(app);
+        } else {
+            s.append_custom(app)?;
+        }
+        Ok(())
+    }
+    fn get_active_tools(&self) -> Result<Vec<String>> {
+        Ok(self.session()?.active_tools())
+    }
+    fn set_active_tools(&self, names: Vec<String>) -> Result<()> {
+        self.session()?.apply_tools(&names);
+        Ok(())
+    }
+    fn refresh_tools(&self) -> Result<()> {
+        self.session()?.refresh_tools();
+        Ok(())
+    }
+    async fn set_model(&self, m: Model, update: bool) -> Result<bool> {
+        let s = self.session()?;
+        if !s.models.get_available().any(|a| a.provider == m.provider) {
+            return Ok(false);
+        }
+        let switch = s.switch_model(m, update, !update, None, h::ModelSelectSource::Set);
+        if update {
+            switch.await?;
+        } else {
+            s.selection.automated(switch).await?;
+        }
+        Ok(true)
+    }
+    fn set_thinking_level(&self, v: &str, persist: bool) -> Result<()> {
+        let s = self.session()?;
+        let event = s.change_thinking(v, persist)?;
+        if persist {
+            s.selection.manual_thinking();
+        }
+        if let Some(mut event) = event {
+            tokio::spawn(async move {
+                let ctx = s.context();
+                let dispatch = s.runner.notify(&mut event, &ctx);
+                if persist {
+                    dispatch.await;
+                } else {
+                    s.selection.automated(dispatch).await;
+                }
+            });
+        }
+        Ok(())
+    }
+}

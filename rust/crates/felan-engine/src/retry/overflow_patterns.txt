@@ -1,0 +1,27 @@
+prompt (?:is )?too long
+prompt exceeds max length
+(?:^|[^a-z0-9_])request_too_large(?:$|[^a-z0-9_])
+input is too long for requested model
+exceeds the context window
+exceeds (?:the )?(?:model'?s )?maximum context length(?: of [0-9,]+ tokens?|\s*\([0-9,]+\))
+context window exceeded
+input token count.*exceeds the maximum
+maximum prompt length is [0-9]+
+reduce the length of the messages
+maximum context length is [0-9]+ tokens
+exceeds (?:the )?maximum allowed input length of [0-9,]+ tokens?
+input \([0-9]+ tokens\) is longer than the model'?s context length \([0-9]+ tokens\)
+exceeds the limit of [0-9]+
+exceeds the available context size
+greater than the context length
+context window exceeds limit
+exceeded model token limit
+too large for model with [0-9]+ maximum context length
+prompt has [0-9,]+ tokens?, but the configured context size is [0-9,]+ tokens?
+model_context_window_exceeded
+prompt too long; exceeded (?:max )?context length
+range of input length should be
+context[_ ]length[_ ]exceeded
+too many tokens
+token limit exceeded
+^(?:[a-zA-Z0-9_ -]+ API error \(413\):|413(?:\s|:|$))

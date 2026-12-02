@@ -1,0 +1,323 @@
+use crate::*;
+use felan_models::ContentBlock;
+#[derive(Default)]
+pub struct PromptInput {
+    pub images: Option<Vec<ContentBlock>>,
+    pub source: Option<h::InputSource>,
+    pub streaming_behavior: Option<h::StreamingBehavior>,
+    pub expand: Option<bool>,
+}
+#[derive(Debug, PartialEq, Eq)]
+pub enum Submission {
+    Started,
+    Deferred,
+    Handled,
+    Queued,
+}
+pub(crate) enum Deferred {
+    User(String, PromptInput),
+    Custom(Value),
+}
+struct Activity<'a>(&'a watch::Sender<usize>);
+impl<'a> Activity<'a> {
+    fn new(tx: &'a watch::Sender<usize>) -> Self {
+        tx.send_modify(|n| *n += 1);
+        Self(tx)
+    }
+}
+impl Drop for Activity<'_> {
+    fn drop(&mut self) {
+        self.0.send_modify(|n| *n -= 1);
+    }
+}
+struct Active<'a>(&'a AgentSession);
+impl Drop for Active<'_> {
+    fn drop(&mut self) {
+        *self.0.run_options.lock().unwrap() = None;
+        *self.0.deferred.lock().unwrap() = None;
+        self.0.busy.send_replace(false);
+    }
+}
+impl AgentSession {
+    pub async fn prompt(&self, text: &str) -> Result<Submission> {
+        self.prompt_with(text, PromptInput::default()).await
+    }
+    pub async fn prompt_with(&self, text: &str, input: PromptInput) -> Result<Submission> {
+        self.input(text, input, false).await
+    }
+    pub async fn steer(&self, text: &str) -> Result<Submission> {
+        self.input(
+            text,
+            PromptInput {
+                streaming_behavior: Some(h::StreamingBehavior::Steer),
+                ..Default::default()
+            },
+            true,
+        )
+        .await
+    }
+    pub async fn follow_up(&self, text: &str) -> Result<Submission> {
+        self.input(
+            text,
+            PromptInput {
+                streaming_behavior: Some(h::StreamingBehavior::FollowUp),
+                ..Default::default()
+            },
+            true,
+        )
+        .await
+    }
+    async fn input(&self, text: &str, input: PromptInput, queue: bool) -> Result<Submission> {
+        if self.closed.load(Ordering::Acquire) {
+            return Err("Session is closed".into());
+        }
+        if !queue && let Some(actions) = self.deferred.lock().unwrap().as_mut() {
+            actions.push(Deferred::User(text.into(), input));
+            return Ok(Submission::Deferred);
+        }
+        let expand = input.expand.unwrap_or(true);
+        if (queue || expand)
+            && let Some(cmd) = text.strip_prefix('/')
+        {
+            let (name, args) = cmd.split_once(' ').unwrap_or((cmd, ""));
+            if let Some(c) = self
+                .runner
+                .commands()
+                .into_iter()
+                .find(|c| c.invocation_name == name)
+            {
+                if queue {
+                    return Err(format!(
+                        "Extension command \"/{name}\" cannot be queued. Use prompt() or execute the command when not streaming."
+                    ));
+                }
+                if let Err(message) = (c.command.handler)(args, &self.context()).await {
+                    self.diagnostics.lock().unwrap().push(json!({"type":"error","extensionPath":format!("command:{name}"),"event":"command","message":message}));
+                }
+                return Ok(Submission::Handled);
+            }
+        }
+        let _preflight = Activity::new(&self.activities);
+        let mut text = text.to_string();
+        let mut images = input.images.map(Arc::new);
+        let behavior = input.streaming_behavior;
+        let e = h::Input {
+            text: text.clone(),
+            images: images.clone(),
+            source: input.source.unwrap_or(h::InputSource::Interactive),
+            streaming_behavior: behavior.filter(|_| self.is_streaming()),
+        };
+        match self.runner.input(e, &self.context()).await {
+            h::InputReply::Handled => return Ok(Submission::Handled),
+            h::InputReply::Continue => (),
+            h::InputReply::Transform { text: t, images: i } => {
+                text = t;
+                images = i.or(images);
+            }
+        }
+        if expand {
+            let skills = self.base.lock().unwrap().skills.clone();
+            text = prompt::expand(&*self.rt, &skills, &text).await;
+        }
+        let images = images.map(Arc::unwrap_or_clone);
+        if queue || self.is_streaming() {
+            let behavior=behavior.ok_or("Agent is already processing. Specify streamingBehavior ('steer' or 'followUp') to queue the message.")?;
+            let m = self.user(&text, images.as_deref());
+            {
+                let mut p = self.pending.lock().unwrap();
+                match behavior {
+                    h::StreamingBehavior::Steer => p.steering.push(text),
+                    h::StreamingBehavior::FollowUp => p.follow_up.push(text),
+                }
+            }
+            self.queue_update();
+            match behavior {
+                h::StreamingBehavior::Steer => self.agent.steer(m),
+                h::StreamingBehavior::FollowUp => self.agent.follow_up(m),
+            }
+            return Ok(Submission::Queued);
+        }
+        if !self.selected.load(Ordering::Acquire) {
+            return Err("No model selected.".into());
+        }
+        let model = self.state().model;
+        if !self
+            .models
+            .get_available()
+            .any(|m| m.provider == model.provider)
+        {
+            return Err(format!("No API key found for {}.", model.provider));
+        }
+        self.start(h::Trigger::User {
+            prompt: text,
+            images,
+        })
+        .await?;
+        Ok(Submission::Started)
+    }
+    fn user(&self, text: &str, images: Option<&[ContentBlock]>) -> Value {
+        let mut content = vec![json!({"type":"text","text":text})];
+        content.extend(images.into_iter().flatten().map(|i| json!(i)));
+        json!({"role":"user","content":content,"timestamp":self.clock.timestamp()})
+    }
+    pub(crate) fn custom(&self, m: h::CustomMessage) -> Value {
+        let mut v = json!({"role":"custom","customType":m.custom_type,"content":m.content,"display":m.display});
+        if let Some(d) = m.details {
+            v["details"] = d;
+        }
+        v["timestamp"] = json!(self.clock.timestamp());
+        v
+    }
+    pub(crate) fn queue_update(&self) {
+        let event = {
+            let p = self.pending.lock().unwrap();
+            json!({"type":"queue_update","steering":p.steering,"followUp":p.follow_up})
+        };
+        self.emit(event);
+    }
+    pub fn queues(&self) -> (Vec<String>, Vec<String>) {
+        let p = self.pending.lock().unwrap();
+        (p.steering.clone(), p.follow_up.clone())
+    }
+    pub fn clear_queue(&self) -> (Vec<String>, Vec<String>) {
+        let queues = {
+            let mut p = self.pending.lock().unwrap();
+            (
+                std::mem::take(&mut p.steering),
+                std::mem::take(&mut p.follow_up),
+            )
+        };
+        self.agent.clear_all_queues();
+        self.queue_update();
+        queues
+    }
+    pub(crate) fn persist(&self, m: &Value) -> Result<String> {
+        let mut t = self.transcript.lock().unwrap();
+        match m["role"].as_str() {
+            Some("custom") => t.append_custom_message_entry(
+                m["customType"].as_str().ok_or("Missing customType")?,
+                m["content"].clone(),
+                m["display"] == true,
+                m.get("details").cloned(),
+            ),
+            _ => t.append_message(m.clone()),
+        }
+        .map_err(err)
+    }
+    pub(crate) fn append_custom(&self, m: Value) -> Result<()> {
+        self.persist(&m)?;
+        self.agent
+            .set_messages(self.read_transcript(|t| t.build_session_context().messages));
+        self.emit(json!({"type":"message_start","message":m}));
+        self.emit(json!({"type":"message_end","message":m}));
+        Ok(())
+    }
+    pub(crate) fn flush_custom(&self) -> Result<()> {
+        let pending = std::mem::take(&mut self.pending.lock().unwrap().custom);
+        for m in pending {
+            self.append_custom(m)?;
+        }
+        Ok(())
+    }
+    pub(crate) async fn start(&self, trigger: h::Trigger) -> Result<()> {
+        if self.closed.load(Ordering::Acquire) {
+            return Err("Session is closed".into());
+        }
+        let _activity = Activity::new(&self.activities);
+        if !self.busy.send_if_modified(|b| {
+            if *b {
+                false
+            } else {
+                self.aborted.store(false, Ordering::Release);
+                *b = true;
+                true
+            }
+        }) {
+            return Err("Agent is already processing.".into());
+        }
+        let _guard = Active(self);
+
+        let base = self.base.lock().unwrap().clone();
+        let selected = base.selected_tools.clone();
+        let mut e = h::BeforeAgentStart::new(trigger.clone(), base, Arc::new(prompt::render));
+        let returned = self
+            .runner
+            .before_agent_start(&mut e, &self.context())
+            .await;
+        let mut opts = e.options();
+        if opts.selected_tools == selected {
+            opts.selected_tools = self.active_tools();
+        }
+        self.apply_tools(&opts.selected_tools);
+        opts.selected_tools = self.active_tools();
+        opts.hidden_tools = self.base.lock().unwrap().hidden_tools.clone();
+        let update = prompt::patch(
+            &opts,
+            &self.state().context.messages,
+            self.clock.timestamp(),
+        )?;
+        let mut messages: Vec<_> = update.into_iter().collect();
+        messages.push(match trigger {
+            h::Trigger::User { prompt, images } => self.user(&prompt, images.as_deref()),
+            h::Trigger::Custom { message } => message,
+        });
+        messages.append(&mut self.pending.lock().unwrap().next_turn);
+        messages.extend(returned.into_iter().map(|m| self.custom(m)));
+        *self.run_options.lock().unwrap() = Some(opts);
+        self.flush_custom()?;
+        let state = self.state();
+        {
+            let mut t = self.transcript.lock().unwrap();
+            if let Some(level) = t.get_branch(None).into_iter().rev().find_map(|e| {
+                (e["type"] == "thinking_level_change")
+                    .then(|| e["thinkingLevel"].as_str())
+                    .flatten()
+            }) && clamp_thinking_level(&state.model, level) != state.thinking_level
+            {
+                t.append_thinking_level_change(&state.thinking_level)
+                    .map_err(err)?;
+            }
+        }
+        let result = async {
+            self.agent.prompt_messages(messages).await?;
+            while !self.aborted.load(Ordering::Acquire) {
+                if !self.retry().await?
+                    && !self.agent.has_queued_messages()
+                    && !self.before_settle().await?
+                {
+                    break;
+                }
+                if self.aborted.load(Ordering::Acquire) {
+                    break;
+                }
+                self.agent.continue_run().await?;
+            }
+            Ok(())
+        }
+        .await;
+        self.flush_custom()?;
+        *self.run_options.lock().unwrap() = None;
+        let aborted = self.aborted.load(Ordering::Acquire);
+        if aborted {
+            self.end_retry(Some(&json!("Retry cancelled")));
+        }
+        *self.deferred.lock().unwrap() = Some(vec![]);
+        self.runner
+            .notify(&mut h::AgentSettled { aborted }, &self.context())
+            .await;
+        self.emit(json!({"type":"agent_settled","aborted":aborted}));
+        let actions = self.deferred.lock().unwrap().take().unwrap_or_default();
+        drop(_guard);
+        for action in actions {
+            match action {
+                Deferred::User(text, input) => {
+                    Box::pin(self.input(&text, input, false)).await?;
+                }
+                Deferred::Custom(message) => {
+                    Box::pin(self.start(h::Trigger::Custom { message })).await?
+                }
+            }
+        }
+        result
+    }
+}
