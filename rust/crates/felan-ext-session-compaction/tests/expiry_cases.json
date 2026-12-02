@@ -1,0 +1,2707 @@
+[
+  {
+    "name": "unknown lifetime",
+    "steps": [
+      {
+        "event": "session_start"
+      },
+      {
+        "tick": 60000
+      },
+      {
+        "take": true
+      }
+    ],
+    "model": {
+      "id": "test",
+      "name": "Test",
+      "api": "openai-responses",
+      "provider": "test",
+      "baseUrl": "https://example.test",
+      "input": [
+        "text"
+      ],
+      "reasoning": false,
+      "contextWindow": 100000,
+      "maxTokens": 1000,
+      "cost": {
+        "input": 0,
+        "output": 0,
+        "cacheRead": 0,
+        "cacheWrite": 0
+      }
+    },
+    "initial": [
+      {
+        "type": "message",
+        "id": "reply",
+        "parentId": null,
+        "timestamp": "2026-01-01T00:00:00.000Z",
+        "message": {
+          "role": "assistant",
+          "timestamp": 1767225600000,
+          "stopReason": "stop",
+          "usage": {
+            "cacheRead": 1,
+            "cacheWrite": 0
+          }
+        }
+      }
+    ],
+    "expected": {
+      "logs": [
+        {
+          "level": "debug",
+          "fields": {
+            "component": "session-compaction",
+            "sessionId": "session-1",
+            "reason": "cache-expiry-unknown"
+          },
+          "message": "session compaction cache expiry"
+        }
+      ],
+      "notifications": [],
+      "starts": 0,
+      "takes": [
+        false
+      ]
+    }
+  },
+  {
+    "name": "missing cache",
+    "steps": [
+      {
+        "event": "session_start"
+      }
+    ],
+    "model": {
+      "id": "test",
+      "name": "Test",
+      "api": "openai-responses",
+      "provider": "test",
+      "baseUrl": "https://example.test",
+      "input": [
+        "text"
+      ],
+      "reasoning": false,
+      "contextWindow": 100000,
+      "maxTokens": 1000,
+      "cost": {
+        "input": 0,
+        "output": 0,
+        "cacheRead": 0,
+        "cacheWrite": 0
+      },
+      "promptCache": {
+        "short": 60
+      }
+    },
+    "initial": [],
+    "expected": {
+      "logs": [
+        {
+          "level": "debug",
+          "fields": {
+            "component": "session-compaction",
+            "sessionId": "session-1",
+            "reason": "cache-expiry-unknown"
+          },
+          "message": "session compaction cache expiry"
+        }
+      ],
+      "notifications": [],
+      "starts": 0,
+      "takes": []
+    }
+  },
+  {
+    "name": "disabled configuration has no hooks",
+    "steps": [
+      {
+        "event": "session_start"
+      },
+      {
+        "tick": 40000
+      },
+      {
+        "take": true
+      }
+    ],
+    "model": {
+      "id": "test",
+      "name": "Test",
+      "api": "openai-responses",
+      "provider": "test",
+      "baseUrl": "https://example.test",
+      "input": [
+        "text"
+      ],
+      "reasoning": false,
+      "contextWindow": 100000,
+      "maxTokens": 1000,
+      "cost": {
+        "input": 0,
+        "output": 0,
+        "cacheRead": 0,
+        "cacheWrite": 0
+      },
+      "promptCache": {
+        "short": 60
+      }
+    },
+    "initial": [
+      {
+        "type": "message",
+        "id": "reply",
+        "parentId": null,
+        "timestamp": "2026-01-01T00:00:00.000Z",
+        "message": {
+          "role": "assistant",
+          "timestamp": 1767225600000,
+          "stopReason": "stop",
+          "usage": {
+            "cacheRead": 1,
+            "cacheWrite": 0
+          }
+        }
+      }
+    ],
+    "enabled": false,
+    "expected": {
+      "logs": [],
+      "notifications": [],
+      "starts": 0,
+      "takes": [
+        false
+      ]
+    }
+  },
+  {
+    "name": "idle session in lead window",
+    "steps": [
+      {
+        "event": "session_start"
+      },
+      {
+        "take": true
+      },
+      {
+        "tick": 39999
+      },
+      {
+        "take": true
+      },
+      {
+        "tick": 1
+      },
+      {
+        "take": true
+      },
+      {
+        "take": true
+      },
+      {
+        "finish": "success"
+      },
+      {
+        "take": true
+      }
+    ],
+    "model": {
+      "id": "test",
+      "name": "Test",
+      "api": "openai-responses",
+      "provider": "test",
+      "baseUrl": "https://example.test",
+      "input": [
+        "text"
+      ],
+      "reasoning": false,
+      "contextWindow": 100000,
+      "maxTokens": 1000,
+      "cost": {
+        "input": 0,
+        "output": 0,
+        "cacheRead": 0,
+        "cacheWrite": 0
+      },
+      "promptCache": {
+        "short": 60
+      }
+    },
+    "initial": [
+      {
+        "type": "message",
+        "id": "reply",
+        "parentId": null,
+        "timestamp": "2026-01-01T00:00:00.000Z",
+        "message": {
+          "role": "assistant",
+          "timestamp": 1767225600000,
+          "stopReason": "stop",
+          "usage": {
+            "cacheRead": 1,
+            "cacheWrite": 0
+          }
+        }
+      }
+    ],
+    "expected": {
+      "logs": [
+        {
+          "level": "debug",
+          "fields": {
+            "component": "session-compaction",
+            "sessionId": "session-1",
+            "reason": "scheduled",
+            "secondsLeft": 60
+          },
+          "message": "session compaction cache expiry"
+        },
+        {
+          "level": "debug",
+          "fields": {
+            "component": "session-compaction",
+            "sessionId": "session-1",
+            "reason": "compact",
+            "secondsLeft": 20,
+            "contextTokens": 30000
+          },
+          "message": "session compaction cache expiry"
+        }
+      ],
+      "notifications": [
+        [
+          "Prompt cache expires in 20s; compacting the idle session so the next request starts smaller.",
+          "info"
+        ]
+      ],
+      "starts": 1,
+      "takes": [
+        false,
+        false,
+        true,
+        false,
+        false
+      ]
+    }
+  },
+  {
+    "name": "inside lead window",
+    "steps": [
+      {
+        "event": "session_start"
+      },
+      {
+        "tick": 0
+      },
+      {
+        "take": true
+      },
+      {
+        "finish": "success"
+      },
+      {
+        "take": true
+      }
+    ],
+    "model": {
+      "id": "test",
+      "name": "Test",
+      "api": "openai-responses",
+      "provider": "test",
+      "baseUrl": "https://example.test",
+      "input": [
+        "text"
+      ],
+      "reasoning": false,
+      "contextWindow": 100000,
+      "maxTokens": 1000,
+      "cost": {
+        "input": 0,
+        "output": 0,
+        "cacheRead": 0,
+        "cacheWrite": 0
+      },
+      "promptCache": {
+        "short": 60
+      }
+    },
+    "initial": [
+      {
+        "type": "message",
+        "id": "reply",
+        "parentId": null,
+        "timestamp": "2026-01-01T00:00:00.000Z",
+        "message": {
+          "role": "assistant",
+          "timestamp": 1767225600000,
+          "stopReason": "stop",
+          "usage": {
+            "cacheRead": 1,
+            "cacheWrite": 0
+          }
+        }
+      }
+    ],
+    "initialTime": 55000,
+    "expected": {
+      "logs": [
+        {
+          "level": "debug",
+          "fields": {
+            "component": "session-compaction",
+            "sessionId": "session-1",
+            "reason": "scheduled",
+            "secondsLeft": 5
+          },
+          "message": "session compaction cache expiry"
+        },
+        {
+          "level": "debug",
+          "fields": {
+            "component": "session-compaction",
+            "sessionId": "session-1",
+            "reason": "compact",
+            "secondsLeft": 5,
+            "contextTokens": 30000
+          },
+          "message": "session compaction cache expiry"
+        }
+      ],
+      "notifications": [
+        [
+          "Prompt cache expires in 5s; compacting the idle session so the next request starts smaller.",
+          "info"
+        ]
+      ],
+      "starts": 1,
+      "takes": [
+        true,
+        false
+      ]
+    }
+  },
+  {
+    "name": "timer replacement on session_start",
+    "steps": [
+      {
+        "event": "session_start"
+      },
+      {
+        "tick": 10000
+      },
+      {
+        "event": "session_start"
+      },
+      {
+        "tick": 30000
+      },
+      {
+        "take": true
+      }
+    ],
+    "model": {
+      "id": "test",
+      "name": "Test",
+      "api": "openai-responses",
+      "provider": "test",
+      "baseUrl": "https://example.test",
+      "input": [
+        "text"
+      ],
+      "reasoning": false,
+      "contextWindow": 100000,
+      "maxTokens": 1000,
+      "cost": {
+        "input": 0,
+        "output": 0,
+        "cacheRead": 0,
+        "cacheWrite": 0
+      },
+      "promptCache": {
+        "short": 60
+      }
+    },
+    "initial": [
+      {
+        "type": "message",
+        "id": "reply",
+        "parentId": null,
+        "timestamp": "2026-01-01T00:00:00.000Z",
+        "message": {
+          "role": "assistant",
+          "timestamp": 1767225600000,
+          "stopReason": "stop",
+          "usage": {
+            "cacheRead": 1,
+            "cacheWrite": 0
+          }
+        }
+      }
+    ],
+    "expected": {
+      "logs": [
+        {
+          "level": "debug",
+          "fields": {
+            "component": "session-compaction",
+            "sessionId": "session-1",
+            "reason": "scheduled",
+            "secondsLeft": 60
+          },
+          "message": "session compaction cache expiry"
+        },
+        {
+          "level": "debug",
+          "fields": {
+            "component": "session-compaction",
+            "sessionId": "session-1",
+            "reason": "scheduled",
+            "secondsLeft": 50
+          },
+          "message": "session compaction cache expiry"
+        },
+        {
+          "level": "debug",
+          "fields": {
+            "component": "session-compaction",
+            "sessionId": "session-1",
+            "reason": "compact",
+            "secondsLeft": 20,
+            "contextTokens": 30000
+          },
+          "message": "session compaction cache expiry"
+        }
+      ],
+      "notifications": [
+        [
+          "Prompt cache expires in 20s; compacting the idle session so the next request starts smaller.",
+          "info"
+        ]
+      ],
+      "starts": 1,
+      "takes": [
+        true
+      ]
+    }
+  },
+  {
+    "name": "timer replacement on agent_settled",
+    "steps": [
+      {
+        "event": "session_start"
+      },
+      {
+        "tick": 10000
+      },
+      {
+        "event": "agent_settled"
+      },
+      {
+        "tick": 30000
+      },
+      {
+        "take": true
+      }
+    ],
+    "model": {
+      "id": "test",
+      "name": "Test",
+      "api": "openai-responses",
+      "provider": "test",
+      "baseUrl": "https://example.test",
+      "input": [
+        "text"
+      ],
+      "reasoning": false,
+      "contextWindow": 100000,
+      "maxTokens": 1000,
+      "cost": {
+        "input": 0,
+        "output": 0,
+        "cacheRead": 0,
+        "cacheWrite": 0
+      },
+      "promptCache": {
+        "short": 60
+      }
+    },
+    "initial": [
+      {
+        "type": "message",
+        "id": "reply",
+        "parentId": null,
+        "timestamp": "2026-01-01T00:00:00.000Z",
+        "message": {
+          "role": "assistant",
+          "timestamp": 1767225600000,
+          "stopReason": "stop",
+          "usage": {
+            "cacheRead": 1,
+            "cacheWrite": 0
+          }
+        }
+      }
+    ],
+    "expected": {
+      "logs": [
+        {
+          "level": "debug",
+          "fields": {
+            "component": "session-compaction",
+            "sessionId": "session-1",
+            "reason": "scheduled",
+            "secondsLeft": 60
+          },
+          "message": "session compaction cache expiry"
+        },
+        {
+          "level": "debug",
+          "fields": {
+            "component": "session-compaction",
+            "sessionId": "session-1",
+            "reason": "scheduled",
+            "secondsLeft": 50
+          },
+          "message": "session compaction cache expiry"
+        },
+        {
+          "level": "debug",
+          "fields": {
+            "component": "session-compaction",
+            "sessionId": "session-1",
+            "reason": "compact",
+            "secondsLeft": 20,
+            "contextTokens": 30000
+          },
+          "message": "session compaction cache expiry"
+        }
+      ],
+      "notifications": [
+        [
+          "Prompt cache expires in 20s; compacting the idle session so the next request starts smaller.",
+          "info"
+        ]
+      ],
+      "starts": 1,
+      "takes": [
+        true
+      ]
+    }
+  },
+  {
+    "name": "timer replacement on session_tree",
+    "steps": [
+      {
+        "event": "session_start"
+      },
+      {
+        "tick": 10000
+      },
+      {
+        "event": "session_tree"
+      },
+      {
+        "tick": 30000
+      },
+      {
+        "take": true
+      }
+    ],
+    "model": {
+      "id": "test",
+      "name": "Test",
+      "api": "openai-responses",
+      "provider": "test",
+      "baseUrl": "https://example.test",
+      "input": [
+        "text"
+      ],
+      "reasoning": false,
+      "contextWindow": 100000,
+      "maxTokens": 1000,
+      "cost": {
+        "input": 0,
+        "output": 0,
+        "cacheRead": 0,
+        "cacheWrite": 0
+      },
+      "promptCache": {
+        "short": 60
+      }
+    },
+    "initial": [
+      {
+        "type": "message",
+        "id": "reply",
+        "parentId": null,
+        "timestamp": "2026-01-01T00:00:00.000Z",
+        "message": {
+          "role": "assistant",
+          "timestamp": 1767225600000,
+          "stopReason": "stop",
+          "usage": {
+            "cacheRead": 1,
+            "cacheWrite": 0
+          }
+        }
+      }
+    ],
+    "expected": {
+      "logs": [
+        {
+          "level": "debug",
+          "fields": {
+            "component": "session-compaction",
+            "sessionId": "session-1",
+            "reason": "scheduled",
+            "secondsLeft": 60
+          },
+          "message": "session compaction cache expiry"
+        },
+        {
+          "level": "debug",
+          "fields": {
+            "component": "session-compaction",
+            "sessionId": "session-1",
+            "reason": "scheduled",
+            "secondsLeft": 50
+          },
+          "message": "session compaction cache expiry"
+        },
+        {
+          "level": "debug",
+          "fields": {
+            "component": "session-compaction",
+            "sessionId": "session-1",
+            "reason": "compact",
+            "secondsLeft": 20,
+            "contextTokens": 30000
+          },
+          "message": "session compaction cache expiry"
+        }
+      ],
+      "notifications": [
+        [
+          "Prompt cache expires in 20s; compacting the idle session so the next request starts smaller.",
+          "info"
+        ]
+      ],
+      "starts": 1,
+      "takes": [
+        true
+      ]
+    }
+  },
+  {
+    "name": "timer replacement on model_select",
+    "steps": [
+      {
+        "event": "session_start"
+      },
+      {
+        "tick": 10000
+      },
+      {
+        "event": "model_select"
+      },
+      {
+        "tick": 30000
+      },
+      {
+        "take": true
+      }
+    ],
+    "model": {
+      "id": "test",
+      "name": "Test",
+      "api": "openai-responses",
+      "provider": "test",
+      "baseUrl": "https://example.test",
+      "input": [
+        "text"
+      ],
+      "reasoning": false,
+      "contextWindow": 100000,
+      "maxTokens": 1000,
+      "cost": {
+        "input": 0,
+        "output": 0,
+        "cacheRead": 0,
+        "cacheWrite": 0
+      },
+      "promptCache": {
+        "short": 60
+      }
+    },
+    "initial": [
+      {
+        "type": "message",
+        "id": "reply",
+        "parentId": null,
+        "timestamp": "2026-01-01T00:00:00.000Z",
+        "message": {
+          "role": "assistant",
+          "timestamp": 1767225600000,
+          "stopReason": "stop",
+          "usage": {
+            "cacheRead": 1,
+            "cacheWrite": 0
+          }
+        }
+      }
+    ],
+    "expected": {
+      "logs": [
+        {
+          "level": "debug",
+          "fields": {
+            "component": "session-compaction",
+            "sessionId": "session-1",
+            "reason": "scheduled",
+            "secondsLeft": 60
+          },
+          "message": "session compaction cache expiry"
+        },
+        {
+          "level": "debug",
+          "fields": {
+            "component": "session-compaction",
+            "sessionId": "session-1",
+            "reason": "scheduled",
+            "secondsLeft": 50
+          },
+          "message": "session compaction cache expiry"
+        },
+        {
+          "level": "debug",
+          "fields": {
+            "component": "session-compaction",
+            "sessionId": "session-1",
+            "reason": "compact",
+            "secondsLeft": 20,
+            "contextTokens": 30000
+          },
+          "message": "session compaction cache expiry"
+        }
+      ],
+      "notifications": [
+        [
+          "Prompt cache expires in 20s; compacting the idle session so the next request starts smaller.",
+          "info"
+        ]
+      ],
+      "starts": 1,
+      "takes": [
+        true
+      ]
+    }
+  },
+  {
+    "name": "timer replacement on agent_start",
+    "steps": [
+      {
+        "event": "session_start"
+      },
+      {
+        "tick": 10000
+      },
+      {
+        "event": "agent_start"
+      },
+      {
+        "tick": 30000
+      },
+      {
+        "take": true
+      }
+    ],
+    "model": {
+      "id": "test",
+      "name": "Test",
+      "api": "openai-responses",
+      "provider": "test",
+      "baseUrl": "https://example.test",
+      "input": [
+        "text"
+      ],
+      "reasoning": false,
+      "contextWindow": 100000,
+      "maxTokens": 1000,
+      "cost": {
+        "input": 0,
+        "output": 0,
+        "cacheRead": 0,
+        "cacheWrite": 0
+      },
+      "promptCache": {
+        "short": 60
+      }
+    },
+    "initial": [
+      {
+        "type": "message",
+        "id": "reply",
+        "parentId": null,
+        "timestamp": "2026-01-01T00:00:00.000Z",
+        "message": {
+          "role": "assistant",
+          "timestamp": 1767225600000,
+          "stopReason": "stop",
+          "usage": {
+            "cacheRead": 1,
+            "cacheWrite": 0
+          }
+        }
+      }
+    ],
+    "expected": {
+      "logs": [
+        {
+          "level": "debug",
+          "fields": {
+            "component": "session-compaction",
+            "sessionId": "session-1",
+            "reason": "scheduled",
+            "secondsLeft": 60
+          },
+          "message": "session compaction cache expiry"
+        },
+        {
+          "level": "debug",
+          "fields": {
+            "component": "session-compaction",
+            "sessionId": "session-1",
+            "reason": "cancelled"
+          },
+          "message": "session compaction cache expiry"
+        }
+      ],
+      "notifications": [],
+      "starts": 0,
+      "takes": [
+        false
+      ]
+    }
+  },
+  {
+    "name": "timer replacement on session_compact",
+    "steps": [
+      {
+        "event": "session_start"
+      },
+      {
+        "tick": 10000
+      },
+      {
+        "event": "session_compact"
+      },
+      {
+        "tick": 30000
+      },
+      {
+        "take": true
+      }
+    ],
+    "model": {
+      "id": "test",
+      "name": "Test",
+      "api": "openai-responses",
+      "provider": "test",
+      "baseUrl": "https://example.test",
+      "input": [
+        "text"
+      ],
+      "reasoning": false,
+      "contextWindow": 100000,
+      "maxTokens": 1000,
+      "cost": {
+        "input": 0,
+        "output": 0,
+        "cacheRead": 0,
+        "cacheWrite": 0
+      },
+      "promptCache": {
+        "short": 60
+      }
+    },
+    "initial": [
+      {
+        "type": "message",
+        "id": "reply",
+        "parentId": null,
+        "timestamp": "2026-01-01T00:00:00.000Z",
+        "message": {
+          "role": "assistant",
+          "timestamp": 1767225600000,
+          "stopReason": "stop",
+          "usage": {
+            "cacheRead": 1,
+            "cacheWrite": 0
+          }
+        }
+      }
+    ],
+    "expected": {
+      "logs": [
+        {
+          "level": "debug",
+          "fields": {
+            "component": "session-compaction",
+            "sessionId": "session-1",
+            "reason": "scheduled",
+            "secondsLeft": 60
+          },
+          "message": "session compaction cache expiry"
+        },
+        {
+          "level": "debug",
+          "fields": {
+            "component": "session-compaction",
+            "sessionId": "session-1",
+            "reason": "cancelled"
+          },
+          "message": "session compaction cache expiry"
+        }
+      ],
+      "notifications": [],
+      "starts": 0,
+      "takes": [
+        false
+      ]
+    }
+  },
+  {
+    "name": "timer replacement on session_shutdown",
+    "steps": [
+      {
+        "event": "session_start"
+      },
+      {
+        "tick": 10000
+      },
+      {
+        "event": "session_shutdown"
+      },
+      {
+        "tick": 30000
+      },
+      {
+        "take": true
+      }
+    ],
+    "model": {
+      "id": "test",
+      "name": "Test",
+      "api": "openai-responses",
+      "provider": "test",
+      "baseUrl": "https://example.test",
+      "input": [
+        "text"
+      ],
+      "reasoning": false,
+      "contextWindow": 100000,
+      "maxTokens": 1000,
+      "cost": {
+        "input": 0,
+        "output": 0,
+        "cacheRead": 0,
+        "cacheWrite": 0
+      },
+      "promptCache": {
+        "short": 60
+      }
+    },
+    "initial": [
+      {
+        "type": "message",
+        "id": "reply",
+        "parentId": null,
+        "timestamp": "2026-01-01T00:00:00.000Z",
+        "message": {
+          "role": "assistant",
+          "timestamp": 1767225600000,
+          "stopReason": "stop",
+          "usage": {
+            "cacheRead": 1,
+            "cacheWrite": 0
+          }
+        }
+      }
+    ],
+    "expected": {
+      "logs": [
+        {
+          "level": "debug",
+          "fields": {
+            "component": "session-compaction",
+            "sessionId": "session-1",
+            "reason": "scheduled",
+            "secondsLeft": 60
+          },
+          "message": "session compaction cache expiry"
+        },
+        {
+          "level": "debug",
+          "fields": {
+            "component": "session-compaction",
+            "sessionId": "session-1",
+            "reason": "cancelled"
+          },
+          "message": "session compaction cache expiry"
+        }
+      ],
+      "notifications": [],
+      "starts": 0,
+      "takes": [
+        false
+      ]
+    }
+  },
+  {
+    "name": "timer replacement on session_before_switch",
+    "steps": [
+      {
+        "event": "session_start"
+      },
+      {
+        "tick": 10000
+      },
+      {
+        "event": "session_before_switch"
+      },
+      {
+        "tick": 30000
+      },
+      {
+        "take": true
+      }
+    ],
+    "model": {
+      "id": "test",
+      "name": "Test",
+      "api": "openai-responses",
+      "provider": "test",
+      "baseUrl": "https://example.test",
+      "input": [
+        "text"
+      ],
+      "reasoning": false,
+      "contextWindow": 100000,
+      "maxTokens": 1000,
+      "cost": {
+        "input": 0,
+        "output": 0,
+        "cacheRead": 0,
+        "cacheWrite": 0
+      },
+      "promptCache": {
+        "short": 60
+      }
+    },
+    "initial": [
+      {
+        "type": "message",
+        "id": "reply",
+        "parentId": null,
+        "timestamp": "2026-01-01T00:00:00.000Z",
+        "message": {
+          "role": "assistant",
+          "timestamp": 1767225600000,
+          "stopReason": "stop",
+          "usage": {
+            "cacheRead": 1,
+            "cacheWrite": 0
+          }
+        }
+      }
+    ],
+    "expected": {
+      "logs": [
+        {
+          "level": "debug",
+          "fields": {
+            "component": "session-compaction",
+            "sessionId": "session-1",
+            "reason": "scheduled",
+            "secondsLeft": 60
+          },
+          "message": "session compaction cache expiry"
+        },
+        {
+          "level": "debug",
+          "fields": {
+            "component": "session-compaction",
+            "sessionId": "session-1",
+            "reason": "cancelled"
+          },
+          "message": "session compaction cache expiry"
+        }
+      ],
+      "notifications": [],
+      "starts": 0,
+      "takes": [
+        false
+      ]
+    }
+  },
+  {
+    "name": "timer replacement on session_before_fork",
+    "steps": [
+      {
+        "event": "session_start"
+      },
+      {
+        "tick": 10000
+      },
+      {
+        "event": "session_before_fork"
+      },
+      {
+        "tick": 30000
+      },
+      {
+        "take": true
+      }
+    ],
+    "model": {
+      "id": "test",
+      "name": "Test",
+      "api": "openai-responses",
+      "provider": "test",
+      "baseUrl": "https://example.test",
+      "input": [
+        "text"
+      ],
+      "reasoning": false,
+      "contextWindow": 100000,
+      "maxTokens": 1000,
+      "cost": {
+        "input": 0,
+        "output": 0,
+        "cacheRead": 0,
+        "cacheWrite": 0
+      },
+      "promptCache": {
+        "short": 60
+      }
+    },
+    "initial": [
+      {
+        "type": "message",
+        "id": "reply",
+        "parentId": null,
+        "timestamp": "2026-01-01T00:00:00.000Z",
+        "message": {
+          "role": "assistant",
+          "timestamp": 1767225600000,
+          "stopReason": "stop",
+          "usage": {
+            "cacheRead": 1,
+            "cacheWrite": 0
+          }
+        }
+      }
+    ],
+    "expected": {
+      "logs": [
+        {
+          "level": "debug",
+          "fields": {
+            "component": "session-compaction",
+            "sessionId": "session-1",
+            "reason": "scheduled",
+            "secondsLeft": 60
+          },
+          "message": "session compaction cache expiry"
+        },
+        {
+          "level": "debug",
+          "fields": {
+            "component": "session-compaction",
+            "sessionId": "session-1",
+            "reason": "cancelled"
+          },
+          "message": "session compaction cache expiry"
+        }
+      ],
+      "notifications": [],
+      "starts": 0,
+      "takes": [
+        false
+      ]
+    }
+  },
+  {
+    "name": "auto-compaction-disabled",
+    "steps": [
+      {
+        "event": "session_start"
+      },
+      {
+        "patch": {
+          "auto": false
+        }
+      },
+      {
+        "tick": 40000
+      },
+      {
+        "take": true
+      },
+      {
+        "tick": 60000
+      }
+    ],
+    "model": {
+      "id": "test",
+      "name": "Test",
+      "api": "openai-responses",
+      "provider": "test",
+      "baseUrl": "https://example.test",
+      "input": [
+        "text"
+      ],
+      "reasoning": false,
+      "contextWindow": 100000,
+      "maxTokens": 1000,
+      "cost": {
+        "input": 0,
+        "output": 0,
+        "cacheRead": 0,
+        "cacheWrite": 0
+      },
+      "promptCache": {
+        "short": 60
+      }
+    },
+    "initial": [
+      {
+        "type": "message",
+        "id": "reply",
+        "parentId": null,
+        "timestamp": "2026-01-01T00:00:00.000Z",
+        "message": {
+          "role": "assistant",
+          "timestamp": 1767225600000,
+          "stopReason": "stop",
+          "usage": {
+            "cacheRead": 1,
+            "cacheWrite": 0
+          }
+        }
+      }
+    ],
+    "expected": {
+      "logs": [
+        {
+          "level": "debug",
+          "fields": {
+            "component": "session-compaction",
+            "sessionId": "session-1",
+            "reason": "scheduled",
+            "secondsLeft": 60
+          },
+          "message": "session compaction cache expiry"
+        },
+        {
+          "level": "debug",
+          "fields": {
+            "component": "session-compaction",
+            "sessionId": "session-1",
+            "reason": "auto-compaction-disabled",
+            "secondsLeft": 20
+          },
+          "message": "session compaction cache expiry"
+        }
+      ],
+      "notifications": [],
+      "starts": 0,
+      "takes": [
+        false
+      ]
+    }
+  },
+  {
+    "name": "agent-busy",
+    "steps": [
+      {
+        "event": "session_start"
+      },
+      {
+        "patch": {
+          "idle": false
+        }
+      },
+      {
+        "tick": 40000
+      },
+      {
+        "take": true
+      },
+      {
+        "tick": 60000
+      }
+    ],
+    "model": {
+      "id": "test",
+      "name": "Test",
+      "api": "openai-responses",
+      "provider": "test",
+      "baseUrl": "https://example.test",
+      "input": [
+        "text"
+      ],
+      "reasoning": false,
+      "contextWindow": 100000,
+      "maxTokens": 1000,
+      "cost": {
+        "input": 0,
+        "output": 0,
+        "cacheRead": 0,
+        "cacheWrite": 0
+      },
+      "promptCache": {
+        "short": 60
+      }
+    },
+    "initial": [
+      {
+        "type": "message",
+        "id": "reply",
+        "parentId": null,
+        "timestamp": "2026-01-01T00:00:00.000Z",
+        "message": {
+          "role": "assistant",
+          "timestamp": 1767225600000,
+          "stopReason": "stop",
+          "usage": {
+            "cacheRead": 1,
+            "cacheWrite": 0
+          }
+        }
+      }
+    ],
+    "expected": {
+      "logs": [
+        {
+          "level": "debug",
+          "fields": {
+            "component": "session-compaction",
+            "sessionId": "session-1",
+            "reason": "scheduled",
+            "secondsLeft": 60
+          },
+          "message": "session compaction cache expiry"
+        },
+        {
+          "level": "debug",
+          "fields": {
+            "component": "session-compaction",
+            "sessionId": "session-1",
+            "reason": "agent-busy",
+            "secondsLeft": 20
+          },
+          "message": "session compaction cache expiry"
+        }
+      ],
+      "notifications": [],
+      "starts": 0,
+      "takes": [
+        false
+      ]
+    }
+  },
+  {
+    "name": "pending-messages",
+    "steps": [
+      {
+        "event": "session_start"
+      },
+      {
+        "patch": {
+          "pending": true
+        }
+      },
+      {
+        "tick": 40000
+      },
+      {
+        "take": true
+      },
+      {
+        "tick": 60000
+      }
+    ],
+    "model": {
+      "id": "test",
+      "name": "Test",
+      "api": "openai-responses",
+      "provider": "test",
+      "baseUrl": "https://example.test",
+      "input": [
+        "text"
+      ],
+      "reasoning": false,
+      "contextWindow": 100000,
+      "maxTokens": 1000,
+      "cost": {
+        "input": 0,
+        "output": 0,
+        "cacheRead": 0,
+        "cacheWrite": 0
+      },
+      "promptCache": {
+        "short": 60
+      }
+    },
+    "initial": [
+      {
+        "type": "message",
+        "id": "reply",
+        "parentId": null,
+        "timestamp": "2026-01-01T00:00:00.000Z",
+        "message": {
+          "role": "assistant",
+          "timestamp": 1767225600000,
+          "stopReason": "stop",
+          "usage": {
+            "cacheRead": 1,
+            "cacheWrite": 0
+          }
+        }
+      }
+    ],
+    "expected": {
+      "logs": [
+        {
+          "level": "debug",
+          "fields": {
+            "component": "session-compaction",
+            "sessionId": "session-1",
+            "reason": "scheduled",
+            "secondsLeft": 60
+          },
+          "message": "session compaction cache expiry"
+        },
+        {
+          "level": "debug",
+          "fields": {
+            "component": "session-compaction",
+            "sessionId": "session-1",
+            "reason": "pending-messages",
+            "secondsLeft": 20
+          },
+          "message": "session compaction cache expiry"
+        }
+      ],
+      "notifications": [],
+      "starts": 0,
+      "takes": [
+        false
+      ]
+    }
+  },
+  {
+    "name": "context-usage-unavailable",
+    "steps": [
+      {
+        "event": "session_start"
+      },
+      {
+        "patch": {
+          "tokens": null
+        }
+      },
+      {
+        "tick": 40000
+      },
+      {
+        "take": true
+      },
+      {
+        "tick": 60000
+      }
+    ],
+    "model": {
+      "id": "test",
+      "name": "Test",
+      "api": "openai-responses",
+      "provider": "test",
+      "baseUrl": "https://example.test",
+      "input": [
+        "text"
+      ],
+      "reasoning": false,
+      "contextWindow": 100000,
+      "maxTokens": 1000,
+      "cost": {
+        "input": 0,
+        "output": 0,
+        "cacheRead": 0,
+        "cacheWrite": 0
+      },
+      "promptCache": {
+        "short": 60
+      }
+    },
+    "initial": [
+      {
+        "type": "message",
+        "id": "reply",
+        "parentId": null,
+        "timestamp": "2026-01-01T00:00:00.000Z",
+        "message": {
+          "role": "assistant",
+          "timestamp": 1767225600000,
+          "stopReason": "stop",
+          "usage": {
+            "cacheRead": 1,
+            "cacheWrite": 0
+          }
+        }
+      }
+    ],
+    "expected": {
+      "logs": [
+        {
+          "level": "debug",
+          "fields": {
+            "component": "session-compaction",
+            "sessionId": "session-1",
+            "reason": "scheduled",
+            "secondsLeft": 60
+          },
+          "message": "session compaction cache expiry"
+        },
+        {
+          "level": "debug",
+          "fields": {
+            "component": "session-compaction",
+            "sessionId": "session-1",
+            "reason": "context-usage-unavailable",
+            "secondsLeft": 20
+          },
+          "message": "session compaction cache expiry"
+        }
+      ],
+      "notifications": [],
+      "starts": 0,
+      "takes": [
+        false
+      ]
+    }
+  },
+  {
+    "name": "context-too-small",
+    "steps": [
+      {
+        "event": "session_start"
+      },
+      {
+        "patch": {
+          "tokens": 29999
+        }
+      },
+      {
+        "tick": 40000
+      },
+      {
+        "take": true
+      },
+      {
+        "tick": 60000
+      }
+    ],
+    "model": {
+      "id": "test",
+      "name": "Test",
+      "api": "openai-responses",
+      "provider": "test",
+      "baseUrl": "https://example.test",
+      "input": [
+        "text"
+      ],
+      "reasoning": false,
+      "contextWindow": 100000,
+      "maxTokens": 1000,
+      "cost": {
+        "input": 0,
+        "output": 0,
+        "cacheRead": 0,
+        "cacheWrite": 0
+      },
+      "promptCache": {
+        "short": 60
+      }
+    },
+    "initial": [
+      {
+        "type": "message",
+        "id": "reply",
+        "parentId": null,
+        "timestamp": "2026-01-01T00:00:00.000Z",
+        "message": {
+          "role": "assistant",
+          "timestamp": 1767225600000,
+          "stopReason": "stop",
+          "usage": {
+            "cacheRead": 1,
+            "cacheWrite": 0
+          }
+        }
+      }
+    ],
+    "expected": {
+      "logs": [
+        {
+          "level": "debug",
+          "fields": {
+            "component": "session-compaction",
+            "sessionId": "session-1",
+            "reason": "scheduled",
+            "secondsLeft": 60
+          },
+          "message": "session compaction cache expiry"
+        },
+        {
+          "level": "debug",
+          "fields": {
+            "component": "session-compaction",
+            "sessionId": "session-1",
+            "reason": "context-too-small",
+            "secondsLeft": 20,
+            "contextTokens": 29999
+          },
+          "message": "session compaction cache expiry"
+        }
+      ],
+      "notifications": [],
+      "starts": 0,
+      "takes": [
+        false
+      ]
+    }
+  },
+  {
+    "name": "model-unavailable",
+    "steps": [
+      {
+        "event": "session_start"
+      },
+      {
+        "patch": {
+          "eligible": false
+        }
+      },
+      {
+        "tick": 40000
+      },
+      {
+        "take": true
+      },
+      {
+        "tick": 60000
+      }
+    ],
+    "model": {
+      "id": "test",
+      "name": "Test",
+      "api": "openai-responses",
+      "provider": "test",
+      "baseUrl": "https://example.test",
+      "input": [
+        "text"
+      ],
+      "reasoning": false,
+      "contextWindow": 100000,
+      "maxTokens": 1000,
+      "cost": {
+        "input": 0,
+        "output": 0,
+        "cacheRead": 0,
+        "cacheWrite": 0
+      },
+      "promptCache": {
+        "short": 60
+      }
+    },
+    "initial": [
+      {
+        "type": "message",
+        "id": "reply",
+        "parentId": null,
+        "timestamp": "2026-01-01T00:00:00.000Z",
+        "message": {
+          "role": "assistant",
+          "timestamp": 1767225600000,
+          "stopReason": "stop",
+          "usage": {
+            "cacheRead": 1,
+            "cacheWrite": 0
+          }
+        }
+      }
+    ],
+    "eligible": false,
+    "expected": {
+      "logs": [
+        {
+          "level": "debug",
+          "fields": {
+            "component": "session-compaction",
+            "sessionId": "session-1",
+            "reason": "scheduled",
+            "secondsLeft": 60
+          },
+          "message": "session compaction cache expiry"
+        },
+        {
+          "level": "debug",
+          "fields": {
+            "component": "session-compaction",
+            "sessionId": "session-1",
+            "reason": "model-unavailable",
+            "secondsLeft": 20,
+            "contextTokens": 30000
+          },
+          "message": "session compaction cache expiry"
+        }
+      ],
+      "notifications": [],
+      "starts": 0,
+      "takes": [
+        false
+      ]
+    }
+  },
+  {
+    "name": "warmer moves expiry",
+    "steps": [
+      {
+        "event": "session_start"
+      },
+      {
+        "entries": [
+          {
+            "type": "message",
+            "id": "reply",
+            "parentId": null,
+            "timestamp": "2026-01-01T00:00:00.000Z",
+            "message": {
+              "role": "assistant",
+              "timestamp": 1767225600000,
+              "stopReason": "stop",
+              "usage": {
+                "cacheRead": 1,
+                "cacheWrite": 0
+              }
+            }
+          },
+          {
+            "type": "usage",
+            "id": "warm",
+            "parentId": "reply",
+            "kind": "cache_warm",
+            "timestamp": "2026-01-01T00:00:30.000Z"
+          }
+        ]
+      },
+      {
+        "tick": 40000
+      },
+      {
+        "take": true
+      },
+      {
+        "tick": 30000
+      },
+      {
+        "take": true
+      }
+    ],
+    "model": {
+      "id": "test",
+      "name": "Test",
+      "api": "openai-responses",
+      "provider": "test",
+      "baseUrl": "https://example.test",
+      "input": [
+        "text"
+      ],
+      "reasoning": false,
+      "contextWindow": 100000,
+      "maxTokens": 1000,
+      "cost": {
+        "input": 0,
+        "output": 0,
+        "cacheRead": 0,
+        "cacheWrite": 0
+      },
+      "promptCache": {
+        "short": 60
+      }
+    },
+    "initial": [
+      {
+        "type": "message",
+        "id": "reply",
+        "parentId": null,
+        "timestamp": "2026-01-01T00:00:00.000Z",
+        "message": {
+          "role": "assistant",
+          "timestamp": 1767225600000,
+          "stopReason": "stop",
+          "usage": {
+            "cacheRead": 1,
+            "cacheWrite": 0
+          }
+        }
+      }
+    ],
+    "expected": {
+      "logs": [
+        {
+          "level": "debug",
+          "fields": {
+            "component": "session-compaction",
+            "sessionId": "session-1",
+            "reason": "scheduled",
+            "secondsLeft": 60
+          },
+          "message": "session compaction cache expiry"
+        },
+        {
+          "level": "debug",
+          "fields": {
+            "component": "session-compaction",
+            "sessionId": "session-1",
+            "reason": "scheduled",
+            "secondsLeft": 50
+          },
+          "message": "session compaction cache expiry"
+        },
+        {
+          "level": "debug",
+          "fields": {
+            "component": "session-compaction",
+            "sessionId": "session-1",
+            "reason": "compact",
+            "secondsLeft": 20,
+            "contextTokens": 30000
+          },
+          "message": "session compaction cache expiry"
+        }
+      ],
+      "notifications": [
+        [
+          "Prompt cache expires in 20s; compacting the idle session so the next request starts smaller.",
+          "info"
+        ]
+      ],
+      "starts": 1,
+      "takes": [
+        false,
+        true
+      ]
+    }
+  },
+  {
+    "name": "cache clears before firing",
+    "steps": [
+      {
+        "event": "session_start"
+      },
+      {
+        "entries": []
+      },
+      {
+        "tick": 40000
+      },
+      {
+        "take": true
+      }
+    ],
+    "model": {
+      "id": "test",
+      "name": "Test",
+      "api": "openai-responses",
+      "provider": "test",
+      "baseUrl": "https://example.test",
+      "input": [
+        "text"
+      ],
+      "reasoning": false,
+      "contextWindow": 100000,
+      "maxTokens": 1000,
+      "cost": {
+        "input": 0,
+        "output": 0,
+        "cacheRead": 0,
+        "cacheWrite": 0
+      },
+      "promptCache": {
+        "short": 60
+      }
+    },
+    "initial": [
+      {
+        "type": "message",
+        "id": "reply",
+        "parentId": null,
+        "timestamp": "2026-01-01T00:00:00.000Z",
+        "message": {
+          "role": "assistant",
+          "timestamp": 1767225600000,
+          "stopReason": "stop",
+          "usage": {
+            "cacheRead": 1,
+            "cacheWrite": 0
+          }
+        }
+      }
+    ],
+    "expected": {
+      "logs": [
+        {
+          "level": "debug",
+          "fields": {
+            "component": "session-compaction",
+            "sessionId": "session-1",
+            "reason": "scheduled",
+            "secondsLeft": 60
+          },
+          "message": "session compaction cache expiry"
+        },
+        {
+          "level": "debug",
+          "fields": {
+            "component": "session-compaction",
+            "sessionId": "session-1",
+            "reason": "cache-expiry-unknown"
+          },
+          "message": "session compaction cache expiry"
+        }
+      ],
+      "notifications": [],
+      "starts": 0,
+      "takes": [
+        false
+      ]
+    }
+  },
+  {
+    "name": "expired before scheduling",
+    "steps": [
+      {
+        "event": "session_start"
+      },
+      {
+        "take": true
+      }
+    ],
+    "model": {
+      "id": "test",
+      "name": "Test",
+      "api": "openai-responses",
+      "provider": "test",
+      "baseUrl": "https://example.test",
+      "input": [
+        "text"
+      ],
+      "reasoning": false,
+      "contextWindow": 100000,
+      "maxTokens": 1000,
+      "cost": {
+        "input": 0,
+        "output": 0,
+        "cacheRead": 0,
+        "cacheWrite": 0
+      },
+      "promptCache": {
+        "short": 60
+      }
+    },
+    "initial": [
+      {
+        "type": "message",
+        "id": "reply",
+        "parentId": null,
+        "timestamp": "2026-01-01T00:00:00.000Z",
+        "message": {
+          "role": "assistant",
+          "timestamp": 1767225600000,
+          "stopReason": "stop",
+          "usage": {
+            "cacheRead": 1,
+            "cacheWrite": 0
+          }
+        }
+      }
+    ],
+    "initialTime": 60000,
+    "expected": {
+      "logs": [
+        {
+          "level": "debug",
+          "fields": {
+            "component": "session-compaction",
+            "sessionId": "session-1",
+            "reason": "cache-expired",
+            "secondsLeft": 0
+          },
+          "message": "session compaction cache expiry"
+        }
+      ],
+      "notifications": [],
+      "starts": 0,
+      "takes": [
+        false
+      ]
+    }
+  },
+  {
+    "name": "expires before firing",
+    "steps": [
+      {
+        "event": "session_start"
+      },
+      {
+        "jump": 20000
+      },
+      {
+        "tick": 40000
+      },
+      {
+        "take": true
+      }
+    ],
+    "model": {
+      "id": "test",
+      "name": "Test",
+      "api": "openai-responses",
+      "provider": "test",
+      "baseUrl": "https://example.test",
+      "input": [
+        "text"
+      ],
+      "reasoning": false,
+      "contextWindow": 100000,
+      "maxTokens": 1000,
+      "cost": {
+        "input": 0,
+        "output": 0,
+        "cacheRead": 0,
+        "cacheWrite": 0
+      },
+      "promptCache": {
+        "short": 60
+      }
+    },
+    "initial": [
+      {
+        "type": "message",
+        "id": "reply",
+        "parentId": null,
+        "timestamp": "2026-01-01T00:00:00.000Z",
+        "message": {
+          "role": "assistant",
+          "timestamp": 1767225600000,
+          "stopReason": "stop",
+          "usage": {
+            "cacheRead": 1,
+            "cacheWrite": 0
+          }
+        }
+      }
+    ],
+    "expected": {
+      "logs": [
+        {
+          "level": "debug",
+          "fields": {
+            "component": "session-compaction",
+            "sessionId": "session-1",
+            "reason": "scheduled",
+            "secondsLeft": 60
+          },
+          "message": "session compaction cache expiry"
+        },
+        {
+          "level": "debug",
+          "fields": {
+            "component": "session-compaction",
+            "sessionId": "session-1",
+            "reason": "cache-expired",
+            "secondsLeft": 0
+          },
+          "message": "session compaction cache expiry"
+        }
+      ],
+      "notifications": [],
+      "starts": 0,
+      "takes": [
+        false
+      ]
+    }
+  },
+  {
+    "name": "completion clears unconsumed trigger",
+    "steps": [
+      {
+        "event": "session_start"
+      },
+      {
+        "tick": 40000
+      },
+      {
+        "finish": "success"
+      },
+      {
+        "take": true
+      }
+    ],
+    "model": {
+      "id": "test",
+      "name": "Test",
+      "api": "openai-responses",
+      "provider": "test",
+      "baseUrl": "https://example.test",
+      "input": [
+        "text"
+      ],
+      "reasoning": false,
+      "contextWindow": 100000,
+      "maxTokens": 1000,
+      "cost": {
+        "input": 0,
+        "output": 0,
+        "cacheRead": 0,
+        "cacheWrite": 0
+      },
+      "promptCache": {
+        "short": 60
+      }
+    },
+    "initial": [
+      {
+        "type": "message",
+        "id": "reply",
+        "parentId": null,
+        "timestamp": "2026-01-01T00:00:00.000Z",
+        "message": {
+          "role": "assistant",
+          "timestamp": 1767225600000,
+          "stopReason": "stop",
+          "usage": {
+            "cacheRead": 1,
+            "cacheWrite": 0
+          }
+        }
+      }
+    ],
+    "expected": {
+      "logs": [
+        {
+          "level": "debug",
+          "fields": {
+            "component": "session-compaction",
+            "sessionId": "session-1",
+            "reason": "scheduled",
+            "secondsLeft": 60
+          },
+          "message": "session compaction cache expiry"
+        },
+        {
+          "level": "debug",
+          "fields": {
+            "component": "session-compaction",
+            "sessionId": "session-1",
+            "reason": "compact",
+            "secondsLeft": 20,
+            "contextTokens": 30000
+          },
+          "message": "session compaction cache expiry"
+        }
+      ],
+      "notifications": [
+        [
+          "Prompt cache expires in 20s; compacting the idle session so the next request starts smaller.",
+          "info"
+        ]
+      ],
+      "starts": 1,
+      "takes": [
+        false
+      ]
+    }
+  },
+  {
+    "name": "cancellation clears unconsumed trigger",
+    "steps": [
+      {
+        "event": "session_start"
+      },
+      {
+        "tick": 40000
+      },
+      {
+        "finish": "cancelled"
+      },
+      {
+        "take": true
+      }
+    ],
+    "model": {
+      "id": "test",
+      "name": "Test",
+      "api": "openai-responses",
+      "provider": "test",
+      "baseUrl": "https://example.test",
+      "input": [
+        "text"
+      ],
+      "reasoning": false,
+      "contextWindow": 100000,
+      "maxTokens": 1000,
+      "cost": {
+        "input": 0,
+        "output": 0,
+        "cacheRead": 0,
+        "cacheWrite": 0
+      },
+      "promptCache": {
+        "short": 60
+      }
+    },
+    "initial": [
+      {
+        "type": "message",
+        "id": "reply",
+        "parentId": null,
+        "timestamp": "2026-01-01T00:00:00.000Z",
+        "message": {
+          "role": "assistant",
+          "timestamp": 1767225600000,
+          "stopReason": "stop",
+          "usage": {
+            "cacheRead": 1,
+            "cacheWrite": 0
+          }
+        }
+      }
+    ],
+    "expected": {
+      "logs": [
+        {
+          "level": "debug",
+          "fields": {
+            "component": "session-compaction",
+            "sessionId": "session-1",
+            "reason": "scheduled",
+            "secondsLeft": 60
+          },
+          "message": "session compaction cache expiry"
+        },
+        {
+          "level": "debug",
+          "fields": {
+            "component": "session-compaction",
+            "sessionId": "session-1",
+            "reason": "compact",
+            "secondsLeft": 20,
+            "contextTokens": 30000
+          },
+          "message": "session compaction cache expiry"
+        },
+        {
+          "level": "debug",
+          "fields": {
+            "component": "session-compaction",
+            "sessionId": "session-1",
+            "reason": "compaction-cancelled",
+            "secondsLeft": 20,
+            "contextTokens": 30000
+          },
+          "message": "session compaction cache expiry"
+        }
+      ],
+      "notifications": [
+        [
+          "Prompt cache expires in 20s; compacting the idle session so the next request starts smaller.",
+          "info"
+        ]
+      ],
+      "starts": 1,
+      "takes": [
+        false
+      ]
+    }
+  },
+  {
+    "name": "failure clears unconsumed trigger",
+    "steps": [
+      {
+        "event": "session_start"
+      },
+      {
+        "tick": 40000
+      },
+      {
+        "finish": "provider failed"
+      },
+      {
+        "take": true
+      }
+    ],
+    "model": {
+      "id": "test",
+      "name": "Test",
+      "api": "openai-responses",
+      "provider": "test",
+      "baseUrl": "https://example.test",
+      "input": [
+        "text"
+      ],
+      "reasoning": false,
+      "contextWindow": 100000,
+      "maxTokens": 1000,
+      "cost": {
+        "input": 0,
+        "output": 0,
+        "cacheRead": 0,
+        "cacheWrite": 0
+      },
+      "promptCache": {
+        "short": 60
+      }
+    },
+    "initial": [
+      {
+        "type": "message",
+        "id": "reply",
+        "parentId": null,
+        "timestamp": "2026-01-01T00:00:00.000Z",
+        "message": {
+          "role": "assistant",
+          "timestamp": 1767225600000,
+          "stopReason": "stop",
+          "usage": {
+            "cacheRead": 1,
+            "cacheWrite": 0
+          }
+        }
+      }
+    ],
+    "expected": {
+      "logs": [
+        {
+          "level": "debug",
+          "fields": {
+            "component": "session-compaction",
+            "sessionId": "session-1",
+            "reason": "scheduled",
+            "secondsLeft": 60
+          },
+          "message": "session compaction cache expiry"
+        },
+        {
+          "level": "debug",
+          "fields": {
+            "component": "session-compaction",
+            "sessionId": "session-1",
+            "reason": "compact",
+            "secondsLeft": 20,
+            "contextTokens": 30000
+          },
+          "message": "session compaction cache expiry"
+        },
+        {
+          "level": "debug",
+          "fields": {
+            "component": "session-compaction",
+            "sessionId": "session-1",
+            "reason": "compaction-failed",
+            "secondsLeft": 20,
+            "contextTokens": 30000
+          },
+          "message": "session compaction cache expiry"
+        }
+      ],
+      "notifications": [
+        [
+          "Prompt cache expires in 20s; compacting the idle session so the next request starts smaller.",
+          "info"
+        ]
+      ],
+      "starts": 1,
+      "takes": [
+        false
+      ]
+    }
+  },
+  {
+    "name": "does not overlap consumed attempt",
+    "steps": [
+      {
+        "event": "session_start"
+      },
+      {
+        "tick": 40000
+      },
+      {
+        "take": true
+      },
+      {
+        "event": "agent_settled"
+      },
+      {
+        "tick": 1000
+      },
+      {
+        "take": true
+      }
+    ],
+    "model": {
+      "id": "test",
+      "name": "Test",
+      "api": "openai-responses",
+      "provider": "test",
+      "baseUrl": "https://example.test",
+      "input": [
+        "text"
+      ],
+      "reasoning": false,
+      "contextWindow": 100000,
+      "maxTokens": 1000,
+      "cost": {
+        "input": 0,
+        "output": 0,
+        "cacheRead": 0,
+        "cacheWrite": 0
+      },
+      "promptCache": {
+        "short": 60
+      }
+    },
+    "initial": [
+      {
+        "type": "message",
+        "id": "reply",
+        "parentId": null,
+        "timestamp": "2026-01-01T00:00:00.000Z",
+        "message": {
+          "role": "assistant",
+          "timestamp": 1767225600000,
+          "stopReason": "stop",
+          "usage": {
+            "cacheRead": 1,
+            "cacheWrite": 0
+          }
+        }
+      }
+    ],
+    "expected": {
+      "logs": [
+        {
+          "level": "debug",
+          "fields": {
+            "component": "session-compaction",
+            "sessionId": "session-1",
+            "reason": "scheduled",
+            "secondsLeft": 60
+          },
+          "message": "session compaction cache expiry"
+        },
+        {
+          "level": "debug",
+          "fields": {
+            "component": "session-compaction",
+            "sessionId": "session-1",
+            "reason": "compact",
+            "secondsLeft": 20,
+            "contextTokens": 30000
+          },
+          "message": "session compaction cache expiry"
+        },
+        {
+          "level": "debug",
+          "fields": {
+            "component": "session-compaction",
+            "sessionId": "session-1",
+            "reason": "compaction-in-progress"
+          },
+          "message": "session compaction cache expiry"
+        }
+      ],
+      "notifications": [
+        [
+          "Prompt cache expires in 20s; compacting the idle session so the next request starts smaller.",
+          "info"
+        ]
+      ],
+      "starts": 1,
+      "takes": [
+        true,
+        false
+      ]
+    }
+  },
+  {
+    "name": "stale callback cannot clear next attempt",
+    "steps": [
+      {
+        "event": "session_start"
+      },
+      {
+        "tick": 40000
+      },
+      {
+        "event": "session_before_switch"
+      },
+      {
+        "take": true
+      },
+      {
+        "event": "session_start"
+      },
+      {
+        "tick": 0
+      },
+      {
+        "finish": "old failure"
+      },
+      {
+        "take": true
+      },
+      {
+        "take": true
+      },
+      {
+        "finish": "success"
+      }
+    ],
+    "model": {
+      "id": "test",
+      "name": "Test",
+      "api": "openai-responses",
+      "provider": "test",
+      "baseUrl": "https://example.test",
+      "input": [
+        "text"
+      ],
+      "reasoning": false,
+      "contextWindow": 100000,
+      "maxTokens": 1000,
+      "cost": {
+        "input": 0,
+        "output": 0,
+        "cacheRead": 0,
+        "cacheWrite": 0
+      },
+      "promptCache": {
+        "short": 60
+      }
+    },
+    "initial": [
+      {
+        "type": "message",
+        "id": "reply",
+        "parentId": null,
+        "timestamp": "2026-01-01T00:00:00.000Z",
+        "message": {
+          "role": "assistant",
+          "timestamp": 1767225600000,
+          "stopReason": "stop",
+          "usage": {
+            "cacheRead": 1,
+            "cacheWrite": 0
+          }
+        }
+      }
+    ],
+    "expected": {
+      "logs": [
+        {
+          "level": "debug",
+          "fields": {
+            "component": "session-compaction",
+            "sessionId": "session-1",
+            "reason": "scheduled",
+            "secondsLeft": 60
+          },
+          "message": "session compaction cache expiry"
+        },
+        {
+          "level": "debug",
+          "fields": {
+            "component": "session-compaction",
+            "sessionId": "session-1",
+            "reason": "compact",
+            "secondsLeft": 20,
+            "contextTokens": 30000
+          },
+          "message": "session compaction cache expiry"
+        },
+        {
+          "level": "debug",
+          "fields": {
+            "component": "session-compaction",
+            "sessionId": "session-1",
+            "reason": "cancelled"
+          },
+          "message": "session compaction cache expiry"
+        },
+        {
+          "level": "debug",
+          "fields": {
+            "component": "session-compaction",
+            "sessionId": "session-1",
+            "reason": "scheduled",
+            "secondsLeft": 20
+          },
+          "message": "session compaction cache expiry"
+        },
+        {
+          "level": "debug",
+          "fields": {
+            "component": "session-compaction",
+            "sessionId": "session-1",
+            "reason": "compact",
+            "secondsLeft": 20,
+            "contextTokens": 30000
+          },
+          "message": "session compaction cache expiry"
+        },
+        {
+          "level": "debug",
+          "fields": {
+            "component": "session-compaction",
+            "sessionId": "session-1",
+            "reason": "compaction-failed",
+            "secondsLeft": 20,
+            "contextTokens": 30000
+          },
+          "message": "session compaction cache expiry"
+        }
+      ],
+      "notifications": [
+        [
+          "Prompt cache expires in 20s; compacting the idle session so the next request starts smaller.",
+          "info"
+        ],
+        [
+          "Prompt cache expires in 20s; compacting the idle session so the next request starts smaller.",
+          "info"
+        ]
+      ],
+      "starts": 2,
+      "takes": [
+        false,
+        true,
+        false
+      ]
+    }
+  }
+]

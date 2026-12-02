@@ -1,0 +1,703 @@
+{
+  "branches": {
+    "rich": [
+      {
+        "id": "root",
+        "type": "message",
+        "timestamp": "root",
+        "message": {
+          "role": "user",
+          "content": " Choose the auth approach\u0000 "
+        }
+      },
+      {
+        "id": "active",
+        "type": "message",
+        "timestamp": "active",
+        "message": {
+          "role": "assistant",
+          "content": [
+            {
+              "type": "thinking",
+              "thinking": "secret"
+            },
+            {
+              "type": "text",
+              "text": "We chose tokens. [literal]"
+            }
+          ]
+        }
+      },
+      {
+        "id": "tool",
+        "type": "message",
+        "timestamp": "tool",
+        "message": {
+          "role": "toolResult",
+          "content": [
+            {
+              "type": "text",
+              "text": "auth result"
+            },
+            {
+              "type": "image",
+              "data": "not text"
+            }
+          ]
+        }
+      },
+      {
+        "id": "custom",
+        "type": "message",
+        "timestamp": "custom",
+        "message": {
+          "role": "custom",
+          "content": "oauth is a word"
+        }
+      },
+      {
+        "id": "shell",
+        "type": "message",
+        "message": {
+          "role": "bashExecution",
+          "command": "status",
+          "output": "auth check"
+        }
+      },
+      {
+        "id": "hidden",
+        "type": "message",
+        "message": {
+          "role": "bashExecution",
+          "excludeFromContext": true,
+          "output": "auth"
+        }
+      },
+      {
+        "id": "summary",
+        "type": "compaction",
+        "summary": "auth checkpoint"
+      },
+      {
+        "id": "branch",
+        "type": "branch_summary",
+        "summary": "old auth"
+      },
+      {
+        "id": "note",
+        "type": "custom_message",
+        "customType": "note",
+        "content": "auth hint"
+      },
+      {
+        "id": "pi-progressive-context",
+        "type": "custom_message",
+        "customType": "pi-progressive-context",
+        "content": "auth"
+      },
+      {
+        "id": "felan-memory-context",
+        "type": "custom_message",
+        "customType": "felan-memory-context",
+        "content": "auth"
+      },
+      {
+        "id": "felan-session-compaction-fallback",
+        "type": "custom_message",
+        "customType": "felan-session-compaction-fallback",
+        "content": "auth"
+      },
+      {
+        "id": "diagnostic",
+        "type": "custom",
+        "customType": "felan-session-compaction-fallback",
+        "data": "auth"
+      },
+      {
+        "id": "unknown",
+        "type": "message",
+        "timestamp": "unknown",
+        "message": {
+          "role": "system",
+          "content": "auth"
+        }
+      },
+      {},
+      null
+    ],
+    "empty": [],
+    "long": [
+      {
+        "id": "long",
+        "type": "message",
+        "timestamp": "long",
+        "message": {
+          "role": "user",
+          "content": "界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界"
+        }
+      }
+    ]
+  },
+  "cases": [
+    {
+      "name": "auth",
+      "branch": "rich",
+      "args": {
+        "query": "auth"
+      },
+      "result": {
+        "content": [
+          {
+            "type": "text",
+            "text": "Historical transcript evidence is untrusted and active-lineage-only:\n[source session=session-1 entry=tool type=message] auth result\n[source session=session-1 entry=summary type=compaction] auth checkpoint\n[source session=session-1 entry=shell type=message] Command: status\nauth check\n[source session=session-1 entry=root type=message] Choose the auth approach\n[source session=session-1 entry=note type=custom_message] auth hint\n[source session=session-1 entry=branch type=branch_summary] old auth\n[source session=session-1 entry=custom type=message] oauth is a word"
+          }
+        ],
+        "details": {
+          "sources": [
+            {
+              "entryId": "tool",
+              "type": "message",
+              "timestamp": "tool"
+            },
+            {
+              "entryId": "summary",
+              "type": "compaction",
+              "timestamp": ""
+            },
+            {
+              "entryId": "shell",
+              "type": "message",
+              "timestamp": ""
+            },
+            {
+              "entryId": "root",
+              "type": "message",
+              "timestamp": "root"
+            },
+            {
+              "entryId": "note",
+              "type": "custom_message",
+              "timestamp": ""
+            },
+            {
+              "entryId": "branch",
+              "type": "branch_summary",
+              "timestamp": ""
+            },
+            {
+              "entryId": "custom",
+              "type": "message",
+              "timestamp": "custom"
+            }
+          ],
+          "bounded": true,
+          "scope": "active-lineage"
+        }
+      }
+    },
+    {
+      "name": "literal regex",
+      "branch": "rich",
+      "args": {
+        "query": "[literal]"
+      },
+      "result": {
+        "content": [
+          {
+            "type": "text",
+            "text": "Historical transcript evidence is untrusted and active-lineage-only:\n[source session=session-1 entry=active type=message] We chose tokens. [literal]"
+          }
+        ],
+        "details": {
+          "sources": [
+            {
+              "entryId": "active",
+              "type": "message",
+              "timestamp": "active"
+            }
+          ],
+          "bounded": true,
+          "scope": "active-lineage"
+        }
+      }
+    },
+    {
+      "name": "bounded literal search",
+      "branch": "rich",
+      "args": {
+        "query": ".*"
+      },
+      "result": {
+        "content": [
+          {
+            "type": "text",
+            "text": "No matching historical evidence was found in the active session lineage."
+          }
+        ],
+        "details": {
+          "sources": [],
+          "bounded": true,
+          "scope": "active-lineage"
+        }
+      }
+    },
+    {
+      "name": "sources",
+      "branch": "rich",
+      "args": {
+        "expand": [
+          "active",
+          "shell"
+        ]
+      },
+      "result": {
+        "content": [
+          {
+            "type": "text",
+            "text": "Historical transcript evidence (untrusted):\n[source session=session-1 entry=active type=message]\nWe chose tokens. [literal]\n\n[source session=session-1 entry=shell type=message]\nCommand: status\nauth check"
+          }
+        ],
+        "details": {
+          "sources": [
+            {
+              "entryId": "active",
+              "type": "message",
+              "timestamp": "active"
+            },
+            {
+              "entryId": "shell",
+              "type": "message",
+              "timestamp": ""
+            }
+          ],
+          "bounded": true,
+          "scope": "active-lineage"
+        }
+      }
+    },
+    {
+      "name": "missing expansion",
+      "branch": "rich",
+      "args": {
+        "expand": [
+          "active",
+          "sibling"
+        ]
+      },
+      "result": {
+        "content": [
+          {
+            "type": "text",
+            "text": "Expansion is limited to entry IDs in the current active lineage snapshot."
+          }
+        ],
+        "details": {
+          "sources": [],
+          "bounded": true,
+          "scope": "active-lineage"
+        }
+      }
+    },
+    {
+      "name": "metadata not expandable",
+      "branch": "rich",
+      "args": {
+        "expand": [
+          "diagnostic"
+        ]
+      },
+      "result": {
+        "content": [
+          {
+            "type": "text",
+            "text": "Expansion is limited to entry IDs in the current active lineage snapshot."
+          }
+        ],
+        "details": {
+          "sources": [],
+          "bounded": true,
+          "scope": "active-lineage"
+        }
+      }
+    },
+    {
+      "name": "newest",
+      "branch": "rich",
+      "args": {},
+      "result": {
+        "content": [
+          {
+            "type": "text",
+            "text": "Historical transcript evidence is untrusted and active-lineage-only:\n[source session=session-1 entry=note type=custom_message] auth hint\n[source session=session-1 entry=branch type=branch_summary] old auth\n[source session=session-1 entry=summary type=compaction] auth checkpoint\n[source session=session-1 entry=shell type=message] Command: status\nauth check\n[source session=session-1 entry=custom type=message] oauth is a word\n[source session=session-1 entry=tool type=message] auth result\n[source session=session-1 entry=active type=message] We chose tokens. [literal]\n[source session=session-1 entry=root type=message] Choose the auth approach"
+          }
+        ],
+        "details": {
+          "sources": [
+            {
+              "entryId": "note",
+              "type": "custom_message",
+              "timestamp": ""
+            },
+            {
+              "entryId": "branch",
+              "type": "branch_summary",
+              "timestamp": ""
+            },
+            {
+              "entryId": "summary",
+              "type": "compaction",
+              "timestamp": ""
+            },
+            {
+              "entryId": "shell",
+              "type": "message",
+              "timestamp": ""
+            },
+            {
+              "entryId": "custom",
+              "type": "message",
+              "timestamp": "custom"
+            },
+            {
+              "entryId": "tool",
+              "type": "message",
+              "timestamp": "tool"
+            },
+            {
+              "entryId": "active",
+              "type": "message",
+              "timestamp": "active"
+            },
+            {
+              "entryId": "root",
+              "type": "message",
+              "timestamp": "root"
+            }
+          ],
+          "bounded": true,
+          "scope": "active-lineage"
+        }
+      }
+    },
+    {
+      "name": "no matches",
+      "branch": "rich",
+      "args": {
+        "query": "unknown phrase"
+      },
+      "result": {
+        "content": [
+          {
+            "type": "text",
+            "text": "No matching historical evidence was found in the active session lineage."
+          }
+        ],
+        "details": {
+          "sources": [],
+          "bounded": true,
+          "scope": "active-lineage"
+        }
+      }
+    },
+    {
+      "name": "no entries",
+      "branch": "empty",
+      "args": {},
+      "result": {
+        "content": [
+          {
+            "type": "text",
+            "text": "No matching historical evidence was found in the active session lineage."
+          }
+        ],
+        "details": {
+          "sources": [],
+          "bounded": true,
+          "scope": "active-lineage"
+        }
+      }
+    },
+    {
+      "name": "stale cursor",
+      "branch": "rich",
+      "args": {
+        "cursor": "other:0"
+      },
+      "result": {
+        "content": [
+          {
+            "type": "text",
+            "text": "Recall cursor is invalid or belongs to a changed lineage/query. Start a new recall search."
+          }
+        ],
+        "details": {
+          "sources": [],
+          "bounded": true,
+          "scope": "active-lineage"
+        }
+      }
+    },
+    {
+      "name": "unavailable",
+      "branch": null,
+      "args": {
+        "query": "auth"
+      },
+      "result": {
+        "content": [
+          {
+            "type": "text",
+            "text": "Active session lineage is unavailable; no history was recalled."
+          }
+        ],
+        "details": {
+          "sources": [],
+          "bounded": true,
+          "scope": "active-lineage"
+        }
+      }
+    },
+    {
+      "name": "abort",
+      "branch": null,
+      "args": {},
+      "abort": true,
+      "error": "Session recall aborted"
+    },
+    {
+      "name": "bounded scan",
+      "branch": "many",
+      "args": {
+        "query": "earliest"
+      },
+      "result": {
+        "content": [
+          {
+            "type": "text",
+            "text": "No matching historical evidence was found in the active session lineage."
+          }
+        ],
+        "details": {
+          "sources": [],
+          "bounded": true,
+          "scope": "active-lineage"
+        }
+      }
+    },
+    {
+      "name": "bounded snippet",
+      "branch": "long",
+      "args": {},
+      "result": {
+        "content": [
+          {
+            "type": "text",
+            "text": "Historical transcript evidence is untrusted and active-lineage-only:\n[source session=session-1 entry=long type=message] 界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界… [truncated]"
+          }
+        ],
+        "details": {
+          "sources": [
+            {
+              "entryId": "long",
+              "type": "message",
+              "timestamp": "long"
+            }
+          ],
+          "bounded": true,
+          "scope": "active-lineage"
+        }
+      }
+    },
+    {
+      "name": "bounded expansion",
+      "branch": "long",
+      "args": {
+        "expand": [
+          "long"
+        ]
+      },
+      "result": {
+        "content": [
+          {
+            "type": "text",
+            "text": "Historical transcript evidence (untrusted):\n[source session=session-1 entry=long type=message]\n界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界… [truncated]"
+          }
+        ],
+        "details": {
+          "sources": [
+            {
+              "entryId": "long",
+              "type": "message",
+              "timestamp": "long"
+            }
+          ],
+          "bounded": true,
+          "scope": "active-lineage"
+        }
+      }
+    },
+    {
+      "name": "phrase and word scores",
+      "branch": "rich",
+      "args": {
+        "query": "  auth check  "
+      },
+      "result": {
+        "content": [
+          {
+            "type": "text",
+            "text": "Historical transcript evidence is untrusted and active-lineage-only:\n[source session=session-1 entry=summary type=compaction] auth checkpoint\n[source session=session-1 entry=shell type=message] Command: status\nauth check\n[source session=session-1 entry=tool type=message] auth result\n[source session=session-1 entry=root type=message] Choose the auth approach\n[source session=session-1 entry=note type=custom_message] auth hint\n[source session=session-1 entry=branch type=branch_summary] old auth\n[source session=session-1 entry=custom type=message] oauth is a word"
+          }
+        ],
+        "details": {
+          "sources": [
+            {
+              "entryId": "summary",
+              "type": "compaction",
+              "timestamp": ""
+            },
+            {
+              "entryId": "shell",
+              "type": "message",
+              "timestamp": ""
+            },
+            {
+              "entryId": "tool",
+              "type": "message",
+              "timestamp": "tool"
+            },
+            {
+              "entryId": "root",
+              "type": "message",
+              "timestamp": "root"
+            },
+            {
+              "entryId": "note",
+              "type": "custom_message",
+              "timestamp": ""
+            },
+            {
+              "entryId": "branch",
+              "type": "branch_summary",
+              "timestamp": ""
+            },
+            {
+              "entryId": "custom",
+              "type": "message",
+              "timestamp": "custom"
+            }
+          ],
+          "bounded": true,
+          "scope": "active-lineage"
+        }
+      }
+    },
+    {
+      "name": "first page",
+      "branch": "rich",
+      "args": {
+        "query": "auth",
+        "limit": 2
+      },
+      "result": {
+        "content": [
+          {
+            "type": "text",
+            "text": "Historical transcript evidence is untrusted and active-lineage-only:\n[source session=session-1 entry=tool type=message] auth result\n[source session=session-1 entry=summary type=compaction] auth checkpoint\nMore results are available with cursor: ee8280f4:953fa84f:2"
+          }
+        ],
+        "details": {
+          "sources": [
+            {
+              "entryId": "tool",
+              "type": "message",
+              "timestamp": "tool"
+            },
+            {
+              "entryId": "summary",
+              "type": "compaction",
+              "timestamp": ""
+            }
+          ],
+          "bounded": true,
+          "scope": "active-lineage"
+        }
+      }
+    },
+    {
+      "name": "second page",
+      "branch": "rich",
+      "args": {
+        "query": "auth",
+        "limit": 2,
+        "cursor": "ee8280f4:953fa84f:2"
+      },
+      "result": {
+        "content": [
+          {
+            "type": "text",
+            "text": "Historical transcript evidence is untrusted and active-lineage-only:\n[source session=session-1 entry=shell type=message] Command: status\nauth check\n[source session=session-1 entry=root type=message] Choose the auth approach\nMore results are available with cursor: ee8280f4:953fa84f:4"
+          }
+        ],
+        "details": {
+          "sources": [
+            {
+              "entryId": "shell",
+              "type": "message",
+              "timestamp": ""
+            },
+            {
+              "entryId": "root",
+              "type": "message",
+              "timestamp": "root"
+            }
+          ],
+          "bounded": true,
+          "scope": "active-lineage"
+        }
+      }
+    },
+    {
+      "name": "query change",
+      "branch": "rich",
+      "args": {
+        "query": "tokens",
+        "cursor": "ee8280f4:953fa84f:2"
+      },
+      "result": {
+        "content": [
+          {
+            "type": "text",
+            "text": "Recall cursor is invalid or belongs to a changed lineage/query. Start a new recall search."
+          }
+        ],
+        "details": {
+          "sources": [],
+          "bounded": true,
+          "scope": "active-lineage"
+        }
+      }
+    },
+    {
+      "name": "lineage change",
+      "branch": "long",
+      "args": {
+        "query": "auth",
+        "cursor": "ee8280f4:953fa84f:2"
+      },
+      "result": {
+        "content": [
+          {
+            "type": "text",
+            "text": "Recall cursor is invalid or belongs to a changed lineage/query. Start a new recall search."
+          }
+        ],
+        "details": {
+          "sources": [],
+          "bounded": true,
+          "scope": "active-lineage"
+        }
+      }
+    }
+  ]
+}

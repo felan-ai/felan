@@ -1,0 +1,37 @@
+[
+  {
+    "enabled": true,
+    "hooks": [
+      "session_start",
+      "agent_settled",
+      "session_tree",
+      "model_select",
+      "agent_start",
+      "session_compact",
+      "session_shutdown",
+      "session_before_switch",
+      "session_before_fork",
+      "session_before_compact",
+      "session_compact",
+      "session_compact_failed",
+      "session_start",
+      "session_shutdown",
+      "session_before_switch",
+      "session_before_fork",
+      "session_before_tree"
+    ]
+  },
+  {
+    "enabled": false,
+    "hooks": [
+      "session_before_compact",
+      "session_compact",
+      "session_compact_failed",
+      "session_start",
+      "session_shutdown",
+      "session_before_switch",
+      "session_before_fork",
+      "session_before_tree"
+    ]
+  }
+]

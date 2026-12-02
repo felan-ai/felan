@@ -1,0 +1,41 @@
+{
+  "id": "sessionCompaction",
+  "title": "Session Compaction",
+  "fields": {
+    "method": {
+      "type": "string",
+      "default": "summary",
+      "label": "Method",
+      "description": "Summary generates a verified checkpoint; classifier selectively retains the prepared transcript when available",
+      "values": [
+        "summary",
+        "classifier"
+      ]
+    },
+    "model": {
+      "type": "string",
+      "default": "inherit",
+      "label": "Summary model",
+      "description": "Model tier for verified summaries; inherit uses the active session model",
+      "values": [
+        "inherit",
+        "xhigh",
+        "high",
+        "medium",
+        "low"
+      ]
+    },
+    "compactBeforeCacheExpiry": {
+      "type": "boolean",
+      "default": true,
+      "label": "Compact before cache expiry",
+      "description": "When idle, compact shortly before a known prompt-cache lifetime expires"
+    },
+    "minContextTokens": {
+      "type": "number",
+      "default": 200000,
+      "label": "Expiry compaction minimum",
+      "description": "Smallest context (tokens) worth compacting before cache expiry"
+    }
+  }
+}

@@ -1,0 +1,1621 @@
+[
+  {
+    "name": "read",
+    "entries": [
+      {
+        "type": "message",
+        "id": "reply",
+        "parentId": null,
+        "timestamp": "2026-01-01T00:00:00.000Z",
+        "message": {
+          "role": "assistant",
+          "timestamp": 1767225600000,
+          "stopReason": "stop",
+          "usage": {
+            "cacheRead": 1,
+            "cacheWrite": 0
+          }
+        }
+      }
+    ],
+    "expected": {
+      "cached": true,
+      "refreshedAt": 1767225600000
+    }
+  },
+  {
+    "name": "read at zero",
+    "entries": [
+      {
+        "type": "message",
+        "id": "reply",
+        "parentId": null,
+        "timestamp": "2026-01-01T00:00:00.000Z",
+        "message": {
+          "role": "assistant",
+          "timestamp": 0,
+          "stopReason": "stop",
+          "usage": {
+            "cacheRead": 1,
+            "cacheWrite": 0
+          }
+        }
+      }
+    ],
+    "expected": {
+      "cached": true,
+      "refreshedAt": 0
+    }
+  },
+  {
+    "name": "write",
+    "entries": [
+      {
+        "type": "message",
+        "id": "reply",
+        "parentId": null,
+        "timestamp": "2026-01-01T00:00:00.000Z",
+        "message": {
+          "role": "assistant",
+          "timestamp": 1767225600000,
+          "stopReason": "stop",
+          "usage": {
+            "cacheRead": 0,
+            "cacheWrite": 1
+          }
+        }
+      }
+    ],
+    "expected": {
+      "cached": true,
+      "refreshedAt": 1767225600000
+    }
+  },
+  {
+    "name": "write at zero",
+    "entries": [
+      {
+        "type": "message",
+        "id": "reply",
+        "parentId": null,
+        "timestamp": "2026-01-01T00:00:00.000Z",
+        "message": {
+          "role": "assistant",
+          "timestamp": 0,
+          "stopReason": "stop",
+          "usage": {
+            "cacheRead": 0,
+            "cacheWrite": 1
+          }
+        }
+      }
+    ],
+    "expected": {
+      "cached": true,
+      "refreshedAt": 0
+    }
+  },
+  {
+    "name": "latest success",
+    "entries": [
+      {
+        "type": "message",
+        "id": "reply",
+        "parentId": null,
+        "timestamp": "2026-01-01T00:00:00.000Z",
+        "message": {
+          "role": "assistant",
+          "timestamp": 1767225600000,
+          "stopReason": "stop",
+          "usage": {
+            "cacheRead": 1,
+            "cacheWrite": 0
+          }
+        }
+      },
+      {
+        "type": "message",
+        "id": "reply",
+        "parentId": null,
+        "timestamp": "2026-01-01T00:00:00.000Z",
+        "message": {
+          "role": "assistant",
+          "timestamp": 1767225620000,
+          "stopReason": "stop",
+          "usage": {
+            "cacheRead": 2,
+            "cacheWrite": 0
+          }
+        }
+      }
+    ],
+    "expected": {
+      "cached": true,
+      "refreshedAt": 1767225620000
+    }
+  },
+  {
+    "name": "miss clears refresh",
+    "entries": [
+      {
+        "type": "message",
+        "id": "reply",
+        "parentId": null,
+        "timestamp": "2026-01-01T00:00:00.000Z",
+        "message": {
+          "role": "assistant",
+          "timestamp": 1767225600000,
+          "stopReason": "stop",
+          "usage": {
+            "cacheRead": 1,
+            "cacheWrite": 0
+          }
+        }
+      },
+      {
+        "type": "message",
+        "id": "reply",
+        "parentId": null,
+        "timestamp": "2026-01-01T00:00:00.000Z",
+        "message": {
+          "role": "assistant",
+          "timestamp": 1767225600000,
+          "stopReason": "stop",
+          "usage": {
+            "cacheRead": 0,
+            "cacheWrite": 0
+          }
+        }
+      }
+    ],
+    "expected": {
+      "cached": false
+    }
+  },
+  {
+    "name": "compaction resets both fields",
+    "entries": [
+      {
+        "type": "message",
+        "id": "reply",
+        "parentId": null,
+        "timestamp": "2026-01-01T00:00:00.000Z",
+        "message": {
+          "role": "assistant",
+          "timestamp": 1767225600000,
+          "stopReason": "stop",
+          "usage": {
+            "cacheRead": 0,
+            "cacheWrite": 1,
+            "cacheWrite1h": 1
+          }
+        }
+      },
+      {
+        "type": "compaction"
+      },
+      {
+        "type": "usage",
+        "id": "warm",
+        "parentId": "reply",
+        "kind": "cache_warm",
+        "timestamp": "2026-01-01T00:00:01.000Z"
+      }
+    ],
+    "expected": {
+      "cached": false
+    }
+  },
+  {
+    "name": "read after compaction",
+    "entries": [
+      {
+        "type": "message",
+        "id": "reply",
+        "parentId": null,
+        "timestamp": "2026-01-01T00:00:00.000Z",
+        "message": {
+          "role": "assistant",
+          "timestamp": 1767225600000,
+          "stopReason": "stop",
+          "usage": {
+            "cacheRead": 0,
+            "cacheWrite": 1,
+            "cacheWrite1h": 1
+          }
+        }
+      },
+      {
+        "type": "compaction"
+      },
+      {
+        "type": "message",
+        "id": "reply",
+        "parentId": null,
+        "timestamp": "2026-01-01T00:00:00.000Z",
+        "message": {
+          "role": "assistant",
+          "timestamp": 1767225600000,
+          "stopReason": "stop",
+          "usage": {
+            "cacheRead": 1,
+            "cacheWrite": 0
+          }
+        }
+      }
+    ],
+    "expected": {
+      "cached": true,
+      "refreshedAt": 1767225600000
+    }
+  },
+  {
+    "name": "declared short after compaction",
+    "entries": [
+      {
+        "type": "message",
+        "id": "reply",
+        "parentId": null,
+        "timestamp": "2026-01-01T00:00:00.000Z",
+        "message": {
+          "role": "assistant",
+          "timestamp": 1767225600000,
+          "stopReason": "stop",
+          "usage": {
+            "cacheRead": 0,
+            "cacheWrite": 1,
+            "cacheWrite1h": 1
+          }
+        }
+      },
+      {
+        "type": "compaction"
+      }
+    ],
+    "model": {
+      "id": "test",
+      "name": "Test",
+      "api": "openai-responses",
+      "provider": "test",
+      "baseUrl": "https://example.test",
+      "input": [
+        "text"
+      ],
+      "reasoning": false,
+      "contextWindow": 100000,
+      "maxTokens": 1000,
+      "cost": {
+        "input": 0,
+        "output": 0,
+        "cacheRead": 0,
+        "cacheWrite": 0
+      },
+      "promptCache": {
+        "short": 60,
+        "long": 120
+      }
+    },
+    "expected": {
+      "cached": false,
+      "lifetimeMs": 60000,
+      "lifetimeSource": "declared"
+    }
+  },
+  {
+    "name": "error alone {\"cacheRead\":0}",
+    "entries": [
+      {
+        "type": "message",
+        "id": "reply",
+        "parentId": null,
+        "timestamp": "2026-01-01T00:00:00.000Z",
+        "message": {
+          "role": "assistant",
+          "timestamp": 1767225610000,
+          "stopReason": "error",
+          "usage": {
+            "cacheRead": 0,
+            "cacheWrite": 0
+          }
+        }
+      }
+    ],
+    "expected": {
+      "cached": false
+    }
+  },
+  {
+    "name": "error after read {\"cacheRead\":0}",
+    "entries": [
+      {
+        "type": "message",
+        "id": "reply",
+        "parentId": null,
+        "timestamp": "2026-01-01T00:00:00.000Z",
+        "message": {
+          "role": "assistant",
+          "timestamp": 1767225600000,
+          "stopReason": "stop",
+          "usage": {
+            "cacheRead": 1,
+            "cacheWrite": 0
+          }
+        }
+      },
+      {
+        "type": "message",
+        "id": "reply",
+        "parentId": null,
+        "timestamp": "2026-01-01T00:00:00.000Z",
+        "message": {
+          "role": "assistant",
+          "timestamp": 1767225610000,
+          "stopReason": "error",
+          "usage": {
+            "cacheRead": 0,
+            "cacheWrite": 0
+          }
+        }
+      }
+    ],
+    "expected": {
+      "cached": true,
+      "refreshedAt": 1767225600000
+    }
+  },
+  {
+    "name": "error alone {\"cacheWrite\":1}",
+    "entries": [
+      {
+        "type": "message",
+        "id": "reply",
+        "parentId": null,
+        "timestamp": "2026-01-01T00:00:00.000Z",
+        "message": {
+          "role": "assistant",
+          "timestamp": 1767225610000,
+          "stopReason": "error",
+          "usage": {
+            "cacheRead": 0,
+            "cacheWrite": 1
+          }
+        }
+      }
+    ],
+    "expected": {
+      "cached": false
+    }
+  },
+  {
+    "name": "error after read {\"cacheWrite\":1}",
+    "entries": [
+      {
+        "type": "message",
+        "id": "reply",
+        "parentId": null,
+        "timestamp": "2026-01-01T00:00:00.000Z",
+        "message": {
+          "role": "assistant",
+          "timestamp": 1767225600000,
+          "stopReason": "stop",
+          "usage": {
+            "cacheRead": 1,
+            "cacheWrite": 0
+          }
+        }
+      },
+      {
+        "type": "message",
+        "id": "reply",
+        "parentId": null,
+        "timestamp": "2026-01-01T00:00:00.000Z",
+        "message": {
+          "role": "assistant",
+          "timestamp": 1767225610000,
+          "stopReason": "error",
+          "usage": {
+            "cacheRead": 0,
+            "cacheWrite": 1
+          }
+        }
+      }
+    ],
+    "expected": {
+      "cached": true,
+      "refreshedAt": 1767225600000
+    }
+  },
+  {
+    "name": "aborted alone {\"cacheRead\":0}",
+    "entries": [
+      {
+        "type": "message",
+        "id": "reply",
+        "parentId": null,
+        "timestamp": "2026-01-01T00:00:00.000Z",
+        "message": {
+          "role": "assistant",
+          "timestamp": 1767225610000,
+          "stopReason": "aborted",
+          "usage": {
+            "cacheRead": 0,
+            "cacheWrite": 0
+          }
+        }
+      }
+    ],
+    "expected": {
+      "cached": false
+    }
+  },
+  {
+    "name": "aborted after read {\"cacheRead\":0}",
+    "entries": [
+      {
+        "type": "message",
+        "id": "reply",
+        "parentId": null,
+        "timestamp": "2026-01-01T00:00:00.000Z",
+        "message": {
+          "role": "assistant",
+          "timestamp": 1767225600000,
+          "stopReason": "stop",
+          "usage": {
+            "cacheRead": 1,
+            "cacheWrite": 0
+          }
+        }
+      },
+      {
+        "type": "message",
+        "id": "reply",
+        "parentId": null,
+        "timestamp": "2026-01-01T00:00:00.000Z",
+        "message": {
+          "role": "assistant",
+          "timestamp": 1767225610000,
+          "stopReason": "aborted",
+          "usage": {
+            "cacheRead": 0,
+            "cacheWrite": 0
+          }
+        }
+      }
+    ],
+    "expected": {
+      "cached": true,
+      "refreshedAt": 1767225600000
+    }
+  },
+  {
+    "name": "aborted alone {\"cacheWrite\":1}",
+    "entries": [
+      {
+        "type": "message",
+        "id": "reply",
+        "parentId": null,
+        "timestamp": "2026-01-01T00:00:00.000Z",
+        "message": {
+          "role": "assistant",
+          "timestamp": 1767225610000,
+          "stopReason": "aborted",
+          "usage": {
+            "cacheRead": 0,
+            "cacheWrite": 1
+          }
+        }
+      }
+    ],
+    "expected": {
+      "cached": false
+    }
+  },
+  {
+    "name": "aborted after read {\"cacheWrite\":1}",
+    "entries": [
+      {
+        "type": "message",
+        "id": "reply",
+        "parentId": null,
+        "timestamp": "2026-01-01T00:00:00.000Z",
+        "message": {
+          "role": "assistant",
+          "timestamp": 1767225600000,
+          "stopReason": "stop",
+          "usage": {
+            "cacheRead": 1,
+            "cacheWrite": 0
+          }
+        }
+      },
+      {
+        "type": "message",
+        "id": "reply",
+        "parentId": null,
+        "timestamp": "2026-01-01T00:00:00.000Z",
+        "message": {
+          "role": "assistant",
+          "timestamp": 1767225610000,
+          "stopReason": "aborted",
+          "usage": {
+            "cacheRead": 0,
+            "cacheWrite": 1
+          }
+        }
+      }
+    ],
+    "expected": {
+      "cached": true,
+      "refreshedAt": 1767225600000
+    }
+  },
+  {
+    "name": "failed write still reports tier",
+    "entries": [
+      {
+        "type": "message",
+        "id": "reply",
+        "parentId": null,
+        "timestamp": "2026-01-01T00:00:00.000Z",
+        "message": {
+          "role": "assistant",
+          "timestamp": 1767225600000,
+          "stopReason": "stop",
+          "usage": {
+            "cacheRead": 1,
+            "cacheWrite": 0
+          }
+        }
+      },
+      {
+        "type": "message",
+        "id": "reply",
+        "parentId": null,
+        "timestamp": "2026-01-01T00:00:00.000Z",
+        "message": {
+          "role": "assistant",
+          "timestamp": 1767225610000,
+          "stopReason": "error",
+          "usage": {
+            "cacheRead": 0,
+            "cacheWrite": 1,
+            "cacheWrite1h": 1
+          }
+        }
+      }
+    ],
+    "expected": {
+      "cached": true,
+      "refreshedAt": 1767225600000,
+      "lifetimeMs": 3600000,
+      "lifetimeSource": "reported",
+      "expiresAt": 1767229200000
+    }
+  },
+  {
+    "name": "warm on empty cache",
+    "entries": [
+      {
+        "type": "usage",
+        "id": "warm",
+        "parentId": "reply",
+        "kind": "cache_warm",
+        "timestamp": "2026-01-01T00:00:30.000Z"
+      }
+    ],
+    "expected": {
+      "cached": false
+    }
+  },
+  {
+    "name": "warm never moves backwards",
+    "entries": [
+      {
+        "type": "message",
+        "id": "reply",
+        "parentId": null,
+        "timestamp": "2026-01-01T00:00:00.000Z",
+        "message": {
+          "role": "assistant",
+          "timestamp": 1767225600000,
+          "stopReason": "stop",
+          "usage": {
+            "cacheRead": 1,
+            "cacheWrite": 0
+          }
+        }
+      },
+      {
+        "type": "usage",
+        "id": "warm",
+        "parentId": "reply",
+        "kind": "cache_warm",
+        "timestamp": "2026-01-01T00:00:30.000Z"
+      },
+      {
+        "type": "usage",
+        "id": "warm",
+        "parentId": "reply",
+        "kind": "cache_warm",
+        "timestamp": "2026-01-01T00:00:00.000Z"
+      }
+    ],
+    "expected": {
+      "cached": true,
+      "refreshedAt": 1767225630000
+    }
+  },
+  {
+    "name": "warm after miss",
+    "entries": [
+      {
+        "type": "message",
+        "id": "reply",
+        "parentId": null,
+        "timestamp": "2026-01-01T00:00:00.000Z",
+        "message": {
+          "role": "assistant",
+          "timestamp": 1767225600000,
+          "stopReason": "stop",
+          "usage": {
+            "cacheRead": 1,
+            "cacheWrite": 0
+          }
+        }
+      },
+      {
+        "type": "message",
+        "id": "reply",
+        "parentId": null,
+        "timestamp": "2026-01-01T00:00:00.000Z",
+        "message": {
+          "role": "assistant",
+          "timestamp": 1767225600000,
+          "stopReason": "stop",
+          "usage": {
+            "cacheRead": 0,
+            "cacheWrite": 0
+          }
+        }
+      },
+      {
+        "type": "usage",
+        "id": "warm",
+        "parentId": "reply",
+        "kind": "cache_warm",
+        "timestamp": "2026-01-01T00:00:30.000Z"
+      }
+    ],
+    "expected": {
+      "cached": false
+    }
+  },
+  {
+    "name": "warm extends declared expiry",
+    "entries": [
+      {
+        "type": "message",
+        "id": "reply",
+        "parentId": null,
+        "timestamp": "2026-01-01T00:00:00.000Z",
+        "message": {
+          "role": "assistant",
+          "timestamp": 1767225600000,
+          "stopReason": "stop",
+          "usage": {
+            "cacheRead": 1,
+            "cacheWrite": 0
+          }
+        }
+      },
+      {
+        "type": "usage",
+        "id": "warm",
+        "parentId": "reply",
+        "kind": "cache_warm",
+        "timestamp": "2026-01-01T00:00:30.000Z"
+      }
+    ],
+    "model": {
+      "id": "test",
+      "name": "Test",
+      "api": "openai-responses",
+      "provider": "test",
+      "baseUrl": "https://example.test",
+      "input": [
+        "text"
+      ],
+      "reasoning": false,
+      "contextWindow": 100000,
+      "maxTokens": 1000,
+      "cost": {
+        "input": 0,
+        "output": 0,
+        "cacheRead": 0,
+        "cacheWrite": 0
+      },
+      "promptCache": {
+        "short": 60,
+        "long": 120
+      }
+    },
+    "expected": {
+      "cached": true,
+      "refreshedAt": 1767225630000,
+      "lifetimeMs": 60000,
+      "lifetimeSource": "declared",
+      "expiresAt": 1767225690000
+    }
+  },
+  {
+    "name": "declared read",
+    "entries": [
+      {
+        "type": "message",
+        "id": "reply",
+        "parentId": null,
+        "timestamp": "2026-01-01T00:00:00.000Z",
+        "message": {
+          "role": "assistant",
+          "timestamp": 1767225600000,
+          "stopReason": "stop",
+          "usage": {
+            "cacheRead": 1,
+            "cacheWrite": 0
+          }
+        }
+      }
+    ],
+    "model": {
+      "id": "test",
+      "name": "Test",
+      "api": "openai-responses",
+      "provider": "test",
+      "baseUrl": "https://example.test",
+      "input": [
+        "text"
+      ],
+      "reasoning": false,
+      "contextWindow": 100000,
+      "maxTokens": 1000,
+      "cost": {
+        "input": 0,
+        "output": 0,
+        "cacheRead": 0,
+        "cacheWrite": 0
+      },
+      "promptCache": {
+        "short": 60,
+        "long": 120
+      }
+    },
+    "expected": {
+      "cached": true,
+      "refreshedAt": 1767225600000,
+      "lifetimeMs": 60000,
+      "lifetimeSource": "declared",
+      "expiresAt": 1767225660000
+    }
+  },
+  {
+    "name": "declared write",
+    "entries": [
+      {
+        "type": "message",
+        "id": "reply",
+        "parentId": null,
+        "timestamp": "2026-01-01T00:00:00.000Z",
+        "message": {
+          "role": "assistant",
+          "timestamp": 1767225600000,
+          "stopReason": "stop",
+          "usage": {
+            "cacheRead": 0,
+            "cacheWrite": 1
+          }
+        }
+      }
+    ],
+    "model": {
+      "id": "test",
+      "name": "Test",
+      "api": "openai-responses",
+      "provider": "test",
+      "baseUrl": "https://example.test",
+      "input": [
+        "text"
+      ],
+      "reasoning": false,
+      "contextWindow": 100000,
+      "maxTokens": 1000,
+      "cost": {
+        "input": 0,
+        "output": 0,
+        "cacheRead": 0,
+        "cacheWrite": 0
+      },
+      "promptCache": {
+        "short": 60,
+        "long": 120
+      }
+    },
+    "expected": {
+      "cached": true,
+      "refreshedAt": 1767225600000,
+      "lifetimeMs": 60000,
+      "lifetimeSource": "declared",
+      "expiresAt": 1767225660000
+    }
+  },
+  {
+    "name": "declared short",
+    "entries": [
+      {
+        "type": "message",
+        "id": "reply",
+        "parentId": null,
+        "timestamp": "2026-01-01T00:00:00.000Z",
+        "message": {
+          "role": "assistant",
+          "timestamp": 1767225600000,
+          "stopReason": "stop",
+          "usage": {
+            "cacheRead": 0,
+            "cacheWrite": 1,
+            "cacheWrite1h": 0
+          }
+        }
+      }
+    ],
+    "model": {
+      "id": "test",
+      "name": "Test",
+      "api": "openai-responses",
+      "provider": "test",
+      "baseUrl": "https://example.test",
+      "input": [
+        "text"
+      ],
+      "reasoning": false,
+      "contextWindow": 100000,
+      "maxTokens": 1000,
+      "cost": {
+        "input": 0,
+        "output": 0,
+        "cacheRead": 0,
+        "cacheWrite": 0
+      },
+      "promptCache": {
+        "short": 60,
+        "long": 120
+      }
+    },
+    "expected": {
+      "cached": true,
+      "refreshedAt": 1767225600000,
+      "lifetimeMs": 60000,
+      "lifetimeSource": "declared",
+      "expiresAt": 1767225660000
+    }
+  },
+  {
+    "name": "declared long",
+    "entries": [
+      {
+        "type": "message",
+        "id": "reply",
+        "parentId": null,
+        "timestamp": "2026-01-01T00:00:00.000Z",
+        "message": {
+          "role": "assistant",
+          "timestamp": 1767225600000,
+          "stopReason": "stop",
+          "usage": {
+            "cacheRead": 0,
+            "cacheWrite": 1,
+            "cacheWrite1h": 1
+          }
+        }
+      }
+    ],
+    "model": {
+      "id": "test",
+      "name": "Test",
+      "api": "openai-responses",
+      "provider": "test",
+      "baseUrl": "https://example.test",
+      "input": [
+        "text"
+      ],
+      "reasoning": false,
+      "contextWindow": 100000,
+      "maxTokens": 1000,
+      "cost": {
+        "input": 0,
+        "output": 0,
+        "cacheRead": 0,
+        "cacheWrite": 0
+      },
+      "promptCache": {
+        "short": 60,
+        "long": 120
+      }
+    },
+    "expected": {
+      "cached": true,
+      "refreshedAt": 1767225600000,
+      "lifetimeMs": 120000,
+      "lifetimeSource": "declared",
+      "expiresAt": 1767225720000
+    }
+  },
+  {
+    "name": "declared readWithTier",
+    "entries": [
+      {
+        "type": "message",
+        "id": "reply",
+        "parentId": null,
+        "timestamp": "2026-01-01T00:00:00.000Z",
+        "message": {
+          "role": "assistant",
+          "timestamp": 1767225600000,
+          "stopReason": "stop",
+          "usage": {
+            "cacheRead": 1,
+            "cacheWrite": 0,
+            "cacheWrite1h": 1
+          }
+        }
+      }
+    ],
+    "model": {
+      "id": "test",
+      "name": "Test",
+      "api": "openai-responses",
+      "provider": "test",
+      "baseUrl": "https://example.test",
+      "input": [
+        "text"
+      ],
+      "reasoning": false,
+      "contextWindow": 100000,
+      "maxTokens": 1000,
+      "cost": {
+        "input": 0,
+        "output": 0,
+        "cacheRead": 0,
+        "cacheWrite": 0
+      },
+      "promptCache": {
+        "short": 60,
+        "long": 120
+      }
+    },
+    "expected": {
+      "cached": true,
+      "refreshedAt": 1767225600000,
+      "lifetimeMs": 60000,
+      "lifetimeSource": "declared",
+      "expiresAt": 1767225660000
+    }
+  },
+  {
+    "name": "reported short",
+    "entries": [
+      {
+        "type": "message",
+        "id": "reply",
+        "parentId": null,
+        "timestamp": "2026-01-01T00:00:00.000Z",
+        "message": {
+          "role": "assistant",
+          "timestamp": 1767225600000,
+          "stopReason": "stop",
+          "usage": {
+            "cacheRead": 0,
+            "cacheWrite": 1,
+            "cacheWrite1h": 0
+          }
+        }
+      }
+    ],
+    "expected": {
+      "cached": true,
+      "refreshedAt": 1767225600000,
+      "lifetimeMs": 300000,
+      "lifetimeSource": "reported",
+      "expiresAt": 1767225900000
+    }
+  },
+  {
+    "name": "reported long",
+    "entries": [
+      {
+        "type": "message",
+        "id": "reply",
+        "parentId": null,
+        "timestamp": "2026-01-01T00:00:00.000Z",
+        "message": {
+          "role": "assistant",
+          "timestamp": 1767225600000,
+          "stopReason": "stop",
+          "usage": {
+            "cacheRead": 0,
+            "cacheWrite": 1,
+            "cacheWrite1h": 1
+          }
+        }
+      }
+    ],
+    "expected": {
+      "cached": true,
+      "refreshedAt": 1767225600000,
+      "lifetimeMs": 3600000,
+      "lifetimeSource": "reported",
+      "expiresAt": 1767229200000
+    }
+  },
+  {
+    "name": "read retains tier",
+    "entries": [
+      {
+        "type": "message",
+        "id": "reply",
+        "parentId": null,
+        "timestamp": "2026-01-01T00:00:00.000Z",
+        "message": {
+          "role": "assistant",
+          "timestamp": 1767225600000,
+          "stopReason": "stop",
+          "usage": {
+            "cacheRead": 0,
+            "cacheWrite": 1,
+            "cacheWrite1h": 1
+          }
+        }
+      },
+      {
+        "type": "message",
+        "id": "reply",
+        "parentId": null,
+        "timestamp": "2026-01-01T00:00:00.000Z",
+        "message": {
+          "role": "assistant",
+          "timestamp": 1767225600000,
+          "stopReason": "stop",
+          "usage": {
+            "cacheRead": 1,
+            "cacheWrite": 0
+          }
+        }
+      }
+    ],
+    "expected": {
+      "cached": true,
+      "refreshedAt": 1767225600000,
+      "lifetimeMs": 3600000,
+      "lifetimeSource": "reported",
+      "expiresAt": 1767229200000
+    }
+  },
+  {
+    "name": "next report changes tier",
+    "entries": [
+      {
+        "type": "message",
+        "id": "reply",
+        "parentId": null,
+        "timestamp": "2026-01-01T00:00:00.000Z",
+        "message": {
+          "role": "assistant",
+          "timestamp": 1767225600000,
+          "stopReason": "stop",
+          "usage": {
+            "cacheRead": 0,
+            "cacheWrite": 1,
+            "cacheWrite1h": 1
+          }
+        }
+      },
+      {
+        "type": "message",
+        "id": "reply",
+        "parentId": null,
+        "timestamp": "2026-01-01T00:00:00.000Z",
+        "message": {
+          "role": "assistant",
+          "timestamp": 1767225600000,
+          "stopReason": "stop",
+          "usage": {
+            "cacheRead": 0,
+            "cacheWrite": 1,
+            "cacheWrite1h": 0
+          }
+        }
+      }
+    ],
+    "expected": {
+      "cached": true,
+      "refreshedAt": 1767225600000,
+      "lifetimeMs": 300000,
+      "lifetimeSource": "reported",
+      "expiresAt": 1767225900000
+    }
+  },
+  {
+    "name": "reported fallback",
+    "entries": [
+      {
+        "type": "message",
+        "id": "reply",
+        "parentId": null,
+        "timestamp": "2026-01-01T00:00:00.000Z",
+        "message": {
+          "role": "assistant",
+          "timestamp": 1767225600000,
+          "stopReason": "stop",
+          "usage": {
+            "cacheRead": 0,
+            "cacheWrite": 1,
+            "cacheWrite1h": 1
+          }
+        }
+      }
+    ],
+    "model": {
+      "id": "test",
+      "name": "Test",
+      "api": "openai-responses",
+      "provider": "test",
+      "baseUrl": "https://example.test",
+      "input": [
+        "text"
+      ],
+      "reasoning": false,
+      "contextWindow": 100000,
+      "maxTokens": 1000,
+      "cost": {
+        "input": 0,
+        "output": 0,
+        "cacheRead": 0,
+        "cacheWrite": 0
+      },
+      "promptCache": {
+        "short": 60
+      }
+    },
+    "expected": {
+      "cached": true,
+      "refreshedAt": 1767225600000,
+      "lifetimeMs": 3600000,
+      "lifetimeSource": "reported",
+      "expiresAt": 1767229200000
+    }
+  },
+  {
+    "name": "declared zero",
+    "entries": [
+      {
+        "type": "message",
+        "id": "reply",
+        "parentId": null,
+        "timestamp": "2026-01-01T00:00:00.000Z",
+        "message": {
+          "role": "assistant",
+          "timestamp": 1767225600000,
+          "stopReason": "stop",
+          "usage": {
+            "cacheRead": 1,
+            "cacheWrite": 0
+          }
+        }
+      }
+    ],
+    "model": {
+      "id": "test",
+      "name": "Test",
+      "api": "openai-responses",
+      "provider": "test",
+      "baseUrl": "https://example.test",
+      "input": [
+        "text"
+      ],
+      "reasoning": false,
+      "contextWindow": 100000,
+      "maxTokens": 1000,
+      "cost": {
+        "input": 0,
+        "output": 0,
+        "cacheRead": 0,
+        "cacheWrite": 0
+      },
+      "promptCache": {
+        "short": 0
+      }
+    },
+    "expected": {
+      "cached": true,
+      "refreshedAt": 1767225600000,
+      "lifetimeMs": 0,
+      "lifetimeSource": "declared",
+      "expiresAt": 1767225600000
+    }
+  },
+  {
+    "name": "invalid entries",
+    "entries": [
+      {
+        "type": "message",
+        "id": "reply",
+        "parentId": null,
+        "timestamp": "2026-01-01T00:00:00.000Z",
+        "message": {
+          "role": "assistant",
+          "timestamp": 1767225600000,
+          "stopReason": "stop",
+          "usage": {
+            "cacheRead": 1,
+            "cacheWrite": 0
+          }
+        }
+      },
+      null,
+      1,
+      "message",
+      [],
+      {},
+      {
+        "type": "message"
+      },
+      {
+        "type": "message",
+        "message": null
+      },
+      {
+        "type": "message",
+        "id": "reply",
+        "parentId": null,
+        "timestamp": "2026-01-01T00:00:00.000Z",
+        "message": {
+          "role": "user",
+          "timestamp": 1767225600000,
+          "stopReason": "stop",
+          "usage": {
+            "cacheRead": 0,
+            "cacheWrite": 0
+          }
+        }
+      },
+      {
+        "type": "usage",
+        "id": "warm",
+        "parentId": "reply",
+        "kind": "other",
+        "timestamp": "2026-01-01T00:01:40.000Z"
+      },
+      {
+        "type": "usage",
+        "id": "warm",
+        "parentId": "reply",
+        "kind": "cache_warm",
+        "timestamp": "invalid"
+      },
+      {
+        "type": "message",
+        "id": "reply",
+        "parentId": null,
+        "timestamp": "2026-01-01T00:00:00.000Z",
+        "message": {
+          "role": "assistant",
+          "timestamp": 1767225600000,
+          "stopReason": "stop",
+          "usage": null
+        }
+      },
+      {
+        "type": "message",
+        "id": "reply",
+        "parentId": null,
+        "timestamp": "2026-01-01T00:00:00.000Z",
+        "message": {
+          "role": "assistant",
+          "timestamp": 1767225600000,
+          "stopReason": "stop",
+          "usage": []
+        }
+      },
+      {
+        "type": "message",
+        "id": "reply",
+        "parentId": null,
+        "timestamp": "2026-01-01T00:00:00.000Z",
+        "message": {
+          "role": "assistant",
+          "timestamp": 1767225600000,
+          "stopReason": "stop",
+          "usage": {}
+        }
+      },
+      {
+        "type": "message",
+        "id": "reply",
+        "parentId": null,
+        "timestamp": "2026-01-01T00:00:00.000Z",
+        "message": {
+          "role": "assistant",
+          "timestamp": 1767225600000,
+          "stopReason": "stop",
+          "usage": {
+            "cacheRead": "1",
+            "cacheWrite": 0
+          }
+        }
+      },
+      {
+        "type": "message",
+        "id": "reply",
+        "parentId": null,
+        "timestamp": "2026-01-01T00:00:00.000Z",
+        "message": {
+          "role": "assistant",
+          "timestamp": 1767225600000,
+          "stopReason": "stop",
+          "usage": {
+            "cacheRead": -1,
+            "cacheWrite": 0
+          }
+        }
+      },
+      {
+        "type": "message",
+        "id": "reply",
+        "parentId": null,
+        "timestamp": "2026-01-01T00:00:00.000Z",
+        "message": {
+          "role": "assistant",
+          "timestamp": 1767225600000,
+          "stopReason": "stop",
+          "usage": {
+            "cacheRead": 0,
+            "cacheWrite": 1,
+            "cacheWrite1h": null
+          }
+        }
+      },
+      {
+        "type": "message",
+        "id": "reply",
+        "parentId": null,
+        "timestamp": "2026-01-01T00:00:00.000Z",
+        "message": {
+          "role": "assistant",
+          "timestamp": "later",
+          "stopReason": "stop",
+          "usage": {
+            "cacheRead": 0,
+            "cacheWrite": 0
+          }
+        }
+      },
+      {
+        "type": "message",
+        "id": "reply",
+        "parentId": null,
+        "timestamp": "2026-01-01T00:00:00.000Z",
+        "message": {
+          "role": "assistant",
+          "timestamp": null,
+          "stopReason": "stop",
+          "usage": {
+            "cacheRead": 0,
+            "cacheWrite": 0
+          }
+        }
+      },
+      {
+        "type": "message",
+        "id": "reply",
+        "parentId": null,
+        "timestamp": "2026-01-01T00:00:00.000Z",
+        "message": {
+          "role": "assistant",
+          "timestamp": 1767225600000,
+          "stopReason": null,
+          "usage": {
+            "cacheRead": 0,
+            "cacheWrite": 0
+          }
+        }
+      }
+    ],
+    "expected": {
+      "cached": true,
+      "refreshedAt": 1767225600000
+    }
+  },
+  {
+    "name": "invalid declaration -1",
+    "entries": [
+      {
+        "type": "message",
+        "id": "reply",
+        "parentId": null,
+        "timestamp": "2026-01-01T00:00:00.000Z",
+        "message": {
+          "role": "assistant",
+          "timestamp": 1767225600000,
+          "stopReason": "stop",
+          "usage": {
+            "cacheRead": 1,
+            "cacheWrite": 0
+          }
+        }
+      }
+    ],
+    "model": {
+      "id": "test",
+      "name": "Test",
+      "api": "openai-responses",
+      "provider": "test",
+      "baseUrl": "https://example.test",
+      "input": [
+        "text"
+      ],
+      "reasoning": false,
+      "contextWindow": 100000,
+      "maxTokens": 1000,
+      "cost": {
+        "input": 0,
+        "output": 0,
+        "cacheRead": 0,
+        "cacheWrite": 0
+      },
+      "promptCache": {
+        "short": -1
+      }
+    },
+    "expected": {
+      "cached": true,
+      "refreshedAt": 1767225600000
+    }
+  },
+  {
+    "name": "invalid declaration null",
+    "entries": [
+      {
+        "type": "message",
+        "id": "reply",
+        "parentId": null,
+        "timestamp": "2026-01-01T00:00:00.000Z",
+        "message": {
+          "role": "assistant",
+          "timestamp": 1767225600000,
+          "stopReason": "stop",
+          "usage": {
+            "cacheRead": 1,
+            "cacheWrite": 0
+          }
+        }
+      }
+    ],
+    "model": {
+      "id": "test",
+      "name": "Test",
+      "api": "openai-responses",
+      "provider": "test",
+      "baseUrl": "https://example.test",
+      "input": [
+        "text"
+      ],
+      "reasoning": false,
+      "contextWindow": 100000,
+      "maxTokens": 1000,
+      "cost": {
+        "input": 0,
+        "output": 0,
+        "cacheRead": 0,
+        "cacheWrite": 0
+      },
+      "promptCache": {
+        "short": null
+      }
+    },
+    "expected": {
+      "cached": true,
+      "refreshedAt": 1767225600000
+    }
+  },
+  {
+    "name": "invalid declaration 60",
+    "entries": [
+      {
+        "type": "message",
+        "id": "reply",
+        "parentId": null,
+        "timestamp": "2026-01-01T00:00:00.000Z",
+        "message": {
+          "role": "assistant",
+          "timestamp": 1767225600000,
+          "stopReason": "stop",
+          "usage": {
+            "cacheRead": 1,
+            "cacheWrite": 0
+          }
+        }
+      }
+    ],
+    "model": {
+      "id": "test",
+      "name": "Test",
+      "api": "openai-responses",
+      "provider": "test",
+      "baseUrl": "https://example.test",
+      "input": [
+        "text"
+      ],
+      "reasoning": false,
+      "contextWindow": 100000,
+      "maxTokens": 1000,
+      "cost": {
+        "input": 0,
+        "output": 0,
+        "cacheRead": 0,
+        "cacheWrite": 0
+      },
+      "promptCache": {
+        "short": "60"
+      }
+    },
+    "expected": {
+      "cached": true,
+      "refreshedAt": 1767225600000
+    }
+  },
+  {
+    "name": "invalid declaration 1e+308",
+    "entries": [
+      {
+        "type": "message",
+        "id": "reply",
+        "parentId": null,
+        "timestamp": "2026-01-01T00:00:00.000Z",
+        "message": {
+          "role": "assistant",
+          "timestamp": 1767225600000,
+          "stopReason": "stop",
+          "usage": {
+            "cacheRead": 1,
+            "cacheWrite": 0
+          }
+        }
+      }
+    ],
+    "model": {
+      "id": "test",
+      "name": "Test",
+      "api": "openai-responses",
+      "provider": "test",
+      "baseUrl": "https://example.test",
+      "input": [
+        "text"
+      ],
+      "reasoning": false,
+      "contextWindow": 100000,
+      "maxTokens": 1000,
+      "cost": {
+        "input": 0,
+        "output": 0,
+        "cacheRead": 0,
+        "cacheWrite": 0
+      },
+      "promptCache": {
+        "short": 1e+308
+      }
+    },
+    "expected": {
+      "cached": true,
+      "refreshedAt": 1767225600000
+    }
+  }
+]
