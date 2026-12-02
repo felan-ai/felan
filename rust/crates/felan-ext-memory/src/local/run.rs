@@ -42,6 +42,7 @@ pub struct LocalMemoryRun {
     parent: Option<String>,
     entry_ids: HashSet<String>,
     journal_error: Option<String>,
+    worker_messages: usize,
     now: fn() -> OffsetDateTime,
 }
 
@@ -93,6 +94,7 @@ impl LocalMemoryRun {
             parent: None,
             entry_ids: HashSet::new(),
             journal_error: None,
+            worker_messages: 0,
             now,
         };
         let name = format!(
@@ -159,40 +161,40 @@ impl LocalMemoryRun {
         Ok(())
     }
 
-    pub(super) async fn append_worker_messages(
-        &mut self,
-        messages: &[Value],
-    ) -> Result<Vec<Value>> {
-        let mut entries = Vec::new();
-        for message in messages {
+    pub(super) async fn flush_worker_messages(&mut self, messages: Vec<Value>) -> Result<()> {
+        if let Some(error) = &self.journal_error {
+            return Err(Error::message(error));
+        }
+        let mut text = String::new();
+        let end = messages.len();
+        for mut message in messages.into_iter().skip(self.worker_messages) {
             if !matches!(
                 message["role"].as_str(),
                 Some("user" | "assistant" | "toolResult")
             ) {
                 continue;
             }
-            let mut message = message.clone();
             if message["role"] == "assistant"
-                && let Some(error) = message["errorMessage"].as_str()
+                && let Some(error) = message["errorMessage"].as_str().filter(|s| !s.is_empty())
             {
                 message["errorMessage"] = sanitize_diagnostic(error).into();
             }
-            entries.push(self.entry(json!({"type":"message"}), json!({"message":message}))?);
+            let mut fields = serde_json::Map::new();
+            fields.insert("message".into(), message);
+            let entry = self.entry(json!({"type":"message"}), Value::Object(fields))?;
+            text.push_str(&felan_json::to_string(&entry));
+            text.push('\n');
         }
-        if !entries.is_empty() {
-            let text = entries
-                .iter()
-                .map(|value| felan_json::to_string(value) + "\n")
-                .collect::<String>();
-            if let Err(error) = files(self.runtime.as_ref())?
+        if !text.is_empty()
+            && let Err(error) = files(self.runtime.as_ref())?
                 .append(&self.session_path, text.as_bytes(), None)
                 .await
-            {
-                self.journal_error = Some(error.to_string());
-                return Err(error);
-            }
+        {
+            self.journal_error = Some(error.to_string());
+            return Err(error);
         }
-        Ok(entries)
+        self.worker_messages = self.worker_messages.max(end);
+        Ok(())
     }
 
     fn entry(&mut self, mut prefix: Value, fields: Value) -> Result<Value> {
@@ -205,9 +207,9 @@ impl LocalMemoryRun {
         prefix["id"] = json!(id);
         prefix["parentId"] = json!(self.parent);
         prefix["timestamp"] = json!(timestamp((self.now)())?);
-        if let Some(fields) = fields.as_object() {
+        if let Value::Object(fields) = fields {
             for (key, value) in fields {
-                prefix[key] = value.clone();
+                prefix[key] = value;
             }
         }
         self.parent = Some(id);
@@ -582,15 +584,28 @@ fn inspect_transcript(text: &str, id: &str, metadata: &Value) -> Result<(Option<
 }
 
 pub fn memory_run_usage(entries: &[Value]) -> Option<Value> {
-    let mut result = json!({});
-    for entry in entries {
-        let usage = if entry["type"] == "compaction" {
-            &entry["usage"]
-        } else if entry["type"] == "message" && entry["message"]["role"] == "assistant" {
-            &entry["message"]["usage"]
+    sum_usage(entries.iter().filter_map(|entry| {
+        if entry["type"] == "compaction" {
+            Some(&entry["usage"])
+        } else if entry["type"] == "message" {
+            assistant_usage(&entry["message"])
         } else {
-            continue;
-        };
+            None
+        }
+    }))
+}
+
+pub(super) fn worker_usage(messages: &[Value]) -> Option<Value> {
+    sum_usage(messages.iter().filter_map(assistant_usage))
+}
+
+fn assistant_usage(message: &Value) -> Option<&Value> {
+    (message["role"] == "assistant").then(|| &message["usage"])
+}
+
+fn sum_usage<'a>(usages: impl Iterator<Item = &'a Value>) -> Option<Value> {
+    let mut result = json!({});
+    for usage in usages {
         for (key, value) in ["input", "output", "cacheRead", "cacheWrite", "totalTokens"]
             .map(|key| (key, &usage[key]))
             .into_iter()

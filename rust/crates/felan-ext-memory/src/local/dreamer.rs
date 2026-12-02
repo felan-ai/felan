@@ -1,5 +1,6 @@
 mod restricted;
 mod selection;
+mod triage;
 
 use std::{
     collections::HashMap,
@@ -19,11 +20,12 @@ use serde::Serialize;
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 use time::OffsetDateTime;
+use tokio::sync::mpsc;
 
 use super::{
     lease::timestamp,
     lock::files,
-    run::{LocalMemoryRun, memory_run_usage},
+    run::{LocalMemoryRun, worker_usage},
 };
 use crate::{
     contracts::{MemoryInputManifest, MemoryInputSession, MemorySnapshot, SessionCheckpoint},
@@ -203,6 +205,7 @@ pub(super) struct DreamInput<'a> {
     pub selected_model: Option<&'a ModelReference>,
     pub scoped_models: Option<&'a [ModelReference]>,
     pub staging_directory: &'a Path,
+    pub manifest: &'a MemoryInputManifest,
     pub run: &'a mut LocalMemoryRun,
     pub signal: &'a CancellationToken,
 }
@@ -223,6 +226,20 @@ pub(super) async fn run_dreamer(input: DreamInput<'_>) -> Result<()> {
         .run
         .record(json!({"phase":"model","model":{"provider":model.provider,"id":model.id}}))
         .await?;
+    let mut guided = false;
+    if let Some(classifier) = models.classifier()
+        && let Some(diagnostics) = triage::stage_decisions(
+            input.runtime.as_ref(),
+            &input.staging_directory.join(".dreaming/input"),
+            input.manifest,
+            classifier,
+            input.signal,
+        )
+        .await
+    {
+        input.run.record(json!({"triage":diagnostics})).await?;
+        guided = true;
+    }
     let restricted: Arc<dyn AgentRuntime> = Arc::new(restricted::MemoryRuntime::new(
         input.runtime,
         input.staging_directory.to_owned(),
@@ -239,42 +256,111 @@ pub(super) async fn run_dreamer(input: DreamInput<'_>) -> Result<()> {
         settings: json!({"packages":[],"extensions":[],"skills":[],"prompts":[],"themes":[],"retry":{"enabled":false}}),
         model: ModelReference { provider: model.provider.clone(), id: model.id.clone() }, thinking_level: "medium".into(),
         custom_tools: vec![restricted::remove_tool(restricted)],
-        append_system_prompt: vec![create_memory_dreamer_instructions(".memory", ".dreaming/input", "project", false)],
+        append_system_prompt: vec![create_memory_dreamer_instructions(".memory", ".dreaming/input", "project", guided)],
         allowed_tools: DREAM_TOOLS.map(str::to_owned).into(), signal: input.signal.clone(),
     }).await.map_err(Error::message)?;
     let result = async {
         let thinking = worker.thinking_level().map_err(Error::message)?;
         let mut model = json!({"provider":model.provider,"id":model.id});
-        if !thinking.is_empty() { model["thinking"] = thinking.into(); }
-        input.run.record(json!({"phase":"model","model":model})).await?;
-        worker.bind_extensions(Mode::Print).await.map_err(Error::message)?;
-        worker.set_active_tools(DREAM_TOOLS.map(str::to_owned).into()).map_err(Error::message)?;
+        if !thinking.is_empty() {
+            model["thinking"] = thinking.into();
+        }
+        input
+            .run
+            .record(json!({"phase":"model","model":model}))
+            .await?;
+        worker
+            .bind_extensions(Mode::Print)
+            .await
+            .map_err(Error::message)?;
+        worker
+            .set_active_tools(DREAM_TOOLS.map(str::to_owned).into())
+            .map_err(Error::message)?;
         let active = worker.active_tools().map_err(Error::message)?;
-        if active.len() != DREAM_TOOLS.len() || !DREAM_TOOLS.iter().all(|tool| active.iter().any(|name| name == tool)) {
-            return Err(Error::message("Memory dream session could not restrict its tools"));
+        if active.len() != DREAM_TOOLS.len()
+            || !DREAM_TOOLS
+                .iter()
+                .all(|tool| active.iter().any(|name| name == tool))
+        {
+            return Err(Error::message(
+                "Memory dream session could not restrict its tools",
+            ));
         }
         check_signal(input.signal)?;
-        let prompt = worker.prompt(include_str!("dreamer/prompt.txt"));
-        tokio::pin!(prompt);
+        let prompt = if guided {
+            include_str!("dreamer/classified-prompt.txt")
+        } else {
+            include_str!("dreamer/prompt.txt")
+        };
+        run_worker_with_journal(&worker, input.run, input.signal, prompt).await
+    }
+    .await;
+    let result = finish_worker_run(&worker, input.run, result).await;
+    let disposed = worker.dispose().await.map_err(Error::message);
+    result.and(disposed)
+}
+
+async fn run_worker_with_journal(
+    worker: &Arc<dyn HostWorker>,
+    run: &mut LocalMemoryRun,
+    signal: &CancellationToken,
+    text: &str,
+) -> Result<()> {
+    let (send, mut turns) = mpsc::unbounded_channel();
+    let source = Arc::downgrade(worker);
+    let unsubscribe = worker
+        .subscribe(Arc::new(move |event| {
+            if event["type"] == "turn_end"
+                && let Some(worker) = source.upgrade()
+            {
+                let _ = send.send(worker.messages().map_err(Error::message));
+            }
+        }))
+        .map_err(Error::message)?;
+    let prompt = async {
+        let response = worker.prompt(text);
+        tokio::pin!(response);
         let stopped = tokio::select! {
             biased;
-            _ = input.signal.cancelled() => Some(CANCELLED),
-            _ = tokio::time::sleep(Duration::from_secs(3600)) => Some("Memory dream exceeded its runtime limit"),
-            response = &mut prompt => { response.map_err(Error::message)?; None },
+            _ = signal.cancelled() => CANCELLED,
+            _ = tokio::time::sleep(Duration::from_secs(3600)) => "Memory dream exceeded its runtime limit",
+            result = &mut response => return result.map_err(Error::message).and_then(|()| check_signal(signal)),
         };
-        if let Some(reason) = stopped {
-            let _ = worker.abort().await;
-            let _ = prompt.await;
-            return Err(Error::message(reason));
+        let _ = tokio::join!(worker.abort(), response);
+        Err(Error::message(stopped))
+    };
+    tokio::pin!(prompt);
+    let mut journal = Ok(());
+    let response = loop {
+        tokio::select! {
+            biased;
+            Some(turn) = turns.recv() => {
+                if journal.is_ok() {
+                    journal = match turn {
+                        Ok(messages) => run.flush_worker_messages(messages).await,
+                        Err(error) => Err(error),
+                    };
+                }
+            }
+            result = &mut prompt => break result,
         }
-        check_signal(input.signal)?;
-        Ok(())
-    }.await;
-    let messages = worker.messages().map_err(Error::message);
-    let disposed = worker.dispose().await.map_err(Error::message);
-    let messages = messages?;
-    let entries = input.run.append_worker_messages(&messages).await?;
-    let usage = memory_run_usage(&entries);
+    };
+    unsubscribe();
+    while let Ok(turn) = turns.try_recv() {
+        journal?;
+        run.flush_worker_messages(turn?).await?;
+        journal = Ok(());
+    }
+    response.and(journal)
+}
+
+async fn finish_worker_run(
+    worker: &Arc<dyn HostWorker>,
+    run: &mut LocalMemoryRun,
+    result: Result<()>,
+) -> Result<()> {
+    let messages = worker.messages().map_err(Error::message)?;
+    let usage = worker_usage(&messages);
     let inferred = result.and_then(|()| {
         let assistant = messages
             .iter()
@@ -297,6 +383,7 @@ pub(super) async fn run_dreamer(input: DreamInput<'_>) -> Result<()> {
             _ => Ok(()),
         }
     });
+    run.flush_worker_messages(messages).await?;
     let mut update = json!({});
     if inferred.is_ok() {
         update["status"] = "worker_completed".into();
@@ -305,9 +392,9 @@ pub(super) async fn run_dreamer(input: DreamInput<'_>) -> Result<()> {
         update["usage"] = usage;
     }
     if inferred.is_ok() || update.get("usage").is_some() {
-        input.run.record(update).await?;
+        run.record(update).await?;
     }
-    inferred.and(disposed)
+    inferred
 }
 
 fn check_signal(signal: &CancellationToken) -> Result<()> {

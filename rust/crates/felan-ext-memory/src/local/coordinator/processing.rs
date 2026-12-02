@@ -399,6 +399,7 @@ impl LocalMemoryCoordinator {
             selected_model: run.options.selected_model.as_ref(),
             scoped_models: run.options.scoped_models.as_deref(),
             staging_directory: &staging,
+            manifest: &manifest.manifest,
             run: retained,
             signal: &run.signal,
         })

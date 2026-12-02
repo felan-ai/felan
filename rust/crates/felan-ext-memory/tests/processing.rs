@@ -1,5 +1,10 @@
 #![cfg(unix)]
 
+#[path = "processing/control.rs"]
+mod control;
+#[path = "processing/scheduler.rs"]
+mod scheduler;
+
 use std::{
     collections::HashMap,
     fs,
@@ -37,8 +42,8 @@ use felan_models::{
     StreamOptions, SystemMessage, UserMessage, build_request,
 };
 use felan_runtime::{
-    AgentRuntime, FileReadOptions, FileWriteOptions, HostAgentRuntime, HostAgentRuntimeOptions,
-    PathAccess,
+    AgentRuntime, Classifier, ClassifierEvaluation, ClassifierQuestions, FileReadOptions,
+    FileWriteOptions, HostAgentRuntime, HostAgentRuntimeOptions, PathAccess,
 };
 use serde_json::{Value, json};
 use time::{OffsetDateTime, macros::datetime};
@@ -102,11 +107,15 @@ struct History {
     calls: Mutex<Vec<Value>>,
 }
 impl History {
-    fn revision(id: &str) -> Revision {
+    fn revision(&self, id: &str) -> Revision {
         Revision {
             session_id: id.into(),
             revision: "fixed".into(),
-            branch: Some("entry".into()),
+            branch: self
+                .entries
+                .last()
+                .and_then(|entry| entry["id"].as_str())
+                .map(str::to_owned),
         }
     }
 }
@@ -138,7 +147,7 @@ impl SessionsHistory for History {
             .unwrap()
             .push(json!(["history", id, at_wire, options.limit]));
         Ok(HistoryPage {
-            at: Self::revision(id),
+            at: self.revision(id),
             entries: self.entries.clone(),
             started_at: None,
             next_cursor: None,
@@ -151,7 +160,7 @@ impl SessionsHistory for History {
     ) -> SessionResult<Checkpoint> {
         self.calls.lock().unwrap().push(json!(["checkpoint", id]));
         Ok(Checkpoint {
-            at: Self::revision(id),
+            at: self.revision(id),
             byte_length: 0,
             transcript_digest: String::new(),
         })
@@ -355,7 +364,7 @@ async fn run_retention_matches_typescript() {
         let runs = location.project_directory.join("runs");
         if name != "missing" {
             fs::create_dir_all(&location.session_directory).unwrap();
-            for (index, status) in [
+            let ordinary = [
                 "completed",
                 "failed",
                 "blocked",
@@ -365,10 +374,13 @@ async fn run_retention_matches_typescript() {
                 "worker_completed",
                 "completed",
                 "completed",
-            ]
-            .into_iter()
-            .enumerate()
-            {
+            ];
+            let statuses = if name == "default-limit" {
+                &vec!["completed"; 54][..]
+            } else {
+                &ordinary[..]
+            };
+            for (index, status) in statuses.iter().enumerate() {
                 let id = id(index);
                 let directory = runs.join(&id);
                 fs::create_dir_all(directory.join("workspace")).unwrap();
@@ -382,15 +394,19 @@ async fn run_retention_matches_typescript() {
                 let time = "2026-01-02T03:04:05.000Z";
                 let metadata = json!({"version":1,"kind":"memory","sessionId":id,"projectKey":key,"sessionFile":filename,
                     "startedAt":time,"finishedAt":format!("2026-01-02T03:04:05.{index:03}Z"),"status":status});
-                fs::write(
-                    directory.join("manifest.json"),
-                    felan_json::to_string(&metadata) + "\n",
-                )
-                .unwrap();
+                let manifest = if name == "malformed-manifest" && index == 0 {
+                    "{malformed".to_owned()
+                } else {
+                    felan_json::to_string(&metadata) + "\n"
+                };
+                fs::write(directory.join("manifest.json"), manifest).unwrap();
+                if name == "removed-workspace" && index == 0 {
+                    fs::remove_dir_all(directory.join("workspace")).unwrap();
+                }
                 let mut journal = felan_json::to_string(
                     &json!({"type":"session","id":id,"timestamp":time,"version":3,"cwd":"/fixture"}),
                 ) + "\n";
-                if index != 7 {
+                if index != 7 || name == "default-limit" {
                     journal += &felan_json::to_string(
                         &json!({"type":"custom","id":"entry","parentId":null,"timestamp":time,"customType":"felan-memory-run","data":metadata}),
                     );
@@ -409,7 +425,7 @@ async fn run_retention_matches_typescript() {
         let actual = prune_memory_runs(
             scratch.runtime.as_ref(),
             &location,
-            case["maxCompletedRuns"].as_u64().unwrap() as usize,
+            case["maxCompletedRuns"].as_u64().unwrap_or(50) as usize,
         )
         .await
         .unwrap();
@@ -426,6 +442,61 @@ async fn run_retention_matches_typescript() {
 struct ScriptedModel {
     model: Model,
     result: Arc<Mutex<Value>>,
+    journal_case: Option<bool>,
+    classifier: Option<ScriptedClassifier>,
+    hold: Option<Arc<WorkerHold>>,
+}
+
+#[derive(Default)]
+struct WorkerHold {
+    entered: CancellationToken,
+    release: CancellationToken,
+}
+
+struct ScriptedClassifier {
+    case: String,
+    calls: Mutex<Vec<Value>>,
+}
+
+#[async_trait]
+impl Classifier for ScriptedClassifier {
+    fn can_evaluate(&self, state: &Value, questions: &ClassifierQuestions) -> bool {
+        self.calls
+            .lock()
+            .unwrap()
+            .push(json!(["capacity", state, questions]));
+        state["items"].as_array().unwrap().len() <= 2
+    }
+
+    async fn classify(
+        &self,
+        state: &Value,
+        questions: &ClassifierQuestions,
+        _: Option<&CancellationToken>,
+    ) -> felan_runtime::Result<ClassifierEvaluation> {
+        self.calls
+            .lock()
+            .unwrap()
+            .push(json!(["classify", state, questions]));
+        if self.case == "classifier-offline" {
+            return Err(felan_runtime::Error::message("Offline"));
+        }
+        let choice = if self.case == "all-inspect" {
+            "inspect"
+        } else {
+            "noise"
+        };
+        let answers = questions
+            .keys()
+            .map(|key| {
+                (
+                    key.clone(),
+                    json!({"type":"choice","choice":choice,"confidence":0.99}),
+                )
+            })
+            .collect::<serde_json::Map<_, _>>();
+        Ok(serde_json::from_value(json!({"answers":answers,"metadata":{"usage":{"requests":1,"inputTokens":10,"outputTokens":2,"costUsd":0.001},"elapsedMs":16}})).unwrap())
+    }
 }
 impl StreamFn for ScriptedModel {
     fn stream(
@@ -434,13 +505,21 @@ impl StreamFn for ScriptedModel {
         context: &Context,
         options: StreamOptions,
     ) -> Result<AssistantMessageEventStream> {
-        self.result.lock().unwrap()["body"] =
-            felan_json::to_string(&build_request(model, context, &options)?).into();
+        let body = felan_json::to_string(&build_request(model, context, &options)?);
+        let mut result = self.result.lock().unwrap();
+        let first = if self.journal_case.is_some() {
+            let requests = result["requests"].as_array_mut().unwrap();
+            requests.push(body.into());
+            requests.len() == 1
+        } else {
+            result["body"] = body.into();
+            false
+        };
         let (send, receive) = AssistantMessageEventStream::channel();
         let message = AssistantMessage {
             role: Default::default(),
             content: vec![ContentBlock::Text {
-                text: "Ready.".into(),
+                text: if first { "Check notes." } else { "Ready." }.into(),
                 text_signature: None,
             }],
             api: model.api.clone(),
@@ -470,6 +549,12 @@ impl StreamFn for ScriptedModel {
 
 #[async_trait]
 impl ModelsService for ScriptedModel {
+    fn classifier(&self) -> Option<&dyn Classifier> {
+        self.classifier
+            .as_ref()
+            .map(|classifier| classifier as &dyn Classifier)
+    }
+
     async fn get_available(
         &self,
         _: Option<&str>,
@@ -540,6 +625,37 @@ impl MemoryWorkerFactory for Factory {
         _: &dyn WorkerLauncher,
         req: MemoryWorkerRequest,
     ) -> Result<Arc<dyn HostWorker>> {
+        if self.model.journal_case.is_some() {
+            self.model.result.lock().unwrap()["staging"] =
+                tree(&req.runtime.cwd().join(".dreaming/input"));
+        }
+        if self.model.journal_case.is_none() {
+            let cases = fixture();
+            let cwd = req.runtime.cwd();
+            fs::write(cwd.join(".memory/inside.md"), "inside marker").unwrap();
+            let outside = cwd.parent().unwrap().join("outside.md");
+            fs::write(&outside, "outside marker").unwrap();
+            for (name, target, recorded) in [
+                ("internal", Path::new("inside.md"), "inside marker"),
+                ("external", outside.as_path(), "outside marker"),
+            ] {
+                let relative = format!(".memory/{name}.md");
+                let path = cwd.join(&relative);
+                std::os::unix::fs::symlink(target, &path).unwrap();
+                assert_eq!(cases["symlinks"][name]["value"], recorded);
+                assert_eq!(
+                    req.runtime
+                        .read_file(Path::new(&relative), &FileReadOptions::default())
+                        .await
+                        .unwrap_err()
+                        .to_string(),
+                    "Memory dream paths cannot include symlinks"
+                );
+                fs::remove_file(path).unwrap();
+            }
+            fs::remove_file(cwd.join(".memory/inside.md")).unwrap();
+            fs::remove_file(outside).unwrap();
+        }
         let stale = Path::new(".memory/pages/project/stale.md");
         req.runtime
             .mkdir(stale.parent().unwrap(), true)
@@ -576,14 +692,18 @@ impl MemoryWorkerFactory for Factory {
             model: self.model.clone(),
             active: Mutex::default(),
             messages: Mutex::default(),
+            listener: Arc::default(),
         }))
     }
 }
+type Listener = Arc<dyn Fn(&Value) + Send + Sync>;
+
 struct Worker {
     req: MemoryWorkerRequest,
     model: Arc<ScriptedModel>,
     active: Mutex<Vec<String>>,
     messages: Mutex<Vec<Value>>,
+    listener: Arc<Mutex<Option<Listener>>>,
 }
 #[async_trait]
 impl HostWorker for Worker {
@@ -614,7 +734,7 @@ impl HostWorker for Worker {
             content: InputContent::Text(prompt.into()),
             timestamp: millis(),
         };
-        let ctx = Context {
+        let mut ctx = Context {
             messages: vec![
                 Message::System(SystemMessage {
                     role: Default::default(),
@@ -634,12 +754,34 @@ impl HostWorker for Worker {
             ],
             ..Default::default()
         };
+        self.messages.lock().unwrap().push(json!(user));
         let response = self
             .model
             .stream(&self.model.model, &ctx, StreamOptions::default())?
             .result()
             .await?;
-        *self.messages.lock().unwrap() = vec![json!(user), json!(response)];
+        self.turn(&response);
+        if let Some(interrupted) = self.model.journal_case {
+            tokio::task::yield_now().await;
+            self.model.result.lock().unwrap()["midRun"] =
+                fs::read_to_string(&self.req.transcript_path)
+                    .unwrap()
+                    .into();
+            if let Some(hold) = &self.model.hold {
+                hold.entered.cancel();
+                hold.release.cancelled().await;
+            }
+            if interrupted {
+                return Err("Memory worker stopped between turns".into());
+            }
+            ctx.messages.push(Message::Assistant(Box::new(response)));
+            let response = self
+                .model
+                .stream(&self.model.model, &ctx, StreamOptions::default())?
+                .result()
+                .await?;
+            self.turn(&response);
+        }
         self.req
             .runtime
             .write_file(
@@ -650,12 +792,24 @@ impl HostWorker for Worker {
             .await
             .map_err(|error| error.to_string())
     }
-    fn subscribe(&self, _: Arc<dyn Fn(&Value) + Send + Sync>) -> Result<Release> {
-        Ok(Box::new(|| {}))
+    fn subscribe(&self, listener: Listener) -> Result<Release> {
+        *self.listener.lock().unwrap() = Some(listener);
+        let slot = self.listener.clone();
+        Ok(Box::new(move || {
+            slot.lock().unwrap().take();
+        }))
     }
     async fn dispose(&self) -> Result<()> {
         self.model.result.lock().unwrap()["disposed"] = true.into();
         Ok(())
+    }
+}
+
+impl Worker {
+    fn turn(&self, response: &AssistantMessage) {
+        self.messages.lock().unwrap().push(json!(response));
+        let listener = self.listener.lock().unwrap().clone().unwrap();
+        listener(&json!({"type":"turn_end"}));
     }
 }
 
@@ -674,6 +828,9 @@ async fn scripted_dream_requests_match_typescript_and_publish() {
         let script = Arc::new(ScriptedModel {
             model: model.clone(),
             result: recorded.clone(),
+            journal_case: None,
+            classifier: None,
+            hold: None,
         });
         let no_model = case["name"] == "empty-scope";
         let attachment = coordinator
@@ -750,5 +907,165 @@ async fn scripted_dream_requests_match_typescript_and_publish() {
         }
         coordinator.settle(SettleMode::Force).await.unwrap();
         attachment.detach().await.unwrap();
+    }
+}
+
+#[tokio::test]
+async fn worker_turns_flush_and_classifier_guidance_matches_typescript() {
+    let data = fixture();
+    let model: Model = serde_json::from_value(data["model"].clone()).unwrap();
+    for case in data["journalCases"].as_array().unwrap() {
+        let name = case["name"].as_str().unwrap();
+        if name == "control-active" {
+            continue;
+        }
+        let scratch = Scratch::new();
+        let project = scratch.path.join(format!("journal-{name}"));
+        fs::create_dir(&project).unwrap();
+        let agent_dir = project.join("agent");
+        let mut options = CoordinatorOptions::new(agent_dir.clone());
+        options.recover = false;
+        options.now = now;
+        let coordinator = LocalMemoryCoordinator::new(options).unwrap();
+        let recorded = Arc::new(Mutex::new(json!({"requests":[]})));
+        let model = Arc::new(ScriptedModel {
+            model: model.clone(),
+            result: recorded.clone(),
+            journal_case: Some(name == "interrupted"),
+            classifier: (!matches!(name, "complete" | "interrupted" | "stale-holder")).then(|| {
+                ScriptedClassifier {
+                    case: name.into(),
+                    calls: Mutex::default(),
+                }
+            }),
+            hold: None,
+        });
+        let attachment = coordinator
+            .attach(AttachmentOptions {
+                runtime: scratch.runtime.clone(),
+                sessions: Arc::new(History {
+                    entries: case["journalEntries"].as_array().unwrap().clone(),
+                    ..Default::default()
+                }),
+                workers: Some(Arc::new(Launcher)),
+                models: Some(model.clone()),
+                worker_factory: Some(Arc::new(Factory {
+                    model: model.clone(),
+                })),
+                persistent: false,
+                scheduling: true,
+                unavailable_reason: None,
+                selected_model: None,
+                scoped_models: None,
+            })
+            .unwrap();
+        let checkpoint = serde_json::from_value(case["cursor"].clone()).unwrap();
+        attachment
+            .record_checkpoint(&project, checkpoint)
+            .await
+            .unwrap();
+        let lease = if name == "stale-holder" {
+            let canonical = attachment.canonical_directory(&project).await.unwrap();
+            let root = canonical.parent().unwrap();
+            let lease = acquire_local_memory_lease(
+                scratch.runtime.clone(),
+                root,
+                LocalMemoryLeaseOptions::default(),
+            )
+            .await
+            .unwrap()
+            .unwrap();
+            let blocked = attachment.run_now(&project).await.unwrap().status;
+            assert_eq!(
+                json!({"state":blocked.state,"message":blocked.message,"pending":blocked.pending_checkpoints,"oldCurrent":lease.verify().await.unwrap()}),
+                case["takeover"]["before"]
+            );
+            let stale = (OffsetDateTime::now_utc().unix_timestamp() - 86400) as f64 * 1000.0;
+            for file in ["writer.lock", "writer.gate.lock"] {
+                scratch
+                    .runtime
+                    .files()
+                    .unwrap()
+                    .touch(&root.join(file), stale)
+                    .await
+                    .unwrap();
+            }
+            Some(lease)
+        } else {
+            None
+        };
+        let status = attachment.run_now(&project).await.unwrap();
+        if let Some(mut lease) = lease {
+            assert_eq!(
+                !lease.verify().await.unwrap(),
+                case["takeover"]["oldFenced"]
+            );
+            lease.release().await.unwrap();
+        }
+        assert_eq!(
+            json!(status.status.state),
+            case["state"],
+            "{name}: {status:?}"
+        );
+        assert_eq!(
+            json!(status.status.pending_checkpoints),
+            case["pending"],
+            "{name}"
+        );
+        coordinator.settle(SettleMode::Force).await.unwrap();
+        attachment.detach().await.unwrap();
+        let run_id = status.last_run_id.unwrap();
+        let memory = agent_dir.join("sessions/memory");
+        let mut paths = fs::read_dir(memory).unwrap();
+        let path = paths.next().unwrap().unwrap().path();
+        assert!(paths.next().is_none());
+        let key = hex::encode(<sha2::Sha256 as sha2::Digest>::digest(
+            project.as_os_str().as_encoded_bytes(),
+        ));
+        let journal =
+            |text| normalize_journal(text, &scratch.path, &run_id).replace(&key, "<project>");
+        let recorded = recorded.lock().unwrap();
+        let calls = model
+            .classifier
+            .as_ref()
+            .map(|classifier| classifier.calls.lock().unwrap().clone())
+            .unwrap_or_default();
+        assert_eq!(
+            felan_json::to_string(&json!(calls)),
+            felan_json::to_string(&case["classifierCalls"]),
+            "{name}: classifier calls"
+        );
+        assert_eq!(
+            recorded["staging"], case["staging"],
+            "{name}: evidence files"
+        );
+        assert_eq!(recorded["requests"], case["requests"], "{name}: requests");
+        assert_eq!(
+            journal(recorded["midRun"].as_str().unwrap()),
+            case["midRun"].as_str().unwrap(),
+            "{name}: between turns"
+        );
+        assert_eq!(
+            journal(&fs::read_to_string(path).unwrap()),
+            case["journal"].as_str().unwrap(),
+            "{name}: final journal"
+        );
+        let manifest = fs::read_to_string(
+            agent_dir
+                .join("memory/v1/projects")
+                .join(&key)
+                .join("runs")
+                .join(&run_id)
+                .join("manifest.json"),
+        )
+        .unwrap();
+        assert_eq!(
+            manifest
+                .replace(scratch.path.to_str().unwrap(), "<root>")
+                .replace(&run_id, "<run>")
+                .replace(&key, "<project>"),
+            case["manifest"].as_str().unwrap(),
+            "{name}: manifest"
+        );
     }
 }
