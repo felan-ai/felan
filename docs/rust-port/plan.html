@@ -126,6 +126,7 @@
     <li><a href="#risks">Risks</a></li>
     <li><a href="#setup">Setup done so far</a></li>
     <li><a href="#evidence">Evidence</a></li>
+    <li><a href="#m1">M1 result</a></li>
   </ol>
 </nav>
 <main>
@@ -133,7 +134,7 @@
     <p class="eyebrow">Felan · design proposal · 2 December 2026</p>
     <h1>Porting Felan from TypeScript to Rust</h1>
     <p class="subtitle">What has to change in the architecture, how the local and cloud hosts keep working, and the order of work.</p>
-    <p class="status">Decisions made on 2 December 2026. Work toward milestone M1 is in progress.</p>
+    <p class="status">Milestone M1 reached on 2 December 2026. Work is stopped for the checkpoint decision. See section 15.</p>
   </header>
 
   <h2 id="summary">1. Summary</h2>
@@ -627,6 +628,37 @@
     <li>rust-anything. <code>https://rustanything.ai/llms.txt</code>, the skill files <code>SKILL.md</code>, <code>whole-app.md</code> and <code>languages/typescript.md</code>, and the command output on this repository.</li>
   </ul>
   <p>Not verified. Whether Realtime row-level security restricts channel access, the internals of the cloud providers, and the share of Pi that Felan reaches at run time.</p>
+
+  <h2 id="m1">15. M1 result</h2>
+  <p>All 22 tasks are done and the thin slice works end to end. The numbers below come from commands run by the coordinating session, not from subagent reports.</p>
+  <table>
+    <thead><tr><th>Check</th><th>Result</th></tr></thead>
+    <tbody>
+      <tr><td>Rust workspace</td><td>15 crates, about 52,600 lines in <code>src</code>. Format clean, lint clean with warnings denied, 151 tests passing.</td></tr>
+      <tr><td>Session comparison against the Rust daemon</td><td>All nine cases match on repeated runs: server frames, transcripts, control store tables and the 15 model request bodies. Three declared differences are printed on every run.</td></tr>
+      <tr><td>Speed of the comparison run</td><td>About 4 seconds for the Rust daemon and about 9 seconds for the TypeScript daemon, for the same nine cases</td></tr>
+      <tr><td>Real TypeScript client</td><td>Attaches in JSON mode in case s09. The interactive TUI attached, sent a typed prompt and rendered the reply. It shows a build warning because the provider digest differs.</td></tr>
+      <tr><td>Protocol conformance</td><td>19,726 of 21,510 cases run in Rust and all pass. The 1,784 skipped cases have arguments that cannot exist in Rust, such as in-memory strings with unpaired surrogates.</td></tr>
+      <tr><td>TypeScript sources</td><td>Unchanged. The diff against <code>main</code> under <code>apps/</code> and <code>packages/</code> is empty.</td></tr>
+      <tr><td>The user's daemon</td><td>Never contacted. The account coordinator directory was compared before and after the Rust test runs and was unchanged.</td></tr>
+    </tbody>
+  </table>
+  <h3>What needs a decision</h3>
+  <ul>
+    <li>ADR-017 is proposed. It declares three differences: the advertised operation list, the provider digest, and one extra <code>host.status</code> request the TypeScript client sends after hello when that digest differs.</li>
+    <li>ADR-020 makes the engine batch provider events until the pipeline is idle, to reproduce values that in the original depend on network timing. The alternative is to declare that difference and remove the batching.</li>
+    <li>The M1 binary derives provider module URLs from the TypeScript build in the checkout it was compiled from. A standalone Rust host needs its own definition of composition identity.</li>
+    <li>Whether to continue, and in which order.</li>
+  </ul>
+  <h3>What the run showed</h3>
+  <ul>
+    <li>Checking every crate against output recorded from the original found real defects that reading the code would not have: number rounding in JSON parsing, key order lost at a typed boundary, and event snapshots taken too early.</li>
+    <li>Six of 22 subagent tasks ran out of turns before closing cleanly. Each needed the coordinating session to rerun the checks, and two needed small fixes.</li>
+    <li>One subagent added a crate with a few hundred downloads to avoid a small <code>unsafe</code> block. It was replaced, and ADR-018 now forbids that.</li>
+    <li>rust-anything carried 7 of 13 functions in the three units tried, and its gate missed one real difference. It fits pure functions and command-line cases. The session comparison runner did the work for everything stateful.</li>
+    <li>The first commit of the implementation was at 06:40 and M1 was reached at about 12:00 local time, with four subagents at a time.</li>
+  </ul>
+  <p><code>rust/MAP.md</code> has the unit table and open questions. <code>rust/HANDOFF.md</code> has the commands to check the state and the list of what is not done.</p>
 </main>
 </body>
 </html>
