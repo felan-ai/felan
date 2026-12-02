@@ -1,0 +1,1924 @@
+{
+  "compacts ordinary command output and records metadata": [
+    {
+      "name": "compactToolResult",
+      "args": [
+        {
+          "toolName": "bash",
+          "input": {
+            "command": "pnpm test"
+          },
+          "content": [
+            {
+              "type": "text",
+              "text": "\u001b[32m12 passed, 0 failed\u001b[0m"
+            }
+          ]
+        },
+        {
+          "enabled": true,
+          "mode": "rewrite",
+          "guardWhenRtkMissing": true,
+          "showRewriteNotifications": false,
+          "outputCompaction": {
+            "enabled": true,
+            "stripAnsi": true,
+            "readCompaction": {
+              "enabled": false
+            },
+            "truncate": {
+              "enabled": true,
+              "maxChars": 12000
+            },
+            "sourceCodeFilteringEnabled": false,
+            "preserveExactSkillReads": false,
+            "sourceCodeFiltering": "none",
+            "smartTruncate": {
+              "enabled": false,
+              "maxLines": 220
+            },
+            "aggregateTestOutput": true,
+            "filterBuildOutput": true,
+            "compactGitOutput": true,
+            "aggregateLinterOutput": true,
+            "groupSearchOutput": true,
+            "trackSavings": true
+          }
+        },
+        {
+          "cwd": "/workspace",
+          "agentDir": "/agent"
+        }
+      ],
+      "result": {
+        "changed": true,
+        "content": [
+          {
+            "type": "text",
+            "text": "Test Results:\n   PASS: 12 passed"
+          }
+        ],
+        "techniques": [
+          "ansi",
+          "test"
+        ],
+        "metadata": {
+          "applied": true,
+          "techniques": [
+            "ansi",
+            "test"
+          ],
+          "truncated": true,
+          "originalCharCount": 28,
+          "compactedCharCount": 32,
+          "originalLineCount": 1,
+          "compactedLineCount": 2
+        }
+      }
+    }
+  ],
+  "preserves the Codex envelope while compacting only its Output payload": [
+    {
+      "name": "compactToolResult",
+      "args": [
+        {
+          "toolName": "exec_command",
+          "input": {
+            "cmd": "pnpm test"
+          },
+          "content": [
+            {
+              "type": "text",
+              "text": "Chunk ID: abc123\nWall time: 0.1000 seconds\nProcess exited with code 0\nOutput:\n8 passed, 1 failed\nFAIL src/example.test.ts\n  Expected true"
+            }
+          ]
+        },
+        {
+          "enabled": true,
+          "mode": "rewrite",
+          "guardWhenRtkMissing": true,
+          "showRewriteNotifications": false,
+          "outputCompaction": {
+            "enabled": true,
+            "stripAnsi": true,
+            "readCompaction": {
+              "enabled": false
+            },
+            "truncate": {
+              "enabled": true,
+              "maxChars": 12000
+            },
+            "sourceCodeFilteringEnabled": false,
+            "preserveExactSkillReads": false,
+            "sourceCodeFiltering": "none",
+            "smartTruncate": {
+              "enabled": false,
+              "maxLines": 220
+            },
+            "aggregateTestOutput": true,
+            "filterBuildOutput": true,
+            "compactGitOutput": true,
+            "aggregateLinterOutput": true,
+            "groupSearchOutput": true,
+            "trackSavings": true
+          }
+        },
+        {
+          "cwd": "/workspace",
+          "agentDir": "/agent"
+        }
+      ],
+      "result": {
+        "changed": true,
+        "content": [
+          {
+            "type": "text",
+            "text": "Chunk ID: abc123\nWall time: 0.1000 seconds\nProcess exited with code 0\nOutput:\nTest Results:\n   PASS: 8 passed\n   FAIL: 1 failed\n\n   Failures:\n   - FAIL src/example.test.ts\n       Expected true"
+          }
+        ],
+        "techniques": [
+          "test"
+        ],
+        "metadata": {
+          "applied": true,
+          "techniques": [
+            "test"
+          ],
+          "truncated": true,
+          "originalCharCount": 137,
+          "compactedCharCount": 192,
+          "originalLineCount": 7,
+          "compactedLineCount": 11
+        }
+      }
+    }
+  ],
+  "uses an originating Codex command for write_stdin chunks": [
+    {
+      "name": "compactToolResult",
+      "args": [
+        {
+          "toolName": "write_stdin",
+          "input": {
+            "session_id": 1234
+          },
+          "content": [
+            {
+              "type": "text",
+              "text": "Chunk ID: def456\nWall time: 1.0000 seconds\nProcess exited with code 0\nOutput:\n4 passed"
+            }
+          ]
+        },
+        {
+          "enabled": true,
+          "mode": "rewrite",
+          "guardWhenRtkMissing": true,
+          "showRewriteNotifications": false,
+          "outputCompaction": {
+            "enabled": true,
+            "stripAnsi": true,
+            "readCompaction": {
+              "enabled": false
+            },
+            "truncate": {
+              "enabled": true,
+              "maxChars": 12000
+            },
+            "sourceCodeFilteringEnabled": false,
+            "preserveExactSkillReads": false,
+            "sourceCodeFiltering": "none",
+            "smartTruncate": {
+              "enabled": false,
+              "maxLines": 220
+            },
+            "aggregateTestOutput": true,
+            "filterBuildOutput": true,
+            "compactGitOutput": true,
+            "aggregateLinterOutput": true,
+            "groupSearchOutput": true,
+            "trackSavings": true
+          }
+        },
+        {
+          "cwd": "/workspace",
+          "agentDir": "/agent",
+          "command": "pytest"
+        }
+      ],
+      "result": {
+        "changed": true,
+        "content": [
+          {
+            "type": "text",
+            "text": "Chunk ID: def456\nWall time: 1.0000 seconds\nProcess exited with code 0\nOutput:\nTest Results:\n   PASS: 4 passed"
+          }
+        ],
+        "techniques": [
+          "test"
+        ],
+        "metadata": {
+          "applied": true,
+          "techniques": [
+            "test"
+          ],
+          "truncated": true,
+          "originalCharCount": 86,
+          "compactedCharCount": 109,
+          "originalLineCount": 5,
+          "compactedLineCount": 6
+        }
+      }
+    }
+  ],
+  "keeps reads exact by default and when a range is explicit": [
+    {
+      "name": "compactToolResult",
+      "args": [
+        {
+          "toolName": "read",
+          "input": {
+            "path": "src/file.ts"
+          },
+          "content": [
+            {
+              "type": "text",
+              "text": "line 0\nline 1\nline 2\nline 3\nline 4\nline 5\nline 6\nline 7\nline 8\nline 9\nline 10\nline 11\nline 12\nline 13\nline 14\nline 15\nline 16\nline 17\nline 18\nline 19\nline 20\nline 21\nline 22\nline 23\nline 24\nline 25\nline 26\nline 27\nline 28\nline 29\nline 30\nline 31\nline 32\nline 33\nline 34\nline 35\nline 36\nline 37\nline 38\nline 39\nline 40\nline 41\nline 42\nline 43\nline 44\nline 45\nline 46\nline 47\nline 48\nline 49\nline 50\nline 51\nline 52\nline 53\nline 54\nline 55\nline 56\nline 57\nline 58\nline 59\nline 60\nline 61\nline 62\nline 63\nline 64\nline 65\nline 66\nline 67\nline 68\nline 69\nline 70\nline 71\nline 72\nline 73\nline 74\nline 75\nline 76\nline 77\nline 78\nline 79\nline 80\nline 81\nline 82\nline 83\nline 84\nline 85\nline 86\nline 87\nline 88\nline 89\nline 90\nline 91\nline 92\nline 93\nline 94\nline 95\nline 96\nline 97\nline 98\nline 99\nline 100\nline 101\nline 102\nline 103\nline 104\nline 105\nline 106\nline 107\nline 108\nline 109\nline 110\nline 111\nline 112\nline 113\nline 114\nline 115\nline 116\nline 117\nline 118\nline 119"
+            }
+          ]
+        },
+        {
+          "enabled": true,
+          "mode": "rewrite",
+          "guardWhenRtkMissing": true,
+          "showRewriteNotifications": false,
+          "outputCompaction": {
+            "enabled": true,
+            "stripAnsi": true,
+            "readCompaction": {
+              "enabled": false
+            },
+            "truncate": {
+              "enabled": true,
+              "maxChars": 12000
+            },
+            "sourceCodeFilteringEnabled": false,
+            "preserveExactSkillReads": false,
+            "sourceCodeFiltering": "none",
+            "smartTruncate": {
+              "enabled": false,
+              "maxLines": 220
+            },
+            "aggregateTestOutput": true,
+            "filterBuildOutput": true,
+            "compactGitOutput": true,
+            "aggregateLinterOutput": true,
+            "groupSearchOutput": true,
+            "trackSavings": true
+          }
+        },
+        {
+          "cwd": "/workspace",
+          "agentDir": "/agent"
+        }
+      ],
+      "result": {
+        "changed": false,
+        "techniques": []
+      }
+    },
+    {
+      "name": "compactToolResult",
+      "args": [
+        {
+          "toolName": "read",
+          "input": {
+            "path": "src/file.ts",
+            "offset": 1
+          },
+          "content": [
+            {
+              "type": "text",
+              "text": "line 0\nline 1\nline 2\nline 3\nline 4\nline 5\nline 6\nline 7\nline 8\nline 9\nline 10\nline 11\nline 12\nline 13\nline 14\nline 15\nline 16\nline 17\nline 18\nline 19\nline 20\nline 21\nline 22\nline 23\nline 24\nline 25\nline 26\nline 27\nline 28\nline 29\nline 30\nline 31\nline 32\nline 33\nline 34\nline 35\nline 36\nline 37\nline 38\nline 39\nline 40\nline 41\nline 42\nline 43\nline 44\nline 45\nline 46\nline 47\nline 48\nline 49\nline 50\nline 51\nline 52\nline 53\nline 54\nline 55\nline 56\nline 57\nline 58\nline 59\nline 60\nline 61\nline 62\nline 63\nline 64\nline 65\nline 66\nline 67\nline 68\nline 69\nline 70\nline 71\nline 72\nline 73\nline 74\nline 75\nline 76\nline 77\nline 78\nline 79\nline 80\nline 81\nline 82\nline 83\nline 84\nline 85\nline 86\nline 87\nline 88\nline 89\nline 90\nline 91\nline 92\nline 93\nline 94\nline 95\nline 96\nline 97\nline 98\nline 99\nline 100\nline 101\nline 102\nline 103\nline 104\nline 105\nline 106\nline 107\nline 108\nline 109\nline 110\nline 111\nline 112\nline 113\nline 114\nline 115\nline 116\nline 117\nline 118\nline 119"
+            }
+          ]
+        },
+        {
+          "enabled": true,
+          "mode": "rewrite",
+          "guardWhenRtkMissing": true,
+          "showRewriteNotifications": false,
+          "outputCompaction": {
+            "enabled": true,
+            "stripAnsi": true,
+            "readCompaction": {
+              "enabled": true
+            },
+            "truncate": {
+              "enabled": true,
+              "maxChars": 100
+            },
+            "sourceCodeFilteringEnabled": false,
+            "preserveExactSkillReads": false,
+            "sourceCodeFiltering": "none",
+            "smartTruncate": {
+              "enabled": false,
+              "maxLines": 220
+            },
+            "aggregateTestOutput": true,
+            "filterBuildOutput": true,
+            "compactGitOutput": true,
+            "aggregateLinterOutput": true,
+            "groupSearchOutput": true,
+            "trackSavings": true
+          }
+        },
+        {
+          "cwd": "/workspace",
+          "agentDir": "/agent"
+        }
+      ],
+      "result": {
+        "changed": false,
+        "techniques": []
+      }
+    }
+  ],
+  "preserves Windows-runtime skill reads on a non-Windows controller": [
+    {
+      "name": "compactToolResult",
+      "args": [
+        {
+          "toolName": "read",
+          "input": {
+            "path": "C:\\Workspace\\.agents\\skills\\demo\\SKILL.md"
+          },
+          "content": [
+            {
+              "type": "text",
+              "text": "skill line 0\nskill line 1\nskill line 2\nskill line 3\nskill line 4\nskill line 5\nskill line 6\nskill line 7\nskill line 8\nskill line 9\nskill line 10\nskill line 11\nskill line 12\nskill line 13\nskill line 14\nskill line 15\nskill line 16\nskill line 17\nskill line 18\nskill line 19\nskill line 20\nskill line 21\nskill line 22\nskill line 23\nskill line 24\nskill line 25\nskill line 26\nskill line 27\nskill line 28\nskill line 29\nskill line 30\nskill line 31\nskill line 32\nskill line 33\nskill line 34\nskill line 35\nskill line 36\nskill line 37\nskill line 38\nskill line 39\nskill line 40\nskill line 41\nskill line 42\nskill line 43\nskill line 44\nskill line 45\nskill line 46\nskill line 47\nskill line 48\nskill line 49\nskill line 50\nskill line 51\nskill line 52\nskill line 53\nskill line 54\nskill line 55\nskill line 56\nskill line 57\nskill line 58\nskill line 59\nskill line 60\nskill line 61\nskill line 62\nskill line 63\nskill line 64\nskill line 65\nskill line 66\nskill line 67\nskill line 68\nskill line 69\nskill line 70\nskill line 71\nskill line 72\nskill line 73\nskill line 74\nskill line 75\nskill line 76\nskill line 77\nskill line 78\nskill line 79\nskill line 80\nskill line 81\nskill line 82\nskill line 83\nskill line 84\nskill line 85\nskill line 86\nskill line 87\nskill line 88\nskill line 89\nskill line 90\nskill line 91\nskill line 92\nskill line 93\nskill line 94\nskill line 95\nskill line 96\nskill line 97\nskill line 98\nskill line 99\nskill line 100\nskill line 101\nskill line 102\nskill line 103\nskill line 104\nskill line 105\nskill line 106\nskill line 107\nskill line 108\nskill line 109\nskill line 110\nskill line 111\nskill line 112\nskill line 113\nskill line 114\nskill line 115\nskill line 116\nskill line 117\nskill line 118\nskill line 119"
+            }
+          ]
+        },
+        {
+          "enabled": true,
+          "mode": "rewrite",
+          "guardWhenRtkMissing": true,
+          "showRewriteNotifications": false,
+          "outputCompaction": {
+            "enabled": true,
+            "stripAnsi": true,
+            "readCompaction": {
+              "enabled": true
+            },
+            "truncate": {
+              "enabled": true,
+              "maxChars": 100
+            },
+            "sourceCodeFilteringEnabled": false,
+            "preserveExactSkillReads": true,
+            "sourceCodeFiltering": "none",
+            "smartTruncate": {
+              "enabled": false,
+              "maxLines": 220
+            },
+            "aggregateTestOutput": true,
+            "filterBuildOutput": true,
+            "compactGitOutput": true,
+            "aggregateLinterOutput": true,
+            "groupSearchOutput": true,
+            "trackSavings": true
+          }
+        },
+        {
+          "cwd": "C:\\Workspace",
+          "agentDir": "C:\\Users\\agent\\.felan"
+        }
+      ],
+      "result": {
+        "changed": false,
+        "techniques": []
+      }
+    }
+  ],
+  "marks opt-in lossy read truncation with a banner": [
+    {
+      "name": "compactToolResult",
+      "args": [
+        {
+          "toolName": "read",
+          "input": {
+            "path": "src/file.ts"
+          },
+          "content": [
+            {
+              "type": "text",
+              "text": "export const value0 = 'xxxxxxxxxxxxxxxxxxxx';\nexport const value1 = 'xxxxxxxxxxxxxxxxxxxx';\nexport const value2 = 'xxxxxxxxxxxxxxxxxxxx';\nexport const value3 = 'xxxxxxxxxxxxxxxxxxxx';\nexport const value4 = 'xxxxxxxxxxxxxxxxxxxx';\nexport const value5 = 'xxxxxxxxxxxxxxxxxxxx';\nexport const value6 = 'xxxxxxxxxxxxxxxxxxxx';\nexport const value7 = 'xxxxxxxxxxxxxxxxxxxx';\nexport const value8 = 'xxxxxxxxxxxxxxxxxxxx';\nexport const value9 = 'xxxxxxxxxxxxxxxxxxxx';\nexport const value10 = 'xxxxxxxxxxxxxxxxxxxx';\nexport const value11 = 'xxxxxxxxxxxxxxxxxxxx';\nexport const value12 = 'xxxxxxxxxxxxxxxxxxxx';\nexport const value13 = 'xxxxxxxxxxxxxxxxxxxx';\nexport const value14 = 'xxxxxxxxxxxxxxxxxxxx';\nexport const value15 = 'xxxxxxxxxxxxxxxxxxxx';\nexport const value16 = 'xxxxxxxxxxxxxxxxxxxx';\nexport const value17 = 'xxxxxxxxxxxxxxxxxxxx';\nexport const value18 = 'xxxxxxxxxxxxxxxxxxxx';\nexport const value19 = 'xxxxxxxxxxxxxxxxxxxx';\nexport const value20 = 'xxxxxxxxxxxxxxxxxxxx';\nexport const value21 = 'xxxxxxxxxxxxxxxxxxxx';\nexport const value22 = 'xxxxxxxxxxxxxxxxxxxx';\nexport const value23 = 'xxxxxxxxxxxxxxxxxxxx';\nexport const value24 = 'xxxxxxxxxxxxxxxxxxxx';\nexport const value25 = 'xxxxxxxxxxxxxxxxxxxx';\nexport const value26 = 'xxxxxxxxxxxxxxxxxxxx';\nexport const value27 = 'xxxxxxxxxxxxxxxxxxxx';\nexport const value28 = 'xxxxxxxxxxxxxxxxxxxx';\nexport const value29 = 'xxxxxxxxxxxxxxxxxxxx';\nexport const value30 = 'xxxxxxxxxxxxxxxxxxxx';\nexport const value31 = 'xxxxxxxxxxxxxxxxxxxx';\nexport const value32 = 'xxxxxxxxxxxxxxxxxxxx';\nexport const value33 = 'xxxxxxxxxxxxxxxxxxxx';\nexport const value34 = 'xxxxxxxxxxxxxxxxxxxx';\nexport const value35 = 'xxxxxxxxxxxxxxxxxxxx';\nexport const value36 = 'xxxxxxxxxxxxxxxxxxxx';\nexport const value37 = 'xxxxxxxxxxxxxxxxxxxx';\nexport const value38 = 'xxxxxxxxxxxxxxxxxxxx';\nexport const value39 = 'xxxxxxxxxxxxxxxxxxxx';\nexport const value40 = 'xxxxxxxxxxxxxxxxxxxx';\nexport const value41 = 'xxxxxxxxxxxxxxxxxxxx';\nexport const value42 = 'xxxxxxxxxxxxxxxxxxxx';\nexport const value43 = 'xxxxxxxxxxxxxxxxxxxx';\nexport const value44 = 'xxxxxxxxxxxxxxxxxxxx';\nexport const value45 = 'xxxxxxxxxxxxxxxxxxxx';\nexport const value46 = 'xxxxxxxxxxxxxxxxxxxx';\nexport const value47 = 'xxxxxxxxxxxxxxxxxxxx';\nexport const value48 = 'xxxxxxxxxxxxxxxxxxxx';\nexport const value49 = 'xxxxxxxxxxxxxxxxxxxx';\nexport const value50 = 'xxxxxxxxxxxxxxxxxxxx';\nexport const value51 = 'xxxxxxxxxxxxxxxxxxxx';\nexport const value52 = 'xxxxxxxxxxxxxxxxxxxx';\nexport const value53 = 'xxxxxxxxxxxxxxxxxxxx';\nexport const value54 = 'xxxxxxxxxxxxxxxxxxxx';\nexport const value55 = 'xxxxxxxxxxxxxxxxxxxx';\nexport const value56 = 'xxxxxxxxxxxxxxxxxxxx';\nexport const value57 = 'xxxxxxxxxxxxxxxxxxxx';\nexport const value58 = 'xxxxxxxxxxxxxxxxxxxx';\nexport const value59 = 'xxxxxxxxxxxxxxxxxxxx';\nexport const value60 = 'xxxxxxxxxxxxxxxxxxxx';\nexport const value61 = 'xxxxxxxxxxxxxxxxxxxx';\nexport const value62 = 'xxxxxxxxxxxxxxxxxxxx';\nexport const value63 = 'xxxxxxxxxxxxxxxxxxxx';\nexport const value64 = 'xxxxxxxxxxxxxxxxxxxx';\nexport const value65 = 'xxxxxxxxxxxxxxxxxxxx';\nexport const value66 = 'xxxxxxxxxxxxxxxxxxxx';\nexport const value67 = 'xxxxxxxxxxxxxxxxxxxx';\nexport const value68 = 'xxxxxxxxxxxxxxxxxxxx';\nexport const value69 = 'xxxxxxxxxxxxxxxxxxxx';\nexport const value70 = 'xxxxxxxxxxxxxxxxxxxx';\nexport const value71 = 'xxxxxxxxxxxxxxxxxxxx';\nexport const value72 = 'xxxxxxxxxxxxxxxxxxxx';\nexport const value73 = 'xxxxxxxxxxxxxxxxxxxx';\nexport const value74 = 'xxxxxxxxxxxxxxxxxxxx';\nexport const value75 = 'xxxxxxxxxxxxxxxxxxxx';\nexport const value76 = 'xxxxxxxxxxxxxxxxxxxx';\nexport const value77 = 'xxxxxxxxxxxxxxxxxxxx';\nexport const value78 = 'xxxxxxxxxxxxxxxxxxxx';\nexport const value79 = 'xxxxxxxxxxxxxxxxxxxx';\nexport const value80 = 'xxxxxxxxxxxxxxxxxxxx';\nexport const value81 = 'xxxxxxxxxxxxxxxxxxxx';\nexport const value82 = 'xxxxxxxxxxxxxxxxxxxx';\nexport const value83 = 'xxxxxxxxxxxxxxxxxxxx';\nexport const value84 = 'xxxxxxxxxxxxxxxxxxxx';\nexport const value85 = 'xxxxxxxxxxxxxxxxxxxx';\nexport const value86 = 'xxxxxxxxxxxxxxxxxxxx';\nexport const value87 = 'xxxxxxxxxxxxxxxxxxxx';\nexport const value88 = 'xxxxxxxxxxxxxxxxxxxx';\nexport const value89 = 'xxxxxxxxxxxxxxxxxxxx';\nexport const value90 = 'xxxxxxxxxxxxxxxxxxxx';\nexport const value91 = 'xxxxxxxxxxxxxxxxxxxx';\nexport const value92 = 'xxxxxxxxxxxxxxxxxxxx';\nexport const value93 = 'xxxxxxxxxxxxxxxxxxxx';\nexport const value94 = 'xxxxxxxxxxxxxxxxxxxx';\nexport const value95 = 'xxxxxxxxxxxxxxxxxxxx';\nexport const value96 = 'xxxxxxxxxxxxxxxxxxxx';\nexport const value97 = 'xxxxxxxxxxxxxxxxxxxx';\nexport const value98 = 'xxxxxxxxxxxxxxxxxxxx';\nexport const value99 = 'xxxxxxxxxxxxxxxxxxxx';\nexport const value100 = 'xxxxxxxxxxxxxxxxxxxx';\nexport const value101 = 'xxxxxxxxxxxxxxxxxxxx';\nexport const value102 = 'xxxxxxxxxxxxxxxxxxxx';\nexport const value103 = 'xxxxxxxxxxxxxxxxxxxx';\nexport const value104 = 'xxxxxxxxxxxxxxxxxxxx';\nexport const value105 = 'xxxxxxxxxxxxxxxxxxxx';\nexport const value106 = 'xxxxxxxxxxxxxxxxxxxx';\nexport const value107 = 'xxxxxxxxxxxxxxxxxxxx';\nexport const value108 = 'xxxxxxxxxxxxxxxxxxxx';\nexport const value109 = 'xxxxxxxxxxxxxxxxxxxx';\nexport const value110 = 'xxxxxxxxxxxxxxxxxxxx';\nexport const value111 = 'xxxxxxxxxxxxxxxxxxxx';\nexport const value112 = 'xxxxxxxxxxxxxxxxxxxx';\nexport const value113 = 'xxxxxxxxxxxxxxxxxxxx';\nexport const value114 = 'xxxxxxxxxxxxxxxxxxxx';\nexport const value115 = 'xxxxxxxxxxxxxxxxxxxx';\nexport const value116 = 'xxxxxxxxxxxxxxxxxxxx';\nexport const value117 = 'xxxxxxxxxxxxxxxxxxxx';\nexport const value118 = 'xxxxxxxxxxxxxxxxxxxx';\nexport const value119 = 'xxxxxxxxxxxxxxxxxxxx';"
+            }
+          ]
+        },
+        {
+          "enabled": true,
+          "mode": "rewrite",
+          "guardWhenRtkMissing": true,
+          "showRewriteNotifications": false,
+          "outputCompaction": {
+            "enabled": true,
+            "stripAnsi": true,
+            "readCompaction": {
+              "enabled": true
+            },
+            "truncate": {
+              "enabled": true,
+              "maxChars": 180
+            },
+            "sourceCodeFilteringEnabled": false,
+            "preserveExactSkillReads": false,
+            "sourceCodeFiltering": "none",
+            "smartTruncate": {
+              "enabled": false,
+              "maxLines": 220
+            },
+            "aggregateTestOutput": true,
+            "filterBuildOutput": true,
+            "compactGitOutput": true,
+            "aggregateLinterOutput": true,
+            "groupSearchOutput": true,
+            "trackSavings": true
+          }
+        },
+        {
+          "cwd": "/workspace",
+          "agentDir": "/agent"
+        }
+      ],
+      "result": {
+        "changed": true,
+        "content": [
+          {
+            "type": "text",
+            "text": "[RTK compacted output: truncate]\nexport const value0 = 'xxxxxxxxxxxxxxxxxxxx';\n\n[RTK truncated: 5565 characters omitted; head and tail retained]\nnst value119 = 'xxxxxxxxxxxxxxxxxxxx';"
+          }
+        ],
+        "techniques": [
+          "truncate"
+        ],
+        "metadata": {
+          "applied": true,
+          "techniques": [
+            "truncate"
+          ],
+          "truncated": true,
+          "originalCharCount": 5649,
+          "compactedCharCount": 183,
+          "originalLineCount": 120,
+          "compactedLineCount": 5
+        }
+      }
+    }
+  ],
+  "never cuts through anchored read lines": [
+    {
+      "name": "compactToolResult",
+      "args": [
+        {
+          "toolName": "read",
+          "input": {
+            "path": "src/file.ts"
+          },
+          "content": [
+            {
+              "type": "text",
+              "text": "1#AA:export const value0 = 'xxxxxxxxxxxxxxxxxxxx';\n2#AA:export const value1 = 'xxxxxxxxxxxxxxxxxxxx';\n3#AA:export const value2 = 'xxxxxxxxxxxxxxxxxxxx';\n4#AA:export const value3 = 'xxxxxxxxxxxxxxxxxxxx';\n5#AA:export const value4 = 'xxxxxxxxxxxxxxxxxxxx';\n6#AA:export const value5 = 'xxxxxxxxxxxxxxxxxxxx';\n7#AA:export const value6 = 'xxxxxxxxxxxxxxxxxxxx';\n8#AA:export const value7 = 'xxxxxxxxxxxxxxxxxxxx';\n9#AA:export const value8 = 'xxxxxxxxxxxxxxxxxxxx';\n10#AA:export const value9 = 'xxxxxxxxxxxxxxxxxxxx';\n11#AA:export const value10 = 'xxxxxxxxxxxxxxxxxxxx';\n12#AA:export const value11 = 'xxxxxxxxxxxxxxxxxxxx';\n13#AA:export const value12 = 'xxxxxxxxxxxxxxxxxxxx';\n14#AA:export const value13 = 'xxxxxxxxxxxxxxxxxxxx';\n15#AA:export const value14 = 'xxxxxxxxxxxxxxxxxxxx';\n16#AA:export const value15 = 'xxxxxxxxxxxxxxxxxxxx';\n17#AA:export const value16 = 'xxxxxxxxxxxxxxxxxxxx';\n18#AA:export const value17 = 'xxxxxxxxxxxxxxxxxxxx';\n19#AA:export const value18 = 'xxxxxxxxxxxxxxxxxxxx';\n20#AA:export const value19 = 'xxxxxxxxxxxxxxxxxxxx';\n21#AA:export const value20 = 'xxxxxxxxxxxxxxxxxxxx';\n22#AA:export const value21 = 'xxxxxxxxxxxxxxxxxxxx';\n23#AA:export const value22 = 'xxxxxxxxxxxxxxxxxxxx';\n24#AA:export const value23 = 'xxxxxxxxxxxxxxxxxxxx';\n25#AA:export const value24 = 'xxxxxxxxxxxxxxxxxxxx';\n26#AA:export const value25 = 'xxxxxxxxxxxxxxxxxxxx';\n27#AA:export const value26 = 'xxxxxxxxxxxxxxxxxxxx';\n28#AA:export const value27 = 'xxxxxxxxxxxxxxxxxxxx';\n29#AA:export const value28 = 'xxxxxxxxxxxxxxxxxxxx';\n30#AA:export const value29 = 'xxxxxxxxxxxxxxxxxxxx';\n31#AA:export const value30 = 'xxxxxxxxxxxxxxxxxxxx';\n32#AA:export const value31 = 'xxxxxxxxxxxxxxxxxxxx';\n33#AA:export const value32 = 'xxxxxxxxxxxxxxxxxxxx';\n34#AA:export const value33 = 'xxxxxxxxxxxxxxxxxxxx';\n35#AA:export const value34 = 'xxxxxxxxxxxxxxxxxxxx';\n36#AA:export const value35 = 'xxxxxxxxxxxxxxxxxxxx';\n37#AA:export const value36 = 'xxxxxxxxxxxxxxxxxxxx';\n38#AA:export const value37 = 'xxxxxxxxxxxxxxxxxxxx';\n39#AA:export const value38 = 'xxxxxxxxxxxxxxxxxxxx';\n40#AA:export const value39 = 'xxxxxxxxxxxxxxxxxxxx';\n41#AA:export const value40 = 'xxxxxxxxxxxxxxxxxxxx';\n42#AA:export const value41 = 'xxxxxxxxxxxxxxxxxxxx';\n43#AA:export const value42 = 'xxxxxxxxxxxxxxxxxxxx';\n44#AA:export const value43 = 'xxxxxxxxxxxxxxxxxxxx';\n45#AA:export const value44 = 'xxxxxxxxxxxxxxxxxxxx';\n46#AA:export const value45 = 'xxxxxxxxxxxxxxxxxxxx';\n47#AA:export const value46 = 'xxxxxxxxxxxxxxxxxxxx';\n48#AA:export const value47 = 'xxxxxxxxxxxxxxxxxxxx';\n49#AA:export const value48 = 'xxxxxxxxxxxxxxxxxxxx';\n50#AA:export const value49 = 'xxxxxxxxxxxxxxxxxxxx';\n51#AA:export const value50 = 'xxxxxxxxxxxxxxxxxxxx';\n52#AA:export const value51 = 'xxxxxxxxxxxxxxxxxxxx';\n53#AA:export const value52 = 'xxxxxxxxxxxxxxxxxxxx';\n54#AA:export const value53 = 'xxxxxxxxxxxxxxxxxxxx';\n55#AA:export const value54 = 'xxxxxxxxxxxxxxxxxxxx';\n56#AA:export const value55 = 'xxxxxxxxxxxxxxxxxxxx';\n57#AA:export const value56 = 'xxxxxxxxxxxxxxxxxxxx';\n58#AA:export const value57 = 'xxxxxxxxxxxxxxxxxxxx';\n59#AA:export const value58 = 'xxxxxxxxxxxxxxxxxxxx';\n60#AA:export const value59 = 'xxxxxxxxxxxxxxxxxxxx';\n61#AA:export const value60 = 'xxxxxxxxxxxxxxxxxxxx';\n62#AA:export const value61 = 'xxxxxxxxxxxxxxxxxxxx';\n63#AA:export const value62 = 'xxxxxxxxxxxxxxxxxxxx';\n64#AA:export const value63 = 'xxxxxxxxxxxxxxxxxxxx';\n65#AA:export const value64 = 'xxxxxxxxxxxxxxxxxxxx';\n66#AA:export const value65 = 'xxxxxxxxxxxxxxxxxxxx';\n67#AA:export const value66 = 'xxxxxxxxxxxxxxxxxxxx';\n68#AA:export const value67 = 'xxxxxxxxxxxxxxxxxxxx';\n69#AA:export const value68 = 'xxxxxxxxxxxxxxxxxxxx';\n70#AA:export const value69 = 'xxxxxxxxxxxxxxxxxxxx';\n71#AA:export const value70 = 'xxxxxxxxxxxxxxxxxxxx';\n72#AA:export const value71 = 'xxxxxxxxxxxxxxxxxxxx';\n73#AA:export const value72 = 'xxxxxxxxxxxxxxxxxxxx';\n74#AA:export const value73 = 'xxxxxxxxxxxxxxxxxxxx';\n75#AA:export const value74 = 'xxxxxxxxxxxxxxxxxxxx';\n76#AA:export const value75 = 'xxxxxxxxxxxxxxxxxxxx';\n77#AA:export const value76 = 'xxxxxxxxxxxxxxxxxxxx';\n78#AA:export const value77 = 'xxxxxxxxxxxxxxxxxxxx';\n79#AA:export const value78 = 'xxxxxxxxxxxxxxxxxxxx';\n80#AA:export const value79 = 'xxxxxxxxxxxxxxxxxxxx';\n81#AA:export const value80 = 'xxxxxxxxxxxxxxxxxxxx';\n82#AA:export const value81 = 'xxxxxxxxxxxxxxxxxxxx';\n83#AA:export const value82 = 'xxxxxxxxxxxxxxxxxxxx';\n84#AA:export const value83 = 'xxxxxxxxxxxxxxxxxxxx';\n85#AA:export const value84 = 'xxxxxxxxxxxxxxxxxxxx';\n86#AA:export const value85 = 'xxxxxxxxxxxxxxxxxxxx';\n87#AA:export const value86 = 'xxxxxxxxxxxxxxxxxxxx';\n88#AA:export const value87 = 'xxxxxxxxxxxxxxxxxxxx';\n89#AA:export const value88 = 'xxxxxxxxxxxxxxxxxxxx';\n90#AA:export const value89 = 'xxxxxxxxxxxxxxxxxxxx';\n91#AA:export const value90 = 'xxxxxxxxxxxxxxxxxxxx';\n92#AA:export const value91 = 'xxxxxxxxxxxxxxxxxxxx';\n93#AA:export const value92 = 'xxxxxxxxxxxxxxxxxxxx';\n94#AA:export const value93 = 'xxxxxxxxxxxxxxxxxxxx';\n95#AA:export const value94 = 'xxxxxxxxxxxxxxxxxxxx';\n96#AA:export const value95 = 'xxxxxxxxxxxxxxxxxxxx';\n97#AA:export const value96 = 'xxxxxxxxxxxxxxxxxxxx';\n98#AA:export const value97 = 'xxxxxxxxxxxxxxxxxxxx';\n99#AA:export const value98 = 'xxxxxxxxxxxxxxxxxxxx';\n100#AA:export const value99 = 'xxxxxxxxxxxxxxxxxxxx';"
+            }
+          ]
+        },
+        {
+          "enabled": true,
+          "mode": "rewrite",
+          "guardWhenRtkMissing": true,
+          "showRewriteNotifications": false,
+          "outputCompaction": {
+            "enabled": true,
+            "stripAnsi": true,
+            "readCompaction": {
+              "enabled": true
+            },
+            "truncate": {
+              "enabled": true,
+              "maxChars": 260
+            },
+            "sourceCodeFilteringEnabled": false,
+            "preserveExactSkillReads": false,
+            "sourceCodeFiltering": "none",
+            "smartTruncate": {
+              "enabled": false,
+              "maxLines": 220
+            },
+            "aggregateTestOutput": true,
+            "filterBuildOutput": true,
+            "compactGitOutput": true,
+            "aggregateLinterOutput": true,
+            "groupSearchOutput": true,
+            "trackSavings": true
+          }
+        },
+        {
+          "cwd": "/workspace",
+          "agentDir": "/agent"
+        }
+      ],
+      "result": {
+        "changed": true,
+        "content": [
+          {
+            "type": "text",
+            "text": "[RTK compacted output: truncate]\n1#AA:export const value0 = 'xxxxxxxxxxxxxxxxxxxx';\n2#AA:export const value1 = 'xxxxxxxxxxxxxxxxxxxx';\n3#AA:export const value2 = 'xxxxxxxxxxxxxxxxxxxx';\n[RTK anchor-safe truncate: remaining anchored read lines omitted to preserve complete anchors]"
+          }
+        ],
+        "techniques": [
+          "truncate"
+        ],
+        "metadata": {
+          "applied": true,
+          "techniques": [
+            "truncate"
+          ],
+          "truncated": true,
+          "originalCharCount": 5281,
+          "compactedCharCount": 280,
+          "originalLineCount": 100,
+          "compactedLineCount": 5
+        }
+      }
+    }
+  ],
+  "groups grep output by file": [
+    {
+      "name": "compactToolResult",
+      "args": [
+        {
+          "toolName": "grep",
+          "input": {
+            "pattern": "needle"
+          },
+          "content": [
+            {
+              "type": "text",
+              "text": "src/a.ts:2:needle\nsrc/a.ts:5:needle\nsrc/b.ts:1:needle"
+            }
+          ]
+        },
+        {
+          "enabled": true,
+          "mode": "rewrite",
+          "guardWhenRtkMissing": true,
+          "showRewriteNotifications": false,
+          "outputCompaction": {
+            "enabled": true,
+            "stripAnsi": true,
+            "readCompaction": {
+              "enabled": false
+            },
+            "truncate": {
+              "enabled": true,
+              "maxChars": 12000
+            },
+            "sourceCodeFilteringEnabled": false,
+            "preserveExactSkillReads": false,
+            "sourceCodeFiltering": "none",
+            "smartTruncate": {
+              "enabled": false,
+              "maxLines": 220
+            },
+            "aggregateTestOutput": true,
+            "filterBuildOutput": true,
+            "compactGitOutput": true,
+            "aggregateLinterOutput": true,
+            "groupSearchOutput": true,
+            "trackSavings": true
+          }
+        },
+        {
+          "cwd": "/workspace",
+          "agentDir": "/agent"
+        }
+      ],
+      "result": {
+        "changed": true,
+        "content": [
+          {
+            "type": "text",
+            "text": "3 matches in 2 files:\n\n> src/a.ts (2 matches):\n    2: needle\n    5: needle\n\n> src/b.ts (1 matches):\n    1: needle\n\n"
+          }
+        ],
+        "techniques": [
+          "search"
+        ],
+        "metadata": {
+          "applied": true,
+          "techniques": [
+            "search"
+          ],
+          "truncated": true,
+          "originalCharCount": 53,
+          "compactedCharCount": 115,
+          "originalLineCount": 3,
+          "compactedLineCount": 9
+        }
+      }
+    }
+  ],
+  "retains both ends of a large command result": [
+    {
+      "name": "compactToolResult",
+      "args": [
+        {
+          "toolName": "bash",
+          "input": {
+            "command": "echo output"
+          },
+          "content": [
+            {
+              "type": "text",
+              "text": "HEAD\nmiddle\nmiddle\nmiddle\nmiddle\nmiddle\nmiddle\nmiddle\nmiddle\nmiddle\nmiddle\nmiddle\nmiddle\nmiddle\nmiddle\nmiddle\nmiddle\nmiddle\nmiddle\nmiddle\nmiddle\nmiddle\nmiddle\nmiddle\nmiddle\nmiddle\nmiddle\nmiddle\nmiddle\nmiddle\nmiddle\nmiddle\nmiddle\nmiddle\nmiddle\nmiddle\nmiddle\nmiddle\nmiddle\nmiddle\nmiddle\nTAIL"
+            }
+          ]
+        },
+        {
+          "enabled": true,
+          "mode": "rewrite",
+          "guardWhenRtkMissing": true,
+          "showRewriteNotifications": false,
+          "outputCompaction": {
+            "enabled": true,
+            "stripAnsi": true,
+            "readCompaction": {
+              "enabled": false
+            },
+            "truncate": {
+              "enabled": true,
+              "maxChars": 120
+            },
+            "sourceCodeFilteringEnabled": false,
+            "preserveExactSkillReads": false,
+            "sourceCodeFiltering": "none",
+            "smartTruncate": {
+              "enabled": false,
+              "maxLines": 220
+            },
+            "aggregateTestOutput": true,
+            "filterBuildOutput": true,
+            "compactGitOutput": true,
+            "aggregateLinterOutput": true,
+            "groupSearchOutput": true,
+            "trackSavings": true
+          }
+        },
+        {
+          "cwd": "/workspace",
+          "agentDir": "/agent"
+        }
+      ],
+      "result": {
+        "changed": true,
+        "content": [
+          {
+            "type": "text",
+            "text": "HEAD\nmiddle\nmiddle\nmiddle\nmiddle\n\n[RTK truncated: 245 characters omitted; head and tail retained]\nmiddle\nTAIL"
+          }
+        ],
+        "techniques": [
+          "truncate"
+        ],
+        "metadata": {
+          "applied": true,
+          "techniques": [
+            "truncate"
+          ],
+          "truncated": true,
+          "originalCharCount": 289,
+          "compactedCharCount": 109,
+          "originalLineCount": 42,
+          "compactedLineCount": 9
+        }
+      }
+    }
+  ],
+  "does not turn failed output into a synthetic success": [
+    {
+      "name": "compactToolResult",
+      "args": [
+        {
+          "toolName": "bash",
+          "input": {
+            "command": "npm run build"
+          },
+          "content": [
+            {
+              "type": "text",
+              "text": "Build finished\n"
+            }
+          ]
+        },
+        {
+          "enabled": true,
+          "mode": "rewrite",
+          "guardWhenRtkMissing": true,
+          "showRewriteNotifications": false,
+          "outputCompaction": {
+            "enabled": true,
+            "stripAnsi": true,
+            "readCompaction": {
+              "enabled": false
+            },
+            "truncate": {
+              "enabled": true,
+              "maxChars": 12000
+            },
+            "sourceCodeFilteringEnabled": false,
+            "preserveExactSkillReads": false,
+            "sourceCodeFiltering": "none",
+            "smartTruncate": {
+              "enabled": false,
+              "maxLines": 220
+            },
+            "aggregateTestOutput": true,
+            "filterBuildOutput": true,
+            "compactGitOutput": true,
+            "aggregateLinterOutput": true,
+            "groupSearchOutput": true,
+            "trackSavings": true
+          }
+        },
+        {
+          "cwd": "/workspace",
+          "agentDir": "/agent",
+          "failed": true
+        }
+      ],
+      "result": {
+        "changed": false,
+        "techniques": []
+      }
+    }
+  ],
+  "preserves complete JSON instead of cutting it": [
+    {
+      "name": "compactToolResult",
+      "args": [
+        {
+          "toolName": "bash",
+          "input": {
+            "command": "cat result.json"
+          },
+          "content": [
+            {
+              "type": "text",
+              "text": "{\"values\":[0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29,30,31,32,33,34,35,36,37,38,39,40,41,42,43,44,45,46,47,48,49,50,51,52,53,54,55,56,57,58,59,60,61,62,63,64,65,66,67,68,69,70,71,72,73,74,75,76,77,78,79,80,81,82,83,84,85,86,87,88,89,90,91,92,93,94,95,96,97,98,99]}"
+            }
+          ]
+        },
+        {
+          "enabled": true,
+          "mode": "rewrite",
+          "guardWhenRtkMissing": true,
+          "showRewriteNotifications": false,
+          "outputCompaction": {
+            "enabled": true,
+            "stripAnsi": true,
+            "readCompaction": {
+              "enabled": false
+            },
+            "truncate": {
+              "enabled": true,
+              "maxChars": 120
+            },
+            "sourceCodeFilteringEnabled": false,
+            "preserveExactSkillReads": false,
+            "sourceCodeFiltering": "none",
+            "smartTruncate": {
+              "enabled": false,
+              "maxLines": 220
+            },
+            "aggregateTestOutput": true,
+            "filterBuildOutput": true,
+            "compactGitOutput": true,
+            "aggregateLinterOutput": true,
+            "groupSearchOutput": true,
+            "trackSavings": true
+          }
+        },
+        {
+          "cwd": "/workspace",
+          "agentDir": "/agent"
+        }
+      ],
+      "result": {
+        "changed": false,
+        "techniques": []
+      }
+    }
+  ],
+  "leaves unrelated tools untouched": [
+    {
+      "name": "compactToolResult",
+      "args": [
+        {
+          "toolName": "apply_patch",
+          "input": {},
+          "content": [
+            {
+              "type": "text",
+              "text": "\u001b[31munchanged\u001b[0m"
+            }
+          ]
+        },
+        {
+          "enabled": true,
+          "mode": "rewrite",
+          "guardWhenRtkMissing": true,
+          "showRewriteNotifications": false,
+          "outputCompaction": {
+            "enabled": true,
+            "stripAnsi": true,
+            "readCompaction": {
+              "enabled": false
+            },
+            "truncate": {
+              "enabled": true,
+              "maxChars": 12000
+            },
+            "sourceCodeFilteringEnabled": false,
+            "preserveExactSkillReads": false,
+            "sourceCodeFiltering": "none",
+            "smartTruncate": {
+              "enabled": false,
+              "maxLines": 220
+            },
+            "aggregateTestOutput": true,
+            "filterBuildOutput": true,
+            "compactGitOutput": true,
+            "aggregateLinterOutput": true,
+            "groupSearchOutput": true,
+            "trackSavings": true
+          }
+        },
+        {
+          "cwd": "/workspace",
+          "agentDir": "/agent"
+        }
+      ],
+      "result": {
+        "changed": false,
+        "techniques": []
+      }
+    }
+  ],
+  "preserves non-text blocks beside compacted Codex output": [
+    {
+      "name": "compactToolResult",
+      "args": [
+        {
+          "toolName": "exec_command",
+          "input": {
+            "cmd": "pnpm test"
+          },
+          "content": [
+            {
+              "type": "text",
+              "text": "Chunk ID: abc\nOutput:\n1 passed"
+            },
+            {
+              "type": "image",
+              "data": "abc",
+              "mimeType": "image/png"
+            }
+          ]
+        },
+        {
+          "enabled": true,
+          "mode": "rewrite",
+          "guardWhenRtkMissing": true,
+          "showRewriteNotifications": false,
+          "outputCompaction": {
+            "enabled": true,
+            "stripAnsi": true,
+            "readCompaction": {
+              "enabled": false
+            },
+            "truncate": {
+              "enabled": true,
+              "maxChars": 12000
+            },
+            "sourceCodeFilteringEnabled": false,
+            "preserveExactSkillReads": false,
+            "sourceCodeFiltering": "none",
+            "smartTruncate": {
+              "enabled": false,
+              "maxLines": 220
+            },
+            "aggregateTestOutput": true,
+            "filterBuildOutput": true,
+            "compactGitOutput": true,
+            "aggregateLinterOutput": true,
+            "groupSearchOutput": true,
+            "trackSavings": true
+          }
+        },
+        {
+          "cwd": "/workspace",
+          "agentDir": "/agent"
+        }
+      ],
+      "result": {
+        "changed": true,
+        "content": [
+          {
+            "type": "text",
+            "text": "Chunk ID: abc\nOutput:\nTest Results:\n   PASS: 1 passed"
+          },
+          {
+            "type": "image",
+            "data": "abc",
+            "mimeType": "image/png"
+          }
+        ],
+        "techniques": [
+          "test"
+        ],
+        "metadata": {
+          "applied": true,
+          "techniques": [
+            "test"
+          ],
+          "truncated": true,
+          "originalCharCount": 30,
+          "compactedCharCount": 53,
+          "originalLineCount": 3,
+          "compactedLineCount": 4
+        }
+      }
+    }
+  ],
+  "strips CSI and OSC ANSI sequences without copying plain text": [
+    {
+      "name": "stripAnsi",
+      "args": [
+        "\u001b[31merror\u001b[0m \u001b]0;title\u0007done"
+      ],
+      "result": "error done"
+    },
+    {
+      "name": "stripAnsiFast",
+      "args": [
+        "plain output"
+      ],
+      "result": "plain output"
+    }
+  ],
+  "normalizes environment-prefixed command chains for detection": [
+    {
+      "name": "normalizeCommandForDetection",
+      "args": [
+        "CI=1 NODE_ENV='test mode' PNPM_HOME=/tmp pnpm test && echo done"
+      ],
+      "result": "pnpm test"
+    },
+    {
+      "name": "normalizeCommandForDetection",
+      "args": [
+        "\n  NPM RUN BUILD\nignored"
+      ],
+      "result": "npm run build"
+    },
+    {
+      "name": "normalizeCommandForDetection",
+      "args": [
+        null
+      ],
+      "result": null
+    }
+  ],
+  "detects and compacts build output": [
+    {
+      "name": "isBuildCommand",
+      "args": [
+        "CI=1 npm run build"
+      ],
+      "result": true
+    },
+    {
+      "name": "filterBuildOutput",
+      "args": [
+        "Compiling core\nChecking app\n",
+        "cargo build"
+      ],
+      "result": "[OK] Build successful (2 units compiled)"
+    },
+    {
+      "name": "filterBuildOutput",
+      "args": [
+        "error: failed\n  --> src/main.rs:1\n",
+        "cargo check"
+      ],
+      "result": "[ERROR] 1 error(s):\nerror: failed\n  --> src/main.rs:1\n"
+    },
+    {
+      "name": "filterBuildOutput",
+      "args": [
+        "unchanged",
+        "echo build"
+      ],
+      "result": null
+    }
+  ],
+  "summarizes test runs and retains failure details": [
+    {
+      "name": "isTestCommand",
+      "args": [
+        "CI=1 npx vitest run"
+      ],
+      "result": true
+    },
+    {
+      "name": "aggregateTestOutput",
+      "args": [
+        "3 passed, 1 failed, 2 skipped\nFAIL src/example.test.ts\n  Expected: true\n  Received: false\n",
+        "npx vitest run"
+      ],
+      "result": "Test Results:\n   PASS: 3 passed\n   FAIL: 1 failed\n   SKIP: 2 skipped\n\n   Failures:\n   - FAIL src/example.test.ts\n       Expected: true\n       Received: false"
+    },
+    {
+      "name": "aggregateTestOutput",
+      "args": [
+        "3 passed, 1 failed, 2 skipped\nFAIL src/example.test.ts\n  Expected: true\n  Received: false\n",
+        "npx vitest run"
+      ],
+      "result": "Test Results:\n   PASS: 3 passed\n   FAIL: 1 failed\n   SKIP: 2 skipped\n\n   Failures:\n   - FAIL src/example.test.ts\n       Expected: true\n       Received: false"
+    },
+    {
+      "name": "aggregateTestOutput",
+      "args": [
+        "3 passed, 1 failed, 2 skipped\nFAIL src/example.test.ts\n  Expected: true\n  Received: false\n",
+        "node test.js"
+      ],
+      "result": null
+    },
+    {
+      "name": "aggregateTestOutput",
+      "args": [
+        "test result: ok. 9 passed; 1 failed; 2 ignored; 0 measured",
+        "cargo test"
+      ],
+      "result": "Test Results:\n   PASS: 9 passed\n   FAIL: 1 failed\n   SKIP: 2 skipped"
+    },
+    {
+      "name": "aggregateTestOutput",
+      "args": [
+        "test result: ok. 9 passed; 1 failed; 2 ignored; 0 measured",
+        "cargo test"
+      ],
+      "result": "Test Results:\n   PASS: 9 passed\n   FAIL: 1 failed\n   SKIP: 2 skipped"
+    }
+  ],
+  "compacts raw git diff, status, and log output only for matching commands": [
+    {
+      "name": "compactGitOutput",
+      "args": [
+        "diff --git a/src/a.ts b/src/a.ts\n@@ -1 +1 @@\n-old\n+new\n",
+        "git diff"
+      ],
+      "result": "\n> src/a.ts\n  @@ -1 +1 @@\n  -old\n  +new\n  \n  +1 -1"
+    },
+    {
+      "name": "compactGitOutput",
+      "args": [
+        "already compacted",
+        "git diff"
+      ],
+      "result": null
+    },
+    {
+      "name": "compactStatus",
+      "args": [
+        "## main...origin/main\nM  staged.ts\n M modified.ts\n?? new.ts"
+      ],
+      "result": "Branch: main\nStaged: 1 files\n  staged.ts\nModified: 1 files\n  modified.ts\nUntracked: 1 files\n  new.ts"
+    },
+    {
+      "name": "compactGitOutput",
+      "args": [
+        "first\nsecond",
+        "git log --oneline"
+      ],
+      "result": "first\nsecond"
+    }
+  ],
+  "aggregates linter issues by rule and file": [
+    {
+      "name": "aggregateLinterOutput",
+      "args": [
+        "src/a.ts:1:2: Unexpected any [no-explicit-any]\nsrc/a.ts:4:2: warning unused value [unused]",
+        "npx eslint ."
+      ],
+      "result": "ESLint: 1 errors, 1 warnings in 1 files\n═══════════════════════════════════════\nTop rules:\n  no-explicit-any (1x)\n  unused (1x)\n\nTop files:\n  src/a.ts (2 issues)\n    no-explicit-any (1)\n    unused (1)\n"
+    },
+    {
+      "name": "aggregateLinterOutput",
+      "args": [
+        "",
+        "npx eslint ."
+      ],
+      "result": "[OK] ESLint: No issues found"
+    }
+  ],
+  "groups search results and shortens long paths": [
+    {
+      "name": "compactPath",
+      "args": [
+        "/workspace/packages/feature/src/very-long-component-name.ts",
+        30
+      ],
+      "result": "…/very-long-component-name.ts"
+    },
+    {
+      "name": "compactPath",
+      "args": [
+        "/workspace/packages/feature/src/very-long-component-name.ts",
+        30
+      ],
+      "result": "…/very-long-component-name.ts"
+    },
+    {
+      "name": "groupSearchResults",
+      "args": [
+        "/workspace/packages/feature/src/very-long-component-name.ts:12:const match = true;\nsrc/b.ts:3:return match;"
+      ],
+      "result": "2 matches in 2 files:\n\n> /…/src/very-long-component-name.ts (1 matches):\n    12: const match = true;\n\n> src/b.ts (1 matches):\n    3: return match;\n\n"
+    },
+    {
+      "name": "groupSearchResults",
+      "args": [
+        "not a search result"
+      ],
+      "result": null
+    }
+  ],
+  "detects languages and filters source at minimal and aggressive levels": [
+    {
+      "name": "detectLanguage",
+      "args": [
+        "component.TSX"
+      ],
+      "result": "typescript"
+    },
+    {
+      "name": "detectLanguage",
+      "args": [
+        "README"
+      ],
+      "result": "unknown"
+    },
+    {
+      "name": "filterMinimal",
+      "args": [
+        "import { value } from './value.js';\n// implementation note\nfunction example() {\n  const text = '// not a comment';\n  return value + text;\n}",
+        "typescript"
+      ],
+      "result": "import { value } from './value.js';\nfunction example() {\n  const text = '// not a comment';\n  return value + text;\n}"
+    },
+    {
+      "name": "filterMinimal",
+      "args": [
+        "import { value } from './value.js';\n// implementation note\nfunction example() {\n  const text = '// not a comment';\n  return value + text;\n}",
+        "typescript"
+      ],
+      "result": "import { value } from './value.js';\nfunction example() {\n  const text = '// not a comment';\n  return value + text;\n}"
+    },
+    {
+      "name": "filterAggressive",
+      "args": [
+        "import { value } from './value.js';\n// implementation note\nfunction example() {\n  const text = '// not a comment';\n  return value + text;\n}",
+        "typescript"
+      ],
+      "result": "import { value } from './value.js';\nfunction example() {\n    // ... implementation"
+    },
+    {
+      "name": "filterAggressive",
+      "args": [
+        "import { value } from './value.js';\n// implementation note\nfunction example() {\n  const text = '// not a comment';\n  return value + text;\n}",
+        "typescript"
+      ],
+      "result": "import { value } from './value.js';\nfunction example() {\n    // ... implementation"
+    }
+  ],
+  "applies smart line truncation and hard head-tail character truncation": [
+    {
+      "name": "smartTruncate",
+      "args": [
+        "const value0 = 0;\nconst value1 = 1;\nconst value2 = 2;\nconst value3 = 3;\nconst value4 = 4;\nconst value5 = 5;\nconst value6 = 6;\nconst value7 = 7;\nconst value8 = 8;\nconst value9 = 9;\nconst value10 = 10;\nconst value11 = 11;\nconst value12 = 12;\nconst value13 = 13;\nconst value14 = 14;\nconst value15 = 15;\nconst value16 = 16;\nconst value17 = 17;\nconst value18 = 18;\nconst value19 = 19;",
+        6,
+        "typescript"
+      ],
+      "result": "const value0 = 0;\nconst value1 = 1;\nconst value2 = 2;\n// ... 17 more lines (total: 20)"
+    },
+    {
+      "name": "truncate",
+      "args": [
+        "abcdefghij",
+        7
+      ],
+      "result": "abc...j"
+    },
+    {
+      "name": "truncate",
+      "args": [
+        "abc",
+        2
+      ],
+      "result": ".."
+    },
+    {
+      "name": "truncateHeadTail",
+      "args": [
+        "head\nmiddle one\nmiddle two\ntail",
+        28,
+        {}
+      ],
+      "result": {
+        "text": "head\nmiddl\n[17 omitted]\ntail",
+        "omittedCharacters": 17
+      }
+    }
+  ],
+  "records mixed content counts, failure truncation, and per-block technique order": [
+    {
+      "name": "compactToolResult",
+      "args": [
+        {
+          "toolName": "bash",
+          "input": {
+            "command": "npx vitest"
+          },
+          "content": [
+            {
+              "type": "text",
+              "text": ""
+            },
+            {
+              "type": "text",
+              "text": "\u001b[33m3 passed\u001b[0m"
+            },
+            {
+              "type": "image",
+              "data": "abc",
+              "mimeType": "image/png"
+            },
+            {
+              "type": "text",
+              "text": "🙂\n🙂\n🙂\n🙂\n🙂\n🙂\n🙂\n🙂\n🙂\n🙂\n🙂\n🙂\n🙂\n🙂\n🙂\n🙂\n🙂\n🙂\n🙂\n🙂\n🙂\n🙂\n🙂\n🙂\n🙂\n🙂\n🙂\n🙂\n🙂\n🙂\n🙂\n🙂\n🙂\n🙂\n🙂\n🙂\n🙂\n🙂\n🙂\n🙂\n🙂\n🙂\n🙂\n🙂\n🙂\n🙂\n🙂\n🙂\n🙂\n🙂\n🙂\n🙂\n🙂\n🙂\n🙂\n🙂\n🙂\n🙂\n🙂\n🙂\n🙂\n🙂\n🙂\n🙂\n🙂\n"
+            },
+            {
+              "type": "text",
+              "text": ""
+            }
+          ]
+        },
+        {
+          "enabled": true,
+          "mode": "rewrite",
+          "guardWhenRtkMissing": true,
+          "showRewriteNotifications": false,
+          "outputCompaction": {
+            "enabled": true,
+            "stripAnsi": true,
+            "readCompaction": {
+              "enabled": false
+            },
+            "truncate": {
+              "enabled": true,
+              "maxChars": 123
+            },
+            "sourceCodeFilteringEnabled": false,
+            "preserveExactSkillReads": false,
+            "sourceCodeFiltering": "none",
+            "smartTruncate": {
+              "enabled": false,
+              "maxLines": 220
+            },
+            "aggregateTestOutput": true,
+            "filterBuildOutput": true,
+            "compactGitOutput": true,
+            "aggregateLinterOutput": true,
+            "groupSearchOutput": true,
+            "trackSavings": true
+          }
+        },
+        {
+          "cwd": "/workspace",
+          "agentDir": "/agent"
+        }
+      ],
+      "result": {
+        "changed": true,
+        "content": [
+          {
+            "type": "text",
+            "text": "Test Results:\n   PASS: 0 passed"
+          },
+          {
+            "type": "text",
+            "text": "Test Results:\n   PASS: 3 passed"
+          },
+          {
+            "type": "image",
+            "data": "abc",
+            "mimeType": "image/png"
+          },
+          {
+            "type": "text",
+            "text": "Test Results:\n   PASS: 0 passed"
+          },
+          {
+            "type": "text",
+            "text": "Test Results:\n   PASS: 0 passed"
+          }
+        ],
+        "techniques": [
+          "test",
+          "ansi"
+        ],
+        "metadata": {
+          "applied": true,
+          "techniques": [
+            "test",
+            "ansi"
+          ],
+          "truncated": true,
+          "originalCharCount": 215,
+          "compactedCharCount": 127,
+          "originalLineCount": 68,
+          "compactedLineCount": 8
+        }
+      }
+    },
+    {
+      "name": "compactToolResult",
+      "args": [
+        {
+          "toolName": "bash",
+          "input": {
+            "command": "npx vitest"
+          },
+          "content": [
+            {
+              "type": "text",
+              "text": ""
+            },
+            {
+              "type": "text",
+              "text": "\u001b[33m3 passed\u001b[0m"
+            },
+            {
+              "type": "image",
+              "data": "abc",
+              "mimeType": "image/png"
+            },
+            {
+              "type": "text",
+              "text": "🙂\n🙂\n🙂\n🙂\n🙂\n🙂\n🙂\n🙂\n🙂\n🙂\n🙂\n🙂\n🙂\n🙂\n🙂\n🙂\n🙂\n🙂\n🙂\n🙂\n🙂\n🙂\n🙂\n🙂\n🙂\n🙂\n🙂\n🙂\n🙂\n🙂\n🙂\n🙂\n🙂\n🙂\n🙂\n🙂\n🙂\n🙂\n🙂\n🙂\n🙂\n🙂\n🙂\n🙂\n🙂\n🙂\n🙂\n🙂\n🙂\n🙂\n🙂\n🙂\n🙂\n🙂\n🙂\n🙂\n🙂\n🙂\n🙂\n🙂\n🙂\n🙂\n🙂\n🙂\n🙂\n"
+            },
+            {
+              "type": "text",
+              "text": ""
+            }
+          ]
+        },
+        {
+          "enabled": true,
+          "mode": "rewrite",
+          "guardWhenRtkMissing": true,
+          "showRewriteNotifications": false,
+          "outputCompaction": {
+            "enabled": true,
+            "stripAnsi": true,
+            "readCompaction": {
+              "enabled": false
+            },
+            "truncate": {
+              "enabled": true,
+              "maxChars": 123
+            },
+            "sourceCodeFilteringEnabled": false,
+            "preserveExactSkillReads": false,
+            "sourceCodeFiltering": "none",
+            "smartTruncate": {
+              "enabled": false,
+              "maxLines": 220
+            },
+            "aggregateTestOutput": true,
+            "filterBuildOutput": true,
+            "compactGitOutput": true,
+            "aggregateLinterOutput": true,
+            "groupSearchOutput": true,
+            "trackSavings": true
+          }
+        },
+        {
+          "cwd": "/workspace",
+          "agentDir": "/agent",
+          "failed": true
+        }
+      ],
+      "result": {
+        "changed": true,
+        "content": [
+          {
+            "type": "text",
+            "text": ""
+          },
+          {
+            "type": "text",
+            "text": "3 passed"
+          },
+          {
+            "type": "image",
+            "data": "abc",
+            "mimeType": "image/png"
+          },
+          {
+            "type": "text",
+            "text": "🙂\n🙂\n🙂\n🙂\n🙂\n🙂\n🙂\n🙂\n🙂\n🙂\n🙂\n🙂\n🙂\n\n[RTK truncated: 138 characters omitted; head and tail retained]\n🙂\n🙂\n🙂\n🙂\n🙂\n🙂\n"
+          },
+          {
+            "type": "text",
+            "text": ""
+          }
+        ],
+        "techniques": [
+          "ansi",
+          "truncate"
+        ],
+        "metadata": {
+          "applied": true,
+          "techniques": [
+            "ansi",
+            "truncate"
+          ],
+          "truncated": true,
+          "originalCharCount": 215,
+          "compactedCharCount": 133,
+          "originalLineCount": 68,
+          "compactedLineCount": 24
+        }
+      }
+    },
+    {
+      "name": "compactToolResult",
+      "args": [
+        {
+          "toolName": "bash",
+          "input": {
+            "command": "npx vitest",
+            "background": true
+          },
+          "content": [
+            {
+              "type": "text",
+              "text": ""
+            },
+            {
+              "type": "text",
+              "text": "\u001b[33m3 passed\u001b[0m"
+            },
+            {
+              "type": "image",
+              "data": "abc",
+              "mimeType": "image/png"
+            },
+            {
+              "type": "text",
+              "text": "🙂\n🙂\n🙂\n🙂\n🙂\n🙂\n🙂\n🙂\n🙂\n🙂\n🙂\n🙂\n🙂\n🙂\n🙂\n🙂\n🙂\n🙂\n🙂\n🙂\n🙂\n🙂\n🙂\n🙂\n🙂\n🙂\n🙂\n🙂\n🙂\n🙂\n🙂\n🙂\n🙂\n🙂\n🙂\n🙂\n🙂\n🙂\n🙂\n🙂\n🙂\n🙂\n🙂\n🙂\n🙂\n🙂\n🙂\n🙂\n🙂\n🙂\n🙂\n🙂\n🙂\n🙂\n🙂\n🙂\n🙂\n🙂\n🙂\n🙂\n🙂\n🙂\n🙂\n🙂\n🙂\n"
+            },
+            {
+              "type": "text",
+              "text": ""
+            }
+          ]
+        },
+        {
+          "enabled": true,
+          "mode": "rewrite",
+          "guardWhenRtkMissing": true,
+          "showRewriteNotifications": false,
+          "outputCompaction": {
+            "enabled": true,
+            "stripAnsi": true,
+            "readCompaction": {
+              "enabled": false
+            },
+            "truncate": {
+              "enabled": true,
+              "maxChars": 123
+            },
+            "sourceCodeFilteringEnabled": false,
+            "preserveExactSkillReads": false,
+            "sourceCodeFiltering": "none",
+            "smartTruncate": {
+              "enabled": false,
+              "maxLines": 220
+            },
+            "aggregateTestOutput": true,
+            "filterBuildOutput": true,
+            "compactGitOutput": true,
+            "aggregateLinterOutput": true,
+            "groupSearchOutput": true,
+            "trackSavings": true
+          }
+        },
+        {
+          "cwd": "/workspace",
+          "agentDir": "/agent"
+        }
+      ],
+      "result": {
+        "changed": false,
+        "techniques": []
+      }
+    }
+  ],
+  "records anchor-preserving transforms and guarded read filters": [
+    {
+      "name": "compactToolResult",
+      "args": [
+        {
+          "toolName": "read",
+          "input": {
+            "path": "example.ts"
+          },
+          "content": [
+            {
+              "type": "text",
+              "text": "<file>\r\n[Range 1 through 95]\r\n>>>1:ab|// comment\r\n>>>2:ab|export const value1 = 1;\r\n>>>3:ab|export const value2 = 2;\r\n>>>4:ab|// comment\r\n>>>5:ab|export const value4 = 4;\r\n>>>6:ab|export const value5 = 5;\r\n>>>7:ab|// comment\r\n>>>8:ab|export const value7 = 7;\r\n>>>9:ab|export const value8 = 8;\r\n>>>10:ab|// comment\r\n>>>11:ab|export const value10 = 10;\r\n>>>12:ab|export const value11 = 11;\r\n>>>13:ab|// comment\r\n>>>14:ab|export const value13 = 13;\r\n>>>15:ab|export const value14 = 14;\r\n>>>16:ab|// comment\r\n>>>17:ab|export const value16 = 16;\r\n>>>18:ab|export const value17 = 17;\r\n>>>19:ab|// comment\r\n>>>20:ab|export const value19 = 19;\r\n>>>21:ab|export const value20 = 20;\r\n>>>22:ab|// comment\r\n>>>23:ab|export const value22 = 22;\r\n>>>24:ab|export const value23 = 23;\r\n>>>25:ab|// comment\r\n>>>26:ab|export const value25 = 25;\r\n>>>27:ab|export const value26 = 26;\r\n>>>28:ab|// comment\r\n>>>29:ab|export const value28 = 28;\r\n>>>30:ab|export const value29 = 29;\r\n>>>31:ab|// comment\r\n>>>32:ab|export const value31 = 31;\r\n>>>33:ab|export const value32 = 32;\r\n>>>34:ab|// comment\r\n>>>35:ab|export const value34 = 34;\r\n>>>36:ab|export const value35 = 35;\r\n>>>37:ab|// comment\r\n>>>38:ab|export const value37 = 37;\r\n>>>39:ab|export const value38 = 38;\r\n>>>40:ab|// comment\r\n>>>41:ab|export const value40 = 40;\r\n>>>42:ab|export const value41 = 41;\r\n>>>43:ab|// comment\r\n>>>44:ab|export const value43 = 43;\r\n>>>45:ab|export const value44 = 44;\r\n>>>46:ab|// comment\r\n>>>47:ab|export const value46 = 46;\r\n>>>48:ab|export const value47 = 47;\r\n>>>49:ab|// comment\r\n>>>50:ab|export const value49 = 49;\r\n>>>51:ab|export const value50 = 50;\r\n>>>52:ab|// comment\r\n>>>53:ab|export const value52 = 52;\r\n>>>54:ab|export const value53 = 53;\r\n>>>55:ab|// comment\r\n>>>56:ab|export const value55 = 55;\r\n>>>57:ab|export const value56 = 56;\r\n>>>58:ab|// comment\r\n>>>59:ab|export const value58 = 58;\r\n>>>60:ab|export const value59 = 59;\r\n>>>61:ab|// comment\r\n>>>62:ab|export const value61 = 61;\r\n>>>63:ab|export const value62 = 62;\r\n>>>64:ab|// comment\r\n>>>65:ab|export const value64 = 64;\r\n>>>66:ab|export const value65 = 65;\r\n>>>67:ab|// comment\r\n>>>68:ab|export const value67 = 67;\r\n>>>69:ab|export const value68 = 68;\r\n>>>70:ab|// comment\r\n>>>71:ab|export const value70 = 70;\r\n>>>72:ab|export const value71 = 71;\r\n>>>73:ab|// comment\r\n>>>74:ab|export const value73 = 73;\r\n>>>75:ab|export const value74 = 74;\r\n>>>76:ab|// comment\r\n>>>77:ab|export const value76 = 76;\r\n>>>78:ab|export const value77 = 77;\r\n>>>79:ab|// comment\r\n>>>80:ab|export const value79 = 79;\r\n>>>81:ab|export const value80 = 80;\r\n>>>82:ab|// comment\r\n>>>83:ab|export const value82 = 82;\r\n>>>84:ab|export const value83 = 83;\r\n>>>85:ab|// comment\r\n>>>86:ab|export const value85 = 85;\r\n>>>87:ab|export const value86 = 86;\r\n>>>88:ab|// comment\r\n>>>89:ab|export const value88 = 88;\r\n>>>90:ab|export const value89 = 89;\r\n>>>91:ab|// comment\r\n>>>92:ab|export const value91 = 91;\r\n>>>93:ab|export const value92 = 92;\r\n>>>94:ab|// comment\r\n>>>95:ab|export const value94 = 94;\r\n</file>\r\n"
+            }
+          ]
+        },
+        {
+          "enabled": true,
+          "mode": "rewrite",
+          "guardWhenRtkMissing": true,
+          "showRewriteNotifications": false,
+          "outputCompaction": {
+            "enabled": true,
+            "stripAnsi": true,
+            "readCompaction": {
+              "enabled": true
+            },
+            "truncate": {
+              "enabled": true,
+              "maxChars": 290
+            },
+            "sourceCodeFilteringEnabled": true,
+            "preserveExactSkillReads": false,
+            "sourceCodeFiltering": "minimal",
+            "smartTruncate": {
+              "enabled": true,
+              "maxLines": 14
+            },
+            "aggregateTestOutput": true,
+            "filterBuildOutput": true,
+            "compactGitOutput": true,
+            "aggregateLinterOutput": true,
+            "groupSearchOutput": true,
+            "trackSavings": true
+          }
+        },
+        {
+          "cwd": "/workspace",
+          "agentDir": "/agent"
+        }
+      ],
+      "result": {
+        "changed": true,
+        "content": [
+          {
+            "type": "text",
+            "text": "[RTK compacted output: source:minimal, smart-truncate, truncate]\n<file>\n[Range 1 through 95]\n>>>2:ab|export const value1 = 1;\n>>>3:ab|export const value2 = 2;\n>>>5:ab|export const value4 = 4;\n>>>6:ab|export const value5 = 5;\n[RTK anchor-safe truncate: remaining anchored read lines omitted to preserve complete anchors]\n</file>\n"
+          }
+        ],
+        "techniques": [
+          "source:minimal",
+          "smart-truncate",
+          "truncate"
+        ],
+        "metadata": {
+          "applied": true,
+          "techniques": [
+            "source:minimal",
+            "smart-truncate",
+            "truncate"
+          ],
+          "truncated": true,
+          "originalCharCount": 3021,
+          "compactedCharCount": 328,
+          "originalLineCount": 98,
+          "compactedLineCount": 9
+        }
+      }
+    },
+    {
+      "name": "compactToolResult",
+      "args": [
+        {
+          "toolName": "read",
+          "input": {
+            "path": "example.ts",
+            "limit": null
+          },
+          "content": [
+            {
+              "type": "text",
+              "text": "<file>\r\n[Range 1 through 95]\r\n>>>1:ab|// comment\r\n>>>2:ab|export const value1 = 1;\r\n>>>3:ab|export const value2 = 2;\r\n>>>4:ab|// comment\r\n>>>5:ab|export const value4 = 4;\r\n>>>6:ab|export const value5 = 5;\r\n>>>7:ab|// comment\r\n>>>8:ab|export const value7 = 7;\r\n>>>9:ab|export const value8 = 8;\r\n>>>10:ab|// comment\r\n>>>11:ab|export const value10 = 10;\r\n>>>12:ab|export const value11 = 11;\r\n>>>13:ab|// comment\r\n>>>14:ab|export const value13 = 13;\r\n>>>15:ab|export const value14 = 14;\r\n>>>16:ab|// comment\r\n>>>17:ab|export const value16 = 16;\r\n>>>18:ab|export const value17 = 17;\r\n>>>19:ab|// comment\r\n>>>20:ab|export const value19 = 19;\r\n>>>21:ab|export const value20 = 20;\r\n>>>22:ab|// comment\r\n>>>23:ab|export const value22 = 22;\r\n>>>24:ab|export const value23 = 23;\r\n>>>25:ab|// comment\r\n>>>26:ab|export const value25 = 25;\r\n>>>27:ab|export const value26 = 26;\r\n>>>28:ab|// comment\r\n>>>29:ab|export const value28 = 28;\r\n>>>30:ab|export const value29 = 29;\r\n>>>31:ab|// comment\r\n>>>32:ab|export const value31 = 31;\r\n>>>33:ab|export const value32 = 32;\r\n>>>34:ab|// comment\r\n>>>35:ab|export const value34 = 34;\r\n>>>36:ab|export const value35 = 35;\r\n>>>37:ab|// comment\r\n>>>38:ab|export const value37 = 37;\r\n>>>39:ab|export const value38 = 38;\r\n>>>40:ab|// comment\r\n>>>41:ab|export const value40 = 40;\r\n>>>42:ab|export const value41 = 41;\r\n>>>43:ab|// comment\r\n>>>44:ab|export const value43 = 43;\r\n>>>45:ab|export const value44 = 44;\r\n>>>46:ab|// comment\r\n>>>47:ab|export const value46 = 46;\r\n>>>48:ab|export const value47 = 47;\r\n>>>49:ab|// comment\r\n>>>50:ab|export const value49 = 49;\r\n>>>51:ab|export const value50 = 50;\r\n>>>52:ab|// comment\r\n>>>53:ab|export const value52 = 52;\r\n>>>54:ab|export const value53 = 53;\r\n>>>55:ab|// comment\r\n>>>56:ab|export const value55 = 55;\r\n>>>57:ab|export const value56 = 56;\r\n>>>58:ab|// comment\r\n>>>59:ab|export const value58 = 58;\r\n>>>60:ab|export const value59 = 59;\r\n>>>61:ab|// comment\r\n>>>62:ab|export const value61 = 61;\r\n>>>63:ab|export const value62 = 62;\r\n>>>64:ab|// comment\r\n>>>65:ab|export const value64 = 64;\r\n>>>66:ab|export const value65 = 65;\r\n>>>67:ab|// comment\r\n>>>68:ab|export const value67 = 67;\r\n>>>69:ab|export const value68 = 68;\r\n>>>70:ab|// comment\r\n>>>71:ab|export const value70 = 70;\r\n>>>72:ab|export const value71 = 71;\r\n>>>73:ab|// comment\r\n>>>74:ab|export const value73 = 73;\r\n>>>75:ab|export const value74 = 74;\r\n>>>76:ab|// comment\r\n>>>77:ab|export const value76 = 76;\r\n>>>78:ab|export const value77 = 77;\r\n>>>79:ab|// comment\r\n>>>80:ab|export const value79 = 79;\r\n>>>81:ab|export const value80 = 80;\r\n>>>82:ab|// comment\r\n>>>83:ab|export const value82 = 82;\r\n>>>84:ab|export const value83 = 83;\r\n>>>85:ab|// comment\r\n>>>86:ab|export const value85 = 85;\r\n>>>87:ab|export const value86 = 86;\r\n>>>88:ab|// comment\r\n>>>89:ab|export const value88 = 88;\r\n>>>90:ab|export const value89 = 89;\r\n>>>91:ab|// comment\r\n>>>92:ab|export const value91 = 91;\r\n>>>93:ab|export const value92 = 92;\r\n>>>94:ab|// comment\r\n>>>95:ab|export const value94 = 94;\r\n</file>\r\n"
+            }
+          ]
+        },
+        {
+          "enabled": true,
+          "mode": "rewrite",
+          "guardWhenRtkMissing": true,
+          "showRewriteNotifications": false,
+          "outputCompaction": {
+            "enabled": true,
+            "stripAnsi": true,
+            "readCompaction": {
+              "enabled": true
+            },
+            "truncate": {
+              "enabled": true,
+              "maxChars": 290
+            },
+            "sourceCodeFilteringEnabled": true,
+            "preserveExactSkillReads": false,
+            "sourceCodeFiltering": "minimal",
+            "smartTruncate": {
+              "enabled": true,
+              "maxLines": 14
+            },
+            "aggregateTestOutput": true,
+            "filterBuildOutput": true,
+            "compactGitOutput": true,
+            "aggregateLinterOutput": true,
+            "groupSearchOutput": true,
+            "trackSavings": true
+          }
+        },
+        {
+          "cwd": "/workspace",
+          "agentDir": "/agent"
+        }
+      ],
+      "result": {
+        "changed": false,
+        "techniques": []
+      }
+    },
+    {
+      "name": "compactToolResult",
+      "args": [
+        {
+          "toolName": "read",
+          "input": {
+            "path": "example.ts"
+          },
+          "content": [
+            {
+              "type": "text",
+              "text": ">>>1:ab|// comment\n>>>2:ab|export const value1 = 1;\n>>>3:ab|export const value2 = 2;\n>>>4:ab|// comment\n>>>5:ab|export const value4 = 4;\n>>>6:ab|export const value5 = 5;\n>>>7:ab|// comment\n>>>8:ab|export const value7 = 7;\n>>>9:ab|export const value8 = 8;\n>>>10:ab|// comment\n>>>11:ab|export const value10 = 10;\n>>>12:ab|export const value11 = 11;\n>>>13:ab|// comment\n>>>14:ab|export const value13 = 13;\n>>>15:ab|export const value14 = 14;\n>>>16:ab|// comment\n>>>17:ab|export const value16 = 16;\n>>>18:ab|export const value17 = 17;\n>>>19:ab|// comment\n>>>20:ab|export const value19 = 19;\n>>>21:ab|export const value20 = 20;\n>>>22:ab|// comment\n>>>23:ab|export const value22 = 22;\n>>>24:ab|export const value23 = 23;\n>>>25:ab|// comment\n>>>26:ab|export const value25 = 25;\n>>>27:ab|export const value26 = 26;\n>>>28:ab|// comment\n>>>29:ab|export const value28 = 28;\n>>>30:ab|export const value29 = 29;\n>>>31:ab|// comment\n>>>32:ab|export const value31 = 31;\n>>>33:ab|export const value32 = 32;\n>>>34:ab|// comment\n>>>35:ab|export const value34 = 34;\n>>>36:ab|export const value35 = 35;\n>>>37:ab|// comment\n>>>38:ab|export const value37 = 37;\n>>>39:ab|export const value38 = 38;\n>>>40:ab|// comment\n>>>41:ab|export const value40 = 40;\n>>>42:ab|export const value41 = 41;\n>>>43:ab|// comment\n>>>44:ab|export const value43 = 43;\n>>>45:ab|export const value44 = 44;\n>>>46:ab|// comment\n>>>47:ab|export const value46 = 46;\n>>>48:ab|export const value47 = 47;\n>>>49:ab|// comment\n>>>50:ab|export const value49 = 49;\n>>>51:ab|export const value50 = 50;\n>>>52:ab|// comment\n>>>53:ab|export const value52 = 52;\n>>>54:ab|export const value53 = 53;\n>>>55:ab|// comment\n>>>56:ab|export const value55 = 55;\n>>>57:ab|export const value56 = 56;\n>>>58:ab|// comment\n>>>59:ab|export const value58 = 58;\n>>>60:ab|export const value59 = 59;\n>>>61:ab|// comment\n>>>62:ab|export const value61 = 61;\n>>>63:ab|export const value62 = 62;\n>>>64:ab|// comment\n>>>65:ab|export const value64 = 64;\n>>>66:ab|export const value65 = 65;\n>>>67:ab|// comment\n>>>68:ab|export const value67 = 67;\n>>>69:ab|export const value68 = 68;\n>>>70:ab|// comment\n>>>71:ab|export const value70 = 70;\n>>>72:ab|export const value71 = 71;\n>>>73:ab|// comment\n>>>74:ab|export const value73 = 73;\n>>>75:ab|export const value74 = 74;\n>>>76:ab|// comment\n>>>77:ab|export const value76 = 76;\n>>>78:ab|export const value77 = 77;\n>>>79:ab|// comment\n>>>80:ab|export const value79 = 79;\n"
+            }
+          ]
+        },
+        {
+          "enabled": true,
+          "mode": "rewrite",
+          "guardWhenRtkMissing": true,
+          "showRewriteNotifications": false,
+          "outputCompaction": {
+            "enabled": true,
+            "stripAnsi": true,
+            "readCompaction": {
+              "enabled": true
+            },
+            "truncate": {
+              "enabled": true,
+              "maxChars": 290
+            },
+            "sourceCodeFilteringEnabled": true,
+            "preserveExactSkillReads": false,
+            "sourceCodeFiltering": "minimal",
+            "smartTruncate": {
+              "enabled": true,
+              "maxLines": 14
+            },
+            "aggregateTestOutput": true,
+            "filterBuildOutput": true,
+            "compactGitOutput": true,
+            "aggregateLinterOutput": true,
+            "groupSearchOutput": true,
+            "trackSavings": true
+          }
+        },
+        {
+          "cwd": "/workspace",
+          "agentDir": "/agent"
+        }
+      ],
+      "result": {
+        "changed": false,
+        "techniques": []
+      }
+    },
+    {
+      "name": "compactToolResult",
+      "args": [
+        {
+          "toolName": "read",
+          "input": {
+            "path": "example.ts"
+          },
+          "content": [
+            {
+              "type": "text",
+              "text": ">>>1:ab|// comment\n>>>2:ab|export const value1 = 1;\n>>>3:ab|export const value2 = 2;\n>>>4:ab|// comment\n>>>5:ab|export const value4 = 4;\n>>>6:ab|export const value5 = 5;\n>>>7:ab|// comment\n>>>8:ab|export const value7 = 7;\nnot an anchor\n>>>9:ab|export const value8 = 8;\n>>>10:ab|// comment\n>>>11:ab|export const value10 = 10;\n>>>12:ab|export const value11 = 11;\n>>>13:ab|// comment\n>>>14:ab|export const value13 = 13;\n>>>15:ab|export const value14 = 14;\n>>>16:ab|// comment\n>>>17:ab|export const value16 = 16;\n>>>18:ab|export const value17 = 17;\n>>>19:ab|// comment\n>>>20:ab|export const value19 = 19;\n>>>21:ab|export const value20 = 20;\n>>>22:ab|// comment\n>>>23:ab|export const value22 = 22;\n>>>24:ab|export const value23 = 23;\n>>>25:ab|// comment\n>>>26:ab|export const value25 = 25;\n>>>27:ab|export const value26 = 26;\n>>>28:ab|// comment\n>>>29:ab|export const value28 = 28;\n>>>30:ab|export const value29 = 29;\n>>>31:ab|// comment\n>>>32:ab|export const value31 = 31;\n>>>33:ab|export const value32 = 32;\n>>>34:ab|// comment\n>>>35:ab|export const value34 = 34;\n>>>36:ab|export const value35 = 35;\n>>>37:ab|// comment\n>>>38:ab|export const value37 = 37;\n>>>39:ab|export const value38 = 38;\n>>>40:ab|// comment\n>>>41:ab|export const value40 = 40;\n>>>42:ab|export const value41 = 41;\n>>>43:ab|// comment\n>>>44:ab|export const value43 = 43;\n>>>45:ab|export const value44 = 44;\n>>>46:ab|// comment\n>>>47:ab|export const value46 = 46;\n>>>48:ab|export const value47 = 47;\n>>>49:ab|// comment\n>>>50:ab|export const value49 = 49;\n>>>51:ab|export const value50 = 50;\n>>>52:ab|// comment\n>>>53:ab|export const value52 = 52;\n>>>54:ab|export const value53 = 53;\n>>>55:ab|// comment\n>>>56:ab|export const value55 = 55;\n>>>57:ab|export const value56 = 56;\n>>>58:ab|// comment\n>>>59:ab|export const value58 = 58;\n>>>60:ab|export const value59 = 59;\n>>>61:ab|// comment\n>>>62:ab|export const value61 = 61;\n>>>63:ab|export const value62 = 62;\n>>>64:ab|// comment\n>>>65:ab|export const value64 = 64;\n>>>66:ab|export const value65 = 65;\n>>>67:ab|// comment\n>>>68:ab|export const value67 = 67;\n>>>69:ab|export const value68 = 68;\n>>>70:ab|// comment\n>>>71:ab|export const value70 = 70;\n>>>72:ab|export const value71 = 71;\n>>>73:ab|// comment\n>>>74:ab|export const value73 = 73;\n>>>75:ab|export const value74 = 74;\n>>>76:ab|// comment\n>>>77:ab|export const value76 = 76;\n>>>78:ab|export const value77 = 77;\n>>>79:ab|// comment\n>>>80:ab|export const value79 = 79;\n>>>81:ab|export const value80 = 80;\n>>>82:ab|// comment\n>>>83:ab|export const value82 = 82;\n>>>84:ab|export const value83 = 83;\n>>>85:ab|// comment\n>>>86:ab|export const value85 = 85;\n>>>87:ab|export const value86 = 86;\n>>>88:ab|// comment\n>>>89:ab|export const value88 = 88;\n>>>90:ab|export const value89 = 89;\n>>>91:ab|// comment\n>>>92:ab|export const value91 = 91;\n>>>93:ab|export const value92 = 92;\n>>>94:ab|// comment\n>>>95:ab|export const value94 = 94;"
+            }
+          ]
+        },
+        {
+          "enabled": true,
+          "mode": "rewrite",
+          "guardWhenRtkMissing": true,
+          "showRewriteNotifications": false,
+          "outputCompaction": {
+            "enabled": true,
+            "stripAnsi": true,
+            "readCompaction": {
+              "enabled": true
+            },
+            "truncate": {
+              "enabled": true,
+              "maxChars": 290
+            },
+            "sourceCodeFilteringEnabled": true,
+            "preserveExactSkillReads": false,
+            "sourceCodeFiltering": "minimal",
+            "smartTruncate": {
+              "enabled": true,
+              "maxLines": 14
+            },
+            "aggregateTestOutput": true,
+            "filterBuildOutput": true,
+            "compactGitOutput": true,
+            "aggregateLinterOutput": true,
+            "groupSearchOutput": true,
+            "trackSavings": true
+          }
+        },
+        {
+          "cwd": "/workspace",
+          "agentDir": "/agent"
+        }
+      ],
+      "result": {
+        "changed": false,
+        "techniques": []
+      }
+    },
+    {
+      "name": "compactToolResult",
+      "args": [
+        {
+          "toolName": "read",
+          "input": {
+            "path": "example.ts"
+          },
+          "content": [
+            {
+              "type": "text",
+              "text": "// comment\nexport const value1 = 1;\nexport const value2 = 2;\n// comment\nexport const value4 = 4;\nexport const value5 = 5;\n// comment\nexport const value7 = 7;\nnot an anchor\nexport const value8 = 8;\n// comment\nexport const value10 = 10;\nexport const value11 = 11;\n// comment\nexport const value13 = 13;\nexport const value14 = 14;\n// comment\nexport const value16 = 16;\nexport const value17 = 17;\n// comment\nexport const value19 = 19;\nexport const value20 = 20;\n// comment\nexport const value22 = 22;\nexport const value23 = 23;\n// comment\nexport const value25 = 25;\nexport const value26 = 26;\n// comment\nexport const value28 = 28;\nexport const value29 = 29;\n// comment\nexport const value31 = 31;\nexport const value32 = 32;\n// comment\nexport const value34 = 34;\nexport const value35 = 35;\n// comment\nexport const value37 = 37;\nexport const value38 = 38;\n// comment\nexport const value40 = 40;\nexport const value41 = 41;\n// comment\nexport const value43 = 43;\nexport const value44 = 44;\n// comment\nexport const value46 = 46;\nexport const value47 = 47;\n// comment\nexport const value49 = 49;\nexport const value50 = 50;\n// comment\nexport const value52 = 52;\nexport const value53 = 53;\n// comment\nexport const value55 = 55;\nexport const value56 = 56;\n// comment\nexport const value58 = 58;\nexport const value59 = 59;\n// comment\nexport const value61 = 61;\nexport const value62 = 62;\n// comment\nexport const value64 = 64;\nexport const value65 = 65;\n// comment\nexport const value67 = 67;\nexport const value68 = 68;\n// comment\nexport const value70 = 70;\nexport const value71 = 71;\n// comment\nexport const value73 = 73;\nexport const value74 = 74;\n// comment\nexport const value76 = 76;\nexport const value77 = 77;\n// comment\nexport const value79 = 79;\nexport const value80 = 80;\n// comment\nexport const value82 = 82;\nexport const value83 = 83;\n// comment\nexport const value85 = 85;\nexport const value86 = 86;\n// comment\nexport const value88 = 88;\nexport const value89 = 89;\n// comment\nexport const value91 = 91;\nexport const value92 = 92;\n// comment\nexport const value94 = 94;"
+            }
+          ]
+        },
+        {
+          "enabled": true,
+          "mode": "rewrite",
+          "guardWhenRtkMissing": true,
+          "showRewriteNotifications": false,
+          "outputCompaction": {
+            "enabled": true,
+            "stripAnsi": true,
+            "readCompaction": {
+              "enabled": true
+            },
+            "truncate": {
+              "enabled": true,
+              "maxChars": 290
+            },
+            "sourceCodeFilteringEnabled": true,
+            "preserveExactSkillReads": false,
+            "sourceCodeFiltering": "minimal",
+            "smartTruncate": {
+              "enabled": true,
+              "maxLines": 14
+            },
+            "aggregateTestOutput": true,
+            "filterBuildOutput": true,
+            "compactGitOutput": true,
+            "aggregateLinterOutput": true,
+            "groupSearchOutput": true,
+            "trackSavings": true
+          }
+        },
+        {
+          "cwd": "/workspace",
+          "agentDir": "/agent"
+        }
+      ],
+      "result": {
+        "changed": true,
+        "content": [
+          {
+            "type": "text",
+            "text": "[RTK compacted output: source:minimal, smart-truncate, truncate]\nexport const value1 = 1;\nexport const value2 = 2;\nexport const value4 = 4;\nexport const value5 = 5;\nexport const value7 = 7;\nnot an anchor\n\n[RTK truncated: 160 characters omitted; head and tail retained]\nexport const value17 = 17;\n// ... 51 more lines (total: 64)"
+          }
+        ],
+        "techniques": [
+          "source:minimal",
+          "smart-truncate",
+          "truncate"
+        ],
+        "metadata": {
+          "applied": true,
+          "techniques": [
+            "source:minimal",
+            "smart-truncate",
+            "truncate"
+          ],
+          "truncated": true,
+          "originalCharCount": 2054,
+          "compactedCharCount": 328,
+          "originalLineCount": 96,
+          "compactedLineCount": 11
+        }
+      }
+    }
+  ],
+  "records Unicode-safe truncation and preserved source directives": [
+    {
+      "name": "truncate",
+      "args": [
+        "ab🙂cd🙂e",
+        7
+      ],
+      "result": "ab...e"
+    },
+    {
+      "name": "truncate",
+      "args": [
+        "🙂🙂🙂🙂🙂",
+        8
+      ],
+      "result": "🙂🙂..."
+    },
+    {
+      "name": "truncate",
+      "args": [
+        "a🙂🙂🙂🙂🙂",
+        6
+      ],
+      "result": "a..."
+    },
+    {
+      "name": "filterMinimal",
+      "args": [
+        "// ==UserScript==\n// @name example\n// ==/UserScript==\n// note\n/** keep */\nexport const x = 0;\n\n\n\nexport const y = 1;",
+        "typescript"
+      ],
+      "result": "// ==UserScript==\n// @name example\n// ==/UserScript==\n/** keep */\nexport const x = 0;\n\nexport const y = 1;"
+    },
+    {
+      "name": "filterMinimal",
+      "args": [
+        "/// documentation\n// comment\nfn main() {}\n",
+        "rust"
+      ],
+      "result": "/// documentation\nfn main() {}"
+    },
+    {
+      "name": "groupSearchResults",
+      "args": [
+        "a.ts:0:value\nb.ts:0:second\na.ts:1:value\nb.ts:1:second\na.ts:2:value\nb.ts:2:second\na.ts:3:value\nb.ts:3:second\na.ts:4:value\nb.ts:4:second\na.ts:5:value\nb.ts:5:second\na.ts:6:value\nb.ts:6:second\na.ts:7:value\nb.ts:7:second\na.ts:8:value\nb.ts:8:second\na.ts:9:value\nb.ts:9:second\na.ts:10:value\nb.ts:10:second\na.ts:11:value\nb.ts:11:second",
+        3
+      ],
+      "result": "24 matches in 2 files:\n\n> a.ts (12 matches):\n    0: value\n    1: value\n    2: value\n    3: value\n    4: value\n    5: value\n    6: value\n    7: value\n    8: value\n    9: value\n  +2 more\n\n... +14 more\n"
+    }
+  ]
+}

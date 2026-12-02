@@ -1,0 +1,947 @@
+{
+  "now": 1700000000000,
+  "pathCases": [
+    {
+      "fn": "joinRuntimePath",
+      "args": [
+        "/agent/storage",
+        "rtk-optimizer/bin/rtk"
+      ],
+      "expected": "/agent/storage/rtk-optimizer/bin/rtk"
+    },
+    {
+      "fn": "joinRuntimePath",
+      "args": [
+        "C:\\Users\\agent\\storage",
+        "rtk-optimizer/bin/rtk"
+      ],
+      "expected": "C:\\Users\\agent\\storage\\rtk-optimizer\\bin\\rtk"
+    },
+    {
+      "fn": "joinRuntimePath",
+      "args": [
+        "C:/Users/agent/storage",
+        "rtk-optimizer/bin/rtk"
+      ],
+      "expected": "C:\\Users\\agent\\storage\\rtk-optimizer\\bin\\rtk"
+    },
+    {
+      "fn": "normalizeRuntimePath",
+      "args": [
+        ".\\src\\..\\.agents\\skills\\demo\\SKILL.md",
+        "C:\\Workspace\\project"
+      ],
+      "expected": "c:/workspace/project/.agents/skills/demo/skill.md"
+    },
+    {
+      "fn": "isRuntimePathUnderRoot",
+      "args": [
+        "C:\\WORKSPACE\\project\\.agents\\skills\\demo\\SKILL.md",
+        "c:\\workspace\\project\\.agents\\skills",
+        "C:\\Workspace\\project"
+      ],
+      "expected": true
+    },
+    {
+      "fn": "normalizeRuntimePath",
+      "args": [
+        "../../skills/demo/SKILL.md",
+        "/workspace/project"
+      ],
+      "expected": "/skills/demo/SKILL.md"
+    },
+    {
+      "fn": "normalizeRuntimePath",
+      "args": [
+        "..\\..\\..\\Ä\\ς",
+        "\\\\SERVER\\Share\\work"
+      ],
+      "expected": "//server/share/ä/ς"
+    },
+    {
+      "fn": "isRuntimePathUnderRoot",
+      "args": [
+        "/workspace/skill-not",
+        "/workspace/skill",
+        "/workspace"
+      ],
+      "expected": false
+    },
+    {
+      "fn": "isRuntimePathUnderRoot",
+      "args": [
+        "/usr/bin",
+        "/",
+        "/workspace"
+      ],
+      "expected": false
+    },
+    {
+      "fn": "normalizeRuntimePath",
+      "args": [
+        "C:",
+        "C:\\Workspace\\project"
+      ],
+      "expected": "c:/"
+    },
+    {
+      "fn": "joinRuntimePath",
+      "args": [
+        "/",
+        ""
+      ],
+      "expected": "/"
+    },
+    {
+      "fn": "isWindowsRuntimePath",
+      "args": [
+        "rel\\win"
+      ],
+      "expected": true
+    }
+  ],
+  "rewriteCases": [
+    {
+      "command": "git status",
+      "response": {
+        "stdout": "rtk git status\n",
+        "code": 0,
+        "stderr": "",
+        "killed": false
+      },
+      "calls": [
+        {
+          "command": "rtk",
+          "args": [
+            "rewrite",
+            "git status"
+          ],
+          "options": {
+            "timeout": 3000
+          }
+        }
+      ],
+      "output": "rtk git status"
+    },
+    {
+      "command": "git status",
+      "executable": "/agent storage/rtk-optimizer/bin/rtk",
+      "response": {
+        "stdout": "rtk git status && rtk npm test\n",
+        "code": 0,
+        "stderr": "",
+        "killed": false
+      },
+      "calls": [
+        {
+          "command": "/agent storage/rtk-optimizer/bin/rtk",
+          "args": [
+            "rewrite",
+            "git status"
+          ],
+          "options": {
+            "timeout": 3000
+          }
+        }
+      ],
+      "output": "(PATH='/agent storage/rtk-optimizer/bin':\"$PATH\"; export PATH; rtk git status && rtk npm test\n\n)"
+    },
+    {
+      "command": "(PATH='/agent storage/rtk-optimizer/bin':\"$PATH\"; export PATH; rtk git status && rtk npm test\n\n)",
+      "executable": "/agent storage/rtk-optimizer/bin/rtk",
+      "calls": [],
+      "output": null
+    },
+    {
+      "command": "rtk gain",
+      "executable": "/agent storage/rtk-optimizer/bin/rtk",
+      "calls": [],
+      "output": "(PATH='/agent storage/rtk-optimizer/bin':\"$PATH\"; export PATH; rtk gain\n\n)"
+    },
+    {
+      "command": "git status",
+      "executable": "/agent storage/rtk-optimizer/bin/rtk",
+      "response": {
+        "stdout": "rtk git status # keep comment\n",
+        "code": 0,
+        "stderr": "",
+        "killed": false
+      },
+      "calls": [
+        {
+          "command": "/agent storage/rtk-optimizer/bin/rtk",
+          "args": [
+            "rewrite",
+            "git status"
+          ],
+          "options": {
+            "timeout": 3000
+          }
+        }
+      ],
+      "output": "(PATH='/agent storage/rtk-optimizer/bin':\"$PATH\"; export PATH; rtk git status # keep comment\n\n)"
+    },
+    {
+      "command": "git status",
+      "executable": "/agent storage/rtk-optimizer/bin/rtk",
+      "response": {
+        "stdout": "rtk git status \\\n",
+        "code": 0,
+        "stderr": "",
+        "killed": false
+      },
+      "calls": [
+        {
+          "command": "/agent storage/rtk-optimizer/bin/rtk",
+          "args": [
+            "rewrite",
+            "git status"
+          ],
+          "options": {
+            "timeout": 3000
+          }
+        }
+      ],
+      "output": "(PATH='/agent storage/rtk-optimizer/bin':\"$PATH\"; export PATH; rtk git status \\\n\n)"
+    },
+    {
+      "command": "  ",
+      "calls": [],
+      "output": null
+    },
+    {
+      "command": "CI=1 RTK_DB_PATH=/tmp/db rtk git status",
+      "calls": [],
+      "output": null
+    },
+    {
+      "command": "CI=1 rtk git status",
+      "calls": [],
+      "output": null
+    },
+    {
+      "command": "CI=\"hello world\" KEY='it'\\''s ok' rtk git status",
+      "calls": [],
+      "output": null
+    },
+    {
+      "command": "rm -rf build",
+      "response": {
+        "stdout": "",
+        "code": 2,
+        "stderr": "unsafe command",
+        "killed": false
+      },
+      "calls": [
+        {
+          "command": "rtk",
+          "args": [
+            "rewrite",
+            "rm -rf build"
+          ],
+          "options": {
+            "timeout": 3000
+          }
+        }
+      ],
+      "output": null,
+      "warning": "unsafe command"
+    },
+    {
+      "command": "git status",
+      "response": {
+        "stdout": "",
+        "code": 9,
+        "stderr": "",
+        "killed": false
+      },
+      "calls": [
+        {
+          "command": "rtk",
+          "args": [
+            "rewrite",
+            "git status"
+          ],
+          "options": {
+            "timeout": 3000
+          }
+        }
+      ],
+      "output": null,
+      "warning": "unexpected exit code 9"
+    },
+    {
+      "command": "git status",
+      "response": {
+        "stdout": "",
+        "code": 2,
+        "stderr": "﻿",
+        "killed": false
+      },
+      "calls": [
+        {
+          "command": "rtk",
+          "args": [
+            "rewrite",
+            "git status"
+          ],
+          "options": {
+            "timeout": 3000
+          }
+        }
+      ],
+      "output": null,
+      "warning": "rtk denied rewrite"
+    },
+    {
+      "command": "git status",
+      "response": {
+        "stdout": "﻿",
+        "code": 3,
+        "stderr": "",
+        "killed": false
+      },
+      "calls": [
+        {
+          "command": "rtk",
+          "args": [
+            "rewrite",
+            "git status"
+          ],
+          "options": {
+            "timeout": 3000
+          }
+        }
+      ],
+      "output": null,
+      "warning": "rtk returned empty output"
+    },
+    {
+      "command": "git status",
+      "response": {
+        "stdout": "rtk git status",
+        "code": 3,
+        "stderr": "",
+        "killed": false
+      },
+      "calls": [
+        {
+          "command": "rtk",
+          "args": [
+            "rewrite",
+            "git status"
+          ],
+          "options": {
+            "timeout": 3000
+          }
+        }
+      ],
+      "output": "rtk git status"
+    },
+    {
+      "command": "git status",
+      "response": {
+        "stdout": "git status",
+        "code": 0,
+        "stderr": "",
+        "killed": false
+      },
+      "calls": [
+        {
+          "command": "rtk",
+          "args": [
+            "rewrite",
+            "git status"
+          ],
+          "options": {
+            "timeout": 3000
+          }
+        }
+      ],
+      "output": null
+    },
+    {
+      "command": "git status",
+      "response": {
+        "stdout": "",
+        "code": 1,
+        "stderr": "nomatch",
+        "killed": false
+      },
+      "calls": [
+        {
+          "command": "rtk",
+          "args": [
+            "rewrite",
+            "git status"
+          ],
+          "options": {
+            "timeout": 3000
+          }
+        }
+      ],
+      "output": null
+    },
+    {
+      "command": "git status",
+      "response": "cannot start",
+      "calls": [
+        {
+          "command": "rtk",
+          "args": [
+            "rewrite",
+            "git status"
+          ],
+          "options": {
+            "timeout": 3000
+          }
+        }
+      ],
+      "output": null,
+      "warning": "cannot start"
+    }
+  ],
+  "inspectCases": [
+    {
+      "root": "/agent-storage",
+      "responses": [
+        {
+          "stdout": "",
+          "code": 127,
+          "stderr": "not found",
+          "killed": false
+        },
+        {
+          "stdout": "rtk 1.2.3\n",
+          "code": 0,
+          "stderr": "",
+          "killed": false
+        }
+      ],
+      "calls": [
+        {
+          "command": "/agent-storage/rtk-optimizer/bin/rtk",
+          "args": [
+            "--version"
+          ],
+          "options": {
+            "timeout": 5000
+          }
+        },
+        {
+          "command": "rtk",
+          "args": [
+            "--version"
+          ],
+          "options": {
+            "timeout": 5000
+          }
+        }
+      ],
+      "status": {
+        "rtkAvailable": true,
+        "lastCheckedAt": 1700000000000,
+        "command": "rtk",
+        "source": "path",
+        "version": "rtk 1.2.3"
+      }
+    },
+    {
+      "root": "/agent-storage",
+      "responses": [
+        {
+          "stdout": "",
+          "code": 127,
+          "stderr": "rtk: not found",
+          "killed": false
+        },
+        {
+          "stdout": "",
+          "code": 127,
+          "stderr": "rtk: not found",
+          "killed": false
+        }
+      ],
+      "calls": [
+        {
+          "command": "/agent-storage/rtk-optimizer/bin/rtk",
+          "args": [
+            "--version"
+          ],
+          "options": {
+            "timeout": 5000
+          }
+        },
+        {
+          "command": "rtk",
+          "args": [
+            "--version"
+          ],
+          "options": {
+            "timeout": 5000
+          }
+        }
+      ],
+      "status": {
+        "rtkAvailable": false,
+        "lastCheckedAt": 1700000000000,
+        "lastError": "managed: rtk: not found; path: rtk: not found"
+      }
+    },
+    {
+      "root": "C:\\agent-storage",
+      "responses": [
+        {
+          "stdout": "rtk 1.2.3\n",
+          "code": 0,
+          "stderr": "",
+          "killed": false
+        }
+      ],
+      "calls": [
+        {
+          "command": "rtk",
+          "args": [
+            "--version"
+          ],
+          "options": {
+            "timeout": 5000
+          }
+        }
+      ],
+      "status": {
+        "rtkAvailable": true,
+        "lastCheckedAt": 1700000000000,
+        "command": "rtk",
+        "source": "path",
+        "version": "rtk 1.2.3"
+      }
+    },
+    {
+      "root": "/agent-storage",
+      "responses": [
+        {
+          "stdout": "rtk﻿ 1.2.3",
+          "code": 0,
+          "stderr": "",
+          "killed": false
+        }
+      ],
+      "calls": [
+        {
+          "command": "/agent-storage/rtk-optimizer/bin/rtk",
+          "args": [
+            "--version"
+          ],
+          "options": {
+            "timeout": 5000
+          }
+        }
+      ],
+      "status": {
+        "rtkAvailable": true,
+        "lastCheckedAt": 1700000000000,
+        "command": "/agent-storage/rtk-optimizer/bin/rtk",
+        "source": "managed",
+        "version": "rtk 1.2.3"
+      }
+    },
+    {
+      "root": "/agent-storage",
+      "responses": [
+        {
+          "stdout": "late",
+          "code": 0,
+          "stderr": "",
+          "killed": true
+        },
+        "cannot start"
+      ],
+      "calls": [
+        {
+          "command": "/agent-storage/rtk-optimizer/bin/rtk",
+          "args": [
+            "--version"
+          ],
+          "options": {
+            "timeout": 5000
+          }
+        },
+        {
+          "command": "rtk",
+          "args": [
+            "--version"
+          ],
+          "options": {
+            "timeout": 5000
+          }
+        }
+      ],
+      "status": {
+        "rtkAvailable": false,
+        "lastCheckedAt": 1700000000000,
+        "lastError": "managed: timed out or was terminated; path: cannot start"
+      }
+    }
+  ],
+  "gain": {
+    "gainModel": {
+      "provider": "openai",
+      "id": "gpt-4o"
+    },
+    "otherModel": {
+      "provider": "anthropic",
+      "id": "claude"
+    },
+    "first": {
+      "key": "3c1d974aa85b0585c88ea0c64b71dec333e5096e42cd35a9722a197c1e3c2a8b",
+      "relativeDatabasePath": "rtk-optimizer/gain/3c1d974aa85b0585c88ea0c64b71dec333e5096e42cd35a9722a197c1e3c2a8b.db",
+      "databasePath": "/agent storage/rtk-optimizer/gain/3c1d974aa85b0585c88ea0c64b71dec333e5096e42cd35a9722a197c1e3c2a8b.db",
+      "relativeManifestPath": "rtk-optimizer/gain/3c1d974aa85b0585c88ea0c64b71dec333e5096e42cd35a9722a197c1e3c2a8b.json",
+      "model": {
+        "provider": "openai",
+        "id": "gpt-4o"
+      }
+    },
+    "second": {
+      "key": "3c1d974aa85b0585c88ea0c64b71dec333e5096e42cd35a9722a197c1e3c2a8b",
+      "relativeDatabasePath": "rtk-optimizer/gain/3c1d974aa85b0585c88ea0c64b71dec333e5096e42cd35a9722a197c1e3c2a8b.db",
+      "databasePath": "/agent storage/rtk-optimizer/gain/3c1d974aa85b0585c88ea0c64b71dec333e5096e42cd35a9722a197c1e3c2a8b.db",
+      "relativeManifestPath": "rtk-optimizer/gain/3c1d974aa85b0585c88ea0c64b71dec333e5096e42cd35a9722a197c1e3c2a8b.json",
+      "model": {
+        "provider": "openai",
+        "id": "gpt-4o"
+      }
+    },
+    "other": {
+      "key": "14e926e9c58939f8c266cbd4e88f215bea77b5a4c4746ce0b9fcbbab786abc96",
+      "relativeDatabasePath": "rtk-optimizer/gain/14e926e9c58939f8c266cbd4e88f215bea77b5a4c4746ce0b9fcbbab786abc96.db",
+      "databasePath": "/agent storage/rtk-optimizer/gain/14e926e9c58939f8c266cbd4e88f215bea77b5a4c4746ce0b9fcbbab786abc96.db",
+      "relativeManifestPath": "rtk-optimizer/gain/14e926e9c58939f8c266cbd4e88f215bea77b5a4c4746ce0b9fcbbab786abc96.json",
+      "model": {
+        "provider": "anthropic",
+        "id": "claude"
+      }
+    },
+    "manifests": [
+      [
+        "rtk-optimizer/gain/3c1d974aa85b0585c88ea0c64b71dec333e5096e42cd35a9722a197c1e3c2a8b.json",
+        "{\"version\":1,\"updatedAt\":1700000000000,\"provider\":\"openai\",\"model\":\"gpt-4o\"}"
+      ],
+      [
+        "rtk-optimizer/gain/14e926e9c58939f8c266cbd4e88f215bea77b5a4c4746ce0b9fcbbab786abc96.json",
+        "{\"version\":1,\"updatedAt\":1700000000000,\"provider\":\"anthropic\",\"model\":\"claude\"}"
+      ]
+    ],
+    "quoted": {
+      "key": "b23a6a8439c0dde5515893e7c90c1e3233b8616e634470f20dc4928bcf3609bc",
+      "relativeDatabasePath": "rtk-optimizer/gain/b23a6a8439c0dde5515893e7c90c1e3233b8616e634470f20dc4928bcf3609bc.db",
+      "databasePath": "/agent's storage/rtk-optimizer/gain/b23a6a8439c0dde5515893e7c90c1e3233b8616e634470f20dc4928bcf3609bc.db",
+      "relativeManifestPath": "rtk-optimizer/gain/b23a6a8439c0dde5515893e7c90c1e3233b8616e634470f20dc4928bcf3609bc.json"
+    },
+    "windows": null,
+    "commands": [
+      [
+        "rtk git status && printf '%s' ok",
+        "(RTK_DB_PATH='/agent storage/rtk-optimizer/gain/3c1d974aa85b0585c88ea0c64b71dec333e5096e42cd35a9722a197c1e3c2a8b.db'; export RTK_DB_PATH; rtk git status && printf '%s' ok\n\n)"
+      ],
+      [
+        "rtk git status",
+        "(RTK_DB_PATH='/agent'\\''s storage/rtk-optimizer/gain/b23a6a8439c0dde5515893e7c90c1e3233b8616e634470f20dc4928bcf3609bc.db'; export RTK_DB_PATH; rtk git status\n\n)"
+      ]
+    ],
+    "summaries": [
+      [
+        "{\"summary\":{\"total_commands\":1,\"total_input\":8,\"total_output\":2,\"total_saved\":6}}",
+        {
+          "calls": 1,
+          "inputTokens": 8,
+          "outputTokens": 2
+        }
+      ],
+      [
+        "",
+        null
+      ],
+      [
+        "{}",
+        null
+      ],
+      [
+        "{\"summary\":{\"total_commands\":-1,\"total_input\":8,\"total_output\":2,\"total_saved\":6}}",
+        null
+      ],
+      [
+        "{\"summary\":{\"total_commands\":1,\"total_input\":1.5,\"total_output\":2,\"total_saved\":6}}",
+        null
+      ],
+      [
+        "{\"summary\":{\"total_commands\":1,\"total_input\":8,\"total_output\":9007199254740992,\"total_saved\":6}}",
+        null
+      ],
+      [
+        "{\"summary\":{\"total_commands\":1,\"total_input\":8,\"total_output\":2,\"total_saved\":7}}",
+        null
+      ],
+      [
+        "{\"summary\":{\"total_commands\":0,\"total_input\":1,\"total_output\":1,\"total_saved\":0}}",
+        null
+      ],
+      [
+        "{\"summary\":{\"total_commands\":0e0,\"total_input\":-0,\"total_output\":0.0,\"total_saved\":0}}",
+        {
+          "calls": 0,
+          "inputTokens": 0,
+          "outputTokens": 0
+        }
+      ]
+    ],
+    "reads": [
+      {
+        "response": {
+          "stdout": "{\"summary\":{\"total_commands\":2,\"total_input\":100,\"total_output\":25,\"total_saved\":75,\"avg_savings_pct\":75,\"total_time_ms\":5,\"avg_time_ms\":2}}",
+          "code": 0,
+          "stderr": "",
+          "killed": false
+        },
+        "files": [
+          "rtk-optimizer/gain/b23a6a8439c0dde5515893e7c90c1e3233b8616e634470f20dc4928bcf3609bc.db",
+          "rtk-optimizer/gain/b23a6a8439c0dde5515893e7c90c1e3233b8616e634470f20dc4928bcf3609bc.db-wal",
+          "rtk-optimizer/gain/b23a6a8439c0dde5515893e7c90c1e3233b8616e634470f20dc4928bcf3609bc.db-shm",
+          "rtk-optimizer/gain/b23a6a8439c0dde5515893e7c90c1e3233b8616e634470f20dc4928bcf3609bc.db-journal"
+        ],
+        "calls": [
+          {
+            "command": "/usr/bin/env",
+            "args": [
+              "RTK_DB_PATH=/agent-storage/rtk-optimizer/gain/b23a6a8439c0dde5515893e7c90c1e3233b8616e634470f20dc4928bcf3609bc.db",
+              "/managed/rtk",
+              "gain",
+              "--format",
+              "json"
+            ],
+            "options": {
+              "timeout": 5000,
+              "maxOutputBytes": 65536
+            }
+          }
+        ],
+        "totals": {
+          "calls": 2,
+          "inputTokens": 100,
+          "outputTokens": 25
+        },
+        "remaining": [
+          "rtk-optimizer/gain/b23a6a8439c0dde5515893e7c90c1e3233b8616e634470f20dc4928bcf3609bc.db",
+          "rtk-optimizer/gain/b23a6a8439c0dde5515893e7c90c1e3233b8616e634470f20dc4928bcf3609bc.db-journal",
+          "rtk-optimizer/gain/b23a6a8439c0dde5515893e7c90c1e3233b8616e634470f20dc4928bcf3609bc.db-shm",
+          "rtk-optimizer/gain/b23a6a8439c0dde5515893e7c90c1e3233b8616e634470f20dc4928bcf3609bc.db-wal",
+          "rtk-optimizer/gain/b23a6a8439c0dde5515893e7c90c1e3233b8616e634470f20dc4928bcf3609bc.json"
+        ],
+        "afterDiscard": []
+      },
+      {
+        "response": {
+          "stdout": "",
+          "code": 1,
+          "stderr": "unsupported",
+          "killed": false
+        },
+        "files": [
+          "rtk-optimizer/gain/b23a6a8439c0dde5515893e7c90c1e3233b8616e634470f20dc4928bcf3609bc.db",
+          "rtk-optimizer/gain/b23a6a8439c0dde5515893e7c90c1e3233b8616e634470f20dc4928bcf3609bc.db-wal",
+          "rtk-optimizer/gain/b23a6a8439c0dde5515893e7c90c1e3233b8616e634470f20dc4928bcf3609bc.db-shm",
+          "rtk-optimizer/gain/b23a6a8439c0dde5515893e7c90c1e3233b8616e634470f20dc4928bcf3609bc.db-journal"
+        ],
+        "calls": [
+          {
+            "command": "/usr/bin/env",
+            "args": [
+              "RTK_DB_PATH=/agent-storage/rtk-optimizer/gain/b23a6a8439c0dde5515893e7c90c1e3233b8616e634470f20dc4928bcf3609bc.db",
+              "/managed/rtk",
+              "gain",
+              "--format",
+              "json"
+            ],
+            "options": {
+              "timeout": 5000,
+              "maxOutputBytes": 65536
+            }
+          }
+        ],
+        "totals": null,
+        "remaining": [
+          "rtk-optimizer/gain/b23a6a8439c0dde5515893e7c90c1e3233b8616e634470f20dc4928bcf3609bc.db",
+          "rtk-optimizer/gain/b23a6a8439c0dde5515893e7c90c1e3233b8616e634470f20dc4928bcf3609bc.db-journal",
+          "rtk-optimizer/gain/b23a6a8439c0dde5515893e7c90c1e3233b8616e634470f20dc4928bcf3609bc.db-shm",
+          "rtk-optimizer/gain/b23a6a8439c0dde5515893e7c90c1e3233b8616e634470f20dc4928bcf3609bc.db-wal",
+          "rtk-optimizer/gain/b23a6a8439c0dde5515893e7c90c1e3233b8616e634470f20dc4928bcf3609bc.json"
+        ],
+        "afterDiscard": []
+      },
+      {
+        "response": {
+          "stdout": "{\"summary\":",
+          "code": 0,
+          "stderr": "",
+          "killed": false,
+          "truncated": true
+        },
+        "files": [
+          "rtk-optimizer/gain/b23a6a8439c0dde5515893e7c90c1e3233b8616e634470f20dc4928bcf3609bc.db",
+          "rtk-optimizer/gain/b23a6a8439c0dde5515893e7c90c1e3233b8616e634470f20dc4928bcf3609bc.db-wal",
+          "rtk-optimizer/gain/b23a6a8439c0dde5515893e7c90c1e3233b8616e634470f20dc4928bcf3609bc.db-shm",
+          "rtk-optimizer/gain/b23a6a8439c0dde5515893e7c90c1e3233b8616e634470f20dc4928bcf3609bc.db-journal"
+        ],
+        "calls": [
+          {
+            "command": "/usr/bin/env",
+            "args": [
+              "RTK_DB_PATH=/agent-storage/rtk-optimizer/gain/b23a6a8439c0dde5515893e7c90c1e3233b8616e634470f20dc4928bcf3609bc.db",
+              "/managed/rtk",
+              "gain",
+              "--format",
+              "json"
+            ],
+            "options": {
+              "timeout": 5000,
+              "maxOutputBytes": 65536
+            }
+          }
+        ],
+        "totals": null,
+        "remaining": [
+          "rtk-optimizer/gain/b23a6a8439c0dde5515893e7c90c1e3233b8616e634470f20dc4928bcf3609bc.db",
+          "rtk-optimizer/gain/b23a6a8439c0dde5515893e7c90c1e3233b8616e634470f20dc4928bcf3609bc.db-journal",
+          "rtk-optimizer/gain/b23a6a8439c0dde5515893e7c90c1e3233b8616e634470f20dc4928bcf3609bc.db-shm",
+          "rtk-optimizer/gain/b23a6a8439c0dde5515893e7c90c1e3233b8616e634470f20dc4928bcf3609bc.db-wal",
+          "rtk-optimizer/gain/b23a6a8439c0dde5515893e7c90c1e3233b8616e634470f20dc4928bcf3609bc.json"
+        ],
+        "afterDiscard": []
+      },
+      {
+        "response": {
+          "stdout": "",
+          "code": 143,
+          "stderr": "",
+          "killed": true
+        },
+        "files": [
+          "rtk-optimizer/gain/b23a6a8439c0dde5515893e7c90c1e3233b8616e634470f20dc4928bcf3609bc.db",
+          "rtk-optimizer/gain/b23a6a8439c0dde5515893e7c90c1e3233b8616e634470f20dc4928bcf3609bc.db-wal",
+          "rtk-optimizer/gain/b23a6a8439c0dde5515893e7c90c1e3233b8616e634470f20dc4928bcf3609bc.db-shm",
+          "rtk-optimizer/gain/b23a6a8439c0dde5515893e7c90c1e3233b8616e634470f20dc4928bcf3609bc.db-journal"
+        ],
+        "calls": [
+          {
+            "command": "/usr/bin/env",
+            "args": [
+              "RTK_DB_PATH=/agent-storage/rtk-optimizer/gain/b23a6a8439c0dde5515893e7c90c1e3233b8616e634470f20dc4928bcf3609bc.db",
+              "/managed/rtk",
+              "gain",
+              "--format",
+              "json"
+            ],
+            "options": {
+              "timeout": 5000,
+              "maxOutputBytes": 65536
+            }
+          }
+        ],
+        "totals": null,
+        "remaining": [
+          "rtk-optimizer/gain/b23a6a8439c0dde5515893e7c90c1e3233b8616e634470f20dc4928bcf3609bc.db",
+          "rtk-optimizer/gain/b23a6a8439c0dde5515893e7c90c1e3233b8616e634470f20dc4928bcf3609bc.db-journal",
+          "rtk-optimizer/gain/b23a6a8439c0dde5515893e7c90c1e3233b8616e634470f20dc4928bcf3609bc.db-shm",
+          "rtk-optimizer/gain/b23a6a8439c0dde5515893e7c90c1e3233b8616e634470f20dc4928bcf3609bc.db-wal",
+          "rtk-optimizer/gain/b23a6a8439c0dde5515893e7c90c1e3233b8616e634470f20dc4928bcf3609bc.json"
+        ],
+        "afterDiscard": []
+      }
+    ],
+    "discovery": {
+      "initial": [
+        "rtk-optimizer/gain/not-a-manifest.db",
+        "rtk-optimizer/gain/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.db",
+        "rtk-optimizer/gain/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb.json"
+      ],
+      "discovered": [
+        {
+          "key": "3c1d974aa85b0585c88ea0c64b71dec333e5096e42cd35a9722a197c1e3c2a8b",
+          "relativeDatabasePath": "rtk-optimizer/gain/3c1d974aa85b0585c88ea0c64b71dec333e5096e42cd35a9722a197c1e3c2a8b.db",
+          "databasePath": "/agent-storage/rtk-optimizer/gain/3c1d974aa85b0585c88ea0c64b71dec333e5096e42cd35a9722a197c1e3c2a8b.db",
+          "relativeManifestPath": "rtk-optimizer/gain/3c1d974aa85b0585c88ea0c64b71dec333e5096e42cd35a9722a197c1e3c2a8b.json",
+          "model": {
+            "provider": "openai",
+            "id": "gpt-4o"
+          }
+        }
+      ],
+      "remaining": [
+        "rtk-optimizer/gain/3c1d974aa85b0585c88ea0c64b71dec333e5096e42cd35a9722a197c1e3c2a8b.json",
+        "rtk-optimizer/gain/not-a-manifest.db"
+      ],
+      "afterDiscard": []
+    },
+    "prune": {
+      "files": [
+        "rtk-optimizer/gain/1699913599999-11111111-1111-4111-8111-111111111111.db",
+        "rtk-optimizer/gain/1699913599999-11111111-1111-4111-8111-111111111111.db-wal",
+        "rtk-optimizer/gain/1699999999999-22222222-2222-4222-8222-222222222222.db",
+        "rtk-optimizer/gain/keep.txt"
+      ],
+      "remaining": [
+        "rtk-optimizer/gain/1699999999999-22222222-2222-4222-8222-222222222222.db",
+        "rtk-optimizer/gain/b23a6a8439c0dde5515893e7c90c1e3233b8616e634470f20dc4928bcf3609bc.json",
+        "rtk-optimizer/gain/keep.txt"
+      ]
+    }
+  },
+  "installer": {
+    "directory": "/agent-storage/rtk-optimizer/bin",
+    "executable": "/agent-storage/rtk-optimizer/bin/rtk",
+    "windowsExecutable": "C:\\agent-storage\\rtk-optimizer\\bin\\rtk.exe",
+    "changed": {
+      "status": {
+        "rtkAvailable": false,
+        "lastCheckedAt": 1700000000000,
+        "lastError": "The RTK installer did not match the reviewed SHA-256 digest; refusing to execute it."
+      },
+      "statuses": [
+        "Downloading the pinned official RTK installer..."
+      ],
+      "calls": [
+        {
+          "command": "curl",
+          "args": [
+            "--proto",
+            "=https",
+            "--tlsv1.2",
+            "--fail",
+            "--silent",
+            "--show-error",
+            "--location",
+            "--max-filesize",
+            "65536",
+            "https://raw.githubusercontent.com/rtk-ai/rtk/b34be37caf3796b69a50952a28e60e32b5daad43/install.sh",
+            "--output",
+            "/agent-storage/rtk-optimizer/install-<uuid>.sh"
+          ],
+          "options": {
+            "cwd": "/workspace",
+            "timeout": 30000
+          }
+        }
+      ],
+      "remaining": []
+    },
+    "windows": {
+      "status": {
+        "rtkAvailable": false,
+        "lastCheckedAt": 1700000000000,
+        "lastError": "The official RTK installer supports Linux and macOS only; install rtk.exe on PATH manually."
+      },
+      "calls": []
+    }
+  }
+}

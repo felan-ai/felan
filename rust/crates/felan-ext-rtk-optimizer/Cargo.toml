@@ -1,6 +1,7 @@
 [package]
 name = "felan-ext-rtk-optimizer"
 description = "Command output optimization."
+autotests = false
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -12,3 +13,15 @@ publish.workspace = true
 workspace = true
 
 [dependencies]
+async-trait.workspace = true
+felan-agent.workspace = true
+felan-extension.workspace = true
+felan-json.workspace = true
+felan-models.workspace = true
+felan-runtime.workspace = true
+futures.workspace = true
+regex.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
+tokio = { workspace = true, features = ["macros", "rt", "sync"] }
+uuid = { workspace = true, features = ["v4"] }
