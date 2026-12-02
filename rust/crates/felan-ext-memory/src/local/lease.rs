@@ -55,7 +55,12 @@ impl LocalMemoryLease {
         self.compromised.clone()
     }
     pub async fn verify(&self) -> Result<bool> {
-        if self.released || !self.gate.is_current().await? || !self.writer.is_current().await? {
+        if self.released
+            || self.writer.is_compromised()
+            || self.gate.is_compromised()
+            || !self.gate.is_current().await?
+            || !self.writer.is_current().await?
+        {
             return Ok(false);
         }
         Ok(owns_record(self.runtime.as_ref(), &self.owner, &self.token).await)
@@ -119,10 +124,10 @@ pub async fn acquire_local_memory_lease(
         }
     };
     let token = Uuid::new_v4().to_string();
-    let acquired_at = timestamp(OffsetDateTime::now_utc())?;
     let owner = suffix(&writer, &format!(".owner.{token}.json"));
     let temp = suffix(&owner, &format!(".{token}.tmp"));
     let result = async {
+        let acquired_at = timestamp(OffsetDateTime::now_utc())?;
         let data = json!({"token":token,"acquiredAt":acquired_at,"pid":std::process::id()});
         runtime
             .write_file(
@@ -136,44 +141,33 @@ pub async fn acquire_local_memory_lease(
             )
             .await?;
         fs.move_file(&temp, &owner).await?;
-        if !gate.is_current().await? || !writer_lock.is_current().await? {
+        if gate.is_compromised()
+            || writer_lock.is_compromised()
+            || !gate.is_current().await?
+            || !writer_lock.is_current().await?
+        {
             return Err(Error::message(
                 "Memory writer lease was lost during acquisition",
             ));
         }
-        let entries = runtime
-            .list_files(
-                project,
-                &ListFilesOptions {
-                    include_directories: true,
-                    include_other: true,
-                    ..Default::default()
-                },
-            )
-            .await?;
-        for name in entries {
-            let path = project.join(&name);
-            if name.components().count() == 1
-                && name.to_string_lossy().starts_with("writer.owner.")
-                && path != owner
-            {
-                remove_if_present(runtime.as_ref(), &path, false).await?;
-            }
-        }
-        Ok(())
+        garbage_collect_owner_files(runtime.as_ref(), project, &owner).await?;
+        Ok(acquired_at)
     }
     .await;
-    if let Err(error) = result {
-        let _ = remove_if_present(runtime.as_ref(), &temp, false).await;
-        if owns_record(runtime.as_ref(), &owner, &token).await {
-            let _ = remove_if_present(runtime.as_ref(), &owner, false).await;
+    let acquired_at = match result {
+        Ok(acquired_at) => acquired_at,
+        Err(error) => {
+            let _ = remove_if_present(runtime.as_ref(), &temp, false).await;
+            if owns_record(runtime.as_ref(), &owner, &token).await {
+                let _ = remove_if_present(runtime.as_ref(), &owner, false).await;
+            }
+            let _ = writer_lock.release().await;
+            let _ = gate.release().await;
+            let _ = writer_lock.retire(options.stale_ms).await;
+            let _ = gate.retire(options.stale_ms).await;
+            return Err(error);
         }
-        let _ = writer_lock.release().await;
-        let _ = gate.release().await;
-        let _ = writer_lock.retire(options.stale_ms).await;
-        let _ = gate.retire(options.stale_ms).await;
-        return Err(error);
-    }
+    };
     let compromised = CancellationToken::new();
     let watch = tokio::spawn({
         let gate = gate.compromised();
@@ -196,6 +190,39 @@ pub async fn acquire_local_memory_lease(
         compromised,
         watch,
     }))
+}
+
+async fn garbage_collect_owner_files(
+    runtime: &dyn AgentRuntime,
+    project: &Path,
+    current: &Path,
+) -> Result<()> {
+    let entries = match runtime
+        .list_files(
+            project,
+            &ListFilesOptions {
+                include_directories: true,
+                include_other: true,
+                ..Default::default()
+            },
+        )
+        .await
+    {
+        Ok(entries) => entries,
+        Err(error) if has_code(&error, "ENOENT") => return Ok(()),
+        Err(error) => return Err(error),
+    };
+    for name in entries {
+        if name.file_name() == Some(name.as_os_str())
+            && name.to_string_lossy().starts_with("writer.owner.")
+        {
+            let path = project.join(&name);
+            if path != current {
+                remove_if_present(runtime, &path, false).await?;
+            }
+        }
+    }
+    Ok(())
 }
 
 async fn retire_legacy_lock(

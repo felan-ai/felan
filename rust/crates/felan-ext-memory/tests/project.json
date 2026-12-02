@@ -1,0 +1,280 @@
+{
+  "inputs": [
+    "repo/subdir",
+    "alias",
+    "outside",
+    "missing"
+  ],
+  "date": "2026-01-01T00:00:00Z",
+  "cases": [
+    {
+      "name": "persisted",
+      "root": "/removed-workspace",
+      "metadata": {
+        "version": 1,
+        "canonicalRoot": "/removed-workspace"
+      }
+    },
+    {
+      "name": "legacy",
+      "root": "/legacy/workspace",
+      "runs": [
+        {
+          "id": "old",
+          "data": {
+            "startedAt": "2025-01-01"
+          }
+        },
+        {
+          "id": "new",
+          "data": {
+            "startedAt": "2026-01-01T00:00:00Z"
+          }
+        },
+        {
+          "id": "wrong-root",
+          "data": {
+            "startedAt": "2026-02-01T00:00:00Z",
+            "projectRoot": "/unrelated"
+          }
+        },
+        {
+          "id": "broken",
+          "data": "not JSON"
+        }
+      ]
+    },
+    {
+      "name": "contended",
+      "root": "/contended",
+      "held": true,
+      "runs": [
+        {
+          "id": "legacy"
+        }
+      ]
+    },
+    {
+      "name": "invalid-metadata",
+      "root": "/invalid-metadata",
+      "metadata": "not JSON",
+      "runs": [
+        {
+          "id": "legacy"
+        }
+      ]
+    },
+    {
+      "name": "invalid-version",
+      "root": "/invalid-version",
+      "metadata": {
+        "version": 2,
+        "canonicalRoot": "/invalid-version"
+      },
+      "runs": [
+        {
+          "id": "legacy"
+        }
+      ]
+    },
+    {
+      "name": "wrong-hash",
+      "root": "/wrong-hash",
+      "metadata": {
+        "version": 1,
+        "canonicalRoot": "/other-root"
+      },
+      "runs": [
+        {
+          "id": "legacy"
+        }
+      ]
+    },
+    {
+      "name": "noncanonical-path",
+      "root": "/former/sub/../noncanonical-path",
+      "metadata": {
+        "version": 1,
+        "canonicalRoot": "/former/sub/../noncanonical-path"
+      },
+      "runs": [
+        {
+          "id": "legacy"
+        }
+      ]
+    },
+    {
+      "name": "invalid-key",
+      "root": "/invalid-key",
+      "key": "invalid-key",
+      "runs": [
+        {
+          "id": "legacy"
+        }
+      ]
+    },
+    {
+      "name": "oversized-metadata",
+      "root": "/large-metadata",
+      "largeMetadata": true,
+      "runs": [
+        {
+          "id": "legacy"
+        }
+      ]
+    },
+    {
+      "name": "invalid-runs",
+      "root": "/invalid-runs",
+      "runs": [
+        {
+          "id": "wrong-key",
+          "data": {
+            "projectKey": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff"
+          }
+        },
+        {
+          "id": "wrong-id",
+          "data": {
+            "sessionId": "other-id"
+          }
+        },
+        {
+          "id": "bad-date",
+          "data": {
+            "startedAt": "yesterday"
+          }
+        },
+        {
+          "id": "wrong-kind",
+          "data": {
+            "kind": "ordinary"
+          }
+        },
+        {
+          "id": "wrong-version",
+          "data": {
+            "version": 2
+          }
+        },
+        {
+          "id": "invalid.run"
+        },
+        {
+          "id": "oversized-run",
+          "large": true
+        }
+      ]
+    },
+    {
+      "name": "project-link",
+      "root": "/project-link",
+      "link": "project",
+      "runs": [
+        {
+          "id": "legacy"
+        }
+      ]
+    },
+    {
+      "name": "metadata-link",
+      "root": "/metadata-link",
+      "link": "metadata",
+      "runs": [
+        {
+          "id": "legacy"
+        }
+      ]
+    },
+    {
+      "name": "runs-link",
+      "root": "/runs-link",
+      "link": "runs",
+      "runs": [
+        {
+          "id": "legacy"
+        }
+      ]
+    },
+    {
+      "name": "run-link",
+      "root": "/run-link",
+      "link": "run",
+      "runs": [
+        {
+          "id": "legacy"
+        }
+      ]
+    },
+    {
+      "name": "manifest-link",
+      "root": "/manifest-link",
+      "link": "manifest",
+      "runs": [
+        {
+          "id": "legacy"
+        }
+      ]
+    }
+  ],
+  "expected": {
+    "identity": [
+      {
+        "root": "repo",
+        "canonicalHash": true,
+        "hashedDirectory": true
+      },
+      {
+        "root": "repo",
+        "canonicalHash": true,
+        "hashedDirectory": true
+      },
+      {
+        "root": "outside",
+        "canonicalHash": true,
+        "hashedDirectory": true
+      },
+      {
+        "root": "missing",
+        "canonicalHash": true,
+        "hashedDirectory": true
+      }
+    ],
+    "empty": [],
+    "first": [
+      {
+        "canonicalRoot": "/removed-workspace",
+        "key": "635557a8f4aab370e8b8bd69d8df9ae406292f6d636d5675bb32025ce6eed19d"
+      },
+      {
+        "canonicalRoot": "/contended",
+        "key": "d4c1d085bbdf78934d59f5114b766dfcd2cc4b28852a325d1044d1acad641d60"
+      },
+      {
+        "canonicalRoot": "/legacy/workspace",
+        "key": "face594ab0d76aeb9f26b6f4eb44439ece012dda0ca71ed6812b057becb7a3d0"
+      }
+    ],
+    "persistedUnchanged": true,
+    "persistedText": "{\"version\":1,\"canonicalRoot\":\"/removed-workspace\"}",
+    "contendedMetadata": null,
+    "legacyText": "{\n  \"version\": 1,\n  \"canonicalRoot\": \"/legacy/workspace\"\n}\n",
+    "legacyMode": 384,
+    "backfillLeftovers": [],
+    "second": [
+      {
+        "canonicalRoot": "/removed-workspace",
+        "key": "635557a8f4aab370e8b8bd69d8df9ae406292f6d636d5675bb32025ce6eed19d"
+      },
+      {
+        "canonicalRoot": "/contended",
+        "key": "d4c1d085bbdf78934d59f5114b766dfcd2cc4b28852a325d1044d1acad641d60"
+      },
+      {
+        "canonicalRoot": "/legacy/workspace",
+        "key": "face594ab0d76aeb9f26b6f4eb44439ece012dda0ca71ed6812b057becb7a3d0"
+      }
+    ],
+    "afterReleaseText": "{\n  \"version\": 1,\n  \"canonicalRoot\": \"/contended\"\n}\n"
+  }
+}

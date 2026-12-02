@@ -1,0 +1,44 @@
+{
+  "singleOwner": {
+    "contended": true,
+    "initial": true,
+    "fenced": true,
+    "signaled": false,
+    "replacement": "{\"token\":\"new-owner\"}\n"
+  },
+  "staleTakeover": {
+    "oldFenced": true,
+    "newCurrent": true,
+    "oldMetadata": false
+  },
+  "heartbeat": {
+    "updated": true,
+    "verified": true,
+    "healthy": true,
+    "compromise": true,
+    "fenced": true
+  },
+  "legacyMigration": {
+    "staleOwner": false,
+    "current": true,
+    "freshBlocked": true,
+    "freshOwner": "{\"token\":\"legacy\"}"
+  },
+  "populatedLegacy": {
+    "blocked": true,
+    "owner": false,
+    "marker": "owned elsewhere"
+  },
+  "successor": {
+    "current": true,
+    "oldMetadata": false,
+    "blocked": true
+  },
+  "acquisitionCleanup": {
+    "failed": true,
+    "after": [
+      "writer.owner.unexpected"
+    ],
+    "recovered": true
+  }
+}

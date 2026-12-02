@@ -1,0 +1,3264 @@
+{
+  "timestamp": "2026-03-04T05:06:07.345Z",
+  "inputs": [
+    {
+      "path": "$ROOT/sessions/memory/detailed.jsonl",
+      "manifestPath": "$ROOT/agent/memory/v1/projects/$WORKSPACE_KEY/runs/detailed/manifest.json",
+      "modifiedAt": 1772600776000,
+      "entries": [
+        {
+          "type": "session",
+          "version": 3,
+          "id": "detailed",
+          "timestamp": "2026-03-04T05:06:07.345Z",
+          "cwd": "$ROOT/workspace",
+          "parentSession": "original.jsonl"
+        },
+        {
+          "type": "message",
+          "id": "first",
+          "parentId": null,
+          "timestamp": "2026-03-04T05:06:07.345Z",
+          "message": {
+            "role": "user",
+            "content": "Project #hello\t[read] <www>& 🍎",
+            "timestamp": 1772600767345
+          }
+        },
+        {
+          "type": "message",
+          "id": "invalid",
+          "parentId": "first",
+          "timestamp": "2026-03-04T05:06:07.345Z",
+          "message": {
+            "role": "assistant",
+            "content": null,
+            "timestamp": 1772600767345
+          }
+        },
+        "this is malformed",
+        {
+          "type": "message",
+          "id": "second",
+          "parentId": "invalid",
+          "timestamp": "2026-03-04T05:06:07.345Z",
+          "message": {
+            "role": "assistant",
+            "content": [
+              {
+                "type": "image",
+                "data": "IMAGE_DATA"
+              },
+              {
+                "type": "toolCall",
+                "id": "tool",
+                "name": "read_file",
+                "arguments": {
+                  "path": "index.md"
+                }
+              }
+            ],
+            "timestamp": 1772600767345
+          }
+        },
+        {
+          "type": "message",
+          "id": "third",
+          "parentId": "second",
+          "timestamp": "2026-03-04T05:06:07.345Z",
+          "message": {
+            "role": "toolResult",
+            "content": [
+              {
+                "type": "text",
+                "text": "Tool output <b>&"
+              }
+            ],
+            "timestamp": 1772600767345,
+            "toolName": "read_file",
+            "toolCallId": "tool",
+            "isError": true
+          }
+        },
+        {
+          "type": "branch_summary",
+          "id": "branch",
+          "parentId": "third",
+          "timestamp": "2026-03-04T05:06:07.345Z",
+          "summary": "Retained branch notes",
+          "fromId": "second"
+        },
+        {
+          "type": "custom_message",
+          "id": "custom",
+          "parentId": "branch",
+          "timestamp": "2026-03-04T05:06:07.345Z",
+          "customType": "test",
+          "content": "custom context",
+          "display": false
+        },
+        {
+          "type": "custom",
+          "id": "meta-invalid",
+          "parentId": "custom",
+          "timestamp": "2026-03-04T05:06:07.345Z",
+          "customType": "felan-memory-run",
+          "data": {
+            "version": 1,
+            "kind": "memory",
+            "sessionId": "bad-run",
+            "sessionFile": "bad-run.jsonl",
+            "projectKey": "$WORKSPACE_KEY",
+            "projectRoot": "$ROOT/workspace",
+            "startedAt": "2026-03-04T05:06:07.345Z",
+            "status": "failed",
+            "phase": "model",
+            "checkpoints": [],
+            "baseFingerprint": "fixture"
+          }
+        },
+        {
+          "type": "custom",
+          "id": "meta",
+          "parentId": "meta-invalid",
+          "timestamp": "2026-03-04T05:06:07.345Z",
+          "customType": "felan-memory-run",
+          "data": {
+            "version": 1,
+            "kind": "memory",
+            "sessionId": "detailed",
+            "sessionFile": "detailed.jsonl",
+            "projectKey": "$WORKSPACE_KEY",
+            "projectRoot": "$ROOT/workspace",
+            "startedAt": "2026-03-04T05:06:07.345Z",
+            "status": "worker_completed",
+            "phase": "model",
+            "checkpoints": [],
+            "baseFingerprint": "fixture"
+          }
+        }
+      ],
+      "manifest": {
+        "version": 1,
+        "kind": "memory",
+        "sessionId": "detailed",
+        "sessionFile": "detailed.jsonl",
+        "projectKey": "$WORKSPACE_KEY",
+        "projectRoot": "$ROOT/workspace",
+        "startedAt": "2026-03-04T05:06:07.345Z",
+        "status": "failed",
+        "phase": "validate",
+        "checkpoints": [],
+        "baseFingerprint": "fixture",
+        "finishedAt": "2026-03-04T05:06:07.345Z",
+        "model": {
+          "provider": "fixture",
+          "id": "model"
+        },
+        "error": "apiKey: case-secret; Bearer abc; sk-abcdefgh\n<pre>private</pre>\u0000"
+      }
+    },
+    {
+      "path": "$ROOT/sessions/memory/other-project.jsonl",
+      "manifestPath": "$ROOT/agent/memory/v1/projects/$OTHER_KEY/runs/other-project/manifest.json",
+      "modifiedAt": 1772600775000,
+      "entries": [
+        {
+          "type": "session",
+          "version": 3,
+          "id": "other-project",
+          "timestamp": "2026-03-04T05:06:07.345Z",
+          "cwd": "$ROOT/other"
+        }
+      ],
+      "manifest": {
+        "version": 1,
+        "kind": "memory",
+        "sessionId": "other-project",
+        "sessionFile": "other-project.jsonl",
+        "projectKey": "$OTHER_KEY",
+        "projectRoot": "$ROOT/other",
+        "startedAt": "2026-03-04T05:06:07.345Z",
+        "status": "started",
+        "phase": "materialize",
+        "checkpoints": [],
+        "baseFingerprint": "fixture"
+      }
+    },
+    {
+      "path": "$ROOT/sessions/memory/truncated.jsonl",
+      "manifestPath": "$ROOT/agent/memory/v1/projects/$WORKSPACE_KEY/runs/truncated/manifest.json",
+      "modifiedAt": 1772600774000,
+      "entries": [
+        {
+          "type": "session",
+          "version": 3,
+          "id": "truncated",
+          "timestamp": "2026-03-04T05:06:07.345Z",
+          "cwd": "$ROOT/workspace"
+        },
+        {
+          "type": "message",
+          "id": "user",
+          "parentId": null,
+          "timestamp": "2026-03-04T05:06:07.345Z",
+          "message": {
+            "role": "user",
+            "content": "A retained prompt",
+            "timestamp": 1772600767345
+          }
+        }
+      ],
+      "tail": 16777216,
+      "malformedManifest": "{invalid JSON"
+    },
+    {
+      "path": "$ROOT/sessions/memory/orphan.jsonl",
+      "manifestPath": "$ROOT/agent/memory/v1/projects/$WORKSPACE_KEY/runs/orphan/manifest.json",
+      "modifiedAt": 1772600773000,
+      "entries": [
+        {
+          "type": "session",
+          "version": 3,
+          "id": "orphan",
+          "timestamp": "2026-03-04T05:06:07.345Z",
+          "cwd": "$ROOT/workspace"
+        },
+        {
+          "type": "message",
+          "id": "user",
+          "parentId": null,
+          "timestamp": "2026-03-04T05:06:07.345Z",
+          "message": {
+            "role": "user",
+            "content": "A recovered prompt",
+            "timestamp": 1772600767345
+          }
+        },
+        {
+          "type": "context_edit",
+          "id": "broken",
+          "parentId": "user",
+          "timestamp": "2026-03-04T05:06:07.345Z",
+          "targetId": "user"
+        },
+        {
+          "type": "custom",
+          "id": "meta",
+          "parentId": "broken",
+          "timestamp": "2026-03-04T05:06:07.345Z",
+          "customType": "felan-memory-run",
+          "data": {
+            "version": 1,
+            "kind": "memory",
+            "sessionId": "orphan",
+            "sessionFile": "orphan.jsonl",
+            "projectKey": "$WORKSPACE_KEY",
+            "projectRoot": "$ROOT/workspace",
+            "startedAt": "2026-03-04T05:06:07.345Z",
+            "status": "failed",
+            "phase": "model",
+            "checkpoints": [],
+            "baseFingerprint": "fixture"
+          }
+        }
+      ]
+    },
+    {
+      "path": "$ROOT/sessions/memory/compact.jsonl",
+      "manifestPath": "$ROOT/agent/memory/v1/projects/$WORKSPACE_KEY/runs/compact/manifest.json",
+      "modifiedAt": 1772600770000,
+      "entries": [
+        {
+          "type": "session",
+          "version": 3,
+          "id": "compact",
+          "timestamp": "invalid",
+          "cwd": "$ROOT/workspace"
+        },
+        {
+          "type": "message",
+          "id": "old",
+          "parentId": null,
+          "timestamp": "2026-03-04T05:06:07.345Z",
+          "message": {
+            "role": "user",
+            "content": "Older content",
+            "timestamp": 1772600767345
+          }
+        },
+        {
+          "type": "message",
+          "id": "kept",
+          "parentId": "old",
+          "timestamp": "2026-03-04T05:06:07.345Z",
+          "message": {
+            "role": "user",
+            "content": "Kept user prompt",
+            "timestamp": 1772600767345
+          }
+        },
+        {
+          "type": "compaction",
+          "id": "compact",
+          "parentId": "kept",
+          "timestamp": "2026-03-04T05:06:07.345Z",
+          "summary": "Compact notes",
+          "tokensBefore": 12,
+          "firstKeptEntryId": "kept",
+          "systemMessage": {
+            "role": "system",
+            "content": "Compact system",
+            "timestamp": 0
+          }
+        },
+        {
+          "type": "message",
+          "id": "answer",
+          "parentId": "compact",
+          "timestamp": "2026-03-04T05:06:07.345Z",
+          "message": {
+            "role": "assistant",
+            "content": "Original answer",
+            "timestamp": 1772600767345
+          }
+        },
+        {
+          "type": "context_edit",
+          "id": "edit",
+          "parentId": "answer",
+          "timestamp": "2026-03-04T05:06:07.345Z",
+          "targetId": "answer",
+          "replacement": {
+            "content": "Edited answer"
+          }
+        }
+      ],
+      "manifest": {
+        "version": 1,
+        "kind": "memory",
+        "sessionId": "compact",
+        "sessionFile": "compact.jsonl",
+        "projectKey": "$WORKSPACE_KEY",
+        "projectRoot": "$ROOT/other",
+        "startedAt": "2026-03-04T05:06:07.345Z",
+        "status": "failed",
+        "phase": "model",
+        "checkpoints": [],
+        "baseFingerprint": "fixture"
+      }
+    },
+    {
+      "path": "$ROOT/sessions/memory/missing.jsonl",
+      "manifestPath": "$ROOT/agent/memory/v1/projects/$WORKSPACE_KEY/runs/missing/manifest.json",
+      "modifiedAt": 1772600772000,
+      "entries": [
+        {
+          "type": "session",
+          "version": 3,
+          "id": "missing",
+          "timestamp": "2026-03-04T05:06:07.345Z",
+          "cwd": "$ROOT/workspace"
+        }
+      ]
+    },
+    {
+      "path": "$ROOT/sessions/memory/changed.jsonl",
+      "manifestPath": "$ROOT/agent/memory/v1/projects/$WORKSPACE_KEY/runs/changed/manifest.json",
+      "modifiedAt": 1772600771000,
+      "entries": [
+        {
+          "type": "session",
+          "version": 3,
+          "id": "changed",
+          "timestamp": "2026-03-04T05:06:07.345Z",
+          "cwd": "$ROOT/workspace"
+        }
+      ]
+    },
+    {
+      "path": "$ROOT/sessions/memory/unsafe-id.jsonl",
+      "manifestPath": "$ROOT/agent/memory/v1/projects/$WORKSPACE_KEY/runs/unsafe-id/manifest.json",
+      "modifiedAt": 1772600777000,
+      "entries": [
+        {
+          "type": "session",
+          "version": 3,
+          "id": "../unsafe",
+          "timestamp": "2026-03-04T05:06:07.345Z",
+          "cwd": "$ROOT/workspace"
+        }
+      ]
+    },
+    {
+      "path": "$ROOT/sessions/memory/bad-directory.jsonl",
+      "manifestPath": "$ROOT/agent/memory/v1/projects/$WORKSPACE_KEY/runs/bad-directory/manifest.json",
+      "modifiedAt": 1772600778000,
+      "entries": [
+        {
+          "type": "session",
+          "version": 3,
+          "id": "bad-directory",
+          "timestamp": "2026-03-04T05:06:07.345Z",
+          "cwd": "bad\u0000directory"
+        }
+      ]
+    },
+    {
+      "path": "$ROOT/view/memory/view-00.jsonl",
+      "manifestPath": "$ROOT/agent/memory/v1/projects/$WORKSPACE_KEY/runs/view-00/manifest.json",
+      "modifiedAt": 1772600767000,
+      "entries": [
+        {
+          "type": "session",
+          "version": 3,
+          "id": "view-00",
+          "timestamp": "2026-03-04T05:06:07.345Z",
+          "cwd": "$ROOT/workspace"
+        },
+        {
+          "type": "message",
+          "id": "user0",
+          "parentId": null,
+          "timestamp": "2026-03-04T05:06:07.345Z",
+          "message": {
+            "role": "user",
+            "content": "Every run, only oldest.",
+            "timestamp": 1772600767345
+          }
+        },
+        {
+          "type": "message",
+          "id": "assistant0",
+          "parentId": "user0",
+          "timestamp": "2026-03-04T05:06:07.345Z",
+          "message": {
+            "role": "assistant",
+            "content": [
+              {
+                "type": "text",
+                "text": {
+                  "$repeat": [
+                    "x",
+                    9100
+                  ]
+                }
+              },
+              {
+                "type": "toolCall",
+                "id": "tool0",
+                "name": "read_file",
+                "arguments": {}
+              }
+            ],
+            "timestamp": 1772600767345
+          }
+        },
+        {
+          "type": "message",
+          "id": "tool0",
+          "parentId": "assistant0",
+          "timestamp": "2026-03-04T05:06:07.345Z",
+          "message": {
+            "role": "toolResult",
+            "content": [
+              {
+                "type": "text",
+                "text": {
+                  "$repeat": [
+                    "π",
+                    9000
+                  ]
+                }
+              }
+            ],
+            "timestamp": 1772600767345,
+            "toolCallId": "tool0",
+            "toolName": "read_file"
+          }
+        },
+        {
+          "type": "message",
+          "id": "user1",
+          "parentId": "tool0",
+          "timestamp": "2026-03-04T05:06:07.345Z",
+          "message": {
+            "role": "user",
+            "content": {
+              "$repeat": [
+                "x",
+                9100
+              ]
+            },
+            "timestamp": 1772600767345
+          }
+        },
+        {
+          "type": "message",
+          "id": "assistant1",
+          "parentId": "user1",
+          "timestamp": "2026-03-04T05:06:07.345Z",
+          "message": {
+            "role": "assistant",
+            "content": [
+              {
+                "type": "text",
+                "text": {
+                  "$repeat": [
+                    "x",
+                    9100
+                  ]
+                }
+              },
+              {
+                "type": "toolCall",
+                "id": "tool1",
+                "name": "read_file",
+                "arguments": {}
+              }
+            ],
+            "timestamp": 1772600767345
+          }
+        },
+        {
+          "type": "message",
+          "id": "tool1",
+          "parentId": "assistant1",
+          "timestamp": "2026-03-04T05:06:07.345Z",
+          "message": {
+            "role": "toolResult",
+            "content": [
+              {
+                "type": "text",
+                "text": {
+                  "$repeat": [
+                    "π",
+                    9000
+                  ]
+                }
+              }
+            ],
+            "timestamp": 1772600767345,
+            "toolCallId": "tool1",
+            "toolName": "read_file"
+          }
+        },
+        {
+          "type": "message",
+          "id": "user2",
+          "parentId": "tool1",
+          "timestamp": "2026-03-04T05:06:07.345Z",
+          "message": {
+            "role": "user",
+            "content": {
+              "$repeat": [
+                "x",
+                9100
+              ]
+            },
+            "timestamp": 1772600767345
+          }
+        },
+        {
+          "type": "message",
+          "id": "assistant2",
+          "parentId": "user2",
+          "timestamp": "2026-03-04T05:06:07.345Z",
+          "message": {
+            "role": "assistant",
+            "content": [
+              {
+                "type": "text",
+                "text": {
+                  "$repeat": [
+                    "x",
+                    9100
+                  ]
+                }
+              },
+              {
+                "type": "toolCall",
+                "id": "tool2",
+                "name": "read_file",
+                "arguments": {}
+              }
+            ],
+            "timestamp": 1772600767345
+          }
+        },
+        {
+          "type": "message",
+          "id": "tool2",
+          "parentId": "assistant2",
+          "timestamp": "2026-03-04T05:06:07.345Z",
+          "message": {
+            "role": "toolResult",
+            "content": [
+              {
+                "type": "text",
+                "text": {
+                  "$repeat": [
+                    "π",
+                    9000
+                  ]
+                }
+              }
+            ],
+            "timestamp": 1772600767345,
+            "toolCallId": "tool2",
+            "toolName": "read_file"
+          }
+        },
+        {
+          "type": "message",
+          "id": "user3",
+          "parentId": "tool2",
+          "timestamp": "2026-03-04T05:06:07.345Z",
+          "message": {
+            "role": "user",
+            "content": {
+              "$repeat": [
+                "x",
+                9100
+              ]
+            },
+            "timestamp": 1772600767345
+          }
+        },
+        {
+          "type": "message",
+          "id": "assistant3",
+          "parentId": "user3",
+          "timestamp": "2026-03-04T05:06:07.345Z",
+          "message": {
+            "role": "assistant",
+            "content": [
+              {
+                "type": "text",
+                "text": {
+                  "$repeat": [
+                    "x",
+                    9100
+                  ]
+                }
+              },
+              {
+                "type": "toolCall",
+                "id": "tool3",
+                "name": "read_file",
+                "arguments": {}
+              }
+            ],
+            "timestamp": 1772600767345
+          }
+        },
+        {
+          "type": "message",
+          "id": "tool3",
+          "parentId": "assistant3",
+          "timestamp": "2026-03-04T05:06:07.345Z",
+          "message": {
+            "role": "toolResult",
+            "content": [
+              {
+                "type": "text",
+                "text": {
+                  "$repeat": [
+                    "π",
+                    9000
+                  ]
+                }
+              }
+            ],
+            "timestamp": 1772600767345,
+            "toolCallId": "tool3",
+            "toolName": "read_file"
+          }
+        },
+        {
+          "type": "message",
+          "id": "user4",
+          "parentId": "tool3",
+          "timestamp": "2026-03-04T05:06:07.345Z",
+          "message": {
+            "role": "user",
+            "content": {
+              "$repeat": [
+                "x",
+                9100
+              ]
+            },
+            "timestamp": 1772600767345
+          }
+        },
+        {
+          "type": "message",
+          "id": "assistant4",
+          "parentId": "user4",
+          "timestamp": "2026-03-04T05:06:07.345Z",
+          "message": {
+            "role": "assistant",
+            "content": [
+              {
+                "type": "text",
+                "text": {
+                  "$repeat": [
+                    "x",
+                    9100
+                  ]
+                }
+              },
+              {
+                "type": "toolCall",
+                "id": "tool4",
+                "name": "read_file",
+                "arguments": {}
+              }
+            ],
+            "timestamp": 1772600767345
+          }
+        },
+        {
+          "type": "message",
+          "id": "tool4",
+          "parentId": "assistant4",
+          "timestamp": "2026-03-04T05:06:07.345Z",
+          "message": {
+            "role": "toolResult",
+            "content": [
+              {
+                "type": "text",
+                "text": {
+                  "$repeat": [
+                    "π",
+                    9000
+                  ]
+                }
+              }
+            ],
+            "timestamp": 1772600767345,
+            "toolCallId": "tool4",
+            "toolName": "read_file"
+          }
+        },
+        {
+          "type": "message",
+          "id": "user5",
+          "parentId": "tool4",
+          "timestamp": "2026-03-04T05:06:07.345Z",
+          "message": {
+            "role": "user",
+            "content": {
+              "$repeat": [
+                "x",
+                9100
+              ]
+            },
+            "timestamp": 1772600767345
+          }
+        },
+        {
+          "type": "message",
+          "id": "assistant5",
+          "parentId": "user5",
+          "timestamp": "2026-03-04T05:06:07.345Z",
+          "message": {
+            "role": "assistant",
+            "content": [
+              {
+                "type": "text",
+                "text": {
+                  "$repeat": [
+                    "x",
+                    9100
+                  ]
+                }
+              },
+              {
+                "type": "toolCall",
+                "id": "tool5",
+                "name": "read_file",
+                "arguments": {}
+              }
+            ],
+            "timestamp": 1772600767345
+          }
+        },
+        {
+          "type": "message",
+          "id": "tool5",
+          "parentId": "assistant5",
+          "timestamp": "2026-03-04T05:06:07.345Z",
+          "message": {
+            "role": "toolResult",
+            "content": [
+              {
+                "type": "text",
+                "text": {
+                  "$repeat": [
+                    "π",
+                    9000
+                  ]
+                }
+              }
+            ],
+            "timestamp": 1772600767345,
+            "toolCallId": "tool5",
+            "toolName": "read_file"
+          }
+        },
+        {
+          "type": "message",
+          "id": "user6",
+          "parentId": "tool5",
+          "timestamp": "2026-03-04T05:06:07.345Z",
+          "message": {
+            "role": "user",
+            "content": {
+              "$repeat": [
+                "x",
+                9100
+              ]
+            },
+            "timestamp": 1772600767345
+          }
+        },
+        {
+          "type": "message",
+          "id": "assistant6",
+          "parentId": "user6",
+          "timestamp": "2026-03-04T05:06:07.345Z",
+          "message": {
+            "role": "assistant",
+            "content": [
+              {
+                "type": "text",
+                "text": {
+                  "$repeat": [
+                    "x",
+                    9100
+                  ]
+                }
+              },
+              {
+                "type": "toolCall",
+                "id": "tool6",
+                "name": "read_file",
+                "arguments": {}
+              }
+            ],
+            "timestamp": 1772600767345
+          }
+        },
+        {
+          "type": "message",
+          "id": "tool6",
+          "parentId": "assistant6",
+          "timestamp": "2026-03-04T05:06:07.345Z",
+          "message": {
+            "role": "toolResult",
+            "content": [
+              {
+                "type": "text",
+                "text": {
+                  "$repeat": [
+                    "π",
+                    9000
+                  ]
+                }
+              }
+            ],
+            "timestamp": 1772600767345,
+            "toolCallId": "tool6",
+            "toolName": "read_file"
+          }
+        },
+        {
+          "type": "message",
+          "id": "user7",
+          "parentId": "tool6",
+          "timestamp": "2026-03-04T05:06:07.345Z",
+          "message": {
+            "role": "user",
+            "content": {
+              "$repeat": [
+                "x",
+                9100
+              ]
+            },
+            "timestamp": 1772600767345
+          }
+        },
+        {
+          "type": "message",
+          "id": "assistant7",
+          "parentId": "user7",
+          "timestamp": "2026-03-04T05:06:07.345Z",
+          "message": {
+            "role": "assistant",
+            "content": [
+              {
+                "type": "text",
+                "text": {
+                  "$repeat": [
+                    "x",
+                    9100
+                  ]
+                }
+              },
+              {
+                "type": "toolCall",
+                "id": "tool7",
+                "name": "read_file",
+                "arguments": {}
+              }
+            ],
+            "timestamp": 1772600767345
+          }
+        },
+        {
+          "type": "message",
+          "id": "tool7",
+          "parentId": "assistant7",
+          "timestamp": "2026-03-04T05:06:07.345Z",
+          "message": {
+            "role": "toolResult",
+            "content": [
+              {
+                "type": "text",
+                "text": {
+                  "$repeat": [
+                    "π",
+                    9000
+                  ]
+                }
+              }
+            ],
+            "timestamp": 1772600767345,
+            "toolCallId": "tool7",
+            "toolName": "read_file"
+          }
+        },
+        {
+          "type": "message",
+          "id": "user8",
+          "parentId": "tool7",
+          "timestamp": "2026-03-04T05:06:07.345Z",
+          "message": {
+            "role": "user",
+            "content": {
+              "$repeat": [
+                "x",
+                9100
+              ]
+            },
+            "timestamp": 1772600767345
+          }
+        },
+        {
+          "type": "message",
+          "id": "assistant8",
+          "parentId": "user8",
+          "timestamp": "2026-03-04T05:06:07.345Z",
+          "message": {
+            "role": "assistant",
+            "content": [
+              {
+                "type": "text",
+                "text": {
+                  "$repeat": [
+                    "x",
+                    9100
+                  ]
+                }
+              },
+              {
+                "type": "toolCall",
+                "id": "tool8",
+                "name": "read_file",
+                "arguments": {}
+              }
+            ],
+            "timestamp": 1772600767345
+          }
+        },
+        {
+          "type": "message",
+          "id": "tool8",
+          "parentId": "assistant8",
+          "timestamp": "2026-03-04T05:06:07.345Z",
+          "message": {
+            "role": "toolResult",
+            "content": [
+              {
+                "type": "text",
+                "text": {
+                  "$repeat": [
+                    "π",
+                    9000
+                  ]
+                }
+              }
+            ],
+            "timestamp": 1772600767345,
+            "toolCallId": "tool8",
+            "toolName": "read_file"
+          }
+        },
+        {
+          "type": "message",
+          "id": "user9",
+          "parentId": "tool8",
+          "timestamp": "2026-03-04T05:06:07.345Z",
+          "message": {
+            "role": "user",
+            "content": {
+              "$repeat": [
+                "x",
+                9100
+              ]
+            },
+            "timestamp": 1772600767345
+          }
+        },
+        {
+          "type": "message",
+          "id": "assistant9",
+          "parentId": "user9",
+          "timestamp": "2026-03-04T05:06:07.345Z",
+          "message": {
+            "role": "assistant",
+            "content": [
+              {
+                "type": "text",
+                "text": {
+                  "$repeat": [
+                    "x",
+                    9100
+                  ]
+                }
+              },
+              {
+                "type": "toolCall",
+                "id": "tool9",
+                "name": "read_file",
+                "arguments": {}
+              }
+            ],
+            "timestamp": 1772600767345
+          }
+        },
+        {
+          "type": "message",
+          "id": "tool9",
+          "parentId": "assistant9",
+          "timestamp": "2026-03-04T05:06:07.345Z",
+          "message": {
+            "role": "toolResult",
+            "content": [
+              {
+                "type": "text",
+                "text": {
+                  "$repeat": [
+                    "π",
+                    9000
+                  ]
+                }
+              }
+            ],
+            "timestamp": 1772600767345,
+            "toolCallId": "tool9",
+            "toolName": "read_file"
+          }
+        }
+      ]
+    },
+    {
+      "path": "$ROOT/view/memory/view-01.jsonl",
+      "manifestPath": "$ROOT/agent/memory/v1/projects/$WORKSPACE_KEY/runs/view-01/manifest.json",
+      "modifiedAt": 1772600768000,
+      "entries": [
+        {
+          "type": "session",
+          "version": 3,
+          "id": "view-01",
+          "timestamp": "2026-03-04T05:06:07.345Z",
+          "cwd": "$ROOT/workspace"
+        },
+        {
+          "type": "message",
+          "id": "first",
+          "parentId": null,
+          "timestamp": "2026-03-04T05:06:07.345Z",
+          "message": {
+            "role": "user",
+            "content": "Every run.",
+            "timestamp": 1772600767345
+          }
+        }
+      ]
+    },
+    {
+      "path": "$ROOT/view/memory/view-02.jsonl",
+      "manifestPath": "$ROOT/agent/memory/v1/projects/$WORKSPACE_KEY/runs/view-02/manifest.json",
+      "modifiedAt": 1772600769000,
+      "entries": [
+        {
+          "type": "session",
+          "version": 3,
+          "id": "view-02",
+          "timestamp": "2026-03-04T05:06:07.345Z",
+          "cwd": "$ROOT/workspace"
+        },
+        {
+          "type": "message",
+          "id": "first",
+          "parentId": null,
+          "timestamp": "2026-03-04T05:06:07.345Z",
+          "message": {
+            "role": "user",
+            "content": "Every run.",
+            "timestamp": 1772600767345
+          }
+        }
+      ]
+    },
+    {
+      "path": "$ROOT/view/memory/view-03.jsonl",
+      "manifestPath": "$ROOT/agent/memory/v1/projects/$WORKSPACE_KEY/runs/view-03/manifest.json",
+      "modifiedAt": 1772600770000,
+      "entries": [
+        {
+          "type": "session",
+          "version": 3,
+          "id": "view-03",
+          "timestamp": "2026-03-04T05:06:07.345Z",
+          "cwd": "$ROOT/workspace"
+        },
+        {
+          "type": "message",
+          "id": "first",
+          "parentId": null,
+          "timestamp": "2026-03-04T05:06:07.345Z",
+          "message": {
+            "role": "user",
+            "content": "Every run.",
+            "timestamp": 1772600767345
+          }
+        }
+      ]
+    },
+    {
+      "path": "$ROOT/view/memory/view-04.jsonl",
+      "manifestPath": "$ROOT/agent/memory/v1/projects/$WORKSPACE_KEY/runs/view-04/manifest.json",
+      "modifiedAt": 1772600771000,
+      "entries": [
+        {
+          "type": "session",
+          "version": 3,
+          "id": "view-04",
+          "timestamp": "2026-03-04T05:06:07.345Z",
+          "cwd": "$ROOT/workspace"
+        },
+        {
+          "type": "message",
+          "id": "first",
+          "parentId": null,
+          "timestamp": "2026-03-04T05:06:07.345Z",
+          "message": {
+            "role": "user",
+            "content": "Every run.",
+            "timestamp": 1772600767345
+          }
+        }
+      ]
+    },
+    {
+      "path": "$ROOT/view/memory/view-05.jsonl",
+      "manifestPath": "$ROOT/agent/memory/v1/projects/$WORKSPACE_KEY/runs/view-05/manifest.json",
+      "modifiedAt": 1772600772000,
+      "entries": [
+        {
+          "type": "session",
+          "version": 3,
+          "id": "view-05",
+          "timestamp": "2026-03-04T05:06:07.345Z",
+          "cwd": "$ROOT/workspace"
+        },
+        {
+          "type": "message",
+          "id": "first",
+          "parentId": null,
+          "timestamp": "2026-03-04T05:06:07.345Z",
+          "message": {
+            "role": "user",
+            "content": "Every run.",
+            "timestamp": 1772600767345
+          }
+        }
+      ]
+    },
+    {
+      "path": "$ROOT/view/memory/view-06.jsonl",
+      "manifestPath": "$ROOT/agent/memory/v1/projects/$WORKSPACE_KEY/runs/view-06/manifest.json",
+      "modifiedAt": 1772600773000,
+      "entries": [
+        {
+          "type": "session",
+          "version": 3,
+          "id": "view-06",
+          "timestamp": "2026-03-04T05:06:07.345Z",
+          "cwd": "$ROOT/workspace"
+        },
+        {
+          "type": "message",
+          "id": "first",
+          "parentId": null,
+          "timestamp": "2026-03-04T05:06:07.345Z",
+          "message": {
+            "role": "user",
+            "content": "Every run.",
+            "timestamp": 1772600767345
+          }
+        }
+      ]
+    },
+    {
+      "path": "$ROOT/view/memory/view-07.jsonl",
+      "manifestPath": "$ROOT/agent/memory/v1/projects/$WORKSPACE_KEY/runs/view-07/manifest.json",
+      "modifiedAt": 1772600774000,
+      "entries": [
+        {
+          "type": "session",
+          "version": 3,
+          "id": "view-07",
+          "timestamp": "2026-03-04T05:06:07.345Z",
+          "cwd": "$ROOT/workspace"
+        },
+        {
+          "type": "message",
+          "id": "first",
+          "parentId": null,
+          "timestamp": "2026-03-04T05:06:07.345Z",
+          "message": {
+            "role": "user",
+            "content": "Every run.",
+            "timestamp": 1772600767345
+          }
+        }
+      ]
+    },
+    {
+      "path": "$ROOT/view/memory/view-08.jsonl",
+      "manifestPath": "$ROOT/agent/memory/v1/projects/$WORKSPACE_KEY/runs/view-08/manifest.json",
+      "modifiedAt": 1772600775000,
+      "entries": [
+        {
+          "type": "session",
+          "version": 3,
+          "id": "view-08",
+          "timestamp": "2026-03-04T05:06:07.345Z",
+          "cwd": "$ROOT/workspace"
+        },
+        {
+          "type": "message",
+          "id": "first",
+          "parentId": null,
+          "timestamp": "2026-03-04T05:06:07.345Z",
+          "message": {
+            "role": "user",
+            "content": "Every run.",
+            "timestamp": 1772600767345
+          }
+        }
+      ]
+    },
+    {
+      "path": "$ROOT/view/memory/view-09.jsonl",
+      "manifestPath": "$ROOT/agent/memory/v1/projects/$WORKSPACE_KEY/runs/view-09/manifest.json",
+      "modifiedAt": 1772600776000,
+      "entries": [
+        {
+          "type": "session",
+          "version": 3,
+          "id": "view-09",
+          "timestamp": "2026-03-04T05:06:07.345Z",
+          "cwd": "$ROOT/workspace"
+        },
+        {
+          "type": "message",
+          "id": "first",
+          "parentId": null,
+          "timestamp": "2026-03-04T05:06:07.345Z",
+          "message": {
+            "role": "user",
+            "content": "Every run.",
+            "timestamp": 1772600767345
+          }
+        }
+      ]
+    },
+    {
+      "path": "$ROOT/view/memory/view-10.jsonl",
+      "manifestPath": "$ROOT/agent/memory/v1/projects/$WORKSPACE_KEY/runs/view-10/manifest.json",
+      "modifiedAt": 1772600777000,
+      "entries": [
+        {
+          "type": "session",
+          "version": 3,
+          "id": "view-10",
+          "timestamp": "2026-03-04T05:06:07.345Z",
+          "cwd": "$ROOT/workspace"
+        },
+        {
+          "type": "message",
+          "id": "first",
+          "parentId": null,
+          "timestamp": "2026-03-04T05:06:07.345Z",
+          "message": {
+            "role": "user",
+            "content": "Every run.",
+            "timestamp": 1772600767345
+          }
+        }
+      ]
+    },
+    {
+      "path": "$ROOT/view/memory/view-11.jsonl",
+      "manifestPath": "$ROOT/agent/memory/v1/projects/$WORKSPACE_KEY/runs/view-11/manifest.json",
+      "modifiedAt": 1772600778000,
+      "entries": [
+        {
+          "type": "session",
+          "version": 3,
+          "id": "view-11",
+          "timestamp": "2026-03-04T05:06:07.345Z",
+          "cwd": "$ROOT/workspace"
+        },
+        {
+          "type": "message",
+          "id": "first",
+          "parentId": null,
+          "timestamp": "2026-03-04T05:06:07.345Z",
+          "message": {
+            "role": "user",
+            "content": "Every run.",
+            "timestamp": 1772600767345
+          }
+        }
+      ]
+    },
+    {
+      "path": "$ROOT/view/memory/view-12.jsonl",
+      "manifestPath": "$ROOT/agent/memory/v1/projects/$WORKSPACE_KEY/runs/view-12/manifest.json",
+      "modifiedAt": 1772600779000,
+      "entries": [
+        {
+          "type": "session",
+          "version": 3,
+          "id": "view-12",
+          "timestamp": "2026-03-04T05:06:07.345Z",
+          "cwd": "$ROOT/workspace"
+        },
+        {
+          "type": "message",
+          "id": "first",
+          "parentId": null,
+          "timestamp": "2026-03-04T05:06:07.345Z",
+          "message": {
+            "role": "user",
+            "content": "Every run.",
+            "timestamp": 1772600767345
+          }
+        }
+      ]
+    },
+    {
+      "path": "$ROOT/view/memory/view-13.jsonl",
+      "manifestPath": "$ROOT/agent/memory/v1/projects/$WORKSPACE_KEY/runs/view-13/manifest.json",
+      "modifiedAt": 1772600780000,
+      "entries": [
+        {
+          "type": "session",
+          "version": 3,
+          "id": "view-13",
+          "timestamp": "2026-03-04T05:06:07.345Z",
+          "cwd": "$ROOT/workspace"
+        },
+        {
+          "type": "message",
+          "id": "first",
+          "parentId": null,
+          "timestamp": "2026-03-04T05:06:07.345Z",
+          "message": {
+            "role": "user",
+            "content": "Every run.",
+            "timestamp": 1772600767345
+          }
+        }
+      ]
+    },
+    {
+      "path": "$ROOT/view/memory/view-14.jsonl",
+      "manifestPath": "$ROOT/agent/memory/v1/projects/$WORKSPACE_KEY/runs/view-14/manifest.json",
+      "modifiedAt": 1772600781000,
+      "entries": [
+        {
+          "type": "session",
+          "version": 3,
+          "id": "view-14",
+          "timestamp": "2026-03-04T05:06:07.345Z",
+          "cwd": "$ROOT/workspace"
+        },
+        {
+          "type": "message",
+          "id": "first",
+          "parentId": null,
+          "timestamp": "2026-03-04T05:06:07.345Z",
+          "message": {
+            "role": "user",
+            "content": "Every run.",
+            "timestamp": 1772600767345
+          }
+        }
+      ]
+    },
+    {
+      "path": "$ROOT/view/memory/view-15.jsonl",
+      "manifestPath": "$ROOT/agent/memory/v1/projects/$WORKSPACE_KEY/runs/view-15/manifest.json",
+      "modifiedAt": 1772600782000,
+      "entries": [
+        {
+          "type": "session",
+          "version": 3,
+          "id": "view-15",
+          "timestamp": "2026-03-04T05:06:07.345Z",
+          "cwd": "$ROOT/workspace"
+        },
+        {
+          "type": "message",
+          "id": "first",
+          "parentId": null,
+          "timestamp": "2026-03-04T05:06:07.345Z",
+          "message": {
+            "role": "user",
+            "content": "Every run.",
+            "timestamp": 1772600767345
+          }
+        }
+      ]
+    },
+    {
+      "path": "$ROOT/view/memory/view-16.jsonl",
+      "manifestPath": "$ROOT/agent/memory/v1/projects/$WORKSPACE_KEY/runs/view-16/manifest.json",
+      "modifiedAt": 1772600783000,
+      "entries": [
+        {
+          "type": "session",
+          "version": 3,
+          "id": "view-16",
+          "timestamp": "2026-03-04T05:06:07.345Z",
+          "cwd": "$ROOT/workspace"
+        },
+        {
+          "type": "message",
+          "id": "first",
+          "parentId": null,
+          "timestamp": "2026-03-04T05:06:07.345Z",
+          "message": {
+            "role": "user",
+            "content": "Every run.",
+            "timestamp": 1772600767345
+          }
+        }
+      ]
+    },
+    {
+      "path": "$ROOT/view/memory/view-17.jsonl",
+      "manifestPath": "$ROOT/agent/memory/v1/projects/$WORKSPACE_KEY/runs/view-17/manifest.json",
+      "modifiedAt": 1772600784000,
+      "entries": [
+        {
+          "type": "session",
+          "version": 3,
+          "id": "view-17",
+          "timestamp": "2026-03-04T05:06:07.345Z",
+          "cwd": "$ROOT/workspace"
+        },
+        {
+          "type": "message",
+          "id": "first",
+          "parentId": null,
+          "timestamp": "2026-03-04T05:06:07.345Z",
+          "message": {
+            "role": "user",
+            "content": "Every run.",
+            "timestamp": 1772600767345
+          }
+        }
+      ]
+    },
+    {
+      "path": "$ROOT/view/memory/view-18.jsonl",
+      "manifestPath": "$ROOT/agent/memory/v1/projects/$WORKSPACE_KEY/runs/view-18/manifest.json",
+      "modifiedAt": 1772600785000,
+      "entries": [
+        {
+          "type": "session",
+          "version": 3,
+          "id": "view-18",
+          "timestamp": "2026-03-04T05:06:07.345Z",
+          "cwd": "$ROOT/workspace"
+        },
+        {
+          "type": "message",
+          "id": "first",
+          "parentId": null,
+          "timestamp": "2026-03-04T05:06:07.345Z",
+          "message": {
+            "role": "user",
+            "content": "Every run.",
+            "timestamp": 1772600767345
+          }
+        }
+      ]
+    },
+    {
+      "path": "$ROOT/view/memory/view-19.jsonl",
+      "manifestPath": "$ROOT/agent/memory/v1/projects/$WORKSPACE_KEY/runs/view-19/manifest.json",
+      "modifiedAt": 1772600786000,
+      "entries": [
+        {
+          "type": "session",
+          "version": 3,
+          "id": "view-19",
+          "timestamp": "2026-03-04T05:06:07.345Z",
+          "cwd": "$ROOT/workspace"
+        },
+        {
+          "type": "message",
+          "id": "first",
+          "parentId": null,
+          "timestamp": "2026-03-04T05:06:07.345Z",
+          "message": {
+            "role": "user",
+            "content": "Every run.",
+            "timestamp": 1772600767345
+          }
+        }
+      ]
+    },
+    {
+      "path": "$ROOT/view/memory/view-20.jsonl",
+      "manifestPath": "$ROOT/agent/memory/v1/projects/$WORKSPACE_KEY/runs/view-20/manifest.json",
+      "modifiedAt": 1772600787000,
+      "entries": [
+        {
+          "type": "session",
+          "version": 3,
+          "id": "view-20",
+          "timestamp": "2026-03-04T05:06:07.345Z",
+          "cwd": "$ROOT/workspace"
+        },
+        {
+          "type": "message",
+          "id": "first",
+          "parentId": null,
+          "timestamp": "2026-03-04T05:06:07.345Z",
+          "message": {
+            "role": "user",
+            "content": "Every run.",
+            "timestamp": 1772600767345
+          }
+        }
+      ]
+    },
+    {
+      "path": "$ROOT/view/memory/view-21.jsonl",
+      "manifestPath": "$ROOT/agent/memory/v1/projects/$WORKSPACE_KEY/runs/view-21/manifest.json",
+      "modifiedAt": 1772600788000,
+      "entries": [
+        {
+          "type": "session",
+          "version": 3,
+          "id": "view-21",
+          "timestamp": "2026-03-04T05:06:07.345Z",
+          "cwd": "$ROOT/workspace"
+        },
+        {
+          "type": "message",
+          "id": "first",
+          "parentId": null,
+          "timestamp": "2026-03-04T05:06:07.345Z",
+          "message": {
+            "role": "user",
+            "content": "Every run.",
+            "timestamp": 1772600767345
+          }
+        }
+      ]
+    },
+    {
+      "path": "$ROOT/view/memory/view-22.jsonl",
+      "manifestPath": "$ROOT/agent/memory/v1/projects/$WORKSPACE_KEY/runs/view-22/manifest.json",
+      "modifiedAt": 1772600789000,
+      "entries": [
+        {
+          "type": "session",
+          "version": 3,
+          "id": "view-22",
+          "timestamp": "2026-03-04T05:06:07.345Z",
+          "cwd": "$ROOT/workspace"
+        },
+        {
+          "type": "message",
+          "id": "first",
+          "parentId": null,
+          "timestamp": "2026-03-04T05:06:07.345Z",
+          "message": {
+            "role": "user",
+            "content": "Every run.",
+            "timestamp": 1772600767345
+          }
+        }
+      ]
+    },
+    {
+      "path": "$ROOT/view/memory/view-23.jsonl",
+      "manifestPath": "$ROOT/agent/memory/v1/projects/$WORKSPACE_KEY/runs/view-23/manifest.json",
+      "modifiedAt": 1772600790000,
+      "entries": [
+        {
+          "type": "session",
+          "version": 3,
+          "id": "view-23",
+          "timestamp": "2026-03-04T05:06:07.345Z",
+          "cwd": "$ROOT/workspace"
+        },
+        {
+          "type": "message",
+          "id": "first",
+          "parentId": null,
+          "timestamp": "2026-03-04T05:06:07.345Z",
+          "message": {
+            "role": "user",
+            "content": "Every run.",
+            "timestamp": 1772600767345
+          }
+        }
+      ]
+    },
+    {
+      "path": "$ROOT/view/memory/view-24.jsonl",
+      "manifestPath": "$ROOT/agent/memory/v1/projects/$WORKSPACE_KEY/runs/view-24/manifest.json",
+      "modifiedAt": 1772600791000,
+      "entries": [
+        {
+          "type": "session",
+          "version": 3,
+          "id": "view-24",
+          "timestamp": "2026-03-04T05:06:07.345Z",
+          "cwd": "$ROOT/workspace"
+        },
+        {
+          "type": "message",
+          "id": "first",
+          "parentId": null,
+          "timestamp": "2026-03-04T05:06:07.345Z",
+          "message": {
+            "role": "user",
+            "content": "Every run.",
+            "timestamp": 1772600767345
+          }
+        }
+      ]
+    },
+    {
+      "path": "$ROOT/view/memory/view-25.jsonl",
+      "manifestPath": "$ROOT/agent/memory/v1/projects/$WORKSPACE_KEY/runs/view-25/manifest.json",
+      "modifiedAt": 1772600792000,
+      "entries": [
+        {
+          "type": "session",
+          "version": 3,
+          "id": "view-25",
+          "timestamp": "2026-03-04T05:06:07.345Z",
+          "cwd": "$ROOT/workspace"
+        },
+        {
+          "type": "message",
+          "id": "first",
+          "parentId": null,
+          "timestamp": "2026-03-04T05:06:07.345Z",
+          "message": {
+            "role": "user",
+            "content": "Every run.",
+            "timestamp": 1772600767345
+          }
+        }
+      ]
+    },
+    {
+      "path": "$ROOT/view/memory/view-26.jsonl",
+      "manifestPath": "$ROOT/agent/memory/v1/projects/$WORKSPACE_KEY/runs/view-26/manifest.json",
+      "modifiedAt": 1772600793000,
+      "entries": [
+        {
+          "type": "session",
+          "version": 3,
+          "id": "view-26",
+          "timestamp": "2026-03-04T05:06:07.345Z",
+          "cwd": "$ROOT/workspace"
+        },
+        {
+          "type": "message",
+          "id": "first",
+          "parentId": null,
+          "timestamp": "2026-03-04T05:06:07.345Z",
+          "message": {
+            "role": "user",
+            "content": "Every run.",
+            "timestamp": 1772600767345
+          }
+        }
+      ]
+    },
+    {
+      "path": "$ROOT/view/memory/view-27.jsonl",
+      "manifestPath": "$ROOT/agent/memory/v1/projects/$WORKSPACE_KEY/runs/view-27/manifest.json",
+      "modifiedAt": 1772600794000,
+      "entries": [
+        {
+          "type": "session",
+          "version": 3,
+          "id": "view-27",
+          "timestamp": "2026-03-04T05:06:07.345Z",
+          "cwd": "$ROOT/workspace"
+        },
+        {
+          "type": "message",
+          "id": "first",
+          "parentId": null,
+          "timestamp": "2026-03-04T05:06:07.345Z",
+          "message": {
+            "role": "user",
+            "content": "Every run.",
+            "timestamp": 1772600767345
+          }
+        }
+      ]
+    },
+    {
+      "path": "$ROOT/view/memory/view-28.jsonl",
+      "manifestPath": "$ROOT/agent/memory/v1/projects/$WORKSPACE_KEY/runs/view-28/manifest.json",
+      "modifiedAt": 1772600795000,
+      "entries": [
+        {
+          "type": "session",
+          "version": 3,
+          "id": "view-28",
+          "timestamp": "2026-03-04T05:06:07.345Z",
+          "cwd": "$ROOT/workspace"
+        },
+        {
+          "type": "message",
+          "id": "first",
+          "parentId": null,
+          "timestamp": "2026-03-04T05:06:07.345Z",
+          "message": {
+            "role": "user",
+            "content": "Every run.",
+            "timestamp": 1772600767345
+          }
+        }
+      ]
+    },
+    {
+      "path": "$ROOT/view/memory/view-29.jsonl",
+      "manifestPath": "$ROOT/agent/memory/v1/projects/$WORKSPACE_KEY/runs/view-29/manifest.json",
+      "modifiedAt": 1772600796000,
+      "entries": [
+        {
+          "type": "session",
+          "version": 3,
+          "id": "view-29",
+          "timestamp": "2026-03-04T05:06:07.345Z",
+          "cwd": "$ROOT/workspace"
+        },
+        {
+          "type": "message",
+          "id": "first",
+          "parentId": null,
+          "timestamp": "2026-03-04T05:06:07.345Z",
+          "message": {
+            "role": "user",
+            "content": "Every run.",
+            "timestamp": 1772600767345
+          }
+        }
+      ]
+    },
+    {
+      "path": "$ROOT/view/memory/view-30.jsonl",
+      "manifestPath": "$ROOT/agent/memory/v1/projects/$WORKSPACE_KEY/runs/view-30/manifest.json",
+      "modifiedAt": 1772600797000,
+      "entries": [
+        {
+          "type": "session",
+          "version": 3,
+          "id": "view-30",
+          "timestamp": "2026-03-04T05:06:07.345Z",
+          "cwd": "$ROOT/workspace"
+        },
+        {
+          "type": "message",
+          "id": "first",
+          "parentId": null,
+          "timestamp": "2026-03-04T05:06:07.345Z",
+          "message": {
+            "role": "user",
+            "content": "Every run.",
+            "timestamp": 1772600767345
+          }
+        }
+      ]
+    },
+    {
+      "path": "$ROOT/view/memory/view-31.jsonl",
+      "manifestPath": "$ROOT/agent/memory/v1/projects/$WORKSPACE_KEY/runs/view-31/manifest.json",
+      "modifiedAt": 1772600798000,
+      "entries": [
+        {
+          "type": "session",
+          "version": 3,
+          "id": "view-31",
+          "timestamp": "2026-03-04T05:06:07.345Z",
+          "cwd": "$ROOT/workspace"
+        },
+        {
+          "type": "message",
+          "id": "first",
+          "parentId": null,
+          "timestamp": "2026-03-04T05:06:07.345Z",
+          "message": {
+            "role": "user",
+            "content": "Every run.",
+            "timestamp": 1772600767345
+          }
+        }
+      ]
+    },
+    {
+      "path": "$ROOT/view/memory/view-32.jsonl",
+      "manifestPath": "$ROOT/agent/memory/v1/projects/$WORKSPACE_KEY/runs/view-32/manifest.json",
+      "modifiedAt": 1772600799000,
+      "entries": [
+        {
+          "type": "session",
+          "version": 3,
+          "id": "view-32",
+          "timestamp": "2026-03-04T05:06:07.345Z",
+          "cwd": "$ROOT/workspace"
+        },
+        {
+          "type": "message",
+          "id": "first",
+          "parentId": null,
+          "timestamp": "2026-03-04T05:06:07.345Z",
+          "message": {
+            "role": "user",
+            "content": "Every run.",
+            "timestamp": 1772600767345
+          }
+        }
+      ]
+    },
+    {
+      "path": "$ROOT/view/memory/view-33.jsonl",
+      "manifestPath": "$ROOT/agent/memory/v1/projects/$WORKSPACE_KEY/runs/view-33/manifest.json",
+      "modifiedAt": 1772600800000,
+      "entries": [
+        {
+          "type": "session",
+          "version": 3,
+          "id": "view-33",
+          "timestamp": "2026-03-04T05:06:07.345Z",
+          "cwd": "$ROOT/workspace"
+        },
+        {
+          "type": "message",
+          "id": "first",
+          "parentId": null,
+          "timestamp": "2026-03-04T05:06:07.345Z",
+          "message": {
+            "role": "user",
+            "content": "Every run.",
+            "timestamp": 1772600767345
+          }
+        }
+      ]
+    },
+    {
+      "path": "$ROOT/view/memory/view-34.jsonl",
+      "manifestPath": "$ROOT/agent/memory/v1/projects/$WORKSPACE_KEY/runs/view-34/manifest.json",
+      "modifiedAt": 1772600801000,
+      "entries": [
+        {
+          "type": "session",
+          "version": 3,
+          "id": "view-34",
+          "timestamp": "2026-03-04T05:06:07.345Z",
+          "cwd": "$ROOT/workspace"
+        },
+        {
+          "type": "message",
+          "id": "first",
+          "parentId": null,
+          "timestamp": "2026-03-04T05:06:07.345Z",
+          "message": {
+            "role": "user",
+            "content": "Every run.",
+            "timestamp": 1772600767345
+          }
+        }
+      ]
+    },
+    {
+      "path": "$ROOT/view/memory/view-35.jsonl",
+      "manifestPath": "$ROOT/agent/memory/v1/projects/$WORKSPACE_KEY/runs/view-35/manifest.json",
+      "modifiedAt": 1772600802000,
+      "entries": [
+        {
+          "type": "session",
+          "version": 3,
+          "id": "view-35",
+          "timestamp": "2026-03-04T05:06:07.345Z",
+          "cwd": "$ROOT/workspace"
+        },
+        {
+          "type": "message",
+          "id": "first",
+          "parentId": null,
+          "timestamp": "2026-03-04T05:06:07.345Z",
+          "message": {
+            "role": "user",
+            "content": "Every run.",
+            "timestamp": 1772600767345
+          }
+        }
+      ]
+    },
+    {
+      "path": "$ROOT/view/memory/view-36.jsonl",
+      "manifestPath": "$ROOT/agent/memory/v1/projects/$WORKSPACE_KEY/runs/view-36/manifest.json",
+      "modifiedAt": 1772600803000,
+      "entries": [
+        {
+          "type": "session",
+          "version": 3,
+          "id": "view-36",
+          "timestamp": "2026-03-04T05:06:07.345Z",
+          "cwd": "$ROOT/workspace"
+        },
+        {
+          "type": "message",
+          "id": "first",
+          "parentId": null,
+          "timestamp": "2026-03-04T05:06:07.345Z",
+          "message": {
+            "role": "user",
+            "content": "Every run.",
+            "timestamp": 1772600767345
+          }
+        }
+      ]
+    },
+    {
+      "path": "$ROOT/view/memory/view-37.jsonl",
+      "manifestPath": "$ROOT/agent/memory/v1/projects/$WORKSPACE_KEY/runs/view-37/manifest.json",
+      "modifiedAt": 1772600804000,
+      "entries": [
+        {
+          "type": "session",
+          "version": 3,
+          "id": "view-37",
+          "timestamp": "2026-03-04T05:06:07.345Z",
+          "cwd": "$ROOT/workspace"
+        },
+        {
+          "type": "message",
+          "id": "first",
+          "parentId": null,
+          "timestamp": "2026-03-04T05:06:07.345Z",
+          "message": {
+            "role": "user",
+            "content": "Every run.",
+            "timestamp": 1772600767345
+          }
+        }
+      ]
+    },
+    {
+      "path": "$ROOT/view/memory/view-38.jsonl",
+      "manifestPath": "$ROOT/agent/memory/v1/projects/$WORKSPACE_KEY/runs/view-38/manifest.json",
+      "modifiedAt": 1772600805000,
+      "entries": [
+        {
+          "type": "session",
+          "version": 3,
+          "id": "view-38",
+          "timestamp": "2026-03-04T05:06:07.345Z",
+          "cwd": "$ROOT/workspace"
+        },
+        {
+          "type": "message",
+          "id": "first",
+          "parentId": null,
+          "timestamp": "2026-03-04T05:06:07.345Z",
+          "message": {
+            "role": "user",
+            "content": "Every run.",
+            "timestamp": 1772600767345
+          }
+        }
+      ]
+    },
+    {
+      "path": "$ROOT/view/memory/view-39.jsonl",
+      "manifestPath": "$ROOT/agent/memory/v1/projects/$WORKSPACE_KEY/runs/view-39/manifest.json",
+      "modifiedAt": 1772600806000,
+      "entries": [
+        {
+          "type": "session",
+          "version": 3,
+          "id": "view-39",
+          "timestamp": "2026-03-04T05:06:07.345Z",
+          "cwd": "$ROOT/workspace"
+        },
+        {
+          "type": "message",
+          "id": "first",
+          "parentId": null,
+          "timestamp": "2026-03-04T05:06:07.345Z",
+          "message": {
+            "role": "user",
+            "content": "Every run.",
+            "timestamp": 1772600767345
+          }
+        }
+      ]
+    },
+    {
+      "path": "$ROOT/view/memory/view-40.jsonl",
+      "manifestPath": "$ROOT/agent/memory/v1/projects/$WORKSPACE_KEY/runs/view-40/manifest.json",
+      "modifiedAt": 1772600807000,
+      "entries": [
+        {
+          "type": "session",
+          "version": 3,
+          "id": "view-40",
+          "timestamp": "2026-03-04T05:06:07.345Z",
+          "cwd": "$ROOT/workspace"
+        },
+        {
+          "type": "message",
+          "id": "first",
+          "parentId": null,
+          "timestamp": "2026-03-04T05:06:07.345Z",
+          "message": {
+            "role": "user",
+            "content": "Every run.",
+            "timestamp": 1772600767345
+          }
+        }
+      ]
+    },
+    {
+      "path": "$ROOT/view/memory/view-41.jsonl",
+      "manifestPath": "$ROOT/agent/memory/v1/projects/$WORKSPACE_KEY/runs/view-41/manifest.json",
+      "modifiedAt": 1772600808000,
+      "entries": [
+        {
+          "type": "session",
+          "version": 3,
+          "id": "view-41",
+          "timestamp": "2026-03-04T05:06:07.345Z",
+          "cwd": "$ROOT/workspace"
+        },
+        {
+          "type": "message",
+          "id": "first",
+          "parentId": null,
+          "timestamp": "2026-03-04T05:06:07.345Z",
+          "message": {
+            "role": "user",
+            "content": "Every run.",
+            "timestamp": 1772600767345
+          }
+        }
+      ]
+    }
+  ],
+  "specials": [
+    {
+      "link": "$ROOT/sessions/memory/link.jsonl",
+      "target": "$ROOT/sessions/memory/detailed.jsonl"
+    },
+    {
+      "fifo": "$ROOT/sessions/memory/pipe.jsonl"
+    }
+  ],
+  "catalog": [
+    {
+      "variant": {},
+      "expected": {
+        "current": [
+          "detailed",
+          "truncated",
+          "orphan",
+          "missing",
+          "changed",
+          "compact",
+          "project-first",
+          "project-second"
+        ],
+        "all": [
+          "detailed",
+          "other-project",
+          "truncated",
+          "orphan",
+          "missing",
+          "changed",
+          "compact",
+          "visible-first",
+          "visible-second"
+        ],
+        "memory": [
+          {
+            "path": "$ROOT/sessions/memory/detailed.jsonl",
+            "id": "detailed",
+            "cwd": "$ROOT/workspace",
+            "parentSessionPath": "original.jsonl",
+            "created": "2026-03-04T05:06:07.345Z",
+            "modified": "2026-03-04T05:06:16.000Z",
+            "messageCount": 4,
+            "firstMessage": "Project #hello [read] <www>& 🍎",
+            "memory": {
+              "project": {
+                "canonicalRoot": "$ROOT/workspace",
+                "key": "$WORKSPACE_KEY"
+              },
+              "manifestPath": "$ROOT/agent/memory/v1/projects/$WORKSPACE_KEY/runs/detailed/manifest.json",
+              "metadata": {
+                "version": 1,
+                "kind": "memory",
+                "sessionId": "detailed",
+                "sessionFile": "detailed.jsonl",
+                "projectKey": "$WORKSPACE_KEY",
+                "projectRoot": "$ROOT/workspace",
+                "startedAt": "2026-03-04T05:06:07.345Z",
+                "status": "failed",
+                "phase": "validate",
+                "checkpoints": [],
+                "baseFingerprint": "fixture",
+                "finishedAt": "2026-03-04T05:06:07.345Z",
+                "model": {
+                  "provider": "fixture",
+                  "id": "model"
+                },
+                "error": "apiKey: [REDACTED_SECRET] Bearer [REDACTED_TOKEN]; [REDACTED_TOKEN]\n<pre>private</pre>"
+              }
+            },
+            "name": "Memory: workspace · failed",
+            "allMessagesTextDigest": "6e266443b54ddc669fff52fb4e0e4761188998944438b5b570c91df599e50c20"
+          },
+          {
+            "path": "$ROOT/sessions/memory/other-project.jsonl",
+            "id": "other-project",
+            "cwd": "$ROOT/other",
+            "created": "2026-03-04T05:06:07.345Z",
+            "modified": "2026-03-04T05:06:15.000Z",
+            "messageCount": 0,
+            "firstMessage": "(no messages)",
+            "memory": {
+              "project": {
+                "canonicalRoot": "$ROOT/other",
+                "key": "$OTHER_KEY"
+              },
+              "manifestPath": "$ROOT/agent/memory/v1/projects/$OTHER_KEY/runs/other-project/manifest.json",
+              "metadata": {
+                "version": 1,
+                "kind": "memory",
+                "sessionId": "other-project",
+                "sessionFile": "other-project.jsonl",
+                "projectKey": "$OTHER_KEY",
+                "projectRoot": "$ROOT/other",
+                "startedAt": "2026-03-04T05:06:07.345Z",
+                "status": "started",
+                "phase": "materialize",
+                "checkpoints": [],
+                "baseFingerprint": "fixture"
+              }
+            },
+            "name": "Memory: other · started",
+            "allMessagesTextDigest": "c9c0aaa650760d19792a8a59f29664577982d8a4b3e964b79fcb74e24810134d"
+          },
+          {
+            "path": "$ROOT/sessions/memory/truncated.jsonl",
+            "id": "truncated",
+            "cwd": "$ROOT/workspace",
+            "created": "2026-03-04T05:06:07.345Z",
+            "modified": "2026-03-04T05:06:14.000Z",
+            "messageCount": 1,
+            "firstMessage": "A retained prompt",
+            "memory": {
+              "project": {
+                "canonicalRoot": "$ROOT/workspace",
+                "key": "$WORKSPACE_KEY"
+              },
+              "manifestPath": "$ROOT/agent/memory/v1/projects/$WORKSPACE_KEY/runs/truncated/manifest.json"
+            },
+            "name": "Memory: workspace · unknown",
+            "allMessagesTextDigest": "9547776de1e9a8dd99003b4c523adf5939cd2e5f40a7f0302708d5cc7d6274ef"
+          },
+          {
+            "path": "$ROOT/sessions/memory/orphan.jsonl",
+            "id": "orphan",
+            "cwd": "$ROOT/workspace",
+            "created": "2026-03-04T05:06:07.345Z",
+            "modified": "2026-03-04T05:06:13.000Z",
+            "messageCount": 1,
+            "firstMessage": "A recovered prompt",
+            "memory": {
+              "project": {
+                "canonicalRoot": "$ROOT/workspace",
+                "key": "$WORKSPACE_KEY"
+              },
+              "manifestPath": "$ROOT/agent/memory/v1/projects/$WORKSPACE_KEY/runs/orphan/manifest.json"
+            },
+            "name": "Memory: workspace · unknown",
+            "allMessagesTextDigest": "c1e6f01cb012899a4a9229ee9bada3fb833438ad6fe1f42dad7f8e1bc81c0a5d"
+          },
+          {
+            "path": "$ROOT/sessions/memory/missing.jsonl",
+            "id": "missing",
+            "cwd": "$ROOT/workspace",
+            "created": "2026-03-04T05:06:07.345Z",
+            "modified": "2026-03-04T05:06:12.000Z",
+            "messageCount": 0,
+            "firstMessage": "(no messages)",
+            "memory": {
+              "project": {
+                "canonicalRoot": "$ROOT/workspace",
+                "key": "$WORKSPACE_KEY"
+              },
+              "manifestPath": "$ROOT/agent/memory/v1/projects/$WORKSPACE_KEY/runs/missing/manifest.json"
+            },
+            "name": "Memory: workspace · unknown",
+            "allMessagesTextDigest": "643214d1100faca6c94f58291ddfe9927b16618be3bf8f480a2826060d93c9a3"
+          },
+          {
+            "path": "$ROOT/sessions/memory/changed.jsonl",
+            "id": "changed",
+            "cwd": "$ROOT/workspace",
+            "created": "2026-03-04T05:06:07.345Z",
+            "modified": "2026-03-04T05:06:11.000Z",
+            "messageCount": 0,
+            "firstMessage": "(no messages)",
+            "memory": {
+              "project": {
+                "canonicalRoot": "$ROOT/workspace",
+                "key": "$WORKSPACE_KEY"
+              },
+              "manifestPath": "$ROOT/agent/memory/v1/projects/$WORKSPACE_KEY/runs/changed/manifest.json"
+            },
+            "name": "Memory: workspace · unknown",
+            "allMessagesTextDigest": "643214d1100faca6c94f58291ddfe9927b16618be3bf8f480a2826060d93c9a3"
+          },
+          {
+            "path": "$ROOT/sessions/memory/compact.jsonl",
+            "id": "compact",
+            "cwd": "$ROOT/workspace",
+            "created": "2026-03-04T05:06:10.000Z",
+            "modified": "2026-03-04T05:06:10.000Z",
+            "messageCount": 3,
+            "firstMessage": "Older content",
+            "memory": {
+              "project": {
+                "canonicalRoot": "$ROOT/workspace",
+                "key": "$WORKSPACE_KEY"
+              },
+              "manifestPath": "$ROOT/agent/memory/v1/projects/$WORKSPACE_KEY/runs/compact/manifest.json"
+            },
+            "name": "Memory: workspace · unknown",
+            "allMessagesTextDigest": "721a7713d8c49be45aab9b9791ffa7d0d182b18010c0dae4dbf402559c497587"
+          }
+        ],
+        "truncated": false
+      }
+    },
+    {
+      "variant": {
+        "memoryLimit": 2
+      },
+      "expected": {
+        "current": [
+          "detailed",
+          "project-first",
+          "project-second"
+        ],
+        "all": [
+          "detailed",
+          "other-project",
+          "visible-first",
+          "visible-second"
+        ],
+        "memory": [
+          {
+            "path": "$ROOT/sessions/memory/detailed.jsonl",
+            "id": "detailed",
+            "cwd": "$ROOT/workspace",
+            "parentSessionPath": "original.jsonl",
+            "created": "2026-03-04T05:06:07.345Z",
+            "modified": "2026-03-04T05:06:16.000Z",
+            "messageCount": 4,
+            "firstMessage": "Project #hello [read] <www>& 🍎",
+            "memory": {
+              "project": {
+                "canonicalRoot": "$ROOT/workspace",
+                "key": "$WORKSPACE_KEY"
+              },
+              "manifestPath": "$ROOT/agent/memory/v1/projects/$WORKSPACE_KEY/runs/detailed/manifest.json",
+              "metadata": {
+                "version": 1,
+                "kind": "memory",
+                "sessionId": "detailed",
+                "sessionFile": "detailed.jsonl",
+                "projectKey": "$WORKSPACE_KEY",
+                "projectRoot": "$ROOT/workspace",
+                "startedAt": "2026-03-04T05:06:07.345Z",
+                "status": "failed",
+                "phase": "validate",
+                "checkpoints": [],
+                "baseFingerprint": "fixture",
+                "finishedAt": "2026-03-04T05:06:07.345Z",
+                "model": {
+                  "provider": "fixture",
+                  "id": "model"
+                },
+                "error": "apiKey: [REDACTED_SECRET] Bearer [REDACTED_TOKEN]; [REDACTED_TOKEN]\n<pre>private</pre>"
+              }
+            },
+            "name": "Memory: workspace · failed",
+            "allMessagesTextDigest": "6e266443b54ddc669fff52fb4e0e4761188998944438b5b570c91df599e50c20"
+          },
+          {
+            "path": "$ROOT/sessions/memory/other-project.jsonl",
+            "id": "other-project",
+            "cwd": "$ROOT/other",
+            "created": "2026-03-04T05:06:07.345Z",
+            "modified": "2026-03-04T05:06:15.000Z",
+            "messageCount": 0,
+            "firstMessage": "(no messages)",
+            "memory": {
+              "project": {
+                "canonicalRoot": "$ROOT/other",
+                "key": "$OTHER_KEY"
+              },
+              "manifestPath": "$ROOT/agent/memory/v1/projects/$OTHER_KEY/runs/other-project/manifest.json",
+              "metadata": {
+                "version": 1,
+                "kind": "memory",
+                "sessionId": "other-project",
+                "sessionFile": "other-project.jsonl",
+                "projectKey": "$OTHER_KEY",
+                "projectRoot": "$ROOT/other",
+                "startedAt": "2026-03-04T05:06:07.345Z",
+                "status": "started",
+                "phase": "materialize",
+                "checkpoints": [],
+                "baseFingerprint": "fixture"
+              }
+            },
+            "name": "Memory: other · started",
+            "allMessagesTextDigest": "c9c0aaa650760d19792a8a59f29664577982d8a4b3e964b79fcb74e24810134d"
+          }
+        ],
+        "truncated": true
+      }
+    },
+    {
+      "variant": {
+        "memoryLimit": 0,
+        "memoryOnly": true
+      },
+      "expected": {
+        "current": [],
+        "all": [],
+        "memory": [],
+        "truncated": true
+      }
+    },
+    {
+      "variant": {
+        "memoryOnly": true
+      },
+      "expected": {
+        "current": [
+          "detailed",
+          "truncated",
+          "orphan",
+          "missing",
+          "changed",
+          "compact"
+        ],
+        "all": [
+          "detailed",
+          "other-project",
+          "truncated",
+          "orphan",
+          "missing",
+          "changed",
+          "compact"
+        ],
+        "memory": [
+          {
+            "path": "$ROOT/sessions/memory/detailed.jsonl",
+            "id": "detailed",
+            "cwd": "$ROOT/workspace",
+            "parentSessionPath": "original.jsonl",
+            "created": "2026-03-04T05:06:07.345Z",
+            "modified": "2026-03-04T05:06:16.000Z",
+            "messageCount": 4,
+            "firstMessage": "Project #hello [read] <www>& 🍎",
+            "memory": {
+              "project": {
+                "canonicalRoot": "$ROOT/workspace",
+                "key": "$WORKSPACE_KEY"
+              },
+              "manifestPath": "$ROOT/agent/memory/v1/projects/$WORKSPACE_KEY/runs/detailed/manifest.json",
+              "metadata": {
+                "version": 1,
+                "kind": "memory",
+                "sessionId": "detailed",
+                "sessionFile": "detailed.jsonl",
+                "projectKey": "$WORKSPACE_KEY",
+                "projectRoot": "$ROOT/workspace",
+                "startedAt": "2026-03-04T05:06:07.345Z",
+                "status": "failed",
+                "phase": "validate",
+                "checkpoints": [],
+                "baseFingerprint": "fixture",
+                "finishedAt": "2026-03-04T05:06:07.345Z",
+                "model": {
+                  "provider": "fixture",
+                  "id": "model"
+                },
+                "error": "apiKey: [REDACTED_SECRET] Bearer [REDACTED_TOKEN]; [REDACTED_TOKEN]\n<pre>private</pre>"
+              }
+            },
+            "name": "Memory: workspace · failed",
+            "allMessagesTextDigest": "6e266443b54ddc669fff52fb4e0e4761188998944438b5b570c91df599e50c20"
+          },
+          {
+            "path": "$ROOT/sessions/memory/other-project.jsonl",
+            "id": "other-project",
+            "cwd": "$ROOT/other",
+            "created": "2026-03-04T05:06:07.345Z",
+            "modified": "2026-03-04T05:06:15.000Z",
+            "messageCount": 0,
+            "firstMessage": "(no messages)",
+            "memory": {
+              "project": {
+                "canonicalRoot": "$ROOT/other",
+                "key": "$OTHER_KEY"
+              },
+              "manifestPath": "$ROOT/agent/memory/v1/projects/$OTHER_KEY/runs/other-project/manifest.json",
+              "metadata": {
+                "version": 1,
+                "kind": "memory",
+                "sessionId": "other-project",
+                "sessionFile": "other-project.jsonl",
+                "projectKey": "$OTHER_KEY",
+                "projectRoot": "$ROOT/other",
+                "startedAt": "2026-03-04T05:06:07.345Z",
+                "status": "started",
+                "phase": "materialize",
+                "checkpoints": [],
+                "baseFingerprint": "fixture"
+              }
+            },
+            "name": "Memory: other · started",
+            "allMessagesTextDigest": "c9c0aaa650760d19792a8a59f29664577982d8a4b3e964b79fcb74e24810134d"
+          },
+          {
+            "path": "$ROOT/sessions/memory/truncated.jsonl",
+            "id": "truncated",
+            "cwd": "$ROOT/workspace",
+            "created": "2026-03-04T05:06:07.345Z",
+            "modified": "2026-03-04T05:06:14.000Z",
+            "messageCount": 1,
+            "firstMessage": "A retained prompt",
+            "memory": {
+              "project": {
+                "canonicalRoot": "$ROOT/workspace",
+                "key": "$WORKSPACE_KEY"
+              },
+              "manifestPath": "$ROOT/agent/memory/v1/projects/$WORKSPACE_KEY/runs/truncated/manifest.json"
+            },
+            "name": "Memory: workspace · unknown",
+            "allMessagesTextDigest": "9547776de1e9a8dd99003b4c523adf5939cd2e5f40a7f0302708d5cc7d6274ef"
+          },
+          {
+            "path": "$ROOT/sessions/memory/orphan.jsonl",
+            "id": "orphan",
+            "cwd": "$ROOT/workspace",
+            "created": "2026-03-04T05:06:07.345Z",
+            "modified": "2026-03-04T05:06:13.000Z",
+            "messageCount": 1,
+            "firstMessage": "A recovered prompt",
+            "memory": {
+              "project": {
+                "canonicalRoot": "$ROOT/workspace",
+                "key": "$WORKSPACE_KEY"
+              },
+              "manifestPath": "$ROOT/agent/memory/v1/projects/$WORKSPACE_KEY/runs/orphan/manifest.json"
+            },
+            "name": "Memory: workspace · unknown",
+            "allMessagesTextDigest": "c1e6f01cb012899a4a9229ee9bada3fb833438ad6fe1f42dad7f8e1bc81c0a5d"
+          },
+          {
+            "path": "$ROOT/sessions/memory/missing.jsonl",
+            "id": "missing",
+            "cwd": "$ROOT/workspace",
+            "created": "2026-03-04T05:06:07.345Z",
+            "modified": "2026-03-04T05:06:12.000Z",
+            "messageCount": 0,
+            "firstMessage": "(no messages)",
+            "memory": {
+              "project": {
+                "canonicalRoot": "$ROOT/workspace",
+                "key": "$WORKSPACE_KEY"
+              },
+              "manifestPath": "$ROOT/agent/memory/v1/projects/$WORKSPACE_KEY/runs/missing/manifest.json"
+            },
+            "name": "Memory: workspace · unknown",
+            "allMessagesTextDigest": "643214d1100faca6c94f58291ddfe9927b16618be3bf8f480a2826060d93c9a3"
+          },
+          {
+            "path": "$ROOT/sessions/memory/changed.jsonl",
+            "id": "changed",
+            "cwd": "$ROOT/workspace",
+            "created": "2026-03-04T05:06:07.345Z",
+            "modified": "2026-03-04T05:06:11.000Z",
+            "messageCount": 0,
+            "firstMessage": "(no messages)",
+            "memory": {
+              "project": {
+                "canonicalRoot": "$ROOT/workspace",
+                "key": "$WORKSPACE_KEY"
+              },
+              "manifestPath": "$ROOT/agent/memory/v1/projects/$WORKSPACE_KEY/runs/changed/manifest.json"
+            },
+            "name": "Memory: workspace · unknown",
+            "allMessagesTextDigest": "643214d1100faca6c94f58291ddfe9927b16618be3bf8f480a2826060d93c9a3"
+          },
+          {
+            "path": "$ROOT/sessions/memory/compact.jsonl",
+            "id": "compact",
+            "cwd": "$ROOT/workspace",
+            "created": "2026-03-04T05:06:10.000Z",
+            "modified": "2026-03-04T05:06:10.000Z",
+            "messageCount": 3,
+            "firstMessage": "Older content",
+            "memory": {
+              "project": {
+                "canonicalRoot": "$ROOT/workspace",
+                "key": "$WORKSPACE_KEY"
+              },
+              "manifestPath": "$ROOT/agent/memory/v1/projects/$WORKSPACE_KEY/runs/compact/manifest.json"
+            },
+            "name": "Memory: workspace · unknown",
+            "allMessagesTextDigest": "721a7713d8c49be45aab9b9791ffa7d0d182b18010c0dae4dbf402559c497587"
+          }
+        ],
+        "truncated": false
+      }
+    },
+    {
+      "variant": {
+        "sessionDir": "$ROOT/missing-directory"
+      },
+      "expected": {
+        "current": [
+          "project-first",
+          "project-second"
+        ],
+        "all": [
+          "visible-first",
+          "visible-second"
+        ],
+        "memory": [],
+        "truncated": false
+      }
+    }
+  ],
+  "previews": [
+    {
+      "id": "detailed",
+      "unchanged": true,
+      "snapshot": {
+        "metadata": {
+          "version": 1,
+          "kind": "memory",
+          "sessionId": "detailed",
+          "sessionFile": "detailed.jsonl",
+          "projectKey": "$WORKSPACE_KEY",
+          "projectRoot": "$ROOT/workspace",
+          "startedAt": "2026-03-04T05:06:07.345Z",
+          "status": "failed",
+          "phase": "validate",
+          "checkpoints": [],
+          "baseFingerprint": "fixture",
+          "finishedAt": "2026-03-04T05:06:07.345Z",
+          "model": {
+            "provider": "fixture",
+            "id": "model"
+          },
+          "error": "apiKey: [REDACTED_SECRET] Bearer [REDACTED_TOKEN]; [REDACTED_TOKEN]\n<pre>private</pre>"
+        },
+        "messages": [
+          {
+            "role": "user",
+            "content": "Project #hello\t[read] <www>& 🍎",
+            "timestamp": 1772600767345
+          },
+          {
+            "role": "assistant",
+            "content": [
+              {
+                "type": "image",
+                "data": "IMAGE_DATA"
+              },
+              {
+                "type": "toolCall",
+                "id": "tool",
+                "name": "read_file",
+                "arguments": {
+                  "path": "index.md"
+                }
+              }
+            ],
+            "timestamp": 1772600767345
+          },
+          {
+            "role": "toolResult",
+            "content": [
+              {
+                "type": "text",
+                "text": "Tool output <b>&"
+              }
+            ],
+            "timestamp": 1772600767345,
+            "toolName": "read_file",
+            "toolCallId": "tool",
+            "isError": true
+          },
+          {
+            "role": "branchSummary",
+            "summary": "Retained branch notes",
+            "fromId": "second",
+            "timestamp": 1772600767345
+          },
+          {
+            "role": "custom",
+            "customType": "test",
+            "content": "custom context",
+            "display": false,
+            "timestamp": 1772600767345
+          }
+        ],
+        "diagnostics": [
+          "Incomplete or malformed JSONL lines were skipped.",
+          "Invalid transcript entries were skipped.",
+          "Invalid memory metadata was ignored."
+        ]
+      },
+      "pages": [
+        {
+          "markdown": "Page 1 of 1\n\n- Project: $ROOT/workspace\n- Status: failed · Phase: validate\n- Started: 2026-03-04T05:06:07.345Z · Finished: 2026-03-04T05:06:07.345Z\n- Model: fixture/model\n- Error: apiKey: \\[REDACTED\\_SECRET\\] Bearer \\[REDACTED\\_TOKEN\\]; \\[REDACTED\\_TOKEN\\] &lt;pre&gt;private&lt;/pre&gt;\n- Incomplete or malformed JSONL lines were skipped.\n- Invalid transcript entries were skipped.\n- Invalid memory metadata was ignored.\n\n### User\n\nProject \\#hello\t\\[read\\] &lt;www&gt;&amp; 🍎\n\n### Assistant\n\n\\[image omitted\\]\n\nTool call: read\\_file\n\n### Tool result: read\\_file \\(error\\)\n\nTool output &lt;b&gt;&amp;\n\n### branchSummary\n\n(no text)\n\n### custom\n\ncustom context",
+          "data": {
+            "transcript": {
+              "cwd": "$ROOT/workspace",
+              "page": 1,
+              "pages": 1,
+              "details": [
+                "Project: $ROOT/workspace",
+                "Status: failed · Phase: validate",
+                "Started: 2026-03-04T05:06:07.345Z · Finished: 2026-03-04T05:06:07.345Z",
+                "Model: fixture/model",
+                "Error: apiKey: [REDACTED_SECRET] Bearer [REDACTED_TOKEN]; [REDACTED_TOKEN] <pre>private</pre>",
+                "Incomplete or malformed JSONL lines were skipped.",
+                "Invalid transcript entries were skipped.",
+                "Invalid memory metadata was ignored."
+              ],
+              "messages": [
+                {
+                  "role": "user",
+                  "content": "Project #hello\t[read] <www>& 🍎",
+                  "timestamp": 1772600767345
+                },
+                {
+                  "role": "assistant",
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "[image omitted]"
+                    },
+                    {
+                      "type": "toolCall",
+                      "id": "tool",
+                      "name": "read_file",
+                      "arguments": {
+                        "path": "index.md"
+                      }
+                    }
+                  ],
+                  "timestamp": 1772600767345
+                },
+                {
+                  "role": "toolResult",
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "Tool output <b>&"
+                    }
+                  ],
+                  "timestamp": 1772600767345,
+                  "toolName": "read_file",
+                  "toolCallId": "tool",
+                  "isError": true
+                },
+                {
+                  "role": "branchSummary",
+                  "summary": "Retained branch notes",
+                  "fromId": "second",
+                  "timestamp": 1772600767345
+                },
+                {
+                  "role": "custom",
+                  "customType": "test",
+                  "content": "custom context",
+                  "display": false,
+                  "timestamp": 1772600767345
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "other-project",
+      "unchanged": true,
+      "snapshot": {
+        "metadata": {
+          "version": 1,
+          "kind": "memory",
+          "sessionId": "other-project",
+          "sessionFile": "other-project.jsonl",
+          "projectKey": "$OTHER_KEY",
+          "projectRoot": "$ROOT/other",
+          "startedAt": "2026-03-04T05:06:07.345Z",
+          "status": "started",
+          "phase": "materialize",
+          "checkpoints": [],
+          "baseFingerprint": "fixture"
+        },
+        "messages": [],
+        "diagnostics": []
+      },
+      "pages": [
+        {
+          "markdown": "Page 1 of 1\n\n- Project: $ROOT/other\n- Status: started · Phase: materialize\n- Started: 2026-03-04T05:06:07.345Z\n- No messages were retained. The run may have stopped before the worker started.\n\nNo retained messages.",
+          "data": {
+            "transcript": {
+              "cwd": "$ROOT/other",
+              "page": 1,
+              "pages": 1,
+              "details": [
+                "Project: $ROOT/other",
+                "Status: started · Phase: materialize",
+                "Started: 2026-03-04T05:06:07.345Z",
+                "No messages were retained. The run may have stopped before the worker started."
+              ],
+              "messages": []
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "truncated",
+      "unchanged": true,
+      "snapshot": {
+        "messages": [
+          {
+            "role": "user",
+            "content": "A retained prompt",
+            "timestamp": 1772600767345
+          }
+        ],
+        "diagnostics": [
+          "Transcript preview truncated at 16 MiB. The retained file is unchanged.",
+          "Incomplete or malformed JSONL lines were skipped.",
+          "Diagnostic manifest unavailable: invalid JSON.",
+          "No memory run metadata was retained."
+        ]
+      },
+      "pages": [
+        {
+          "markdown": "Page 1 of 1\n\n- Project: $ROOT/workspace\n- Status: unknown\n- Transcript preview truncated at 16 MiB. The retained file is unchanged.\n- Incomplete or malformed JSONL lines were skipped.\n- Diagnostic manifest unavailable: invalid JSON.\n- No memory run metadata was retained.\n- No assistant response was retained.\n\n### User\n\nA retained prompt",
+          "data": {
+            "transcript": {
+              "cwd": "$ROOT/workspace",
+              "page": 1,
+              "pages": 1,
+              "details": [
+                "Project: $ROOT/workspace",
+                "Status: unknown",
+                "Transcript preview truncated at 16 MiB. The retained file is unchanged.",
+                "Incomplete or malformed JSONL lines were skipped.",
+                "Diagnostic manifest unavailable: invalid JSON.",
+                "No memory run metadata was retained.",
+                "No assistant response was retained."
+              ],
+              "messages": [
+                {
+                  "role": "user",
+                  "content": "A retained prompt",
+                  "timestamp": 1772600767345
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "orphan",
+      "unchanged": true,
+      "snapshot": {
+        "metadata": {
+          "version": 1,
+          "kind": "memory",
+          "sessionId": "orphan",
+          "sessionFile": "orphan.jsonl",
+          "projectKey": "$WORKSPACE_KEY",
+          "projectRoot": "$ROOT/workspace",
+          "startedAt": "2026-03-04T05:06:07.345Z",
+          "status": "failed",
+          "phase": "model",
+          "checkpoints": [],
+          "baseFingerprint": "fixture"
+        },
+        "messages": [
+          {
+            "role": "user",
+            "content": "A recovered prompt",
+            "timestamp": 1772600767345
+          }
+        ],
+        "diagnostics": [
+          "Malformed transcript context was partially recovered.",
+          "Diagnostic manifest unavailable: file is missing or has been pruned."
+        ]
+      },
+      "pages": [
+        {
+          "markdown": "Page 1 of 1\n\n- Project: $ROOT/workspace\n- Status: failed · Phase: model\n- Started: 2026-03-04T05:06:07.345Z\n- Malformed transcript context was partially recovered.\n- Diagnostic manifest unavailable: file is missing or has been pruned.\n- No assistant response was retained.\n\n### User\n\nA recovered prompt",
+          "data": {
+            "transcript": {
+              "cwd": "$ROOT/workspace",
+              "page": 1,
+              "pages": 1,
+              "details": [
+                "Project: $ROOT/workspace",
+                "Status: failed · Phase: model",
+                "Started: 2026-03-04T05:06:07.345Z",
+                "Malformed transcript context was partially recovered.",
+                "Diagnostic manifest unavailable: file is missing or has been pruned.",
+                "No assistant response was retained."
+              ],
+              "messages": [
+                {
+                  "role": "user",
+                  "content": "A recovered prompt",
+                  "timestamp": 1772600767345
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "missing",
+      "unchanged": true,
+      "snapshot": {
+        "messages": [],
+        "diagnostics": [
+          "Transcript unavailable: file is missing or has been pruned.",
+          "Diagnostic manifest unavailable: file is missing or has been pruned.",
+          "No memory run metadata was retained."
+        ]
+      },
+      "pages": [
+        {
+          "markdown": "Page 1 of 1\n\n- Project: $ROOT/workspace\n- Status: unknown\n- Transcript unavailable: file is missing or has been pruned.\n- Diagnostic manifest unavailable: file is missing or has been pruned.\n- No memory run metadata was retained.\n- No messages were retained. The run may have stopped before the worker started.\n\nNo retained messages.",
+          "data": {
+            "transcript": {
+              "cwd": "$ROOT/workspace",
+              "page": 1,
+              "pages": 1,
+              "details": [
+                "Project: $ROOT/workspace",
+                "Status: unknown",
+                "Transcript unavailable: file is missing or has been pruned.",
+                "Diagnostic manifest unavailable: file is missing or has been pruned.",
+                "No memory run metadata was retained.",
+                "No messages were retained. The run may have stopped before the worker started."
+              ],
+              "messages": []
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "changed",
+      "unchanged": true,
+      "snapshot": {
+        "messages": [],
+        "diagnostics": [
+          "Transcript unavailable: Transcript identity does not match the selected session.",
+          "Diagnostic manifest unavailable: file is missing or has been pruned.",
+          "No memory run metadata was retained."
+        ]
+      },
+      "pages": [
+        {
+          "markdown": "Page 1 of 1\n\n- Project: $ROOT/workspace\n- Status: unknown\n- Transcript unavailable: Transcript identity does not match the selected session.\n- Diagnostic manifest unavailable: file is missing or has been pruned.\n- No memory run metadata was retained.\n- No messages were retained. The run may have stopped before the worker started.\n\nNo retained messages.",
+          "data": {
+            "transcript": {
+              "cwd": "$ROOT/workspace",
+              "page": 1,
+              "pages": 1,
+              "details": [
+                "Project: $ROOT/workspace",
+                "Status: unknown",
+                "Transcript unavailable: Transcript identity does not match the selected session.",
+                "Diagnostic manifest unavailable: file is missing or has been pruned.",
+                "No memory run metadata was retained.",
+                "No messages were retained. The run may have stopped before the worker started."
+              ],
+              "messages": []
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": "compact",
+      "unchanged": true,
+      "snapshot": {
+        "messages": [
+          {
+            "role": "system",
+            "content": "Compact system",
+            "timestamp": 0
+          },
+          {
+            "role": "compactionSummary",
+            "summary": "Compact notes",
+            "tokensBefore": 12,
+            "timestamp": 1772600767345
+          },
+          {
+            "role": "user",
+            "content": "Kept user prompt",
+            "timestamp": 1772600767345
+          },
+          {
+            "role": "assistant",
+            "content": [
+              {
+                "type": "text",
+                "text": "Edited answer"
+              }
+            ],
+            "timestamp": 1772600767345
+          }
+        ],
+        "diagnostics": [
+          "Invalid diagnostic manifest was ignored.",
+          "No memory run metadata was retained."
+        ]
+      },
+      "pages": [
+        {
+          "markdown": "Page 1 of 1\n\n- Project: $ROOT/workspace\n- Status: unknown\n- Invalid diagnostic manifest was ignored.\n- No memory run metadata was retained.\n\n### system\n\nCompact system\n\n### compactionSummary\n\n(no text)\n\n### User\n\nKept user prompt\n\n### Assistant\n\nEdited answer",
+          "data": {
+            "transcript": {
+              "cwd": "$ROOT/workspace",
+              "page": 1,
+              "pages": 1,
+              "details": [
+                "Project: $ROOT/workspace",
+                "Status: unknown",
+                "Invalid diagnostic manifest was ignored.",
+                "No memory run metadata was retained."
+              ],
+              "messages": [
+                {
+                  "role": "system",
+                  "content": "Compact system",
+                  "timestamp": 0
+                },
+                {
+                  "role": "compactionSummary",
+                  "summary": "Compact notes",
+                  "tokensBefore": 12,
+                  "timestamp": 1772600767345
+                },
+                {
+                  "role": "user",
+                  "content": "Kept user prompt",
+                  "timestamp": 1772600767345
+                },
+                {
+                  "role": "assistant",
+                  "content": [
+                    {
+                      "type": "text",
+                      "text": "Edited answer"
+                    }
+                  ],
+                  "timestamp": 1772600767345
+                }
+              ]
+            }
+          }
+        }
+      ]
+    }
+  ],
+  "mutations": {
+    "delete": "$ROOT/sessions/memory/missing.jsonl",
+    "replace": {
+      "path": "$ROOT/sessions/memory/changed.jsonl",
+      "header": {
+        "type": "session",
+        "version": 3,
+        "id": "replaced",
+        "timestamp": "2026-03-04T05:06:07.345Z",
+        "cwd": "$ROOT/workspace"
+      }
+    }
+  },
+  "ui": [
+    {
+      "name": "empty",
+      "dir": "$ROOT/missing-directory",
+      "actions": [
+        {
+          "id": "refresh"
+        },
+        {
+          "id": "query",
+          "query": "nothing"
+        },
+        {
+          "id": "close"
+        }
+      ],
+      "screens": [
+        "4708d25b9954dd137a890c99db8279dd35f0c5c67458801bc5fe7a860fe2ba13",
+        "4708d25b9954dd137a890c99db8279dd35f0c5c67458801bc5fe7a860fe2ba13",
+        "5b0602c40cfad24c942d79a667fc4f90686ce1230e59f353f62957a45689050e"
+      ],
+      "closes": 3
+    },
+    {
+      "name": "history paging and search",
+      "dir": "$ROOT/view",
+      "actions": [
+        {
+          "id": "query",
+          "query": " missing "
+        },
+        {
+          "id": "query",
+          "query": " every RUN "
+        },
+        {
+          "id": "next"
+        },
+        {
+          "id": "previous"
+        },
+        {
+          "id": "query",
+          "query": "only oldest"
+        },
+        {
+          "id": "inspect",
+          "item": 0
+        },
+        {
+          "id": "next"
+        },
+        {
+          "id": "previous"
+        },
+        {
+          "id": "back"
+        },
+        {
+          "id": "refresh"
+        },
+        {
+          "id": "query",
+          "query": ""
+        },
+        {
+          "id": "close"
+        }
+      ],
+      "screens": [
+        "747e105771263b384a880d316dc741dafb57953d7ee0e64f950f04fef4bfe980",
+        "bc5aaac746551c6c13d2b3357418e1d509d6782ddeda26c75edf19841326d239",
+        "901186da5ccfcbbf5ad2d144ab8c482e9603c446c474be1a88b5e43de3982d20",
+        "beb48a40365ef9ffc5fd00b13dc6c8d6f6dcc27f51d94dad1265edfe565827c4",
+        "901186da5ccfcbbf5ad2d144ab8c482e9603c446c474be1a88b5e43de3982d20",
+        "923dc5602313d1caa201fcbf494608ccd84f9c791633342172c29bd65219968f",
+        {
+          "id": "$ELEMENT",
+          "kind": "document",
+          "revision": 1,
+          "title": "Memory: workspace · unknown",
+          "hint": {
+            "id": "felan.memory-history",
+            "version": "1",
+            "data": "d2dec7d4b6be1139f9c8dbc22e6df0ffc77bd73acc9ca976bcd09b5d90b42558"
+          },
+          "markdown": "793771d8f9c5684154fc5f82252c1c6badd139dfb96b44b0b6d21c1ee011effe",
+          "actions": [
+            {
+              "id": "back",
+              "label": "Back to runs",
+              "target": "element",
+              "outcome": "submit"
+            },
+            {
+              "id": "next",
+              "label": "Next page",
+              "target": "element",
+              "outcome": "submit"
+            },
+            {
+              "id": "close",
+              "label": "Close",
+              "target": "element",
+              "outcome": "cancel"
+            }
+          ],
+          "fallback": "Memory: workspace · unknown"
+        },
+        {
+          "id": "$ELEMENT",
+          "kind": "document",
+          "revision": 1,
+          "title": "Memory: workspace · unknown",
+          "hint": {
+            "id": "felan.memory-history",
+            "version": "1",
+            "data": "5d96ad5a20c5da34abb6844deaf3d2111c79652d8e0c3e72dff917f5bb385868"
+          },
+          "markdown": "b9e2e52711861a60bae00e7d4b0b7bf4e8ce65c269f8211436c5e9b4a3524a7b",
+          "actions": [
+            {
+              "id": "back",
+              "label": "Back to runs",
+              "target": "element",
+              "outcome": "submit"
+            },
+            {
+              "id": "previous",
+              "label": "Previous page",
+              "target": "element",
+              "outcome": "submit"
+            },
+            {
+              "id": "next",
+              "label": "Next page",
+              "target": "element",
+              "outcome": "submit"
+            },
+            {
+              "id": "close",
+              "label": "Close",
+              "target": "element",
+              "outcome": "cancel"
+            }
+          ],
+          "fallback": "Memory: workspace · unknown"
+        },
+        {
+          "id": "$ELEMENT",
+          "kind": "document",
+          "revision": 1,
+          "title": "Memory: workspace · unknown",
+          "hint": {
+            "id": "felan.memory-history",
+            "version": "1",
+            "data": "d2dec7d4b6be1139f9c8dbc22e6df0ffc77bd73acc9ca976bcd09b5d90b42558"
+          },
+          "markdown": "793771d8f9c5684154fc5f82252c1c6badd139dfb96b44b0b6d21c1ee011effe",
+          "actions": [
+            {
+              "id": "back",
+              "label": "Back to runs",
+              "target": "element",
+              "outcome": "submit"
+            },
+            {
+              "id": "next",
+              "label": "Next page",
+              "target": "element",
+              "outcome": "submit"
+            },
+            {
+              "id": "close",
+              "label": "Close",
+              "target": "element",
+              "outcome": "cancel"
+            }
+          ],
+          "fallback": "Memory: workspace · unknown"
+        },
+        "923dc5602313d1caa201fcbf494608ccd84f9c791633342172c29bd65219968f",
+        "923dc5602313d1caa201fcbf494608ccd84f9c791633342172c29bd65219968f",
+        "747e105771263b384a880d316dc741dafb57953d7ee0e64f950f04fef4bfe980"
+      ],
+      "closes": 12
+    }
+  ],
+  "diagnostic": {
+    "error": "apiKey: case-secret; Bearer abc; sk-abcdefgh\n<pre>private</pre>\u0000",
+    "safe": "apiKey: [REDACTED_SECRET] Bearer [REDACTED_TOKEN]; [REDACTED_TOKEN] <pre>private</pre>"
+  },
+  "sizes": {
+    "truncated": 16777216
+  }
+}

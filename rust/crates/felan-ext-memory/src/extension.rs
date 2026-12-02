@@ -6,7 +6,9 @@ use std::{
 use async_trait::async_trait;
 use felan_extension::{
     Command, Extension, ExtensionContext, HostActions, Init, MessageOptions, Result,
-    hooks::{AgentSettled, CustomMessage, SessionCompact, SessionStart, SessionTree},
+    hooks::{
+        AgentSettled, CustomMessage, SessionCompact, SessionShutdown, SessionStart, SessionTree,
+    },
     services::{
         HOST_WORKERS_SERVICE, MODELS_SERVICE, RUNTIME_LIFETIME_SERVICE, Requirements,
         SESSIONS_SERVICE,
@@ -26,7 +28,11 @@ use crate::{
         MemoryProcessingState, MemoryRole, MemorySnapshot, MemoryStatus, SessionCheckpoint,
     },
     hydration::create_memory_projection_snapshot,
-    local::{project::resolve_local_memory_project, store::LocalMemoryStore, ui::open_directory},
+    local::{
+        project::resolve_local_memory_project,
+        store::LocalMemoryStore,
+        ui::{MemoryHistoryView, open_directory},
+    },
     schema::format_memory_prompt_context,
 };
 
@@ -300,6 +306,20 @@ fn register_local(init: &mut Init<'_>) -> Result<()> {
     )?;
     if root {
         let ui = init.api.ui.clone();
+        let history = Arc::new(MemoryHistoryView::new(
+            init.api.runtime.clone(),
+            sessions,
+            ui.clone(),
+            host.agent_dir.clone(),
+        ));
+        let shutdown = history.clone();
+        init.api.registration.on::<SessionShutdown>(move |_, _| {
+            let shutdown = shutdown.clone();
+            Box::pin(async move {
+                shutdown.shutdown().await;
+                Ok(None)
+            })
+        })?;
         init.api.registration.register_command(
             "memory",
             Command {
@@ -308,24 +328,33 @@ fn register_local(init: &mut Init<'_>) -> Result<()> {
                 ),
                 handler: Arc::new(move |args, ctx| {
                     let host = host.clone();
+                    let history = history.clone();
                     let ui = ui.clone();
                     Box::pin(async move {
                         match crate::schema::js_trim(args).to_lowercase().as_str() {
                             "" => {
-                                let status = host.status().await?;
-                                let _ = ui
-                                    .notify(
-                                        UiStatusSeverity::Info,
-                                        &format!(
-                                            "Local memory: disabled · disabled · {} pending · {}",
-                                            status.pending_checkpoints,
-                                            status
-                                                .message
-                                                .as_deref()
-                                                .unwrap_or(SCHEDULING_UNAVAILABLE)
-                                        ),
-                                    )
-                                    .await;
+                                let result = async {
+                                    let status = host.status().await?;
+                                    let label = format!(
+                                        "Local memory: disabled · disabled · {} pending · {}",
+                                        status.pending_checkpoints,
+                                        status.message.as_deref().unwrap_or(SCHEDULING_UNAVAILABLE)
+                                    );
+                                    let session_dir =
+                                        ctx.read_transcript(|t| t.session_dir().to_owned())?;
+                                    history
+                                        .show_history(PathBuf::from(&ctx.cwd), session_dir, &label)
+                                        .await
+                                }
+                                .await;
+                                if result.is_err() {
+                                    let _ = ui
+                                        .notify(
+                                            UiStatusSeverity::Warning,
+                                            "Memory overview could not be opened.",
+                                        )
+                                        .await;
+                                }
                             }
                             "run" => {
                                 let _ = ui

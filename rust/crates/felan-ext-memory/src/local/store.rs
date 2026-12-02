@@ -1,3 +1,6 @@
+mod attempt;
+mod transaction;
+
 use std::{
     path::{Path, PathBuf},
     sync::Arc,
@@ -5,8 +8,9 @@ use std::{
 };
 
 use felan_runtime::{AgentRuntime, Error, FileKind, FileWriteOptions, ListFilesOptions, Result};
+use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
-use time::OffsetDateTime;
+use time::{OffsetDateTime, UtcOffset};
 use uuid::Uuid;
 
 use super::{
@@ -14,12 +18,13 @@ use super::{
         decode_text, hydrate_memory_directory, hydrate_memory_snapshot, read_memory_directory,
         remove_if_present,
     },
-    lease::{acquire_local_memory_lease, timestamp},
+    lease::{self, LocalMemoryLease, acquire_local_memory_lease},
     lock::{LocalFileLockOptions, files, has_code, inspect, suffix, with_local_file_lock},
     project::{LocalMemoryProject, local_memory_project_directory},
 };
 use crate::{
-    contracts::{MemorySnapshot, SessionCheckpoint},
+    checkpoint::locale_compare,
+    contracts::{MemoryArtifact, MemorySnapshot, SessionCheckpoint},
     hydration::{
         create_empty_memory_artifact, create_memory_projection_snapshot, create_memory_snapshot,
         memory_artifact_fingerprint,
@@ -27,6 +32,102 @@ use crate::{
     input_materializer::valid_digest,
     validation::{MemoryValidationOptions, ValidationMode},
 };
+
+pub use attempt::{
+    BeginLocalMemoryAttempt, LocalMemoryAttempt, LocalMemoryAttemptIdentity,
+    LocalMemoryAttemptOutcome, LocalMemoryPublication, MEMORY_ATTEMPT_TIMEOUT_MS,
+};
+
+const MAX_CONTROL_BYTES: usize = 64 * 1024;
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct StoredCheckpoint {
+    checkpoint: SessionCheckpoint,
+    wire: Arc<Value>,
+}
+
+impl StoredCheckpoint {
+    pub fn new(
+        checkpoint: SessionCheckpoint,
+        recorded_at: &str,
+        accepted_updates: Option<u64>,
+    ) -> Self {
+        let mut wire = json!({"checkpoint": checkpoint, "recordedAt": recorded_at});
+        if let Some(count) = accepted_updates {
+            wire["acceptedUpdates"] = count.into();
+        }
+        Self {
+            checkpoint,
+            wire: Arc::new(wire),
+        }
+    }
+
+    pub fn checkpoint(&self) -> &SessionCheckpoint {
+        &self.checkpoint
+    }
+
+    pub fn recorded_at(&self) -> &str {
+        self.wire["recordedAt"].as_str().unwrap_or_default()
+    }
+
+    pub fn accepted_updates(&self) -> Option<u64> {
+        integer(&self.wire["acceptedUpdates"])
+    }
+}
+
+impl Serialize for StoredCheckpoint {
+    fn serialize<S: serde::Serializer>(
+        &self,
+        serializer: S,
+    ) -> std::result::Result<S::Ok, S::Error> {
+        self.wire.serialize(serializer)
+    }
+}
+
+impl<'de> Deserialize<'de> for StoredCheckpoint {
+    fn deserialize<D: serde::Deserializer<'de>>(
+        deserializer: D,
+    ) -> std::result::Result<Self, D::Error> {
+        let wire = Value::deserialize(deserializer)?;
+        let checkpoint = SessionCheckpoint::deserialize(&wire["checkpoint"])
+            .map_err(serde::de::Error::custom)?;
+        if !wire["recordedAt"].is_string() {
+            return Err(serde::de::Error::custom(
+                "Invalid memory checkpoint timestamp",
+            ));
+        }
+        Ok(Self {
+            checkpoint,
+            wire: Arc::new(wire),
+        })
+    }
+}
+
+pub struct CheckpointFailure {
+    pub checkpoint: SessionCheckpoint,
+    pub reason: String,
+}
+
+pub struct LocalMemoryProcessingSnapshot {
+    pub artifact: MemoryArtifact,
+    pub fingerprint: String,
+    pub checkpoints: Vec<StoredCheckpoint>,
+    pub state: Value,
+}
+
+pub struct LocalMemoryStoreOptions<'a> {
+    pub memory_path: Option<&'a str>,
+    pub retry_delays: [Duration; 2],
+}
+
+impl Default for LocalMemoryStoreOptions<'_> {
+    fn default() -> Self {
+        Self {
+            memory_path: None,
+            retry_delays: [Duration::from_secs(60), Duration::from_secs(300)],
+        }
+    }
+}
 
 pub struct LocalMemoryStore {
     runtime: Arc<dyn AgentRuntime>,
@@ -37,6 +138,7 @@ pub struct LocalMemoryStore {
     pub state_path: PathBuf,
     pub control_path: PathBuf,
     memory_path: String,
+    retry_delays: [Duration; 2],
 }
 
 impl LocalMemoryStore {
@@ -45,6 +147,23 @@ impl LocalMemoryStore {
         agent_dir: &Path,
         project: LocalMemoryProject,
         memory_path: Option<&str>,
+    ) -> Result<Self> {
+        Self::with_options(
+            runtime,
+            agent_dir,
+            project,
+            LocalMemoryStoreOptions {
+                memory_path,
+                ..Default::default()
+            },
+        )
+    }
+
+    pub fn with_options(
+        runtime: Arc<dyn AgentRuntime>,
+        agent_dir: &Path,
+        project: LocalMemoryProject,
+        options: LocalMemoryStoreOptions<'_>,
     ) -> Result<Self> {
         if !valid_digest(&project.key) {
             return Err(Error::message("Invalid local memory project metadata"));
@@ -58,7 +177,8 @@ impl LocalMemoryStore {
             state_path: project_directory.join("state.json"),
             control_path: project_directory.join("control.json"),
             project_directory,
-            memory_path: memory_path.unwrap_or(".memory").into(),
+            memory_path: options.memory_path.unwrap_or(".memory").into(),
+            retry_delays: options.retry_delays,
         })
     }
 
@@ -77,44 +197,75 @@ impl LocalMemoryStore {
             Default::default(),
         )
         .await?;
-        let initialize = self.state_lock(async {
-            if !runtime.list_files(&self.staging_directory, &ListFilesOptions { include_directories: true, include_other: true, limit: Some(1), ..Default::default() }).await?.is_empty() {
-                return Err(Error::message("Memory staging requires transaction recovery; processing is blocked"));
-            }
-            let metadata_path = self.project_directory.join("project.json");
-            if !read_json(runtime, &metadata_path, 64 * 1024).await.is_ok_and(|value| value.is_some_and(|data| data["version"].as_f64() == Some(1.0) && data["canonicalRoot"].as_str() == self.project.canonical_root.to_str())) {
-                let _ = write_json(runtime, &metadata_path, &json!({"version":1,"canonicalRoot":self.project.canonical_root})).await;
-            }
-            if self.read_control().await?.is_none() {
-                write_json(runtime, &self.control_path, &json!({"version":1,"generation":0,"consecutiveFailures":0,"updatedAt":timestamp(now)?})).await?;
-            }
-            let current = inspect(fs, &self.current_directory).await?;
-            if current.as_ref().is_some_and(|stat| stat.kind == FileKind::Symlink) {
-                return Err(Error::message("Canonical memory current directory cannot be a symlink"));
-            }
-            let verify_lease = async || {
-                if let Some(lease) = &lease && lease.verify().await? { Ok(()) }
-                else { Err(Error::message("Memory writer lease was lost")) }
-            };
-            if current.is_none() {
-                verify_lease().await?;
-                hydrate_memory_directory(runtime, create_empty_memory_artifact(&self.memory_path), &self.current_directory, &self.read_options(), false).await?;
-            }
-            let fingerprint = memory_artifact_fingerprint(&read_memory_directory(runtime, &self.current_directory, &self.read_options()).await?.files);
-            let existing = self.read_state().await?;
-            if existing.as_ref().is_none_or(|s| s["memoryFingerprint"] != fingerprint) {
-                verify_lease().await?;
-                let mut state = existing.unwrap_or_else(|| json!({"version":1,"memoryFingerprint":"","pending":{},"processed":{},"updatedAt":""}));
-                state["memoryFingerprint"] = fingerprint.into();
-                state["updatedAt"] = timestamp(now)?.into();
-                write_json(runtime, &self.state_path, &state).await?;
-            }
-            Ok(())
-        }).await;
+        let initialize = self
+            .state_lock(self.initialize_locked(lease.as_ref(), now))
+            .await;
         if let Some(lease) = &mut lease {
             lease.release().await?;
         }
         initialize
+    }
+
+    async fn initialize_locked(
+        &self,
+        lease: Option<&LocalMemoryLease>,
+        now: OffsetDateTime,
+    ) -> Result<()> {
+        let runtime = self.runtime.as_ref();
+        let metadata_path = self.project_directory.join("project.json");
+        let metadata = json!({"version":1,"canonicalRoot":self.project.canonical_root});
+        if !read_json(runtime, &metadata_path, MAX_CONTROL_BYTES)
+            .await
+            .is_ok_and(|value| {
+                value.is_some_and(|data| {
+                    data["version"].as_f64() == Some(1.0)
+                        && data["canonicalRoot"] == metadata["canonicalRoot"]
+                })
+            })
+        {
+            let _ = write_json(runtime, &metadata_path, &metadata).await;
+        }
+        if self.read_control().await?.is_none() {
+            self.write_control(&attempt::empty_control(now)?).await?;
+        }
+        if let Some(lease) = lease {
+            self.recover_transactions(lease).await?;
+        }
+        let current = inspect(files(runtime)?, &self.current_directory).await?;
+        if current
+            .as_ref()
+            .is_some_and(|stat| stat.kind == FileKind::Symlink)
+        {
+            return Err(Error::message(
+                "Canonical memory current directory cannot be a symlink",
+            ));
+        }
+        if current.is_none() {
+            verify_initialization_lease(lease).await?;
+            hydrate_memory_directory(
+                runtime,
+                create_empty_memory_artifact(&self.memory_path),
+                &self.current_directory,
+                &self.read_options(),
+                false,
+            )
+            .await?;
+        }
+        let artifact =
+            read_memory_directory(runtime, &self.current_directory, &self.read_options()).await?;
+        let fingerprint = memory_artifact_fingerprint(&artifact.files);
+        let existing = self.read_state().await?;
+        if existing
+            .as_ref()
+            .is_none_or(|s| s["memoryFingerprint"] != fingerprint)
+        {
+            verify_initialization_lease(lease).await?;
+            let mut state = existing.unwrap_or_else(|| json!({"version":1,"memoryFingerprint":"","pending":{},"processed":{},"updatedAt":""}));
+            state["memoryFingerprint"] = fingerprint.into();
+            state["updatedAt"] = timestamp(now)?.into();
+            self.write_state(state).await?;
+        }
+        Ok(())
     }
 
     pub async fn read_current(&self) -> Result<MemorySnapshot> {
@@ -172,16 +323,11 @@ impl LocalMemoryStore {
         now: OffsetDateTime,
     ) -> Result<bool> {
         self.state_lock(async {
-            let mut state = self
-                .read_state()
-                .await?
-                .ok_or_else(|| Error::message("Local memory is not initialized"))?;
+            let mut state = self.status().await?;
             let id = checkpoint.session_id.as_str();
             for table in ["pending", "processed", "dropped"] {
                 let saved = &state[table][id]["checkpoint"];
-                if saved["transcriptDigest"] == checkpoint.transcript_digest
-                    && saved["leafId"].as_str() == checkpoint.leaf_id.as_deref()
-                {
+                if same_cursor(saved, &checkpoint) {
                     return Ok(false);
                 }
             }
@@ -189,10 +335,7 @@ impl LocalMemoryStore {
             let accepted = if previous.is_null() {
                 1
             } else {
-                previous["acceptedUpdates"]
-                    .as_u64()
-                    .unwrap_or(1)
-                    .saturating_add(1)
+                accepted_updates(previous).saturating_add(1)
             };
             let at = timestamp(now)?;
             let checkpoint_wire = serde_json::to_value(&checkpoint)
@@ -203,7 +346,7 @@ impl LocalMemoryStore {
                 dropped.shift_remove(id);
             }
             state["updatedAt"] = at.into();
-            write_json(self.runtime.as_ref(), &self.state_path, &state).await?;
+            self.write_state(state).await?;
             Ok(true)
         })
         .await
@@ -215,44 +358,159 @@ impl LocalMemoryStore {
         else {
             return Ok(None);
         };
-        if data["version"].as_f64() != Some(1.0)
-            || !data["memoryFingerprint"].is_string()
-            || !data["pending"].is_object()
-            || !data["processed"].is_object()
-            || !data["updatedAt"].is_string()
+        let malformed = || {
+            Error::message("Local memory state is malformed or unsupported; processing is blocked")
+        };
+        let Value::Object(mut data) = data else {
+            return Err(malformed());
+        };
+        if data.get("version").and_then(Value::as_f64) != Some(1.0)
+            || !data.get("memoryFingerprint").is_some_and(Value::is_string)
+            || !data.get("pending").is_some_and(Value::is_object)
+            || !data.get("processed").is_some_and(Value::is_object)
+            || !data.get("updatedAt").is_some_and(Value::is_string)
             || data.get("dropped").is_some_and(|value| !value.is_object())
         {
-            return Err(Error::message(
-                "Local memory state is malformed or unsupported; processing is blocked",
-            ));
+            return Err(malformed());
         }
-        let mut ordered = json!({"version":1,"memoryFingerprint":data["memoryFingerprint"],"pending":data["pending"],"processed":data["processed"]});
-        if let Some(dropped) = data.get("dropped") {
-            ordered["dropped"] = dropped.clone();
+        let mut ordered = json!({"version":1});
+        for key in [
+            "memoryFingerprint",
+            "pending",
+            "processed",
+            "dropped",
+            "updatedAt",
+        ] {
+            if let Some(value) = data.shift_remove(key) {
+                ordered[key] = value;
+            }
         }
-        ordered["updatedAt"] = data["updatedAt"].clone();
         Ok(Some(ordered))
     }
 
-    pub async fn read_control(&self) -> Result<Option<Value>> {
-        let invalid = || {
-            Error::message(format!(
-                "Local memory control is malformed or unsupported; processing is blocked: {}",
-                self.control_path.display()
-            ))
-        };
-        let control = read_json(self.runtime.as_ref(), &self.control_path, 64 * 1024)
-            .await
-            .map_err(|_| invalid())?;
-        if let Some(control) = &control
-            && (control["version"].as_f64() != Some(1.0)
-                || control["generation"].as_u64().is_none()
-                || control["consecutiveFailures"].as_u64().is_none()
-                || !control["updatedAt"].is_string())
+    pub async fn status(&self) -> Result<Value> {
+        self.read_state()
+            .await?
+            .ok_or_else(|| Error::message("Local memory state is missing or invalid"))
+    }
+
+    pub async fn drop_checkpoints(
+        &self,
+        lease: &LocalMemoryLease,
+        failures: &[CheckpointFailure],
+        now: OffsetDateTime,
+    ) -> Result<usize> {
+        self.state_lock(async {
+            verify_lease(Some(lease)).await?;
+            let mut state = self.status().await?;
+            let dropped_at = timestamp(now)?;
+            let mut count = 0;
+            for failure in failures {
+                let id = &failure.checkpoint.session_id;
+                if !same_cursor(&state["pending"][id]["checkpoint"], &failure.checkpoint) {
+                    continue;
+                }
+                delete(&mut state["pending"], id);
+                state["dropped"][id] = json!({
+                    "checkpoint": failure.checkpoint,
+                    "droppedAt": dropped_at,
+                    "reason": failure.reason,
+                });
+                count += 1;
+            }
+            if count > 0 {
+                verify_lease(Some(lease)).await?;
+                state["updatedAt"] = dropped_at.into();
+                self.write_state(state).await?;
+            }
+            Ok(count)
+        })
+        .await
+    }
+
+    pub async fn pending_accepted_updates(
+        &self,
+        include: impl Fn(&SessionCheckpoint) -> bool,
+    ) -> Result<u64> {
+        let state = self.status().await?;
+        let mut total = 0_u64;
+        for entry in state["pending"]
+            .as_object()
+            .into_iter()
+            .flatten()
+            .map(|(_, entry)| entry)
         {
-            return Err(invalid());
+            let checkpoint = from_value(&entry["checkpoint"])?;
+            if include(&checkpoint) {
+                total = total.saturating_add(accepted_updates(entry));
+            }
         }
-        Ok(control)
+        Ok(total)
+    }
+
+    pub async fn processing_snapshot(
+        &self,
+        max_sessions: usize,
+        include: impl Fn(&SessionCheckpoint) -> bool,
+    ) -> Result<LocalMemoryProcessingSnapshot> {
+        self.state_lock(async {
+            let state = self.status().await?;
+            let artifact = read_memory_directory(
+                self.runtime.as_ref(),
+                &self.current_directory,
+                &self.read_options(),
+            )
+            .await?;
+            let fingerprint = memory_artifact_fingerprint(&artifact.files);
+            let mut pending = state["pending"]
+                .as_object()
+                .into_iter()
+                .flat_map(|pending| pending.values())
+                .collect::<Vec<_>>();
+            pending.sort_by(|left, right| {
+                locale_compare(
+                    left["recordedAt"].as_str().unwrap_or_default(),
+                    right["recordedAt"].as_str().unwrap_or_default(),
+                )
+            });
+            let mut checkpoints = Vec::with_capacity(max_sessions.min(pending.len()));
+            for entry in pending {
+                if checkpoints.len() == max_sessions {
+                    break;
+                }
+                let checkpoint = from_value(&entry["checkpoint"])?;
+                if !include(&checkpoint) {
+                    continue;
+                }
+                if !entry["recordedAt"].is_string() {
+                    return Err(Error::message("Invalid memory checkpoint timestamp"));
+                }
+                checkpoints.push(StoredCheckpoint {
+                    checkpoint,
+                    wire: Arc::new(entry.clone()),
+                });
+            }
+            Ok(LocalMemoryProcessingSnapshot {
+                artifact,
+                fingerprint,
+                checkpoints,
+                state,
+            })
+        })
+        .await
+    }
+
+    async fn write_state(&self, mut state: Value) -> Result<()> {
+        felan_json::order_keys(&mut state);
+        write_json(self.runtime.as_ref(), &self.state_path, &state).await
+    }
+
+    async fn fingerprint_at(&self, path: &Path) -> Result<Option<String>> {
+        match read_memory_directory(self.runtime.as_ref(), path, &self.read_options()).await {
+            Ok(artifact) => Ok(Some(memory_artifact_fingerprint(&artifact.files))),
+            Err(error) if has_code(&error, "ENOENT") => Ok(None),
+            Err(error) => Err(error),
+        }
     }
 
     pub async fn state_lock<T>(&self, operation: impl Future<Output = Result<T>>) -> Result<T> {
@@ -281,6 +539,60 @@ impl LocalMemoryStore {
             ..Default::default()
         }
     }
+}
+
+fn timestamp(now: OffsetDateTime) -> Result<String> {
+    lease::timestamp(now.to_offset(UtcOffset::UTC))
+}
+
+async fn verify_initialization_lease(lease: Option<&LocalMemoryLease>) -> Result<()> {
+    if lease.is_none() {
+        return Err(Error::message(
+            "Local memory initialization needs writer ownership for recovery; retry after the writer releases its lease",
+        ));
+    }
+    verify_lease(lease).await
+}
+
+async fn verify_lease(lease: Option<&LocalMemoryLease>) -> Result<()> {
+    if let Some(lease) = lease
+        && lease.verify().await?
+    {
+        Ok(())
+    } else {
+        Err(Error::message("Memory writer lease was lost"))
+    }
+}
+
+fn accepted_updates(entry: &Value) -> u64 {
+    integer(&entry["acceptedUpdates"]).unwrap_or(1)
+}
+
+fn integer(value: &Value) -> Option<u64> {
+    let number = value.as_f64()?;
+    if (0.0..=9_007_199_254_740_991.0).contains(&number) && number.fract() == 0.0 {
+        Some(number as u64)
+    } else {
+        None
+    }
+}
+
+fn same_cursor(saved: &Value, checkpoint: &SessionCheckpoint) -> bool {
+    saved["transcriptDigest"] == checkpoint.transcript_digest
+        && match &checkpoint.leaf_id {
+            Some(leaf) => saved["leafId"] == *leaf,
+            None => saved.get("leafId").is_some_and(Value::is_null),
+        }
+}
+
+fn delete(value: &mut Value, key: &str) {
+    if let Some(object) = value.as_object_mut() {
+        object.shift_remove(key);
+    }
+}
+
+fn from_value<T: serde::de::DeserializeOwned>(value: &Value) -> Result<T> {
+    T::deserialize(value).map_err(|error| Error::message(error.to_string()))
 }
 
 async fn read_json(runtime: &dyn AgentRuntime, path: &Path, limit: usize) -> Result<Option<Value>> {
