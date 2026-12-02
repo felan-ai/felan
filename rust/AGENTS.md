@@ -41,4 +41,8 @@ cargo test -p <crate>
 
 Use `cargo-fmt fmt` and `cargo-clippy clippy`, not `cargo fmt` and `cargo clippy`. The cargo subcommand form resolves to an older rustup toolchain on this machine.
 
+If cargo output looks summarized or cut off, call `/opt/homebrew/bin/cargo` by its absolute path. A command rewriter shortens the output of plain `cargo` commands.
+
+Parse compared JSON with `felan_json::parse` and write it with `felan_json::to_string`. `felan-json` is complete and any crate may depend on it.
+
 Tests that need Node helpers may call `node` on scripts inside your own scope. They must skip with a clear message when `node` or the built TypeScript `dist` is missing.
