@@ -10,6 +10,15 @@ const repo = resolve(tool, '../../..');
 export const tmp = realpathSync('/tmp');
 const home = userInfo().homedir;
 export const roots = ['a', 'b'].map(suffix => join(tmp, `felan-tui-compare-${suffix}`));
+export function hostConfig(path = resolve(tool, '../../session-cases/host.m1.json')) {
+  const requested = resolve(path);
+  assert(!inside(join(home, '.felan'), requested), 'Refusing account agent directory');
+  const file = realpathSync(requested);
+  assert(!inside(join(home, '.felan'), file), 'Refusing account agent directory');
+  const config = JSON.parse(readFileSync(file, 'utf8'));
+  assert(config && typeof config === 'object' && !Array.isArray(config), 'Invalid host config');
+  return { file, kind: basename(file) === 'host.k4.json' ? 'k4' : 'm1' };
+}
 export function safe(value) {
   assert(!value.includes(home) && !value.includes(`/felan-${process.getuid()}-daemon-v1`), 'Refusing account path');
   return value;
@@ -91,7 +100,7 @@ function seedLegacySession(agent, cwd, { id, title, prompt }) {
   writeFileSync(file, entries.map(entry => JSON.stringify(entry)).join('\n') + '\n', { flag: 'wx' });
   utimesSync(file, new Date(timestamp), new Date(timestamp));
 }
-export async function fixture(saved, runtime, build, scenario, binary) {
+export async function fixture(saved, runtime, build, scenario, binary, host) {
   const root = saved.directory, rt = join(root, 'rt'), agent = join(rt, 'agent'), workspace = join(root, 'work');
   const env = {
     PATH: `${build.directory}:/usr/bin:/bin`, LANG: 'en_US.UTF-8', LC_ALL: 'en_US.UTF-8', TZ: 'UTC',
@@ -110,7 +119,7 @@ export async function fixture(saved, runtime, build, scenario, binary) {
     mkdirSync(p, { recursive: true, mode: 0o700 });
     assert.equal(realpathSync(p), p);
   }
-  copyFileSync(resolve(tool, '../../session-cases/host.m1.json'), join(agent, 'host.json'));
+  copyFileSync(host.file, join(agent, 'host.json'));
   writeFileSync(join(agent, 'auth.json'), '{}', { mode: 0o600 });
   if (scenario.legacy) seedLegacySession(agent, workspace, scenario.legacy);
   for (const [file, contents] of Object.entries(scenario.files ?? {})) {
@@ -118,6 +127,6 @@ export async function fixture(saved, runtime, build, scenario, binary) {
     mkdirSync(dirname(join(workspace, file)), { recursive: true });
     writeFileSync(join(workspace, file), contents, { flag: 'wx' });
   }
-  const requests = [], model = await provider({ agent }, scenario.provider ?? [], requests);
+  const requests = [], model = await provider({ agent }, scenario.provider ?? [], requests, host.kind, scenario.titles);
   return { ...saved, root, workspace, profile: build.profile, rt, agent, env, model, requests, port: new URL(JSON.parse(readFileSync(join(agent, 'models.json'))).providers.m1.baseUrl).port, side: basename(root).at(-1) };
 }

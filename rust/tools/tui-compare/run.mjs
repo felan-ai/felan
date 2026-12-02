@@ -6,9 +6,10 @@ import { DatabaseSync } from 'node:sqlite';
 import { parseArgs, promisify } from 'node:util';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { compare, strip } from './normalize.mjs';
-import { fixture, reserve, roots, safe, stage, tmp } from './fixture.mjs';
+import { fixture, hostConfig, reserve, roots, safe, stage, tmp } from './fixture.mjs';
 import { validate } from './validate.mjs';
 import catalog from './scenarios/catalog.mjs';
+import k4 from './scenarios/k4.mjs';
 
 const exec = promisify(execFile), tmux = '/opt/homebrew/bin/tmux';
 const json = (file, value) => writeFileSync(file, JSON.stringify(value, null, 2) + '\n');
@@ -162,13 +163,13 @@ async function shutdown(s, build, dir, keep) {
   }
   return failures;
 }
-async function run(scenario, pair, build, out, keep, binary) {
+async function run(scenario, pair, build, out, keep, binary, host) {
   const dir = join(out, scenario.id); mkdirSync(dir);
   const result = { id: scenario.id, pair, checkpoints: [], issues: [] }, reserved = [], sides = [];
   try {
     for (const root of roots) reserved.push(reserve(root));
     for (const [index, saved] of reserved.entries()) {
-      const s = await fixture(saved, pair[index], build, scenario, binary);
+      const s = await fixture(saved, pair[index], build, scenario, binary, host);
       s.processes = new Map(); s.artifacts = dir; s.waits = []; s.issues = []; sides.push(s);
     }
     await both(sides, async s => {
@@ -210,9 +211,10 @@ async function run(scenario, pair, build, out, keep, binary) {
   return result;
 }
 async function main() {
-  const { values } = parseArgs({ options: { pair: { type: 'string', default: 'ts,rust' }, scenario: { type: 'string' }, keep: { type: 'boolean' } } });
+  const { values } = parseArgs({ options: { pair: { type: 'string', default: 'ts,rust' }, scenario: { type: 'string' }, keep: { type: 'boolean' }, 'host-config': { type: 'string' } } });
   assert(['ts,ts', 'ts,rust'].includes(values.pair), 'Expected --pair ts,ts or ts,rust');
-  const selected = validate(catalog).filter(c => !values.scenario || c.id === values.scenario);
+  const host = hostConfig(values['host-config']);
+  const selected = validate(host.kind === 'k4' ? [...catalog, ...k4] : catalog).filter(c => !values.scenario || c.id === values.scenario);
   assert(selected.length, 'Unknown scenario');
   for (const root of roots) assert(!lstatSync(root, { throwIfNoEntry: false }), `Refusing existing ${root}`);
   process.umask(0o077);
@@ -223,7 +225,7 @@ async function main() {
   try {
     for (const scenario of selected) {
       checkSignal();
-      results.push(await run(scenario, values.pair.split(','), build, out, values.keep, binary));
+      results.push(await run(scenario, values.pair.split(','), build, out, values.keep, binary, host));
       if (roots.some(path => existsSync(path))) throw Error('Fixture cleanup incomplete; refusing next scenario');
     }
   } finally { json(join(out, 'summary.json'), results); build.remove(); }

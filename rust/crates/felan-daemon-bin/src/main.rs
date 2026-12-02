@@ -1,14 +1,70 @@
 #[cfg(unix)]
+mod credentials;
+#[cfg(unix)]
+mod platform;
+
+#[cfg(unix)]
+use std::sync::Arc;
+#[cfg(unix)]
+type Factory = fn(&Arc<credentials::StoredCredentials>) -> Box<dyn felan_extension::Extension>;
+#[cfg(unix)]
+const EXTENSIONS: &[(&str, Factory)] = &[
+    ("@felan-ai/ext-ask-user", |_| {
+        Box::new(felan_ext_ask_user::AskUserExtension::default())
+    }),
+    ("@felan-ai/ext-tasks", |_| {
+        Box::new(felan_ext_tasks::TasksExtension)
+    }),
+    ("@felan-ai/ext-prewalk", |_| {
+        Box::new(felan_ext_prewalk::PrewalkExtension)
+    }),
+    ("@felan-ai/ext-felan-api", |_| {
+        Box::new(felan_ext_felan_api::FelanApiExtension::default())
+    }),
+    ("@felan-ai/ext-model-tools", |_| {
+        Box::new(felan_ext_model_tools::ModelToolsExtension)
+    }),
+    ("@felan-ai/ext-background-bash", |_| {
+        Box::new(felan_ext_background_bash::BackgroundBashExtension)
+    }),
+    ("@felan-ai/ext-discretestack", |credentials| {
+        Box::new(
+            felan_ext_discretestack::DiscreteStackExtension::with_credentials(credentials.clone()),
+        )
+    }),
+    ("@felan-ai/ext-markitdown", |_| {
+        Box::new(felan_ext_markitdown::MarkitdownExtension::default())
+    }),
+    ("@felan-ai/ext-context", |_| {
+        Box::new(felan_ext_context::ContextExtension)
+    }),
+    ("@felan-ai/ext-context-view", |_| {
+        Box::new(felan_ext_context_view::ContextViewExtension)
+    }),
+    ("@felan-ai/ext-powerline", |_| {
+        Box::new(felan_ext_powerline::PowerlineExtension)
+    }),
+    ("@felan-ai/ext-output-style", |_| {
+        Box::new(felan_ext_output_style::OutputStyleExtension::default())
+    }),
+    ("@felan-ai/ext-prompt-history", |_| {
+        Box::new(felan_ext_prompt_history::PromptHistoryExtension)
+    }),
+    ("@felan-ai/ext-session-title", |_| {
+        Box::new(felan_ext_session_title::SessionTitleExtension)
+    }),
+];
+#[cfg(unix)]
 async fn start(
     args: felan_daemon::target::LaunchArgs,
 ) -> felan_daemon::Result<felan_daemon::lifecycle::DaemonService> {
     use felan_daemon::{
         Error,
         lifecycle::{ServiceOptions, sibling_coordinator, start_service},
-        provider::{M1_EXTENSIONS, local_installation},
+        provider::local_installation,
         server::SessionServer,
     };
-    use std::{path::Path, sync::Arc};
+    use std::path::Path;
     let invalid = || {
         Error::new(
             "invalid_target",
@@ -38,20 +94,30 @@ async fn start(
     {
         return Err(invalid());
     }
-    let (mut manager, factories) =
-        local_installation(M1_EXTENSIONS.map(String::from), Default::default())?;
+    let (mut manager, mut factories) = local_installation(
+        EXTENSIONS.iter().map(|(name, _)| (*name).to_owned()),
+        Default::default(),
+    )?;
+    factories.insert(
+        platform::SPEC.into(),
+        Arc::new(platform::PlatformFactory::from_environment(|name| {
+            std::env::var(name).ok()
+        })),
+    );
+    manager
+        .exports
+        .insert(platform::SPEC.into(), platform::IDENTITY.into());
     manager.reported_digest =
         felan_daemon::host_config::ReportedDigest::new(args.provider_digest.clone());
     manager.reported_config_digest =
         felan_daemon::host_config::ReportedDigest::new(args.config_digest.clone());
     let coordinator = sibling_coordinator(&dir)?;
-    let work = SessionServer::new(Arc::new(|package| match package {
-        "@felan-ai/ext-ask-user" => Some(Box::new(felan_ext_ask_user::AskUserExtension::default())),
-        "@felan-ai/ext-tasks" => Some(Box::new(felan_ext_tasks::TasksExtension)),
-        "@felan-ai/ext-background-bash" => {
-            Some(Box::new(felan_ext_background_bash::BackgroundBashExtension))
-        }
-        _ => None,
+    let credentials = Arc::new(credentials::StoredCredentials::open(&dir.join("agent"))?);
+    let work = SessionServer::new(Arc::new(move |package| {
+        EXTENSIONS
+            .iter()
+            .find(|(name, _)| *name == package)
+            .map(|(_, create)| create(&credentials))
     }));
     start_service(
         args,

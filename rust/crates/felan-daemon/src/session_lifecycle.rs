@@ -304,6 +304,8 @@ impl Registry {
             thinking_level: params["thinking"].as_str().map(String::from),
         })?;
         let runtime = crate::process_runtime::ProcessRuntime::new(self, &id, comp.runtime.clone());
+        let models = Arc::new(provider.create_model_runtime(dir)?);
+        let session_models = Arc::new(OnceLock::new());
         let (scope_id, scope) = self
             .input
             .providers
@@ -311,33 +313,27 @@ impl Registry {
                 session_id: id.clone(),
                 root_id: id.clone(),
                 runtime: runtime.clone(),
-                models: self.input.models.clone(),
-                ports: ports(&id),
+                models: models.clone(),
+                session_models: session_models.clone(),
+                ports: ports(self, &id, &cwd)?,
                 secrets: None,
                 allowed_models: None,
             })
             .await?;
         let opened = async {
+            let slot = Arc::new(OnceLock::<Weak<Entry>>::new());
             let port = Arc::new(crate::broker::SessionUi {
                 registry: Arc::downgrade(self),
+                entry: slot.clone(),
                 session: id.clone(),
             });
             let ui = crate::ui_vocabulary::UiVocabulary::new(port.clone());
-            let mut opts = SessionOptions::new(runtime.clone(), transcript, self.input.models.clone());
+            let mut opts = SessionOptions::new(runtime.clone(), transcript, models.clone());
             opts.settings = match std::fs::read_to_string(dir.join("settings.json")) {
                 Ok(s) => felan_json::parse(&s)?,
                 Err(e) if e.kind() == std::io::ErrorKind::NotFound => json!({}),
                 Err(e) => return Err(e.into()),
             };
-            opts.model = comp
-                .model
-                .as_ref()
-                .and_then(|v| {
-                    self.input
-                        .models
-                        .find(v["provider"].as_str()?, v["id"].as_str()?)
-                })
-                .cloned();
             opts.thinking_level = comp.thinking_level;
             opts.skill_paths = comp.skill_paths;
             opts.append_system_prompt = comp.append_system_prompt;
@@ -393,13 +389,10 @@ impl Registry {
             {
                 commands.push(json!({"name":"savings","description":"Show estimated API-equivalent savings by session, extension, project and period","sourceInfo":{"path":"<inline:@felan-ai/felan/savings>","scope":"temporary"}}));
             }
-            let models = self
-                .input
-                .models
-                .get_available()
-                .map(|m| json!(m))
-                .collect::<Vec<_>>();
-            let slot = Arc::new(OnceLock::<Weak<Entry>>::new());
+            let registry=Arc::new(opts.runner.model_registry(models));
+            opts.model=comp.model.as_ref().and_then(|v|registry.find(v["provider"].as_str()?,v["id"].as_str()?));
+            let models=registry.get_available().await.map_err(unavailable)?.iter().map(|m|json!(m)).collect::<Vec<_>>();
+            session_models.set(registry).map_err(|_|unavailable("Duplicate session model binding."))?;
             let before_request = slot.clone();
             let first_request = AtomicBool::new(true);
             opts.runner

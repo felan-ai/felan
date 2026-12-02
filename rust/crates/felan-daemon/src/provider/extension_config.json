@@ -1,4 +1,53 @@
 {
+  "@felan-ai/ext-prewalk": {
+    "id": "prewalk",
+    "title": "Prewalk",
+    "fields": {
+      "targetModel": {
+        "type": "string",
+        "default": "low",
+        "description": "Implementation model tier or exact model"
+      },
+      "targetThinking": {
+        "type": "string",
+        "default": "medium",
+        "description": "Implementation thinking level",
+        "values": [
+          "off",
+          "low",
+          "medium",
+          "high",
+          "xhigh",
+          "max"
+        ]
+      },
+      "restorePlanner": {
+        "type": "boolean",
+        "default": true,
+        "description": "Restore the planner after implementation"
+      },
+      "entryApproval": {
+        "type": "string",
+        "default": "ask",
+        "description": "Approval policy for model-entered Prewalk",
+        "values": [
+          "ask",
+          "allow",
+          "deny"
+        ]
+      },
+      "planReview": {
+        "type": "string",
+        "default": "inherit",
+        "description": "Plan review policy; inherit asks when entry approval asks",
+        "values": [
+          "inherit",
+          "ask",
+          "skip"
+        ]
+      }
+    }
+  },
   "@felan-ai/ext-background-bash": {
     "id": "backgroundBash",
     "title": "Background processes",
@@ -7,6 +56,61 @@
         "type": "number",
         "default": 120,
         "description": "Seconds before a foreground Bash command is promoted to the background"
+      }
+    }
+  },
+  "@felan-ai/ext-powerline": {
+    "id": "powerline",
+    "title": "Powerline",
+    "fields": {
+      "showWorkingTree": {
+        "type": "boolean",
+        "default": true,
+        "description": "Collect Git working-tree changes"
+      },
+      "showStashCount": {
+        "type": "boolean",
+        "default": false,
+        "description": "Collect Git stash count"
+      },
+      "periodDays": {
+        "type": "number",
+        "default": 7,
+        "description": "Savings query period in days"
+      },
+      "maxWindows": {
+        "type": "number",
+        "default": 3,
+        "description": "Maximum subscription usage windows"
+      }
+    }
+  },
+  "@felan-ai/ext-output-style": {
+    "id": "outputStyle",
+    "title": "Output style",
+    "fields": {
+      "style": {
+        "type": "string",
+        "default": "concise",
+        "description": "Response detail and explanation style",
+        "cliName": "output-style",
+        "values": [
+          "concise",
+          "explanatory",
+          "custom"
+        ]
+      },
+      "instructions": {
+        "type": "string",
+        "default": "",
+        "description": "Custom system-prompt instructions used when output style is custom",
+        "cliName": "output-style-instructions"
+      },
+      "instructionsFile": {
+        "type": "string",
+        "default": "",
+        "description": "Path to custom system-prompt instructions used when output style is custom",
+        "cliName": "output-style-instructions-file"
       }
     }
   }

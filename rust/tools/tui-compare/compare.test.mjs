@@ -1,8 +1,12 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { compare, normalize } from './normalize.mjs';
+import { hostConfig, tmp } from './fixture.mjs';
 import { validate } from './validate.mjs';
 import catalog from './scenarios/catalog.mjs';
+import k4 from './scenarios/k4.mjs';
 
 const a = { root: '/tmp/fixture-a', port: '55555', sessionId: '01234567-aaaa-7000-8000-0123456789ab' };
 const b = { root: '/tmp/fixture-b', port: '55556', sessionId: '89abcdef-bbbb-7000-8000-0123456789ab' };
@@ -38,6 +42,19 @@ test('the catalog validates, including bounded waits, resize and second-client r
   assert.equal(validate(catalog), catalog);
   const steps = [{ wait: { ms: 0 } }, { wait: { text: 'Ready', timeoutMs: 2000, onTimeout: 'observe' } }, { checkpoint: 'ready' }];
   validate([{ id: 'check', steps }]);
+});
+test('host selection keeps the original catalog and enables K4 scenarios by host name', () => {
+  assert.equal(hostConfig().kind, 'm1');
+  const dir = mkdtempSync(join(tmp, 'felan-tui-host-test-'));
+  try {
+    const file = join(dir, 'host.k4.json');
+    writeFileSync(file, '{"version":1}');
+    assert.deepEqual(hostConfig(file), { file, kind: 'k4' });
+    assert.equal(validate([...catalog, ...k4]).length, catalog.length + 8);
+    assert(!catalog.some(scenario => scenario.id.startsWith('k4-')));
+    writeFileSync(file, '[]');
+    assert.throws(() => hostConfig(file), /Invalid host config/);
+  } finally { rmSync(dir, { recursive: true }); }
 });
 test('rejects ambiguous steps, unbounded waits, traversal and duplicate checkpoints', () => {
   const check = { checkpoint: 'check' };

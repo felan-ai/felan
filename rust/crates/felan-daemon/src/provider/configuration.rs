@@ -46,6 +46,48 @@ fn validate(def: &Value, key: &str, v: &Value, source: &str) -> Result<()> {
     } {
         return Err(fail(format!("{source}.{key} must be a {kind}")));
     }
+    if let Some(choices) = field["values"].as_array()
+        && !choices.contains(v)
+    {
+        let choices = choices
+            .iter()
+            .filter_map(Value::as_str)
+            .collect::<Vec<_>>()
+            .join(", ");
+        return Err(fail(format!("{source}.{key} must be one of: {choices}")));
+    }
+    if id == "outputStyle"
+        && key == "instructionsFile"
+        && v.as_str().is_some_and(|s| s.contains('\0'))
+    {
+        return Err(fail(format!("{source}.{key} must not contain NUL bytes")));
+    }
+    if id == "prewalk"
+        && key == "targetModel"
+        && v.as_str().is_some_and(|s| {
+            !matches!(
+                felan_engine::prompt::trim(s),
+                "low" | "medium" | "high" | "xhigh"
+            ) && felan_engine::tiers::parse_reference(s).is_none()
+        })
+    {
+        return Err(fail(format!(
+            "{source}.{key} must be a model tier or provider/model-id"
+        )));
+    }
+    if id == "powerline"
+        && let Some(max) = match key {
+            "periodDays" => Some(3650),
+            "maxWindows" => Some(8),
+            _ => None,
+        }
+        && v.as_f64()
+            .is_some_and(|n| n.fract() != 0.0 || !(1.0..=f64::from(max)).contains(&n))
+    {
+        return Err(fail(format!(
+            "{source}.{key} must be an integer from 1 to {max}"
+        )));
+    }
     if id == "backgroundBash"
         && key == "foregroundTimeoutSeconds"
         && v.as_f64().is_some_and(|n| n < 0.)

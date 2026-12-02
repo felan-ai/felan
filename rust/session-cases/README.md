@@ -1,6 +1,6 @@
 # Session comparison
 
-These are black-box recordings of the built TypeScript daemon, version `0.8.11`, managed by `@felan-ai/felan` `0.41.1`. They cover a local Unix daemon, a scripted OpenAI completions provider and the three M1 extensions. They do not use a model account. The protocol is v1. The equivalence and isolation requirements are in `rust/DECISIONS.md`, ADR-005, ADR-007 and ADR-008.
+These are black-box recordings of the built TypeScript daemon, version `0.8.11`, managed by `@felan-ai/felan` `0.41.1`. The default fixture runs a local Unix daemon with a scripted OpenAI completions provider and the three M1 extensions. They do not use a model account. The protocol is v1. The equivalence and isolation requirements are in `rust/DECISIONS.md`, ADR-005, ADR-007 and ADR-008.
 
 ## Run
 
@@ -12,6 +12,10 @@ node rust/tools/session-compare/run.mjs compare --daemon ts
 node rust/tools/session-compare/run.mjs compare --daemon-cmd /absolute/path/to/daemon
 node --test rust/tools/session-compare/compare.test.mjs
 ```
+
+Set `FELAN_COMPARE_HOST=k4` to run the same steps with `host.k4.json` and the additional scenarios under `scenarios-k4/`. The K4 recording directory is `reference-k4/`. Each assistant title request receives a separate scripted reply. The capture still compares the original HTTP bodies in arrival order. Both fixtures start without provider credentials. The K4 fixture creates an empty savings directory because the TypeScript daemon can report a failed background read of a missing directory at shutdown.
+
+The full K4 reference is incomplete. Powerline publishes view and status updates in the background. Two TypeScript runs can put these updates on opposite sides of a protocol reply or return different snapshot revisions. The recorder refuses those pairs. A missing reference is a failure, not a skipped scenario.
 
 `record` runs each selected scenario twice in separate fresh environments. It writes new references only after all selected pairs match under the rules below. If a reference already exists, it checks the reference instead of overwriting it. Do not edit recorded output to make a port pass. Changing the reference behavior requires approval and a new ADR.
 

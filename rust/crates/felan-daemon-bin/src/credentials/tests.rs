@@ -1,0 +1,57 @@
+use super::*;
+use std::{fs, os::unix::fs::symlink};
+
+fn fixture() -> tempfile::TempDir {
+    tempfile::Builder::new()
+        .prefix("felan-credentials-")
+        .tempdir_in("/tmp")
+        .unwrap()
+}
+
+#[tokio::test]
+async fn only_looks_up_discretestack_from_the_isolated_agent_directory() {
+    let root = fixture();
+    let agent = root.path().join("agent");
+    fs::create_dir(&agent).unwrap();
+    let lookup = StoredCredentials::open(&agent).unwrap();
+    let auth = agent.join("auth.json");
+    assert!(lookup.read().await.unwrap().is_none());
+    assert!(!auth.exists());
+    fs::write(
+        &auth,
+        r#"{"other":{"type":"api_key","key":"other-fixture-key"}}"#,
+    )
+    .unwrap();
+    assert!(lookup.read().await.unwrap().is_none());
+    let next = agent.join("next.json");
+    fs::write(&next, r#"{"discretestack":{"type":"api_key","key":"fixture-key","env":{"DISCRETESTACK_KEY_TYPE":"provider"}}}"#).unwrap();
+    fs::rename(next, auth).unwrap();
+    let Some(Credential::ApiKey { key, env }) = lookup.read().await.unwrap() else {
+        panic!("missing stored DiscreteStack key");
+    };
+    assert_eq!(key, "fixture-key");
+    assert_eq!(env["DISCRETESTACK_KEY_TYPE"], "provider");
+}
+
+#[tokio::test]
+async fn rejects_symlinks_hardlinks_and_oversized_auth_files() {
+    let root = fixture();
+    let agent = root.path().join("agent");
+    fs::create_dir(&agent).unwrap();
+    let auth = agent.join("auth.json");
+    let outside = root.path().join("auth.json");
+    fs::write(
+        &outside,
+        r#"{"discretestack":{"type":"api_key","key":"outside-fixture-key"}}"#,
+    )
+    .unwrap();
+    let lookup = StoredCredentials::open(&agent).unwrap();
+    symlink(&outside, &auth).unwrap();
+    assert_eq!(lookup.read().await.err().as_deref(), Some(READ_FAILED));
+    fs::remove_file(&auth).unwrap();
+    fs::hard_link(&outside, &auth).unwrap();
+    assert_eq!(lookup.read().await.err().as_deref(), Some(READ_FAILED));
+    fs::remove_file(&auth).unwrap();
+    File::create(&auth).unwrap().set_len(MAX_BYTES + 1).unwrap();
+    assert_eq!(lookup.read().await.err().as_deref(), Some(READ_FAILED));
+}

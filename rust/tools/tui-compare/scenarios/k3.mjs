@@ -25,6 +25,7 @@ export default [
   },
   {
     id: 'idle-eviction',
+    titles: ['Leave an eviction note.'],
     provider: [reply('A note for after eviction.')],
     steps: [{ prompt: 'Leave an eviction note.' }, until('A note for after eviction.'), { prompt: '/new' }, until('New session started'), { waitForEviction: true },
       { prompt: '/sessions' }, until('Leave an eviction note.'), keys('Enter'), until('A note for after eviction.'), stable(), screen('reattached')],

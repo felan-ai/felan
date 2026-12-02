@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { mkdirSync, readdirSync, readFileSync, realpathSync, utimesSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, utimesSync, writeFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { cases, cleanup, isolate } from './isolation.mjs';
@@ -21,15 +21,16 @@ function seedLegacyTranscript(i, name) {
   const time = Date.parse(header.timestamp) / 1000;
   utimesSync(path, time, time);
 }
-export async function capture(name, cmd) {
+export async function capture(name, cmd, host = 'm1') {
   assert(/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(name));
-  const scenario = JSON.parse(readFileSync(join(cases, 'scenarios', name + '.json'), 'utf8'));
+  const extensionCase = join(cases, 'scenarios-k4', name + '.json');
+  const scenario = JSON.parse(readFileSync(host === 'k4' && existsSync(extensionCase) ? extensionCase : join(cases, 'scenarios', name + '.json'), 'utf8'));
   const exportFormat = scenario.captureExport === true ? 'jsonl' : scenario.captureExport;
-  const i = isolate(exportFormat), art = { client: [], server: [], provider: [] };
+  const i = isolate(exportFormat, host), art = { client: [], server: [], provider: [] };
   let p;
   try {
     if (scenario.legacyTranscript) seedLegacyTranscript(i, scenario.legacyTranscript);
-    p = await provider(i, scenario.provider, art.provider);
+    p = await provider(i, scenario.provider, art.provider, host);
     await drive(i, cmd, scenario, art, p);
     p.verify();
     const files = {
@@ -58,8 +59,9 @@ export async function capture(name, cmd) {
       db.close();
     }
     files['control-store.json'] = JSON.stringify(tables, null, 2) + '\n';
+    const managed = tables.sessions.map(({ data }) => JSON.parse(data).piPath);
     const transcripts = new Map();
-    for (const entry of entries.filter((e) => e.endsWith('.jsonl'))) {
+    for (const entry of entries.filter((e) => e.endsWith('.jsonl') && (e.startsWith(join(i.agent, 'sessions') + '/') || managed.includes(e)))) {
       const data = readFileSync(entry, 'utf8');
       if (JSON.parse(data.split('\n')[0] || 'null')?.type === 'session') transcripts.set(entry, data);
     }
@@ -68,8 +70,7 @@ export async function capture(name, cmd) {
       scenario.transcriptCount ?? 1,
       `Transcript count differs: ${[...transcripts.keys()].map((e) => relative(i.agent, e)).join(', ')}`,
     );
-    const managed = tables.sessions.map(({ data }) => JSON.parse(data).piPath).filter((path) => transcripts.has(path));
-    const paths = [...new Set([...managed, ...[...transcripts.keys()].sort()])];
+    const paths = [...new Set([...managed.filter(path => transcripts.has(path)), ...[...transcripts.keys()].sort()])];
     paths.forEach((path, index) => { files[`transcripts/${index + 1}.jsonl`] = transcripts.get(path); });
     files['transcripts/paths.json'] = JSON.stringify(paths.map((path) => relative(i.agent, path))) + '\n';
     return files;

@@ -48,6 +48,7 @@ export default [
   },
   {
     id: 'session-resume-list',
+    titles: ['Leave a note for the picker.'],
     steps: [
       ...turn('Leave a note for the picker.', 'The current note reopens.'),
       { resume: 'picker' }, until('Resume Session (Current Folder)'), until('Violet archive'),
@@ -59,6 +60,7 @@ export default [
   },
   {
     id: 'session-delete',
+    titles: ['Discard this session.', 'Keep this session.'],
     steps: [
       ...turn('Discard this session.', 'This conversation will be deleted.'),
       ...command('/close', 'No session attached.'),

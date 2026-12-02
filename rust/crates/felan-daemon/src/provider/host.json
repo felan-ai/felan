@@ -108,7 +108,40 @@
       "package": "@felan-ai/ext-tasks"
     },
     {
+      "package": "@felan-ai/ext-prewalk"
+    },
+    {
+      "package": "@felan-ai/ext-felan-api"
+    },
+    {
+      "package": "@felan-ai/ext-model-tools"
+    },
+    {
       "package": "@felan-ai/ext-background-bash"
+    },
+    {
+      "package": "@felan-ai/ext-discretestack"
+    },
+    {
+      "package": "@felan-ai/ext-markitdown"
+    },
+    {
+      "package": "@felan-ai/ext-context"
+    },
+    {
+      "package": "@felan-ai/ext-context-view"
+    },
+    {
+      "package": "@felan-ai/ext-powerline"
+    },
+    {
+      "package": "@felan-ai/ext-output-style"
+    },
+    {
+      "package": "@felan-ai/ext-prompt-history"
+    },
+    {
+      "package": "@felan-ai/ext-session-title"
     }
   ],
   "policy": {

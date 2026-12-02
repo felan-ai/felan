@@ -1,0 +1,255 @@
+use super::LocalService;
+use crate::provider::{ServicePort, SessionInputs};
+use async_trait::async_trait;
+use felan_extension::{Result, services::*};
+use felan_models::{
+    AssistantMessage, AssistantMessageEvent as Event, AssistantMessageEventStream,
+    CancellationToken, Context, Model, ModelReference, StopReason, StreamFn, StreamOptions,
+};
+use futures::StreamExt;
+use serde_json::json;
+use sha2::{Digest, Sha256};
+
+#[async_trait]
+impl UsageService for LocalService {
+    async fn query_savings(
+        &self,
+        from: i64,
+        to: i64,
+        signal: Option<&CancellationToken>,
+    ) -> Result<SavingsSummary> {
+        let v = self
+            .call(
+                "querySavings",
+                json!({"from":from,"to":to}),
+                signal.cloned().unwrap_or_default(),
+            )
+            .await
+            .map_err(|e| e.message)?;
+        Ok(SavingsSummary {
+            saved_cost_usd: v["savedCostUsd"].as_f64().ok_or("Invalid savings total")?,
+            has_unpriced_measurements: v["hasUnpricedMeasurements"]
+                .as_bool()
+                .ok_or("Invalid savings report")?,
+        })
+    }
+}
+fn allowed(inputs: &SessionInputs, provider: &str, id: &str) -> bool {
+    inputs
+        .allowed_models
+        .as_ref()
+        .is_none_or(|a| a.iter().any(|r| r.provider == provider && r.id == id))
+}
+async fn available(inputs: &SessionInputs, provider: Option<&str>) -> Result<Vec<Model>> {
+    let mut models = if let Some(registry) = inputs.session_models.get() {
+        registry.get_available().await?
+    } else {
+        inputs.models.get_available().cloned().collect()
+    };
+    models.retain(|m| {
+        provider.is_none_or(|p| m.provider == p) && allowed(inputs, &m.provider, &m.id)
+    });
+    Ok(models)
+}
+fn check_signal(s: Option<&CancellationToken>) -> Result<()> {
+    if s.is_some_and(CancellationToken::is_cancelled) {
+        Err("Model request aborted.".into())
+    } else {
+        Ok(())
+    }
+}
+fn redact(m: &mut AssistantMessage) {
+    m.diagnostics = None;
+    m.error_message = match m.stop_reason {
+        StopReason::Error => Some("Model request failed.".into()),
+        StopReason::Aborted => Some("Model request aborted.".into()),
+        _ => None,
+    };
+}
+#[async_trait]
+impl ModelsService for LocalService {
+    async fn get_available(
+        &self,
+        provider: Option<&str>,
+        signal: Option<&CancellationToken>,
+    ) -> Result<Vec<TextModelInfo>> {
+        check_signal(signal)?;
+        let session = self.session.as_ref().ok_or("Model scope is unavailable.")?;
+        Ok(available(session, provider)
+            .await?
+            .into_iter()
+            .map(|m| TextModelInfo {
+                id: m.id,
+                name: m.name,
+                api: m.api,
+                provider: m.provider,
+                input: m.input,
+                cost: m.cost,
+                reasoning: m.reasoning,
+                thinking_level_map: m.thinking_level_map,
+                context_window: m.context_window,
+                max_tokens: m.max_tokens,
+            })
+            .collect())
+    }
+    async fn complete_simple(
+        &self,
+        model: &ModelReference,
+        ctx: Context,
+        opts: ModelCallOptions,
+    ) -> Result<AssistantMessage> {
+        self.stream_simple(model, ctx, opts).result().await
+    }
+    fn stream_simple(
+        &self,
+        reference: &ModelReference,
+        ctx: Context,
+        opts: ModelCallOptions,
+    ) -> AssistantMessageEventStream {
+        let (tx, rx) = AssistantMessageEventStream::channel();
+        let session = self.session.clone();
+        let reference = reference.clone();
+        let gate = self.gate.clone();
+        tokio::spawn(async move {
+            let signal = opts.signal.unwrap_or_default();
+            let run = async {
+                let _guard = gate.enter().map_err(
+                    |_| "Model inference is unavailable before activation or while settling.",
+                )?;
+                check_signal(Some(&signal))?;
+                let session = session.ok_or("Model scope is unavailable.")?;
+                let model = available(&session, Some(&reference.provider))
+                    .await?
+                    .into_iter()
+                    .find(|m| m.id == reference.id)
+                    .ok_or("Requested model is unavailable in this session.")?;
+                let id = felan_json::to_string(&json!([
+                    session.session_id,
+                    opts.session_id.unwrap_or_default()
+                ]));
+                let stop = signal.child_token();
+                let _cancel = stop.clone().drop_guard();
+                let o = StreamOptions {
+                    signal: stop,
+                    session_id: Some(format!("felan-models:{}", hex::encode(Sha256::digest(id)))),
+                    max_tokens: opts.max_tokens,
+                    reasoning: opts.reasoning,
+                    cache_retention: opts.cache_retention,
+                    max_retries: opts.max_retries,
+                    timeout_ms: opts.timeout_ms,
+                    ..Default::default()
+                };
+                let registry: &dyn StreamFn = match session.session_models.get() {
+                    Some(registry) => registry.as_ref(),
+                    None => session.models.as_ref(),
+                };
+                let mut stream = registry
+                    .stream(&model, &ctx, o)
+                    .map_err(|_| "Model request failed.")?;
+                loop {
+                    let event = tokio::select! {biased; _=gate.signal.cancelled()=>return Err("Model request aborted.".into()), _=signal.cancelled()=>return Err("Model request aborted.".into()), e=stream.next()=>e};
+                    let mut e = event.ok_or("Model stream closed without a final message")?;
+                    let terminal = matches!(e, Event::Done { .. } | Event::Error { .. });
+                    let m = match &mut e {
+                        Event::Done { message, .. } => message,
+                        Event::Error { error, .. } => error,
+                        Event::Start { partial }
+                        | Event::TextStart { partial, .. }
+                        | Event::TextDelta { partial, .. }
+                        | Event::TextEnd { partial, .. }
+                        | Event::ThinkingStart { partial, .. }
+                        | Event::ThinkingDelta { partial, .. }
+                        | Event::ThinkingEnd { partial, .. }
+                        | Event::ToolcallStart { partial, .. }
+                        | Event::ToolcallDelta { partial, .. }
+                        | Event::ToolcallEnd { partial, .. } => partial,
+                    };
+                    redact(m);
+                    tx.push(e);
+                    if terminal {
+                        return Ok::<_, String>(());
+                    }
+                }
+            };
+            if let Err(message) = run.await {
+                let reason = if signal.is_cancelled() || gate.signal.is_cancelled() {
+                    StopReason::Aborted
+                } else {
+                    StopReason::Error
+                };
+                tx.push(Event::Error {
+                    reason,
+                    error: AssistantMessage {
+                        role: Default::default(),
+                        content: vec![],
+                        api: String::new(),
+                        provider: reference.provider,
+                        model: reference.id,
+                        usage: Default::default(),
+                        stop_reason: reason,
+                        timestamp: crate::lifecycle::now() as i64,
+                        response_id: None,
+                        response_model: None,
+                        raw_stop_reason: None,
+                        provider_thinking_level: None,
+                        thinking_level: None,
+                        diagnostics: None,
+                        deferred: None,
+                        error_message: Some(message),
+                        end_turn: None,
+                        duration_ms: None,
+                    },
+                });
+            }
+        });
+        rx
+    }
+    async fn get_available_images(
+        &self,
+        provider: Option<&str>,
+        signal: Option<&CancellationToken>,
+    ) -> Result<Vec<ImageModelInfo>> {
+        check_signal(signal)?;
+        let inputs = self.session.as_ref().ok_or("Model scope is unavailable.")?;
+        let Some(registry) = inputs.session_models.get() else {
+            return Ok(vec![]);
+        };
+        let mut models = registry.get_available_images().await?;
+        models.retain(|m| {
+            provider.is_none_or(|p| p == m.provider) && allowed(inputs, &m.provider, &m.id)
+        });
+        check_signal(signal)?;
+        Ok(models)
+    }
+    async fn generate_images(
+        &self,
+        model: &ModelReference,
+        ctx: ImagesContext,
+        signal: Option<&CancellationToken>,
+    ) -> Result<AssistantImages> {
+        let _guard = self.gate.enter().map_err(|e| e.message)?;
+        if !self
+            .get_available_images(Some(&model.provider), signal)
+            .await?
+            .iter()
+            .any(|m| m.id == model.id)
+        {
+            return Err("Requested image model is unavailable in this session.".into());
+        }
+        let registry = self
+            .session
+            .as_ref()
+            .and_then(|s| s.session_models.get())
+            .ok_or("Model scope is unavailable.")?;
+        let stop = self.gate.signal.child_token();
+        let _cancel = stop.clone().drop_guard();
+        let caller = signal.cloned().unwrap_or_default();
+        let mut result = tokio::select! {biased; _=caller.cancelled()=>return Err("Model request aborted.".into()), _=stop.cancelled()=>return Err("Model request aborted.".into()), r=registry.generate_images(&model.provider,&model.id,ctx,stop.clone())=>r.map_err(|_|"Image generation failed.")?};
+        result.error_message = match result.stop_reason {
+            ImagesStopReason::Stop => None,
+            ImagesStopReason::Error => Some("Image generation failed.".into()),
+            ImagesStopReason::Aborted => Some("Model request aborted.".into()),
+        };
+        Ok(result)
+    }
+}

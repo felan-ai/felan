@@ -25,6 +25,7 @@ pub(crate) enum Reply {
     Cancelled(CancelReason),
 }
 pub(crate) struct SessionUi {
+    pub entry: Arc<std::sync::OnceLock<Weak<crate::registry::Entry>>>,
     pub registry: Weak<Registry>,
     pub session: String,
 }
@@ -198,8 +199,10 @@ impl UiCallbacks for SessionUi {
             })
     }
     async fn publish(&self, value: Value) -> Result<()> {
-        self.registry()?
-            .entry(&self.session)?
+        self.entry
+            .get()
+            .and_then(Weak::upgrade)
+            .ok_or_else(|| reject("unavailable"))?
             .projection
             .with_state(|p, v, s| p.set_ui_element(s, &value, v.idle))
     }

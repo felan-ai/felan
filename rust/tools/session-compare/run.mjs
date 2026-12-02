@@ -15,7 +15,9 @@ if (
 const cmd = flag === '--daemon-cmd' ? realpathSync(arg) : undefined;
 const declared = cmd ? JSON.parse(readFileSync(join(cases, 'declared-differences.json'), 'utf8')) : undefined;
 const declaredUsed = new Set();
-const root = join(cases, 'reference');
+const host = process.env.FELAN_COMPARE_HOST ?? 'm1';
+assert(['m1', 'k4'].includes(host), 'Unknown comparison host');
+const root = join(cases, host === 'm1' ? 'reference' : 'reference-k4');
 function readReference(id) {
   const dir = join(root, id), files = {};
   for (const entry of readdirSync(dir, { recursive: true, withFileTypes: true }).filter((e) => e.isFile())) {
@@ -34,16 +36,19 @@ function classify(before, after) {
   return counts;
 }
 const pending = new Map();
-const noisePath = join(cases, 'record-noise.json');
-const noise = mode === 'record' ? JSON.parse(readFileSync(noisePath, 'utf8')) : undefined;
-const scenarios = readdirSync(join(cases, 'scenarios')).filter(f => f.endsWith('.json')).sort().map(f => f.slice(0, -5));
+const noisePath = join(cases, host === 'm1' ? 'record-noise.json' : 'record-noise-k4.json');
+const noise = existsSync(noisePath) && mode === 'record' ? JSON.parse(readFileSync(noisePath, 'utf8')) : {};
+const catalogs = ['scenarios'];
+if (host === 'k4' && existsSync(join(cases, 'scenarios-k4'))) catalogs.push('scenarios-k4');
+const scenarios = catalogs.flatMap(dir => readdirSync(join(cases, dir)).filter(f => f.endsWith('.json')).map(f => f.slice(0, -5))).sort();
+assert.equal(new Set(scenarios).size, scenarios.length, 'Duplicate scenario name');
 const only = process.env.FELAN_COMPARE_ONLY ? new Set(process.env.FELAN_COMPARE_ONLY.split(',')) : undefined;
 for (const id of only ?? []) assert(scenarios.includes(id), `Unknown scenario: ${id}`);
 const keep = mode === 'compare' ? process.env.FELAN_COMPARE_KEEP : undefined;
 for (const id of scenarios) {
   if (only && !only.has(id)) continue;
   try {
-    const actual = await capture(id, cmd);
+    const actual = await capture(id, cmd, host);
     if (keep) {
       for (const [name, text] of Object.entries(actual)) {
         const path = join(keep, id, name);
@@ -52,7 +57,7 @@ for (const id of scenarios) {
       }
     }
     if (mode === 'record') {
-      const second = await capture(id, cmd), diff = differences(actual, second);
+      const second = await capture(id, cmd, host), diff = differences(actual, second);
       if (diff.length) throw Error('Unclassified difference between TypeScript runs:\n' + diff.join('\n'));
       if (!existsSync(join(root, id))) {
         noise[id] = classify(actual, second);

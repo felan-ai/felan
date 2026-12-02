@@ -1,14 +1,21 @@
+mod history;
 use crate::{Error, Result, provider::ServicePort};
 use async_trait::async_trait;
+use felan_extension::services::{ProvidedService, SESSIONS_HISTORY_SERVICE, SessionsHistory};
 use felan_models::CancellationToken;
 use serde_json::{Value, json};
 use std::sync::Arc;
 
 pub(crate) struct SessionServices {
     pub session: String,
+    pub history: Arc<dyn SessionsHistory>,
 }
 #[async_trait]
 impl ServicePort for SessionServices {
+    fn extension(self: Arc<Self>, key: &str) -> Option<ProvidedService> {
+        (key == "felan.sessions.history@1")
+            .then(|| ProvidedService::new(&SESSIONS_HISTORY_SERVICE, self.history.clone()))
+    }
     async fn call(&self, op: &str, _: Value, _: CancellationToken) -> Result<Value> {
         match op {
             "current" => Ok(json!({"id":self.session,"root":self.session})),
@@ -29,18 +36,26 @@ impl ServicePort for Unavailable {
         ))
     }
 }
-pub(crate) fn ports(id: &str) -> indexmap::IndexMap<String, Arc<dyn ServicePort>> {
-    [
+pub(crate) fn ports(
+    registry: &Arc<crate::registry::Registry>,
+    id: &str,
+    cwd: &std::path::Path,
+) -> Result<indexmap::IndexMap<String, Arc<dyn ServicePort>>> {
+    let history = history::backend(registry, id, cwd)?;
+    Ok([
         (
             "felan.sessions@1".into(),
-            Arc::new(SessionServices { session: id.into() }) as Arc<dyn ServicePort>,
+            Arc::new(SessionServices {
+                session: id.into(),
+                history,
+            }) as Arc<dyn ServicePort>,
         ),
         (
             "felan.browser.authorization@1".into(),
             Arc::new(Unavailable),
         ),
     ]
-    .into()
+    .into())
 }
 
 pub(crate) struct OpeningActions {

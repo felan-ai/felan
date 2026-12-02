@@ -1,0 +1,72 @@
+{
+  "continuations": [],
+  "held_runs": [],
+  "interactions": [],
+  "meta": [
+    {
+      "key": "format",
+      "value": "1"
+    },
+    {
+      "key": "storeId",
+      "value": "6e7fc07d-6375-4fc7-8aa1-44fd03e043e1"
+    },
+    {
+      "key": "namespace",
+      "value": "cli-8dfa3cf7124bf122b374e87a131209d4"
+    },
+    {
+      "key": "agentDir",
+      "value": "/private/tmp/felan-session-compare-m1/rt/agent"
+    },
+    {
+      "key": "clock",
+      "value": "1796226994071"
+    }
+  ],
+  "projections": [
+    {
+      "id": "[\"01a23778-ccaf-7232-8349-c7fac84102b1\",\"message:bec889a0\"]",
+      "ord": 4,
+      "data": "{\"key\":\"message:bec889a0\",\"updatedAt\":1796226994022,\"value\":{\"type\":\"message\",\"id\":\"bec889a0\",\"entryId\":\"bec889a0\",\"state\":\"observed\"}}"
+    },
+    {
+      "id": "[\"01a23778-ccaf-7232-8349-c7fac84102b1\",\"message:ad2ed1f5\"]",
+      "ord": 5,
+      "data": "{\"key\":\"message:ad2ed1f5\",\"updatedAt\":1796226994022,\"value\":{\"type\":\"message\",\"id\":\"ad2ed1f5\",\"entryId\":\"ad2ed1f5\",\"state\":\"observed\"}}"
+    }
+  ],
+  "remote_outbox": [],
+  "remote_records": [
+    {
+      "kind": "settings",
+      "id": "settings",
+      "data": "{\"version\":1,\"settings\":{\"installId\":\"adc2c22f-1cce-4bfe-b8ae-16eb7aff4b4c\",\"share\":\"on-request\",\"projects\":[]}}"
+    }
+  ],
+  "requests": [
+    {
+      "id": "01a23778-cca7-7dda-9658-031391a3e5d8",
+      "ord": 1,
+      "data": "{\"id\":\"01a23778-cca7-7dda-9658-031391a3e5d8\",\"principal\":\"local:501:cli-8dfa3cf7124bf122b374e87a131209d4\",\"op\":\"sessions.create\",\"admittedAt\":1796226993320,\"retainUntil\":1796831793320,\"identity\":{\"sha256\":\"c4c04e21a9d496edaf07608eee25009e7bb1c0b2b90953376cf51cb48fa6897a\",\"bytes\":86},\"phase\":\"terminal\",\"response\":{\"v\":1,\"re\":\"01a23778-cca7-7dda-9658-031391a3e5d8\",\"outcome\":\"accepted\",\"result\":{\"sessionId\":\"01a23778-ccaf-7232-8349-c7fac84102b1\"}}}"
+    },
+    {
+      "id": "01a23778-cce8-7291-953a-1e820f65857c",
+      "ord": 3,
+      "data": "{\"id\":\"01a23778-cce8-7291-953a-1e820f65857c\",\"principal\":\"local:501:cli-8dfa3cf7124bf122b374e87a131209d4\",\"session\":\"01a23778-ccaf-7232-8349-c7fac84102b1\",\"op\":\"prompt\",\"admittedAt\":1796226993385,\"retainUntil\":1796831793385,\"identity\":{\"sha256\":\"a993cb17f6dd7ae90186e5e7a3cb3ba338819e5b529daf5e11c815d8ccc38f46\",\"bytes\":98},\"phase\":\"terminal\",\"response\":{\"v\":1,\"re\":\"01a23778-cce8-7291-953a-1e820f65857c\",\"outcome\":\"accepted\",\"result\":{\"runId\":\"04d2ab2a-bff5-4a4f-bd28-74452395aece\"}}}"
+    },
+    {
+      "id": "01a23778-cf82-7354-a8ca-3b16e55c04fd",
+      "ord": 6,
+      "data": "{\"id\":\"01a23778-cf82-7354-a8ca-3b16e55c04fd\",\"principal\":\"local:501:cli-8dfa3cf7124bf122b374e87a131209d4\",\"op\":\"host.stop\",\"admittedAt\":1796226994053,\"retainUntil\":1796831794053,\"identity\":{\"sha256\":\"b8796f157abd8d07131ecc44d37ba83090b44ee25f2a1f7bd776a339109e83e6\",\"bytes\":277},\"phase\":\"terminal\",\"response\":{\"v\":1,\"re\":\"01a23778-cf82-7354-a8ca-3b16e55c04fd\",\"outcome\":\"accepted\",\"result\":{\"state\":\"draining\"}}}"
+    }
+  ],
+  "resources": [],
+  "sessions": [
+    {
+      "id": "01a23778-ccaf-7232-8349-c7fac84102b1",
+      "ord": 2,
+      "data": "{\"id\":\"01a23778-ccaf-7232-8349-c7fac84102b1\",\"root\":\"01a23778-ccaf-7232-8349-c7fac84102b1\",\"cwd\":\"/private/tmp/felan-session-compare-m1/work\",\"piPath\":\"/private/tmp/felan-session-compare-m1/rt/agent/sessions/2026-12-02T15-56-33-327Z_01a23778-ccaf-7232-8349-c7fac84102b1.jsonl\",\"title\":\"Scripted session title\",\"state\":\"open\",\"residency\":\"evicted\",\"run\":{\"state\":\"idle\",\"id\":\"04d2ab2a-bff5-4a4f-bd28-74452395aece\",\"origin\":{\"kind\":\"headless\",\"attachment\":\"c5103cb4-f2ba-40f9-88fe-34b9cd991124\"}},\"draft\":false,\"policy\":{\"effective\":\"host-default\",\"generation\":0},\"branch\":\"297fd07f\",\"observedTip\":\"297fd07f\",\"model\":{\"provider\":\"m1\",\"id\":\"script\"},\"thinking\":\"off\",\"revision\":8196,\"updatedAt\":1796226994071,\"activityAt\":1796226993438}"
+    }
+  ]
+}

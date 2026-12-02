@@ -1,0 +1,10 @@
+{"connection":"a","frame":{"v":1,"id":"01a23776-23ce-76c2-a93d-2b7264f585fd","op":"hello","params":{"clientVersion":"0.41.1","protocol":1,"kind":"headless","interactionKinds":["form"],"capabilities":[],"target":{"kind":"isolated","runtimeDir":"/private/tmp/felan-session-compare-m1/rt/runtime","fixtureRoot":"/private/tmp/felan-session-compare-m1/rt"}}}}
+{"connection":"a","frame":{"v":1,"id":"01a23776-23d1-762e-86f5-b7f9fff176f9","op":"host.status","params":{}}}
+{"connection":"a","frame":{"v":1,"id":"01a23776-23d2-79d4-b4b3-dbc8b5677009","op":"sessions.create","params":{"cwd":"/private/tmp/felan-session-compare-m1/work"}}}
+{"connection":"a","frame":{"v":1,"id":"01a23776-240b-7059-9057-410b0622f656","op":"attach","session":"01a23776-23db-7434-8e39-e27d3b59f03a","params":{"expected":{"namespaceId":"cli-8dfa3cf7124bf122b374e87a131209d4","instanceId":"29c63855-0fe3-49da-8ea3-c99c2377cc23","agentDir":"/private/tmp/felan-session-compare-m1/rt/agent","rootSet":["/private/tmp/felan-session-compare-m1/rt"]}}}}
+{"connection":"a","frame":{"v":1,"id":"01a23776-2415-70d7-9e31-5d085020987c","op":"prompt","session":"01a23776-23db-7434-8e39-e27d3b59f03a","params":{"text":"Say hello."}}}
+{"connection":"a","frame":{"v":1,"id":"01a23776-24be-704f-81d5-11661798ae92","op":"config.get","session":"01a23776-23db-7434-8e39-e27d3b59f03a","params":{"scope":"global"}}}
+{"connection":"a","frame":{"v":1,"id":"01a23776-24c1-7a28-bc0e-90b6c147ea1b","op":"config.get","session":"01a23776-23db-7434-8e39-e27d3b59f03a","params":{"scope":"session"}}}
+{"connection":"a","frame":{"v":1,"id":"01a23776-24c3-7878-bf02-191013d857f4","op":"config.set","params":{"scope":"global","values":{"extensionConfig":{"backgroundBash":{"foregroundTimeoutSeconds":5}},"autoCompact":false,"cacheWarming":"off","modelThinkingLevels":{"m1/script":"low"}}}}}
+{"connection":"a","frame":{"v":1,"id":"01a23776-24c6-742b-902d-a256e216e3f5","op":"config.get","session":"01a23776-23db-7434-8e39-e27d3b59f03a","params":{"scope":"global"}}}
+{"connection":"a","frame":{"v":1,"id":"01a23776-24c8-72e8-965a-78a84d13937a","op":"close","session":"01a23776-23db-7434-8e39-e27d3b59f03a","params":{}}}

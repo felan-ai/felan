@@ -7,7 +7,7 @@ use std::path::Path;
 
 pub const PREAMBLE: &str = include_str!("preamble.txt");
 pub const PROJECT_INSTRUCTIONS: &str = "felan-project-instructions";
-pub(crate) fn trim(s: &str) -> &str {
+pub fn trim(s: &str) -> &str {
     s.trim_matches(|c: char| c == '\u{feff}' || c != '\u{85}' && c.is_whitespace())
 }
 fn escape(s: &str) -> String {

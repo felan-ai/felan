@@ -311,6 +311,7 @@ async fn m1_session_scope_matches_local_providers() {
         root_id: "scope".into(),
         runtime: prepared.runtime,
         models: model,
+        session_models: Default::default(),
         ports: ["felan.sessions@1", "felan.browser.authorization@1"]
             .into_iter()
             .map(|k| (k.into(), FixtureHost::default().maintenance()))

@@ -1,0 +1,20 @@
+{
+  "name": "Inspect the K4 catalog without platform or image credentials",
+  "steps": [
+    {"send": {"op": "hello", "params": {"clientVersion": "$version", "protocol": 1, "kind": "headless", "interactionKinds": ["form"], "capabilities": [], "target": "$target"}}},
+    {"send": {"op": "sessions.create", "params": {"cwd": "$cwd"}}, "save": {"session": "result.sessionId"}},
+    {"send": {"op": "attach", "session": "$session", "params": {"expected": "$identity"}}, "expect": {"result.snapshot.model.provider": "m1", "result.snapshot.model.id": "script", "result.snapshot.catalog.tools.length": 20, "result.snapshot.catalog.tools.13.name": "enter_prewalk", "result.snapshot.catalog.tools.19.name": "write_background_bash", "result.snapshot.catalog.commands.5.name": "context"}},
+    {"send": {"op": "set_model", "session": "$session", "params": {"provider": "discretestack", "id": "discretestack-max"}}, "reject": "not_found", "expect": {"error.message": "Model discretestack/discretestack-max is not available."}},
+    {"send": {"op": "prompt", "session": "$session", "params": {"text": "Check unavailable tools without calling an external service."}}, "save": {"run": "result.runId"}},
+    {"wait": {"change.type": "message.completed", "change.message.role": "tool", "change.message.content.0.id": "call_api"}, "expect": {"change.message.content.0.isError": true, "change.message.content.0.text": "Tool felan_api not found"}},
+    {"wait": {"change.type": "message.completed", "change.message.role": "tool", "change.message.content.0.id": "call_images"}, "expect": {"change.message.content.0.isError": true, "change.message.content.0.text": "Tool generate_images not found"}},
+    {"wait": {"change.type": "message.completed", "change.message.role": "tool", "change.message.content.0.id": "call_classify"}, "expect": {"change.message.content.0.isError": true, "change.message.content.0.text": "Tool classify not found"}},
+    {"wait": {"change.type": "run.updated", "change.run.state": "idle", "change.run.id": "$run"}}
+  ],
+  "provider": [
+    {"parts": [{"tool": "felan_api", "args": {"path": "https://invalid.invalid"}, "id": "call_api"}], "finish": "tool_calls"},
+    {"parts": [{"tool": "generate_images", "args": {"action": "list"}, "id": "call_images"}], "finish": "tool_calls"},
+    {"parts": [{"tool": "classify", "args": {}, "id": "call_classify"}], "finish": "tool_calls"},
+    {"parts": [{"text": "No external service was called."}]}
+  ]
+}

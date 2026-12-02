@@ -28,7 +28,7 @@ process.on('exit', () => {
 });
 for (const [signal, code] of [['SIGINT', 130], ['SIGTERM', 143]]) process.once(signal, () => process.exit(code));
 
-export function isolate(exportFormat = 'jsonl') {
+export function isolate(exportFormat = 'jsonl', host = 'm1') {
   assert(['darwin', 'linux'].includes(process.platform), 'M1 uses POSIX local IPC');
   assert(['jsonl', 'html'].includes(exportFormat), 'Unknown export format');
   const root = join(realpathSync('/tmp'), 'felan-session-compare-m1');
@@ -67,7 +67,8 @@ export function isolate(exportFormat = 'jsonl') {
   i.resolved = resolveDaemonTarget(i.target);
   check(i);
   i.host = join(agent, 'host.json');
-  copyFileSync(join(cases, 'host.m1.json'), i.host);
+  assert(['m1', 'k4'].includes(host));
+  copyFileSync(join(cases, `host.${host}.json`), i.host);
   chmodSync(i.host, 0o600);
   writeFileSync(join(work, 'fixture.txt'), 'A violet bicycle.\n');
   return i;

@@ -1,11 +1,12 @@
 import { createServer } from 'node:http';
 import { EventEmitter, once } from 'node:events';
 import { join } from 'node:path';
-import { writeFileSync } from 'node:fs';
+import { mkdirSync, writeFileSync } from 'node:fs';
 import { setTimeout as sleep } from 'node:timers/promises';
 
-export async function provider(i, scripts, records) {
-  let failure;
+export async function provider(i, scripts, records, host = 'm1', titles = []) {
+  let failure, next = 0, titleIndex = 0;
+  if (host === 'k4') mkdirSync(join(i.agent, 'storage/agent/savings/v1'), { recursive: true, mode: 0o700 });
   const gates = new EventEmitter(), released = new Set();
   const http = createServer((req, res) => {
     void serve(req, res).catch((e) => {
@@ -21,7 +22,8 @@ export async function provider(i, scripts, records) {
     const headers = Object.fromEntries(
       ['accept', 'content-type'].filter((k) => req.headers[k]).map((k) => [k, req.headers[k]]),
     );
-    const script = scripts[records.length];
+    const title = host === 'k4' && JSON.parse(body).messages?.[0]?.content?.startsWith?.('Generate a concise navigation title for this work session.');
+    const script = title ? { parts: [{ text: titles[titleIndex++] ?? 'Scripted session title' }] } : scripts[next++];
     records.push({ method: req.method, path: req.url, headers, body });
     if (!script || req.method !== 'POST' || req.url !== '/v1/chat/completions') {
       throw Error('Unexpected provider request');
@@ -100,8 +102,8 @@ export async function provider(i, scripts, records) {
     },
     verify() {
       if (failure) throw failure;
-      if (records.length !== scripts.length) {
-        throw Error(`Expected ${scripts.length} provider requests, received ${records.length}`);
+      if (next !== scripts.length) {
+        throw Error(`Expected ${scripts.length} provider requests, received ${next}`);
       }
     },
   };

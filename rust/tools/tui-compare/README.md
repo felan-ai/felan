@@ -12,13 +12,25 @@ node rust/tools/tui-compare/run.mjs --scenario tool --keep
 
 `ts,rust` is the default. Side `a` is always the reference. Side `b` is the second daemon in `--pair`. The Rust executable defaults to `/tmp/felan-rust-target/parent/debug/felan-daemon`. To select another isolated build, set `FELAN_TUI_RUST_DAEMON` to its absolute path outside the account home.
 
+`--host-config <path>` selects the host configuration copied into both fixtures. Paths are relative to the working directory. Without it, the runner uses `rust/session-cases/host.m1.json` and the existing catalog. Selecting a file named `host.k4.json` also enables the `k4-*` scenarios and the scripted session-title response. The original scenarios remain available, although their assumptions about session names and commands may not hold with the K4 extensions. The runner refuses a host config in the account's `.felan` directory.
+
+Run one comparison at a time. Run each K4 scenario against two TypeScript daemons twice before comparing TypeScript with Rust. For example, from the worktree root:
+
+```sh
+node rust/tools/tui-compare/run.mjs --host-config rust/session-cases/host.k4.json --scenario k4-powerline --pair ts,ts
+node rust/tools/tui-compare/run.mjs --host-config rust/session-cases/host.k4.json --scenario k4-powerline --pair ts,ts
+node rust/tools/tui-compare/run.mjs --host-config rust/session-cases/host.k4.json --scenario k4-powerline --pair ts,rust
+```
+
+Repeat with `k4-context`, `k4-prewalk`, `k4-markitdown`, `k4-prompt-history`, `k4-session-title`, `k4-output-style` and `k4-slash-list`. The title scenario waits for the scripted title in `/sessions`. The output-style scenario changes the daemon default to explanatory and opens a new session before its prompt. No scenario installs MarkItDown.
+
 The runner prints the output directory under `/tmp`. It writes the original `capture-pane -p -e` bytes and stripped text for each side at each checkpoint. The checkpoint JSON gives the first differing line, numbered starting at 1. Text differences take precedence over color differences. For a color difference, each entry gives the text offset and SGR parameters. The per-scenario and run summaries also record failed waits, provider request count errors and cleanup failures. Any such failure or screen difference sets a nonzero exit code. A client launch failure leaves the failed pane available for capture, but the runner does not send scenario input to that pane. Those captures are startup diagnostics, not comparisons of feature behavior.
 
 `--keep` adds the fixture provider requests and bounded daemon logs to the output directory. On startup failure the runner saves any available daemon logs even without `--keep`. Both modes keep checkpoint evidence and remove stopped fixtures. Do not copy real credentials into these directories.
 
 ## Isolation and launch
 
-Every scenario starts with fresh `/tmp/felan-tui-compare-a` and `/tmp/felan-tui-compare-b` directories. If either exists, the runner refuses to start. Each has a private tmux socket, a 120 by 40 detached session, its own `HOME`, `TMPDIR`, workspace, `rt/agent`, empty `auth.json` and a copy of `rust/session-cases/host.m1.json`. The scripted provider writes `models.json` and `settings.json`. Panes run `/usr/bin/env -i` with an explicit environment. The TUI starts the daemon through `--daemon-runtime`, including on a cold Rust launch.
+Every scenario starts with fresh `/tmp/felan-tui-compare-a` and `/tmp/felan-tui-compare-b` directories. If either exists, the runner refuses to start. Each has a private tmux socket, a 120 by 40 detached session, its own `HOME`, `TMPDIR`, workspace, `rt/agent`, empty `auth.json` and a copy of the selected host config. The scripted provider writes `models.json` and `settings.json`. Panes run `/usr/bin/env -i` with an explicit environment. The TUI starts the daemon through `--daemon-runtime`, including on a cold Rust launch.
 
 The checkout and Node executable may live under the real home. The runner copies the executable, built packages and dependencies to a temporary build directory so clients do not need access to that home. It rejects external dependency links. The macOS sandbox denies tmux, the TUI and their descendants access to the account home and coordinator. It also applies to the stop client. The private fixture profile names the denied paths, not real credential values.
 

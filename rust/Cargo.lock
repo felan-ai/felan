@@ -602,6 +602,7 @@ dependencies = [
 name = "felan-daemon-bin"
 version = "0.0.0"
 dependencies = [
+ "async-trait",
  "felan-daemon",
  "felan-ext-ask-user",
  "felan-ext-background-bash",
@@ -618,7 +619,14 @@ dependencies = [
  "felan-ext-session-title",
  "felan-ext-tasks",
  "felan-extension",
+ "felan-json",
+ "futures",
+ "nix 0.32.0",
+ "reqwest",
+ "serde_json",
  "tempfile",
+ "tokio",
+ "tokio-util",
 ]
 
 [[package]]
@@ -685,6 +693,28 @@ dependencies = [
 [[package]]
 name = "felan-ext-browser"
 version = "0.0.0"
+dependencies = [
+ "async-trait",
+ "base64",
+ "felan-agent",
+ "felan-extension",
+ "felan-json",
+ "felan-models",
+ "felan-runtime",
+ "futures",
+ "hex",
+ "image",
+ "indexmap",
+ "regex",
+ "serde",
+ "serde_json",
+ "sha2",
+ "tempfile",
+ "tokio",
+ "tokio-util",
+ "url",
+ "uuid",
+]
 
 [[package]]
 name = "felan-ext-claude-code"

@@ -108,6 +108,12 @@ pub trait SessionRuntimeProvider: Send + Sync {
 }
 #[async_trait]
 pub trait ServicePort: Send + Sync {
+    fn extension(
+        self: Arc<Self>,
+        _key: &str,
+    ) -> Option<felan_extension::services::ProvidedService> {
+        None
+    }
     async fn call(
         &self,
         operation: &str,
@@ -134,6 +140,7 @@ pub struct SessionInputs {
     pub root_id: String,
     pub runtime: Arc<dyn AgentRuntime>,
     pub models: Arc<ModelRegistry>,
+    pub session_models: Arc<std::sync::OnceLock<Arc<felan_extension::providers::SessionModels>>>,
     pub ports: IndexMap<String, Arc<dyn ServicePort>>,
     pub secrets: Option<Arc<SecretBackend>>,
     pub allowed_models: Option<Vec<felan_models::ModelReference>>,
@@ -448,7 +455,12 @@ impl ManagedScope {
         registry: &felan_extension::services::Services,
     ) -> Result<()> {
         for (key, service) in &self.services {
-            if let Service::Extension(provider) = service {
+            let provider = match service {
+                Service::Extension(provider) => Some(provider.clone()),
+                Service::Data(port) => port.clone().extension(key),
+                _ => None,
+            };
+            if let Some(provider) = provider {
                 if provider.key.to_string() != *key {
                     return Err(fail(
                         "Extension service does not match its declared contract.",

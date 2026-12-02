@@ -1,3 +1,4 @@
+mod extension_services;
 use super::*;
 use crate::host_config::{MANAGER_PACKAGE, MANAGER_VERSION};
 use felan_runtime::{Host, HostAgentRuntime, HostAgentRuntimeOptions, PathAccess};
@@ -409,6 +410,16 @@ struct LocalService {
 }
 #[async_trait]
 impl ServicePort for LocalService {
+    fn extension(self: Arc<Self>, key: &str) -> Option<felan_extension::services::ProvidedService> {
+        use felan_extension::services::*;
+        match key {
+            "felan.models@1" if self.session.is_some() => {
+                Some(ProvidedService::new(&MODELS_SERVICE, self))
+            }
+            "felan.usage@1" => Some(ProvidedService::new(&USAGE_SERVICE, self)),
+            _ => self.port.clone()?.extension(key),
+        }
+    }
     async fn call(&self, op: &str, p: Value, signal: CancellationToken) -> Result<Value> {
         let _call = self.gate.enter()?;
         if signal.is_cancelled() {

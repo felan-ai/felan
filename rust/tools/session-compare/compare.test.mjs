@@ -54,6 +54,16 @@ test('provider bytes are not normalized and the M1 tools are the only tools offe
     assert(differences(ref, candidate).some((s) => s.startsWith(key + ':')));
   }
 });
+test('K4 uses the compiled host and keeps the packaged extension order', () => {
+  const readJson = p => JSON.parse(readFileSync(new URL(p, import.meta.url), 'utf8'));
+  const k4 = readJson('../../session-cases/host.k4.json');
+  const installed = readJson('../../../apps/felan/src/host.json');
+  const names = new Set(k4.extensions.map(e => e.package));
+  assert.equal(names.size, 14);
+  assert.deepEqual(k4.extensions, installed.extensions.filter(e => names.has(e.package)));
+  assert.deepEqual(k4.services, installed.services);
+  assert.deepEqual(k4, readJson('../../crates/felan-daemon/src/provider/host.json'));
+});
 test('changing a frame, removing a SQL row or breaking a Pi parent link fails', options, () => {
   const ref = read('s02'),
     server = 'server-frames.jsonl',
