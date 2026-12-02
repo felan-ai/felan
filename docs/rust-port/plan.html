@@ -133,7 +133,7 @@
     <p class="eyebrow">Felan · design proposal · 2 December 2026</p>
     <h1>Porting Felan from TypeScript to Rust</h1>
     <p class="subtitle">What has to change in the architecture, how the local and cloud hosts keep working, and the order of work.</p>
-    <p class="status">Waiting for decisions. No product code has been ported.</p>
+    <p class="status">Decisions made on 2 December 2026. Work toward milestone M1 is in progress.</p>
   </header>
 
   <h2 id="summary">1. Summary</h2>
@@ -384,11 +384,15 @@
   <table>
     <thead><tr><th>Crate</th><th>Replaces</th><th>Contents</th></tr></thead>
     <tbody>
+      <tr><td><code>felan-json</code></td><td><code>JSON.stringify</code> and <code>JSON.parse</code></td><td>JSON text that is byte-identical to JavaScript output. Every compared output is written through it.</td></tr>
       <tr><td><code>felan-protocol</code></td><td><code>packages/session-protocol</code></td><td>Types, bounded parsers, framing, limits, request identity, publication rows. No I/O.</td></tr>
       <tr><td><code>felan-runtime</code></td><td><code>AgentRuntime</code> and <code>HostAgentRuntime</code> in <code>agent-core</code></td><td>Exec, shell, files, scoped storage, processes, PTY</td></tr>
       <tr><td><code>felan-session</code></td><td>Pi <code>SessionManager</code></td><td>Transcript JSONL, tree and branches, entry migrations</td></tr>
       <tr><td><code>felan-models</code></td><td><code>pi-ai</code></td><td>Message model, streaming events, API adapters, model catalog, credentials</td></tr>
-      <tr><td><code>felan-engine</code></td><td><code>pi-agent-core</code>, parts of <code>pi-coding-agent</code>, the rest of <code>agent-core</code></td><td>Agent loop, tools, extension trait, services registry, prompt and context composition, compaction, skills</td></tr>
+      <tr><td><code>felan-agent</code></td><td><code>pi-agent-core</code></td><td>Agent loop, tool contract, agent events, steering and follow-up queues</td></tr>
+      <tr><td><code>felan-tools</code></td><td>Built-in tools in <code>pi-coding-agent</code></td><td>Read, write, edit, grep, find and ls with identical definitions and output</td></tr>
+      <tr><td><code>felan-extension</code></td><td>Pi's extension API and the extension parts of <code>agent-core</code></td><td>Extension trait, hook events and runner, services registry, capabilities, configuration, UI requests</td></tr>
+      <tr><td><code>felan-engine</code></td><td>The agent session in <code>pi-coding-agent</code> and the rest of <code>agent-core</code></td><td>Prompt flow, queues, persistence, model selection, prompt and context composition, compaction, skills</td></tr>
       <tr><td><code>felan-ext-*</code></td><td><code>packages/ext-*</code></td><td>One crate per extension</td></tr>
       <tr><td><code>felan-store</code></td><td>Control store and ownership code in <code>apps/daemon</code></td><td>SQLite control state, store lock</td></tr>
       <tr><td><code>felan-daemon</code></td><td><code>apps/daemon</code></td><td>IPC, admission, registry, projection, broker, executions, lifecycle, provider traits, remote connector</td></tr>
@@ -397,6 +401,7 @@
       <tr><td><code>felan</code>, binary</td><td><code>apps/felan</code></td><td>CLI, headless, ACP, local providers, <code>felan daemon</code></td></tr>
     </tbody>
   </table>
+  <p>The engine is four crates instead of one because crates are the unit of parallel work. Two tasks that run at the same time never share a crate, and a task builds only against crates that are finished. ADR-015 in <code>rust/DECISIONS.md</code> records this. The crates can be merged after cutover.</p>
   <p>The Cargo workspace root is <code>rust/</code>. Product crates live in <code>rust/crates/</code>. Temporary unit crates that rust-anything scaffolds live in <code>rust/units/</code> and are folded into product crates when their cases pass.</p>
 
   <h2 id="protocol">6. Session protocol contract</h2>
@@ -458,12 +463,12 @@
     <thead><tr><th>Phase</th><th>Work</th><th>Exit condition</th></tr></thead>
     <tbody>
       <tr><td>0. Contracts</td><td>Export the schema and conformance cases. Build the session comparison runner and record reference transcripts from the TypeScript daemon. Record command-line cases. Scaffold the Cargo workspace. Write research notes.</td><td>The TypeScript implementation passes its own recorded cases twice in a row, with every unstable value classified.</td></tr>
-      <tr><td>1. Foundations</td><td><code>felan-protocol</code>, <code>felan-runtime</code>, <code>felan-session</code>, <code>felan-store</code>, the core of <code>felan-models</code> with three API adapters, and the first pure units through rust-anything.</td><td>All conformance cases pass in Rust. Real control stores and transcripts round-trip without a byte of difference.</td></tr>
+      <tr><td>1. Foundations</td><td><code>felan-json</code>, <code>felan-protocol</code>, <code>felan-runtime</code>, <code>felan-session</code>, <code>felan-store</code>, the core of <code>felan-models</code> with the OpenAI-compatible completions adapter, and the first pure units through rust-anything.</td><td>All conformance cases pass in Rust. Real control stores and transcripts round-trip without a byte of difference.</td></tr>
       <tr><td>2. Thin slice</td><td>The agent loop, the extension trait, the file and shell tools, and enough daemon to create a session, run a prompt, call a tool, ask the user and cancel.</td><td>Milestone M1. The TypeScript TUI attaches to the Rust daemon in an isolated namespace. The reference scenarios match frame by frame after normalization, and the requests sent to the scripted model are byte-identical.</td></tr>
       <tr><td>Checkpoint</td><td>Report cost, defects found and remaining scope.</td><td>You decide whether and how to continue.</td></tr>
       <tr><td>3. Daemon breadth</td><td>Fork, clone, import, compaction, subagents, processes, restart and hold, the control journal, the remote connector.</td><td>The full comparison suite passes, including restart recovery.</td></tr>
       <tr><td>4. Extensions</td><td>Four waves by kind. Data-only first, then run hooks, then wrappers of external tools, then UI.</td><td>Each extension passes its ported tests and its comparison scenarios.</td></tr>
-      <tr><td>5. Providers</td><td>The remaining API adapters, OAuth and subscription logins, the full model catalog.</td><td>Recorded request and response pairs per adapter replay identically.</td></tr>
+      <tr><td>5. Providers</td><td>The OpenAI Responses, Codex and Anthropic Messages adapters first, then the remaining adapters, OAuth and subscription logins, the full model catalog.</td><td>Recorded request and response pairs per adapter replay identically.</td></tr>
       <tr><td>6. Clients</td><td><code>felan-client</code>, CLI, headless, ACP, then the TUI.</td><td>Command-line cases pass at 100%. The TUI parity scripts pass and you have reviewed the result.</td></tr>
       <tr><td>7. Cloud</td><td>Cloud providers, the <code>linux/amd64</code> build, the image and update flow.</td><td>A preview environment completes a web-created session on the Rust daemon.</td></tr>
       <tr><td>8. Cutover</td><td>Opt-in flag, then default, then removal of the TypeScript daemon and clients.</td><td>Two releases with the Rust daemon as default and no open parity defect.</td></tr>
@@ -505,74 +510,82 @@
     <li>One task owns one crate or one module directory. The workspace manifest, <code>Cargo.lock</code> and <code>[workspace.dependencies]</code> belong to the parent. A task that needs a new dependency asks for it in its result.</li>
     <li>Each task builds into its own <code>CARGO_TARGET_DIR</code> so parallel builds do not wait on one lock.</li>
     <li>At most four tasks run at once on this machine. The repository rule against emulating concurrent CI jobs on a shared machine is the reason.</li>
+    <li>Tasks that run at the same time never share a crate, and a task depends only on crates whose tasks are complete. A half-written crate would break the build of every task that uses it.</li>
     <li>Every task prompt names the unit in <code>rust/MAP.md</code>, the files to read in the TypeScript original, the cases it must pass, and <code>rust/DECISIONS.md</code>, <code>rust/GLOSSARY.md</code> and <code>rust/RULES.md</code>.</li>
     <li>A mistake found in review becomes a rule, a glossary entry or a test before the next wave starts.</li>
   </ul>
   <h3>Task graph up to M1</h3>
+  <p>This is the graph in the session task list. It has 22 tasks plus the integration step. It differs from the first draft in two ways. The engine is split across four crates, and the Responses, Codex and Anthropic adapters and compaction moved behind the checkpoint, because M1 runs only against a scripted completions provider. ADR-014 records the scope.</p>
   <table>
     <thead><tr><th>Task</th><th>Outcome</th><th>Blocked by</th></tr></thead>
     <tbody>
       <tr><td>A1</td><td>Protocol version 1 schema and conformance cases exported and checked in</td><td></td></tr>
-      <tr><td>A2</td><td>Cargo workspace with every crate stubbed, lints, CI job, <code>MAP.md</code>, <code>DECISIONS.md</code>, <code>GLOSSARY.md</code></td><td></td></tr>
-      <tr><td>A3</td><td>Session comparison runner and reference transcripts from the TypeScript daemon</td><td></td></tr>
+      <tr><td>A2</td><td>Cargo workspace, <code>felan-json</code>, decisions, glossary, rules, map. Done by the coordinating session.</td><td></td></tr>
+      <tr><td>A3</td><td>Session comparison runner, nine scenarios, reference transcripts from the TypeScript daemon</td><td></td></tr>
       <tr><td>A4</td><td>Command-line cases recorded with <code>app record</code></td><td></td></tr>
-      <tr><td>A5</td><td>Research notes for Pi session files, the three first API adapters, peer credentials, PTY and Supabase Realtime</td><td></td></tr>
-      <tr><td>B1</td><td><code>felan-protocol</code> core passes the conformance cases</td><td>A1, A2</td></tr>
-      <tr><td>B2</td><td><code>felan-protocol</code> remote, publication and control parts</td><td>B1</td></tr>
-      <tr><td>B3</td><td><code>felan-runtime</code> with host exec, files, storage, processes and PTY</td><td>A2, A5</td></tr>
-      <tr><td>B4</td><td><code>felan-store</code> opens and writes the existing control store</td><td>A2</td></tr>
-      <tr><td>B5</td><td><code>felan-session</code> reads and writes Pi transcripts byte for byte</td><td>A2, A5</td></tr>
-      <tr><td>B6</td><td><code>felan-models</code> core, three API adapters, a scripted provider for tests</td><td>A2, A5</td></tr>
-      <tr><td>B7</td><td>First batch of pure units through rust-anything</td><td>A2</td></tr>
-      <tr><td>C1</td><td><code>felan-engine</code> agent loop, tool registry, extension trait, prompt and context composition</td><td>B3, B5, B6</td></tr>
-      <tr><td>C2</td><td>File and shell tools, steer and follow-up queue, baseline compaction</td><td>C1</td></tr>
-      <tr><td>C3</td><td><code>felan-daemon</code> target, IPC, handshake, peer checks, admission</td><td>B1, B4</td></tr>
-      <tr><td>C4</td><td><code>felan-daemon</code> registry, projection and broker</td><td>C3, C1</td></tr>
-      <tr><td>C5</td><td><code>felan-daemon</code> lifecycle, host config, provider traits, local providers</td><td>C3</td></tr>
-      <tr><td>C6</td><td>Extensions for the slice. Background bash, ask-user and tasks.</td><td>C1</td></tr>
-      <tr><td>M1</td><td>Parent integrates, runs the comparison suite, attaches the TypeScript TUI, reviews the full diff and reports</td><td>C2, C4, C5, C6, A3</td></tr>
+      <tr><td>A5a</td><td>Engine research notes: agent loop, coding tools, extension API, agent session, prompt composition, completions adapter</td><td></td></tr>
+      <tr><td>A5b</td><td>Daemon research notes: request flow, projection, control store, ownership and IPC, lifecycle, interactions</td><td></td></tr>
+      <tr><td>B1</td><td><code>felan-protocol</code> passes every conformance case</td><td>A1</td></tr>
+      <tr><td>B3</td><td><code>felan-runtime</code> with host exec, files, storage, processes and PTY</td><td></td></tr>
+      <tr><td>B4</td><td><code>felan-store</code> reads and writes the existing control store, checked in both directions against TypeScript</td><td></td></tr>
+      <tr><td>B5</td><td><code>felan-session</code> reads and writes Pi transcripts byte for byte</td><td></td></tr>
+      <tr><td>B6</td><td><code>felan-models</code> types, registry and the completions adapter with byte-identical requests</td><td></td></tr>
+      <tr><td>B7</td><td>Three pure units through the rust-anything loop, with a report on what the tool can carry</td><td></td></tr>
+      <tr><td>C1a</td><td><code>felan-agent</code> emits the same event sequences as Pi's loop</td><td>B6, A5a</td></tr>
+      <tr><td>C2</td><td><code>felan-tools</code> with byte-identical tool definitions and results</td><td>C1a, B3, A5a</td></tr>
+      <tr><td>C1b</td><td><code>felan-extension</code> with the same hook order and result merging</td><td>C1a, B1, B3, B5, A5a</td></tr>
+      <tr><td>C1c</td><td><code>felan-engine</code> sends byte-identical model requests and writes equal transcripts</td><td>C1b, C2</td></tr>
+      <tr><td>C6a</td><td><code>felan-ext-background-bash</code></td><td>C1b</td></tr>
+      <tr><td>C6b</td><td><code>felan-ext-ask-user</code></td><td>C1b</td></tr>
+      <tr><td>C6c</td><td><code>felan-ext-tasks</code></td><td>C1b</td></tr>
+      <tr><td>C3</td><td><code>felan-daemon</code> target, ownership, IPC and admission. The TypeScript client connects to it.</td><td>B1, B4, A5b</td></tr>
+      <tr><td>C5</td><td><code>felan-daemon</code> lifecycle, host config and provider traits</td><td>C3, B3, B5, B6</td></tr>
+      <tr><td>C4a</td><td><code>felan-daemon</code> projection, history and UI vocabulary</td><td>C5, C1c</td></tr>
+      <tr><td>C4b</td><td><code>felan-daemon</code> registry, broker and operations, the daemon binary, and the comparison run</td><td>C4a, C6a, C6b, C6c, A3</td></tr>
+      <tr><td>M1</td><td>Parent verifies the comparison suite, attaches the TypeScript TUI, reviews the full diff and reports</td><td>C4b</td></tr>
     </tbody>
   </table>
   <p>After M1 the graph widens to about 80 more tasks. They cover 23 remaining extensions, the daemon breadth, the provider adapters, the clients and the TUI, the cloud host, and distribution. I will write that graph after the checkpoint, because its shape depends on what M1 shows.</p>
 
-  <h2 id="decisions">11. Decisions needed</h2>
+  <h2 id="decisions">11. Decisions</h2>
+  <p>All eight were settled on 2 December 2026. <code>rust/DECISIONS.md</code> holds them as ADRs.</p>
   <div class="decision">
     <h3>D1. Engine and how far to go now</h3>
     <p>A Node-free Felan requires a Felan-owned engine in place of Pi. The alternative keeps Pi in a Node worker and ports only the daemon host and the clients. That alternative needs a new protocol between the Rust host and the Node engine, written against TypeScript code that would be deleted later.</p>
-    <p class="rec">Recommended. Native engine, built as the thin slice to M1, then a checkpoint.</p>
+    <p class="rec">Decided. Native engine, built as the thin slice to M1, then a checkpoint.</p>
   </div>
   <div class="decision">
     <h3>D2. Protocol contract</h3>
     <p>Options A, B and C in section 6.</p>
-    <p class="rec">Recommended. JSON Schema plus conformance cases, version 1 wire unchanged. Protobuf later as version 2 if a binary wire is needed.</p>
+    <p class="rec">Decided. JSON Schema plus conformance cases, version 1 wire unchanged. Protobuf later as version 2 if a binary wire is needed.</p>
   </div>
   <div class="decision">
     <h3>D3. Cloud providers</h3>
     <p>Either <code>felan-platform</code> gains a Rust crate that implements the provider traits and builds the cloud daemon binary, or the daemon gets an out-of-process provider protocol so the cloud providers stay in TypeScript.</p>
-    <p class="rec">Recommended. A Rust crate in <code>felan-platform</code>. The current provider interfaces pass functions and live objects, so a remote version would be a second redesign and would keep Node in the request path.</p>
+    <p class="rec">Decided. A Rust crate in <code>felan-platform</code>. The current provider interfaces pass functions and live objects, so a remote version would be a second redesign and would keep Node in the request path.</p>
   </div>
   <div class="decision">
     <h3>D4. Features that are JavaScript by nature</h3>
     <p>The Claude Code provider calls the JavaScript Claude Agent SDK. User and project Pi extensions are JavaScript files, off by default.</p>
-    <p class="rec">Recommended. Keep the Claude Code provider through a small optional Node helper over stdio, which only users of that provider need. Drop user Pi extensions in the Rust engine and list that as a known difference, then design an out-of-process extension protocol if there is demand.</p>
+    <p class="rec">Decided. Keep the Claude Code provider through a small optional Node helper over stdio, which only users of that provider need. Drop user Pi extensions in the Rust engine and list that as a known difference, then design an out-of-process extension protocol if there is demand.</p>
   </div>
   <div class="decision">
     <h3>D5. Provider scope for the first usable build</h3>
-    <p class="rec">Recommended. The adapters for OpenAI Responses including Codex, Anthropic Messages and OpenAI-compatible completions first. Google, Bedrock, Vertex, Mistral and the rest follow in phase 5.</p>
+    <p class="rec">Applied as the default. OpenAI-compatible completions before the checkpoint, since the scripted provider speaks it. OpenAI Responses including Codex and Anthropic Messages come first after the checkpoint, then Google, Bedrock, Vertex, Mistral and the rest.</p>
   </div>
   <div class="decision">
     <h3>D6. Equivalence bar</h3>
-    <p class="rec">Recommended. Frames, transcripts and store rows equal after normalizing IDs and timestamps. Requests to the model byte-identical. Command-line output byte-identical. The TUI passes the parity scripts and your review.</p>
+    <p class="rec">Applied as the default. Frames, transcripts and store rows equal after normalizing IDs and timestamps. Requests to the model byte-identical. Command-line output byte-identical. The TUI passes the parity scripts and your review.</p>
   </div>
   <div class="decision">
     <h3>D7. Toolchain</h3>
     <p>rust-anything needs cargo 1.97 or newer. Homebrew has Rust 1.96.0 installed and offers 1.100.1.</p>
-    <p class="rec">Recommended. <code>brew upgrade rust</code> before the first build. Say so if you prefer rustup with a pinned toolchain file in the repository.</p>
+    <p class="rec">Done. Homebrew Rust is now 1.100.1. A separate rustup install on this machine pins 1.96.1 and was left alone, so lint and format run as <code>cargo-clippy clippy</code> and <code>cargo-fmt fmt</code>.</p>
   </div>
   <div class="decision">
     <h3>D8. Changes on main during the port</h3>
     <p>The TypeScript code keeps changing. Pi moved to 1.7.0 on 1 December.</p>
-    <p class="rec">Recommended. No freeze. <code>rust-anything app drift</code> and the comparison suite run on every rebase of the port branch, and each changed unit is recorded and ported again.</p>
+    <p class="rec">Applied as the default. No freeze. <code>rust-anything app drift</code> and the comparison suite run on every rebase of the port branch, and each changed unit is recorded and ported again.</p>
   </div>
 
   <h2 id="risks">12. Risks</h2>
@@ -595,10 +608,11 @@
       <tr><td>Workflow skill for Felan</td><td>Copied to <code>~/.agents/skills/rust-anything/</code> from the tool's repository. New sessions list it. It is not recorded in <code>~/.agents/.skill-lock.json</code>.</td></tr>
       <tr><td>MCP registration in Felan</td><td>Not possible. <code>packages/ext-mcp</code> rejects stdio servers by design. Agents use the command directly.</td></tr>
       <tr><td><code>rust-anything setup</code> for Claude Code, Codex, Cursor and Gemini</td><td>Not run. Those tools are not part of this work.</td></tr>
-      <tr><td>Worktree</td><td><code>../felan-rust</code> on <code>feat/rust-port</code> from <code>main</code> at <code>6936aa85</code>, dependencies installed</td></tr>
-      <tr><td>Cargo</td><td>1.96.0. Needs 1.97 or newer. Not upgraded yet.</td></tr>
+      <tr><td>Worktree</td><td><code>../felan-rust</code> on <code>feat/rust-port</code> from <code>main</code> at <code>6936aa85</code>, dependencies installed, TypeScript built once</td></tr>
+      <tr><td>Cargo</td><td>Upgraded to 1.100.1 through Homebrew</td></tr>
+      <tr><td>Port workspace</td><td><code>rust/</code> holds the Cargo workspace with 15 crates, <code>felan-json</code> implemented and tested against Node output, <code>AGENTS.md</code>, <code>DECISIONS.md</code>, <code>GLOSSARY.md</code>, <code>RULES.md</code> and <code>MAP.md</code>. Committed on <code>feat/rust-port</code>, not pushed.</td></tr>
       <tr><td>Analysis output</td><td><code>/tmp/ra-out/analyze-whole-app.json</code> and the pilot crate in <code>/tmp/ra-out/pilot-schema-rs</code>. Both are outside the repository.</td></tr>
-      <tr><td>Model reference</td><td><code>gpt-6.2-astra</code> is in the Pi 1.7.0 catalog for <code>openai-codex</code>. The cached model list in <code>~/.felan/models-store.json</code> predates it, so the first subagent launch will confirm that it resolves.</td></tr>
+      <tr><td>Model reference</td><td><code>gpt-6.2-astra</code> is in the Pi 1.7.0 catalog for <code>openai-codex</code>. The cached model list in <code>~/.felan/models-store.json</code> predates it, but <code>openai-codex/gpt-6.2-astra</code> resolved when the first subagents started.</td></tr>
     </tbody>
   </table>
 
