@@ -1,0 +1,1672 @@
+[
+  {
+    "name": "snapshot",
+    "event": {
+      "type": "session_start",
+      "reason": "reload"
+    },
+    "handlers": [
+      {
+        "group": "a",
+        "off": 2
+      },
+      {
+        "group": "a",
+        "fail": "probe error"
+      },
+      {
+        "group": "b"
+      }
+    ],
+    "repeat": 2,
+    "expected": {
+      "trace": [
+        [
+          "a",
+          0,
+          null
+        ],
+        [
+          "a",
+          1,
+          null
+        ],
+        [
+          "b",
+          2,
+          null
+        ],
+        [
+          "a",
+          0,
+          null
+        ],
+        [
+          "a",
+          1,
+          null
+        ]
+      ],
+      "errors": [
+        {
+          "event": "session_start",
+          "extensionPath": "a",
+          "error": "probe error"
+        },
+        {
+          "event": "session_start",
+          "extensionPath": "a",
+          "error": "probe error"
+        }
+      ],
+      "results": [
+        null,
+        null
+      ]
+    }
+  },
+  {
+    "name": "cancel",
+    "event": {
+      "type": "session_before_fork",
+      "entryId": "e",
+      "position": "at"
+    },
+    "handlers": [
+      {
+        "group": "a",
+        "out": {
+          "skipConversationRestore": true
+        }
+      },
+      {
+        "group": "a",
+        "out": {
+          "cancel": true
+        }
+      },
+      {
+        "group": "b",
+        "out": {
+          "cancel": false
+        }
+      }
+    ],
+    "expected": {
+      "trace": [
+        [
+          "a",
+          0,
+          null
+        ],
+        [
+          "a",
+          1,
+          null
+        ]
+      ],
+      "errors": [],
+      "results": [
+        {
+          "cancel": true
+        }
+      ]
+    }
+  },
+  {
+    "name": "replace entire result",
+    "event": {
+      "type": "session_before_fork",
+      "entryId": "e",
+      "position": "at"
+    },
+    "handlers": [
+      {
+        "group": "a",
+        "out": {
+          "skipConversationRestore": true
+        }
+      },
+      {
+        "group": "b",
+        "out": {
+          "cancel": false
+        }
+      }
+    ],
+    "expected": {
+      "trace": [
+        [
+          "a",
+          0,
+          null
+        ],
+        [
+          "b",
+          1,
+          null
+        ]
+      ],
+      "errors": [],
+      "results": [
+        {
+          "cancel": false
+        }
+      ]
+    }
+  },
+  {
+    "name": "trust",
+    "event": {
+      "type": "project_trust",
+      "cwd": "/probe"
+    },
+    "handlers": [
+      {
+        "group": "a",
+        "fail": "trust failure"
+      },
+      {
+        "group": "a",
+        "out": {
+          "trusted": "undecided"
+        }
+      },
+      {
+        "group": "b",
+        "out": {
+          "trusted": "no",
+          "remember": false
+        }
+      },
+      {
+        "group": "b",
+        "out": {
+          "trusted": "yes"
+        }
+      }
+    ],
+    "expected": {
+      "trace": [
+        [
+          "a",
+          0,
+          null
+        ],
+        [
+          "a",
+          1,
+          null
+        ],
+        [
+          "b",
+          2,
+          null
+        ]
+      ],
+      "errors": [
+        {
+          "event": "project_trust",
+          "extensionPath": "a",
+          "error": "trust failure"
+        }
+      ],
+      "results": [
+        {
+          "trusted": "no",
+          "remember": false
+        }
+      ]
+    }
+  },
+  {
+    "name": "resources",
+    "event": {
+      "type": "resources_discover",
+      "cwd": "/probe",
+      "reason": "startup"
+    },
+    "handlers": [
+      {
+        "group": "a",
+        "out": {
+          "skillPaths": [
+            "s"
+          ],
+          "promptPaths": [
+            "p"
+          ]
+        }
+      },
+      {
+        "group": "b",
+        "out": {
+          "skillPaths": [
+            "s"
+          ],
+          "themePaths": [
+            "t"
+          ]
+        }
+      }
+    ],
+    "expected": {
+      "trace": [
+        [
+          "a",
+          0,
+          null
+        ],
+        [
+          "b",
+          1,
+          null
+        ]
+      ],
+      "errors": [],
+      "results": [
+        {
+          "skillPaths": [
+            {
+              "path": "s",
+              "extensionPath": "a"
+            },
+            {
+              "path": "s",
+              "extensionPath": "b"
+            }
+          ],
+          "promptPaths": [
+            {
+              "path": "p",
+              "extensionPath": "a"
+            }
+          ],
+          "themePaths": [
+            {
+              "path": "t",
+              "extensionPath": "b"
+            }
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "name": "input transforms",
+    "event": {
+      "type": "input",
+      "text": "a",
+      "images": [],
+      "source": "rpc",
+      "streamingBehavior": "steer"
+    },
+    "handlers": [
+      {
+        "group": "a",
+        "out": {
+          "action": "transform",
+          "text": "b"
+        }
+      },
+      {
+        "group": "a",
+        "out": {
+          "action": "continue"
+        }
+      },
+      {
+        "group": "b",
+        "out": {
+          "action": "transform",
+          "text": "c",
+          "images": []
+        }
+      }
+    ],
+    "expected": {
+      "trace": [
+        [
+          "a",
+          0,
+          [
+            "a",
+            []
+          ]
+        ],
+        [
+          "a",
+          1,
+          [
+            "b",
+            []
+          ]
+        ],
+        [
+          "b",
+          2,
+          [
+            "b",
+            []
+          ]
+        ]
+      ],
+      "errors": [],
+      "results": [
+        {
+          "action": "transform",
+          "text": "c",
+          "images": []
+        }
+      ]
+    }
+  },
+  {
+    "name": "input handled",
+    "event": {
+      "type": "input",
+      "text": "a",
+      "images": [],
+      "source": "rpc",
+      "streamingBehavior": "steer"
+    },
+    "handlers": [
+      {
+        "group": "a",
+        "out": {
+          "action": "handled"
+        }
+      },
+      {
+        "group": "b",
+        "out": {
+          "action": "transform",
+          "text": "lost"
+        }
+      }
+    ],
+    "expected": {
+      "trace": [
+        [
+          "a",
+          0,
+          [
+            "a",
+            []
+          ]
+        ]
+      ],
+      "errors": [],
+      "results": [
+        {
+          "action": "handled"
+        }
+      ]
+    }
+  },
+  {
+    "name": "original text",
+    "event": {
+      "type": "input",
+      "text": "a",
+      "images": [],
+      "source": "rpc",
+      "streamingBehavior": "steer"
+    },
+    "handlers": [
+      {
+        "group": "a",
+        "out": {
+          "action": "transform",
+          "text": "b"
+        }
+      },
+      {
+        "group": "b",
+        "out": {
+          "action": "transform",
+          "text": "a"
+        }
+      }
+    ],
+    "expected": {
+      "trace": [
+        [
+          "a",
+          0,
+          [
+            "a",
+            []
+          ]
+        ],
+        [
+          "b",
+          1,
+          [
+            "b",
+            []
+          ]
+        ]
+      ],
+      "errors": [],
+      "results": [
+        {
+          "action": "continue"
+        }
+      ]
+    }
+  },
+  {
+    "name": "cache action",
+    "event": {
+      "type": "cache_warming_decision",
+      "action": "warm",
+      "warmCost": 1,
+      "missCost": 2,
+      "continuationProbability": 0.2
+    },
+    "handlers": [
+      {
+        "group": "a",
+        "out": {
+          "action": "stop"
+        }
+      },
+      {
+        "group": "b",
+        "out": {}
+      }
+    ],
+    "expected": {
+      "trace": [
+        [
+          "a",
+          0,
+          "warm"
+        ],
+        [
+          "b",
+          1,
+          "warm"
+        ]
+      ],
+      "errors": [],
+      "results": [
+        "stop"
+      ]
+    }
+  },
+  {
+    "name": "request replacement",
+    "event": {
+      "type": "before_provider_request",
+      "payload": {
+        "a": 1
+      }
+    },
+    "handlers": [
+      {
+        "group": "a",
+        "out": {
+          "a": 2
+        }
+      },
+      {
+        "group": "b",
+        "out": null
+      },
+      {
+        "group": "b",
+        "out": {
+          "after": "null"
+        }
+      }
+    ],
+    "expected": {
+      "trace": [
+        [
+          "a",
+          0,
+          {
+            "a": 1
+          }
+        ],
+        [
+          "b",
+          1,
+          {
+            "a": 2
+          }
+        ],
+        [
+          "b",
+          2,
+          null
+        ]
+      ],
+      "errors": [],
+      "results": [
+        {
+          "after": "null"
+        }
+      ]
+    }
+  },
+  {
+    "name": "headers",
+    "event": {
+      "type": "before_provider_headers",
+      "headers": {
+        "a": "x"
+      }
+    },
+    "handlers": [
+      {
+        "group": "a",
+        "patch": {
+          "a": null
+        }
+      },
+      {
+        "group": "b",
+        "patch": {
+          "b": "y"
+        }
+      }
+    ],
+    "expected": {
+      "trace": [
+        [
+          "a",
+          0,
+          {
+            "a": "x"
+          }
+        ],
+        [
+          "b",
+          1,
+          {
+            "a": null
+          }
+        ]
+      ],
+      "errors": [],
+      "results": [
+        {
+          "a": null,
+          "b": "y"
+        }
+      ]
+    }
+  },
+  {
+    "name": "tool call",
+    "event": {
+      "type": "tool_call",
+      "toolName": "custom",
+      "toolCallId": "id",
+      "parentToolCallId": "parent",
+      "input": {
+        "a": 1
+      }
+    },
+    "handlers": [
+      {
+        "group": "a",
+        "out": {
+          "reason": "first"
+        },
+        "patch": {
+          "a": 4
+        }
+      },
+      {
+        "group": "b",
+        "out": {
+          "block": true,
+          "reason": "denied",
+          "terminate": true
+        }
+      },
+      {
+        "group": "b",
+        "out": {
+          "block": false
+        }
+      }
+    ],
+    "expected": {
+      "trace": [
+        [
+          "a",
+          0,
+          {
+            "a": 1
+          }
+        ],
+        [
+          "b",
+          1,
+          {
+            "a": 4
+          }
+        ]
+      ],
+      "errors": [],
+      "results": [
+        {
+          "block": true,
+          "reason": "denied",
+          "terminate": true
+        }
+      ]
+    }
+  },
+  {
+    "name": "tool call failure",
+    "event": {
+      "type": "tool_call",
+      "toolName": "custom",
+      "toolCallId": "id",
+      "parentToolCallId": "parent",
+      "input": {
+        "a": 1
+      }
+    },
+    "handlers": [
+      {
+        "group": "a",
+        "fail": "fatal"
+      },
+      {
+        "group": "b",
+        "out": {
+          "block": true
+        }
+      }
+    ],
+    "expected": {
+      "trace": [
+        [
+          "a",
+          0,
+          {
+            "a": 1
+          }
+        ]
+      ],
+      "errors": [],
+      "results": [
+        {
+          "threw": "fatal"
+        }
+      ]
+    }
+  },
+  {
+    "name": "result patch",
+    "event": {
+      "type": "tool_result",
+      "toolName": "custom",
+      "toolCallId": "id",
+      "parentToolCallId": "parent",
+      "input": {
+        "a": 1
+      },
+      "content": [
+        {
+          "type": "text",
+          "text": "old"
+        }
+      ],
+      "details": {
+        "details": 1
+      },
+      "structuredContent": {
+        "stale": true
+      },
+      "isError": false
+    },
+    "handlers": [
+      {
+        "group": "a",
+        "out": {
+          "content": []
+        }
+      },
+      {
+        "group": "b",
+        "out": {
+          "details": null,
+          "structuredContent": null,
+          "isError": true
+        }
+      }
+    ],
+    "expected": {
+      "trace": [
+        [
+          "a",
+          0,
+          [
+            [
+              {
+                "type": "text",
+                "text": "old"
+              }
+            ],
+            {
+              "details": 1
+            },
+            {
+              "stale": true
+            },
+            true,
+            false
+          ]
+        ],
+        [
+          "b",
+          1,
+          [
+            [],
+            {
+              "details": 1
+            },
+            null,
+            false,
+            false
+          ]
+        ]
+      ],
+      "errors": [],
+      "results": [
+        {
+          "content": [],
+          "details": null,
+          "structuredContent": null,
+          "isError": true
+        }
+      ]
+    }
+  },
+  {
+    "name": "result unchanged",
+    "event": {
+      "type": "tool_result",
+      "toolName": "custom",
+      "toolCallId": "id",
+      "parentToolCallId": "parent",
+      "input": {
+        "a": 1
+      },
+      "content": [
+        {
+          "type": "text",
+          "text": "old"
+        }
+      ],
+      "details": {
+        "details": 1
+      },
+      "structuredContent": {
+        "stale": true
+      },
+      "isError": false
+    },
+    "handlers": [
+      {
+        "group": "a",
+        "out": {}
+      },
+      {
+        "group": "b"
+      }
+    ],
+    "expected": {
+      "trace": [
+        [
+          "a",
+          0,
+          [
+            [
+              {
+                "type": "text",
+                "text": "old"
+              }
+            ],
+            {
+              "details": 1
+            },
+            {
+              "stale": true
+            },
+            true,
+            false
+          ]
+        ],
+        [
+          "b",
+          1,
+          [
+            [
+              {
+                "type": "text",
+                "text": "old"
+              }
+            ],
+            {
+              "details": 1
+            },
+            {
+              "stale": true
+            },
+            true,
+            false
+          ]
+        ]
+      ],
+      "errors": [],
+      "results": [
+        null
+      ]
+    }
+  },
+  {
+    "name": "role replacement",
+    "event": {
+      "type": "message_end",
+      "message": {
+        "role": "user",
+        "content": "x",
+        "timestamp": 0
+      }
+    },
+    "handlers": [
+      {
+        "group": "a",
+        "out": {
+          "message": {
+            "role": "assistant"
+          }
+        }
+      },
+      {
+        "group": "b",
+        "out": {
+          "message": {
+            "role": "user",
+            "content": "changed",
+            "timestamp": 0
+          }
+        }
+      },
+      {
+        "group": "b"
+      }
+    ],
+    "expected": {
+      "trace": [
+        [
+          "a",
+          0,
+          {
+            "role": "user",
+            "content": "x",
+            "timestamp": 0
+          }
+        ],
+        [
+          "b",
+          1,
+          {
+            "role": "user",
+            "content": "x",
+            "timestamp": 0
+          }
+        ],
+        [
+          "b",
+          2,
+          {
+            "role": "user",
+            "content": "changed",
+            "timestamp": 0
+          }
+        ]
+      ],
+      "errors": [
+        {
+          "event": "message_end",
+          "extensionPath": "a",
+          "error": "message_end handlers must return a message with the same role"
+        }
+      ],
+      "results": [
+        {
+          "role": "user",
+          "content": "changed",
+          "timestamp": 0
+        }
+      ]
+    }
+  },
+  {
+    "name": "bash result",
+    "event": {
+      "type": "user_bash",
+      "command": "probe",
+      "excludeFromContext": true,
+      "cwd": "/probe"
+    },
+    "handlers": [
+      {
+        "group": "a"
+      },
+      {
+        "group": "b",
+        "out": {
+          "result": {
+            "output": "done",
+            "exitCode": 0,
+            "cancelled": false,
+            "truncated": false
+          }
+        }
+      },
+      {
+        "group": "b",
+        "fail": "late"
+      }
+    ],
+    "expected": {
+      "trace": [
+        [
+          "a",
+          0,
+          null
+        ],
+        [
+          "b",
+          1,
+          null
+        ]
+      ],
+      "errors": [],
+      "results": [
+        {
+          "result": {
+            "output": "done",
+            "exitCode": 0,
+            "cancelled": false,
+            "truncated": false
+          }
+        }
+      ]
+    }
+  },
+  {
+    "name": "bash error",
+    "event": {
+      "type": "user_bash",
+      "command": "probe",
+      "excludeFromContext": true,
+      "cwd": "/probe"
+    },
+    "handlers": [
+      {
+        "group": "a",
+        "fail": "bash failure"
+      },
+      {
+        "group": "b"
+      }
+    ],
+    "expected": {
+      "trace": [
+        [
+          "a",
+          0,
+          null
+        ]
+      ],
+      "errors": [
+        {
+          "event": "user_bash",
+          "extensionPath": "a",
+          "error": "bash failure"
+        }
+      ],
+      "results": [
+        {
+          "threw": "bash failure"
+        }
+      ]
+    }
+  },
+  {
+    "name": "prompt mutation",
+    "event": {
+      "type": "before_agent_start",
+      "messageType": "user",
+      "prompt": "x"
+    },
+    "handlers": [
+      {
+        "group": "a",
+        "out": {
+          "message": {
+            "customType": "n",
+            "content": "first",
+            "display": true
+          },
+          "systemPrompt": "one"
+        },
+        "patch": {
+          "session_tasks": "pending"
+        }
+      },
+      {
+        "group": "b",
+        "out": {
+          "message": {
+            "customType": "n",
+            "content": "second",
+            "display": false
+          },
+          "systemPrompt": ""
+        }
+      }
+    ],
+    "expected": {
+      "trace": [
+        [
+          "a",
+          0,
+          [
+            "original",
+            {}
+          ]
+        ],
+        [
+          "b",
+          1,
+          [
+            "one",
+            {
+              "session_tasks": "pending"
+            }
+          ]
+        ]
+      ],
+      "errors": [],
+      "results": [
+        [
+          [
+            {
+              "customType": "n",
+              "content": "first",
+              "display": true
+            },
+            {
+              "customType": "n",
+              "content": "second",
+              "display": false
+            }
+          ],
+          "",
+          {
+            "session_tasks": "pending"
+          }
+        ]
+      ]
+    }
+  },
+  {
+    "name": "context edit",
+    "event": {
+      "type": "context",
+      "messages": [
+        {
+          "role": "system",
+          "content": "first",
+          "timestamp": 0,
+          "sections": {
+            "a": "old",
+            "b": "delete"
+          }
+        },
+        {
+          "role": "user",
+          "content": "x",
+          "timestamp": 0
+        },
+        {
+          "role": "system",
+          "content": "second",
+          "timestamp": 1,
+          "sections": {
+            "a": "new",
+            "b": null
+          }
+        },
+        {
+          "role": "user",
+          "content": "y",
+          "timestamp": 0
+        }
+      ]
+    },
+    "handlers": [
+      {
+        "group": "a",
+        "edit": "changed"
+      },
+      {
+        "group": "b",
+        "type": "context_with_system"
+      }
+    ],
+    "expected": {
+      "trace": [
+        [
+          "a",
+          0,
+          [
+            {
+              "role": "user",
+              "content": "x",
+              "timestamp": 0
+            },
+            {
+              "role": "user",
+              "content": "y",
+              "timestamp": 0
+            }
+          ]
+        ],
+        [
+          "b",
+          1,
+          [
+            {
+              "role": "system",
+              "content": "first",
+              "timestamp": 0,
+              "sections": {
+                "a": "old",
+                "b": "delete"
+              }
+            },
+            {
+              "role": "user",
+              "content": "changed",
+              "timestamp": 0
+            },
+            {
+              "role": "system",
+              "content": "second",
+              "timestamp": 1,
+              "sections": {
+                "a": "new",
+                "b": null
+              }
+            },
+            {
+              "role": "user",
+              "content": "y",
+              "timestamp": 0
+            }
+          ]
+        ]
+      ],
+      "errors": [],
+      "results": [
+        [
+          {
+            "role": "system",
+            "content": "first",
+            "timestamp": 0,
+            "sections": {
+              "a": "old",
+              "b": "delete"
+            }
+          },
+          {
+            "role": "user",
+            "content": "changed",
+            "timestamp": 0
+          },
+          {
+            "role": "system",
+            "content": "second",
+            "timestamp": 1,
+            "sections": {
+              "a": "new",
+              "b": null
+            }
+          },
+          {
+            "role": "user",
+            "content": "y",
+            "timestamp": 0
+          }
+        ]
+      ]
+    }
+  },
+  {
+    "name": "context retain",
+    "event": {
+      "type": "context",
+      "messages": [
+        {
+          "role": "system",
+          "content": "first",
+          "timestamp": 0,
+          "sections": {
+            "a": "old",
+            "b": "delete"
+          }
+        },
+        {
+          "role": "user",
+          "content": "x",
+          "timestamp": 0
+        },
+        {
+          "role": "system",
+          "content": "second",
+          "timestamp": 1,
+          "sections": {
+            "a": "new",
+            "b": null
+          }
+        },
+        {
+          "role": "user",
+          "content": "y",
+          "timestamp": 0
+        }
+      ]
+    },
+    "handlers": [
+      {
+        "group": "a",
+        "same": true
+      },
+      {
+        "group": "b",
+        "type": "context_with_system"
+      }
+    ],
+    "expected": {
+      "trace": [
+        [
+          "a",
+          0,
+          [
+            {
+              "role": "user",
+              "content": "x",
+              "timestamp": 0
+            },
+            {
+              "role": "user",
+              "content": "y",
+              "timestamp": 0
+            }
+          ]
+        ],
+        [
+          "b",
+          1,
+          [
+            {
+              "role": "system",
+              "content": "first",
+              "timestamp": 0,
+              "sections": {
+                "a": "old",
+                "b": "delete"
+              }
+            },
+            {
+              "role": "user",
+              "content": "x",
+              "timestamp": 0
+            },
+            {
+              "role": "system",
+              "content": "second",
+              "timestamp": 1,
+              "sections": {
+                "a": "new",
+                "b": null
+              }
+            },
+            {
+              "role": "user",
+              "content": "y",
+              "timestamp": 0
+            }
+          ]
+        ]
+      ],
+      "errors": [],
+      "results": [
+        [
+          {
+            "role": "system",
+            "content": "first",
+            "timestamp": 0,
+            "sections": {
+              "a": "old",
+              "b": "delete"
+            }
+          },
+          {
+            "role": "user",
+            "content": "x",
+            "timestamp": 0
+          },
+          {
+            "role": "system",
+            "content": "second",
+            "timestamp": 1,
+            "sections": {
+              "a": "new",
+              "b": null
+            }
+          },
+          {
+            "role": "user",
+            "content": "y",
+            "timestamp": 0
+          }
+        ]
+      ]
+    }
+  },
+  {
+    "name": "context prune",
+    "event": {
+      "type": "context",
+      "messages": [
+        {
+          "role": "system",
+          "content": "first",
+          "timestamp": 0,
+          "sections": {
+            "a": "old",
+            "b": "delete"
+          }
+        },
+        {
+          "role": "user",
+          "content": "x",
+          "timestamp": 0
+        },
+        {
+          "role": "system",
+          "content": "second",
+          "timestamp": 1,
+          "sections": {
+            "a": "new",
+            "b": null
+          }
+        },
+        {
+          "role": "user",
+          "content": "y",
+          "timestamp": 0
+        }
+      ]
+    },
+    "handlers": [
+      {
+        "group": "a",
+        "splice": true
+      },
+      {
+        "group": "b",
+        "type": "context_with_system",
+        "splice": true
+      }
+    ],
+    "expected": {
+      "trace": [
+        [
+          "a",
+          0,
+          [
+            {
+              "role": "user",
+              "content": "x",
+              "timestamp": 0
+            },
+            {
+              "role": "user",
+              "content": "y",
+              "timestamp": 0
+            }
+          ]
+        ],
+        [
+          "b",
+          1,
+          [
+            {
+              "role": "system",
+              "content": "first\n\nsecond",
+              "sections": {
+                "a": "new"
+              },
+              "timestamp": 0
+            },
+            {
+              "role": "user",
+              "content": "y",
+              "timestamp": 0
+            }
+          ]
+        ]
+      ],
+      "errors": [
+        {
+          "event": "context_with_system",
+          "extensionPath": "b",
+          "error": "Handler removed the leading system message; the request has no prompt or initial tool declarations. Keep it at index 0 or replace a dropped prefix with getCurrentSystemMessage()."
+        }
+      ],
+      "results": [
+        [
+          {
+            "role": "user",
+            "content": "y",
+            "timestamp": 0
+          }
+        ]
+      ]
+    }
+  },
+  {
+    "name": "boundary recover",
+    "event": {
+      "type": "agent_before_settle",
+      "outcome": "completed"
+    },
+    "handlers": [
+      {
+        "group": "a",
+        "out": {
+          "entries": [
+            {
+              "type": "custom",
+              "customType": "bad"
+            }
+          ],
+          "continue": true
+        }
+      },
+      {
+        "group": "b",
+        "out": {
+          "entries": [
+            {
+              "type": "custom",
+              "customType": "x",
+              "data": 42
+            }
+          ]
+        }
+      },
+      {
+        "group": "b",
+        "out": {
+          "continue": false
+        }
+      }
+    ],
+    "expected": {
+      "trace": [
+        [
+          "a",
+          0,
+          [
+            [],
+            false,
+            true
+          ]
+        ],
+        [
+          "b",
+          1,
+          [
+            [
+              {
+                "type": "custom",
+                "customType": "bad"
+              }
+            ],
+            true,
+            true
+          ]
+        ],
+        [
+          "b",
+          2,
+          [
+            [
+              {
+                "type": "custom",
+                "customType": "x",
+                "data": 42
+              }
+            ],
+            true,
+            false
+          ]
+        ]
+      ],
+      "errors": [
+        {
+          "event": "agent_before_settle",
+          "extensionPath": "a",
+          "error": "Invalid boundary entries: bad draft"
+        }
+      ],
+      "results": [
+        [
+          [
+            {
+              "type": "custom",
+              "customType": "x",
+              "data": 42
+            }
+          ],
+          false,
+          false,
+          true
+        ]
+      ]
+    }
+  },
+  {
+    "name": "boundary invalid",
+    "event": {
+      "type": "agent_before_settle",
+      "outcome": "completed"
+    },
+    "handlers": [
+      {
+        "group": "a",
+        "out": {
+          "entries": [
+            {
+              "type": "custom",
+              "customType": "x",
+              "data": 42
+            }
+          ]
+        }
+      },
+      {
+        "group": "b",
+        "out": {
+          "entries": [
+            {
+              "type": "custom",
+              "customType": "bad"
+            }
+          ],
+          "continue": true
+        }
+      }
+    ],
+    "expected": {
+      "trace": [
+        [
+          "a",
+          0,
+          [
+            [],
+            false,
+            true
+          ]
+        ],
+        [
+          "b",
+          1,
+          [
+            [
+              {
+                "type": "custom",
+                "customType": "x",
+                "data": 42
+              }
+            ],
+            false,
+            false
+          ]
+        ]
+      ],
+      "errors": [
+        {
+          "event": "agent_before_settle",
+          "extensionPath": "b",
+          "error": "Invalid boundary entries: bad draft"
+        }
+      ],
+      "results": [
+        [
+          [],
+          false,
+          false,
+          false
+        ]
+      ]
+    }
+  }
+]

@@ -1,0 +1,103 @@
+{
+  "svc": [
+    "parent",
+    "child",
+    "Service example.probe@1 already has a provider in this scope.",
+    "Extension did not declare service example.missing@2.",
+    "Service example.probe@1 cannot be both required and optional.",
+    "Required service example.missing@2 has no configured provider.",
+    "Service registry has been revoked.",
+    "parent"
+  ],
+  "configResults": [
+    {
+      "maxItems": 9,
+      "secret": "",
+      "json": {
+        "a": 1
+      }
+    },
+    [
+      "demo-max-items",
+      "demo-style"
+    ],
+    [
+      16,
+      3.5681192317649e+44,
+      9007199254740996
+    ],
+    "--demo-style must be one of: a, b"
+  ],
+  "early": [
+    [
+      "common",
+      "first"
+    ]
+  ],
+  "late": [
+    [
+      "common",
+      "first late"
+    ]
+  ],
+  "commands": [
+    "demo:1",
+    "demo:2"
+  ],
+  "shortcuts": [
+    [
+      "ctrl+y",
+      "second"
+    ]
+  ],
+  "warnings": [
+    [
+      "second",
+      "Extension shortcut conflict: 'ctrl+y' registered by both first and second. Using second."
+    ]
+  ],
+  "capabilities": "## Enabled capabilities\n\n### first\n\nfirst text\n\n### second\n\nsecond text",
+  "calls": [
+    {
+      "content": []
+    },
+    [
+      "call",
+      {
+        "n": 2
+      },
+      false,
+      "session"
+    ]
+  ],
+  "result": {
+    "content": [],
+    "details": null
+  },
+  "ui": [
+    false,
+    {
+      "state": "cancelled",
+      "reason": "unsupported"
+    },
+    {
+      "state": "cancelled",
+      "reason": "abort"
+    },
+    "Extension UI is unavailable in this host."
+  ],
+  "writes": [
+    [
+      "first",
+      {
+        "maxItems": 6
+      }
+    ]
+  ],
+  "configErrors": [
+    "Sensitive extension configuration fields cannot be updated through this API.",
+    "Unknown extension configuration field.",
+    "extension configuration update.maxItems must be a number",
+    "Extension configuration binding is no longer active."
+  ]
+}
