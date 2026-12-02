@@ -1,0 +1,291 @@
+{
+  "paths": [
+    {
+      "path": "/workspace/report.DOCX",
+      "extension": ".docx",
+      "allowed": true
+    },
+    {
+      "path": "C:\\workspace\\report.PPTX",
+      "extension": ".pptx",
+      "allowed": true
+    },
+    {
+      "path": "/workspace/archive.tar.gz",
+      "extension": ".gz",
+      "allowed": false
+    },
+    {
+      "path": ".xls",
+      "extension": ".xls",
+      "allowed": true
+    },
+    {
+      "path": "/workspace.dot/file",
+      "extension": "",
+      "allowed": false
+    },
+    {
+      "path": "report.pdf",
+      "extension": ".pdf",
+      "allowed": true
+    },
+    {
+      "path": "report.docx",
+      "extension": ".docx",
+      "allowed": true
+    },
+    {
+      "path": "report.pptx",
+      "extension": ".pptx",
+      "allowed": true
+    },
+    {
+      "path": "report.ppt",
+      "extension": ".ppt",
+      "allowed": true
+    },
+    {
+      "path": "report.xlsx",
+      "extension": ".xlsx",
+      "allowed": true
+    },
+    {
+      "path": "report.xls",
+      "extension": ".xls",
+      "allowed": true
+    },
+    {
+      "path": "report.rtf",
+      "extension": ".rtf",
+      "allowed": true
+    },
+    {
+      "path": "report.epub",
+      "extension": ".epub",
+      "allowed": true
+    },
+    {
+      "path": "report.msg",
+      "extension": ".msg",
+      "allowed": true
+    },
+    {
+      "path": "report.doc",
+      "extension": ".doc",
+      "allowed": false
+    },
+    {
+      "path": "report.txt",
+      "extension": ".txt",
+      "allowed": false
+    },
+    {
+      "path": "report.html",
+      "extension": ".html",
+      "allowed": false
+    },
+    {
+      "path": "report.jpg",
+      "extension": ".jpg",
+      "allowed": false
+    },
+    {
+      "path": "report.jpeg",
+      "extension": ".jpeg",
+      "allowed": false
+    },
+    {
+      "path": "report.png",
+      "extension": ".png",
+      "allowed": false
+    },
+    {
+      "path": "report.bmp",
+      "extension": ".bmp",
+      "allowed": false
+    },
+    {
+      "path": "report.tiff",
+      "extension": ".tiff",
+      "allowed": false
+    },
+    {
+      "path": "report.tif",
+      "extension": ".tif",
+      "allowed": false
+    },
+    {
+      "path": "report.gif",
+      "extension": ".gif",
+      "allowed": false
+    },
+    {
+      "path": "report.webp",
+      "extension": ".webp",
+      "allowed": false
+    },
+    {
+      "path": "report.json",
+      "extension": ".json",
+      "allowed": false
+    },
+    {
+      "path": "report.zip",
+      "extension": ".zip",
+      "allowed": false
+    },
+    {
+      "path": "report.wav",
+      "extension": ".wav",
+      "allowed": false
+    },
+    {
+      "path": "report.mp3",
+      "extension": ".mp3",
+      "allowed": false
+    }
+  ],
+  "bytes": [
+    {
+      "version": "0.1.7",
+      "source": [
+        37,
+        80,
+        68,
+        70,
+        45,
+        49,
+        46,
+        55,
+        10,
+        118,
+        101,
+        114,
+        115,
+        105,
+        111,
+        110,
+        101,
+        100
+      ],
+      "output": [
+        239,
+        187,
+        191,
+        0,
+        32,
+        104,
+        101,
+        108,
+        108,
+        111,
+        13,
+        10,
+        119,
+        111,
+        114,
+        108,
+        100,
+        27,
+        91,
+        51,
+        52,
+        109,
+        33,
+        27,
+        91,
+        48,
+        109,
+        13,
+        194,
+        133,
+        194,
+        159,
+        127,
+        226,
+        128,
+        169
+      ],
+      "cachePath": "/session/markitdown/cache/4931f36aaa549d72b53fc7135f1100e706601feb281927793cfdbb22457740a3.md",
+      "markdown": "hello\nworld!"
+    },
+    {
+      "version": "0.1.8",
+      "source": [
+        37,
+        80,
+        68,
+        70,
+        45,
+        49,
+        46,
+        55,
+        10,
+        118,
+        101,
+        114,
+        115,
+        105,
+        111,
+        110,
+        101,
+        100
+      ],
+      "output": [
+        255,
+        255,
+        9,
+        65,
+        66,
+        32
+      ],
+      "cachePath": "/session/markitdown/cache/d7292a4ce1f463d5641aa36abf24e101570a4d311ca17ff7298ae60f8c22d4b1.md",
+      "markdown": "��\tAB"
+    },
+    {
+      "version": "0.1.7",
+      "source": [
+        37,
+        80,
+        68,
+        70,
+        45,
+        49,
+        46,
+        55,
+        10,
+        118,
+        101,
+        114,
+        115,
+        105,
+        111,
+        110,
+        101,
+        100
+      ],
+      "output": [
+        32,
+        240,
+        159,
+        144,
+        136,
+        13,
+        108,
+        105,
+        110,
+        101,
+        32,
+        116,
+        119,
+        111,
+        194,
+        160,
+        10
+      ],
+      "cachePath": "/session/markitdown/cache/4931f36aaa549d72b53fc7135f1100e706601feb281927793cfdbb22457740a3.md",
+      "markdown": "🐈\nline two"
+    }
+  ]
+}

@@ -1,0 +1,941 @@
+{
+  "paths": [
+    {
+      "root": "C:\\Users\\agent",
+      "segments": [
+        "markitdown/cache",
+        "file.md"
+      ],
+      "value": "C:\\Users\\agent\\markitdown\\cache\\file.md"
+    },
+    {
+      "root": "C:/Users/agent",
+      "segments": [
+        "markitdown/cache"
+      ],
+      "value": "C:\\Users\\agent\\markitdown\\cache"
+    },
+    {
+      "root": "/session/storage",
+      "segments": [
+        "file.md"
+      ],
+      "value": "/session/storage/file.md"
+    },
+    {
+      "root": "/",
+      "segments": [
+        "/a/b/"
+      ],
+      "value": "/a/b"
+    },
+    {
+      "root": "\\\\host\\share",
+      "segments": [
+        "a"
+      ],
+      "value": "\\\\host\\share\\a"
+    },
+    {
+      "root": "",
+      "segments": [
+        "a\\b"
+      ],
+      "value": "a/b"
+    }
+  ],
+  "cases": [
+    {
+      "mode": "managed",
+      "isInstall": false,
+      "result": {
+        "available": true,
+        "invocation": {
+          "command": "/agent/markitdown/venv/bin/python",
+          "args": [
+            "-m",
+            "markitdown"
+          ],
+          "source": "managed",
+          "version": "0.1.7"
+        }
+      },
+      "commands": [
+        [
+          "/agent/markitdown/venv/bin/python",
+          [
+            "-m",
+            "markitdown",
+            "--version"
+          ],
+          "/work",
+          60000,
+          65536
+        ],
+        [
+          "/agent/markitdown/venv/bin/python",
+          [
+            "-m",
+            "markitdown",
+            "-o",
+            "/session/markitdown/probe/UUID.md",
+            "/session/markitdown/probe/UUID.pdf"
+          ],
+          "/work",
+          60000,
+          65536
+        ]
+      ],
+      "execResults": [
+        {
+          "code": 0,
+          "killed": false,
+          "stdout": "markitdown 0.1.7",
+          "stderr": ""
+        },
+        {
+          "code": 0,
+          "killed": false,
+          "stdout": "markitdown 0.1.7",
+          "stderr": ""
+        }
+      ],
+      "calls": [
+        [
+          "mkdir",
+          "session",
+          "markitdown/probe",
+          true
+        ],
+        [
+          "read",
+          "markitdown/probe/UUID.md",
+          65536
+        ]
+      ],
+      "status": [],
+      "remaining": 0
+    },
+    {
+      "mode": "path",
+      "isInstall": false,
+      "result": {
+        "available": true,
+        "invocation": {
+          "command": "markitdown",
+          "args": [],
+          "source": "path",
+          "version": "0.1.7"
+        }
+      },
+      "commands": [
+        [
+          "/agent/markitdown/venv/bin/python",
+          [
+            "-m",
+            "markitdown",
+            "--version"
+          ],
+          "/work",
+          60000,
+          65536
+        ],
+        [
+          "markitdown",
+          [
+            "--version"
+          ],
+          "/work",
+          60000,
+          65536
+        ],
+        [
+          "markitdown",
+          [
+            "-o",
+            "/session/markitdown/probe/UUID.md",
+            "/session/markitdown/probe/UUID.pdf"
+          ],
+          "/work",
+          60000,
+          65536
+        ]
+      ],
+      "execResults": [
+        {
+          "code": 1,
+          "killed": false,
+          "stderr": "missing\u0000\u001b[34m cli",
+          "stdout": ""
+        },
+        {
+          "code": 0,
+          "killed": false,
+          "stdout": "markitdown 0.1.7",
+          "stderr": ""
+        },
+        {
+          "code": 0,
+          "killed": false,
+          "stdout": "markitdown 0.1.7",
+          "stderr": ""
+        }
+      ],
+      "calls": [
+        [
+          "mkdir",
+          "session",
+          "markitdown/probe",
+          true
+        ],
+        [
+          "read",
+          "markitdown/probe/UUID.md",
+          65536
+        ]
+      ],
+      "status": [],
+      "remaining": 0
+    },
+    {
+      "mode": "windows",
+      "isInstall": false,
+      "result": {
+        "available": true,
+        "invocation": {
+          "command": "C:\\Agent\\markitdown\\venv\\Scripts\\python.exe",
+          "args": [
+            "-m",
+            "markitdown"
+          ],
+          "source": "managed",
+          "version": "0.1.7"
+        }
+      },
+      "commands": [
+        [
+          "C:\\Agent\\markitdown\\venv\\Scripts\\python.exe",
+          [
+            "-m",
+            "markitdown",
+            "--version"
+          ],
+          "/work",
+          60000,
+          65536
+        ],
+        [
+          "C:\\Agent\\markitdown\\venv\\Scripts\\python.exe",
+          [
+            "-m",
+            "markitdown",
+            "-o",
+            "C:\\Session\\markitdown\\probe\\UUID.md",
+            "C:\\Session\\markitdown\\probe\\UUID.pdf"
+          ],
+          "/work",
+          60000,
+          65536
+        ]
+      ],
+      "execResults": [
+        {
+          "code": 0,
+          "killed": false,
+          "stdout": "markitdown 0.1.7",
+          "stderr": ""
+        },
+        {
+          "code": 0,
+          "killed": false,
+          "stdout": "markitdown 0.1.7",
+          "stderr": ""
+        }
+      ],
+      "calls": [
+        [
+          "mkdir",
+          "session",
+          "markitdown/probe",
+          true
+        ],
+        [
+          "read",
+          "markitdown/probe/UUID.md",
+          65536
+        ]
+      ],
+      "status": [],
+      "remaining": 0
+    },
+    {
+      "mode": "obsolete",
+      "isInstall": false,
+      "result": {
+        "available": false,
+        "reason": "Reviewed MarkItDown 0.1.7 is unavailable. Run /markitdown install or install that exact version on PATH."
+      },
+      "commands": [
+        [
+          "/agent/markitdown/venv/bin/python",
+          [
+            "-m",
+            "markitdown",
+            "--version"
+          ],
+          "/work",
+          60000,
+          65536
+        ],
+        [
+          "markitdown",
+          [
+            "--version"
+          ],
+          "/work",
+          60000,
+          65536
+        ]
+      ],
+      "execResults": [
+        {
+          "code": 1,
+          "killed": false,
+          "stderr": "missing\u0000\u001b[34m cli",
+          "stdout": ""
+        },
+        {
+          "code": 0,
+          "killed": false,
+          "stdout": "markitdown 0.0.2",
+          "stderr": ""
+        }
+      ],
+      "calls": [],
+      "status": [],
+      "remaining": 0
+    },
+    {
+      "mode": "timeout",
+      "isInstall": false,
+      "result": {
+        "available": false,
+        "reason": "Reviewed MarkItDown 0.1.7 is unavailable. Run /markitdown install or install that exact version on PATH."
+      },
+      "commands": [
+        [
+          "/agent/markitdown/venv/bin/python",
+          [
+            "-m",
+            "markitdown",
+            "--version"
+          ],
+          "/work",
+          60000,
+          65536
+        ],
+        [
+          "markitdown",
+          [
+            "--version"
+          ],
+          "/work",
+          60000,
+          65536
+        ]
+      ],
+      "execResults": [
+        {
+          "code": 1,
+          "killed": true,
+          "stderr": "missing\u0000\u001b[34m cli",
+          "stdout": ""
+        },
+        {
+          "code": 1,
+          "killed": true,
+          "stderr": "missing\u0000\u001b[34m cli",
+          "stdout": ""
+        }
+      ],
+      "calls": [],
+      "status": [],
+      "remaining": 0
+    },
+    {
+      "mode": "bad-probe",
+      "isInstall": false,
+      "result": {
+        "available": false,
+        "reason": "Reviewed MarkItDown 0.1.7 is unavailable. Run /markitdown install or install that exact version on PATH."
+      },
+      "commands": [
+        [
+          "/agent/markitdown/venv/bin/python",
+          [
+            "-m",
+            "markitdown",
+            "--version"
+          ],
+          "/work",
+          60000,
+          65536
+        ],
+        [
+          "/agent/markitdown/venv/bin/python",
+          [
+            "-m",
+            "markitdown",
+            "-o",
+            "/session/markitdown/probe/UUID.md",
+            "/session/markitdown/probe/UUID.pdf"
+          ],
+          "/work",
+          60000,
+          65536
+        ],
+        [
+          "markitdown",
+          [
+            "--version"
+          ],
+          "/work",
+          60000,
+          65536
+        ]
+      ],
+      "execResults": [
+        {
+          "code": 0,
+          "killed": false,
+          "stdout": "markitdown 0.1.7",
+          "stderr": ""
+        },
+        {
+          "code": 0,
+          "killed": false,
+          "stdout": "markitdown 0.1.7",
+          "stderr": ""
+        },
+        {
+          "code": 1,
+          "killed": false,
+          "stderr": "missing\u0000\u001b[34m cli",
+          "stdout": ""
+        }
+      ],
+      "calls": [
+        [
+          "mkdir",
+          "session",
+          "markitdown/probe",
+          true
+        ],
+        [
+          "read",
+          "markitdown/probe/UUID.md",
+          65536
+        ]
+      ],
+      "status": [],
+      "remaining": 0
+    },
+    {
+      "mode": "install",
+      "isInstall": true,
+      "result": {
+        "available": true,
+        "invocation": {
+          "command": "/agent/markitdown/venv/bin/python",
+          "args": [
+            "-m",
+            "markitdown"
+          ],
+          "source": "managed",
+          "version": "0.1.7"
+        }
+      },
+      "commands": [
+        [
+          "/agent/markitdown/venv/bin/python",
+          [
+            "--version"
+          ],
+          "/work",
+          10000,
+          65536
+        ],
+        [
+          "python3",
+          [
+            "--version"
+          ],
+          "/work",
+          10000,
+          65536
+        ],
+        [
+          "python3",
+          [
+            "-m",
+            "venv",
+            "/agent/markitdown/venv"
+          ],
+          "/work",
+          60000,
+          65536
+        ],
+        [
+          "/agent/markitdown/venv/bin/python",
+          [
+            "-m",
+            "pip",
+            "install",
+            "--disable-pip-version-check",
+            "--no-input",
+            "--quiet",
+            "markitdown[pdf,docx,pptx,xlsx,xls,outlook]==0.1.7"
+          ],
+          "/work",
+          180000,
+          65536
+        ],
+        [
+          "/agent/markitdown/venv/bin/python",
+          [
+            "-m",
+            "markitdown",
+            "--version"
+          ],
+          "/work",
+          60000,
+          65536
+        ],
+        [
+          "/agent/markitdown/venv/bin/python",
+          [
+            "-m",
+            "markitdown",
+            "-o",
+            "/session/markitdown/probe/UUID.md",
+            "/session/markitdown/probe/UUID.pdf"
+          ],
+          "/work",
+          60000,
+          65536
+        ]
+      ],
+      "execResults": [
+        {
+          "code": 1,
+          "killed": false,
+          "stderr": "missing\u0000\u001b[34m cli",
+          "stdout": ""
+        },
+        {
+          "code": 0,
+          "killed": false,
+          "stdout": "Python 3.12.4",
+          "stderr": ""
+        },
+        {
+          "code": 0,
+          "killed": false,
+          "stdout": "",
+          "stderr": ""
+        },
+        {
+          "code": 0,
+          "killed": false,
+          "stdout": "",
+          "stderr": ""
+        },
+        {
+          "code": 0,
+          "killed": false,
+          "stdout": "markitdown 0.1.7",
+          "stderr": ""
+        },
+        {
+          "code": 0,
+          "killed": false,
+          "stdout": "markitdown 0.1.7",
+          "stderr": ""
+        }
+      ],
+      "calls": [
+        [
+          "mkdir",
+          "agent",
+          "markitdown",
+          true
+        ],
+        [
+          "mkdir",
+          "session",
+          "markitdown/probe",
+          true
+        ],
+        [
+          "read",
+          "markitdown/probe/UUID.md",
+          65536
+        ]
+      ],
+      "status": [
+        "Finding Python 3.10 or newer...",
+        "Creating the managed MarkItDown environment...",
+        "Installing MarkItDown 0.1.7 document support...",
+        "Verifying the managed MarkItDown environment..."
+      ],
+      "remaining": 0
+    },
+    {
+      "mode": "pip-failure",
+      "isInstall": true,
+      "result": {
+        "available": false,
+        "reason": "Failed to install MarkItDown 0.1.7: missing cli"
+      },
+      "commands": [
+        [
+          "/agent/markitdown/venv/bin/python",
+          [
+            "--version"
+          ],
+          "/work",
+          10000,
+          65536
+        ],
+        [
+          "python3",
+          [
+            "--version"
+          ],
+          "/work",
+          10000,
+          65536
+        ],
+        [
+          "python3",
+          [
+            "-m",
+            "venv",
+            "/agent/markitdown/venv"
+          ],
+          "/work",
+          60000,
+          65536
+        ],
+        [
+          "/agent/markitdown/venv/bin/python",
+          [
+            "-m",
+            "pip",
+            "install",
+            "--disable-pip-version-check",
+            "--no-input",
+            "--quiet",
+            "markitdown[pdf,docx,pptx,xlsx,xls,outlook]==0.1.7"
+          ],
+          "/work",
+          180000,
+          65536
+        ]
+      ],
+      "execResults": [
+        {
+          "code": 1,
+          "killed": false,
+          "stderr": "missing\u0000\u001b[34m cli",
+          "stdout": ""
+        },
+        {
+          "code": 0,
+          "killed": false,
+          "stdout": "Python 3.12.4",
+          "stderr": ""
+        },
+        {
+          "code": 0,
+          "killed": false,
+          "stdout": "",
+          "stderr": ""
+        },
+        {
+          "code": 1,
+          "killed": false,
+          "stderr": "missing\u0000\u001b[34m cli",
+          "stdout": ""
+        }
+      ],
+      "calls": [
+        [
+          "mkdir",
+          "agent",
+          "markitdown",
+          true
+        ]
+      ],
+      "status": [
+        "Finding Python 3.10 or newer...",
+        "Creating the managed MarkItDown environment...",
+        "Installing MarkItDown 0.1.7 document support..."
+      ],
+      "remaining": 0
+    },
+    {
+      "mode": "missing-python",
+      "isInstall": true,
+      "result": {
+        "available": false,
+        "reason": "Python 3.10 or newer was not found on PATH; MarkItDown was not installed."
+      },
+      "commands": [
+        [
+          "/agent/markitdown/venv/bin/python",
+          [
+            "--version"
+          ],
+          "/work",
+          10000,
+          65536
+        ],
+        [
+          "python3",
+          [
+            "--version"
+          ],
+          "/work",
+          10000,
+          65536
+        ],
+        [
+          "python",
+          [
+            "--version"
+          ],
+          "/work",
+          10000,
+          65536
+        ]
+      ],
+      "execResults": [
+        {
+          "code": 1,
+          "killed": false,
+          "stderr": "missing\u0000\u001b[34m cli",
+          "stdout": ""
+        },
+        {
+          "code": 1,
+          "killed": false,
+          "stderr": "missing\u0000\u001b[34m cli",
+          "stdout": ""
+        },
+        {
+          "code": 1,
+          "killed": false,
+          "stderr": "missing\u0000\u001b[34m cli",
+          "stdout": ""
+        }
+      ],
+      "calls": [
+        [
+          "mkdir",
+          "agent",
+          "markitdown",
+          true
+        ]
+      ],
+      "status": [
+        "Finding Python 3.10 or newer..."
+      ],
+      "remaining": 0
+    },
+    {
+      "mode": "venv-failure",
+      "isInstall": true,
+      "result": {
+        "available": false,
+        "reason": "Failed to create the managed MarkItDown environment: missing cli"
+      },
+      "commands": [
+        [
+          "/agent/markitdown/venv/bin/python",
+          [
+            "--version"
+          ],
+          "/work",
+          10000,
+          65536
+        ],
+        [
+          "python3",
+          [
+            "--version"
+          ],
+          "/work",
+          10000,
+          65536
+        ],
+        [
+          "python3",
+          [
+            "-m",
+            "venv",
+            "/agent/markitdown/venv"
+          ],
+          "/work",
+          60000,
+          65536
+        ]
+      ],
+      "execResults": [
+        {
+          "code": 1,
+          "killed": false,
+          "stderr": "missing\u0000\u001b[34m cli",
+          "stdout": ""
+        },
+        {
+          "code": 0,
+          "killed": false,
+          "stdout": "Python 3.12.4",
+          "stderr": ""
+        },
+        {
+          "code": 1,
+          "killed": false,
+          "stderr": "missing\u0000\u001b[34m cli",
+          "stdout": ""
+        }
+      ],
+      "calls": [
+        [
+          "mkdir",
+          "agent",
+          "markitdown",
+          true
+        ]
+      ],
+      "status": [
+        "Finding Python 3.10 or newer...",
+        "Creating the managed MarkItDown environment..."
+      ],
+      "remaining": 0
+    },
+    {
+      "mode": "unverified",
+      "isInstall": true,
+      "result": {
+        "available": false,
+        "reason": "MarkItDown installation could not be verified: managed MarkItDown did not run successfully: missing cli"
+      },
+      "commands": [
+        [
+          "/agent/markitdown/venv/bin/python",
+          [
+            "--version"
+          ],
+          "/work",
+          10000,
+          65536
+        ],
+        [
+          "python3",
+          [
+            "--version"
+          ],
+          "/work",
+          10000,
+          65536
+        ],
+        [
+          "python3",
+          [
+            "-m",
+            "venv",
+            "/agent/markitdown/venv"
+          ],
+          "/work",
+          60000,
+          65536
+        ],
+        [
+          "/agent/markitdown/venv/bin/python",
+          [
+            "-m",
+            "pip",
+            "install",
+            "--disable-pip-version-check",
+            "--no-input",
+            "--quiet",
+            "markitdown[pdf,docx,pptx,xlsx,xls,outlook]==0.1.7"
+          ],
+          "/work",
+          180000,
+          65536
+        ],
+        [
+          "/agent/markitdown/venv/bin/python",
+          [
+            "-m",
+            "markitdown",
+            "--version"
+          ],
+          "/work",
+          60000,
+          65536
+        ]
+      ],
+      "execResults": [
+        {
+          "code": 1,
+          "killed": false,
+          "stderr": "missing\u0000\u001b[34m cli",
+          "stdout": ""
+        },
+        {
+          "code": 0,
+          "killed": false,
+          "stdout": "Python 3.12.4",
+          "stderr": ""
+        },
+        {
+          "code": 0,
+          "killed": false,
+          "stdout": "",
+          "stderr": ""
+        },
+        {
+          "code": 0,
+          "killed": false,
+          "stdout": "",
+          "stderr": ""
+        },
+        {
+          "code": 1,
+          "killed": false,
+          "stderr": "missing\u0000\u001b[34m cli",
+          "stdout": ""
+        }
+      ],
+      "calls": [
+        [
+          "mkdir",
+          "agent",
+          "markitdown",
+          true
+        ]
+      ],
+      "status": [
+        "Finding Python 3.10 or newer...",
+        "Creating the managed MarkItDown environment...",
+        "Installing MarkItDown 0.1.7 document support...",
+        "Verifying the managed MarkItDown environment..."
+      ],
+      "remaining": 0
+    }
+  ]
+}

@@ -1,0 +1,6752 @@
+{
+  "config": {
+    "id": "powerline",
+    "title": "Powerline",
+    "fields": {
+      "showWorkingTree": {
+        "type": "boolean",
+        "default": true,
+        "description": "Collect Git working-tree changes"
+      },
+      "showStashCount": {
+        "type": "boolean",
+        "default": false,
+        "description": "Collect Git stash count"
+      },
+      "periodDays": {
+        "type": "number",
+        "default": 7,
+        "description": "Savings query period in days"
+      },
+      "maxWindows": {
+        "type": "number",
+        "default": 3,
+        "description": "Maximum subscription usage windows"
+      }
+    }
+  },
+  "cases": [
+    {
+      "mode": "rpc",
+      "config": {},
+      "model": null,
+      "serviceCalls": {
+        "subscription": [],
+        "savings": [],
+        "sessions": [],
+        "unsubscribe": []
+      },
+      "cwd": "/fixture/界\u001b[31m",
+      "hooks": [
+        "session_start",
+        "agent_start",
+        "agent_end",
+        "turn_end",
+        "tool_execution_end",
+        "session_compact",
+        "session_tree",
+        "thinking_level_select",
+        "model_select",
+        "after_provider_response",
+        "session_shutdown"
+      ],
+      "optional": [
+        [
+          "felan.models",
+          1
+        ],
+        [
+          "felan.sessions",
+          1
+        ],
+        [
+          "felan.usage",
+          1
+        ]
+      ],
+      "commands": [
+        [
+          "git",
+          [
+            "rev-parse",
+            "--show-toplevel"
+          ],
+          "/fixture/界\u001b[31m",
+          1200,
+          true,
+          "/source/repo"
+        ],
+        [
+          "git",
+          [
+            "rev-parse",
+            "--short",
+            "HEAD"
+          ],
+          "/fixture/界\u001b[31m",
+          1200,
+          true,
+          "abc123"
+        ],
+        [
+          "git",
+          [
+            "status",
+            "--porcelain=v2",
+            "--branch"
+          ],
+          "/fixture/界\u001b[31m",
+          1200,
+          true,
+          "# branch.head main\n# branch.upstream origin/main\n# branch.ab +2 -1\n# stash 2\n? new.ts"
+        ],
+        [
+          "git",
+          [
+            "describe",
+            "--tags",
+            "--exact-match"
+          ],
+          "/fixture/界\u001b[31m",
+          1200,
+          true,
+          "v1.0"
+        ],
+        [
+          "git",
+          [
+            "log",
+            "-1",
+            "--format=%ct"
+          ],
+          "/fixture/界\u001b[31m",
+          1200,
+          true,
+          ""
+        ]
+      ],
+      "views": [
+        {
+          "id": "powerline-data",
+          "kind": "view",
+          "revision": 1,
+          "title": "Powerline",
+          "hint": {
+            "id": "felan.powerline",
+            "version": "3.0.0"
+          },
+          "fields": [
+            {
+              "id": "segment",
+              "label": "Segment",
+              "valueKind": "text"
+            },
+            {
+              "id": "data",
+              "label": "Values",
+              "valueKind": "text"
+            },
+            {
+              "id": "color",
+              "label": "Color role",
+              "valueKind": "text"
+            }
+          ],
+          "items": [
+            {
+              "id": "directory",
+              "values": {
+                "segment": "directory",
+                "data": "{\"cwd\":\"/fixture/界\"}",
+                "color": "directory"
+              },
+              "fallback": "directory values"
+            },
+            {
+              "id": "model",
+              "values": {
+                "segment": "model",
+                "data": "{\"id\":\"no-model\",\"provider\":\"\",\"reasoning\":false,\"providerCount\":0}",
+                "color": "model"
+              },
+              "fallback": "model values"
+            },
+            {
+              "id": "session",
+              "values": {
+                "segment": "session",
+                "data": "{\"input\":0,\"output\":0,\"cacheRead\":0,\"cacheWrite\":0,\"cost\":0}",
+                "color": "session"
+              },
+              "fallback": "session values"
+            },
+            {
+              "id": "version",
+              "values": {
+                "segment": "version",
+                "data": "{\"version\":\"1.2.3\"}",
+                "color": "version"
+              },
+              "fallback": "version values"
+            }
+          ],
+          "actions": [],
+          "fallback": "Powerline segment values"
+        },
+        {
+          "id": "powerline-data",
+          "kind": "view",
+          "revision": 2,
+          "title": "Powerline",
+          "hint": {
+            "id": "felan.powerline",
+            "version": "3.0.0"
+          },
+          "fields": [
+            {
+              "id": "segment",
+              "label": "Segment",
+              "valueKind": "text"
+            },
+            {
+              "id": "data",
+              "label": "Values",
+              "valueKind": "text"
+            },
+            {
+              "id": "color",
+              "label": "Color role",
+              "valueKind": "text"
+            }
+          ],
+          "items": [
+            {
+              "id": "directory",
+              "values": {
+                "segment": "directory",
+                "data": "{\"cwd\":\"/fixture/界\"}",
+                "color": "directory"
+              },
+              "fallback": "directory values"
+            },
+            {
+              "id": "model",
+              "values": {
+                "segment": "model",
+                "data": "{\"id\":\"no-model\",\"provider\":\"\",\"reasoning\":false,\"providerCount\":0}",
+                "color": "model"
+              },
+              "fallback": "model values"
+            },
+            {
+              "id": "session",
+              "values": {
+                "segment": "session",
+                "data": "{\"input\":0,\"output\":0,\"cacheRead\":0,\"cacheWrite\":0,\"cost\":0}",
+                "color": "session"
+              },
+              "fallback": "session values"
+            },
+            {
+              "id": "git",
+              "values": {
+                "segment": "git",
+                "data": "{\"branch\":\"main\",\"dirty\":true,\"changedFiles\":1,\"upstream\":{\"name\":\"origin/main\",\"ahead\":2,\"behind\":1},\"sha\":\"abc123\",\"tag\":\"v1.0\",\"repoName\":\"repo\"}",
+                "color": "git"
+              },
+              "fallback": "git values"
+            },
+            {
+              "id": "version",
+              "values": {
+                "segment": "version",
+                "data": "{\"version\":\"1.2.3\"}",
+                "color": "version"
+              },
+              "fallback": "version values"
+            }
+          ],
+          "actions": [],
+          "fallback": "Powerline segment values"
+        }
+      ],
+      "statuses": [
+        {
+          "id": "powerline-session-input",
+          "kind": "status",
+          "key": "powerline-session-input",
+          "hint": {
+            "id": "felan.powerline",
+            "version": "3.0.0"
+          },
+          "value": {
+            "kind": "tokens",
+            "value": 0
+          },
+          "fallback": "Input: 0 tokens"
+        },
+        {
+          "id": "powerline-session-output",
+          "kind": "status",
+          "key": "powerline-session-output",
+          "hint": {
+            "id": "felan.powerline",
+            "version": "3.0.0"
+          },
+          "value": {
+            "kind": "tokens",
+            "value": 0
+          },
+          "fallback": "Output: 0 tokens"
+        },
+        {
+          "id": "powerline-session-cache-read",
+          "kind": "status",
+          "key": "powerline-session-cache-read",
+          "hint": {
+            "id": "felan.powerline",
+            "version": "3.0.0"
+          },
+          "value": {
+            "kind": "tokens",
+            "value": 0
+          },
+          "fallback": "Cache read: 0 tokens"
+        },
+        {
+          "id": "powerline-session-cache-write",
+          "kind": "status",
+          "key": "powerline-session-cache-write",
+          "hint": {
+            "id": "felan.powerline",
+            "version": "3.0.0"
+          },
+          "value": {
+            "kind": "tokens",
+            "value": 0
+          },
+          "fallback": "Cache write: 0 tokens"
+        },
+        {
+          "id": "powerline-session-cost",
+          "kind": "status",
+          "key": "powerline-session-cost",
+          "hint": {
+            "id": "felan.powerline",
+            "version": "3.0.0"
+          },
+          "value": {
+            "kind": "money",
+            "value": 0,
+            "currency": "USD"
+          },
+          "fallback": "Session cost: 0 USD"
+        },
+        {
+          "id": "powerline-session-input",
+          "kind": "status",
+          "key": "powerline-session-input",
+          "hint": {
+            "id": "felan.powerline",
+            "version": "3.0.0"
+          },
+          "value": {
+            "kind": "tokens",
+            "value": 0
+          },
+          "fallback": "Input: 0 tokens"
+        },
+        {
+          "id": "powerline-session-output",
+          "kind": "status",
+          "key": "powerline-session-output",
+          "hint": {
+            "id": "felan.powerline",
+            "version": "3.0.0"
+          },
+          "value": {
+            "kind": "tokens",
+            "value": 0
+          },
+          "fallback": "Output: 0 tokens"
+        },
+        {
+          "id": "powerline-session-cache-read",
+          "kind": "status",
+          "key": "powerline-session-cache-read",
+          "hint": {
+            "id": "felan.powerline",
+            "version": "3.0.0"
+          },
+          "value": {
+            "kind": "tokens",
+            "value": 0
+          },
+          "fallback": "Cache read: 0 tokens"
+        },
+        {
+          "id": "powerline-session-cache-write",
+          "kind": "status",
+          "key": "powerline-session-cache-write",
+          "hint": {
+            "id": "felan.powerline",
+            "version": "3.0.0"
+          },
+          "value": {
+            "kind": "tokens",
+            "value": 0
+          },
+          "fallback": "Cache write: 0 tokens"
+        },
+        {
+          "id": "powerline-session-cost",
+          "kind": "status",
+          "key": "powerline-session-cost",
+          "hint": {
+            "id": "felan.powerline",
+            "version": "3.0.0"
+          },
+          "value": {
+            "kind": "money",
+            "value": 0,
+            "currency": "USD"
+          },
+          "fallback": "Session cost: 0 USD"
+        }
+      ],
+      "remove": [
+        "powerline-session-input",
+        "powerline-session-output",
+        "powerline-session-cache-read",
+        "powerline-session-cache-write",
+        "powerline-session-cost"
+      ],
+      "close": [
+        true
+      ]
+    },
+    {
+      "mode": "print",
+      "config": {
+        "showWorkingTree": false,
+        "showStashCount": true
+      },
+      "model": null,
+      "serviceCalls": {
+        "subscription": [],
+        "savings": [],
+        "sessions": [],
+        "unsubscribe": []
+      },
+      "cwd": "/fixture/界\u001b[31m",
+      "hooks": [
+        "session_start",
+        "agent_start",
+        "agent_end",
+        "turn_end",
+        "tool_execution_end",
+        "session_compact",
+        "session_tree",
+        "thinking_level_select",
+        "model_select",
+        "after_provider_response",
+        "session_shutdown"
+      ],
+      "optional": [
+        [
+          "felan.models",
+          1
+        ],
+        [
+          "felan.sessions",
+          1
+        ],
+        [
+          "felan.usage",
+          1
+        ]
+      ],
+      "commands": [
+        [
+          "git",
+          [
+            "rev-parse",
+            "--show-toplevel"
+          ],
+          "/fixture/界\u001b[31m",
+          1200,
+          true,
+          "/source/repo"
+        ],
+        [
+          "git",
+          [
+            "rev-parse",
+            "--short",
+            "HEAD"
+          ],
+          "/fixture/界\u001b[31m",
+          1200,
+          true,
+          "abc123"
+        ],
+        [
+          "git",
+          [
+            "describe",
+            "--tags",
+            "--exact-match"
+          ],
+          "/fixture/界\u001b[31m",
+          1200,
+          true,
+          "v1.0"
+        ],
+        [
+          "git",
+          [
+            "log",
+            "-1",
+            "--format=%ct"
+          ],
+          "/fixture/界\u001b[31m",
+          1200,
+          true,
+          ""
+        ],
+        [
+          "git",
+          [
+            "rev-parse",
+            "--abbrev-ref",
+            "HEAD"
+          ],
+          "/fixture/界\u001b[31m",
+          1200,
+          true,
+          "main"
+        ],
+        [
+          "git",
+          [
+            "rev-parse",
+            "--abbrev-ref",
+            "@{upstream}"
+          ],
+          "/fixture/界\u001b[31m",
+          1200,
+          true,
+          "origin/main"
+        ],
+        [
+          "git",
+          [
+            "rev-list",
+            "--left-right",
+            "--count",
+            "HEAD...@{upstream}"
+          ],
+          "/fixture/界\u001b[31m",
+          1200,
+          true,
+          "2\t1"
+        ],
+        [
+          "git",
+          [
+            "stash",
+            "list",
+            "--format=%H"
+          ],
+          "/fixture/界\u001b[31m",
+          1200,
+          true,
+          "a\nb"
+        ]
+      ],
+      "views": [
+        {
+          "id": "powerline-data",
+          "kind": "view",
+          "revision": 1,
+          "title": "Powerline",
+          "hint": {
+            "id": "felan.powerline",
+            "version": "3.0.0"
+          },
+          "fields": [
+            {
+              "id": "segment",
+              "label": "Segment",
+              "valueKind": "text"
+            },
+            {
+              "id": "data",
+              "label": "Values",
+              "valueKind": "text"
+            },
+            {
+              "id": "color",
+              "label": "Color role",
+              "valueKind": "text"
+            }
+          ],
+          "items": [
+            {
+              "id": "directory",
+              "values": {
+                "segment": "directory",
+                "data": "{\"cwd\":\"/fixture/界\"}",
+                "color": "directory"
+              },
+              "fallback": "directory values"
+            },
+            {
+              "id": "model",
+              "values": {
+                "segment": "model",
+                "data": "{\"id\":\"no-model\",\"provider\":\"\",\"reasoning\":false,\"providerCount\":0}",
+                "color": "model"
+              },
+              "fallback": "model values"
+            },
+            {
+              "id": "session",
+              "values": {
+                "segment": "session",
+                "data": "{\"input\":0,\"output\":0,\"cacheRead\":0,\"cacheWrite\":0,\"cost\":0}",
+                "color": "session"
+              },
+              "fallback": "session values"
+            },
+            {
+              "id": "version",
+              "values": {
+                "segment": "version",
+                "data": "{\"version\":\"1.2.3\"}",
+                "color": "version"
+              },
+              "fallback": "version values"
+            }
+          ],
+          "actions": [],
+          "fallback": "Powerline segment values"
+        },
+        {
+          "id": "powerline-data",
+          "kind": "view",
+          "revision": 2,
+          "title": "Powerline",
+          "hint": {
+            "id": "felan.powerline",
+            "version": "3.0.0"
+          },
+          "fields": [
+            {
+              "id": "segment",
+              "label": "Segment",
+              "valueKind": "text"
+            },
+            {
+              "id": "data",
+              "label": "Values",
+              "valueKind": "text"
+            },
+            {
+              "id": "color",
+              "label": "Color role",
+              "valueKind": "text"
+            }
+          ],
+          "items": [
+            {
+              "id": "directory",
+              "values": {
+                "segment": "directory",
+                "data": "{\"cwd\":\"/fixture/界\"}",
+                "color": "directory"
+              },
+              "fallback": "directory values"
+            },
+            {
+              "id": "model",
+              "values": {
+                "segment": "model",
+                "data": "{\"id\":\"no-model\",\"provider\":\"\",\"reasoning\":false,\"providerCount\":0}",
+                "color": "model"
+              },
+              "fallback": "model values"
+            },
+            {
+              "id": "session",
+              "values": {
+                "segment": "session",
+                "data": "{\"input\":0,\"output\":0,\"cacheRead\":0,\"cacheWrite\":0,\"cost\":0}",
+                "color": "session"
+              },
+              "fallback": "session values"
+            },
+            {
+              "id": "git",
+              "values": {
+                "segment": "git",
+                "data": "{\"branch\":\"main\",\"upstream\":{\"name\":\"origin/main\",\"ahead\":2,\"behind\":1},\"stashCount\":2,\"sha\":\"abc123\",\"tag\":\"v1.0\",\"repoName\":\"repo\"}",
+                "color": "git"
+              },
+              "fallback": "git values"
+            },
+            {
+              "id": "version",
+              "values": {
+                "segment": "version",
+                "data": "{\"version\":\"1.2.3\"}",
+                "color": "version"
+              },
+              "fallback": "version values"
+            }
+          ],
+          "actions": [],
+          "fallback": "Powerline segment values"
+        }
+      ],
+      "statuses": [
+        {
+          "id": "powerline-session-input",
+          "kind": "status",
+          "key": "powerline-session-input",
+          "hint": {
+            "id": "felan.powerline",
+            "version": "3.0.0"
+          },
+          "value": {
+            "kind": "tokens",
+            "value": 0
+          },
+          "fallback": "Input: 0 tokens"
+        },
+        {
+          "id": "powerline-session-output",
+          "kind": "status",
+          "key": "powerline-session-output",
+          "hint": {
+            "id": "felan.powerline",
+            "version": "3.0.0"
+          },
+          "value": {
+            "kind": "tokens",
+            "value": 0
+          },
+          "fallback": "Output: 0 tokens"
+        },
+        {
+          "id": "powerline-session-cache-read",
+          "kind": "status",
+          "key": "powerline-session-cache-read",
+          "hint": {
+            "id": "felan.powerline",
+            "version": "3.0.0"
+          },
+          "value": {
+            "kind": "tokens",
+            "value": 0
+          },
+          "fallback": "Cache read: 0 tokens"
+        },
+        {
+          "id": "powerline-session-cache-write",
+          "kind": "status",
+          "key": "powerline-session-cache-write",
+          "hint": {
+            "id": "felan.powerline",
+            "version": "3.0.0"
+          },
+          "value": {
+            "kind": "tokens",
+            "value": 0
+          },
+          "fallback": "Cache write: 0 tokens"
+        },
+        {
+          "id": "powerline-session-cost",
+          "kind": "status",
+          "key": "powerline-session-cost",
+          "hint": {
+            "id": "felan.powerline",
+            "version": "3.0.0"
+          },
+          "value": {
+            "kind": "money",
+            "value": 0,
+            "currency": "USD"
+          },
+          "fallback": "Session cost: 0 USD"
+        },
+        {
+          "id": "powerline-session-input",
+          "kind": "status",
+          "key": "powerline-session-input",
+          "hint": {
+            "id": "felan.powerline",
+            "version": "3.0.0"
+          },
+          "value": {
+            "kind": "tokens",
+            "value": 0
+          },
+          "fallback": "Input: 0 tokens"
+        },
+        {
+          "id": "powerline-session-output",
+          "kind": "status",
+          "key": "powerline-session-output",
+          "hint": {
+            "id": "felan.powerline",
+            "version": "3.0.0"
+          },
+          "value": {
+            "kind": "tokens",
+            "value": 0
+          },
+          "fallback": "Output: 0 tokens"
+        },
+        {
+          "id": "powerline-session-cache-read",
+          "kind": "status",
+          "key": "powerline-session-cache-read",
+          "hint": {
+            "id": "felan.powerline",
+            "version": "3.0.0"
+          },
+          "value": {
+            "kind": "tokens",
+            "value": 0
+          },
+          "fallback": "Cache read: 0 tokens"
+        },
+        {
+          "id": "powerline-session-cache-write",
+          "kind": "status",
+          "key": "powerline-session-cache-write",
+          "hint": {
+            "id": "felan.powerline",
+            "version": "3.0.0"
+          },
+          "value": {
+            "kind": "tokens",
+            "value": 0
+          },
+          "fallback": "Cache write: 0 tokens"
+        },
+        {
+          "id": "powerline-session-cost",
+          "kind": "status",
+          "key": "powerline-session-cost",
+          "hint": {
+            "id": "felan.powerline",
+            "version": "3.0.0"
+          },
+          "value": {
+            "kind": "money",
+            "value": 0,
+            "currency": "USD"
+          },
+          "fallback": "Session cost: 0 USD"
+        }
+      ],
+      "remove": [
+        "powerline-session-input",
+        "powerline-session-output",
+        "powerline-session-cache-read",
+        "powerline-session-cache-write",
+        "powerline-session-cost"
+      ],
+      "close": [
+        true
+      ]
+    },
+    {
+      "mode": "tui",
+      "config": {},
+      "model": null,
+      "serviceCalls": {
+        "subscription": [],
+        "savings": [],
+        "sessions": [],
+        "unsubscribe": []
+      },
+      "cwd": "/fixture/界\u001b[31m",
+      "hooks": [
+        "session_start",
+        "agent_start",
+        "agent_end",
+        "turn_end",
+        "tool_execution_end",
+        "session_compact",
+        "session_tree",
+        "thinking_level_select",
+        "model_select",
+        "after_provider_response",
+        "session_shutdown"
+      ],
+      "optional": [
+        [
+          "felan.models",
+          1
+        ],
+        [
+          "felan.sessions",
+          1
+        ],
+        [
+          "felan.usage",
+          1
+        ]
+      ],
+      "commands": [
+        [
+          "git",
+          [
+            "rev-parse",
+            "--show-toplevel"
+          ],
+          "/fixture/界\u001b[31m",
+          1200,
+          true,
+          ""
+        ]
+      ],
+      "views": [
+        {
+          "id": "powerline-data",
+          "kind": "view",
+          "revision": 1,
+          "title": "Powerline",
+          "hint": {
+            "id": "felan.powerline",
+            "version": "3.0.0"
+          },
+          "fields": [
+            {
+              "id": "segment",
+              "label": "Segment",
+              "valueKind": "text"
+            },
+            {
+              "id": "data",
+              "label": "Values",
+              "valueKind": "text"
+            },
+            {
+              "id": "color",
+              "label": "Color role",
+              "valueKind": "text"
+            }
+          ],
+          "items": [
+            {
+              "id": "directory",
+              "values": {
+                "segment": "directory",
+                "data": "{\"cwd\":\"/fixture/界\"}",
+                "color": "directory"
+              },
+              "fallback": "directory values"
+            },
+            {
+              "id": "model",
+              "values": {
+                "segment": "model",
+                "data": "{\"id\":\"no-model\",\"provider\":\"\",\"reasoning\":false,\"providerCount\":0}",
+                "color": "model"
+              },
+              "fallback": "model values"
+            },
+            {
+              "id": "session",
+              "values": {
+                "segment": "session",
+                "data": "{\"input\":0,\"output\":0,\"cacheRead\":0,\"cacheWrite\":0,\"cost\":0}",
+                "color": "session"
+              },
+              "fallback": "session values"
+            },
+            {
+              "id": "version",
+              "values": {
+                "segment": "version",
+                "data": "{\"version\":\"1.2.3\"}",
+                "color": "version"
+              },
+              "fallback": "version values"
+            }
+          ],
+          "actions": [],
+          "fallback": "Powerline segment values"
+        }
+      ],
+      "statuses": [
+        {
+          "id": "powerline-session-input",
+          "kind": "status",
+          "key": "powerline-session-input",
+          "hint": {
+            "id": "felan.powerline",
+            "version": "3.0.0"
+          },
+          "value": {
+            "kind": "tokens",
+            "value": 0
+          },
+          "fallback": "Input: 0 tokens"
+        },
+        {
+          "id": "powerline-session-output",
+          "kind": "status",
+          "key": "powerline-session-output",
+          "hint": {
+            "id": "felan.powerline",
+            "version": "3.0.0"
+          },
+          "value": {
+            "kind": "tokens",
+            "value": 0
+          },
+          "fallback": "Output: 0 tokens"
+        },
+        {
+          "id": "powerline-session-cache-read",
+          "kind": "status",
+          "key": "powerline-session-cache-read",
+          "hint": {
+            "id": "felan.powerline",
+            "version": "3.0.0"
+          },
+          "value": {
+            "kind": "tokens",
+            "value": 0
+          },
+          "fallback": "Cache read: 0 tokens"
+        },
+        {
+          "id": "powerline-session-cache-write",
+          "kind": "status",
+          "key": "powerline-session-cache-write",
+          "hint": {
+            "id": "felan.powerline",
+            "version": "3.0.0"
+          },
+          "value": {
+            "kind": "tokens",
+            "value": 0
+          },
+          "fallback": "Cache write: 0 tokens"
+        },
+        {
+          "id": "powerline-session-cost",
+          "kind": "status",
+          "key": "powerline-session-cost",
+          "hint": {
+            "id": "felan.powerline",
+            "version": "3.0.0"
+          },
+          "value": {
+            "kind": "money",
+            "value": 0,
+            "currency": "USD"
+          },
+          "fallback": "Session cost: 0 USD"
+        }
+      ],
+      "remove": [
+        "powerline-session-input",
+        "powerline-session-output",
+        "powerline-session-cache-read",
+        "powerline-session-cache-write",
+        "powerline-session-cost"
+      ],
+      "close": [
+        true
+      ]
+    },
+    {
+      "mode": "rpc",
+      "config": {},
+      "model": null,
+      "variant": "fail",
+      "serviceCalls": {
+        "subscription": [],
+        "savings": [],
+        "sessions": [],
+        "unsubscribe": []
+      },
+      "cwd": "/fixture/界\u001b[31m",
+      "hooks": [
+        "session_start",
+        "agent_start",
+        "agent_end",
+        "turn_end",
+        "tool_execution_end",
+        "session_compact",
+        "session_tree",
+        "thinking_level_select",
+        "model_select",
+        "after_provider_response",
+        "session_shutdown"
+      ],
+      "optional": [
+        [
+          "felan.models",
+          1
+        ],
+        [
+          "felan.sessions",
+          1
+        ],
+        [
+          "felan.usage",
+          1
+        ]
+      ],
+      "commands": [
+        [
+          "git",
+          [
+            "rev-parse",
+            "--show-toplevel"
+          ],
+          "/fixture/界\u001b[31m",
+          1200,
+          true,
+          "/source/repo"
+        ],
+        [
+          "git",
+          [
+            "rev-parse",
+            "--short",
+            "HEAD"
+          ],
+          "/fixture/界\u001b[31m",
+          1200,
+          true,
+          "abc123"
+        ],
+        [
+          "git",
+          [
+            "status",
+            "--porcelain=v2",
+            "--branch"
+          ],
+          "/fixture/界\u001b[31m",
+          1200,
+          true,
+          "# branch.head main\n# branch.upstream origin/main\n# branch.ab +2 -1\n# stash 2\n? new.ts",
+          "fail"
+        ],
+        [
+          "git",
+          [
+            "describe",
+            "--tags",
+            "--exact-match"
+          ],
+          "/fixture/界\u001b[31m",
+          1200,
+          true,
+          "v1.0"
+        ],
+        [
+          "git",
+          [
+            "log",
+            "-1",
+            "--format=%ct"
+          ],
+          "/fixture/界\u001b[31m",
+          1200,
+          true,
+          ""
+        ]
+      ],
+      "views": [
+        {
+          "id": "powerline-data",
+          "kind": "view",
+          "revision": 1,
+          "title": "Powerline",
+          "hint": {
+            "id": "felan.powerline",
+            "version": "3.0.0"
+          },
+          "fields": [
+            {
+              "id": "segment",
+              "label": "Segment",
+              "valueKind": "text"
+            },
+            {
+              "id": "data",
+              "label": "Values",
+              "valueKind": "text"
+            },
+            {
+              "id": "color",
+              "label": "Color role",
+              "valueKind": "text"
+            }
+          ],
+          "items": [
+            {
+              "id": "directory",
+              "values": {
+                "segment": "directory",
+                "data": "{\"cwd\":\"/fixture/界\"}",
+                "color": "directory"
+              },
+              "fallback": "directory values"
+            },
+            {
+              "id": "model",
+              "values": {
+                "segment": "model",
+                "data": "{\"id\":\"no-model\",\"provider\":\"\",\"reasoning\":false,\"providerCount\":0}",
+                "color": "model"
+              },
+              "fallback": "model values"
+            },
+            {
+              "id": "session",
+              "values": {
+                "segment": "session",
+                "data": "{\"input\":0,\"output\":0,\"cacheRead\":0,\"cacheWrite\":0,\"cost\":0}",
+                "color": "session"
+              },
+              "fallback": "session values"
+            },
+            {
+              "id": "version",
+              "values": {
+                "segment": "version",
+                "data": "{\"version\":\"1.2.3\"}",
+                "color": "version"
+              },
+              "fallback": "version values"
+            }
+          ],
+          "actions": [],
+          "fallback": "Powerline segment values"
+        },
+        {
+          "id": "powerline-data",
+          "kind": "view",
+          "revision": 2,
+          "title": "Powerline",
+          "hint": {
+            "id": "felan.powerline",
+            "version": "3.0.0"
+          },
+          "fields": [
+            {
+              "id": "segment",
+              "label": "Segment",
+              "valueKind": "text"
+            },
+            {
+              "id": "data",
+              "label": "Values",
+              "valueKind": "text"
+            },
+            {
+              "id": "color",
+              "label": "Color role",
+              "valueKind": "text"
+            }
+          ],
+          "items": [
+            {
+              "id": "directory",
+              "values": {
+                "segment": "directory",
+                "data": "{\"cwd\":\"/fixture/界\"}",
+                "color": "directory"
+              },
+              "fallback": "directory values"
+            },
+            {
+              "id": "model",
+              "values": {
+                "segment": "model",
+                "data": "{\"id\":\"no-model\",\"provider\":\"\",\"reasoning\":false,\"providerCount\":0}",
+                "color": "model"
+              },
+              "fallback": "model values"
+            },
+            {
+              "id": "session",
+              "values": {
+                "segment": "session",
+                "data": "{\"input\":0,\"output\":0,\"cacheRead\":0,\"cacheWrite\":0,\"cost\":0}",
+                "color": "session"
+              },
+              "fallback": "session values"
+            },
+            {
+              "id": "git",
+              "values": {
+                "segment": "git",
+                "data": "{\"sha\":\"abc123\",\"tag\":\"v1.0\",\"repoName\":\"repo\"}",
+                "color": "git"
+              },
+              "fallback": "git values"
+            },
+            {
+              "id": "version",
+              "values": {
+                "segment": "version",
+                "data": "{\"version\":\"1.2.3\"}",
+                "color": "version"
+              },
+              "fallback": "version values"
+            }
+          ],
+          "actions": [],
+          "fallback": "Powerline segment values"
+        }
+      ],
+      "statuses": [
+        {
+          "id": "powerline-session-input",
+          "kind": "status",
+          "key": "powerline-session-input",
+          "hint": {
+            "id": "felan.powerline",
+            "version": "3.0.0"
+          },
+          "value": {
+            "kind": "tokens",
+            "value": 0
+          },
+          "fallback": "Input: 0 tokens"
+        },
+        {
+          "id": "powerline-session-output",
+          "kind": "status",
+          "key": "powerline-session-output",
+          "hint": {
+            "id": "felan.powerline",
+            "version": "3.0.0"
+          },
+          "value": {
+            "kind": "tokens",
+            "value": 0
+          },
+          "fallback": "Output: 0 tokens"
+        },
+        {
+          "id": "powerline-session-cache-read",
+          "kind": "status",
+          "key": "powerline-session-cache-read",
+          "hint": {
+            "id": "felan.powerline",
+            "version": "3.0.0"
+          },
+          "value": {
+            "kind": "tokens",
+            "value": 0
+          },
+          "fallback": "Cache read: 0 tokens"
+        },
+        {
+          "id": "powerline-session-cache-write",
+          "kind": "status",
+          "key": "powerline-session-cache-write",
+          "hint": {
+            "id": "felan.powerline",
+            "version": "3.0.0"
+          },
+          "value": {
+            "kind": "tokens",
+            "value": 0
+          },
+          "fallback": "Cache write: 0 tokens"
+        },
+        {
+          "id": "powerline-session-cost",
+          "kind": "status",
+          "key": "powerline-session-cost",
+          "hint": {
+            "id": "felan.powerline",
+            "version": "3.0.0"
+          },
+          "value": {
+            "kind": "money",
+            "value": 0,
+            "currency": "USD"
+          },
+          "fallback": "Session cost: 0 USD"
+        },
+        {
+          "id": "powerline-session-input",
+          "kind": "status",
+          "key": "powerline-session-input",
+          "hint": {
+            "id": "felan.powerline",
+            "version": "3.0.0"
+          },
+          "value": {
+            "kind": "tokens",
+            "value": 0
+          },
+          "fallback": "Input: 0 tokens"
+        },
+        {
+          "id": "powerline-session-output",
+          "kind": "status",
+          "key": "powerline-session-output",
+          "hint": {
+            "id": "felan.powerline",
+            "version": "3.0.0"
+          },
+          "value": {
+            "kind": "tokens",
+            "value": 0
+          },
+          "fallback": "Output: 0 tokens"
+        },
+        {
+          "id": "powerline-session-cache-read",
+          "kind": "status",
+          "key": "powerline-session-cache-read",
+          "hint": {
+            "id": "felan.powerline",
+            "version": "3.0.0"
+          },
+          "value": {
+            "kind": "tokens",
+            "value": 0
+          },
+          "fallback": "Cache read: 0 tokens"
+        },
+        {
+          "id": "powerline-session-cache-write",
+          "kind": "status",
+          "key": "powerline-session-cache-write",
+          "hint": {
+            "id": "felan.powerline",
+            "version": "3.0.0"
+          },
+          "value": {
+            "kind": "tokens",
+            "value": 0
+          },
+          "fallback": "Cache write: 0 tokens"
+        },
+        {
+          "id": "powerline-session-cost",
+          "kind": "status",
+          "key": "powerline-session-cost",
+          "hint": {
+            "id": "felan.powerline",
+            "version": "3.0.0"
+          },
+          "value": {
+            "kind": "money",
+            "value": 0,
+            "currency": "USD"
+          },
+          "fallback": "Session cost: 0 USD"
+        }
+      ],
+      "remove": [
+        "powerline-session-input",
+        "powerline-session-output",
+        "powerline-session-cache-read",
+        "powerline-session-cache-write",
+        "powerline-session-cost"
+      ],
+      "close": [
+        true
+      ]
+    },
+    {
+      "mode": "rpc",
+      "config": {},
+      "model": null,
+      "variant": "kill",
+      "serviceCalls": {
+        "subscription": [],
+        "savings": [],
+        "sessions": [],
+        "unsubscribe": []
+      },
+      "cwd": "/fixture/界\u001b[31m",
+      "hooks": [
+        "session_start",
+        "agent_start",
+        "agent_end",
+        "turn_end",
+        "tool_execution_end",
+        "session_compact",
+        "session_tree",
+        "thinking_level_select",
+        "model_select",
+        "after_provider_response",
+        "session_shutdown"
+      ],
+      "optional": [
+        [
+          "felan.models",
+          1
+        ],
+        [
+          "felan.sessions",
+          1
+        ],
+        [
+          "felan.usage",
+          1
+        ]
+      ],
+      "commands": [
+        [
+          "git",
+          [
+            "rev-parse",
+            "--show-toplevel"
+          ],
+          "/fixture/界\u001b[31m",
+          1200,
+          true,
+          "/source/repo"
+        ],
+        [
+          "git",
+          [
+            "rev-parse",
+            "--short",
+            "HEAD"
+          ],
+          "/fixture/界\u001b[31m",
+          1200,
+          true,
+          "abc123"
+        ],
+        [
+          "git",
+          [
+            "status",
+            "--porcelain=v2",
+            "--branch"
+          ],
+          "/fixture/界\u001b[31m",
+          1200,
+          true,
+          "# branch.head main\n# branch.upstream origin/main\n# branch.ab +2 -1\n# stash 2\n? new.ts",
+          "kill"
+        ],
+        [
+          "git",
+          [
+            "describe",
+            "--tags",
+            "--exact-match"
+          ],
+          "/fixture/界\u001b[31m",
+          1200,
+          true,
+          "v1.0"
+        ],
+        [
+          "git",
+          [
+            "log",
+            "-1",
+            "--format=%ct"
+          ],
+          "/fixture/界\u001b[31m",
+          1200,
+          true,
+          ""
+        ]
+      ],
+      "views": [
+        {
+          "id": "powerline-data",
+          "kind": "view",
+          "revision": 1,
+          "title": "Powerline",
+          "hint": {
+            "id": "felan.powerline",
+            "version": "3.0.0"
+          },
+          "fields": [
+            {
+              "id": "segment",
+              "label": "Segment",
+              "valueKind": "text"
+            },
+            {
+              "id": "data",
+              "label": "Values",
+              "valueKind": "text"
+            },
+            {
+              "id": "color",
+              "label": "Color role",
+              "valueKind": "text"
+            }
+          ],
+          "items": [
+            {
+              "id": "directory",
+              "values": {
+                "segment": "directory",
+                "data": "{\"cwd\":\"/fixture/界\"}",
+                "color": "directory"
+              },
+              "fallback": "directory values"
+            },
+            {
+              "id": "model",
+              "values": {
+                "segment": "model",
+                "data": "{\"id\":\"no-model\",\"provider\":\"\",\"reasoning\":false,\"providerCount\":0}",
+                "color": "model"
+              },
+              "fallback": "model values"
+            },
+            {
+              "id": "session",
+              "values": {
+                "segment": "session",
+                "data": "{\"input\":0,\"output\":0,\"cacheRead\":0,\"cacheWrite\":0,\"cost\":0}",
+                "color": "session"
+              },
+              "fallback": "session values"
+            },
+            {
+              "id": "version",
+              "values": {
+                "segment": "version",
+                "data": "{\"version\":\"1.2.3\"}",
+                "color": "version"
+              },
+              "fallback": "version values"
+            }
+          ],
+          "actions": [],
+          "fallback": "Powerline segment values"
+        },
+        {
+          "id": "powerline-data",
+          "kind": "view",
+          "revision": 2,
+          "title": "Powerline",
+          "hint": {
+            "id": "felan.powerline",
+            "version": "3.0.0"
+          },
+          "fields": [
+            {
+              "id": "segment",
+              "label": "Segment",
+              "valueKind": "text"
+            },
+            {
+              "id": "data",
+              "label": "Values",
+              "valueKind": "text"
+            },
+            {
+              "id": "color",
+              "label": "Color role",
+              "valueKind": "text"
+            }
+          ],
+          "items": [
+            {
+              "id": "directory",
+              "values": {
+                "segment": "directory",
+                "data": "{\"cwd\":\"/fixture/界\"}",
+                "color": "directory"
+              },
+              "fallback": "directory values"
+            },
+            {
+              "id": "model",
+              "values": {
+                "segment": "model",
+                "data": "{\"id\":\"no-model\",\"provider\":\"\",\"reasoning\":false,\"providerCount\":0}",
+                "color": "model"
+              },
+              "fallback": "model values"
+            },
+            {
+              "id": "session",
+              "values": {
+                "segment": "session",
+                "data": "{\"input\":0,\"output\":0,\"cacheRead\":0,\"cacheWrite\":0,\"cost\":0}",
+                "color": "session"
+              },
+              "fallback": "session values"
+            },
+            {
+              "id": "git",
+              "values": {
+                "segment": "git",
+                "data": "{\"sha\":\"abc123\",\"tag\":\"v1.0\",\"repoName\":\"repo\"}",
+                "color": "git"
+              },
+              "fallback": "git values"
+            },
+            {
+              "id": "version",
+              "values": {
+                "segment": "version",
+                "data": "{\"version\":\"1.2.3\"}",
+                "color": "version"
+              },
+              "fallback": "version values"
+            }
+          ],
+          "actions": [],
+          "fallback": "Powerline segment values"
+        }
+      ],
+      "statuses": [
+        {
+          "id": "powerline-session-input",
+          "kind": "status",
+          "key": "powerline-session-input",
+          "hint": {
+            "id": "felan.powerline",
+            "version": "3.0.0"
+          },
+          "value": {
+            "kind": "tokens",
+            "value": 0
+          },
+          "fallback": "Input: 0 tokens"
+        },
+        {
+          "id": "powerline-session-output",
+          "kind": "status",
+          "key": "powerline-session-output",
+          "hint": {
+            "id": "felan.powerline",
+            "version": "3.0.0"
+          },
+          "value": {
+            "kind": "tokens",
+            "value": 0
+          },
+          "fallback": "Output: 0 tokens"
+        },
+        {
+          "id": "powerline-session-cache-read",
+          "kind": "status",
+          "key": "powerline-session-cache-read",
+          "hint": {
+            "id": "felan.powerline",
+            "version": "3.0.0"
+          },
+          "value": {
+            "kind": "tokens",
+            "value": 0
+          },
+          "fallback": "Cache read: 0 tokens"
+        },
+        {
+          "id": "powerline-session-cache-write",
+          "kind": "status",
+          "key": "powerline-session-cache-write",
+          "hint": {
+            "id": "felan.powerline",
+            "version": "3.0.0"
+          },
+          "value": {
+            "kind": "tokens",
+            "value": 0
+          },
+          "fallback": "Cache write: 0 tokens"
+        },
+        {
+          "id": "powerline-session-cost",
+          "kind": "status",
+          "key": "powerline-session-cost",
+          "hint": {
+            "id": "felan.powerline",
+            "version": "3.0.0"
+          },
+          "value": {
+            "kind": "money",
+            "value": 0,
+            "currency": "USD"
+          },
+          "fallback": "Session cost: 0 USD"
+        },
+        {
+          "id": "powerline-session-input",
+          "kind": "status",
+          "key": "powerline-session-input",
+          "hint": {
+            "id": "felan.powerline",
+            "version": "3.0.0"
+          },
+          "value": {
+            "kind": "tokens",
+            "value": 0
+          },
+          "fallback": "Input: 0 tokens"
+        },
+        {
+          "id": "powerline-session-output",
+          "kind": "status",
+          "key": "powerline-session-output",
+          "hint": {
+            "id": "felan.powerline",
+            "version": "3.0.0"
+          },
+          "value": {
+            "kind": "tokens",
+            "value": 0
+          },
+          "fallback": "Output: 0 tokens"
+        },
+        {
+          "id": "powerline-session-cache-read",
+          "kind": "status",
+          "key": "powerline-session-cache-read",
+          "hint": {
+            "id": "felan.powerline",
+            "version": "3.0.0"
+          },
+          "value": {
+            "kind": "tokens",
+            "value": 0
+          },
+          "fallback": "Cache read: 0 tokens"
+        },
+        {
+          "id": "powerline-session-cache-write",
+          "kind": "status",
+          "key": "powerline-session-cache-write",
+          "hint": {
+            "id": "felan.powerline",
+            "version": "3.0.0"
+          },
+          "value": {
+            "kind": "tokens",
+            "value": 0
+          },
+          "fallback": "Cache write: 0 tokens"
+        },
+        {
+          "id": "powerline-session-cost",
+          "kind": "status",
+          "key": "powerline-session-cost",
+          "hint": {
+            "id": "felan.powerline",
+            "version": "3.0.0"
+          },
+          "value": {
+            "kind": "money",
+            "value": 0,
+            "currency": "USD"
+          },
+          "fallback": "Session cost: 0 USD"
+        }
+      ],
+      "remove": [
+        "powerline-session-input",
+        "powerline-session-output",
+        "powerline-session-cache-read",
+        "powerline-session-cache-write",
+        "powerline-session-cost"
+      ],
+      "close": [
+        true
+      ]
+    },
+    {
+      "mode": "rpc",
+      "config": {},
+      "model": null,
+      "variant": "throw",
+      "serviceCalls": {
+        "subscription": [],
+        "savings": [],
+        "sessions": [],
+        "unsubscribe": []
+      },
+      "cwd": "/fixture/界\u001b[31m",
+      "hooks": [
+        "session_start",
+        "agent_start",
+        "agent_end",
+        "turn_end",
+        "tool_execution_end",
+        "session_compact",
+        "session_tree",
+        "thinking_level_select",
+        "model_select",
+        "after_provider_response",
+        "session_shutdown"
+      ],
+      "optional": [
+        [
+          "felan.models",
+          1
+        ],
+        [
+          "felan.sessions",
+          1
+        ],
+        [
+          "felan.usage",
+          1
+        ]
+      ],
+      "commands": [
+        [
+          "git",
+          [
+            "rev-parse",
+            "--show-toplevel"
+          ],
+          "/fixture/界\u001b[31m",
+          1200,
+          true,
+          "/source/repo"
+        ],
+        [
+          "git",
+          [
+            "rev-parse",
+            "--short",
+            "HEAD"
+          ],
+          "/fixture/界\u001b[31m",
+          1200,
+          true,
+          "abc123"
+        ],
+        [
+          "git",
+          [
+            "status",
+            "--porcelain=v2",
+            "--branch"
+          ],
+          "/fixture/界\u001b[31m",
+          1200,
+          true,
+          "# branch.head main\n# branch.upstream origin/main\n# branch.ab +2 -1\n# stash 2\n? new.ts",
+          "throw"
+        ],
+        [
+          "git",
+          [
+            "describe",
+            "--tags",
+            "--exact-match"
+          ],
+          "/fixture/界\u001b[31m",
+          1200,
+          true,
+          "v1.0"
+        ],
+        [
+          "git",
+          [
+            "log",
+            "-1",
+            "--format=%ct"
+          ],
+          "/fixture/界\u001b[31m",
+          1200,
+          true,
+          ""
+        ]
+      ],
+      "views": [
+        {
+          "id": "powerline-data",
+          "kind": "view",
+          "revision": 1,
+          "title": "Powerline",
+          "hint": {
+            "id": "felan.powerline",
+            "version": "3.0.0"
+          },
+          "fields": [
+            {
+              "id": "segment",
+              "label": "Segment",
+              "valueKind": "text"
+            },
+            {
+              "id": "data",
+              "label": "Values",
+              "valueKind": "text"
+            },
+            {
+              "id": "color",
+              "label": "Color role",
+              "valueKind": "text"
+            }
+          ],
+          "items": [
+            {
+              "id": "directory",
+              "values": {
+                "segment": "directory",
+                "data": "{\"cwd\":\"/fixture/界\"}",
+                "color": "directory"
+              },
+              "fallback": "directory values"
+            },
+            {
+              "id": "model",
+              "values": {
+                "segment": "model",
+                "data": "{\"id\":\"no-model\",\"provider\":\"\",\"reasoning\":false,\"providerCount\":0}",
+                "color": "model"
+              },
+              "fallback": "model values"
+            },
+            {
+              "id": "session",
+              "values": {
+                "segment": "session",
+                "data": "{\"input\":0,\"output\":0,\"cacheRead\":0,\"cacheWrite\":0,\"cost\":0}",
+                "color": "session"
+              },
+              "fallback": "session values"
+            },
+            {
+              "id": "version",
+              "values": {
+                "segment": "version",
+                "data": "{\"version\":\"1.2.3\"}",
+                "color": "version"
+              },
+              "fallback": "version values"
+            }
+          ],
+          "actions": [],
+          "fallback": "Powerline segment values"
+        },
+        {
+          "id": "powerline-data",
+          "kind": "view",
+          "revision": 2,
+          "title": "Powerline",
+          "hint": {
+            "id": "felan.powerline",
+            "version": "3.0.0"
+          },
+          "fields": [
+            {
+              "id": "segment",
+              "label": "Segment",
+              "valueKind": "text"
+            },
+            {
+              "id": "data",
+              "label": "Values",
+              "valueKind": "text"
+            },
+            {
+              "id": "color",
+              "label": "Color role",
+              "valueKind": "text"
+            }
+          ],
+          "items": [
+            {
+              "id": "directory",
+              "values": {
+                "segment": "directory",
+                "data": "{\"cwd\":\"/fixture/界\"}",
+                "color": "directory"
+              },
+              "fallback": "directory values"
+            },
+            {
+              "id": "model",
+              "values": {
+                "segment": "model",
+                "data": "{\"id\":\"no-model\",\"provider\":\"\",\"reasoning\":false,\"providerCount\":0}",
+                "color": "model"
+              },
+              "fallback": "model values"
+            },
+            {
+              "id": "session",
+              "values": {
+                "segment": "session",
+                "data": "{\"input\":0,\"output\":0,\"cacheRead\":0,\"cacheWrite\":0,\"cost\":0}",
+                "color": "session"
+              },
+              "fallback": "session values"
+            },
+            {
+              "id": "git",
+              "values": {
+                "segment": "git",
+                "data": "{\"sha\":\"abc123\",\"tag\":\"v1.0\",\"repoName\":\"repo\"}",
+                "color": "git"
+              },
+              "fallback": "git values"
+            },
+            {
+              "id": "version",
+              "values": {
+                "segment": "version",
+                "data": "{\"version\":\"1.2.3\"}",
+                "color": "version"
+              },
+              "fallback": "version values"
+            }
+          ],
+          "actions": [],
+          "fallback": "Powerline segment values"
+        }
+      ],
+      "statuses": [
+        {
+          "id": "powerline-session-input",
+          "kind": "status",
+          "key": "powerline-session-input",
+          "hint": {
+            "id": "felan.powerline",
+            "version": "3.0.0"
+          },
+          "value": {
+            "kind": "tokens",
+            "value": 0
+          },
+          "fallback": "Input: 0 tokens"
+        },
+        {
+          "id": "powerline-session-output",
+          "kind": "status",
+          "key": "powerline-session-output",
+          "hint": {
+            "id": "felan.powerline",
+            "version": "3.0.0"
+          },
+          "value": {
+            "kind": "tokens",
+            "value": 0
+          },
+          "fallback": "Output: 0 tokens"
+        },
+        {
+          "id": "powerline-session-cache-read",
+          "kind": "status",
+          "key": "powerline-session-cache-read",
+          "hint": {
+            "id": "felan.powerline",
+            "version": "3.0.0"
+          },
+          "value": {
+            "kind": "tokens",
+            "value": 0
+          },
+          "fallback": "Cache read: 0 tokens"
+        },
+        {
+          "id": "powerline-session-cache-write",
+          "kind": "status",
+          "key": "powerline-session-cache-write",
+          "hint": {
+            "id": "felan.powerline",
+            "version": "3.0.0"
+          },
+          "value": {
+            "kind": "tokens",
+            "value": 0
+          },
+          "fallback": "Cache write: 0 tokens"
+        },
+        {
+          "id": "powerline-session-cost",
+          "kind": "status",
+          "key": "powerline-session-cost",
+          "hint": {
+            "id": "felan.powerline",
+            "version": "3.0.0"
+          },
+          "value": {
+            "kind": "money",
+            "value": 0,
+            "currency": "USD"
+          },
+          "fallback": "Session cost: 0 USD"
+        },
+        {
+          "id": "powerline-session-input",
+          "kind": "status",
+          "key": "powerline-session-input",
+          "hint": {
+            "id": "felan.powerline",
+            "version": "3.0.0"
+          },
+          "value": {
+            "kind": "tokens",
+            "value": 0
+          },
+          "fallback": "Input: 0 tokens"
+        },
+        {
+          "id": "powerline-session-output",
+          "kind": "status",
+          "key": "powerline-session-output",
+          "hint": {
+            "id": "felan.powerline",
+            "version": "3.0.0"
+          },
+          "value": {
+            "kind": "tokens",
+            "value": 0
+          },
+          "fallback": "Output: 0 tokens"
+        },
+        {
+          "id": "powerline-session-cache-read",
+          "kind": "status",
+          "key": "powerline-session-cache-read",
+          "hint": {
+            "id": "felan.powerline",
+            "version": "3.0.0"
+          },
+          "value": {
+            "kind": "tokens",
+            "value": 0
+          },
+          "fallback": "Cache read: 0 tokens"
+        },
+        {
+          "id": "powerline-session-cache-write",
+          "kind": "status",
+          "key": "powerline-session-cache-write",
+          "hint": {
+            "id": "felan.powerline",
+            "version": "3.0.0"
+          },
+          "value": {
+            "kind": "tokens",
+            "value": 0
+          },
+          "fallback": "Cache write: 0 tokens"
+        },
+        {
+          "id": "powerline-session-cost",
+          "kind": "status",
+          "key": "powerline-session-cost",
+          "hint": {
+            "id": "felan.powerline",
+            "version": "3.0.0"
+          },
+          "value": {
+            "kind": "money",
+            "value": 0,
+            "currency": "USD"
+          },
+          "fallback": "Session cost: 0 USD"
+        }
+      ],
+      "remove": [
+        "powerline-session-input",
+        "powerline-session-output",
+        "powerline-session-cache-read",
+        "powerline-session-cache-write",
+        "powerline-session-cost"
+      ],
+      "close": [
+        true
+      ]
+    },
+    {
+      "mode": "rpc",
+      "config": {},
+      "model": null,
+      "variant": "stale",
+      "events": [
+        {
+          "hook": "agent_start",
+          "payload": {},
+          "priorStatuses": 10
+        },
+        {
+          "hook": "agent_start",
+          "payload": {},
+          "priorStatuses": 15
+        }
+      ],
+      "serviceCalls": {
+        "subscription": [],
+        "savings": [],
+        "sessions": [],
+        "unsubscribe": []
+      },
+      "cwd": "/fixture/界\u001b[31m",
+      "hooks": [
+        "session_start",
+        "agent_start",
+        "agent_end",
+        "turn_end",
+        "tool_execution_end",
+        "session_compact",
+        "session_tree",
+        "thinking_level_select",
+        "model_select",
+        "after_provider_response",
+        "session_shutdown"
+      ],
+      "optional": [
+        [
+          "felan.models",
+          1
+        ],
+        [
+          "felan.sessions",
+          1
+        ],
+        [
+          "felan.usage",
+          1
+        ]
+      ],
+      "commands": [
+        [
+          "git",
+          [
+            "rev-parse",
+            "--show-toplevel"
+          ],
+          "/fixture/界\u001b[31m",
+          1200,
+          true,
+          "/source/repo"
+        ],
+        [
+          "git",
+          [
+            "rev-parse",
+            "--short",
+            "HEAD"
+          ],
+          "/fixture/界\u001b[31m",
+          1200,
+          true,
+          "abc1230"
+        ],
+        [
+          "git",
+          [
+            "status",
+            "--porcelain=v2",
+            "--branch"
+          ],
+          "/fixture/界\u001b[31m",
+          1200,
+          true,
+          "# branch.head main\n# branch.upstream origin/main\n# branch.ab +2 -1\n# stash 2\n? new.ts"
+        ],
+        [
+          "git",
+          [
+            "describe",
+            "--tags",
+            "--exact-match"
+          ],
+          "/fixture/界\u001b[31m",
+          1200,
+          true,
+          "v1.0"
+        ],
+        [
+          "git",
+          [
+            "log",
+            "-1",
+            "--format=%ct"
+          ],
+          "/fixture/界\u001b[31m",
+          1200,
+          true,
+          ""
+        ],
+        [
+          "git",
+          [
+            "rev-parse",
+            "--show-toplevel"
+          ],
+          "/fixture/界\u001b[31m",
+          1200,
+          true,
+          "/source/repo"
+        ],
+        [
+          "git",
+          [
+            "rev-parse",
+            "--short",
+            "HEAD"
+          ],
+          "/fixture/界\u001b[31m",
+          1200,
+          true,
+          "abc1231"
+        ],
+        [
+          "git",
+          [
+            "status",
+            "--porcelain=v2",
+            "--branch"
+          ],
+          "/fixture/界\u001b[31m",
+          1200,
+          true,
+          "# branch.head main\n# branch.upstream origin/main\n# branch.ab +2 -1\n# stash 2\n? new.ts",
+          "kill"
+        ],
+        [
+          "git",
+          [
+            "describe",
+            "--tags",
+            "--exact-match"
+          ],
+          "/fixture/界\u001b[31m",
+          1200,
+          true,
+          "v1.0"
+        ],
+        [
+          "git",
+          [
+            "log",
+            "-1",
+            "--format=%ct"
+          ],
+          "/fixture/界\u001b[31m",
+          1200,
+          true,
+          ""
+        ],
+        [
+          "git",
+          [
+            "rev-parse",
+            "--show-toplevel"
+          ],
+          "/fixture/界\u001b[31m",
+          1200,
+          true,
+          "/source/repo"
+        ],
+        [
+          "git",
+          [
+            "rev-parse",
+            "--short",
+            "HEAD"
+          ],
+          "/fixture/界\u001b[31m",
+          1200,
+          true,
+          "abc1232"
+        ],
+        [
+          "git",
+          [
+            "status",
+            "--porcelain=v2",
+            "--branch"
+          ],
+          "/fixture/界\u001b[31m",
+          1200,
+          true,
+          "# branch.head main\n# branch.upstream origin/main\n# branch.ab +2 -1\n# stash 2\n? new.ts",
+          "fail"
+        ],
+        [
+          "git",
+          [
+            "describe",
+            "--tags",
+            "--exact-match"
+          ],
+          "/fixture/界\u001b[31m",
+          1200,
+          true,
+          "v1.0"
+        ],
+        [
+          "git",
+          [
+            "log",
+            "-1",
+            "--format=%ct"
+          ],
+          "/fixture/界\u001b[31m",
+          1200,
+          true,
+          ""
+        ]
+      ],
+      "views": [
+        {
+          "id": "powerline-data",
+          "kind": "view",
+          "revision": 1,
+          "title": "Powerline",
+          "hint": {
+            "id": "felan.powerline",
+            "version": "3.0.0"
+          },
+          "fields": [
+            {
+              "id": "segment",
+              "label": "Segment",
+              "valueKind": "text"
+            },
+            {
+              "id": "data",
+              "label": "Values",
+              "valueKind": "text"
+            },
+            {
+              "id": "color",
+              "label": "Color role",
+              "valueKind": "text"
+            }
+          ],
+          "items": [
+            {
+              "id": "directory",
+              "values": {
+                "segment": "directory",
+                "data": "{\"cwd\":\"/fixture/界\"}",
+                "color": "directory"
+              },
+              "fallback": "directory values"
+            },
+            {
+              "id": "model",
+              "values": {
+                "segment": "model",
+                "data": "{\"id\":\"no-model\",\"provider\":\"\",\"reasoning\":false,\"providerCount\":0}",
+                "color": "model"
+              },
+              "fallback": "model values"
+            },
+            {
+              "id": "session",
+              "values": {
+                "segment": "session",
+                "data": "{\"input\":0,\"output\":0,\"cacheRead\":0,\"cacheWrite\":0,\"cost\":0}",
+                "color": "session"
+              },
+              "fallback": "session values"
+            },
+            {
+              "id": "version",
+              "values": {
+                "segment": "version",
+                "data": "{\"version\":\"1.2.3\"}",
+                "color": "version"
+              },
+              "fallback": "version values"
+            }
+          ],
+          "actions": [],
+          "fallback": "Powerline segment values"
+        },
+        {
+          "id": "powerline-data",
+          "kind": "view",
+          "revision": 2,
+          "title": "Powerline",
+          "hint": {
+            "id": "felan.powerline",
+            "version": "3.0.0"
+          },
+          "fields": [
+            {
+              "id": "segment",
+              "label": "Segment",
+              "valueKind": "text"
+            },
+            {
+              "id": "data",
+              "label": "Values",
+              "valueKind": "text"
+            },
+            {
+              "id": "color",
+              "label": "Color role",
+              "valueKind": "text"
+            }
+          ],
+          "items": [
+            {
+              "id": "directory",
+              "values": {
+                "segment": "directory",
+                "data": "{\"cwd\":\"/fixture/界\"}",
+                "color": "directory"
+              },
+              "fallback": "directory values"
+            },
+            {
+              "id": "model",
+              "values": {
+                "segment": "model",
+                "data": "{\"id\":\"no-model\",\"provider\":\"\",\"reasoning\":false,\"providerCount\":0}",
+                "color": "model"
+              },
+              "fallback": "model values"
+            },
+            {
+              "id": "session",
+              "values": {
+                "segment": "session",
+                "data": "{\"input\":0,\"output\":0,\"cacheRead\":0,\"cacheWrite\":0,\"cost\":0}",
+                "color": "session"
+              },
+              "fallback": "session values"
+            },
+            {
+              "id": "git",
+              "values": {
+                "segment": "git",
+                "data": "{\"branch\":\"main\",\"dirty\":true,\"changedFiles\":1,\"upstream\":{\"name\":\"origin/main\",\"ahead\":2,\"behind\":1},\"sha\":\"abc1230\",\"tag\":\"v1.0\",\"repoName\":\"repo\"}",
+                "color": "git"
+              },
+              "fallback": "git values"
+            },
+            {
+              "id": "version",
+              "values": {
+                "segment": "version",
+                "data": "{\"version\":\"1.2.3\"}",
+                "color": "version"
+              },
+              "fallback": "version values"
+            }
+          ],
+          "actions": [],
+          "fallback": "Powerline segment values"
+        },
+        {
+          "id": "powerline-data",
+          "kind": "view",
+          "revision": 3,
+          "title": "Powerline",
+          "hint": {
+            "id": "felan.powerline",
+            "version": "3.0.0"
+          },
+          "fields": [
+            {
+              "id": "segment",
+              "label": "Segment",
+              "valueKind": "text"
+            },
+            {
+              "id": "data",
+              "label": "Values",
+              "valueKind": "text"
+            },
+            {
+              "id": "color",
+              "label": "Color role",
+              "valueKind": "text"
+            }
+          ],
+          "items": [
+            {
+              "id": "directory",
+              "values": {
+                "segment": "directory",
+                "data": "{\"cwd\":\"/fixture/界\"}",
+                "color": "directory"
+              },
+              "fallback": "directory values"
+            },
+            {
+              "id": "model",
+              "values": {
+                "segment": "model",
+                "data": "{\"id\":\"no-model\",\"provider\":\"\",\"reasoning\":false,\"providerCount\":0}",
+                "color": "model"
+              },
+              "fallback": "model values"
+            },
+            {
+              "id": "session",
+              "values": {
+                "segment": "session",
+                "data": "{\"input\":0,\"output\":0,\"cacheRead\":0,\"cacheWrite\":0,\"cost\":0}",
+                "color": "session"
+              },
+              "fallback": "session values"
+            },
+            {
+              "id": "git",
+              "values": {
+                "segment": "git",
+                "data": "{\"branch\":\"main\",\"dirty\":true,\"changedFiles\":1,\"upstream\":{\"name\":\"origin/main\",\"ahead\":2,\"behind\":1},\"sha\":\"abc1231\",\"tag\":\"v1.0\",\"repoName\":\"repo\"}",
+                "color": "git"
+              },
+              "fallback": "git values"
+            },
+            {
+              "id": "version",
+              "values": {
+                "segment": "version",
+                "data": "{\"version\":\"1.2.3\"}",
+                "color": "version"
+              },
+              "fallback": "version values"
+            }
+          ],
+          "actions": [],
+          "fallback": "Powerline segment values"
+        },
+        {
+          "id": "powerline-data",
+          "kind": "view",
+          "revision": 4,
+          "title": "Powerline",
+          "hint": {
+            "id": "felan.powerline",
+            "version": "3.0.0"
+          },
+          "fields": [
+            {
+              "id": "segment",
+              "label": "Segment",
+              "valueKind": "text"
+            },
+            {
+              "id": "data",
+              "label": "Values",
+              "valueKind": "text"
+            },
+            {
+              "id": "color",
+              "label": "Color role",
+              "valueKind": "text"
+            }
+          ],
+          "items": [
+            {
+              "id": "directory",
+              "values": {
+                "segment": "directory",
+                "data": "{\"cwd\":\"/fixture/界\"}",
+                "color": "directory"
+              },
+              "fallback": "directory values"
+            },
+            {
+              "id": "model",
+              "values": {
+                "segment": "model",
+                "data": "{\"id\":\"no-model\",\"provider\":\"\",\"reasoning\":false,\"providerCount\":0}",
+                "color": "model"
+              },
+              "fallback": "model values"
+            },
+            {
+              "id": "session",
+              "values": {
+                "segment": "session",
+                "data": "{\"input\":0,\"output\":0,\"cacheRead\":0,\"cacheWrite\":0,\"cost\":0}",
+                "color": "session"
+              },
+              "fallback": "session values"
+            },
+            {
+              "id": "git",
+              "values": {
+                "segment": "git",
+                "data": "{\"branch\":\"main\",\"dirty\":true,\"changedFiles\":1,\"upstream\":{\"name\":\"origin/main\",\"ahead\":2,\"behind\":1},\"sha\":\"abc1232\",\"tag\":\"v1.0\",\"repoName\":\"repo\"}",
+                "color": "git"
+              },
+              "fallback": "git values"
+            },
+            {
+              "id": "version",
+              "values": {
+                "segment": "version",
+                "data": "{\"version\":\"1.2.3\"}",
+                "color": "version"
+              },
+              "fallback": "version values"
+            }
+          ],
+          "actions": [],
+          "fallback": "Powerline segment values"
+        }
+      ],
+      "statuses": [
+        {
+          "id": "powerline-session-input",
+          "kind": "status",
+          "key": "powerline-session-input",
+          "hint": {
+            "id": "felan.powerline",
+            "version": "3.0.0"
+          },
+          "value": {
+            "kind": "tokens",
+            "value": 0
+          },
+          "fallback": "Input: 0 tokens"
+        },
+        {
+          "id": "powerline-session-output",
+          "kind": "status",
+          "key": "powerline-session-output",
+          "hint": {
+            "id": "felan.powerline",
+            "version": "3.0.0"
+          },
+          "value": {
+            "kind": "tokens",
+            "value": 0
+          },
+          "fallback": "Output: 0 tokens"
+        },
+        {
+          "id": "powerline-session-cache-read",
+          "kind": "status",
+          "key": "powerline-session-cache-read",
+          "hint": {
+            "id": "felan.powerline",
+            "version": "3.0.0"
+          },
+          "value": {
+            "kind": "tokens",
+            "value": 0
+          },
+          "fallback": "Cache read: 0 tokens"
+        },
+        {
+          "id": "powerline-session-cache-write",
+          "kind": "status",
+          "key": "powerline-session-cache-write",
+          "hint": {
+            "id": "felan.powerline",
+            "version": "3.0.0"
+          },
+          "value": {
+            "kind": "tokens",
+            "value": 0
+          },
+          "fallback": "Cache write: 0 tokens"
+        },
+        {
+          "id": "powerline-session-cost",
+          "kind": "status",
+          "key": "powerline-session-cost",
+          "hint": {
+            "id": "felan.powerline",
+            "version": "3.0.0"
+          },
+          "value": {
+            "kind": "money",
+            "value": 0,
+            "currency": "USD"
+          },
+          "fallback": "Session cost: 0 USD"
+        },
+        {
+          "id": "powerline-session-input",
+          "kind": "status",
+          "key": "powerline-session-input",
+          "hint": {
+            "id": "felan.powerline",
+            "version": "3.0.0"
+          },
+          "value": {
+            "kind": "tokens",
+            "value": 0
+          },
+          "fallback": "Input: 0 tokens"
+        },
+        {
+          "id": "powerline-session-output",
+          "kind": "status",
+          "key": "powerline-session-output",
+          "hint": {
+            "id": "felan.powerline",
+            "version": "3.0.0"
+          },
+          "value": {
+            "kind": "tokens",
+            "value": 0
+          },
+          "fallback": "Output: 0 tokens"
+        },
+        {
+          "id": "powerline-session-cache-read",
+          "kind": "status",
+          "key": "powerline-session-cache-read",
+          "hint": {
+            "id": "felan.powerline",
+            "version": "3.0.0"
+          },
+          "value": {
+            "kind": "tokens",
+            "value": 0
+          },
+          "fallback": "Cache read: 0 tokens"
+        },
+        {
+          "id": "powerline-session-cache-write",
+          "kind": "status",
+          "key": "powerline-session-cache-write",
+          "hint": {
+            "id": "felan.powerline",
+            "version": "3.0.0"
+          },
+          "value": {
+            "kind": "tokens",
+            "value": 0
+          },
+          "fallback": "Cache write: 0 tokens"
+        },
+        {
+          "id": "powerline-session-cost",
+          "kind": "status",
+          "key": "powerline-session-cost",
+          "hint": {
+            "id": "felan.powerline",
+            "version": "3.0.0"
+          },
+          "value": {
+            "kind": "money",
+            "value": 0,
+            "currency": "USD"
+          },
+          "fallback": "Session cost: 0 USD"
+        },
+        {
+          "id": "powerline-session-input",
+          "kind": "status",
+          "key": "powerline-session-input",
+          "hint": {
+            "id": "felan.powerline",
+            "version": "3.0.0"
+          },
+          "value": {
+            "kind": "tokens",
+            "value": 0
+          },
+          "fallback": "Input: 0 tokens"
+        },
+        {
+          "id": "powerline-session-output",
+          "kind": "status",
+          "key": "powerline-session-output",
+          "hint": {
+            "id": "felan.powerline",
+            "version": "3.0.0"
+          },
+          "value": {
+            "kind": "tokens",
+            "value": 0
+          },
+          "fallback": "Output: 0 tokens"
+        },
+        {
+          "id": "powerline-session-cache-read",
+          "kind": "status",
+          "key": "powerline-session-cache-read",
+          "hint": {
+            "id": "felan.powerline",
+            "version": "3.0.0"
+          },
+          "value": {
+            "kind": "tokens",
+            "value": 0
+          },
+          "fallback": "Cache read: 0 tokens"
+        },
+        {
+          "id": "powerline-session-cache-write",
+          "kind": "status",
+          "key": "powerline-session-cache-write",
+          "hint": {
+            "id": "felan.powerline",
+            "version": "3.0.0"
+          },
+          "value": {
+            "kind": "tokens",
+            "value": 0
+          },
+          "fallback": "Cache write: 0 tokens"
+        },
+        {
+          "id": "powerline-session-cost",
+          "kind": "status",
+          "key": "powerline-session-cost",
+          "hint": {
+            "id": "felan.powerline",
+            "version": "3.0.0"
+          },
+          "value": {
+            "kind": "money",
+            "value": 0,
+            "currency": "USD"
+          },
+          "fallback": "Session cost: 0 USD"
+        },
+        {
+          "id": "powerline-session-input",
+          "kind": "status",
+          "key": "powerline-session-input",
+          "hint": {
+            "id": "felan.powerline",
+            "version": "3.0.0"
+          },
+          "value": {
+            "kind": "tokens",
+            "value": 0
+          },
+          "fallback": "Input: 0 tokens"
+        },
+        {
+          "id": "powerline-session-output",
+          "kind": "status",
+          "key": "powerline-session-output",
+          "hint": {
+            "id": "felan.powerline",
+            "version": "3.0.0"
+          },
+          "value": {
+            "kind": "tokens",
+            "value": 0
+          },
+          "fallback": "Output: 0 tokens"
+        },
+        {
+          "id": "powerline-session-cache-read",
+          "kind": "status",
+          "key": "powerline-session-cache-read",
+          "hint": {
+            "id": "felan.powerline",
+            "version": "3.0.0"
+          },
+          "value": {
+            "kind": "tokens",
+            "value": 0
+          },
+          "fallback": "Cache read: 0 tokens"
+        },
+        {
+          "id": "powerline-session-cache-write",
+          "kind": "status",
+          "key": "powerline-session-cache-write",
+          "hint": {
+            "id": "felan.powerline",
+            "version": "3.0.0"
+          },
+          "value": {
+            "kind": "tokens",
+            "value": 0
+          },
+          "fallback": "Cache write: 0 tokens"
+        },
+        {
+          "id": "powerline-session-cost",
+          "kind": "status",
+          "key": "powerline-session-cost",
+          "hint": {
+            "id": "felan.powerline",
+            "version": "3.0.0"
+          },
+          "value": {
+            "kind": "money",
+            "value": 0,
+            "currency": "USD"
+          },
+          "fallback": "Session cost: 0 USD"
+        }
+      ],
+      "remove": [
+        "powerline-session-input",
+        "powerline-session-output",
+        "powerline-session-cache-read",
+        "powerline-session-cache-write",
+        "powerline-session-cost"
+      ],
+      "close": [
+        true
+      ]
+    },
+    {
+      "mode": "rpc",
+      "config": {},
+      "model": {
+        "provider": "claude-code",
+        "id": "opus",
+        "reasoning": true,
+        "contextWindow": 8192
+      },
+      "variant": "claude-host",
+      "events": [
+        {
+          "hook": "after_provider_response",
+          "payload": {
+            "status": 200,
+            "headers": {
+              "anthropic-ratelimit-unified-5h-utilization": "0.14"
+            }
+          },
+          "priorStatuses": 5
+        },
+        {
+          "hook": "after_provider_response",
+          "payload": {
+            "status": 200,
+            "headers": {
+              "anthropic-ratelimit-unified-5h-utilization": "0.27"
+            }
+          },
+          "priorStatuses": 10
+        }
+      ],
+      "serviceCalls": {
+        "subscription": [],
+        "savings": [],
+        "sessions": [],
+        "unsubscribe": []
+      },
+      "cwd": "/fixture/界\u001b[31m",
+      "hooks": [
+        "session_start",
+        "agent_start",
+        "agent_end",
+        "turn_end",
+        "tool_execution_end",
+        "session_compact",
+        "session_tree",
+        "thinking_level_select",
+        "model_select",
+        "after_provider_response",
+        "session_shutdown"
+      ],
+      "optional": [
+        [
+          "felan.models",
+          1
+        ],
+        [
+          "felan.sessions",
+          1
+        ],
+        [
+          "felan.usage",
+          1
+        ]
+      ],
+      "commands": [
+        [
+          "git",
+          [
+            "rev-parse",
+            "--show-toplevel"
+          ],
+          "/fixture/界\u001b[31m",
+          1200,
+          true,
+          ""
+        ]
+      ],
+      "views": [
+        {
+          "id": "powerline-data",
+          "kind": "view",
+          "revision": 1,
+          "title": "Powerline",
+          "hint": {
+            "id": "felan.powerline",
+            "version": "3.0.0"
+          },
+          "fields": [
+            {
+              "id": "segment",
+              "label": "Segment",
+              "valueKind": "text"
+            },
+            {
+              "id": "data",
+              "label": "Values",
+              "valueKind": "text"
+            },
+            {
+              "id": "color",
+              "label": "Color role",
+              "valueKind": "text"
+            }
+          ],
+          "items": [
+            {
+              "id": "directory",
+              "values": {
+                "segment": "directory",
+                "data": "{\"cwd\":\"/fixture/界\"}",
+                "color": "directory"
+              },
+              "fallback": "directory values"
+            },
+            {
+              "id": "model",
+              "values": {
+                "segment": "model",
+                "data": "{\"id\":\"opus\",\"provider\":\"claude-code\",\"reasoning\":true,\"thinkingLevel\":\"off\",\"providerCount\":0}",
+                "color": "model"
+              },
+              "fallback": "model values"
+            },
+            {
+              "id": "session",
+              "values": {
+                "segment": "session",
+                "data": "{\"input\":0,\"output\":0,\"cacheRead\":0,\"cacheWrite\":0,\"cost\":0}",
+                "color": "session"
+              },
+              "fallback": "session values"
+            },
+            {
+              "id": "subscription",
+              "values": {
+                "segment": "subscription",
+                "data": "{\"loading\":false,\"windows\":[],\"provider\":\"anthropic\"}",
+                "color": "subscription"
+              },
+              "fallback": "subscription values"
+            },
+            {
+              "id": "context",
+              "values": {
+                "segment": "context",
+                "data": "{\"tokens\":null,\"percent\":null,\"contextWindow\":8192}",
+                "color": "context"
+              },
+              "fallback": "context values"
+            },
+            {
+              "id": "version",
+              "values": {
+                "segment": "version",
+                "data": "{\"version\":\"1.2.3\"}",
+                "color": "version"
+              },
+              "fallback": "version values"
+            }
+          ],
+          "actions": [],
+          "fallback": "Powerline segment values"
+        },
+        {
+          "id": "powerline-data",
+          "kind": "view",
+          "revision": 2,
+          "title": "Powerline",
+          "hint": {
+            "id": "felan.powerline",
+            "version": "3.0.0"
+          },
+          "fields": [
+            {
+              "id": "segment",
+              "label": "Segment",
+              "valueKind": "text"
+            },
+            {
+              "id": "data",
+              "label": "Values",
+              "valueKind": "text"
+            },
+            {
+              "id": "color",
+              "label": "Color role",
+              "valueKind": "text"
+            }
+          ],
+          "items": [
+            {
+              "id": "directory",
+              "values": {
+                "segment": "directory",
+                "data": "{\"cwd\":\"/fixture/界\"}",
+                "color": "directory"
+              },
+              "fallback": "directory values"
+            },
+            {
+              "id": "model",
+              "values": {
+                "segment": "model",
+                "data": "{\"id\":\"opus\",\"provider\":\"claude-code\",\"reasoning\":true,\"thinkingLevel\":\"off\",\"providerCount\":0}",
+                "color": "model"
+              },
+              "fallback": "model values"
+            },
+            {
+              "id": "session",
+              "values": {
+                "segment": "session",
+                "data": "{\"input\":0,\"output\":0,\"cacheRead\":0,\"cacheWrite\":0,\"cost\":0}",
+                "color": "session"
+              },
+              "fallback": "session values"
+            },
+            {
+              "id": "subscription",
+              "values": {
+                "segment": "subscription",
+                "data": "{\"loading\":false,\"windows\":[{\"label\":\"5h\",\"usedPercent\":14}],\"provider\":\"anthropic\"}",
+                "color": "subscription"
+              },
+              "fallback": "subscription values"
+            },
+            {
+              "id": "context",
+              "values": {
+                "segment": "context",
+                "data": "{\"tokens\":null,\"percent\":null,\"contextWindow\":8192}",
+                "color": "context"
+              },
+              "fallback": "context values"
+            },
+            {
+              "id": "version",
+              "values": {
+                "segment": "version",
+                "data": "{\"version\":\"1.2.3\"}",
+                "color": "version"
+              },
+              "fallback": "version values"
+            }
+          ],
+          "actions": [],
+          "fallback": "Powerline segment values"
+        },
+        {
+          "id": "powerline-data",
+          "kind": "view",
+          "revision": 3,
+          "title": "Powerline",
+          "hint": {
+            "id": "felan.powerline",
+            "version": "3.0.0"
+          },
+          "fields": [
+            {
+              "id": "segment",
+              "label": "Segment",
+              "valueKind": "text"
+            },
+            {
+              "id": "data",
+              "label": "Values",
+              "valueKind": "text"
+            },
+            {
+              "id": "color",
+              "label": "Color role",
+              "valueKind": "text"
+            }
+          ],
+          "items": [
+            {
+              "id": "directory",
+              "values": {
+                "segment": "directory",
+                "data": "{\"cwd\":\"/fixture/界\"}",
+                "color": "directory"
+              },
+              "fallback": "directory values"
+            },
+            {
+              "id": "model",
+              "values": {
+                "segment": "model",
+                "data": "{\"id\":\"opus\",\"provider\":\"claude-code\",\"reasoning\":true,\"thinkingLevel\":\"off\",\"providerCount\":0}",
+                "color": "model"
+              },
+              "fallback": "model values"
+            },
+            {
+              "id": "session",
+              "values": {
+                "segment": "session",
+                "data": "{\"input\":0,\"output\":0,\"cacheRead\":0,\"cacheWrite\":0,\"cost\":0}",
+                "color": "session"
+              },
+              "fallback": "session values"
+            },
+            {
+              "id": "subscription",
+              "values": {
+                "segment": "subscription",
+                "data": "{\"loading\":false,\"windows\":[{\"label\":\"5h\",\"usedPercent\":27}],\"provider\":\"anthropic\"}",
+                "color": "subscription"
+              },
+              "fallback": "subscription values"
+            },
+            {
+              "id": "context",
+              "values": {
+                "segment": "context",
+                "data": "{\"tokens\":null,\"percent\":null,\"contextWindow\":8192}",
+                "color": "context"
+              },
+              "fallback": "context values"
+            },
+            {
+              "id": "version",
+              "values": {
+                "segment": "version",
+                "data": "{\"version\":\"1.2.3\"}",
+                "color": "version"
+              },
+              "fallback": "version values"
+            }
+          ],
+          "actions": [],
+          "fallback": "Powerline segment values"
+        }
+      ],
+      "statuses": [
+        {
+          "id": "powerline-session-input",
+          "kind": "status",
+          "key": "powerline-session-input",
+          "hint": {
+            "id": "felan.powerline",
+            "version": "3.0.0"
+          },
+          "value": {
+            "kind": "tokens",
+            "value": 0
+          },
+          "fallback": "Input: 0 tokens"
+        },
+        {
+          "id": "powerline-session-output",
+          "kind": "status",
+          "key": "powerline-session-output",
+          "hint": {
+            "id": "felan.powerline",
+            "version": "3.0.0"
+          },
+          "value": {
+            "kind": "tokens",
+            "value": 0
+          },
+          "fallback": "Output: 0 tokens"
+        },
+        {
+          "id": "powerline-session-cache-read",
+          "kind": "status",
+          "key": "powerline-session-cache-read",
+          "hint": {
+            "id": "felan.powerline",
+            "version": "3.0.0"
+          },
+          "value": {
+            "kind": "tokens",
+            "value": 0
+          },
+          "fallback": "Cache read: 0 tokens"
+        },
+        {
+          "id": "powerline-session-cache-write",
+          "kind": "status",
+          "key": "powerline-session-cache-write",
+          "hint": {
+            "id": "felan.powerline",
+            "version": "3.0.0"
+          },
+          "value": {
+            "kind": "tokens",
+            "value": 0
+          },
+          "fallback": "Cache write: 0 tokens"
+        },
+        {
+          "id": "powerline-session-cost",
+          "kind": "status",
+          "key": "powerline-session-cost",
+          "hint": {
+            "id": "felan.powerline",
+            "version": "3.0.0"
+          },
+          "value": {
+            "kind": "money",
+            "value": 0,
+            "currency": "USD"
+          },
+          "fallback": "Session cost: 0 USD"
+        },
+        {
+          "id": "powerline-session-input",
+          "kind": "status",
+          "key": "powerline-session-input",
+          "hint": {
+            "id": "felan.powerline",
+            "version": "3.0.0"
+          },
+          "value": {
+            "kind": "tokens",
+            "value": 0
+          },
+          "fallback": "Input: 0 tokens"
+        },
+        {
+          "id": "powerline-session-output",
+          "kind": "status",
+          "key": "powerline-session-output",
+          "hint": {
+            "id": "felan.powerline",
+            "version": "3.0.0"
+          },
+          "value": {
+            "kind": "tokens",
+            "value": 0
+          },
+          "fallback": "Output: 0 tokens"
+        },
+        {
+          "id": "powerline-session-cache-read",
+          "kind": "status",
+          "key": "powerline-session-cache-read",
+          "hint": {
+            "id": "felan.powerline",
+            "version": "3.0.0"
+          },
+          "value": {
+            "kind": "tokens",
+            "value": 0
+          },
+          "fallback": "Cache read: 0 tokens"
+        },
+        {
+          "id": "powerline-session-cache-write",
+          "kind": "status",
+          "key": "powerline-session-cache-write",
+          "hint": {
+            "id": "felan.powerline",
+            "version": "3.0.0"
+          },
+          "value": {
+            "kind": "tokens",
+            "value": 0
+          },
+          "fallback": "Cache write: 0 tokens"
+        },
+        {
+          "id": "powerline-session-cost",
+          "kind": "status",
+          "key": "powerline-session-cost",
+          "hint": {
+            "id": "felan.powerline",
+            "version": "3.0.0"
+          },
+          "value": {
+            "kind": "money",
+            "value": 0,
+            "currency": "USD"
+          },
+          "fallback": "Session cost: 0 USD"
+        },
+        {
+          "id": "powerline-session-input",
+          "kind": "status",
+          "key": "powerline-session-input",
+          "hint": {
+            "id": "felan.powerline",
+            "version": "3.0.0"
+          },
+          "value": {
+            "kind": "tokens",
+            "value": 0
+          },
+          "fallback": "Input: 0 tokens"
+        },
+        {
+          "id": "powerline-session-output",
+          "kind": "status",
+          "key": "powerline-session-output",
+          "hint": {
+            "id": "felan.powerline",
+            "version": "3.0.0"
+          },
+          "value": {
+            "kind": "tokens",
+            "value": 0
+          },
+          "fallback": "Output: 0 tokens"
+        },
+        {
+          "id": "powerline-session-cache-read",
+          "kind": "status",
+          "key": "powerline-session-cache-read",
+          "hint": {
+            "id": "felan.powerline",
+            "version": "3.0.0"
+          },
+          "value": {
+            "kind": "tokens",
+            "value": 0
+          },
+          "fallback": "Cache read: 0 tokens"
+        },
+        {
+          "id": "powerline-session-cache-write",
+          "kind": "status",
+          "key": "powerline-session-cache-write",
+          "hint": {
+            "id": "felan.powerline",
+            "version": "3.0.0"
+          },
+          "value": {
+            "kind": "tokens",
+            "value": 0
+          },
+          "fallback": "Cache write: 0 tokens"
+        },
+        {
+          "id": "powerline-session-cost",
+          "kind": "status",
+          "key": "powerline-session-cost",
+          "hint": {
+            "id": "felan.powerline",
+            "version": "3.0.0"
+          },
+          "value": {
+            "kind": "money",
+            "value": 0,
+            "currency": "USD"
+          },
+          "fallback": "Session cost: 0 USD"
+        }
+      ],
+      "remove": [
+        "powerline-session-input",
+        "powerline-session-output",
+        "powerline-session-cache-read",
+        "powerline-session-cache-write",
+        "powerline-session-cost"
+      ],
+      "close": [
+        true
+      ]
+    },
+    {
+      "mode": "rpc",
+      "config": {},
+      "model": {
+        "provider": "claude-code",
+        "id": "opus",
+        "reasoning": true,
+        "contextWindow": 8192
+      },
+      "variant": "claude-local",
+      "events": [
+        {
+          "hook": "after_provider_response",
+          "payload": {
+            "status": 200,
+            "headers": {
+              "anthropic-ratelimit-unified-5h-utilization": "0.14"
+            }
+          },
+          "priorStatuses": 5
+        },
+        {
+          "hook": "after_provider_response",
+          "payload": {
+            "status": 200,
+            "headers": {
+              "anthropic-ratelimit-unified-5h-utilization": "0.27"
+            }
+          },
+          "priorStatuses": 10
+        }
+      ],
+      "serviceCalls": {
+        "subscription": [],
+        "savings": [],
+        "sessions": [],
+        "unsubscribe": []
+      },
+      "cwd": "/fixture/界\u001b[31m",
+      "hooks": [
+        "session_start",
+        "agent_start",
+        "agent_end",
+        "turn_end",
+        "tool_execution_end",
+        "session_compact",
+        "session_tree",
+        "thinking_level_select",
+        "model_select",
+        "after_provider_response",
+        "session_shutdown"
+      ],
+      "optional": [
+        [
+          "felan.models",
+          1
+        ],
+        [
+          "felan.sessions",
+          1
+        ],
+        [
+          "felan.usage",
+          1
+        ]
+      ],
+      "commands": [
+        [
+          "git",
+          [
+            "rev-parse",
+            "--show-toplevel"
+          ],
+          "/fixture/界\u001b[31m",
+          1200,
+          true,
+          ""
+        ]
+      ],
+      "views": [
+        {
+          "id": "powerline-data",
+          "kind": "view",
+          "revision": 1,
+          "title": "Powerline",
+          "hint": {
+            "id": "felan.powerline",
+            "version": "3.0.0"
+          },
+          "fields": [
+            {
+              "id": "segment",
+              "label": "Segment",
+              "valueKind": "text"
+            },
+            {
+              "id": "data",
+              "label": "Values",
+              "valueKind": "text"
+            },
+            {
+              "id": "color",
+              "label": "Color role",
+              "valueKind": "text"
+            }
+          ],
+          "items": [
+            {
+              "id": "directory",
+              "values": {
+                "segment": "directory",
+                "data": "{\"cwd\":\"/fixture/界\"}",
+                "color": "directory"
+              },
+              "fallback": "directory values"
+            },
+            {
+              "id": "model",
+              "values": {
+                "segment": "model",
+                "data": "{\"id\":\"opus\",\"provider\":\"claude-code\",\"reasoning\":true,\"thinkingLevel\":\"off\",\"providerCount\":0}",
+                "color": "model"
+              },
+              "fallback": "model values"
+            },
+            {
+              "id": "session",
+              "values": {
+                "segment": "session",
+                "data": "{\"input\":0,\"output\":0,\"cacheRead\":0,\"cacheWrite\":0,\"cost\":0}",
+                "color": "session"
+              },
+              "fallback": "session values"
+            },
+            {
+              "id": "subscription",
+              "values": {
+                "segment": "subscription",
+                "data": "{\"loading\":false,\"windows\":[],\"provider\":\"anthropic\"}",
+                "color": "subscription"
+              },
+              "fallback": "subscription values"
+            },
+            {
+              "id": "context",
+              "values": {
+                "segment": "context",
+                "data": "{\"tokens\":null,\"percent\":null,\"contextWindow\":8192}",
+                "color": "context"
+              },
+              "fallback": "context values"
+            },
+            {
+              "id": "version",
+              "values": {
+                "segment": "version",
+                "data": "{\"version\":\"1.2.3\"}",
+                "color": "version"
+              },
+              "fallback": "version values"
+            }
+          ],
+          "actions": [],
+          "fallback": "Powerline segment values"
+        },
+        {
+          "id": "powerline-data",
+          "kind": "view",
+          "revision": 2,
+          "title": "Powerline",
+          "hint": {
+            "id": "felan.powerline",
+            "version": "3.0.0"
+          },
+          "fields": [
+            {
+              "id": "segment",
+              "label": "Segment",
+              "valueKind": "text"
+            },
+            {
+              "id": "data",
+              "label": "Values",
+              "valueKind": "text"
+            },
+            {
+              "id": "color",
+              "label": "Color role",
+              "valueKind": "text"
+            }
+          ],
+          "items": [
+            {
+              "id": "directory",
+              "values": {
+                "segment": "directory",
+                "data": "{\"cwd\":\"/fixture/界\"}",
+                "color": "directory"
+              },
+              "fallback": "directory values"
+            },
+            {
+              "id": "model",
+              "values": {
+                "segment": "model",
+                "data": "{\"id\":\"opus\",\"provider\":\"claude-code\",\"reasoning\":true,\"thinkingLevel\":\"off\",\"providerCount\":0}",
+                "color": "model"
+              },
+              "fallback": "model values"
+            },
+            {
+              "id": "session",
+              "values": {
+                "segment": "session",
+                "data": "{\"input\":0,\"output\":0,\"cacheRead\":0,\"cacheWrite\":0,\"cost\":0}",
+                "color": "session"
+              },
+              "fallback": "session values"
+            },
+            {
+              "id": "subscription",
+              "values": {
+                "segment": "subscription",
+                "data": "{\"loading\":false,\"windows\":[{\"label\":\"5h\",\"usedPercent\":14}],\"provider\":\"anthropic\"}",
+                "color": "subscription"
+              },
+              "fallback": "subscription values"
+            },
+            {
+              "id": "context",
+              "values": {
+                "segment": "context",
+                "data": "{\"tokens\":null,\"percent\":null,\"contextWindow\":8192}",
+                "color": "context"
+              },
+              "fallback": "context values"
+            },
+            {
+              "id": "version",
+              "values": {
+                "segment": "version",
+                "data": "{\"version\":\"1.2.3\"}",
+                "color": "version"
+              },
+              "fallback": "version values"
+            }
+          ],
+          "actions": [],
+          "fallback": "Powerline segment values"
+        },
+        {
+          "id": "powerline-data",
+          "kind": "view",
+          "revision": 3,
+          "title": "Powerline",
+          "hint": {
+            "id": "felan.powerline",
+            "version": "3.0.0"
+          },
+          "fields": [
+            {
+              "id": "segment",
+              "label": "Segment",
+              "valueKind": "text"
+            },
+            {
+              "id": "data",
+              "label": "Values",
+              "valueKind": "text"
+            },
+            {
+              "id": "color",
+              "label": "Color role",
+              "valueKind": "text"
+            }
+          ],
+          "items": [
+            {
+              "id": "directory",
+              "values": {
+                "segment": "directory",
+                "data": "{\"cwd\":\"/fixture/界\"}",
+                "color": "directory"
+              },
+              "fallback": "directory values"
+            },
+            {
+              "id": "model",
+              "values": {
+                "segment": "model",
+                "data": "{\"id\":\"opus\",\"provider\":\"claude-code\",\"reasoning\":true,\"thinkingLevel\":\"off\",\"providerCount\":0}",
+                "color": "model"
+              },
+              "fallback": "model values"
+            },
+            {
+              "id": "session",
+              "values": {
+                "segment": "session",
+                "data": "{\"input\":0,\"output\":0,\"cacheRead\":0,\"cacheWrite\":0,\"cost\":0}",
+                "color": "session"
+              },
+              "fallback": "session values"
+            },
+            {
+              "id": "subscription",
+              "values": {
+                "segment": "subscription",
+                "data": "{\"loading\":false,\"windows\":[{\"label\":\"5h\",\"usedPercent\":27}],\"provider\":\"anthropic\"}",
+                "color": "subscription"
+              },
+              "fallback": "subscription values"
+            },
+            {
+              "id": "context",
+              "values": {
+                "segment": "context",
+                "data": "{\"tokens\":null,\"percent\":null,\"contextWindow\":8192}",
+                "color": "context"
+              },
+              "fallback": "context values"
+            },
+            {
+              "id": "version",
+              "values": {
+                "segment": "version",
+                "data": "{\"version\":\"1.2.3\"}",
+                "color": "version"
+              },
+              "fallback": "version values"
+            }
+          ],
+          "actions": [],
+          "fallback": "Powerline segment values"
+        }
+      ],
+      "statuses": [
+        {
+          "id": "powerline-session-input",
+          "kind": "status",
+          "key": "powerline-session-input",
+          "hint": {
+            "id": "felan.powerline",
+            "version": "3.0.0"
+          },
+          "value": {
+            "kind": "tokens",
+            "value": 0
+          },
+          "fallback": "Input: 0 tokens"
+        },
+        {
+          "id": "powerline-session-output",
+          "kind": "status",
+          "key": "powerline-session-output",
+          "hint": {
+            "id": "felan.powerline",
+            "version": "3.0.0"
+          },
+          "value": {
+            "kind": "tokens",
+            "value": 0
+          },
+          "fallback": "Output: 0 tokens"
+        },
+        {
+          "id": "powerline-session-cache-read",
+          "kind": "status",
+          "key": "powerline-session-cache-read",
+          "hint": {
+            "id": "felan.powerline",
+            "version": "3.0.0"
+          },
+          "value": {
+            "kind": "tokens",
+            "value": 0
+          },
+          "fallback": "Cache read: 0 tokens"
+        },
+        {
+          "id": "powerline-session-cache-write",
+          "kind": "status",
+          "key": "powerline-session-cache-write",
+          "hint": {
+            "id": "felan.powerline",
+            "version": "3.0.0"
+          },
+          "value": {
+            "kind": "tokens",
+            "value": 0
+          },
+          "fallback": "Cache write: 0 tokens"
+        },
+        {
+          "id": "powerline-session-cost",
+          "kind": "status",
+          "key": "powerline-session-cost",
+          "hint": {
+            "id": "felan.powerline",
+            "version": "3.0.0"
+          },
+          "value": {
+            "kind": "money",
+            "value": 0,
+            "currency": "USD"
+          },
+          "fallback": "Session cost: 0 USD"
+        },
+        {
+          "id": "powerline-session-input",
+          "kind": "status",
+          "key": "powerline-session-input",
+          "hint": {
+            "id": "felan.powerline",
+            "version": "3.0.0"
+          },
+          "value": {
+            "kind": "tokens",
+            "value": 0
+          },
+          "fallback": "Input: 0 tokens"
+        },
+        {
+          "id": "powerline-session-output",
+          "kind": "status",
+          "key": "powerline-session-output",
+          "hint": {
+            "id": "felan.powerline",
+            "version": "3.0.0"
+          },
+          "value": {
+            "kind": "tokens",
+            "value": 0
+          },
+          "fallback": "Output: 0 tokens"
+        },
+        {
+          "id": "powerline-session-cache-read",
+          "kind": "status",
+          "key": "powerline-session-cache-read",
+          "hint": {
+            "id": "felan.powerline",
+            "version": "3.0.0"
+          },
+          "value": {
+            "kind": "tokens",
+            "value": 0
+          },
+          "fallback": "Cache read: 0 tokens"
+        },
+        {
+          "id": "powerline-session-cache-write",
+          "kind": "status",
+          "key": "powerline-session-cache-write",
+          "hint": {
+            "id": "felan.powerline",
+            "version": "3.0.0"
+          },
+          "value": {
+            "kind": "tokens",
+            "value": 0
+          },
+          "fallback": "Cache write: 0 tokens"
+        },
+        {
+          "id": "powerline-session-cost",
+          "kind": "status",
+          "key": "powerline-session-cost",
+          "hint": {
+            "id": "felan.powerline",
+            "version": "3.0.0"
+          },
+          "value": {
+            "kind": "money",
+            "value": 0,
+            "currency": "USD"
+          },
+          "fallback": "Session cost: 0 USD"
+        },
+        {
+          "id": "powerline-session-input",
+          "kind": "status",
+          "key": "powerline-session-input",
+          "hint": {
+            "id": "felan.powerline",
+            "version": "3.0.0"
+          },
+          "value": {
+            "kind": "tokens",
+            "value": 0
+          },
+          "fallback": "Input: 0 tokens"
+        },
+        {
+          "id": "powerline-session-output",
+          "kind": "status",
+          "key": "powerline-session-output",
+          "hint": {
+            "id": "felan.powerline",
+            "version": "3.0.0"
+          },
+          "value": {
+            "kind": "tokens",
+            "value": 0
+          },
+          "fallback": "Output: 0 tokens"
+        },
+        {
+          "id": "powerline-session-cache-read",
+          "kind": "status",
+          "key": "powerline-session-cache-read",
+          "hint": {
+            "id": "felan.powerline",
+            "version": "3.0.0"
+          },
+          "value": {
+            "kind": "tokens",
+            "value": 0
+          },
+          "fallback": "Cache read: 0 tokens"
+        },
+        {
+          "id": "powerline-session-cache-write",
+          "kind": "status",
+          "key": "powerline-session-cache-write",
+          "hint": {
+            "id": "felan.powerline",
+            "version": "3.0.0"
+          },
+          "value": {
+            "kind": "tokens",
+            "value": 0
+          },
+          "fallback": "Cache write: 0 tokens"
+        },
+        {
+          "id": "powerline-session-cost",
+          "kind": "status",
+          "key": "powerline-session-cost",
+          "hint": {
+            "id": "felan.powerline",
+            "version": "3.0.0"
+          },
+          "value": {
+            "kind": "money",
+            "value": 0,
+            "currency": "USD"
+          },
+          "fallback": "Session cost: 0 USD"
+        }
+      ],
+      "remove": [
+        "powerline-session-input",
+        "powerline-session-output",
+        "powerline-session-cache-read",
+        "powerline-session-cache-write",
+        "powerline-session-cost"
+      ],
+      "close": [
+        true
+      ]
+    },
+    {
+      "mode": "rpc",
+      "config": {
+        "periodDays": 14,
+        "maxWindows": 1
+      },
+      "model": {
+        "provider": "anthropic",
+        "id": "claude-fixture",
+        "reasoning": true,
+        "contextWindow": 8192
+      },
+      "events": [
+        {
+          "hook": "after_provider_response",
+          "payload": {
+            "status": 200,
+            "headers": {
+              "anthropic-ratelimit-unified-5h-utilization": "0.14"
+            }
+          },
+          "priorStatuses": 25
+        },
+        {
+          "hook": "after_provider_response",
+          "payload": {
+            "status": 200,
+            "headers": {
+              "anthropic-ratelimit-unified-5h-utilization": "0.27"
+            }
+          },
+          "priorStatuses": 25
+        }
+      ],
+      "serviceCalls": {
+        "subscription": [
+          [
+            {
+              "provider": "anthropic",
+              "id": "claude-fixture"
+            },
+            true
+          ]
+        ],
+        "savings": [
+          [
+            14,
+            true
+          ]
+        ],
+        "sessions": [
+          [
+            true,
+            null,
+            true
+          ],
+          [
+            true,
+            "next",
+            true
+          ]
+        ],
+        "unsubscribe": [
+          true
+        ]
+      },
+      "cwd": "/fixture/界\u001b[31m",
+      "hooks": [
+        "session_start",
+        "agent_start",
+        "agent_end",
+        "turn_end",
+        "tool_execution_end",
+        "session_compact",
+        "session_tree",
+        "thinking_level_select",
+        "model_select",
+        "after_provider_response",
+        "session_shutdown"
+      ],
+      "optional": [
+        [
+          "felan.models",
+          1
+        ],
+        [
+          "felan.sessions",
+          1
+        ],
+        [
+          "felan.usage",
+          1
+        ]
+      ],
+      "commands": [
+        [
+          "git",
+          [
+            "rev-parse",
+            "--show-toplevel"
+          ],
+          "/fixture/界\u001b[31m",
+          1200,
+          true,
+          ""
+        ]
+      ],
+      "views": [
+        {
+          "id": "powerline-data",
+          "kind": "view",
+          "revision": 1,
+          "title": "Powerline",
+          "hint": {
+            "id": "felan.powerline",
+            "version": "3.0.0"
+          },
+          "fields": [
+            {
+              "id": "segment",
+              "label": "Segment",
+              "valueKind": "text"
+            },
+            {
+              "id": "data",
+              "label": "Values",
+              "valueKind": "text"
+            },
+            {
+              "id": "color",
+              "label": "Color role",
+              "valueKind": "text"
+            }
+          ],
+          "items": [
+            {
+              "id": "directory",
+              "values": {
+                "segment": "directory",
+                "data": "{\"cwd\":\"/fixture/界\"}",
+                "color": "directory"
+              },
+              "fallback": "directory values"
+            },
+            {
+              "id": "model",
+              "values": {
+                "segment": "model",
+                "data": "{\"id\":\"claude-fixture\",\"provider\":\"anthropic\",\"reasoning\":true,\"thinkingLevel\":\"off\",\"providerCount\":0}",
+                "color": "model"
+              },
+              "fallback": "model values"
+            },
+            {
+              "id": "session",
+              "values": {
+                "segment": "session",
+                "data": "{\"input\":0,\"output\":0,\"cacheRead\":0,\"cacheWrite\":0,\"cost\":0}",
+                "color": "session"
+              },
+              "fallback": "session values"
+            },
+            {
+              "id": "subscription",
+              "values": {
+                "segment": "subscription",
+                "data": "{\"loading\":true,\"windows\":[],\"provider\":\"anthropic\"}",
+                "color": "subscription"
+              },
+              "fallback": "subscription values"
+            },
+            {
+              "id": "savings",
+              "values": {
+                "segment": "savings",
+                "data": "{\"loading\":true,\"periodDays\":14}",
+                "color": "savings"
+              },
+              "fallback": "savings values"
+            },
+            {
+              "id": "context",
+              "values": {
+                "segment": "context",
+                "data": "{\"tokens\":null,\"percent\":null,\"contextWindow\":8192}",
+                "color": "context"
+              },
+              "fallback": "context values"
+            },
+            {
+              "id": "version",
+              "values": {
+                "segment": "version",
+                "data": "{\"version\":\"1.2.3\"}",
+                "color": "version"
+              },
+              "fallback": "version values"
+            }
+          ],
+          "actions": [],
+          "fallback": "Powerline segment values"
+        },
+        {
+          "id": "powerline-data",
+          "kind": "view",
+          "revision": 2,
+          "title": "Powerline",
+          "hint": {
+            "id": "felan.powerline",
+            "version": "3.0.0"
+          },
+          "fields": [
+            {
+              "id": "segment",
+              "label": "Segment",
+              "valueKind": "text"
+            },
+            {
+              "id": "data",
+              "label": "Values",
+              "valueKind": "text"
+            },
+            {
+              "id": "color",
+              "label": "Color role",
+              "valueKind": "text"
+            }
+          ],
+          "items": [
+            {
+              "id": "directory",
+              "values": {
+                "segment": "directory",
+                "data": "{\"cwd\":\"/fixture/界\"}",
+                "color": "directory"
+              },
+              "fallback": "directory values"
+            },
+            {
+              "id": "model",
+              "values": {
+                "segment": "model",
+                "data": "{\"id\":\"claude-fixture\",\"provider\":\"anthropic\",\"reasoning\":true,\"thinkingLevel\":\"off\",\"providerCount\":0}",
+                "color": "model"
+              },
+              "fallback": "model values"
+            },
+            {
+              "id": "session",
+              "values": {
+                "segment": "session",
+                "data": "{\"input\":0,\"output\":0,\"cacheRead\":0,\"cacheWrite\":0,\"cost\":0}",
+                "color": "session"
+              },
+              "fallback": "session values"
+            },
+            {
+              "id": "subscription",
+              "values": {
+                "segment": "subscription",
+                "data": "{\"loading\":true,\"windows\":[{\"label\":\"5h\",\"usedPercent\":25}],\"provider\":\"anthropic\"}",
+                "color": "subscription"
+              },
+              "fallback": "subscription values"
+            },
+            {
+              "id": "savings",
+              "values": {
+                "segment": "savings",
+                "data": "{\"loading\":true,\"periodDays\":14}",
+                "color": "savings"
+              },
+              "fallback": "savings values"
+            },
+            {
+              "id": "context",
+              "values": {
+                "segment": "context",
+                "data": "{\"tokens\":null,\"percent\":null,\"contextWindow\":8192}",
+                "color": "context"
+              },
+              "fallback": "context values"
+            },
+            {
+              "id": "version",
+              "values": {
+                "segment": "version",
+                "data": "{\"version\":\"1.2.3\"}",
+                "color": "version"
+              },
+              "fallback": "version values"
+            }
+          ],
+          "actions": [],
+          "fallback": "Powerline segment values"
+        },
+        {
+          "id": "powerline-data",
+          "kind": "view",
+          "revision": 3,
+          "title": "Powerline",
+          "hint": {
+            "id": "felan.powerline",
+            "version": "3.0.0"
+          },
+          "fields": [
+            {
+              "id": "segment",
+              "label": "Segment",
+              "valueKind": "text"
+            },
+            {
+              "id": "data",
+              "label": "Values",
+              "valueKind": "text"
+            },
+            {
+              "id": "color",
+              "label": "Color role",
+              "valueKind": "text"
+            }
+          ],
+          "items": [
+            {
+              "id": "directory",
+              "values": {
+                "segment": "directory",
+                "data": "{\"cwd\":\"/fixture/界\"}",
+                "color": "directory"
+              },
+              "fallback": "directory values"
+            },
+            {
+              "id": "model",
+              "values": {
+                "segment": "model",
+                "data": "{\"id\":\"claude-fixture\",\"provider\":\"anthropic\",\"reasoning\":true,\"thinkingLevel\":\"off\",\"providerCount\":0}",
+                "color": "model"
+              },
+              "fallback": "model values"
+            },
+            {
+              "id": "session",
+              "values": {
+                "segment": "session",
+                "data": "{\"input\":0,\"output\":0,\"cacheRead\":0,\"cacheWrite\":0,\"cost\":0}",
+                "color": "session"
+              },
+              "fallback": "session values"
+            },
+            {
+              "id": "subscription",
+              "values": {
+                "segment": "subscription",
+                "data": "{\"loading\":false,\"windows\":[{\"label\":\"5h\",\"usedPercent\":25}],\"provider\":\"anthropic\"}",
+                "color": "subscription"
+              },
+              "fallback": "subscription values"
+            },
+            {
+              "id": "savings",
+              "values": {
+                "segment": "savings",
+                "data": "{\"loading\":true,\"periodDays\":14}",
+                "color": "savings"
+              },
+              "fallback": "savings values"
+            },
+            {
+              "id": "context",
+              "values": {
+                "segment": "context",
+                "data": "{\"tokens\":null,\"percent\":null,\"contextWindow\":8192}",
+                "color": "context"
+              },
+              "fallback": "context values"
+            },
+            {
+              "id": "version",
+              "values": {
+                "segment": "version",
+                "data": "{\"version\":\"1.2.3\"}",
+                "color": "version"
+              },
+              "fallback": "version values"
+            }
+          ],
+          "actions": [],
+          "fallback": "Powerline segment values"
+        },
+        {
+          "id": "powerline-data",
+          "kind": "view",
+          "revision": 4,
+          "title": "Powerline",
+          "hint": {
+            "id": "felan.powerline",
+            "version": "3.0.0"
+          },
+          "fields": [
+            {
+              "id": "segment",
+              "label": "Segment",
+              "valueKind": "text"
+            },
+            {
+              "id": "data",
+              "label": "Values",
+              "valueKind": "text"
+            },
+            {
+              "id": "color",
+              "label": "Color role",
+              "valueKind": "text"
+            }
+          ],
+          "items": [
+            {
+              "id": "directory",
+              "values": {
+                "segment": "directory",
+                "data": "{\"cwd\":\"/fixture/界\"}",
+                "color": "directory"
+              },
+              "fallback": "directory values"
+            },
+            {
+              "id": "model",
+              "values": {
+                "segment": "model",
+                "data": "{\"id\":\"claude-fixture\",\"provider\":\"anthropic\",\"reasoning\":true,\"thinkingLevel\":\"off\",\"providerCount\":0}",
+                "color": "model"
+              },
+              "fallback": "model values"
+            },
+            {
+              "id": "session",
+              "values": {
+                "segment": "session",
+                "data": "{\"input\":0,\"output\":0,\"cacheRead\":0,\"cacheWrite\":0,\"cost\":0}",
+                "color": "session"
+              },
+              "fallback": "session values"
+            },
+            {
+              "id": "subscription",
+              "values": {
+                "segment": "subscription",
+                "data": "{\"loading\":false,\"windows\":[{\"label\":\"5h\",\"usedPercent\":25}],\"provider\":\"anthropic\"}",
+                "color": "subscription"
+              },
+              "fallback": "subscription values"
+            },
+            {
+              "id": "savings",
+              "values": {
+                "segment": "savings",
+                "data": "{\"loading\":false,\"result\":{\"savedCostUsd\":1.25,\"hasUnpricedMeasurements\":false},\"periodDays\":14}",
+                "color": "savings"
+              },
+              "fallback": "savings values"
+            },
+            {
+              "id": "context",
+              "values": {
+                "segment": "context",
+                "data": "{\"tokens\":null,\"percent\":null,\"contextWindow\":8192}",
+                "color": "context"
+              },
+              "fallback": "context values"
+            },
+            {
+              "id": "version",
+              "values": {
+                "segment": "version",
+                "data": "{\"version\":\"1.2.3\"}",
+                "color": "version"
+              },
+              "fallback": "version values"
+            }
+          ],
+          "actions": [],
+          "fallback": "Powerline segment values"
+        },
+        {
+          "id": "powerline-data",
+          "kind": "view",
+          "revision": 5,
+          "title": "Powerline",
+          "hint": {
+            "id": "felan.powerline",
+            "version": "3.0.0"
+          },
+          "fields": [
+            {
+              "id": "segment",
+              "label": "Segment",
+              "valueKind": "text"
+            },
+            {
+              "id": "data",
+              "label": "Values",
+              "valueKind": "text"
+            },
+            {
+              "id": "color",
+              "label": "Color role",
+              "valueKind": "text"
+            }
+          ],
+          "items": [
+            {
+              "id": "directory",
+              "values": {
+                "segment": "directory",
+                "data": "{\"cwd\":\"/fixture/界\"}",
+                "color": "directory"
+              },
+              "fallback": "directory values"
+            },
+            {
+              "id": "model",
+              "values": {
+                "segment": "model",
+                "data": "{\"id\":\"claude-fixture\",\"provider\":\"anthropic\",\"reasoning\":true,\"thinkingLevel\":\"off\",\"providerCount\":0}",
+                "color": "model"
+              },
+              "fallback": "model values"
+            },
+            {
+              "id": "session",
+              "values": {
+                "segment": "session",
+                "data": "{\"input\":30,\"output\":2,\"cacheRead\":4,\"cacheWrite\":6,\"cost\":1}",
+                "color": "session"
+              },
+              "fallback": "session values"
+            },
+            {
+              "id": "subscription",
+              "values": {
+                "segment": "subscription",
+                "data": "{\"loading\":false,\"windows\":[{\"label\":\"5h\",\"usedPercent\":25}],\"provider\":\"anthropic\"}",
+                "color": "subscription"
+              },
+              "fallback": "subscription values"
+            },
+            {
+              "id": "savings",
+              "values": {
+                "segment": "savings",
+                "data": "{\"loading\":false,\"result\":{\"savedCostUsd\":1.25,\"hasUnpricedMeasurements\":false},\"periodDays\":14}",
+                "color": "savings"
+              },
+              "fallback": "savings values"
+            },
+            {
+              "id": "context",
+              "values": {
+                "segment": "context",
+                "data": "{\"tokens\":null,\"percent\":null,\"contextWindow\":8192}",
+                "color": "context"
+              },
+              "fallback": "context values"
+            },
+            {
+              "id": "version",
+              "values": {
+                "segment": "version",
+                "data": "{\"version\":\"1.2.3\"}",
+                "color": "version"
+              },
+              "fallback": "version values"
+            }
+          ],
+          "actions": [],
+          "fallback": "Powerline segment values"
+        }
+      ],
+      "statuses": [
+        {
+          "id": "powerline-session-input",
+          "kind": "status",
+          "key": "powerline-session-input",
+          "hint": {
+            "id": "felan.powerline",
+            "version": "3.0.0"
+          },
+          "value": {
+            "kind": "tokens",
+            "value": 0
+          },
+          "fallback": "Input: 0 tokens"
+        },
+        {
+          "id": "powerline-session-output",
+          "kind": "status",
+          "key": "powerline-session-output",
+          "hint": {
+            "id": "felan.powerline",
+            "version": "3.0.0"
+          },
+          "value": {
+            "kind": "tokens",
+            "value": 0
+          },
+          "fallback": "Output: 0 tokens"
+        },
+        {
+          "id": "powerline-session-cache-read",
+          "kind": "status",
+          "key": "powerline-session-cache-read",
+          "hint": {
+            "id": "felan.powerline",
+            "version": "3.0.0"
+          },
+          "value": {
+            "kind": "tokens",
+            "value": 0
+          },
+          "fallback": "Cache read: 0 tokens"
+        },
+        {
+          "id": "powerline-session-cache-write",
+          "kind": "status",
+          "key": "powerline-session-cache-write",
+          "hint": {
+            "id": "felan.powerline",
+            "version": "3.0.0"
+          },
+          "value": {
+            "kind": "tokens",
+            "value": 0
+          },
+          "fallback": "Cache write: 0 tokens"
+        },
+        {
+          "id": "powerline-session-cost",
+          "kind": "status",
+          "key": "powerline-session-cost",
+          "hint": {
+            "id": "felan.powerline",
+            "version": "3.0.0"
+          },
+          "value": {
+            "kind": "money",
+            "value": 0,
+            "currency": "USD"
+          },
+          "fallback": "Session cost: 0 USD"
+        },
+        {
+          "id": "powerline-session-input",
+          "kind": "status",
+          "key": "powerline-session-input",
+          "hint": {
+            "id": "felan.powerline",
+            "version": "3.0.0"
+          },
+          "value": {
+            "kind": "tokens",
+            "value": 0
+          },
+          "fallback": "Input: 0 tokens"
+        },
+        {
+          "id": "powerline-session-output",
+          "kind": "status",
+          "key": "powerline-session-output",
+          "hint": {
+            "id": "felan.powerline",
+            "version": "3.0.0"
+          },
+          "value": {
+            "kind": "tokens",
+            "value": 0
+          },
+          "fallback": "Output: 0 tokens"
+        },
+        {
+          "id": "powerline-session-cache-read",
+          "kind": "status",
+          "key": "powerline-session-cache-read",
+          "hint": {
+            "id": "felan.powerline",
+            "version": "3.0.0"
+          },
+          "value": {
+            "kind": "tokens",
+            "value": 0
+          },
+          "fallback": "Cache read: 0 tokens"
+        },
+        {
+          "id": "powerline-session-cache-write",
+          "kind": "status",
+          "key": "powerline-session-cache-write",
+          "hint": {
+            "id": "felan.powerline",
+            "version": "3.0.0"
+          },
+          "value": {
+            "kind": "tokens",
+            "value": 0
+          },
+          "fallback": "Cache write: 0 tokens"
+        },
+        {
+          "id": "powerline-session-cost",
+          "kind": "status",
+          "key": "powerline-session-cost",
+          "hint": {
+            "id": "felan.powerline",
+            "version": "3.0.0"
+          },
+          "value": {
+            "kind": "money",
+            "value": 0,
+            "currency": "USD"
+          },
+          "fallback": "Session cost: 0 USD"
+        },
+        {
+          "id": "powerline-session-input",
+          "kind": "status",
+          "key": "powerline-session-input",
+          "hint": {
+            "id": "felan.powerline",
+            "version": "3.0.0"
+          },
+          "value": {
+            "kind": "tokens",
+            "value": 0
+          },
+          "fallback": "Input: 0 tokens"
+        },
+        {
+          "id": "powerline-session-output",
+          "kind": "status",
+          "key": "powerline-session-output",
+          "hint": {
+            "id": "felan.powerline",
+            "version": "3.0.0"
+          },
+          "value": {
+            "kind": "tokens",
+            "value": 0
+          },
+          "fallback": "Output: 0 tokens"
+        },
+        {
+          "id": "powerline-session-cache-read",
+          "kind": "status",
+          "key": "powerline-session-cache-read",
+          "hint": {
+            "id": "felan.powerline",
+            "version": "3.0.0"
+          },
+          "value": {
+            "kind": "tokens",
+            "value": 0
+          },
+          "fallback": "Cache read: 0 tokens"
+        },
+        {
+          "id": "powerline-session-cache-write",
+          "kind": "status",
+          "key": "powerline-session-cache-write",
+          "hint": {
+            "id": "felan.powerline",
+            "version": "3.0.0"
+          },
+          "value": {
+            "kind": "tokens",
+            "value": 0
+          },
+          "fallback": "Cache write: 0 tokens"
+        },
+        {
+          "id": "powerline-session-cost",
+          "kind": "status",
+          "key": "powerline-session-cost",
+          "hint": {
+            "id": "felan.powerline",
+            "version": "3.0.0"
+          },
+          "value": {
+            "kind": "money",
+            "value": 0,
+            "currency": "USD"
+          },
+          "fallback": "Session cost: 0 USD"
+        },
+        {
+          "id": "powerline-session-input",
+          "kind": "status",
+          "key": "powerline-session-input",
+          "hint": {
+            "id": "felan.powerline",
+            "version": "3.0.0"
+          },
+          "value": {
+            "kind": "tokens",
+            "value": 0
+          },
+          "fallback": "Input: 0 tokens"
+        },
+        {
+          "id": "powerline-session-output",
+          "kind": "status",
+          "key": "powerline-session-output",
+          "hint": {
+            "id": "felan.powerline",
+            "version": "3.0.0"
+          },
+          "value": {
+            "kind": "tokens",
+            "value": 0
+          },
+          "fallback": "Output: 0 tokens"
+        },
+        {
+          "id": "powerline-session-cache-read",
+          "kind": "status",
+          "key": "powerline-session-cache-read",
+          "hint": {
+            "id": "felan.powerline",
+            "version": "3.0.0"
+          },
+          "value": {
+            "kind": "tokens",
+            "value": 0
+          },
+          "fallback": "Cache read: 0 tokens"
+        },
+        {
+          "id": "powerline-session-cache-write",
+          "kind": "status",
+          "key": "powerline-session-cache-write",
+          "hint": {
+            "id": "felan.powerline",
+            "version": "3.0.0"
+          },
+          "value": {
+            "kind": "tokens",
+            "value": 0
+          },
+          "fallback": "Cache write: 0 tokens"
+        },
+        {
+          "id": "powerline-session-cost",
+          "kind": "status",
+          "key": "powerline-session-cost",
+          "hint": {
+            "id": "felan.powerline",
+            "version": "3.0.0"
+          },
+          "value": {
+            "kind": "money",
+            "value": 0,
+            "currency": "USD"
+          },
+          "fallback": "Session cost: 0 USD"
+        },
+        {
+          "id": "powerline-session-input",
+          "kind": "status",
+          "key": "powerline-session-input",
+          "hint": {
+            "id": "felan.powerline",
+            "version": "3.0.0"
+          },
+          "value": {
+            "kind": "tokens",
+            "value": 30
+          },
+          "fallback": "Input: 30 tokens"
+        },
+        {
+          "id": "powerline-session-output",
+          "kind": "status",
+          "key": "powerline-session-output",
+          "hint": {
+            "id": "felan.powerline",
+            "version": "3.0.0"
+          },
+          "value": {
+            "kind": "tokens",
+            "value": 2
+          },
+          "fallback": "Output: 2 tokens"
+        },
+        {
+          "id": "powerline-session-cache-read",
+          "kind": "status",
+          "key": "powerline-session-cache-read",
+          "hint": {
+            "id": "felan.powerline",
+            "version": "3.0.0"
+          },
+          "value": {
+            "kind": "tokens",
+            "value": 4
+          },
+          "fallback": "Cache read: 4 tokens"
+        },
+        {
+          "id": "powerline-session-cache-write",
+          "kind": "status",
+          "key": "powerline-session-cache-write",
+          "hint": {
+            "id": "felan.powerline",
+            "version": "3.0.0"
+          },
+          "value": {
+            "kind": "tokens",
+            "value": 6
+          },
+          "fallback": "Cache write: 6 tokens"
+        },
+        {
+          "id": "powerline-session-cost",
+          "kind": "status",
+          "key": "powerline-session-cost",
+          "hint": {
+            "id": "felan.powerline",
+            "version": "3.0.0"
+          },
+          "value": {
+            "kind": "money",
+            "value": 1,
+            "currency": "USD"
+          },
+          "fallback": "Session cost: 1 USD"
+        }
+      ],
+      "remove": [
+        "powerline-session-input",
+        "powerline-session-output",
+        "powerline-session-cache-read",
+        "powerline-session-cache-write",
+        "powerline-session-cost"
+      ],
+      "close": [
+        true
+      ]
+    }
+  ],
+  "age": [
+    [
+      0,
+      "0s"
+    ],
+    [
+      59,
+      "59s"
+    ],
+    [
+      60,
+      "1m"
+    ],
+    [
+      1800,
+      "30m"
+    ],
+    [
+      10800,
+      "3h"
+    ],
+    [
+      86400,
+      "24h"
+    ],
+    [
+      172800,
+      "2d"
+    ],
+    [
+      2592000,
+      "1mo"
+    ],
+    [
+      31104000,
+      "1y"
+    ]
+  ],
+  "status": [
+    [
+      "",
+      null
+    ],
+    [
+      "# branch.head main\n# branch.upstream origin/main\n# branch.ab +2 -1\n# stash 2\n? new.ts",
+      {
+        "branch": "main",
+        "changedFiles": 1,
+        "stashCount": 2,
+        "upstream": {
+          "name": "origin/main",
+          "ahead": 2,
+          "behind": 1
+        }
+      }
+    ],
+    [
+      "# branch.oid abc\n# branch.head (detached)",
+      {
+        "branch": "detached",
+        "changedFiles": 0,
+        "stashCount": 0
+      }
+    ],
+    [
+      "## main...origin/main [ahead 1, behind 2]\n M one\n?? two",
+      {
+        "branch": "main",
+        "changedFiles": 2,
+        "stashCount": 0,
+        "upstream": {
+          "name": "origin/main",
+          "ahead": 1,
+          "behind": 2
+        }
+      }
+    ],
+    [
+      "? files",
+      {
+        "changedFiles": 1,
+        "stashCount": 0
+      }
+    ],
+    [
+      "## HEAD",
+      {
+        "branch": "detached",
+        "changedFiles": 0,
+        "stashCount": 0
+      }
+    ]
+  ],
+  "usage": [
+    [
+      "openai",
+      {
+        "rate_limit": {
+          "primary_window": {
+            "limit_window_seconds": 18000,
+            "used_percent": 130,
+            "reset_after_seconds": 7260
+          },
+          "secondary_window": {
+            "limit_window_seconds": 604800,
+            "used_percent": -4
+          }
+        }
+      },
+      [
+        {
+          "label": "5h",
+          "usedPercent": 100,
+          "resetDescription": "2h1m",
+          "resetAt": "2026-08-06T12:01:00.000Z"
+        },
+        {
+          "label": "Week",
+          "usedPercent": 0
+        }
+      ]
+    ],
+    [
+      "codex",
+      {
+        "rate_limit": {
+          "primary_window": {
+            "limit_window_seconds": 18000,
+            "used_percent": 130,
+            "reset_after_seconds": 7260
+          },
+          "secondary_window": {
+            "limit_window_seconds": 604800,
+            "used_percent": -4
+          }
+        }
+      },
+      [
+        {
+          "label": "5h",
+          "usedPercent": 100,
+          "resetDescription": "2h1m",
+          "resetAt": "2026-08-06T12:01:00.000Z"
+        },
+        {
+          "label": "Week",
+          "usedPercent": 0
+        }
+      ]
+    ],
+    [
+      "anthropic",
+      {
+        "five_hour": {
+          "utilization": 100,
+          "resets_at": "2026-08-06T12:00:00Z"
+        },
+        "seven_day": {
+          "utilization": 10
+        },
+        "extra_usage": {
+          "is_enabled": true,
+          "used_credits": 123,
+          "monthly_limit": 2000,
+          "utilization": 6.15
+        }
+      },
+      [
+        {
+          "label": "5h",
+          "usedPercent": 100,
+          "resetDescription": "2h",
+          "resetAt": "2026-08-06T12:00:00.000Z"
+        },
+        {
+          "label": "Week",
+          "usedPercent": 10
+        },
+        {
+          "label": "Extra [active] $1.23/$20.00",
+          "usedPercent": 6.15,
+          "resetDescription": "__ACTIVE__"
+        }
+      ]
+    ],
+    [
+      "xai",
+      {
+        "config": {
+          "creditUsagePercent": 12
+        }
+      },
+      [
+        {
+          "label": "Week",
+          "usedPercent": 12
+        }
+      ]
+    ],
+    [
+      "xai",
+      {},
+      [
+        {
+          "label": "Week",
+          "usedPercent": 0
+        }
+      ]
+    ],
+    [
+      "xai",
+      {
+        "config": {
+          "currentPeriod": {
+            "end": "2026-08-13T10:00:00Z"
+          }
+        }
+      },
+      [
+        {
+          "label": "Week",
+          "usedPercent": 0,
+          "resetDescription": "7d",
+          "resetAt": "2026-08-13T10:00:00.000Z"
+        }
+      ]
+    ],
+    [
+      "openai",
+      {
+        "rate_limit": {
+          "primary_window": {
+            "limit_window_seconds": 18000,
+            "used_percent": 130,
+            "reset_after_seconds": 7260
+          },
+          "secondary_window": {
+            "limit_window_seconds": 604800,
+            "used_percent": -4
+          }
+        },
+        "additional_rate_limits": [
+          {
+            "limit_name": "GPT",
+            "rate_limit": {
+              "primary_window": {
+                "limit_window_seconds": 18000,
+                "used_percent": 130,
+                "reset_after_seconds": 7260
+              },
+              "secondary_window": {
+                "limit_window_seconds": 604800,
+                "used_percent": -4
+              }
+            }
+          }
+        ]
+      },
+      [
+        {
+          "label": "5h",
+          "usedPercent": 100,
+          "resetDescription": "2h1m",
+          "resetAt": "2026-08-06T12:01:00.000Z"
+        },
+        {
+          "label": "Week",
+          "usedPercent": 0
+        }
+      ]
+    ],
+    [
+      "openai",
+      {
+        "rate_limit": {
+          "primary_window": {
+            "used_percent": 25,
+            "reset_at": 1.7976931348623157e+308
+          }
+        }
+      },
+      [
+        {
+          "label": "3h",
+          "usedPercent": 25
+        }
+      ]
+    ]
+  ],
+  "headers": [
+    [
+      {},
+      null
+    ],
+    [
+      {
+        "content-type": "application/json"
+      },
+      null
+    ],
+    [
+      {
+        "anthropic-ratelimit-unified-5h-utilization": "0.14",
+        "anthropic-ratelimit-unified-5h-reset": "1786017600",
+        "anthropic-ratelimit-unified-7d-utilization": "0.015",
+        "anthropic-ratelimit-unified-7d-reset": "1786471200"
+      },
+      [
+        {
+          "label": "5h",
+          "usedPercent": 14,
+          "resetDescription": "2h",
+          "resetAt": "2026-08-06T12:00:00.000Z"
+        },
+        {
+          "label": "Week",
+          "usedPercent": 1.5,
+          "resetDescription": "5d8h",
+          "resetAt": "2026-08-11T18:00:00.000Z"
+        }
+      ]
+    ],
+    [
+      {
+        "anthropic-ratelimit-unified-5h-utilization": "2",
+        "anthropic-ratelimit-unified-5h-reset": "1e300",
+        "anthropic-ratelimit-unified-7d-utilization": "-1",
+        "anthropic-ratelimit-unified-7d-reset": "-1"
+      },
+      [
+        {
+          "label": "5h",
+          "usedPercent": 100
+        },
+        {
+          "label": "Week",
+          "usedPercent": 0
+        }
+      ]
+    ],
+    [
+      {
+        "anthropic-ratelimit-unified-5h-utilization": "NaN",
+        "anthropic-ratelimit-unified-7d-utilization": "Infinity"
+      },
+      []
+    ],
+    [
+      {
+        "anthropic-ratelimit-unified-5h-utilization": "",
+        "anthropic-ratelimit-unified-7d-utilization": "  "
+      },
+      []
+    ],
+    [
+      {
+        "anthropic-ratelimit-unified-status": "allowed",
+        "anthropic-ratelimit-unified-overage-status": "allowed",
+        "anthropic-ratelimit-unified-5h-utilization": "0.14",
+        "anthropic-ratelimit-unified-7d-utilization": "1",
+        "anthropic-ratelimit-unified-7d_oi-utilization": "0.6"
+      },
+      [
+        {
+          "label": "5h",
+          "usedPercent": 14
+        },
+        {
+          "label": "Week",
+          "usedPercent": 100
+        },
+        {
+          "label": "Extra [on]",
+          "usedPercent": 0
+        }
+      ]
+    ],
+    [
+      {
+        "anthropic-ratelimit-unified-status": "allowed_warning",
+        "anthropic-ratelimit-unified-overage-status": "allowed_warning",
+        "anthropic-ratelimit-unified-5h-utilization": "0.14",
+        "anthropic-ratelimit-unified-7d-utilization": "1",
+        "anthropic-ratelimit-unified-7d_oi-utilization": "0.6"
+      },
+      [
+        {
+          "label": "5h",
+          "usedPercent": 14
+        },
+        {
+          "label": "Week",
+          "usedPercent": 100
+        },
+        {
+          "label": "Extra [on]",
+          "usedPercent": 0
+        }
+      ]
+    ],
+    [
+      {
+        "anthropic-ratelimit-unified-status": "rejected",
+        "anthropic-ratelimit-unified-overage-status": "allowed",
+        "anthropic-ratelimit-unified-5h-utilization": "0.14",
+        "anthropic-ratelimit-unified-7d-utilization": "1",
+        "anthropic-ratelimit-unified-7d_oi-utilization": "0.6"
+      },
+      [
+        {
+          "label": "5h",
+          "usedPercent": 14
+        },
+        {
+          "label": "Week",
+          "usedPercent": 100
+        },
+        {
+          "label": "Extra [active]",
+          "usedPercent": 0,
+          "resetDescription": "__ACTIVE__"
+        }
+      ]
+    ],
+    [
+      {
+        "anthropic-ratelimit-unified-status": "rejected",
+        "anthropic-ratelimit-unified-overage-status": "allowed_warning",
+        "anthropic-ratelimit-unified-5h-utilization": "0.14",
+        "anthropic-ratelimit-unified-7d-utilization": "1",
+        "anthropic-ratelimit-unified-7d_oi-utilization": "0.6"
+      },
+      [
+        {
+          "label": "5h",
+          "usedPercent": 14
+        },
+        {
+          "label": "Week",
+          "usedPercent": 100
+        },
+        {
+          "label": "Extra [active]",
+          "usedPercent": 0,
+          "resetDescription": "__ACTIVE__"
+        }
+      ]
+    ],
+    [
+      {
+        "anthropic-ratelimit-unified-status": "rejected",
+        "anthropic-ratelimit-unified-overage-status": "rejected",
+        "anthropic-ratelimit-unified-5h-utilization": "0.14",
+        "anthropic-ratelimit-unified-7d-utilization": "1",
+        "anthropic-ratelimit-unified-7d_oi-utilization": "0.6"
+      },
+      [
+        {
+          "label": "5h",
+          "usedPercent": 14
+        },
+        {
+          "label": "Week",
+          "usedPercent": 100
+        }
+      ]
+    ],
+    [
+      {
+        "anthropic-ratelimit-unified-status": "rejected",
+        "anthropic-ratelimit-unified-overage-status": "disabled",
+        "anthropic-ratelimit-unified-5h-utilization": "0.14",
+        "anthropic-ratelimit-unified-7d-utilization": "1",
+        "anthropic-ratelimit-unified-7d_oi-utilization": "0.6"
+      },
+      [
+        {
+          "label": "5h",
+          "usedPercent": 14
+        },
+        {
+          "label": "Week",
+          "usedPercent": 100
+        }
+      ]
+    ],
+    [
+      {
+        "anthropic-ratelimit-unified-status": "rejected",
+        "anthropic-ratelimit-unified-overage-status": "unknown",
+        "anthropic-ratelimit-unified-5h-utilization": "0.14",
+        "anthropic-ratelimit-unified-7d-utilization": "1",
+        "anthropic-ratelimit-unified-7d_oi-utilization": "0.6"
+      },
+      [
+        {
+          "label": "5h",
+          "usedPercent": 14
+        },
+        {
+          "label": "Week",
+          "usedPercent": 100
+        }
+      ]
+    ],
+    [
+      {
+        "anthropic-ratelimit-unified-status": "rejected",
+        "anthropic-ratelimit-unified-overage-status": "",
+        "anthropic-ratelimit-unified-5h-utilization": "0.14",
+        "anthropic-ratelimit-unified-7d-utilization": "1",
+        "anthropic-ratelimit-unified-7d_oi-utilization": "0.6"
+      },
+      [
+        {
+          "label": "5h",
+          "usedPercent": 14
+        },
+        {
+          "label": "Week",
+          "usedPercent": 100
+        }
+      ]
+    ],
+    [
+      {
+        "Anthropic-Ratelimit-Unified-5h-Utilization": "0.12345",
+        "anthropic-ratelimit-unified-5h-reset": "1786010400",
+        "anthropic-ratelimit-unified-overage-status": "allowed",
+        "anthropic-ratelimit-unified-status": "rejected"
+      },
+      [
+        {
+          "label": "5h",
+          "usedPercent": 12.35,
+          "resetDescription": "0m",
+          "resetAt": "2026-08-06T10:00:00.000Z"
+        },
+        {
+          "label": "Extra [active]",
+          "usedPercent": 0,
+          "resetDescription": "__ACTIVE__"
+        }
+      ]
+    ],
+    [
+      {
+        "anthropic-ratelimit-unified-7d-utilization": "1.1"
+      },
+      [
+        {
+          "label": "Week",
+          "usedPercent": 100
+        }
+      ]
+    ]
+  ],
+  "invalid": [
+    [
+      {
+        "segments": [
+          {
+            "name": "directory",
+            "colorKey": "directory",
+            "values": {
+              "cwd": "/workspace"
+            }
+          }
+        ]
+      },
+      {
+        "segments": [
+          {
+            "name": "directory",
+            "colorKey": "directory",
+            "values": {
+              "cwd": "/workspace"
+            }
+          }
+        ]
+      }
+    ],
+    [
+      {
+        "segments": [
+          {
+            "name": "directory",
+            "colorKey": "directory",
+            "values": {
+              "cwd": "/workspace"
+            }
+          }
+        ],
+        "style": "capsule"
+      },
+      "Invalid powerline data."
+    ],
+    [
+      {
+        "segments": [
+          {
+            "name": "directory",
+            "colorKey": "directory",
+            "values": {
+              "cwd": "\u001b]2;injected\u0007"
+            }
+          }
+        ]
+      },
+      "Invalid powerline segment."
+    ],
+    [
+      {
+        "segments": [
+          {
+            "name": "directory",
+            "colorKey": "__proto__",
+            "values": {
+              "cwd": "/workspace"
+            }
+          }
+        ]
+      },
+      "Invalid powerline segment."
+    ],
+    [
+      {
+        "segments": [
+          {
+            "name": "directory",
+            "colorKey": "directory",
+            "values": {
+              "cwd": "/workspace"
+            }
+          },
+          {
+            "name": "directory",
+            "colorKey": "directory",
+            "values": {
+              "cwd": "/workspace"
+            }
+          }
+        ]
+      },
+      "Invalid powerline segment."
+    ],
+    [
+      {
+        "segments": [
+          {
+            "name": "directory",
+            "colorKey": "directory",
+            "values": {
+              "cwd": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+            }
+          }
+        ]
+      },
+      "Invalid powerline segment."
+    ],
+    [
+      {
+        "segments": [
+          {
+            "name": "session",
+            "colorKey": "session",
+            "values": {
+              "input": -1,
+              "output": 0,
+              "cacheRead": 0,
+              "cacheWrite": 0,
+              "cost": 0
+            }
+          }
+        ]
+      },
+      "Invalid powerline segment."
+    ],
+    [
+      {
+        "segments": [
+          {
+            "name": "directory",
+            "colorKey": "directory",
+            "values": {
+              "cwd": "/workspace",
+              "padding": 1
+            }
+          }
+        ]
+      },
+      "Invalid powerline segment."
+    ]
+  ],
+  "controller": [
+    {
+      "provider": "openai",
+      "id": "gpt",
+      "now": 1786010400000,
+      "force": false,
+      "result": {
+        "ok": true,
+        "data": {
+          "rate_limit": {
+            "primary_window": {
+              "limit_window_seconds": 18000,
+              "used_percent": 25
+            },
+            "secondary_window": {
+              "limit_window_seconds": 604800,
+              "used_percent": 30
+            }
+          },
+          "additional_rate_limits": [
+            {
+              "limit_name": "Spark",
+              "rate_limit": {
+                "primary_window": {
+                  "limit_window_seconds": 18000,
+                  "used_percent": 25
+                },
+                "secondary_window": {
+                  "limit_window_seconds": 604800,
+                  "used_percent": 30
+                }
+              }
+            }
+          ],
+          "five_hour": {
+            "utilization": 12,
+            "resets_at": "2026-08-06T09:00:00Z"
+          },
+          "seven_day": {
+            "utilization": 24
+          }
+        }
+      },
+      "calls": [
+        [
+          "openai",
+          "gpt"
+        ]
+      ],
+      "values": {
+        "loading": false,
+        "windows": [
+          {
+            "label": "5h",
+            "usedPercent": 25
+          },
+          {
+            "label": "Week",
+            "usedPercent": 30
+          }
+        ],
+        "provider": "openai"
+      }
+    },
+    {
+      "provider": "openai",
+      "id": "gpt",
+      "now": 1786010400001,
+      "force": false,
+      "result": {
+        "ok": true,
+        "data": {
+          "rate_limit": {
+            "primary_window": {
+              "limit_window_seconds": 18000,
+              "used_percent": 25
+            },
+            "secondary_window": {
+              "limit_window_seconds": 604800,
+              "used_percent": 30
+            }
+          },
+          "additional_rate_limits": [
+            {
+              "limit_name": "Spark",
+              "rate_limit": {
+                "primary_window": {
+                  "limit_window_seconds": 18000,
+                  "used_percent": 25
+                },
+                "secondary_window": {
+                  "limit_window_seconds": 604800,
+                  "used_percent": 30
+                }
+              }
+            }
+          ],
+          "five_hour": {
+            "utilization": 12,
+            "resets_at": "2026-08-06T09:00:00Z"
+          },
+          "seven_day": {
+            "utilization": 24
+          }
+        }
+      },
+      "calls": [],
+      "values": {
+        "loading": false,
+        "windows": [
+          {
+            "label": "5h",
+            "usedPercent": 25
+          },
+          {
+            "label": "Week",
+            "usedPercent": 30
+          }
+        ],
+        "provider": "openai"
+      }
+    },
+    {
+      "provider": "openai",
+      "id": "gpt",
+      "now": 1786010430001,
+      "force": false,
+      "result": {
+        "ok": false,
+        "error": {
+          "code": "NO_CREDENTIALS"
+        }
+      },
+      "calls": [
+        [
+          "openai",
+          "gpt"
+        ]
+      ],
+      "values": {
+        "loading": false,
+        "windows": [],
+        "provider": "openai",
+        "error": {
+          "code": "NO_CREDENTIALS"
+        }
+      }
+    },
+    {
+      "provider": "openai",
+      "id": "gpt",
+      "now": 1786010430002,
+      "force": true,
+      "result": {
+        "ok": false,
+        "error": {
+          "code": "HTTP_ERROR",
+          "httpStatus": 429,
+          "retryAfterMs": 120000
+        }
+      },
+      "calls": [
+        [
+          "openai",
+          "gpt"
+        ]
+      ],
+      "values": {
+        "loading": false,
+        "windows": [],
+        "provider": "openai",
+        "error": {
+          "code": "HTTP_ERROR",
+          "httpStatus": 429
+        }
+      }
+    },
+    {
+      "provider": "openai",
+      "id": "gpt",
+      "now": 1786010550001,
+      "force": true,
+      "result": {
+        "ok": true,
+        "data": {
+          "rate_limit": {
+            "primary_window": {
+              "limit_window_seconds": 18000,
+              "used_percent": 25
+            },
+            "secondary_window": {
+              "limit_window_seconds": 604800,
+              "used_percent": 30
+            }
+          },
+          "additional_rate_limits": [
+            {
+              "limit_name": "Spark",
+              "rate_limit": {
+                "primary_window": {
+                  "limit_window_seconds": 18000,
+                  "used_percent": 25
+                },
+                "secondary_window": {
+                  "limit_window_seconds": 604800,
+                  "used_percent": 30
+                }
+              }
+            }
+          ],
+          "five_hour": {
+            "utilization": 12,
+            "resets_at": "2026-08-06T09:00:00Z"
+          },
+          "seven_day": {
+            "utilization": 24
+          }
+        }
+      },
+      "calls": [],
+      "values": {
+        "loading": false,
+        "windows": [],
+        "provider": "openai",
+        "error": {
+          "code": "HTTP_ERROR",
+          "httpStatus": 429
+        }
+      }
+    },
+    {
+      "provider": "openai",
+      "id": "gpt",
+      "now": 1786010550002,
+      "force": true,
+      "result": {
+        "ok": true,
+        "data": {
+          "rate_limit": {
+            "primary_window": {
+              "limit_window_seconds": 18000,
+              "used_percent": 25
+            },
+            "secondary_window": {
+              "limit_window_seconds": 604800,
+              "used_percent": 30
+            }
+          },
+          "additional_rate_limits": [
+            {
+              "limit_name": "Spark",
+              "rate_limit": {
+                "primary_window": {
+                  "limit_window_seconds": 18000,
+                  "used_percent": 25
+                },
+                "secondary_window": {
+                  "limit_window_seconds": 604800,
+                  "used_percent": 30
+                }
+              }
+            }
+          ],
+          "five_hour": {
+            "utilization": 12,
+            "resets_at": "2026-08-06T09:00:00Z"
+          },
+          "seven_day": {
+            "utilization": 24
+          }
+        }
+      },
+      "calls": [
+        [
+          "openai",
+          "gpt"
+        ]
+      ],
+      "values": {
+        "loading": false,
+        "windows": [
+          {
+            "label": "5h",
+            "usedPercent": 25
+          },
+          {
+            "label": "Week",
+            "usedPercent": 30
+          }
+        ],
+        "provider": "openai"
+      }
+    },
+    {
+      "provider": "openai-codex",
+      "id": "Spark",
+      "now": 1786010550002,
+      "force": false,
+      "result": {
+        "ok": true,
+        "data": {
+          "rate_limit": {
+            "primary_window": {
+              "limit_window_seconds": 18000,
+              "used_percent": 25
+            },
+            "secondary_window": {
+              "limit_window_seconds": 604800,
+              "used_percent": 30
+            }
+          },
+          "additional_rate_limits": [
+            {
+              "limit_name": "Spark",
+              "rate_limit": {
+                "primary_window": {
+                  "limit_window_seconds": 18000,
+                  "used_percent": 25
+                },
+                "secondary_window": {
+                  "limit_window_seconds": 604800,
+                  "used_percent": 30
+                }
+              }
+            }
+          ],
+          "five_hour": {
+            "utilization": 12,
+            "resets_at": "2026-08-06T09:00:00Z"
+          },
+          "seven_day": {
+            "utilization": 24
+          }
+        }
+      },
+      "calls": [
+        [
+          "openai-codex",
+          "Spark"
+        ]
+      ],
+      "values": {
+        "loading": false,
+        "windows": [
+          {
+            "label": "5h",
+            "usedPercent": 25
+          },
+          {
+            "label": "Week",
+            "usedPercent": 30
+          }
+        ],
+        "provider": "codex"
+      },
+      "max": 2
+    },
+    {
+      "provider": "openai-codex",
+      "id": "Spark",
+      "now": 1786010550003,
+      "force": true,
+      "result": {
+        "ok": true,
+        "data": {
+          "rate_limit": {
+            "primary_window": {
+              "limit_window_seconds": 18000,
+              "used_percent": 25
+            },
+            "secondary_window": {
+              "limit_window_seconds": 604800,
+              "used_percent": 30
+            }
+          },
+          "additional_rate_limits": [
+            {
+              "limit_name": "Spark",
+              "rate_limit": {
+                "primary_window": {
+                  "limit_window_seconds": 18000,
+                  "used_percent": 25
+                },
+                "secondary_window": {
+                  "limit_window_seconds": 604800,
+                  "used_percent": 30
+                }
+              }
+            }
+          ],
+          "five_hour": {
+            "utilization": 12,
+            "resets_at": "2026-08-06T09:00:00Z"
+          },
+          "seven_day": {
+            "utilization": 24
+          }
+        }
+      },
+      "calls": [
+        [
+          "openai-codex",
+          "Spark"
+        ]
+      ],
+      "values": {
+        "loading": false,
+        "windows": [
+          {
+            "label": "5h",
+            "usedPercent": 25
+          },
+          {
+            "label": "Week",
+            "usedPercent": 30
+          }
+        ],
+        "provider": "codex"
+      }
+    },
+    {
+      "provider": "openai-codex",
+      "id": "Spark",
+      "now": 1786010550004,
+      "force": true,
+      "result": {
+        "ok": false,
+        "error": {
+          "code": "HTTP_ERROR",
+          "httpStatus": 429,
+          "retryAfterMs": 120000
+        }
+      },
+      "calls": [
+        [
+          "openai-codex",
+          "Spark"
+        ]
+      ],
+      "values": {
+        "loading": false,
+        "windows": [
+          {
+            "label": "5h",
+            "usedPercent": 25
+          },
+          {
+            "label": "Week",
+            "usedPercent": 30
+          }
+        ],
+        "provider": "codex",
+        "error": {
+          "code": "HTTP_ERROR",
+          "httpStatus": 429
+        }
+      }
+    },
+    {
+      "provider": "openai-codex",
+      "id": "Spark",
+      "now": 1786010551004,
+      "force": true,
+      "result": {
+        "ok": true,
+        "data": {
+          "rate_limit": {
+            "primary_window": {
+              "limit_window_seconds": 18000,
+              "used_percent": 25
+            },
+            "secondary_window": {
+              "limit_window_seconds": 604800,
+              "used_percent": 30
+            }
+          },
+          "additional_rate_limits": [
+            {
+              "limit_name": "Spark",
+              "rate_limit": {
+                "primary_window": {
+                  "limit_window_seconds": 18000,
+                  "used_percent": 25
+                },
+                "secondary_window": {
+                  "limit_window_seconds": 604800,
+                  "used_percent": 30
+                }
+              }
+            }
+          ],
+          "five_hour": {
+            "utilization": 12,
+            "resets_at": "2026-08-06T09:00:00Z"
+          },
+          "seven_day": {
+            "utilization": 24
+          }
+        }
+      },
+      "calls": [],
+      "values": {
+        "loading": false,
+        "windows": [
+          {
+            "label": "5h",
+            "usedPercent": 25
+          },
+          {
+            "label": "Week",
+            "usedPercent": 30
+          }
+        ],
+        "provider": "codex",
+        "error": {
+          "code": "HTTP_ERROR",
+          "httpStatus": 429
+        }
+      }
+    },
+    {
+      "provider": "anthropic",
+      "id": "claude",
+      "now": 1786010551004,
+      "force": false,
+      "result": {
+        "ok": true,
+        "data": {
+          "rate_limit": {
+            "primary_window": {
+              "limit_window_seconds": 18000,
+              "used_percent": 25
+            },
+            "secondary_window": {
+              "limit_window_seconds": 604800,
+              "used_percent": 30
+            }
+          },
+          "additional_rate_limits": [
+            {
+              "limit_name": "Spark",
+              "rate_limit": {
+                "primary_window": {
+                  "limit_window_seconds": 18000,
+                  "used_percent": 25
+                },
+                "secondary_window": {
+                  "limit_window_seconds": 604800,
+                  "used_percent": 30
+                }
+              }
+            }
+          ],
+          "five_hour": {
+            "utilization": 12,
+            "resets_at": "2026-08-06T09:00:00Z"
+          },
+          "seven_day": {
+            "utilization": 24
+          }
+        }
+      },
+      "calls": [
+        [
+          "anthropic",
+          "claude"
+        ]
+      ],
+      "values": {
+        "loading": false,
+        "windows": [
+          {
+            "label": "Week",
+            "usedPercent": 24
+          }
+        ],
+        "provider": "anthropic"
+      }
+    },
+    {
+      "provider": "claude-code",
+      "id": "opus",
+      "now": 1786010551004,
+      "force": false,
+      "result": {
+        "ok": true,
+        "data": {
+          "rate_limit": {
+            "primary_window": {
+              "limit_window_seconds": 18000,
+              "used_percent": 25
+            },
+            "secondary_window": {
+              "limit_window_seconds": 604800,
+              "used_percent": 30
+            }
+          },
+          "additional_rate_limits": [
+            {
+              "limit_name": "Spark",
+              "rate_limit": {
+                "primary_window": {
+                  "limit_window_seconds": 18000,
+                  "used_percent": 25
+                },
+                "secondary_window": {
+                  "limit_window_seconds": 604800,
+                  "used_percent": 30
+                }
+              }
+            }
+          ],
+          "five_hour": {
+            "utilization": 12,
+            "resets_at": "2026-08-06T09:00:00Z"
+          },
+          "seven_day": {
+            "utilization": 24
+          }
+        }
+      },
+      "calls": [],
+      "values": {
+        "loading": false,
+        "windows": [
+          {
+            "label": "5h",
+            "usedPercent": 14
+          }
+        ],
+        "provider": "anthropic"
+      },
+      "headers": {
+        "anthropic-ratelimit-unified-5h-utilization": "0.14"
+      }
+    },
+    {
+      "provider": "anthropic",
+      "id": "claude",
+      "now": 1786010551004,
+      "force": true,
+      "result": {
+        "ok": false,
+        "error": {
+          "code": "FETCH_FAILED"
+        }
+      },
+      "calls": [
+        [
+          "anthropic",
+          "claude"
+        ]
+      ],
+      "values": {
+        "loading": false,
+        "windows": [
+          {
+            "label": "Week",
+            "usedPercent": 24
+          }
+        ],
+        "provider": "anthropic",
+        "error": {
+          "code": "FETCH_FAILED"
+        }
+      }
+    },
+    {
+      "provider": "anthropic",
+      "id": "claude",
+      "now": 1786010551004,
+      "force": true,
+      "result": {
+        "ok": false,
+        "error": {
+          "code": "NO_CREDENTIALS"
+        }
+      },
+      "calls": [
+        [
+          "anthropic",
+          "claude"
+        ]
+      ],
+      "values": {
+        "loading": false,
+        "windows": [],
+        "provider": "anthropic",
+        "error": {
+          "code": "NO_CREDENTIALS"
+        }
+      }
+    },
+    {
+      "provider": "anthropic",
+      "id": "claude",
+      "now": 1786010551004,
+      "force": true,
+      "result": {
+        "ok": false,
+        "error": {
+          "code": "FETCH_FAILED"
+        }
+      },
+      "calls": [
+        [
+          "anthropic",
+          "claude"
+        ]
+      ],
+      "values": {
+        "loading": false,
+        "windows": [
+          {
+            "label": "Week",
+            "usedPercent": 24
+          }
+        ],
+        "provider": "anthropic",
+        "error": {
+          "code": "FETCH_FAILED"
+        }
+      }
+    },
+    {
+      "provider": "claude-code",
+      "id": "opus",
+      "now": 1786010551004,
+      "force": false,
+      "result": {
+        "ok": true,
+        "data": {
+          "rate_limit": {
+            "primary_window": {
+              "limit_window_seconds": 18000,
+              "used_percent": 25
+            },
+            "secondary_window": {
+              "limit_window_seconds": 604800,
+              "used_percent": 30
+            }
+          },
+          "additional_rate_limits": [
+            {
+              "limit_name": "Spark",
+              "rate_limit": {
+                "primary_window": {
+                  "limit_window_seconds": 18000,
+                  "used_percent": 25
+                },
+                "secondary_window": {
+                  "limit_window_seconds": 604800,
+                  "used_percent": 30
+                }
+              }
+            }
+          ],
+          "five_hour": {
+            "utilization": 12,
+            "resets_at": "2026-08-06T09:00:00Z"
+          },
+          "seven_day": {
+            "utilization": 24
+          }
+        }
+      },
+      "calls": [],
+      "values": {
+        "loading": false,
+        "windows": [
+          {
+            "label": "5h",
+            "usedPercent": 14
+          }
+        ],
+        "provider": "anthropic"
+      }
+    },
+    {
+      "provider": "unsupported",
+      "id": "foo",
+      "now": 1786010551004,
+      "force": false,
+      "result": {
+        "ok": true,
+        "data": {
+          "rate_limit": {
+            "primary_window": {
+              "limit_window_seconds": 18000,
+              "used_percent": 25
+            },
+            "secondary_window": {
+              "limit_window_seconds": 604800,
+              "used_percent": 30
+            }
+          },
+          "additional_rate_limits": [
+            {
+              "limit_name": "Spark",
+              "rate_limit": {
+                "primary_window": {
+                  "limit_window_seconds": 18000,
+                  "used_percent": 25
+                },
+                "secondary_window": {
+                  "limit_window_seconds": 604800,
+                  "used_percent": 30
+                }
+              }
+            }
+          ],
+          "five_hour": {
+            "utilization": 12,
+            "resets_at": "2026-08-06T09:00:00Z"
+          },
+          "seven_day": {
+            "utilization": 24
+          }
+        }
+      },
+      "calls": [],
+      "values": {
+        "loading": false,
+        "windows": []
+      }
+    },
+    {
+      "provider": "xai",
+      "id": "grok",
+      "now": 1786010551005,
+      "force": false,
+      "result": {
+        "ok": true,
+        "data": {
+          "rate_limit": {
+            "primary_window": {
+              "limit_window_seconds": 18000,
+              "used_percent": 25
+            },
+            "secondary_window": {
+              "limit_window_seconds": 604800,
+              "used_percent": 30
+            }
+          },
+          "additional_rate_limits": [
+            {
+              "limit_name": "Spark",
+              "rate_limit": {
+                "primary_window": {
+                  "limit_window_seconds": 18000,
+                  "used_percent": 25
+                },
+                "secondary_window": {
+                  "limit_window_seconds": 604800,
+                  "used_percent": 30
+                }
+              }
+            }
+          ],
+          "five_hour": {
+            "utilization": 12,
+            "resets_at": "2026-08-06T09:00:00Z"
+          },
+          "seven_day": {
+            "utilization": 24
+          }
+        }
+      },
+      "calls": [
+        [
+          "xai",
+          "grok"
+        ]
+      ],
+      "values": {
+        "loading": false,
+        "windows": [
+          {
+            "label": "Week",
+            "usedPercent": 0
+          }
+        ],
+        "provider": "xai"
+      }
+    }
+  ]
+}
