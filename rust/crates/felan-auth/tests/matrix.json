@@ -1,0 +1,4173 @@
+{
+  "epoch": 1700000000000,
+  "cases": [
+    {
+      "name": "Anthropic copy code login",
+      "provider": "anthropic",
+      "operation": "login",
+      "options": {},
+      "random": [
+        [
+          1,
+          8,
+          15,
+          22,
+          29,
+          36,
+          43,
+          50,
+          57,
+          64,
+          71,
+          78,
+          85,
+          92,
+          99,
+          106,
+          113,
+          120,
+          127,
+          134,
+          141,
+          148,
+          155,
+          162,
+          169,
+          176,
+          183,
+          190,
+          197,
+          204,
+          211,
+          218
+        ]
+      ],
+      "steps": [
+        {
+          "prompt": {
+            "type": "select",
+            "message": "Select Anthropic login method:",
+            "options": [
+              {
+                "id": "browser",
+                "label": "Browser login (default)"
+              },
+              {
+                "id": "copy_code",
+                "label": "Copy code login (headless)"
+              }
+            ]
+          },
+          "answer": "copy_code"
+        },
+        {
+          "event": {
+            "type": "auth_url",
+            "url": "https://claude.ai/oauth/authorize?code=true&client_id=9d1c250a-e61b-44d9-88ed-5944d1962f5e&response_type=code&redirect_uri=https%3A%2F%2Fplatform.claude.com%2Foauth%2Fcode%2Fcallback&scope=org%3Acreate_api_key+user%3Aprofile+user%3Ainference+user%3Asessions%3Aclaude_code+user%3Amcp_servers+user%3Afile_upload&code_challenge=VyPBtyVuugUHgdQvfU_ZYgHEt112c7GoL_vLptwuHCM&code_challenge_method=S256&state=AQgPFh0kKzI5QEdOVVxjanF4f4aNlJuiqbC3vsXM09o",
+            "instructions": "Complete login in your browser, then copy the code Anthropic shows and paste it here."
+          }
+        },
+        {
+          "prompt": {
+            "type": "manual_code",
+            "message": "Paste the code Anthropic shows after you sign in:",
+            "placeholder": "code#state"
+          },
+          "answer": "﻿fixture-copy-code#AQgPFh0kKzI5QEdOVVxjanF4f4aNlJuiqbC3vsXM09o#ignored "
+        },
+        {
+          "event": {
+            "type": "progress",
+            "message": "Exchanging authorization code for tokens..."
+          }
+        }
+      ],
+      "requests": [
+        {
+          "method": "POST",
+          "url": "https://platform.claude.com/v1/oauth/token",
+          "headers": {
+            "host": "platform.claude.com",
+            "connection": "keep-alive",
+            "content-type": "application/json",
+            "accept": "application/json",
+            "accept-language": "*",
+            "sec-fetch-mode": "cors",
+            "user-agent": "node",
+            "accept-encoding": "br, gzip, deflate",
+            "content-length": "294"
+          },
+          "body": "{\"grant_type\":\"authorization_code\",\"client_id\":\"9d1c250a-e61b-44d9-88ed-5944d1962f5e\",\"code\":\"fixture-copy-code\",\"state\":\"AQgPFh0kKzI5QEdOVVxjanF4f4aNlJuiqbC3vsXM09o\",\"redirect_uri\":\"https://platform.claude.com/oauth/code/callback\",\"code_verifier\":\"AQgPFh0kKzI5QEdOVVxjanF4f4aNlJuiqbC3vsXM09o\"}",
+          "response": {
+            "status": 200,
+            "headers": {},
+            "body": "{\"access_token\":\"fixture-anthropic-access\",\"refresh_token\":\"fixture-anthropic-refresh\",\"expires_in\":3600.25}"
+          }
+        }
+      ],
+      "authJson": "{\n  \"anthropic\": {\n    \"type\": \"oauth\",\n    \"refresh\": \"fixture-anthropic-refresh\",\n    \"access\": \"fixture-anthropic-access\",\n    \"expires\": 1700003300250\n  }\n}",
+      "auth": {
+        "apiKey": "fixture-anthropic-access"
+      }
+    },
+    {
+      "name": "Anthropic browser login with manual callback",
+      "provider": "anthropic",
+      "operation": "login",
+      "options": {},
+      "random": [
+        [
+          1,
+          8,
+          15,
+          22,
+          29,
+          36,
+          43,
+          50,
+          57,
+          64,
+          71,
+          78,
+          85,
+          92,
+          99,
+          106,
+          113,
+          120,
+          127,
+          134,
+          141,
+          148,
+          155,
+          162,
+          169,
+          176,
+          183,
+          190,
+          197,
+          204,
+          211,
+          218
+        ]
+      ],
+      "steps": [
+        {
+          "prompt": {
+            "type": "select",
+            "message": "Select Anthropic login method:",
+            "options": [
+              {
+                "id": "browser",
+                "label": "Browser login (default)"
+              },
+              {
+                "id": "copy_code",
+                "label": "Copy code login (headless)"
+              }
+            ]
+          },
+          "answer": "browser"
+        },
+        {
+          "event": {
+            "type": "auth_url",
+            "url": "https://claude.ai/oauth/authorize?code=true&client_id=9d1c250a-e61b-44d9-88ed-5944d1962f5e&response_type=code&redirect_uri=http%3A%2F%2Flocalhost%3A53692%2Fcallback&scope=org%3Acreate_api_key+user%3Aprofile+user%3Ainference+user%3Asessions%3Aclaude_code+user%3Amcp_servers+user%3Afile_upload&code_challenge=VyPBtyVuugUHgdQvfU_ZYgHEt112c7GoL_vLptwuHCM&code_challenge_method=S256&state=AQgPFh0kKzI5QEdOVVxjanF4f4aNlJuiqbC3vsXM09o",
+            "instructions": "Complete login in your browser. If the browser is on another machine, paste the final redirect URL here."
+          }
+        },
+        {
+          "prompt": {
+            "type": "manual_code",
+            "message": "Complete login in your browser, or paste the authorization code / redirect URL here:",
+            "placeholder": "http://localhost:53692/callback"
+          },
+          "answer": "  http://localhost:53692/callback?code=fixture-anthropic-code+%2B%2F%3D&state=AQgPFh0kKzI5QEdOVVxjanF4f4aNlJuiqbC3vsXM09o  "
+        },
+        {
+          "event": {
+            "type": "progress",
+            "message": "Exchanging authorization code for tokens..."
+          }
+        }
+      ],
+      "requests": [
+        {
+          "method": "POST",
+          "url": "https://platform.claude.com/v1/oauth/token",
+          "headers": {
+            "host": "platform.claude.com",
+            "connection": "keep-alive",
+            "content-type": "application/json",
+            "accept": "application/json",
+            "accept-language": "*",
+            "sec-fetch-mode": "cors",
+            "user-agent": "node",
+            "accept-encoding": "br, gzip, deflate",
+            "content-length": "287"
+          },
+          "body": "{\"grant_type\":\"authorization_code\",\"client_id\":\"9d1c250a-e61b-44d9-88ed-5944d1962f5e\",\"code\":\"fixture-anthropic-code +/=\",\"state\":\"AQgPFh0kKzI5QEdOVVxjanF4f4aNlJuiqbC3vsXM09o\",\"redirect_uri\":\"http://localhost:53692/callback\",\"code_verifier\":\"AQgPFh0kKzI5QEdOVVxjanF4f4aNlJuiqbC3vsXM09o\"}",
+          "response": {
+            "status": 200,
+            "headers": {},
+            "body": "{\"access_token\":\"fixture-anthropic-access\",\"refresh_token\":\"fixture-anthropic-refresh\",\"expires_in\":3600.25}"
+          }
+        }
+      ],
+      "authJson": "{\n  \"anthropic\": {\n    \"type\": \"oauth\",\n    \"refresh\": \"fixture-anthropic-refresh\",\n    \"access\": \"fixture-anthropic-access\",\n    \"expires\": 1700003300250\n  }\n}",
+      "auth": {
+        "apiKey": "fixture-anthropic-access"
+      }
+    },
+    {
+      "name": "Anthropic refresh",
+      "provider": "anthropic",
+      "operation": "refresh",
+      "credential": {
+        "type": "oauth",
+        "access": "fixture-old-access",
+        "refresh": "fixture-old-refresh+ /&=",
+        "expires": 0
+      },
+      "options": {},
+      "random": [],
+      "steps": [],
+      "requests": [
+        {
+          "method": "POST",
+          "url": "https://platform.claude.com/v1/oauth/token",
+          "headers": {
+            "host": "platform.claude.com",
+            "connection": "keep-alive",
+            "content-type": "application/json",
+            "accept": "application/json",
+            "accept-language": "*",
+            "sec-fetch-mode": "cors",
+            "user-agent": "node",
+            "accept-encoding": "br, gzip, deflate",
+            "content-length": "124"
+          },
+          "body": "{\"grant_type\":\"refresh_token\",\"client_id\":\"9d1c250a-e61b-44d9-88ed-5944d1962f5e\",\"refresh_token\":\"fixture-old-refresh+ /&=\"}",
+          "response": {
+            "status": 200,
+            "headers": {},
+            "body": "{\"access_token\":\"fixture-anthropic-access\",\"refresh_token\":\"fixture-anthropic-refresh\",\"expires_in\":\" 3600.25 \"}"
+          }
+        }
+      ],
+      "authJson": "{\n  \"anthropic\": {\n    \"type\": \"oauth\",\n    \"refresh\": \"fixture-anthropic-refresh\",\n    \"access\": \"fixture-anthropic-access\",\n    \"expires\": 1700003300250\n  }\n}",
+      "auth": {
+        "apiKey": "fixture-anthropic-access"
+      }
+    },
+    {
+      "name": "Codex device login with pending and slow down",
+      "provider": "openai-codex",
+      "operation": "login",
+      "options": {},
+      "random": [],
+      "steps": [
+        {
+          "prompt": {
+            "type": "select",
+            "message": "Select OpenAI Codex login method:",
+            "options": [
+              {
+                "id": "browser",
+                "label": "Browser login (default)"
+              },
+              {
+                "id": "device_code",
+                "label": "Device code login (headless)"
+              }
+            ]
+          },
+          "answer": "device_code"
+        },
+        {
+          "event": {
+            "type": "device_code",
+            "userCode": "TEST-CODE",
+            "verificationUri": "https://auth.openai.com/codex/device",
+            "intervalSeconds": 0.25,
+            "expiresInSeconds": 900
+          }
+        }
+      ],
+      "requests": [
+        {
+          "method": "POST",
+          "url": "https://auth.openai.com/api/accounts/deviceauth/usercode",
+          "headers": {
+            "host": "auth.openai.com",
+            "connection": "keep-alive",
+            "content-type": "application/json",
+            "accept": "*/*",
+            "accept-language": "*",
+            "sec-fetch-mode": "cors",
+            "user-agent": "node",
+            "accept-encoding": "br, gzip, deflate",
+            "content-length": "44"
+          },
+          "body": "{\"client_id\":\"app_EMoamEEZ73f0CkXaXp7hrann\"}",
+          "response": {
+            "status": 200,
+            "headers": {},
+            "body": "{\"device_auth_id\":\"fixture-device+/=\",\"user_code\":\"TEST-CODE\",\"interval\":\" 0.25 \"}"
+          }
+        },
+        {
+          "method": "POST",
+          "url": "https://auth.openai.com/api/accounts/deviceauth/token",
+          "headers": {
+            "host": "auth.openai.com",
+            "connection": "keep-alive",
+            "content-type": "application/json",
+            "accept": "*/*",
+            "accept-language": "*",
+            "sec-fetch-mode": "cors",
+            "user-agent": "node",
+            "accept-encoding": "br, gzip, deflate",
+            "content-length": "62"
+          },
+          "body": "{\"device_auth_id\":\"fixture-device+/=\",\"user_code\":\"TEST-CODE\"}",
+          "response": {
+            "status": 403,
+            "headers": {},
+            "body": "{}"
+          }
+        },
+        {
+          "method": "POST",
+          "url": "https://auth.openai.com/api/accounts/deviceauth/token",
+          "headers": {
+            "host": "auth.openai.com",
+            "connection": "keep-alive",
+            "content-type": "application/json",
+            "accept": "*/*",
+            "accept-language": "*",
+            "sec-fetch-mode": "cors",
+            "user-agent": "node",
+            "accept-encoding": "br, gzip, deflate",
+            "content-length": "62"
+          },
+          "body": "{\"device_auth_id\":\"fixture-device+/=\",\"user_code\":\"TEST-CODE\"}",
+          "response": {
+            "status": 429,
+            "headers": {},
+            "body": "{\"error\":{\"code\":\"slow_down\"}}"
+          }
+        },
+        {
+          "method": "POST",
+          "url": "https://auth.openai.com/api/accounts/deviceauth/token",
+          "headers": {
+            "host": "auth.openai.com",
+            "connection": "keep-alive",
+            "content-type": "application/json",
+            "accept": "*/*",
+            "accept-language": "*",
+            "sec-fetch-mode": "cors",
+            "user-agent": "node",
+            "accept-encoding": "br, gzip, deflate",
+            "content-length": "62"
+          },
+          "body": "{\"device_auth_id\":\"fixture-device+/=\",\"user_code\":\"TEST-CODE\"}",
+          "response": {
+            "status": 200,
+            "headers": {},
+            "body": "{\"authorization_code\":\"fixture-device-code +/=\",\"code_verifier\":\"fixture-device-verifier/+ \"}"
+          }
+        },
+        {
+          "method": "POST",
+          "url": "https://auth.openai.com/oauth/token",
+          "headers": {
+            "host": "auth.openai.com",
+            "connection": "keep-alive",
+            "content-type": "application/x-www-form-urlencoded",
+            "accept": "*/*",
+            "accept-language": "*",
+            "sec-fetch-mode": "cors",
+            "user-agent": "node",
+            "accept-encoding": "br, gzip, deflate",
+            "content-length": "215"
+          },
+          "body": "grant_type=authorization_code&client_id=app_EMoamEEZ73f0CkXaXp7hrann&code=fixture-device-code+%2B%2F%3D&code_verifier=fixture-device-verifier%2F%2B+&redirect_uri=https%3A%2F%2Fauth.openai.com%2Fdeviceauth%2Fcallback",
+          "response": {
+            "status": 200,
+            "headers": {},
+            "body": "{\"access_token\":\"fixture.eyJodHRwczovL2FwaS5vcGVuYWkuY29tL2F1dGgiOnsiY2hhdGdwdF9hY2NvdW50X2lkIjoiZml4dHVyZS1hY2NvdW50In19.signature\",\"refresh_token\":\"fixture-codex-refresh\",\"expires_in\":3600}"
+          }
+        }
+      ],
+      "authJson": "{\n  \"openai-codex\": {\n    \"type\": \"oauth\",\n    \"access\": \"fixture.eyJodHRwczovL2FwaS5vcGVuYWkuY29tL2F1dGgiOnsiY2hhdGdwdF9hY2NvdW50X2lkIjoiZml4dHVyZS1hY2NvdW50In19.signature\",\n    \"refresh\": \"fixture-codex-refresh\",\n    \"expires\": 1700003600000,\n    \"accountId\": \"fixture-account\"\n  }\n}",
+      "auth": {
+        "apiKey": "fixture.eyJodHRwczovL2FwaS5vcGVuYWkuY29tL2F1dGgiOnsiY2hhdGdwdF9hY2NvdW50X2lkIjoiZml4dHVyZS1hY2NvdW50In19.signature"
+      }
+    },
+    {
+      "name": "Codex browser login with manual callback",
+      "provider": "openai-codex",
+      "operation": "login",
+      "options": {
+        "agentName": "Fixture + ß"
+      },
+      "random": [
+        [
+          1,
+          8,
+          15,
+          22,
+          29,
+          36,
+          43,
+          50,
+          57,
+          64,
+          71,
+          78,
+          85,
+          92,
+          99,
+          106,
+          113,
+          120,
+          127,
+          134,
+          141,
+          148,
+          155,
+          162,
+          169,
+          176,
+          183,
+          190,
+          197,
+          204,
+          211,
+          218
+        ],
+        [
+          54,
+          61,
+          68,
+          75,
+          82,
+          89,
+          96,
+          103,
+          110,
+          117,
+          124,
+          131,
+          138,
+          145,
+          152,
+          159
+        ]
+      ],
+      "steps": [
+        {
+          "prompt": {
+            "type": "select",
+            "message": "Select OpenAI Codex login method:",
+            "options": [
+              {
+                "id": "browser",
+                "label": "Browser login (default)"
+              },
+              {
+                "id": "device_code",
+                "label": "Device code login (headless)"
+              }
+            ]
+          },
+          "answer": "browser"
+        },
+        {
+          "event": {
+            "type": "auth_url",
+            "url": "https://auth.openai.com/oauth/authorize?response_type=code&client_id=app_EMoamEEZ73f0CkXaXp7hrann&redirect_uri=http%3A%2F%2Flocalhost%3A1455%2Fauth%2Fcallback&scope=openid+profile+email+offline_access&code_challenge=VyPBtyVuugUHgdQvfU_ZYgHEt112c7GoL_vLptwuHCM&code_challenge_method=S256&state=363d444b525960676e757c838a91989f&id_token_add_organizations=true&codex_cli_simplified_flow=true&originator=Fixture+%2B+%C3%9F",
+            "instructions": "A browser window should open. Complete login to finish."
+          }
+        },
+        {
+          "prompt": {
+            "type": "manual_code",
+            "message": "Complete login in your browser, or paste the authorization code / redirect URL here:",
+            "placeholder": "http://localhost:1455/auth/callback"
+          },
+          "answer": "  http://localhost:1455/auth/callback?code=fixture-browser-code+%2B%2F%3D&state=363d444b525960676e757c838a91989f  "
+        }
+      ],
+      "requests": [
+        {
+          "method": "POST",
+          "url": "https://auth.openai.com/oauth/token",
+          "headers": {
+            "host": "auth.openai.com",
+            "connection": "keep-alive",
+            "content-type": "application/x-www-form-urlencoded",
+            "accept": "*/*",
+            "accept-language": "*",
+            "sec-fetch-mode": "cors",
+            "user-agent": "node",
+            "accept-encoding": "br, gzip, deflate",
+            "content-length": "223"
+          },
+          "body": "grant_type=authorization_code&client_id=app_EMoamEEZ73f0CkXaXp7hrann&code=fixture-browser-code+%2B%2F%3D&code_verifier=AQgPFh0kKzI5QEdOVVxjanF4f4aNlJuiqbC3vsXM09o&redirect_uri=http%3A%2F%2Flocalhost%3A1455%2Fauth%2Fcallback",
+          "response": {
+            "status": 200,
+            "headers": {},
+            "body": "{\"access_token\":\"fixture.eyJodHRwczovL2FwaS5vcGVuYWkuY29tL2F1dGgiOnsiY2hhdGdwdF9hY2NvdW50X2lkIjoiZml4dHVyZS1hY2NvdW50In19.signature\",\"refresh_token\":\"fixture-codex-refresh\",\"expires_in\":3600}"
+          }
+        }
+      ],
+      "authJson": "{\n  \"openai-codex\": {\n    \"type\": \"oauth\",\n    \"access\": \"fixture.eyJodHRwczovL2FwaS5vcGVuYWkuY29tL2F1dGgiOnsiY2hhdGdwdF9hY2NvdW50X2lkIjoiZml4dHVyZS1hY2NvdW50In19.signature\",\n    \"refresh\": \"fixture-codex-refresh\",\n    \"expires\": 1700003600000,\n    \"accountId\": \"fixture-account\"\n  }\n}",
+      "auth": {
+        "apiKey": "fixture.eyJodHRwczovL2FwaS5vcGVuYWkuY29tL2F1dGgiOnsiY2hhdGdwdF9hY2NvdW50X2lkIjoiZml4dHVyZS1hY2NvdW50In19.signature"
+      }
+    },
+    {
+      "name": "Codex refresh extracts account claim from unpadded JWT",
+      "provider": "openai-codex",
+      "operation": "refresh",
+      "credential": {
+        "type": "oauth",
+        "access": "fixture-old-access",
+        "refresh": "fixture-old-refresh+ /&=",
+        "expires": 0,
+        "accountId": "fixture-previous-account"
+      },
+      "options": {},
+      "random": [],
+      "steps": [],
+      "requests": [
+        {
+          "method": "POST",
+          "url": "https://auth.openai.com/oauth/token",
+          "headers": {
+            "host": "auth.openai.com",
+            "connection": "keep-alive",
+            "content-type": "application/x-www-form-urlencoded",
+            "accept": "*/*",
+            "accept-language": "*",
+            "sec-fetch-mode": "cors",
+            "user-agent": "node",
+            "accept-encoding": "br, gzip, deflate",
+            "content-length": "110"
+          },
+          "body": "grant_type=refresh_token&refresh_token=fixture-old-refresh%2B+%2F%26%3D&client_id=app_EMoamEEZ73f0CkXaXp7hrann",
+          "response": {
+            "status": 200,
+            "headers": {},
+            "body": "{\"access_token\":\"fixture.eyJodHRwczovL2FwaS5vcGVuYWkuY29tL2F1dGgiOnsiY2hhdGdwdF9hY2NvdW50X2lkIjoiZml4dHVyZS1hY2NvdW50In19.signature\",\"refresh_token\":\"fixture-codex-refresh\",\"expires_in\":3600}"
+          }
+        }
+      ],
+      "authJson": "{\n  \"openai-codex\": {\n    \"type\": \"oauth\",\n    \"access\": \"fixture.eyJodHRwczovL2FwaS5vcGVuYWkuY29tL2F1dGgiOnsiY2hhdGdwdF9hY2NvdW50X2lkIjoiZml4dHVyZS1hY2NvdW50In19.signature\",\n    \"refresh\": \"fixture-codex-refresh\",\n    \"expires\": 1700003600000,\n    \"accountId\": \"fixture-account\"\n  }\n}",
+      "auth": {
+        "apiKey": "fixture.eyJodHRwczovL2FwaS5vcGVuYWkuY29tL2F1dGgiOnsiY2hhdGdwdF9hY2NvdW50X2lkIjoiZml4dHVyZS1hY2NvdW50In19.signature"
+      }
+    },
+    {
+      "name": "ChatGPT login with issued client ID",
+      "provider": "openai",
+      "operation": "login",
+      "options": {
+        "deviceId": "ABCDEF12-3456-7890-ABCD-EF1234567890",
+        "agentName": "Fixture Agent + ß"
+      },
+      "random": [
+        [
+          1,
+          8,
+          15,
+          22,
+          29,
+          36,
+          43,
+          50,
+          57,
+          64,
+          71,
+          78,
+          85,
+          92,
+          99,
+          106,
+          113,
+          120,
+          127,
+          134,
+          141,
+          148,
+          155,
+          162,
+          169,
+          176,
+          183,
+          190,
+          197,
+          204,
+          211,
+          218
+        ],
+        [
+          54,
+          61,
+          68,
+          75,
+          82,
+          89,
+          96,
+          103,
+          110,
+          117,
+          124,
+          131,
+          138,
+          145,
+          152,
+          159,
+          166,
+          173,
+          180,
+          187,
+          194,
+          201,
+          208,
+          215,
+          222,
+          229,
+          236,
+          243,
+          250,
+          1,
+          8,
+          15
+        ],
+        [
+          107,
+          114,
+          121,
+          128,
+          135,
+          142,
+          149,
+          156,
+          163,
+          170,
+          177,
+          184,
+          191,
+          198,
+          205,
+          212,
+          219,
+          226,
+          233,
+          240,
+          247,
+          254,
+          5,
+          12,
+          19,
+          26,
+          33,
+          40,
+          47,
+          54,
+          61,
+          68
+        ]
+      ],
+      "steps": [
+        {
+          "event": {
+            "type": "auth_url",
+            "url": "https://auth.openai.com/api/accounts/authorize?client_id=dynamic_agent_client&agent_name_hint=Fixture+Agent+%2B+%C3%9F&ext_agent_host_id=urn%3Auuid%3Aabcdef12-3456-7890-abcd-ef1234567890&response_type=code&redirect_uri=http%3A%2F%2F127.0.0.1%3A1455%2Fauth%2Fcallback&resource=https%3A%2F%2Fapi.openai.com%2Fv1&scope=openid+profile+email+offline_access+resource.invoke+chatgpt.tokens.use.direct&state=Nj1ES1JZYGdudXyDipGYn6attLvCydDX3uXs8_oBCA8&code_challenge=VyPBtyVuugUHgdQvfU_ZYgHEt112c7GoL_vLptwuHCM&code_challenge_method=S256&nonce=a3J5gIeOlZyjqrG4v8bN1Nvi6fD3_gUMExohKC82PUQ",
+            "instructions": "Complete sign-in in your browser. If the callback does not complete, paste the final redirect URL here."
+          }
+        },
+        {
+          "prompt": {
+            "type": "manual_code",
+            "message": "Complete login in your browser, or paste the final redirect URL here:",
+            "placeholder": "http://127.0.0.1:1455/auth/callback"
+          },
+          "answer": "  http://127.0.0.1:1455/auth/callback?code=fixture-chatgpt-code+%2B%2F%3D&state=Nj1ES1JZYGdudXyDipGYn6attLvCydDX3uXs8_oBCA8&client_id=+fixture-issued%2B%26%3D+  "
+        },
+        {
+          "event": {
+            "type": "progress",
+            "message": "Exchanging authorization code for tokens..."
+          }
+        }
+      ],
+      "requests": [
+        {
+          "method": "POST",
+          "url": "https://auth.openai.com/api/accounts/oauth/token",
+          "headers": {
+            "host": "auth.openai.com",
+            "connection": "keep-alive",
+            "accept": "application/json",
+            "content-type": "application/x-www-form-urlencoded",
+            "accept-language": "*",
+            "sec-fetch-mode": "cors",
+            "user-agent": "node",
+            "accept-encoding": "br, gzip, deflate",
+            "content-length": "261"
+          },
+          "body": "grant_type=authorization_code&client_id=fixture-issued%2B%26%3D&code=fixture-chatgpt-code+%2B%2F%3D&code_verifier=AQgPFh0kKzI5QEdOVVxjanF4f4aNlJuiqbC3vsXM09o&redirect_uri=http%3A%2F%2F127.0.0.1%3A1455%2Fauth%2Fcallback&resource=https%3A%2F%2Fapi.openai.com%2Fv1",
+          "response": {
+            "status": 200,
+            "headers": {},
+            "body": "{\"access_token\":\"fixture-chatgpt-access\",\"refresh_token\":\"fixture-chatgpt-refresh\",\"id_token\":\"fixture-chatgpt-id-token\",\"scope\":\"  chatgpt.tokens.use.direct openid\\tprofile\\nopenid \",\"expires_in\":3600}"
+          }
+        }
+      ],
+      "authJson": "{\n  \"openai\": {\n    \"type\": \"oauth\",\n    \"access\": \"fixture-chatgpt-access\",\n    \"refresh\": \"fixture-chatgpt-refresh\",\n    \"expires\": 1700003420000,\n    \"clientId\": \"fixture-issued+&=\",\n    \"scopes\": [\n      \"chatgpt.tokens.use.direct\",\n      \"openid\",\n      \"profile\",\n      \"openid\"\n    ]\n  }\n}",
+      "auth": {
+        "apiKey": "fixture-chatgpt-access"
+      }
+    },
+    {
+      "name": "ChatGPT refresh does not require ID token",
+      "provider": "openai",
+      "operation": "refresh",
+      "credential": {
+        "type": "oauth",
+        "access": "fixture-old-access",
+        "refresh": "fixture-old-refresh+ /&=",
+        "expires": 0,
+        "clientId": "fixture-issued+&=",
+        "scopes": [
+          "chatgpt.tokens.use.direct"
+        ]
+      },
+      "options": {},
+      "random": [],
+      "steps": [],
+      "requests": [
+        {
+          "method": "POST",
+          "url": "https://auth.openai.com/api/accounts/oauth/token",
+          "headers": {
+            "host": "auth.openai.com",
+            "connection": "keep-alive",
+            "accept": "application/json",
+            "content-type": "application/x-www-form-urlencoded",
+            "accept-language": "*",
+            "sec-fetch-mode": "cors",
+            "user-agent": "node",
+            "accept-encoding": "br, gzip, deflate",
+            "content-length": "148"
+          },
+          "body": "grant_type=refresh_token&client_id=fixture-issued%2B%26%3D&refresh_token=fixture-old-refresh%2B+%2F%26%3D&resource=https%3A%2F%2Fapi.openai.com%2Fv1",
+          "response": {
+            "status": 200,
+            "headers": {},
+            "body": "{\"access_token\":\"fixture-chatgpt-access\",\"refresh_token\":\"fixture-chatgpt-refresh\",\"scope\":\"  chatgpt.tokens.use.direct openid\\tprofile\\nopenid \",\"expires_in\":3600}"
+          }
+        }
+      ],
+      "authJson": "{\n  \"openai\": {\n    \"type\": \"oauth\",\n    \"access\": \"fixture-chatgpt-access\",\n    \"refresh\": \"fixture-chatgpt-refresh\",\n    \"expires\": 1700003420000,\n    \"clientId\": \"fixture-issued+&=\",\n    \"scopes\": [\n      \"chatgpt.tokens.use.direct\",\n      \"openid\",\n      \"profile\",\n      \"openid\"\n    ]\n  }\n}",
+      "auth": {
+        "apiKey": "fixture-chatgpt-access"
+      }
+    },
+    {
+      "name": "Anthropic copy code rejects stale state",
+      "provider": "anthropic",
+      "operation": "login",
+      "options": {},
+      "random": [
+        [
+          1,
+          8,
+          15,
+          22,
+          29,
+          36,
+          43,
+          50,
+          57,
+          64,
+          71,
+          78,
+          85,
+          92,
+          99,
+          106,
+          113,
+          120,
+          127,
+          134,
+          141,
+          148,
+          155,
+          162,
+          169,
+          176,
+          183,
+          190,
+          197,
+          204,
+          211,
+          218
+        ]
+      ],
+      "steps": [
+        {
+          "prompt": {
+            "type": "select",
+            "message": "Select Anthropic login method:",
+            "options": [
+              {
+                "id": "browser",
+                "label": "Browser login (default)"
+              },
+              {
+                "id": "copy_code",
+                "label": "Copy code login (headless)"
+              }
+            ]
+          },
+          "answer": "copy_code"
+        },
+        {
+          "event": {
+            "type": "auth_url",
+            "url": "https://claude.ai/oauth/authorize?code=true&client_id=9d1c250a-e61b-44d9-88ed-5944d1962f5e&response_type=code&redirect_uri=https%3A%2F%2Fplatform.claude.com%2Foauth%2Fcode%2Fcallback&scope=org%3Acreate_api_key+user%3Aprofile+user%3Ainference+user%3Asessions%3Aclaude_code+user%3Amcp_servers+user%3Afile_upload&code_challenge=VyPBtyVuugUHgdQvfU_ZYgHEt112c7GoL_vLptwuHCM&code_challenge_method=S256&state=AQgPFh0kKzI5QEdOVVxjanF4f4aNlJuiqbC3vsXM09o",
+            "instructions": "Complete login in your browser, then copy the code Anthropic shows and paste it here."
+          }
+        },
+        {
+          "prompt": {
+            "type": "manual_code",
+            "message": "Paste the code Anthropic shows after you sign in:",
+            "placeholder": "code#state"
+          },
+          "answer": "fixture-code#stale-state"
+        }
+      ],
+      "failure": "OAuth state mismatch",
+      "requests": [],
+      "authJson": "{}"
+    },
+    {
+      "name": "Anthropic rejects unknown login method",
+      "provider": "anthropic",
+      "operation": "login",
+      "options": {},
+      "random": [],
+      "steps": [
+        {
+          "prompt": {
+            "type": "select",
+            "message": "Select Anthropic login method:",
+            "options": [
+              {
+                "id": "browser",
+                "label": "Browser login (default)"
+              },
+              {
+                "id": "copy_code",
+                "label": "Copy code login (headless)"
+              }
+            ]
+          },
+          "answer": "unknown"
+        }
+      ],
+      "failure": "Unknown Anthropic login method: unknown",
+      "requests": [],
+      "authJson": "{}"
+    },
+    {
+      "name": "Codex device login reports unavailable endpoint",
+      "provider": "openai-codex",
+      "operation": "login",
+      "options": {},
+      "random": [],
+      "steps": [
+        {
+          "prompt": {
+            "type": "select",
+            "message": "Select OpenAI Codex login method:",
+            "options": [
+              {
+                "id": "browser",
+                "label": "Browser login (default)"
+              },
+              {
+                "id": "device_code",
+                "label": "Device code login (headless)"
+              }
+            ]
+          },
+          "answer": "device_code"
+        }
+      ],
+      "failure": "OpenAI Codex device code login is not enabled for this server. Use browser login or verify the server URL.",
+      "requests": [
+        {
+          "method": "POST",
+          "url": "https://auth.openai.com/api/accounts/deviceauth/usercode",
+          "headers": {
+            "host": "auth.openai.com",
+            "connection": "keep-alive",
+            "content-type": "application/json",
+            "accept": "*/*",
+            "accept-language": "*",
+            "sec-fetch-mode": "cors",
+            "user-agent": "node",
+            "accept-encoding": "br, gzip, deflate",
+            "content-length": "44"
+          },
+          "body": "{\"client_id\":\"app_EMoamEEZ73f0CkXaXp7hrann\"}",
+          "response": {
+            "status": 404,
+            "headers": {},
+            "body": "{}"
+          }
+        }
+      ],
+      "authJson": "{}"
+    },
+    {
+      "name": "Codex refresh rejects token without account claim",
+      "provider": "openai-codex",
+      "operation": "refresh",
+      "credential": {
+        "type": "oauth",
+        "access": "fixture-old-access",
+        "refresh": "fixture-old-refresh+ /&=",
+        "expires": 0,
+        "accountId": "fixture-previous-account"
+      },
+      "options": {},
+      "random": [],
+      "steps": [],
+      "failure": "Failed to extract accountId from token",
+      "requests": [
+        {
+          "method": "POST",
+          "url": "https://auth.openai.com/oauth/token",
+          "headers": {
+            "host": "auth.openai.com",
+            "connection": "keep-alive",
+            "content-type": "application/x-www-form-urlencoded",
+            "accept": "*/*",
+            "accept-language": "*",
+            "sec-fetch-mode": "cors",
+            "user-agent": "node",
+            "accept-encoding": "br, gzip, deflate",
+            "content-length": "110"
+          },
+          "body": "grant_type=refresh_token&refresh_token=fixture-old-refresh%2B+%2F%26%3D&client_id=app_EMoamEEZ73f0CkXaXp7hrann",
+          "response": {
+            "status": 200,
+            "headers": {},
+            "body": "{\"access_token\":\"fixture.e30.signature\",\"refresh_token\":\"fixture-codex-refresh\",\"expires_in\":3600}"
+          }
+        }
+      ],
+      "authJson": "{\n  \"openai-codex\": {\n    \"type\": \"oauth\",\n    \"access\": \"fixture-old-access\",\n    \"refresh\": \"fixture-old-refresh+ /&=\",\n    \"expires\": 0,\n    \"accountId\": \"fixture-previous-account\"\n  }\n}"
+    },
+    {
+      "name": "Codex browser login rejects stale state",
+      "provider": "openai-codex",
+      "operation": "login",
+      "options": {},
+      "random": [
+        [
+          1,
+          8,
+          15,
+          22,
+          29,
+          36,
+          43,
+          50,
+          57,
+          64,
+          71,
+          78,
+          85,
+          92,
+          99,
+          106,
+          113,
+          120,
+          127,
+          134,
+          141,
+          148,
+          155,
+          162,
+          169,
+          176,
+          183,
+          190,
+          197,
+          204,
+          211,
+          218
+        ],
+        [
+          54,
+          61,
+          68,
+          75,
+          82,
+          89,
+          96,
+          103,
+          110,
+          117,
+          124,
+          131,
+          138,
+          145,
+          152,
+          159
+        ]
+      ],
+      "steps": [
+        {
+          "prompt": {
+            "type": "select",
+            "message": "Select OpenAI Codex login method:",
+            "options": [
+              {
+                "id": "browser",
+                "label": "Browser login (default)"
+              },
+              {
+                "id": "device_code",
+                "label": "Device code login (headless)"
+              }
+            ]
+          },
+          "answer": "browser"
+        },
+        {
+          "event": {
+            "type": "auth_url",
+            "url": "https://auth.openai.com/oauth/authorize?response_type=code&client_id=app_EMoamEEZ73f0CkXaXp7hrann&redirect_uri=http%3A%2F%2Flocalhost%3A1455%2Fauth%2Fcallback&scope=openid+profile+email+offline_access&code_challenge=VyPBtyVuugUHgdQvfU_ZYgHEt112c7GoL_vLptwuHCM&code_challenge_method=S256&state=363d444b525960676e757c838a91989f&id_token_add_organizations=true&codex_cli_simplified_flow=true&originator=pi",
+            "instructions": "A browser window should open. Complete login to finish."
+          }
+        },
+        {
+          "prompt": {
+            "type": "manual_code",
+            "message": "Complete login in your browser, or paste the authorization code / redirect URL here:",
+            "placeholder": "http://localhost:1455/auth/callback"
+          },
+          "answer": "  http://localhost:1455/auth/callback?code=fixture-browser-code&state=stale-state  "
+        }
+      ],
+      "failure": "State mismatch",
+      "requests": [],
+      "authJson": "{}"
+    },
+    {
+      "name": "ChatGPT login requires a device UUID",
+      "provider": "openai",
+      "operation": "login",
+      "options": {
+        "deviceId": "not-a-uuid"
+      },
+      "random": [],
+      "steps": [],
+      "failure": "Sign in with ChatGPT requires a device ID (UUID) for this installation",
+      "requests": [],
+      "authJson": "{}"
+    },
+    {
+      "name": "ChatGPT login rejects callback on another origin",
+      "provider": "openai",
+      "operation": "login",
+      "options": {
+        "deviceId": "ABCDEF12-3456-7890-ABCD-EF1234567890",
+        "agentName": "Fixture Agent + ß"
+      },
+      "random": [
+        [
+          1,
+          8,
+          15,
+          22,
+          29,
+          36,
+          43,
+          50,
+          57,
+          64,
+          71,
+          78,
+          85,
+          92,
+          99,
+          106,
+          113,
+          120,
+          127,
+          134,
+          141,
+          148,
+          155,
+          162,
+          169,
+          176,
+          183,
+          190,
+          197,
+          204,
+          211,
+          218
+        ],
+        [
+          54,
+          61,
+          68,
+          75,
+          82,
+          89,
+          96,
+          103,
+          110,
+          117,
+          124,
+          131,
+          138,
+          145,
+          152,
+          159,
+          166,
+          173,
+          180,
+          187,
+          194,
+          201,
+          208,
+          215,
+          222,
+          229,
+          236,
+          243,
+          250,
+          1,
+          8,
+          15
+        ],
+        [
+          107,
+          114,
+          121,
+          128,
+          135,
+          142,
+          149,
+          156,
+          163,
+          170,
+          177,
+          184,
+          191,
+          198,
+          205,
+          212,
+          219,
+          226,
+          233,
+          240,
+          247,
+          254,
+          5,
+          12,
+          19,
+          26,
+          33,
+          40,
+          47,
+          54,
+          61,
+          68
+        ]
+      ],
+      "steps": [
+        {
+          "event": {
+            "type": "auth_url",
+            "url": "https://auth.openai.com/api/accounts/authorize?client_id=dynamic_agent_client&agent_name_hint=Fixture+Agent+%2B+%C3%9F&ext_agent_host_id=urn%3Auuid%3Aabcdef12-3456-7890-abcd-ef1234567890&response_type=code&redirect_uri=http%3A%2F%2F127.0.0.1%3A1455%2Fauth%2Fcallback&resource=https%3A%2F%2Fapi.openai.com%2Fv1&scope=openid+profile+email+offline_access+resource.invoke+chatgpt.tokens.use.direct&state=Nj1ES1JZYGdudXyDipGYn6attLvCydDX3uXs8_oBCA8&code_challenge=VyPBtyVuugUHgdQvfU_ZYgHEt112c7GoL_vLptwuHCM&code_challenge_method=S256&nonce=a3J5gIeOlZyjqrG4v8bN1Nvi6fD3_gUMExohKC82PUQ",
+            "instructions": "Complete sign-in in your browser. If the callback does not complete, paste the final redirect URL here."
+          }
+        },
+        {
+          "prompt": {
+            "type": "manual_code",
+            "message": "Complete login in your browser, or paste the final redirect URL here:",
+            "placeholder": "http://127.0.0.1:1455/auth/callback"
+          },
+          "answer": "http://localhost:1455/auth/callback?code=fixture-code"
+        }
+      ],
+      "failure": "The pasted callback URL must start with http://127.0.0.1:1455/auth/callback",
+      "requests": [],
+      "authJson": "{}"
+    },
+    {
+      "name": "ChatGPT login requires the issued client ID",
+      "provider": "openai",
+      "operation": "login",
+      "options": {
+        "deviceId": "ABCDEF12-3456-7890-ABCD-EF1234567890",
+        "agentName": "Fixture Agent + ß"
+      },
+      "random": [
+        [
+          1,
+          8,
+          15,
+          22,
+          29,
+          36,
+          43,
+          50,
+          57,
+          64,
+          71,
+          78,
+          85,
+          92,
+          99,
+          106,
+          113,
+          120,
+          127,
+          134,
+          141,
+          148,
+          155,
+          162,
+          169,
+          176,
+          183,
+          190,
+          197,
+          204,
+          211,
+          218
+        ],
+        [
+          54,
+          61,
+          68,
+          75,
+          82,
+          89,
+          96,
+          103,
+          110,
+          117,
+          124,
+          131,
+          138,
+          145,
+          152,
+          159,
+          166,
+          173,
+          180,
+          187,
+          194,
+          201,
+          208,
+          215,
+          222,
+          229,
+          236,
+          243,
+          250,
+          1,
+          8,
+          15
+        ],
+        [
+          107,
+          114,
+          121,
+          128,
+          135,
+          142,
+          149,
+          156,
+          163,
+          170,
+          177,
+          184,
+          191,
+          198,
+          205,
+          212,
+          219,
+          226,
+          233,
+          240,
+          247,
+          254,
+          5,
+          12,
+          19,
+          26,
+          33,
+          40,
+          47,
+          54,
+          61,
+          68
+        ]
+      ],
+      "steps": [
+        {
+          "event": {
+            "type": "auth_url",
+            "url": "https://auth.openai.com/api/accounts/authorize?client_id=dynamic_agent_client&agent_name_hint=Fixture+Agent+%2B+%C3%9F&ext_agent_host_id=urn%3Auuid%3Aabcdef12-3456-7890-abcd-ef1234567890&response_type=code&redirect_uri=http%3A%2F%2F127.0.0.1%3A1455%2Fauth%2Fcallback&resource=https%3A%2F%2Fapi.openai.com%2Fv1&scope=openid+profile+email+offline_access+resource.invoke+chatgpt.tokens.use.direct&state=Nj1ES1JZYGdudXyDipGYn6attLvCydDX3uXs8_oBCA8&code_challenge=VyPBtyVuugUHgdQvfU_ZYgHEt112c7GoL_vLptwuHCM&code_challenge_method=S256&nonce=a3J5gIeOlZyjqrG4v8bN1Nvi6fD3_gUMExohKC82PUQ",
+            "instructions": "Complete sign-in in your browser. If the callback does not complete, paste the final redirect URL here."
+          }
+        },
+        {
+          "prompt": {
+            "type": "manual_code",
+            "message": "Complete login in your browser, or paste the final redirect URL here:",
+            "placeholder": "http://127.0.0.1:1455/auth/callback"
+          },
+          "answer": "  http://127.0.0.1:1455/auth/callback?code=fixture-code&state=Nj1ES1JZYGdudXyDipGYn6attLvCydDX3uXs8_oBCA8&client_id=+  "
+        }
+      ],
+      "failure": "OpenAI OAuth registration callback did not contain an issued client ID",
+      "requests": [],
+      "authJson": "{}"
+    },
+    {
+      "name": "ChatGPT exchange requires an ID token",
+      "provider": "openai",
+      "operation": "login",
+      "options": {
+        "deviceId": "ABCDEF12-3456-7890-ABCD-EF1234567890",
+        "agentName": "Fixture Agent + ß"
+      },
+      "random": [
+        [
+          1,
+          8,
+          15,
+          22,
+          29,
+          36,
+          43,
+          50,
+          57,
+          64,
+          71,
+          78,
+          85,
+          92,
+          99,
+          106,
+          113,
+          120,
+          127,
+          134,
+          141,
+          148,
+          155,
+          162,
+          169,
+          176,
+          183,
+          190,
+          197,
+          204,
+          211,
+          218
+        ],
+        [
+          54,
+          61,
+          68,
+          75,
+          82,
+          89,
+          96,
+          103,
+          110,
+          117,
+          124,
+          131,
+          138,
+          145,
+          152,
+          159,
+          166,
+          173,
+          180,
+          187,
+          194,
+          201,
+          208,
+          215,
+          222,
+          229,
+          236,
+          243,
+          250,
+          1,
+          8,
+          15
+        ],
+        [
+          107,
+          114,
+          121,
+          128,
+          135,
+          142,
+          149,
+          156,
+          163,
+          170,
+          177,
+          184,
+          191,
+          198,
+          205,
+          212,
+          219,
+          226,
+          233,
+          240,
+          247,
+          254,
+          5,
+          12,
+          19,
+          26,
+          33,
+          40,
+          47,
+          54,
+          61,
+          68
+        ]
+      ],
+      "steps": [
+        {
+          "event": {
+            "type": "auth_url",
+            "url": "https://auth.openai.com/api/accounts/authorize?client_id=dynamic_agent_client&agent_name_hint=Fixture+Agent+%2B+%C3%9F&ext_agent_host_id=urn%3Auuid%3Aabcdef12-3456-7890-abcd-ef1234567890&response_type=code&redirect_uri=http%3A%2F%2F127.0.0.1%3A1455%2Fauth%2Fcallback&resource=https%3A%2F%2Fapi.openai.com%2Fv1&scope=openid+profile+email+offline_access+resource.invoke+chatgpt.tokens.use.direct&state=Nj1ES1JZYGdudXyDipGYn6attLvCydDX3uXs8_oBCA8&code_challenge=VyPBtyVuugUHgdQvfU_ZYgHEt112c7GoL_vLptwuHCM&code_challenge_method=S256&nonce=a3J5gIeOlZyjqrG4v8bN1Nvi6fD3_gUMExohKC82PUQ",
+            "instructions": "Complete sign-in in your browser. If the callback does not complete, paste the final redirect URL here."
+          }
+        },
+        {
+          "prompt": {
+            "type": "manual_code",
+            "message": "Complete login in your browser, or paste the final redirect URL here:",
+            "placeholder": "http://127.0.0.1:1455/auth/callback"
+          },
+          "answer": "  http://127.0.0.1:1455/auth/callback?code=fixture-chatgpt-code+%2B%2F%3D&state=Nj1ES1JZYGdudXyDipGYn6attLvCydDX3uXs8_oBCA8&client_id=+fixture-issued%2B%26%3D+  "
+        },
+        {
+          "event": {
+            "type": "progress",
+            "message": "Exchanging authorization code for tokens..."
+          }
+        }
+      ],
+      "failure": "OpenAI OAuth token response did not contain an ID token",
+      "requests": [
+        {
+          "method": "POST",
+          "url": "https://auth.openai.com/api/accounts/oauth/token",
+          "headers": {
+            "host": "auth.openai.com",
+            "connection": "keep-alive",
+            "accept": "application/json",
+            "content-type": "application/x-www-form-urlencoded",
+            "accept-language": "*",
+            "sec-fetch-mode": "cors",
+            "user-agent": "node",
+            "accept-encoding": "br, gzip, deflate",
+            "content-length": "261"
+          },
+          "body": "grant_type=authorization_code&client_id=fixture-issued%2B%26%3D&code=fixture-chatgpt-code+%2B%2F%3D&code_verifier=AQgPFh0kKzI5QEdOVVxjanF4f4aNlJuiqbC3vsXM09o&redirect_uri=http%3A%2F%2F127.0.0.1%3A1455%2Fauth%2Fcallback&resource=https%3A%2F%2Fapi.openai.com%2Fv1",
+          "response": {
+            "status": 200,
+            "headers": {},
+            "body": "{\"access_token\":\"fixture-chatgpt-access\",\"refresh_token\":\"fixture-chatgpt-refresh\",\"id_token\":\" \",\"scope\":\"  chatgpt.tokens.use.direct openid\\tprofile\\nopenid \",\"expires_in\":3600}"
+          }
+        }
+      ],
+      "authJson": "{}"
+    },
+    {
+      "name": "ChatGPT refresh requires the direct token scope",
+      "provider": "openai",
+      "operation": "refresh",
+      "credential": {
+        "type": "oauth",
+        "access": "fixture-old-access",
+        "refresh": "fixture-old-refresh+ /&=",
+        "expires": 0,
+        "clientId": "fixture-issued+&=",
+        "scopes": [
+          "chatgpt.tokens.use.direct"
+        ]
+      },
+      "options": {},
+      "random": [],
+      "steps": [],
+      "failure": "OpenAI OAuth grant did not include chatgpt.tokens.use.direct",
+      "requests": [
+        {
+          "method": "POST",
+          "url": "https://auth.openai.com/api/accounts/oauth/token",
+          "headers": {
+            "host": "auth.openai.com",
+            "connection": "keep-alive",
+            "accept": "application/json",
+            "content-type": "application/x-www-form-urlencoded",
+            "accept-language": "*",
+            "sec-fetch-mode": "cors",
+            "user-agent": "node",
+            "accept-encoding": "br, gzip, deflate",
+            "content-length": "148"
+          },
+          "body": "grant_type=refresh_token&client_id=fixture-issued%2B%26%3D&refresh_token=fixture-old-refresh%2B+%2F%26%3D&resource=https%3A%2F%2Fapi.openai.com%2Fv1",
+          "response": {
+            "status": 200,
+            "headers": {},
+            "body": "{\"access_token\":\"fixture-chatgpt-access\",\"refresh_token\":\"fixture-chatgpt-refresh\",\"id_token\":\"fixture-chatgpt-id-token\",\"scope\":\"openid profile\",\"expires_in\":3600}"
+          }
+        }
+      ],
+      "authJson": "{\n  \"openai\": {\n    \"type\": \"oauth\",\n    \"access\": \"fixture-old-access\",\n    \"refresh\": \"fixture-old-refresh+ /&=\",\n    \"expires\": 0,\n    \"clientId\": \"fixture-issued+&=\",\n    \"scopes\": [\n      \"chatgpt.tokens.use.direct\"\n    ]\n  }\n}"
+    },
+    {
+      "name": "ChatGPT refresh requires a stored client ID",
+      "provider": "openai",
+      "operation": "refresh",
+      "credential": {
+        "type": "oauth",
+        "access": "fixture-old-access",
+        "refresh": "fixture-old-refresh+ /&=",
+        "expires": 0
+      },
+      "options": {},
+      "random": [],
+      "steps": [],
+      "failure": "Stored OpenAI OAuth credential does not contain an issued client ID; reconnect ChatGPT",
+      "requests": [],
+      "authJson": "{\n  \"openai\": {\n    \"type\": \"oauth\",\n    \"access\": \"fixture-old-access\",\n    \"refresh\": \"fixture-old-refresh+ /&=\",\n    \"expires\": 0\n  }\n}"
+    },
+    {
+      "name": "Copilot individual login with catalog retry and policy fallback",
+      "provider": "github-copilot",
+      "operation": "login",
+      "options": {},
+      "random": [],
+      "steps": [
+        {
+          "prompt": {
+            "type": "text",
+            "message": "GitHub Enterprise URL/domain (blank for github.com)",
+            "placeholder": "company.ghe.com"
+          },
+          "answer": "  "
+        },
+        {
+          "event": {
+            "type": "device_code",
+            "userCode": "COPI-LOT1",
+            "verificationUri": "https://login.example.test/copilot%20path",
+            "intervalSeconds": 0.25,
+            "expiresInSeconds": 600
+          }
+        },
+        {
+          "event": {
+            "type": "progress",
+            "message": "Enabling models..."
+          }
+        }
+      ],
+      "requests": [
+        {
+          "method": "POST",
+          "url": "https://github.com/login/device/code",
+          "headers": {
+            "host": "github.com",
+            "connection": "keep-alive",
+            "accept": "application/json",
+            "content-type": "application/x-www-form-urlencoded",
+            "user-agent": "GitHubCopilotChat/0.35.0",
+            "accept-language": "*",
+            "sec-fetch-mode": "cors",
+            "accept-encoding": "br, gzip, deflate",
+            "content-length": "48"
+          },
+          "body": "client_id=Iv1.b507a08c87ecfe98&scope=read%3Auser",
+          "response": {
+            "status": 200,
+            "headers": {},
+            "body": "{\"device_code\":\"copilot-device+/=\",\"user_code\":\"COPI-LOT1\",\"verification_uri\":\"https://login.example.test/copilot path\",\"interval\":0.25,\"expires_in\":600}"
+          }
+        },
+        {
+          "method": "POST",
+          "url": "https://github.com/login/oauth/access_token",
+          "headers": {
+            "host": "github.com",
+            "connection": "keep-alive",
+            "accept": "application/json",
+            "content-type": "application/x-www-form-urlencoded",
+            "user-agent": "GitHubCopilotChat/0.35.0",
+            "accept-language": "*",
+            "sec-fetch-mode": "cors",
+            "accept-encoding": "br, gzip, deflate",
+            "content-length": "132"
+          },
+          "body": "client_id=Iv1.b507a08c87ecfe98&device_code=copilot-device%2B%2F%3D&grant_type=urn%3Aietf%3Aparams%3Aoauth%3Agrant-type%3Adevice_code",
+          "response": {
+            "status": 200,
+            "headers": {},
+            "body": "{\"error\":\"authorization_pending\"}"
+          }
+        },
+        {
+          "method": "POST",
+          "url": "https://github.com/login/oauth/access_token",
+          "headers": {
+            "host": "github.com",
+            "connection": "keep-alive",
+            "accept": "application/json",
+            "content-type": "application/x-www-form-urlencoded",
+            "user-agent": "GitHubCopilotChat/0.35.0",
+            "accept-language": "*",
+            "sec-fetch-mode": "cors",
+            "accept-encoding": "br, gzip, deflate",
+            "content-length": "132"
+          },
+          "body": "client_id=Iv1.b507a08c87ecfe98&device_code=copilot-device%2B%2F%3D&grant_type=urn%3Aietf%3Aparams%3Aoauth%3Agrant-type%3Adevice_code",
+          "response": {
+            "status": 200,
+            "headers": {},
+            "body": "{\"error\":\"slow_down\",\"interval\":1}"
+          }
+        },
+        {
+          "method": "POST",
+          "url": "https://github.com/login/oauth/access_token",
+          "headers": {
+            "host": "github.com",
+            "connection": "keep-alive",
+            "accept": "application/json",
+            "content-type": "application/x-www-form-urlencoded",
+            "user-agent": "GitHubCopilotChat/0.35.0",
+            "accept-language": "*",
+            "sec-fetch-mode": "cors",
+            "accept-encoding": "br, gzip, deflate",
+            "content-length": "132"
+          },
+          "body": "client_id=Iv1.b507a08c87ecfe98&device_code=copilot-device%2B%2F%3D&grant_type=urn%3Aietf%3Aparams%3Aoauth%3Agrant-type%3Adevice_code",
+          "response": {
+            "status": 200,
+            "headers": {},
+            "body": "{\"access_token\":\"fixture-github-token\"}"
+          }
+        },
+        {
+          "method": "GET",
+          "url": "https://api.github.com/copilot_internal/v2/token",
+          "headers": {
+            "host": "api.github.com",
+            "connection": "keep-alive",
+            "accept": "application/json",
+            "authorization": "Bearer fixture-github-token",
+            "user-agent": "GitHubCopilotChat/0.35.0",
+            "editor-version": "vscode/1.107.0",
+            "editor-plugin-version": "copilot-chat/0.35.0",
+            "copilot-integration-id": "vscode-chat",
+            "accept-language": "*",
+            "sec-fetch-mode": "cors",
+            "accept-encoding": "br, gzip, deflate"
+          },
+          "body": null,
+          "response": {
+            "status": 200,
+            "headers": {},
+            "body": "{\"token\":\"tid=fixture;proxy-ep=proxy.individual.githubcopilot.com;exp=1700003600\",\"expires_at\":1700003600}"
+          }
+        },
+        {
+          "method": "GET",
+          "url": "https://api.individual.githubcopilot.com/models",
+          "headers": {
+            "host": "api.individual.githubcopilot.com",
+            "connection": "keep-alive",
+            "accept": "application/json",
+            "authorization": "Bearer tid=fixture;proxy-ep=proxy.individual.githubcopilot.com;exp=1700003600",
+            "user-agent": "GitHubCopilotChat/0.35.0",
+            "editor-version": "vscode/1.107.0",
+            "editor-plugin-version": "copilot-chat/0.35.0",
+            "copilot-integration-id": "vscode-chat",
+            "x-github-api-version": "2026-06-01",
+            "accept-language": "*",
+            "sec-fetch-mode": "cors",
+            "accept-encoding": "br, gzip, deflate"
+          },
+          "body": null,
+          "response": {
+            "status": 429,
+            "headers": {
+              "Retry-After": "Tue, 14 Nov 2023 22:13:21 GMT"
+            },
+            "body": "{\"error\":\"retry\"}"
+          }
+        },
+        {
+          "method": "GET",
+          "url": "https://api.individual.githubcopilot.com/models",
+          "headers": {
+            "host": "api.individual.githubcopilot.com",
+            "connection": "keep-alive",
+            "accept": "application/json",
+            "authorization": "Bearer tid=fixture;proxy-ep=proxy.individual.githubcopilot.com;exp=1700003600",
+            "user-agent": "GitHubCopilotChat/0.35.0",
+            "editor-version": "vscode/1.107.0",
+            "editor-plugin-version": "copilot-chat/0.35.0",
+            "copilot-integration-id": "vscode-chat",
+            "x-github-api-version": "2026-06-01",
+            "accept-language": "*",
+            "sec-fetch-mode": "cors",
+            "accept-encoding": "br, gzip, deflate"
+          },
+          "body": null,
+          "response": {
+            "status": 200,
+            "headers": {},
+            "body": "{\"data\":[{\"id\":\"existing-fixture-model\",\"model_picker_enabled\":false,\"policy\":{\"state\":\"enabled\"}},{\"id\":\"existing-fixture-model\",\"model_picker_enabled\":false,\"policy\":{\"state\":\"enabled\"}},{\"id\":\"fixture-classifier\",\"capabilities\":{\"type\":\"decisions\"},\"policy\":{\"state\":\"enabled\"}},{\"id\":\"disabled-classifier\",\"capabilities\":{\"type\":\"decisions\"},\"policy\":{\"state\":\"disabled\"}},{\"id\":\"no-tools\",\"capabilities\":{\"supports\":{\"tool_calls\":false}},\"policy\":{\"state\":\"enabled\"}},{\"id\":\"claude-sonnet-5\",\"policy\":{\"state\":\"unconfigured\"}},{\"id\":\"gpt-6-sol\",\"policy\":{\"state\":\"unconfigured\"}},{\"id\":\"gpt-6.1-sol\",\"policy\":{\"state\":\"unconfigured\"}},{\"id\":\"not-in-catalog\",\"policy\":{\"state\":\"unconfigured\"}}]}"
+          }
+        },
+        {
+          "method": "POST",
+          "url": "https://api.individual.githubcopilot.com/models/claude-sonnet-5/policy",
+          "headers": {
+            "host": "api.individual.githubcopilot.com",
+            "connection": "keep-alive",
+            "content-type": "application/json",
+            "authorization": "Bearer tid=fixture;proxy-ep=proxy.individual.githubcopilot.com;exp=1700003600",
+            "user-agent": "GitHubCopilotChat/0.35.0",
+            "editor-version": "vscode/1.107.0",
+            "editor-plugin-version": "copilot-chat/0.35.0",
+            "copilot-integration-id": "vscode-chat",
+            "openai-intent": "chat-policy",
+            "x-interaction-type": "chat-policy",
+            "accept": "*/*",
+            "accept-language": "*",
+            "sec-fetch-mode": "cors",
+            "accept-encoding": "br, gzip, deflate",
+            "content-length": "19"
+          },
+          "body": "{\"state\":\"enabled\"}",
+          "response": {
+            "status": 200,
+            "headers": {},
+            "body": "{\"state\":\"enabled\"}"
+          }
+        },
+        {
+          "method": "POST",
+          "url": "https://api.individual.githubcopilot.com/models/gpt-6-sol/policy",
+          "headers": {
+            "host": "api.individual.githubcopilot.com",
+            "connection": "keep-alive",
+            "content-type": "application/json",
+            "authorization": "Bearer tid=fixture;proxy-ep=proxy.individual.githubcopilot.com;exp=1700003600",
+            "user-agent": "GitHubCopilotChat/0.35.0",
+            "editor-version": "vscode/1.107.0",
+            "editor-plugin-version": "copilot-chat/0.35.0",
+            "copilot-integration-id": "vscode-chat",
+            "openai-intent": "chat-policy",
+            "x-interaction-type": "chat-policy",
+            "accept": "*/*",
+            "accept-language": "*",
+            "sec-fetch-mode": "cors",
+            "accept-encoding": "br, gzip, deflate",
+            "content-length": "19"
+          },
+          "body": "{\"state\":\"enabled\"}",
+          "response": {
+            "status": 429,
+            "headers": {
+              "Retry-After": "8"
+            },
+            "body": "{\"error\":\"stop policy updates\"}"
+          }
+        }
+      ],
+      "authJson": "{\n  \"github-copilot\": {\n    \"type\": \"oauth\",\n    \"refresh\": \"fixture-github-token\",\n    \"access\": \"tid=fixture;proxy-ep=proxy.individual.githubcopilot.com;exp=1700003600\",\n    \"expires\": 1700003300000,\n    \"availableModelIds\": [\n      \"existing-fixture-model\",\n      \"fixture-classifier\",\n      \"claude-sonnet-5\"\n    ],\n    \"availableClassifierModelIds\": [\n      \"fixture-classifier\"\n    ]\n  }\n}",
+      "auth": {
+        "apiKey": "tid=fixture;proxy-ep=proxy.individual.githubcopilot.com;exp=1700003600",
+        "baseUrl": "https://api.individual.githubcopilot.com"
+      }
+    },
+    {
+      "name": "Copilot enterprise login with picker policies",
+      "provider": "github-copilot",
+      "operation": "login",
+      "options": {},
+      "random": [],
+      "steps": [
+        {
+          "prompt": {
+            "type": "text",
+            "message": "GitHub Enterprise URL/domain (blank for github.com)",
+            "placeholder": "company.ghe.com"
+          },
+          "answer": "  https://Enterprise.Example.Test:8443/path  "
+        },
+        {
+          "event": {
+            "type": "device_code",
+            "userCode": "COPI-LOT1",
+            "verificationUri": "https://login.example.test/copilot%20path",
+            "expiresInSeconds": 600
+          }
+        },
+        {
+          "event": {
+            "type": "progress",
+            "message": "Enabling models..."
+          }
+        }
+      ],
+      "requests": [
+        {
+          "method": "POST",
+          "url": "https://enterprise.example.test/login/device/code",
+          "headers": {
+            "host": "enterprise.example.test",
+            "connection": "keep-alive",
+            "accept": "application/json",
+            "content-type": "application/x-www-form-urlencoded",
+            "user-agent": "GitHubCopilotChat/0.35.0",
+            "accept-language": "*",
+            "sec-fetch-mode": "cors",
+            "accept-encoding": "br, gzip, deflate",
+            "content-length": "48"
+          },
+          "body": "client_id=Iv1.b507a08c87ecfe98&scope=read%3Auser",
+          "response": {
+            "status": 200,
+            "headers": {},
+            "body": "{\"device_code\":\"copilot-device+/=\",\"user_code\":\"COPI-LOT1\",\"verification_uri\":\"https://login.example.test/copilot path\",\"expires_in\":600}"
+          }
+        },
+        {
+          "method": "POST",
+          "url": "https://enterprise.example.test/login/oauth/access_token",
+          "headers": {
+            "host": "enterprise.example.test",
+            "connection": "keep-alive",
+            "accept": "application/json",
+            "content-type": "application/x-www-form-urlencoded",
+            "user-agent": "GitHubCopilotChat/0.35.0",
+            "accept-language": "*",
+            "sec-fetch-mode": "cors",
+            "accept-encoding": "br, gzip, deflate",
+            "content-length": "132"
+          },
+          "body": "client_id=Iv1.b507a08c87ecfe98&device_code=copilot-device%2B%2F%3D&grant_type=urn%3Aietf%3Aparams%3Aoauth%3Agrant-type%3Adevice_code",
+          "response": {
+            "status": 200,
+            "headers": {},
+            "body": "{\"access_token\":\"fixture-github-token\"}"
+          }
+        },
+        {
+          "method": "GET",
+          "url": "https://api.enterprise.example.test/copilot_internal/v2/token",
+          "headers": {
+            "host": "api.enterprise.example.test",
+            "connection": "keep-alive",
+            "accept": "application/json",
+            "authorization": "Bearer fixture-github-token",
+            "user-agent": "GitHubCopilotChat/0.35.0",
+            "editor-version": "vscode/1.107.0",
+            "editor-plugin-version": "copilot-chat/0.35.0",
+            "copilot-integration-id": "vscode-chat",
+            "accept-language": "*",
+            "sec-fetch-mode": "cors",
+            "accept-encoding": "br, gzip, deflate"
+          },
+          "body": null,
+          "response": {
+            "status": 200,
+            "headers": {},
+            "body": "{\"token\":\"fixture-enterprise-token\",\"expires_at\":1700007200}"
+          }
+        },
+        {
+          "method": "GET",
+          "url": "https://copilot-api.enterprise.example.test/models",
+          "headers": {
+            "host": "copilot-api.enterprise.example.test",
+            "connection": "keep-alive",
+            "accept": "application/json",
+            "authorization": "Bearer fixture-enterprise-token",
+            "user-agent": "GitHubCopilotChat/0.35.0",
+            "editor-version": "vscode/1.107.0",
+            "editor-plugin-version": "copilot-chat/0.35.0",
+            "copilot-integration-id": "vscode-chat",
+            "x-github-api-version": "2026-06-01",
+            "accept-language": "*",
+            "sec-fetch-mode": "cors",
+            "accept-encoding": "br, gzip, deflate"
+          },
+          "body": null,
+          "response": {
+            "status": 200,
+            "headers": {},
+            "body": "{\"data\":[{\"id\":\"not-a-picker-model\",\"policy\":{\"state\":\"enabled\"}},{\"id\":\"picker-model\",\"model_picker_enabled\":true},{\"id\":\"gpt-6-sol\",\"model_picker_enabled\":true,\"policy\":{\"state\":\"unconfigured\"}}]}"
+          }
+        },
+        {
+          "method": "POST",
+          "url": "https://copilot-api.enterprise.example.test/models/gpt-6-sol/policy",
+          "headers": {
+            "host": "copilot-api.enterprise.example.test",
+            "connection": "keep-alive",
+            "content-type": "application/json",
+            "authorization": "Bearer fixture-enterprise-token",
+            "user-agent": "GitHubCopilotChat/0.35.0",
+            "editor-version": "vscode/1.107.0",
+            "editor-plugin-version": "copilot-chat/0.35.0",
+            "copilot-integration-id": "vscode-chat",
+            "openai-intent": "chat-policy",
+            "x-interaction-type": "chat-policy",
+            "accept": "*/*",
+            "accept-language": "*",
+            "sec-fetch-mode": "cors",
+            "accept-encoding": "br, gzip, deflate",
+            "content-length": "19"
+          },
+          "body": "{\"state\":\"enabled\"}",
+          "response": {
+            "status": 403,
+            "headers": {},
+            "body": "{\"error\":\"policy update forbidden\"}"
+          }
+        }
+      ],
+      "authJson": "{\n  \"github-copilot\": {\n    \"type\": \"oauth\",\n    \"refresh\": \"fixture-github-token\",\n    \"access\": \"fixture-enterprise-token\",\n    \"expires\": 1700006900000,\n    \"enterpriseUrl\": \"enterprise.example.test\",\n    \"availableModelIds\": [\n      \"picker-model\",\n      \"gpt-6-sol\"\n    ],\n    \"availableClassifierModelIds\": []\n  }\n}",
+      "auth": {
+        "apiKey": "fixture-enterprise-token",
+        "baseUrl": "https://copilot-api.enterprise.example.test"
+      }
+    },
+    {
+      "name": "Copilot enterprise refresh preserves catalog duplicates",
+      "provider": "github-copilot",
+      "operation": "refresh",
+      "credential": {
+        "type": "oauth",
+        "refresh": "fixture-github-refresh",
+        "access": "fixture-old-copilot-token",
+        "expires": 0,
+        "enterpriseUrl": "HTTPS://Enterprise.Example.Test/a"
+      },
+      "options": {},
+      "random": [],
+      "steps": [],
+      "requests": [
+        {
+          "method": "GET",
+          "url": "https://api.enterprise.example.test/copilot_internal/v2/token",
+          "headers": {
+            "host": "api.enterprise.example.test",
+            "connection": "keep-alive",
+            "accept": "application/json",
+            "authorization": "Bearer fixture-github-refresh",
+            "user-agent": "GitHubCopilotChat/0.35.0",
+            "editor-version": "vscode/1.107.0",
+            "editor-plugin-version": "copilot-chat/0.35.0",
+            "copilot-integration-id": "vscode-chat",
+            "accept-language": "*",
+            "sec-fetch-mode": "cors",
+            "accept-encoding": "br, gzip, deflate"
+          },
+          "body": null,
+          "response": {
+            "status": 200,
+            "headers": {},
+            "body": "{\"token\":\"fixture-enterprise-token\",\"expires_at\":1700007200}"
+          }
+        },
+        {
+          "method": "GET",
+          "url": "https://copilot-api.enterprise.example.test/models",
+          "headers": {
+            "host": "copilot-api.enterprise.example.test",
+            "connection": "keep-alive",
+            "accept": "application/json",
+            "authorization": "Bearer fixture-enterprise-token",
+            "user-agent": "GitHubCopilotChat/0.35.0",
+            "editor-version": "vscode/1.107.0",
+            "editor-plugin-version": "copilot-chat/0.35.0",
+            "copilot-integration-id": "vscode-chat",
+            "x-github-api-version": "2026-06-01",
+            "accept-language": "*",
+            "sec-fetch-mode": "cors",
+            "accept-encoding": "br, gzip, deflate"
+          },
+          "body": null,
+          "response": {
+            "status": 200,
+            "headers": {},
+            "body": "{\"data\":[{\"id\":\"picker-model\",\"model_picker_enabled\":true},{\"id\":\"picker-model\",\"model_picker_enabled\":true}]}"
+          }
+        }
+      ],
+      "authJson": "{\n  \"github-copilot\": {\n    \"type\": \"oauth\",\n    \"refresh\": \"fixture-github-refresh\",\n    \"access\": \"fixture-enterprise-token\",\n    \"expires\": 1700006900000,\n    \"enterpriseUrl\": \"enterprise.example.test\",\n    \"availableModelIds\": [\n      \"picker-model\",\n      \"picker-model\"\n    ],\n    \"availableClassifierModelIds\": []\n  }\n}",
+      "auth": {
+        "apiKey": "fixture-enterprise-token",
+        "baseUrl": "https://copilot-api.enterprise.example.test"
+      }
+    },
+    {
+      "name": "Kimi login with host override, default interval and slow down",
+      "provider": "kimi-coding",
+      "operation": "login",
+      "options": {
+        "env": {
+          "KIMI_CODE_OAUTH_HOST": "https://kimi.example.test///",
+          "KIMI_OAUTH_HOST": "https://ignored.example.test"
+        }
+      },
+      "random": [],
+      "steps": [
+        {
+          "event": {
+            "type": "device_code",
+            "userCode": "KIMI-0001",
+            "verificationUri": "https://login.example.test/kimi?user_code=KIMI-0001",
+            "intervalSeconds": 5,
+            "expiresInSeconds": 900
+          }
+        }
+      ],
+      "requests": [
+        {
+          "method": "POST",
+          "url": "https://kimi.example.test/api/oauth/device_authorization",
+          "headers": {
+            "host": "kimi.example.test",
+            "connection": "keep-alive",
+            "content-type": "application/x-www-form-urlencoded",
+            "accept": "application/json",
+            "accept-language": "*",
+            "sec-fetch-mode": "cors",
+            "user-agent": "node",
+            "accept-encoding": "br, gzip, deflate",
+            "content-length": "46"
+          },
+          "body": "client_id=17e5f671-d194-4dfb-9706-5516cb48c098",
+          "response": {
+            "status": 200,
+            "headers": {},
+            "body": "{\"device_code\":\"kimi-device+/=\",\"user_code\":\"KIMI-0001\",\"verification_uri\":\"https://login.example.test/kimi\",\"verification_uri_complete\":\"https://login.example.test/kimi?user_code=KIMI-0001\",\"interval\":0,\"expires_in\":-1}"
+          }
+        },
+        {
+          "method": "POST",
+          "url": "https://kimi.example.test/api/oauth/token",
+          "headers": {
+            "host": "kimi.example.test",
+            "connection": "keep-alive",
+            "content-type": "application/x-www-form-urlencoded",
+            "accept": "application/json",
+            "accept-language": "*",
+            "sec-fetch-mode": "cors",
+            "user-agent": "node",
+            "accept-encoding": "br, gzip, deflate",
+            "content-length": "145"
+          },
+          "body": "client_id=17e5f671-d194-4dfb-9706-5516cb48c098&device_code=kimi-device%2B%2F%3D&grant_type=urn%3Aietf%3Aparams%3Aoauth%3Agrant-type%3Adevice_code",
+          "response": {
+            "status": 400,
+            "headers": {},
+            "body": "{\"error\":\"authorization_pending\"}"
+          }
+        },
+        {
+          "method": "POST",
+          "url": "https://kimi.example.test/api/oauth/token",
+          "headers": {
+            "host": "kimi.example.test",
+            "connection": "keep-alive",
+            "content-type": "application/x-www-form-urlencoded",
+            "accept": "application/json",
+            "accept-language": "*",
+            "sec-fetch-mode": "cors",
+            "user-agent": "node",
+            "accept-encoding": "br, gzip, deflate",
+            "content-length": "145"
+          },
+          "body": "client_id=17e5f671-d194-4dfb-9706-5516cb48c098&device_code=kimi-device%2B%2F%3D&grant_type=urn%3Aietf%3Aparams%3Aoauth%3Agrant-type%3Adevice_code",
+          "response": {
+            "status": 400,
+            "headers": {},
+            "body": "{\"error\":\"slow_down\",\"interval\":1}"
+          }
+        },
+        {
+          "method": "POST",
+          "url": "https://kimi.example.test/api/oauth/token",
+          "headers": {
+            "host": "kimi.example.test",
+            "connection": "keep-alive",
+            "content-type": "application/x-www-form-urlencoded",
+            "accept": "application/json",
+            "accept-language": "*",
+            "sec-fetch-mode": "cors",
+            "user-agent": "node",
+            "accept-encoding": "br, gzip, deflate",
+            "content-length": "145"
+          },
+          "body": "client_id=17e5f671-d194-4dfb-9706-5516cb48c098&device_code=kimi-device%2B%2F%3D&grant_type=urn%3Aietf%3Aparams%3Aoauth%3Agrant-type%3Adevice_code",
+          "response": {
+            "status": 200,
+            "headers": {},
+            "body": "{\"access_token\":\"fixture-kimi-access\",\"refresh_token\":\"fixture-kimi-refresh\",\"expires_in\":3600.25}"
+          }
+        }
+      ],
+      "authJson": "{\n  \"kimi-coding\": {\n    \"type\": \"oauth\",\n    \"access\": \"fixture-kimi-access\",\n    \"refresh\": \"fixture-kimi-refresh\",\n    \"expires\": 1700003600250\n  }\n}",
+      "auth": {
+        "headers": {
+          "Authorization": "Bearer fixture-kimi-access"
+        }
+      }
+    },
+    {
+      "name": "Kimi refresh after rate limiting and server error",
+      "provider": "kimi-coding",
+      "operation": "refresh",
+      "credential": {
+        "type": "oauth",
+        "refresh": "fixture-old-kimi-refresh+/=",
+        "access": "fixture-old-kimi-access",
+        "expires": 0
+      },
+      "options": {},
+      "random": [],
+      "steps": [],
+      "requests": [
+        {
+          "method": "POST",
+          "url": "https://auth.kimi.com/api/oauth/token",
+          "headers": {
+            "host": "auth.kimi.com",
+            "connection": "keep-alive",
+            "content-type": "application/x-www-form-urlencoded",
+            "accept": "application/json",
+            "accept-language": "*",
+            "sec-fetch-mode": "cors",
+            "user-agent": "node",
+            "accept-encoding": "br, gzip, deflate",
+            "content-length": "119"
+          },
+          "body": "client_id=17e5f671-d194-4dfb-9706-5516cb48c098&grant_type=refresh_token&refresh_token=fixture-old-kimi-refresh%2B%2F%3D",
+          "response": {
+            "status": 429,
+            "headers": {},
+            "body": "{\"error\":\"retry_later\"}"
+          }
+        },
+        {
+          "method": "POST",
+          "url": "https://auth.kimi.com/api/oauth/token",
+          "headers": {
+            "host": "auth.kimi.com",
+            "connection": "keep-alive",
+            "content-type": "application/x-www-form-urlencoded",
+            "accept": "application/json",
+            "accept-language": "*",
+            "sec-fetch-mode": "cors",
+            "user-agent": "node",
+            "accept-encoding": "br, gzip, deflate",
+            "content-length": "119"
+          },
+          "body": "client_id=17e5f671-d194-4dfb-9706-5516cb48c098&grant_type=refresh_token&refresh_token=fixture-old-kimi-refresh%2B%2F%3D",
+          "response": {
+            "status": 503,
+            "headers": {},
+            "body": "{\"error\":\"unavailable\"}"
+          }
+        },
+        {
+          "method": "POST",
+          "url": "https://auth.kimi.com/api/oauth/token",
+          "headers": {
+            "host": "auth.kimi.com",
+            "connection": "keep-alive",
+            "content-type": "application/x-www-form-urlencoded",
+            "accept": "application/json",
+            "accept-language": "*",
+            "sec-fetch-mode": "cors",
+            "user-agent": "node",
+            "accept-encoding": "br, gzip, deflate",
+            "content-length": "119"
+          },
+          "body": "client_id=17e5f671-d194-4dfb-9706-5516cb48c098&grant_type=refresh_token&refresh_token=fixture-old-kimi-refresh%2B%2F%3D",
+          "response": {
+            "status": 200,
+            "headers": {},
+            "body": "{\"access_token\":\"fixture-kimi-access\",\"refresh_token\":\"fixture-kimi-refresh\",\"expires_in\":3600.25}"
+          }
+        }
+      ],
+      "authJson": "{\n  \"kimi-coding\": {\n    \"type\": \"oauth\",\n    \"access\": \"fixture-kimi-access\",\n    \"refresh\": \"fixture-kimi-refresh\",\n    \"expires\": 1700003600250\n  }\n}",
+      "auth": {
+        "headers": {
+          "Authorization": "Bearer fixture-kimi-access"
+        }
+      }
+    },
+    {
+      "name": "Meta login falls back to trusted verification URL and mints key",
+      "provider": "meta",
+      "operation": "login",
+      "options": {},
+      "random": [],
+      "steps": [
+        {
+          "event": {
+            "type": "device_code",
+            "userCode": "META-0001",
+            "verificationUri": "https://login.example.test/meta%20path"
+          }
+        },
+        {
+          "event": {
+            "type": "progress",
+            "message": "Enabling Meta Model API access..."
+          }
+        }
+      ],
+      "requests": [
+        {
+          "method": "POST",
+          "url": "https://auth.meta.com/oidc/device/authorization/",
+          "headers": {
+            "host": "auth.meta.com",
+            "connection": "keep-alive",
+            "content-type": "application/x-www-form-urlencoded",
+            "accept": "application/json",
+            "accept-language": "*",
+            "sec-fetch-mode": "cors",
+            "user-agent": "node",
+            "accept-encoding": "br, gzip, deflate",
+            "content-length": "26"
+          },
+          "body": "client_id=1031625952748946",
+          "response": {
+            "status": 200,
+            "headers": {},
+            "body": "{\"device_code\":\"meta-device+/=\",\"user_code\":\"META-0001\",\"verification_uri\":\"https://login.example.test/meta path\",\"verification_uri_complete\":\"file:///untrusted\"}"
+          }
+        },
+        {
+          "method": "POST",
+          "url": "https://auth.meta.com/oidc/device/token/",
+          "headers": {
+            "host": "auth.meta.com",
+            "connection": "keep-alive",
+            "content-type": "application/x-www-form-urlencoded",
+            "accept": "application/json",
+            "accept-language": "*",
+            "sec-fetch-mode": "cors",
+            "user-agent": "node",
+            "accept-encoding": "br, gzip, deflate",
+            "content-length": "125"
+          },
+          "body": "grant_type=urn%3Aietf%3Aparams%3Aoauth%3Agrant-type%3Adevice_code&device_code=meta-device%2B%2F%3D&client_id=1031625952748946",
+          "response": {
+            "status": 400,
+            "headers": {},
+            "body": "{\"error\":\"authorization_pending\"}"
+          }
+        },
+        {
+          "method": "POST",
+          "url": "https://auth.meta.com/oidc/device/token/",
+          "headers": {
+            "host": "auth.meta.com",
+            "connection": "keep-alive",
+            "content-type": "application/x-www-form-urlencoded",
+            "accept": "application/json",
+            "accept-language": "*",
+            "sec-fetch-mode": "cors",
+            "user-agent": "node",
+            "accept-encoding": "br, gzip, deflate",
+            "content-length": "125"
+          },
+          "body": "grant_type=urn%3Aietf%3Aparams%3Aoauth%3Agrant-type%3Adevice_code&device_code=meta-device%2B%2F%3D&client_id=1031625952748946",
+          "response": {
+            "status": 400,
+            "headers": {},
+            "body": "{\"error\":\"slow_down\",\"interval\":1}"
+          }
+        },
+        {
+          "method": "POST",
+          "url": "https://auth.meta.com/oidc/device/token/",
+          "headers": {
+            "host": "auth.meta.com",
+            "connection": "keep-alive",
+            "content-type": "application/x-www-form-urlencoded",
+            "accept": "application/json",
+            "accept-language": "*",
+            "sec-fetch-mode": "cors",
+            "user-agent": "node",
+            "accept-encoding": "br, gzip, deflate",
+            "content-length": "125"
+          },
+          "body": "grant_type=urn%3Aietf%3Aparams%3Aoauth%3Agrant-type%3Adevice_code&device_code=meta-device%2B%2F%3D&client_id=1031625952748946",
+          "response": {
+            "status": 200,
+            "headers": {},
+            "body": "{\"access_token\":\"fixture-meta-identity\"}"
+          }
+        },
+        {
+          "method": "POST",
+          "url": "https://api.meta.ai/muse-code/key",
+          "headers": {
+            "host": "api.meta.ai",
+            "connection": "keep-alive",
+            "accept": "application/json",
+            "authorization": "Bearer fixture-meta-identity",
+            "content-type": "application/json",
+            "x-api-version": "1.0.0",
+            "accept-language": "*",
+            "sec-fetch-mode": "cors",
+            "user-agent": "node",
+            "accept-encoding": "br, gzip, deflate",
+            "content-length": "2"
+          },
+          "body": "{}",
+          "response": {
+            "status": 200,
+            "headers": {},
+            "body": "{\"api_key\":\"fixture-meta-key\"}"
+          }
+        }
+      ],
+      "authJson": "{\n  \"meta\": {\n    \"type\": \"oauth\",\n    \"refresh\": \"fixture-meta-identity\",\n    \"access\": \"fixture-meta-key\",\n    \"expires\": 1700086400000\n  }\n}",
+      "auth": {
+        "apiKey": "fixture-meta-key"
+      }
+    },
+    {
+      "name": "Meta refresh mints a key with stored identity token",
+      "provider": "meta",
+      "operation": "refresh",
+      "credential": {
+        "type": "oauth",
+        "refresh": "fixture-meta-identity",
+        "access": "fixture-old-meta-key",
+        "expires": 0
+      },
+      "options": {},
+      "random": [],
+      "steps": [],
+      "requests": [
+        {
+          "method": "POST",
+          "url": "https://api.meta.ai/muse-code/key",
+          "headers": {
+            "host": "api.meta.ai",
+            "connection": "keep-alive",
+            "accept": "application/json",
+            "authorization": "Bearer fixture-meta-identity",
+            "content-type": "application/json",
+            "x-api-version": "1.0.0",
+            "accept-language": "*",
+            "sec-fetch-mode": "cors",
+            "user-agent": "node",
+            "accept-encoding": "br, gzip, deflate",
+            "content-length": "2"
+          },
+          "body": "{}",
+          "response": {
+            "status": 200,
+            "headers": {},
+            "body": "{\"api_key\":\"fixture-new-meta-key\"}"
+          }
+        }
+      ],
+      "authJson": "{\n  \"meta\": {\n    \"type\": \"oauth\",\n    \"refresh\": \"fixture-meta-identity\",\n    \"access\": \"fixture-new-meta-key\",\n    \"expires\": 1700086400000\n  }\n}",
+      "auth": {
+        "apiKey": "fixture-new-meta-key"
+      }
+    },
+    {
+      "name": "Copilot refresh does not retry catalog rate limiting",
+      "provider": "github-copilot",
+      "operation": "refresh",
+      "credential": {
+        "type": "oauth",
+        "refresh": "fixture-github-refresh",
+        "access": "fixture-old-copilot-token",
+        "expires": 0
+      },
+      "options": {},
+      "random": [],
+      "steps": [],
+      "failure": "429 Too Many Requests: {\"error\":\"catalog rate limited\"}",
+      "requests": [
+        {
+          "method": "GET",
+          "url": "https://api.github.com/copilot_internal/v2/token",
+          "headers": {
+            "host": "api.github.com",
+            "connection": "keep-alive",
+            "accept": "application/json",
+            "authorization": "Bearer fixture-github-refresh",
+            "user-agent": "GitHubCopilotChat/0.35.0",
+            "editor-version": "vscode/1.107.0",
+            "editor-plugin-version": "copilot-chat/0.35.0",
+            "copilot-integration-id": "vscode-chat",
+            "accept-language": "*",
+            "sec-fetch-mode": "cors",
+            "accept-encoding": "br, gzip, deflate"
+          },
+          "body": null,
+          "response": {
+            "status": 200,
+            "headers": {},
+            "body": "{\"token\":\"tid=fixture;proxy-ep=proxy.individual.githubcopilot.com;exp=1700003600\",\"expires_at\":1700003600}"
+          }
+        },
+        {
+          "method": "GET",
+          "url": "https://api.individual.githubcopilot.com/models",
+          "headers": {
+            "host": "api.individual.githubcopilot.com",
+            "connection": "keep-alive",
+            "accept": "application/json",
+            "authorization": "Bearer tid=fixture;proxy-ep=proxy.individual.githubcopilot.com;exp=1700003600",
+            "user-agent": "GitHubCopilotChat/0.35.0",
+            "editor-version": "vscode/1.107.0",
+            "editor-plugin-version": "copilot-chat/0.35.0",
+            "copilot-integration-id": "vscode-chat",
+            "x-github-api-version": "2026-06-01",
+            "accept-language": "*",
+            "sec-fetch-mode": "cors",
+            "accept-encoding": "br, gzip, deflate"
+          },
+          "body": null,
+          "response": {
+            "status": 429,
+            "headers": {
+              "Retry-After": "0"
+            },
+            "body": "{\"error\":\"catalog rate limited\"}"
+          }
+        }
+      ],
+      "authJson": "{\n  \"github-copilot\": {\n    \"type\": \"oauth\",\n    \"refresh\": \"fixture-github-refresh\",\n    \"access\": \"fixture-old-copilot-token\",\n    \"expires\": 0\n  }\n}"
+    },
+    {
+      "name": "Copilot rejects non-HTTP verification URL",
+      "provider": "github-copilot",
+      "operation": "login",
+      "options": {},
+      "random": [],
+      "steps": [
+        {
+          "prompt": {
+            "type": "text",
+            "message": "GitHub Enterprise URL/domain (blank for github.com)",
+            "placeholder": "company.ghe.com"
+          },
+          "answer": ""
+        }
+      ],
+      "failure": "Untrusted verification_uri in device code response",
+      "requests": [
+        {
+          "method": "POST",
+          "url": "https://github.com/login/device/code",
+          "headers": {
+            "host": "github.com",
+            "connection": "keep-alive",
+            "accept": "application/json",
+            "content-type": "application/x-www-form-urlencoded",
+            "user-agent": "GitHubCopilotChat/0.35.0",
+            "accept-language": "*",
+            "sec-fetch-mode": "cors",
+            "accept-encoding": "br, gzip, deflate",
+            "content-length": "48"
+          },
+          "body": "client_id=Iv1.b507a08c87ecfe98&scope=read%3Auser",
+          "response": {
+            "status": 200,
+            "headers": {},
+            "body": "{\"device_code\":\"copilot-device+/=\",\"user_code\":\"COPI-LOT1\",\"verification_uri\":\"file:///untrusted\",\"interval\":0.25,\"expires_in\":600}"
+          }
+        }
+      ],
+      "authJson": "{}"
+    },
+    {
+      "name": "Kimi login reports expired device authorization",
+      "provider": "kimi-coding",
+      "operation": "login",
+      "options": {},
+      "random": [],
+      "steps": [
+        {
+          "event": {
+            "type": "device_code",
+            "userCode": "KIMI-0001",
+            "verificationUri": "https://login.example.test/kimi?user_code=KIMI-0001",
+            "intervalSeconds": 5,
+            "expiresInSeconds": 900
+          }
+        }
+      ],
+      "failure": "Kimi Code device authorization expired. Please restart login.",
+      "requests": [
+        {
+          "method": "POST",
+          "url": "https://auth.kimi.com/api/oauth/device_authorization",
+          "headers": {
+            "host": "auth.kimi.com",
+            "connection": "keep-alive",
+            "content-type": "application/x-www-form-urlencoded",
+            "accept": "application/json",
+            "accept-language": "*",
+            "sec-fetch-mode": "cors",
+            "user-agent": "node",
+            "accept-encoding": "br, gzip, deflate",
+            "content-length": "46"
+          },
+          "body": "client_id=17e5f671-d194-4dfb-9706-5516cb48c098",
+          "response": {
+            "status": 200,
+            "headers": {},
+            "body": "{\"device_code\":\"kimi-device+/=\",\"user_code\":\"KIMI-0001\",\"verification_uri\":\"https://login.example.test/kimi\",\"verification_uri_complete\":\"https://login.example.test/kimi?user_code=KIMI-0001\",\"interval\":0,\"expires_in\":-1}"
+          }
+        },
+        {
+          "method": "POST",
+          "url": "https://auth.kimi.com/api/oauth/token",
+          "headers": {
+            "host": "auth.kimi.com",
+            "connection": "keep-alive",
+            "content-type": "application/x-www-form-urlencoded",
+            "accept": "application/json",
+            "accept-language": "*",
+            "sec-fetch-mode": "cors",
+            "user-agent": "node",
+            "accept-encoding": "br, gzip, deflate",
+            "content-length": "145"
+          },
+          "body": "client_id=17e5f671-d194-4dfb-9706-5516cb48c098&device_code=kimi-device%2B%2F%3D&grant_type=urn%3Aietf%3Aparams%3Aoauth%3Agrant-type%3Adevice_code",
+          "response": {
+            "status": 400,
+            "headers": {},
+            "body": "{\"error\":\"expired_token\"}"
+          }
+        }
+      ],
+      "authJson": "{}"
+    },
+    {
+      "name": "Kimi refresh reports invalid grant without retrying",
+      "provider": "kimi-coding",
+      "operation": "refresh",
+      "credential": {
+        "type": "oauth",
+        "refresh": "fixture-old-kimi-refresh+/=",
+        "access": "fixture-old-kimi-access",
+        "expires": 0
+      },
+      "options": {},
+      "random": [],
+      "steps": [],
+      "failure": "Kimi Code token refresh unauthorized (status 400): fixture grant expired",
+      "requests": [
+        {
+          "method": "POST",
+          "url": "https://auth.kimi.com/api/oauth/token",
+          "headers": {
+            "host": "auth.kimi.com",
+            "connection": "keep-alive",
+            "content-type": "application/x-www-form-urlencoded",
+            "accept": "application/json",
+            "accept-language": "*",
+            "sec-fetch-mode": "cors",
+            "user-agent": "node",
+            "accept-encoding": "br, gzip, deflate",
+            "content-length": "119"
+          },
+          "body": "client_id=17e5f671-d194-4dfb-9706-5516cb48c098&grant_type=refresh_token&refresh_token=fixture-old-kimi-refresh%2B%2F%3D",
+          "response": {
+            "status": 400,
+            "headers": {},
+            "body": "{\"error\":\"invalid_grant\",\"error_description\":\"fixture grant expired\"}"
+          }
+        }
+      ],
+      "authJson": "{\n  \"kimi-coding\": {\n    \"type\": \"oauth\",\n    \"refresh\": \"fixture-old-kimi-refresh+/=\",\n    \"access\": \"fixture-old-kimi-access\",\n    \"expires\": 0\n  }\n}"
+    },
+    {
+      "name": "Kimi refresh rejects token response missing a refresh token",
+      "provider": "kimi-coding",
+      "operation": "refresh",
+      "credential": {
+        "type": "oauth",
+        "refresh": "fixture-old-kimi-refresh+/=",
+        "access": "fixture-old-kimi-access",
+        "expires": 0
+      },
+      "options": {},
+      "random": [],
+      "steps": [],
+      "failure": "Kimi Code token refresh response missing fields: {\"access_token\":\"fixture-no-refresh\",\"expires_in\":3600}",
+      "requests": [
+        {
+          "method": "POST",
+          "url": "https://auth.kimi.com/api/oauth/token",
+          "headers": {
+            "host": "auth.kimi.com",
+            "connection": "keep-alive",
+            "content-type": "application/x-www-form-urlencoded",
+            "accept": "application/json",
+            "accept-language": "*",
+            "sec-fetch-mode": "cors",
+            "user-agent": "node",
+            "accept-encoding": "br, gzip, deflate",
+            "content-length": "119"
+          },
+          "body": "client_id=17e5f671-d194-4dfb-9706-5516cb48c098&grant_type=refresh_token&refresh_token=fixture-old-kimi-refresh%2B%2F%3D",
+          "response": {
+            "status": 200,
+            "headers": {},
+            "body": "{\"access_token\":\"fixture-no-refresh\",\"expires_in\":3600}"
+          }
+        }
+      ],
+      "authJson": "{\n  \"kimi-coding\": {\n    \"type\": \"oauth\",\n    \"refresh\": \"fixture-old-kimi-refresh+/=\",\n    \"access\": \"fixture-old-kimi-access\",\n    \"expires\": 0\n  }\n}"
+    },
+    {
+      "name": "Meta login reports denial",
+      "provider": "meta",
+      "operation": "login",
+      "options": {},
+      "random": [],
+      "steps": [
+        {
+          "event": {
+            "type": "device_code",
+            "userCode": "META-0001",
+            "verificationUri": "https://login.example.test/meta/complete",
+            "intervalSeconds": 1,
+            "expiresInSeconds": 60
+          }
+        }
+      ],
+      "failure": "Meta login was denied.",
+      "requests": [
+        {
+          "method": "POST",
+          "url": "https://auth.meta.com/oidc/device/authorization/",
+          "headers": {
+            "host": "auth.meta.com",
+            "connection": "keep-alive",
+            "content-type": "application/x-www-form-urlencoded",
+            "accept": "application/json",
+            "accept-language": "*",
+            "sec-fetch-mode": "cors",
+            "user-agent": "node",
+            "accept-encoding": "br, gzip, deflate",
+            "content-length": "26"
+          },
+          "body": "client_id=1031625952748946",
+          "response": {
+            "status": 200,
+            "headers": {},
+            "body": "{\"device_code\":\"meta-device+/=\",\"user_code\":\"META-0001\",\"verification_uri\":\"https://login.example.test/meta path\",\"verification_uri_complete\":\"https://login.example.test/meta/complete\",\"interval\":1,\"expires_in\":60}"
+          }
+        },
+        {
+          "method": "POST",
+          "url": "https://auth.meta.com/oidc/device/token/",
+          "headers": {
+            "host": "auth.meta.com",
+            "connection": "keep-alive",
+            "content-type": "application/x-www-form-urlencoded",
+            "accept": "application/json",
+            "accept-language": "*",
+            "sec-fetch-mode": "cors",
+            "user-agent": "node",
+            "accept-encoding": "br, gzip, deflate",
+            "content-length": "125"
+          },
+          "body": "grant_type=urn%3Aietf%3Aparams%3Aoauth%3Agrant-type%3Adevice_code&device_code=meta-device%2B%2F%3D&client_id=1031625952748946",
+          "response": {
+            "status": 400,
+            "headers": {},
+            "body": "{\"error\":\"access_denied\"}"
+          }
+        }
+      ],
+      "authJson": "{}"
+    },
+    {
+      "name": "Meta refresh reports setup URL when mint returns no key",
+      "provider": "meta",
+      "operation": "refresh",
+      "credential": {
+        "type": "oauth",
+        "refresh": "fixture-meta-identity",
+        "access": "fixture-old-meta-key",
+        "expires": 0
+      },
+      "options": {},
+      "random": [],
+      "steps": [],
+      "failure": "Meta did not issue an API key. Complete setup at https://login.example.test/setup%20path",
+      "requests": [
+        {
+          "method": "POST",
+          "url": "https://api.meta.ai/muse-code/key",
+          "headers": {
+            "host": "api.meta.ai",
+            "connection": "keep-alive",
+            "accept": "application/json",
+            "authorization": "Bearer fixture-meta-identity",
+            "content-type": "application/json",
+            "x-api-version": "1.0.0",
+            "accept-language": "*",
+            "sec-fetch-mode": "cors",
+            "user-agent": "node",
+            "accept-encoding": "br, gzip, deflate",
+            "content-length": "2"
+          },
+          "body": "{}",
+          "response": {
+            "status": 200,
+            "headers": {},
+            "body": "{\"action_url\":\"https://login.example.test/setup path\"}"
+          }
+        }
+      ],
+      "authJson": "{\n  \"meta\": {\n    \"type\": \"oauth\",\n    \"refresh\": \"fixture-meta-identity\",\n    \"access\": \"fixture-old-meta-key\",\n    \"expires\": 0\n  }\n}"
+    },
+    {
+      "name": "Meta refresh reports expired identity and useful details",
+      "provider": "meta",
+      "operation": "refresh",
+      "credential": {
+        "type": "oauth",
+        "refresh": "fixture-meta-identity",
+        "access": "fixture-old-meta-key",
+        "expires": 0
+      },
+      "options": {},
+      "random": [],
+      "steps": [],
+      "failure": "Meta session expired (status 403). Run `/login meta` to sign in again.: fixture identity expired",
+      "requests": [
+        {
+          "method": "POST",
+          "url": "https://api.meta.ai/muse-code/key",
+          "headers": {
+            "host": "api.meta.ai",
+            "connection": "keep-alive",
+            "accept": "application/json",
+            "authorization": "Bearer fixture-meta-identity",
+            "content-type": "application/json",
+            "x-api-version": "1.0.0",
+            "accept-language": "*",
+            "sec-fetch-mode": "cors",
+            "user-agent": "node",
+            "accept-encoding": "br, gzip, deflate",
+            "content-length": "2"
+          },
+          "body": "{}",
+          "response": {
+            "status": 403,
+            "headers": {},
+            "body": "{\"error_description\":\"  \",\"detail\":\"  fixture identity expired  \",\"error\":\"forbidden\"}"
+          }
+        }
+      ],
+      "authJson": "{\n  \"meta\": {\n    \"type\": \"oauth\",\n    \"refresh\": \"fixture-meta-identity\",\n    \"access\": \"fixture-old-meta-key\",\n    \"expires\": 0\n  }\n}"
+    },
+    {
+      "name": "OpenRouter login with a manually pasted loopback URL",
+      "provider": "openrouter",
+      "operation": "login",
+      "options": {},
+      "random": [
+        [
+          1,
+          8,
+          15,
+          22,
+          29,
+          36,
+          43,
+          50,
+          57,
+          64,
+          71,
+          78,
+          85,
+          92,
+          99,
+          106,
+          113,
+          120,
+          127,
+          134,
+          141,
+          148,
+          155,
+          162,
+          169,
+          176,
+          183,
+          190,
+          197,
+          204,
+          211,
+          218
+        ],
+        [
+          54,
+          61,
+          68,
+          75,
+          82,
+          89,
+          96,
+          103,
+          110,
+          117,
+          124,
+          131,
+          138,
+          145,
+          152,
+          159
+        ]
+      ],
+      "steps": [
+        {
+          "event": {
+            "type": "progress",
+            "message": "Listening for OpenRouter OAuth callback on http://127.0.0.1:52629/oauth/callback/363d444b-5259-4067-ae75-7c838a91989f"
+          }
+        },
+        {
+          "event": {
+            "type": "auth_url",
+            "url": "https://openrouter.ai/auth?callback_url=http%3A%2F%2F127.0.0.1%3A52629%2Foauth%2Fcallback%2F363d444b-5259-4067-ae75-7c838a91989f&code_challenge=VyPBtyVuugUHgdQvfU_ZYgHEt112c7GoL_vLptwuHCM&code_challenge_method=S256",
+            "instructions": "Complete sign-in in your browser. If the browser is on another machine, paste the final redirect URL here."
+          }
+        },
+        {
+          "prompt": {
+            "type": "manual_code",
+            "message": "Complete sign-in in your browser, or paste the authorization code / redirect URL here:",
+            "placeholder": "http://127.0.0.1:52629/oauth/callback/363d444b-5259-4067-ae75-7c838a91989f"
+          },
+          "answer": "  http://127.0.0.1:52629/oauth/callback/363d444b-5259-4067-ae75-7c838a91989f?code=fixture-openrouter-code%2B%2F%3D  "
+        },
+        {
+          "event": {
+            "type": "progress",
+            "message": "Exchanging authorization code for an API key..."
+          }
+        }
+      ],
+      "requests": [
+        {
+          "method": "POST",
+          "url": "https://openrouter.ai/api/v1/auth/keys",
+          "headers": {
+            "host": "openrouter.ai",
+            "connection": "keep-alive",
+            "accept": "application/json",
+            "content-type": "application/json",
+            "accept-language": "*",
+            "sec-fetch-mode": "cors",
+            "user-agent": "node",
+            "accept-encoding": "br, gzip, deflate",
+            "content-length": "130"
+          },
+          "body": "{\"code\":\"fixture-openrouter-code+/=\",\"code_verifier\":\"AQgPFh0kKzI5QEdOVVxjanF4f4aNlJuiqbC3vsXM09o\",\"code_challenge_method\":\"S256\"}",
+          "response": {
+            "status": 200,
+            "headers": {},
+            "body": "{\"key\":\"fixture-openrouter-key\"}"
+          }
+        }
+      ],
+      "authJson": "{\n  \"openrouter\": {\n    \"type\": \"oauth\",\n    \"access\": \"fixture-openrouter-key\",\n    \"refresh\": \"\",\n    \"expires\": 9007199254740991\n  }\n}",
+      "auth": {
+        "apiKey": "fixture-openrouter-key"
+      }
+    },
+    {
+      "name": "OpenRouter browser login with an ephemeral loopback callback",
+      "provider": "openrouter",
+      "operation": "login",
+      "options": {},
+      "random": [
+        [
+          1,
+          8,
+          15,
+          22,
+          29,
+          36,
+          43,
+          50,
+          57,
+          64,
+          71,
+          78,
+          85,
+          92,
+          99,
+          106,
+          113,
+          120,
+          127,
+          134,
+          141,
+          148,
+          155,
+          162,
+          169,
+          176,
+          183,
+          190,
+          197,
+          204,
+          211,
+          218
+        ],
+        [
+          54,
+          61,
+          68,
+          75,
+          82,
+          89,
+          96,
+          103,
+          110,
+          117,
+          124,
+          131,
+          138,
+          145,
+          152,
+          159
+        ]
+      ],
+      "steps": [
+        {
+          "event": {
+            "type": "progress",
+            "message": "Listening for OpenRouter OAuth callback on http://127.0.0.1:52630/oauth/callback/363d444b-5259-4067-ae75-7c838a91989f"
+          }
+        },
+        {
+          "event": {
+            "type": "auth_url",
+            "url": "https://openrouter.ai/auth?callback_url=http%3A%2F%2F127.0.0.1%3A52630%2Foauth%2Fcallback%2F363d444b-5259-4067-ae75-7c838a91989f&code_challenge=VyPBtyVuugUHgdQvfU_ZYgHEt112c7GoL_vLptwuHCM&code_challenge_method=S256",
+            "instructions": "Complete sign-in in your browser. If the browser is on another machine, paste the final redirect URL here."
+          }
+        },
+        {
+          "callback": "http://127.0.0.1:52630/oauth/callback/363d444b-5259-4067-ae75-7c838a91989f?code=fixture-openrouter-browser-code%2B%2F%3D"
+        }
+      ],
+      "requests": [
+        {
+          "method": "POST",
+          "url": "https://openrouter.ai/api/v1/auth/keys",
+          "headers": {
+            "host": "openrouter.ai",
+            "connection": "keep-alive",
+            "accept": "application/json",
+            "content-type": "application/json",
+            "accept-language": "*",
+            "sec-fetch-mode": "cors",
+            "user-agent": "node",
+            "accept-encoding": "br, gzip, deflate",
+            "content-length": "138"
+          },
+          "body": "{\"code\":\"fixture-openrouter-browser-code+/=\",\"code_verifier\":\"AQgPFh0kKzI5QEdOVVxjanF4f4aNlJuiqbC3vsXM09o\",\"code_challenge_method\":\"S256\"}",
+          "response": {
+            "status": 200,
+            "headers": {},
+            "body": "{\"key\":\"fixture-openrouter-key\"}"
+          }
+        }
+      ],
+      "authJson": "{\n  \"openrouter\": {\n    \"type\": \"oauth\",\n    \"access\": \"fixture-openrouter-key\",\n    \"refresh\": \"\",\n    \"expires\": 9007199254740991\n  }\n}",
+      "auth": {
+        "apiKey": "fixture-openrouter-key"
+      }
+    },
+    {
+      "name": "OpenRouter refresh keeps the permanent credential",
+      "provider": "openrouter",
+      "operation": "refresh",
+      "credential": {
+        "type": "oauth",
+        "access": "fixture-openrouter-key",
+        "refresh": "",
+        "expires": 9007199254740991
+      },
+      "options": {},
+      "random": [],
+      "steps": [],
+      "requests": [],
+      "authJson": "{\n  \"openrouter\": {\n    \"type\": \"oauth\",\n    \"access\": \"fixture-openrouter-key\",\n    \"refresh\": \"\",\n    \"expires\": 9007199254740991\n  }\n}",
+      "auth": {
+        "apiKey": "fixture-openrouter-key"
+      }
+    },
+    {
+      "name": "xAI device login with a complete URL and server poll interval",
+      "provider": "xai",
+      "operation": "login",
+      "options": {},
+      "random": [],
+      "steps": [
+        {
+          "event": {
+            "type": "device_code",
+            "userCode": "XAI-0001",
+            "verificationUri": "https://login.example.test/xai%20path?user_code=XAI-0001",
+            "intervalSeconds": 0.125,
+            "expiresInSeconds": 60
+          }
+        }
+      ],
+      "requests": [
+        {
+          "method": "POST",
+          "url": "https://auth.x.ai/oauth2/device/code",
+          "headers": {
+            "host": "auth.x.ai",
+            "connection": "keep-alive",
+            "accept": "application/json",
+            "content-type": "application/x-www-form-urlencoded",
+            "accept-language": "*",
+            "sec-fetch-mode": "cors",
+            "user-agent": "node",
+            "accept-encoding": "br, gzip, deflate",
+            "content-length": "131"
+          },
+          "body": "client_id=b1a00492-073a-47ea-816f-4c329264a828&scope=openid+profile+email+offline_access+grok-cli%3Aaccess+api%3Aaccess&referrer=pi",
+          "response": {
+            "status": 200,
+            "headers": {},
+            "body": "{\"device_code\":\"fixture-xai-code+/=\",\"user_code\":\"XAI-0001\",\"verification_uri\":\"https://login.example.test/xai path\",\"verification_uri_complete\":\"https://login.example.test/xai path?user_code=XAI-0001\",\"interval\":0.125,\"expires_in\":60}"
+          }
+        },
+        {
+          "method": "POST",
+          "url": "https://auth.x.ai/oauth2/token",
+          "headers": {
+            "host": "auth.x.ai",
+            "connection": "keep-alive",
+            "accept": "application/json",
+            "content-type": "application/x-www-form-urlencoded",
+            "accept-language": "*",
+            "sec-fetch-mode": "cors",
+            "user-agent": "node",
+            "accept-encoding": "br, gzip, deflate",
+            "content-length": "150"
+          },
+          "body": "grant_type=urn%3Aietf%3Aparams%3Aoauth%3Agrant-type%3Adevice_code&client_id=b1a00492-073a-47ea-816f-4c329264a828&device_code=fixture-xai-code%2B%2F%3D",
+          "response": {
+            "status": 400,
+            "headers": {},
+            "body": "{\"error\":\"authorization_pending\"}"
+          }
+        },
+        {
+          "method": "POST",
+          "url": "https://auth.x.ai/oauth2/token",
+          "headers": {
+            "host": "auth.x.ai",
+            "connection": "keep-alive",
+            "accept": "application/json",
+            "content-type": "application/x-www-form-urlencoded",
+            "accept-language": "*",
+            "sec-fetch-mode": "cors",
+            "user-agent": "node",
+            "accept-encoding": "br, gzip, deflate",
+            "content-length": "150"
+          },
+          "body": "grant_type=urn%3Aietf%3Aparams%3Aoauth%3Agrant-type%3Adevice_code&client_id=b1a00492-073a-47ea-816f-4c329264a828&device_code=fixture-xai-code%2B%2F%3D",
+          "response": {
+            "status": 429,
+            "headers": {},
+            "body": "{\"error\":\"slow_down\",\"interval\":0.5}"
+          }
+        },
+        {
+          "method": "POST",
+          "url": "https://auth.x.ai/oauth2/token",
+          "headers": {
+            "host": "auth.x.ai",
+            "connection": "keep-alive",
+            "accept": "application/json",
+            "content-type": "application/x-www-form-urlencoded",
+            "accept-language": "*",
+            "sec-fetch-mode": "cors",
+            "user-agent": "node",
+            "accept-encoding": "br, gzip, deflate",
+            "content-length": "150"
+          },
+          "body": "grant_type=urn%3Aietf%3Aparams%3Aoauth%3Agrant-type%3Adevice_code&client_id=b1a00492-073a-47ea-816f-4c329264a828&device_code=fixture-xai-code%2B%2F%3D",
+          "response": {
+            "status": 200,
+            "headers": {},
+            "body": "{\"access_token\":\"fixture-xai-access\",\"refresh_token\":\"fixture-xai-refresh\",\"expires_in\":3600.25}"
+          }
+        }
+      ],
+      "authJson": "{\n  \"xai\": {\n    \"type\": \"oauth\",\n    \"access\": \"fixture-xai-access\",\n    \"refresh\": \"fixture-xai-refresh\",\n    \"expires\": 1700003300250\n  }\n}",
+      "auth": {
+        "apiKey": "fixture-xai-access"
+      }
+    },
+    {
+      "name": "xAI refresh keeps the previous token and uses the default expiry",
+      "provider": "xai",
+      "operation": "refresh",
+      "credential": {
+        "type": "oauth",
+        "access": "fixture-old-xai-access",
+        "refresh": "fixture-old-xai-refresh+/=",
+        "expires": 0
+      },
+      "options": {},
+      "random": [],
+      "steps": [],
+      "requests": [
+        {
+          "method": "POST",
+          "url": "https://auth.x.ai/oauth2/token",
+          "headers": {
+            "host": "auth.x.ai",
+            "connection": "keep-alive",
+            "accept": "application/json",
+            "content-type": "application/x-www-form-urlencoded",
+            "accept-language": "*",
+            "sec-fetch-mode": "cors",
+            "user-agent": "node",
+            "accept-encoding": "br, gzip, deflate",
+            "content-length": "118"
+          },
+          "body": "grant_type=refresh_token&client_id=b1a00492-073a-47ea-816f-4c329264a828&refresh_token=fixture-old-xai-refresh%2B%2F%3D",
+          "response": {
+            "status": 200,
+            "headers": {},
+            "body": "{\"access_token\":\"fixture-new-xai-access\"}"
+          }
+        }
+      ],
+      "authJson": "{\n  \"xai\": {\n    \"type\": \"oauth\",\n    \"access\": \"fixture-new-xai-access\",\n    \"refresh\": \"fixture-old-xai-refresh+/=\",\n    \"expires\": 1700003300000\n  }\n}",
+      "auth": {
+        "apiKey": "fixture-new-xai-access"
+      }
+    },
+    {
+      "name": "Radius device login on a configured gateway",
+      "provider": "radius",
+      "operation": "login",
+      "options": {
+        "gateway": "Fixture-Gateway.Example.Test:8443/path///",
+        "name": "Fixture Radius"
+      },
+      "random": [],
+      "steps": [
+        {
+          "prompt": {
+            "type": "select",
+            "message": "Sign in to Fixture Radius:",
+            "options": [
+              {
+                "id": "browser",
+                "label": "Sign in with browser (recommended)"
+              },
+              {
+                "id": "device-code",
+                "label": "Sign in with device code (when signing in from another device)"
+              }
+            ]
+          },
+          "answer": "device-code"
+        },
+        {
+          "event": {
+            "type": "device_code",
+            "userCode": "RAD-0001",
+            "verificationUri": "http://login.example.test/radius%20path",
+            "intervalSeconds": 0.125,
+            "expiresInSeconds": 60
+          }
+        }
+      ],
+      "requests": [
+        {
+          "method": "POST",
+          "url": "https://fixture-gateway.example.test:8443/v1/oauth/device",
+          "headers": {
+            "host": "fixture-gateway.example.test:8443",
+            "connection": "keep-alive",
+            "accept": "application/json",
+            "content-type": "application/x-www-form-urlencoded",
+            "accept-language": "*",
+            "sec-fetch-mode": "cors",
+            "user-agent": "node",
+            "accept-encoding": "br, gzip, deflate",
+            "content-length": "49"
+          },
+          "body": "client_id=pi-gateway&scope=gateway+offline_access",
+          "response": {
+            "status": 200,
+            "headers": {},
+            "body": "{\"device_code\":\"fixture-radius-code+/=\",\"user_code\":\"RAD-0001\",\"verification_uri\":\"http://login.example.test/radius path\",\"interval\":0.125,\"expires_in\":60}"
+          }
+        },
+        {
+          "method": "POST",
+          "url": "https://fixture-gateway.example.test:8443/v1/oauth/token",
+          "headers": {
+            "host": "fixture-gateway.example.test:8443",
+            "connection": "keep-alive",
+            "accept": "application/json",
+            "content-type": "application/x-www-form-urlencoded",
+            "accept-language": "*",
+            "sec-fetch-mode": "cors",
+            "user-agent": "node",
+            "accept-encoding": "br, gzip, deflate",
+            "content-length": "127"
+          },
+          "body": "grant_type=urn%3Aietf%3Aparams%3Aoauth%3Agrant-type%3Adevice_code&client_id=pi-gateway&device_code=fixture-radius-code%2B%2F%3D",
+          "response": {
+            "status": 400,
+            "headers": {},
+            "body": "{\"error\":\"authorization_pending\"}"
+          }
+        },
+        {
+          "method": "POST",
+          "url": "https://fixture-gateway.example.test:8443/v1/oauth/token",
+          "headers": {
+            "host": "fixture-gateway.example.test:8443",
+            "connection": "keep-alive",
+            "accept": "application/json",
+            "content-type": "application/x-www-form-urlencoded",
+            "accept-language": "*",
+            "sec-fetch-mode": "cors",
+            "user-agent": "node",
+            "accept-encoding": "br, gzip, deflate",
+            "content-length": "127"
+          },
+          "body": "grant_type=urn%3Aietf%3Aparams%3Aoauth%3Agrant-type%3Adevice_code&client_id=pi-gateway&device_code=fixture-radius-code%2B%2F%3D",
+          "response": {
+            "status": 200,
+            "headers": {},
+            "body": "{\"access_token\":\"fixture-radius-access\",\"refresh_token\":\"fixture-radius-refresh\",\"expires_in\":600.25,\"scope\":\"gateway offline_access\"}"
+          }
+        }
+      ],
+      "authJson": "{\n  \"radius\": {\n    \"type\": \"oauth\",\n    \"access\": \"fixture-radius-access\",\n    \"refresh\": \"fixture-radius-refresh\",\n    \"expires\": 1700000540250,\n    \"scope\": \"gateway offline_access\"\n  }\n}",
+      "auth": {
+        "apiKey": "fixture-radius-access"
+      }
+    },
+    {
+      "name": "Radius browser login with discovery, PKCE and state",
+      "provider": "radius",
+      "operation": "login",
+      "options": {
+        "gateway": "Fixture-Gateway.Example.Test:8443/path///",
+        "name": "Fixture Radius"
+      },
+      "random": [
+        [
+          1,
+          8,
+          15,
+          22,
+          29,
+          36,
+          43,
+          50,
+          57,
+          64,
+          71,
+          78,
+          85,
+          92,
+          99,
+          106,
+          113,
+          120,
+          127,
+          134,
+          141,
+          148,
+          155,
+          162,
+          169,
+          176,
+          183,
+          190,
+          197,
+          204,
+          211,
+          218
+        ],
+        [
+          54,
+          61,
+          68,
+          75,
+          82,
+          89,
+          96,
+          103,
+          110,
+          117,
+          124,
+          131,
+          138,
+          145,
+          152,
+          159
+        ]
+      ],
+      "steps": [
+        {
+          "prompt": {
+            "type": "select",
+            "message": "Sign in to Fixture Radius:",
+            "options": [
+              {
+                "id": "browser",
+                "label": "Sign in with browser (recommended)"
+              },
+              {
+                "id": "device-code",
+                "label": "Sign in with device code (when signing in from another device)"
+              }
+            ]
+          },
+          "answer": "browser"
+        },
+        {
+          "event": {
+            "type": "progress",
+            "message": "Listening for OAuth callback on http://127.0.0.1:1456/oauth/callback"
+          }
+        },
+        {
+          "event": {
+            "type": "auth_url",
+            "url": "https://login.example.test/radius/authorize?response_type=code&client_id=pi-gateway&redirect_uri=http%3A%2F%2F127.0.0.1%3A1456%2Foauth%2Fcallback&scope=gateway+offline_access&code_challenge=VyPBtyVuugUHgdQvfU_ZYgHEt112c7GoL_vLptwuHCM&code_challenge_method=S256&handoff=url&state=363d444b-5259-4067-ae75-7c838a91989f#fixture",
+            "instructions": "Continue in your browser."
+          }
+        },
+        {
+          "callback": "http://127.0.0.1:1456/oauth/callback?state=363d444b-5259-4067-ae75-7c838a91989f&code=fixture-radius-browser-code%2B%2F%3D"
+        }
+      ],
+      "requests": [
+        {
+          "method": "GET",
+          "url": "https://fixture-gateway.example.test:8443/v1/oauth",
+          "headers": {
+            "host": "fixture-gateway.example.test:8443",
+            "connection": "keep-alive",
+            "accept": "application/json",
+            "accept-language": "*",
+            "sec-fetch-mode": "cors",
+            "user-agent": "node",
+            "accept-encoding": "br, gzip, deflate"
+          },
+          "body": null,
+          "response": {
+            "status": 200,
+            "headers": {},
+            "body": "{\"authorizationEndpoint\":\"https://login.example.test/radius/authorize?discard=old#fixture\"}"
+          }
+        },
+        {
+          "method": "POST",
+          "url": "https://fixture-gateway.example.test:8443/v1/oauth/token",
+          "headers": {
+            "host": "fixture-gateway.example.test:8443",
+            "connection": "keep-alive",
+            "accept": "application/json",
+            "content-type": "application/x-www-form-urlencoded",
+            "accept-language": "*",
+            "sec-fetch-mode": "cors",
+            "user-agent": "node",
+            "accept-encoding": "br, gzip, deflate",
+            "content-length": "212"
+          },
+          "body": "grant_type=authorization_code&client_id=pi-gateway&redirect_uri=http%3A%2F%2F127.0.0.1%3A1456%2Foauth%2Fcallback&code=fixture-radius-browser-code%2B%2F%3D&code_verifier=AQgPFh0kKzI5QEdOVVxjanF4f4aNlJuiqbC3vsXM09o",
+          "response": {
+            "status": 200,
+            "headers": {},
+            "body": "{\"access_token\":\"fixture-radius-access\",\"refresh_token\":\"fixture-radius-refresh\",\"expires_in\":600.25}"
+          }
+        }
+      ],
+      "authJson": "{\n  \"radius\": {\n    \"type\": \"oauth\",\n    \"access\": \"fixture-radius-access\",\n    \"refresh\": \"fixture-radius-refresh\",\n    \"expires\": 1700000540250\n  }\n}",
+      "auth": {
+        "apiKey": "fixture-radius-access"
+      }
+    },
+    {
+      "name": "Radius refresh rotates credentials on the default gateway",
+      "provider": "radius",
+      "operation": "refresh",
+      "credential": {
+        "type": "oauth",
+        "access": "fixture-old-radius-access",
+        "refresh": "fixture-old-radius-refresh+/=",
+        "expires": 0,
+        "scope": "old"
+      },
+      "options": {},
+      "random": [],
+      "steps": [],
+      "requests": [
+        {
+          "method": "POST",
+          "url": "https://radius.pi.dev/v1/oauth/token",
+          "headers": {
+            "host": "radius.pi.dev",
+            "connection": "keep-alive",
+            "accept": "application/json",
+            "content-type": "application/x-www-form-urlencoded",
+            "accept-language": "*",
+            "sec-fetch-mode": "cors",
+            "user-agent": "node",
+            "accept-encoding": "br, gzip, deflate",
+            "content-length": "95"
+          },
+          "body": "grant_type=refresh_token&client_id=pi-gateway&refresh_token=fixture-old-radius-refresh%2B%2F%3D",
+          "response": {
+            "status": 200,
+            "headers": {},
+            "body": "{\"access_token\":\"fixture-radius-access\",\"refresh_token\":\"fixture-radius-refresh\",\"expires_in\":600.25,\"scope\":\"gateway\"}"
+          }
+        }
+      ],
+      "authJson": "{\n  \"radius\": {\n    \"type\": \"oauth\",\n    \"access\": \"fixture-radius-access\",\n    \"refresh\": \"fixture-radius-refresh\",\n    \"expires\": 1700000540250,\n    \"scope\": \"gateway\"\n  }\n}",
+      "auth": {
+        "apiKey": "fixture-radius-access"
+      }
+    },
+    {
+      "name": "OpenRouter reports a nested exchange error",
+      "provider": "openrouter",
+      "operation": "login",
+      "options": {},
+      "random": [
+        [
+          1,
+          8,
+          15,
+          22,
+          29,
+          36,
+          43,
+          50,
+          57,
+          64,
+          71,
+          78,
+          85,
+          92,
+          99,
+          106,
+          113,
+          120,
+          127,
+          134,
+          141,
+          148,
+          155,
+          162,
+          169,
+          176,
+          183,
+          190,
+          197,
+          204,
+          211,
+          218
+        ],
+        [
+          54,
+          61,
+          68,
+          75,
+          82,
+          89,
+          96,
+          103,
+          110,
+          117,
+          124,
+          131,
+          138,
+          145,
+          152,
+          159
+        ]
+      ],
+      "steps": [
+        {
+          "event": {
+            "type": "progress",
+            "message": "Listening for OpenRouter OAuth callback on http://127.0.0.1:52635/oauth/callback/363d444b-5259-4067-ae75-7c838a91989f"
+          }
+        },
+        {
+          "event": {
+            "type": "auth_url",
+            "url": "https://openrouter.ai/auth?callback_url=http%3A%2F%2F127.0.0.1%3A52635%2Foauth%2Fcallback%2F363d444b-5259-4067-ae75-7c838a91989f&code_challenge=VyPBtyVuugUHgdQvfU_ZYgHEt112c7GoL_vLptwuHCM&code_challenge_method=S256",
+            "instructions": "Complete sign-in in your browser. If the browser is on another machine, paste the final redirect URL here."
+          }
+        },
+        {
+          "prompt": {
+            "type": "manual_code",
+            "message": "Complete sign-in in your browser, or paste the authorization code / redirect URL here:",
+            "placeholder": "http://127.0.0.1:52635/oauth/callback/363d444b-5259-4067-ae75-7c838a91989f"
+          },
+          "answer": "?code=fixture-test%2B"
+        },
+        {
+          "event": {
+            "type": "progress",
+            "message": "Exchanging authorization code for an API key..."
+          }
+        }
+      ],
+      "failure": "OpenRouter OAuth key exchange failed (HTTP 400): fixture code expired",
+      "requests": [
+        {
+          "method": "POST",
+          "url": "https://openrouter.ai/api/v1/auth/keys",
+          "headers": {
+            "host": "openrouter.ai",
+            "connection": "keep-alive",
+            "accept": "application/json",
+            "content-type": "application/json",
+            "accept-language": "*",
+            "sec-fetch-mode": "cors",
+            "user-agent": "node",
+            "accept-encoding": "br, gzip, deflate",
+            "content-length": "117"
+          },
+          "body": "{\"code\":\"fixture-test+\",\"code_verifier\":\"AQgPFh0kKzI5QEdOVVxjanF4f4aNlJuiqbC3vsXM09o\",\"code_challenge_method\":\"S256\"}",
+          "response": {
+            "status": 400,
+            "headers": {},
+            "body": "{\"error\":{\"message\":\"fixture code expired\"}}"
+          }
+        }
+      ],
+      "authJson": "{}"
+    },
+    {
+      "name": "OpenRouter rejects manual URL without a code",
+      "provider": "openrouter",
+      "operation": "login",
+      "options": {},
+      "random": [
+        [
+          1,
+          8,
+          15,
+          22,
+          29,
+          36,
+          43,
+          50,
+          57,
+          64,
+          71,
+          78,
+          85,
+          92,
+          99,
+          106,
+          113,
+          120,
+          127,
+          134,
+          141,
+          148,
+          155,
+          162,
+          169,
+          176,
+          183,
+          190,
+          197,
+          204,
+          211,
+          218
+        ],
+        [
+          54,
+          61,
+          68,
+          75,
+          82,
+          89,
+          96,
+          103,
+          110,
+          117,
+          124,
+          131,
+          138,
+          145,
+          152,
+          159
+        ]
+      ],
+      "steps": [
+        {
+          "event": {
+            "type": "progress",
+            "message": "Listening for OpenRouter OAuth callback on http://127.0.0.1:52636/oauth/callback/363d444b-5259-4067-ae75-7c838a91989f"
+          }
+        },
+        {
+          "event": {
+            "type": "auth_url",
+            "url": "https://openrouter.ai/auth?callback_url=http%3A%2F%2F127.0.0.1%3A52636%2Foauth%2Fcallback%2F363d444b-5259-4067-ae75-7c838a91989f&code_challenge=VyPBtyVuugUHgdQvfU_ZYgHEt112c7GoL_vLptwuHCM&code_challenge_method=S256",
+            "instructions": "Complete sign-in in your browser. If the browser is on another machine, paste the final redirect URL here."
+          }
+        },
+        {
+          "prompt": {
+            "type": "manual_code",
+            "message": "Complete sign-in in your browser, or paste the authorization code / redirect URL here:",
+            "placeholder": "http://127.0.0.1:52636/oauth/callback/363d444b-5259-4067-ae75-7c838a91989f"
+          },
+          "answer": "http://browser.example.test/return?error=denied"
+        }
+      ],
+      "failure": "Missing authorization code",
+      "requests": [],
+      "authJson": "{}"
+    },
+    {
+      "name": "xAI refuses an untrusted complete verification URI",
+      "provider": "xai",
+      "operation": "login",
+      "options": {},
+      "random": [],
+      "steps": [],
+      "failure": "Untrusted verification URI in xAI OAuth response",
+      "requests": [
+        {
+          "method": "POST",
+          "url": "https://auth.x.ai/oauth2/device/code",
+          "headers": {
+            "host": "auth.x.ai",
+            "connection": "keep-alive",
+            "accept": "application/json",
+            "content-type": "application/x-www-form-urlencoded",
+            "accept-language": "*",
+            "sec-fetch-mode": "cors",
+            "user-agent": "node",
+            "accept-encoding": "br, gzip, deflate",
+            "content-length": "131"
+          },
+          "body": "client_id=b1a00492-073a-47ea-816f-4c329264a828&scope=openid+profile+email+offline_access+grok-cli%3Aaccess+api%3Aaccess&referrer=pi",
+          "response": {
+            "status": 200,
+            "headers": {},
+            "body": "{\"device_code\":\"fixture-xai-code+/=\",\"user_code\":\"XAI-0001\",\"verification_uri\":\"https://login.example.test/xai path\",\"verification_uri_complete\":\"file:///untrusted\",\"interval\":0.125,\"expires_in\":60}"
+          }
+        }
+      ],
+      "authJson": "{}"
+    },
+    {
+      "name": "xAI device login reports authorization denial",
+      "provider": "xai",
+      "operation": "login",
+      "options": {},
+      "random": [],
+      "steps": [
+        {
+          "event": {
+            "type": "device_code",
+            "userCode": "XAI-0001",
+            "verificationUri": "https://login.example.test/xai%20path?user_code=XAI-0001",
+            "intervalSeconds": 1,
+            "expiresInSeconds": 60
+          }
+        }
+      ],
+      "failure": "xAI device authorization was denied",
+      "requests": [
+        {
+          "method": "POST",
+          "url": "https://auth.x.ai/oauth2/device/code",
+          "headers": {
+            "host": "auth.x.ai",
+            "connection": "keep-alive",
+            "accept": "application/json",
+            "content-type": "application/x-www-form-urlencoded",
+            "accept-language": "*",
+            "sec-fetch-mode": "cors",
+            "user-agent": "node",
+            "accept-encoding": "br, gzip, deflate",
+            "content-length": "131"
+          },
+          "body": "client_id=b1a00492-073a-47ea-816f-4c329264a828&scope=openid+profile+email+offline_access+grok-cli%3Aaccess+api%3Aaccess&referrer=pi",
+          "response": {
+            "status": 200,
+            "headers": {},
+            "body": "{\"device_code\":\"fixture-xai-code+/=\",\"user_code\":\"XAI-0001\",\"verification_uri\":\"https://login.example.test/xai path\",\"verification_uri_complete\":\"https://login.example.test/xai path?user_code=XAI-0001\",\"interval\":1,\"expires_in\":60}"
+          }
+        },
+        {
+          "method": "POST",
+          "url": "https://auth.x.ai/oauth2/token",
+          "headers": {
+            "host": "auth.x.ai",
+            "connection": "keep-alive",
+            "accept": "application/json",
+            "content-type": "application/x-www-form-urlencoded",
+            "accept-language": "*",
+            "sec-fetch-mode": "cors",
+            "user-agent": "node",
+            "accept-encoding": "br, gzip, deflate",
+            "content-length": "150"
+          },
+          "body": "grant_type=urn%3Aietf%3Aparams%3Aoauth%3Agrant-type%3Adevice_code&client_id=b1a00492-073a-47ea-816f-4c329264a828&device_code=fixture-xai-code%2B%2F%3D",
+          "response": {
+            "status": 403,
+            "headers": {},
+            "body": "{\"error\":\"authorization_denied\"}"
+          }
+        }
+      ],
+      "authJson": "{}"
+    },
+    {
+      "name": "xAI refresh reports the OAuth error and description",
+      "provider": "xai",
+      "operation": "refresh",
+      "credential": {
+        "type": "oauth",
+        "access": "fixture-old-xai-access",
+        "refresh": "fixture-old-xai-refresh+/=",
+        "expires": 0
+      },
+      "options": {},
+      "random": [],
+      "steps": [],
+      "failure": "xAI OAuth token refresh failed (HTTP 400): invalid_grant: fixture refresh expired",
+      "requests": [
+        {
+          "method": "POST",
+          "url": "https://auth.x.ai/oauth2/token",
+          "headers": {
+            "host": "auth.x.ai",
+            "connection": "keep-alive",
+            "accept": "application/json",
+            "content-type": "application/x-www-form-urlencoded",
+            "accept-language": "*",
+            "sec-fetch-mode": "cors",
+            "user-agent": "node",
+            "accept-encoding": "br, gzip, deflate",
+            "content-length": "118"
+          },
+          "body": "grant_type=refresh_token&client_id=b1a00492-073a-47ea-816f-4c329264a828&refresh_token=fixture-old-xai-refresh%2B%2F%3D",
+          "response": {
+            "status": 400,
+            "headers": {},
+            "body": "{\"error\":\"invalid_grant\",\"error_description\":\"fixture refresh expired\"}"
+          }
+        }
+      ],
+      "authJson": "{\n  \"xai\": {\n    \"type\": \"oauth\",\n    \"access\": \"fixture-old-xai-access\",\n    \"refresh\": \"fixture-old-xai-refresh+/=\",\n    \"expires\": 0\n  }\n}"
+    },
+    {
+      "name": "Radius rejects non-HTTP discovery endpoint",
+      "provider": "radius",
+      "operation": "login",
+      "options": {
+        "gateway": "Fixture-Gateway.Example.Test:8443/path///",
+        "name": "Fixture Radius"
+      },
+      "random": [],
+      "steps": [
+        {
+          "prompt": {
+            "type": "select",
+            "message": "Sign in to Fixture Radius:",
+            "options": [
+              {
+                "id": "browser",
+                "label": "Sign in with browser (recommended)"
+              },
+              {
+                "id": "device-code",
+                "label": "Sign in with device code (when signing in from another device)"
+              }
+            ]
+          },
+          "answer": "browser"
+        }
+      ],
+      "failure": "Invalid Radius OAuth config from https://Fixture-Gateway.Example.Test:8443/path",
+      "requests": [
+        {
+          "method": "GET",
+          "url": "https://fixture-gateway.example.test:8443/v1/oauth",
+          "headers": {
+            "host": "fixture-gateway.example.test:8443",
+            "connection": "keep-alive",
+            "accept": "application/json",
+            "accept-language": "*",
+            "sec-fetch-mode": "cors",
+            "user-agent": "node",
+            "accept-encoding": "br, gzip, deflate"
+          },
+          "body": null,
+          "response": {
+            "status": 200,
+            "headers": {},
+            "body": "{\"authorizationEndpoint\":\"file:///untrusted\"}"
+          }
+        }
+      ],
+      "authJson": "{}"
+    },
+    {
+      "name": "Radius device login reports authorization denial",
+      "provider": "radius",
+      "operation": "login",
+      "options": {
+        "gateway": "Fixture-Gateway.Example.Test:8443/path///",
+        "name": "Fixture Radius"
+      },
+      "random": [],
+      "steps": [
+        {
+          "prompt": {
+            "type": "select",
+            "message": "Sign in to Fixture Radius:",
+            "options": [
+              {
+                "id": "browser",
+                "label": "Sign in with browser (recommended)"
+              },
+              {
+                "id": "device-code",
+                "label": "Sign in with device code (when signing in from another device)"
+              }
+            ]
+          },
+          "answer": "device-code"
+        },
+        {
+          "event": {
+            "type": "device_code",
+            "userCode": "RAD-0001",
+            "verificationUri": "http://login.example.test/radius%20path",
+            "expiresInSeconds": 60
+          }
+        }
+      ],
+      "failure": "Device authorization was denied.",
+      "requests": [
+        {
+          "method": "POST",
+          "url": "https://fixture-gateway.example.test:8443/v1/oauth/device",
+          "headers": {
+            "host": "fixture-gateway.example.test:8443",
+            "connection": "keep-alive",
+            "accept": "application/json",
+            "content-type": "application/x-www-form-urlencoded",
+            "accept-language": "*",
+            "sec-fetch-mode": "cors",
+            "user-agent": "node",
+            "accept-encoding": "br, gzip, deflate",
+            "content-length": "49"
+          },
+          "body": "client_id=pi-gateway&scope=gateway+offline_access",
+          "response": {
+            "status": 200,
+            "headers": {},
+            "body": "{\"device_code\":\"fixture-radius-code+/=\",\"user_code\":\"RAD-0001\",\"verification_uri\":\"http://login.example.test/radius path\",\"expires_in\":60}"
+          }
+        },
+        {
+          "method": "POST",
+          "url": "https://fixture-gateway.example.test:8443/v1/oauth/token",
+          "headers": {
+            "host": "fixture-gateway.example.test:8443",
+            "connection": "keep-alive",
+            "accept": "application/json",
+            "content-type": "application/x-www-form-urlencoded",
+            "accept-language": "*",
+            "sec-fetch-mode": "cors",
+            "user-agent": "node",
+            "accept-encoding": "br, gzip, deflate",
+            "content-length": "127"
+          },
+          "body": "grant_type=urn%3Aietf%3Aparams%3Aoauth%3Agrant-type%3Adevice_code&client_id=pi-gateway&device_code=fixture-radius-code%2B%2F%3D",
+          "response": {
+            "status": 403,
+            "headers": {},
+            "body": "{\"error\":\"access_denied\"}"
+          }
+        }
+      ],
+      "authJson": "{}"
+    },
+    {
+      "name": "Radius refresh reports the OAuth error and description",
+      "provider": "radius",
+      "operation": "refresh",
+      "credential": {
+        "type": "oauth",
+        "access": "fixture-old-radius-access",
+        "refresh": "fixture-old-radius-refresh+/=",
+        "expires": 0,
+        "scope": "old"
+      },
+      "options": {
+        "gateway": "Fixture-Gateway.Example.Test:8443/path///",
+        "name": "Fixture Radius"
+      },
+      "random": [],
+      "steps": [],
+      "failure": "Radius OAuth token request failed: invalid_grant: fixture refresh expired",
+      "requests": [
+        {
+          "method": "POST",
+          "url": "https://fixture-gateway.example.test:8443/v1/oauth/token",
+          "headers": {
+            "host": "fixture-gateway.example.test:8443",
+            "connection": "keep-alive",
+            "accept": "application/json",
+            "content-type": "application/x-www-form-urlencoded",
+            "accept-language": "*",
+            "sec-fetch-mode": "cors",
+            "user-agent": "node",
+            "accept-encoding": "br, gzip, deflate",
+            "content-length": "95"
+          },
+          "body": "grant_type=refresh_token&client_id=pi-gateway&refresh_token=fixture-old-radius-refresh%2B%2F%3D",
+          "response": {
+            "status": 400,
+            "headers": {},
+            "body": "{\"error\":\"invalid_grant\",\"error_description\":\"fixture refresh expired\"}"
+          }
+        }
+      ],
+      "authJson": "{\n  \"radius\": {\n    \"type\": \"oauth\",\n    \"access\": \"fixture-old-radius-access\",\n    \"refresh\": \"fixture-old-radius-refresh+/=\",\n    \"expires\": 0,\n    \"scope\": \"old\"\n  }\n}"
+    }
+  ],
+  "keys": [
+    {
+      "key": "fixture literal",
+      "result": {
+        "auth": {
+          "apiKey": "fixture literal"
+        },
+        "source": "stored credential"
+      }
+    },
+    {
+      "key": "${FIXTURE_KEY}:$FIXTURE_SUFFIX/$$/$!/${}/$0/$",
+      "env": {
+        "FIXTURE_KEY": "scoped"
+      },
+      "ambient": {
+        "FIXTURE_SUFFIX": "ambient"
+      },
+      "result": {
+        "auth": {
+          "apiKey": "scoped:ambient/$/!/${}/$0/$"
+        },
+        "env": {
+          "FIXTURE_KEY": "scoped"
+        },
+        "source": "stored credential"
+      }
+    },
+    {
+      "key": "unclosed ${FIXTURE_KEY",
+      "ambient": {},
+      "result": {
+        "auth": {
+          "apiKey": "unclosed ${FIXTURE_KEY"
+        },
+        "source": "stored credential"
+      }
+    },
+    {
+      "key": "$FIXTURE_KEY/missing-$MISSING",
+      "ambient": {
+        "FIXTURE_KEY": "ambient"
+      },
+      "result": null
+    },
+    {
+      "key": "$MISSING",
+      "ambient": {
+        "FIXTURE_A": "fallback"
+      },
+      "result": {
+        "auth": {
+          "apiKey": "fallback"
+        },
+        "source": "FIXTURE_A"
+      }
+    },
+    {
+      "key": "$FIXTURE_KEY",
+      "env": {
+        "FIXTURE_KEY": "local"
+      },
+      "overrides": {
+        "env": {
+          "FIXTURE_KEY": "overlay"
+        }
+      },
+      "result": {
+        "auth": {
+          "apiKey": "local"
+        },
+        "env": {
+          "FIXTURE_KEY": "overlay"
+        },
+        "source": "stored credential"
+      }
+    },
+    {
+      "key": "$FIXTURE_KEY",
+      "overrides": {
+        "apiKey": "$OVERRIDE",
+        "env": {
+          "FIXTURE_KEY": "scoped"
+        }
+      },
+      "result": {
+        "auth": {
+          "apiKey": "$OVERRIDE"
+        },
+        "env": {
+          "FIXTURE_KEY": "scoped"
+        },
+        "source": "stored credential"
+      }
+    },
+    {
+      "ambient": {
+        "FIXTURE_A": "first",
+        "FIXTURE_B": "second"
+      },
+      "result": {
+        "auth": {
+          "apiKey": "first"
+        },
+        "source": "FIXTURE_A"
+      }
+    },
+    {
+      "ambient": {
+        "FIXTURE_A": " ",
+        "FIXTURE_B": "second"
+      },
+      "result": {
+        "auth": {
+          "apiKey": "second"
+        },
+        "source": "FIXTURE_B"
+      }
+    },
+    {
+      "ambient": {
+        "FIXTURE_A": "ambient"
+      },
+      "overrides": {
+        "env": {
+          "FIXTURE_A": "overlay"
+        }
+      },
+      "result": {
+        "auth": {
+          "apiKey": "overlay"
+        },
+        "source": "FIXTURE_A"
+      }
+    },
+    {
+      "credential": {
+        "type": "oauth",
+        "access": "fixture",
+        "refresh": "fixture",
+        "expires": 1234
+      },
+      "ambient": {
+        "FIXTURE_A": "must not use"
+      },
+      "result": null
+    }
+  ]
+}
