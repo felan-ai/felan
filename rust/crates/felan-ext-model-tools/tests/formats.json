@@ -1,0 +1,74 @@
+[
+  {
+    "b64": "iVBORw0KGgo=",
+    "format": {
+      "mimeType": "image/png",
+      "extension": "png"
+    },
+    "decoded": "iVBORw0KGgo="
+  },
+  {
+    "b64": "/9j/4A==",
+    "format": {
+      "mimeType": "image/jpeg",
+      "extension": "jpg"
+    },
+    "decoded": "/9j/4A=="
+  },
+  {
+    "b64": "R0lGODlh",
+    "format": {
+      "mimeType": "image/gif",
+      "extension": "gif"
+    },
+    "decoded": "R0lGODlh"
+  },
+  {
+    "b64": "R0lGODdh",
+    "format": {
+      "mimeType": "image/gif",
+      "extension": "gif"
+    },
+    "decoded": "R0lGODdh"
+  },
+  {
+    "b64": "UklGRjAwMDBXRUJQ",
+    "format": {
+      "mimeType": "image/webp",
+      "extension": "webp"
+    },
+    "decoded": "UklGRjAwMDBXRUJQ"
+  },
+  {
+    "b64": "Qk0wMDAwMDAwMDAwMDA=",
+    "format": {
+      "mimeType": "image/bmp",
+      "extension": "bmp"
+    },
+    "decoded": "Qk0wMDAwMDAwMDAwMDA="
+  },
+  {
+    "b64": "",
+    "error": "Unsupported image data. Use PNG, JPEG, GIF, WebP or BMP raster images."
+  },
+  {
+    "b64": "PHN2Zy8+",
+    "error": "Unsupported image data. Use PNG, JPEG, GIF, WebP or BMP raster images."
+  },
+  {
+    "b64": "bm90IGFuIGltYWdl",
+    "error": "Unsupported image data. Use PNG, JPEG, GIF, WebP or BMP raster images."
+  },
+  {
+    "b64": "R0lG",
+    "error": "Unsupported image data. Use PNG, JPEG, GIF, WebP or BMP raster images."
+  },
+  {
+    "b64": "UklGRjAwMDBXQVZF",
+    "error": "Unsupported image data. Use PNG, JPEG, GIF, WebP or BMP raster images."
+  },
+  {
+    "b64": "Qk0=",
+    "error": "Unsupported image data. Use PNG, JPEG, GIF, WebP or BMP raster images."
+  }
+]

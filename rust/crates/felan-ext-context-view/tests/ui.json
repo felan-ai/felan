@@ -1,0 +1,636 @@
+{
+  "base": {
+    "breakdown": {
+      "systemPrompt": 1,
+      "systemTools": 2,
+      "extensions": 3,
+      "contextFiles": 4,
+      "skills": 5,
+      "memory": 6,
+      "messages": 7,
+      "other": 8,
+      "available": 64
+    },
+    "usedTokens": 36,
+    "contextWindow": 100,
+    "usagePercent": 36,
+    "estimated": true,
+    "systemToolCount": 1,
+    "extensionToolCount": 12,
+    "contextFileCount": 1,
+    "skillCount": 12,
+    "memory": {
+      "summary": 1,
+      "index": 2,
+      "schema": 3,
+      "recalls": 4
+    },
+    "extensionDetails": [
+      {
+        "label": "extension-0",
+        "toolCount": 1,
+        "tokens": 0
+      },
+      {
+        "label": "extension-1",
+        "toolCount": 1,
+        "tokens": 1
+      },
+      {
+        "label": "extension-2",
+        "toolCount": 1,
+        "tokens": 2
+      },
+      {
+        "label": "extension-3",
+        "toolCount": 1,
+        "tokens": 3
+      },
+      {
+        "label": "extension-4",
+        "toolCount": 1,
+        "tokens": 4
+      },
+      {
+        "label": "extension-5",
+        "toolCount": 1,
+        "tokens": 5
+      },
+      {
+        "label": "extension-6",
+        "toolCount": 1,
+        "tokens": 6
+      },
+      {
+        "label": "extension-7",
+        "toolCount": 1,
+        "tokens": 7
+      },
+      {
+        "label": "extension-8",
+        "toolCount": 1,
+        "tokens": 8
+      },
+      {
+        "label": "extension-9",
+        "toolCount": 1,
+        "tokens": 9
+      },
+      {
+        "label": "extension-10",
+        "toolCount": 1,
+        "tokens": 10
+      },
+      {
+        "label": "extension-11",
+        "toolCount": 1,
+        "tokens": 11
+      }
+    ],
+    "skillDetails": [
+      {
+        "label": "skill-0",
+        "tokens": 0,
+        "promptVisible": false
+      },
+      {
+        "label": "skill-1",
+        "tokens": 1,
+        "promptVisible": true
+      },
+      {
+        "label": "skill-2",
+        "tokens": 2,
+        "promptVisible": true
+      },
+      {
+        "label": "skill-3",
+        "tokens": 3,
+        "promptVisible": true
+      },
+      {
+        "label": "skill-4",
+        "tokens": 4,
+        "promptVisible": true
+      },
+      {
+        "label": "skill-5",
+        "tokens": 5,
+        "promptVisible": true
+      },
+      {
+        "label": "skill-6",
+        "tokens": 6,
+        "promptVisible": true
+      },
+      {
+        "label": "skill-7",
+        "tokens": 7,
+        "promptVisible": true
+      },
+      {
+        "label": "skill-8",
+        "tokens": 8,
+        "promptVisible": true
+      },
+      {
+        "label": "skill-9",
+        "tokens": 9,
+        "promptVisible": true
+      },
+      {
+        "label": "skill-10",
+        "tokens": 10,
+        "promptVisible": true
+      },
+      {
+        "label": "skill-11",
+        "tokens": 11,
+        "promptVisible": true
+      }
+    ],
+    "modelLabel": "Test model"
+  },
+  "rows": [
+    {
+      "name": "full",
+      "patch": {},
+      "doc": {
+        "id": "context-report-1",
+        "kind": "document",
+        "revision": 1,
+        "hint": {
+          "id": "felan.context-report",
+          "version": "1"
+        },
+        "title": "Context usage",
+        "markdown": "Model: Test model  \nUsed: 36 / 100 (36%) estimated  \nSystem Prompt: 1 (1.0%) · System Tools: 2 (2.0%) · Extensions: 3 (3.0%)  \nContext Files: 4 (4.0%) · Skills: 5 (5.0%) · Memory: 6 (6.0%)  \nMessages: 7 (7.0%) · Other: 8 (8.0%) · Free Space: 64 (64%)  \nTools: 1 system · 12 extension · Context files: 1 · Skills: 12  \nMemory: summary 1 · index 2 · schema 3 · recalls 4  \nToken estimates, not provider billing measurements.\n\n**Extensions (12)**\n- extension-0 · 1 tools · 0 tokens\n- extension-1 · 1 tools · 1 tokens\n- extension-2 · 1 tools · 2 tokens\n- extension-3 · 1 tools · 3 tokens\n- extension-4 · 1 tools · 4 tokens\n- extension-5 · 1 tools · 5 tokens\n- extension-6 · 1 tools · 6 tokens\n- extension-7 · 1 tools · 7 tokens\n- extension-8 · 1 tools · 8 tokens\n- extension-9 · 1 tools · 9 tokens\n- extension-10 · 1 tools · 10 tokens\n- extension-11 · 1 tools · 11 tokens\n\n**Skills (12)**\n- skill-0 · 0 tokens · not included in prompt\n- skill-1 · 1 tokens\n- skill-2 · 2 tokens\n- skill-3 · 3 tokens\n- skill-4 · 4 tokens\n- skill-5 · 5 tokens\n- skill-6 · 6 tokens\n- skill-7 · 7 tokens\n- skill-8 · 8 tokens\n- skill-9 · 9 tokens\n- skill-10 · 10 tokens\n- skill-11 · 11 tokens",
+        "fallback": "Full context usage report with token estimates and all available detail rows.",
+        "actions": [
+          {
+            "id": "close",
+            "label": "Close report",
+            "target": "element",
+            "outcome": "cancel"
+          }
+        ]
+      },
+      "calls": [
+        "present",
+        "close"
+      ]
+    },
+    {
+      "name": "labels",
+      "patch": {
+        "modelLabel": "<script>x</script> [link](javascript:alert(1))\u001b",
+        "extensionDetails": [
+          {
+            "label": "name|forged\n# heading",
+            "toolCount": 2,
+            "tokens": 9
+          }
+        ]
+      },
+      "doc": {
+        "id": "context-report-1",
+        "kind": "document",
+        "revision": 1,
+        "hint": {
+          "id": "felan.context-report",
+          "version": "1"
+        },
+        "title": "Context usage",
+        "markdown": "Model: &lt;script&gt;x&lt;/script&gt; &#91;link&#93;\\(javascript:alert\\(1\\)\\)\\u001b  \nUsed: 36 / 100 (36%) estimated  \nSystem Prompt: 1 (1.0%) · System Tools: 2 (2.0%) · Extensions: 3 (3.0%)  \nContext Files: 4 (4.0%) · Skills: 5 (5.0%) · Memory: 6 (6.0%)  \nMessages: 7 (7.0%) · Other: 8 (8.0%) · Free Space: 64 (64%)  \nTools: 1 system · 12 extension · Context files: 1 · Skills: 12  \nMemory: summary 1 · index 2 · schema 3 · recalls 4  \nToken estimates, not provider billing measurements.\n\n**Extensions (1)**\n- name\\|forged\\u000a\\# heading · 2 tools · 9 tokens\n\n**Skills (12)**\n- skill-0 · 0 tokens · not included in prompt\n- skill-1 · 1 tokens\n- skill-2 · 2 tokens\n- skill-3 · 3 tokens\n- skill-4 · 4 tokens\n- skill-5 · 5 tokens\n- skill-6 · 6 tokens\n- skill-7 · 7 tokens\n- skill-8 · 8 tokens\n- skill-9 · 9 tokens\n- skill-10 · 10 tokens\n- skill-11 · 11 tokens",
+        "fallback": "Full context usage report with token estimates and all available detail rows.",
+        "actions": [
+          {
+            "id": "close",
+            "label": "Close report",
+            "target": "element",
+            "outcome": "cancel"
+          }
+        ]
+      },
+      "calls": [
+        "present",
+        "close"
+      ]
+    },
+    {
+      "name": "unknown",
+      "patch": {
+        "contextWindow": null,
+        "usagePercent": null,
+        "modelLabel": null
+      },
+      "doc": {
+        "id": "context-report-1",
+        "kind": "document",
+        "revision": 1,
+        "hint": {
+          "id": "felan.context-report",
+          "version": "1"
+        },
+        "title": "Context usage",
+        "markdown": "Model: unknown  \nUsed: 36 / unknown (n/a) estimated  \nSystem Prompt: 1 (n/a) · System Tools: 2 (n/a) · Extensions: 3 (n/a)  \nContext Files: 4 (n/a) · Skills: 5 (n/a) · Memory: 6 (n/a)  \nMessages: 7 (n/a) · Other: 8 (n/a) · Free Space: 64 (n/a)  \nTools: 1 system · 12 extension · Context files: 1 · Skills: 12  \nMemory: summary 1 · index 2 · schema 3 · recalls 4  \nToken estimates, not provider billing measurements.\n\n**Extensions (12)**\n- extension-0 · 1 tools · 0 tokens\n- extension-1 · 1 tools · 1 tokens\n- extension-2 · 1 tools · 2 tokens\n- extension-3 · 1 tools · 3 tokens\n- extension-4 · 1 tools · 4 tokens\n- extension-5 · 1 tools · 5 tokens\n- extension-6 · 1 tools · 6 tokens\n- extension-7 · 1 tools · 7 tokens\n- extension-8 · 1 tools · 8 tokens\n- extension-9 · 1 tools · 9 tokens\n- extension-10 · 1 tools · 10 tokens\n- extension-11 · 1 tools · 11 tokens\n\n**Skills (12)**\n- skill-0 · 0 tokens · not included in prompt\n- skill-1 · 1 tokens\n- skill-2 · 2 tokens\n- skill-3 · 3 tokens\n- skill-4 · 4 tokens\n- skill-5 · 5 tokens\n- skill-6 · 6 tokens\n- skill-7 · 7 tokens\n- skill-8 · 8 tokens\n- skill-9 · 9 tokens\n- skill-10 · 10 tokens\n- skill-11 · 11 tokens",
+        "fallback": "Full context usage report with token estimates and all available detail rows.",
+        "actions": [
+          {
+            "id": "close",
+            "label": "Close report",
+            "target": "element",
+            "outcome": "cancel"
+          }
+        ]
+      },
+      "calls": [
+        "present",
+        "close"
+      ]
+    },
+    {
+      "name": "precision",
+      "patch": {
+        "usagePercent": 6.204411764705883
+      },
+      "doc": {
+        "id": "context-report-1",
+        "kind": "document",
+        "revision": 1,
+        "hint": {
+          "id": "felan.context-report",
+          "version": "1"
+        },
+        "title": "Context usage",
+        "markdown": "Model: Test model  \nUsed: 36 / 100 (6.2%) estimated  \nSystem Prompt: 1 (1.0%) · System Tools: 2 (2.0%) · Extensions: 3 (3.0%)  \nContext Files: 4 (4.0%) · Skills: 5 (5.0%) · Memory: 6 (6.0%)  \nMessages: 7 (7.0%) · Other: 8 (8.0%) · Free Space: 64 (64%)  \nTools: 1 system · 12 extension · Context files: 1 · Skills: 12  \nMemory: summary 1 · index 2 · schema 3 · recalls 4  \nToken estimates, not provider billing measurements.\n\n**Extensions (12)**\n- extension-0 · 1 tools · 0 tokens\n- extension-1 · 1 tools · 1 tokens\n- extension-2 · 1 tools · 2 tokens\n- extension-3 · 1 tools · 3 tokens\n- extension-4 · 1 tools · 4 tokens\n- extension-5 · 1 tools · 5 tokens\n- extension-6 · 1 tools · 6 tokens\n- extension-7 · 1 tools · 7 tokens\n- extension-8 · 1 tools · 8 tokens\n- extension-9 · 1 tools · 9 tokens\n- extension-10 · 1 tools · 10 tokens\n- extension-11 · 1 tools · 11 tokens\n\n**Skills (12)**\n- skill-0 · 0 tokens · not included in prompt\n- skill-1 · 1 tokens\n- skill-2 · 2 tokens\n- skill-3 · 3 tokens\n- skill-4 · 4 tokens\n- skill-5 · 5 tokens\n- skill-6 · 6 tokens\n- skill-7 · 7 tokens\n- skill-8 · 8 tokens\n- skill-9 · 9 tokens\n- skill-10 · 10 tokens\n- skill-11 · 11 tokens",
+        "fallback": "Full context usage report with token estimates and all available detail rows.",
+        "actions": [
+          {
+            "id": "close",
+            "label": "Close report",
+            "target": "element",
+            "outcome": "cancel"
+          }
+        ]
+      },
+      "calls": [
+        "present",
+        "close"
+      ]
+    },
+    {
+      "name": "precision",
+      "patch": {
+        "usagePercent": 9.96
+      },
+      "doc": {
+        "id": "context-report-1",
+        "kind": "document",
+        "revision": 1,
+        "hint": {
+          "id": "felan.context-report",
+          "version": "1"
+        },
+        "title": "Context usage",
+        "markdown": "Model: Test model  \nUsed: 36 / 100 (10.0%) estimated  \nSystem Prompt: 1 (1.0%) · System Tools: 2 (2.0%) · Extensions: 3 (3.0%)  \nContext Files: 4 (4.0%) · Skills: 5 (5.0%) · Memory: 6 (6.0%)  \nMessages: 7 (7.0%) · Other: 8 (8.0%) · Free Space: 64 (64%)  \nTools: 1 system · 12 extension · Context files: 1 · Skills: 12  \nMemory: summary 1 · index 2 · schema 3 · recalls 4  \nToken estimates, not provider billing measurements.\n\n**Extensions (12)**\n- extension-0 · 1 tools · 0 tokens\n- extension-1 · 1 tools · 1 tokens\n- extension-2 · 1 tools · 2 tokens\n- extension-3 · 1 tools · 3 tokens\n- extension-4 · 1 tools · 4 tokens\n- extension-5 · 1 tools · 5 tokens\n- extension-6 · 1 tools · 6 tokens\n- extension-7 · 1 tools · 7 tokens\n- extension-8 · 1 tools · 8 tokens\n- extension-9 · 1 tools · 9 tokens\n- extension-10 · 1 tools · 10 tokens\n- extension-11 · 1 tools · 11 tokens\n\n**Skills (12)**\n- skill-0 · 0 tokens · not included in prompt\n- skill-1 · 1 tokens\n- skill-2 · 2 tokens\n- skill-3 · 3 tokens\n- skill-4 · 4 tokens\n- skill-5 · 5 tokens\n- skill-6 · 6 tokens\n- skill-7 · 7 tokens\n- skill-8 · 8 tokens\n- skill-9 · 9 tokens\n- skill-10 · 10 tokens\n- skill-11 · 11 tokens",
+        "fallback": "Full context usage report with token estimates and all available detail rows.",
+        "actions": [
+          {
+            "id": "close",
+            "label": "Close report",
+            "target": "element",
+            "outcome": "cancel"
+          }
+        ]
+      },
+      "calls": [
+        "present",
+        "close"
+      ]
+    },
+    {
+      "name": "precision",
+      "patch": {
+        "usagePercent": 10.4
+      },
+      "doc": {
+        "id": "context-report-1",
+        "kind": "document",
+        "revision": 1,
+        "hint": {
+          "id": "felan.context-report",
+          "version": "1"
+        },
+        "title": "Context usage",
+        "markdown": "Model: Test model  \nUsed: 36 / 100 (10%) estimated  \nSystem Prompt: 1 (1.0%) · System Tools: 2 (2.0%) · Extensions: 3 (3.0%)  \nContext Files: 4 (4.0%) · Skills: 5 (5.0%) · Memory: 6 (6.0%)  \nMessages: 7 (7.0%) · Other: 8 (8.0%) · Free Space: 64 (64%)  \nTools: 1 system · 12 extension · Context files: 1 · Skills: 12  \nMemory: summary 1 · index 2 · schema 3 · recalls 4  \nToken estimates, not provider billing measurements.\n\n**Extensions (12)**\n- extension-0 · 1 tools · 0 tokens\n- extension-1 · 1 tools · 1 tokens\n- extension-2 · 1 tools · 2 tokens\n- extension-3 · 1 tools · 3 tokens\n- extension-4 · 1 tools · 4 tokens\n- extension-5 · 1 tools · 5 tokens\n- extension-6 · 1 tools · 6 tokens\n- extension-7 · 1 tools · 7 tokens\n- extension-8 · 1 tools · 8 tokens\n- extension-9 · 1 tools · 9 tokens\n- extension-10 · 1 tools · 10 tokens\n- extension-11 · 1 tools · 11 tokens\n\n**Skills (12)**\n- skill-0 · 0 tokens · not included in prompt\n- skill-1 · 1 tokens\n- skill-2 · 2 tokens\n- skill-3 · 3 tokens\n- skill-4 · 4 tokens\n- skill-5 · 5 tokens\n- skill-6 · 6 tokens\n- skill-7 · 7 tokens\n- skill-8 · 8 tokens\n- skill-9 · 9 tokens\n- skill-10 · 10 tokens\n- skill-11 · 11 tokens",
+        "fallback": "Full context usage report with token estimates and all available detail rows.",
+        "actions": [
+          {
+            "id": "close",
+            "label": "Close report",
+            "target": "element",
+            "outcome": "cancel"
+          }
+        ]
+      },
+      "calls": [
+        "present",
+        "close"
+      ]
+    },
+    {
+      "name": "precision",
+      "patch": {
+        "usagePercent": 99.6
+      },
+      "doc": {
+        "id": "context-report-1",
+        "kind": "document",
+        "revision": 1,
+        "hint": {
+          "id": "felan.context-report",
+          "version": "1"
+        },
+        "title": "Context usage",
+        "markdown": "Model: Test model  \nUsed: 36 / 100 (100%) estimated  \nSystem Prompt: 1 (1.0%) · System Tools: 2 (2.0%) · Extensions: 3 (3.0%)  \nContext Files: 4 (4.0%) · Skills: 5 (5.0%) · Memory: 6 (6.0%)  \nMessages: 7 (7.0%) · Other: 8 (8.0%) · Free Space: 64 (64%)  \nTools: 1 system · 12 extension · Context files: 1 · Skills: 12  \nMemory: summary 1 · index 2 · schema 3 · recalls 4  \nToken estimates, not provider billing measurements.\n\n**Extensions (12)**\n- extension-0 · 1 tools · 0 tokens\n- extension-1 · 1 tools · 1 tokens\n- extension-2 · 1 tools · 2 tokens\n- extension-3 · 1 tools · 3 tokens\n- extension-4 · 1 tools · 4 tokens\n- extension-5 · 1 tools · 5 tokens\n- extension-6 · 1 tools · 6 tokens\n- extension-7 · 1 tools · 7 tokens\n- extension-8 · 1 tools · 8 tokens\n- extension-9 · 1 tools · 9 tokens\n- extension-10 · 1 tools · 10 tokens\n- extension-11 · 1 tools · 11 tokens\n\n**Skills (12)**\n- skill-0 · 0 tokens · not included in prompt\n- skill-1 · 1 tokens\n- skill-2 · 2 tokens\n- skill-3 · 3 tokens\n- skill-4 · 4 tokens\n- skill-5 · 5 tokens\n- skill-6 · 6 tokens\n- skill-7 · 7 tokens\n- skill-8 · 8 tokens\n- skill-9 · 9 tokens\n- skill-10 · 10 tokens\n- skill-11 · 11 tokens",
+        "fallback": "Full context usage report with token estimates and all available detail rows.",
+        "actions": [
+          {
+            "id": "close",
+            "label": "Close report",
+            "target": "element",
+            "outcome": "cancel"
+          }
+        ]
+      },
+      "calls": [
+        "present",
+        "close"
+      ]
+    },
+    {
+      "name": "precision",
+      "patch": {
+        "usagePercent": 0
+      },
+      "doc": {
+        "id": "context-report-1",
+        "kind": "document",
+        "revision": 1,
+        "hint": {
+          "id": "felan.context-report",
+          "version": "1"
+        },
+        "title": "Context usage",
+        "markdown": "Model: Test model  \nUsed: 36 / 100 (0.0%) estimated  \nSystem Prompt: 1 (1.0%) · System Tools: 2 (2.0%) · Extensions: 3 (3.0%)  \nContext Files: 4 (4.0%) · Skills: 5 (5.0%) · Memory: 6 (6.0%)  \nMessages: 7 (7.0%) · Other: 8 (8.0%) · Free Space: 64 (64%)  \nTools: 1 system · 12 extension · Context files: 1 · Skills: 12  \nMemory: summary 1 · index 2 · schema 3 · recalls 4  \nToken estimates, not provider billing measurements.\n\n**Extensions (12)**\n- extension-0 · 1 tools · 0 tokens\n- extension-1 · 1 tools · 1 tokens\n- extension-2 · 1 tools · 2 tokens\n- extension-3 · 1 tools · 3 tokens\n- extension-4 · 1 tools · 4 tokens\n- extension-5 · 1 tools · 5 tokens\n- extension-6 · 1 tools · 6 tokens\n- extension-7 · 1 tools · 7 tokens\n- extension-8 · 1 tools · 8 tokens\n- extension-9 · 1 tools · 9 tokens\n- extension-10 · 1 tools · 10 tokens\n- extension-11 · 1 tools · 11 tokens\n\n**Skills (12)**\n- skill-0 · 0 tokens · not included in prompt\n- skill-1 · 1 tokens\n- skill-2 · 2 tokens\n- skill-3 · 3 tokens\n- skill-4 · 4 tokens\n- skill-5 · 5 tokens\n- skill-6 · 6 tokens\n- skill-7 · 7 tokens\n- skill-8 · 8 tokens\n- skill-9 · 9 tokens\n- skill-10 · 10 tokens\n- skill-11 · 11 tokens",
+        "fallback": "Full context usage report with token estimates and all available detail rows.",
+        "actions": [
+          {
+            "id": "close",
+            "label": "Close report",
+            "target": "element",
+            "outcome": "cancel"
+          }
+        ]
+      },
+      "calls": [
+        "present",
+        "close"
+      ]
+    },
+    {
+      "name": "precision",
+      "patch": {
+        "usagePercent": 0.01
+      },
+      "doc": {
+        "id": "context-report-1",
+        "kind": "document",
+        "revision": 1,
+        "hint": {
+          "id": "felan.context-report",
+          "version": "1"
+        },
+        "title": "Context usage",
+        "markdown": "Model: Test model  \nUsed: 36 / 100 (<0.1%) estimated  \nSystem Prompt: 1 (1.0%) · System Tools: 2 (2.0%) · Extensions: 3 (3.0%)  \nContext Files: 4 (4.0%) · Skills: 5 (5.0%) · Memory: 6 (6.0%)  \nMessages: 7 (7.0%) · Other: 8 (8.0%) · Free Space: 64 (64%)  \nTools: 1 system · 12 extension · Context files: 1 · Skills: 12  \nMemory: summary 1 · index 2 · schema 3 · recalls 4  \nToken estimates, not provider billing measurements.\n\n**Extensions (12)**\n- extension-0 · 1 tools · 0 tokens\n- extension-1 · 1 tools · 1 tokens\n- extension-2 · 1 tools · 2 tokens\n- extension-3 · 1 tools · 3 tokens\n- extension-4 · 1 tools · 4 tokens\n- extension-5 · 1 tools · 5 tokens\n- extension-6 · 1 tools · 6 tokens\n- extension-7 · 1 tools · 7 tokens\n- extension-8 · 1 tools · 8 tokens\n- extension-9 · 1 tools · 9 tokens\n- extension-10 · 1 tools · 10 tokens\n- extension-11 · 1 tools · 11 tokens\n\n**Skills (12)**\n- skill-0 · 0 tokens · not included in prompt\n- skill-1 · 1 tokens\n- skill-2 · 2 tokens\n- skill-3 · 3 tokens\n- skill-4 · 4 tokens\n- skill-5 · 5 tokens\n- skill-6 · 6 tokens\n- skill-7 · 7 tokens\n- skill-8 · 8 tokens\n- skill-9 · 9 tokens\n- skill-10 · 10 tokens\n- skill-11 · 11 tokens",
+        "fallback": "Full context usage report with token estimates and all available detail rows.",
+        "actions": [
+          {
+            "id": "close",
+            "label": "Close report",
+            "target": "element",
+            "outcome": "cancel"
+          }
+        ]
+      },
+      "calls": [
+        "present",
+        "close"
+      ]
+    },
+    {
+      "name": "precision",
+      "patch": {
+        "usagePercent": 2.25
+      },
+      "doc": {
+        "id": "context-report-1",
+        "kind": "document",
+        "revision": 1,
+        "hint": {
+          "id": "felan.context-report",
+          "version": "1"
+        },
+        "title": "Context usage",
+        "markdown": "Model: Test model  \nUsed: 36 / 100 (2.3%) estimated  \nSystem Prompt: 1 (1.0%) · System Tools: 2 (2.0%) · Extensions: 3 (3.0%)  \nContext Files: 4 (4.0%) · Skills: 5 (5.0%) · Memory: 6 (6.0%)  \nMessages: 7 (7.0%) · Other: 8 (8.0%) · Free Space: 64 (64%)  \nTools: 1 system · 12 extension · Context files: 1 · Skills: 12  \nMemory: summary 1 · index 2 · schema 3 · recalls 4  \nToken estimates, not provider billing measurements.\n\n**Extensions (12)**\n- extension-0 · 1 tools · 0 tokens\n- extension-1 · 1 tools · 1 tokens\n- extension-2 · 1 tools · 2 tokens\n- extension-3 · 1 tools · 3 tokens\n- extension-4 · 1 tools · 4 tokens\n- extension-5 · 1 tools · 5 tokens\n- extension-6 · 1 tools · 6 tokens\n- extension-7 · 1 tools · 7 tokens\n- extension-8 · 1 tools · 8 tokens\n- extension-9 · 1 tools · 9 tokens\n- extension-10 · 1 tools · 10 tokens\n- extension-11 · 1 tools · 11 tokens\n\n**Skills (12)**\n- skill-0 · 0 tokens · not included in prompt\n- skill-1 · 1 tokens\n- skill-2 · 2 tokens\n- skill-3 · 3 tokens\n- skill-4 · 4 tokens\n- skill-5 · 5 tokens\n- skill-6 · 6 tokens\n- skill-7 · 7 tokens\n- skill-8 · 8 tokens\n- skill-9 · 9 tokens\n- skill-10 · 10 tokens\n- skill-11 · 11 tokens",
+        "fallback": "Full context usage report with token estimates and all available detail rows.",
+        "actions": [
+          {
+            "id": "close",
+            "label": "Close report",
+            "target": "element",
+            "outcome": "cancel"
+          }
+        ]
+      },
+      "calls": [
+        "present",
+        "close"
+      ]
+    },
+    {
+      "name": "precision",
+      "patch": {
+        "usagePercent": 10.5
+      },
+      "doc": {
+        "id": "context-report-1",
+        "kind": "document",
+        "revision": 1,
+        "hint": {
+          "id": "felan.context-report",
+          "version": "1"
+        },
+        "title": "Context usage",
+        "markdown": "Model: Test model  \nUsed: 36 / 100 (11%) estimated  \nSystem Prompt: 1 (1.0%) · System Tools: 2 (2.0%) · Extensions: 3 (3.0%)  \nContext Files: 4 (4.0%) · Skills: 5 (5.0%) · Memory: 6 (6.0%)  \nMessages: 7 (7.0%) · Other: 8 (8.0%) · Free Space: 64 (64%)  \nTools: 1 system · 12 extension · Context files: 1 · Skills: 12  \nMemory: summary 1 · index 2 · schema 3 · recalls 4  \nToken estimates, not provider billing measurements.\n\n**Extensions (12)**\n- extension-0 · 1 tools · 0 tokens\n- extension-1 · 1 tools · 1 tokens\n- extension-2 · 1 tools · 2 tokens\n- extension-3 · 1 tools · 3 tokens\n- extension-4 · 1 tools · 4 tokens\n- extension-5 · 1 tools · 5 tokens\n- extension-6 · 1 tools · 6 tokens\n- extension-7 · 1 tools · 7 tokens\n- extension-8 · 1 tools · 8 tokens\n- extension-9 · 1 tools · 9 tokens\n- extension-10 · 1 tools · 10 tokens\n- extension-11 · 1 tools · 11 tokens\n\n**Skills (12)**\n- skill-0 · 0 tokens · not included in prompt\n- skill-1 · 1 tokens\n- skill-2 · 2 tokens\n- skill-3 · 3 tokens\n- skill-4 · 4 tokens\n- skill-5 · 5 tokens\n- skill-6 · 6 tokens\n- skill-7 · 7 tokens\n- skill-8 · 8 tokens\n- skill-9 · 9 tokens\n- skill-10 · 10 tokens\n- skill-11 · 11 tokens",
+        "fallback": "Full context usage report with token estimates and all available detail rows.",
+        "actions": [
+          {
+            "id": "close",
+            "label": "Close report",
+            "target": "element",
+            "outcome": "cancel"
+          }
+        ]
+      },
+      "calls": [
+        "present",
+        "close"
+      ]
+    },
+    {
+      "name": "large-tokens",
+      "patch": {
+        "usedTokens": 1250,
+        "contextWindow": 1250000
+      },
+      "doc": {
+        "id": "context-report-1",
+        "kind": "document",
+        "revision": 1,
+        "hint": {
+          "id": "felan.context-report",
+          "version": "1"
+        },
+        "title": "Context usage",
+        "markdown": "Model: Test model  \nUsed: 1.3k / 1.3M (36%) estimated  \nSystem Prompt: 1 (<0.1%) · System Tools: 2 (<0.1%) · Extensions: 3 (<0.1%)  \nContext Files: 4 (<0.1%) · Skills: 5 (<0.1%) · Memory: 6 (<0.1%)  \nMessages: 7 (<0.1%) · Other: 8 (<0.1%) · Free Space: 64 (<0.1%)  \nTools: 1 system · 12 extension · Context files: 1 · Skills: 12  \nMemory: summary 1 · index 2 · schema 3 · recalls 4  \nToken estimates, not provider billing measurements.\n\n**Extensions (12)**\n- extension-0 · 1 tools · 0 tokens\n- extension-1 · 1 tools · 1 tokens\n- extension-2 · 1 tools · 2 tokens\n- extension-3 · 1 tools · 3 tokens\n- extension-4 · 1 tools · 4 tokens\n- extension-5 · 1 tools · 5 tokens\n- extension-6 · 1 tools · 6 tokens\n- extension-7 · 1 tools · 7 tokens\n- extension-8 · 1 tools · 8 tokens\n- extension-9 · 1 tools · 9 tokens\n- extension-10 · 1 tools · 10 tokens\n- extension-11 · 1 tools · 11 tokens\n\n**Skills (12)**\n- skill-0 · 0 tokens · not included in prompt\n- skill-1 · 1 tokens\n- skill-2 · 2 tokens\n- skill-3 · 3 tokens\n- skill-4 · 4 tokens\n- skill-5 · 5 tokens\n- skill-6 · 6 tokens\n- skill-7 · 7 tokens\n- skill-8 · 8 tokens\n- skill-9 · 9 tokens\n- skill-10 · 10 tokens\n- skill-11 · 11 tokens",
+        "fallback": "Full context usage report with token estimates and all available detail rows.",
+        "actions": [
+          {
+            "id": "close",
+            "label": "Close report",
+            "target": "element",
+            "outcome": "cancel"
+          }
+        ]
+      },
+      "calls": [
+        "present",
+        "close"
+      ]
+    },
+    {
+      "name": "oversized",
+      "patch": {},
+      "calls": [],
+      "error": "Context report exceeds the UI document byte limit; no report content was omitted."
+    },
+    {
+      "name": "partial",
+      "patch": {
+        "skillDetailsTotal": 13
+      },
+      "calls": [],
+      "error": "A full context report requires every extension and skill detail row."
+    },
+    {
+      "name": "unavailable",
+      "patch": {},
+      "calls": [],
+      "error": "Extension UI is unavailable in this host."
+    },
+    {
+      "name": "pre-abort",
+      "patch": {},
+      "calls": [],
+      "error": "This operation was aborted"
+    },
+    {
+      "name": "stale",
+      "patch": {},
+      "doc": {
+        "id": "context-report-1",
+        "kind": "document",
+        "revision": 1,
+        "hint": {
+          "id": "felan.context-report",
+          "version": "1"
+        },
+        "title": "Context usage",
+        "markdown": "Model: Test model  \nUsed: 36 / 100 (36%) estimated  \nSystem Prompt: 1 (1.0%) · System Tools: 2 (2.0%) · Extensions: 3 (3.0%)  \nContext Files: 4 (4.0%) · Skills: 5 (5.0%) · Memory: 6 (6.0%)  \nMessages: 7 (7.0%) · Other: 8 (8.0%) · Free Space: 64 (64%)  \nTools: 1 system · 12 extension · Context files: 1 · Skills: 12  \nMemory: summary 1 · index 2 · schema 3 · recalls 4  \nToken estimates, not provider billing measurements.\n\n**Extensions (12)**\n- extension-0 · 1 tools · 0 tokens\n- extension-1 · 1 tools · 1 tokens\n- extension-2 · 1 tools · 2 tokens\n- extension-3 · 1 tools · 3 tokens\n- extension-4 · 1 tools · 4 tokens\n- extension-5 · 1 tools · 5 tokens\n- extension-6 · 1 tools · 6 tokens\n- extension-7 · 1 tools · 7 tokens\n- extension-8 · 1 tools · 8 tokens\n- extension-9 · 1 tools · 9 tokens\n- extension-10 · 1 tools · 10 tokens\n- extension-11 · 1 tools · 11 tokens\n\n**Skills (12)**\n- skill-0 · 0 tokens · not included in prompt\n- skill-1 · 1 tokens\n- skill-2 · 2 tokens\n- skill-3 · 3 tokens\n- skill-4 · 4 tokens\n- skill-5 · 5 tokens\n- skill-6 · 6 tokens\n- skill-7 · 7 tokens\n- skill-8 · 8 tokens\n- skill-9 · 9 tokens\n- skill-10 · 10 tokens\n- skill-11 · 11 tokens",
+        "fallback": "Full context usage report with token estimates and all available detail rows.",
+        "actions": [
+          {
+            "id": "close",
+            "label": "Close report",
+            "target": "element",
+            "outcome": "cancel"
+          }
+        ]
+      },
+      "calls": [
+        "present",
+        "close"
+      ],
+      "actionError": "Invalid context report action."
+    },
+    {
+      "name": "abort-late",
+      "patch": {},
+      "doc": {
+        "id": "context-report-1",
+        "kind": "document",
+        "revision": 1,
+        "hint": {
+          "id": "felan.context-report",
+          "version": "1"
+        },
+        "title": "Context usage",
+        "markdown": "Model: Test model  \nUsed: 36 / 100 (36%) estimated  \nSystem Prompt: 1 (1.0%) · System Tools: 2 (2.0%) · Extensions: 3 (3.0%)  \nContext Files: 4 (4.0%) · Skills: 5 (5.0%) · Memory: 6 (6.0%)  \nMessages: 7 (7.0%) · Other: 8 (8.0%) · Free Space: 64 (64%)  \nTools: 1 system · 12 extension · Context files: 1 · Skills: 12  \nMemory: summary 1 · index 2 · schema 3 · recalls 4  \nToken estimates, not provider billing measurements.\n\n**Extensions (12)**\n- extension-0 · 1 tools · 0 tokens\n- extension-1 · 1 tools · 1 tokens\n- extension-2 · 1 tools · 2 tokens\n- extension-3 · 1 tools · 3 tokens\n- extension-4 · 1 tools · 4 tokens\n- extension-5 · 1 tools · 5 tokens\n- extension-6 · 1 tools · 6 tokens\n- extension-7 · 1 tools · 7 tokens\n- extension-8 · 1 tools · 8 tokens\n- extension-9 · 1 tools · 9 tokens\n- extension-10 · 1 tools · 10 tokens\n- extension-11 · 1 tools · 11 tokens\n\n**Skills (12)**\n- skill-0 · 0 tokens · not included in prompt\n- skill-1 · 1 tokens\n- skill-2 · 2 tokens\n- skill-3 · 3 tokens\n- skill-4 · 4 tokens\n- skill-5 · 5 tokens\n- skill-6 · 6 tokens\n- skill-7 · 7 tokens\n- skill-8 · 8 tokens\n- skill-9 · 9 tokens\n- skill-10 · 10 tokens\n- skill-11 · 11 tokens",
+        "fallback": "Full context usage report with token estimates and all available detail rows.",
+        "actions": [
+          {
+            "id": "close",
+            "label": "Close report",
+            "target": "element",
+            "outcome": "cancel"
+          }
+        ]
+      },
+      "calls": [
+        "present",
+        "close"
+      ]
+    },
+    {
+      "name": "close-error",
+      "patch": {},
+      "doc": {
+        "id": "context-report-1",
+        "kind": "document",
+        "revision": 1,
+        "hint": {
+          "id": "felan.context-report",
+          "version": "1"
+        },
+        "title": "Context usage",
+        "markdown": "Model: Test model  \nUsed: 36 / 100 (36%) estimated  \nSystem Prompt: 1 (1.0%) · System Tools: 2 (2.0%) · Extensions: 3 (3.0%)  \nContext Files: 4 (4.0%) · Skills: 5 (5.0%) · Memory: 6 (6.0%)  \nMessages: 7 (7.0%) · Other: 8 (8.0%) · Free Space: 64 (64%)  \nTools: 1 system · 12 extension · Context files: 1 · Skills: 12  \nMemory: summary 1 · index 2 · schema 3 · recalls 4  \nToken estimates, not provider billing measurements.\n\n**Extensions (12)**\n- extension-0 · 1 tools · 0 tokens\n- extension-1 · 1 tools · 1 tokens\n- extension-2 · 1 tools · 2 tokens\n- extension-3 · 1 tools · 3 tokens\n- extension-4 · 1 tools · 4 tokens\n- extension-5 · 1 tools · 5 tokens\n- extension-6 · 1 tools · 6 tokens\n- extension-7 · 1 tools · 7 tokens\n- extension-8 · 1 tools · 8 tokens\n- extension-9 · 1 tools · 9 tokens\n- extension-10 · 1 tools · 10 tokens\n- extension-11 · 1 tools · 11 tokens\n\n**Skills (12)**\n- skill-0 · 0 tokens · not included in prompt\n- skill-1 · 1 tokens\n- skill-2 · 2 tokens\n- skill-3 · 3 tokens\n- skill-4 · 4 tokens\n- skill-5 · 5 tokens\n- skill-6 · 6 tokens\n- skill-7 · 7 tokens\n- skill-8 · 8 tokens\n- skill-9 · 9 tokens\n- skill-10 · 10 tokens\n- skill-11 · 11 tokens",
+        "fallback": "Full context usage report with token estimates and all available detail rows.",
+        "actions": [
+          {
+            "id": "close",
+            "label": "Close report",
+            "target": "element",
+            "outcome": "cancel"
+          }
+        ]
+      },
+      "calls": [
+        "present",
+        "close"
+      ],
+      "error": "close failed"
+    }
+  ]
+}

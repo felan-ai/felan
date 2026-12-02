@@ -1,0 +1,801 @@
+[
+  {
+    "data": {
+      "name": "empty",
+      "prompt": "",
+      "options": {
+        "contextFiles": [],
+        "skills": []
+      },
+      "tools": [],
+      "entries": []
+    },
+    "report": {
+      "breakdown": {
+        "systemPrompt": 0,
+        "systemTools": 0,
+        "extensions": 0,
+        "contextFiles": 0,
+        "skills": 0,
+        "memory": 0,
+        "messages": 0,
+        "other": 0,
+        "available": 0
+      },
+      "usedTokens": 0,
+      "contextWindow": null,
+      "usagePercent": null,
+      "estimated": true,
+      "systemToolCount": 0,
+      "extensionToolCount": 0,
+      "contextFileCount": 0,
+      "skillCount": 0,
+      "memory": {
+        "summary": 0,
+        "index": 0,
+        "schema": 0,
+        "recalls": 0
+      },
+      "extensionDetails": [],
+      "skillDetails": [],
+      "modelLabel": null
+    }
+  },
+  {
+    "data": {
+      "name": "rich",
+      "prompt": "Base\n<project_context>\n<project_instructions src=\"f\">txt</project_instructions>\n</project_context>\n<available_skills>\n...</available_skills>",
+      "options": {
+        "contextFiles": [
+          {
+            "path": "f",
+            "content": "txt"
+          }
+        ],
+        "skills": [
+          {
+            "name": "skill<&",
+            "description": "Where \" & when",
+            "filePath": "/example/my<skill>",
+            "disableModelInvocation": false
+          },
+          {
+            "name": "hidden",
+            "description": "Where \" & when",
+            "filePath": "/example/my<skill>",
+            "disableModelInvocation": true
+          }
+        ]
+      },
+      "tools": [
+        {
+          "name": "read",
+          "description": "Use read",
+          "parameters": {
+            "type": "object",
+            "properties": {
+              "p": {
+                "type": "string"
+              }
+            }
+          },
+          "sourceInfo": {
+            "path": "<inline:@felan-ai/agent-core/runtime-tools>",
+            "source": "local"
+          }
+        },
+        {
+          "name": "ls",
+          "description": "Use ls",
+          "parameters": {
+            "type": "object",
+            "properties": {
+              "p": {
+                "type": "string"
+              }
+            }
+          },
+          "sourceInfo": {
+            "path": "<builtin:ls>",
+            "source": "local"
+          }
+        },
+        {
+          "name": "alpha",
+          "description": "Use alpha",
+          "parameters": {
+            "type": "object",
+            "properties": {
+              "p": {
+                "type": "string"
+              }
+            }
+          },
+          "sourceInfo": {
+            "path": "<inline:@felan-ai/ext-thing>",
+            "source": "local"
+          }
+        },
+        {
+          "name": "beta",
+          "description": "Use beta",
+          "parameters": {
+            "type": "object",
+            "properties": {
+              "p": {
+                "type": "string"
+              }
+            }
+          },
+          "sourceInfo": {
+            "path": "<inline:@felan-ai/ext-thing>",
+            "source": "local"
+          }
+        },
+        {
+          "name": "delta",
+          "description": "Use delta",
+          "parameters": {
+            "type": "object",
+            "properties": {
+              "p": {
+                "type": "string"
+              }
+            }
+          },
+          "sourceInfo": {
+            "path": "C:\\work\\packages\\local-ext\\src\\index.ts",
+            "source": "local"
+          }
+        },
+        {
+          "name": "gamma",
+          "description": "Use gamma",
+          "parameters": {
+            "type": "object",
+            "properties": {
+              "p": {
+                "type": "string"
+              }
+            }
+          },
+          "sourceInfo": {
+            "path": "/project/extensions/gamma.mjs",
+            "source": "local"
+          }
+        },
+        {
+          "name": "text",
+          "description": "Use text",
+          "parameters": {
+            "type": "object",
+            "properties": {
+              "p": {
+                "type": "string"
+              }
+            }
+          },
+          "sourceInfo": {
+            "path": "/project/beta/src/index.ts",
+            "source": "local"
+          }
+        }
+      ],
+      "entries": [
+        {
+          "sourceEntry": {
+            "type": "message",
+            "message": {
+              "role": "system",
+              "content": "Unused"
+            }
+          },
+          "messages": [
+            {
+              "role": "system",
+              "content": "Unused"
+            }
+          ]
+        },
+        {
+          "sourceEntry": {
+            "type": "message",
+            "message": {
+              "role": "user",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Hello 🙂"
+                },
+                {
+                  "type": "text",
+                  "text": "!"
+                }
+              ]
+            }
+          },
+          "messages": [
+            {
+              "role": "user",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Hello 🙂"
+                },
+                {
+                  "type": "text",
+                  "text": "!"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "sourceEntry": {
+            "type": "message",
+            "message": {
+              "role": "assistant",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Hi"
+                },
+                {
+                  "type": "thinking",
+                  "thinking": "Consider"
+                },
+                {
+                  "type": "toolCall",
+                  "id": "a",
+                  "name": "read",
+                  "arguments": {
+                    "path": "@.memory/page.md"
+                  }
+                },
+                {
+                  "type": "toolCall",
+                  "id": "b",
+                  "name": "exec_command",
+                  "arguments": {
+                    "cmd": "cd /x && rg hello .memory/pages | head"
+                  }
+                },
+                {
+                  "type": "toolCall",
+                  "id": "c",
+                  "name": "bash",
+                  "arguments": {
+                    "command": "rm .memory/no"
+                  }
+                },
+                {
+                  "type": "toolCall",
+                  "id": "d",
+                  "name": "read_file",
+                  "arguments": {
+                    "file_path": "/x/memory/v1/projects/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/current/q"
+                  }
+                },
+                {
+                  "type": "toolCall",
+                  "id": "e",
+                  "name": "bash",
+                  "arguments": {
+                    "command": "cat .memory/$HOME"
+                  }
+                },
+                {
+                  "type": "image",
+                  "data": "AA==",
+                  "mimeType": "image/png"
+                }
+              ]
+            }
+          },
+          "messages": [
+            {
+              "role": "assistant",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Hi"
+                },
+                {
+                  "type": "thinking",
+                  "thinking": "Consider"
+                },
+                {
+                  "type": "toolCall",
+                  "id": "a",
+                  "name": "read",
+                  "arguments": {
+                    "path": "@.memory/page.md"
+                  }
+                },
+                {
+                  "type": "toolCall",
+                  "id": "b",
+                  "name": "exec_command",
+                  "arguments": {
+                    "cmd": "cd /x && rg hello .memory/pages | head"
+                  }
+                },
+                {
+                  "type": "toolCall",
+                  "id": "c",
+                  "name": "bash",
+                  "arguments": {
+                    "command": "rm .memory/no"
+                  }
+                },
+                {
+                  "type": "toolCall",
+                  "id": "d",
+                  "name": "read_file",
+                  "arguments": {
+                    "file_path": "/x/memory/v1/projects/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/current/q"
+                  }
+                },
+                {
+                  "type": "toolCall",
+                  "id": "e",
+                  "name": "bash",
+                  "arguments": {
+                    "command": "cat .memory/$HOME"
+                  }
+                },
+                {
+                  "type": "image",
+                  "data": "AA==",
+                  "mimeType": "image/png"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "sourceEntry": {
+            "type": "message",
+            "message": {
+              "role": "toolResult",
+              "toolCallId": "a",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "output"
+                }
+              ]
+            }
+          },
+          "messages": [
+            {
+              "role": "toolResult",
+              "toolCallId": "a",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "output"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "sourceEntry": {
+            "type": "message",
+            "message": {
+              "role": "toolResult",
+              "toolCallId": "b",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "output"
+                }
+              ]
+            }
+          },
+          "messages": [
+            {
+              "role": "toolResult",
+              "toolCallId": "b",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "output"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "sourceEntry": {
+            "type": "message",
+            "message": {
+              "role": "toolResult",
+              "toolCallId": "c",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "output"
+                }
+              ]
+            }
+          },
+          "messages": [
+            {
+              "role": "toolResult",
+              "toolCallId": "c",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "output"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "sourceEntry": {
+            "type": "message",
+            "message": {
+              "role": "toolResult",
+              "toolCallId": "d",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "output"
+                }
+              ]
+            }
+          },
+          "messages": [
+            {
+              "role": "toolResult",
+              "toolCallId": "d",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "output"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "sourceEntry": {
+            "type": "message",
+            "message": {
+              "role": "toolResult",
+              "toolCallId": "e",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "output"
+                }
+              ]
+            }
+          },
+          "messages": [
+            {
+              "role": "toolResult",
+              "toolCallId": "e",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "output"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "sourceEntry": {
+            "type": "message",
+            "message": {
+              "role": "bashExecution",
+              "command": "pwd",
+              "output": "working"
+            }
+          },
+          "messages": [
+            {
+              "role": "bashExecution",
+              "command": "pwd",
+              "output": "working"
+            }
+          ]
+        },
+        {
+          "sourceEntry": {
+            "type": "message",
+            "message": {
+              "role": "bashExecution",
+              "command": "ignored",
+              "output": "x",
+              "excludeFromContext": true
+            }
+          },
+          "messages": [
+            {
+              "role": "bashExecution",
+              "command": "ignored",
+              "output": "x",
+              "excludeFromContext": true
+            }
+          ]
+        },
+        {
+          "sourceEntry": {
+            "type": "message",
+            "message": {
+              "role": "otherRole",
+              "extra": "🙂"
+            }
+          },
+          "messages": [
+            {
+              "role": "otherRole",
+              "extra": "🙂"
+            }
+          ]
+        },
+        {
+          "sourceEntry": {
+            "type": "custom_message",
+            "customType": "felan-memory-context"
+          },
+          "messages": [
+            {
+              "role": "custom",
+              "customType": "felan-memory-context",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Summary:\nS.\n\nIndex:\nDetails here\n\nSchema:\nSchema text"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "sourceEntry": {
+            "type": "custom_message",
+            "customType": "sample"
+          },
+          "messages": [
+            {
+              "role": "custom",
+              "customType": "sample",
+              "content": "custom"
+            }
+          ]
+        },
+        {
+          "sourceEntry": {
+            "type": "compaction",
+            "summary": "Summary here"
+          },
+          "messages": []
+        },
+        {
+          "sourceEntry": {
+            "type": "branch_summary",
+            "summary": "Change."
+          },
+          "messages": []
+        }
+      ],
+      "project": "Scoped 🙂 instructions",
+      "usage": {
+        "contextWindow": 32000,
+        "tokens": 17000
+      },
+      "model": {
+        "name": "Example",
+        "id": "example",
+        "contextWindow": 100000
+      }
+    },
+    "report": {
+      "breakdown": {
+        "systemPrompt": 0,
+        "systemTools": 83,
+        "extensions": 210,
+        "contextFiles": 30,
+        "skills": 11,
+        "memory": 99,
+        "messages": 54,
+        "other": 33,
+        "available": 31480
+      },
+      "usedTokens": 520,
+      "contextWindow": 32000,
+      "usagePercent": 1.625,
+      "estimated": true,
+      "systemToolCount": 2,
+      "extensionToolCount": 5,
+      "contextFileCount": 2,
+      "skillCount": 2,
+      "memory": {
+        "summary": 1,
+        "index": 3,
+        "schema": 3,
+        "recalls": 92
+      },
+      "extensionDetails": [
+        {
+          "label": "@felan-ai/ext-thing",
+          "toolCount": 2,
+          "tokens": 84
+        },
+        {
+          "label": "beta",
+          "toolCount": 1,
+          "tokens": 42
+        },
+        {
+          "label": "gamma",
+          "toolCount": 1,
+          "tokens": 42
+        },
+        {
+          "label": "local-ext",
+          "toolCount": 1,
+          "tokens": 42
+        }
+      ],
+      "skillDetails": [
+        {
+          "label": "skill<&",
+          "tokens": 116,
+          "promptVisible": true
+        },
+        {
+          "label": "hidden",
+          "tokens": 0,
+          "promptVisible": false
+        }
+      ],
+      "modelLabel": "Example (100k context)"
+    }
+  },
+  {
+    "data": {
+      "name": "headings",
+      "prompt": "# Project Context\n## One\n## Two\nCurrent date: now\n<available_skills>abc",
+      "options": {},
+      "tools": [],
+      "entries": [],
+      "commands": [
+        {
+          "source": "skill",
+          "name": "skill:hello",
+          "description": "Hi"
+        },
+        {
+          "source": "extension",
+          "name": "run"
+        }
+      ],
+      "model": {
+        "name": "",
+        "id": "fallback",
+        "contextWindow": 0
+      }
+    },
+    "report": {
+      "breakdown": {
+        "systemPrompt": 4,
+        "systemTools": 0,
+        "extensions": 0,
+        "contextFiles": 8,
+        "skills": 6,
+        "memory": 0,
+        "messages": 0,
+        "other": 0,
+        "available": 0
+      },
+      "usedTokens": 18,
+      "contextWindow": 0,
+      "usagePercent": null,
+      "estimated": true,
+      "systemToolCount": 0,
+      "extensionToolCount": 0,
+      "contextFileCount": 2,
+      "skillCount": 1,
+      "memory": {
+        "summary": 0,
+        "index": 0,
+        "schema": 0,
+        "recalls": 0
+      },
+      "extensionDetails": [],
+      "skillDetails": [
+        {
+          "label": "hello",
+          "tokens": 4,
+          "promptVisible": true
+        }
+      ],
+      "modelLabel": "fallback (unknown context)"
+    }
+  },
+  {
+    "data": {
+      "name": "hidden",
+      "prompt": "Base\n<project_context>unfinished",
+      "options": {
+        "skills": [
+          {
+            "name": "skill<&",
+            "description": "Where \" & when",
+            "filePath": "/example/my<skill>",
+            "disableModelInvocation": false
+          }
+        ],
+        "contextFiles": []
+      },
+      "tools": [
+        {
+          "name": "ls",
+          "description": "Use ls",
+          "parameters": {
+            "type": "object",
+            "properties": {
+              "p": {
+                "type": "string"
+              }
+            }
+          },
+          "sourceInfo": {
+            "path": "<builtin:ls>",
+            "source": "local"
+          }
+        }
+      ],
+      "entries": [],
+      "project": "",
+      "model": {
+        "name": "",
+        "id": "fallback",
+        "contextWindow": 2000000
+      }
+    },
+    "report": {
+      "breakdown": {
+        "systemPrompt": 1,
+        "systemTools": 41,
+        "extensions": 0,
+        "contextFiles": 7,
+        "skills": 0,
+        "memory": 0,
+        "messages": 0,
+        "other": 0,
+        "available": 1999951
+      },
+      "usedTokens": 49,
+      "contextWindow": 2000000,
+      "usagePercent": 0.00245,
+      "estimated": true,
+      "systemToolCount": 1,
+      "extensionToolCount": 0,
+      "contextFileCount": 1,
+      "skillCount": 1,
+      "memory": {
+        "summary": 0,
+        "index": 0,
+        "schema": 0,
+        "recalls": 0
+      },
+      "extensionDetails": [],
+      "skillDetails": [
+        {
+          "label": "skill<&",
+          "tokens": 0,
+          "promptVisible": false
+        }
+      ],
+      "modelLabel": "fallback (2M context)"
+    }
+  }
+]

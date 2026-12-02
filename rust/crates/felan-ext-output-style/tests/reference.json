@@ -1,0 +1,1155 @@
+{
+  "metadata": {
+    "styles": [
+      "concise",
+      "explanatory",
+      "custom"
+    ],
+    "default": "concise",
+    "definition": {
+      "id": "outputStyle",
+      "title": "Output style",
+      "fields": {
+        "style": {
+          "type": "string",
+          "default": "concise",
+          "description": "Response detail and explanation style",
+          "cliName": "output-style",
+          "values": [
+            "concise",
+            "explanatory",
+            "custom"
+          ]
+        },
+        "instructions": {
+          "type": "string",
+          "default": "",
+          "description": "Custom system-prompt instructions used when output style is custom",
+          "cliName": "output-style-instructions"
+        },
+        "instructionsFile": {
+          "type": "string",
+          "default": "",
+          "description": "Path to custom system-prompt instructions used when output style is custom",
+          "cliName": "output-style-instructions-file"
+        }
+      }
+    },
+    "requirements": {},
+    "sharedDefinition": true,
+    "fixedDefinition": null
+  },
+  "api": [
+    {
+      "op": "parse",
+      "args": [],
+      "value": "concise"
+    },
+    {
+      "op": "parse",
+      "args": [
+        "concise"
+      ],
+      "value": "concise"
+    },
+    {
+      "op": "parse",
+      "args": [
+        "explanatory"
+      ],
+      "value": "explanatory"
+    },
+    {
+      "op": "parse",
+      "args": [
+        "custom"
+      ],
+      "value": "custom"
+    },
+    {
+      "op": "parse",
+      "args": [
+        "verbose"
+      ],
+      "error": "outputStyle must be one of: concise, explanatory, custom"
+    },
+    {
+      "op": "parse",
+      "args": [
+        "caveman"
+      ],
+      "error": "outputStyle must be one of: concise, explanatory, custom"
+    },
+    {
+      "op": "parse",
+      "args": [
+        " concise "
+      ],
+      "error": "outputStyle must be one of: concise, explanatory, custom"
+    },
+    {
+      "op": "parse",
+      "args": [
+        null
+      ],
+      "error": "outputStyle must be one of: concise, explanatory, custom"
+    },
+    {
+      "op": "parse",
+      "args": [
+        {
+          "style": "concise"
+        }
+      ],
+      "error": "outputStyle must be one of: concise, explanatory, custom"
+    },
+    {
+      "op": "source",
+      "args": [],
+      "error": "outputStyle.instructions or outputStyle.instructionsFile must be a non-empty string when outputStyle is custom"
+    },
+    {
+      "op": "source",
+      "args": [
+        "  Keep blockers.  "
+      ],
+      "value": {
+        "kind": "inline",
+        "instructions": "Keep blockers."
+      }
+    },
+    {
+      "op": "source",
+      "args": [
+        "",
+        "  style.md  "
+      ],
+      "value": {
+        "kind": "file",
+        "path": "style.md"
+      }
+    },
+    {
+      "op": "source",
+      "args": [
+        "text",
+        "file"
+      ],
+      "error": "outputStyle.instructions and outputStyle.instructionsFile cannot both be set"
+    },
+    {
+      "op": "source",
+      "args": [
+        " ",
+        "﻿"
+      ],
+      "error": "outputStyle.instructions or outputStyle.instructionsFile must be a non-empty string when outputStyle is custom"
+    },
+    {
+      "op": "source",
+      "args": [
+        1
+      ],
+      "error": "outputStyle.instructions must be a string"
+    },
+    {
+      "op": "source",
+      "args": [
+        "",
+        false
+      ],
+      "error": "outputStyle.instructionsFile must be a string"
+    },
+    {
+      "op": "source",
+      "args": [
+        null
+      ],
+      "error": "outputStyle.instructions must be a string"
+    },
+    {
+      "op": "source",
+      "args": [
+        ""
+      ],
+      "value": {
+        "kind": "inline",
+        "instructions": ""
+      }
+    },
+    {
+      "op": "format",
+      "args": [
+        "concise"
+      ],
+      "value": "## Output Style\n\n<output_style>\n- Use the fewest words that preserve correctness, clarity, and all required technical substance. Lead with the outcome or next action.\n- Omit greetings, restatements, filler, decorative prose, emoji, redundant transitions, duplicate recaps, and filler closings.\n- Prefer short sentences, compact bullets, and concise paragraphs. Fragments and standard, widely understood abbreviations are acceptable only when they remain clear and professional; do not invent abbreviations or mangle grammar merely to shorten.\n- Use headings only when they improve scanability. State each fact once; do not provide both a normal answer and a terse duplicate.\n- Keep technical terms, code, commands, paths, identifiers, API names, numbers, units, and exact error messages unchanged.\n- Never omit or alter negation, conditions, scope, exceptions, caveats, verification results, or blockers merely to shorten the response.\n- Quote the shortest decisive exact error lines and summarize the rest accurately unless the full log is requested.\n- Expand into clear, complete prose whenever compression could cause ambiguity, especially for security warnings, destructive or irreversible actions, ordered procedures, errors, blockers, limitations, recovery instructions, complex plans, tradeoffs, or clarification requests.\n- Do not narrate ordinary tool calls or announce the next tool call. Before a tool call, write only what is needed to resolve ambiguity, explain a safety concern, or confirm an irreversible action.\n- Reply in the user's language. Do not translate code, commands, identifiers, API names, or exact error strings unless requested.\n- For documentation, comments, commits, issues, pull requests, tickets, and other durable artifacts, use clear conventional prose and preserve requested formats.\n</output_style>"
+    },
+    {
+      "op": "format",
+      "args": [
+        "explanatory",
+        1
+      ],
+      "value": "## Output Style\n\n<output_style>\n- Explain the reasoning and important tradeoffs behind recommendations and changes.\n- Provide enough context for the user to understand how the result works and how to verify it.\n- Keep explanations relevant to the request and avoid repeating the same point.\n</output_style>"
+    },
+    {
+      "op": "format",
+      "args": [
+        "custom",
+        "﻿ Use one sentence.\n\n- Keep exact errors.　"
+      ],
+      "value": "## Output Style\n\n<output_style>\nUse one sentence.\n\n- Keep exact errors.\n</output_style>"
+    },
+    {
+      "op": "format",
+      "args": [
+        "custom"
+      ],
+      "error": "outputStyle.instructions must be a non-empty string when outputStyle is custom"
+    },
+    {
+      "op": "format",
+      "args": [
+        "custom",
+        "  "
+      ],
+      "error": "outputStyle.instructions must be a non-empty string when outputStyle is custom"
+    },
+    {
+      "op": "format",
+      "args": [
+        "custom",
+        1
+      ],
+      "error": "outputStyle.instructions must be a non-empty string when outputStyle is custom"
+    },
+    {
+      "op": "factory",
+      "args": [
+        {
+          "style": "concise"
+        }
+      ],
+      "error": "outputStyle must be one of: concise, explanatory, custom"
+    },
+    {
+      "op": "factory",
+      "args": [
+        "custom"
+      ],
+      "error": "outputStyle.instructions must be a non-empty string when outputStyle is custom"
+    },
+    {
+      "op": "factory",
+      "args": [
+        "custom",
+        "﻿"
+      ],
+      "error": "outputStyle.instructions must be a non-empty string when outputStyle is custom"
+    }
+  ],
+  "activation": [
+    {
+      "name": "default",
+      "reads": [],
+      "hooks": [
+        "before_agent_start",
+        "turn_end"
+      ],
+      "value": {
+        "sections": {
+          "output_style": "## Output Style\n\n<output_style>\n- Use the fewest words that preserve correctness, clarity, and all required technical substance. Lead with the outcome or next action.\n- Omit greetings, restatements, filler, decorative prose, emoji, redundant transitions, duplicate recaps, and filler closings.\n- Prefer short sentences, compact bullets, and concise paragraphs. Fragments and standard, widely understood abbreviations are acceptable only when they remain clear and professional; do not invent abbreviations or mangle grammar merely to shorten.\n- Use headings only when they improve scanability. State each fact once; do not provide both a normal answer and a terse duplicate.\n- Keep technical terms, code, commands, paths, identifiers, API names, numbers, units, and exact error messages unchanged.\n- Never omit or alter negation, conditions, scope, exceptions, caveats, verification results, or blockers merely to shorten the response.\n- Quote the shortest decisive exact error lines and summarize the rest accurately unless the full log is requested.\n- Expand into clear, complete prose whenever compression could cause ambiguity, especially for security warnings, destructive or irreversible actions, ordered procedures, errors, blockers, limitations, recovery instructions, complex plans, tradeoffs, or clarification requests.\n- Do not narrate ordinary tool calls or announce the next tool call. Before a tool call, write only what is needed to resolve ambiguity, explain a safety concern, or confirm an irreversible action.\n- Reply in the user's language. Do not translate code, commands, identifiers, API names, or exact error strings unless requested.\n- For documentation, comments, commits, issues, pull requests, tickets, and other durable artifacts, use clear conventional prose and preserve requested formats.\n</output_style>"
+        },
+        "reply": null
+      }
+    },
+    {
+      "name": "explicit concise",
+      "config": {
+        "style": "concise",
+        "instructions": "ignored",
+        "instructionsFile": "also ignored"
+      },
+      "reads": [],
+      "hooks": [
+        "before_agent_start",
+        "turn_end"
+      ],
+      "value": {
+        "sections": {
+          "output_style": "## Output Style\n\n<output_style>\n- Use the fewest words that preserve correctness, clarity, and all required technical substance. Lead with the outcome or next action.\n- Omit greetings, restatements, filler, decorative prose, emoji, redundant transitions, duplicate recaps, and filler closings.\n- Prefer short sentences, compact bullets, and concise paragraphs. Fragments and standard, widely understood abbreviations are acceptable only when they remain clear and professional; do not invent abbreviations or mangle grammar merely to shorten.\n- Use headings only when they improve scanability. State each fact once; do not provide both a normal answer and a terse duplicate.\n- Keep technical terms, code, commands, paths, identifiers, API names, numbers, units, and exact error messages unchanged.\n- Never omit or alter negation, conditions, scope, exceptions, caveats, verification results, or blockers merely to shorten the response.\n- Quote the shortest decisive exact error lines and summarize the rest accurately unless the full log is requested.\n- Expand into clear, complete prose whenever compression could cause ambiguity, especially for security warnings, destructive or irreversible actions, ordered procedures, errors, blockers, limitations, recovery instructions, complex plans, tradeoffs, or clarification requests.\n- Do not narrate ordinary tool calls or announce the next tool call. Before a tool call, write only what is needed to resolve ambiguity, explain a safety concern, or confirm an irreversible action.\n- Reply in the user's language. Do not translate code, commands, identifiers, API names, or exact error strings unless requested.\n- For documentation, comments, commits, issues, pull requests, tickets, and other durable artifacts, use clear conventional prose and preserve requested formats.\n</output_style>"
+        },
+        "reply": null
+      }
+    },
+    {
+      "name": "explanatory",
+      "config": {
+        "style": "explanatory"
+      },
+      "sections": {
+        "earlier": "first",
+        "output_style": "old",
+        "later": "last"
+      },
+      "reads": [],
+      "hooks": [
+        "before_agent_start"
+      ],
+      "value": {
+        "sections": {
+          "earlier": "first",
+          "output_style": "## Output Style\n\n<output_style>\n- Explain the reasoning and important tradeoffs behind recommendations and changes.\n- Provide enough context for the user to understand how the result works and how to verify it.\n- Keep explanations relevant to the request and avoid repeating the same point.\n</output_style>",
+          "later": "last"
+        },
+        "reply": null
+      }
+    },
+    {
+      "name": "inline",
+      "config": {
+        "style": "custom",
+        "instructions": "  Inline instructions.  "
+      },
+      "reads": [],
+      "hooks": [
+        "before_agent_start"
+      ],
+      "value": {
+        "sections": {
+          "output_style": "## Output Style\n\n<output_style>\nInline instructions.\n</output_style>"
+        },
+        "reply": null
+      }
+    },
+    {
+      "name": "portable inline",
+      "mode": "portable",
+      "config": {
+        "style": "custom",
+        "instructions": "  Inline instructions.  "
+      },
+      "reads": [],
+      "hooks": [
+        "before_agent_start"
+      ],
+      "value": {
+        "sections": {
+          "output_style": "## Output Style\n\n<output_style>\nInline instructions.\n</output_style>"
+        },
+        "reply": null
+      }
+    },
+    {
+      "name": "portable file",
+      "mode": "portable",
+      "config": {
+        "style": "custom",
+        "instructionsFile": "style.md"
+      },
+      "reads": [],
+      "hooks": [],
+      "error": "outputStyle.instructionsFile must be resolved by the host; pass the file contents as instructions"
+    },
+    {
+      "name": "factory multiline",
+      "mode": "factory",
+      "args": [
+        "custom",
+        "  Respond terse.\n\n## Rules\n- Keep exact errors.\n"
+      ],
+      "reads": [],
+      "hooks": [
+        "before_agent_start"
+      ],
+      "value": {
+        "sections": {
+          "output_style": "## Output Style\n\n<output_style>\nRespond terse.\n\n## Rules\n- Keep exact errors.\n</output_style>"
+        },
+        "reply": null
+      }
+    },
+    {
+      "name": "relative",
+      "config": {
+        "style": "custom",
+        "instructionsFile": "draft/../style.md"
+      },
+      "reads": [
+        "/agent/style.md"
+      ],
+      "hooks": [
+        "before_agent_start"
+      ],
+      "value": {
+        "sections": {
+          "output_style": "## Output Style\n\n<output_style>\nRuntime instructions.\n</output_style>"
+        },
+        "reply": null
+      }
+    },
+    {
+      "name": "absolute",
+      "config": {
+        "style": "custom",
+        "instructionsFile": "/explicit//style.md"
+      },
+      "agentDir": "",
+      "reads": [
+        "/explicit/style.md"
+      ],
+      "hooks": [
+        "before_agent_start"
+      ],
+      "value": {
+        "sections": {
+          "output_style": "## Output Style\n\n<output_style>\nRuntime instructions.\n</output_style>"
+        },
+        "reply": null
+      }
+    },
+    {
+      "name": "tilde",
+      "config": {
+        "style": "custom",
+        "instructionsFile": "~/draft/../style.md"
+      },
+      "agentDir": "",
+      "reads": [
+        "~/draft/../style.md"
+      ],
+      "hooks": [
+        "before_agent_start"
+      ],
+      "value": {
+        "sections": {
+          "output_style": "## Output Style\n\n<output_style>\nRuntime instructions.\n</output_style>"
+        },
+        "reply": null
+      }
+    },
+    {
+      "name": "no agent dir",
+      "config": {
+        "style": "custom",
+        "instructionsFile": "style.md"
+      },
+      "agentDir": "﻿  ",
+      "reads": [],
+      "hooks": [],
+      "error": "outputStyle.instructionsFile requires an agent directory"
+    },
+    {
+      "name": "malformed UTF-8",
+      "config": {
+        "style": "custom",
+        "instructionsFile": "style.md"
+      },
+      "bytes": [
+        239,
+        187,
+        191,
+        32,
+        195,
+        40,
+        32
+      ],
+      "reads": [
+        "/agent/style.md"
+      ],
+      "hooks": [
+        "before_agent_start"
+      ],
+      "value": {
+        "sections": {
+          "output_style": "## Output Style\n\n<output_style>\n�(\n</output_style>"
+        },
+        "reply": null
+      }
+    },
+    {
+      "name": "missing",
+      "config": {
+        "style": "custom",
+        "instructionsFile": "missing.md"
+      },
+      "failure": "missing",
+      "reads": [
+        "/agent/missing.md"
+      ],
+      "hooks": [],
+      "error": "outputStyle.instructionsFile not found: /agent/missing.md"
+    },
+    {
+      "name": "denied",
+      "config": {
+        "style": "custom",
+        "instructionsFile": "style.md"
+      },
+      "failure": "denied",
+      "reads": [
+        "/agent/style.md"
+      ],
+      "hooks": [],
+      "error": "outputStyle.instructionsFile could not be read: /agent/style.md: Read denied by runtime"
+    },
+    {
+      "name": "empty",
+      "config": {
+        "style": "custom",
+        "instructionsFile": "empty.md"
+      },
+      "bytes": [
+        239,
+        187,
+        191,
+        32,
+        9
+      ],
+      "reads": [
+        "/agent/empty.md"
+      ],
+      "hooks": [],
+      "error": "outputStyle.instructionsFile is empty: /agent/empty.md"
+    },
+    {
+      "name": "both sources",
+      "config": {
+        "style": "custom",
+        "instructions": "inline",
+        "instructionsFile": "style.md"
+      },
+      "reads": [],
+      "hooks": [],
+      "error": "outputStyle.instructions and outputStyle.instructionsFile cannot both be set"
+    },
+    {
+      "name": "no sources",
+      "config": {
+        "style": "custom",
+        "instructions": "  "
+      },
+      "reads": [],
+      "hooks": [],
+      "error": "outputStyle.instructions or outputStyle.instructionsFile must be a non-empty string when outputStyle is custom"
+    },
+    {
+      "name": "NUL file",
+      "config": {
+        "style": "custom",
+        "instructionsFile": "bad\u0000path"
+      },
+      "reads": [],
+      "hooks": [],
+      "error": "settings.json.outputStyle.instructionsFile must not contain NUL bytes"
+    },
+    {
+      "name": "NUL file for built-in",
+      "config": {
+        "instructionsFile": "bad\u0000path"
+      },
+      "reads": [],
+      "hooks": [],
+      "error": "settings.json.outputStyle.instructionsFile must not contain NUL bytes"
+    },
+    {
+      "name": "unchecked NUL file",
+      "mode": "raw",
+      "config": {
+        "style": "custom",
+        "instructionsFile": "bad\u0000path"
+      },
+      "reads": [],
+      "hooks": [],
+      "error": "outputStyle.instructionsFile must not contain NUL bytes"
+    },
+    {
+      "name": "unknown style",
+      "config": {
+        "style": "verbose"
+      },
+      "reads": [],
+      "hooks": [],
+      "error": "settings.json.outputStyle.style must be one of: concise, explanatory, custom"
+    },
+    {
+      "name": "wrong field type",
+      "config": {
+        "style": "custom",
+        "instructionsFile": 1
+      },
+      "reads": [],
+      "hooks": [],
+      "error": "settings.json.outputStyle.instructionsFile must be a string"
+    }
+  ],
+  "savings": [
+    {
+      "name": "baseline ratio",
+      "message": {
+        "role": "assistant",
+        "content": [
+          {
+            "type": "text",
+            "text": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+          }
+        ],
+        "stopReason": "stop",
+        "api": "message-api",
+        "provider": "message-provider",
+        "model": "message-model",
+        "timestamp": 0
+      },
+      "model": {
+        "provider": "test",
+        "id": "model"
+      },
+      "reports": [
+        {
+          "category": "output-optimization",
+          "operation": "concise-response",
+          "baseline": {
+            "model": {
+              "provider": "test",
+              "id": "model"
+            },
+            "tokens": {
+              "input": 0,
+              "output": 21
+            }
+          },
+          "actual": {
+            "model": {
+              "provider": "test",
+              "id": "model"
+            },
+            "tokens": {
+              "input": 0,
+              "output": 17
+            }
+          },
+          "basis": {
+            "kind": "estimated-baseline",
+            "method": "concise-output-token-ratio-202609-v1"
+          },
+          "dimensions": {
+            "techniques": [
+              "concise"
+            ]
+          }
+        }
+      ],
+      "value": null
+    },
+    {
+      "name": "mixed UTF-8",
+      "message": {
+        "role": "assistant",
+        "content": [
+          {
+            "type": "text",
+            "text": "éééé"
+          },
+          {
+            "type": "thinking",
+            "thinking": "not visible"
+          },
+          {
+            "type": "text",
+            "text": "x"
+          }
+        ],
+        "stopReason": "stop",
+        "api": "message-api",
+        "provider": "message-provider",
+        "model": "message-model",
+        "timestamp": 0
+      },
+      "model": {
+        "provider": "test",
+        "id": "model"
+      },
+      "reports": [
+        {
+          "category": "output-optimization",
+          "operation": "concise-response",
+          "baseline": {
+            "model": {
+              "provider": "test",
+              "id": "model"
+            },
+            "tokens": {
+              "input": 0,
+              "output": 4
+            }
+          },
+          "actual": {
+            "model": {
+              "provider": "test",
+              "id": "model"
+            },
+            "tokens": {
+              "input": 0,
+              "output": 3
+            }
+          },
+          "basis": {
+            "kind": "estimated-baseline",
+            "method": "concise-output-token-ratio-202609-v1"
+          },
+          "dimensions": {
+            "techniques": [
+              "concise"
+            ]
+          }
+        }
+      ],
+      "value": null
+    },
+    {
+      "name": "split UTF-8",
+      "message": {
+        "role": "assistant",
+        "content": [
+          {
+            "type": "text",
+            "text": "é"
+          },
+          {
+            "type": "text",
+            "text": "é"
+          }
+        ],
+        "stopReason": "toolUse",
+        "api": "message-api",
+        "provider": "message-provider",
+        "model": "message-model",
+        "timestamp": 0
+      },
+      "model": {
+        "provider": "test",
+        "id": "model"
+      },
+      "reports": [
+        {
+          "category": "output-optimization",
+          "operation": "concise-response",
+          "baseline": {
+            "model": {
+              "provider": "test",
+              "id": "model"
+            },
+            "tokens": {
+              "input": 0,
+              "output": 2
+            }
+          },
+          "actual": {
+            "model": {
+              "provider": "test",
+              "id": "model"
+            },
+            "tokens": {
+              "input": 0,
+              "output": 1
+            }
+          },
+          "basis": {
+            "kind": "estimated-baseline",
+            "method": "concise-output-token-ratio-202609-v1"
+          },
+          "dimensions": {
+            "techniques": [
+              "concise"
+            ]
+          }
+        }
+      ],
+      "value": null
+    },
+    {
+      "name": "explanatory",
+      "style": "explanatory",
+      "message": {
+        "role": "assistant",
+        "content": [
+          {
+            "type": "text",
+            "text": "visible response"
+          }
+        ],
+        "stopReason": "stop",
+        "api": "message-api",
+        "provider": "message-provider",
+        "model": "message-model",
+        "timestamp": 0
+      },
+      "model": {
+        "provider": "test",
+        "id": "model"
+      },
+      "reports": [],
+      "value": null
+    },
+    {
+      "name": "custom",
+      "style": "custom",
+      "message": {
+        "role": "assistant",
+        "content": [
+          {
+            "type": "text",
+            "text": "visible response"
+          }
+        ],
+        "stopReason": "stop",
+        "api": "message-api",
+        "provider": "message-provider",
+        "model": "message-model",
+        "timestamp": 0
+      },
+      "model": {
+        "provider": "test",
+        "id": "model"
+      },
+      "reports": [],
+      "value": null
+    },
+    {
+      "name": "empty",
+      "message": {
+        "role": "assistant",
+        "content": [
+          {
+            "type": "text",
+            "text": ""
+          }
+        ],
+        "stopReason": "stop",
+        "api": "message-api",
+        "provider": "message-provider",
+        "model": "message-model",
+        "timestamp": 0
+      },
+      "model": {
+        "provider": "test",
+        "id": "model"
+      },
+      "reports": [],
+      "value": null
+    },
+    {
+      "name": "thinking only",
+      "message": {
+        "role": "assistant",
+        "content": [
+          {
+            "type": "thinking",
+            "thinking": "not visible"
+          }
+        ],
+        "stopReason": "stop",
+        "api": "message-api",
+        "provider": "message-provider",
+        "model": "message-model",
+        "timestamp": 0
+      },
+      "model": {
+        "provider": "test",
+        "id": "model"
+      },
+      "reports": [],
+      "value": null
+    },
+    {
+      "name": "error",
+      "message": {
+        "role": "assistant",
+        "content": [
+          {
+            "type": "text",
+            "text": "failed"
+          }
+        ],
+        "stopReason": "error",
+        "api": "message-api",
+        "provider": "message-provider",
+        "model": "message-model",
+        "timestamp": 0
+      },
+      "model": {
+        "provider": "test",
+        "id": "model"
+      },
+      "reports": [],
+      "value": null
+    },
+    {
+      "name": "aborted",
+      "message": {
+        "role": "assistant",
+        "content": [
+          {
+            "type": "text",
+            "text": "aborted"
+          }
+        ],
+        "stopReason": "aborted",
+        "api": "message-api",
+        "provider": "message-provider",
+        "model": "message-model",
+        "timestamp": 0
+      },
+      "model": {
+        "provider": "test",
+        "id": "model"
+      },
+      "reports": [],
+      "value": null
+    },
+    {
+      "name": "no model",
+      "model": null,
+      "message": {
+        "role": "assistant",
+        "content": [
+          {
+            "type": "text",
+            "text": "missing model"
+          }
+        ],
+        "stopReason": "stop",
+        "api": "message-api",
+        "provider": "message-provider",
+        "model": "message-model",
+        "timestamp": 0
+      },
+      "reports": [],
+      "value": null
+    },
+    {
+      "name": "no reporter",
+      "reporter": "missing",
+      "message": {
+        "role": "assistant",
+        "content": [
+          {
+            "type": "text",
+            "text": "visible response"
+          }
+        ],
+        "stopReason": "stop",
+        "api": "message-api",
+        "provider": "message-provider",
+        "model": "message-model",
+        "timestamp": 0
+      },
+      "model": {
+        "provider": "test",
+        "id": "model"
+      },
+      "reports": [],
+      "value": null
+    },
+    {
+      "name": "asynchronous reporter error",
+      "reporter": "reject",
+      "message": {
+        "role": "assistant",
+        "content": [
+          {
+            "type": "text",
+            "text": "visible response"
+          }
+        ],
+        "stopReason": "stop",
+        "api": "message-api",
+        "provider": "message-provider",
+        "model": "message-model",
+        "timestamp": 0
+      },
+      "model": {
+        "provider": "test",
+        "id": "model"
+      },
+      "reports": [
+        {
+          "category": "output-optimization",
+          "operation": "concise-response",
+          "baseline": {
+            "model": {
+              "provider": "test",
+              "id": "model"
+            },
+            "tokens": {
+              "input": 0,
+              "output": 5
+            }
+          },
+          "actual": {
+            "model": {
+              "provider": "test",
+              "id": "model"
+            },
+            "tokens": {
+              "input": 0,
+              "output": 4
+            }
+          },
+          "basis": {
+            "kind": "estimated-baseline",
+            "method": "concise-output-token-ratio-202609-v1"
+          },
+          "dimensions": {
+            "techniques": [
+              "concise"
+            ]
+          }
+        }
+      ],
+      "value": null
+    },
+    {
+      "name": "synchronous reporter error",
+      "reporter": "throw",
+      "message": {
+        "role": "assistant",
+        "content": [
+          {
+            "type": "text",
+            "text": "visible response"
+          }
+        ],
+        "stopReason": "stop",
+        "api": "message-api",
+        "provider": "message-provider",
+        "model": "message-model",
+        "timestamp": 0
+      },
+      "model": {
+        "provider": "test",
+        "id": "model"
+      },
+      "reports": [
+        {
+          "category": "output-optimization",
+          "operation": "concise-response",
+          "baseline": {
+            "model": {
+              "provider": "test",
+              "id": "model"
+            },
+            "tokens": {
+              "input": 0,
+              "output": 5
+            }
+          },
+          "actual": {
+            "model": {
+              "provider": "test",
+              "id": "model"
+            },
+            "tokens": {
+              "input": 0,
+              "output": 4
+            }
+          },
+          "basis": {
+            "kind": "estimated-baseline",
+            "method": "concise-output-token-ratio-202609-v1"
+          },
+          "dimensions": {
+            "techniques": [
+              "concise"
+            ]
+          }
+        }
+      ],
+      "value": null
+    },
+    {
+      "name": "pending report does not block the hook",
+      "reporter": "pending",
+      "message": {
+        "role": "assistant",
+        "content": [
+          {
+            "type": "text",
+            "text": "visible response"
+          }
+        ],
+        "stopReason": "stop",
+        "api": "message-api",
+        "provider": "message-provider",
+        "model": "message-model",
+        "timestamp": 0
+      },
+      "model": {
+        "provider": "test",
+        "id": "model"
+      },
+      "reports": [
+        {
+          "category": "output-optimization",
+          "operation": "concise-response",
+          "baseline": {
+            "model": {
+              "provider": "test",
+              "id": "model"
+            },
+            "tokens": {
+              "input": 0,
+              "output": 5
+            }
+          },
+          "actual": {
+            "model": {
+              "provider": "test",
+              "id": "model"
+            },
+            "tokens": {
+              "input": 0,
+              "output": 4
+            }
+          },
+          "basis": {
+            "kind": "estimated-baseline",
+            "method": "concise-output-token-ratio-202609-v1"
+          },
+          "dimensions": {
+            "techniques": [
+              "concise"
+            ]
+          }
+        }
+      ],
+      "value": null
+    },
+    {
+      "name": "other role",
+      "message": {
+        "role": "user",
+        "content": [
+          {
+            "type": "text",
+            "text": "visible input"
+          }
+        ]
+      },
+      "model": {
+        "provider": "test",
+        "id": "model"
+      },
+      "reports": [],
+      "value": null
+    }
+  ],
+  "legacy": [
+    {
+      "systemPrompt": "Base\n\n## Output Style\n\n<output_style>\n- Use the fewest words that preserve correctness, clarity, and all required technical substance. Lead with the outcome or next action.\n- Omit greetings, restatements, filler, decorative prose, emoji, redundant transitions, duplicate recaps, and filler closings.\n- Prefer short sentences, compact bullets, and concise paragraphs. Fragments and standard, widely understood abbreviations are acceptable only when they remain clear and professional; do not invent abbreviations or mangle grammar merely to shorten.\n- Use headings only when they improve scanability. State each fact once; do not provide both a normal answer and a terse duplicate.\n- Keep technical terms, code, commands, paths, identifiers, API names, numbers, units, and exact error messages unchanged.\n- Never omit or alter negation, conditions, scope, exceptions, caveats, verification results, or blockers merely to shorten the response.\n- Quote the shortest decisive exact error lines and summarize the rest accurately unless the full log is requested.\n- Expand into clear, complete prose whenever compression could cause ambiguity, especially for security warnings, destructive or irreversible actions, ordered procedures, errors, blockers, limitations, recovery instructions, complex plans, tradeoffs, or clarification requests.\n- Do not narrate ordinary tool calls or announce the next tool call. Before a tool call, write only what is needed to resolve ambiguity, explain a safety concern, or confirm an irreversible action.\n- Reply in the user's language. Do not translate code, commands, identifiers, API names, or exact error strings unless requested.\n- For documentation, comments, commits, issues, pull requests, tickets, and other durable artifacts, use clear conventional prose and preserve requested formats.\n</output_style>"
+    },
+    {
+      "systemPrompt": "Base\n\n## Output Style\n\n<output_style>\n- Use the fewest words that preserve correctness, clarity, and all required technical substance. Lead with the outcome or next action.\n- Omit greetings, restatements, filler, decorative prose, emoji, redundant transitions, duplicate recaps, and filler closings.\n- Prefer short sentences, compact bullets, and concise paragraphs. Fragments and standard, widely understood abbreviations are acceptable only when they remain clear and professional; do not invent abbreviations or mangle grammar merely to shorten.\n- Use headings only when they improve scanability. State each fact once; do not provide both a normal answer and a terse duplicate.\n- Keep technical terms, code, commands, paths, identifiers, API names, numbers, units, and exact error messages unchanged.\n- Never omit or alter negation, conditions, scope, exceptions, caveats, verification results, or blockers merely to shorten the response.\n- Quote the shortest decisive exact error lines and summarize the rest accurately unless the full log is requested.\n- Expand into clear, complete prose whenever compression could cause ambiguity, especially for security warnings, destructive or irreversible actions, ordered procedures, errors, blockers, limitations, recovery instructions, complex plans, tradeoffs, or clarification requests.\n- Do not narrate ordinary tool calls or announce the next tool call. Before a tool call, write only what is needed to resolve ambiguity, explain a safety concern, or confirm an irreversible action.\n- Reply in the user's language. Do not translate code, commands, identifiers, API names, or exact error strings unless requested.\n- For documentation, comments, commits, issues, pull requests, tickets, and other durable artifacts, use clear conventional prose and preserve requested formats.\n</output_style>"
+    }
+  ]
+}

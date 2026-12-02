@@ -1,0 +1,1318 @@
+{
+  "data": {
+    "id": "discretestack",
+    "name": "DiscreteStack",
+    "keyVar": "DISCRETESTACK_API_KEY",
+    "typeVar": "DISCRETESTACK_KEY_TYPE",
+    "baseUrls": {
+      "user": "https://api.discretestack.eu/v1",
+      "provider": "https://api.discretestack.eu/provider/v1"
+    },
+    "models": [
+      {
+        "api": "openai-completions",
+        "provider": "discretestack",
+        "baseUrl": "https://api.discretestack.eu/v1",
+        "reasoning": true,
+        "input": [
+          "text",
+          "image"
+        ],
+        "contextWindow": 984576,
+        "maxTokens": 64000,
+        "thinkingLevelMap": {
+          "off": "none",
+          "minimal": "none",
+          "low": "low",
+          "medium": null,
+          "high": "high",
+          "xhigh": null,
+          "max": "max"
+        },
+        "compat": {
+          "supportsStore": false,
+          "supportsDeveloperRole": false,
+          "supportsReasoningEffort": true,
+          "maxTokensField": "max_tokens",
+          "sendSessionAffinityHeaders": true,
+          "sessionAffinityFormat": "openrouter"
+        },
+        "id": "discretestack-max",
+        "name": "DiscreteStack Max",
+        "cost": {
+          "input": 0.07,
+          "output": 0.18,
+          "cacheRead": 0.002,
+          "cacheWrite": 0
+        }
+      },
+      {
+        "api": "openai-completions",
+        "provider": "discretestack",
+        "baseUrl": "https://api.discretestack.eu/v1",
+        "reasoning": true,
+        "input": [
+          "text",
+          "image"
+        ],
+        "contextWindow": 984576,
+        "maxTokens": 64000,
+        "thinkingLevelMap": {
+          "off": "none",
+          "minimal": "none",
+          "low": "low",
+          "medium": null,
+          "high": "high",
+          "xhigh": null,
+          "max": "max"
+        },
+        "compat": {
+          "supportsStore": false,
+          "supportsDeveloperRole": false,
+          "supportsReasoningEffort": true,
+          "maxTokensField": "max_tokens",
+          "sendSessionAffinityHeaders": true,
+          "sessionAffinityFormat": "openrouter"
+        },
+        "id": "discretestack-compact",
+        "name": "DiscreteStack Compact",
+        "cost": {
+          "input": 0.05,
+          "output": 0.2,
+          "cacheRead": 0.015,
+          "cacheWrite": 0
+        }
+      }
+    ],
+    "levels": [
+      [
+        "off",
+        "minimal",
+        "low",
+        "high",
+        "max"
+      ],
+      [
+        "off",
+        "minimal",
+        "low",
+        "high",
+        "max"
+      ]
+    ]
+  },
+  "entries": [
+    {
+      "entry": "default",
+      "providers": [
+        {
+          "id": "discretestack",
+          "name": "DiscreteStack",
+          "modelIds": [
+            "discretestack-max",
+            "discretestack-compact"
+          ],
+          "loginName": "DiscreteStack API key"
+        }
+      ]
+    },
+    {
+      "entry": "factory",
+      "providers": [
+        {
+          "id": "discretestack",
+          "name": "DiscreteStack",
+          "modelIds": [
+            "discretestack-max",
+            "discretestack-compact"
+          ],
+          "loginName": "DiscreteStack API key"
+        }
+      ]
+    }
+  ],
+  "login": {
+    "prompts": [
+      {
+        "type": "secret",
+        "message": "Enter your DiscreteStack API key"
+      }
+    ],
+    "credential": {
+      "type": "api_key",
+      "key": "fake-login-key"
+    },
+    "persisted": {
+      "type": "api_key",
+      "key": "fake-login-key"
+    },
+    "auth": {
+      "auth": {
+        "apiKey": "fake-login-key",
+        "baseUrl": "https://api.discretestack.eu/v1"
+      },
+      "env": {
+        "DISCRETESTACK_KEY_TYPE": "user"
+      },
+      "source": "stored credential"
+    },
+    "status": {
+      "configured": true,
+      "source": "stored"
+    }
+  },
+  "authCases": [
+    {
+      "input": {
+        "name": "absent"
+      },
+      "expected": {
+        "check": null,
+        "status": {
+          "configured": false
+        },
+        "available": [],
+        "auth": null
+      }
+    },
+    {
+      "input": {
+        "name": "empty environment key",
+        "env": {
+          "DISCRETESTACK_API_KEY": "",
+          "DISCRETESTACK_KEY_TYPE": "bogus"
+        }
+      },
+      "expected": {
+        "check": null,
+        "status": {
+          "configured": false
+        },
+        "available": [],
+        "auth": null
+      }
+    },
+    {
+      "input": {
+        "name": "environment personal",
+        "env": {
+          "DISCRETESTACK_API_KEY": "fake-environment-key"
+        }
+      },
+      "expected": {
+        "check": {
+          "type": "api_key",
+          "source": "DISCRETESTACK_API_KEY"
+        },
+        "status": {
+          "configured": true,
+          "source": "environment",
+          "label": "DISCRETESTACK_API_KEY"
+        },
+        "available": [
+          "discretestack-max",
+          "discretestack-compact"
+        ],
+        "auth": {
+          "auth": {
+            "apiKey": "fake-environment-key",
+            "baseUrl": "https://api.discretestack.eu/v1"
+          },
+          "env": {
+            "DISCRETESTACK_KEY_TYPE": "user"
+          },
+          "source": "DISCRETESTACK_API_KEY"
+        }
+      }
+    },
+    {
+      "input": {
+        "name": "explicit personal type",
+        "env": {
+          "DISCRETESTACK_API_KEY": "fake-environment-key",
+          "DISCRETESTACK_KEY_TYPE": "user"
+        }
+      },
+      "expected": {
+        "check": {
+          "type": "api_key",
+          "source": "DISCRETESTACK_API_KEY"
+        },
+        "status": {
+          "configured": true,
+          "source": "environment",
+          "label": "DISCRETESTACK_API_KEY"
+        },
+        "available": [
+          "discretestack-max",
+          "discretestack-compact"
+        ],
+        "auth": {
+          "auth": {
+            "apiKey": "fake-environment-key",
+            "baseUrl": "https://api.discretestack.eu/v1"
+          },
+          "env": {
+            "DISCRETESTACK_KEY_TYPE": "user"
+          },
+          "source": "DISCRETESTACK_API_KEY"
+        }
+      }
+    },
+    {
+      "input": {
+        "name": "empty environment type",
+        "env": {
+          "DISCRETESTACK_API_KEY": "fake-environment-key",
+          "DISCRETESTACK_KEY_TYPE": ""
+        }
+      },
+      "expected": {
+        "check": {
+          "type": "api_key",
+          "source": "DISCRETESTACK_API_KEY"
+        },
+        "status": {
+          "configured": true,
+          "source": "environment",
+          "label": "DISCRETESTACK_API_KEY"
+        },
+        "available": [
+          "discretestack-max",
+          "discretestack-compact"
+        ],
+        "auth": {
+          "auth": {
+            "apiKey": "fake-environment-key",
+            "baseUrl": "https://api.discretestack.eu/v1"
+          },
+          "env": {
+            "DISCRETESTACK_KEY_TYPE": "user"
+          },
+          "source": "DISCRETESTACK_API_KEY"
+        }
+      }
+    },
+    {
+      "input": {
+        "name": "environment provider",
+        "env": {
+          "DISCRETESTACK_API_KEY": "fake-environment-key",
+          "DISCRETESTACK_KEY_TYPE": "provider"
+        }
+      },
+      "expected": {
+        "check": {
+          "type": "api_key",
+          "source": "DISCRETESTACK_API_KEY"
+        },
+        "status": {
+          "configured": true,
+          "source": "environment",
+          "label": "DISCRETESTACK_API_KEY"
+        },
+        "available": [
+          "discretestack-max",
+          "discretestack-compact"
+        ],
+        "auth": {
+          "auth": {
+            "apiKey": "fake-environment-key",
+            "baseUrl": "https://api.discretestack.eu/provider/v1"
+          },
+          "env": {
+            "DISCRETESTACK_KEY_TYPE": "provider"
+          },
+          "source": "DISCRETESTACK_API_KEY"
+        }
+      }
+    },
+    {
+      "input": {
+        "name": "logged-in personal key",
+        "env": {
+          "DISCRETESTACK_API_KEY": "fake-environment-key",
+          "DISCRETESTACK_KEY_TYPE": "provider"
+        },
+        "credential": {
+          "type": "api_key",
+          "key": "fake-stored-key"
+        }
+      },
+      "expected": {
+        "check": {
+          "type": "api_key",
+          "source": "stored credential"
+        },
+        "status": {
+          "configured": true,
+          "source": "stored"
+        },
+        "available": [
+          "discretestack-max",
+          "discretestack-compact"
+        ],
+        "auth": {
+          "auth": {
+            "apiKey": "fake-stored-key",
+            "baseUrl": "https://api.discretestack.eu/v1"
+          },
+          "env": {
+            "DISCRETESTACK_KEY_TYPE": "user"
+          },
+          "source": "stored credential"
+        }
+      }
+    },
+    {
+      "input": {
+        "name": "stored provider",
+        "env": {
+          "DISCRETESTACK_API_KEY": "fake-environment-key"
+        },
+        "credential": {
+          "type": "api_key",
+          "key": "fake-stored-key",
+          "env": {
+            "DISCRETESTACK_KEY_TYPE": "provider"
+          }
+        }
+      },
+      "expected": {
+        "check": {
+          "type": "api_key",
+          "source": "stored credential"
+        },
+        "status": {
+          "configured": true,
+          "source": "stored"
+        },
+        "available": [
+          "discretestack-max",
+          "discretestack-compact"
+        ],
+        "auth": {
+          "auth": {
+            "apiKey": "fake-stored-key",
+            "baseUrl": "https://api.discretestack.eu/provider/v1"
+          },
+          "env": {
+            "DISCRETESTACK_KEY_TYPE": "provider"
+          },
+          "source": "stored credential"
+        }
+      }
+    },
+    {
+      "input": {
+        "name": "empty stored key blocks fallback",
+        "env": {
+          "DISCRETESTACK_API_KEY": "fake-environment-key"
+        },
+        "credential": {
+          "type": "api_key",
+          "key": "",
+          "env": {
+            "DISCRETESTACK_KEY_TYPE": "bogus"
+          }
+        }
+      },
+      "expected": {
+        "check": null,
+        "status": {
+          "configured": false,
+          "source": "stored"
+        },
+        "available": [],
+        "auth": null
+      }
+    },
+    {
+      "input": {
+        "name": "missing stored key blocks fallback",
+        "env": {
+          "DISCRETESTACK_API_KEY": "fake-environment-key"
+        },
+        "credential": {
+          "type": "api_key"
+        }
+      },
+      "expected": {
+        "check": null,
+        "status": {
+          "configured": false,
+          "source": "stored"
+        },
+        "available": [],
+        "auth": null
+      }
+    },
+    {
+      "input": {
+        "name": "unsupported stored credential blocks fallback",
+        "env": {
+          "DISCRETESTACK_API_KEY": "fake-environment-key"
+        },
+        "credential": {
+          "type": "oauth",
+          "access": "fake-oauth-key",
+          "refresh": "fake-refresh-key",
+          "expires": 0
+        }
+      },
+      "expected": {
+        "check": null,
+        "status": {
+          "configured": false,
+          "source": "stored"
+        },
+        "available": [],
+        "auth": null
+      }
+    },
+    {
+      "input": {
+        "name": "runtime key wins",
+        "env": {
+          "DISCRETESTACK_API_KEY": "fake-environment-key",
+          "DISCRETESTACK_KEY_TYPE": "provider"
+        },
+        "credential": {
+          "type": "api_key",
+          "key": "fake-stored-key",
+          "env": {
+            "DISCRETESTACK_KEY_TYPE": "provider"
+          }
+        },
+        "runtimeKey": "fake-runtime-key"
+      },
+      "expected": {
+        "check": {
+          "type": "api_key",
+          "source": "stored credential"
+        },
+        "status": {
+          "configured": true,
+          "source": "runtime"
+        },
+        "available": [
+          "discretestack-max",
+          "discretestack-compact"
+        ],
+        "auth": {
+          "auth": {
+            "apiKey": "fake-runtime-key",
+            "baseUrl": "https://api.discretestack.eu/v1"
+          },
+          "env": {
+            "DISCRETESTACK_KEY_TYPE": "user"
+          },
+          "source": "stored credential"
+        }
+      }
+    },
+    {
+      "input": {
+        "name": "invalid environment type stays available",
+        "env": {
+          "DISCRETESTACK_API_KEY": "fake-environment-key",
+          "DISCRETESTACK_KEY_TYPE": "personal"
+        }
+      },
+      "expected": {
+        "check": {
+          "type": "api_key",
+          "source": "DISCRETESTACK_API_KEY"
+        },
+        "status": {
+          "configured": true,
+          "source": "environment",
+          "label": "DISCRETESTACK_API_KEY"
+        },
+        "available": [
+          "discretestack-max",
+          "discretestack-compact"
+        ],
+        "error": {
+          "message": "API key auth failed for provider discretestack: DISCRETESTACK_KEY_TYPE must be \"user\" or \"provider\".",
+          "cause": "DISCRETESTACK_KEY_TYPE must be \"user\" or \"provider\"."
+        }
+      }
+    },
+    {
+      "input": {
+        "name": "invalid stored type stays available",
+        "env": {
+          "DISCRETESTACK_API_KEY": "fake-environment-key"
+        },
+        "credential": {
+          "type": "api_key",
+          "key": "fake-stored-key",
+          "env": {
+            "DISCRETESTACK_KEY_TYPE": "personal"
+          }
+        }
+      },
+      "expected": {
+        "check": {
+          "type": "api_key",
+          "source": "stored credential"
+        },
+        "status": {
+          "configured": true,
+          "source": "stored"
+        },
+        "available": [
+          "discretestack-max",
+          "discretestack-compact"
+        ],
+        "error": {
+          "message": "API key auth failed for provider discretestack: DISCRETESTACK_KEY_TYPE must be \"user\" or \"provider\".",
+          "cause": "DISCRETESTACK_KEY_TYPE must be \"user\" or \"provider\"."
+        }
+      }
+    },
+    {
+      "input": {
+        "name": "explicit key ignores stored and ambient type",
+        "env": {
+          "DISCRETESTACK_API_KEY": "fake-environment-key",
+          "DISCRETESTACK_KEY_TYPE": "provider"
+        },
+        "credential": {
+          "type": "api_key",
+          "key": "fake-stored-key",
+          "env": {
+            "DISCRETESTACK_KEY_TYPE": "provider"
+          }
+        },
+        "options": {
+          "apiKey": "fake-explicit-key"
+        }
+      },
+      "expected": {
+        "check": {
+          "type": "api_key",
+          "source": "stored credential"
+        },
+        "status": {
+          "configured": true,
+          "source": "stored"
+        },
+        "available": [
+          "discretestack-max",
+          "discretestack-compact"
+        ],
+        "auth": {
+          "auth": {
+            "apiKey": "fake-explicit-key",
+            "baseUrl": "https://api.discretestack.eu/v1"
+          },
+          "env": {
+            "DISCRETESTACK_KEY_TYPE": "user"
+          },
+          "source": "stored credential"
+        }
+      }
+    },
+    {
+      "input": {
+        "name": "empty explicit key blocks fallback",
+        "env": {
+          "DISCRETESTACK_API_KEY": "fake-environment-key",
+          "DISCRETESTACK_KEY_TYPE": "provider"
+        },
+        "credential": {
+          "type": "api_key",
+          "key": "fake-stored-key",
+          "env": {
+            "DISCRETESTACK_KEY_TYPE": "provider"
+          }
+        },
+        "options": {
+          "apiKey": ""
+        }
+      },
+      "expected": {
+        "check": {
+          "type": "api_key",
+          "source": "stored credential"
+        },
+        "status": {
+          "configured": true,
+          "source": "stored"
+        },
+        "available": [
+          "discretestack-max",
+          "discretestack-compact"
+        ],
+        "auth": null
+      }
+    },
+    {
+      "input": {
+        "name": "explicit key with its own type",
+        "env": {
+          "DISCRETESTACK_API_KEY": "fake-environment-key"
+        },
+        "options": {
+          "apiKey": "fake-explicit-key",
+          "env": {
+            "DISCRETESTACK_KEY_TYPE": "provider"
+          }
+        }
+      },
+      "expected": {
+        "check": {
+          "type": "api_key",
+          "source": "DISCRETESTACK_API_KEY"
+        },
+        "status": {
+          "configured": true,
+          "source": "environment",
+          "label": "DISCRETESTACK_API_KEY"
+        },
+        "available": [
+          "discretestack-max",
+          "discretestack-compact"
+        ],
+        "auth": {
+          "auth": {
+            "apiKey": "fake-explicit-key",
+            "baseUrl": "https://api.discretestack.eu/provider/v1"
+          },
+          "env": {
+            "DISCRETESTACK_KEY_TYPE": "provider"
+          },
+          "source": "stored credential"
+        }
+      }
+    },
+    {
+      "input": {
+        "name": "stored type can be overridden per request",
+        "credential": {
+          "type": "api_key",
+          "key": "fake-stored-key",
+          "env": {
+            "DISCRETESTACK_KEY_TYPE": "provider"
+          }
+        },
+        "options": {
+          "env": {
+            "DISCRETESTACK_KEY_TYPE": ""
+          }
+        }
+      },
+      "expected": {
+        "check": {
+          "type": "api_key",
+          "source": "stored credential"
+        },
+        "status": {
+          "configured": true,
+          "source": "stored"
+        },
+        "available": [
+          "discretestack-max",
+          "discretestack-compact"
+        ],
+        "auth": {
+          "auth": {
+            "apiKey": "fake-stored-key",
+            "baseUrl": "https://api.discretestack.eu/v1"
+          },
+          "env": {
+            "DISCRETESTACK_KEY_TYPE": "user"
+          },
+          "source": "stored credential"
+        }
+      }
+    },
+    {
+      "input": {
+        "name": "ambient request overlay",
+        "env": {
+          "DISCRETESTACK_API_KEY": "fake-environment-key"
+        },
+        "options": {
+          "env": {
+            "DISCRETESTACK_API_KEY": "fake-environment-key",
+            "DISCRETESTACK_KEY_TYPE": "provider"
+          }
+        }
+      },
+      "expected": {
+        "check": {
+          "type": "api_key",
+          "source": "DISCRETESTACK_API_KEY"
+        },
+        "status": {
+          "configured": true,
+          "source": "environment",
+          "label": "DISCRETESTACK_API_KEY"
+        },
+        "available": [
+          "discretestack-max",
+          "discretestack-compact"
+        ],
+        "auth": {
+          "auth": {
+            "apiKey": "fake-environment-key",
+            "baseUrl": "https://api.discretestack.eu/provider/v1"
+          },
+          "env": {
+            "DISCRETESTACK_KEY_TYPE": "provider"
+          },
+          "source": "DISCRETESTACK_API_KEY"
+        }
+      }
+    },
+    {
+      "input": {
+        "name": "empty ambient overlay falls back",
+        "env": {
+          "DISCRETESTACK_API_KEY": "fake-environment-key",
+          "DISCRETESTACK_KEY_TYPE": "provider"
+        },
+        "options": {
+          "env": {
+            "DISCRETESTACK_API_KEY": "",
+            "DISCRETESTACK_KEY_TYPE": ""
+          }
+        }
+      },
+      "expected": {
+        "check": {
+          "type": "api_key",
+          "source": "DISCRETESTACK_API_KEY"
+        },
+        "status": {
+          "configured": true,
+          "source": "environment",
+          "label": "DISCRETESTACK_API_KEY"
+        },
+        "available": [
+          "discretestack-max",
+          "discretestack-compact"
+        ],
+        "auth": {
+          "auth": {
+            "apiKey": "fake-environment-key",
+            "baseUrl": "https://api.discretestack.eu/provider/v1"
+          },
+          "env": {
+            "DISCRETESTACK_KEY_TYPE": "provider"
+          },
+          "source": "DISCRETESTACK_API_KEY"
+        }
+      }
+    }
+  ],
+  "afterRefresh": {
+    "check": {
+      "type": "api_key",
+      "source": "DISCRETESTACK_API_KEY"
+    },
+    "status": {
+      "configured": true,
+      "source": "environment",
+      "label": "DISCRETESTACK_API_KEY"
+    },
+    "auth": {
+      "auth": {
+        "apiKey": "fake-environment-key",
+        "baseUrl": "https://api.discretestack.eu/v1"
+      },
+      "env": {
+        "DISCRETESTACK_KEY_TYPE": "user"
+      },
+      "source": "DISCRETESTACK_API_KEY"
+    }
+  },
+  "context": {
+    "messages": [
+      {
+        "role": "user",
+        "content": "Say OK",
+        "timestamp": 0
+      }
+    ]
+  },
+  "sse": "data: {\"choices\":[{\"index\":0,\"delta\":{\"content\":\"OK\"},\"finish_reason\":\"stop\"}]}\n\ndata: [DONE]\n\n",
+  "chatCases": [
+    {
+      "input": {
+        "name": "user endpoint",
+        "env": {
+          "DISCRETESTACK_API_KEY": "fake-environment-key"
+        },
+        "model": "discretestack-max",
+        "options": {
+          "maxTokens": 32,
+          "maxRetries": 0
+        }
+      },
+      "requests": [
+        {
+          "method": "POST",
+          "url": "https://api.discretestack.eu/v1/chat/completions",
+          "headers": {
+            "authorization": "Bearer fake-environment-key",
+            "x-session-id": null,
+            "x-session-affinity": null,
+            "session_id": null
+          },
+          "body": "{\"model\":\"discretestack-max\",\"messages\":[{\"role\":\"user\",\"content\":\"Say OK\"}],\"stream\":true,\"stream_options\":{\"include_usage\":true},\"max_tokens\":32,\"reasoning_effort\":\"none\"}"
+        }
+      ],
+      "result": {
+        "stopReason": "stop",
+        "content": [
+          {
+            "type": "text",
+            "text": "OK"
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "name": "provider endpoint",
+        "env": {
+          "DISCRETESTACK_API_KEY": "fake-environment-key",
+          "DISCRETESTACK_KEY_TYPE": "provider"
+        },
+        "model": "discretestack-max",
+        "options": {
+          "maxTokens": 32,
+          "maxRetries": 0
+        }
+      },
+      "requests": [
+        {
+          "method": "POST",
+          "url": "https://api.discretestack.eu/provider/v1/chat/completions",
+          "headers": {
+            "authorization": "Bearer fake-environment-key",
+            "x-session-id": null,
+            "x-session-affinity": null,
+            "session_id": null
+          },
+          "body": "{\"model\":\"discretestack-max\",\"messages\":[{\"role\":\"user\",\"content\":\"Say OK\"}],\"stream\":true,\"stream_options\":{\"include_usage\":true},\"max_tokens\":32,\"reasoning_effort\":\"none\"}"
+        }
+      ],
+      "result": {
+        "stopReason": "stop",
+        "content": [
+          {
+            "type": "text",
+            "text": "OK"
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "name": "resolved credentials replay",
+        "credential": {
+          "type": "api_key",
+          "key": "fake-stored-key",
+          "env": {
+            "DISCRETESTACK_KEY_TYPE": "provider"
+          }
+        },
+        "model": "discretestack-compact",
+        "replayAuth": true,
+        "options": {
+          "maxTokens": 32,
+          "maxRetries": 0
+        }
+      },
+      "requests": [
+        {
+          "method": "POST",
+          "url": "https://api.discretestack.eu/provider/v1/chat/completions",
+          "headers": {
+            "authorization": "Bearer fake-stored-key",
+            "x-session-id": null,
+            "x-session-affinity": null,
+            "session_id": null
+          },
+          "body": "{\"model\":\"discretestack-compact\",\"messages\":[{\"role\":\"user\",\"content\":\"Say OK\"}],\"stream\":true,\"stream_options\":{\"include_usage\":true},\"max_tokens\":32,\"reasoning_effort\":\"none\"}"
+        }
+      ],
+      "result": {
+        "stopReason": "stop",
+        "content": [
+          {
+            "type": "text",
+            "text": "OK"
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "name": "first session partition",
+        "env": {
+          "DISCRETESTACK_API_KEY": "fake-environment-key",
+          "DISCRETESTACK_KEY_TYPE": "provider"
+        },
+        "model": "discretestack-max",
+        "options": {
+          "maxTokens": 32,
+          "maxRetries": 0,
+          "sessionId": "session-a"
+        }
+      },
+      "requests": [
+        {
+          "method": "POST",
+          "url": "https://api.discretestack.eu/provider/v1/chat/completions",
+          "headers": {
+            "authorization": "Bearer fake-environment-key",
+            "x-session-id": "session-a",
+            "x-session-affinity": null,
+            "session_id": null
+          },
+          "body": "{\"model\":\"discretestack-max\",\"messages\":[{\"role\":\"user\",\"content\":\"Say OK\"}],\"stream\":true,\"stream_options\":{\"include_usage\":true},\"max_tokens\":32,\"reasoning_effort\":\"none\"}"
+        }
+      ],
+      "result": {
+        "stopReason": "stop",
+        "content": [
+          {
+            "type": "text",
+            "text": "OK"
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "name": "second session partition",
+        "env": {
+          "DISCRETESTACK_API_KEY": "fake-environment-key",
+          "DISCRETESTACK_KEY_TYPE": "provider"
+        },
+        "model": "discretestack-max",
+        "options": {
+          "maxTokens": 32,
+          "maxRetries": 0,
+          "sessionId": "session-b"
+        }
+      },
+      "requests": [
+        {
+          "method": "POST",
+          "url": "https://api.discretestack.eu/provider/v1/chat/completions",
+          "headers": {
+            "authorization": "Bearer fake-environment-key",
+            "x-session-id": "session-b",
+            "x-session-affinity": null,
+            "session_id": null
+          },
+          "body": "{\"model\":\"discretestack-max\",\"messages\":[{\"role\":\"user\",\"content\":\"Say OK\"}],\"stream\":true,\"stream_options\":{\"include_usage\":true},\"max_tokens\":32,\"reasoning_effort\":\"none\"}"
+        }
+      ],
+      "result": {
+        "stopReason": "stop",
+        "content": [
+          {
+            "type": "text",
+            "text": "OK"
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "name": "no cache partition when cache is disabled",
+        "env": {
+          "DISCRETESTACK_API_KEY": "fake-environment-key",
+          "DISCRETESTACK_KEY_TYPE": "provider"
+        },
+        "model": "discretestack-max",
+        "options": {
+          "maxTokens": 32,
+          "maxRetries": 0,
+          "sessionId": "session-a",
+          "cacheRetention": "none"
+        }
+      },
+      "requests": [
+        {
+          "method": "POST",
+          "url": "https://api.discretestack.eu/provider/v1/chat/completions",
+          "headers": {
+            "authorization": "Bearer fake-environment-key",
+            "x-session-id": null,
+            "x-session-affinity": null,
+            "session_id": null
+          },
+          "body": "{\"model\":\"discretestack-max\",\"messages\":[{\"role\":\"user\",\"content\":\"Say OK\"}],\"stream\":true,\"stream_options\":{\"include_usage\":true},\"max_tokens\":32,\"reasoning_effort\":\"none\"}"
+        }
+      ],
+      "result": {
+        "stopReason": "stop",
+        "content": [
+          {
+            "type": "text",
+            "text": "OK"
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "name": "discretestack-max effort default",
+        "model": "discretestack-max",
+        "env": {
+          "DISCRETESTACK_API_KEY": "fake-environment-key"
+        },
+        "options": {
+          "maxTokens": 32,
+          "maxRetries": 0
+        }
+      },
+      "requests": [
+        {
+          "method": "POST",
+          "url": "https://api.discretestack.eu/v1/chat/completions",
+          "headers": {
+            "authorization": "Bearer fake-environment-key",
+            "x-session-id": null,
+            "x-session-affinity": null,
+            "session_id": null
+          },
+          "body": "{\"model\":\"discretestack-max\",\"messages\":[{\"role\":\"user\",\"content\":\"Say OK\"}],\"stream\":true,\"stream_options\":{\"include_usage\":true},\"max_tokens\":32,\"reasoning_effort\":\"none\"}"
+        }
+      ],
+      "result": {
+        "stopReason": "stop",
+        "content": [
+          {
+            "type": "text",
+            "text": "OK"
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "name": "discretestack-max effort minimal",
+        "model": "discretestack-max",
+        "env": {
+          "DISCRETESTACK_API_KEY": "fake-environment-key"
+        },
+        "options": {
+          "maxTokens": 32,
+          "maxRetries": 0,
+          "reasoning": "minimal"
+        }
+      },
+      "requests": [
+        {
+          "method": "POST",
+          "url": "https://api.discretestack.eu/v1/chat/completions",
+          "headers": {
+            "authorization": "Bearer fake-environment-key",
+            "x-session-id": null,
+            "x-session-affinity": null,
+            "session_id": null
+          },
+          "body": "{\"model\":\"discretestack-max\",\"messages\":[{\"role\":\"user\",\"content\":\"Say OK\"}],\"stream\":true,\"stream_options\":{\"include_usage\":true},\"max_tokens\":32,\"reasoning_effort\":\"none\"}"
+        }
+      ],
+      "result": {
+        "stopReason": "stop",
+        "content": [
+          {
+            "type": "text",
+            "text": "OK"
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "name": "discretestack-max effort high",
+        "model": "discretestack-max",
+        "env": {
+          "DISCRETESTACK_API_KEY": "fake-environment-key"
+        },
+        "options": {
+          "maxTokens": 32,
+          "maxRetries": 0,
+          "reasoning": "high"
+        }
+      },
+      "requests": [
+        {
+          "method": "POST",
+          "url": "https://api.discretestack.eu/v1/chat/completions",
+          "headers": {
+            "authorization": "Bearer fake-environment-key",
+            "x-session-id": null,
+            "x-session-affinity": null,
+            "session_id": null
+          },
+          "body": "{\"model\":\"discretestack-max\",\"messages\":[{\"role\":\"user\",\"content\":\"Say OK\"}],\"stream\":true,\"stream_options\":{\"include_usage\":true},\"max_tokens\":32,\"reasoning_effort\":\"high\"}"
+        }
+      ],
+      "result": {
+        "stopReason": "stop",
+        "content": [
+          {
+            "type": "text",
+            "text": "OK"
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "name": "discretestack-compact effort default",
+        "model": "discretestack-compact",
+        "env": {
+          "DISCRETESTACK_API_KEY": "fake-environment-key"
+        },
+        "options": {
+          "maxTokens": 32,
+          "maxRetries": 0
+        }
+      },
+      "requests": [
+        {
+          "method": "POST",
+          "url": "https://api.discretestack.eu/v1/chat/completions",
+          "headers": {
+            "authorization": "Bearer fake-environment-key",
+            "x-session-id": null,
+            "x-session-affinity": null,
+            "session_id": null
+          },
+          "body": "{\"model\":\"discretestack-compact\",\"messages\":[{\"role\":\"user\",\"content\":\"Say OK\"}],\"stream\":true,\"stream_options\":{\"include_usage\":true},\"max_tokens\":32,\"reasoning_effort\":\"none\"}"
+        }
+      ],
+      "result": {
+        "stopReason": "stop",
+        "content": [
+          {
+            "type": "text",
+            "text": "OK"
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "name": "discretestack-compact effort minimal",
+        "model": "discretestack-compact",
+        "env": {
+          "DISCRETESTACK_API_KEY": "fake-environment-key"
+        },
+        "options": {
+          "maxTokens": 32,
+          "maxRetries": 0,
+          "reasoning": "minimal"
+        }
+      },
+      "requests": [
+        {
+          "method": "POST",
+          "url": "https://api.discretestack.eu/v1/chat/completions",
+          "headers": {
+            "authorization": "Bearer fake-environment-key",
+            "x-session-id": null,
+            "x-session-affinity": null,
+            "session_id": null
+          },
+          "body": "{\"model\":\"discretestack-compact\",\"messages\":[{\"role\":\"user\",\"content\":\"Say OK\"}],\"stream\":true,\"stream_options\":{\"include_usage\":true},\"max_tokens\":32,\"reasoning_effort\":\"none\"}"
+        }
+      ],
+      "result": {
+        "stopReason": "stop",
+        "content": [
+          {
+            "type": "text",
+            "text": "OK"
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "name": "discretestack-compact effort high",
+        "model": "discretestack-compact",
+        "env": {
+          "DISCRETESTACK_API_KEY": "fake-environment-key"
+        },
+        "options": {
+          "maxTokens": 32,
+          "maxRetries": 0,
+          "reasoning": "high"
+        }
+      },
+      "requests": [
+        {
+          "method": "POST",
+          "url": "https://api.discretestack.eu/v1/chat/completions",
+          "headers": {
+            "authorization": "Bearer fake-environment-key",
+            "x-session-id": null,
+            "x-session-affinity": null,
+            "session_id": null
+          },
+          "body": "{\"model\":\"discretestack-compact\",\"messages\":[{\"role\":\"user\",\"content\":\"Say OK\"}],\"stream\":true,\"stream_options\":{\"include_usage\":true},\"max_tokens\":32,\"reasoning_effort\":\"high\"}"
+        }
+      ],
+      "result": {
+        "stopReason": "stop",
+        "content": [
+          {
+            "type": "text",
+            "text": "OK"
+          }
+        ]
+      }
+    },
+    {
+      "input": {
+        "name": "no credential",
+        "model": "discretestack-max",
+        "options": {
+          "maxTokens": 32,
+          "maxRetries": 0
+        }
+      },
+      "requests": [],
+      "result": {
+        "stopReason": "error",
+        "content": [],
+        "errorMessage": "Provider is not configured: discretestack"
+      }
+    },
+    {
+      "input": {
+        "name": "invalid credential type",
+        "model": "discretestack-max",
+        "env": {
+          "DISCRETESTACK_API_KEY": "fake-environment-key",
+          "DISCRETESTACK_KEY_TYPE": "personal"
+        },
+        "options": {
+          "maxTokens": 32,
+          "maxRetries": 0
+        }
+      },
+      "requests": [],
+      "result": {
+        "stopReason": "error",
+        "content": [],
+        "errorMessage": "API key auth failed for provider discretestack: DISCRETESTACK_KEY_TYPE must be \"user\" or \"provider\"."
+      }
+    }
+  ]
+}

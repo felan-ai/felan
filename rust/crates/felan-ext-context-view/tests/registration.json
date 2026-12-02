@@ -1,0 +1,29 @@
+{
+  "registrations": [
+    {
+      "hook": "session_shutdown"
+    },
+    {
+      "hook": "before_agent_start"
+    },
+    {
+      "hook": "context_with_system"
+    },
+    {
+      "name": "context",
+      "description": "Show current context window usage"
+    }
+  ],
+  "replies": [
+    {
+      "name": "before_agent_start"
+    },
+    {
+      "name": "context_with_system"
+    },
+    {
+      "name": "session_shutdown"
+    }
+  ],
+  "stopped": "This operation was aborted"
+}
