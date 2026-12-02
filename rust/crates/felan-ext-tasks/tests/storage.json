@@ -1,0 +1,161 @@
+[
+  {
+    "op": "create",
+    "input": {
+      "title": " ordered ",
+      "acceptanceCriteria": "Verified",
+      "description": " raw\r\n text"
+    },
+    "now": "2026-01-01T00:00:00.000Z",
+    "file": "{\n  \"schemaVersion\": 1,\n  \"revision\": 1,\n  \"tasks\": [\n    {\n      \"id\": \"T-AAAAAA\",\n      \"title\": \"ordered\",\n      \"priority\": 2,\n      \"status\": \"pending\",\n      \"blockedBy\": [],\n      \"createdAt\": \"2026-01-01T00:00:00.000Z\",\n      \"updatedAt\": \"2026-01-01T00:00:00.000Z\",\n      \"description\": \"raw\\r\\n text\",\n      \"acceptanceCriteria\": \"Verified\"\n    }\n  ]\n}\n",
+    "task": {
+      "id": "T-AAAAAA",
+      "title": "ordered",
+      "priority": 2,
+      "status": "pending",
+      "blockedBy": [],
+      "createdAt": "2026-01-01T00:00:00.000Z",
+      "updatedAt": "2026-01-01T00:00:00.000Z",
+      "description": "raw\r\n text",
+      "acceptanceCriteria": "Verified"
+    }
+  },
+  {
+    "op": "update",
+    "input": {
+      "taskId": "T-AAAAAA",
+      "status": "in_progress",
+      "notes": "before claim"
+    },
+    "now": "2026-01-01T00:00:01.001Z",
+    "file": "{\n  \"schemaVersion\": 1,\n  \"revision\": 2,\n  \"tasks\": [\n    {\n      \"id\": \"T-AAAAAA\",\n      \"title\": \"ordered\",\n      \"priority\": 2,\n      \"status\": \"in_progress\",\n      \"blockedBy\": [],\n      \"createdAt\": \"2026-01-01T00:00:00.000Z\",\n      \"updatedAt\": \"2026-01-01T00:00:01.001Z\",\n      \"description\": \"raw\\r\\n text\",\n      \"acceptanceCriteria\": \"Verified\",\n      \"notes\": \"before claim\",\n      \"ownerSessionId\": \"actor\",\n      \"claimedAt\": \"2026-01-01T00:00:01.001Z\"\n    }\n  ]\n}\n",
+    "task": {
+      "id": "T-AAAAAA",
+      "title": "ordered",
+      "priority": 2,
+      "status": "in_progress",
+      "blockedBy": [],
+      "createdAt": "2026-01-01T00:00:00.000Z",
+      "updatedAt": "2026-01-01T00:00:01.001Z",
+      "description": "raw\r\n text",
+      "acceptanceCriteria": "Verified",
+      "notes": "before claim",
+      "ownerSessionId": "actor",
+      "claimedAt": "2026-01-01T00:00:01.001Z"
+    }
+  },
+  {
+    "op": "update",
+    "input": {
+      "taskId": "T-AAAAAA",
+      "description": "after claim"
+    },
+    "now": "2026-01-01T00:00:02.002Z",
+    "file": "{\n  \"schemaVersion\": 1,\n  \"revision\": 3,\n  \"tasks\": [\n    {\n      \"id\": \"T-AAAAAA\",\n      \"title\": \"ordered\",\n      \"priority\": 2,\n      \"status\": \"in_progress\",\n      \"blockedBy\": [],\n      \"createdAt\": \"2026-01-01T00:00:00.000Z\",\n      \"updatedAt\": \"2026-01-01T00:00:02.002Z\",\n      \"description\": \"after claim\",\n      \"acceptanceCriteria\": \"Verified\",\n      \"ownerSessionId\": \"actor\",\n      \"claimedAt\": \"2026-01-01T00:00:01.001Z\",\n      \"notes\": \"before claim\"\n    }\n  ]\n}\n",
+    "task": {
+      "id": "T-AAAAAA",
+      "title": "ordered",
+      "priority": 2,
+      "status": "in_progress",
+      "blockedBy": [],
+      "createdAt": "2026-01-01T00:00:00.000Z",
+      "updatedAt": "2026-01-01T00:00:02.002Z",
+      "description": "after claim",
+      "acceptanceCriteria": "Verified",
+      "ownerSessionId": "actor",
+      "claimedAt": "2026-01-01T00:00:01.001Z",
+      "notes": "before claim"
+    }
+  },
+  {
+    "op": "update",
+    "input": {
+      "taskId": "T-AAAAAA",
+      "status": "blocked",
+      "blockedReason": "need input"
+    },
+    "now": "2026-01-01T00:00:03.003Z",
+    "file": "{\n  \"schemaVersion\": 1,\n  \"revision\": 4,\n  \"tasks\": [\n    {\n      \"id\": \"T-AAAAAA\",\n      \"title\": \"ordered\",\n      \"priority\": 2,\n      \"status\": \"blocked\",\n      \"blockedBy\": [],\n      \"createdAt\": \"2026-01-01T00:00:00.000Z\",\n      \"updatedAt\": \"2026-01-01T00:00:03.003Z\",\n      \"description\": \"after claim\",\n      \"acceptanceCriteria\": \"Verified\",\n      \"notes\": \"before claim\",\n      \"blockedReason\": \"need input\"\n    }\n  ]\n}\n",
+    "task": {
+      "id": "T-AAAAAA",
+      "title": "ordered",
+      "priority": 2,
+      "status": "blocked",
+      "blockedBy": [],
+      "createdAt": "2026-01-01T00:00:00.000Z",
+      "updatedAt": "2026-01-01T00:00:03.003Z",
+      "description": "after claim",
+      "acceptanceCriteria": "Verified",
+      "notes": "before claim",
+      "blockedReason": "need input"
+    }
+  },
+  {
+    "op": "update",
+    "input": {
+      "taskId": "T-AAAAAA",
+      "status": "pending"
+    },
+    "now": "2026-01-01T00:00:04.004Z",
+    "file": "{\n  \"schemaVersion\": 1,\n  \"revision\": 5,\n  \"tasks\": [\n    {\n      \"id\": \"T-AAAAAA\",\n      \"title\": \"ordered\",\n      \"priority\": 2,\n      \"status\": \"pending\",\n      \"blockedBy\": [],\n      \"createdAt\": \"2026-01-01T00:00:00.000Z\",\n      \"updatedAt\": \"2026-01-01T00:00:04.004Z\",\n      \"description\": \"after claim\",\n      \"acceptanceCriteria\": \"Verified\",\n      \"notes\": \"before claim\"\n    }\n  ]\n}\n",
+    "task": {
+      "id": "T-AAAAAA",
+      "title": "ordered",
+      "priority": 2,
+      "status": "pending",
+      "blockedBy": [],
+      "createdAt": "2026-01-01T00:00:00.000Z",
+      "updatedAt": "2026-01-01T00:00:04.004Z",
+      "description": "after claim",
+      "acceptanceCriteria": "Verified",
+      "notes": "before claim"
+    }
+  },
+  {
+    "op": "update",
+    "input": {
+      "taskId": "T-AAAAAA",
+      "status": "in_progress"
+    },
+    "now": "2026-01-01T00:00:05.005Z",
+    "file": "{\n  \"schemaVersion\": 1,\n  \"revision\": 6,\n  \"tasks\": [\n    {\n      \"id\": \"T-AAAAAA\",\n      \"title\": \"ordered\",\n      \"priority\": 2,\n      \"status\": \"in_progress\",\n      \"blockedBy\": [],\n      \"createdAt\": \"2026-01-01T00:00:00.000Z\",\n      \"updatedAt\": \"2026-01-01T00:00:05.005Z\",\n      \"description\": \"after claim\",\n      \"acceptanceCriteria\": \"Verified\",\n      \"notes\": \"before claim\",\n      \"ownerSessionId\": \"actor\",\n      \"claimedAt\": \"2026-01-01T00:00:05.005Z\"\n    }\n  ]\n}\n",
+    "task": {
+      "id": "T-AAAAAA",
+      "title": "ordered",
+      "priority": 2,
+      "status": "in_progress",
+      "blockedBy": [],
+      "createdAt": "2026-01-01T00:00:00.000Z",
+      "updatedAt": "2026-01-01T00:00:05.005Z",
+      "description": "after claim",
+      "acceptanceCriteria": "Verified",
+      "notes": "before claim",
+      "ownerSessionId": "actor",
+      "claimedAt": "2026-01-01T00:00:05.005Z"
+    }
+  },
+  {
+    "op": "update",
+    "input": {
+      "taskId": "T-AAAAAA",
+      "status": "completed",
+      "result": "Done ✓"
+    },
+    "now": "2026-01-01T00:00:06.006Z",
+    "file": "{\n  \"schemaVersion\": 1,\n  \"revision\": 7,\n  \"tasks\": [\n    {\n      \"id\": \"T-AAAAAA\",\n      \"title\": \"ordered\",\n      \"priority\": 2,\n      \"status\": \"completed\",\n      \"blockedBy\": [],\n      \"createdAt\": \"2026-01-01T00:00:00.000Z\",\n      \"updatedAt\": \"2026-01-01T00:00:06.006Z\",\n      \"description\": \"after claim\",\n      \"acceptanceCriteria\": \"Verified\",\n      \"notes\": \"before claim\",\n      \"result\": \"Done ✓\",\n      \"completedAt\": \"2026-01-01T00:00:06.006Z\"\n    }\n  ]\n}\n",
+    "task": {
+      "id": "T-AAAAAA",
+      "title": "ordered",
+      "priority": 2,
+      "status": "completed",
+      "blockedBy": [],
+      "createdAt": "2026-01-01T00:00:00.000Z",
+      "updatedAt": "2026-01-01T00:00:06.006Z",
+      "description": "after claim",
+      "acceptanceCriteria": "Verified",
+      "notes": "before claim",
+      "result": "Done ✓",
+      "completedAt": "2026-01-01T00:00:06.006Z"
+    }
+  }
+]

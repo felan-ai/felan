@@ -1,0 +1,499 @@
+{
+  "actions": {
+    "view.graph": {
+      "id": "graph",
+      "label": "Task graph",
+      "target": "element",
+      "outcome": "submit"
+    },
+    "view.filter": {
+      "id": "filter",
+      "label": "Filter tasks",
+      "target": "element",
+      "outcome": "submit",
+      "input": {
+        "fields": [
+          {
+            "id": "filter",
+            "label": "Task view",
+            "kind": "enum",
+            "required": true,
+            "options": [
+              {
+                "id": "current",
+                "label": "current"
+              },
+              {
+                "id": "ready",
+                "label": "ready"
+              },
+              {
+                "id": "active",
+                "label": "active"
+              },
+              {
+                "id": "blocked",
+                "label": "blocked"
+              },
+              {
+                "id": "pending",
+                "label": "pending"
+              },
+              {
+                "id": "completed",
+                "label": "completed"
+              },
+              {
+                "id": "all",
+                "label": "all"
+              }
+            ]
+          },
+          {
+            "id": "search",
+            "label": "Search task IDs and titles",
+            "kind": "string",
+            "required": false,
+            "maxLength": 500,
+            "multiline": false
+          }
+        ]
+      }
+    },
+    "view.detail": {
+      "id": "detail",
+      "label": "View task details",
+      "target": "item",
+      "outcome": "submit"
+    },
+    "view.next": {
+      "id": "next",
+      "label": "Next page",
+      "target": "element",
+      "outcome": "submit"
+    },
+    "view.create": {
+      "id": "create",
+      "label": "Create task",
+      "target": "element",
+      "outcome": "submit",
+      "input": {
+        "fields": [
+          {
+            "id": "title",
+            "label": "Title",
+            "kind": "string",
+            "required": true,
+            "maxLength": 200,
+            "multiline": false
+          },
+          {
+            "id": "description",
+            "label": "Description",
+            "kind": "string",
+            "required": false,
+            "maxLength": 4000,
+            "multiline": true
+          },
+          {
+            "id": "acceptanceCriteria",
+            "label": "Acceptance criteria",
+            "kind": "string",
+            "required": false,
+            "maxLength": 4000,
+            "multiline": true
+          },
+          {
+            "id": "priority",
+            "label": "Priority (0 highest, 4 lowest)",
+            "kind": "number",
+            "minimum": 0,
+            "maximum": 4,
+            "required": false
+          },
+          {
+            "id": "blockedBy",
+            "label": "Prerequisite IDs, separated by commas",
+            "kind": "string",
+            "required": false,
+            "maxLength": 320,
+            "multiline": false
+          }
+        ]
+      }
+    },
+    "view.refresh": {
+      "id": "refresh",
+      "label": "Refresh",
+      "target": "element",
+      "outcome": "submit"
+    },
+    "view.close": {
+      "id": "close",
+      "label": "Close tasks",
+      "target": "element",
+      "outcome": "cancel"
+    },
+    "view.previous": {
+      "id": "previous",
+      "label": "Previous page",
+      "target": "element",
+      "outcome": "submit"
+    },
+    "document.back": {
+      "id": "back",
+      "label": "Back to tasks",
+      "target": "element",
+      "outcome": "submit"
+    },
+    "document.graph": {
+      "id": "graph",
+      "label": "Task graph",
+      "target": "element",
+      "outcome": "submit"
+    },
+    "document.open": {
+      "id": "open",
+      "label": "Open related task",
+      "target": "element",
+      "outcome": "submit",
+      "input": {
+        "fields": [
+          {
+            "id": "taskId",
+            "label": "Task ID",
+            "kind": "string",
+            "required": true,
+            "maxLength": 8,
+            "multiline": false
+          }
+        ]
+      }
+    },
+    "document.update": {
+      "id": "update",
+      "label": "Update this task",
+      "target": "element",
+      "outcome": "submit",
+      "input": {
+        "fields": [
+          {
+            "id": "title",
+            "label": "Title",
+            "kind": "string",
+            "required": false,
+            "maxLength": 200,
+            "multiline": false
+          },
+          {
+            "id": "description",
+            "label": "Description",
+            "kind": "string",
+            "required": false,
+            "maxLength": 4000,
+            "multiline": true
+          },
+          {
+            "id": "acceptanceCriteria",
+            "label": "Acceptance criteria",
+            "kind": "string",
+            "required": false,
+            "maxLength": 4000,
+            "multiline": true
+          },
+          {
+            "id": "priority",
+            "label": "Priority (0 highest, 4 lowest)",
+            "kind": "number",
+            "minimum": 0,
+            "maximum": 4,
+            "required": false
+          },
+          {
+            "id": "status",
+            "label": "New status (completion requires a result; blocked requires a reason)",
+            "kind": "enum",
+            "required": false,
+            "options": [
+              {
+                "id": "pending",
+                "label": "pending"
+              },
+              {
+                "id": "in_progress",
+                "label": "in_progress"
+              },
+              {
+                "id": "blocked",
+                "label": "blocked"
+              },
+              {
+                "id": "completed",
+                "label": "completed"
+              },
+              {
+                "id": "cancelled",
+                "label": "cancelled"
+              }
+            ]
+          },
+          {
+            "id": "addBlockedBy",
+            "label": "Add prerequisite IDs, separated by commas",
+            "kind": "string",
+            "required": false,
+            "maxLength": 320,
+            "multiline": false
+          },
+          {
+            "id": "removeBlockedBy",
+            "label": "Remove prerequisite IDs, separated by commas",
+            "kind": "string",
+            "required": false,
+            "maxLength": 320,
+            "multiline": false
+          },
+          {
+            "id": "notes",
+            "label": "Handoff notes",
+            "kind": "string",
+            "required": false,
+            "maxLength": 8000,
+            "multiline": true
+          },
+          {
+            "id": "result",
+            "label": "Verified completion result",
+            "kind": "string",
+            "required": false,
+            "maxLength": 8000,
+            "multiline": true
+          },
+          {
+            "id": "blockedReason",
+            "label": "External blocker",
+            "kind": "string",
+            "required": false,
+            "maxLength": 2000,
+            "multiline": true
+          },
+          {
+            "id": "force",
+            "label": "Recover another session’s stale claim (explicit recovery only)",
+            "kind": "boolean",
+            "required": false
+          }
+        ]
+      }
+    },
+    "document.refresh": {
+      "id": "refresh",
+      "label": "Refresh",
+      "target": "element",
+      "outcome": "submit"
+    },
+    "document.close": {
+      "id": "close",
+      "label": "Close tasks",
+      "target": "element",
+      "outcome": "cancel"
+    },
+    "view.back": {
+      "id": "back",
+      "label": "Back to tasks",
+      "target": "element",
+      "outcome": "submit"
+    },
+    "document.next": {
+      "id": "next",
+      "label": "Next detail page",
+      "target": "element",
+      "outcome": "submit"
+    },
+    "document.previous": {
+      "id": "previous",
+      "label": "Previous detail page",
+      "target": "element",
+      "outcome": "submit"
+    }
+  },
+  "listFields": [
+    {
+      "id": "id",
+      "label": "Task ID",
+      "valueKind": "text"
+    },
+    {
+      "id": "title",
+      "label": "Title",
+      "valueKind": "text"
+    },
+    {
+      "id": "priority",
+      "label": "Priority",
+      "valueKind": "number"
+    },
+    {
+      "id": "status",
+      "label": "status",
+      "valueKind": "text"
+    },
+    {
+      "id": "availability",
+      "label": "availability",
+      "valueKind": "text"
+    },
+    {
+      "id": "owner",
+      "label": "owner",
+      "valueKind": "text"
+    },
+    {
+      "id": "blockedBy",
+      "label": "blockedBy",
+      "valueKind": "text"
+    },
+    {
+      "id": "waitingOn",
+      "label": "waitingOn",
+      "valueKind": "text"
+    },
+    {
+      "id": "blockedReason",
+      "label": "blockedReason",
+      "valueKind": "text"
+    },
+    {
+      "id": "createdAt",
+      "label": "createdAt",
+      "valueKind": "text"
+    },
+    {
+      "id": "updatedAt",
+      "label": "updatedAt",
+      "valueKind": "text"
+    },
+    {
+      "id": "claimedAt",
+      "label": "claimedAt",
+      "valueKind": "text"
+    },
+    {
+      "id": "completedAt",
+      "label": "completedAt",
+      "valueKind": "text"
+    }
+  ],
+  "graphFields": [
+    {
+      "id": "id",
+      "label": "Task ID",
+      "valueKind": "text"
+    },
+    {
+      "id": "title",
+      "label": "Title",
+      "valueKind": "text"
+    },
+    {
+      "id": "priority",
+      "label": "Priority",
+      "valueKind": "number"
+    },
+    {
+      "id": "depth",
+      "label": "Dependency depth",
+      "valueKind": "number"
+    },
+    {
+      "id": "unblocks",
+      "label": "unblocks",
+      "valueKind": "text"
+    },
+    {
+      "id": "relatedAvailability",
+      "label": "relatedAvailability",
+      "valueKind": "text"
+    },
+    {
+      "id": "graphRevision",
+      "label": "graphRevision",
+      "valueKind": "number"
+    },
+    {
+      "id": "total",
+      "label": "total",
+      "valueKind": "number"
+    },
+    {
+      "id": "completed",
+      "label": "completed",
+      "valueKind": "number"
+    },
+    {
+      "id": "active",
+      "label": "active",
+      "valueKind": "number"
+    },
+    {
+      "id": "ready",
+      "label": "ready",
+      "valueKind": "number"
+    },
+    {
+      "id": "blocked",
+      "label": "blocked",
+      "valueKind": "number"
+    },
+    {
+      "id": "status",
+      "label": "status",
+      "valueKind": "text"
+    },
+    {
+      "id": "availability",
+      "label": "availability",
+      "valueKind": "text"
+    },
+    {
+      "id": "owner",
+      "label": "owner",
+      "valueKind": "text"
+    },
+    {
+      "id": "blockedBy",
+      "label": "blockedBy",
+      "valueKind": "text"
+    },
+    {
+      "id": "waitingOn",
+      "label": "waitingOn",
+      "valueKind": "text"
+    },
+    {
+      "id": "blockedReason",
+      "label": "blockedReason",
+      "valueKind": "text"
+    },
+    {
+      "id": "createdAt",
+      "label": "createdAt",
+      "valueKind": "text"
+    },
+    {
+      "id": "updatedAt",
+      "label": "updatedAt",
+      "valueKind": "text"
+    },
+    {
+      "id": "claimedAt",
+      "label": "claimedAt",
+      "valueKind": "text"
+    },
+    {
+      "id": "completedAt",
+      "label": "completedAt",
+      "valueKind": "text"
+    }
+  ]
+}

@@ -12,3 +12,19 @@ publish.workspace = true
 workspace = true
 
 [dependencies]
+async-trait.workspace = true
+felan-agent.workspace = true
+felan-extension.workspace = true
+felan-json.workspace = true
+felan-models.workspace = true
+felan-protocol.workspace = true
+felan-runtime.workspace = true
+icu_collator = "2"
+rand.workspace = true
+serde_json.workspace = true
+time.workspace = true
+tokio = { workspace = true, features = ["sync", "macros", "rt"] }
+
+[dev-dependencies]
+sha2.workspace = true
+tempfile.workspace = true

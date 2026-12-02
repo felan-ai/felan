@@ -1,0 +1,831 @@
+{
+  "state": {
+    "schemaVersion": 1,
+    "revision": 25,
+    "tasks": [
+      {
+        "id": "T-000000",
+        "title": "Task 0",
+        "priority": 2,
+        "status": "pending",
+        "blockedBy": [],
+        "createdAt": "2026-01-01",
+        "updatedAt": "2026-01-01",
+        "description": "Full description 0"
+      },
+      {
+        "id": "T-000001",
+        "title": "Task 1",
+        "priority": 2,
+        "status": "pending",
+        "blockedBy": [],
+        "createdAt": "2026-01-01",
+        "updatedAt": "2026-01-01",
+        "description": "Full description 1"
+      },
+      {
+        "id": "T-000002",
+        "title": "Task 2",
+        "priority": 2,
+        "status": "pending",
+        "blockedBy": [
+          "T-000000"
+        ],
+        "createdAt": "2026-01-01",
+        "updatedAt": "2026-01-01",
+        "description": "Full description 2"
+      },
+      {
+        "id": "T-000003",
+        "title": "Task 3",
+        "priority": 2,
+        "status": "pending",
+        "blockedBy": [],
+        "createdAt": "2026-01-01",
+        "updatedAt": "2026-01-01",
+        "description": "Full description 3"
+      },
+      {
+        "id": "T-000004",
+        "title": "Task 4",
+        "priority": 2,
+        "status": "pending",
+        "blockedBy": [],
+        "createdAt": "2026-01-01",
+        "updatedAt": "2026-01-01",
+        "description": "Full description 4"
+      },
+      {
+        "id": "T-000005",
+        "title": "Task 5",
+        "priority": 2,
+        "status": "pending",
+        "blockedBy": [],
+        "createdAt": "2026-01-01",
+        "updatedAt": "2026-01-01",
+        "description": "Full description 5"
+      },
+      {
+        "id": "T-000006",
+        "title": "Task 6",
+        "priority": 2,
+        "status": "pending",
+        "blockedBy": [],
+        "createdAt": "2026-01-01",
+        "updatedAt": "2026-01-01",
+        "description": "Full description 6"
+      },
+      {
+        "id": "T-000007",
+        "title": "Task 7",
+        "priority": 2,
+        "status": "pending",
+        "blockedBy": [],
+        "createdAt": "2026-01-01",
+        "updatedAt": "2026-01-01",
+        "description": "Full description 7"
+      },
+      {
+        "id": "T-000008",
+        "title": "Task 8",
+        "priority": 2,
+        "status": "pending",
+        "blockedBy": [],
+        "createdAt": "2026-01-01",
+        "updatedAt": "2026-01-01",
+        "description": "Full description 8"
+      },
+      {
+        "id": "T-000009",
+        "title": "Task 9",
+        "priority": 2,
+        "status": "pending",
+        "blockedBy": [],
+        "createdAt": "2026-01-01",
+        "updatedAt": "2026-01-01",
+        "description": "Full description 9"
+      },
+      {
+        "id": "T-00000A",
+        "title": "Task 10",
+        "priority": 2,
+        "status": "pending",
+        "blockedBy": [],
+        "createdAt": "2026-01-01",
+        "updatedAt": "2026-01-01",
+        "description": "Full description 10"
+      },
+      {
+        "id": "T-00000B",
+        "title": "Task 11",
+        "priority": 2,
+        "status": "pending",
+        "blockedBy": [],
+        "createdAt": "2026-01-01",
+        "updatedAt": "2026-01-01",
+        "description": "Full description 11"
+      },
+      {
+        "id": "T-00000C",
+        "title": "Task 12",
+        "priority": 2,
+        "status": "pending",
+        "blockedBy": [],
+        "createdAt": "2026-01-01",
+        "updatedAt": "2026-01-01",
+        "description": "Full description 12"
+      },
+      {
+        "id": "T-00000D",
+        "title": "Task 13",
+        "priority": 2,
+        "status": "pending",
+        "blockedBy": [],
+        "createdAt": "2026-01-01",
+        "updatedAt": "2026-01-01",
+        "description": "Full description 13"
+      },
+      {
+        "id": "T-00000E",
+        "title": "Task 14",
+        "priority": 2,
+        "status": "pending",
+        "blockedBy": [],
+        "createdAt": "2026-01-01",
+        "updatedAt": "2026-01-01",
+        "description": "Full description 14"
+      },
+      {
+        "id": "T-00000F",
+        "title": "Task 15",
+        "priority": 2,
+        "status": "pending",
+        "blockedBy": [],
+        "createdAt": "2026-01-01",
+        "updatedAt": "2026-01-01",
+        "description": "Full description 15"
+      },
+      {
+        "id": "T-000010",
+        "title": "Task 16",
+        "priority": 2,
+        "status": "pending",
+        "blockedBy": [],
+        "createdAt": "2026-01-01",
+        "updatedAt": "2026-01-01",
+        "description": "Full description 16"
+      },
+      {
+        "id": "T-000011",
+        "title": "Task 17",
+        "priority": 2,
+        "status": "pending",
+        "blockedBy": [],
+        "createdAt": "2026-01-01",
+        "updatedAt": "2026-01-01",
+        "description": "Full description 17"
+      },
+      {
+        "id": "T-000012",
+        "title": "Task 18",
+        "priority": 2,
+        "status": "pending",
+        "blockedBy": [],
+        "createdAt": "2026-01-01",
+        "updatedAt": "2026-01-01",
+        "description": "Full description 18"
+      },
+      {
+        "id": "T-000013",
+        "title": "Task 19",
+        "priority": 2,
+        "status": "pending",
+        "blockedBy": [],
+        "createdAt": "2026-01-01",
+        "updatedAt": "2026-01-01",
+        "description": "Full description 19"
+      },
+      {
+        "id": "T-000014",
+        "title": "Task 20",
+        "priority": 2,
+        "status": "pending",
+        "blockedBy": [],
+        "createdAt": "2026-01-01",
+        "updatedAt": "2026-01-01",
+        "description": "Full description 20"
+      },
+      {
+        "id": "T-000015",
+        "title": "Task 21",
+        "priority": 2,
+        "status": "pending",
+        "blockedBy": [],
+        "createdAt": "2026-01-01",
+        "updatedAt": "2026-01-01",
+        "description": "Full description 21"
+      },
+      {
+        "id": "T-000016",
+        "title": "Task 22",
+        "priority": 2,
+        "status": "pending",
+        "blockedBy": [],
+        "createdAt": "2026-01-01",
+        "updatedAt": "2026-01-01",
+        "description": "Full description 22"
+      },
+      {
+        "id": "T-000017",
+        "title": "Task 23",
+        "priority": 2,
+        "status": "pending",
+        "blockedBy": [],
+        "createdAt": "2026-01-01",
+        "updatedAt": "2026-01-01",
+        "description": "Full description 23"
+      },
+      {
+        "id": "T-000018",
+        "title": "Task 24",
+        "priority": 2,
+        "status": "pending",
+        "blockedBy": [],
+        "createdAt": "2026-01-01",
+        "updatedAt": "2026-01-01",
+        "description": "Full description 24"
+      }
+    ]
+  },
+  "publication": {
+    "manifest": {
+      "kind": "manifest",
+      "viewId": "view",
+      "sequence": 10,
+      "revision": 25,
+      "pages": 2,
+      "detailFields": [
+        "description"
+      ],
+      "selectedTaskId": "T-000000"
+    },
+    "pages": [
+      {
+        "kind": "summary",
+        "viewId": "view",
+        "sequence": 10,
+        "index": 0,
+        "tasks": [
+          {
+            "id": "T-000000",
+            "title": "Task 0",
+            "priority": 2,
+            "status": "pending",
+            "blockedBy": [],
+            "createdAt": "2026-01-01",
+            "updatedAt": "2026-01-01"
+          },
+          {
+            "id": "T-000001",
+            "title": "Task 1",
+            "priority": 2,
+            "status": "pending",
+            "blockedBy": [],
+            "createdAt": "2026-01-01",
+            "updatedAt": "2026-01-01"
+          },
+          {
+            "id": "T-000002",
+            "title": "Task 2",
+            "priority": 2,
+            "status": "pending",
+            "blockedBy": [
+              "T-000000"
+            ],
+            "createdAt": "2026-01-01",
+            "updatedAt": "2026-01-01"
+          },
+          {
+            "id": "T-000003",
+            "title": "Task 3",
+            "priority": 2,
+            "status": "pending",
+            "blockedBy": [],
+            "createdAt": "2026-01-01",
+            "updatedAt": "2026-01-01"
+          },
+          {
+            "id": "T-000004",
+            "title": "Task 4",
+            "priority": 2,
+            "status": "pending",
+            "blockedBy": [],
+            "createdAt": "2026-01-01",
+            "updatedAt": "2026-01-01"
+          },
+          {
+            "id": "T-000005",
+            "title": "Task 5",
+            "priority": 2,
+            "status": "pending",
+            "blockedBy": [],
+            "createdAt": "2026-01-01",
+            "updatedAt": "2026-01-01"
+          },
+          {
+            "id": "T-000006",
+            "title": "Task 6",
+            "priority": 2,
+            "status": "pending",
+            "blockedBy": [],
+            "createdAt": "2026-01-01",
+            "updatedAt": "2026-01-01"
+          },
+          {
+            "id": "T-000007",
+            "title": "Task 7",
+            "priority": 2,
+            "status": "pending",
+            "blockedBy": [],
+            "createdAt": "2026-01-01",
+            "updatedAt": "2026-01-01"
+          },
+          {
+            "id": "T-000008",
+            "title": "Task 8",
+            "priority": 2,
+            "status": "pending",
+            "blockedBy": [],
+            "createdAt": "2026-01-01",
+            "updatedAt": "2026-01-01"
+          },
+          {
+            "id": "T-000009",
+            "title": "Task 9",
+            "priority": 2,
+            "status": "pending",
+            "blockedBy": [],
+            "createdAt": "2026-01-01",
+            "updatedAt": "2026-01-01"
+          },
+          {
+            "id": "T-00000A",
+            "title": "Task 10",
+            "priority": 2,
+            "status": "pending",
+            "blockedBy": [],
+            "createdAt": "2026-01-01",
+            "updatedAt": "2026-01-01"
+          },
+          {
+            "id": "T-00000B",
+            "title": "Task 11",
+            "priority": 2,
+            "status": "pending",
+            "blockedBy": [],
+            "createdAt": "2026-01-01",
+            "updatedAt": "2026-01-01"
+          },
+          {
+            "id": "T-00000C",
+            "title": "Task 12",
+            "priority": 2,
+            "status": "pending",
+            "blockedBy": [],
+            "createdAt": "2026-01-01",
+            "updatedAt": "2026-01-01"
+          },
+          {
+            "id": "T-00000D",
+            "title": "Task 13",
+            "priority": 2,
+            "status": "pending",
+            "blockedBy": [],
+            "createdAt": "2026-01-01",
+            "updatedAt": "2026-01-01"
+          },
+          {
+            "id": "T-00000E",
+            "title": "Task 14",
+            "priority": 2,
+            "status": "pending",
+            "blockedBy": [],
+            "createdAt": "2026-01-01",
+            "updatedAt": "2026-01-01"
+          },
+          {
+            "id": "T-00000F",
+            "title": "Task 15",
+            "priority": 2,
+            "status": "pending",
+            "blockedBy": [],
+            "createdAt": "2026-01-01",
+            "updatedAt": "2026-01-01"
+          },
+          {
+            "id": "T-000010",
+            "title": "Task 16",
+            "priority": 2,
+            "status": "pending",
+            "blockedBy": [],
+            "createdAt": "2026-01-01",
+            "updatedAt": "2026-01-01"
+          },
+          {
+            "id": "T-000011",
+            "title": "Task 17",
+            "priority": 2,
+            "status": "pending",
+            "blockedBy": [],
+            "createdAt": "2026-01-01",
+            "updatedAt": "2026-01-01"
+          },
+          {
+            "id": "T-000012",
+            "title": "Task 18",
+            "priority": 2,
+            "status": "pending",
+            "blockedBy": [],
+            "createdAt": "2026-01-01",
+            "updatedAt": "2026-01-01"
+          },
+          {
+            "id": "T-000013",
+            "title": "Task 19",
+            "priority": 2,
+            "status": "pending",
+            "blockedBy": [],
+            "createdAt": "2026-01-01",
+            "updatedAt": "2026-01-01"
+          },
+          {
+            "id": "T-000014",
+            "title": "Task 20",
+            "priority": 2,
+            "status": "pending",
+            "blockedBy": [],
+            "createdAt": "2026-01-01",
+            "updatedAt": "2026-01-01"
+          },
+          {
+            "id": "T-000015",
+            "title": "Task 21",
+            "priority": 2,
+            "status": "pending",
+            "blockedBy": [],
+            "createdAt": "2026-01-01",
+            "updatedAt": "2026-01-01"
+          },
+          {
+            "id": "T-000016",
+            "title": "Task 22",
+            "priority": 2,
+            "status": "pending",
+            "blockedBy": [],
+            "createdAt": "2026-01-01",
+            "updatedAt": "2026-01-01"
+          },
+          {
+            "id": "T-000017",
+            "title": "Task 23",
+            "priority": 2,
+            "status": "pending",
+            "blockedBy": [],
+            "createdAt": "2026-01-01",
+            "updatedAt": "2026-01-01"
+          },
+          {
+            "id": "T-000018",
+            "title": "Task 24",
+            "priority": 2,
+            "status": "pending",
+            "blockedBy": [],
+            "createdAt": "2026-01-01",
+            "updatedAt": "2026-01-01"
+          }
+        ]
+      },
+      {
+        "kind": "detail",
+        "viewId": "view",
+        "sequence": 10,
+        "index": 1,
+        "taskId": "T-000000",
+        "field": "description",
+        "value": "Full description 0"
+      }
+    ]
+  },
+  "assembled": {
+    "sequence": 10,
+    "state": {
+      "schemaVersion": 1,
+      "revision": 25,
+      "tasks": [
+        {
+          "id": "T-000000",
+          "title": "Task 0",
+          "priority": 2,
+          "status": "pending",
+          "blockedBy": [],
+          "createdAt": "2026-01-01",
+          "updatedAt": "2026-01-01",
+          "description": "Full description 0"
+        },
+        {
+          "id": "T-000001",
+          "title": "Task 1",
+          "priority": 2,
+          "status": "pending",
+          "blockedBy": [],
+          "createdAt": "2026-01-01",
+          "updatedAt": "2026-01-01"
+        },
+        {
+          "id": "T-000002",
+          "title": "Task 2",
+          "priority": 2,
+          "status": "pending",
+          "blockedBy": [
+            "T-000000"
+          ],
+          "createdAt": "2026-01-01",
+          "updatedAt": "2026-01-01"
+        },
+        {
+          "id": "T-000003",
+          "title": "Task 3",
+          "priority": 2,
+          "status": "pending",
+          "blockedBy": [],
+          "createdAt": "2026-01-01",
+          "updatedAt": "2026-01-01"
+        },
+        {
+          "id": "T-000004",
+          "title": "Task 4",
+          "priority": 2,
+          "status": "pending",
+          "blockedBy": [],
+          "createdAt": "2026-01-01",
+          "updatedAt": "2026-01-01"
+        },
+        {
+          "id": "T-000005",
+          "title": "Task 5",
+          "priority": 2,
+          "status": "pending",
+          "blockedBy": [],
+          "createdAt": "2026-01-01",
+          "updatedAt": "2026-01-01"
+        },
+        {
+          "id": "T-000006",
+          "title": "Task 6",
+          "priority": 2,
+          "status": "pending",
+          "blockedBy": [],
+          "createdAt": "2026-01-01",
+          "updatedAt": "2026-01-01"
+        },
+        {
+          "id": "T-000007",
+          "title": "Task 7",
+          "priority": 2,
+          "status": "pending",
+          "blockedBy": [],
+          "createdAt": "2026-01-01",
+          "updatedAt": "2026-01-01"
+        },
+        {
+          "id": "T-000008",
+          "title": "Task 8",
+          "priority": 2,
+          "status": "pending",
+          "blockedBy": [],
+          "createdAt": "2026-01-01",
+          "updatedAt": "2026-01-01"
+        },
+        {
+          "id": "T-000009",
+          "title": "Task 9",
+          "priority": 2,
+          "status": "pending",
+          "blockedBy": [],
+          "createdAt": "2026-01-01",
+          "updatedAt": "2026-01-01"
+        },
+        {
+          "id": "T-00000A",
+          "title": "Task 10",
+          "priority": 2,
+          "status": "pending",
+          "blockedBy": [],
+          "createdAt": "2026-01-01",
+          "updatedAt": "2026-01-01"
+        },
+        {
+          "id": "T-00000B",
+          "title": "Task 11",
+          "priority": 2,
+          "status": "pending",
+          "blockedBy": [],
+          "createdAt": "2026-01-01",
+          "updatedAt": "2026-01-01"
+        },
+        {
+          "id": "T-00000C",
+          "title": "Task 12",
+          "priority": 2,
+          "status": "pending",
+          "blockedBy": [],
+          "createdAt": "2026-01-01",
+          "updatedAt": "2026-01-01"
+        },
+        {
+          "id": "T-00000D",
+          "title": "Task 13",
+          "priority": 2,
+          "status": "pending",
+          "blockedBy": [],
+          "createdAt": "2026-01-01",
+          "updatedAt": "2026-01-01"
+        },
+        {
+          "id": "T-00000E",
+          "title": "Task 14",
+          "priority": 2,
+          "status": "pending",
+          "blockedBy": [],
+          "createdAt": "2026-01-01",
+          "updatedAt": "2026-01-01"
+        },
+        {
+          "id": "T-00000F",
+          "title": "Task 15",
+          "priority": 2,
+          "status": "pending",
+          "blockedBy": [],
+          "createdAt": "2026-01-01",
+          "updatedAt": "2026-01-01"
+        },
+        {
+          "id": "T-000010",
+          "title": "Task 16",
+          "priority": 2,
+          "status": "pending",
+          "blockedBy": [],
+          "createdAt": "2026-01-01",
+          "updatedAt": "2026-01-01"
+        },
+        {
+          "id": "T-000011",
+          "title": "Task 17",
+          "priority": 2,
+          "status": "pending",
+          "blockedBy": [],
+          "createdAt": "2026-01-01",
+          "updatedAt": "2026-01-01"
+        },
+        {
+          "id": "T-000012",
+          "title": "Task 18",
+          "priority": 2,
+          "status": "pending",
+          "blockedBy": [],
+          "createdAt": "2026-01-01",
+          "updatedAt": "2026-01-01"
+        },
+        {
+          "id": "T-000013",
+          "title": "Task 19",
+          "priority": 2,
+          "status": "pending",
+          "blockedBy": [],
+          "createdAt": "2026-01-01",
+          "updatedAt": "2026-01-01"
+        },
+        {
+          "id": "T-000014",
+          "title": "Task 20",
+          "priority": 2,
+          "status": "pending",
+          "blockedBy": [],
+          "createdAt": "2026-01-01",
+          "updatedAt": "2026-01-01"
+        },
+        {
+          "id": "T-000015",
+          "title": "Task 21",
+          "priority": 2,
+          "status": "pending",
+          "blockedBy": [],
+          "createdAt": "2026-01-01",
+          "updatedAt": "2026-01-01"
+        },
+        {
+          "id": "T-000016",
+          "title": "Task 22",
+          "priority": 2,
+          "status": "pending",
+          "blockedBy": [],
+          "createdAt": "2026-01-01",
+          "updatedAt": "2026-01-01"
+        },
+        {
+          "id": "T-000017",
+          "title": "Task 23",
+          "priority": 2,
+          "status": "pending",
+          "blockedBy": [],
+          "createdAt": "2026-01-01",
+          "updatedAt": "2026-01-01"
+        },
+        {
+          "id": "T-000018",
+          "title": "Task 24",
+          "priority": 2,
+          "status": "pending",
+          "blockedBy": [],
+          "createdAt": "2026-01-01",
+          "updatedAt": "2026-01-01"
+        }
+      ]
+    },
+    "selectedTaskId": "T-000000"
+  },
+  "detail": [
+    {
+      "data": {
+        "taskId": "T-000000",
+        "prerequisites": 0,
+        "dependents": 1,
+        "records0": "[{\"field\":\"id\",\"value\":\"T-000000\"},{\"field\":\"title\",\"value\":\"Task 0\"},{\"field\":\"status\",\"value\":\"pending\"},{\"field\":\"availability\",\"value\":\"ready\"},{\"field\":\"priority\",\"value\":\"2\"},{\"field\":\"ownerSessionId\",\"value\":\"\"},{\"field\":\"description\",\"value\":\"Full description 0\"},{\"field\":\"acceptanceCriteria\",\"value\":\"\"},{\"field\":\"blockedReason\",\"value\":\"\"},{\"field\":\"notes\",\"value\":\"\"},{\"field\":\"result\",\"value\":\"\"},{\"field\":\"createdAt\",\"value\":\"2026-01-01\"},{\"field\":\"updatedAt\",\"value\":\"2026-01-01\"},{\"field\":\"completedAt\",\"value\":\"\"},{\"relation\":\"dependent\",\"id\":\"T-000002\",\"title\":\"Task 2\",\"availability\":\"waiting\"}]"
+      },
+      "records": [
+        {
+          "field": "id",
+          "value": "T-000000"
+        },
+        {
+          "field": "title",
+          "value": "Task 0"
+        },
+        {
+          "field": "status",
+          "value": "pending"
+        },
+        {
+          "field": "availability",
+          "value": "ready"
+        },
+        {
+          "field": "priority",
+          "value": "2"
+        },
+        {
+          "field": "ownerSessionId",
+          "value": ""
+        },
+        {
+          "field": "description",
+          "value": "Full description 0"
+        },
+        {
+          "field": "acceptanceCriteria",
+          "value": ""
+        },
+        {
+          "field": "blockedReason",
+          "value": ""
+        },
+        {
+          "field": "notes",
+          "value": ""
+        },
+        {
+          "field": "result",
+          "value": ""
+        },
+        {
+          "field": "createdAt",
+          "value": "2026-01-01"
+        },
+        {
+          "field": "updatedAt",
+          "value": "2026-01-01"
+        },
+        {
+          "field": "completedAt",
+          "value": ""
+        },
+        {
+          "relation": "dependent",
+          "id": "T-000002",
+          "title": "Task 2",
+          "availability": "waiting"
+        }
+      ]
+    }
+  ]
+}

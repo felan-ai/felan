@@ -1,0 +1,1431 @@
+[
+  {
+    "op": "presentation",
+    "args": [],
+    "ok": {
+      "summary": "No session tasks.",
+      "context": "# Session Tasks\nNo session tasks.\nUse TaskList for the current frontier and TaskGet for full task context.",
+      "counts": {
+        "total": 0,
+        "ready": 0,
+        "active": 0,
+        "blocked": 0,
+        "pending": 0,
+        "completed": 0,
+        "cancelled": 0
+      },
+      "layers": [],
+      "lists": {
+        "current": "No session tasks.\nView: current\nNo matching tasks.",
+        "ready": "No session tasks.\nView: ready\nNo matching tasks.",
+        "active": "No session tasks.\nView: active\nNo matching tasks.",
+        "blocked": "No session tasks.\nView: blocked\nNo matching tasks.",
+        "pending": "No session tasks.\nView: pending\nNo matching tasks.",
+        "completed": "No session tasks.\nView: completed\nNo matching tasks.",
+        "all": "No session tasks.\nView: all\nNo matching tasks."
+      },
+      "details": [],
+      "lines": [],
+      "mutations": []
+    }
+  },
+  {
+    "op": "create",
+    "args": [
+      {
+        "title": "  Foundation  ",
+        "description": "line\r\n\nnext",
+        "priority": 0,
+        "acceptanceCriteria": "verified"
+      },
+      "T-AAAAAA",
+      "2026-01-01T00:00:00.000Z"
+    ],
+    "ok": {
+      "id": "T-AAAAAA",
+      "title": "Foundation",
+      "priority": 0,
+      "status": "pending",
+      "blockedBy": [],
+      "createdAt": "2026-01-01T00:00:00.000Z",
+      "updatedAt": "2026-01-01T00:00:00.000Z",
+      "description": "line\r\n\nnext",
+      "acceptanceCriteria": "verified"
+    }
+  },
+  {
+    "op": "create",
+    "args": [
+      {
+        "title": "Dependent",
+        "blockedBy": [
+          "T-AAAAAA"
+        ]
+      },
+      "T-BBBBBB",
+      "2026-01-01T00:00:00.000Z"
+    ],
+    "ok": {
+      "id": "T-BBBBBB",
+      "title": "Dependent",
+      "priority": 2,
+      "status": "pending",
+      "blockedBy": [
+        "T-AAAAAA"
+      ],
+      "createdAt": "2026-01-01T00:00:00.000Z",
+      "updatedAt": "2026-01-01T00:00:00.000Z"
+    }
+  },
+  {
+    "op": "create",
+    "args": [
+      {
+        "title": "Independent"
+      },
+      "T-CCCCCC",
+      "2026-01-01T00:00:00.000Z"
+    ],
+    "ok": {
+      "id": "T-CCCCCC",
+      "title": "Independent",
+      "priority": 2,
+      "status": "pending",
+      "blockedBy": [],
+      "createdAt": "2026-01-01T00:00:00.000Z",
+      "updatedAt": "2026-01-01T00:00:00.000Z"
+    }
+  },
+  {
+    "op": "presentation",
+    "args": [],
+    "ok": {
+      "summary": "Tasks r3: 0/3 completed · 0 active · 2 ready · 1 blocked",
+      "context": "# Session Tasks\nTasks r3: 0/3 completed · 0 active · 2 ready · 1 blocked\nReady:\n- T-AAAAAA [P0] ready  Foundation\n- T-CCCCCC [P2] ready  Independent\nBlocked:\n- T-BBBBBB [P2] waiting  Dependent ← waiting on T-AAAAAA\nUse TaskList for the current frontier and TaskGet for full task context.",
+      "counts": {
+        "total": 3,
+        "ready": 2,
+        "active": 0,
+        "blocked": 1,
+        "pending": 3,
+        "completed": 0,
+        "cancelled": 0
+      },
+      "layers": [
+        [
+          "T-AAAAAA",
+          "T-CCCCCC"
+        ],
+        [
+          "T-BBBBBB"
+        ]
+      ],
+      "lists": {
+        "current": "Tasks r3: 0/3 completed · 0 active · 2 ready · 1 blocked\nView: current\n\nT-AAAAAA [P0] ready  Foundation\n… 2 more",
+        "ready": "Tasks r3: 0/3 completed · 0 active · 2 ready · 1 blocked\nView: ready\n\nT-AAAAAA [P0] ready  Foundation\n… 1 more",
+        "active": "Tasks r3: 0/3 completed · 0 active · 2 ready · 1 blocked\nView: active\nNo matching tasks.",
+        "blocked": "Tasks r3: 0/3 completed · 0 active · 2 ready · 1 blocked\nView: blocked\n\nT-BBBBBB [P2] waiting  Dependent ← waiting on T-AAAAAA",
+        "pending": "Tasks r3: 0/3 completed · 0 active · 2 ready · 1 blocked\nView: pending\n\nT-AAAAAA [P0] ready  Foundation\n… 2 more",
+        "completed": "Tasks r3: 0/3 completed · 0 active · 2 ready · 1 blocked\nView: completed\nNo matching tasks.",
+        "all": "Tasks r3: 0/3 completed · 0 active · 2 ready · 1 blocked\nView: all\n\nT-AAAAAA [P0] ready  Foundation\n… 2 more"
+      },
+      "details": [
+        "Task T-AAAAAA\nFoundation\n\nLifecycle\n  Status: pending\n  Availability: ready\n  Priority: P0\n\nExecution\n  Owner: -\n\nDependencies\n  Depends on (0):\n    - None\n  Unblocks (1):\n    - T-BBBBBB · waiting · Dependent\n\nWork context\n  Description: line\n     \n    next\n  Acceptance criteria: verified\n  Blocked reason: -\n  Notes: -\n  Result: -\n\nTimeline\n  Created: 2026-01-01T00:00:00.000Z\n  Updated: 2026-01-01T00:00:00.000Z\n  Completed: -",
+        "Task T-BBBBBB\nDependent\n\nLifecycle\n  Status: pending\n  Availability: waiting\n  Priority: P2\n\nExecution\n  Owner: -\n\nDependencies\n  Depends on (1):\n    - T-AAAAAA · ready · Foundation\n  Unblocks (0):\n    - None\n\nWork context\n  Description: -\n  Acceptance criteria: -\n  Blocked reason: -\n  Notes: -\n  Result: -\n\nTimeline\n  Created: 2026-01-01T00:00:00.000Z\n  Updated: 2026-01-01T00:00:00.000Z\n  Completed: -",
+        "Task T-CCCCCC\nIndependent\n\nLifecycle\n  Status: pending\n  Availability: ready\n  Priority: P2\n\nExecution\n  Owner: -\n\nDependencies\n  Depends on (0):\n    - None\n  Unblocks (0):\n    - None\n\nWork context\n  Description: -\n  Acceptance criteria: -\n  Blocked reason: -\n  Notes: -\n  Result: -\n\nTimeline\n  Created: 2026-01-01T00:00:00.000Z\n  Updated: 2026-01-01T00:00:00.000Z\n  Completed: -"
+      ],
+      "lines": [
+        "T-AAAAAA [P0] ready  Foundation",
+        "T-BBBBBB [P2] waiting  Dependent ← waiting on T-AAAAAA",
+        "T-CCCCCC [P2] ready  Independent"
+      ],
+      "mutations": [
+        "Updated T-AAAAAA: Foundation\nStatus: pending\nAvailability: ready\nPriority: P0\nBlocked by: -\n\nTasks r3: 0/3 completed · 0 active · 2 ready · 1 blocked",
+        "Updated T-BBBBBB: Dependent\nStatus: pending\nAvailability: waiting\nPriority: P2\nBlocked by: T-AAAAAA\n\nTasks r3: 0/3 completed · 0 active · 2 ready · 1 blocked",
+        "Updated T-CCCCCC: Independent\nStatus: pending\nAvailability: ready\nPriority: P2\nBlocked by: -\n\nTasks r3: 0/3 completed · 0 active · 2 ready · 1 blocked"
+      ]
+    }
+  },
+  {
+    "op": "update",
+    "args": [
+      {
+        "taskId": "T-AAAAAA",
+        "addBlockedBy": [
+          "T-AAAAAA"
+        ]
+      },
+      "worker",
+      "2026-01-01T00:00:00.000Z"
+    ],
+    "error": "Task error: self_dependency — T-AAAAAA cannot block itself"
+  },
+  {
+    "op": "update",
+    "args": [
+      {
+        "taskId": "T-AAAAAA",
+        "addBlockedBy": [
+          "T-BBBBBB"
+        ]
+      },
+      "worker",
+      "2026-01-01T00:00:00.000Z"
+    ],
+    "error": "Task error: dependency_cycle — T-AAAAAA -> T-BBBBBB -> T-AAAAAA"
+  },
+  {
+    "op": "update",
+    "args": [
+      {
+        "taskId": "T-AAAAAA",
+        "addBlockedBy": [
+          "T-ZZZZZZ"
+        ]
+      },
+      "worker",
+      "2026-01-01T00:00:00.000Z"
+    ],
+    "error": "Task error: unknown_dependency — Task not found: T-ZZZZZZ"
+  },
+  {
+    "op": "update",
+    "args": [
+      {
+        "taskId": "T-BBBBBB",
+        "status": "in_progress"
+      },
+      "worker",
+      "2026-01-01T00:00:00.000Z"
+    ],
+    "error": "Task error: blocked — T-BBBBBB is waiting on T-AAAAAA"
+  },
+  {
+    "op": "update",
+    "args": [
+      {
+        "taskId": "T-AAAAAA",
+        "status": "completed",
+        "result": "Done"
+      },
+      "worker",
+      "2026-01-01T00:00:00.000Z"
+    ],
+    "error": "Task error: claim_required — T-AAAAAA must be claimed before completion"
+  },
+  {
+    "op": "update",
+    "args": [
+      {
+        "taskId": "T-AAAAAA",
+        "status": "blocked"
+      },
+      "worker",
+      "2026-01-01T00:00:00.000Z"
+    ],
+    "error": "Task error: blocked_reason_required — Blocked tasks require a blocked reason"
+  },
+  {
+    "op": "update",
+    "args": [
+      {
+        "taskId": "T-AAAAAA",
+        "status": "in_progress",
+        "notes": "Working"
+      },
+      "worker",
+      "2026-01-01T00:00:00.000Z"
+    ],
+    "ok": {
+      "id": "T-AAAAAA",
+      "title": "Foundation",
+      "priority": 0,
+      "status": "in_progress",
+      "blockedBy": [],
+      "createdAt": "2026-01-01T00:00:00.000Z",
+      "updatedAt": "2026-01-01T00:00:00.000Z",
+      "description": "line\r\n\nnext",
+      "acceptanceCriteria": "verified",
+      "notes": "Working",
+      "ownerSessionId": "worker",
+      "claimedAt": "2026-01-01T00:00:00.000Z"
+    }
+  },
+  {
+    "op": "update",
+    "args": [
+      {
+        "taskId": "T-CCCCCC",
+        "status": "in_progress"
+      },
+      "worker",
+      "2026-01-01T00:00:00.000Z"
+    ],
+    "error": "Task error: actor_busy — worker already owns T-AAAAAA"
+  },
+  {
+    "op": "update",
+    "args": [
+      {
+        "taskId": "T-CCCCCC",
+        "status": "in_progress"
+      },
+      "other",
+      "2026-01-01T00:00:00.000Z"
+    ],
+    "ok": {
+      "id": "T-CCCCCC",
+      "title": "Independent",
+      "priority": 2,
+      "status": "in_progress",
+      "blockedBy": [],
+      "createdAt": "2026-01-01T00:00:00.000Z",
+      "updatedAt": "2026-01-01T00:00:00.000Z",
+      "ownerSessionId": "other",
+      "claimedAt": "2026-01-01T00:00:00.000Z"
+    }
+  },
+  {
+    "op": "update",
+    "args": [
+      {
+        "taskId": "T-AAAAAA",
+        "status": "pending"
+      },
+      "other",
+      "2026-01-01T00:00:00.000Z"
+    ],
+    "error": "Task error: not_owner — T-AAAAAA is claimed by worker"
+  },
+  {
+    "op": "update",
+    "args": [
+      {
+        "taskId": "T-AAAAAA",
+        "status": "completed"
+      },
+      "worker",
+      "2026-01-01T00:00:00.000Z"
+    ],
+    "error": "Task error: result_required — Completed tasks require a result"
+  },
+  {
+    "op": "update",
+    "args": [
+      {
+        "taskId": "T-AAAAAA",
+        "status": "completed",
+        "result": " wrong"
+      },
+      "other",
+      "2026-01-01T00:00:00.000Z"
+    ],
+    "error": "Task error: not_owner — T-AAAAAA is claimed by worker"
+  },
+  {
+    "op": "presentation",
+    "args": [],
+    "ok": {
+      "summary": "Tasks r5: 0/3 completed · 2 active · 0 ready · 1 blocked",
+      "context": "# Session Tasks\nTasks r5: 0/3 completed · 2 active · 0 ready · 1 blocked\nActive:\n- T-AAAAAA [P0] in_progress @worker  Foundation\n- T-CCCCCC [P2] in_progress @other  Independent\nBlocked:\n- T-BBBBBB [P2] waiting  Dependent ← waiting on T-AAAAAA\nUse TaskList for the current frontier and TaskGet for full task context.",
+      "counts": {
+        "total": 3,
+        "ready": 0,
+        "active": 2,
+        "blocked": 1,
+        "pending": 1,
+        "completed": 0,
+        "cancelled": 0
+      },
+      "layers": [
+        [
+          "T-AAAAAA",
+          "T-CCCCCC"
+        ],
+        [
+          "T-BBBBBB"
+        ]
+      ],
+      "lists": {
+        "current": "Tasks r5: 0/3 completed · 2 active · 0 ready · 1 blocked\nView: current\n\nT-AAAAAA [P0] in_progress @worker  Foundation\n… 2 more",
+        "ready": "Tasks r5: 0/3 completed · 2 active · 0 ready · 1 blocked\nView: ready\nNo matching tasks.",
+        "active": "Tasks r5: 0/3 completed · 2 active · 0 ready · 1 blocked\nView: active\n\nT-AAAAAA [P0] in_progress @worker  Foundation\n… 1 more",
+        "blocked": "Tasks r5: 0/3 completed · 2 active · 0 ready · 1 blocked\nView: blocked\n\nT-BBBBBB [P2] waiting  Dependent ← waiting on T-AAAAAA",
+        "pending": "Tasks r5: 0/3 completed · 2 active · 0 ready · 1 blocked\nView: pending\n\nT-BBBBBB [P2] waiting  Dependent ← waiting on T-AAAAAA",
+        "completed": "Tasks r5: 0/3 completed · 2 active · 0 ready · 1 blocked\nView: completed\nNo matching tasks.",
+        "all": "Tasks r5: 0/3 completed · 2 active · 0 ready · 1 blocked\nView: all\n\nT-AAAAAA [P0] in_progress @worker  Foundation\n… 2 more"
+      },
+      "details": [
+        "Task T-AAAAAA\nFoundation\n\nLifecycle\n  Status: in_progress\n  Availability: in_progress\n  Priority: P0\n\nExecution\n  Owner: worker\n\nDependencies\n  Depends on (0):\n    - None\n  Unblocks (1):\n    - T-BBBBBB · waiting · Dependent\n\nWork context\n  Description: line\n     \n    next\n  Acceptance criteria: verified\n  Blocked reason: -\n  Notes: Working\n  Result: -\n\nTimeline\n  Created: 2026-01-01T00:00:00.000Z\n  Updated: 2026-01-01T00:00:00.000Z\n  Completed: -",
+        "Task T-BBBBBB\nDependent\n\nLifecycle\n  Status: pending\n  Availability: waiting\n  Priority: P2\n\nExecution\n  Owner: -\n\nDependencies\n  Depends on (1):\n    - T-AAAAAA · in_progress · Foundation\n  Unblocks (0):\n    - None\n\nWork context\n  Description: -\n  Acceptance criteria: -\n  Blocked reason: -\n  Notes: -\n  Result: -\n\nTimeline\n  Created: 2026-01-01T00:00:00.000Z\n  Updated: 2026-01-01T00:00:00.000Z\n  Completed: -",
+        "Task T-CCCCCC\nIndependent\n\nLifecycle\n  Status: in_progress\n  Availability: in_progress\n  Priority: P2\n\nExecution\n  Owner: other\n\nDependencies\n  Depends on (0):\n    - None\n  Unblocks (0):\n    - None\n\nWork context\n  Description: -\n  Acceptance criteria: -\n  Blocked reason: -\n  Notes: -\n  Result: -\n\nTimeline\n  Created: 2026-01-01T00:00:00.000Z\n  Updated: 2026-01-01T00:00:00.000Z\n  Completed: -"
+      ],
+      "lines": [
+        "T-AAAAAA [P0] in_progress @worker  Foundation",
+        "T-BBBBBB [P2] waiting  Dependent ← waiting on T-AAAAAA",
+        "T-CCCCCC [P2] in_progress @other  Independent"
+      ],
+      "mutations": [
+        "Updated T-AAAAAA: Foundation\nStatus: in_progress\nAvailability: in_progress\nPriority: P0\nBlocked by: -\n\nTasks r5: 0/3 completed · 2 active · 0 ready · 1 blocked",
+        "Updated T-BBBBBB: Dependent\nStatus: pending\nAvailability: waiting\nPriority: P2\nBlocked by: T-AAAAAA\n\nTasks r5: 0/3 completed · 2 active · 0 ready · 1 blocked",
+        "Updated T-CCCCCC: Independent\nStatus: in_progress\nAvailability: in_progress\nPriority: P2\nBlocked by: -\n\nTasks r5: 0/3 completed · 2 active · 0 ready · 1 blocked"
+      ]
+    }
+  },
+  {
+    "op": "update",
+    "args": [
+      {
+        "taskId": "T-AAAAAA",
+        "status": "pending",
+        "force": true
+      },
+      "other",
+      "2026-01-01T00:00:00.000Z"
+    ],
+    "ok": {
+      "id": "T-AAAAAA",
+      "title": "Foundation",
+      "priority": 0,
+      "status": "pending",
+      "blockedBy": [],
+      "createdAt": "2026-01-01T00:00:00.000Z",
+      "updatedAt": "2026-01-01T00:00:00.000Z",
+      "description": "line\r\n\nnext",
+      "acceptanceCriteria": "verified",
+      "notes": "Working"
+    }
+  },
+  {
+    "op": "update",
+    "args": [
+      {
+        "taskId": "T-AAAAAA",
+        "status": "blocked",
+        "blockedReason": " Access\n pending  "
+      },
+      "worker",
+      "2026-01-01T00:00:00.000Z"
+    ],
+    "ok": {
+      "id": "T-AAAAAA",
+      "title": "Foundation",
+      "priority": 0,
+      "status": "blocked",
+      "blockedBy": [],
+      "createdAt": "2026-01-01T00:00:00.000Z",
+      "updatedAt": "2026-01-01T00:00:00.000Z",
+      "description": "line\r\n\nnext",
+      "acceptanceCriteria": "verified",
+      "notes": "Working",
+      "blockedReason": "Access\n pending"
+    }
+  },
+  {
+    "op": "presentation",
+    "args": [],
+    "ok": {
+      "summary": "Tasks r7: 0/3 completed · 1 active · 0 ready · 2 blocked",
+      "context": "# Session Tasks\nTasks r7: 0/3 completed · 1 active · 0 ready · 2 blocked\nActive:\n- T-CCCCCC [P2] in_progress @other  Independent\nBlocked:\n- T-AAAAAA [P0] blocked  Foundation — Access pending\n- T-BBBBBB [P2] waiting  Dependent ← waiting on T-AAAAAA\nUse TaskList for the current frontier and TaskGet for full task context.",
+      "counts": {
+        "total": 3,
+        "ready": 0,
+        "active": 1,
+        "blocked": 2,
+        "pending": 1,
+        "completed": 0,
+        "cancelled": 0
+      },
+      "layers": [
+        [
+          "T-AAAAAA",
+          "T-CCCCCC"
+        ],
+        [
+          "T-BBBBBB"
+        ]
+      ],
+      "lists": {
+        "current": "Tasks r7: 0/3 completed · 1 active · 0 ready · 2 blocked\nView: current\n\nT-CCCCCC [P2] in_progress @other  Independent\n… 2 more",
+        "ready": "Tasks r7: 0/3 completed · 1 active · 0 ready · 2 blocked\nView: ready\nNo matching tasks.",
+        "active": "Tasks r7: 0/3 completed · 1 active · 0 ready · 2 blocked\nView: active\n\nT-CCCCCC [P2] in_progress @other  Independent",
+        "blocked": "Tasks r7: 0/3 completed · 1 active · 0 ready · 2 blocked\nView: blocked\n\nT-AAAAAA [P0] blocked  Foundation — Access pending\n… 1 more",
+        "pending": "Tasks r7: 0/3 completed · 1 active · 0 ready · 2 blocked\nView: pending\n\nT-BBBBBB [P2] waiting  Dependent ← waiting on T-AAAAAA",
+        "completed": "Tasks r7: 0/3 completed · 1 active · 0 ready · 2 blocked\nView: completed\nNo matching tasks.",
+        "all": "Tasks r7: 0/3 completed · 1 active · 0 ready · 2 blocked\nView: all\n\nT-CCCCCC [P2] in_progress @other  Independent\n… 2 more"
+      },
+      "details": [
+        "Task T-AAAAAA\nFoundation\n\nLifecycle\n  Status: blocked\n  Availability: blocked\n  Priority: P0\n\nExecution\n  Owner: -\n\nDependencies\n  Depends on (0):\n    - None\n  Unblocks (1):\n    - T-BBBBBB · waiting · Dependent\n\nWork context\n  Description: line\n     \n    next\n  Acceptance criteria: verified\n  Blocked reason: Access\n     pending\n  Notes: Working\n  Result: -\n\nTimeline\n  Created: 2026-01-01T00:00:00.000Z\n  Updated: 2026-01-01T00:00:00.000Z\n  Completed: -",
+        "Task T-BBBBBB\nDependent\n\nLifecycle\n  Status: pending\n  Availability: waiting\n  Priority: P2\n\nExecution\n  Owner: -\n\nDependencies\n  Depends on (1):\n    - T-AAAAAA · blocked · Foundation\n  Unblocks (0):\n    - None\n\nWork context\n  Description: -\n  Acceptance criteria: -\n  Blocked reason: -\n  Notes: -\n  Result: -\n\nTimeline\n  Created: 2026-01-01T00:00:00.000Z\n  Updated: 2026-01-01T00:00:00.000Z\n  Completed: -",
+        "Task T-CCCCCC\nIndependent\n\nLifecycle\n  Status: in_progress\n  Availability: in_progress\n  Priority: P2\n\nExecution\n  Owner: other\n\nDependencies\n  Depends on (0):\n    - None\n  Unblocks (0):\n    - None\n\nWork context\n  Description: -\n  Acceptance criteria: -\n  Blocked reason: -\n  Notes: -\n  Result: -\n\nTimeline\n  Created: 2026-01-01T00:00:00.000Z\n  Updated: 2026-01-01T00:00:00.000Z\n  Completed: -"
+      ],
+      "lines": [
+        "T-AAAAAA [P0] blocked  Foundation — Access pending",
+        "T-BBBBBB [P2] waiting  Dependent ← waiting on T-AAAAAA",
+        "T-CCCCCC [P2] in_progress @other  Independent"
+      ],
+      "mutations": [
+        "Updated T-AAAAAA: Foundation\nStatus: blocked\nAvailability: blocked\nPriority: P0\nBlocked by: -\n\nTasks r7: 0/3 completed · 1 active · 0 ready · 2 blocked",
+        "Updated T-BBBBBB: Dependent\nStatus: pending\nAvailability: waiting\nPriority: P2\nBlocked by: T-AAAAAA\n\nTasks r7: 0/3 completed · 1 active · 0 ready · 2 blocked",
+        "Updated T-CCCCCC: Independent\nStatus: in_progress\nAvailability: in_progress\nPriority: P2\nBlocked by: -\n\nTasks r7: 0/3 completed · 1 active · 0 ready · 2 blocked"
+      ]
+    }
+  },
+  {
+    "op": "update",
+    "args": [
+      {
+        "taskId": "T-AAAAAA",
+        "status": "in_progress"
+      },
+      "worker",
+      "2026-01-01T00:00:00.000Z"
+    ],
+    "error": "Task error: not_ready — T-AAAAAA must be pending before it can be claimed"
+  },
+  {
+    "op": "update",
+    "args": [
+      {
+        "taskId": "T-AAAAAA",
+        "status": "pending"
+      },
+      "worker",
+      "2026-01-01T00:00:00.000Z"
+    ],
+    "ok": {
+      "id": "T-AAAAAA",
+      "title": "Foundation",
+      "priority": 0,
+      "status": "pending",
+      "blockedBy": [],
+      "createdAt": "2026-01-01T00:00:00.000Z",
+      "updatedAt": "2026-01-01T00:00:00.000Z",
+      "description": "line\r\n\nnext",
+      "acceptanceCriteria": "verified",
+      "notes": "Working"
+    }
+  },
+  {
+    "op": "update",
+    "args": [
+      {
+        "taskId": "T-AAAAAA",
+        "status": "in_progress"
+      },
+      "worker",
+      "2026-01-01T00:00:00.000Z"
+    ],
+    "ok": {
+      "id": "T-AAAAAA",
+      "title": "Foundation",
+      "priority": 0,
+      "status": "in_progress",
+      "blockedBy": [],
+      "createdAt": "2026-01-01T00:00:00.000Z",
+      "updatedAt": "2026-01-01T00:00:00.000Z",
+      "description": "line\r\n\nnext",
+      "acceptanceCriteria": "verified",
+      "notes": "Working",
+      "ownerSessionId": "worker",
+      "claimedAt": "2026-01-01T00:00:00.000Z"
+    }
+  },
+  {
+    "op": "update",
+    "args": [
+      {
+        "taskId": "T-AAAAAA",
+        "status": "completed",
+        "result": "Verified"
+      },
+      "worker",
+      "2026-01-01T00:00:00.000Z"
+    ],
+    "ok": {
+      "id": "T-AAAAAA",
+      "title": "Foundation",
+      "priority": 0,
+      "status": "completed",
+      "blockedBy": [],
+      "createdAt": "2026-01-01T00:00:00.000Z",
+      "updatedAt": "2026-01-01T00:00:00.000Z",
+      "description": "line\r\n\nnext",
+      "acceptanceCriteria": "verified",
+      "notes": "Working",
+      "result": "Verified",
+      "completedAt": "2026-01-01T00:00:00.000Z"
+    }
+  },
+  {
+    "op": "update",
+    "args": [
+      {
+        "taskId": "T-BBBBBB",
+        "status": "in_progress"
+      },
+      "worker",
+      "2026-01-01T00:00:00.000Z"
+    ],
+    "ok": {
+      "id": "T-BBBBBB",
+      "title": "Dependent",
+      "priority": 2,
+      "status": "in_progress",
+      "blockedBy": [
+        "T-AAAAAA"
+      ],
+      "createdAt": "2026-01-01T00:00:00.000Z",
+      "updatedAt": "2026-01-01T00:00:00.000Z",
+      "ownerSessionId": "worker",
+      "claimedAt": "2026-01-01T00:00:00.000Z"
+    }
+  },
+  {
+    "op": "presentation",
+    "args": [],
+    "ok": {
+      "summary": "Tasks r11: 1/3 completed · 2 active · 0 ready · 0 blocked",
+      "context": "# Session Tasks\nTasks r11: 1/3 completed · 2 active · 0 ready · 0 blocked\nActive:\n- T-BBBBBB [P2] in_progress @worker  Dependent\n- T-CCCCCC [P2] in_progress @other  Independent\nUse TaskList for the current frontier and TaskGet for full task context.",
+      "counts": {
+        "total": 3,
+        "ready": 0,
+        "active": 2,
+        "blocked": 0,
+        "pending": 0,
+        "completed": 1,
+        "cancelled": 0
+      },
+      "layers": [
+        [
+          "T-AAAAAA",
+          "T-CCCCCC"
+        ],
+        [
+          "T-BBBBBB"
+        ]
+      ],
+      "lists": {
+        "current": "Tasks r11: 1/3 completed · 2 active · 0 ready · 0 blocked\nView: current\n\nT-BBBBBB [P2] in_progress @worker  Dependent\n… 1 more",
+        "ready": "Tasks r11: 1/3 completed · 2 active · 0 ready · 0 blocked\nView: ready\nNo matching tasks.",
+        "active": "Tasks r11: 1/3 completed · 2 active · 0 ready · 0 blocked\nView: active\n\nT-BBBBBB [P2] in_progress @worker  Dependent\n… 1 more",
+        "blocked": "Tasks r11: 1/3 completed · 2 active · 0 ready · 0 blocked\nView: blocked\nNo matching tasks.",
+        "pending": "Tasks r11: 1/3 completed · 2 active · 0 ready · 0 blocked\nView: pending\nNo matching tasks.",
+        "completed": "Tasks r11: 1/3 completed · 2 active · 0 ready · 0 blocked\nView: completed\n\nT-AAAAAA [P0] completed  Foundation",
+        "all": "Tasks r11: 1/3 completed · 2 active · 0 ready · 0 blocked\nView: all\n\nT-BBBBBB [P2] in_progress @worker  Dependent\n… 2 more"
+      },
+      "details": [
+        "Task T-AAAAAA\nFoundation\n\nLifecycle\n  Status: completed\n  Availability: completed\n  Priority: P0\n\nExecution\n  Owner: -\n\nDependencies\n  Depends on (0):\n    - None\n  Unblocks (1):\n    - T-BBBBBB · in_progress · Dependent\n\nWork context\n  Description: line\n     \n    next\n  Acceptance criteria: verified\n  Blocked reason: -\n  Notes: Working\n  Result: Verified\n\nTimeline\n  Created: 2026-01-01T00:00:00.000Z\n  Updated: 2026-01-01T00:00:00.000Z\n  Completed: 2026-01-01T00:00:00.000Z",
+        "Task T-BBBBBB\nDependent\n\nLifecycle\n  Status: in_progress\n  Availability: in_progress\n  Priority: P2\n\nExecution\n  Owner: worker\n\nDependencies\n  Depends on (1):\n    - T-AAAAAA · completed · Foundation\n  Unblocks (0):\n    - None\n\nWork context\n  Description: -\n  Acceptance criteria: -\n  Blocked reason: -\n  Notes: -\n  Result: -\n\nTimeline\n  Created: 2026-01-01T00:00:00.000Z\n  Updated: 2026-01-01T00:00:00.000Z\n  Completed: -",
+        "Task T-CCCCCC\nIndependent\n\nLifecycle\n  Status: in_progress\n  Availability: in_progress\n  Priority: P2\n\nExecution\n  Owner: other\n\nDependencies\n  Depends on (0):\n    - None\n  Unblocks (0):\n    - None\n\nWork context\n  Description: -\n  Acceptance criteria: -\n  Blocked reason: -\n  Notes: -\n  Result: -\n\nTimeline\n  Created: 2026-01-01T00:00:00.000Z\n  Updated: 2026-01-01T00:00:00.000Z\n  Completed: -"
+      ],
+      "lines": [
+        "T-AAAAAA [P0] completed  Foundation",
+        "T-BBBBBB [P2] in_progress @worker  Dependent",
+        "T-CCCCCC [P2] in_progress @other  Independent"
+      ],
+      "mutations": [
+        "Updated T-AAAAAA: Foundation\nStatus: completed\nAvailability: completed\nPriority: P0\nBlocked by: -\n\nTasks r11: 1/3 completed · 2 active · 0 ready · 0 blocked",
+        "Updated T-BBBBBB: Dependent\nStatus: in_progress\nAvailability: in_progress\nPriority: P2\nBlocked by: T-AAAAAA\n\nTasks r11: 1/3 completed · 2 active · 0 ready · 0 blocked",
+        "Updated T-CCCCCC: Independent\nStatus: in_progress\nAvailability: in_progress\nPriority: P2\nBlocked by: -\n\nTasks r11: 1/3 completed · 2 active · 0 ready · 0 blocked"
+      ]
+    }
+  },
+  {
+    "op": "update",
+    "args": [
+      {
+        "taskId": "T-AAAAAA",
+        "status": "pending"
+      },
+      "worker",
+      "2026-01-01T00:00:00.000Z"
+    ],
+    "error": "Task error: dependent_started — Reopen dependent tasks before reopening T-AAAAAA: T-BBBBBB"
+  },
+  {
+    "op": "update",
+    "args": [
+      {
+        "taskId": "T-BBBBBB",
+        "status": "pending"
+      },
+      "worker",
+      "2026-01-01T00:00:00.000Z"
+    ],
+    "ok": {
+      "id": "T-BBBBBB",
+      "title": "Dependent",
+      "priority": 2,
+      "status": "pending",
+      "blockedBy": [
+        "T-AAAAAA"
+      ],
+      "createdAt": "2026-01-01T00:00:00.000Z",
+      "updatedAt": "2026-01-01T00:00:00.000Z"
+    }
+  },
+  {
+    "op": "update",
+    "args": [
+      {
+        "taskId": "T-AAAAAA",
+        "status": "pending"
+      },
+      "worker",
+      "2026-01-01T00:00:00.000Z"
+    ],
+    "ok": {
+      "id": "T-AAAAAA",
+      "title": "Foundation",
+      "priority": 0,
+      "status": "pending",
+      "blockedBy": [],
+      "createdAt": "2026-01-01T00:00:00.000Z",
+      "updatedAt": "2026-01-01T00:00:00.000Z",
+      "description": "line\r\n\nnext",
+      "acceptanceCriteria": "verified",
+      "notes": "Working"
+    }
+  },
+  {
+    "op": "update",
+    "args": [
+      {
+        "taskId": "T-CCCCCC",
+        "status": "cancelled"
+      },
+      "other",
+      "2026-01-01T00:00:00.000Z"
+    ],
+    "ok": {
+      "id": "T-CCCCCC",
+      "title": "Independent",
+      "priority": 2,
+      "status": "cancelled",
+      "blockedBy": [],
+      "createdAt": "2026-01-01T00:00:00.000Z",
+      "updatedAt": "2026-01-01T00:00:00.000Z"
+    }
+  },
+  {
+    "op": "update",
+    "args": [
+      {
+        "taskId": "T-CCCCCC",
+        "addBlockedBy": [
+          "T-AAAAAA"
+        ]
+      },
+      "worker",
+      "2026-01-01T00:00:00.000Z"
+    ],
+    "error": "Task error: terminal_task — Reopen a completed or cancelled task before changing its dependencies"
+  },
+  {
+    "op": "update",
+    "args": [
+      {
+        "taskId": "T-AAAAAA",
+        "addBlockedBy": [
+          "T-CCCCCC"
+        ],
+        "removeBlockedBy": [
+          "T-CCCCCC"
+        ]
+      },
+      "worker",
+      "2026-01-01T00:00:00.000Z"
+    ],
+    "error": "Task error: dependency_conflict — T-CCCCCC cannot be added and removed together"
+  },
+  {
+    "op": "update",
+    "args": [
+      {
+        "taskId": "T-AAAAAA",
+        "title": "Foundation"
+      },
+      "worker",
+      "2026-01-01T00:00:00.000Z"
+    ],
+    "error": "Task error: no_changes — No changes were supplied for T-AAAAAA"
+  },
+  {
+    "op": "update",
+    "args": [
+      {
+        "taskId": "T-AAAAAA",
+        "priority": 5
+      },
+      "worker",
+      "2026-01-01T00:00:00.000Z"
+    ],
+    "error": "Task error: invalid_priority — Priority must be an integer from 0 to 4"
+  },
+  {
+    "op": "update",
+    "args": [
+      {
+        "taskId": "T-AAAAAA",
+        "notes": "  "
+      },
+      "worker",
+      "2026-01-01T00:00:00.000Z"
+    ],
+    "error": "Task error: invalid_request — notes cannot be empty"
+  },
+  {
+    "op": "update",
+    "args": [
+      {
+        "taskId": "T-BBBBBB",
+        "blockedReason": "bad"
+      },
+      "worker",
+      "2026-01-01T00:00:00.000Z"
+    ],
+    "error": "Task error: invalid_blocker — A blocked reason requires blocked status"
+  },
+  {
+    "op": "update",
+    "args": [
+      {
+        "taskId": "T-BBBBBB",
+        "result": "bad"
+      },
+      "worker",
+      "2026-01-01T00:00:00.000Z"
+    ],
+    "error": "Task error: invalid_result — A result can only be written while completing a task"
+  },
+  {
+    "op": "update",
+    "args": [
+      {
+        "taskId": "T-000000"
+      },
+      "worker",
+      "2026-01-01T00:00:00.000Z"
+    ],
+    "error": "Task error: not_found — Task not found: T-000000"
+  },
+  {
+    "op": "create",
+    "args": [
+      {
+        "title": "already"
+      },
+      "T-AAAAAA",
+      "2026-01-01T00:00:00.000Z"
+    ],
+    "error": "Task error: duplicate_id — Task already exists: T-AAAAAA"
+  },
+  {
+    "op": "create",
+    "args": [
+      {
+        "title": "bad"
+      },
+      "bad",
+      "2026-01-01T00:00:00.000Z"
+    ],
+    "error": "Task error: invalid_id — Invalid task id: bad"
+  },
+  {
+    "op": "presentation",
+    "args": [],
+    "ok": {
+      "summary": "Tasks r14: 0/3 completed · 0 active · 1 ready · 1 blocked",
+      "context": "# Session Tasks\nTasks r14: 0/3 completed · 0 active · 1 ready · 1 blocked\nReady:\n- T-AAAAAA [P0] ready  Foundation\nBlocked:\n- T-BBBBBB [P2] waiting  Dependent ← waiting on T-AAAAAA\nUse TaskList for the current frontier and TaskGet for full task context.",
+      "counts": {
+        "total": 3,
+        "ready": 1,
+        "active": 0,
+        "blocked": 1,
+        "pending": 2,
+        "completed": 0,
+        "cancelled": 1
+      },
+      "layers": [
+        [
+          "T-AAAAAA",
+          "T-CCCCCC"
+        ],
+        [
+          "T-BBBBBB"
+        ]
+      ],
+      "lists": {
+        "current": "Tasks r14: 0/3 completed · 0 active · 1 ready · 1 blocked\nView: current\n\nT-AAAAAA [P0] ready  Foundation\n… 1 more",
+        "ready": "Tasks r14: 0/3 completed · 0 active · 1 ready · 1 blocked\nView: ready\n\nT-AAAAAA [P0] ready  Foundation",
+        "active": "Tasks r14: 0/3 completed · 0 active · 1 ready · 1 blocked\nView: active\nNo matching tasks.",
+        "blocked": "Tasks r14: 0/3 completed · 0 active · 1 ready · 1 blocked\nView: blocked\n\nT-BBBBBB [P2] waiting  Dependent ← waiting on T-AAAAAA",
+        "pending": "Tasks r14: 0/3 completed · 0 active · 1 ready · 1 blocked\nView: pending\n\nT-AAAAAA [P0] ready  Foundation\n… 1 more",
+        "completed": "Tasks r14: 0/3 completed · 0 active · 1 ready · 1 blocked\nView: completed\nNo matching tasks.",
+        "all": "Tasks r14: 0/3 completed · 0 active · 1 ready · 1 blocked\nView: all\n\nT-AAAAAA [P0] ready  Foundation\n… 2 more"
+      },
+      "details": [
+        "Task T-AAAAAA\nFoundation\n\nLifecycle\n  Status: pending\n  Availability: ready\n  Priority: P0\n\nExecution\n  Owner: -\n\nDependencies\n  Depends on (0):\n    - None\n  Unblocks (1):\n    - T-BBBBBB · waiting · Dependent\n\nWork context\n  Description: line\n     \n    next\n  Acceptance criteria: verified\n  Blocked reason: -\n  Notes: Working\n  Result: -\n\nTimeline\n  Created: 2026-01-01T00:00:00.000Z\n  Updated: 2026-01-01T00:00:00.000Z\n  Completed: -",
+        "Task T-BBBBBB\nDependent\n\nLifecycle\n  Status: pending\n  Availability: waiting\n  Priority: P2\n\nExecution\n  Owner: -\n\nDependencies\n  Depends on (1):\n    - T-AAAAAA · ready · Foundation\n  Unblocks (0):\n    - None\n\nWork context\n  Description: -\n  Acceptance criteria: -\n  Blocked reason: -\n  Notes: -\n  Result: -\n\nTimeline\n  Created: 2026-01-01T00:00:00.000Z\n  Updated: 2026-01-01T00:00:00.000Z\n  Completed: -",
+        "Task T-CCCCCC\nIndependent\n\nLifecycle\n  Status: cancelled\n  Availability: cancelled\n  Priority: P2\n\nExecution\n  Owner: -\n\nDependencies\n  Depends on (0):\n    - None\n  Unblocks (0):\n    - None\n\nWork context\n  Description: -\n  Acceptance criteria: -\n  Blocked reason: -\n  Notes: -\n  Result: -\n\nTimeline\n  Created: 2026-01-01T00:00:00.000Z\n  Updated: 2026-01-01T00:00:00.000Z\n  Completed: -"
+      ],
+      "lines": [
+        "T-AAAAAA [P0] ready  Foundation",
+        "T-BBBBBB [P2] waiting  Dependent ← waiting on T-AAAAAA",
+        "T-CCCCCC [P2] cancelled  Independent"
+      ],
+      "mutations": [
+        "Updated T-AAAAAA: Foundation\nStatus: pending\nAvailability: ready\nPriority: P0\nBlocked by: -\n\nTasks r14: 0/3 completed · 0 active · 1 ready · 1 blocked",
+        "Updated T-BBBBBB: Dependent\nStatus: pending\nAvailability: waiting\nPriority: P2\nBlocked by: T-AAAAAA\n\nTasks r14: 0/3 completed · 0 active · 1 ready · 1 blocked",
+        "Updated T-CCCCCC: Independent\nStatus: cancelled\nAvailability: cancelled\nPriority: P2\nBlocked by: -\n\nTasks r14: 0/3 completed · 0 active · 1 ready · 1 blocked"
+      ]
+    }
+  },
+  {
+    "op": "parse",
+    "args": [
+      {
+        "schemaVersion": 2,
+        "revision": 14,
+        "tasks": [
+          {
+            "id": "T-AAAAAA",
+            "title": "Foundation",
+            "priority": 0,
+            "status": "pending",
+            "blockedBy": [],
+            "createdAt": "2026-01-01T00:00:00.000Z",
+            "updatedAt": "2026-01-01T00:00:00.000Z",
+            "description": "line\r\n\nnext",
+            "acceptanceCriteria": "verified",
+            "notes": "Working"
+          },
+          {
+            "id": "T-BBBBBB",
+            "title": "Dependent",
+            "priority": 2,
+            "status": "pending",
+            "blockedBy": [
+              "T-AAAAAA"
+            ],
+            "createdAt": "2026-01-01T00:00:00.000Z",
+            "updatedAt": "2026-01-01T00:00:00.000Z"
+          },
+          {
+            "id": "T-CCCCCC",
+            "title": "Independent",
+            "priority": 2,
+            "status": "cancelled",
+            "blockedBy": [],
+            "createdAt": "2026-01-01T00:00:00.000Z",
+            "updatedAt": "2026-01-01T00:00:00.000Z"
+          }
+        ]
+      }
+    ],
+    "error": "Task error: invalid_state — Stored task state has an unsupported schema or revision"
+  },
+  {
+    "op": "parse",
+    "args": [
+      {
+        "schemaVersion": 1,
+        "revision": 14,
+        "tasks": "bad"
+      }
+    ],
+    "error": "Task error: invalid_state — Stored task state has an invalid task collection"
+  },
+  {
+    "op": "parse",
+    "args": [
+      {
+        "schemaVersion": 1,
+        "revision": 14,
+        "tasks": [
+          {
+            "id": "T-AAAAAA",
+            "title": "Foundation",
+            "priority": 0,
+            "status": "pending",
+            "blockedBy": [],
+            "createdAt": "2026-01-01T00:00:00.000Z",
+            "updatedAt": "2026-01-01T00:00:00.000Z",
+            "description": "line\r\n\nnext",
+            "acceptanceCriteria": "verified",
+            "notes": "Working"
+          },
+          {
+            "id": "T-BBBBBB",
+            "title": "Dependent",
+            "priority": 2,
+            "status": "pending",
+            "blockedBy": [
+              "T-AAAAAA"
+            ],
+            "createdAt": "2026-01-01T00:00:00.000Z",
+            "updatedAt": "2026-01-01T00:00:00.000Z"
+          },
+          {
+            "id": "T-CCCCCC",
+            "title": "Independent",
+            "priority": 2,
+            "status": "cancelled",
+            "blockedBy": [],
+            "createdAt": "2026-01-01T00:00:00.000Z",
+            "updatedAt": "2026-01-01T00:00:00.000Z"
+          },
+          {
+            "id": "T-AAAAAA",
+            "title": "Foundation",
+            "priority": 0,
+            "status": "pending",
+            "blockedBy": [],
+            "createdAt": "2026-01-01T00:00:00.000Z",
+            "updatedAt": "2026-01-01T00:00:00.000Z",
+            "description": "line\r\n\nnext",
+            "acceptanceCriteria": "verified",
+            "notes": "Working"
+          }
+        ]
+      }
+    ],
+    "error": "Task error: invalid_state — Duplicate task id: T-AAAAAA"
+  },
+  {
+    "op": "parse",
+    "args": [
+      {
+        "schemaVersion": 1,
+        "revision": 14,
+        "tasks": [
+          {
+            "id": "T-AAAAAA",
+            "title": "Foundation",
+            "priority": 0,
+            "status": "pending",
+            "blockedBy": [
+              "T-MISSING"
+            ],
+            "createdAt": "2026-01-01T00:00:00.000Z",
+            "updatedAt": "2026-01-01T00:00:00.000Z",
+            "description": "line\r\n\nnext",
+            "acceptanceCriteria": "verified",
+            "notes": "Working"
+          }
+        ]
+      }
+    ],
+    "error": "Task error: invalid_id — Dependency IDs must use the task ID returned by TaskCreate"
+  },
+  {
+    "op": "parse",
+    "args": [
+      {
+        "schemaVersion": 1,
+        "revision": 14,
+        "tasks": [
+          {
+            "id": "T-AAAAAA",
+            "title": "Foundation",
+            "priority": 0,
+            "status": "bad",
+            "blockedBy": [],
+            "createdAt": "2026-01-01T00:00:00.000Z",
+            "updatedAt": "2026-01-01T00:00:00.000Z",
+            "description": "line\r\n\nnext",
+            "acceptanceCriteria": "verified",
+            "notes": "Working"
+          }
+        ]
+      }
+    ],
+    "error": "Task error: invalid_state — Stored task T-AAAAAA has invalid required fields"
+  },
+  {
+    "op": "parse",
+    "args": [
+      {
+        "schemaVersion": 1,
+        "revision": 14,
+        "tasks": [
+          {
+            "id": "T-AAAAAA",
+            "title": "Foundation",
+            "priority": -1,
+            "status": "pending",
+            "blockedBy": [],
+            "createdAt": "2026-01-01T00:00:00.000Z",
+            "updatedAt": "2026-01-01T00:00:00.000Z",
+            "description": "line\r\n\nnext",
+            "acceptanceCriteria": "verified",
+            "notes": "Working"
+          }
+        ]
+      }
+    ],
+    "error": "Task error: invalid_priority — Priority must be an integer from 0 to 4"
+  },
+  {
+    "op": "parse",
+    "args": [
+      {
+        "schemaVersion": 1,
+        "revision": 14,
+        "tasks": [
+          {
+            "id": "bad",
+            "title": "Foundation",
+            "priority": 0,
+            "status": "pending",
+            "blockedBy": [],
+            "createdAt": "2026-01-01T00:00:00.000Z",
+            "updatedAt": "2026-01-01T00:00:00.000Z",
+            "description": "line\r\n\nnext",
+            "acceptanceCriteria": "verified",
+            "notes": "Working"
+          }
+        ]
+      }
+    ],
+    "error": "Task error: invalid_state — Stored task has an invalid id"
+  },
+  {
+    "op": "parse",
+    "args": [
+      {
+        "schemaVersion": 1,
+        "revision": 14,
+        "tasks": [
+          {
+            "id": "T-AAAAAA",
+            "title": "Foundation",
+            "priority": 0,
+            "status": "pending",
+            "blockedBy": [],
+            "createdAt": "2026-01-01T00:00:00.000Z",
+            "updatedAt": "2026-01-01T00:00:00.000Z",
+            "description": "line\r\n\nnext",
+            "acceptanceCriteria": "verified",
+            "notes": "Working",
+            "ownerSessionId": "stale"
+          }
+        ]
+      }
+    ],
+    "error": "Task error: invalid_state — Stored inactive task T-AAAAAA has active ownership"
+  },
+  {
+    "op": "parse",
+    "args": [
+      {
+        "schemaVersion": 1,
+        "revision": 14,
+        "tasks": [
+          {
+            "id": "T-AAAAAA",
+            "title": " ",
+            "priority": 0,
+            "status": "pending",
+            "blockedBy": [],
+            "createdAt": "2026-01-01T00:00:00.000Z",
+            "updatedAt": "2026-01-01T00:00:00.000Z",
+            "description": "line\r\n\nnext",
+            "acceptanceCriteria": "verified",
+            "notes": "Working"
+          }
+        ]
+      }
+    ],
+    "error": "Task error: invalid_request — title cannot be empty"
+  },
+  {
+    "op": "parse",
+    "args": [
+      {
+        "schemaVersion": 1,
+        "revision": 14,
+        "tasks": [
+          {
+            "id": "T-AAAAAA",
+            "title": "Foundation",
+            "priority": 0,
+            "status": "pending",
+            "blockedBy": [],
+            "createdAt": "2026-01-01T00:00:00.000Z",
+            "updatedAt": "2026-01-01T00:00:00.000Z",
+            "description": "line\r\n\nnext",
+            "acceptanceCriteria": "verified",
+            "notes": ""
+          }
+        ]
+      }
+    ],
+    "error": "Task error: invalid_state — Stored task has invalid notes"
+  },
+  {
+    "op": "parse",
+    "args": [
+      {
+        "schemaVersion": 1,
+        "revision": 14,
+        "tasks": [
+          {
+            "id": "T-AAAAAA",
+            "title": "Foundation",
+            "priority": 0,
+            "status": "pending",
+            "blockedBy": [],
+            "createdAt": "2026-01-01T00:00:00.000Z",
+            "updatedAt": "2026-01-01T00:00:00.000Z",
+            "description": "line\r\n\nnext",
+            "acceptanceCriteria": "verified",
+            "notes": "Working",
+            "result": "stale"
+          }
+        ]
+      }
+    ],
+    "error": "Task error: invalid_state — Stored task T-AAAAAA has stale completion data"
+  },
+  {
+    "op": "parse",
+    "args": [
+      {
+        "schemaVersion": 1,
+        "revision": 14,
+        "tasks": [
+          {
+            "id": "T-AAAAAA",
+            "title": "Foundation",
+            "priority": 0,
+            "status": "pending",
+            "blockedBy": [],
+            "createdAt": " ",
+            "updatedAt": "2026-01-01T00:00:00.000Z",
+            "description": "line\r\n\nnext",
+            "acceptanceCriteria": "verified",
+            "notes": "Working"
+          }
+        ]
+      }
+    ],
+    "error": "Task error: invalid_state — Stored task T-AAAAAA has invalid createdAt"
+  },
+  {
+    "op": "parse",
+    "args": [
+      {
+        "schemaVersion": 1,
+        "revision": 14,
+        "tasks": [
+          {
+            "id": "T-AAAAAA",
+            "title": "Foundation",
+            "priority": 0,
+            "status": "in_progress",
+            "blockedBy": [
+              "T-BBBBBB"
+            ],
+            "createdAt": "2026-01-01T00:00:00.000Z",
+            "updatedAt": "2026-01-01T00:00:00.000Z",
+            "description": "line\r\n\nnext",
+            "acceptanceCriteria": "verified",
+            "notes": "Working",
+            "ownerSessionId": "test",
+            "claimedAt": "2026-01-01T00:00:00.000Z"
+          },
+          {
+            "id": "T-BBBBBB",
+            "title": "Dependent",
+            "priority": 2,
+            "status": "pending",
+            "blockedBy": [
+              "T-AAAAAA"
+            ],
+            "createdAt": "2026-01-01T00:00:00.000Z",
+            "updatedAt": "2026-01-01T00:00:00.000Z"
+          },
+          {
+            "id": "T-CCCCCC",
+            "title": "Independent",
+            "priority": 2,
+            "status": "cancelled",
+            "blockedBy": [],
+            "createdAt": "2026-01-01T00:00:00.000Z",
+            "updatedAt": "2026-01-01T00:00:00.000Z"
+          }
+        ]
+      }
+    ],
+    "error": "Task error: dependency_cycle — T-AAAAAA -> T-BBBBBB -> T-AAAAAA"
+  },
+  {
+    "op": "parse",
+    "args": [
+      {
+        "schemaVersion": 1,
+        "revision": 14,
+        "tasks": [
+          {
+            "id": "T-AAAAAA",
+            "title": "Foundation",
+            "priority": 0,
+            "status": "pending",
+            "blockedBy": [],
+            "createdAt": "2026-01-01T00:00:00.000Z",
+            "updatedAt": "2026-01-01T00:00:00.000Z",
+            "description": "line\r\n\nnext",
+            "acceptanceCriteria": "verified",
+            "notes": "Working"
+          },
+          {
+            "id": "T-BBBBBB",
+            "title": "Dependent",
+            "priority": 2,
+            "status": "in_progress",
+            "blockedBy": [
+              "T-AAAAAA"
+            ],
+            "createdAt": "2026-01-01T00:00:00.000Z",
+            "updatedAt": "2026-01-01T00:00:00.000Z",
+            "ownerSessionId": "worker",
+            "claimedAt": "2026-01-01T00:00:00.000Z"
+          }
+        ]
+      }
+    ],
+    "error": "Task error: blocked — T-BBBBBB is waiting on T-AAAAAA"
+  },
+  {
+    "op": "parse",
+    "args": [
+      {
+        "schemaVersion": 1,
+        "revision": 14,
+        "tasks": [
+          {
+            "id": "T-AAAAAA",
+            "title": "Foundation",
+            "priority": 0,
+            "status": "pending",
+            "blockedBy": [],
+            "createdAt": "2026-01-01T00:00:00.000Z",
+            "updatedAt": "2026-01-01T00:00:00.000Z",
+            "description": "line\r\n\nnext",
+            "acceptanceCriteria": "verified",
+            "notes": "Working"
+          },
+          {
+            "id": "T-BBBBBB",
+            "title": "Dependent",
+            "priority": 2,
+            "status": "pending",
+            "blockedBy": [
+              "T-AAAAAA"
+            ],
+            "createdAt": "2026-01-01T00:00:00.000Z",
+            "updatedAt": "2026-01-01T00:00:00.000Z"
+          },
+          {
+            "id": "T-CCCCCC",
+            "title": "Independent",
+            "priority": 2,
+            "status": "cancelled",
+            "blockedBy": [],
+            "createdAt": "2026-01-01T00:00:00.000Z",
+            "updatedAt": "2026-01-01T00:00:00.000Z"
+          }
+        ]
+      }
+    ],
+    "ok": {
+      "schemaVersion": 1,
+      "revision": 14,
+      "tasks": [
+        {
+          "id": "T-AAAAAA",
+          "title": "Foundation",
+          "priority": 0,
+          "status": "pending",
+          "blockedBy": [],
+          "createdAt": "2026-01-01T00:00:00.000Z",
+          "updatedAt": "2026-01-01T00:00:00.000Z",
+          "description": "line\r\n\nnext",
+          "acceptanceCriteria": "verified",
+          "notes": "Working"
+        },
+        {
+          "id": "T-BBBBBB",
+          "title": "Dependent",
+          "priority": 2,
+          "status": "pending",
+          "blockedBy": [
+            "T-AAAAAA"
+          ],
+          "createdAt": "2026-01-01T00:00:00.000Z",
+          "updatedAt": "2026-01-01T00:00:00.000Z"
+        },
+        {
+          "id": "T-CCCCCC",
+          "title": "Independent",
+          "priority": 2,
+          "status": "cancelled",
+          "blockedBy": [],
+          "createdAt": "2026-01-01T00:00:00.000Z",
+          "updatedAt": "2026-01-01T00:00:00.000Z"
+        }
+      ]
+    }
+  },
+  {
+    "op": "parse",
+    "args": [
+      {
+        "schemaVersion": 1,
+        "revision": 14,
+        "tasks": [
+          {
+            "id": "T-AAAAAA",
+            "title": "Foundation",
+            "priority": 0,
+            "status": [
+              [
+                "completed"
+              ]
+            ],
+            "blockedBy": [],
+            "createdAt": "2026-01-01T00:00:00.000Z",
+            "updatedAt": "2026-01-01T00:00:00.000Z",
+            "description": "line\r\n\nnext",
+            "acceptanceCriteria": "verified",
+            "notes": "Working"
+          }
+        ]
+      }
+    ],
+    "ok": {
+      "schemaVersion": 1,
+      "revision": 14,
+      "tasks": [
+        {
+          "id": "T-AAAAAA",
+          "title": "Foundation",
+          "priority": 0,
+          "status": [
+            [
+              "completed"
+            ]
+          ],
+          "blockedBy": [],
+          "createdAt": "2026-01-01T00:00:00.000Z",
+          "updatedAt": "2026-01-01T00:00:00.000Z",
+          "description": "line\r\n\nnext",
+          "acceptanceCriteria": "verified",
+          "notes": "Working"
+        }
+      ]
+    }
+  }
+]

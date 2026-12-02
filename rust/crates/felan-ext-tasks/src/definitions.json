@@ -1,0 +1,204 @@
+{
+  "capability": {
+    "id": "tasks",
+    "instructions": "Use session tasks for multi-step, dependency-heavy, or delegated work where explicit progress improves execution. Skip them for trivial requests. Create outcome-oriented tasks with true prerequisite edges, claim a ready task by setting it in_progress before working, keep at most one active task per session, and complete it only after satisfying its acceptance criteria and recording a verified result. Independent sessions may claim different ready tasks concurrently. Record concise notes before blocking or releasing work. Use a persistent issue tracker when work must outlive this root session."
+  },
+  "tools": [
+    {
+      "name": "TaskCreate",
+      "label": "TaskCreate",
+      "description": "Create one pending task in the root session task graph and return its stable ID. Use blocked_by only for true hard prerequisites.",
+      "promptSnippet": "Create a dependency-aware session task",
+      "parameters": {
+        "type": "object",
+        "required": [
+          "title"
+        ],
+        "properties": {
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "Short outcome-oriented task title"
+          },
+          "description": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 4000
+          },
+          "acceptance_criteria": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 4000,
+            "description": "Observable conditions required before completion"
+          },
+          "priority": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 4,
+            "default": 2,
+            "description": "Priority from 0 (highest) to 4 (lowest). Default: 2."
+          },
+          "blocked_by": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^T-[A-Z0-9]{6}$",
+              "description": "Stable task ID returned by TaskCreate"
+            },
+            "maxItems": 32,
+            "uniqueItems": true,
+            "description": "Hard prerequisite task IDs; every prerequisite must complete before this task is ready"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "TaskUpdate",
+      "label": "TaskUpdate",
+      "description": "Incrementally edit a task, change prerequisites, or transition its lifecycle. Setting in_progress claims a ready task for the calling session. Completion requires ownership and a verified result. Use force only to recover a stale claim.",
+      "promptSnippet": "Claim, update, block, release, complete, or cancel a session task",
+      "parameters": {
+        "type": "object",
+        "required": [
+          "task_id"
+        ],
+        "properties": {
+          "task_id": {
+            "type": "string",
+            "pattern": "^T-[A-Z0-9]{6}$",
+            "description": "Stable task ID returned by TaskCreate"
+          },
+          "force": {
+            "type": "boolean",
+            "description": "Explicitly recover or reassign a task claimed by another session. Use only for stale claims."
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          },
+          "description": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 4000
+          },
+          "acceptance_criteria": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 4000
+          },
+          "priority": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 4
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "pending",
+              "in_progress",
+              "blocked",
+              "completed",
+              "cancelled"
+            ],
+            "description": "Setting in_progress atomically claims the task for this session"
+          },
+          "add_blocked_by": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^T-[A-Z0-9]{6}$",
+              "description": "Stable task ID returned by TaskCreate"
+            },
+            "maxItems": 32,
+            "uniqueItems": true,
+            "description": "Hard prerequisite task IDs; every prerequisite must complete before this task is ready"
+          },
+          "remove_blocked_by": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^T-[A-Z0-9]{6}$",
+              "description": "Stable task ID returned by TaskCreate"
+            },
+            "maxItems": 32,
+            "uniqueItems": true,
+            "description": "Hard prerequisite task IDs; every prerequisite must complete before this task is ready"
+          },
+          "notes": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 8000,
+            "description": "Current handoff context, decisions, blocker, and next action"
+          },
+          "result": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 8000,
+            "description": "Verified completion result; required with completed status"
+          },
+          "blocked_reason": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2000,
+            "description": "External blocker; required with blocked status"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "TaskList",
+      "label": "TaskList",
+      "description": "List the current task frontier or filter by readiness and lifecycle state. The default current view excludes terminal tasks.",
+      "promptSnippet": "List ready, active, blocked, pending, completed, or all session tasks",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "view": {
+            "type": "string",
+            "enum": [
+              "current",
+              "ready",
+              "active",
+              "blocked",
+              "pending",
+              "completed",
+              "all"
+            ],
+            "description": "Task view. Default: current."
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "default": 50
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "TaskGet",
+      "label": "TaskGet",
+      "description": "Read one task with its prerequisites, dependents, ownership, notes, and result.",
+      "promptSnippet": "Read full context for one session task",
+      "parameters": {
+        "type": "object",
+        "required": [
+          "task_id"
+        ],
+        "properties": {
+          "task_id": {
+            "type": "string",
+            "pattern": "^T-[A-Z0-9]{6}$",
+            "description": "Stable task ID returned by TaskCreate"
+          }
+        },
+        "additionalProperties": false
+      }
+    }
+  ]
+}

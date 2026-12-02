@@ -1,0 +1,41 @@
+[
+  {
+    "actionId": null,
+    "values": {},
+    "digest": "3b00acfa4cfa1d8071b5084ba4a740ef24b8bb6f88e0740acb05467d8f2e0241"
+  },
+  {
+    "actionId": "next",
+    "values": {},
+    "digest": "e6f3fdfe5dc86ac14896cacf0d49947a04ff28e414c6c96fbdce9ddd3e999e3c"
+  },
+  {
+    "actionId": "detail",
+    "values": {},
+    "itemId": "T-000016",
+    "digest": "be49611aae31721d8a95f8c275c85424d1db1a491cd614c80d15d9bd3140d4e3"
+  },
+  {
+    "actionId": "graph",
+    "values": {},
+    "digest": "37096f507b24aee02b4d4f2a7763ddf11115435ab7a776d1304ecbabcb155bbe"
+  },
+  {
+    "actionId": "back",
+    "values": {},
+    "digest": "8cfc7ae8070b52f2f8d952c76f63f3716523633daa762ad6bb2fdf6e286b52cb"
+  },
+  {
+    "actionId": "filter",
+    "values": {
+      "filter": "all",
+      "search": "Task 24"
+    },
+    "digest": "68d821ba1ef26669ac385f4912ab669bba321824234facd2083d0aefbbe65b43"
+  },
+  {
+    "actionId": "refresh",
+    "values": {},
+    "digest": "c19cf94415dc7047131c14c458825389c90b48bd2145cb584e5a3a589b0f9a75"
+  }
+]

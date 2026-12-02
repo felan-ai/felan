@@ -1,0 +1,108 @@
+[
+  {
+    "request": {
+      "elementId": "tasks-1-list",
+      "revision": 1,
+      "actionId": "detail",
+      "outcome": "submit",
+      "values": {},
+      "itemId": "T-000018"
+    },
+    "error": "Task is not on the current page."
+  },
+  {
+    "request": {
+      "elementId": "tasks-1-list",
+      "revision": 1,
+      "actionId": "create",
+      "outcome": "submit",
+      "values": {
+        "title": "x",
+        "force": true
+      }
+    },
+    "error": "Unexpected task action field."
+  },
+  {
+    "request": {
+      "elementId": "tasks-1-list",
+      "revision": 1,
+      "actionId": "create",
+      "outcome": "submit",
+      "values": {
+        "title": "",
+        "priority": 2
+      }
+    },
+    "error": "Invalid task field title."
+  },
+  {
+    "request": {
+      "elementId": "tasks-1-list",
+      "revision": 1,
+      "actionId": "create",
+      "outcome": "submit",
+      "values": {
+        "title": "bad",
+        "priority": 1.2
+      }
+    },
+    "error": "Invalid task field priority."
+  },
+  {
+    "request": {
+      "elementId": "tasks-1-list",
+      "revision": 1,
+      "actionId": "create",
+      "outcome": "submit",
+      "values": {
+        "title": "bad",
+        "blockedBy": "../private"
+      }
+    },
+    "error": "Invalid prerequisite task IDs."
+  },
+  {
+    "request": {
+      "elementId": "tasks-1-list",
+      "revision": 0,
+      "actionId": "create",
+      "outcome": "submit",
+      "values": {
+        "title": "x"
+      }
+    },
+    "error": "Stale task presentation action."
+  },
+  {
+    "request": {
+      "elementId": "tasks-1-list",
+      "revision": 1,
+      "actionId": "refresh",
+      "outcome": "submit",
+      "values": {},
+      "itemId": "T-000000"
+    },
+    "error": "Unexpected task action item."
+  },
+  {
+    "request": {
+      "elementId": "tasks-1-list",
+      "revision": 1,
+      "actionId": "filter",
+      "outcome": "submit",
+      "values": {}
+    },
+    "error": "Missing task field filter."
+  },
+  {
+    "request": {
+      "elementId": "tasks-1-list",
+      "revision": 1,
+      "actionId": "refresh",
+      "outcome": "cancel",
+      "values": {}
+    },
+    "error": "Invalid task action."
+  }
+]
