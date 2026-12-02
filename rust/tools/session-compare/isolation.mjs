@@ -1,0 +1,174 @@
+import assert from 'node:assert/strict';
+import { spawn } from 'node:child_process';
+import { createHash } from 'node:crypto';
+import { chmodSync, copyFileSync, lstatSync, mkdirSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { setTimeout as sleep } from 'node:timers/promises';
+import { assertTargetIdentity, resolveDaemonTarget } from '../../../apps/daemon/dist/daemon/target.js';
+import { probeDaemon, readControlFrame } from '../../../apps/daemon/dist/daemon/ipc.js';
+
+export const cases = fileURLToPath(new URL('../../session-cases/', import.meta.url));
+const dist = fileURLToPath(new URL('../../../apps/felan/dist/', import.meta.url));
+const active = new Set();
+function killGroup(child) {
+  if (!child.pid) return;
+  try {
+    process.kill(-child.pid, 'SIGKILL');
+  } catch (e) {
+    if (e.code !== 'ESRCH') throw e;
+  }
+}
+process.on('exit', () => {
+  for (const i of active) {
+    for (const c of i.children) killGroup(c);
+    if (lstatSync(i.root).ino === i.ino) rmSync(i.root, { recursive: true, force: true });
+  }
+});
+for (const [signal, code] of [['SIGINT', 130], ['SIGTERM', 143]]) process.once(signal, () => process.exit(code));
+
+export function isolate() {
+  assert(['darwin', 'linux'].includes(process.platform), 'M1 uses POSIX local IPC');
+  const root = join(realpathSync('/tmp'), 'felan-session-compare-m1');
+  mkdirSync(root, { mode: 0o700 });
+  const directory = join(root, 'rt'), agent = join(directory, 'agent'), work = join(root, 'work');
+  const i = { root, directory, work, agent, ino: lstatSync(root).ino, children: new Set() };
+  active.add(i);
+  for (const path of [agent, work, ...['home', 'tmp', 'config', 'cache', 'data', 'run'].map((p) => join(root, p))]) {
+    mkdirSync(path, { recursive: true, mode: 0o700 });
+  }
+  i.env = {
+    PATH: process.env.PATH,
+    LANG: 'en_US.UTF-8',
+    TZ: 'UTC',
+    SHELL: '/bin/bash',
+    HOME: join(root, 'home'),
+    FELAN_AGENT_DIR: agent,
+    TMPDIR: join(root, 'tmp'),
+    PI_CODING_AGENT_DIR: agent,
+    XDG_CONFIG_HOME: join(root, 'config'),
+    XDG_CACHE_HOME: join(root, 'cache'),
+    XDG_DATA_HOME: join(root, 'data'),
+    XDG_RUNTIME_DIR: join(root, 'run'),
+    PI_OFFLINE: '1',
+    PI_SKIP_VERSION_CHECK: '1',
+    FELAN_SKIP_VERSION_CHECK: '1',
+    CI: '1',
+  };
+  i.target = {
+    kind: 'isolated',
+    directory,
+    namespaceId: 'cli-' + createHash('sha256').update(directory).digest('hex').slice(0, 32),
+    storeRoots: [directory],
+  };
+  i.resolved = resolveDaemonTarget(i.target);
+  check(i);
+  i.host = join(agent, 'host.json');
+  copyFileSync(join(cases, 'host.m1.json'), i.host);
+  chmodSync(i.host, 0o600);
+  writeFileSync(join(work, 'fixture.txt'), 'A violet bicycle.\n');
+  return i;
+}
+export function check(i) {
+  assert(
+    active.has(i) && i.root === join(realpathSync('/tmp'), 'felan-session-compare-m1') &&
+      lstatSync(i.root).ino === i.ino,
+  );
+  assert.equal(i.target.kind, 'isolated');
+  assert.equal(i.target.directory, join(i.root, 'rt'));
+  assert.deepEqual(i.target.storeRoots, [i.directory]);
+  assert.equal(i.resolved.endpoint, join(i.directory, 'runtime', 'ipc.sock'));
+  assert.equal(i.resolved.agentDir, i.agent);
+  for (const path of [i.env.HOME, i.env.TMPDIR, i.agent, i.work, i.directory]) {
+    assert(realpathSync(path).startsWith(i.root + '/'));
+  }
+  assert.equal(i.env.FELAN_AGENT_DIR, i.agent);
+}
+function child(i, bin, args, stdio) {
+  check(i);
+  const c = spawn(bin, args, { env: i.env, cwd: i.work, detached: true, stdio });
+  i.children.add(c);
+  c.done = new Promise((resolve, reject) => {
+    c.once('error', reject);
+    c.once('close', (code, signal) => resolve({ code, signal }));
+  });
+  c.done.catch(() => {});
+  c.once('close', () => {
+    if (!c.pid) {
+      i.children.delete(c);
+      return;
+    }
+    try {
+      process.kill(-c.pid, 0);
+    } catch (e) {
+      if (e.code === 'ESRCH') i.children.delete(c);
+    }
+  });
+  c.stderrText = '';
+  c.stderr?.on('data', (b) => {
+    c.stderrText = (c.stderrText + b).slice(-4096);
+  });
+  return c;
+}
+export function jsonClient(i, prompt) {
+  assert(typeof prompt === 'string' && !prompt.startsWith('-'));
+  const tap = fileURLToPath(new URL('./client-tap.mjs', import.meta.url));
+  return child(i, process.execPath, [
+    '--import',
+    tap,
+    join(dist, 'cli.js'),
+    '--daemon-runtime',
+    i.directory,
+    '--mode',
+    'json',
+    prompt,
+  ], ['ignore', 'pipe', 'pipe']);
+}
+export async function daemon(i, cmd) {
+  const c = child(i, cmd ?? process.execPath, [
+    ...(cmd ? [] : [join(dist, 'daemon-host.js')]),
+    JSON.stringify(i.target),
+    '--host-config',
+    i.host,
+  ], ['ignore', 'ignore', 'pipe', 'pipe']);
+  const deadline = performance.now() + 10_000;
+  const channel = c.stdio[3];
+  channel.on('error', () => {});
+  try {
+    const r = await Promise.race([
+      readControlFrame(channel, 10000),
+      c.done.then((s) => {
+        throw Error(`Daemon exited ${JSON.stringify(s)}: ${c.stderrText}`);
+      }),
+    ]);
+    assertTargetIdentity(i.resolved, r.identity, r.identity);
+    assert.equal(r.re, 'launch');
+    assert.equal(r.state, 'ready');
+    assert.equal(r.outcome, 'accepted');
+    const remaining = deadline - performance.now();
+    assert(remaining > 0, 'Readiness deadline expired');
+    assert.deepEqual(r.identity.rootSet, [i.directory]);
+    await probeDaemon(i.resolved, r.identity, Math.min(2000, remaining));
+    await new Promise((resolve, reject) => channel.write(Buffer.from([1]), (e) => e ? reject(e) : resolve()));
+    channel.end();
+    return { child: c, identity: r.identity };
+  } catch (e) {
+    channel.destroy();
+    throw e;
+  }
+}
+export async function stop(c) {
+  if (!c) return;
+  if (c.exitCode === null && c.signalCode === null) c.kill('SIGTERM');
+  const result = await Promise.race([c.done, sleep(5000, undefined, { ref: false })]);
+  assert.equal(result?.code, 0, `Daemon failed graceful stop: ${JSON.stringify(result)} ${c.stderrText}`);
+}
+export async function cleanup(i) {
+  for (const c of i.children) {
+    killGroup(c);
+    await c.done.catch(() => {});
+  }
+  assert.equal(lstatSync(i.root).ino, i.ino);
+  rmSync(i.root, { recursive: true, force: true });
+  active.delete(i);
+}

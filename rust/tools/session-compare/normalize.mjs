@@ -1,0 +1,141 @@
+import { createHash } from 'node:crypto';
+import { readFileSync } from 'node:fs';
+import { canonicalRequestPayload } from '../../../packages/session-protocol/dist/requests.js';
+import { requestRetainUntil } from '../../../packages/session-protocol/dist/request-id.js';
+
+const rules = JSON.parse(readFileSync(new URL('../../session-cases/normalization.json', import.meta.url)));
+const uuid = new RegExp(rules.uuidPattern, 'g'), entry = new RegExp(rules.entryIdPattern, 'g');
+const iso = new RegExp(rules.isoPattern), filenameDate = new RegExp(rules.transcriptDatePattern);
+const lines = (text) => text?.trimEnd().split('\n').filter(Boolean).map((line) => JSON.parse(line)) ?? [];
+function compact(text, indent, fn) {
+  const value = JSON.parse(text), original = JSON.stringify(value, null, indent);
+  // Whitespace, key order and escape changes are differences, even in nested SQLite JSON text.
+  if (original !== text) return `noncanonical:${text}`;
+  return JSON.stringify(fn(value), null, indent);
+}
+export function normalized(files) {
+  const ids = new Map(), entries = new Map(), requests = new Map();
+  for (const row of lines(files['transcripts/1.jsonl'])) {
+    if (/^[a-f0-9]{8}$/.test(row.id)) entries.set(row.id, `<entry:${entries.size + 1}>`);
+  }
+  for (const { frame } of lines(files['client-frames.jsonl'])) requests.set(frame.id, frame);
+  const owners = new Map();
+  for (const { frame } of lines(files['server-frames.jsonl'])) {
+    if (frame.result?.operations && frame.result.identity) {
+      owners.set(frame.result.identity.instanceId, frame.result.identity);
+    }
+  }
+  const generations = [...owners.values()];
+  const result = {};
+  function visit(o, k, parent, file) {
+    if (Array.isArray(o)) return o.map((x) => visit(x, '', o, file));
+    if (o !== null && typeof o === 'object') {
+      return Object.fromEntries(Object.entries(o).map(([field, v]) => [field, visit(v, field, o, file)]));
+    }
+    if (typeof o === 'number') {
+      if (rules.epochFields.includes(k) && Number.isSafeInteger(o) && /^\d{13}$/.test(o)) return '<epoch-ms>';
+      if (rules.elapsedFields.includes(k) && Number.isSafeInteger(o) && o >= 0) return '<elapsed-ms>';
+    }
+    if (typeof o !== 'string') return o;
+    if (file === 'control-store.json' && k === 'data' && typeof parent.id === 'string') {
+      return compact(o, undefined, (row) => {
+        const req = requests.get(row.id) ??
+          (row.op === 'host.stop' && generations.length
+            ? { v: 1, id: row.id, op: row.op, params: { expected: generations.shift(), mode: 'drain' } }
+            : undefined);
+        if (rules.requestDigest === 'verify-canonical-sha256' && req && row.op && row.identity) {
+          const payload = canonicalRequestPayload(req), digest = createHash('sha256').update(payload).digest('hex');
+          if (row.identity.sha256 === digest) {
+            row.identity.sha256 = '<verified-request-digest>';
+          }
+          if (row.retainUntil !== requestRetainUntil(row.id, row.admittedAt)) {
+            row.retainUntil = `invalid retention: ${row.retainUntil - row.admittedAt}`;
+          }
+        }
+        return visit(row, '', null, file);
+      });
+    }
+    if (file === 'control-store.json' && k === 'value' && parent.key === rules.sqliteClockKey && /^\d{13}$/.test(o)) {
+      return '<epoch-ms>';
+    }
+    if (k === rules.isoField && iso.test(o)) return '<iso-time>';
+    const pathList = file === 'transcripts/paths.json';
+    if (!rules.idFields.includes(k) && !pathList && !(k === 'value' && parent?.key === rules.sqliteStoreIdKey)) {
+      return o;
+    }
+    if (k === 'piPath' || pathList) o = o.replace(filenameDate, '<file-time>');
+    return o.replace(uuid, (id, version) => {
+      if (!ids.has(id)) ids.set(id, `<uuid${version}:${ids.size + 1}>`);
+      return ids.get(id);
+    })
+      .replace(entry, (id) => entries.get(id) ?? id);
+  }
+  for (const file of Object.keys(files).sort()) {
+    const raw = files[file];
+    if (file === 'provider-requests.jsonl') {
+      result[file] = raw;
+      continue;
+    }
+    const fn = (v) => visit(v, '', null, file);
+    if (file.endsWith('.jsonl')) {
+      result[file] = raw.split('\n').map((l) => l ? compact(l, undefined, fn) : '').join('\n');
+    } else {
+      const text = raw.trimEnd();
+      result[file] = compact(text, file === 'control-store.json' ? 2 : undefined, fn) + raw.slice(text.length);
+    }
+  }
+  return result;
+}
+// Replaces declared values with a token on both sides so later differences stay visible.
+// A line that is not canonical JSON is left alone, so the canonical check still reports it.
+export function applyDeclared(files, declared, used = new Set()) {
+  const name = 'server-frames.jsonl';
+  if (!declared?.serverFrames?.length || typeof files[name] !== 'string') return files;
+  const text = files[name].split('\n').map((line) => {
+    if (!line) return line;
+    let row;
+    try { row = JSON.parse(line); } catch { return line; }
+    if (JSON.stringify(row) !== line) return line;
+    const result = row.frame?.outcome === 'accepted' ? row.frame.result : undefined;
+    if (!result) return line;
+    let changed = false;
+    if (Array.isArray(result.operations) && result.identity) {
+      result.operations = '<declared:advertised-operations>';
+      used.add('advertised-operations');
+      changed = true;
+    }
+    if (typeof result.composition?.providerDigest === 'string') {
+      result.composition.providerDigest = '<declared:provider-digest>';
+      used.add('provider-digest');
+      changed = true;
+    }
+    return changed ? JSON.stringify(row) : line;
+  }).join('\n');
+  return { ...files, [name]: text };
+}
+export function differences(expected, actual, declared, used) {
+  if (declared) {
+    expected = applyDeclared(expected, declared, used);
+    actual = applyDeclared(actual, declared, used);
+  }
+  const a = normalized(expected), b = normalized(actual), diffs = [];
+  for (const name of new Set([...Object.keys(a), ...Object.keys(b)])) {
+    if (a[name] === b[name]) continue;
+    if (a[name] === undefined || b[name] === undefined) {
+      diffs.push(`${name}: ${a[name] === undefined ? 'unexpected' : 'missing'} artifact`);
+      continue;
+    }
+    const left = a[name].split('\n'), right = b[name].split('\n');
+    let line = 0;
+    while (left[line] === right[line]) line++;
+    const x = left[line] ?? '<EOF>', y = right[line] ?? '<EOF>';
+    let at = 0;
+    while (at < x.length && x[at] === y[at]) at++;
+    diffs.push(
+      `${name}:${line + 1}:${at + 1} expected ${JSON.stringify(x.slice(Math.max(0, at - 28), at + 80))}, got ${
+        JSON.stringify(y.slice(Math.max(0, at - 28), at + 80))
+      }`,
+    );
+  }
+  return diffs;
+}

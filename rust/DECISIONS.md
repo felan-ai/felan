@@ -91,3 +91,15 @@ Status: accepted (2026-12-02)
 Context: Tasks share one checkout. A half-written crate breaks the build of every task that depends on it or shares it.
 Decision: Tasks that run at the same time never share a crate, and a task depends only on crates whose owning tasks are complete. The engine is split into `felan-agent` (loop and tool contract), `felan-tools` (built-in coding tools), `felan-extension` (extension contract and hook runner) and `felan-engine` (agent session).
 Consequences: The workspace has more crates than the table in `docs/rust-port/plan.html`. They can be merged after cutover.
+
+## ADR-016: The Rust daemon stays out of the account coordinator before cutover
+Status: accepted (2026-12-02)
+Context: The TypeScript daemon keeps account-wide claims and lifetime locks in `/private/tmp/felan-<uid>-daemon-v1` on macOS and `/tmp/felan-<uid>-daemon-v1` on Linux. Isolated daemons write `claims.json` there too, and the user's production daemon depends on that file.
+Decision: The ownership and claims code is ported with the coordinator directory as a parameter. Until cutover the Rust daemon and its tests place the coordinator inside the isolated fixture directory, never in the account directory.
+Consequences: A defect in the port cannot damage the production daemon's claims. Two Rust daemons on different fixtures do not see each other's claims, which is acceptable for disposable test roots. Cutover needs a separate review of this code against the TypeScript ledger format.
+
+## ADR-017: Declared differences in the session comparison
+Status: proposed (2026-12-02), needs the user's approval before M1 is accepted
+Context: Two values in the reference frames cannot be equal for a Rust thin slice. The hello result lists 53 advertised operations, and the slice implements 11. `composition.providerDigest` hashes the resolved module URLs of the TypeScript providers.
+Decision: `rust/session-cases/declared-differences.json` names these two values. `compare --daemon-cmd` replaces them with tokens on both sides, so later differences stay visible, and prints each declared difference it applied. The Rust daemon advertises only operations it implements. It reports the `daemonVersion` and manager package and version of the TypeScript build it is ported from, so the TypeScript client attaches without trying to replace it.
+Consequences: Every comparison report lists the declared differences. No other value may be added without a new ADR.

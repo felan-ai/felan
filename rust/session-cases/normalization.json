@@ -1,0 +1,47 @@
+{
+  "uuidPattern": "(?<![a-f0-9])[0-9a-f]{8}-[0-9a-f]{4}-([47])[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}(?![a-f0-9])",
+  "entryIdPattern": "\\b[0-9a-f]{8}\\b",
+  "idFields": [
+    "id",
+    "re",
+    "instanceId",
+    "session",
+    "root",
+    "sessionId",
+    "runId",
+    "attachment",
+    "attachmentId",
+    "entryId",
+    "parentEntryId",
+    "parentId",
+    "branch",
+    "message",
+    "interactionId",
+    "responder",
+    "installId",
+    "observedTip",
+    "key",
+    "piPath"
+  ],
+  "epochFields": [
+    "timestamp",
+    "admittedAt",
+    "retainUntil",
+    "createdAt",
+    "updatedAt",
+    "activityAt",
+    "resolvedAt",
+    "lastActivity"
+  ],
+  "isoField": "timestamp",
+  "isoPattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$",
+  "transcriptDatePattern": "(?<=sessions/)\\d{4}-\\d{2}-\\d{2}T\\d{2}-\\d{2}-\\d{2}-\\d{3}Z(?=_)",
+  "elapsedFields": [
+    "durationMs"
+  ],
+  "sqliteClockKey": "clock",
+  "sqliteStoreIdKey": "storeId",
+  "requestDigest": "verify-canonical-sha256",
+  "order": [],
+  "lineCount": []
+}

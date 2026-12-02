@@ -1,0 +1,20 @@
+{
+  "appliesTo": "compare --daemon-cmd only. The TypeScript reference runs never use this file.",
+  "rule": "A declared difference is shown in every comparison report and needs the user's approval before M1 is accepted. Adding one requires a new ADR.",
+  "serverFrames": [
+    {
+      "name": "advertised-operations",
+      "when": "an accepted hello result",
+      "path": ["result", "operations"],
+      "reason": "The thin slice advertises only the operations it implements (ADR-014). The TypeScript daemon advertises 53.",
+      "status": "pending approval"
+    },
+    {
+      "name": "provider-digest",
+      "when": "any accepted result with a composition",
+      "path": ["result", "composition", "providerDigest"],
+      "reason": "The digest hashes the resolved module URLs of the TypeScript providers. A Rust build has compiled-in providers and cannot produce those URLs.",
+      "status": "pending approval"
+    }
+  ]
+}

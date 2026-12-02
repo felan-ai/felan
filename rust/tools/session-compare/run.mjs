@@ -1,0 +1,71 @@
+import assert from 'node:assert/strict';
+import { existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
+import { dirname, join, relative } from 'node:path';
+import { capture } from './capture.mjs';
+import { cases } from './isolation.mjs';
+import { differences } from './normalize.mjs';
+
+const [mode, flag, arg, ...extra] = process.argv.slice(2);
+if (
+  !['record', 'compare'].includes(mode) || extra.length ||
+  !(flag === '--daemon' && arg === 'ts' || mode === 'compare' && flag === '--daemon-cmd' && arg)
+) {
+  throw Error('Usage: run.mjs record --daemon ts | compare (--daemon ts | --daemon-cmd <executable>)');
+}
+const cmd = flag === '--daemon-cmd' ? realpathSync(arg) : undefined;
+const declared = cmd ? JSON.parse(readFileSync(join(cases, 'declared-differences.json'), 'utf8')) : undefined;
+const declaredUsed = new Set();
+const root = join(cases, 'reference');
+function readReference(id) {
+  const dir = join(root, id), files = {};
+  for (const entry of readdirSync(dir, { recursive: true, withFileTypes: true }).filter((e) => e.isFile())) {
+    const path = join(entry.parentPath, entry.name);
+    files[relative(dir, path)] = readFileSync(path, 'utf8');
+  }
+  return files;
+}
+function classify(before, after) {
+  const counts = {};
+  for (const [name, text] of Object.entries(before)) {
+    const a = text.split('\n'), b = after[name].split('\n');
+    assert.equal(a.length, b.length, `${name}: unclassified line-count difference`);
+    counts[name] = { value: a.filter((v, k) => v !== b[k]).length, order: 0, lineCount: 0 };
+  }
+  return counts;
+}
+const pending = new Map(), noise = {};
+for (let n = 1; n <= 9; n++) {
+  const id = `s0${n}`;
+  try {
+    const actual = await capture(id, cmd);
+    if (mode === 'record') {
+      const second = await capture(id, cmd), diff = differences(actual, second);
+      if (diff.length) throw Error('Unclassified difference between TypeScript runs:\n' + diff.join('\n'));
+      noise[id] = classify(actual, second);
+      if (!existsSync(join(root, id))) pending.set(id, actual);
+    }
+    if (!pending.has(id)) {
+      const diff = differences(readReference(id), actual, declared, declaredUsed);
+      if (diff.length) throw Error('\n' + diff.join('\n'));
+    }
+    console.log(`${id} ${mode === 'record' ? 'verified twice' : 'matched'}`);
+  } catch (e) {
+    console.error(`${id}: ${e.message}`);
+    process.exitCode = 1;
+  }
+}
+if (!process.exitCode && pending.size) {
+  for (const [id, files] of pending) {
+    for (const [name, text] of Object.entries(files)) {
+      const path = join(root, id, name);
+      mkdirSync(dirname(path), { recursive: true });
+      writeFileSync(path, text, { flag: 'wx' });
+    }
+  }
+  writeFileSync(join(cases, 'record-noise.json'), JSON.stringify(noise, null, 2) + '\n');
+}
+if (declared) {
+  for (const item of declared.serverFrames.filter((d) => declaredUsed.has(d.name))) {
+    console.log(`declared difference applied (${item.status}): ${item.name}: ${item.reason}`);
+  }
+}

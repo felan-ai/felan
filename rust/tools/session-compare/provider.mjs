@@ -1,0 +1,108 @@
+import { createServer } from 'node:http';
+import { EventEmitter, once } from 'node:events';
+import { join } from 'node:path';
+import { writeFileSync } from 'node:fs';
+import { setTimeout as sleep } from 'node:timers/promises';
+
+export async function provider(i, scripts, records) {
+  let failure;
+  const gates = new EventEmitter(), released = new Set();
+  const http = createServer((req, res) => {
+    void serve(req, res).catch((e) => {
+      failure = e;
+      res.destroy();
+    });
+  });
+  async function serve(req, res) {
+    const chunks = [];
+    for await (const chunk of req) chunks.push(chunk);
+    const bytes = Buffer.concat(chunks),
+      body = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(bytes);
+    const headers = Object.fromEntries(
+      ['accept', 'content-type'].filter((k) => req.headers[k]).map((k) => [k, req.headers[k]]),
+    );
+    const script = scripts[records.length];
+    records.push({ method: req.method, path: req.url, headers, body });
+    if (!script || req.method !== 'POST' || req.url !== '/v1/chat/completions') {
+      throw Error('Unexpected provider request');
+    }
+    res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-cache' });
+    function emit(delta, finish_reason = null, usage) {
+      res.write(
+        'data: ' +
+          JSON.stringify({
+            id: 'm1-completion',
+            object: 'chat.completion.chunk',
+            created: 1,
+            model: 'script',
+            choices: [{ index: 0, delta, finish_reason }],
+            ...(usage && { usage }),
+          }) + '\n\n',
+      );
+    }
+    emit({ role: 'assistant' });
+    for (const part of script.parts) {
+      if (part.after && !released.has(part.after)) {
+        const abort = new AbortController();
+        res.once('close', () => abort.abort());
+        await once(gates, part.after, { signal: abort.signal }).catch((e) => {
+          if (e.name !== 'AbortError') throw e;
+        });
+      }
+      if (part.delay) await sleep(part.delay, undefined, { ref: false });
+      if (res.destroyed) return;
+      if (part.tool) {
+        emit({
+          tool_calls: [{
+            index: 0,
+            id: part.id,
+            type: 'function',
+            function: { name: part.tool, arguments: JSON.stringify(part.args) },
+          }],
+        });
+      } else emit({ content: part.text });
+    }
+    emit({}, script.finish ?? 'stop', script.usage ?? { prompt_tokens: 12, completion_tokens: 3, total_tokens: 15 });
+    res.end('data: [DONE]\n\n');
+  }
+  http.listen(0, '127.0.0.1');
+  await once(http, 'listening');
+  writeFileSync(
+    join(i.agent, 'models.json'),
+    JSON.stringify({
+      providers: {
+        m1: {
+          baseUrl: `http://127.0.0.1:${http.address().port}/v1`,
+          api: 'openai-completions',
+          apiKey: 'local-fixture',
+          models: [{
+            id: 'script',
+            name: 'Script',
+            reasoning: false,
+            input: ['text'],
+            contextWindow: 128000,
+            maxTokens: 4096,
+            cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 },
+          }],
+        },
+      },
+    }),
+  );
+  writeFileSync(join(i.agent, 'settings.json'), JSON.stringify({ defaultProvider: 'm1', defaultModel: 'script' }));
+  return {
+    release(name) {
+      released.add(name);
+      gates.emit(name);
+    },
+    close() {
+      http.closeAllConnections();
+      http.close();
+    },
+    verify() {
+      if (failure) throw failure;
+      if (records.length !== scripts.length) {
+        throw Error(`Expected ${scripts.length} provider requests, received ${records.length}`);
+      }
+    },
+  };
+}

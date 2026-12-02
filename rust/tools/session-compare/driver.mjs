@@ -1,0 +1,152 @@
+import assert from 'node:assert/strict';
+import { randomBytes } from 'node:crypto';
+import { EventEmitter, once } from 'node:events';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { setTimeout as sleep } from 'node:timers/promises';
+import { FELAN_VERSION } from '../../../apps/felan/dist/version.js';
+import { connectLocalIpc } from '../../../apps/daemon/dist/daemon/ipc.js';
+import { protocolTarget } from '../../../apps/daemon/dist/daemon/target.js';
+import { check, daemon, jsonClient, stop } from './isolation.mjs';
+
+function uuid7() {
+  const bytes = randomBytes(16);
+  bytes.writeUIntBE(Date.now(), 0, 6);
+  bytes[6] = 0x70 | bytes[6] & 15;
+  bytes[8] = 0x80 | bytes[8] & 63;
+  const s = bytes.toString('hex');
+  return `${s.slice(0, 8)}-${s.slice(8, 12)}-${s.slice(12, 16)}-${s.slice(16, 20)}-${s.slice(20)}`;
+}
+function path(o, p) {
+  return p.split('.').reduce((v, k) => v?.[k], o);
+}
+function fill(v, vars) {
+  if (typeof v === 'string' && v.startsWith('$')) {
+    const result = path(vars, v.slice(1));
+    assert.notEqual(result, undefined, `Missing ${v}`);
+    return result;
+  }
+  if (v && typeof v === 'object') {
+    return Array.isArray(v)
+      ? v.map((x) => fill(x, vars))
+      : Object.fromEntries(Object.entries(v).map(([k, x]) => [k, fill(x, vars)]));
+  }
+  return v;
+}
+async function connection(i, id, art) {
+  check(i);
+  const socket = await connectLocalIpc(i.resolved), frames = [], signal = new EventEmitter();
+  let pending = '', mark = 0, error;
+  socket.setEncoding('utf8');
+  socket.on('error', (e) => {
+    error = e;
+    signal.emit('change');
+  });
+  socket.on('close', () => signal.emit('change'));
+  socket.on('data', (s) => {
+    pending += s;
+    let n;
+    while ((n = pending.indexOf('\n')) !== -1) {
+      const line = pending.slice(0, n);
+      pending = pending.slice(n + 1);
+      try {
+        const frame = JSON.parse(line);
+        art.server.push(`{"connection":${JSON.stringify(id)},"frame":${line}}`);
+        frames.push(frame);
+      } catch (e) {
+        error = e;
+      }
+    }
+    signal.emit('change');
+  });
+  return {
+    socket,
+    send(frame) {
+      mark = frames.length;
+      art.client.push(JSON.stringify({ connection: id, frame }));
+      socket.write(JSON.stringify(frame) + '\n');
+    },
+    async wait(match) {
+      const clock = AbortSignal.timeout(20000);
+      try {
+        for (;;) {
+          if (error) throw error;
+          const f = frames.slice(mark).find((frame) => Object.entries(match).every(([p, v]) => path(frame, p) === v));
+          if (f) return f;
+          if (socket.destroyed) throw Error('Connection closed');
+          await once(signal, 'change', { signal: clock });
+        }
+      } catch (e) {
+        throw Error(
+          `Waiting for ${JSON.stringify(match)} on ${id}: ${e.message}. Last frame: ${
+            JSON.stringify(frames.at(-1) ?? null).slice(-2400)
+          }`,
+        );
+      }
+    },
+    revision() {
+      return frames.findLast((f) => f.rev)?.rev;
+    },
+    branch() {
+      return frames.findLast((f) => f.change?.type === 'branch.updated')?.change.branch;
+    },
+  };
+}
+export async function drive(i, cmd, scenario, art, provider) {
+  const vars = { cwd: i.work, version: FELAN_VERSION, target: protocolTarget(i.resolved) };
+  const clients = new Map();
+  let d;
+  try {
+    d = await daemon(i, cmd);
+    vars.identity = d.identity;
+    for (const step of scenario.steps) {
+      const id = step.on ?? 'a';
+      let c = clients.get(id);
+      if (step.cli) {
+        const p = jsonClient(i, step.cli);
+        let output = '';
+        p.stdout.setEncoding('utf8').on('data', (s) => output += s);
+        const result = await Promise.race([p.done, sleep(30000, undefined, { ref: false })]);
+        assert.equal(result?.code, 0, `CLI failed: ${p.stderrText}`);
+        for (const side of ['client', 'server']) {
+          art[side].push(...readFileSync(join(i.root, side + '.jsonl'), 'utf8').trimEnd().split('\n'));
+        }
+        assert(art.client.some((e) => JSON.parse(e).frame.op === 'prompt'));
+        art.output = output;
+        continue;
+      }
+      if (step.restart) {
+        for (const x of clients.values()) x.socket.destroy();
+        clients.clear();
+        await stop(d.child);
+        d = await daemon(i, cmd);
+        vars.identity = d.identity;
+        continue;
+      }
+      if (!c) {
+        c = await connection(i, id, art);
+        clients.set(id, c);
+      }
+      if (step.release) {
+        provider.release(step.release);
+        continue;
+      }
+      let frame;
+      if (step.send) {
+        vars.revision = c.revision();
+        vars.branch = c.branch() ?? vars.branch;
+        const request = { v: 1, id: uuid7(), ...fill(step.send, vars) };
+        c.send(request);
+        frame = await c.wait({ re: request.id });
+        assert.equal(frame.outcome, 'accepted', `${request.op}: ${JSON.stringify(frame.error)}`);
+      } else frame = await c.wait(fill(step.wait, vars));
+      for (const [k, p] of Object.entries(step.save ?? {})) {
+        vars[k] = path(frame, p);
+        assert.notEqual(vars[k], undefined, `No ${p}`);
+      }
+    }
+  } finally {
+    for (const c of clients.values()) c.socket.destroy();
+    if (d) await stop(d.child);
+  }
+}
