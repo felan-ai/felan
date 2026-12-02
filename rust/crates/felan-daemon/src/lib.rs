@@ -17,6 +17,8 @@ pub mod client {
     pub use crate::ipc::connect_local_ipc;
     pub use crate::target::{DaemonTarget, ResolvedDaemonTarget, resolve_daemon_target};
 }
+#[cfg(unix)]
+mod eviction;
 pub mod host_config;
 #[cfg(unix)]
 pub mod ipc;
@@ -31,10 +33,16 @@ pub mod native_ownership;
 mod operational_log;
 #[cfg(unix)]
 pub mod ownership;
+#[cfg(unix)]
+mod process_runtime;
+#[cfg(unix)]
+mod processes;
 pub mod projection;
 pub mod provider;
 #[cfg(unix)]
 pub mod registry;
+#[cfg(unix)]
+mod run_hold;
 pub mod server;
 #[cfg(unix)]
 mod session_actions;

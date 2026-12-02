@@ -228,6 +228,12 @@ pub trait AgentHooks: Send + Sync {
     ) -> Result<TurnDecision, String> {
         Ok(TurnDecision::Normal)
     }
+    fn wait_at_tool_step(
+        &self,
+        _signal: CancellationToken,
+    ) -> Option<futures::future::BoxFuture<'static, bool>> {
+        None
+    }
     async fn before_tool_call(
         &self,
         _call: &ToolCallContext<'_>,

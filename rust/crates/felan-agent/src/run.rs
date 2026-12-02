@@ -224,7 +224,16 @@ async fn run(
             context,
             new_messages: &new_messages,
         };
-        let decision = config.hooks.finish_turn(&turn, &signal).await?;
+        let mut decision = config.hooks.finish_turn(&turn, &signal).await?;
+        if !hard_exit
+            && !terminate
+            && !tool_results.is_empty()
+            && decision != TurnDecision::End
+            && let Some(hold) = config.hooks.wait_at_tool_step(signal.clone())
+            && hold.await
+        {
+            decision = TurnDecision::End;
+        }
         emit(AgentEvent::TurnEnd {
             message: message.clone(),
             tool_results: tool_results.clone(),

@@ -229,11 +229,12 @@ mod local {
                         .iter()
                         .map(|(_, e)| e.attachments.lock().unwrap().len())
                         .sum::<usize>();
+                    let processes = self.processes.live_count();
                     let providers = usize::from(self.input.providers.busy().await);
                     let mut result = json!({"state":lc.state(),"identity":ident,"daemonVersion":DAEMON_VERSION,"protocol":1});
                     lifecycle_detail(&mut result, lc);
                     result["composition"] = json!(composition);
-                    result["active"] = json!({"sessions":sessions,"runs":runs,"work":runs+providers,"attachments":attachments,"workByKind":{"sessions":runs,"processes":0,"interactions":0,"providers":providers}});
+                    result["active"] = json!({"sessions":sessions,"runs":runs,"work":runs+processes+providers,"attachments":attachments,"workByKind":{"sessions":runs,"processes":processes,"interactions":0,"providers":providers}});
                     result["setupNeeds"] = json!([]);
                     Ok(accepted(&req, result))
                 }
@@ -267,7 +268,7 @@ mod local {
                         p.snapshot(
                             v,
                             s,
-                            &json!({"children":[],"processes":[],"interactions":pending}),
+                            &json!({"children":[],"processes":self.processes.views(&s.resources(s.session_metadata(sid)?["root"].as_str())?),"interactions":pending}),
                         )
                     })?;
                     e.flush().await?;
@@ -298,7 +299,7 @@ mod local {
                         return Err(reject("forbidden"));
                     }
                     if let Ok(e) = self.entry(sid) {
-                        e.attachments.lock().unwrap().shift_remove(id);
+                        e.detach(id);
                     }
                     client.attachments.remove(sid);
                     Ok(accepted(&req, json!({})))
@@ -323,6 +324,9 @@ mod local {
                         && !client.attachments.contains_key(sid)
                     {
                         return Err(reject("forbidden"));
+                    }
+                    if matches!(op, "processes.list" | "processes.read") {
+                        return Ok(accepted(&req, self.process_query(&req).await?));
                     }
                     if op == "config.get" {
                         return Ok(accepted(&req, self.configuration(&req).await?));
@@ -455,7 +459,7 @@ mod local {
             }
             for (sid, id) in client.attachments {
                 if let Ok(e) = self.reg().entry(&sid) {
-                    e.attachments.lock().unwrap().shift_remove(&id);
+                    e.detach(&id);
                 }
             }
         }
@@ -464,11 +468,18 @@ mod local {
             Ok(())
         }
         fn end_drain(&self) -> Result<()> {
+            self.reg().release_steps()?;
             self.reg().draining.store(false, Ordering::Release);
             Ok(())
         }
         fn hold_admission(&self) -> Result<()> {
             self.begin_drain()
+        }
+        async fn hold_runs(&self, signal: CancellationToken) -> Result<u64> {
+            self.reg().hold_steps(signal).await
+        }
+        fn restoring(&self) -> bool {
+            self.reg().restoring.load(Ordering::Acquire)
         }
         fn holds_runs(&self) -> bool {
             true
@@ -483,10 +494,22 @@ mod local {
                 .iter()
                 .filter(|(_, e)| e.busy.load(Ordering::Acquire))
                 .count() as u64;
+            let processes = self.reg().processes.live_count() as u64;
+            let questions = self
+                .reg()
+                .input
+                .store
+                .lock()
+                .unwrap()
+                .interactions()?
+                .iter()
+                .filter(|v| v["state"] == "waiting")
+                .count() as u64;
             Ok(Activity {
                 runs: n,
-                work: n,
-                ..Default::default()
+                work: n + processes,
+                questions,
+                processes,
             })
         }
         async fn drain_setup(&self) -> Result<()> {
@@ -497,6 +520,9 @@ mod local {
         }
         async fn wait_for_drain(&self, signal: CancellationToken) -> Result<()> {
             for (_, e) in self.reg().residents() {
+                if e.held.load(Ordering::Acquire) {
+                    continue;
+                }
                 e.cancel_views().await?;
                 let mut done = e.run_done.subscribe();
                 let settled = async {
@@ -512,6 +538,11 @@ mod local {
             if self.fenced() {
                 return Err(reject("unavailable"));
             }
+            for (_, e) in self.reg().residents() {
+                if e.held.load(Ordering::Acquire) {
+                    e.engine.abort().await;
+                }
+            }
             if interrupt {
                 let rows = self.reg().input.store.lock().unwrap().session_metadatas()?;
                 self.interruptions
@@ -519,6 +550,11 @@ mod local {
                     .unwrap()
                     .extend(rows.iter().filter_map(|row| {
                         (row["state"] == "open"
+                            && !row["id"].as_str().is_some_and(|id| {
+                                self.reg()
+                                    .entry(id)
+                                    .is_ok_and(|e| e.held.load(Ordering::Acquire))
+                            })
                             && matches!(
                                 row["run"]["state"].as_str(),
                                 Some("running" | "waiting" | "cancelling")
@@ -549,7 +585,10 @@ mod local {
             self.wait_for_drain(CancellationToken::new()).await
         }
         async fn dispose_sessions(&self) -> Result<()> {
-            for (id, _) in self.reg().residents() {
+            for (id, e) in self.reg().residents() {
+                e.projection.with_state(|p, v, s| {
+                    p.settle_run(s, v, s.session_metadata(&id)?["run"]["id"].as_str())
+                })?;
                 self.reg().close(&id, false).await?;
             }
             let mut store = self.reg().input.store.lock().unwrap();
@@ -561,13 +600,15 @@ mod local {
             Ok(())
         }
         async fn evict_idle(&self) -> Result<()> {
-            Ok(())
+            self.reg().evict_idle().await
         }
         async fn warm_legacy(&self, _: CancellationToken) -> Result<()> {
             Ok(())
         }
         async fn restore_recovered(&self) -> Result<()> {
-            Ok(())
+            let result = self.reg().restore_runs().await;
+            self.reg().restoring.store(false, Ordering::Release);
+            result
         }
         async fn ownership_lost(&self) {
             self.reg().fenced.store(true, Ordering::Release);

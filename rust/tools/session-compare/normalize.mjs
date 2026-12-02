@@ -40,6 +40,7 @@ export function normalized(files) {
       owners.set(frame.result.identity.instanceId, frame.result.identity);
     }
   }
+  const interactionIds = new Set(lines(files['server-frames.jsonl']).map(({frame}) => frame.change?.interaction?.id).filter(Boolean));
   const generations = [...owners.values()];
   const starts = new Map();
   const result = {};
@@ -53,6 +54,7 @@ export function normalized(files) {
         if (!starts.has(o)) starts.set(o, `<${k}:${starts.size + 1}>`);
         return starts.get(o);
       }
+      if (k === 'expiresAt' && interactionIds.has(parent?.id) && Number.isSafeInteger(o) && /^\d{13}$/.test(o)) return '<interaction-expiry-ms>';
       if (rules.epochFields.includes(k) && Number.isSafeInteger(o) && /^\d{13}$/.test(o)) return '<epoch-ms>';
       if (rules.elapsedFields.includes(k) && Number.isSafeInteger(o) && o >= 0) return '<elapsed-ms>';
     }
@@ -79,6 +81,10 @@ export function normalized(files) {
       return '<epoch-ms>';
     }
     if (k === rules.isoField && iso.test(o)) return '<iso-time>';
+    if (k === 'interaction' && parent?.phase && interactionIds.has(o)) return visit(o, 'interactionId', parent, file);
+    if (k === 'source' && parent?.kind === 'automation' && o.startsWith('interaction:') && interactionIds.has(o.slice(12))) {
+      return 'interaction:' + visit(o.slice(12), 'interactionId', parent, file);
+    }
     const pathList = file === 'transcripts/paths.json';
     if (!rules.idFields.includes(k) && !pathList && !(k === 'value' && parent?.key === rules.sqliteStoreIdKey)) {
       return o;

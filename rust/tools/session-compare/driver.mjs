@@ -3,6 +3,7 @@ import { randomBytes } from 'node:crypto';
 import { EventEmitter, once } from 'node:events';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { FELAN_VERSION } from '../../../apps/felan/dist/version.js';
 import { connectLocalIpc } from '../../../apps/daemon/dist/daemon/ipc.js';
@@ -128,11 +129,29 @@ export async function drive(i, cmd, scenario, art, provider) {
         assert.equal(exit?.code, 0, `Management request did not stop the daemon: ${JSON.stringify(exit)}`);
         continue;
       }
+      if (step.waitForEviction) {
+        check(i);
+        const db = new DatabaseSync(join(i.agent, 'daemon-control/control.sqlite'), { readOnly: true });
+        try {
+          const query = db.prepare('SELECT data FROM sessions WHERE id = ?');
+          const deadline = performance.now() + 90000;
+          while (JSON.parse(query.get(fill(step.waitForEviction, vars)).data).residency !== 'evicted') {
+            assert(performance.now() < deadline, 'Session was not evicted');
+            await sleep(250);
+          }
+        } finally { db.close(); }
+        continue;
+      }
       if (step.restart) {
-        assert(step.restart === true || step.restart === 'ts', 'Unknown daemon restart mode');
+        assert([true, 'ts', 'crash'].includes(step.restart), 'Unknown daemon restart mode');
         for (const x of clients.values()) x.socket.destroy();
         clients.clear();
-        await stop(d.child);
+        if (step.restart === 'crash') {
+          check(i);
+          assert(d.child.kill('SIGKILL'));
+          assert.equal((await d.child.done).signal, 'SIGKILL');
+          d = undefined;
+        } else await stop(d.child);
         d = await daemon(i, step.restart === 'ts' ? undefined : cmd);
         vars.identity = d.identity;
         continue;
@@ -152,7 +171,7 @@ export async function drive(i, cmd, scenario, art, provider) {
         const request = { ...(step.control ? { control: 1 } : { v: 1 }), id: uuid7(), ...fill(step.send ?? step.control, vars) };
         c.send(request);
         frame = await c.wait({ re: request.id });
-        assert.equal(frame.outcome, step.reject ? 'rejected' : 'accepted', `${request.op}: ${JSON.stringify(frame.error)}`);
+        assert.equal(frame.outcome, step.reject ? 'rejected' : step.indeterminate ? 'indeterminate' : 'accepted', `${request.op}: ${JSON.stringify(frame.error)}`);
         if (step.reject) assert.equal(frame.error?.code, step.reject, request.op);
       } else frame = await c.wait(fill(step.wait, vars));
       for (const [p, v] of Object.entries(fill(step.expect ?? {}, vars))) {

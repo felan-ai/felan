@@ -1,0 +1,72 @@
+{
+  "continuations": [],
+  "held_runs": [],
+  "interactions": [],
+  "meta": [
+    {
+      "key": "format",
+      "value": "1"
+    },
+    {
+      "key": "storeId",
+      "value": "a8e68aee-b8ca-444b-8cf4-934bce199df8"
+    },
+    {
+      "key": "namespace",
+      "value": "cli-8dfa3cf7124bf122b374e87a131209d4"
+    },
+    {
+      "key": "agentDir",
+      "value": "/private/tmp/felan-session-compare-m1/rt/agent"
+    },
+    {
+      "key": "clock",
+      "value": "1796220778533"
+    }
+  ],
+  "projections": [
+    {
+      "id": "[\"01a23719-f56d-70bc-8a08-63ff3c47a663\",\"message:468c64a3\"]",
+      "ord": 4,
+      "data": "{\"key\":\"message:468c64a3\",\"updatedAt\":1796220778509,\"value\":{\"type\":\"message\",\"id\":\"468c64a3\",\"entryId\":\"468c64a3\",\"state\":\"observed\"}}"
+    },
+    {
+      "id": "[\"01a23719-f56d-70bc-8a08-63ff3c47a663\",\"message:5b618f1a\"]",
+      "ord": 5,
+      "data": "{\"key\":\"message:5b618f1a\",\"updatedAt\":1796220778509,\"value\":{\"type\":\"message\",\"id\":\"5b618f1a\",\"entryId\":\"5b618f1a\",\"state\":\"observed\"}}"
+    }
+  ],
+  "remote_outbox": [],
+  "remote_records": [
+    {
+      "kind": "settings",
+      "id": "settings",
+      "data": "{\"version\":1,\"settings\":{\"installId\":\"0ab9354e-6eb3-473d-9c2d-959622ccead0\",\"share\":\"on-request\",\"projects\":[]}}"
+    }
+  ],
+  "requests": [
+    {
+      "id": "01a23719-f565-7b49-bca3-13613b0beb66",
+      "ord": 1,
+      "data": "{\"id\":\"01a23719-f565-7b49-bca3-13613b0beb66\",\"principal\":\"local:501:cli-8dfa3cf7124bf122b374e87a131209d4\",\"op\":\"sessions.create\",\"admittedAt\":1796220777830,\"retainUntil\":1796825577830,\"identity\":{\"sha256\":\"c4c04e21a9d496edaf07608eee25009e7bb1c0b2b90953376cf51cb48fa6897a\",\"bytes\":86},\"phase\":\"terminal\",\"response\":{\"v\":1,\"re\":\"01a23719-f565-7b49-bca3-13613b0beb66\",\"outcome\":\"accepted\",\"result\":{\"sessionId\":\"01a23719-f56d-70bc-8a08-63ff3c47a663\"}}}"
+    },
+    {
+      "id": "01a23719-f594-7cbf-be21-81ea77955f43",
+      "ord": 3,
+      "data": "{\"id\":\"01a23719-f594-7cbf-be21-81ea77955f43\",\"principal\":\"local:501:cli-8dfa3cf7124bf122b374e87a131209d4\",\"session\":\"01a23719-f56d-70bc-8a08-63ff3c47a663\",\"op\":\"prompt\",\"admittedAt\":1796220777876,\"retainUntil\":1796825577876,\"identity\":{\"sha256\":\"78dcf01612298fedaaeed1aac69c7fc1e57b0bc2a0620f0cb98762398aa831fd\",\"bytes\":98},\"phase\":\"terminal\",\"response\":{\"v\":1,\"re\":\"01a23719-f594-7cbf-be21-81ea77955f43\",\"outcome\":\"accepted\",\"result\":{\"runId\":\"8351013d-5ac7-4fdd-870c-463b919eee75\"}}}"
+    },
+    {
+      "id": "01a23719-f81f-712a-aed4-2d3b33350522",
+      "ord": 6,
+      "data": "{\"id\":\"01a23719-f81f-712a-aed4-2d3b33350522\",\"principal\":\"local:501:cli-8dfa3cf7124bf122b374e87a131209d4\",\"op\":\"host.stop\",\"admittedAt\":1796220778527,\"retainUntil\":1796825578527,\"identity\":{\"sha256\":\"8699d0c14717985f0d61509cf6163e0a05fa02bbd968873218e0ed6c65d49b8e\",\"bytes\":277},\"phase\":\"terminal\",\"response\":{\"v\":1,\"re\":\"01a23719-f81f-712a-aed4-2d3b33350522\",\"outcome\":\"accepted\",\"result\":{\"state\":\"draining\"}}}"
+    }
+  ],
+  "resources": [],
+  "sessions": [
+    {
+      "id": "01a23719-f56d-70bc-8a08-63ff3c47a663",
+      "ord": 2,
+      "data": "{\"id\":\"01a23719-f56d-70bc-8a08-63ff3c47a663\",\"root\":\"01a23719-f56d-70bc-8a08-63ff3c47a663\",\"cwd\":\"/private/tmp/felan-session-compare-m1/work\",\"piPath\":\"/private/tmp/felan-session-compare-m1/rt/agent/sessions/2026-12-02T14-12-57-837Z_01a23719-f56d-70bc-8a08-63ff3c47a663.jsonl\",\"title\":\"\",\"state\":\"open\",\"residency\":\"evicted\",\"run\":{\"state\":\"idle\",\"id\":\"8351013d-5ac7-4fdd-870c-463b919eee75\",\"origin\":{\"kind\":\"headless\",\"attachment\":\"0ddd9cbc-4a0e-43c2-8064-fa82e9ba82d6\"}},\"draft\":false,\"policy\":{\"effective\":\"host-default\",\"generation\":0},\"branch\":\"5b618f1a\",\"observedTip\":\"5b618f1a\",\"model\":{\"provider\":\"m1\",\"id\":\"script\"},\"thinking\":\"off\",\"revision\":8196,\"updatedAt\":1796220778533,\"activityAt\":1796220777925}"
+    }
+  ]
+}

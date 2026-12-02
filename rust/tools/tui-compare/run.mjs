@@ -25,8 +25,8 @@ const mux = (s, ...args) => cmd(tmux, ['-S', join(s.root, 'tmux.sock'), '-f', '/
 const capture = s => mux(s, 'capture-pane', '-p', '-e', '-t', s.pane);
 const send = (s, ...keys) => mux(s, 'send-keys', '-t', s.pane, '--', ...keys);
 async function launch(s, build, resume = false) {
-  const name = resume ? 'second' : 'client';
-  const args = resume === 'picker' ? ['--resume'] : resume ? ['--continue'] : [];
+  const name = `client${s.clientNumber = (s.clientNumber ?? 0) + 1}`;
+  const args = resume === 'picker' ? ['--resume'] : resume && resume !== 'fresh' ? ['--continue'] : [];
   s.pane = `${name}:0.0`;
   await mux(s, 'new-session', '-d', '-x', '120', '-y', '40', '-s', name, '-c', s.workspace, '--', '/usr/bin/env', '-i',
     ...Object.entries(s.env).map(([k, v]) => `${k}=${v}`), build.node, build.cli, '--daemon-runtime', s.rt, ...args);
@@ -56,8 +56,8 @@ async function ready(s) {
     checkSignal();
     const frame = await capture(s), screen = strip(frame);
     if (screen.includes('Pane is dead') && (await mux(s, 'display-message', '-p', '-t', s.pane, '#{pane_dead}')).trim() === '1') break;
-    if (onboarding(screen) && !s.firstLaunch) {
-      s.firstLaunch = frame;
+    if (onboarding(screen)) {
+      s.firstLaunch ??= frame;
       await send(s, 'Escape');
     } else if (screen.includes('Felan Code') && !onboarding(screen) && hasSession(s)) {
       await wait(s, { settle: true, timeoutMs: 3000 });
@@ -87,6 +87,7 @@ async function wait(s, condition) {
     await sleep(95);
   } while (performance.now() < end);
   s.waits.push(condition);
+  writeFileSync(join(s.artifacts, `wait-${s.waits.length}.${s.side}.txt`), strip(await capture(s)));
 }
 async function step(s, action, build) {
   if (s.startFailed) return;
@@ -96,7 +97,16 @@ async function step(s, action, build) {
   } else if (action.keys) await send(s, ...[action.keys].flat());
   else if (action.resize) await mux(s, 'resize-window', '-t', s.pane, '-x', String(action.resize[0]), '-y', String(action.resize[1]));
   else if (action.wait) await wait(s, action.wait);
-  else if (action.resume) { s.resuming = true; await launch(s, build, action.resume); }
+  else if (action.resume) { s.resuming = true; await launch(s, build, action.resume); if (action.resume === 'fresh') await ready(s); }
+  else if (action.waitForEviction) {
+    const db = new DatabaseSync(join(s.agent, 'daemon-control/control.sqlite'), { readOnly: true });
+    try {
+      const row = db.prepare('SELECT data FROM sessions WHERE id = ?'), end = performance.now() + 90000;
+      while (JSON.parse(row.get(s.sessionId).data).residency !== 'evicted') {
+        checkSignal(); assert(performance.now() < end, 'Session was not evicted'); await sleep(250);
+      }
+    } finally { db.close(); }
+  }
 }
 async function both(sides, fn) {
   const results = await Promise.allSettled(sides.map(fn));
@@ -159,7 +169,7 @@ async function run(scenario, pair, build, out, keep, binary) {
     for (const root of roots) reserved.push(reserve(root));
     for (const [index, saved] of reserved.entries()) {
       const s = await fixture(saved, pair[index], build, scenario, binary);
-      s.waits = []; s.issues = []; sides.push(s);
+      s.processes = new Map(); s.artifacts = dir; s.waits = []; s.issues = []; sides.push(s);
     }
     await both(sides, async s => {
       s.launched = true;

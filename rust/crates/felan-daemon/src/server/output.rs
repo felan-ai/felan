@@ -39,6 +39,7 @@ impl Schedule {
                 writer: Some(writer),
                 bytes: Vec::new(),
                 count: 0,
+                sending: (0, 0),
                 acknowledgments: Vec::new(),
             }),
         })
@@ -48,6 +49,7 @@ struct State {
     writer: Option<Writer>,
     bytes: Vec<u8>,
     count: usize,
+    sending: (usize, usize),
     acknowledgments: Vec<oneshot::Sender<()>>,
 }
 pub(crate) struct Output {
@@ -71,8 +73,8 @@ impl Output {
         let bytes = felan_protocol::encode_frame(v)?;
         let mut s = self.state.lock().unwrap();
         if self.closed.is_cancelled()
-            || s.bytes.len() + bytes.len() > limits::UNSENT_BYTES
-            || s.count >= 1024
+            || s.sending.0 + s.bytes.len() + bytes.len() > limits::UNSENT_BYTES
+            || s.sending.1 + s.count >= 1024
         {
             self.closed.cancel();
             return Err(Error::new("resync_required", "resync_required"));
@@ -94,6 +96,7 @@ impl Output {
             let Some(writer) = s.writer.take() else {
                 return;
             };
+            s.sending = (s.bytes.len(), s.count);
             s.count = 0;
             (
                 writer,
@@ -101,11 +104,13 @@ impl Output {
                 std::mem::take(&mut s.acknowledgments),
             )
         };
-        if writer.write_all(&bytes).await.is_err() {
+        if tokio::select! { result=writer.write_all(&bytes)=>result.is_err(), _=self.closed.cancelled()=>true }
+        {
             self.closed.cancel();
             return;
         }
         let mut s = self.state.lock().unwrap();
+        s.sending = (0, 0);
         s.writer = Some(writer);
         for ack in acknowledgments {
             let _ = ack.send(());

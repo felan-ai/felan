@@ -41,6 +41,10 @@ pub(crate) const OPERATIONS: &[&str] = &[
     "session.export",
     "queue.clear",
     "ui.action",
+    "processes.list",
+    "processes.read",
+    "processes.write",
+    "processes.stop",
     "host.stop",
     "host.restart",
     "host.logs",
@@ -102,6 +106,10 @@ impl Registry {
         Ok((id, true))
     }
     pub(crate) fn finish_run(&self, e: &Entry, id: &str) {
+        if e.held.load(Ordering::Acquire) {
+            e.run_done.send_replace(true);
+            return;
+        }
         e.busy.store(false, Ordering::Release);
         if e.projection
             .with_state(|p, v, s| {
@@ -221,6 +229,9 @@ impl Registry {
                         "steer" | "follow_up" | "queue.clear" | "session.rename" | "set_model"
                         | "set_thinking",
                     ) => r.session_action(cmd, session, &origin).await?,
+                    Some("processes.write" | "processes.stop") => {
+                        r.process_mutation(cmd, session).await?
+                    }
                     Some("shell.execute") => r.shell(cmd, session, &origin, response_sent).await?,
                     Some("config.set") => {
                         r.configure(cmd).await?;
@@ -233,7 +244,7 @@ impl Registry {
                             request_id: req["id"].as_str().unwrap().into(),
                             signal,
                         };
-                        cmd.dispatch(|| ())?;
+                        r.commit(cmd, session)?;
                         return Ok(Outcome::pending(async move {
                             r.input.store.lock().unwrap().assert_current()?;
                             action.invoke(ctx).await?;
@@ -243,7 +254,7 @@ impl Registry {
                     }
                     Some("interaction.answer") => {
                         cmd.assert_dispatch()?;
-                        r.answer(req, &client, &kinds)?;
+                        r.answer(req, &client, &kinds, response_sent).await?;
                         json!({})
                     }
                     Some("cancel") => {

@@ -1,8 +1,8 @@
 import { stripVTControlCharacters } from 'node:util';
 export const strip = stripVTControlCharacters;
 
-function rules(frame, { root, port, sessionId }) {
-  const processes = new Map(), tasks = new Map();
+function rules(frame, { root, port, sessionId, processes = new Map() }) {
+  const tasks = new Map();
   for (const [, id] of strip(frame).matchAll(/\b(bash-\d{14}-[a-f0-9]{6})(?=  (?:completed|running|failed|killed)\b)/g)) {
     if (!processes.has(id)) processes.set(id, `<process:${processes.size + 1}>`);
   }
@@ -14,7 +14,8 @@ function rules(frame, { root, port, sessionId }) {
     if (sessionId) text = text.replaceAll(sessionId, '<session>');
     for (const [id, token] of tasks) text = text.replaceAll(id, token);
     for (const [id, token] of processes) {
-      text = text.replaceAll(id, token).replaceAll(`Background process completed · ${id.slice(-6)}`, `Background process completed · ${token}`);
+      text = text.replaceAll(id, token).replaceAll(`Background process completed · ${id.slice(-6)}`, `Background process completed · ${token}`)
+        .replaceAll(`Background process killed · ${id.slice(-6)}`, `Background process killed · ${token}`);
     }
     return text.replace(/^(\s*✓ (?:Read \d+ files?|Updated \d+ task actions?|Ran \d+ commands?) · )\d+(?:\.\d+)?(?:ms|s|m(?: \d+s)?)(?=\s*$)/gm, '$1<duration>');
   };

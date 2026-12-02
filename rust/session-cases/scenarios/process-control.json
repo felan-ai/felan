@@ -1,0 +1,163 @@
+{
+  "name": "process-control",
+  "steps": [
+    {
+      "send": {
+        "op": "hello",
+        "params": {
+          "clientVersion": "$version",
+          "protocol": 1,
+          "kind": "headless",
+          "interactionKinds": [
+            "form"
+          ],
+          "capabilities": [],
+          "target": "$target"
+        }
+      }
+    },
+    {
+      "send": {
+        "op": "host.status",
+        "params": {}
+      }
+    },
+    {
+      "send": {
+        "op": "sessions.create",
+        "params": {
+          "cwd": "$cwd"
+        }
+      },
+      "save": {
+        "session": "result.sessionId"
+      }
+    },
+    {
+      "send": {
+        "op": "attach",
+        "session": "$session",
+        "params": {
+          "expected": "$identity"
+        }
+      },
+      "save": {
+        "attachment": "result.attachmentId",
+        "branch": "result.snapshot.branch"
+      }
+    },
+    {
+      "send": {
+        "op": "prompt",
+        "session": "$session",
+        "params": {
+          "text": "Say hello."
+        }
+      },
+      "save": {
+        "run": "result.runId"
+      }
+    },
+    {
+      "wait": {
+        "change.type": "run.updated",
+        "change.run.state": "idle",
+        "change.run.id": "$run"
+      }
+    },
+    {
+      "send": {
+        "op": "shell.execute",
+        "session": "$session",
+        "params": {
+          "command": "printf ready; exec sleep 120",
+          "includeInContext": true
+        }
+      },
+      "save": {
+        "process": "result.resourceId",
+        "run": "result.runId"
+      }
+    },
+    {
+      "wait": {
+        "change.type": "process.updated",
+        "change.process.outputOffset": 5
+      }
+    },
+    {
+      "send": {
+        "op": "processes.list",
+        "session": "$session",
+        "params": {
+          "root": "$session"
+        }
+      }
+    },
+    {
+      "send": {
+        "op": "processes.read",
+        "session": "$session",
+        "params": {
+          "root": "$session",
+          "resourceId": "$process",
+          "offset": 0,
+          "limit": 5
+        }
+      },
+      "expect": {
+        "result.data": "cmVhZHk="
+      }
+    },
+    {
+      "send": {
+        "op": "processes.write",
+        "session": "$session",
+        "params": {
+          "root": "$session",
+          "resourceId": "$process",
+          "data": "eA=="
+        }
+      },
+      "indeterminate": true
+    },
+    {
+      "send": {
+        "op": "processes.stop",
+        "session": "$session",
+        "params": {
+          "root": "$session",
+          "resourceId": "$process",
+          "signal": "SIGTERM"
+        }
+      }
+    },
+    {
+      "wait": {
+        "change.type": "run.updated",
+        "change.run.state": "idle",
+        "change.run.id": "$run"
+      }
+    },
+    {
+      "send": {
+        "op": "close",
+        "session": "$session",
+        "params": {}
+      }
+    }
+  ],
+  "provider": [
+    {
+      "parts": [
+        {
+          "text": "Hello"
+        },
+        {
+          "text": " \ud83c\udf0d",
+          "delay": 100
+        }
+      ]
+    }
+  ]
+}

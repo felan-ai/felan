@@ -47,11 +47,17 @@ impl Registry {
         self.entry(sid)?.publish(json!({"v":1,"session":sid,"rev":c.revisions[sid],"change":{"type":kind,"interaction":v}}));
         Ok(())
     }
-    pub(crate) fn answer(&self, req: &Value, client: &str, kinds: &[&str]) -> Result<()> {
+    pub(crate) async fn answer(
+        self: &Arc<Self>,
+        req: &Value,
+        client: &str,
+        kinds: &[&str],
+        gate: oneshot::Receiver<()>,
+    ) -> Result<()> {
         let args = &req["params"];
         let id = args["interactionId"].as_str().unwrap();
         let answer = &args["answer"];
-        let commit = {
+        let (commit, continuation) = {
             let mut s = self.input.store.lock().unwrap();
             let rows = s.interactions()?;
             let item = rows
@@ -63,14 +69,25 @@ impl Registry {
             {
                 return Err(reject("forbidden"));
             }
-            if item["state"] != "waiting" || item["expiresAt"].as_u64().is_some_and(|t| t <= now())
+            if !matches!(item["state"].as_str(), Some("waiting" | "deferred"))
+                || item["expiresAt"].as_u64().is_some_and(|t| t <= now())
             {
                 return Err(reject("already_resolved"));
             }
             if answer.get("cancelled").is_none() {
                 felan_protocol::wire::validate_interaction_answer(item, answer)?;
             }
-            s.answer_interaction(req["id"].as_str().unwrap(), answer, None, Some(client))?
+            let continuation = (item["state"] == "deferred" && answer.get("cancelled").is_none())
+                .then(|| uuid::Uuid::new_v4().to_string());
+            (
+                s.answer_interaction(
+                    req["id"].as_str().unwrap(),
+                    answer,
+                    continuation.as_deref(),
+                    Some(client),
+                )?,
+                continuation,
+            )
         };
         self.interaction(&commit)?;
         let result = if answer.get("cancelled").is_some() {
@@ -81,7 +98,63 @@ impl Registry {
         if let Some(tx) = self.broker.waiters.lock().unwrap().remove(id) {
             let _ = tx.send(result);
         }
+        if let Some(cid) = continuation {
+            let r = self.clone();
+            let item = commit.value;
+            let (started, dispatched) = oneshot::channel();
+            tokio::spawn(async move {
+                if let Err(e) = r.resume_answer(&cid, &item, started, gate).await {
+                    r.fenced.store(true, Ordering::Release);
+                    eprintln!("Deferred answer continuation failed: {}", e.message);
+                }
+            });
+            let _ = dispatched.await;
+        }
         Ok(())
+    }
+    async fn resume_answer(
+        self: &Arc<Self>,
+        cid: &str,
+        item: &Value,
+        started: oneshot::Sender<()>,
+        gate: oneshot::Receiver<()>,
+    ) -> Result<()> {
+        let sid = item["scope"]["session"].as_str().unwrap();
+        let e = self.restore(sid).await?;
+        let _lane = e.continuation_lane.lock().await;
+        if self.draining.load(Ordering::Acquire) || e.busy.load(Ordering::Acquire) {
+            return Ok(());
+        }
+        self.check()?;
+        let origin = json!({"kind":"automation","source":format!("interaction:{}",item["id"].as_str().unwrap())});
+        let run = json!({"state":"running","id":cid,"origin":origin});
+        e.projection.with_state(|p,v,s|{p.set_origin(origin);p.sync_cursor(v,s)?;s.transition_continuation(cid,"dispatch_intent")?;let m=s.session_metadata(sid)?;e.publish(json!({"v":1,"session":sid,"rev":m["revision"],"change":{"type":"run.updated","run":m["run"]}}));p.publish(s,json!({"type":"run.updated","run":run}),Some(json!({"run":run})))})?;
+        e.busy.store(true, Ordering::Release);
+        e.run_done.send_replace(false);
+        e.flush().await?;
+        let _ = started.send(());
+        let _ = gate.await;
+        let result = e
+            .engine
+            .prompt(&format!(
+                "A previously deferred question was answered:\n{}",
+                felan_json::to_string(&item["result"])
+            ))
+            .await;
+        self.finish_run(&e, cid);
+        e.flush().await?;
+        let phase = if result.is_ok() {
+            "completed"
+        } else {
+            "indeterminate"
+        };
+        let mut s = self.input.store.lock().unwrap();
+        s.transition_continuation(cid, phase)?;
+        let m = s.session_metadata(sid)?;
+        e.publish(json!({"v":1,"session":sid,"rev":m["revision"],"change":{"type":"run.updated","run":m["run"]}}));
+        result
+            .map(|_| ())
+            .map_err(|e| crate::Error::new("unavailable", e))
     }
     pub(crate) fn drain_questions(&self) -> Result<()> {
         let ids = self

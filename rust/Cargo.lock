@@ -681,10 +681,40 @@ version = "0.0.0"
 [[package]]
 name = "felan-ext-codebase-memory"
 version = "0.0.0"
+dependencies = [
+ "async-trait",
+ "felan-agent",
+ "felan-extension",
+ "felan-json",
+ "felan-models",
+ "felan-runtime",
+ "futures",
+ "hex",
+ "regex",
+ "serde_json",
+ "sha2",
+ "tempfile",
+ "tokio",
+ "uuid",
+]
 
 [[package]]
 name = "felan-ext-codex"
 version = "0.0.0"
+dependencies = [
+ "async-trait",
+ "base64",
+ "felan-agent",
+ "felan-extension",
+ "felan-json",
+ "felan-models",
+ "felan-models-responses",
+ "felan-runtime",
+ "reqwest",
+ "serde_json",
+ "tempfile",
+ "tokio",
+]
 
 [[package]]
 name = "felan-ext-context"
@@ -762,6 +792,20 @@ dependencies = [
 [[package]]
 name = "felan-ext-fusion"
 version = "0.0.0"
+dependencies = [
+ "async-trait",
+ "felan-extension",
+ "felan-json",
+ "felan-models",
+ "felan-protocol",
+ "felan-runtime",
+ "futures",
+ "regex",
+ "serde_json",
+ "tempfile",
+ "tokio",
+ "uuid",
+]
 
 [[package]]
 name = "felan-ext-insights"

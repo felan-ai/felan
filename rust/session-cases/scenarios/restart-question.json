@@ -1,0 +1,171 @@
+{
+  "name": "restart-question",
+  "steps": [
+    {
+      "send": {
+        "op": "hello",
+        "params": {
+          "clientVersion": "$version",
+          "protocol": 1,
+          "kind": "headless",
+          "interactionKinds": [
+            "form"
+          ],
+          "capabilities": [],
+          "target": "$target"
+        }
+      }
+    },
+    {
+      "send": {
+        "op": "host.status",
+        "params": {}
+      }
+    },
+    {
+      "send": {
+        "op": "sessions.create",
+        "params": {
+          "cwd": "$cwd"
+        }
+      },
+      "save": {
+        "session": "result.sessionId"
+      }
+    },
+    {
+      "send": {
+        "op": "attach",
+        "session": "$session",
+        "params": {
+          "expected": "$identity"
+        }
+      },
+      "save": {
+        "attachment": "result.attachmentId",
+        "branch": "result.snapshot.branch"
+      }
+    },
+    {
+      "send": {
+        "op": "prompt",
+        "session": "$session",
+        "params": {
+          "text": "Ask which color."
+        }
+      },
+      "save": {
+        "run": "result.runId"
+      }
+    },
+    {
+      "wait": {
+        "change.type": "interaction.requested"
+      },
+      "save": {
+        "interaction": "change.interaction.id"
+      }
+    },
+    {
+      "restart": "crash"
+    },
+    {
+      "send": {
+        "op": "hello",
+        "params": {
+          "clientVersion": "$version",
+          "protocol": 1,
+          "kind": "headless",
+          "interactionKinds": [
+            "form"
+          ],
+          "capabilities": [],
+          "target": "$target"
+        }
+      }
+    },
+    {
+      "send": {
+        "op": "attach",
+        "session": "$session",
+        "params": {
+          "expected": "$identity"
+        }
+      },
+      "save": {
+        "attachment": "result.attachmentId",
+        "branch": "result.snapshot.branch"
+      },
+      "expect": {
+        "result.snapshot.interactions.0.state": "deferred"
+      }
+    },
+    {
+      "send": {
+        "op": "interaction.answer",
+        "session": "$session",
+        "params": {
+          "interactionId": "$interaction",
+          "answer": {
+            "kind": "form",
+            "actionId": "submit",
+            "outcome": "submit",
+            "values": {
+              "q1.text": "violet"
+            }
+          }
+        }
+      }
+    },
+    {
+      "wait": {
+        "change.type": "run.updated",
+        "change.run.origin.kind": "automation",
+        "change.run.state": "running"
+      },
+      "save": {
+        "run": "change.run.id"
+      }
+    },
+    {
+      "wait": {
+        "change.type": "run.updated",
+        "change.run.state": "idle",
+        "change.run.id": "$run"
+      }
+    },
+    {
+      "send": {
+        "op": "host.stop",
+        "params": {
+          "expected": "$identity",
+          "mode": "drain"
+        }
+      }
+    },
+    {
+      "waitForStop": true
+    }
+  ],
+  "provider": [
+    {
+      "parts": [
+        {
+          "tool": "ask_user",
+          "args": {
+            "question": "Which color?"
+          },
+          "id": "call_ask_user"
+        }
+      ],
+      "finish": "tool_calls"
+    },
+    {
+      "parts": [
+        {
+          "text": "violet"
+        }
+      ]
+    }
+  ]
+}

@@ -39,24 +39,7 @@ struct Shell {
 }
 impl Shell {
     fn update(&self, r: &Registry, persist: bool) -> Result<()> {
-        let mut s = r.input.store.lock().unwrap();
-        let sid = self.view["session"].as_str().unwrap();
-        let rev = if persist {
-            let mut row = json!({"id":self.view["id"],"session":sid,"root":self.view["root"],"kind":"foreground","state":self.view["state"],"updatedAt":now(),"command":self.view["command"],"startedAt":self.view["startedAt"]});
-            if let Some(code) = self.view.get("exitCode") {
-                row["exitCode"] = code.clone();
-            }
-            let result = s.put_resource(&row)?;
-            if let Some(&v) = result.revisions.get(sid) {
-                v
-            } else {
-                s.advance_transient_revision(sid)?
-            }
-        } else {
-            s.advance_transient_revision(sid)?
-        };
-        self.entry.publish(json!({"v":1,"session":sid,"rev":rev,"change":{"type":"process.updated","process":self.view}}));
-        Ok(())
+        r.processes.update(r, &self.view, persist)
     }
     fn present(&self, text: &str, rev: u64) -> Result<()> {
         let command = bounded_text(&self.command, 16384);
@@ -238,6 +221,7 @@ impl Registry {
                 return Err(err);
             }
         };
+        self.processes.register(&id, process.clone());
         let signal = CancellationToken::new();
         e.shells.send_modify(|s| {
             s.insert(id.clone(), signal.clone());
@@ -248,6 +232,7 @@ impl Registry {
             let _ = gate.await;
             let read = job.read(&r, &*process, &signal).await;
             let disposed = process.dispose().await;
+            r.processes.remove_handle(&id);
             let _ = e
                 .projection
                 .with_state(|p, _, s| p.set_presentation(s, &json!({"id":id,"remove":true})));

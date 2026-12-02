@@ -13,15 +13,19 @@ pub type Extensions = Arc<dyn Fn(&str) -> Option<Box<dyn Extension>> + Send + Sy
 pub(crate) type Sender = Arc<crate::server::output::Output>;
 
 pub(crate) struct Entry {
+    pub last_detached: std::sync::atomic::AtomicU64,
+    pub continuation_lane: tokio::sync::Mutex<()>,
     pub ui: crate::ui_vocabulary::UiVocabulary,
     pub services: felan_extension::services::Services,
     pub context_ui: Arc<crate::context_ui::DaemonUi>,
     pub engine: Arc<AgentSession>,
+    pub process_runtime: Arc<crate::process_runtime::ProcessRuntime>,
     pub runtime: Arc<dyn felan_runtime::AgentRuntime>,
     pub shells: tokio::sync::watch::Sender<IndexMap<String, felan_models::CancellationToken>>,
     pub projection: LiveProjection,
     pub scope: uuid::Uuid,
     pub run_done: tokio::sync::watch::Sender<bool>,
+    pub held: AtomicBool,
     pub cancelling: AtomicBool,
     pub busy: Arc<AtomicBool>,
     pub attachments: Mutex<IndexMap<String, (Sender, Option<u64>)>>,
@@ -68,6 +72,13 @@ impl Entry {
     pub async fn wait_shells(&self) {
         let _ = self.shells.subscribe().wait_for(|s| s.is_empty()).await;
     }
+    pub fn detach(&self, id: &str) {
+        let mut a = self.attachments.lock().unwrap();
+        if a.shift_remove(id).is_some() && a.is_empty() {
+            self.last_detached
+                .store(crate::lifecycle::now(), Ordering::Release);
+        }
+    }
     pub fn publish(&self, frame: Value) {
         self.attachments
             .lock()
@@ -83,6 +94,9 @@ impl Entry {
 }
 
 pub(crate) struct Registry {
+    pub recovery: Mutex<felan_store::RecoveryPlan>,
+    pub restoring: AtomicBool,
+    pub processes: crate::processes::Processes,
     pub broker: crate::broker::Broker,
     pub host: std::sync::OnceLock<crate::provider::HostServices>,
     pub input: RegistryInputs,
@@ -94,11 +108,12 @@ pub(crate) struct Registry {
 }
 impl Registry {
     pub fn new(input: RegistryInputs, extensions: Extensions) -> Result<Self> {
+        let mut recovery = felan_store::RecoveryPlan::default();
         {
             let mut store = input.store.lock().unwrap();
             if store.needs_recovery() {
                 let held = store.held_runs()?;
-                store.recover(&held)?;
+                recovery = store.recover(&held)?.value;
                 store.clear_held_runs()?;
             }
             let db = store.database();
@@ -107,7 +122,12 @@ impl Registry {
             }
         }
         Ok(Self {
+            restoring: (!recovery.continue_runs.is_empty()
+                || !recovery.restore_sessions.is_empty())
+            .into(),
+            recovery: Mutex::new(recovery),
             opening: Default::default(),
+            processes: Default::default(),
             broker: Default::default(),
             host: Default::default(),
             input,
@@ -158,10 +178,24 @@ impl Registry {
         e.engine
             .shutdown(felan_extension::hooks::ShutdownReason::Quit, None)
             .await;
+        let rows = self.input.store.lock().unwrap().resources(Some(id))?;
+        for row in rows {
+            if let Some(process) = self.processes.handle(row["id"].as_str().unwrap()) {
+                process
+                    .dispose()
+                    .await
+                    .map_err(|e| Error::new("unavailable", e.to_string()))?;
+            }
+        }
+        e.process_runtime.revoke();
         e.services.revoke();
         e.context_ui.dispose();
         e.ui.dispose().await?;
         e.projection.with_state(|p, v, s| {
+            if e.held.load(Ordering::Acquire) && !closed {
+                s.evict_held_session(id)?;
+                return Ok(());
+            }
             p.refresh(v, s)?;
             p.transition_for_safety(s, if closed { "closed" } else { "evicted" }, None)
         })?;

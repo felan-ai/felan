@@ -74,6 +74,19 @@ pub(crate) fn tool_id(id: &str, name: &str) -> h::ToolId {
 }
 #[async_trait]
 impl AgentHooks for SessionHandle {
+    fn wait_at_tool_step(
+        &self,
+        signal: CancellationToken,
+    ) -> Option<futures::future::BoxFuture<'static, bool>> {
+        let session = self.session().ok()?;
+        if !session.step_hold.requested()
+            || signal.is_cancelled()
+            || !session.run_hold_refusals().is_empty()
+        {
+            return None;
+        }
+        Some(async move { session.step_hold.park(signal).await }.boxed())
+    }
     fn annotate_tool_message(&self, message: &mut Value) {
         if let Ok(s) = self.session() {
             s.nested.annotate(message);

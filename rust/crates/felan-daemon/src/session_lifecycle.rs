@@ -105,11 +105,10 @@ impl Registry {
         id: &str,
         directory: Option<&Path>,
     ) -> Result<Arc<Entry>> {
-        if let Ok(e) = self.entry(id) {
-            return Ok(e);
-        }
         let _opening = self.opening.lock().await;
         if let Ok(e) = self.entry(id) {
+            e.last_detached
+                .store(crate::lifecycle::now(), Ordering::Release);
             return Ok(e);
         }
         let stored = self.input.store.lock().unwrap().find_session_metadata(id)?;
@@ -304,13 +303,14 @@ impl Registry {
             model: params.get("model").cloned(),
             thinking_level: params["thinking"].as_str().map(String::from),
         })?;
+        let runtime = crate::process_runtime::ProcessRuntime::new(self, &id, comp.runtime.clone());
         let (scope_id, scope) = self
             .input
             .providers
             .open_session(SessionInputs {
                 session_id: id.clone(),
                 root_id: id.clone(),
-                runtime: comp.runtime.clone(),
+                runtime: runtime.clone(),
                 models: self.input.models.clone(),
                 ports: ports(&id),
                 secrets: None,
@@ -323,7 +323,7 @@ impl Registry {
                 session: id.clone(),
             });
             let ui = crate::ui_vocabulary::UiVocabulary::new(port.clone());
-            let mut opts = SessionOptions::new(comp.runtime.clone(), transcript, self.input.models.clone());
+            let mut opts = SessionOptions::new(runtime.clone(), transcript, self.input.models.clone());
             opts.settings = match std::fs::read_to_string(dir.join("settings.json")) {
                 Ok(s) => felan_json::parse(&s)?,
                 Err(e) if e.kind() == std::io::ErrorKind::NotFound => json!({}),
@@ -362,7 +362,7 @@ impl Registry {
             for package in &comp.packages {
                 let ext = (self.extensions)(package)
                     .ok_or_else(|| unavailable(format!("Extension {package} is unavailable.")))?;
-                let mut binding = opts.actions.binding(comp.runtime.clone());
+                let mut binding = opts.actions.binding(runtime.clone());
                 binding.ui = ui.create_extension_ui(package)?;
                 binding.services=services.clone();
                 binding.actions = actions.clone();
@@ -475,9 +475,13 @@ impl Registry {
                 LiveProjection::bind(&id, engine.clone(), self.input.store.clone(), reader)?;
             let (barrier, mut sync) = mpsc::channel::<oneshot::Sender<()>>(8);
             let entry = Arc::new(Entry {
+                last_detached: crate::lifecycle::now().into(),
+                continuation_lane: Default::default(),
                 runtime:comp.runtime.clone(),
+                process_runtime:runtime.clone(),
                 shells: tokio::sync::watch::channel(Default::default()).0,
                 run_done: tokio::sync::watch::channel(true).0,
+                held:false.into(),
                 cancelling: false.into(),
                 ui,
                 context_ui,

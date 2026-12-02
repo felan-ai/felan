@@ -8,6 +8,8 @@ pub mod prompt;
 pub mod resources;
 mod retry;
 mod run;
+mod step_hold;
+pub use step_hold::{StepHold, StepState};
 pub mod selection;
 mod session_access;
 pub mod tiers;
@@ -99,6 +101,7 @@ struct Pending {
     next_turn: Vec<Value>,
 }
 pub struct AgentSession {
+    pub step_hold: StepHold,
     agent: Agent,
     stream: Arc<dyn StreamFn>,
     rt: Arc<dyn AgentRuntime>,
@@ -320,6 +323,7 @@ impl AgentSession {
             retry_cancel: watch::channel(()).0,
             context: o.context,
             outcome: Mutex::new(h::Outcome::Completed),
+            step_hold: StepHold::default(),
             model_fallback: fallback,
             diagnostics: Mutex::new(resources.diagnostics),
             start: Mutex::new(Some(o.start)),
