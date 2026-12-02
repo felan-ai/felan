@@ -20,6 +20,9 @@ The tests do not start a daemon or client. The oracle scripts under `tests/` loa
 - `store-oracle.mjs` records 69 cases in `store.json`. `store_transactions_match_typescript` replays each case, including atomic-write failures and recovery. It compares results, errors and exact bytes for state, control, project metadata, commit journals and canonical Markdown. It substitutes only fixture paths and generated lease tokens, checks the oversized control file by SHA-256, and checks rejection rather than parser wording for invalid state JSON. `recorded_store_cases_match_the_live_typescript_oracle` verifies the recording against Node and the built TypeScript package.
 - `history-oracle.mjs` records five catalog cases, seven transcript previews and 15 view states in `history.json`. Rust checks the documents, structured messages, paging budgets, fallbacks and view actions. The runner test checks that duplicate opens do not create a second view and shutdown closes an open view.
 - `project-oracle.mjs` records four project identity inputs and a 15-project discovery fixture. `lease-oracle.mjs` records seven lease cases, including heartbeat, stale takeover, legacy migration and cleanup after a failed acquisition. The Rust tests replay both recordings.
+- `scheduler-oracle.mjs` records unattended publication, history selection and pagination, scope changes and failures, lease-safe drain and escalation, and shared coordinator cleanup.
+- `coordinator-oracle.mjs` records attachment ownership, cancellation and handoff, retry and publication scheduling, invalid checkpoints and startup recovery. `control-oracle.mjs` records footer refresh, session replacement, and command failures.
+- `process-recovery.mjs` runs a TypeScript coordinator in a separate process. The Rust tests kill each implementation after a flushed worker turn, before state acknowledgement, or after state acknowledgement. They restart it and compare canonical bytes. The same test runner checks the three-failure disable ceiling and explicit recovery across fresh worker processes. The crash tests do not start a daemon.
 - `processing-oracle.mjs` records staged evidence, retained manifests and journals, retention, worker requests, classifier calls, active control commands and scheduler wake-ups. Rust compares model request bodies and run files byte for byte. It substitutes fixture paths and generated IDs in run records. The interruption case reads the journal while the worker is still running, then stops the worker before a second model request. The control case compares notifications and status while a run is active. The scheduler replay exercises a debounced status change and a periodic scan with a paused clock.
 
 ## Internal interfaces
@@ -35,7 +38,7 @@ The tests do not start a daemon or client. The oracle scripts under `tests/` loa
 ## Not ported
 
 - The open-directory action requires host console forms. It never falls back to a session audience or executes an opener. Unix lock and filesystem fixtures ran on macOS only.
-- The test map names unported scenarios, including process-level crash and restart tests. These fixtures use an in-process worker, not a loaded daemon and engine.
+- The test map names the remaining unported scenarios. Scripted workers do not exercise a loaded daemon or a live model.
 
 ## Differences
 
@@ -71,8 +74,8 @@ The paths below are relative to `packages/ext-memory/test`. This checkout has 28
 
 ### `extension.test.ts`
 
-- loads and reports disabled scheduling without the %s capability. Not ported. The replay does not vary the host worker, file or lifetime bindings.
-- releases a failed session attachment and shared coordinator when lifetime registration throws. Not ported. The Rust registration fixture supplies a working lifetime service.
+- loads and reports disabled scheduling without the %s capability. `memory_extension_loads_without_optional_capabilities`
+- releases a failed session attachment and shared coordinator when lifetime registration throws. `memory_extension_rolls_back_after_lifetime_registration_fails`
 
 ### `package.test.ts`
 
@@ -218,95 +221,95 @@ All of these use `store_transactions_match_typescript`:
 
 ### `local/memory-control-host.test.ts`
 
-- clears status before joining a pending view so a later session cannot be cleared by stale shutdown. `history_rejects_duplicate_and_shutdown_closes_pending_view` covers view shutdown. The fixture does not simulate two sessions sharing status.
+- clears status before joining a pending view so a later session cannot be cleared by stale shutdown. `control_clears_footer_before_joining_the_old_view`
 
 ### `local/memory-control.test.ts`
 
 - does not expose runtime enable or disable commands. `control_commands_stay_detached_during_an_active_run` checks the usage response for `disable`.
 - starts explicit processing commands without waiting for completion. `control_commands_stay_detached_during_an_active_run` issues another run while a worker is parked between turns.
-- reports a detached processing request failure. Not ported. The active command replay does not inject a coordinator error.
-- refreshes the footer when memory status changes and stops after shutdown. Not ported. The control replay compares command notifications, not the timing of footer updates.
-- ignores a stale shutdown after a replacement session starts. Not ported. The control replay does not replace the live session during shutdown.
-- does not let an older refresh overwrite a newer pending count. Not ported. The control replay compares command notifications, not the timing of footer updates.
-- defers the startup warning until automatic-disable control becomes readable. Not ported. No control replay temporarily makes the disable record unreadable.
+- reports a detached processing request failure. `control_reports_detached_storage_failure_without_leaking_it`
+- refreshes the footer when memory status changes and stops after shutdown. `control_footer_refreshes_and_stops_after_shutdown`
+- ignores a stale shutdown after a replacement session starts. `control_ignores_stale_shutdown_after_replacement`
+- does not let an older refresh overwrite a newer pending count. `control_newer_footer_refresh_wins_when_an_older_read_is_held`
+- defers the startup warning until automatic-disable control becomes readable. `control_warns_once_after_the_disable_record_becomes_readable`
 
 ### `local/memory-comparison.test.ts`
 
-- publishes the same sourced wiki with full, JSONL, and view evidence. Not ported. The fixture compares scripted worker requests and files rather than output from a live model.
+- publishes the same sourced wiki with full, JSONL, and view evidence. Not ported. Assessing equivalent published wikis under three evidence formats requires live model output.
 
 ### `local/memory-lifecycle-process.test.ts`
 
-- shares three failures, durable disablement, inspection, warning, and explicit recovery across processes. Not ported. The process-level workflow has no Rust fixture. The store replay verifies durable disablement.
-- reconciles an abruptly terminated process before automatically continuing. Not ported. The worker fixture stops between turns but does not kill a process.
+- shares three failures, durable disablement, inspection, warning, and explicit recovery across processes. `separate_workers_share_the_failure_ceiling_and_explicit_recovery` `control_warns_once_after_the_disable_record_becomes_readable` checks the warning separately.
+- reconciles an abruptly terminated process before automatically continuing. `sigkill_between_turns_preserves_journal_and_retries_pending_evidence` and both publication boundary tests uses one scripted worker per process.
 
 ### `daemon-provider.test.ts`
 
 - declares valid daemon provider contracts. `scheduler_discovers_projects_on_coalesced_and_periodic_wakes`
-- activates lazily and dreams stored accepted updates through host workers with no session attachment. Not ported. The scheduler recording has no host models; it checks discovery, not unattended publication.
+- activates lazily and dreams stored accepted updates through host workers with no session attachment. `scheduler_publishes_without_a_live_session`
 - keeps projects readable without models and never schedules a worker. `scheduler_discovers_projects_on_coalesced_and_periodic_wakes`
-- schedules projects created after activation on a coordinator status change. `scheduler_discovers_projects_on_coalesced_and_periodic_wakes`
+- schedules projects created after activation on a coordinator status change. `scheduler_publishes_after_a_coordinator_wake`
 - rescans on an unreferenced ten-minute timer and deduplicates extra project roots. `scheduler_discovers_projects_on_coalesced_and_periodic_wakes`
-- uses a custom runtime and all-session selector for an explicit team project. Not ported. The replay uses the injected runtime and default selector, not a custom team selector.
-- resolves subdirectory sessions to their git-root project and materializes their checkpoints. Not ported. The scheduler recording does not create Git roots or nested sessions.
-- keeps paginated project listings scoped without changing read access or cursors. Not ported. No replay exercises filtering across several scheduler history pages.
-- does not discover stored project directories when discovery is disabled and refreshes explicit roots periodically. Not ported. The scheduler recording has discovery enabled.
+- uses a custom runtime and all-session selector for an explicit team project. `scheduler_uses_custom_selector_for_explicit_project`
+- resolves subdirectory sessions to their git-root project and materializes their checkpoints. `scheduler_materializes_paginated_history_inside_git_root`
+- keeps paginated project listings scoped without changing read access or cursors. `scheduler_preserves_history_read_access_and_page_cursors`
+- does not discover stored project directories when discovery is disabled and refreshes explicit roots periodically. `scheduler_refreshes_only_explicit_roots_each_period`
 - coalesces status-change rescans for two seconds. `scheduler_discovers_projects_on_coalesced_and_periodic_wakes`
-- keeps scheduling enabled across rescans while the resolved scope is unchanged. Not ported. The replay does not configure a model scope.
-- passes the allowed model scope to attachments and refreshes it on rescan. Not ported. The replay does not change model scope.
-- keeps activation readable after a %s failure and retries scope on a debounced scan. Not ported. The replay does not inject a model scope failure.
-- resolves activation while model scope is pending and schedules once it resolves. Not ported. The replay returns scope immediately.
-- bounds a hung model scope and completes %s. Not ported. The replay does not hang model scope during settlement.
-- aborts a hung scope wait when host maintenance closes. Not ported. The replay does not abort a pending scope call.
-- keeps the resolved model scope after an aborted rescan without warning. Not ported. The replay does not interrupt a rescan.
-- keeps scheduling after an interrupted worker without closing the provider. Not ported. No scheduler fixture interrupts a host-launched worker.
-- refreshes cached session roots after git initialization on the periodic scan. Not ported. The periodic fixture adds a stored project, not a new Git root.
-- blocks missing project roots with %i updates without failures and resumes when the root returns. Not ported. The scheduler fixture leaves project roots present.
-- marks attachments draining before host maintenance interrupts an active dream. Not ported. No scheduler fixture drains an active worker on host cancellation.
-- retries cleanup on dispose after settlement fails and releases its coordinator reference. Not ported. No scheduler fixture injects settlement errors.
+- keeps scheduling enabled across rescans while the resolved scope is unchanged. `scheduler_preserves_and_refreshes_model_scope`
+- passes the allowed model scope to attachments and refreshes it on rescan. `scheduler_preserves_and_refreshes_model_scope`
+- keeps activation readable after a %s failure and retries scope on a debounced scan. `scheduler_retries_scope_failures_after_a_coordinator_wake`
+- resolves activation while model scope is pending and schedules once it resolves. `scheduler_activation_does_not_wait_for_pending_scope`
+- bounds a hung model scope and completes %s. `scheduler_bounds_or_aborts_hung_scope`
+- aborts a hung scope wait when host maintenance closes. `scheduler_bounds_or_aborts_hung_scope`
+- keeps the resolved model scope after an aborted rescan without warning. Not ported. Needs shutdown after a successful scope resolution and during a later rescan.
+- keeps scheduling after an interrupted worker without closing the provider. `scheduler_retries_an_interrupted_worker`
+- refreshes cached session roots after git initialization on the periodic scan. `scheduler_refreshes_cached_session_roots_after_git_initialization`
+- blocks missing project roots with %i updates without failures and resumes when the root returns. `scheduler_preserves_pending_updates_until_missing_root_returns`
+- marks attachments draining before host maintenance interrupts an active dream. `scheduler_drains_before_interrupt_and_escalates_to_force`
+- retries cleanup on dispose after settlement fails and releases its coordinator reference. Not ported. Needs a cleanup failure that survives the initial settlement.
 - resolves activation before the first project scan finishes. `scheduler_discovers_projects_on_coalesced_and_periodic_wakes`
-- retries transient project initialization failures on the next scan without duplicating attachments. Not ported. No scheduler fixture injects initialization failures.
-- shares the extension coordinator and releases only its own attachments. Not ported. The wake fixture shares a coordinator but does not check attachment ownership during release.
-- escalates a drain to force settlement without discarding pending evidence. Not ported. The scheduler replay only drains idle attachments.
-- does not report busy for work owned by another coordinator attachment. Not ported. The scheduler replay does not test busy status for another attachment.
+- retries transient project initialization failures on the next scan without duplicating attachments. `scheduler_retries_project_initialization_without_duplicating_attachment`
+- shares the extension coordinator and releases only its own attachments. `scheduler_releases_only_its_own_attachments`
+- escalates a drain to force settlement without discarding pending evidence. `scheduler_drains_before_interrupt_and_escalates_to_force`
+- does not report busy for work owned by another coordinator attachment. `scheduler_releases_only_its_own_attachments`
 
 ### `local/fixtures/memory-process-worker.test.ts`
 
-- executes one isolated coordinator lifecycle. Not ported. This subprocess test supports the TypeScript process-level lifecycle suite. The Rust processing replays use scripted in-process workers.
+- executes one isolated coordinator lifecycle. `sigkill_between_turns_preserves_journal_and_retries_pending_evidence` and both publication boundary tests uses one scripted worker per process.
 
 ### `local/memory-coordinator.test.ts`
 
-- drains an accepted memory run without aborting it or starting more work. Not ported. No replay drains a running coordinator without cancellation.
-- preserves pending checkpoints while a drained coordinator refuses new processing. Not ported. No replay submits new work after a drain.
-- rejects invalid batch sizes. Not ported. The replay does not vary coordinator batch size.
-- passes the selected root-session model and model scope to the dream runner. Not ported. The scripted coordinator case covers empty scope but not selected model preferences.
-- notifies attached status subscribers when checkpoints and processing state change. Not ported. The scheduler fixture sees checkpoint notifications, not the sequence of processing notifications.
+- drains an accepted memory run without aborting it or starting more work. `coordinator_drain_and_live_driver_preference_match_typescript`
+- preserves pending checkpoints while a drained coordinator refuses new processing. `coordinator_drain_and_live_driver_preference_match_typescript`
+- rejects invalid batch sizes. `shared_coordinator_registry_and_batch_validation_match_typescript`
+- passes the selected root-session model and model scope to the dream runner. `coordinator_attachment_handoff_matches_typescript`
+- notifies attached status subscribers when checkpoints and processing state change. `coordinator_attachment_handoff_matches_typescript`
 - runs explicit processing and ignores duplicate cursors. `scripted_dream_requests_match_typescript_and_publish` checks explicit processing. `store_transactions_match_typescript` checks duplicate cursors.
-- waits for five accepted checkpoints and 24 hours after publication. Not ported. The coordinator replay uses an explicit run, not the automatic publication interval.
+- waits for five accepted checkpoints and 24 hours after publication. `coordinator_interval_and_explicit_backoff_match_typescript`
 - batches a root checkpoint, redacts/bounds evidence, publishes, and refreshes the projection. `scripted_dream_requests_match_typescript_and_publish` checks publish; `staged_evidence_matches_typescript` checks the staged evidence.
-- keeps evidence pending and requires an explicit project retry to bypass backoff. Not ported. No coordinator fixture waits through backoff and calls explicit retry.
-- aborts an active worker when the writer lease is compromised without crashing TUI. Not ported. The lease takeover fixture fences an old holder before inference, not during inference.
-- processes valid checkpoints when another checkpoint has changed evidence. `staged_evidence_matches_typescript` checks changed plus valid evidence; it does not drive coordinator checkpoint dropping.
-- runs checkpoints recorded while a scheduled worker is active. Not ported. No replay writes a checkpoint during a scheduled worker.
-- schedules checkpoints recorded while a forced worker is active. Not ported. No replay writes a checkpoint during an explicit worker.
-- keeps unreadable checkpoints pending while the Sessions service is unavailable. Not ported. No coordinator fixture takes Sessions offline.
-- drops an all-invalid batch until its cursor changes. Not ported. No replay tests whether an all-invalid batch is re-enabled by a new cursor.
-- fills the batch past unreadable checkpoints in one run. Not ported. The staging replay fills past bad inputs, but does not exercise scheduler follow-ups.
-- does not restore dropped checkpoints after a restart. Not ported. No coordinator replay restarts after dropping a checkpoint.
-- enforces the eight-session durable metadata bound. Not ported. No replay exercises the eight-session coordinator cap.
+- keeps evidence pending and requires an explicit project retry to bypass backoff. `coordinator_interval_and_explicit_backoff_match_typescript`
+- aborts an active worker when the writer lease is compromised without crashing TUI. `coordinator_lease_compromise_aborts_worker_without_charging_failure`
+- processes valid checkpoints when another checkpoint has changed evidence. `coordinator_drops_invalid_checkpoints_and_fills_the_batch_like_typescript`
+- runs checkpoints recorded while a scheduled worker is active. `persistent_coordinator_rearms_after_detach_like_typescript`
+- schedules checkpoints recorded while a forced worker is active. `persistent_coordinator_rearms_after_detach_like_typescript`
+- keeps unreadable checkpoints pending while the Sessions service is unavailable. `coordinator_keeps_evidence_offline_and_remembers_drops_after_restart`
+- drops an all-invalid batch until its cursor changes. `coordinator_drops_invalid_checkpoints_and_fills_the_batch_like_typescript`
+- fills the batch past unreadable checkpoints in one run. `persistent_coordinator_publishes_stored_work_with_the_typescript_batch_bound`
+- does not restore dropped checkpoints after a restart. `coordinator_keeps_evidence_offline_and_remembers_drops_after_restart`
+- enforces the eight-session durable metadata bound. `persistent_coordinator_publishes_stored_work_with_the_typescript_batch_bound` Checks the processed checkpoint bound.
 - stops after the crossing delta without charging failed materializations to the byte target. `staged_evidence_matches_typescript`
-- does not acknowledge pending evidence when shutdown cancels the isolated worker. Not ported. The interrupted worker fixture throws between turns; it does not cancel by shutting down the host.
-- cancels before worker entry when shutdown overlaps persisted attempt creation. Not ported. No replay holds an attempt write open during shutdown.
+- does not acknowledge pending evidence when shutdown cancels the isolated worker. `persistent_coordinator_rearms_after_detach_like_typescript`
+- cancels before worker entry when shutdown overlaps persisted attempt creation. Not ported. Needs a barrier inside attempt persistence.
 - leaves normal TUI startup usable when no local model is configured. `scripted_dream_requests_match_typescript_and_publish`
-- recovers stable root sessions on startup but does not scan child session paths. Not ported. No scheduler replay supplies recoverable root and child history.
-- skips a session whose history cannot be read without restarting recovery for the others. Not ported. No scheduler replay injects a startup history failure for a single session.
-- retries a failed session listing once without reading history. Not ported. No scheduler replay injects a listing failure.
-- retries startup session listing without another attachment call and records stable sessions. Not ported. No scheduler replay waits for the listing retry timer.
-- aborts an in-flight recovery read when processing is disabled and reruns it when re-enabled. Not ported. No replay toggles processing during recovery.
-- aborts an in-flight recovery read on dispose. Not ported. No replay disposes during recovery.
+- recovers stable root sessions on startup but does not scan child session paths. `coordinator_startup_recovery_and_interruption_match_typescript`
+- skips a session whose history cannot be read without restarting recovery for the others. `coordinator_startup_recovery_and_interruption_match_typescript`
+- retries a failed session listing once without reading history. `coordinator_startup_recovery_and_interruption_match_typescript`
+- retries startup session listing without another attachment call and records stable sessions. `coordinator_startup_recovery_and_interruption_match_typescript`
+- aborts an in-flight recovery read when processing is disabled and reruns it when re-enabled. `coordinator_startup_recovery_and_interruption_match_typescript`
+- aborts an in-flight recovery read on dispose. `coordinator_startup_recovery_and_interruption_match_typescript`
 - records startup recovery checkpoints that match the live checkpoint, excluding memory context on the active branch. `paginated_history_matches_typescript` checks checkpoint equivalence without a recovery timer.
-- defers startup recovery until processing is enabled. Not ported. No replay enables processing after an initially disabled recovery.
-- drains startup recovery without recording evidence after disposal begins. Not ported. No replay drains during startup recovery.
-- pauses before model work when retained diagnostics cannot be safely accounted for. Not ported. No coordinator replay tampers with diagnostic storage before model selection.
+- defers startup recovery until processing is enabled. `coordinator_startup_recovery_and_interruption_match_typescript`
+- drains startup recovery without recording evidence after disposal begins. `coordinator_startup_recovery_and_interruption_match_typescript`
+- pauses before model work when retained diagnostics cannot be safely accounted for. `coordinator_stops_before_model_work_when_run_diagnostics_are_unsafe`
 
 ### `local/memory-dreamer.test.ts`
 
@@ -314,20 +317,20 @@ All of these use `store_transactions_match_typescript`:
 - flushes completed turns while the worker is still running and unsubscribes before disposal. `worker_turns_flush_and_classifier_guidance_matches_typescript` compares live journal bytes; it does not run Pi.
 - persists a safe failed outcome when no low-tier model is available. `scripted_dream_requests_match_typescript_and_publish`
 - treats an empty configured model scope as having no eligible models. `scripted_dream_requests_match_typescript_and_publish`
-- redacts provider error fields before persisting the standard JSONL transcript. Not ported. The run-record replay checks error redaction in metadata, not on an assistant line.
-- prefers a low-tier model from the selected model provider and family. Not ported. Selected provider and family ordering are not replayed.
-- uses an available low-tier model when the selected provider has none. Not ported. Cross-provider fallback is not replayed.
+- redacts provider error fields before persisting the standard JSONL transcript. `worker_turns_flush_and_classifier_guidance_matches_typescript`
+- prefers a low-tier model from the selected model provider and family. `scripted_dream_requests_match_typescript_and_publish`
+- uses an available low-tier model when the selected provider has none. `scripted_dream_requests_match_typescript_and_publish`
 - stages classifier decisions and gives the worker addressable original evidence. `worker_turns_flush_and_classifier_guidance_matches_typescript`
-- stages classifier guidance for more than 256 transcript candidates. Not ported. The classifier fixture does not stage 256 candidates.
+- stages classifier guidance for more than 256 transcript candidates. `worker_turns_flush_and_classifier_guidance_matches_typescript`
 - keeps mixed text/tool-call inspect records in original JSONL instead of a lossy view. `worker_turns_flush_and_classifier_guidance_matches_typescript`
 - does not use low thinking when some transcript entries still need review. `worker_turns_flush_and_classifier_guidance_matches_typescript` checks the medium thinking level passed to the factory.
 - keeps the medium-thinking full-audit worker when classification fails or is unusable. `worker_turns_flush_and_classifier_guidance_matches_typescript`
-- falls back to full audit if split evidence cannot be staged. Not ported. No replay injects an error writing split evidence.
+- falls back to full audit if split evidence cannot be staged. Not ported. Needs an I/O failure specific to the inspect or noise files.
 - lets the worker recover supporting evidence from misclassified noise without mirroring routine output. `worker_turns_flush_and_classifier_guidance_matches_typescript` checks that the original evidence and recovery instructions are available; it does not judge live model output.
-- cancels before creating the worker when classification aborts. Not ported. The classifier fixture does not abort the classifier call.
+- cancels before creating the worker when classification aborts. Not ported. Needs cancellation during the classifier call, before worker construction.
 - runs a filesystem-backed Pi session with no extensions or process access. `scripted_dream_requests_match_typescript_and_publish` compares the restricted worker request and rejects outside paths; it does not run the Pi session.
-- aborts and disposes the Pi session without producing an artifact. Not ported. The interruption fixture returns an error; it does not abort a Pi session.
-- uses only a high wall-clock failsafe for a runaway session. Not ported. The one-hour failsafe is not exercised.
+- aborts and disposes the Pi session without producing an artifact. Not ported. This case depends on the TypeScript Pi session adapter. Native worker cancellation is covered separately.
+- uses only a high wall-clock failsafe for a runaway session. Not ported. Needs a virtual one-hour worker deadline and a second check that turn count does not stop the worker.
 - rejects an invalid cumulative input budget. `staged_evidence_matches_typescript`
 - batches complete checkpoint deltas until reaching the cumulative input budget. `staged_evidence_matches_typescript`
 - streams a large source file and ignores large abandoned branches. `two_pass_materialization_matches_typescript` checks branch filtering; it does not repeat the large-source load test.
@@ -337,14 +340,14 @@ All of these use `store_transactions_match_typescript`:
 
 ### `local/memory-persistent-coordinator.test.ts`
 
-- opens stored pending work by cwd and dreams without a session attachment. Not ported. The scheduler recording uses a read-only persistent attachment. It does not replay persistent worker ownership or restart behavior.
-- joins a project %s its context exists and keeps its timer after session detach. Not ported. The scheduler recording uses a read-only persistent attachment. It does not replay persistent worker ownership or restart behavior.
-- keeps project-scoped recovery and scheduling isolated when tracking starts %s another context exists. Not ported. The scheduler recording uses a read-only persistent attachment. It does not replay persistent worker ownership or restart behavior.
-- prefers a live session even when a persistent attachment requests the run. Not ported. The scheduler recording uses a read-only persistent attachment. It does not replay persistent worker ownership or restart behavior.
-- re-arms cancelled session work through the persistent attachment. Not ported. The scheduler recording uses a read-only persistent attachment. It does not replay persistent worker ownership or restart behavior.
-- records %s during daemon drain as cancelled and schedules it on restart. Not ported. The scheduler recording uses a read-only persistent attachment. It does not replay persistent worker ownership or restart behavior.
-- re-arms %s cancellation without draining the attachment. Not ported. The scheduler recording uses a read-only persistent attachment. It does not replay persistent worker ownership or restart behavior.
-- still stops scheduling when the last non-persistent attachment detaches. Not ported. The scheduler recording uses a read-only persistent attachment. It does not replay persistent worker ownership or restart behavior.
+- opens stored pending work by cwd and dreams without a session attachment. `persistent_coordinator_publishes_stored_work_with_the_typescript_batch_bound`
+- joins a project %s its context exists and keeps its timer after session detach. `persistent_coordinator_joins_existing_and_new_project_contexts`
+- keeps project-scoped recovery and scheduling isolated when tracking starts %s another context exists. `persistent_coordinator_joins_existing_and_new_project_contexts` Checks scheduling in two project contexts; startup recovery has its own replay.
+- prefers a live session even when a persistent attachment requests the run. `coordinator_drain_and_live_driver_preference_match_typescript`
+- re-arms cancelled session work through the persistent attachment. `persistent_coordinator_rearms_after_detach_like_typescript`
+- records %s during daemon drain as cancelled and schedules it on restart. `persistent_coordinator_rearms_interrupted_worker_with_and_without_restart` Checks an interrupted response during drain.
+- re-arms %s cancellation without draining the attachment. `persistent_coordinator_rearms_interrupted_worker_with_and_without_restart` Checks cancellation from the worker response.
+- still stops scheduling when the last non-persistent attachment detaches. Not ported. Needs expiration of a scheduled publication after the last driver detaches.
 
 ### `local/memory-run-retention.test.ts`
 
@@ -357,65 +360,65 @@ All of these use `store_transactions_match_typescript`:
 ### `local/memory-run.test.ts`
 
 - persists an in-memory journal through Runtime before the worker completes. `worker_turns_flush_and_classifier_guidance_matches_typescript`
-- surfaces a journal write failure on this and subsequent explicit flushes. Not ported. No replay injects a journal append failure.
+- surfaces a journal write failure on this and subsequent explicit flushes. `run_reconciliation_and_append_failures_match_typescript`
 - uses standard sessions with original project identity and private, separate working files. `run_records_and_reconciliation_match_typescript`
 - retains useful error details while redacting credentials. `run_records_and_reconciliation_match_typescript`
 - appends ordinary messages without rewriting or duplicating the pre-persisted header. `worker_turns_flush_and_classifier_guidance_matches_typescript`
 - distinguishes unknown usage and retains both pre-compaction and compaction inference. `run_records_and_reconciliation_match_typescript`
 - enforces the terminal run count without needing another attempt to start. `run_retention_matches_typescript` checks the pruning decision; it does not drive a finish at the limit.
 - reconciles a pre-attempt crash without consuming the retry budget or requiring pending work. `run_records_and_reconciliation_match_typescript`
-- validates transcript ownership read-only before reconciling metadata. Not ported. The replay reconciles valid runs but does not supply mismatched transcript ownership.
-- refuses oversized reconciliation transcripts before opening a SessionManager. Not ported. The replay does not exceed the reconciliation size limit.
+- validates transcript ownership read-only before reconciling metadata. `run_reconciliation_and_append_failures_match_typescript`
+- refuses oversized reconciliation transcripts before opening a SessionManager. `run_reconciliation_and_append_failures_match_typescript`
 - preserves failed worker session and manifest after coordinator cleanup. `worker_turns_flush_and_classifier_guidance_matches_typescript`
-- does not relabel committed memory as failed when its final diagnostic write fails. Not ported. No replay fails the final diagnostics write after a successful publication.
+- does not relabel committed memory as failed when its final diagnostic write fails. Not ported. Needs a diagnostic write fault after state acknowledgement while the worker is still alive.
 
 ### `local/memory-scheduler.test.ts`
 
 - allows only one cross-process worker for the same project. `pi_and_rust_share_the_writer_lease_and_state_lock_without_lost_updates` checks cross-process ownership; it does not launch two workers.
-- derives the persisted publication deadline when a separate process next checks status. Not ported. No scheduler fixture reads the persisted publication deadline from a separate process.
-- defaults the automatic publication interval to 24 hours. Not ported. The scheduler recording exercises discovery timers, not the automatic publication interval.
-- retries writer lease contention on its targeted timer and processes pending evidence after release. `worker_turns_flush_and_classifier_guidance_matches_typescript` checks lease contention and stale takeover after an explicit wake; it does not exercise the writer retry timer.
-- keeps retry control isolated by project. Not ported. No scheduler replay retries two projects independently.
+- derives the persisted publication deadline when a separate process next checks status. Not ported. The cross-process comparison checks recovery and breaker state. This case needs an already processed checkpoint, five newer updates, and another process opening the store before the interval expires.
+- defaults the automatic publication interval to 24 hours. `coordinator_interval_and_explicit_backoff_match_typescript` checks deferral after publication with the default interval.
+- retries writer lease contention on its targeted timer and processes pending evidence after release. `coordinator_retries_external_writer_lease_like_typescript`
+- keeps retry control isolated by project. `coordinator_automatic_backoff_and_durable_ceiling_are_project_scoped`
 - keeps retry state durable across explicit runs and new checkpoints. `store_transactions_match_typescript`
-- retries automatically at the persisted backoff deadline instead of the publication interval. Not ported. No scheduler fixture advances to a persisted retry deadline.
-- allows an explicit run to bypass retry backoff without resetting failures. Not ported. No scheduler fixture requests a backoff bypass after an inference failure.
+- retries automatically at the persisted backoff deadline instead of the publication interval. `coordinator_automatic_backoff_and_durable_ceiling_are_project_scoped`
+- allows an explicit run to bypass retry backoff without resetting failures. `coordinator_interval_and_explicit_backoff_match_typescript`
 - resets persisted failures after a successful publication. `store_transactions_match_typescript`
-- shares an automatic three-attempt ceiling across attachments, survives restart, and recovers explicitly. `store_transactions_match_typescript` checks durable disablement and reset at the store boundary.
-- cancels active work immediately when another attachment resets the project generation. Not ported. No scheduler fixture resets an active attempt from another attachment.
+- shares an automatic three-attempt ceiling across attachments, survives restart, and recovers explicitly. `coordinator_automatic_backoff_and_durable_ceiling_are_project_scoped`
+- cancels active work immediately when another attachment resets the project generation. `coordinator_retry_cancels_the_other_attachment_like_typescript`
 - fences publication without consuming a failure when a separate process resets an active attempt. `store_transactions_match_typescript` checks the generation fence at the store boundary.
-- cancels a queued automatic worker when shutdown precedes runner entry. Not ported. No replay shuts down between queueing and worker entry.
-- rechecks local eligibility after project context initialization before retry reset. Not ported. No replay changes eligibility during coordinator initialization.
+- cancels a queued automatic worker when shutdown precedes runner entry. Not ported. Needs an ordering barrier between enqueueing the run and its first worker call.
+- rechecks local eligibility after project context initialization before retry reset. Not ported. Needs attachment eligibility to change while project initialization is waiting on storage.
 - rolls back a breaker reset when local processing is disabled while reset waits. `store_transactions_match_typescript`
 - keeps recall available but processing blocked when control metadata is corrupt. `store_transactions_match_typescript`
-- retries initialization on the next attachment call after another writer releases ownership. Not ported. The lease fixture starts with an initialized store.
+- retries initialization on the next attachment call after another writer releases ownership. Not ported. Needs writer contention on the project's first initialization, before it creates canonical memory.
 
 ### `local/memory-shared-coordinator.test.ts`
 
-- keys the registry by resolved directories and disposes only after the last idempotent release. Not ported. The wake fixture shares a coordinator. It does not replay attachment handoff, shutdown interleaving or runtime failures.
-- shares checkpoint status and schedules accepted updates through attachment events without polling. Not ported. The wake fixture shares a coordinator. It does not replay attachment handoff, shutdown interleaving or runtime failures.
-- pins the requesting driver environment and models, then preserves evidence on force settlement. Not ported. The wake fixture shares a coordinator. It does not replay attachment handoff, shutdown interleaving or runtime failures.
-- drains only the attached driver without aborting its accepted run or driving new work. Not ported. The wake fixture shares a coordinator. It does not replay attachment handoff, shutdown interleaving or runtime failures.
-- uses the caller runtime after a newer reader runtime is sealed. Not ported. The wake fixture shares a coordinator. It does not replay attachment handoff, shutdown interleaving or runtime failures.
-- cancels a sealed closing driver through a live scheduling member without holding the writer lease. Not ported. The wake fixture shares a coordinator. It does not replay attachment handoff, shutdown interleaving or runtime failures.
-- clears a sealed driver failure after its run ends before force settlement. Not ported. The wake fixture shares a coordinator. It does not replay attachment handoff, shutdown interleaving or runtime failures.
-- uses a checkpoint caller for scheduling reads while a newer driver is sealed. Not ported. The wake fixture shares a coordinator. It does not replay attachment handoff, shutdown interleaving or runtime failures.
-- retries a sealed recovery driver store failure once through a live driver. Not ported. The wake fixture shares a coordinator. It does not replay attachment handoff, shutdown interleaving or runtime failures.
-- keeps explicit failures retryable, pauses automatic failures, and clears the pause for runNow. Not ported. The wake fixture shares a coordinator. It does not replay attachment handoff, shutdown interleaving or runtime failures.
-- drains an in-flight run that rejects during lease cleanup. Not ported. The wake fixture shares a coordinator. It does not replay attachment handoff, shutdown interleaving or runtime failures.
-- retries a project when the in-flight run fails during lease cleanup. Not ported. The wake fixture shares a coordinator. It does not replay attachment handoff, shutdown interleaving or runtime failures.
-- keeps non-scheduling attachments readable without driving work: %s. Not ported. The wake fixture shares a coordinator. It does not replay attachment handoff, shutdown interleaving or runtime failures.
-- aborts another attachment in process when a project retry resets its active attempt. Not ported. The wake fixture shares a coordinator. It does not replay attachment handoff, shutdown interleaving or runtime failures.
-- retries an externally held writer lease after writerRetryMs without another attachment call. Not ported. The wake fixture shares a coordinator. It does not replay attachment handoff, shutdown interleaving or runtime failures.
-- removes only the detached attachment listeners and keeps surviving attachments usable. Not ported. The wake fixture shares a coordinator. It does not replay attachment handoff, shutdown interleaving or runtime failures.
+- keys the registry by resolved directories and disposes only after the last idempotent release. `shared_coordinator_registry_and_batch_validation_match_typescript` checks directory identity, idempotent detach and a replacement after settlement.
+- shares checkpoint status and schedules accepted updates through attachment events without polling. `coordinator_attachment_handoff_matches_typescript`
+- pins the requesting driver environment and models, then preserves evidence on force settlement. `coordinator_attachment_handoff_matches_typescript`
+- drains only the attached driver without aborting its accepted run or driving new work. `coordinator_drain_and_live_driver_preference_match_typescript`
+- uses the caller runtime after a newer reader runtime is sealed. Not ported. Needs two independent runtimes and a sealed reader that remains attached.
+- cancels a sealed closing driver through a live scheduling member without holding the writer lease. Not ported. Needs the original runtime to refuse cleanup while a second scheduling attachment can still write.
+- clears a sealed driver failure after its run ends before force settlement. Not ported. Needs a sealed runtime to fail during publication and then settle after the run ends.
+- uses a checkpoint caller for scheduling reads while a newer driver is sealed. Not ported. Needs a newer eligible driver whose runtime refuses scheduling reads, and a different runtime recording the checkpoint.
+- retries a sealed recovery driver store failure once through a live driver. Not ported. Needs a recovery write fault on the first attachment and a second writable attachment.
+- keeps explicit failures retryable, pauses automatic failures, and clears the pause for runNow. Not ported. The inference backoff test covers model failures. This case needs a lease cleanup failure instead.
+- drains an in-flight run that rejects during lease cleanup. Not ported. Needs a fenced lease cleanup error while drain is waiting on the run.
+- retries a project when the in-flight run fails during lease cleanup. Not ported. Needs an in-flight attempt whose lease release fails while another attachment is waiting to retry.
+- keeps non-scheduling attachments readable without driving work: %s. `coordinator_attachment_handoff_matches_typescript`
+- aborts another attachment in process when a project retry resets its active attempt. `coordinator_retry_cancels_the_other_attachment_like_typescript`
+- retries an externally held writer lease after writerRetryMs without another attachment call. `coordinator_retries_external_writer_lease_like_typescript`
+- removes only the detached attachment listeners and keeps surviving attachments usable. `coordinator_attachment_handoff_matches_typescript`
 
 ### `triage.test.ts`
 
 - protects materialized interactive answers from confident noise decisions. `worker_turns_flush_and_classifier_guidance_matches_typescript`
 - packs every entry across provider-sized session chunks without claiming a final wiki decision. `worker_turns_flush_and_classifier_guidance_matches_typescript` checks capacity splits in one session, not standalone wiki candidate collection.
-- keeps user answers and oversized evidence for original review. Not ported. The protected-answer replay does not test the oversized candidate.
+- keeps user answers and oversized evidence for original review. `worker_turns_flush_and_classifier_guidance_matches_typescript`
 - inspects mixed text and tool calls even when routine text would be noise. `worker_turns_flush_and_classifier_guidance_matches_typescript`
 - falls back on missing provider capacity, failure, duplicate id, or abort. `worker_turns_flush_and_classifier_guidance_matches_typescript` covers classifier failure and separate no-classifier execution.
-- inspects unexpected $type answers without losing source identity. Not ported. The classifier replay does not return unexpected answer types.
-- reviews uncertain noise and entries that cannot fit one provider request. Not ported. The classifier replay constrains the number of items in a batch, not an item that is too large on its own.
+- inspects unexpected $type answers without losing source identity. `worker_turns_flush_and_classifier_guidance_matches_typescript`
+- reviews uncertain noise and entries that cannot fit one provider request. `worker_turns_flush_and_classifier_guidance_matches_typescript`
 - keeps every original JSONL record exactly once with its original identity and order. `worker_turns_flush_and_classifier_guidance_matches_typescript` compares split JSONL bytes and record order.
 - renders full inspect text with source identity, and leaves mixed or malformed records in JSONL. `worker_turns_flush_and_classifier_guidance_matches_typescript`

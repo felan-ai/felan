@@ -192,3 +192,6 @@ impl HostMaintenance for Maintenance {
         panic!("Read-only scheduler called a worker")
     }
 }
+
+#[path = "scheduler/writable.rs"]
+mod writable;

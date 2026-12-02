@@ -1,0 +1,1101 @@
+{
+  "checkpoints": {
+    "a": [
+      {
+        "sessionId": "a",
+        "sessionFile": "a",
+        "leafId": "entry-1",
+        "transcriptDigest": "5e3d05f872fd11be1db6254e799001d85dade4a4689d9d28dc7b2fca75be5d02"
+      },
+      {
+        "sessionId": "a",
+        "sessionFile": "a",
+        "leafId": "entry-2",
+        "transcriptDigest": "6ceb4d0a1e566cb68e43af1ffa7bd09359ab175a67af2805b1f55ae9701fe43e"
+      },
+      {
+        "sessionId": "a",
+        "sessionFile": "a",
+        "leafId": "entry-3",
+        "transcriptDigest": "ba41492eb7deef73bc2774158b526c77155b04079b59d9a2f66a5e10023dd7bf"
+      },
+      {
+        "sessionId": "a",
+        "sessionFile": "a",
+        "leafId": "entry-4",
+        "transcriptDigest": "7057750220717f9d0120a41e081c94f4596eeed8a97806c88f8af317948015dc"
+      },
+      {
+        "sessionId": "a",
+        "sessionFile": "a",
+        "leafId": "entry-5",
+        "transcriptDigest": "aa3ee29552bcc62621b3c3ac1bd4f255182b3cd596d5cf0f6ff3d392e3a6b4e7"
+      },
+      {
+        "sessionId": "a",
+        "sessionFile": "a",
+        "leafId": "entry-6",
+        "transcriptDigest": "b5d1dcec3a902148f5e8f8e334ed984b3a2f1b865bac87d7ba885b2ed4fbc229"
+      },
+      {
+        "sessionId": "a",
+        "sessionFile": "a",
+        "leafId": "entry-7",
+        "transcriptDigest": "202dd31eb6a5379e26a763b3df24a9d89606f3ce57c7fe2f62013b450967a762"
+      },
+      {
+        "sessionId": "a",
+        "sessionFile": "a",
+        "leafId": "entry-8",
+        "transcriptDigest": "f470f4c2c120964cb31c2c6e9c4917e129114a71276d1567c9b62a740f35df6d"
+      },
+      {
+        "sessionId": "a",
+        "sessionFile": "a",
+        "leafId": "entry-9",
+        "transcriptDigest": "aba84303809e58346f9e217a602cf6f99df4bc1bbaeee2c8c8bf7bcb90200edb"
+      },
+      {
+        "sessionId": "a",
+        "sessionFile": "a",
+        "leafId": "entry-10",
+        "transcriptDigest": "4e699f77fc8a978aea8a179f55013771f00a3f8171d244cf43ca3018d37ce675"
+      }
+    ],
+    "b": [
+      {
+        "sessionId": "b",
+        "sessionFile": "b",
+        "leafId": "entry-1",
+        "transcriptDigest": "e8869565aaf84620622d9f5f8851114ef9f4ffd9a33876d13702ba32f3e36c40"
+      }
+    ],
+    "c": [
+      {
+        "sessionId": "c",
+        "sessionFile": "c",
+        "leafId": "entry-1",
+        "transcriptDigest": "4d6069eb813a1df091b491c2afe864729bf515b934a0302e6ee9fc0bf4a92f6c"
+      }
+    ],
+    "d": [
+      {
+        "sessionId": "d",
+        "sessionFile": "d",
+        "leafId": "entry-1",
+        "transcriptDigest": "21f685bae91f9009889ce5f5a2698112d73ac67fe511a8ac76d5d77daf5163c9"
+      }
+    ],
+    "e": [
+      {
+        "sessionId": "e",
+        "sessionFile": "e",
+        "leafId": "entry-1",
+        "transcriptDigest": "2c0f43b4a26689203c3ee54a70e50ee574d9bb9a6aac674ab33b9a3b2bc06d18"
+      }
+    ],
+    "f": [
+      {
+        "sessionId": "f",
+        "sessionFile": "f",
+        "leafId": "entry-1",
+        "transcriptDigest": "8b4f4630605659569a5980b2ae40961f7463f8af7a44e7cffaa0c17d28d8e72b"
+      }
+    ],
+    "g": [
+      {
+        "sessionId": "g",
+        "sessionFile": "g",
+        "leafId": "entry-1",
+        "transcriptDigest": "b4e4e5d42fff0a869f9563c7a4f1a5a441908ab10258b9763b5dd2b38741d36a"
+      }
+    ],
+    "h": [
+      {
+        "sessionId": "h",
+        "sessionFile": "h",
+        "leafId": "entry-1",
+        "transcriptDigest": "c309c3a29cbe967018d6bfb3de1bab5da7db28a6fdc91e9fe4b1a775ca6520ce"
+      }
+    ],
+    "i": [
+      {
+        "sessionId": "i",
+        "sessionFile": "i",
+        "leafId": "entry-1",
+        "transcriptDigest": "76da4c510afc19c0a056594f37287578fbf572015f11ab820ec235aed6cd4a12"
+      }
+    ],
+    "j": [
+      {
+        "sessionId": "j",
+        "sessionFile": "j",
+        "leafId": "entry-1",
+        "transcriptDigest": "dd33ab888457defddf592a1f0880417e4fbbf15fa182fc867d8ef69324b5d957"
+      }
+    ],
+    "root": [
+      {
+        "sessionId": "root",
+        "sessionFile": "root",
+        "leafId": "entry-1",
+        "transcriptDigest": "76540624de92d910fa5b43394e98c56abc7dfbcfff11bfd5b7d10a509ddbfbf6"
+      }
+    ],
+    "bad": [
+      {
+        "sessionId": "bad",
+        "sessionFile": "bad",
+        "leafId": "entry-1",
+        "transcriptDigest": "0ac90c548f06e2d5f8d08bb975570f739233c95b8c6eb5ff86bd3c8af33f88de"
+      }
+    ],
+    "child": [
+      {
+        "sessionId": "child",
+        "sessionFile": "child",
+        "leafId": "entry-1",
+        "transcriptDigest": "28bd81ddd2ee8640e4710a4211f8e025ff24bca4433b9fafcf0d73bb48eba24a"
+      }
+    ],
+    "fresh": [
+      {
+        "sessionId": "fresh",
+        "sessionFile": "fresh",
+        "leafId": "entry-1",
+        "transcriptDigest": "c97a45ddb1662c4556ee580234f21e6191e186e7c040fd2d48baa513f8cb7e07"
+      }
+    ]
+  },
+  "cases": {
+    "handoff": {
+      "pending": [
+        "idle",
+        true,
+        1,
+        0,
+        false
+      ],
+      "changed": true,
+      "active": [
+        true,
+        false,
+        false,
+        "processing",
+        true,
+        1,
+        0,
+        false
+      ],
+      "afterForce": [
+        [
+          "a"
+        ],
+        [],
+        [],
+        0,
+        "cancelled"
+      ],
+      "done": [
+        [],
+        [
+          "a"
+        ],
+        [],
+        0,
+        "success"
+      ],
+      "readOnly": [
+        "disabled",
+        false,
+        0,
+        0,
+        true
+      ],
+      "calls": [
+        "a",
+        "b"
+      ],
+      "workers": [
+        {
+          "source": [
+            "a"
+          ],
+          "model": "gpt-5-mini",
+          "scope": [
+            "gpt-5-mini"
+          ],
+          "outcome": "cancel"
+        },
+        {
+          "source": [
+            "a"
+          ],
+          "model": "gpt-5-nano",
+          "scope": [
+            "gpt-5-nano"
+          ],
+          "outcome": "success"
+        }
+      ],
+      "survivorNotified": true,
+      "detachedNotified": false
+    },
+    "drain-coordinator": {
+      "busy": [
+        true,
+        false
+      ],
+      "calls": [
+        "session"
+      ],
+      "workers": [
+        {
+          "source": [
+            "a"
+          ],
+          "model": null,
+          "scope": null,
+          "outcome": "success"
+        }
+      ],
+      "disk": [
+        [
+          "b"
+        ],
+        [
+          "a"
+        ],
+        [],
+        0,
+        "success"
+      ]
+    },
+    "drain-attachment": {
+      "busy": [
+        true,
+        false
+      ],
+      "calls": [
+        "session",
+        "persistent"
+      ],
+      "workers": [
+        {
+          "source": [
+            "a"
+          ],
+          "model": null,
+          "scope": null,
+          "outcome": "success"
+        },
+        {
+          "source": [
+            "b"
+          ],
+          "model": null,
+          "scope": null,
+          "outcome": "success"
+        }
+      ],
+      "disk": [
+        [],
+        [
+          "a",
+          "b"
+        ],
+        [],
+        0,
+        "success"
+      ]
+    },
+    "reset-active": {
+      "calls": [
+        "session",
+        "resetter"
+      ],
+      "workers": [
+        {
+          "source": [
+            "a"
+          ],
+          "model": null,
+          "scope": null,
+          "outcome": "cancel"
+        },
+        {
+          "source": [
+            "a"
+          ],
+          "model": null,
+          "scope": null,
+          "outcome": "success"
+        }
+      ],
+      "disk": [
+        [],
+        [
+          "a"
+        ],
+        [],
+        0,
+        "success"
+      ]
+    },
+    "updates-during-explicit": {
+      "early": [
+        0
+      ],
+      "workers": [
+        {
+          "source": [
+            "a"
+          ],
+          "model": null,
+          "scope": null,
+          "outcome": "cancel"
+        },
+        {
+          "source": [
+            "a",
+            "b",
+            "c",
+            "d",
+            "e",
+            "f"
+          ],
+          "model": null,
+          "scope": null,
+          "outcome": "success"
+        }
+      ],
+      "disk": [
+        [],
+        [
+          "a",
+          "b",
+          "c",
+          "d",
+          "e",
+          "f"
+        ],
+        [],
+        0,
+        "success"
+      ]
+    },
+    "updates-during-auto": {
+      "early": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "workers": [
+        {
+          "source": [
+            "a"
+          ],
+          "model": null,
+          "scope": null,
+          "outcome": "cancel"
+        },
+        {
+          "source": [
+            "a",
+            "b",
+            "c",
+            "d",
+            "e",
+            "f"
+          ],
+          "model": null,
+          "scope": null,
+          "outcome": "success"
+        }
+      ],
+      "disk": [
+        [],
+        [
+          "a",
+          "b",
+          "c",
+          "d",
+          "e",
+          "f"
+        ],
+        [],
+        0,
+        "success"
+      ]
+    },
+    "publication-interval": {
+      "waiting": [
+        "scheduled",
+        true,
+        1,
+        0,
+        true
+      ],
+      "workers": [
+        {
+          "source": [
+            "a"
+          ],
+          "model": null,
+          "scope": null,
+          "outcome": "success"
+        },
+        {
+          "source": [
+            "a"
+          ],
+          "model": null,
+          "scope": null,
+          "outcome": "success"
+        }
+      ],
+      "disk": [
+        [],
+        [
+          "a"
+        ],
+        [],
+        0,
+        "success"
+      ]
+    },
+    "backoff": {
+      "failure": [
+        [
+          "a"
+        ],
+        [],
+        [],
+        1,
+        "failure"
+      ],
+      "backoff": [
+        "scheduled",
+        true,
+        1,
+        1,
+        false
+      ],
+      "bypass": [
+        [
+          "a"
+        ],
+        [],
+        [],
+        2,
+        "failure"
+      ],
+      "done": [
+        [],
+        [
+          "a"
+        ],
+        [],
+        0,
+        "success"
+      ]
+    },
+    "bad-cursors": {
+      "allInvalid": [
+        "idle",
+        true,
+        0,
+        0,
+        false
+      ],
+      "dropped": [
+        [],
+        [],
+        [
+          "bad"
+        ],
+        0,
+        null
+      ],
+      "duplicate": [
+        [],
+        [],
+        [
+          "bad"
+        ],
+        0,
+        null
+      ],
+      "workers": [
+        {
+          "source": [
+            "a",
+            "bad"
+          ],
+          "model": null,
+          "scope": null,
+          "outcome": "success"
+        }
+      ],
+      "disk": [
+        [],
+        [
+          "a",
+          "bad"
+        ],
+        [
+          "b"
+        ],
+        0,
+        "success"
+      ]
+    },
+    "offline-batch-bound": {
+      "offline": [
+        [],
+        [
+          "c",
+          "d"
+        ],
+        [
+          "a",
+          "b"
+        ],
+        0,
+        "success"
+      ],
+      "workers": [
+        {
+          "source": [
+            "c",
+            "d"
+          ],
+          "model": null,
+          "scope": null,
+          "outcome": "success"
+        },
+        {
+          "source": [
+            "e",
+            "f",
+            "g",
+            "h",
+            "i",
+            "j"
+          ],
+          "model": null,
+          "scope": null,
+          "outcome": "success"
+        }
+      ],
+      "disk": [
+        [],
+        [
+          "c",
+          "d",
+          "e",
+          "f",
+          "g",
+          "h",
+          "i",
+          "j"
+        ],
+        [
+          "a",
+          "b"
+        ],
+        0,
+        "success"
+      ]
+    },
+    "offline-then-restart": {
+      "blocked": [
+        "blocked",
+        true,
+        1,
+        0,
+        false
+      ],
+      "unavailable": [
+        [
+          "bad"
+        ],
+        [],
+        [],
+        0,
+        null
+      ],
+      "dropped": [
+        [],
+        [],
+        [
+          "bad"
+        ],
+        0,
+        null
+      ],
+      "restarted": [
+        [],
+        [],
+        [
+          "bad"
+        ],
+        0,
+        null
+      ],
+      "workers": []
+    },
+    "retained-unsafe": {
+      "status": [
+        "error",
+        true,
+        1,
+        0,
+        false
+      ],
+      "disk": [
+        [
+          "a"
+        ],
+        [],
+        [],
+        0,
+        null
+      ],
+      "workers": [],
+      "sentinel": "preserve"
+    },
+    "bounded-after-unreadable": {
+      "disk": [
+        [
+          "j"
+        ],
+        [
+          "b",
+          "c",
+          "d",
+          "e",
+          "f",
+          "g",
+          "h",
+          "i"
+        ],
+        [
+          "a"
+        ],
+        0,
+        "success"
+      ],
+      "workers": [
+        {
+          "source": [
+            "b",
+            "c",
+            "d",
+            "e",
+            "f",
+            "g",
+            "h",
+            "i"
+          ],
+          "model": null,
+          "scope": null,
+          "outcome": "success"
+        }
+      ]
+    },
+    "drain-restart": {
+      "cancelled": [
+        [
+          "a"
+        ],
+        [],
+        [],
+        0,
+        "cancelled"
+      ],
+      "workers": [
+        {
+          "source": [
+            "a"
+          ],
+          "model": null,
+          "scope": null,
+          "outcome": "interrupted"
+        },
+        {
+          "source": [
+            "a"
+          ],
+          "model": null,
+          "scope": null,
+          "outcome": "success"
+        }
+      ],
+      "disk": [
+        [],
+        [
+          "a"
+        ],
+        [],
+        0,
+        "success"
+      ]
+    },
+    "worker-interrupted": {
+      "rearmed": [
+        [
+          "a"
+        ],
+        [],
+        [],
+        0,
+        "cancelled"
+      ],
+      "workers": [
+        {
+          "source": [
+            "a"
+          ],
+          "model": null,
+          "scope": null,
+          "outcome": "interrupted"
+        },
+        {
+          "source": [
+            "a"
+          ],
+          "model": null,
+          "scope": null,
+          "outcome": "success"
+        }
+      ],
+      "disk": [
+        [],
+        [
+          "a"
+        ],
+        [],
+        0,
+        "success"
+      ]
+    },
+    "lease-compromised": {
+      "status": [
+        "error",
+        true,
+        1,
+        0,
+        false
+      ],
+      "message": "Memory writer lease was lost; evidence remains pending",
+      "workers": [
+        {
+          "source": [
+            "a"
+          ],
+          "model": null,
+          "scope": null,
+          "outcome": "cancel"
+        }
+      ],
+      "disk": [
+        [
+          "a"
+        ],
+        [],
+        [],
+        0,
+        null
+      ]
+    },
+    "automatic-backoff": {
+      "separate": [
+        [
+          "b"
+        ],
+        [],
+        [],
+        0,
+        null
+      ],
+      "disabled": [
+        "disabled",
+        false,
+        1,
+        3,
+        false
+      ],
+      "persisted": [
+        "disabled",
+        false,
+        1,
+        3,
+        false
+      ],
+      "workers": [
+        {
+          "source": [
+            "a"
+          ],
+          "model": null,
+          "scope": null,
+          "outcome": "failure"
+        },
+        {
+          "source": [
+            "a"
+          ],
+          "model": null,
+          "scope": null,
+          "outcome": "failure"
+        },
+        {
+          "source": [
+            "a"
+          ],
+          "model": null,
+          "scope": null,
+          "outcome": "failure"
+        },
+        {
+          "source": [
+            "a"
+          ],
+          "model": null,
+          "scope": null,
+          "outcome": "success"
+        }
+      ],
+      "disk": [
+        [],
+        [
+          "a"
+        ],
+        [],
+        0,
+        "success"
+      ]
+    },
+    "join-before": {
+      "separate": [
+        [
+          "b"
+        ],
+        [],
+        [],
+        0,
+        null
+      ],
+      "workers": [
+        {
+          "source": [
+            "a"
+          ],
+          "model": null,
+          "scope": null,
+          "outcome": "success"
+        }
+      ],
+      "disk": [
+        [],
+        [
+          "a"
+        ],
+        [],
+        0,
+        "success"
+      ]
+    },
+    "join-after": {
+      "separate": [
+        [
+          "b"
+        ],
+        [],
+        [],
+        0,
+        null
+      ],
+      "workers": [
+        {
+          "source": [
+            "a"
+          ],
+          "model": null,
+          "scope": null,
+          "outcome": "success"
+        }
+      ],
+      "disk": [
+        [],
+        [
+          "a"
+        ],
+        [],
+        0,
+        "success"
+      ]
+    },
+    "writerContention": [
+      "blocked",
+      true,
+      1,
+      0,
+      false
+    ],
+    "writer-resume": {
+      "workers": [
+        {
+          "source": [
+            "a"
+          ],
+          "model": null,
+          "scope": null,
+          "outcome": "success"
+        }
+      ],
+      "disk": [
+        [],
+        [
+          "a"
+        ],
+        [],
+        0,
+        "success"
+      ]
+    },
+    "recovery-once": {
+      "lists": 2,
+      "calls": [
+        [
+          "session",
+          "bad"
+        ],
+        [
+          "session",
+          "root"
+        ]
+      ],
+      "aborted": false,
+      "disk": [
+        [
+          "root"
+        ],
+        [],
+        [],
+        0,
+        null
+      ]
+    },
+    "recovery-offline": {
+      "lists": 2,
+      "calls": [],
+      "aborted": false,
+      "disk": [
+        [],
+        [],
+        [],
+        0,
+        null
+      ]
+    },
+    "recovery-halt": {
+      "lists": 1,
+      "calls": [
+        [
+          "session",
+          "root"
+        ]
+      ],
+      "aborted": true,
+      "disk": [
+        [],
+        [],
+        [],
+        0,
+        null
+      ]
+    },
+    "recovery-reenable": {
+      "lists": 2,
+      "calls": [
+        [
+          "session",
+          "root"
+        ],
+        [
+          "session",
+          "root"
+        ]
+      ],
+      "aborted": true,
+      "disk": [
+        [
+          "root"
+        ],
+        [],
+        [],
+        0,
+        null
+      ]
+    },
+    "recovery-dispose": {
+      "lists": 1,
+      "calls": [
+        [
+          "session",
+          "root"
+        ]
+      ],
+      "aborted": true,
+      "pending": []
+    },
+    "recovery-drain": {
+      "lists": 1,
+      "calls": [
+        [
+          "session",
+          "root"
+        ]
+      ],
+      "aborted": true,
+      "disk": [
+        [],
+        [],
+        [],
+        0,
+        null
+      ]
+    },
+    "recovery-disabled": {
+      "lists": 1,
+      "calls": [
+        [
+          "session",
+          "root"
+        ]
+      ],
+      "aborted": false,
+      "before": 0,
+      "disk": [
+        [
+          "root"
+        ],
+        [],
+        [],
+        0,
+        null
+      ]
+    }
+  },
+  "registry": {
+    "equal": true,
+    "separate": true,
+    "idempotent": true,
+    "closed": "Local memory coordinator is closed",
+    "replacement": true
+  },
+  "batchError": "Memory batch size must be a positive safe integer"
+}

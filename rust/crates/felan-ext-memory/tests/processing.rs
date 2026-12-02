@@ -342,6 +342,76 @@ async fn run_records_and_reconciliation_match_typescript() {
     assert!(memory_run_usage(&[]).is_none());
 }
 
+#[tokio::test]
+async fn run_reconciliation_and_append_failures_match_typescript() {
+    let data = fixture();
+    let scratch = Scratch::new();
+    for case in data["unsafeRuns"].as_array().unwrap() {
+        let name = case["name"].as_str().unwrap();
+        let location = scratch.location(name);
+        let mut run = LocalMemoryRun::create(
+            scratch.runtime.clone(),
+            location.clone(),
+            &scratch.path.join(name),
+            vec![
+                serde_json::from_value(data["materialize"][0]["config"]["checkpoints"][0].clone())
+                    .unwrap(),
+            ],
+            data["base"]["fingerprint"].as_str().unwrap(),
+            now,
+        )
+        .await
+        .unwrap();
+        let manifest = run.directory.join("manifest.json");
+        let path = &run.session_path;
+        let before = fs::read(&manifest).unwrap();
+        let outcome = json!({"runId":run.session_id(),"status":"failure","at":data["now"]});
+        let reconcile =
+            || LocalMemoryRun::reconcile(scratch.runtime.as_ref(), &location, &outcome, now());
+        let result = match name {
+            "ownership" => {
+                let content = fs::read_to_string(path).unwrap();
+                let header = content.lines().next().unwrap();
+                let mut results = Vec::new();
+                for replacement in [header.to_owned(), format!("{header}\n")] {
+                    fs::write(path, &replacement).unwrap();
+                    let error = reconcile().await.unwrap_err();
+                    results.push(json!({"error":error.to_string(),"unchanged":fs::read_to_string(path).unwrap() == replacement}));
+                }
+                json!(results)
+            }
+            "oversized" => {
+                fs::OpenOptions::new()
+                    .write(true)
+                    .open(path)
+                    .unwrap()
+                    .set_len(17 * 1024 * 1024)
+                    .unwrap();
+                let error = reconcile().await.unwrap_err();
+                json!({"error":error.to_string(),"size":fs::metadata(path).unwrap().len()})
+            }
+            "append-failure" => {
+                let path = path.clone();
+                let saved = path.with_extension("saved");
+                let content = fs::read(&path).unwrap();
+                fs::rename(&path, &saved).unwrap();
+                fs::create_dir(&path).unwrap();
+                let first = run.record(json!({"phase":"validate"})).await.unwrap_err();
+                fs::remove_dir(&path).unwrap();
+                fs::rename(&saved, &path).unwrap();
+                let second = run.record(json!({"phase":"publish"})).await.unwrap_err();
+                json!({"rejected":true,"sticky":first.to_string() == second.to_string(),"noAppend":fs::read(&path).unwrap() == content})
+            }
+            _ => panic!("unknown case: {name}"),
+        };
+        assert_eq!(
+            json!({"result":result,"manifestUnchanged":fs::read(manifest).unwrap() == before}),
+            json!({"result":case["result"],"manifestUnchanged":case["manifestUnchanged"]}),
+            "{name}"
+        );
+    }
+}
+
 fn entries(path: &Path) -> Value {
     fs::read_dir(path).map_or(Value::Null, |entries| {
         let mut names = entries
@@ -465,7 +535,12 @@ impl Classifier for ScriptedClassifier {
             .lock()
             .unwrap()
             .push(json!(["capacity", state, questions]));
-        state["items"].as_array().unwrap().len() <= 2
+        let items = state["items"].as_array().unwrap();
+        if self.case == "guided-edge" {
+            items.len() <= 16 && !items.iter().any(|item| item["content"] == "unfit")
+        } else {
+            items.len() <= 2
+        }
     }
 
     async fn classify(
@@ -488,11 +563,14 @@ impl Classifier for ScriptedClassifier {
         };
         let answers = questions
             .keys()
-            .map(|key| {
-                (
-                    key.clone(),
-                    json!({"type":"choice","choice":choice,"confidence":0.99}),
-                )
+            .enumerate()
+            .map(|(index, key)| {
+                let answer = match state["items"][index]["content"].as_str() {
+                    Some("unexpected") => json!({"type":"bool","probability":0.99}),
+                    Some("uncertain") => json!({"type":"choice","choice":choice,"confidence":0.5}),
+                    _ => json!({"type":"choice","choice":choice,"confidence":0.99}),
+                };
+                (key.clone(), answer)
             })
             .collect::<serde_json::Map<_, _>>();
         Ok(serde_json::from_value(json!({"answers":answers,"metadata":{"usage":{"requests":1,"inputTokens":10,"outputTokens":2,"costUsd":0.001},"elapsedMs":16}})).unwrap())
@@ -515,6 +593,7 @@ impl StreamFn for ScriptedModel {
             result["body"] = body.into();
             false
         };
+        let failed = !first && result["provider-error"] == true;
         let (send, receive) = AssistantMessageEventStream::channel();
         let message = AssistantMessage {
             role: Default::default(),
@@ -526,7 +605,11 @@ impl StreamFn for ScriptedModel {
             provider: model.provider.clone(),
             model: model.id.clone(),
             usage: Default::default(),
-            stop_reason: StopReason::Stop,
+            stop_reason: if failed {
+                StopReason::Error
+            } else {
+                StopReason::Stop
+            },
             timestamp: millis(),
             response_id: None,
             response_model: None,
@@ -535,7 +618,8 @@ impl StreamFn for ScriptedModel {
             thinking_level: None,
             diagnostics: None,
             deferred: None,
-            error_message: None,
+            error_message: failed
+                .then(|| "Provider failed apiKey=sample-value Bearer sample-access-token".into()),
             end_turn: None,
             duration_ms: None,
         };
@@ -560,20 +644,31 @@ impl ModelsService for ScriptedModel {
         _: Option<&str>,
         _: Option<&CancellationToken>,
     ) -> Result<Vec<TextModelInfo>> {
-        let model = &self.model;
-        Ok(vec![TextModelInfo {
-            id: model.id.clone(),
-            name: model.name.clone(),
-            api: model.api.clone(),
-            provider: model.provider.clone(),
-            input: model.input.clone(),
-            cost: model.cost.clone(),
-            reasoning: model.reasoning,
-            thinking_level_map: None,
-            context_window: model.context_window,
-            max_tokens: model.max_tokens,
-        }])
+        let models = self
+            .result
+            .lock()
+            .unwrap()
+            .get("available")
+            .map(|list| serde_json::from_value::<Vec<Model>>(list.clone()).unwrap());
+        Ok(models
+            .as_deref()
+            .unwrap_or(std::slice::from_ref(&self.model))
+            .iter()
+            .map(|model| TextModelInfo {
+                id: model.id.clone(),
+                name: model.name.clone(),
+                api: model.api.clone(),
+                provider: model.provider.clone(),
+                input: model.input.clone(),
+                cost: model.cost.clone(),
+                reasoning: model.reasoning,
+                thinking_level_map: None,
+                context_window: model.context_window,
+                max_tokens: model.max_tokens,
+            })
+            .collect())
     }
+
     async fn complete_simple(
         &self,
         reference: &ModelReference,
@@ -824,7 +919,10 @@ async fn scripted_dream_requests_match_typescript_and_publish() {
         options.recover = false;
         options.now = now;
         let coordinator = LocalMemoryCoordinator::new(options).unwrap();
-        let recorded = Arc::new(Mutex::new(json!({})));
+        let recorded = Arc::new(Mutex::new(match case.get("selection") {
+            Some(config) => json!({"available":config["available"]}),
+            None => json!({}),
+        }));
         let script = Arc::new(ScriptedModel {
             model: model.clone(),
             result: recorded.clone(),
@@ -846,7 +944,9 @@ async fn scripted_dream_requests_match_typescript_and_publish() {
                 persistent: false,
                 scheduling: true,
                 unavailable_reason: None,
-                selected_model: None,
+                selected_model: case.get("selection").map(|selection| {
+                    serde_json::from_value(selection["selected"].clone()).unwrap()
+                }),
                 scoped_models: no_model.then(Vec::new),
             })
             .unwrap();
@@ -927,16 +1027,20 @@ async fn worker_turns_flush_and_classifier_guidance_matches_typescript() {
         options.recover = false;
         options.now = now;
         let coordinator = LocalMemoryCoordinator::new(options).unwrap();
-        let recorded = Arc::new(Mutex::new(json!({"requests":[]})));
+        let recorded = Arc::new(Mutex::new(
+            json!({"requests":[], "provider-error":name == "provider-error"}),
+        ));
         let model = Arc::new(ScriptedModel {
             model: model.clone(),
             result: recorded.clone(),
             journal_case: Some(name == "interrupted"),
-            classifier: (!matches!(name, "complete" | "interrupted" | "stale-holder")).then(|| {
-                ScriptedClassifier {
-                    case: name.into(),
-                    calls: Mutex::default(),
-                }
+            classifier: (!matches!(
+                name,
+                "complete" | "interrupted" | "stale-holder" | "provider-error"
+            ))
+            .then(|| ScriptedClassifier {
+                case: name.into(),
+                calls: Mutex::default(),
             }),
             hold: None,
         });
@@ -1030,8 +1134,15 @@ async fn worker_turns_flush_and_classifier_guidance_matches_typescript() {
             .as_ref()
             .map(|classifier| classifier.calls.lock().unwrap().clone())
             .unwrap_or_default();
+        let actual_calls = if name == "guided-edge" {
+            json!(hex::encode(<sha2::Sha256 as sha2::Digest>::digest(
+                felan_json::to_string(&json!(calls))
+            )))
+        } else {
+            json!(calls)
+        };
         assert_eq!(
-            felan_json::to_string(&json!(calls)),
+            felan_json::to_string(&actual_calls),
             felan_json::to_string(&case["classifierCalls"]),
             "{name}: classifier calls"
         );
@@ -1045,10 +1156,17 @@ async fn worker_turns_flush_and_classifier_guidance_matches_typescript() {
             case["midRun"].as_str().unwrap(),
             "{name}: between turns"
         );
-        assert_eq!(
-            journal(&fs::read_to_string(path).unwrap()),
-            case["journal"].as_str().unwrap(),
-            "{name}: final journal"
+        let actual_journal = journal(&fs::read_to_string(path).unwrap());
+        let expected_journal = case["journal"].as_str().unwrap();
+        assert!(
+            actual_journal == expected_journal,
+            "{name}: final journal differs at line {}",
+            actual_journal
+                .split('\n')
+                .zip(expected_journal.split('\n'))
+                .take_while(|(a, b)| a == b)
+                .count()
+                + 1
         );
         let manifest = fs::read_to_string(
             agent_dir

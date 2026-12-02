@@ -1,0 +1,457 @@
+{
+  "model": {
+    "provider": "openai",
+    "id": "gpt-5-mini",
+    "input": [
+      "text"
+    ]
+  },
+  "entries": [
+    {
+      "type": "message",
+      "id": "entry",
+      "parentId": null,
+      "timestamp": "2026-01-02T03:04:05.000Z",
+      "message": {
+        "role": "user",
+        "content": "Remember the project preference.",
+        "timestamp": 1767323045000
+      }
+    }
+  ],
+  "summary": "# Memory summary\n\nPublished by the scheduler.\n",
+  "cases": {
+    "unattended-publication": {
+      "before": {
+        "projects": 0,
+        "scopes": 0,
+        "workerCount": 0
+      },
+      "attachmentCount": 1,
+      "workers": [
+        {
+          "provider": "openai",
+          "id": "gpt-5-mini"
+        }
+      ],
+      "disposed": 1,
+      "store": {
+        "pending": 0,
+        "outcome": "success",
+        "failures": 0
+      },
+      "files": {
+        "state": "{\n  \"version\": 1,\n  \"memoryFingerprint\": \"134546ea116cb2bd7fd181d1dc3ebed00a869795c213f4621b7e3bd02aabda0b\",\n  \"pending\": {},\n  \"processed\": {\n    \"source-0\": {\n      \"checkpoint\": {\n        \"sessionId\": \"source-0\",\n        \"sessionFile\": \"source-0\",\n        \"leafId\": \"entry\",\n        \"transcriptDigest\": \"2ad5644b1562b9a55c024a19c1587b5d5b2c0e85e6d640476dc7b2d7f448a05e\"\n      },\n      \"recordedAt\": \"<time>\",\n      \"acceptedUpdates\": 1,\n      \"processedAt\": \"<time>\",\n      \"memoryFingerprint\": \"134546ea116cb2bd7fd181d1dc3ebed00a869795c213f4621b7e3bd02aabda0b\"\n    },\n    \"source-1\": {\n      \"checkpoint\": {\n        \"sessionId\": \"source-1\",\n        \"sessionFile\": \"source-1\",\n        \"leafId\": \"entry\",\n        \"transcriptDigest\": \"2ad5644b1562b9a55c024a19c1587b5d5b2c0e85e6d640476dc7b2d7f448a05e\"\n      },\n      \"recordedAt\": \"<time>\",\n      \"acceptedUpdates\": 1,\n      \"processedAt\": \"<time>\",\n      \"memoryFingerprint\": \"134546ea116cb2bd7fd181d1dc3ebed00a869795c213f4621b7e3bd02aabda0b\"\n    },\n    \"source-2\": {\n      \"checkpoint\": {\n        \"sessionId\": \"source-2\",\n        \"sessionFile\": \"source-2\",\n        \"leafId\": \"entry\",\n        \"transcriptDigest\": \"2ad5644b1562b9a55c024a19c1587b5d5b2c0e85e6d640476dc7b2d7f448a05e\"\n      },\n      \"recordedAt\": \"<time>\",\n      \"acceptedUpdates\": 1,\n      \"processedAt\": \"<time>\",\n      \"memoryFingerprint\": \"134546ea116cb2bd7fd181d1dc3ebed00a869795c213f4621b7e3bd02aabda0b\"\n    },\n    \"source-3\": {\n      \"checkpoint\": {\n        \"sessionId\": \"source-3\",\n        \"sessionFile\": \"source-3\",\n        \"leafId\": \"entry\",\n        \"transcriptDigest\": \"2ad5644b1562b9a55c024a19c1587b5d5b2c0e85e6d640476dc7b2d7f448a05e\"\n      },\n      \"recordedAt\": \"<time>\",\n      \"acceptedUpdates\": 1,\n      \"processedAt\": \"<time>\",\n      \"memoryFingerprint\": \"134546ea116cb2bd7fd181d1dc3ebed00a869795c213f4621b7e3bd02aabda0b\"\n    },\n    \"source-4\": {\n      \"checkpoint\": {\n        \"sessionId\": \"source-4\",\n        \"sessionFile\": \"source-4\",\n        \"leafId\": \"entry\",\n        \"transcriptDigest\": \"2ad5644b1562b9a55c024a19c1587b5d5b2c0e85e6d640476dc7b2d7f448a05e\"\n      },\n      \"recordedAt\": \"<time>\",\n      \"acceptedUpdates\": 1,\n      \"processedAt\": \"<time>\",\n      \"memoryFingerprint\": \"134546ea116cb2bd7fd181d1dc3ebed00a869795c213f4621b7e3bd02aabda0b\"\n    }\n  },\n  \"updatedAt\": \"<time>\"\n}\n",
+        "control": "{\n  \"version\": 1,\n  \"generation\": 0,\n  \"consecutiveFailures\": 0,\n  \"updatedAt\": \"<time>\",\n  \"lastOutcome\": {\n    \"runId\": \"<run>\",\n    \"generation\": 0,\n    \"status\": \"success\",\n    \"at\": \"<time>\"\n  }\n}\n",
+        "summary": "# Memory summary\n\nPublished by the scheduler.\n"
+      }
+    },
+    "late-publication": {
+      "before": 0,
+      "attachmentCount": 1,
+      "workers": [
+        {
+          "provider": "openai",
+          "id": "gpt-5-mini"
+        }
+      ],
+      "store": {
+        "pending": 0,
+        "outcome": "success",
+        "failures": 0
+      }
+    },
+    "team-selector": {
+      "team": [
+        true
+      ],
+      "selectors": [
+        "all",
+        "all"
+      ],
+      "status": {
+        "enabled": true,
+        "state": "idle",
+        "pending": 0,
+        "failures": 0,
+        "message": null
+      }
+    },
+    "nested-history-pages": {
+      "pages": [
+        [
+          "project",
+          null,
+          null
+        ],
+        [
+          "project",
+          "next",
+          null
+        ]
+      ],
+      "checkpoint": [
+        "source-1",
+        "source-2",
+        "source-3",
+        "source-4",
+        "source-5"
+      ],
+      "history": [
+        "source-1",
+        "source-2",
+        "source-3",
+        "source-4",
+        "source-5"
+      ],
+      "store": {
+        "pending": 0,
+        "outcome": "success",
+        "failures": 0
+      },
+      "attachmentCount": 1
+    },
+    "paginated-read-access": {
+      "first": [],
+      "cursor": "next",
+      "next": [
+        "source-1"
+      ],
+      "checkpoint": "source-0",
+      "history": "source-0",
+      "pages": [
+        [
+          "visible",
+          null,
+          1
+        ],
+        [
+          "visible",
+          "next",
+          1
+        ]
+      ]
+    },
+    "refresh-git-session-cache": {
+      "before": [],
+      "after": [
+        "source-0"
+      ]
+    },
+    "explicit-roots": {
+      "before": [
+        "<base>/workspace/nested"
+      ],
+      "after": [
+        "<base>/workspace/nested",
+        "<base>/workspace"
+      ]
+    },
+    "model-scope-change": {
+      "before": {
+        "enabled": true,
+        "state": "idle",
+        "pending": 0,
+        "failures": 0,
+        "message": null
+      },
+      "unchanged": {
+        "enabled": true,
+        "state": "idle",
+        "pending": 0,
+        "failures": 0,
+        "message": null
+      },
+      "empty": {
+        "enabled": true,
+        "state": "idle",
+        "pending": 0,
+        "failures": 0,
+        "message": null
+      },
+      "noModel": {
+        "enabled": true,
+        "state": "blocked",
+        "pending": 5,
+        "failures": 0,
+        "message": "Low-tier memory model is unavailable; evidence remains pending"
+      },
+      "blockedStore": {
+        "pending": 5,
+        "outcome": "cancelled",
+        "failures": 0
+      },
+      "workers": [
+        {
+          "provider": "openai",
+          "id": "gpt-5-mini"
+        }
+      ],
+      "store": {
+        "pending": 0,
+        "outcome": "success",
+        "failures": 0
+      }
+    },
+    "scope-recovery-configuration-read": {
+      "before": {
+        "enabled": false,
+        "state": "disabled",
+        "pending": 5,
+        "failures": 0,
+        "message": "Dream scheduling is unavailable until the host model scope can be resolved; captured memory remains readable."
+      },
+      "warnings": [
+        "Memory model scope is unavailable; scheduling remains paused"
+      ],
+      "workers": [
+        {
+          "provider": "openai",
+          "id": "gpt-5-mini"
+        }
+      ],
+      "store": {
+        "pending": 0,
+        "outcome": "success",
+        "failures": 0
+      },
+      "attachmentCount": 1
+    },
+    "scope-recovery-malformed-scope": {
+      "before": {
+        "enabled": false,
+        "state": "disabled",
+        "pending": 5,
+        "failures": 0,
+        "message": "Dream scheduling is unavailable until the host model scope can be resolved; captured memory remains readable."
+      },
+      "warnings": [
+        "Memory model scope is unavailable; scheduling remains paused"
+      ],
+      "workers": [
+        {
+          "provider": "openai",
+          "id": "gpt-5-mini"
+        }
+      ],
+      "store": {
+        "pending": 0,
+        "outcome": "success",
+        "failures": 0
+      },
+      "attachmentCount": 1
+    },
+    "pending-scope": {
+      "before": {
+        "scopes": 1,
+        "listings": 0,
+        "workers": 0
+      },
+      "workers": [
+        {
+          "provider": "openai",
+          "id": "gpt-5-mini"
+        }
+      ],
+      "store": {
+        "pending": 0,
+        "outcome": "success",
+        "failures": 0
+      }
+    },
+    "hung-scope-dispose": {
+      "before": {
+        "listed": false,
+        "deadlines": 1
+      },
+      "status": {
+        "enabled": false,
+        "state": "disabled",
+        "pending": 1,
+        "failures": 0,
+        "message": "Dream scheduling is unavailable until the host model scope can be resolved; captured memory remains readable."
+      },
+      "error": null,
+      "projects": 1,
+      "warnings": [
+        "Memory model scope is unavailable; scheduling remains paused"
+      ],
+      "deadlines": 0,
+      "workers": []
+    },
+    "hung-scope-drain": {
+      "before": {
+        "listed": false,
+        "deadlines": 1
+      },
+      "status": {
+        "enabled": false,
+        "state": "disabled",
+        "pending": 1,
+        "failures": 0,
+        "message": "Dream scheduling is unavailable until the host model scope can be resolved; captured memory remains readable."
+      },
+      "error": null,
+      "projects": 1,
+      "warnings": [
+        "Memory model scope is unavailable; scheduling remains paused"
+      ],
+      "deadlines": 0,
+      "workers": []
+    },
+    "hung-scope-abort": {
+      "before": {
+        "listed": false,
+        "deadlines": 1
+      },
+      "status": null,
+      "error": null,
+      "projects": 0,
+      "warnings": [],
+      "deadlines": 0,
+      "workers": []
+    },
+    "interrupted-worker": {
+      "reactivation": null,
+      "workers": [
+        {
+          "provider": "openai",
+          "id": "gpt-5-mini"
+        },
+        {
+          "provider": "openai",
+          "id": "gpt-5-mini"
+        }
+      ],
+      "disposed": 2,
+      "store": {
+        "pending": 0,
+        "outcome": "success",
+        "failures": 0
+      },
+      "attachmentCount": 1
+    },
+    "missing-root-1": {
+      "blocked": {
+        "enabled": true,
+        "state": "blocked",
+        "pending": 1,
+        "failures": 0,
+        "message": "Memory project root is unavailable; evidence remains pending"
+      },
+      "before": {
+        "pending": 1,
+        "outcome": null,
+        "failures": 0
+      },
+      "recovered": {
+        "enabled": true,
+        "state": "idle",
+        "pending": 1,
+        "failures": 0,
+        "message": null
+      },
+      "workers": [],
+      "store": {
+        "pending": 1,
+        "outcome": null,
+        "failures": 0
+      }
+    },
+    "missing-root-5": {
+      "blocked": {
+        "enabled": true,
+        "state": "blocked",
+        "pending": 5,
+        "failures": 0,
+        "message": "Memory project root is unavailable; evidence remains pending"
+      },
+      "before": {
+        "pending": 5,
+        "outcome": null,
+        "failures": 0
+      },
+      "recovered": {
+        "enabled": true,
+        "state": "idle",
+        "pending": 0,
+        "failures": 0,
+        "message": null
+      },
+      "workers": [
+        {
+          "provider": "openai",
+          "id": "gpt-5-mini"
+        }
+      ],
+      "store": {
+        "pending": 0,
+        "outcome": "success",
+        "failures": 0
+      }
+    },
+    "initialization-retry": {
+      "before": {
+        "attachmentCount": 1,
+        "workerCount": 0
+      },
+      "attachmentCount": 1,
+      "workers": [
+        {
+          "provider": "openai",
+          "id": "gpt-5-mini"
+        }
+      ],
+      "store": {
+        "pending": 0,
+        "outcome": "success",
+        "failures": 0
+      }
+    },
+    "drain-host-abort": {
+      "busyBefore": true,
+      "busyAfter": false,
+      "aborted": 0,
+      "disposed": 1,
+      "attempts": 1,
+      "store": {
+        "pending": 5,
+        "outcome": "cancelled",
+        "failures": 0
+      },
+      "closed": "Memory scheduler is closed"
+    },
+    "drain-force": {
+      "busyBefore": true,
+      "busyAfter": false,
+      "aborted": 1,
+      "disposed": 1,
+      "attempts": 1,
+      "store": {
+        "pending": 5,
+        "outcome": "cancelled",
+        "failures": 0
+      },
+      "closed": "Memory scheduler is closed"
+    },
+    "attachment-ownership": {
+      "before": {
+        "other": true,
+        "shared": true,
+        "scheduler": false
+      },
+      "after": {
+        "other": true,
+        "scheduler": false,
+        "projects": 0,
+        "coordinatorDisposed": false
+      },
+      "coordinatorDisposed": true,
+      "store": {
+        "pending": 0,
+        "outcome": "success",
+        "failures": 0
+      }
+    }
+  }
+}

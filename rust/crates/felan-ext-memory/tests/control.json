@@ -1,0 +1,279 @@
+{
+  "entries": [
+    {
+      "type": "message",
+      "id": "entry",
+      "parentId": null,
+      "timestamp": "2026-01-02T03:04:05.000Z",
+      "message": {
+        "role": "user",
+        "content": "Keep fixture memory isolated.",
+        "timestamp": 1767323045000
+      }
+    }
+  ],
+  "cases": {
+    "footer": [
+      [
+        "status",
+        "Memory: 1 pending"
+      ],
+      [
+        "status",
+        "Memory: 2 pending"
+      ],
+      [
+        "remove",
+        "memory"
+      ],
+      [
+        "remove",
+        "memory"
+      ]
+    ],
+    "ordered-refresh": [
+      [
+        "status",
+        "Memory: 1 pending"
+      ],
+      [
+        "status",
+        "Memory: 2 pending"
+      ],
+      [
+        "remove",
+        "memory"
+      ]
+    ],
+    "stale-shutdown": [
+      [
+        "status",
+        "Memory: 1 pending"
+      ],
+      [
+        "status",
+        "Memory: 1 pending"
+      ],
+      [
+        "status",
+        "Memory: 2 pending"
+      ],
+      [
+        "remove",
+        "memory"
+      ]
+    ],
+    "pending-view-shutdown": [
+      [
+        "status",
+        "Memory: 1 pending"
+      ],
+      [
+        "remove",
+        "memory"
+      ],
+      [
+        "status",
+        "Memory: 2 pending"
+      ],
+      [
+        "remove",
+        "memory"
+      ]
+    ],
+    "command-failure": {
+      "events": [
+        [
+          "notify",
+          "warning",
+          "Usage: /memory | /memory run | /memory open"
+        ],
+        [
+          "notify",
+          "warning",
+          "Usage: /memory | /memory run | /memory open"
+        ],
+        [
+          "notify",
+          "warning",
+          "Usage: /memory | /memory run | /memory open"
+        ],
+        [
+          "notify",
+          "warning",
+          "Usage: /memory | /memory run | /memory open"
+        ],
+        [
+          "notify",
+          "warning",
+          "Usage: /memory | /memory run | /memory open"
+        ],
+        [
+          "notify",
+          "warning",
+          "Usage: /memory | /memory run | /memory open"
+        ],
+        [
+          "notify",
+          "warning",
+          "Usage: /memory | /memory run | /memory open"
+        ],
+        [
+          "notify",
+          "info",
+          "Memory processing requested."
+        ],
+        [
+          "notify",
+          "warning",
+          "Memory processing request failed; inspect /memory."
+        ]
+      ]
+    },
+    "unreadable-disable": {
+      "input": {
+        "version": 1,
+        "generation": 1,
+        "consecutiveFailures": 3,
+        "updatedAt": "2026-01-02T03:04:05.000Z",
+        "autoDisabled": {
+          "runId": "run-3",
+          "at": "2026-01-02T03:04:05.000Z",
+          "reason": "Three attempts failed"
+        }
+      },
+      "unavailable": [
+        [
+          "remove",
+          "memory"
+        ]
+      ],
+      "events": [
+        [
+          "remove",
+          "memory"
+        ],
+        [
+          "status",
+          "Memory: disabled"
+        ],
+        [
+          "notify",
+          "warning",
+          "Memory processing automatically disabled for this project: Three attempts failed. Run: run-3. Open /memory to inspect the run; use /memory run to recover."
+        ],
+        [
+          "status",
+          "Memory: disabled"
+        ],
+        [
+          "remove",
+          "memory"
+        ]
+      ]
+    },
+    "active-backoff": {
+      "input": {
+        "version": 1,
+        "generation": 1,
+        "consecutiveFailures": 1,
+        "updatedAt": "2026-01-02T03:04:05.000Z",
+        "nextRetryAt": "9999-01-01T00:00:00.000Z"
+      },
+      "initial": [
+        [
+          "status",
+          "Memory: backoff"
+        ]
+      ],
+      "report": [
+        "notify",
+        "info",
+        "Local memory: enabled · idle · 0 pending"
+      ],
+      "consecutiveFailures": 0
+    },
+    "expired-backoff": {
+      "input": {
+        "version": 1,
+        "generation": 1,
+        "consecutiveFailures": 1,
+        "updatedAt": "2026-01-02T03:04:05.000Z",
+        "nextRetryAt": "2000-01-01T00:00:00.000Z"
+      },
+      "initial": [
+        [
+          "remove",
+          "memory"
+        ]
+      ],
+      "report": [
+        "notify",
+        "info",
+        "Local memory: enabled · idle · 0 pending · 1 consecutive failures · retry at 2000-01-01T00:00:00.000Z"
+      ],
+      "consecutiveFailures": 1,
+      "nextRetryAt": "2000-01-01T00:00:00.000Z"
+    },
+    "capabilities": {
+      "worker": {
+        "footer": [
+          "status",
+          "Memory: disabled"
+        ],
+        "report": [
+          "notify",
+          "info",
+          "Local memory: disabled · disabled · 0 pending · Dream scheduling is unavailable on this host; captured memory remains readable."
+        ],
+        "models": 0,
+        "workers": 0
+      },
+      "lifetime": {
+        "footer": [
+          "status",
+          "Memory: disabled"
+        ],
+        "report": [
+          "notify",
+          "info",
+          "Local memory: disabled · disabled · 0 pending · Dream scheduling is unavailable on this host; captured memory remains readable."
+        ],
+        "models": 0,
+        "workers": 0
+      },
+      "both": {
+        "footer": [
+          "status",
+          "Memory: disabled"
+        ],
+        "report": [
+          "notify",
+          "info",
+          "Local memory: disabled · disabled · 0 pending · Dream scheduling is unavailable on this host; captured memory remains readable."
+        ],
+        "models": 0,
+        "workers": 0
+      },
+      "files": {
+        "footer": [
+          "status",
+          "Memory unavailable"
+        ],
+        "report": [
+          "notify",
+          "warning",
+          "Memory is unavailable because this host does not provide runtime files."
+        ],
+        "models": 0,
+        "workers": 0
+      }
+    },
+    "rollback": {
+      "error": "Session open was aborted",
+      "detaches": 1,
+      "disposals": 1,
+      "reusable": true
+    }
+  }
+}

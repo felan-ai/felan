@@ -1,4 +1,5 @@
-import { access, mkdir, mkdtemp, readFile, readdir, realpath, rm, symlink, utimes, writeFile } from 'node:fs/promises';
+import { createHash } from 'node:crypto';
+import { access, mkdir, mkdtemp, readFile, readdir, realpath, rename, rm, stat, symlink, truncate, utimes, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
 const pkg = new URL('../../../../packages/ext-memory/dist/', import.meta.url);
@@ -109,6 +110,42 @@ try {
     const journal = removeIds(await readFile(run.sessionManager.getSessionFile(), 'utf8'), run.metadata.sessionId);
     runs.push({ operation, manifest, journal, files: await readdir(run.directory) });
   }
+  const unsafeRuns = [];
+  for (const name of ['ownership', 'oversized', 'append-failure']) {
+    const paths = location(name);
+    const run = await LocalMemoryRun.create({ runtime }, { ...paths, projectRoot: join(root, name), checkpoints: [checkpoints[0]], baseFingerprint: base.fingerprint });
+    const path = run.sessionManager.getSessionFile();
+    const manifest = join(run.directory, 'manifest.json');
+    const before = await readFile(manifest, 'utf8');
+    const outcome = { runId: run.metadata.sessionId, status: 'failure', at: now };
+    const reconcile = () => LocalMemoryRun.reconcile({ runtime }, paths, outcome);
+    let result;
+    if (name === 'ownership') {
+      const header = (await readFile(path, 'utf8')).split('\n')[0];
+      result = [];
+      for (const value of [header, `${header}\n`]) {
+        await writeFile(path, value);
+        result.push({ ...await capture(reconcile), unchanged: await readFile(path, 'utf8') === value });
+      }
+    } else if (name === 'oversized') {
+      const length = 17 * 1024 * 1024;
+      await truncate(path, length);
+      result = { ...await capture(reconcile), size: (await stat(path)).size };
+    } else {
+      await rename(path, `${path}.saved`);
+      await mkdir(path);
+      run.sessionManager.appendMessage({ role: 'user', content: 'First append', timestamp: millis });
+      const saved = await readFile(`${path}.saved`, 'utf8');
+      const first = await capture(() => run.flushJournal());
+      await rm(path, { recursive: true });
+      await rename(`${path}.saved`, path);
+      run.sessionManager.appendMessage({ role: 'user', content: 'Second append', timestamp: millis });
+      const second = await capture(() => run.flushJournal());
+      result = { rejected: !!first.error, sticky: !!second.error && second.error === first.error,
+        noAppend: await readFile(path, 'utf8') === saved };
+    }
+    unsafeRuns.push({ name, result, manifestUnchanged: before === await readFile(manifest, 'utf8') });
+  }
   const term = ['completed', 'failed', 'blocked', 'cancelled', 'interrupted', 'started', 'worker_completed', 'completed', 'completed'];
   const idAt = i => `00000000-0000-4000-8000-${String(i).padStart(12, '0')}`;
   const retention = [];
@@ -170,8 +207,12 @@ try {
   const model = { provider: 'openai', id: 'gpt-5-mini', name: 'Mini', api: 'openai-completions', baseUrl: 'http://127.0.0.1:1/v1', reasoning: false,
     input: ['text'], cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 }, contextWindow: 128000, maxTokens: 4096 };
   const dreams = [];
-  for (const name of ['default', 'empty-scope']) {
+  for (const name of ['default', 'empty-scope', 'prefer-family', 'fallback-provider']) {
     const stagingDirectory = join(root, `dream-${name}`);
+    const google = { ...model, provider: 'google', id: 'gemini-4-flash-lite' };
+    const codex = { ...model, provider: 'openai-codex', id: 'gpt-5.6-luna' };
+    const selection = name === 'prefer-family' ? { available: [google, codex], selected: { ...codex, id: 'gpt-5.6-sol' } }
+      : name === 'fallback-provider' ? { available: [google], selected: { ...codex, id: 'expired-model' } } : undefined;
     await mkdir(join(stagingDirectory, '.memory/pages/project'), { recursive: true });
     await writeFile(join(stagingDirectory, '.memory/pages/project/stale.md'), 'obsolete');
     const result = {};
@@ -189,6 +230,7 @@ try {
         async bindExtensions({ mode }) { result.mode = mode; }, setActiveToolsByName(names) { tools = names; }, getActiveToolNames: () => tools,
         async dispose() { result.disposed = true; },
         async prompt(prompt) {
+          if (selection) return;
           await streamSimple(model, { messages: [{ role: 'system', content: options.appendSystemPrompt.join('\n'), timestamp: millis,
             toolsAdded: [{ name: remove.name, description: remove.description, parameters: remove.parameters }] }, { role: 'user', content: prompt, timestamp: millis }] }, {
             apiKey: 'fixture-no-network', onPayload(payload) { result.body = JSON.stringify(payload); throw new Error('recording stops before transport'); },
@@ -199,22 +241,22 @@ try {
     } });
     const outcome = await capture(() => runner({ stagingDirectory, memoryDirectory: join(stagingDirectory, '.memory'), inputDirectory: join(stagingDirectory, '.dreaming/input'),
       baseSnapshot: base, manifest: { version: 1, baseMemoryFingerprint: base.fingerprint, createdAt: now, sessions: [] },
-      models: { getAvailable: async () => [model] }, ...(name === 'empty-scope' ? { scopedModels: [] } : {}), signal: new AbortController().signal }));
-    dreams.push({ name, outcome, recorded: result });
+      models: { getAvailable: async () => selection?.available ?? [model] }, ...(selection ? { selectedModel: selection.selected } : {}), ...(name === 'empty-scope' ? { scopedModels: [] } : {}), signal: new AbortController().signal }));
+    dreams.push({ name, outcome, recorded: result, selection });
   }
   const journalCases = [];
   globalThis.Date = class extends ActualDate {
     constructor(...args) { super(...args); this.pinned = args.length === 0; }
     toISOString() { return this.pinned ? now : super.toISOString(); }
   };
-  for (const name of ['complete', 'interrupted', 'guided', 'guided-mixed', 'all-inspect', 'classifier-offline', 'stale-holder', 'control-active']) {
+  for (const name of ['complete', 'interrupted', 'guided', 'guided-mixed', 'all-inspect', 'classifier-offline', 'stale-holder', 'control-active', 'guided-edge', 'provider-error']) {
     const projectRoot = join(root, `journal-${name}`);
     const agentDir = join(projectRoot, 'agent');
     const sessionDir = join(agentDir, 'sessions');
     await mkdir(projectRoot);
     const requests = [];
     const classifierCalls = [];
-    const classified = ['guided', 'guided-mixed', 'all-inspect', 'classifier-offline'].includes(name);
+    const classified = ['guided', 'guided-mixed', 'all-inspect', 'classifier-offline', 'guided-edge'].includes(name);
     const journalEntries = classified ? [...entries,
       { type: 'message', id: 'answer', parentId: 'entry', timestamp: now,
         message: { role: 'toolResult', toolName: 'ask_user', isError: false, content: [{ type: 'text', text: 'Keep the notes.' }], timestamp: millis } },
@@ -224,16 +266,25 @@ try {
         message: { role: 'assistant', content: [{ type: 'text', text: 'There is a tool call.' },
           { type: 'toolCall', id: 'tool', name: 'read', arguments: { path: 'example.md' } }], timestamp: millis } }] : []),
     ] : entries;
+    if (name === 'guided-edge') for (let i = 0; i < 260; i++) {
+      journalEntries.push({ type: 'message', id: `routine-${i}`, parentId: journalEntries.at(-1).id, timestamp: now,
+        message: { role: 'assistant', content: [{ type: 'text', text: i === 0 ? 'oversized'.repeat(500)
+          : i === 1 ? 'unfit' : i === 2 ? 'uncertain' : i === 3 ? 'unexpected' : `Routine record ${i}.` }], timestamp: millis },
+      });
+    }
     const leaf = journalEntries.at(-1).id;
     const cursor = createSessionCheckpoint({ getSessionId: () => 'a', getSessionFile: () => 'a', getLeafId: () => leaf, getBranch: () => journalEntries });
     const classifier = {
-      canEvaluate(state, questions) { classifierCalls.push(['capacity', state, questions]); return state.items.length <= 2; },
+      canEvaluate(state, questions) {
+        classifierCalls.push(['capacity', state, questions]);
+        return name === 'guided-edge' ? state.items.length <= 16 && !state.items.some(item => item.content === 'unfit') : state.items.length <= 2;
+      },
       async classify(state, questions) {
         classifierCalls.push(['classify', state, questions]);
         if (name === 'classifier-offline') throw new Error('Offline');
-        return { answers: Object.fromEntries(Object.keys(questions).map(key => [key, {
-          type: 'choice', choice: name === 'all-inspect' ? 'inspect' : 'noise', confidence: 0.99,
-        }])), metadata: { usage: { requests: 1, inputTokens: 10, outputTokens: 2, costUsd: 0.001 }, elapsedMs: 16 } };
+        return { answers: Object.fromEntries(Object.keys(questions).map((key, index) => [key, state.items[index].content === 'unexpected'
+          ? { type: 'bool', probability: 0.99 }
+          : { type: 'choice', choice: name === 'all-inspect' ? 'inspect' : 'noise', confidence: state.items[index].content === 'uncertain' ? 0.5 : 0.99 }])), metadata: { usage: { requests: 1, inputTokens: 10, outputTokens: 2, costUsd: 0.001 }, elapsedMs: 16 } };
       },
     };
     let staging;
@@ -289,7 +340,8 @@ try {
               if (!sent.errorMessage?.includes('recording stops before transport')) throw new Error('The Pi request hook did not run');
               append({ role: 'assistant', content: [{ type: 'text', text }], api: model.api, provider: model.provider, model: model.id,
                 usage: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, totalTokens: 0,
-                  cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 } }, stopReason: 'stop', timestamp: millis });
+                  cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 } }, stopReason: name === 'provider-error' && text === 'Ready.' ? 'error' : 'stop', timestamp: millis,
+                ...(name === 'provider-error' && text === 'Ready.' ? { errorMessage: 'Provider failed apiKey=sample-value Bearer sample-access-token' } : {}) });
               const flushed = new Promise(resolve => { appended = resolve; });
               listener({ type: 'turn_end' });
               if (text === 'Check notes.') {
@@ -352,7 +404,7 @@ try {
       const projectKey = directory.split('/').at(-2);
       const normalize = value => value.replaceAll(projectKey, '<project>');
       const manifest = await readFile(join(directory, '..', 'runs', runId, 'manifest.json'), 'utf8');
-      journalCases.push({ name, requests, state: status.state, pending: status.pendingCheckpoints, cursor, journalEntries, staging, classifierCalls, takeover, activeControl,
+      journalCases.push({ name, requests, state: status.state, pending: status.pendingCheckpoints, cursor, journalEntries, staging, classifierCalls: name === 'guided-edge' ? createHash('sha256').update(JSON.stringify(classifierCalls)).digest('hex') : classifierCalls, takeover, activeControl,
         midRun: normalize(removeIds(midRun, runId)), journal: normalize(removeIds(await readFile(runFile, 'utf8'), runId)),
         manifest: normalize(manifest.replaceAll(root, '<root>').replaceAll(runId, '<run>')) });
     } finally { release(); await lease?.release(); await attachment.detach(); await coordinator.dispose(); }
@@ -434,7 +486,7 @@ try {
     await attachment.detach();
     await shared.release();
   }
-  const text = `${JSON.stringify({ now, entries, base, materialize, runs, retention, usageEntries, usage: memoryRunUsage(usageEntries), control, model, dreams, journalCases, symlinks, scheduler }, null, 2)}\n`;
+  const text = `${JSON.stringify({ now, entries, base, materialize, runs, unsafeRuns, retention, usageEntries, usage: memoryRunUsage(usageEntries), control, model, dreams, journalCases, symlinks, scheduler }, null, 2)}\n`;
   if (process.argv.includes('--write')) await writeFile(fixture, text);
   else if (text !== await readFile(fixture, 'utf8')) throw Error('Memory processing fixture is stale');
 } finally { await rm(temporary, { recursive: true, force: true }); }

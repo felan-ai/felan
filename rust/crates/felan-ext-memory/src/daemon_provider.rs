@@ -64,7 +64,7 @@ pub struct MemoryScheduler {
     maintenance: Arc<dyn HostMaintenance>,
     models: Option<Arc<dyn ModelsService>>,
     runtime: Arc<dyn AgentRuntime>,
-    coordinator: Arc<LocalMemoryCoordinator>,
+    coordinator: Mutex<Option<Arc<LocalMemoryCoordinator>>>,
     projects: Mutex<Vec<(LocalMemoryProject, LocalMemoryAttachment)>>,
     started: AtomicBool,
     stop: CancellationToken,
@@ -91,14 +91,12 @@ impl MemoryScheduler {
                 )
             }
         };
-        let coordinator =
-            LocalMemoryCoordinator::shared(agent_dir.into()).map_err(|error| error.to_string())?;
         Ok(Arc::new(Self {
             options,
             maintenance,
             models,
             runtime,
-            coordinator,
+            coordinator: Mutex::default(),
             projects: Mutex::default(),
             started: AtomicBool::new(false),
             stop: CancellationToken::new(),
@@ -117,16 +115,22 @@ impl MemoryScheduler {
 
     pub fn activate(self: &Arc<Self>) -> Result<()> {
         let host_stop = self.maintenance.signal();
+        let mut coordinator = lock(&self.coordinator);
         if self.stop.is_cancelled() {
             return Err("Memory scheduler is closed".into());
         }
         if host_stop.is_cancelled() {
             return Err("Memory scheduler activation was cancelled".into());
         }
-        if self.started.swap(true, Ordering::AcqRel) {
+        if self.started.load(Ordering::Acquire) {
             return Ok(());
         }
-        let mut changes = self.coordinator.subscribe();
+        let all_sessions = self.maintenance.sessions(SessionsSelector::All)?;
+        let shared = LocalMemoryCoordinator::shared(self.maintenance.agent_dir().into())
+            .map_err(|error| error.to_string())?;
+        let mut changes = shared.subscribe();
+        *coordinator = Some(shared);
+        self.started.store(true, Ordering::Release);
         let this = Arc::downgrade(self);
         let stop = self.stop.clone();
         let first = self.first_scan.clone();
@@ -138,7 +142,7 @@ impl MemoryScheduler {
             periodic.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
             let mut debounce = None;
             if let Some(this) = this.upgrade() {
-                this.scan().await;
+                this.scan(&all_sessions).await;
             }
             first.cancel();
             loop {
@@ -154,12 +158,12 @@ impl MemoryScheduler {
                     _ = periodic.tick() => {
                         let Some(this) = this.upgrade() else { return; };
                         this.resolved.lock().await.clear();
-                        this.scan().await;
+                        this.scan(&all_sessions).await;
                         debounce = None;
                     },
                     _ = async { if let Some(at) = debounce { tokio::time::sleep_until(at).await; } else { std::future::pending::<()>().await; } } => {
                         let Some(this) = this.upgrade() else { return; };
-                        this.scan().await;
+                        this.scan(&all_sessions).await;
                         debounce = None;
                     },
                     result = changes.changed() => {
@@ -172,19 +176,29 @@ impl MemoryScheduler {
         Ok(())
     }
 
-    async fn scan(&self) {
+    async fn scan(&self, all_sessions: &Arc<dyn SessionsHistory>) {
         let _scan = self.scan_gate.lock().await;
         if self.stop.is_cancelled() || self.maintenance.signal().is_cancelled() {
             return;
         }
-        if self.scan_projects().await.is_err() {
+        let coordinator = lock(&self.coordinator).clone();
+        if let Some(coordinator) = coordinator
+            && self
+                .scan_projects(&coordinator, all_sessions)
+                .await
+                .is_err()
+        {
             self.runtime
                 .logger()
                 .warn(Default::default(), Some("Memory project discovery failed"));
         }
     }
 
-    async fn scan_projects(&self) -> Result<()> {
+    async fn scan_projects(
+        &self,
+        coordinator: &Arc<LocalMemoryCoordinator>,
+        all_sessions: &Arc<dyn SessionsHistory>,
+    ) -> Result<()> {
         let signal = self.maintenance.signal();
         let scope = tokio::select! {
             biased;
@@ -241,7 +255,6 @@ impl MemoryScheduler {
         for path in &self.options.projects {
             projects.push(resolve_cached(&self.resolved, self.runtime.as_ref(), path).await);
         }
-        let mut all_sessions = None;
         for project in projects {
             if self.stop.is_cancelled() || signal.is_cancelled() {
                 break;
@@ -257,23 +270,14 @@ impl MemoryScheduler {
                     if let Some(selector) = &self.options.selector {
                         self.maintenance.sessions(selector(&project))?
                     } else {
-                        let all = match &all_sessions {
-                            Some(all) => Arc::clone(all),
-                            None => {
-                                let all = self.maintenance.sessions(SessionsSelector::All)?;
-                                all_sessions = Some(Arc::clone(&all));
-                                all
-                            }
-                        };
                         Arc::new(ProjectHistory {
-                            all,
+                            all: all_sessions.clone(),
                             runtime: self.runtime.clone(),
                             key: project.key.clone(),
                             resolved: self.resolved.clone(),
                         })
                     };
-                let attachment = self
-                    .coordinator
+                let attachment = coordinator
                     .attach(AttachmentOptions {
                         runtime: self.runtime.clone(),
                         sessions,
@@ -347,6 +351,7 @@ impl RuntimeLifecycle for MemoryScheduler {
             let _ = attachment.detach().await;
         }
         lock(&self.projects).clear();
+        lock(&self.coordinator).take();
         if outcomes.iter().any(std::result::Result::is_err) {
             return Err("Memory scheduler shutdown failed".into());
         }
@@ -433,3 +438,6 @@ async fn resolve_cached(
     cache.insert(path.into(), project.clone());
     project
 }
+
+#[cfg(all(test, unix))]
+mod tests;

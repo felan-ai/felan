@@ -2,7 +2,7 @@ mod processing;
 
 use std::{
     collections::{HashMap, HashSet},
-    path::{Path, PathBuf},
+    path::{Component, Path, PathBuf},
     sync::{
         Arc, LazyLock, Mutex, MutexGuard, Weak,
         atomic::{AtomicBool, AtomicU64, Ordering},
@@ -112,6 +112,7 @@ struct Attachment {
     draining: AtomicBool,
     closing: AtomicBool,
     detached: AtomicBool,
+    changes: Mutex<Option<watch::Sender<u64>>>,
     resolved: AsyncMutex<HashMap<PathBuf, Arc<Project>>>,
     projections: AsyncMutex<HashMap<(String, PathBuf), String>>,
 }
@@ -123,6 +124,7 @@ pub struct LocalMemoryCoordinator {
     draining: AtomicBool,
     closed: AtomicBool,
     projects: Mutex<Vec<Arc<Project>>>,
+    attachments: Mutex<Vec<Weak<Attachment>>>,
     changes: watch::Sender<u64>,
 }
 
@@ -237,6 +239,7 @@ impl LocalMemoryCoordinator {
             draining: AtomicBool::new(false),
             closed: AtomicBool::new(false),
             projects: Mutex::default(),
+            attachments: Mutex::default(),
             changes: watch::channel(0).0,
         }))
     }
@@ -244,13 +247,25 @@ impl LocalMemoryCoordinator {
     pub fn shared(agent_dir: PathBuf) -> Result<Arc<Self>> {
         static SHARED: LazyLock<Mutex<HashMap<PathBuf, Weak<LocalMemoryCoordinator>>>> =
             LazyLock::new(Mutex::default);
+        let mut resolved = PathBuf::new();
+        for component in std::path::absolute(&agent_dir)?.components() {
+            match component {
+                Component::ParentDir => {
+                    resolved.pop();
+                }
+                Component::CurDir => (),
+                _ => resolved.push(component),
+            }
+        }
         let mut shared = lock(&SHARED);
         shared.retain(|_, entry| entry.strong_count() > 0);
-        if let Some(coordinator) = shared.get(&agent_dir).and_then(Weak::upgrade) {
+        if let Some(coordinator) = shared.get(&resolved).and_then(Weak::upgrade)
+            && !coordinator.closed.load(Ordering::Acquire)
+        {
             return Ok(coordinator);
         }
-        let coordinator = Self::new(CoordinatorOptions::new(agent_dir.clone()))?;
-        shared.insert(agent_dir, Arc::downgrade(&coordinator));
+        let coordinator = Self::new(CoordinatorOptions::new(resolved.clone()))?;
+        shared.insert(resolved, Arc::downgrade(&coordinator));
         Ok(coordinator)
     }
 
@@ -258,15 +273,18 @@ impl LocalMemoryCoordinator {
         if self.closed.load(Ordering::Acquire) {
             return Err(Error::message("Local memory coordinator is closed"));
         }
-        Ok(LocalMemoryAttachment(Arc::new(Attachment {
+        let attachment = Arc::new(Attachment {
             coordinator: self.clone(),
             options: Mutex::new(options),
             draining: AtomicBool::new(false),
             closing: AtomicBool::new(false),
             detached: AtomicBool::new(false),
+            changes: Mutex::new(Some(watch::channel(0).0)),
             resolved: AsyncMutex::default(),
             projections: AsyncMutex::default(),
-        })))
+        });
+        lock(&self.attachments).push(Arc::downgrade(&attachment));
+        Ok(LocalMemoryAttachment(attachment))
     }
 
     pub fn subscribe(&self) -> watch::Receiver<u64> {
@@ -276,6 +294,17 @@ impl LocalMemoryCoordinator {
     fn changed(&self) {
         self.changes
             .send_modify(|count| *count = count.wrapping_add(1));
+        lock(&self.attachments).retain(|attachment| {
+            let Some(attachment) = attachment.upgrade() else {
+                return false;
+            };
+            let changes = lock(&attachment.changes);
+            let Some(sender) = changes.as_ref() else {
+                return false;
+            };
+            sender.send_modify(|count| *count = count.wrapping_add(1));
+            true
+        });
     }
 
     fn now(&self) -> OffsetDateTime {
@@ -837,7 +866,9 @@ impl LocalMemoryAttachment {
     }
 
     pub fn subscribe(&self) -> watch::Receiver<u64> {
-        self.0.coordinator.subscribe()
+        lock(&self.0.changes)
+            .as_ref()
+            .map_or_else(|| watch::channel(0).1, watch::Sender::subscribe)
     }
 
     pub fn set_selected_model(&self, model: Option<ModelReference>) {
@@ -950,6 +981,7 @@ impl LocalMemoryAttachment {
     pub async fn detach(&self) -> Result<()> {
         let result = self.settle(SettleMode::Force).await;
         self.0.detached.store(true, Ordering::Release);
+        lock(&self.0.changes).take();
         let weak = Arc::downgrade(&self.0);
         for project in self.0.coordinator.projects() {
             lock(&project.members).retain(|member| !member.ptr_eq(&weak));
@@ -1086,6 +1118,9 @@ impl LocalMemoryAttachment {
         let this = &self.0.coordinator;
         if this.eligible(&self.0) {
             let (project, store) = self.project(cwd).await?;
+            if !this.eligible(&self.0) {
+                return Ok(self.status(cwd).await);
+            }
             let version = this.enable_version.load(Ordering::Acquire);
             project.cancel_timer(false);
             store

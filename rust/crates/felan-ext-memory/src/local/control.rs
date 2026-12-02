@@ -12,6 +12,7 @@ use felan_extension::{
 use felan_models::ModelReference;
 use felan_protocol::{UiStatusValue, UiStatusValueText, literal};
 use felan_runtime::{AgentRuntime, CancellationToken};
+use futures::{StreamExt, stream::FuturesUnordered};
 use time::OffsetDateTime;
 use tokio::sync::Mutex as AsyncMutex;
 
@@ -147,22 +148,32 @@ impl Control {
             old.lifetime.cancel();
             old.history.shutdown().await;
         }
-        self.refresh(lifecycle, cwd).await;
+        if let Some(refresh) = self.begin_refresh(lifecycle) {
+            self.refresh(lifecycle, refresh, cwd).await;
+        }
         if let Some(lifetime) = lifetime {
             let control = Arc::downgrade(self);
             let cwd = cwd.to_owned();
             tokio::spawn(async move {
+                let mut pending = FuturesUnordered::new();
                 loop {
                     tokio::select! {
                         biased;
                         _ = lifetime.cancelled() => break,
-                        result = changes.changed() => if result.is_err() { break; },
+                        result = changes.changed() => {
+                            let Some(control) = control.upgrade().filter(|_| result.is_ok()) else {
+                                break;
+                            };
+                            if let Some(refresh) = control.begin_refresh(lifecycle) {
+                                let cwd = &cwd;
+                                pending.push(async move { control.refresh(lifecycle, refresh, cwd).await });
+                            }
+                        },
+                        _ = pending.next(), if !pending.is_empty() => {},
                     }
-                    let Some(control) = control.upgrade() else {
-                        break;
-                    };
-                    control.refresh(lifecycle, &cwd).await;
                 }
+                // A status read may still own a store lock that needs async cleanup.
+                while pending.next().await.is_some() {}
             });
         }
     }
@@ -190,15 +201,16 @@ impl Control {
         }
     }
 
-    async fn refresh(&self, lifecycle: u64, cwd: &Path) {
-        let refresh = {
-            let mut state = lock(&self.state);
-            if state.closed || state.lifecycle != lifecycle {
-                return;
-            }
-            state.refresh = state.refresh.wrapping_add(1);
-            state.refresh
-        };
+    fn begin_refresh(&self, lifecycle: u64) -> Option<u64> {
+        let mut state = lock(&self.state);
+        if state.closed || state.lifecycle != lifecycle {
+            return None;
+        }
+        state.refresh = state.refresh.wrapping_add(1);
+        Some(state.refresh)
+    }
+
+    async fn refresh(&self, lifecycle: u64, refresh: u64, cwd: &Path) {
         let status = self.coordinator.status(cwd).await;
         let _publishing = self.publishing.lock().await;
         let warning = {
@@ -469,3 +481,6 @@ pub(super) fn format_status(status: &LocalMemoryStatus) -> String {
     }
     details.join(" · ")
 }
+
+#[cfg(all(test, unix))]
+mod tests;
