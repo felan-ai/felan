@@ -11,7 +11,16 @@ publish.workspace = true
 [lints]
 workspace = true
 
+[features]
+default = ["tokio/signal", "nix/process"]
+
 [dependencies]
+felan-runtime.workspace = true
+felan-models.workspace = true
+url.workspace = true
+async-trait.workspace = true
+hmac.workspace = true
+time.workspace = true
 felan-json.workspace = true
 felan-protocol.workspace = true
 felan-store.workspace = true
@@ -31,3 +40,7 @@ nix = { workspace = true, features = ["fs", "socket", "user", "uio"] }
 
 [dev-dependencies]
 tempfile.workspace = true
+
+[[example]]
+name = "lifecycle-fixture"
+path = "tests/lifecycle/process.rs"

@@ -1,0 +1,153 @@
+{
+  "@felan-ai/felan/providers/runtime": {
+    "module": "apps/felan/dist/providers/runtime.js",
+    "scope": "daemon",
+    "provides": [
+      "felan.runtime@1"
+    ],
+    "requires": [],
+    "optional": []
+  },
+  "@felan-ai/felan/providers/session-runtime": {
+    "module": "apps/felan/dist/providers/session-runtime.js",
+    "scope": "daemon",
+    "provides": [
+      "felan.session-runtime@1"
+    ],
+    "requires": [
+      "felan.runtime@1"
+    ],
+    "optional": [],
+    "options": {
+      "type": "object",
+      "properties": {
+        "approvalExemptTools": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "maxItems": 256
+        }
+      },
+      "additionalProperties": false
+    }
+  },
+  "@felan-ai/felan/providers/runtime-dependencies": {
+    "module": "apps/felan/dist/providers/runtime-dependencies.js",
+    "scope": "session",
+    "provides": [
+      "felan.runtime.dependencies@1"
+    ],
+    "requires": [],
+    "optional": []
+  },
+  "@felan-ai/felan/providers/models": {
+    "module": "apps/felan/dist/providers/models.js",
+    "scope": "session",
+    "provides": [
+      "felan.models@1"
+    ],
+    "requires": [],
+    "optional": []
+  },
+  "@felan-ai/felan/providers/host-models": {
+    "module": "apps/felan/dist/providers/host-models.js",
+    "scope": "daemon",
+    "provides": [
+      "felan.host.models@1"
+    ],
+    "requires": [
+      "felan.host.maintenance@1"
+    ],
+    "optional": []
+  },
+  "@felan-ai/ext-memory/daemon": {
+    "module": "packages/ext-memory/dist/daemon-provider.js",
+    "scope": "daemon",
+    "provides": [
+      "felan.memory.scheduler@1"
+    ],
+    "requires": [
+      "felan.host.maintenance@1"
+    ],
+    "optional": [
+      "felan.host.models@1"
+    ]
+  },
+  "@felan-ai/felan/providers/secrets": {
+    "module": "apps/felan/dist/providers/secrets.js",
+    "scope": "session",
+    "provides": [
+      "felan.secrets@1"
+    ],
+    "requires": [],
+    "optional": [],
+    "options": {
+      "type": "object",
+      "properties": {
+        "namespaces": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "pattern": "^[a-zA-Z0-9](?:[a-zA-Z0-9._-]*[a-zA-Z0-9])?$"
+          },
+          "maxItems": 64,
+          "uniqueItems": true
+        }
+      },
+      "additionalProperties": false
+    }
+  },
+  "@felan-ai/felan/providers/sessions": {
+    "module": "apps/felan/dist/providers/sessions.js",
+    "scope": "session",
+    "provides": [
+      "felan.sessions@1",
+      "felan.sessions.history@1",
+      "felan.host.workers@1",
+      "felan.runtime.lifetime@1"
+    ],
+    "requires": [],
+    "optional": []
+  },
+  "@felan-ai/felan/providers/savings": {
+    "module": "apps/felan/dist/providers/savings.js",
+    "scope": "session",
+    "provides": [
+      "felan.usage@1"
+    ],
+    "requires": [],
+    "optional": []
+  },
+  "@felan-ai/felan/providers/browser-authorization": {
+    "module": "apps/felan/dist/providers/browser-authorization.js",
+    "scope": "session",
+    "provides": [
+      "felan.browser.authorization@1"
+    ],
+    "requires": [],
+    "optional": []
+  },
+  "@felan-ai/felan/providers/mcp-callback": {
+    "module": "apps/felan/dist/providers/mcp-callback.js",
+    "scope": "session",
+    "provides": [
+      "felan.mcp.oauth-callback@1"
+    ],
+    "requires": [],
+    "optional": []
+  },
+  "@felan-ai/felan/providers/felan-platform": {
+    "module": "apps/felan/dist/providers/felan-platform.js",
+    "scope": "daemon",
+    "provides": [
+      "felan.platform@1"
+    ],
+    "requires": [],
+    "optional": []
+  }
+}

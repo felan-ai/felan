@@ -1,0 +1,13 @@
+{
+  "@felan-ai/ext-background-bash": {
+    "id": "backgroundBash",
+    "title": "Background processes",
+    "fields": {
+      "foregroundTimeoutSeconds": {
+        "type": "number",
+        "default": 120,
+        "description": "Seconds before a foreground Bash command is promoted to the background"
+      }
+    }
+  }
+}

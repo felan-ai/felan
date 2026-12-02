@@ -1,0 +1,292 @@
+use super::*;
+use std::sync::LazyLock;
+static BUILTINS: LazyLock<Value> =
+    LazyLock::new(|| felan_json::parse(include_str!("builtin_names.json")).unwrap());
+pub(super) fn packages(allow: Vec<String>, settings: &Value) -> Result<Vec<String>> {
+    let Some(enabled) = settings.get("builtinExtensions") else {
+        return Ok(allow);
+    };
+    let enabled = enabled
+        .as_object()
+        .ok_or_else(|| fail("builtinExtensions must be an object"))?;
+    let mut disabled = IndexSet::new();
+    for (k, v) in enabled {
+        let name = BUILTINS
+            .get(k)
+            .ok_or_else(|| fail(format!("Unknown built-in extension: {k}")))?;
+        if !v
+            .as_bool()
+            .ok_or_else(|| fail(format!("Built-in extension {k} must be a boolean")))?
+        {
+            disabled.insert(name.as_str().unwrap());
+        }
+    }
+    Ok(allow
+        .into_iter()
+        .filter(|p| !disabled.contains(p.as_str()))
+        .collect())
+}
+pub(super) struct ResolvedConfig {
+    pub values: Value,
+    pub overrides: Vec<Value>,
+    pub warnings: Vec<Value>,
+}
+fn validate(def: &Value, key: &str, v: &Value, source: &str) -> Result<()> {
+    let id = def["id"].as_str().unwrap();
+    let field = def["fields"]
+        .get(key)
+        .ok_or_else(|| fail(format!("{source} contains unknown field: {id}.{key}")))?;
+    let kind = field["type"].as_str().unwrap();
+    if !match kind {
+        "number" => v.is_number(),
+        "boolean" => v.is_boolean(),
+        "string" => v.is_string(),
+        "json" => true,
+        _ => false,
+    } {
+        return Err(fail(format!("{source}.{key} must be a {kind}")));
+    }
+    if id == "backgroundBash"
+        && key == "foregroundTimeoutSeconds"
+        && v.as_f64().is_some_and(|n| n < 0.)
+    {
+        return Err(fail(format!(
+            "{source}.{key} must be a finite non-negative number"
+        )));
+    }
+    Ok(())
+}
+pub(super) fn resolve(
+    defs: &[Value],
+    settings: &Value,
+    overrides: &[Value],
+) -> Result<ResolvedConfig> {
+    let mut out = ResolvedConfig {
+        values: json!({}),
+        overrides: vec![],
+        warnings: vec![],
+    };
+    let warn = |s: String| json!({"type":"warning","message":s});
+    let stored = settings.get("extensionConfig");
+    if stored.is_some_and(|v| !v.is_object()) {
+        out.warnings.push(warn(
+            "settings.json.extensionConfig must be an object; using extension defaults.".into(),
+        ));
+    }
+    for d in defs {
+        let id = d["id"].as_str().unwrap();
+        let mut values = json!({});
+        for (k, f) in d["fields"].as_object().unwrap() {
+            if let Some(v) = f.get("default") {
+                values[k] = v.clone();
+            }
+        }
+        out.values[id] = values;
+        if let Some(raw) = stored.and_then(|v| v.get(id)) {
+            let source = format!("settings.json.extensionConfig.{id}");
+            let Some(props) = raw.as_object() else {
+                out.warnings.push(warn(format!(
+                    "{source} must be an object; using extension defaults."
+                )));
+                continue;
+            };
+            let mut values = serde_json::Map::new();
+            for (k, v) in props {
+                match validate(d, k, v, &source) {
+                    Ok(()) => {
+                        values.insert(k.clone(), v.clone());
+                    }
+                    Err(e) => {
+                        let tail = if d["fields"].get(k).is_some() {
+                            "; using the default value."
+                        } else {
+                            "; ignoring it."
+                        };
+                        out.warnings.push(warn(e.message + tail));
+                    }
+                }
+            }
+            if !values.is_empty() {
+                out.overrides
+                    .push(json!({"extensionId":id,"values":values,"source":source}));
+            }
+        }
+    }
+    out.overrides.extend_from_slice(overrides);
+    for row in &out.overrides {
+        let id = row["extensionId"].as_str().unwrap_or("undefined");
+        let source = row["source"].as_str().unwrap_or("undefined");
+        let d = defs
+            .iter()
+            .find(|d| d["id"] == id)
+            .ok_or_else(|| fail(format!("{source} configures unknown extension: {id}")))?;
+        let values = row["values"]
+            .as_object()
+            .ok_or_else(|| fail(format!("{source} must provide an object for {id}")))?;
+        for (k, v) in values {
+            validate(d, k, v, source)?;
+            out.values[id][k] = v.clone();
+        }
+    }
+    Ok(out)
+}
+
+pub(super) struct HostConfiguration {
+    pub input: Arc<HostServicesRequest>,
+}
+#[async_trait]
+impl ServicePort for HostConfiguration {
+    async fn call(&self, op: &str, params: Value, signal: CancellationToken) -> Result<Value> {
+        if signal.is_cancelled() {
+            return Err(fail("Operation cancelled."));
+        }
+        if op != "get" {
+            return Err(fail("Operation unavailable or rejected."));
+        }
+        self.input.owner.assert_current()?;
+        let path = self
+            .input
+            .owner
+            .assert_owns_path(&self.input.agent_dir.join("settings.json"))?;
+        let read = || -> Result<Value> {
+            match std::fs::read_to_string(&path) {
+                Ok(raw) => felan_json::parse(&raw).map_err(|e| fail(e.to_string())),
+                Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(json!({})),
+                Err(e) => Err(e.into()),
+            }
+        };
+        #[cfg(unix)]
+        let settings = crate::lock::with_local_file_lock(
+            &self.input.target,
+            &path,
+            crate::lock::LockOptions {
+                realpath: false,
+                retries: Some(crate::lock::Retries {
+                    count: 10,
+                    min: std::time::Duration::from_millis(20),
+                    max: std::time::Duration::from_millis(50),
+                    ..Default::default()
+                }),
+                ..Default::default()
+            },
+            async |_| read(),
+        )
+        .await?;
+        #[cfg(not(unix))]
+        let settings = read()?;
+        if !settings.is_object() {
+            return Err(fail("settings.json must contain an object"));
+        }
+        for key in [
+            "extensionConfig",
+            "codemode",
+            "compaction",
+            "images",
+            "felanClassifier",
+        ] {
+            if settings.get(key).is_some_and(|v| !v.is_object()) {
+                return Err(fail(format!("{key} must be an object")));
+            }
+        }
+        let mut extension_config = json!({});
+        let mut extensions = Vec::new();
+        for d in &self.input.definitions {
+            let id = d["id"]
+                .as_str()
+                .ok_or_else(|| fail("Invalid configuration definition."))?;
+            let stored = settings["extensionConfig"].get(id);
+            if stored.is_some_and(|v| !v.is_object()) {
+                return Err(fail(format!("extensionConfig.{id} must be an object")));
+            }
+            let mut values = json!({});
+            let mut fields = Vec::new();
+            for (k, f) in d["fields"]
+                .as_object()
+                .ok_or_else(|| fail("Invalid configuration definition."))?
+            {
+                if f["deprecated"] == true {
+                    continue;
+                }
+                let mut field = json!({"id":k,"label":f.get("label").unwrap_or(&json!(k)),"description":f["description"],"type":f["type"]});
+                if f["sensitive"] == true {
+                    field["sensitive"] = true.into();
+                } else {
+                    if let Some(v) = stored.and_then(|v| v.get(k)).or(f.get("default")) {
+                        validate(d, k, v, "daemon configuration")?;
+                        values[k] = v.clone();
+                    }
+                    if let Some(v) = f.get("values") {
+                        field["values"] = v.clone();
+                    }
+                }
+                fields.push(field);
+            }
+            extension_config[id] = values;
+            if !fields.is_empty() {
+                extensions.push(json!({"id":id,"title":d["title"],"fields":fields}));
+            }
+        }
+        let mut values = json!({"extensionConfig":extension_config,
+            "codemode":settings["codemode"].get("mode").unwrap_or(&json!("on")),
+            "autoCompact":settings["compaction"].get("enabled").unwrap_or(&json!(true)),
+            "cacheWarming":settings.get("cacheWarming").unwrap_or(&json!("off")),
+            "skillCommands":settings.get("enableSkillCommands").unwrap_or(&json!(true)),
+            "steeringMode":settings.get("steeringMode").unwrap_or(&json!("one-at-a-time")),
+            "followUpMode":settings.get("followUpMode").unwrap_or(&json!("one-at-a-time")),
+            "transport":settings.get("transport").unwrap_or(&json!("auto")),
+            "httpIdleTimeoutMs":settings.get("httpIdleTimeoutMs").unwrap_or(&json!(300000)),
+            "modelThinkingLevels":settings.get("modelThinkingLevels").unwrap_or(&json!({}))});
+        for (key, path) in [
+            ("imageAutoResize", "/images/autoResize"),
+            ("blockImages", "/images/blockImages"),
+            ("scopedModels", "/enabledModels"),
+        ] {
+            if let Some(v) = settings.pointer(path) {
+                values[key] = v.clone();
+            }
+        }
+        if settings
+            .get("defaultProvider")
+            .or(settings.get("defaultModel"))
+            .is_some()
+        {
+            let (Some(p), Some(id)) = (
+                settings["defaultProvider"].as_str(),
+                settings["defaultModel"].as_str(),
+            ) else {
+                return Err(fail("Incomplete configured default model."));
+            };
+            values["defaultModel"] = format!("{p}/{id}").into();
+        }
+        if let Some(v) = params
+            .get("model")
+            .and_then(|m| {
+                values["modelThinkingLevels"].get(format!(
+                    "{}/{}",
+                    m["provider"].as_str()?,
+                    m["id"].as_str()?
+                ))
+            })
+            .or(settings.get("defaultThinkingLevel"))
+        {
+            values["defaultThinking"] = v.clone();
+        }
+        if let Some(v) = settings.pointer("/felanClassifier/model") {
+            values["classifierModel"] = v.clone();
+        }
+        packages(vec![], &settings)?;
+        let mut builtins = json!({});
+        for k in BUILTINS.as_object().unwrap().keys() {
+            builtins[k] = settings["builtinExtensions"]
+                .get(k)
+                .cloned()
+                .unwrap_or(true.into());
+        }
+        values["builtinExtensions"] = builtins;
+        self.input.owner.assert_current()?;
+        Ok(felan_protocol::wire::parse_operation_result(
+            "config.get",
+            &json!({"writable":params["scope"]=="global","values":values,"extensions":extensions}),
+        )?)
+    }
+}
