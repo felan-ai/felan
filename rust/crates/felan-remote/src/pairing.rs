@@ -42,7 +42,9 @@ impl HostPairing {
             .await
             .map_err(|_| Error::msg("Browser pairing could not reach Felan."))?;
         if status == 426 {
-            return Err(unsupported());
+            return Err(unsupported(
+                wire::parse_host_pairing_error(&v).ok().as_ref(),
+            ));
         }
         if status != 200 {
             return Err(Error::msg("Browser pairing is temporarily unavailable."));
@@ -90,7 +92,7 @@ impl HostPairing {
                     return Err(Error::new("denied", "Browser pairing was denied."));
                 }
                 Some("expired_token") => return Err(expired()),
-                Some("unsupported_schema") => return Err(unsupported()),
+                Some("unsupported_schema") => return Err(unsupported(err.as_ref())),
                 Some("rate_limited") => delay = after.unwrap_or(interval),
                 _ if status == 429 => delay = after.unwrap_or(interval),
                 _ if status >= 500 => {}
@@ -102,9 +104,14 @@ impl HostPairing {
 fn expired() -> Error {
     Error::new("expired", "Browser pairing expired before it was approved.")
 }
-fn unsupported() -> Error {
-    Error::new(
+fn unsupported(body: Option<&Value>) -> Error {
+    let mut error = Error::new(
         "unsupported_schema",
         "Remote publication requires a supported schema version.",
-    )
+    );
+    error.supported = body
+        .and_then(|body| body.get("supported"))
+        .cloned()
+        .map(Box::new);
+    error
 }

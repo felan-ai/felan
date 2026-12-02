@@ -437,3 +437,491 @@ fn outbox_preserves_sequence_order_and_cursor_after_fast_forward() {
     outbox.drop_session(id).unwrap();
     check(4);
 }
+
+fn gaps() -> Value {
+    felan_json::parse(include_str!("fixtures/gaps.json")).unwrap()
+}
+
+#[test]
+fn oversized_text_leaves_match_reference_bytes() {
+    use sha2::{Digest, Sha256};
+    for case in gaps()["fit"].as_array().unwrap() {
+        let content: Vec<_> = case["counts"].as_array().unwrap().iter().map(|n| json!({"type":"text","text":text(&case["unit"]).repeat(n.as_u64().unwrap() as usize)})).collect();
+        let change = json!({"type":"message.completed","message":{"id":"m","entryId":"entry","role":"assistant","content":content,"timestamp":12}});
+        let result = felan_remote::content::publishable_change(&change)
+            .unwrap()
+            .unwrap();
+        let encoded = felan_json::to_string(&result);
+        assert_eq!(json!(encoded.len()), case["bytes"]);
+        assert_eq!(hex::encode(Sha256::digest(encoded)), case["sha256"]);
+        let sizes: Vec<_> = result["message"]["content"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|part| text(&part["text"]).len())
+            .collect();
+        assert_eq!(json!(sizes), case["sizes"]);
+    }
+}
+
+#[test]
+fn quarantines_unreadable_settings_and_sessions() {
+    let (_temp, owner, path) = isolated_store();
+    let db = ControlDatabase::open(owner, &path, None).unwrap();
+    let f = gaps();
+    let q = &f["quarantine"];
+    let rows = q["corrupt"].as_array().unwrap();
+    db.transaction(|db| {
+        for row in rows {
+            db.put_record(text(&row["kind"]), text(&row["id"]), text(&row["raw"]))?;
+        }
+        Ok(())
+    })
+    .unwrap();
+    let store = felan_remote::state::RemoteStore::new(&db).unwrap();
+    let mut settings = store.settings().unwrap();
+    let replacement = settings
+        .as_object_mut()
+        .unwrap()
+        .shift_remove("installId")
+        .unwrap();
+    assert!(uuid::Uuid::parse_str(text(&replacement)).is_ok());
+    assert_eq!(settings, q["replacement"]);
+    let sessions: Vec<_> = rows[1..]
+        .iter()
+        .map(|row| store.session(text(&row["id"])).unwrap())
+        .collect();
+    assert_eq!(json!(sessions), q["sessions"]);
+    assert_eq!(json!(store.sessions().unwrap()), q["remaining"]);
+    let quarantined: Vec<_> = db
+        .records("quarantine")
+        .unwrap()
+        .into_iter()
+        .map(|(id, data)| {
+            let (prefix, nonce) = id.rsplit_once(':').unwrap();
+            assert!(uuid::Uuid::parse_str(nonce).is_ok());
+            json!({"id":prefix,"data":data})
+        })
+        .collect();
+    assert_eq!(json!(quarantined), q["quarantined"]);
+}
+
+struct GapDaemon<'a> {
+    rows: &'a [Value],
+    snapshot: &'a Value,
+    tasks: RefCell<Option<Value>>,
+    retained: &'a [Value],
+    admissions: RefCell<Vec<Value>>,
+    created: &'a str,
+    defer: bool,
+}
+#[async_trait(?Send)]
+impl Daemon for GapDaemon<'_> {
+    fn sessions(&self) -> Result<Vec<Value>> {
+        Ok(self.rows.to_vec())
+    }
+    fn snapshot(&self, id: &str) -> Result<Option<Value>> {
+        Ok(self.rows.iter().find(|row| row["id"] == id).map(|row| {
+            let mut s = self.snapshot.clone();
+            s.as_object_mut()
+                .unwrap()
+                .extend(row.as_object().unwrap().clone());
+            s
+        }))
+    }
+    fn history(&self, _: &str, _: &str, _: u64) -> Result<Value> {
+        panic!("fixture has only one page")
+    }
+    fn resources(&self, _: &str, root: &str) -> Result<Value> {
+        let mut r = json!({"skills":[],"processes":[]});
+        if self.rows.get(1).is_some_and(|row| row["root"] == root)
+            && let Some(tasks) = self.tasks.borrow().as_ref()
+        {
+            r["tasks"] = tasks.clone();
+        }
+        Ok(r)
+    }
+    fn retained(&self, id: &str) -> Result<bool> {
+        Ok(self.retained.iter().any(|entry| entry == id))
+    }
+    async fn submit(&self, request: &Value, remote: &Value) -> Result<Admission> {
+        self.admissions
+            .borrow_mut()
+            .push(json!({"request":request,"remote":remote}));
+        let defer = self.defer && request["op"] == "prompt";
+        let response = if remote["requireRetained"] == true
+            && !self.retained(text(&request["id"]))?
+        {
+            json!({"v":1,"re":request["id"],"outcome":"indeterminate","error":{"code":"indeterminate","message":"Not retained.","retryable":false}})
+        } else if defer {
+            json!({"v":1,"re":request["id"],"outcome":"rejected","error":{"code":"busy","message":"Deferred.","retryable":true}})
+        } else {
+            let result = if request["op"] == "sessions.create" {
+                json!({"sessionId": self.created})
+            } else {
+                json!({})
+            };
+            json!({"v":1,"re":request["id"],"outcome":"accepted","result":result})
+        };
+        Ok(Admission {
+            response,
+            deferred: defer,
+        })
+    }
+}
+
+#[tokio::test]
+async fn create_with_prompt_replays_recorded_crash_points() {
+    use felan_remote::{
+        commands::{self, CommandContext, Sharing},
+        journal::Journal,
+    };
+    #[derive(Default)]
+    struct Shares(Vec<String>);
+    impl Sharing for Shares {
+        fn is_shared(&self, _: &str) -> Result<bool> {
+            Ok(true)
+        }
+        fn mark_web_created(&mut self, id: &str) -> Result<()> {
+            self.0.push(id.into());
+            Ok(())
+        }
+    }
+    let f = gaps();
+    let c = &f["commands"];
+    let base = fixture();
+    let id = text(&c["command"]["id"]);
+    let project = std::slice::from_ref(&c["project"]);
+    for case in c["cases"].as_array().unwrap() {
+        let name = text(&case["name"]);
+        let (_temp, owner, path) = isolated_store();
+        let mut db = ControlDatabase::open(owner.clone(), &path, None).unwrap();
+        if !case["entry"].is_null() {
+            Journal::new(&db).unwrap().write(&case["entry"]).unwrap();
+        }
+        db.close();
+        let db = ControlDatabase::open(owner, &path, None).unwrap();
+        let mut journal = Journal::new(&db).unwrap();
+        let daemon = GapDaemon {
+            rows: &[],
+            snapshot: &Value::Null,
+            tasks: RefCell::default(),
+            retained: case["retained"].as_array().unwrap(),
+            admissions: RefCell::default(),
+            created: text(&base["session"]),
+            defer: case["defer"] == true,
+        };
+        let mut shares = Shares::default();
+        let now = base["initial"].as_i64().unwrap();
+        let mut ctx = CommandContext {
+            daemon: &daemon,
+            sharing: &mut shares,
+            owner: base["host"]["userId"].as_str(),
+            capabilities: &c["capabilities"],
+            projects: project,
+            started_at: now,
+            received_at: now,
+            unrecorded_is_indeterminate: false,
+        };
+        let outcome = commands::execute(&mut journal, &c["command"], &mut ctx)
+            .await
+            .unwrap();
+        assert_eq!(json!(outcome), case["outcome"], "{name}");
+        assert_eq!(
+            json!(*daemon.admissions.borrow()),
+            case["admissions"],
+            "{name}"
+        );
+        assert_eq!(json!(shares.0), case["shared"], "{name}");
+        assert_eq!(
+            db.record("command", id).unwrap().unwrap(),
+            felan_json::to_string(&case["journal"]),
+            "{name}"
+        );
+    }
+}
+
+fn http_rows(base: &Value, suffix: &str) -> Vec<Value> {
+    base["http"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|row| text(&row["path"]).ends_with(suffix))
+        .cloned()
+        .collect()
+}
+
+fn recorded_rpc(op: &str, body: &Value, reply: &Value, headers: &Value) -> Value {
+    json!({"method":"POST","path":format!("/rest/v1/rpc/{op}"),"headers":headers,"request":felan_json::to_string(body),"status":reply["status"],"response":reply["body"]})
+}
+
+#[tokio::test]
+async fn publication_403_task_retries_and_host_default_match_reference() {
+    let base = fixture();
+    let f = gaps();
+    let p = &f["publication"];
+    let transition = &p["transition"];
+    let rows = p["rows"].as_array().unwrap();
+    let denied = text(&rows[0]["id"]);
+    let healthy = text(&rows[1]["id"]);
+    let tokens = http_rows(&base, "/token");
+    let registers = http_rows(&base, "/host_register");
+    let mut http = vec![tokens[0].clone(), registers[0].clone()];
+    for item in p["requests"].as_array().unwrap() {
+        let index = usize::from(item["phase"] != "start");
+        if http.len() == 3 {
+            http.push(tokens[1].clone());
+        }
+        let mut headers = registers[0]["headers"].clone();
+        headers["authorization"] = json!(format!(
+            "Bearer {}",
+            text(&tokens[index]["response"]["token"])
+        ));
+        http.push(recorded_rpc(
+            text(&item["op"]),
+            &item["body"],
+            &item["reply"],
+            &headers,
+        ));
+    }
+    http.extend([tokens[0].clone(), registers[0].clone()]);
+    for call in transition["switched"].as_array().unwrap() {
+        http.push(recorded_rpc(
+            "publish_session_events",
+            &json!({"p_session":call["row"],"p_events":call["events"]}),
+            &json!({"status":200,"body":4}),
+            &registers[0]["headers"],
+        ));
+    }
+    for call in transition["switchDetails"].as_array().unwrap() {
+        http.push(recorded_rpc(
+            "publish_session_tasks",
+            call,
+            &json!({"status":200,"body":null}),
+            &registers[0]["headers"],
+        ));
+    }
+    let replay = json!({"origin":base["origin"],"http":http,"realtime":[]});
+    let (api, server) = replay_platform(&replay).await;
+    let (_temp, owner, path) = isolated_store();
+    let db = ControlDatabase::open(owner, &path, None).unwrap();
+    db.transaction(|db| {
+        db.put_record(
+            "settings",
+            "settings",
+            &felan_json::to_string(&json!({"version":1,"settings":p["settings"]})),
+        )
+    })
+    .unwrap();
+    let daemon = GapDaemon {
+        rows,
+        snapshot: &base["snapshot"],
+        tasks: RefCell::new(Some(json!([p["task"]]))),
+        retained: &[],
+        admissions: RefCell::default(),
+        created: "",
+        defer: false,
+    };
+    let now = Arc::new(AtomicI64::new(base["initial"].as_i64().unwrap()));
+    let credential = text(&http_rows(&base, "/poll")[0]["response"]["credential"]).to_owned();
+    let mut connector = Connector::new(&db, &daemon, options(&base, &api, &now)).unwrap();
+    connector.connect(credential.clone()).await.unwrap();
+    for check in p["checks"].as_array().unwrap() {
+        let phase = text(&check["phase"]);
+        now.store(check["now"].as_i64().unwrap(), Ordering::SeqCst);
+        if phase != "exchange" {
+            if phase == "changed" {
+                daemon.tasks.borrow_mut().as_mut().unwrap()[0]["notes"] = json!("changed");
+            }
+            connector
+                .observe(
+                    &json!({"v":1,"session":healthy,"rev":8,"change":{"type":"tasks.updated"}}),
+                )
+                .await
+                .unwrap();
+        }
+        connector.publish().await.unwrap();
+        let issue = connector.publisher.issues().get(denied).unwrap();
+        let mut issues = vec![format!("{denied}: {issue}")];
+        issues.extend(
+            connector
+                .publisher
+                .task_detail_issues()
+                .map(|(id, issue)| format!("{id}: {issue}")),
+        );
+        assert_eq!(
+            format!("{} session issue(s). {}", issues.len(), issues.join("; ")),
+            check["message"],
+            "{phase}"
+        );
+        assert_eq!(
+            json!(connector.publisher.outbox.pending(denied).unwrap().len()),
+            check["pending"],
+            "{phase}"
+        );
+        assert!(
+            connector
+                .publisher
+                .outbox
+                .pending(healthy)
+                .unwrap()
+                .is_empty()
+        );
+    }
+    assert_eq!(records(&db, "session"), p["published"]);
+    assert_eq!(
+        connector.publisher.store.settings().unwrap(),
+        transition["before"]
+    );
+    connector.close().await.unwrap();
+    let mut opts = options(&base, &api, &now);
+    opts.remote = Some(json!({"share":"on-request","projects":[]}));
+    let mut connector = Connector::new(&db, &daemon, opts).unwrap();
+    let mut r = connector.publisher.store.session(healthy).unwrap().unwrap();
+    r["explicit"] = json!(true);
+    connector.publisher.store.set_session(healthy, &r).unwrap();
+    let err = connector
+        .configure_sharing(&json!({"action":"share","share":"all"}))
+        .await
+        .unwrap_err();
+    assert_eq!(
+        json!({"code":err.code,"message":err.message}),
+        transition["denied"]
+    );
+    connector.connect(credential).await.unwrap();
+    assert_eq!(records(&db, "session"), transition["recordsBeforePublish"]);
+    connector.publish().await.unwrap();
+    assert_eq!(records(&db, "session"), transition["records"]);
+    assert_eq!(
+        connector.publisher.store.settings().unwrap(),
+        transition["after"]
+    );
+    connector.close().await.unwrap();
+    tokio::time::timeout(Duration::from_secs(30), server)
+        .await
+        .unwrap()
+        .unwrap();
+}
+
+async fn read_rpc(listener: &TcpListener, expected_path: &str) -> (tokio::net::TcpStream, Value) {
+    let (stream, _) = listener.accept().await.unwrap();
+    let mut r = BufReader::new(stream);
+    let mut line = String::new();
+    r.read_line(&mut line).await.unwrap();
+    assert_eq!(line.trim(), format!("POST {expected_path} HTTP/1.1"));
+    let mut len = None;
+    loop {
+        line.clear();
+        r.read_line(&mut line).await.unwrap();
+        if line == "\r\n" {
+            break;
+        }
+        let (key, value) = line.split_once(':').unwrap();
+        if key.eq_ignore_ascii_case("content-length") {
+            len = Some(value.trim().parse().unwrap());
+        }
+    }
+    let mut buf = vec![0; len.unwrap()];
+    r.read_exact(&mut buf).await.unwrap();
+    (
+        r.into_inner(),
+        felan_json::parse(std::str::from_utf8(&buf).unwrap()).unwrap(),
+    )
+}
+
+async fn reply_rpc(mut stream: tokio::net::TcpStream, value: &Value) {
+    let response = felan_json::to_string(value);
+    stream.write_all(format!("HTTP/1.1 200 OK\r\nConnection: close\r\nContent-Type: application/json\r\nContent-Length: {}\r\n\r\n{response}", response.len()).as_bytes()).await.unwrap();
+}
+
+#[tokio::test]
+async fn concurrent_project_change_reregisters_latest_configuration() {
+    let base = fixture();
+    let f = gaps();
+    let projects = &f["projects"];
+    let (_temp, owner, path) = isolated_store();
+    let project_path = owner.root.join("project");
+    fs::create_dir(&project_path).unwrap();
+    let db = ControlDatabase::open(owner, &path, None).unwrap();
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let local = format!("http://{}", listener.local_addr().unwrap());
+    let mut token = http_rows(&base, "/token").remove(0)["response"].clone();
+    token["supabase"]["url"] = json!(local);
+    let daemon = GapDaemon {
+        rows: &[],
+        snapshot: &Value::Null,
+        tasks: RefCell::default(),
+        retained: &[],
+        admissions: RefCell::default(),
+        created: "",
+        defer: false,
+    };
+    let now = Arc::new(AtomicI64::new(base["initial"].as_i64().unwrap()));
+    let mut opts = options(&base, &local, &now);
+    opts.remote = None;
+    let credential = text(&http_rows(&base, "/poll")[0]["response"]["credential"]).to_owned();
+    let registry = felan_remote::state::RemoteStore::new(&db).unwrap();
+    let mut connector = Connector::new(&db, &daemon, opts).unwrap();
+    let serve = async {
+        let (tcp, _) = read_rpc(&listener, "/api/v1/hosts/token").await;
+        reply_rpc(tcp, &token).await;
+        let (tcp, registration) = read_rpc(&listener, "/rest/v1/rpc/host_register").await;
+        assert_eq!(
+            registration["p_registration"]["projects"],
+            projects["calls"][0]
+        );
+        let opened = registry
+            .add_project(&project_path, projects["opened"]["name"].as_str())
+            .unwrap();
+        assert!(uuid::Uuid::parse_str(text(&opened["id"])).is_ok());
+        assert_eq!(opened["path"], json!(project_path));
+        reply_rpc(tcp, &Value::Null).await;
+        let expected = |index: usize| {
+            let mut calls = projects["calls"][index].clone();
+            for project in calls.as_array_mut().unwrap() {
+                assert_eq!(project["id"], projects["opened"]["id"]);
+                assert_eq!(project["path"], projects["opened"]["path"]);
+                project["id"] = opened["id"].clone();
+                project["path"] = opened["path"].clone();
+            }
+            calls
+        };
+        for i in 1..4 {
+            let (tcp, registration) = read_rpc(&listener, "/rest/v1/rpc/host_register").await;
+            assert_eq!(registration["p_registration"]["projects"], expected(i));
+            reply_rpc(tcp, &Value::Null).await;
+        }
+    };
+    let work = async {
+        connector.connect(credential).await.unwrap();
+        connector
+            .configure_sharing(
+                &json!({"action":"open_project","path":project_path,"name":"ignored"}),
+            )
+            .await
+            .unwrap();
+        let repeated = connector.projects().unwrap();
+        assert_eq!(repeated[0]["name"], projects["repeated"][0]["name"]);
+        let error = connector
+            .configure_sharing(
+                &json!({"action":"open_project","path":project_path.join("missing")}),
+            )
+            .await
+            .unwrap_err();
+        assert_eq!(
+            json!({"code":error.code,"message":error.message}),
+            projects["missing"]
+        );
+        connector
+            .configure_sharing(&json!({"action":"close_project","id":repeated[0]["id"]}))
+            .await
+            .unwrap();
+        assert_eq!(connector.projects().unwrap(), json!([]));
+        connector.close().await.unwrap();
+    };
+    tokio::time::timeout(Duration::from_secs(25), async {
+        tokio::join!(serve, work);
+    })
+    .await
+    .unwrap();
+}

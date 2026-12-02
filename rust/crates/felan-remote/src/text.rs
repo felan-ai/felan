@@ -1,7 +1,8 @@
 use crate::{Result, content::redact};
+use indexmap::IndexMap;
 use regex::Regex;
 use serde_json::{Value, json};
-use std::{collections::HashMap, sync::LazyLock};
+use std::sync::LazyLock;
 
 const PREFIXES: &[(&str, usize)] = &[
     ("fln_pat_", 1),
@@ -253,7 +254,7 @@ impl Stream {
 }
 #[derive(Default)]
 pub struct TextSanitizer {
-    streams: HashMap<String, Stream>,
+    streams: IndexMap<String, Stream>,
 }
 impl TextSanitizer {
     pub fn push(&mut self, v: &Value) -> Result<Option<Value>> {

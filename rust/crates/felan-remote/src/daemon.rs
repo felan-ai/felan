@@ -32,7 +32,14 @@ pub enum Event {
     Projection(Value),
     Resident(String),
     Drain(bool),
-    Share { session: String, enabled: bool },
+    Share {
+        session: String,
+        enabled: bool,
+    },
+    ConfigureSharing {
+        params: Value,
+        reply: tokio::sync::oneshot::Sender<Result<()>>,
+    },
 }
 
 pub trait Events {

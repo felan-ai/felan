@@ -6,6 +6,8 @@ pub struct Error {
     pub message: String,
     pub last_seq: Option<i64>,
     pub http_status: Option<u16>,
+    pub supported: Option<Box<serde_json::Value>>,
+    pub rate_limited: bool,
 }
 
 impl Error {
@@ -15,6 +17,8 @@ impl Error {
             message: message.into(),
             last_seq: None,
             http_status: None,
+            supported: None,
+            rate_limited: false,
         }
     }
     pub fn msg(message: impl Into<String>) -> Self {

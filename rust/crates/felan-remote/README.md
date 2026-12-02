@@ -12,13 +12,19 @@ Pass the current `felan_store::ControlDatabase` and a `daemon::Daemon` implement
 
 `Connector::run` takes a credential and an event source. It reads projection, residency, sharing and drain events from a bounded Tokio channel. Closing the channel stops the connector. Run it on a local task that can borrow the database. A remote command goes through `Daemon::submit`. A `dispatching` journal entry requires a retained request on replay unless the daemon marked it deferred before admission. A `completed` journal entry supplies the outcome without calling `submit` again. The connector forgets it after platform acknowledgement or a terminal conflict.
 
+Pass the host's `remote` configuration in `Options::remote`. With this override, local share and project changes return `forbidden`. Without it, send `Event::ConfigureSharing` with the operation parameters and a reply sender. A caller that drives the connector without `run` can call `Connector::configure_sharing` directly. The connector persists the applied sharing default and reconciles implicit session sharing at login. Explicit sharing and web-created sessions keep their own rules. Projects must resolve to existing directories. Registration repeats if the project list changes in flight.
+
 Pairing and token HTTP requests do not follow redirects. The connector exchanges a credential for a bearer token. It does not own an ES256 signing key. The platform signs the JWT and verifies it on use. The connector caches the token until `refreshAt`, and cannot reuse an expired token on a failed refresh. It checks the host ID and the Supabase endpoint before sending refreshed credentials to an existing platform client.
+
+The socket coalesces display deltas into UTF-8 chunks of up to 32 KiB and sends no more than one chunk per stream every 250 ms. It keeps queued, unsent chunks across a socket reconnect. It does not resend chunks it already attempted to send. Session channels retire after 60 seconds of inactivity. A caller that drives the connector without `run` can await `next_command` to service the socket and its timers.
 
 ## Reference tests
 
 `cargo test -p felan-remote` needs neither Node nor credentials. The connector replay starts one loopback listener for HTTP and WebSocket requests. It compares all 17 HTTP methods, paths, connector headers and raw bodies. It checks three upgrade paths and all six outgoing Phoenix frames against the recording. The server sends the seven recorded incoming frames. Only the ephemeral listener origin in the service response changes. The test publishes four events for a running session and checks the raw SQLite outbox, session and journal data. It closes the first socket after token renewal. It refuses the first command completion with HTTP 503. On restart a fresh connector opens the same database, sends the same outcome, and leaves the admission count at one.
 
 The outbox replay compares five checkpoints with TypeScript, including sequence reassignment after the platform cursor moves ahead. The content replay checks three changes, task details, a session row and seven streams with Unicode or split credentials.
+
+The gap replay compares two oversized changes, three quarantined records, 16 RPC error bodies, eight create-with-prompt journal cases and eight WebSocket frames. It compares all three outgoing binary broadcast frames byte for byte and confirms reception of a binary command hint. It also checks two HTTP 403 responses around a token exchange, the separate task rejection and retry state, an applied sharing-default change, and a project change during registration. The projects replay substitutes the generated project UUID and temporary path only after checking both values on each side.
 
 Regenerate with Node 22.23.4 from this crate:
 
@@ -27,15 +33,15 @@ node tests/generate.mjs
 node tests/generate-content.mjs
 ```
 
-The generator imports the built TypeScript connector. It starts no daemon. It creates a new EC key and fixture-only credentials on every run. Its loopback server checks the ES256 signatures and 900-second lifetimes. The fixture includes the public key but never the private key. The generator lets the Supabase client reconnect before the connector's fallback rejoin timer runs. Without a fixed ordering, both TypeScript timers can replace the same channel. The Rust client has one reconnect owner.
+The generator imports the built TypeScript connector. It starts no daemon. It creates a new EC key and fixture-only credentials on every run. Its loopback server checks the ES256 signatures and 900-second lifetimes. The fixture includes the public key but never the private key. The generator then runs `generate-gaps.mjs`, which can also run on its own with the existing exchange fixture. The generator lets the Supabase client reconnect before the connector's fallback rejoin timer runs. Without a fixed ordering, both TypeScript timers can replace the same channel. The Rust client has one reconnect owner.
 
 ## Not ported
 
-- The daemon operations `remote.status` and `remote.configure`, OS credential storage and the browser UI are outside this library. The caller must enforce `host.json` management of sharing settings, persist credentials and present stop diagnostics. The library has per-session sharing and remote settings storage, but not the complete TypeScript host-default transition and project management workflow.
-- Socket text broadcasts use sanitized chunks of up to 32 KiB. They do not yet coalesce deltas over a 250 ms window or retire idle channels after 60 seconds. A reconnect drops display text instead of replaying it. Live binary broadcasts are not part of the recorded command-channel exchange.
-- Oversized changes that could fit after shortening individual text leaves are currently counted as skipped. Task-detail retries do not yet have a separate backoff or a rejected-payload cache. Unreadable settings or session records fail closed rather than moving to quarantine. Repeated publication HTTP 403 responses do not yet block only the affected session.
-- Replay covers the accepted cancel command and loss of its completion acknowledgement. It does not establish parity for every error body, calendar date syntax, create-with-prompt crash point or concurrent host configuration change. There is no live-platform test.
+- The daemon operations `remote.status` and `remote.configure`, OS credential storage and browser UI are outside the library. The daemon must map requests to connector operations, persist credentials and present stop diagnostics.
+- Dates must use RFC 3339 when the wire field is a string. The library does not use V8's locale-dependent date parser. Replay tests cover representative RPC failures, not every pairing and token error body. No tests contact the live platform.
 
 ## Timing differences
 
 Outbox appends commit synchronously in one SQLite transaction per call. The original buffers appends until the next JavaScript event-loop pass. The stored row and cursor formats are unchanged. Rust can report an append failure to the caller before it returns. Token, RPC and channel operations share a serial owner. HTTP requests have a 15-second deadline. Protocol errors never include a remote body or a URL containing a credential.
+
+After the first unclassified publication HTTP 403, Rust exchanges the token and retries the same session on the existing connection. TypeScript reconnects and registers the host again before retrying. A second 403 for that session blocks its publication and live text, and other sessions continue. Task details have their own deadline and never delay a session row. Rust wakes at the retry deadline. TypeScript waits for the next publication wake after the deadline.

@@ -1,0 +1,1632 @@
+{
+  "quarantine": {
+    "corrupt": [
+      {
+        "kind": "settings",
+        "id": "settings",
+        "raw": "{"
+      },
+      {
+        "kind": "session",
+        "id": "31eb0236-51f5-43fb-9cb2-43eb970cb7a7",
+        "raw": "{\"version\":1,\"record\":{\"shared\":true}}"
+      },
+      {
+        "kind": "session",
+        "id": "ffffffff-ffff-4fff-8fff-ffffffffffff",
+        "raw": "{\"version\":1,\"record\":{\"shared\":true,\"origin\":\"local\",\"backfilled\":false,\"unsharedPending\":false,\"unknown\":true}}"
+      }
+    ],
+    "replacement": {
+      "share": "on-request",
+      "projects": []
+    },
+    "sessions": [
+      null,
+      null
+    ],
+    "remaining": [],
+    "quarantined": [
+      {
+        "id": "session:31eb0236-51f5-43fb-9cb2-43eb970cb7a7",
+        "data": "{\"version\":1,\"record\":{\"shared\":true}}"
+      },
+      {
+        "id": "session:ffffffff-ffff-4fff-8fff-ffffffffffff",
+        "data": "{\"version\":1,\"record\":{\"shared\":true,\"origin\":\"local\",\"backfilled\":false,\"unsharedPending\":false,\"unknown\":true}}"
+      },
+      {
+        "id": "settings:settings",
+        "data": "{"
+      }
+    ]
+  },
+  "errors": [
+    {
+      "body": {
+        "code": "PT409",
+        "message": "sequence_gap",
+        "details": "{\"last_seq\":\"012\"}"
+      },
+      "status": 409,
+      "operation": "publish",
+      "expected": {
+        "kind": "sequence_gap",
+        "message": "Publication sequence has a gap.",
+        "lastSeq": 12,
+        "supported": null,
+        "rateLimited": false,
+        "httpStatus": null
+      }
+    },
+    {
+      "body": "{\"code\":\"PT426\",\"message\":\"unsupported_schema\",\"details\":{\"supported\":[1,2]}}",
+      "status": 426,
+      "operation": "publish",
+      "expected": {
+        "kind": "unsupported_schema",
+        "message": "Remote publication requires a supported schema version.",
+        "lastSeq": null,
+        "supported": [
+          1,
+          2
+        ],
+        "rateLimited": false,
+        "httpStatus": null
+      }
+    },
+    {
+      "body": {
+        "code": "PT426",
+        "message": "unsupported_schema",
+        "details": {
+          "supported": [
+            "2"
+          ]
+        }
+      },
+      "status": 426,
+      "operation": "publish",
+      "expected": {
+        "kind": "unsupported_schema",
+        "message": "Remote publication requires a supported schema version.",
+        "lastSeq": null,
+        "supported": null,
+        "rateLimited": false,
+        "httpStatus": null
+      }
+    },
+    {
+      "body": {
+        "code": "PT403",
+        "message": "forbidden"
+      },
+      "status": 403,
+      "operation": "publish",
+      "expected": {
+        "kind": "forbidden",
+        "message": "Host cannot publish this session.",
+        "lastSeq": null,
+        "supported": null,
+        "rateLimited": false,
+        "httpStatus": null
+      }
+    },
+    {
+      "body": {
+        "code": "PT410",
+        "message": "session_deleted"
+      },
+      "status": 410,
+      "operation": "publish",
+      "expected": {
+        "kind": "session_deleted",
+        "message": "Published session was deleted.",
+        "lastSeq": null,
+        "supported": null,
+        "rateLimited": false,
+        "httpStatus": null
+      }
+    },
+    {
+      "body": {
+        "code": "PT403",
+        "message": "host_revoked"
+      },
+      "status": 403,
+      "operation": "publish",
+      "expected": {
+        "kind": "revoked",
+        "message": "Host authorization is no longer valid.",
+        "lastSeq": null,
+        "supported": null,
+        "rateLimited": false,
+        "httpStatus": null
+      }
+    },
+    {
+      "body": {
+        "code": "42501"
+      },
+      "status": 503,
+      "operation": "publish",
+      "expected": {
+        "kind": "retry",
+        "message": "Platform is temporarily unavailable.",
+        "lastSeq": null,
+        "supported": null,
+        "rateLimited": false,
+        "httpStatus": null
+      }
+    },
+    {
+      "body": {
+        "code": "42501"
+      },
+      "status": 403,
+      "operation": "publish",
+      "expected": {
+        "kind": "revoked",
+        "message": "Host authorization is no longer valid.",
+        "lastSeq": null,
+        "supported": null,
+        "rateLimited": false,
+        "httpStatus": 403
+      }
+    },
+    {
+      "body": {
+        "code": "PT409",
+        "message": "conflict"
+      },
+      "status": 409,
+      "operation": "other",
+      "expected": {
+        "kind": "conflict",
+        "message": "Remote command is no longer claimed.",
+        "lastSeq": null,
+        "supported": null,
+        "rateLimited": false,
+        "httpStatus": null
+      }
+    },
+    {
+      "body": {
+        "code": "PT413",
+        "message": "limit_exceeded"
+      },
+      "status": 413,
+      "operation": "publish",
+      "expected": {
+        "kind": "invalid",
+        "message": "Platform rejected the request.",
+        "lastSeq": null,
+        "supported": null,
+        "rateLimited": false,
+        "httpStatus": null
+      }
+    },
+    {
+      "body": {
+        "code": "PT400",
+        "message": "invalid_request"
+      },
+      "status": 400,
+      "operation": "other",
+      "expected": {
+        "kind": "invalid",
+        "message": "Platform rejected the request.",
+        "lastSeq": null,
+        "supported": null,
+        "rateLimited": false,
+        "httpStatus": null
+      }
+    },
+    {
+      "body": {
+        "code": "22P02"
+      },
+      "status": 409,
+      "operation": "publish",
+      "expected": {
+        "kind": "invalid",
+        "message": "Platform rejected the publication payload.",
+        "lastSeq": null,
+        "supported": null,
+        "rateLimited": false,
+        "httpStatus": null
+      }
+    },
+    {
+      "body": {
+        "code": "PGRST116"
+      },
+      "status": 406,
+      "operation": "publish",
+      "expected": {
+        "kind": "invalid",
+        "message": "Platform rejected the publication payload.",
+        "lastSeq": null,
+        "supported": null,
+        "rateLimited": false,
+        "httpStatus": null
+      }
+    },
+    {
+      "body": {
+        "code": "22P02"
+      },
+      "status": 409,
+      "operation": "other",
+      "expected": {
+        "kind": "retry",
+        "message": "Platform is temporarily unavailable.",
+        "lastSeq": null,
+        "supported": null,
+        "rateLimited": false,
+        "httpStatus": null
+      }
+    },
+    {
+      "body": "not JSON",
+      "status": 429,
+      "operation": "publish",
+      "expected": {
+        "kind": "retry",
+        "message": "Platform is temporarily unavailable.",
+        "lastSeq": null,
+        "supported": null,
+        "rateLimited": true,
+        "httpStatus": null
+      }
+    },
+    {
+      "body": null,
+      "status": 401,
+      "operation": "publish",
+      "expected": {
+        "kind": "revoked",
+        "message": "Host authorization is no longer valid.",
+        "lastSeq": null,
+        "supported": null,
+        "rateLimited": false,
+        "httpStatus": 401
+      }
+    }
+  ],
+  "fit": [
+    {
+      "unit": "🌍\n\"\\ok",
+      "counts": [
+        100001,
+        70000
+      ],
+      "sha256": "3ceb1fc2d5d72ffffba37b84e56de792a4760965c9b0c711e37068a7e21fd802",
+      "bytes": 1048575,
+      "sizes": [
+        156308,
+        630000
+      ]
+    },
+    {
+      "unit": "ab",
+      "counts": [
+        300000,
+        300000
+      ],
+      "sha256": "1f7cc37e8f3fa4246bc1586f891353d0667fcd45313f314b5e07f9bf7e2bdf0a",
+      "bytes": 1048576,
+      "sizes": [
+        448411,
+        600000
+      ]
+    }
+  ],
+  "publication": {
+    "rows": [
+      {
+        "id": "31eb0236-51f5-43fb-9cb2-43eb970cb7a7",
+        "root": "31eb0236-51f5-43fb-9cb2-43eb970cb7a7",
+        "cwd": "/test/project",
+        "title": "Build check",
+        "state": "open",
+        "residency": "warm",
+        "run": {
+          "state": "running",
+          "id": "run-1"
+        },
+        "revision": 7,
+        "updatedAt": 1796210000000
+      },
+      {
+        "id": "ffffffff-ffff-4fff-8fff-ffffffffffff",
+        "root": "ffffffff-ffff-4fff-8fff-ffffffffffff",
+        "cwd": "/test/project",
+        "title": "Other session",
+        "state": "open",
+        "residency": "warm",
+        "run": {
+          "state": "running",
+          "id": "run-1"
+        },
+        "revision": 7,
+        "updatedAt": 1796210000000
+      }
+    ],
+    "settings": {
+      "installId": "967cc93f-6771-472d-b045-527c568044dc",
+      "share": "on-request",
+      "projects": []
+    },
+    "task": {
+      "id": "T-ABC123",
+      "title": "Projection check",
+      "status": "pending",
+      "blockedBy": [],
+      "notes": "original"
+    },
+    "requests": [
+      {
+        "phase": "start",
+        "op": "publish_session_events",
+        "body": {
+          "p_session": {
+            "schemaVersion": 1,
+            "session": "31eb0236-51f5-43fb-9cb2-43eb970cb7a7",
+            "directory": "project",
+            "shared": true,
+            "title": "Build check",
+            "state": "open",
+            "runState": "running",
+            "lastActivity": 1796210000000,
+            "skills": [],
+            "processes": []
+          },
+          "p_events": [
+            {
+              "schemaVersion": 1,
+              "session": "31eb0236-51f5-43fb-9cb2-43eb970cb7a7",
+              "seq": 1,
+              "rev": 7,
+              "occurredAt": 1796210000000,
+              "change": {
+                "type": "model.updated",
+                "model": {
+                  "provider": "offline",
+                  "id": "fixture"
+                },
+                "thinking": "off"
+              }
+            },
+            {
+              "schemaVersion": 1,
+              "session": "31eb0236-51f5-43fb-9cb2-43eb970cb7a7",
+              "seq": 2,
+              "rev": 7,
+              "occurredAt": 1796210000000,
+              "change": {
+                "type": "metadata.updated",
+                "title": "Build check",
+                "state": "open",
+                "residency": "warm"
+              }
+            },
+            {
+              "schemaVersion": 1,
+              "session": "31eb0236-51f5-43fb-9cb2-43eb970cb7a7",
+              "seq": 3,
+              "rev": 7,
+              "occurredAt": 1796210000000,
+              "change": {
+                "type": "run.updated",
+                "run": {
+                  "state": "running",
+                  "id": "run-1"
+                }
+              }
+            },
+            {
+              "schemaVersion": 1,
+              "session": "31eb0236-51f5-43fb-9cb2-43eb970cb7a7",
+              "seq": 4,
+              "rev": 7,
+              "occurredAt": 1796210000000,
+              "change": {
+                "type": "queue.updated",
+                "queue": []
+              }
+            }
+          ]
+        },
+        "reply": {
+          "status": 403,
+          "body": {}
+        }
+      },
+      {
+        "phase": "exchange",
+        "op": "publish_session_events",
+        "body": {
+          "p_session": {
+            "schemaVersion": 1,
+            "session": "31eb0236-51f5-43fb-9cb2-43eb970cb7a7",
+            "directory": "project",
+            "shared": true,
+            "title": "Build check",
+            "state": "open",
+            "runState": "running",
+            "lastActivity": 1796210000000,
+            "skills": [],
+            "processes": []
+          },
+          "p_events": [
+            {
+              "schemaVersion": 1,
+              "session": "31eb0236-51f5-43fb-9cb2-43eb970cb7a7",
+              "seq": 1,
+              "rev": 7,
+              "occurredAt": 1796210000000,
+              "change": {
+                "type": "model.updated",
+                "model": {
+                  "provider": "offline",
+                  "id": "fixture"
+                },
+                "thinking": "off"
+              }
+            },
+            {
+              "schemaVersion": 1,
+              "session": "31eb0236-51f5-43fb-9cb2-43eb970cb7a7",
+              "seq": 2,
+              "rev": 7,
+              "occurredAt": 1796210000000,
+              "change": {
+                "type": "metadata.updated",
+                "title": "Build check",
+                "state": "open",
+                "residency": "warm"
+              }
+            },
+            {
+              "schemaVersion": 1,
+              "session": "31eb0236-51f5-43fb-9cb2-43eb970cb7a7",
+              "seq": 3,
+              "rev": 7,
+              "occurredAt": 1796210000000,
+              "change": {
+                "type": "run.updated",
+                "run": {
+                  "state": "running",
+                  "id": "run-1"
+                }
+              }
+            },
+            {
+              "schemaVersion": 1,
+              "session": "31eb0236-51f5-43fb-9cb2-43eb970cb7a7",
+              "seq": 4,
+              "rev": 7,
+              "occurredAt": 1796210000000,
+              "change": {
+                "type": "queue.updated",
+                "queue": []
+              }
+            }
+          ]
+        },
+        "reply": {
+          "status": 403,
+          "body": {}
+        }
+      },
+      {
+        "phase": "exchange",
+        "op": "publish_session_events",
+        "body": {
+          "p_session": {
+            "schemaVersion": 1,
+            "session": "ffffffff-ffff-4fff-8fff-ffffffffffff",
+            "directory": "project",
+            "shared": true,
+            "title": "Other session",
+            "state": "open",
+            "runState": "running",
+            "lastActivity": 1796210000000,
+            "skills": [],
+            "processes": [],
+            "tasks": [
+              {
+                "id": "T-ABC123",
+                "title": "Projection check",
+                "status": "pending",
+                "blockedBy": []
+              }
+            ]
+          },
+          "p_events": [
+            {
+              "schemaVersion": 1,
+              "session": "ffffffff-ffff-4fff-8fff-ffffffffffff",
+              "seq": 1,
+              "rev": 7,
+              "occurredAt": 1796210000000,
+              "change": {
+                "type": "model.updated",
+                "model": {
+                  "provider": "offline",
+                  "id": "fixture"
+                },
+                "thinking": "off"
+              }
+            },
+            {
+              "schemaVersion": 1,
+              "session": "ffffffff-ffff-4fff-8fff-ffffffffffff",
+              "seq": 2,
+              "rev": 7,
+              "occurredAt": 1796210000000,
+              "change": {
+                "type": "metadata.updated",
+                "title": "Other session",
+                "state": "open",
+                "residency": "warm"
+              }
+            },
+            {
+              "schemaVersion": 1,
+              "session": "ffffffff-ffff-4fff-8fff-ffffffffffff",
+              "seq": 3,
+              "rev": 7,
+              "occurredAt": 1796210000000,
+              "change": {
+                "type": "run.updated",
+                "run": {
+                  "state": "running",
+                  "id": "run-1"
+                }
+              }
+            },
+            {
+              "schemaVersion": 1,
+              "session": "ffffffff-ffff-4fff-8fff-ffffffffffff",
+              "seq": 4,
+              "rev": 7,
+              "occurredAt": 1796210000000,
+              "change": {
+                "type": "queue.updated",
+                "queue": []
+              }
+            }
+          ]
+        },
+        "reply": {
+          "status": 200,
+          "body": 4
+        }
+      },
+      {
+        "phase": "exchange",
+        "op": "publish_session_tasks",
+        "body": {
+          "p_session": "ffffffff-ffff-4fff-8fff-ffffffffffff",
+          "p_tasks": [
+            {
+              "id": "T-ABC123",
+              "notes": "original"
+            }
+          ]
+        },
+        "reply": {
+          "status": 503,
+          "body": {
+            "message": "retry"
+          }
+        }
+      },
+      {
+        "phase": "due",
+        "op": "publish_session_tasks",
+        "body": {
+          "p_session": "ffffffff-ffff-4fff-8fff-ffffffffffff",
+          "p_tasks": [
+            {
+              "id": "T-ABC123",
+              "notes": "original"
+            }
+          ]
+        },
+        "reply": {
+          "status": 400,
+          "body": {
+            "code": "PT400",
+            "message": "invalid_request"
+          }
+        }
+      },
+      {
+        "phase": "changed",
+        "op": "publish_session_tasks",
+        "body": {
+          "p_session": "ffffffff-ffff-4fff-8fff-ffffffffffff",
+          "p_tasks": [
+            {
+              "id": "T-ABC123",
+              "notes": "changed"
+            }
+          ]
+        },
+        "reply": {
+          "status": 200,
+          "body": null
+        }
+      }
+    ],
+    "checks": [
+      {
+        "phase": "exchange",
+        "now": 1796210001000,
+        "requests": 4,
+        "message": "2 session issue(s). 31eb0236-51f5-43fb-9cb2-43eb970cb7a7: Publication rejected again after token exchange; check the session payload before restarting the daemon.; ffffffff-ffff-4fff-8fff-ffffffffffff: Task details could not be published; retrying.",
+        "pending": 4
+      },
+      {
+        "phase": "early",
+        "now": 1796210001499,
+        "requests": 4,
+        "message": "2 session issue(s). 31eb0236-51f5-43fb-9cb2-43eb970cb7a7: Publication rejected again after token exchange; check the session payload before restarting the daemon.; ffffffff-ffff-4fff-8fff-ffffffffffff: Task details could not be published; retrying.",
+        "pending": 4
+      },
+      {
+        "phase": "due",
+        "now": 1796210002000,
+        "requests": 5,
+        "message": "2 session issue(s). 31eb0236-51f5-43fb-9cb2-43eb970cb7a7: Publication rejected again after token exchange; check the session payload before restarting the daemon.; ffffffff-ffff-4fff-8fff-ffffffffffff: Task details were rejected by the platform; retrying after the tasks change.",
+        "pending": 4
+      },
+      {
+        "phase": "same",
+        "now": 1796210002000,
+        "requests": 5,
+        "message": "2 session issue(s). 31eb0236-51f5-43fb-9cb2-43eb970cb7a7: Publication rejected again after token exchange; check the session payload before restarting the daemon.; ffffffff-ffff-4fff-8fff-ffffffffffff: Task details were rejected by the platform; retrying after the tasks change.",
+        "pending": 4
+      },
+      {
+        "phase": "changed",
+        "now": 1796210002000,
+        "requests": 6,
+        "message": "1 session issue(s). 31eb0236-51f5-43fb-9cb2-43eb970cb7a7: Publication rejected again after token exchange; check the session payload before restarting the daemon.",
+        "pending": 4
+      }
+    ],
+    "refreshes": [
+      "invalidate"
+    ],
+    "published": [
+      {
+        "id": "31eb0236-51f5-43fb-9cb2-43eb970cb7a7",
+        "data": "{\"version\":1,\"record\":{\"shared\":true,\"explicit\":false,\"origin\":\"local\",\"backfilled\":true,\"unsharedPending\":false,\"stateRecorded\":true,\"uploadAttempted\":true,\"hostId\":\"84d1dfe3-c97a-4427-8805-9bbaffbae929\"}}"
+      },
+      {
+        "id": "ffffffff-ffff-4fff-8fff-ffffffffffff",
+        "data": "{\"version\":1,\"record\":{\"shared\":true,\"explicit\":false,\"origin\":\"local\",\"backfilled\":true,\"unsharedPending\":false,\"stateRecorded\":true,\"uploadAttempted\":true,\"hostId\":\"84d1dfe3-c97a-4427-8805-9bbaffbae929\",\"indexedHostId\":\"84d1dfe3-c97a-4427-8805-9bbaffbae929\",\"sharedPending\":false}}"
+      }
+    ],
+    "transition": {
+      "before": {
+        "installId": "967cc93f-6771-472d-b045-527c568044dc",
+        "share": "on-request",
+        "projects": [],
+        "appliedShare": "all"
+      },
+      "denied": {
+        "code": "forbidden",
+        "message": "Remote sharing and projects are managed by host.json."
+      },
+      "recordsBeforePublish": [
+        {
+          "id": "31eb0236-51f5-43fb-9cb2-43eb970cb7a7",
+          "data": "{\"version\":1,\"record\":{\"shared\":true,\"explicit\":false,\"origin\":\"local\",\"backfilled\":true,\"unsharedPending\":true,\"stateRecorded\":true,\"uploadAttempted\":true,\"hostId\":\"84d1dfe3-c97a-4427-8805-9bbaffbae929\",\"sharedPending\":false}}"
+        },
+        {
+          "id": "ffffffff-ffff-4fff-8fff-ffffffffffff",
+          "data": "{\"version\":1,\"record\":{\"shared\":true,\"explicit\":true,\"origin\":\"local\",\"backfilled\":true,\"unsharedPending\":false,\"stateRecorded\":true,\"uploadAttempted\":true,\"hostId\":\"84d1dfe3-c97a-4427-8805-9bbaffbae929\",\"indexedHostId\":\"84d1dfe3-c97a-4427-8805-9bbaffbae929\",\"sharedPending\":false}}"
+        }
+      ],
+      "switched": [
+        {
+          "row": {
+            "schemaVersion": 1,
+            "session": "31eb0236-51f5-43fb-9cb2-43eb970cb7a7",
+            "directory": "project",
+            "shared": false,
+            "title": "Build check",
+            "state": "open",
+            "runState": "running",
+            "lastActivity": 1796210000000
+          },
+          "events": []
+        },
+        {
+          "row": {
+            "schemaVersion": 1,
+            "session": "ffffffff-ffff-4fff-8fff-ffffffffffff",
+            "directory": "project",
+            "shared": true,
+            "title": "Other session",
+            "state": "open",
+            "runState": "running",
+            "lastActivity": 1796210000000,
+            "skills": [],
+            "processes": [],
+            "tasks": [
+              {
+                "id": "T-ABC123",
+                "title": "Projection check",
+                "status": "pending",
+                "blockedBy": []
+              }
+            ]
+          },
+          "events": []
+        }
+      ],
+      "switchDetails": [
+        {
+          "p_session": "ffffffff-ffff-4fff-8fff-ffffffffffff",
+          "p_tasks": [
+            {
+              "id": "T-ABC123",
+              "notes": "changed"
+            }
+          ]
+        }
+      ],
+      "after": {
+        "installId": "967cc93f-6771-472d-b045-527c568044dc",
+        "share": "on-request",
+        "projects": [],
+        "appliedShare": "on-request"
+      },
+      "records": [
+        {
+          "id": "31eb0236-51f5-43fb-9cb2-43eb970cb7a7",
+          "data": "{\"version\":1,\"record\":{\"shared\":true,\"explicit\":false,\"origin\":\"local\",\"backfilled\":true,\"unsharedPending\":false,\"stateRecorded\":true,\"uploadAttempted\":true,\"hostId\":\"84d1dfe3-c97a-4427-8805-9bbaffbae929\",\"sharedPending\":false,\"indexedHostId\":\"84d1dfe3-c97a-4427-8805-9bbaffbae929\"}}"
+        },
+        {
+          "id": "ffffffff-ffff-4fff-8fff-ffffffffffff",
+          "data": "{\"version\":1,\"record\":{\"shared\":true,\"explicit\":true,\"origin\":\"local\",\"backfilled\":true,\"unsharedPending\":false,\"stateRecorded\":true,\"uploadAttempted\":true,\"hostId\":\"84d1dfe3-c97a-4427-8805-9bbaffbae929\",\"indexedHostId\":\"84d1dfe3-c97a-4427-8805-9bbaffbae929\",\"sharedPending\":false}}"
+        }
+      ]
+    }
+  },
+  "projects": {
+    "opened": {
+      "id": "5c2ac606-3a0e-4848-ab0a-0026e844bd15",
+      "name": "Concurrent project",
+      "path": "/private/tmp/felan-remote-gaps-clR2yk/project"
+    },
+    "repeated": [
+      {
+        "id": "5c2ac606-3a0e-4848-ab0a-0026e844bd15",
+        "name": "Concurrent project",
+        "path": "/private/tmp/felan-remote-gaps-clR2yk/project"
+      }
+    ],
+    "missing": {
+      "code": "invalid_request",
+      "message": "Remote project path must name an existing directory and its name must be 1–256 bytes."
+    },
+    "calls": [
+      [],
+      [
+        {
+          "id": "5c2ac606-3a0e-4848-ab0a-0026e844bd15",
+          "name": "Concurrent project",
+          "path": "/private/tmp/felan-remote-gaps-clR2yk/project"
+        }
+      ],
+      [
+        {
+          "id": "5c2ac606-3a0e-4848-ab0a-0026e844bd15",
+          "name": "Concurrent project",
+          "path": "/private/tmp/felan-remote-gaps-clR2yk/project"
+        }
+      ],
+      []
+    ]
+  },
+  "commands": {
+    "command": {
+      "id": "01a00000-0000-7000-8000-000000000001",
+      "requester": "d856513b-3ce2-40d5-835c-5c4dc4143ca3",
+      "command": {
+        "op": "sessions.create",
+        "params": {
+          "project": "p",
+          "sessionId": "31eb0236-51f5-43fb-9cb2-43eb970cb7a7",
+          "prompt": {
+            "text": "Start here"
+          }
+        }
+      },
+      "expiresAt": 1796210600000,
+      "claimedAt": 1796210000000
+    },
+    "project": {
+      "id": "p",
+      "path": "/test/project",
+      "name": "Test"
+    },
+    "capabilities": {
+      "operations": [
+        "sessions.create",
+        "prompt"
+      ],
+      "interactionKinds": [],
+      "features": [
+        "sessions.create.session-id"
+      ]
+    },
+    "cases": [
+      {
+        "name": "fresh",
+        "entry": null,
+        "retained": [],
+        "defer": false,
+        "outcome": {
+          "v": 1,
+          "re": "01a00000-0000-7000-8000-000000000001",
+          "outcome": "accepted",
+          "result": {
+            "sessionId": "31eb0236-51f5-43fb-9cb2-43eb970cb7a7"
+          }
+        },
+        "admissions": [
+          {
+            "request": {
+              "v": 1,
+              "id": "01a00000-0000-7000-8000-000000000001",
+              "op": "sessions.create",
+              "params": {
+                "cwd": "/test/project"
+              }
+            },
+            "remote": {
+              "user": "d856513b-3ce2-40d5-835c-5c4dc4143ca3",
+              "command": "01a00000-0000-7000-8000-000000000001",
+              "interactionKinds": [],
+              "sessionId": "31eb0236-51f5-43fb-9cb2-43eb970cb7a7"
+            }
+          },
+          {
+            "request": {
+              "v": 1,
+              "id": "01a00000-0000-7ee9-8770-2a911adeef2e",
+              "op": "prompt",
+              "session": "31eb0236-51f5-43fb-9cb2-43eb970cb7a7",
+              "params": {
+                "text": "Start here"
+              }
+            },
+            "remote": {
+              "user": "d856513b-3ce2-40d5-835c-5c4dc4143ca3",
+              "command": "01a00000-0000-7000-8000-000000000001",
+              "interactionKinds": []
+            }
+          }
+        ],
+        "shared": [
+          "31eb0236-51f5-43fb-9cb2-43eb970cb7a7"
+        ],
+        "writes": [
+          {
+            "id": "01a00000-0000-7000-8000-000000000001",
+            "identity": "0c6a64bcde0bd6d925ba1295d15c43fd089c20eac0339ab0fad60b14d8c84cca",
+            "state": "dispatching",
+            "request": {
+              "v": 1,
+              "id": "01a00000-0000-7000-8000-000000000001",
+              "op": "sessions.create",
+              "params": {
+                "cwd": "/test/project"
+              }
+            }
+          },
+          {
+            "id": "01a00000-0000-7000-8000-000000000001",
+            "identity": "0c6a64bcde0bd6d925ba1295d15c43fd089c20eac0339ab0fad60b14d8c84cca",
+            "state": "dispatching",
+            "request": {
+              "v": 1,
+              "id": "01a00000-0000-7ee9-8770-2a911adeef2e",
+              "op": "prompt",
+              "session": "31eb0236-51f5-43fb-9cb2-43eb970cb7a7",
+              "params": {
+                "text": "Start here"
+              }
+            },
+            "createdSession": "31eb0236-51f5-43fb-9cb2-43eb970cb7a7"
+          },
+          {
+            "id": "01a00000-0000-7000-8000-000000000001",
+            "identity": "0c6a64bcde0bd6d925ba1295d15c43fd089c20eac0339ab0fad60b14d8c84cca",
+            "state": "completed",
+            "outcome": {
+              "v": 1,
+              "re": "01a00000-0000-7000-8000-000000000001",
+              "outcome": "accepted",
+              "result": {
+                "sessionId": "31eb0236-51f5-43fb-9cb2-43eb970cb7a7"
+              }
+            }
+          }
+        ],
+        "journal": {
+          "id": "01a00000-0000-7000-8000-000000000001",
+          "identity": "0c6a64bcde0bd6d925ba1295d15c43fd089c20eac0339ab0fad60b14d8c84cca",
+          "state": "completed",
+          "outcome": {
+            "v": 1,
+            "re": "01a00000-0000-7000-8000-000000000001",
+            "outcome": "accepted",
+            "result": {
+              "sessionId": "31eb0236-51f5-43fb-9cb2-43eb970cb7a7"
+            }
+          }
+        }
+      },
+      {
+        "name": "defer prompt",
+        "entry": null,
+        "retained": [],
+        "defer": true,
+        "outcome": null,
+        "admissions": [
+          {
+            "request": {
+              "v": 1,
+              "id": "01a00000-0000-7000-8000-000000000001",
+              "op": "sessions.create",
+              "params": {
+                "cwd": "/test/project"
+              }
+            },
+            "remote": {
+              "user": "d856513b-3ce2-40d5-835c-5c4dc4143ca3",
+              "command": "01a00000-0000-7000-8000-000000000001",
+              "interactionKinds": [],
+              "sessionId": "31eb0236-51f5-43fb-9cb2-43eb970cb7a7"
+            }
+          },
+          {
+            "request": {
+              "v": 1,
+              "id": "01a00000-0000-7ee9-8770-2a911adeef2e",
+              "op": "prompt",
+              "session": "31eb0236-51f5-43fb-9cb2-43eb970cb7a7",
+              "params": {
+                "text": "Start here"
+              }
+            },
+            "remote": {
+              "user": "d856513b-3ce2-40d5-835c-5c4dc4143ca3",
+              "command": "01a00000-0000-7000-8000-000000000001",
+              "interactionKinds": []
+            }
+          }
+        ],
+        "shared": [
+          "31eb0236-51f5-43fb-9cb2-43eb970cb7a7"
+        ],
+        "writes": [
+          {
+            "id": "01a00000-0000-7000-8000-000000000001",
+            "identity": "0c6a64bcde0bd6d925ba1295d15c43fd089c20eac0339ab0fad60b14d8c84cca",
+            "state": "dispatching",
+            "request": {
+              "v": 1,
+              "id": "01a00000-0000-7000-8000-000000000001",
+              "op": "sessions.create",
+              "params": {
+                "cwd": "/test/project"
+              }
+            }
+          },
+          {
+            "id": "01a00000-0000-7000-8000-000000000001",
+            "identity": "0c6a64bcde0bd6d925ba1295d15c43fd089c20eac0339ab0fad60b14d8c84cca",
+            "state": "dispatching",
+            "request": {
+              "v": 1,
+              "id": "01a00000-0000-7ee9-8770-2a911adeef2e",
+              "op": "prompt",
+              "session": "31eb0236-51f5-43fb-9cb2-43eb970cb7a7",
+              "params": {
+                "text": "Start here"
+              }
+            },
+            "createdSession": "31eb0236-51f5-43fb-9cb2-43eb970cb7a7"
+          },
+          {
+            "id": "01a00000-0000-7000-8000-000000000001",
+            "identity": "0c6a64bcde0bd6d925ba1295d15c43fd089c20eac0339ab0fad60b14d8c84cca",
+            "state": "dispatching",
+            "request": {
+              "v": 1,
+              "id": "01a00000-0000-7ee9-8770-2a911adeef2e",
+              "op": "prompt",
+              "session": "31eb0236-51f5-43fb-9cb2-43eb970cb7a7",
+              "params": {
+                "text": "Start here"
+              }
+            },
+            "createdSession": "31eb0236-51f5-43fb-9cb2-43eb970cb7a7",
+            "deferred": true
+          }
+        ],
+        "journal": {
+          "id": "01a00000-0000-7000-8000-000000000001",
+          "identity": "0c6a64bcde0bd6d925ba1295d15c43fd089c20eac0339ab0fad60b14d8c84cca",
+          "state": "dispatching",
+          "request": {
+            "v": 1,
+            "id": "01a00000-0000-7ee9-8770-2a911adeef2e",
+            "op": "prompt",
+            "session": "31eb0236-51f5-43fb-9cb2-43eb970cb7a7",
+            "params": {
+              "text": "Start here"
+            }
+          },
+          "createdSession": "31eb0236-51f5-43fb-9cb2-43eb970cb7a7",
+          "deferred": true
+        }
+      },
+      {
+        "name": "create intent without retention",
+        "entry": {
+          "id": "01a00000-0000-7000-8000-000000000001",
+          "identity": "0c6a64bcde0bd6d925ba1295d15c43fd089c20eac0339ab0fad60b14d8c84cca",
+          "state": "dispatching",
+          "request": {
+            "v": 1,
+            "id": "01a00000-0000-7000-8000-000000000001",
+            "op": "sessions.create",
+            "params": {
+              "cwd": "/test/project"
+            }
+          }
+        },
+        "retained": [],
+        "defer": false,
+        "outcome": {
+          "v": 1,
+          "re": "01a00000-0000-7000-8000-000000000001",
+          "outcome": "indeterminate",
+          "error": {
+            "code": "indeterminate",
+            "message": "The admitted request is no longer retained.",
+            "retryable": false
+          }
+        },
+        "admissions": [],
+        "shared": [],
+        "writes": [
+          {
+            "id": "01a00000-0000-7000-8000-000000000001",
+            "identity": "0c6a64bcde0bd6d925ba1295d15c43fd089c20eac0339ab0fad60b14d8c84cca",
+            "state": "completed",
+            "outcome": {
+              "v": 1,
+              "re": "01a00000-0000-7000-8000-000000000001",
+              "outcome": "indeterminate",
+              "error": {
+                "code": "indeterminate",
+                "message": "The admitted request is no longer retained.",
+                "retryable": false
+              }
+            }
+          }
+        ],
+        "journal": {
+          "id": "01a00000-0000-7000-8000-000000000001",
+          "identity": "0c6a64bcde0bd6d925ba1295d15c43fd089c20eac0339ab0fad60b14d8c84cca",
+          "state": "completed",
+          "outcome": {
+            "v": 1,
+            "re": "01a00000-0000-7000-8000-000000000001",
+            "outcome": "indeterminate",
+            "error": {
+              "code": "indeterminate",
+              "message": "The admitted request is no longer retained.",
+              "retryable": false
+            }
+          }
+        }
+      },
+      {
+        "name": "create retained, prompt not started",
+        "entry": {
+          "id": "01a00000-0000-7000-8000-000000000001",
+          "identity": "0c6a64bcde0bd6d925ba1295d15c43fd089c20eac0339ab0fad60b14d8c84cca",
+          "state": "dispatching",
+          "request": {
+            "v": 1,
+            "id": "01a00000-0000-7000-8000-000000000001",
+            "op": "sessions.create",
+            "params": {
+              "cwd": "/test/project"
+            }
+          }
+        },
+        "retained": [
+          "01a00000-0000-7000-8000-000000000001"
+        ],
+        "defer": false,
+        "outcome": {
+          "v": 1,
+          "re": "01a00000-0000-7000-8000-000000000001",
+          "outcome": "accepted",
+          "result": {
+            "sessionId": "31eb0236-51f5-43fb-9cb2-43eb970cb7a7"
+          }
+        },
+        "admissions": [
+          {
+            "request": {
+              "v": 1,
+              "id": "01a00000-0000-7000-8000-000000000001",
+              "op": "sessions.create",
+              "params": {
+                "cwd": "/test/project"
+              }
+            },
+            "remote": {
+              "user": "d856513b-3ce2-40d5-835c-5c4dc4143ca3",
+              "command": "01a00000-0000-7000-8000-000000000001",
+              "interactionKinds": [],
+              "sessionId": "31eb0236-51f5-43fb-9cb2-43eb970cb7a7",
+              "requireRetained": true
+            }
+          },
+          {
+            "request": {
+              "v": 1,
+              "id": "01a00000-0000-7ee9-8770-2a911adeef2e",
+              "op": "prompt",
+              "session": "31eb0236-51f5-43fb-9cb2-43eb970cb7a7",
+              "params": {
+                "text": "Start here"
+              }
+            },
+            "remote": {
+              "user": "d856513b-3ce2-40d5-835c-5c4dc4143ca3",
+              "command": "01a00000-0000-7000-8000-000000000001",
+              "interactionKinds": []
+            }
+          }
+        ],
+        "shared": [
+          "31eb0236-51f5-43fb-9cb2-43eb970cb7a7"
+        ],
+        "writes": [
+          {
+            "id": "01a00000-0000-7000-8000-000000000001",
+            "identity": "0c6a64bcde0bd6d925ba1295d15c43fd089c20eac0339ab0fad60b14d8c84cca",
+            "state": "dispatching",
+            "request": {
+              "v": 1,
+              "id": "01a00000-0000-7ee9-8770-2a911adeef2e",
+              "op": "prompt",
+              "session": "31eb0236-51f5-43fb-9cb2-43eb970cb7a7",
+              "params": {
+                "text": "Start here"
+              }
+            },
+            "createdSession": "31eb0236-51f5-43fb-9cb2-43eb970cb7a7"
+          },
+          {
+            "id": "01a00000-0000-7000-8000-000000000001",
+            "identity": "0c6a64bcde0bd6d925ba1295d15c43fd089c20eac0339ab0fad60b14d8c84cca",
+            "state": "completed",
+            "outcome": {
+              "v": 1,
+              "re": "01a00000-0000-7000-8000-000000000001",
+              "outcome": "accepted",
+              "result": {
+                "sessionId": "31eb0236-51f5-43fb-9cb2-43eb970cb7a7"
+              }
+            }
+          }
+        ],
+        "journal": {
+          "id": "01a00000-0000-7000-8000-000000000001",
+          "identity": "0c6a64bcde0bd6d925ba1295d15c43fd089c20eac0339ab0fad60b14d8c84cca",
+          "state": "completed",
+          "outcome": {
+            "v": 1,
+            "re": "01a00000-0000-7000-8000-000000000001",
+            "outcome": "accepted",
+            "result": {
+              "sessionId": "31eb0236-51f5-43fb-9cb2-43eb970cb7a7"
+            }
+          }
+        }
+      },
+      {
+        "name": "prompt intent without retention",
+        "entry": {
+          "id": "01a00000-0000-7000-8000-000000000001",
+          "identity": "0c6a64bcde0bd6d925ba1295d15c43fd089c20eac0339ab0fad60b14d8c84cca",
+          "state": "dispatching",
+          "request": {
+            "v": 1,
+            "id": "01a00000-0000-7ee9-8770-2a911adeef2e",
+            "op": "prompt",
+            "session": "31eb0236-51f5-43fb-9cb2-43eb970cb7a7",
+            "params": {
+              "text": "Start here"
+            }
+          },
+          "createdSession": "31eb0236-51f5-43fb-9cb2-43eb970cb7a7"
+        },
+        "retained": [],
+        "defer": false,
+        "outcome": {
+          "v": 1,
+          "re": "01a00000-0000-7000-8000-000000000001",
+          "outcome": "indeterminate",
+          "error": {
+            "code": "indeterminate",
+            "message": "The admitted request is no longer retained.",
+            "retryable": false
+          }
+        },
+        "admissions": [],
+        "shared": [],
+        "writes": [
+          {
+            "id": "01a00000-0000-7000-8000-000000000001",
+            "identity": "0c6a64bcde0bd6d925ba1295d15c43fd089c20eac0339ab0fad60b14d8c84cca",
+            "state": "completed",
+            "outcome": {
+              "v": 1,
+              "re": "01a00000-0000-7000-8000-000000000001",
+              "outcome": "indeterminate",
+              "error": {
+                "code": "indeterminate",
+                "message": "The admitted request is no longer retained.",
+                "retryable": false
+              }
+            }
+          }
+        ],
+        "journal": {
+          "id": "01a00000-0000-7000-8000-000000000001",
+          "identity": "0c6a64bcde0bd6d925ba1295d15c43fd089c20eac0339ab0fad60b14d8c84cca",
+          "state": "completed",
+          "outcome": {
+            "v": 1,
+            "re": "01a00000-0000-7000-8000-000000000001",
+            "outcome": "indeterminate",
+            "error": {
+              "code": "indeterminate",
+              "message": "The admitted request is no longer retained.",
+              "retryable": false
+            }
+          }
+        }
+      },
+      {
+        "name": "prompt retained",
+        "entry": {
+          "id": "01a00000-0000-7000-8000-000000000001",
+          "identity": "0c6a64bcde0bd6d925ba1295d15c43fd089c20eac0339ab0fad60b14d8c84cca",
+          "state": "dispatching",
+          "request": {
+            "v": 1,
+            "id": "01a00000-0000-7ee9-8770-2a911adeef2e",
+            "op": "prompt",
+            "session": "31eb0236-51f5-43fb-9cb2-43eb970cb7a7",
+            "params": {
+              "text": "Start here"
+            }
+          },
+          "createdSession": "31eb0236-51f5-43fb-9cb2-43eb970cb7a7"
+        },
+        "retained": [
+          "01a00000-0000-7ee9-8770-2a911adeef2e"
+        ],
+        "defer": false,
+        "outcome": {
+          "v": 1,
+          "re": "01a00000-0000-7000-8000-000000000001",
+          "outcome": "accepted",
+          "result": {
+            "sessionId": "31eb0236-51f5-43fb-9cb2-43eb970cb7a7"
+          }
+        },
+        "admissions": [
+          {
+            "request": {
+              "v": 1,
+              "id": "01a00000-0000-7ee9-8770-2a911adeef2e",
+              "op": "prompt",
+              "session": "31eb0236-51f5-43fb-9cb2-43eb970cb7a7",
+              "params": {
+                "text": "Start here"
+              }
+            },
+            "remote": {
+              "user": "d856513b-3ce2-40d5-835c-5c4dc4143ca3",
+              "command": "01a00000-0000-7000-8000-000000000001",
+              "interactionKinds": [],
+              "requireRetained": true
+            }
+          }
+        ],
+        "shared": [
+          "31eb0236-51f5-43fb-9cb2-43eb970cb7a7"
+        ],
+        "writes": [
+          {
+            "id": "01a00000-0000-7000-8000-000000000001",
+            "identity": "0c6a64bcde0bd6d925ba1295d15c43fd089c20eac0339ab0fad60b14d8c84cca",
+            "state": "completed",
+            "outcome": {
+              "v": 1,
+              "re": "01a00000-0000-7000-8000-000000000001",
+              "outcome": "accepted",
+              "result": {
+                "sessionId": "31eb0236-51f5-43fb-9cb2-43eb970cb7a7"
+              }
+            }
+          }
+        ],
+        "journal": {
+          "id": "01a00000-0000-7000-8000-000000000001",
+          "identity": "0c6a64bcde0bd6d925ba1295d15c43fd089c20eac0339ab0fad60b14d8c84cca",
+          "state": "completed",
+          "outcome": {
+            "v": 1,
+            "re": "01a00000-0000-7000-8000-000000000001",
+            "outcome": "accepted",
+            "result": {
+              "sessionId": "31eb0236-51f5-43fb-9cb2-43eb970cb7a7"
+            }
+          }
+        }
+      },
+      {
+        "name": "resume deferred prompt",
+        "entry": {
+          "id": "01a00000-0000-7000-8000-000000000001",
+          "identity": "0c6a64bcde0bd6d925ba1295d15c43fd089c20eac0339ab0fad60b14d8c84cca",
+          "state": "dispatching",
+          "request": {
+            "v": 1,
+            "id": "01a00000-0000-7ee9-8770-2a911adeef2e",
+            "op": "prompt",
+            "session": "31eb0236-51f5-43fb-9cb2-43eb970cb7a7",
+            "params": {
+              "text": "Start here"
+            }
+          },
+          "createdSession": "31eb0236-51f5-43fb-9cb2-43eb970cb7a7",
+          "deferred": true
+        },
+        "retained": [],
+        "defer": false,
+        "outcome": {
+          "v": 1,
+          "re": "01a00000-0000-7000-8000-000000000001",
+          "outcome": "accepted",
+          "result": {
+            "sessionId": "31eb0236-51f5-43fb-9cb2-43eb970cb7a7"
+          }
+        },
+        "admissions": [
+          {
+            "request": {
+              "v": 1,
+              "id": "01a00000-0000-7ee9-8770-2a911adeef2e",
+              "op": "prompt",
+              "session": "31eb0236-51f5-43fb-9cb2-43eb970cb7a7",
+              "params": {
+                "text": "Start here"
+              }
+            },
+            "remote": {
+              "user": "d856513b-3ce2-40d5-835c-5c4dc4143ca3",
+              "command": "01a00000-0000-7000-8000-000000000001",
+              "interactionKinds": []
+            }
+          }
+        ],
+        "shared": [
+          "31eb0236-51f5-43fb-9cb2-43eb970cb7a7"
+        ],
+        "writes": [
+          {
+            "id": "01a00000-0000-7000-8000-000000000001",
+            "identity": "0c6a64bcde0bd6d925ba1295d15c43fd089c20eac0339ab0fad60b14d8c84cca",
+            "state": "dispatching",
+            "request": {
+              "v": 1,
+              "id": "01a00000-0000-7ee9-8770-2a911adeef2e",
+              "op": "prompt",
+              "session": "31eb0236-51f5-43fb-9cb2-43eb970cb7a7",
+              "params": {
+                "text": "Start here"
+              }
+            },
+            "createdSession": "31eb0236-51f5-43fb-9cb2-43eb970cb7a7"
+          },
+          {
+            "id": "01a00000-0000-7000-8000-000000000001",
+            "identity": "0c6a64bcde0bd6d925ba1295d15c43fd089c20eac0339ab0fad60b14d8c84cca",
+            "state": "completed",
+            "outcome": {
+              "v": 1,
+              "re": "01a00000-0000-7000-8000-000000000001",
+              "outcome": "accepted",
+              "result": {
+                "sessionId": "31eb0236-51f5-43fb-9cb2-43eb970cb7a7"
+              }
+            }
+          }
+        ],
+        "journal": {
+          "id": "01a00000-0000-7000-8000-000000000001",
+          "identity": "0c6a64bcde0bd6d925ba1295d15c43fd089c20eac0339ab0fad60b14d8c84cca",
+          "state": "completed",
+          "outcome": {
+            "v": 1,
+            "re": "01a00000-0000-7000-8000-000000000001",
+            "outcome": "accepted",
+            "result": {
+              "sessionId": "31eb0236-51f5-43fb-9cb2-43eb970cb7a7"
+            }
+          }
+        }
+      },
+      {
+        "name": "outcome before acknowledgement",
+        "entry": {
+          "id": "01a00000-0000-7000-8000-000000000001",
+          "identity": "0c6a64bcde0bd6d925ba1295d15c43fd089c20eac0339ab0fad60b14d8c84cca",
+          "state": "completed",
+          "outcome": {
+            "v": 1,
+            "re": "01a00000-0000-7000-8000-000000000001",
+            "outcome": "accepted",
+            "result": {
+              "sessionId": "31eb0236-51f5-43fb-9cb2-43eb970cb7a7"
+            }
+          }
+        },
+        "retained": [],
+        "defer": false,
+        "outcome": {
+          "v": 1,
+          "re": "01a00000-0000-7000-8000-000000000001",
+          "outcome": "accepted",
+          "result": {
+            "sessionId": "31eb0236-51f5-43fb-9cb2-43eb970cb7a7"
+          }
+        },
+        "admissions": [],
+        "shared": [],
+        "writes": [],
+        "journal": {
+          "id": "01a00000-0000-7000-8000-000000000001",
+          "identity": "0c6a64bcde0bd6d925ba1295d15c43fd089c20eac0339ab0fad60b14d8c84cca",
+          "state": "completed",
+          "outcome": {
+            "v": 1,
+            "re": "01a00000-0000-7000-8000-000000000001",
+            "outcome": "accepted",
+            "result": {
+              "sessionId": "31eb0236-51f5-43fb-9cb2-43eb970cb7a7"
+            }
+          }
+        }
+      }
+    ]
+  },
+  "realtime": {
+    "inputs": [
+      {
+        "v": 1,
+        "session": "31eb0236-51f5-43fb-9cb2-43eb970cb7a7",
+        "stream": {
+          "message": "m",
+          "id": "s",
+          "kind": "assistant",
+          "offset": 0
+        },
+        "text": "hello 🌍 "
+      },
+      {
+        "v": 1,
+        "session": "31eb0236-51f5-43fb-9cb2-43eb970cb7a7",
+        "stream": {
+          "message": "m",
+          "id": "s",
+          "kind": "assistant",
+          "offset": 8
+        },
+        "text": "one "
+      },
+      {
+        "v": 1,
+        "session": "31eb0236-51f5-43fb-9cb2-43eb970cb7a7",
+        "stream": {
+          "message": "m",
+          "id": "s",
+          "kind": "assistant",
+          "offset": 12
+        },
+        "text": "two "
+      },
+      {
+        "v": 1,
+        "session": "31eb0236-51f5-43fb-9cb2-43eb970cb7a7",
+        "stream": {
+          "message": "m",
+          "id": "s",
+          "kind": "assistant",
+          "offset": 16
+        },
+        "text": "pending "
+      }
+    ],
+    "trace": [
+      {
+        "n": 1,
+        "op": "phx_join",
+        "topic": "realtime:host:84d1dfe3-c97a-4427-8805-9bbaffbae929"
+      },
+      {
+        "n": 1,
+        "op": "phx_join",
+        "topic": "realtime:session:31eb0236-51f5-43fb-9cb2-43eb970cb7a7"
+      },
+      {
+        "n": 1,
+        "bytes": "0301013504000132337265616c74696d653a73657373696f6e3a33316562303233362d353166352d343366622d396362322d343365623937306362376137746578747b2276223a312c2273657373696f6e223a2233316562303233362d353166352d343366622d396362322d343365623937306362376137222c2273747265616d223a7b226d657373616765223a226d222c226964223a2273222c226b696e64223a22617373697374616e74222c226f6666736574223a307d2c2274657874223a2268656c6c6f20f09f8c8d20227d"
+      },
+      {
+        "n": 1,
+        "bytes": "0301013504000132347265616c74696d653a73657373696f6e3a33316562303233362d353166352d343366622d396362322d343365623937306362376137746578747b2276223a312c2273657373696f6e223a2233316562303233362d353166352d343366622d396362322d343365623937306362376137222c2273747265616d223a7b226d657373616765223a226d222c226964223a2273222c226b696e64223a22617373697374616e74222c226f6666736574223a387d2c2274657874223a226f6e652074776f20227d"
+      },
+      {
+        "n": 2,
+        "op": "phx_join",
+        "topic": "realtime:host:84d1dfe3-c97a-4427-8805-9bbaffbae929"
+      },
+      {
+        "n": 2,
+        "op": "phx_join",
+        "topic": "realtime:session:31eb0236-51f5-43fb-9cb2-43eb970cb7a7"
+      },
+      {
+        "n": 2,
+        "bytes": "0301013504000136377265616c74696d653a73657373696f6e3a33316562303233362d353166352d343366622d396362322d343365623937306362376137746578747b2276223a312c2273657373696f6e223a2233316562303233362d353166352d343366622d396362322d343365623937306362376137222c2273747265616d223a7b226d657373616765223a226d222c226964223a2273222c226b696e64223a22617373697374616e74222c226f6666736574223a31367d2c2274657874223a2270656e64696e6720227d"
+      },
+      {
+        "n": 2,
+        "op": "phx_leave",
+        "topic": "realtime:session:31eb0236-51f5-43fb-9cb2-43eb970cb7a7"
+      }
+    ],
+    "beforeWindow": 1,
+    "incoming": "04320700017265616c74696d653a686f73743a38346431646665332d633937612d343432372d383830352d396262616666626165393239636f6d6d616e647b226964223a2230316130303030302d303030302d373030302d383030302d303030303030303030303031222c226f70223a2263616e63656c227d",
+    "notices": [
+      {
+        "id": "01a00000-0000-7000-8000-000000000001",
+        "op": "cancel"
+      }
+    ]
+  }
+}

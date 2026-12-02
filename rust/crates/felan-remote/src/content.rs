@@ -1,4 +1,5 @@
 use crate::{Error, Result, commands::copy_optional};
+use felan_json::write_string;
 use felan_protocol::{publication_limits as limits, wire};
 use regex::Regex;
 use serde_json::{Value, json};
@@ -65,6 +66,24 @@ fn branch<'a>(s: &'a Value, v: &Value) -> &'a Value {
         .as_array()
         .and_then(|a| a.iter().find(|f| matches(f, v)))
         .unwrap_or(s)
+}
+fn child_schema<'a>(schema: &'a Value, key: &str) -> &'a Value {
+    schema["properties"]
+        .get(key)
+        .or_else(|| {
+            schema["patternProperties"]
+                .as_object()?
+                .iter()
+                .find_map(|(pattern, value)| {
+                    Regex::new(pattern).ok()?.is_match(key).then_some(value)
+                })
+        })
+        .or_else(|| {
+            schema["additionalProperties"]
+                .is_object()
+                .then_some(&schema["additionalProperties"])
+        })
+        .unwrap_or(schema)
 }
 fn sanitize(schema: &Value, v: &Value, key: &str, free: bool) -> Value {
     let s = branch(schema, v);
@@ -136,7 +155,7 @@ fn sanitize(schema: &Value, v: &Value, key: &str, free: bool) -> Value {
         }
         Value::Array(a) => Value::Array(
             a.iter()
-                .map(|v| sanitize(&s["items"], v, key, free))
+                .map(|v| sanitize(s.get("items").unwrap_or(s), v, key, free))
                 .collect(),
         ),
         Value::Object(o) => {
@@ -148,7 +167,7 @@ fn sanitize(schema: &Value, v: &Value, key: &str, free: bool) -> Value {
                     .map(|(k, v)| {
                         (
                             k.replace('\0', "\u{fffd}"),
-                            sanitize(&s["properties"][k], v, k, free),
+                            sanitize(child_schema(s, k), v, k, free),
                         )
                     })
                     .collect(),
@@ -156,6 +175,92 @@ fn sanitize(schema: &Value, v: &Value, key: &str, free: bool) -> Value {
         }
         other => other.clone(),
     }
+}
+fn encoded_len(s: &str, scratch: &mut String) -> usize {
+    scratch.clear();
+    write_string(scratch, s);
+    scratch.len()
+}
+
+fn text_leaves<'a>(
+    schema: &Value,
+    value: &'a mut Value,
+    free: bool,
+    out: &mut Vec<(&'a mut String, usize)>,
+) {
+    let node = branch(schema, value);
+    let free = free || node["x-jsonValue"] == true;
+    let mut visit = |field, child: &'a mut Value| {
+        let selected = branch(field, child);
+        if let Value::String(s) = child {
+            if free
+                || (selected.get("const").is_none()
+                    && selected.get("enum").is_none()
+                    && selected.get("x-maxBytes").is_none())
+            {
+                out.push((
+                    s,
+                    if free {
+                        0
+                    } else {
+                        selected["minLength"].as_u64().unwrap_or(0) as usize
+                    },
+                ));
+            }
+        } else {
+            text_leaves(field, child, free, out);
+        }
+    };
+    match value {
+        Value::Array(values) => values
+            .iter_mut()
+            .for_each(|child| visit(node.get("items").unwrap_or(node), child)),
+        Value::Object(values) => values
+            .iter_mut()
+            .for_each(|(key, child)| visit(child_schema(node, key), child)),
+        _ => {}
+    }
+}
+
+fn fit(change: &mut Value) -> Result<()> {
+    let mut bytes = felan_json::to_string(change).len();
+    if bytes <= limits::CHANGE_BYTES {
+        return Ok(());
+    }
+    felan_json::order_keys(change);
+    let mut leaves = Vec::new();
+    text_leaves(&CHANGE, change, false, &mut leaves);
+    let mut scratch = String::new();
+    let mut leaves: Vec<_> = leaves
+        .into_iter()
+        .map(|(s, min)| {
+            let size = encoded_len(s, &mut scratch);
+            (s, min, size)
+        })
+        .collect();
+    leaves.sort_by_key(|(_, _, bytes)| std::cmp::Reverse(*bytes));
+    for (s, min, size) in leaves {
+        let minimum = s.char_indices().nth(min).map_or(s.len(), |(i, _)| i);
+        let budget = encoded_len(&s[..minimum], &mut scratch)
+            .max(size.saturating_sub(bytes - limits::CHANGE_BYTES));
+        let (mut low, mut high) = (minimum, s.len());
+        while low < high {
+            let middle = low + (high - low).div_ceil(2);
+            if encoded_len(&s[..s.floor_char_boundary(middle)], &mut scratch) <= budget {
+                low = middle;
+            } else {
+                high = middle - 1;
+            }
+        }
+        s.truncate(s.floor_char_boundary(low));
+        bytes -= size - encoded_len(s, &mut scratch);
+        if bytes <= limits::CHANGE_BYTES {
+            return Ok(());
+        }
+    }
+    Err(Error::msg(
+        "Published change has too much non-text structure to fit the publication limit.",
+    ))
 }
 pub fn publishable_change(change: &Value) -> Result<Option<Value>> {
     if !felan_protocol::is_published_change_type(change["type"].as_str().unwrap_or_default()) {
@@ -169,6 +274,7 @@ pub fn publishable_change(change: &Value) -> Result<Option<Value>> {
         c["tool"]["output"] = json!(&output[..cut]);
         c["tool"]["truncated"] = json!(true);
     }
+    fit(&mut c)?;
     let mut e = published_event(
         "00000000-0000-0000-0000-000000000000",
         &json!({"seq":1,"rev":1,"occurredAt":0,"change":c}),

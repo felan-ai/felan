@@ -51,6 +51,11 @@ impl PlatformClient {
         }
         Ok(info)
     }
+    pub(crate) async fn reauthorize(&mut self) -> Result<()> {
+        self.source.invalidate();
+        self.authorize().await?;
+        Ok(())
+    }
     async fn rpc(&mut self, name: &str, args: &Value) -> Result<Value> {
         let info = self.authorize().await?;
         let token = info["token"]
@@ -155,6 +160,11 @@ impl PlatformClient {
 fn sequence(v: &Value) -> Option<i64> {
     v.as_i64()
         .or_else(|| {
+            v.as_f64()
+                .filter(|n| n.fract() == 0.0 && *n >= 0.0 && *n <= felan_store::MAX_SAFE as f64)
+                .map(|n| n as i64)
+        })
+        .or_else(|| {
             let s = v.as_str()?;
             s.bytes()
                 .all(|b| b.is_ascii_digit())
@@ -219,16 +229,18 @@ fn claimed(raw: &Value) -> Value {
     parse().unwrap_or_else(|| json!({"id":id,"invalid":"Invalid claimed command row."}))
 }
 fn platform_error(v: &Value, status: u16, publish: bool) -> Error {
+    let decoded = v.as_str().and_then(|s| felan_json::parse(s).ok());
+    let v = decoded.as_ref().unwrap_or(v);
     let code = v["code"].as_str().unwrap_or_default();
     let msg = v["message"].as_str().unwrap_or_default();
     if code.len() == 5 && code.starts_with("PT") && code[2..].bytes().all(|b| b.is_ascii_digit()) {
+        let d = v["details"]
+            .as_str()
+            .and_then(|s| felan_json::parse(s).ok());
+        let d = d.as_ref().unwrap_or(&v["details"]);
         match msg {
             "sequence_gap" => {
                 let mut e = Error::new(msg, "Publication sequence has a gap.");
-                let d = v["details"]
-                    .as_str()
-                    .and_then(|s| felan_json::parse(s).ok());
-                let d = d.as_ref().unwrap_or(&v["details"]);
                 e.last_seq = sequence(&d["lastSeq"]).or_else(|| sequence(&d["last_seq"]));
                 return e;
             }
@@ -238,10 +250,19 @@ fn platform_error(v: &Value, status: u16, publish: bool) -> Error {
             }
             "forbidden" => return Error::new(msg, "Host cannot publish this session."),
             "unsupported_schema" => {
-                return Error::new(
+                let mut e = Error::new(
                     msg,
                     "Remote publication requires a supported schema version.",
                 );
+                e.supported = d["supported"]
+                    .as_array()
+                    .filter(|versions| {
+                        versions
+                            .iter()
+                            .all(|n| n.is_number() && sequence(n).is_some_and(|n| n >= 1))
+                    })
+                    .map(|_| Box::new(d["supported"].clone()));
+                return e;
             }
             "conflict" => return Error::new(msg, "Remote command is no longer claimed."),
             "invalid_request" if code == "PT400" => {
@@ -253,15 +274,48 @@ fn platform_error(v: &Value, status: u16, publish: bool) -> Error {
             _ => {}
         }
     }
-    let mut e = if matches!(status, 401 | 403)
-        || matches!(code, "PGRST301" | "PGRST302" | "PGRST303" | "42501")
+    if matches!(status, 408 | 429 | 500..) {
+        let mut e = Error::new("retry", "Platform is temporarily unavailable.");
+        e.rate_limited = status == 429;
+        return e;
+    }
+    if matches!(status, 401 | 403) || matches!(code, "PGRST301" | "PGRST302" | "PGRST303" | "42501")
     {
-        Error::new("revoked", "Host authorization is no longer valid.")
-    } else if publish && matches!(status, 400 | 404 | 413 | 422) {
+        let mut e = Error::new("revoked", "Host authorization is no longer valid.");
+        e.http_status = Some(status);
+        return e;
+    }
+    if publish && (matches!(status, 400 | 404 | 413 | 422) || invalid_sql_code(code)) {
         Error::new("invalid", "Platform rejected the publication payload.")
     } else {
         Error::new("retry", "Platform is temporarily unavailable.")
-    };
-    e.http_status = Some(status);
-    e
+    }
+}
+
+fn invalid_sql_code(code: &str) -> bool {
+    matches!(code, "23502" | "23514")
+        || code.strip_prefix("22").is_some_and(|s| {
+            s.len() == 3 && s.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_')
+        })
+        || code
+            .strip_prefix("PGRST1")
+            .is_some_and(|s| s.len() == 2 && s.bytes().all(|b| b.is_ascii_digit()))
+}
+
+#[cfg(test)]
+#[test]
+fn platform_errors_match_recorded_bodies() {
+    let f = felan_json::parse(include_str!("../tests/fixtures/gaps.json")).unwrap();
+    for (index, case) in f["errors"].as_array().unwrap().iter().enumerate() {
+        let error = platform_error(
+            &case["body"],
+            case["status"].as_u64().unwrap() as u16,
+            case["operation"] == "publish",
+        );
+        assert_eq!(
+            json!({"kind":error.code,"message":error.message,"lastSeq":error.last_seq,"supported":error.supported,"rateLimited":error.rate_limited,"httpStatus":error.http_status}),
+            case["expected"],
+            "error case {index}"
+        );
+    }
 }

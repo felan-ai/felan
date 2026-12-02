@@ -5,6 +5,7 @@ use crate::{
     daemon::Daemon,
     outbox::RemoteOutbox,
     state::RemoteStore,
+    token::{Clock, retry_delay},
 };
 use felan_store::ControlDatabase;
 use indexmap::IndexSet;
@@ -21,10 +22,30 @@ pub struct Publisher<'a> {
     indexed: HashSet<String>,
     changed: IndexSet<String>,
     resources: HashMap<String, Value>,
-    details: HashMap<String, HashMap<String, String>>,
+    details: HashMap<String, TaskDetails>,
+    reauthorized: HashMap<String, String>,
     blocked: HashMap<String, String>,
     gaps: HashMap<String, (i64, bool)>,
     buffered: HashMap<String, (Vec<Value>, usize)>,
+}
+
+#[derive(Default)]
+struct TaskDetails {
+    published: HashMap<String, String>,
+    rejected: Option<RejectedTasks>,
+    retry: Option<(i64, u32)>,
+    issue: Option<&'static str>,
+}
+
+#[derive(PartialEq, Eq)]
+enum RejectedTasks {
+    Snapshot([u8; 32]),
+    Details([u8; 32]),
+}
+
+fn fingerprint(value: &Value) -> [u8; 32] {
+    use sha2::{Digest, Sha256};
+    Sha256::digest(felan_json::to_string(value)).into()
 }
 
 fn flag(row: &Value, key: &str) -> bool {
@@ -68,6 +89,7 @@ impl<'a> Publisher<'a> {
             changed: IndexSet::new(),
             resources: HashMap::new(),
             details: HashMap::new(),
+            reauthorized: HashMap::new(),
             blocked: HashMap::new(),
             gaps: HashMap::new(),
             buffered: HashMap::new(),
@@ -79,8 +101,22 @@ impl<'a> Publisher<'a> {
     pub fn indexed(&self, id: &str) -> bool {
         self.indexed.contains(id)
     }
+    pub(crate) fn live(&self, id: &str) -> Result<bool> {
+        Ok(self.indexed(id) && !self.blocked.contains_key(id) && self.is_shared(id)?)
+    }
     pub fn issues(&self) -> &HashMap<String, String> {
         &self.blocked
+    }
+    pub fn task_detail_issues(&self) -> impl Iterator<Item = (&str, &str)> {
+        self.details
+            .iter()
+            .filter_map(|(id, state)| Some((id.as_str(), state.issue?)))
+    }
+    pub(crate) fn task_retry_at(&self) -> Option<i64> {
+        self.details
+            .values()
+            .filter_map(|d| d.retry.map(|(at, _)| at))
+            .min()
     }
     pub fn disconnect(&mut self) {
         self.host = None;
@@ -101,14 +137,62 @@ impl<'a> Publisher<'a> {
     }
     pub fn configure(&mut self, now: i64) -> Result<()> {
         self.configured = true;
+        let next = self.share.clone();
+        self.apply_share(&next, now)?;
         for row in self.daemon.sessions()? {
             self.backfill(&row, now)?;
+        }
+        Ok(())
+    }
+    pub(crate) fn apply_share(&mut self, next: &str, now: i64) -> Result<()> {
+        let settings = self.store.settings()?;
+        let previous = settings["appliedShare"]
+            .as_str()
+            .unwrap_or(field(&settings, "share")?);
+        self.apply_share_from(previous, next, now)
+    }
+    pub(crate) fn apply_share_from(&mut self, previous: &str, next: &str, now: i64) -> Result<()> {
+        self.share = next.to_owned();
+        if previous != next {
+            let rows = self
+                .daemon
+                .sessions()?
+                .into_iter()
+                .map(|row| {
+                    Ok((
+                        self.shared_by_default(field(&row, "id")?, field(&row, "root")?, previous)?,
+                        row,
+                    ))
+                })
+                .collect::<Result<Vec<_>>>()?;
+            for (before, row) in rows {
+                let id = field(&row, "id")?;
+                let after = self.shared_by_default(id, field(&row, "root")?, next)?;
+                if before && !after {
+                    self.mark_unshared(id)?;
+                } else if after {
+                    if !before
+                        && let Some(mut r) = self.store.session(id)?
+                        && flag(&r, "backfilled")
+                    {
+                        r["sharedPending"] = json!(true);
+                        r["unsharedPending"] = json!(false);
+                        self.store.set_session(id, &r)?;
+                    }
+                    self.backfill(&row, now)?;
+                }
+            }
+        }
+        if self.store.settings()?["appliedShare"] != next {
+            self.store.configure(&json!({"appliedShare":next}))?;
         }
         Ok(())
     }
     pub fn connected(&mut self, host: &str) -> Result<()> {
         self.disconnect();
         self.host = Some(host.into());
+        self.reauthorized
+            .retain(|_, exchanged_for| exchanged_for == host);
         for id in self.store.sessions()? {
             let Some(r) = self.store.session(&id)? else {
                 continue;
@@ -119,6 +203,15 @@ impl<'a> Publisher<'a> {
             if r["hostId"].as_str().is_some_and(|id| id != host) {
                 self.terminate(&id, "forbidden")?;
             } else if r["indexedHostId"] == host {
+                if self
+                    .daemon
+                    .metadata(&id)?
+                    .is_some_and(|row| row["root"] == id && row.get("deletedAt").is_none())
+                    && self.shared(&id, &id)?
+                    && self.daemon.resources(&id, &id)?.get("tasks").is_some()
+                {
+                    self.changed.insert(id.clone());
+                }
                 self.indexed.insert(id);
             }
         }
@@ -132,9 +225,9 @@ impl<'a> Publisher<'a> {
             .find(|row| row["id"] == id && row.get("deletedAt").is_none()))
     }
     fn shared(&self, id: &str, root: &str) -> Result<bool> {
-        if !self.configured {
-            return Ok(false);
-        }
+        Ok(self.configured && self.shared_by_default(id, root, &self.share)?)
+    }
+    fn shared_by_default(&self, id: &str, root: &str, share: &str) -> Result<bool> {
         let session = self.store.session(id)?;
         let root = if id == root {
             None
@@ -152,7 +245,7 @@ impl<'a> Publisher<'a> {
             || effective
                 .filter(|r| r["explicit"] != false)
                 .and_then(|r| r["shared"].as_bool())
-                .unwrap_or(self.share == "all"))
+                .unwrap_or(share == "all"))
     }
     fn record(&self, id: &str) -> Result<Value> {
         Ok(self.store.session(id)?.unwrap_or_else(||json!({"shared":self.share=="all","explicit":false,"origin":"local","backfilled":false,"unsharedPending":false})))
@@ -170,6 +263,7 @@ impl<'a> Publisher<'a> {
             r["backfilled"] = json!(false);
             r["unsharedPending"] = json!(false);
             self.blocked.remove(id);
+            self.reauthorized.remove(id);
         } else {
             r["unsharedPending"] = json!(true);
         }
@@ -234,7 +328,7 @@ impl<'a> Publisher<'a> {
     }
     fn backfill(&mut self, row: &Value, now: i64) -> Result<()> {
         let id = field(row, "id")?;
-        if !self.shared(id, field(row, "root")?)? || self.blocked.contains_key(id) {
+        if !self.shared(id, field(row, "root")?)? {
             return Ok(());
         }
         let mut record = self.record(id)?;
@@ -349,7 +443,7 @@ impl<'a> Publisher<'a> {
         let id = field(event, "session")?;
         let change = &event["change"];
         let kind = field(change, "type")?;
-        if !self.configured || self.blocked.contains_key(id) {
+        if !self.configured {
             if matches!(kind, "run.updated" | "metadata.updated" | "model.updated")
                 && let Some(mut r) = self.store.session(id)?
                 && flag(&r, "stateRecorded")
@@ -406,6 +500,7 @@ impl<'a> Publisher<'a> {
         self.indexed.remove(id);
         self.resources.remove(id);
         self.details.remove(id);
+        self.reauthorized.remove(id);
         self.gaps.remove(id);
         self.changed.shift_remove(id);
         Ok(())
@@ -433,12 +528,28 @@ impl Sharing for Publisher<'_> {
 
 impl Publisher<'_> {
     pub async fn publish(&mut self, platform: &mut crate::platform::PlatformClient) -> Result<()> {
+        self.publish_with_clock(platform, &crate::token::system_clock())
+            .await
+    }
+    pub(crate) async fn publish_with_clock(
+        &mut self,
+        platform: &mut crate::platform::PlatformClient,
+        clock: &Clock,
+    ) -> Result<()> {
         let host = self
             .host
             .clone()
             .ok_or_else(|| Error::msg("Host identity is unavailable."))?;
         let mut ids: IndexSet<String> = self.outbox.sessions()?.into_iter().collect();
         ids.extend(self.changed.iter().cloned());
+        let now = clock();
+        let mut due: Vec<_> = self
+            .details
+            .iter()
+            .filter_map(|(id, state)| state.retry.filter(|(at, _)| *at <= now).map(|_| id.clone()))
+            .collect();
+        due.sort();
+        ids.extend(due);
         for id in self.store.sessions()? {
             let r = self.record(&id)?;
             if flag(&r, "unsharedPending")
@@ -455,9 +566,20 @@ impl Publisher<'_> {
                 if record.get("terminal").is_some()
                     || self.blocked.contains_key(&id) && !flag(&record, "unsharedPending")
                 {
+                    self.details.remove(&id);
                     continue;
                 }
-                match self.publish_one(platform, &id, &host, record).await {
+                let mut result = self.publish_one(platform, &id, &host, record, clock).await;
+                let unauthorized = |e: &Error| e.code == "revoked" && e.http_status == Some(403);
+                if result.as_ref().is_err_and(unauthorized) && !self.reauthorized.contains_key(&id)
+                {
+                    platform.reauthorize().await?;
+                    self.reauthorized.insert(id.clone(), host.clone());
+                    result = self
+                        .publish_one(platform, &id, &host, self.record(&id)?, clock)
+                        .await;
+                }
+                match result {
                     Ok(true) => {
                         next.insert(id);
                     }
@@ -493,6 +615,10 @@ impl Publisher<'_> {
                         }
                         self.blocked.insert(id,"Publication sequence cannot be recovered from the local outbox; restart the daemon after checking local storage.".into());
                     }
+                    Err(e) if unauthorized(&e) => {
+                        self.details.remove(&id);
+                        self.blocked.insert(id, "Publication rejected again after token exchange; check the session payload before restarting the daemon.".into());
+                    }
                     Err(e) if e.code == "invalid" => {
                         self.blocked.insert(id,"Publication failed; restart the daemon after checking the session and local storage.".into());
                     }
@@ -509,8 +635,10 @@ impl Publisher<'_> {
         id: &str,
         host: &str,
         mut record: Value,
+        clock: &Clock,
     ) -> Result<bool> {
         let Some(mut input) = self.daemon.metadata(id)? else {
+            self.details.remove(id);
             return Ok(false);
         };
         if record["hostId"].as_str().is_some_and(|h| h != host) {
@@ -526,6 +654,7 @@ impl Publisher<'_> {
             return Ok(false);
         }
         if !shared && !deleted && !flag(&record, "unsharedPending") {
+            self.details.remove(id);
             return Ok(false);
         }
         let pending = if shared {
@@ -559,7 +688,7 @@ impl Publisher<'_> {
             self.changed.shift_remove(id);
             self.gaps.remove(id);
             if root == id {
-                self.publish_details(platform, id, &input).await?;
+                self.publish_details(platform, id, &input, clock).await?;
             }
             return Ok(false);
         }
@@ -580,6 +709,7 @@ impl Publisher<'_> {
             self.store.set_session(id, &record)?;
         }
         let acknowledged = platform.publish(&row, batch).await?;
+        self.reauthorized.remove(id);
         if let Some(last) = batch.last()
             && (Some(acknowledged) < last["seq"].as_i64()
                 || acknowledged >= self.outbox.next_seq(id)?)
@@ -613,8 +743,10 @@ impl Publisher<'_> {
         if shared {
             self.resources.insert(id.into(), resources);
             if root == id {
-                self.publish_details(platform, id, &input).await?;
+                self.publish_details(platform, id, &input, clock).await?;
             }
+        } else {
+            self.details.remove(id);
         }
         Ok(shared && (row_only || !batch.is_empty()))
     }
@@ -623,26 +755,95 @@ impl Publisher<'_> {
         platform: &mut crate::platform::PlatformClient,
         id: &str,
         input: &Value,
+        clock: &Clock,
     ) -> Result<()> {
         let Some(tasks) = input.get("tasks") else {
+            if let Some(state) = self.details.get_mut(id) {
+                state.retry = None;
+            }
             return Ok(());
         };
-        let details = content::published_task_details(tasks)?;
-        let previous = self.details.entry(id.to_owned()).or_default();
+        let state = self.details.entry(id.to_owned()).or_default();
+        if state.retry.is_some_and(|(at, _)| at > clock()) {
+            return Ok(());
+        }
+        if matches!(state.rejected, Some(RejectedTasks::Snapshot(_)))
+            && state.rejected == Some(RejectedTasks::Snapshot(fingerprint(tasks)))
+        {
+            return Ok(());
+        }
+        let rejected =
+            "Task details were rejected by the platform; retrying after the tasks change.";
+        let details = match content::published_task_details(tasks) {
+            Ok(details) => Value::Array(details),
+            Err(_) => {
+                *state = TaskDetails {
+                    rejected: Some(RejectedTasks::Snapshot(fingerprint(tasks))),
+                    issue: Some(rejected),
+                    ..Default::default()
+                };
+                return Ok(());
+            }
+        };
+        if matches!(state.rejected, Some(RejectedTasks::Details(_)))
+            && state.rejected == Some(RejectedTasks::Details(fingerprint(&details)))
+        {
+            return Ok(());
+        }
+        let mut encoded = HashMap::new();
         let changed = details
+            .as_array()
             .into_iter()
-            .filter(|v| {
-                previous
-                    .get(v["id"].as_str().unwrap_or_default())
-                    .is_none_or(|s| s != &felan_json::to_string(v))
+            .flatten()
+            .filter_map(|item| {
+                let key = item["id"].as_str()?;
+                let value = felan_json::to_string(item);
+                (state.published.get(key) != Some(&value)).then(|| {
+                    encoded.insert(key, value);
+                    item.clone()
+                })
             })
             .collect::<Vec<_>>();
-        for batch in content::task_detail_batches(id, &changed)? {
-            platform.publish_tasks(id, &batch).await?;
+        let Ok(batches) = content::task_detail_batches(id, &changed) else {
+            *state = TaskDetails {
+                rejected: Some(RejectedTasks::Snapshot(fingerprint(tasks))),
+                issue: Some(rejected),
+                ..Default::default()
+            };
+            return Ok(());
+        };
+        for batch in batches {
+            if let Err(e) = platform.publish_tasks(id, &batch).await {
+                match e.code.as_str() {
+                    "invalid" => {
+                        *state = TaskDetails {
+                            rejected: Some(RejectedTasks::Details(fingerprint(&details))),
+                            issue: Some(rejected),
+                            ..Default::default()
+                        }
+                    }
+                    "session_deleted" | "forbidden" => return Err(e),
+                    _ => {
+                        let attempt = state.retry.map_or(0, |(_, attempt)| attempt);
+                        state.retry = Some((
+                            clock().saturating_add(retry_delay(attempt).as_millis() as i64),
+                            attempt.saturating_add(1),
+                        ));
+                        state.issue = Some("Task details could not be published; retrying.");
+                    }
+                }
+                return Ok(());
+            }
             for item in batch {
-                previous.insert(field(&item, "id")?.into(), felan_json::to_string(&item));
+                let key = field(&item, "id")?;
+                if let Some(value) = encoded.remove(key) {
+                    state.published.insert(key.into(), value);
+                }
             }
         }
+        state.retry = None;
+        state.issue = None;
+        state.rejected = None;
         Ok(())
     }
 }

@@ -206,7 +206,11 @@ impl HostTokenSource {
         *retry = retry_after(&r, (self.clock)()).unwrap_or(0);
         let v = body(r, 65536).await.unwrap_or_default();
         if status != StatusCode::OK {
-            let code = v["code"].as_str().unwrap_or_default();
+            let parsed = felan_protocol::parse_named("HostTokenErrorSchema", &v).ok();
+            let code = parsed
+                .as_ref()
+                .and_then(|v| v["code"].as_str())
+                .unwrap_or_default();
             return Err(match status.as_u16() {
                 401 => Error::new(
                     "invalid_pat",
@@ -216,12 +220,21 @@ impl HostTokenSource {
                     Error::new(code, "Host owner is no longer a team member.")
                 }
                 403 if code == "host_revoked" => Error::new(code, "Host has been revoked."),
-                426 => Error::new(
-                    "unsupported_schema",
-                    "Remote publication requires a supported schema version.",
-                ),
+                426 => {
+                    let mut e = Error::new(
+                        "unsupported_schema",
+                        "Remote publication requires a supported schema version.",
+                    );
+                    e.supported = parsed
+                        .and_then(|mut p| p.as_object_mut()?.shift_remove("supported"))
+                        .map(Box::new);
+                    e
+                }
                 429 | 500..=599 => {
-                    Error::new("retry", "Host token exchange is temporarily unavailable.")
+                    let mut e =
+                        Error::new("retry", "Host token exchange is temporarily unavailable.");
+                    e.rate_limited = status == StatusCode::TOO_MANY_REQUESTS;
+                    e
                 }
                 _ => Error::msg("Host token exchange was refused."),
             });

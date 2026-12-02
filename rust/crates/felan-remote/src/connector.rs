@@ -1,6 +1,6 @@
 use crate::{
     Error, Result,
-    commands::{self, CommandContext},
+    commands::{self, CommandContext, Sharing},
     daemon::{self, Daemon},
     journal::Journal,
     pairing::HostPairing,
@@ -11,6 +11,8 @@ use crate::{
 };
 use felan_store::ControlDatabase;
 use serde_json::{Value, json};
+use std::path::Path;
+use tokio::time::{Duration, sleep};
 pub struct Options {
     pub api_url: String,
     pub name: String,
@@ -76,7 +78,7 @@ impl<'a> Connector<'a> {
             self.options.clock.clone(),
         )
     }
-    fn projects(&self) -> Result<Value> {
+    pub fn projects(&self) -> Result<Value> {
         let s = self.publisher.store.settings()?;
         Ok(self
             .options
@@ -85,6 +87,84 @@ impl<'a> Connector<'a> {
             .and_then(|v| v.get("projects"))
             .unwrap_or(&s["projects"])
             .clone())
+    }
+    pub async fn configure_sharing(&mut self, value: &Value) -> Result<()> {
+        if self.save_sharing(value)? && self.platform.is_some() {
+            self.register().await?;
+        }
+        Ok(())
+    }
+    fn save_sharing(&mut self, value: &Value) -> Result<bool> {
+        let action = value["action"].as_str().unwrap_or_default();
+        let params =
+            felan_protocol::parse_named("RemoteConfigureParamsSchema", value).map_err(|_| {
+                Error::new(
+                    "invalid_request",
+                    if action == "open_project" {
+                        "Remote project path must be absolute and its name must be 1–256 bytes."
+                    } else {
+                        "Invalid remote configuration."
+                    },
+                )
+            })?;
+        if !matches!(action, "share" | "open_project" | "close_project") {
+            return Err(Error::new(
+                "invalid_request",
+                "Invalid remote configuration.",
+            ));
+        }
+        if self.options.remote.is_some() {
+            return Err(Error::new(
+                "forbidden",
+                "Remote sharing and projects are managed by host.json.",
+            ));
+        }
+        if action == "share" {
+            let share = params["share"].as_str().ok_or_else(offline)?;
+            let previous = self.publisher.share().to_owned();
+            self.publisher
+                .store
+                .configure(&json!({"share":share}))
+                .map_err(|_| save_failed())?;
+            self.publisher
+                .apply_share_from(&previous, share, (self.options.clock)())
+                .map_err(|_| save_failed())?;
+            self.prune_text()?;
+            return Ok(false);
+        }
+        if action == "open_project" {
+            self.publisher.store.add_project(Path::new(params["path"].as_str().ok_or_else(offline)?), params["name"].as_str()).map_err(|e| if e.code == "invalid_request" { Error::new("invalid_request", "Remote project path must name an existing directory and its name must be 1–256 bytes.") } else { save_failed() })?;
+        } else {
+            self.publisher
+                .store
+                .remove_project(params["id"].as_str().ok_or_else(offline)?)
+                .map_err(|_| save_failed())?;
+        }
+        Ok(true)
+    }
+    fn registration(&self) -> Result<Value> {
+        let mut name = String::new();
+        for c in self.options.name.chars() {
+            if name.len() + c.len_utf8() <= 128 {
+                name.push(c);
+            }
+        }
+        Ok(
+            json!({"name":name,"daemonVersion":self.options.daemon_version,"rowSchemaVersion":1,"capabilities":self.options.capabilities,"projects":self.projects()?}),
+        )
+    }
+    async fn register(&mut self) -> Result<()> {
+        loop {
+            let registration = self.registration()?;
+            self.platform
+                .as_mut()
+                .ok_or_else(offline)?
+                .register(&registration)
+                .await?;
+            if registration == self.registration()? {
+                return Ok(());
+            }
+        }
     }
     pub async fn connect(&mut self, credential: String) -> Result<()> {
         self.close().await?;
@@ -96,21 +176,18 @@ impl<'a> Connector<'a> {
             self.request()?,
             self.options.clock.clone(),
         )?;
-        let mut platform = PlatformClient::connect(source).await?;
+        let platform = PlatformClient::connect(source).await?;
         let info = platform.info()?;
         self.publisher.connected(
             info["host"]["id"]
                 .as_str()
                 .ok_or_else(|| Error::msg("Host identity is unavailable."))?,
         )?;
-        let mut name = String::new();
-        for c in self.options.name.chars() {
-            if name.len() + c.len_utf8() <= 128 {
-                name.push(c);
-            }
-        }
-        platform.register(&json!({"name":name,"daemonVersion":self.options.daemon_version,"rowSchemaVersion":1,"capabilities":self.options.capabilities,"projects":self.projects()?})).await?;
         self.platform = Some(platform);
+        if let Err(e) = self.register().await {
+            self.platform.take();
+            return Err(e);
+        }
         Ok(())
     }
     pub async fn subscribe(&mut self) -> Result<()> {
@@ -124,11 +201,21 @@ impl<'a> Connector<'a> {
         Ok(())
     }
     pub async fn next_command(&mut self) -> Result<Value> {
-        self.socket
-            .as_mut()
-            .ok_or_else(offline)?
-            .next_command()
-            .await
+        loop {
+            let delay = self
+                .socket
+                .as_ref()
+                .and_then(Realtime::deadline)
+                .map(|t| self.delay(t));
+            let notice = tokio::select! {
+                notice = self.socket.as_mut().ok_or_else(offline)?.next_activity(&self.options.clock) => notice?,
+                () = wait(delay) => None,
+            };
+            self.service_realtime().await?;
+            if let Some(notice) = notice {
+                return Ok(notice);
+            }
+        }
     }
     pub async fn reconnect_socket(&mut self) -> Result<()> {
         let token = self
@@ -139,12 +226,13 @@ impl<'a> Connector<'a> {
             .await?["token"]
             .as_str()
             .ok_or_else(offline)?;
-        self.text.clear();
         self.socket
             .as_mut()
             .ok_or_else(offline)?
             .reconnect_authorized(token)
-            .await
+            .await?;
+        self.prune_text()?;
+        self.service_realtime().await
     }
     pub async fn socket_heartbeat(&mut self) -> Result<()> {
         self.socket.as_mut().ok_or_else(offline)?.heartbeat().await
@@ -178,40 +266,76 @@ impl<'a> Connector<'a> {
     pub async fn publish(&mut self) -> Result<()> {
         self.refresh().await?;
         self.publisher
-            .publish(self.platform.as_mut().ok_or_else(offline)?)
-            .await
+            .publish_with_clock(
+                self.platform.as_mut().ok_or_else(offline)?,
+                &self.options.clock,
+            )
+            .await?;
+        self.prune_text()?;
+        self.refresh().await
+    }
+    fn prune_text(&mut self) -> Result<()> {
+        if let Some(socket) = &mut self.socket {
+            let sessions: indexmap::IndexSet<_> = socket.sessions_with_text().collect();
+            let mut denied = std::collections::HashSet::new();
+            for id in sessions {
+                if !self.publisher.live(id)? {
+                    denied.insert(id.to_owned());
+                    self.text.discard(id);
+                }
+            }
+            if !denied.is_empty() {
+                socket.retain_text(|id| !denied.contains(id));
+            }
+        }
+        Ok(())
+    }
+    pub async fn service_realtime(&mut self) -> Result<()> {
+        let now = (self.options.clock)();
+        if self
+            .socket
+            .as_ref()
+            .and_then(Realtime::deadline)
+            .is_some_and(|at| at <= now)
+        {
+            self.prune_text()?;
+            if let Some(socket) = &mut self.socket {
+                socket.service(now).await?;
+            }
+        }
+        Ok(())
     }
     pub async fn observe(&mut self, event: &Value) -> Result<()> {
-        use crate::commands::Sharing;
         let session = event["session"].as_str().unwrap_or_default();
+        let now = (self.options.clock)();
         if let Some(change) = event.get("change") {
-            self.publisher.observe(event, (self.options.clock)())?;
+            self.publisher.observe(event, now)?;
             if change["type"] == "message.completed" {
                 let tail = self.text.finish(
                     session,
                     change["message"]["id"].as_str().unwrap_or_default(),
                 );
-                if self.publisher.indexed(session)
-                    && self.publisher.is_shared(session)?
+                if self.publisher.live(session)?
                     && let Some(socket) = &mut self.socket
                 {
                     for v in tail {
-                        socket.broadcast_text(&v).await?;
+                        socket.queue_text(v, now)?;
                     }
                 }
             }
         } else if self.publisher.is_shared(session)?
+            && !self.publisher.issues().contains_key(session)
             && let Some(socket) = &mut self.socket
         {
             if let Some(v) = self.text.push(event)?
                 && self.publisher.indexed(session)
             {
-                socket.broadcast_text(&v).await?;
+                socket.queue_text(v, now)?;
             }
         } else {
             self.text.discard(session);
         }
-        Ok(())
+        self.service_realtime().await
     }
     pub fn set_draining(&mut self, draining: bool) {
         self.draining = draining;
@@ -220,11 +344,11 @@ impl<'a> Connector<'a> {
         if self.draining {
             return Ok(());
         }
-        let projects = self.projects()?;
         let started = (self.options.clock)();
         self.refresh().await?;
+        let mut rows = self.platform.as_mut().ok_or_else(offline)?.claim().await?;
+        let projects = self.projects()?;
         let platform = self.platform.as_mut().ok_or_else(offline)?;
-        let mut rows = platform.claim().await?;
         let received = (self.options.clock)();
         let host = &platform.info()?["host"];
         let host_id = host["id"].as_str().ok_or_else(offline)?.to_owned();
@@ -281,9 +405,17 @@ impl<'a> Connector<'a> {
             daemon::Event::Projection(v) => self.observe(&v).await?,
             daemon::Event::Resident(id) => self.publisher.resident(&id, (self.options.clock)())?,
             daemon::Event::Share { session, enabled } => {
-                self.text.clear();
                 self.publisher
                     .set_shared(&session, enabled, (self.options.clock)())?;
+                self.prune_text()?;
+            }
+            daemon::Event::ConfigureSharing { params, reply } => {
+                let result = self.save_sharing(&params);
+                let project_changed = matches!(result, Ok(true));
+                let _ = reply.send(result.map(|_| ()));
+                if project_changed && self.platform.is_some() {
+                    self.register().await?;
+                }
             }
             daemon::Event::Drain(drain) => {
                 self.set_draining(drain);
@@ -330,7 +462,7 @@ impl<'a> Connector<'a> {
         rx: &mut tokio::sync::mpsc::Receiver<daemon::Event>,
         attempt: &mut u32,
     ) -> Result<()> {
-        use tokio::time::{Duration, Instant, MissedTickBehavior, interval_at};
+        use tokio::time::{Instant, MissedTickBehavior, interval_at};
         self.connect(credential.into()).await?;
         self.claim().await?;
         self.publish().await?;
@@ -348,24 +480,35 @@ impl<'a> Connector<'a> {
         beat.set_missed_tick_behavior(MissedTickBehavior::Delay);
         socket_beat.set_missed_tick_behavior(MissedTickBehavior::Delay);
         loop {
-            let delay = self
-                .refresh_at()
-                .map(|t| t.saturating_sub((self.options.clock)()).max(1) as u64)
-                .unwrap_or(60000);
+            let delay = self.refresh_at().map(|t| self.delay(t));
+            let details = self.publisher.task_retry_at().map(|t| self.delay(t));
+            let text = self
+                .socket
+                .as_ref()
+                .and_then(Realtime::deadline)
+                .map(|t| self.delay(t));
             tokio::select! {
                 event = rx.recv() => match event {
                     Some(e) => self.input(e).await?,
                     None => return Ok(()),
                 },
-                result = self.next_command() => {
-                    if result.is_err() { self.reconnect_socket().await?; }
-                    self.claim().await?;
+                result = self.socket.as_mut().ok_or_else(offline)?.next_activity(&self.options.clock) => {
+                    match result {
+                        Err(_) => { self.reconnect_socket().await?; self.claim().await?; }
+                        Ok(Some(_)) => { self.claim().await?; self.service_realtime().await?; }
+                        Ok(None) => self.service_realtime().await?,
+                    }
                 },
                 _ = beat.tick() => self.heartbeat().await?,
                 _ = socket_beat.tick() => self.socket_heartbeat().await?,
-                _ = tokio::time::sleep(Duration::from_millis(delay)) => self.refresh().await?,
+                () = wait(delay) => self.refresh().await?,
+                () = wait(details) => self.publish().await?,
+                () = wait(text) => self.service_realtime().await?,
             }
         }
+    }
+    fn delay(&self, deadline: i64) -> Duration {
+        Duration::from_millis(deadline.saturating_sub((self.options.clock)()).max(0) as u64)
     }
     pub async fn close(&mut self) -> Result<()> {
         self.text.clear();
@@ -376,6 +519,18 @@ impl<'a> Connector<'a> {
         }
         Ok(())
     }
+}
+async fn wait(delay: Option<Duration>) {
+    match delay {
+        Some(delay) => sleep(delay).await,
+        None => std::future::pending().await,
+    }
+}
+fn save_failed() -> Error {
+    Error::new(
+        "unavailable",
+        "Remote configuration could not be saved. Check the directory and credential storage, then retry.",
+    )
 }
 fn offline() -> Error {
     Error::msg("Remote connection is unavailable.")

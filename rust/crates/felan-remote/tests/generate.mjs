@@ -221,3 +221,4 @@ try {
   if (server?.listening) await new Promise((r) => server.close(r));
   rmSync(root, { recursive: true, force: true });
 }
+await import("./generate-gaps.mjs");
