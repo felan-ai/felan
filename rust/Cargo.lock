@@ -711,7 +711,6 @@ dependencies = [
  "sha2",
  "tempfile",
  "tokio",
- "tokio-util",
  "url",
  "uuid",
 ]
@@ -1068,6 +1067,26 @@ dependencies = [
 [[package]]
 name = "felan-ext-web-access"
 version = "0.0.0"
+dependencies = [
+ "async-trait",
+ "base64",
+ "felan-agent",
+ "felan-extension",
+ "felan-json",
+ "felan-models",
+ "felan-runtime",
+ "futures",
+ "icu_collator",
+ "regex",
+ "reqwest",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "time",
+ "tokio",
+ "tokio-util",
+ "url",
+]
 
 [[package]]
 name = "felan-extension"

@@ -1,0 +1,734 @@
+{
+  "images": [
+    {
+      "path": "",
+      "supports": true,
+      "bytes": null,
+      "reads": [],
+      "details": {
+        "path": "",
+        "delivered": false,
+        "reason": "empty screenshot path"
+      }
+    },
+    {
+      "path": "  shot.png ",
+      "supports": false,
+      "bytes": null,
+      "reads": [],
+      "details": {
+        "path": "shot.png",
+        "delivered": false,
+        "reason": "selected model does not support image input"
+      }
+    },
+    {
+      "path": "  shot.png ",
+      "supports": true,
+      "bytes": null,
+      "reads": [
+        [
+          "shot.png",
+          {
+            "maxBytes": 20971520
+          }
+        ]
+      ],
+      "details": {
+        "path": "shot.png",
+        "delivered": false,
+        "reason": "screenshot could not be read: Missing fixture file"
+      }
+    },
+    {
+      "path": "shot.png",
+      "supports": true,
+      "bytes": "aGVsbG8=",
+      "reads": [
+        [
+          "shot.png",
+          {
+            "maxBytes": 20971520
+          }
+        ]
+      ],
+      "details": {
+        "path": "shot.png",
+        "delivered": false,
+        "reason": "screenshot is not a supported PNG, JPEG, GIF, or WebP image"
+      }
+    },
+    {
+      "path": "shot.png",
+      "supports": true,
+      "bytes": "iVBORw0KGgo=",
+      "reads": [
+        [
+          "shot.png",
+          {
+            "maxBytes": 20971520
+          }
+        ]
+      ],
+      "details": {
+        "path": "shot.png",
+        "delivered": false,
+        "mimeType": "image/png",
+        "reason": "screenshot could not be decoded or resized within Felan image limits"
+      }
+    },
+    {
+      "path": "shot.png",
+      "supports": true,
+      "bytes": "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGOor68HAAL+AX66JXAlAAAAAElFTkSuQmCC",
+      "reads": [
+        [
+          "shot.png",
+          {
+            "maxBytes": 20971520
+          }
+        ]
+      ],
+      "details": {
+        "path": "shot.png",
+        "delivered": true,
+        "mimeType": "image/png",
+        "width": 1,
+        "height": 1,
+        "wasResized": false
+      },
+      "image": {
+        "type": "image",
+        "data": "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGOor68HAAL+AX66JXAlAAAAAElFTkSuQmCC",
+        "mimeType": "image/png"
+      }
+    },
+    {
+      "path": "shot.png",
+      "supports": true,
+      "bytes": "iVBORw0KGgoAAAANSUhEUgAAC7gAAAA8CAIAAAB5UWAaAAACIklEQVR4nO3BMQEAAADCoPVPbQhfoAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAB4DT4UAAEmRMWjAAAAAElFTkSuQmCC",
+      "reads": [
+        [
+          "shot.png",
+          {
+            "maxBytes": 20971520
+          }
+        ]
+      ],
+      "details": {
+        "path": "shot.png",
+        "delivered": true,
+        "mimeType": "image/png",
+        "width": 2000,
+        "height": 40,
+        "wasResized": true
+      },
+      "image": {
+        "type": "image",
+        "data": "iVBORw0KGgoAAAANSUhEUgAAB9AAAAAoCAYAAACmXmGDAAAGeUlEQVR4Ae3AA6AkWZbG8f937o3IzKdyS2Oubdu2bdu2bdu2bWmMnpZKr54yMyLu+Xa3anqmhztr1a8C5qqrrrrqqquuuuqqq6666qqrrrrqqquuuuqqq6666qqrrrrqqqv+f6Ny1VVXXXXVVVddddVVV1111VVXXXXVVVddddVVV1111VVXXXXVVVdRueqqq6666qqrrrrqqquuuuqqq6666qqrrrrqqquuuuqqq6666qqrqFx11VVXXXXVVVddddVVV1111VVXXXXVVVddddVVV1111VVXXXXVVVSuuuqqq6666qqrrrrqqquuuuqqq6666qqrrrrqqquuuuqqq6666ioqV1111VVXXXXVVVddddVVV1111VVXXXXVVVddddVVV1111VVXXXUVlauuuuqqq6666qqrrrrqqquuuuqqq6666qqrrrrqqquuuuqqq666ispVV1111VVXXXXVVVddddVVV1111VVXXXXVVVddddVVV1111VVXXUXlqquuuuqqq6666qqrrrrqqquuuuqqq6666qqrrrrqqquuuuqqq66ictVVV1111VVXXXXVVVddddVVV1111VVXXXXVVVddddVVV1111VVXUbnqqquuuuqqq6666qqrrrrqqquuuuqqq6666qqrrrrqqquuuuqqq6hcddVVV1111VVXXXXVVVddddVVV1111VVXXXXVVVddddVVV1111VVUrrrqqquuuuqqq6666qqrrrrqqquuuuqqq6666qqrrrrqqquuuuoqKlddddVVV1111VVXXXXVVVddddVVV1111VVXXXXVVVddddVVV111FZWrrrrqqquuuuqqq6666qqrrrrqqquuuuqqq6666qqrrrrqqquuuorKVVddddVVV1111VVXXXXVVVddddVVV1111VVXXXXVVVddddVVV11F5aqrrrrqqquuuuqqq6666qqrrrrqqquuuuqqq6666qqrrrrqqquuonLVVVddddVVV1111VVXXXXVVVddddVVV1111VVXXXXVVVddddVVV1G56qqrrrrqqquuuuqqq6666qqrrrrqqquuuuqqq6666qqrrrrqqquoXHXVVVddddVVV1111VVXXXXVVVddddVVV1111VVXXXXVVVddddVVVK666qqrrrrqqquuuuqqq6666qqrrrrqqquuuuqqq6666qqrrrrqKipXXXXVVVddddVVV1111VVXXXXVVVddddVVV1111VVXXXXVVVdddRWVq6666qqrrrrqqquuuuqqq6666qqrrrrqqquuuuqqq6666qqrrrqKylVXXXXVVVddddVVV1111VVXXXXVVVddddVVV1111VVXXXXVVVddReWqq6666qqrrrrqqquuuuqqq6666qqrrrrqqquuuuqqq6666qqrrqJy1VVXXXXVVVddddVVV1111VVXXXXVVVddddVVV1111VVXXXXVVVdRueqqq6666qqrrrrqqquuuuqqq6666qqrrrrqqquuuuqqq6666qqrqFx11VVXXXXVVVddddVVV1111VVXXXXVVVddddVVV1111VVXXXXVVVSuuuqqq6666qqrrrrqqquuuuqqq6666qqrrrrqqquuuuqqq6666ioqV1111VVXXXXVVVddddVVV1111VVXXXXVVVddddVVV1111VVXXXUVlauuuuqqq6666qqrrrrqqquuuuqqq6666qqrrrrqqquuuuqqq666ispVV1111VVXXXXVVVddddVVV1111VVXXXXVVVddddVVV1111VVXXUXlqquuuuqqq6666qqrrrrqqquuuuqqq6666qqrrrrqqquuuuqqq66ictVVV1111VVXXXXVVVddddVVV1111VVXXXXVVVddddVVV1111VVXUbnqqquuuuqqq6666qqrrrrqqquuuuqqq6666qqrrrrqqquuuuqqq6hcddVVV1111VVXXXXVVVddddVVV1111VVXXXXVVVddddVVV1111VVUrrrqqquuuuqqq6666qqrrrrqqquuuuqqq6666qqrrrrqqquuuuoqKlddddVVV1111VVXXXXVVVddddVVV1111VVXXXXVVVddddVVV111FZWrrrrqqquuuuqqq6666qqrrrrqqquuuuqqq6666qqrrrrqqquuuorKVVddddVVV1111VVXXXXVVVddddVVV1111VVXXXXVVVddddVVV13FPwL1ggGgoWz1tAAAAABJRU5ErkJggg==",
+        "mimeType": "image/png"
+      }
+    }
+  ],
+  "assets": [
+    {
+      "platform": "darwin",
+      "arch": "x64",
+      "musl": false,
+      "asset": {
+        "name": "agent-browser-darwin-x64",
+        "sha256": "c79d1e0525c0bf79df9eec355269ae40bcda9c4a3fce3f242c24faecaaaeef84"
+      }
+    },
+    {
+      "platform": "darwin",
+      "arch": "x64",
+      "musl": true,
+      "asset": {
+        "name": "agent-browser-darwin-x64",
+        "sha256": "c79d1e0525c0bf79df9eec355269ae40bcda9c4a3fce3f242c24faecaaaeef84"
+      }
+    },
+    {
+      "platform": "darwin",
+      "arch": "x86_64",
+      "musl": false,
+      "asset": {
+        "name": "agent-browser-darwin-x64",
+        "sha256": "c79d1e0525c0bf79df9eec355269ae40bcda9c4a3fce3f242c24faecaaaeef84"
+      }
+    },
+    {
+      "platform": "darwin",
+      "arch": "x86_64",
+      "musl": true,
+      "asset": {
+        "name": "agent-browser-darwin-x64",
+        "sha256": "c79d1e0525c0bf79df9eec355269ae40bcda9c4a3fce3f242c24faecaaaeef84"
+      }
+    },
+    {
+      "platform": "darwin",
+      "arch": "arm64",
+      "musl": false,
+      "asset": {
+        "name": "agent-browser-darwin-arm64",
+        "sha256": "e52f06476ea0f1d14357c1924ce1d7f1bf08279f2642d74ccfa7ee935c46aea1"
+      }
+    },
+    {
+      "platform": "darwin",
+      "arch": "arm64",
+      "musl": true,
+      "asset": {
+        "name": "agent-browser-darwin-arm64",
+        "sha256": "e52f06476ea0f1d14357c1924ce1d7f1bf08279f2642d74ccfa7ee935c46aea1"
+      }
+    },
+    {
+      "platform": "darwin",
+      "arch": "aarch64",
+      "musl": false,
+      "asset": {
+        "name": "agent-browser-darwin-arm64",
+        "sha256": "e52f06476ea0f1d14357c1924ce1d7f1bf08279f2642d74ccfa7ee935c46aea1"
+      }
+    },
+    {
+      "platform": "darwin",
+      "arch": "aarch64",
+      "musl": true,
+      "asset": {
+        "name": "agent-browser-darwin-arm64",
+        "sha256": "e52f06476ea0f1d14357c1924ce1d7f1bf08279f2642d74ccfa7ee935c46aea1"
+      }
+    },
+    {
+      "platform": "darwin",
+      "arch": "ppc64",
+      "musl": false,
+      "asset": null
+    },
+    {
+      "platform": "darwin",
+      "arch": "ppc64",
+      "musl": true,
+      "asset": null
+    },
+    {
+      "platform": "linux",
+      "arch": "x64",
+      "musl": false,
+      "asset": {
+        "name": "agent-browser-linux-x64",
+        "sha256": "f8e5f9294bd0da70dda61854f12004fd61c668cd682bfb600cdf6d0df73dea69"
+      }
+    },
+    {
+      "platform": "linux",
+      "arch": "x64",
+      "musl": true,
+      "asset": {
+        "name": "agent-browser-linux-musl-x64",
+        "sha256": "5318f2ed03a9fae04a9e1f8d274d1a0fd6bf7fd427f32a44224be11f2dc3a37d"
+      }
+    },
+    {
+      "platform": "linux",
+      "arch": "x86_64",
+      "musl": false,
+      "asset": {
+        "name": "agent-browser-linux-x64",
+        "sha256": "f8e5f9294bd0da70dda61854f12004fd61c668cd682bfb600cdf6d0df73dea69"
+      }
+    },
+    {
+      "platform": "linux",
+      "arch": "x86_64",
+      "musl": true,
+      "asset": {
+        "name": "agent-browser-linux-musl-x64",
+        "sha256": "5318f2ed03a9fae04a9e1f8d274d1a0fd6bf7fd427f32a44224be11f2dc3a37d"
+      }
+    },
+    {
+      "platform": "linux",
+      "arch": "arm64",
+      "musl": false,
+      "asset": {
+        "name": "agent-browser-linux-arm64",
+        "sha256": "d54d3e1262dc1aa0906e0677adc6d0cbb40d1274631f4cf77136bf23a0bc20e9"
+      }
+    },
+    {
+      "platform": "linux",
+      "arch": "arm64",
+      "musl": true,
+      "asset": {
+        "name": "agent-browser-linux-musl-arm64",
+        "sha256": "ab7afc4e74d1218d32bd12519474dbd6ed9bf32b3a905d7648e9d9400f50083d"
+      }
+    },
+    {
+      "platform": "linux",
+      "arch": "aarch64",
+      "musl": false,
+      "asset": {
+        "name": "agent-browser-linux-arm64",
+        "sha256": "d54d3e1262dc1aa0906e0677adc6d0cbb40d1274631f4cf77136bf23a0bc20e9"
+      }
+    },
+    {
+      "platform": "linux",
+      "arch": "aarch64",
+      "musl": true,
+      "asset": {
+        "name": "agent-browser-linux-musl-arm64",
+        "sha256": "ab7afc4e74d1218d32bd12519474dbd6ed9bf32b3a905d7648e9d9400f50083d"
+      }
+    },
+    {
+      "platform": "linux",
+      "arch": "ppc64",
+      "musl": false,
+      "asset": null
+    },
+    {
+      "platform": "linux",
+      "arch": "ppc64",
+      "musl": true,
+      "asset": null
+    },
+    {
+      "platform": "win32",
+      "arch": "x64",
+      "musl": false,
+      "asset": {
+        "name": "agent-browser-win32-x64.exe",
+        "sha256": "29a003139ff4eb96fa4d1ed341830b26eb3e082843bf776b4e88ad3443bb8fde"
+      }
+    },
+    {
+      "platform": "win32",
+      "arch": "x64",
+      "musl": true,
+      "asset": {
+        "name": "agent-browser-win32-x64.exe",
+        "sha256": "29a003139ff4eb96fa4d1ed341830b26eb3e082843bf776b4e88ad3443bb8fde"
+      }
+    },
+    {
+      "platform": "win32",
+      "arch": "x86_64",
+      "musl": false,
+      "asset": {
+        "name": "agent-browser-win32-x64.exe",
+        "sha256": "29a003139ff4eb96fa4d1ed341830b26eb3e082843bf776b4e88ad3443bb8fde"
+      }
+    },
+    {
+      "platform": "win32",
+      "arch": "x86_64",
+      "musl": true,
+      "asset": {
+        "name": "agent-browser-win32-x64.exe",
+        "sha256": "29a003139ff4eb96fa4d1ed341830b26eb3e082843bf776b4e88ad3443bb8fde"
+      }
+    },
+    {
+      "platform": "win32",
+      "arch": "arm64",
+      "musl": false,
+      "asset": {
+        "name": "agent-browser-win32-x64.exe",
+        "sha256": "29a003139ff4eb96fa4d1ed341830b26eb3e082843bf776b4e88ad3443bb8fde"
+      }
+    },
+    {
+      "platform": "win32",
+      "arch": "arm64",
+      "musl": true,
+      "asset": {
+        "name": "agent-browser-win32-x64.exe",
+        "sha256": "29a003139ff4eb96fa4d1ed341830b26eb3e082843bf776b4e88ad3443bb8fde"
+      }
+    },
+    {
+      "platform": "win32",
+      "arch": "aarch64",
+      "musl": false,
+      "asset": {
+        "name": "agent-browser-win32-x64.exe",
+        "sha256": "29a003139ff4eb96fa4d1ed341830b26eb3e082843bf776b4e88ad3443bb8fde"
+      }
+    },
+    {
+      "platform": "win32",
+      "arch": "aarch64",
+      "musl": true,
+      "asset": {
+        "name": "agent-browser-win32-x64.exe",
+        "sha256": "29a003139ff4eb96fa4d1ed341830b26eb3e082843bf776b4e88ad3443bb8fde"
+      }
+    },
+    {
+      "platform": "win32",
+      "arch": "ppc64",
+      "musl": false,
+      "asset": null
+    },
+    {
+      "platform": "win32",
+      "arch": "ppc64",
+      "musl": true,
+      "asset": null
+    },
+    {
+      "platform": "freebsd",
+      "arch": "x64",
+      "musl": false,
+      "asset": null
+    },
+    {
+      "platform": "freebsd",
+      "arch": "x64",
+      "musl": true,
+      "asset": null
+    },
+    {
+      "platform": "freebsd",
+      "arch": "x86_64",
+      "musl": false,
+      "asset": null
+    },
+    {
+      "platform": "freebsd",
+      "arch": "x86_64",
+      "musl": true,
+      "asset": null
+    },
+    {
+      "platform": "freebsd",
+      "arch": "arm64",
+      "musl": false,
+      "asset": null
+    },
+    {
+      "platform": "freebsd",
+      "arch": "arm64",
+      "musl": true,
+      "asset": null
+    },
+    {
+      "platform": "freebsd",
+      "arch": "aarch64",
+      "musl": false,
+      "asset": null
+    },
+    {
+      "platform": "freebsd",
+      "arch": "aarch64",
+      "musl": true,
+      "asset": null
+    },
+    {
+      "platform": "freebsd",
+      "arch": "ppc64",
+      "musl": false,
+      "asset": null
+    },
+    {
+      "platform": "freebsd",
+      "arch": "ppc64",
+      "musl": true,
+      "asset": null
+    }
+  ],
+  "detect": [
+    {
+      "kind": "host",
+      "reply": {
+        "stdout": "agent-browser v0.37.1",
+        "stderr": "",
+        "code": 0,
+        "killed": false
+      },
+      "detection": {
+        "available": true,
+        "invocation": {
+          "command": "agent-browser",
+          "source": "path",
+          "version": "0.37.1"
+        }
+      }
+    },
+    {
+      "kind": "host",
+      "reply": {
+        "stdout": "other",
+        "stderr": "",
+        "code": 0,
+        "killed": false
+      },
+      "detection": {
+        "available": false,
+        "reason": "agent-browser is unavailable (managed: no verified managed installation was found; path: did not report an agent-browser semantic version). Use Felan dependency onboarding or install agent-browser on PATH."
+      }
+    },
+    {
+      "kind": "host",
+      "reply": {
+        "stdout": "agent-browser 0.1.1",
+        "stderr": "",
+        "code": 0,
+        "killed": false
+      },
+      "detection": {
+        "available": false,
+        "reason": "agent-browser is unavailable (managed: no verified managed installation was found; path: version 0.1.1 does not match reviewed 0.37.1). Use Felan dependency onboarding or install agent-browser on PATH."
+      }
+    },
+    {
+      "kind": "host",
+      "reply": {
+        "stdout": "",
+        "stderr": "missing\u0000xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+        "code": 127,
+        "killed": false
+      },
+      "detection": {
+        "available": false,
+        "reason": "agent-browser is unavailable (managed: no verified managed installation was found; path: missing xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx). Use Felan dependency onboarding or install agent-browser on PATH."
+      }
+    },
+    {
+      "kind": "host",
+      "reply": {
+        "stdout": "",
+        "stderr": "",
+        "code": 1,
+        "killed": true
+      },
+      "detection": {
+        "available": false,
+        "reason": "agent-browser is unavailable (managed: no verified managed installation was found; path: command timed out or was terminated). Use Felan dependency onboarding or install agent-browser on PATH."
+      }
+    },
+    {
+      "kind": "docker",
+      "reply": {
+        "stdout": "agent-browser v0.37.1",
+        "stderr": "",
+        "code": 0,
+        "killed": false
+      },
+      "detection": {
+        "available": true,
+        "invocation": {
+          "command": "agent-browser",
+          "source": "path",
+          "version": "0.37.1"
+        }
+      }
+    },
+    {
+      "kind": "docker",
+      "reply": {
+        "stdout": "other",
+        "stderr": "",
+        "code": 0,
+        "killed": false
+      },
+      "detection": {
+        "available": false,
+        "reason": "agent-browser is unavailable (path: did not report an agent-browser semantic version). Use Felan dependency onboarding or install agent-browser on PATH."
+      }
+    },
+    {
+      "kind": "docker",
+      "reply": {
+        "stdout": "agent-browser 0.1.1",
+        "stderr": "",
+        "code": 0,
+        "killed": false
+      },
+      "detection": {
+        "available": false,
+        "reason": "agent-browser is unavailable (path: version 0.1.1 does not match reviewed 0.37.1). Use Felan dependency onboarding or install agent-browser on PATH."
+      }
+    },
+    {
+      "kind": "docker",
+      "reply": {
+        "stdout": "",
+        "stderr": "missing\u0000xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+        "code": 127,
+        "killed": false
+      },
+      "detection": {
+        "available": false,
+        "reason": "agent-browser is unavailable (path: missing xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx). Use Felan dependency onboarding or install agent-browser on PATH."
+      }
+    },
+    {
+      "kind": "docker",
+      "reply": {
+        "stdout": "",
+        "stderr": "",
+        "code": 1,
+        "killed": true
+      },
+      "detection": {
+        "available": false,
+        "reason": "agent-browser is unavailable (path: command timed out or was terminated). Use Felan dependency onboarding or install agent-browser on PATH."
+      }
+    }
+  ],
+  "configs": {
+    "skills": "{\"plugins\":[],\"extensions\":[],\"initScripts\":[],\"enable\":[],\"autoConnect\":false,\"profile\":null,\"state\":null,\"restore\":null,\"sessionName\":null,\"restoreSave\":\"never\",\"restoreCheckUrl\":null,\"restoreCheckText\":null,\"restoreCheckFn\":null,\"cdp\":null,\"executablePath\":null,\"provider\":null,\"engine\":null,\"args\":null,\"proxy\":null,\"proxyBypass\":null,\"userAgent\":null,\"device\":null,\"headers\":null,\"caCert\":null,\"clearCaCert\":false,\"ignoreHttpsErrors\":false,\"allowFileAccess\":false,\"headed\":false,\"webgpu\":false,\"debug\":false,\"colorScheme\":null,\"downloadPath\":null,\"actionPolicy\":null,\"confirmActions\":null,\"confirmInteractive\":false,\"allowedDomains\":null,\"pinTab\":false,\"noAutoDialog\":false,\"noWebmcp\":true,\"screenshotDir\":\"/session/browser/screenshots\",\"screenshotFormat\":\"png\"}\n",
+    "isolated": "{\"plugins\":[],\"extensions\":[],\"initScripts\":[],\"enable\":[],\"autoConnect\":false,\"profile\":null,\"state\":null,\"restore\":null,\"sessionName\":null,\"restoreSave\":\"never\",\"restoreCheckUrl\":null,\"restoreCheckText\":null,\"restoreCheckFn\":null,\"cdp\":null,\"executablePath\":null,\"provider\":null,\"engine\":null,\"args\":null,\"proxy\":null,\"proxyBypass\":null,\"userAgent\":null,\"device\":null,\"headers\":null,\"caCert\":null,\"clearCaCert\":false,\"ignoreHttpsErrors\":false,\"allowFileAccess\":false,\"headed\":false,\"webgpu\":false,\"debug\":false,\"colorScheme\":null,\"downloadPath\":null,\"actionPolicy\":null,\"confirmActions\":null,\"confirmInteractive\":false,\"allowedDomains\":null,\"pinTab\":false,\"noAutoDialog\":false,\"noWebmcp\":true,\"screenshotDir\":\"/session/browser/screenshots\",\"screenshotFormat\":\"png\"}\n",
+    "attached": "{\"plugins\":[],\"extensions\":[],\"initScripts\":[],\"enable\":[],\"autoConnect\":false,\"profile\":null,\"state\":null,\"restore\":null,\"sessionName\":null,\"restoreSave\":\"never\",\"restoreCheckUrl\":null,\"restoreCheckText\":null,\"restoreCheckFn\":null,\"cdp\":null,\"executablePath\":null,\"provider\":null,\"engine\":null,\"args\":null,\"proxy\":null,\"proxyBypass\":null,\"userAgent\":null,\"device\":null,\"headers\":null,\"caCert\":null,\"clearCaCert\":false,\"ignoreHttpsErrors\":false,\"allowFileAccess\":false,\"headed\":false,\"webgpu\":false,\"debug\":false,\"colorScheme\":null,\"downloadPath\":null,\"actionPolicy\":null,\"confirmActions\":null,\"confirmInteractive\":false,\"allowedDomains\":null,\"pinTab\":true,\"noAutoDialog\":true,\"noWebmcp\":false,\"screenshotDir\":\"/session/browser/screenshots\",\"screenshotFormat\":\"png\"}\n"
+  },
+  "cli": [
+    {
+      "mode": "skills",
+      "what": "large",
+      "calls": 1,
+      "stdout": "6563d195dc01a94f4b1f733106b3e319195c615faf1a8ef6058e8246d3709d91",
+      "stderr": "50022191cf5c4eff4824511ea3f7f64aa5665acee75d007ef3d49aed2b39fae3",
+      "code": 0,
+      "killed": false,
+      "outputTruncated": true
+    },
+    {
+      "mode": "skills",
+      "what": "throws",
+      "calls": 1,
+      "stdout": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stderr": "6563d195dc01a94f4b1f733106b3e319195c615faf1a8ef6058e8246d3709d91",
+      "code": 1,
+      "killed": false,
+      "outputTruncated": true
+    },
+    {
+      "mode": "skills",
+      "what": "abortSetup",
+      "calls": 0,
+      "stdout": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stderr": "bcdd7abbb45a6445b72666a9fa8576b96a0bb99136c2606e7f62e91e84c110ca",
+      "code": 1,
+      "killed": true,
+      "outputTruncated": false
+    },
+    {
+      "mode": "skills",
+      "what": "abortExec",
+      "calls": 1,
+      "stdout": "762069bc07a6e1b5df123a5ae7bd91c10daa04694fbaa17fba0cd6a8dcce8f22",
+      "stderr": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "code": 0,
+      "killed": true,
+      "outputTruncated": false
+    },
+    {
+      "mode": "skills",
+      "what": "abortThenThrow",
+      "calls": 1,
+      "stdout": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stderr": "d512d96ea31ab0b9bb9b66da70c4d675f7db657518f4b6c0cc6d5823e6da5509",
+      "code": 1,
+      "killed": true,
+      "outputTruncated": false
+    },
+    {
+      "mode": "skills",
+      "what": "truncated",
+      "calls": 1,
+      "stdout": "762069bc07a6e1b5df123a5ae7bd91c10daa04694fbaa17fba0cd6a8dcce8f22",
+      "stderr": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "code": 0,
+      "killed": false,
+      "outputTruncated": true
+    },
+    {
+      "mode": "skills",
+      "what": "fileFromCLI",
+      "calls": 1,
+      "stdout": "baae07687158b44389baa36a49a11bcc95e37d6663bc5f4500769daaa402cdea",
+      "stderr": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "code": 0,
+      "killed": false,
+      "outputTruncated": false
+    },
+    {
+      "mode": "isolated",
+      "what": "large",
+      "calls": 1,
+      "stdout": "c84694f20dcad1137a030274bc560762cdac3af103619e9dfa5fa582021db7c3",
+      "stderr": "409529cae44beb18cbbea178f7474dac7690d399b9a08347cec644229f4d9725",
+      "code": 0,
+      "killed": false,
+      "outputTruncated": true
+    },
+    {
+      "mode": "isolated",
+      "what": "throws",
+      "calls": 1,
+      "stdout": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stderr": "c84694f20dcad1137a030274bc560762cdac3af103619e9dfa5fa582021db7c3",
+      "code": 1,
+      "killed": false,
+      "outputTruncated": true
+    },
+    {
+      "mode": "isolated",
+      "what": "abortSetup",
+      "calls": 0,
+      "stdout": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stderr": "bcdd7abbb45a6445b72666a9fa8576b96a0bb99136c2606e7f62e91e84c110ca",
+      "code": 1,
+      "killed": true,
+      "outputTruncated": false
+    },
+    {
+      "mode": "isolated",
+      "what": "abortExec",
+      "calls": 1,
+      "stdout": "762069bc07a6e1b5df123a5ae7bd91c10daa04694fbaa17fba0cd6a8dcce8f22",
+      "stderr": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "code": 0,
+      "killed": true,
+      "outputTruncated": false
+    },
+    {
+      "mode": "isolated",
+      "what": "abortThenThrow",
+      "calls": 1,
+      "stdout": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stderr": "d512d96ea31ab0b9bb9b66da70c4d675f7db657518f4b6c0cc6d5823e6da5509",
+      "code": 1,
+      "killed": true,
+      "outputTruncated": false
+    },
+    {
+      "mode": "isolated",
+      "what": "truncated",
+      "calls": 1,
+      "stdout": "762069bc07a6e1b5df123a5ae7bd91c10daa04694fbaa17fba0cd6a8dcce8f22",
+      "stderr": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "code": 0,
+      "killed": false,
+      "outputTruncated": true
+    },
+    {
+      "mode": "isolated",
+      "what": "fileFromCLI",
+      "calls": 1,
+      "stdout": "baae07687158b44389baa36a49a11bcc95e37d6663bc5f4500769daaa402cdea",
+      "stderr": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "code": 0,
+      "killed": false,
+      "outputTruncated": false
+    }
+  ]
+}
