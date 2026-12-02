@@ -47,29 +47,29 @@ The session task list holds the live state. "Kind" follows ADR-025: one core tas
 
 | Key | Unit | Scope | Needs | Kind | State |
 | --- | --- | --- | --- | --- | --- |
-| K0 | Complete the extension contract | felan-extension, felan-agent, felan-engine, daemon |  | core | open |
-| T1 | tmux comparison tool and scenarios | rust/tools/tui-compare/ |  | leaf | open |
-| P1 | OpenAI Responses and Codex adapters | felan-models-responses |  | leaf | open |
-| P2 | Anthropic Messages adapter | felan-models-anthropic |  | leaf | open |
-| P3 | Logins, token refresh, credential storage | felan-auth |  | leaf | open |
-| P4 | Built-in catalog and model resolution | felan-catalog |  | leaf | open |
-| L1 | Compaction and branch summaries | felan-compaction |  | leaf | open |
-| R1 | Remote connector library | felan-remote |  | leaf | open |
-| K1 | Run control, configuration, shell, commands, self-contained host | core crates | K0 | core | open |
-| K2 | Session tree and session files | core crates, felan-session | K1 | core | open |
-| K3 | Processes, restart recovery, run hold, eviction | core crates | K2 | core | open |
-| M2 | tmux scenarios match with the three-extension host config | coordinating session | K3, T1 | gate | open |
-| X1 | context, context-view, output-style, model-tools, discretestack | five extension crates | K0 | leaf | open |
-| X2 | session-title, prompt-history, felan-api | three extension crates | K0 | leaf | open |
-| X3 | subagents | felan-ext-subagents | K0 | leaf | open |
+| K0 | Complete the extension contract | felan-extension, felan-agent, felan-engine, daemon |  | core | done |
+| T1 | tmux comparison tool and scenarios | rust/tools/tui-compare/ |  | leaf | done |
+| P1 | OpenAI Responses and Codex adapters | felan-models-responses |  | leaf | done |
+| P2 | Anthropic Messages adapter | felan-models-anthropic |  | leaf | done |
+| P3 | Logins, token refresh, credential storage | felan-auth |  | leaf | done |
+| P4 | Built-in catalog and model resolution | felan-catalog |  | leaf | done |
+| L1 | Compaction and branch summaries | felan-compaction |  | leaf | done |
+| R1 | Remote connector library | felan-remote |  | leaf | done, gaps in R2 |
+| K1 | Run control, configuration, shell, commands, self-contained host | core crates | K0 | core | done |
+| K2 | Session tree and session files | core crates, felan-session | K1 | core | done |
+| K3 | Processes, restart recovery, run hold, eviction | core crates | K2 | core | done |
+| M2 | tmux scenarios match with the three-extension host config | coordinating session | K3, T1 | gate | reached, 24 of 25 tmux scenarios |
+| X1 | context, context-view, output-style, model-tools, discretestack | five extension crates | K0 | leaf | done |
+| X2 | session-title, prompt-history, felan-api | three extension crates | K0 | leaf | done |
+| X3 | subagents | felan-ext-subagents | K0 | leaf | done |
 | X4 | fusion, codex | two extension crates | K0 | leaf | open |
-| X5 | markitdown, powerline | two extension crates | K0 | leaf | open |
-| X6 | prewalk | felan-ext-prewalk | K0 | leaf | open |
+| X5 | markitdown, powerline | two extension crates | K0 | leaf | done |
+| X6 | prewalk | felan-ext-prewalk | K0 | leaf | done |
 | X7 | codebase-memory | felan-ext-codebase-memory | K0 | leaf | open |
 | X8 | browser | felan-ext-browser | K0 | leaf | open |
 | X9 | web-access | felan-ext-web-access | K0 | leaf | open |
 | X10 | mcp | felan-ext-mcp | K0 | leaf | open |
-| X11 | session-compaction | felan-ext-session-compaction | K0 | leaf | open |
+| X11 | session-compaction | felan-ext-session-compaction | K0 | leaf | done |
 | X12 | insights | felan-ext-insights | K0 | leaf | open |
 | X13 | rtk-optimizer | felan-ext-rtk-optimizer | K0 | leaf | open |
 | X14 | claude-code through a Node helper | felan-ext-claude-code | K0 | leaf | open |
@@ -80,12 +80,23 @@ The session task list holds the live state. "Kind" follows ADR-025: one core tas
 | K7 | Real providers, logins, setup operations | core crates, felan-models | K6, P1, P2, P3, P4, X14 | core | open |
 | K8 | Remaining extensions, default host configuration | core crates | K7, X7, X8, X9, X10, X12, X13, X15 | core | open |
 | M3 | tmux catalogs A to D match with the scripted model and the default host config | coordinating session | K8 | gate | open |
-| K9 | Remote connector in the daemon | core crates | K8, R1 | core | open |
+| R2 | Close the gaps in felan-remote | felan-remote | R1 | leaf | open |
+| K9 | Remote connector in the daemon | core crates | K8, R1, R2 | core | open |
 | M4 | Live run with real credentials and paid prompts, allowed by the user on 2026-12-02 | coordinating session | K8 | gate | open |
 
 ## Not planned yet
 
 Rust clients and the Rust TUI (phase 6 of the plan), the cloud host in felan-platform (phase 7), Windows IPC, the Google, Bedrock, Vertex and Mistral adapters, distribution and cutover.
+
+## State at milestone M2 (2026-12-02)
+
+Measured by the coordinating session on commit `81cf0ebb`.
+
+- The tmux comparison passes 24 of 25 scenarios against the Rust daemon under the strict sandbox, with the three-extension host configuration and the scripted model. The one difference is the first-launch "Manage optional extensions" checklist (K7).
+- 25 session comparison scenarios match on both daemons.
+- The Rust daemon advertises 38 operations and starts with nothing from a TypeScript checkout.
+- Ten extension crates beyond the first three are written and tested against recordings of the TypeScript packages. None is loaded by the daemon until K4.
+- Both provider adapters, logins, the catalog, compaction and the remote library exist as crates and are not wired in yet (K5, K7, K9).
 
 ## State at the M1 checkpoint (2026-12-02)
 

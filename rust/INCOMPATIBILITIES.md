@@ -22,20 +22,55 @@ Each entry says what differs, who notices, why, and whether it is permanent.
 ## Until the Rust client replaces the TypeScript client
 
 ### I-003 A TypeScript client treats a Rust daemon as a different build
-- **What differs.** The Rust daemon reports a provider digest computed from compiled-in provider identities, not from module file URLs. A TypeScript client shows a build warning, sends `host.status` after every hello, and offers a restart that starts the TypeScript daemon.
-- **Who notices.** Anyone who attaches a TypeScript client to a Rust daemon without the launcher argument of ADR-023.
+- **What differs.** The Rust daemon computes its provider and config digests from compiled-in provider identities, not from module file URLs, and reads nothing from a TypeScript installation. A TypeScript client that sees those digests shows a build warning, sends `host.status` after every hello, and offers a restart that starts the TypeScript daemon. A missing-provider message names the compiled provider, not a JavaScript file.
+- **Who notices.** Anyone who attaches a TypeScript client to a Rust daemon that was started without the launcher arguments of ADR-023.
 - **Why.** A native binary has no module URLs.
-- **Tolerated by.** `provider-digest` and `client-build-probe` in the session comparison. The comparison tools pass `--provider-digest`, so neither occurs there once the daemon supports the argument.
+- **Tolerated by.** `provider-digest` in the session comparison. Both comparison tools pass `--provider-digest` and `--config-digest`, so the warning and the extra request do not occur there.
 
 ## Until the port is complete
 
 ### I-004 The Rust daemon advertises fewer operations
-- **What differs.** The hello result lists only implemented operations. `crates/felan-daemon/src/commands.rs` has the list. The TypeScript daemon advertises 53.
-- **Who notices.** A client that calls an operation the Rust daemon lacks gets a rejection.
+- **What differs.** The hello result lists only implemented operations. `crates/felan-daemon/src/commands.rs` has the list, 38 entries on 2026-12-02. The TypeScript daemon advertises 53.
+- **Who notices.** A client that calls an operation the Rust daemon lacks gets a rejection. The TypeScript TUI shows "The daemon does not support <operation>."
 - **Tolerated by.** `advertised-operations` in the session comparison.
 
 ### I-005 Features not ported yet
-`MAP.md` lists the units that are open. The "Not ported" sections of `crates/felan-engine/README.md`, `crates/felan-extension/README.md` and `crates/felan-models/README.md` list gaps inside finished units.
+`MAP.md` lists the units that are open. The "Not ported" sections of the crate READMEs list gaps inside finished units. The ones a user can meet today:
+- The first-launch "Manage optional extensions" checklist does not appear, because the host setup operations are not implemented (K7).
+- Forms addressed to the host console or to one attachment are unsupported. Insights (open report), memory (open directory) and MCP (OAuth authorization) need them.
+- `felan-remote` does not yet coalesce text deltas, replay display text after a reconnect, or shorten oversized changes (R2).
+- `felan-catalog` lacks some `minimatch` syntax in scope patterns, live catalog discovery and the legacy Radius credential cache.
+- Windows is unverified everywhere, including the credential file lock.
+
+## Deliberate differences in finished crates
+
+Each crate README has the full list. These are the ones that change what a user or an integrator can observe.
+
+### I-006 Strings are valid Unicode
+A Rust string cannot hold an unpaired UTF-16 surrogate. Where the original cuts text at a UTF-16 length and can split a surrogate pair, the Rust build stops before that character or writes U+FFFD. Affects text caps in prewalk, session compaction and recall. Limits are still measured in the unit the original uses.
+
+### I-007 Errors are values, not JavaScript exceptions
+An abort or a provider failure carries the original message. It does not carry a JavaScript error class, a nested cause chain or an `AbortError` object. Invalid configuration and invalid JSON use the Rust parser's wording with the same error code.
+
+### I-008 Credential storage is stricter (`felan-auth`)
+- The credential file store returns a storage error where Pi serves its last cached snapshot.
+- Login callbacks listen on loopback addresses only.
+- The HTTP client rejects redirects and plain HTTP to a host that is not loopback, and caps response size.
+- A key defined as a shell command (`!command`) needs a resolver from the host.
+- **Why.** Each one removes a way to leak or silently use a stale credential.
+
+### I-009 Provider adapters keep state per adapter instance
+Session caches, thread continuation state and Codex WebSocket connections belong to an adapter instance and its clones, not to a process-wide module. WebSocket connections are separate per endpoint and credential. The HTTP client follows only same-origin redirects. A retry-after header must be an HTTP date or a number of seconds.
+
+### I-010 Background work is scheduled by Tokio
+Work an extension starts without waiting for it, such as the output-style savings report, an automatic session title or a prompt-history write, can start after the hook that triggered it has returned. Result order and stored data are the same.
+
+### I-011 Smaller extension differences
+- Context: headless output goes through the runtime logger, a session cwd must be absolute, and on Unix a backslash is a file name character.
+- Session title: equal-cost candidates are ordered by ICU default collation.
+- Prompt history: relative paths resolve against the host runtime directory, and dates must be RFC 3339 or an ISO date.
+- Felan API: a resolved API URL that contains credentials is rejected, and an omitted query is not distinguished from an empty one.
+- Session compaction: prepared messages are matched to earlier entries by fingerprint and order, not object identity. Timestamps must be RFC 3339.
 
 ## Small differences in diagnostics
 
