@@ -1,0 +1,463 @@
+[
+  {
+    "input": null,
+    "error": "settings.json.extensionConfig.codex must contain a JSON object"
+  },
+  {
+    "input": [],
+    "error": "settings.json.extensionConfig.codex must contain a JSON object"
+  },
+  {
+    "input": 1,
+    "error": "settings.json.extensionConfig.codex must contain a JSON object"
+  },
+  {
+    "input": {},
+    "value": {
+      "fast": false,
+      "verbosity": "low",
+      "forceCachedWebSockets": true,
+      "postAgentRunCompaction": true,
+      "imageGeneration": true
+    }
+  },
+  {
+    "input": {
+      "fast": true
+    },
+    "value": {
+      "fast": true,
+      "verbosity": "low",
+      "forceCachedWebSockets": true,
+      "postAgentRunCompaction": true,
+      "imageGeneration": true
+    }
+  },
+  {
+    "input": {
+      "fast": true,
+      "verbosity": "high",
+      "forceCachedWebSockets": false,
+      "postAgentRunCompaction": false,
+      "imageGeneration": false
+    },
+    "value": {
+      "fast": true,
+      "verbosity": "high",
+      "forceCachedWebSockets": false,
+      "postAgentRunCompaction": false,
+      "imageGeneration": false
+    }
+  },
+  {
+    "input": {
+      "x": 2
+    },
+    "value": {
+      "fast": false,
+      "verbosity": "low",
+      "forceCachedWebSockets": true,
+      "postAgentRunCompaction": true,
+      "imageGeneration": true
+    }
+  },
+  {
+    "input": {
+      "fast": true
+    },
+    "value": {
+      "fast": true,
+      "verbosity": "low",
+      "forceCachedWebSockets": true,
+      "postAgentRunCompaction": true,
+      "imageGeneration": true
+    }
+  },
+  {
+    "input": {
+      "fast": false
+    },
+    "value": {
+      "fast": false,
+      "verbosity": "low",
+      "forceCachedWebSockets": true,
+      "postAgentRunCompaction": true,
+      "imageGeneration": true
+    }
+  },
+  {
+    "input": {
+      "fast": "yes"
+    },
+    "error": "settings.json.extensionConfig.codex.fast must be a boolean"
+  },
+  {
+    "input": {
+      "fast": null
+    },
+    "error": "settings.json.extensionConfig.codex.fast must be a boolean"
+  },
+  {
+    "input": {
+      "fast": []
+    },
+    "error": "settings.json.extensionConfig.codex.fast must be a boolean"
+  },
+  {
+    "input": {
+      "fast": {}
+    },
+    "error": "settings.json.extensionConfig.codex.fast must be a boolean"
+  },
+  {
+    "input": {
+      "fast": 1
+    },
+    "error": "settings.json.extensionConfig.codex.fast must be a boolean"
+  },
+  {
+    "input": {
+      "imageGeneration": true
+    },
+    "value": {
+      "fast": false,
+      "verbosity": "low",
+      "forceCachedWebSockets": true,
+      "postAgentRunCompaction": true,
+      "imageGeneration": true
+    }
+  },
+  {
+    "input": {
+      "imageGeneration": false
+    },
+    "value": {
+      "fast": false,
+      "verbosity": "low",
+      "forceCachedWebSockets": true,
+      "postAgentRunCompaction": true,
+      "imageGeneration": false
+    }
+  },
+  {
+    "input": {
+      "imageGeneration": "yes"
+    },
+    "error": "settings.json.extensionConfig.codex.imageGeneration must be a boolean"
+  },
+  {
+    "input": {
+      "imageGeneration": null
+    },
+    "error": "settings.json.extensionConfig.codex.imageGeneration must be a boolean"
+  },
+  {
+    "input": {
+      "imageGeneration": []
+    },
+    "error": "settings.json.extensionConfig.codex.imageGeneration must be a boolean"
+  },
+  {
+    "input": {
+      "imageGeneration": {}
+    },
+    "error": "settings.json.extensionConfig.codex.imageGeneration must be a boolean"
+  },
+  {
+    "input": {
+      "imageGeneration": 1
+    },
+    "error": "settings.json.extensionConfig.codex.imageGeneration must be a boolean"
+  },
+  {
+    "input": {
+      "forceCachedWebSockets": true
+    },
+    "value": {
+      "fast": false,
+      "verbosity": "low",
+      "forceCachedWebSockets": true,
+      "postAgentRunCompaction": true,
+      "imageGeneration": true
+    }
+  },
+  {
+    "input": {
+      "forceCachedWebSockets": false
+    },
+    "value": {
+      "fast": false,
+      "verbosity": "low",
+      "forceCachedWebSockets": false,
+      "postAgentRunCompaction": true,
+      "imageGeneration": true
+    }
+  },
+  {
+    "input": {
+      "forceCachedWebSockets": "yes"
+    },
+    "error": "settings.json.extensionConfig.codex.forceCachedWebSockets must be a boolean"
+  },
+  {
+    "input": {
+      "forceCachedWebSockets": null
+    },
+    "error": "settings.json.extensionConfig.codex.forceCachedWebSockets must be a boolean"
+  },
+  {
+    "input": {
+      "forceCachedWebSockets": []
+    },
+    "error": "settings.json.extensionConfig.codex.forceCachedWebSockets must be a boolean"
+  },
+  {
+    "input": {
+      "forceCachedWebSockets": {}
+    },
+    "error": "settings.json.extensionConfig.codex.forceCachedWebSockets must be a boolean"
+  },
+  {
+    "input": {
+      "forceCachedWebSockets": 1
+    },
+    "error": "settings.json.extensionConfig.codex.forceCachedWebSockets must be a boolean"
+  },
+  {
+    "input": {
+      "postAgentRunCompaction": true
+    },
+    "value": {
+      "fast": false,
+      "verbosity": "low",
+      "forceCachedWebSockets": true,
+      "postAgentRunCompaction": true,
+      "imageGeneration": true
+    }
+  },
+  {
+    "input": {
+      "postAgentRunCompaction": false
+    },
+    "value": {
+      "fast": false,
+      "verbosity": "low",
+      "forceCachedWebSockets": true,
+      "postAgentRunCompaction": false,
+      "imageGeneration": true
+    }
+  },
+  {
+    "input": {
+      "postAgentRunCompaction": "yes"
+    },
+    "error": "settings.json.extensionConfig.codex.postAgentRunCompaction must be a boolean"
+  },
+  {
+    "input": {
+      "postAgentRunCompaction": null
+    },
+    "error": "settings.json.extensionConfig.codex.postAgentRunCompaction must be a boolean"
+  },
+  {
+    "input": {
+      "postAgentRunCompaction": []
+    },
+    "error": "settings.json.extensionConfig.codex.postAgentRunCompaction must be a boolean"
+  },
+  {
+    "input": {
+      "postAgentRunCompaction": {}
+    },
+    "error": "settings.json.extensionConfig.codex.postAgentRunCompaction must be a boolean"
+  },
+  {
+    "input": {
+      "postAgentRunCompaction": 1
+    },
+    "error": "settings.json.extensionConfig.codex.postAgentRunCompaction must be a boolean"
+  },
+  {
+    "input": {
+      "verbosity": true
+    },
+    "error": "settings.json.extensionConfig.codex.verbosity must be low, medium, or high"
+  },
+  {
+    "input": {
+      "verbosity": false
+    },
+    "error": "settings.json.extensionConfig.codex.verbosity must be low, medium, or high"
+  },
+  {
+    "input": {
+      "verbosity": "yes"
+    },
+    "error": "settings.json.extensionConfig.codex.verbosity must be low, medium, or high"
+  },
+  {
+    "input": {
+      "verbosity": null
+    },
+    "error": "settings.json.extensionConfig.codex.verbosity must be low, medium, or high"
+  },
+  {
+    "input": {
+      "verbosity": []
+    },
+    "error": "settings.json.extensionConfig.codex.verbosity must be low, medium, or high"
+  },
+  {
+    "input": {
+      "verbosity": {}
+    },
+    "error": "settings.json.extensionConfig.codex.verbosity must be low, medium, or high"
+  },
+  {
+    "input": {
+      "verbosity": 1
+    },
+    "error": "settings.json.extensionConfig.codex.verbosity must be low, medium, or high"
+  },
+  {
+    "input": {
+      "verbosity": "low"
+    },
+    "value": {
+      "fast": false,
+      "verbosity": "low",
+      "forceCachedWebSockets": true,
+      "postAgentRunCompaction": true,
+      "imageGeneration": true
+    }
+  },
+  {
+    "input": {
+      "verbosity": "medium"
+    },
+    "value": {
+      "fast": false,
+      "verbosity": "medium",
+      "forceCachedWebSockets": true,
+      "postAgentRunCompaction": true,
+      "imageGeneration": true
+    }
+  },
+  {
+    "input": {
+      "verbosity": "high"
+    },
+    "value": {
+      "fast": false,
+      "verbosity": "high",
+      "forceCachedWebSockets": true,
+      "postAgentRunCompaction": true,
+      "imageGeneration": true
+    }
+  },
+  {
+    "input": {
+      "verbosity": "max"
+    },
+    "error": "settings.json.extensionConfig.codex.verbosity must be low, medium, or high"
+  },
+  {
+    "input": {
+      "priority": true
+    },
+    "error": "settings.json.extensionConfig.codex.priority must be normal, fast, or ultrafast"
+  },
+  {
+    "input": {
+      "priority": false
+    },
+    "error": "settings.json.extensionConfig.codex.priority must be normal, fast, or ultrafast"
+  },
+  {
+    "input": {
+      "priority": "yes"
+    },
+    "error": "settings.json.extensionConfig.codex.priority must be normal, fast, or ultrafast"
+  },
+  {
+    "input": {
+      "priority": null
+    },
+    "error": "settings.json.extensionConfig.codex.priority must be normal, fast, or ultrafast"
+  },
+  {
+    "input": {
+      "priority": []
+    },
+    "error": "settings.json.extensionConfig.codex.priority must be normal, fast, or ultrafast"
+  },
+  {
+    "input": {
+      "priority": {}
+    },
+    "error": "settings.json.extensionConfig.codex.priority must be normal, fast, or ultrafast"
+  },
+  {
+    "input": {
+      "priority": 1
+    },
+    "error": "settings.json.extensionConfig.codex.priority must be normal, fast, or ultrafast"
+  },
+  {
+    "input": {
+      "priority": "normal"
+    },
+    "value": {
+      "fast": false,
+      "priority": "normal",
+      "verbosity": "low",
+      "forceCachedWebSockets": true,
+      "postAgentRunCompaction": true,
+      "imageGeneration": true
+    }
+  },
+  {
+    "input": {
+      "priority": "fast"
+    },
+    "value": {
+      "fast": false,
+      "priority": "fast",
+      "verbosity": "low",
+      "forceCachedWebSockets": true,
+      "postAgentRunCompaction": true,
+      "imageGeneration": true
+    }
+  },
+  {
+    "input": {
+      "priority": "ultrafast"
+    },
+    "value": {
+      "fast": false,
+      "priority": "ultrafast",
+      "verbosity": "low",
+      "forceCachedWebSockets": true,
+      "postAgentRunCompaction": true,
+      "imageGeneration": true
+    }
+  },
+  {
+    "input": {
+      "priority": "priority"
+    },
+    "error": "settings.json.extensionConfig.codex.priority must be normal, fast, or ultrafast"
+  },
+  {
+    "input": {
+      "priority": "legacy"
+    },
+    "error": "settings.json.extensionConfig.codex.priority must be normal, fast, or ultrafast"
+  },
+  {
+    "input": {
+      "priority": ""
+    },
+    "error": "settings.json.extensionConfig.codex.priority must be normal, fast, or ultrafast"
+  }
+]

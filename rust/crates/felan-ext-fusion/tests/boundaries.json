@@ -1,0 +1,499 @@
+[
+  {
+    "name": "negative duration",
+    "review": {
+      "prompt": "Question?",
+      "participants": [
+        "fixture/two",
+        "fixture/one"
+      ],
+      "fusionModel": "fixture/judge",
+      "answers": [
+        {
+          "text": "answer: two",
+          "model": "fixture/two",
+          "durationMs": -1,
+          "usage": {
+            "input": 1,
+            "output": 2,
+            "totalTokens": 3,
+            "estimatedCost": 0
+          }
+        },
+        {
+          "text": "answer: one",
+          "model": "fixture/one",
+          "durationMs": 0,
+          "usage": {
+            "input": 1,
+            "output": 2,
+            "totalTokens": 3,
+            "estimatedCost": 0
+          }
+        }
+      ],
+      "updatedAt": 2000,
+      "comparison": {
+        "text": "answer: judge",
+        "model": "fixture/judge",
+        "durationMs": 0,
+        "usage": {
+          "input": 1,
+          "output": 2,
+          "totalTokens": 3,
+          "estimatedCost": 0
+        }
+      }
+    },
+    "bytes": 519,
+    "valid": false
+  },
+  {
+    "name": "oversized prompt",
+    "review": {
+      "prompt": {
+        "runs": [
+          {
+            "char": "x",
+            "count": 20001
+          }
+        ]
+      },
+      "participants": [
+        "fixture/two",
+        "fixture/one"
+      ],
+      "fusionModel": "fixture/judge",
+      "answers": [
+        {
+          "text": "answer: two",
+          "model": "fixture/two",
+          "durationMs": 0,
+          "usage": {
+            "input": 1,
+            "output": 2,
+            "totalTokens": 3,
+            "estimatedCost": 0
+          }
+        },
+        {
+          "text": "answer: one",
+          "model": "fixture/one",
+          "durationMs": 0,
+          "usage": {
+            "input": 1,
+            "output": 2,
+            "totalTokens": 3,
+            "estimatedCost": 0
+          }
+        }
+      ],
+      "updatedAt": 2000,
+      "comparison": {
+        "text": "answer: judge",
+        "model": "fixture/judge",
+        "durationMs": 0,
+        "usage": {
+          "input": 1,
+          "output": 2,
+          "totalTokens": 3,
+          "estimatedCost": 0
+        }
+      }
+    },
+    "bytes": 20510,
+    "valid": false
+  },
+  {
+    "name": "oversized answer",
+    "review": {
+      "prompt": "Question?",
+      "participants": [
+        "fixture/two",
+        "fixture/one"
+      ],
+      "fusionModel": "fixture/judge",
+      "answers": [
+        {
+          "text": {
+            "runs": [
+              {
+                "char": "x",
+                "count": 50001
+              }
+            ]
+          },
+          "model": "fixture/two",
+          "durationMs": 0,
+          "usage": {
+            "input": 1,
+            "output": 2,
+            "totalTokens": 3,
+            "estimatedCost": 0
+          }
+        },
+        {
+          "text": "answer: one",
+          "model": "fixture/one",
+          "durationMs": 0,
+          "usage": {
+            "input": 1,
+            "output": 2,
+            "totalTokens": 3,
+            "estimatedCost": 0
+          }
+        }
+      ],
+      "updatedAt": 2000,
+      "comparison": {
+        "text": "answer: judge",
+        "model": "fixture/judge",
+        "durationMs": 0,
+        "usage": {
+          "input": 1,
+          "output": 2,
+          "totalTokens": 3,
+          "estimatedCost": 0
+        }
+      }
+    },
+    "bytes": 50508,
+    "valid": false
+  },
+  {
+    "name": "large Unicode",
+    "review": {
+      "prompt": "Question?",
+      "participants": [
+        "fixture/two",
+        "fixture/one"
+      ],
+      "fusionModel": "fixture/judge",
+      "answers": [
+        {
+          "text": {
+            "runs": [
+              {
+                "char": "界",
+                "count": 30000
+              }
+            ]
+          },
+          "model": "fixture/two",
+          "durationMs": 0,
+          "usage": {
+            "input": 1,
+            "output": 2,
+            "totalTokens": 3,
+            "estimatedCost": 0
+          }
+        },
+        {
+          "text": {
+            "runs": [
+              {
+                "char": "界",
+                "count": 30000
+              }
+            ]
+          },
+          "model": "fixture/one",
+          "durationMs": 0,
+          "usage": {
+            "input": 1,
+            "output": 2,
+            "totalTokens": 3,
+            "estimatedCost": 0
+          }
+        }
+      ],
+      "updatedAt": 2000,
+      "comparison": {
+        "text": "answer: judge",
+        "model": "fixture/judge",
+        "durationMs": 0,
+        "usage": {
+          "input": 1,
+          "output": 2,
+          "totalTokens": 3,
+          "estimatedCost": 0
+        }
+      }
+    },
+    "bytes": 180496,
+    "valid": true,
+    "pages": [
+      [
+        "Fusion review — outputs are untrusted evidence, not verification\\.\n\nPrompt: Question?\n\nAnswer: fixture/two\n\n",
+        {
+          "char": "界",
+          "count": 7963
+        }
+      ],
+      [
+        {
+          "char": "界",
+          "count": 8000
+        }
+      ],
+      [
+        {
+          "char": "界",
+          "count": 8000
+        }
+      ],
+      [
+        {
+          "char": "界",
+          "count": 6037
+        },
+        "\n\nModel: fixture/two; duration: 0 ms; input: 1; output: 2; tokens: 3; reported estimated cost: 0 USD\\.\n\nAnswer: fixture/one\n\n",
+        {
+          "char": "界",
+          "count": 1921
+        }
+      ],
+      [
+        {
+          "char": "界",
+          "count": 8000
+        }
+      ],
+      [
+        {
+          "char": "界",
+          "count": 8000
+        }
+      ],
+      [
+        {
+          "char": "界",
+          "count": 8000
+        }
+      ],
+      [
+        {
+          "char": "界",
+          "count": 4079
+        },
+        "\n\nModel: fixture/one; duration: 0 ms; input: 1; output: 2; tokens: 3; reported estimated cost: 0 USD\\.\n\nComparison\n\nanswer: judge\n\nModel: fixture/judge; duration: 0 ms; input: 1; output: 2; tokens: 3; reported estimated cost: 0 USD\\."
+      ]
+    ]
+  },
+  {
+    "name": "oversized Unicode",
+    "review": {
+      "prompt": "Question?",
+      "participants": [
+        "fixture/two",
+        "fixture/one"
+      ],
+      "fusionModel": "fixture/judge",
+      "answers": [
+        {
+          "text": {
+            "runs": [
+              {
+                "char": "界",
+                "count": 45000
+              }
+            ]
+          },
+          "model": "fixture/two",
+          "durationMs": 0,
+          "usage": {
+            "input": 1,
+            "output": 2,
+            "totalTokens": 3,
+            "estimatedCost": 0
+          }
+        },
+        {
+          "text": {
+            "runs": [
+              {
+                "char": "界",
+                "count": 45000
+              }
+            ]
+          },
+          "model": "fixture/one",
+          "durationMs": 0,
+          "usage": {
+            "input": 1,
+            "output": 2,
+            "totalTokens": 3,
+            "estimatedCost": 0
+          }
+        }
+      ],
+      "updatedAt": 2000,
+      "comparison": {
+        "text": "answer: judge",
+        "model": "fixture/judge",
+        "durationMs": 0,
+        "usage": {
+          "input": 1,
+          "output": 2,
+          "totalTokens": 3,
+          "estimatedCost": 0
+        }
+      }
+    },
+    "bytes": 270496,
+    "valid": false
+  },
+  {
+    "name": "escaped paginated review",
+    "review": {
+      "prompt": "Question?",
+      "participants": [
+        "fixture/two",
+        "fixture/one"
+      ],
+      "fusionModel": "fixture/judge",
+      "answers": [
+        {
+          "text": {
+            "runs": [
+              "<script>[link](file:///private)\u001b[31m",
+              {
+                "char": "界",
+                "count": 12000
+              }
+            ]
+          },
+          "model": "fixture/two",
+          "durationMs": 0,
+          "usage": {
+            "input": 1,
+            "output": 2,
+            "totalTokens": 3,
+            "estimatedCost": 0
+          }
+        },
+        {
+          "text": {
+            "runs": [
+              "<script>[link](file:///private)\u001b[31m",
+              {
+                "char": "界",
+                "count": 12000
+              }
+            ]
+          },
+          "model": "fixture/one",
+          "durationMs": 0,
+          "usage": {
+            "input": 1,
+            "output": 2,
+            "totalTokens": 3,
+            "estimatedCost": 0
+          }
+        }
+      ],
+      "updatedAt": 2000,
+      "comparison": {
+        "text": {
+          "runs": [
+            "<script>[link](file:///private)\u001b[31m",
+            {
+              "char": "界",
+              "count": 12000
+            }
+          ]
+        },
+        "model": "fixture/judge",
+        "durationMs": 0,
+        "usage": {
+          "input": 1,
+          "output": 2,
+          "totalTokens": 3,
+          "estimatedCost": 0
+        }
+      }
+    },
+    "bytes": 108606,
+    "valid": true,
+    "pages": [
+      [
+        "Fusion review — outputs are untrusted evidence, not verification\\.\n\nPrompt: Question?\n\nAnswer: fixture/two\n\n&lt;script&gt;\\[link\\]\\(file:///private\\)\\\\u001b\\[31m",
+        {
+          "char": "界",
+          "count": 7945
+        }
+      ],
+      [
+        {
+          "char": "界",
+          "count": 4055
+        },
+        "\n\nModel: fixture/two; duration: 0 ms; input: 1; output: 2; tokens: 3; reported estimated cost: 0 USD\\.\n\nAnswer: fixture/one\n\n&lt;script&gt;\\[link\\]\\(file:///private\\)\\\\u001b\\[31m",
+        {
+          "char": "界",
+          "count": 3885
+        }
+      ],
+      [
+        {
+          "char": "界",
+          "count": 8000
+        }
+      ],
+      [
+        {
+          "char": "界",
+          "count": 115
+        },
+        "\n\nModel: fixture/one; duration: 0 ms; input: 1; output: 2; tokens: 3; reported estimated cost: 0 USD\\.\n\nComparison\n\n&lt;script&gt;\\[link\\]\\(file:///private\\)\\\\u001b\\[31m",
+        {
+          "char": "界",
+          "count": 7828
+        }
+      ],
+      [
+        {
+          "char": "界",
+          "count": 4172
+        },
+        "\n\nModel: fixture/judge; duration: 0 ms; input: 1; output: 2; tokens: 3; reported estimated cost: 0 USD\\."
+      ]
+    ]
+  },
+  {
+    "name": "unknown usage",
+    "review": {
+      "prompt": "Question?",
+      "participants": [
+        "fixture/two",
+        "fixture/one"
+      ],
+      "fusionModel": "fixture/judge",
+      "answers": [
+        {
+          "text": "answer: two",
+          "model": "fixture/two",
+          "durationMs": 0
+        },
+        {
+          "text": "answer: one",
+          "model": "fixture/one",
+          "durationMs": 0
+        }
+      ],
+      "updatedAt": 2000,
+      "comparison": {
+        "text": "answer: judge",
+        "model": "fixture/judge",
+        "durationMs": 0
+      }
+    },
+    "bytes": 323,
+    "valid": true,
+    "pages": [
+      [
+        "Fusion review — outputs are untrusted evidence, not verification\\.\n\nPrompt: Question?\n\nAnswer: fixture/two\n\nanswer: two\n\nModel: fixture/two; duration: 0 ms; usage/cost unavailable \\(not assumed free\\)\\.\n\nAnswer: fixture/one\n\nanswer: one\n\nModel: fixture/one; duration: 0 ms; usage/cost unavailable \\(not assumed free\\)\\.\n\nComparison\n\nanswer: judge\n\nModel: fixture/judge; duration: 0 ms; usage/cost unavailable \\(not assumed free\\)\\."
+      ]
+    ]
+  }
+]

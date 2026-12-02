@@ -1,0 +1,211 @@
+{
+  "prompt": {
+    "title": "New Fusion prompt",
+    "fallback": "Enter the same prompt for all participant models.",
+    "input": {
+      "fields": [
+        {
+          "id": "prompt",
+          "kind": "string",
+          "label": "Prompt",
+          "required": true,
+          "multiline": true,
+          "maxLength": 32768
+        }
+      ]
+    },
+    "actions": [
+      {
+        "id": "continue",
+        "label": "Continue",
+        "target": "element",
+        "outcome": "submit"
+      },
+      {
+        "id": "cancel",
+        "label": "Cancel",
+        "target": "element",
+        "outcome": "cancel"
+      }
+    ]
+  },
+  "confirm": {
+    "title": "Compare independent answers?",
+    "markdown": "",
+    "fallback": "Explicitly approve the participant requests and comparison, change models, or cancel.",
+    "input": {
+      "fields": []
+    },
+    "actions": [
+      {
+        "id": "compare",
+        "label": "Run participants and compare",
+        "target": "element",
+        "outcome": "submit"
+      },
+      {
+        "id": "change",
+        "label": "Change models",
+        "target": "element",
+        "outcome": "submit"
+      },
+      {
+        "id": "cancel",
+        "label": "Cancel",
+        "target": "element",
+        "outcome": "cancel"
+      }
+    ]
+  },
+  "picker": {
+    "id": "",
+    "revision": 0,
+    "kind": "view",
+    "hint": {
+      "id": "fusion.model-picker",
+      "version": "1"
+    },
+    "title": "Fusion model lineup",
+    "fallback": "",
+    "fields": [
+      {
+        "id": "model",
+        "label": "Model",
+        "valueKind": "text"
+      },
+      {
+        "id": "participant",
+        "label": "Participant",
+        "valueKind": "boolean"
+      },
+      {
+        "id": "comparison",
+        "label": "Comparison",
+        "valueKind": "boolean"
+      }
+    ],
+    "items": [],
+    "query": {
+      "actionId": "search",
+      "values": {
+        "query": ""
+      }
+    },
+    "actions": [
+      {
+        "id": "search",
+        "label": "Search models",
+        "target": "element",
+        "outcome": "submit",
+        "input": {
+          "fields": [
+            {
+              "id": "query",
+              "kind": "string",
+              "label": "Name or provider/model",
+              "required": true,
+              "maxLength": 4096
+            }
+          ]
+        }
+      },
+      {
+        "id": "participant",
+        "label": "Toggle participant",
+        "target": "item",
+        "outcome": "submit"
+      },
+      {
+        "id": "comparison",
+        "label": "Use for comparison",
+        "target": "item",
+        "outcome": "submit"
+      },
+      {
+        "id": "clear",
+        "label": "Clear lineup",
+        "target": "element",
+        "outcome": "submit"
+      },
+      {
+        "id": "save",
+        "label": "Save lineup",
+        "target": "element",
+        "outcome": "submit"
+      },
+      {
+        "id": "cancel",
+        "label": "Cancel",
+        "target": "element",
+        "outcome": "cancel"
+      }
+    ]
+  },
+  "progress": {
+    "id": "",
+    "revision": 0,
+    "kind": "progress",
+    "label": "",
+    "state": "running",
+    "fallback": "",
+    "actions": [
+      {
+        "id": "cancel",
+        "label": "Cancel requests",
+        "target": "element",
+        "outcome": "cancel"
+      }
+    ]
+  },
+  "document": {
+    "id": "",
+    "revision": 0,
+    "kind": "document",
+    "hint": {
+      "id": "fusion.review",
+      "version": "1"
+    },
+    "title": "",
+    "markdown": "",
+    "fallback": "Review the original answers and comparison. Synthesis requires an explicit action and may incur charges.",
+    "actions": [
+      {
+        "id": "retry-comparison",
+        "label": "Retry comparison",
+        "target": "element",
+        "outcome": "submit"
+      },
+      {
+        "id": "synthesize",
+        "label": "Synthesize reviewed answers",
+        "target": "element",
+        "outcome": "submit",
+        "input": {
+          "fields": [
+            {
+              "id": "instruction",
+              "kind": "string",
+              "label": "Optional synthesis instruction",
+              "required": false,
+              "multiline": true,
+              "maxLength": 16000
+            },
+            {
+              "id": "model",
+              "kind": "string",
+              "label": "Optional available provider/model override",
+              "required": false,
+              "maxLength": 300
+            }
+          ]
+        }
+      },
+      {
+        "id": "close",
+        "label": "Close review",
+        "target": "element",
+        "outcome": "cancel"
+      }
+    ]
+  }
+}

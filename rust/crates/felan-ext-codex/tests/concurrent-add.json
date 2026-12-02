@@ -1,0 +1,29 @@
+{
+  "input": "*** Begin Patch\n*** Add File: race.txt\n+winner\n*** End Patch",
+  "path": "race.txt",
+  "fulfilled": [
+    {
+      "changedFiles": [
+        "race.txt"
+      ],
+      "createdFiles": [
+        "race.txt"
+      ],
+      "deletedFiles": [],
+      "movedFiles": [],
+      "fuzz": 0
+    }
+  ],
+  "rejected": 1,
+  "writes": [
+    [
+      "race.txt",
+      true
+    ],
+    [
+      "race.txt",
+      true
+    ]
+  ],
+  "contents": "winner\n"
+}

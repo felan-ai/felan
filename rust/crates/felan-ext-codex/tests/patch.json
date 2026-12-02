@@ -1,0 +1,409 @@
+[
+  {
+    "initial": {
+      "old": "before\nkeep\n",
+      "delete": "delete\n"
+    },
+    "input": "*** Begin Patch\n*** Add File: nested/new\n+created\n*** Update File: old\n@@\n-before\n+after\n keep\n*** Delete File: delete\n*** End Patch",
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "Applied patch successfully\nChanged files: 3\nCreated files: 1\nDeleted files: 1\nMoved files: 0\nFuzz: 0"
+        }
+      ],
+      "details": {
+        "status": "success",
+        "result": {
+          "changedFiles": [
+            "nested/new",
+            "old",
+            "delete"
+          ],
+          "createdFiles": [
+            "nested/new"
+          ],
+          "deletedFiles": [
+            "delete"
+          ],
+          "movedFiles": [],
+          "fuzz": 0
+        }
+      }
+    },
+    "files": {
+      "old": "after\nkeep\n",
+      "nested/new": "created\n"
+    }
+  },
+  {
+    "initial": {
+      "old": "before\nkeep\n",
+      "delete": "delete\n"
+    },
+    "input": "*** Begin Patch\n*** Delete File: old\n*** Add File: old\n+after\n*** End Patch",
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "Applied patch successfully\nChanged files: 1\nCreated files: 0\nDeleted files: 0\nMoved files: 0\nFuzz: 0"
+        }
+      ],
+      "details": {
+        "status": "success",
+        "result": {
+          "changedFiles": [
+            "old"
+          ],
+          "createdFiles": [],
+          "deletedFiles": [],
+          "movedFiles": [],
+          "fuzz": 0
+        }
+      }
+    },
+    "files": {
+      "old": "after\n",
+      "delete": "delete\n"
+    }
+  },
+  {
+    "initial": {
+      "old": "before\nkeep\n",
+      "delete": "delete\n"
+    },
+    "input": "*** Begin Patch\n*** Delete File: old\n*** Add File: other\n+other\n*** Add File: old\n+after\n*** End Patch",
+    "error": "Duplicate patch path: old",
+    "files": {
+      "old": "before\nkeep\n",
+      "delete": "delete\n"
+    }
+  },
+  {
+    "initial": {
+      "old": "before\nkeep\n",
+      "delete": "delete\n"
+    },
+    "input": "*** Begin Patch\n*** Update File: old\n*** Move to: dest\n@@\n-before\n+after\n*** End Patch",
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "Applied patch successfully\nChanged files: 1\nCreated files: 0\nDeleted files: 0\nMoved files: 1\nFuzz: 0"
+        }
+      ],
+      "details": {
+        "status": "success",
+        "result": {
+          "changedFiles": [
+            "dest"
+          ],
+          "createdFiles": [],
+          "deletedFiles": [],
+          "movedFiles": [
+            "old -> dest"
+          ],
+          "fuzz": 0
+        }
+      }
+    },
+    "files": {
+      "delete": "delete\n",
+      "dest": "after\nkeep\n"
+    }
+  },
+  {
+    "initial": {
+      "old": "before\nkeep\n",
+      "delete": "delete\n"
+    },
+    "input": "*** Begin Patch\n*** Update File: old\n*** Move to: dest\n*** End Patch",
+    "error": "Patch body for old is empty",
+    "files": {
+      "old": "before\nkeep\n",
+      "delete": "delete\n"
+    }
+  },
+  {
+    "initial": {
+      "old": "before\nkeep\n",
+      "delete": "delete\n"
+    },
+    "input": "*** Begin Patch\n*** Add File: one\n+first\n*** Delete File: missing\n*** End Patch",
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "apply_patch partially failed while patching missing: File not found: missing\nFailed file: missing\nEarlier file actions in this patch were already applied"
+        }
+      ],
+      "details": {
+        "status": "partial_failure",
+        "result": {
+          "changedFiles": [
+            "one"
+          ],
+          "createdFiles": [
+            "one"
+          ],
+          "deletedFiles": [],
+          "movedFiles": [],
+          "fuzz": 0
+        },
+        "failedPath": "missing"
+      }
+    },
+    "reply": {
+      "isError": true
+    },
+    "files": {
+      "old": "before\nkeep\n",
+      "delete": "delete\n",
+      "one": "first\n"
+    }
+  },
+  {
+    "initial": {
+      "old": "before\nkeep\n",
+      "delete": "delete\n"
+    },
+    "input": "*** Begin Patch\n*** Delete File: missing\n*** End Patch",
+    "error": "apply_patch failed while patching missing: File not found: missing",
+    "files": {
+      "old": "before\nkeep\n",
+      "delete": "delete\n"
+    }
+  },
+  {
+    "initial": {
+      "old": "before\nkeep\n",
+      "delete": "delete\n"
+    },
+    "input": "*** Begin Patch\n*** Update File: old\n@@ anchor\n- before\n+fixed\n*** End of File\n*** End Patch",
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "Applied patch successfully\nChanged files: 1\nCreated files: 0\nDeleted files: 0\nMoved files: 0\nFuzz: 10100"
+        }
+      ],
+      "details": {
+        "status": "success",
+        "result": {
+          "changedFiles": [
+            "old"
+          ],
+          "createdFiles": [],
+          "deletedFiles": [],
+          "movedFiles": [],
+          "fuzz": 10100
+        }
+      }
+    },
+    "files": {
+      "old": "fixed\nkeep\n",
+      "delete": "delete\n"
+    }
+  },
+  {
+    "initial": {
+      "old": "before\nkeep\n",
+      "delete": "delete\n"
+    },
+    "input": "*** Begin Patch\n*** Update File: old\n@@\n-before \n+fixed\n*** End Patch",
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "Applied patch successfully\nChanged files: 1\nCreated files: 0\nDeleted files: 0\nMoved files: 0\nFuzz: 1"
+        }
+      ],
+      "details": {
+        "status": "success",
+        "result": {
+          "changedFiles": [
+            "old"
+          ],
+          "createdFiles": [],
+          "deletedFiles": [],
+          "movedFiles": [],
+          "fuzz": 1
+        }
+      }
+    },
+    "files": {
+      "old": "fixed\nkeep\n",
+      "delete": "delete\n"
+    }
+  },
+  {
+    "initial": {
+      "old": "before\nkeep\n",
+      "delete": "delete\n"
+    },
+    "input": "*** Begin Patch\n*** Update File: old\n@@\n-missing\n+added\n*** End Patch",
+    "error": "apply_patch failed while patching old: Failed to find expected lines in old:\nmissing",
+    "files": {
+      "old": "before\nkeep\n",
+      "delete": "delete\n"
+    }
+  },
+  {
+    "initial": {
+      "old": "before\nkeep\n",
+      "delete": "delete\n"
+    },
+    "input": "*** Begin Patch\n*** Add File: @\"one\"\n+😀\n*** End Patch",
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "Applied patch successfully\nChanged files: 1\nCreated files: 1\nDeleted files: 0\nMoved files: 0\nFuzz: 0"
+        }
+      ],
+      "details": {
+        "status": "success",
+        "result": {
+          "changedFiles": [
+            "one"
+          ],
+          "createdFiles": [
+            "one"
+          ],
+          "deletedFiles": [],
+          "movedFiles": [],
+          "fuzz": 0
+        }
+      }
+    },
+    "files": {
+      "old": "before\nkeep\n",
+      "delete": "delete\n",
+      "one": "😀\n"
+    }
+  },
+  {
+    "initial": {
+      "old": "before\nkeep\n",
+      "delete": "delete\n"
+    },
+    "input": "*** Begin Patch\n*** Add File: old\ninvalid\n*** End Patch",
+    "error": "Invalid Add File line: invalid",
+    "files": {
+      "old": "before\nkeep\n",
+      "delete": "delete\n"
+    }
+  },
+  {
+    "initial": {
+      "old": "before\nkeep\n",
+      "delete": "delete\n"
+    },
+    "input": "*** Begin Patch\n*** Update File: old\n@@\n*** End Patch",
+    "error": "apply_patch failed while patching old: Patch section is empty",
+    "files": {
+      "old": "before\nkeep\n",
+      "delete": "delete\n"
+    }
+  },
+  {
+    "initial": {
+      "old": "before\nkeep\n",
+      "delete": "delete\n"
+    },
+    "input": "*** Begin Patch\n*** Begin malformed\n*** End Patch",
+    "error": "Invalid patch hunk on line 2: *** Begin malformed",
+    "files": {
+      "old": "before\nkeep\n",
+      "delete": "delete\n"
+    }
+  },
+  {
+    "initial": {
+      "old": "before\nkeep\n",
+      "delete": "delete\n"
+    },
+    "input": "*** Begin Patch\n*** End Patch",
+    "error": "No files were modified",
+    "files": {
+      "old": "before\nkeep\n",
+      "delete": "delete\n"
+    }
+  },
+  {
+    "initial": {
+      "old": "before\nkeep\n",
+      "delete": "delete\n"
+    },
+    "input": "*** Begin Patch\n*** Delete File: old\n*** Add File: old\n+after\n*** End Patch",
+    "faults": {
+      "write": "old"
+    },
+    "error": "apply_patch failed while patching old: fixture write failed",
+    "files": {
+      "old": "before\nkeep\n",
+      "delete": "delete\n"
+    }
+  },
+  {
+    "initial": {
+      "old": "before\nkeep\n",
+      "delete": "delete\n"
+    },
+    "input": "*** Begin Patch\n*** Update File: old\n*** Move to: dest\n@@\n-before\n+after\n*** End Patch",
+    "faults": {
+      "remove": [
+        "old"
+      ]
+    },
+    "error": "apply_patch failed while patching old: Failed to remove move source old: fixture remove failed",
+    "files": {
+      "old": "before\nkeep\n",
+      "delete": "delete\n"
+    }
+  },
+  {
+    "initial": {
+      "old": "before\nkeep\n",
+      "delete": "delete\n"
+    },
+    "input": "*** Begin Patch\n*** Update File: old\n*** Move to: dest\n@@\n-before\n+after\n*** End Patch",
+    "faults": {
+      "remove": [
+        "old",
+        "dest"
+      ]
+    },
+    "result": {
+      "content": [
+        {
+          "type": "text",
+          "text": "apply_patch partially failed while patching old: Failed to remove old and rollback dest\nFailed file: old\nEarlier file actions in this patch were already applied"
+        }
+      ],
+      "details": {
+        "status": "partial_failure",
+        "result": {
+          "changedFiles": [
+            "dest"
+          ],
+          "createdFiles": [
+            "dest"
+          ],
+          "deletedFiles": [],
+          "movedFiles": [],
+          "fuzz": 0
+        },
+        "failedPath": "old"
+      }
+    },
+    "reply": {
+      "isError": true
+    },
+    "files": {
+      "old": "before\nkeep\n",
+      "delete": "delete\n",
+      "dest": "after\nkeep\n"
+    }
+  }
+]

@@ -1,0 +1,8 @@
+{
+  "participants": [],
+  "fusionModel": "inherit",
+  "concurrency": 4,
+  "timeoutSeconds": 120,
+  "maxOutputChars": 12000,
+  "thinking": "off"
+}

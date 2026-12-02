@@ -1,0 +1,1171 @@
+[
+  {
+    "name": "default",
+    "config": {},
+    "steps": [
+      {
+        "cmd": "start",
+        "calls": 0,
+        "holds": [],
+        "events": []
+      },
+      {
+        "cmd": "run",
+        "calls": 0,
+        "holds": [],
+        "events": []
+      },
+      {
+        "cmd": "threshold",
+        "reply": {
+          "cancel": true
+        },
+        "calls": 0,
+        "holds": [
+          "A compaction is deferred until this run ends."
+        ],
+        "events": []
+      },
+      {
+        "cmd": "hold",
+        "calls": 0,
+        "holds": [
+          "A compaction is deferred until this run ends."
+        ],
+        "events": []
+      },
+      {
+        "cmd": "settle",
+        "calls": 1,
+        "holds": [],
+        "events": []
+      },
+      {
+        "cmd": "hold",
+        "calls": 1,
+        "holds": [],
+        "events": []
+      },
+      {
+        "cmd": "threshold",
+        "reply": {
+          "cancel": true
+        },
+        "calls": 1,
+        "holds": [],
+        "events": []
+      },
+      {
+        "cmd": "complete:0",
+        "calls": 1,
+        "holds": [],
+        "events": []
+      },
+      {
+        "cmd": "threshold",
+        "reply": {
+          "cancel": true
+        },
+        "calls": 1,
+        "holds": [],
+        "events": []
+      },
+      {
+        "cmd": "settle",
+        "calls": 1,
+        "holds": [],
+        "events": []
+      },
+      {
+        "cmd": "run",
+        "calls": 1,
+        "holds": [],
+        "events": []
+      },
+      {
+        "cmd": "threshold",
+        "reply": {
+          "cancel": true
+        },
+        "calls": 1,
+        "holds": [
+          "A compaction is deferred until this run ends."
+        ],
+        "events": []
+      },
+      {
+        "cmd": "settle",
+        "calls": 2,
+        "holds": [],
+        "events": []
+      }
+    ]
+  },
+  {
+    "name": "aborted",
+    "config": {},
+    "steps": [
+      {
+        "cmd": "threshold",
+        "reply": {
+          "cancel": true
+        },
+        "calls": 0,
+        "holds": [
+          "A compaction is deferred until this run ends."
+        ],
+        "events": []
+      },
+      {
+        "cmd": "settle",
+        "calls": 1,
+        "holds": [],
+        "events": []
+      },
+      {
+        "cmd": "abort:0",
+        "calls": 1,
+        "holds": [],
+        "events": []
+      },
+      {
+        "cmd": "threshold",
+        "reply": {
+          "cancel": true
+        },
+        "calls": 1,
+        "holds": [],
+        "events": []
+      },
+      {
+        "cmd": "settle",
+        "calls": 1,
+        "holds": [],
+        "events": []
+      }
+    ]
+  },
+  {
+    "name": "error",
+    "config": {},
+    "steps": [
+      {
+        "cmd": "threshold",
+        "reply": {
+          "cancel": true
+        },
+        "calls": 0,
+        "holds": [
+          "A compaction is deferred until this run ends."
+        ],
+        "events": []
+      },
+      {
+        "cmd": "settle",
+        "calls": 1,
+        "holds": [],
+        "events": []
+      },
+      {
+        "cmd": "error:0",
+        "calls": 1,
+        "holds": [],
+        "events": [
+          {
+            "text": "Post-agent GPT compaction failed: disk full",
+            "level": "error"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "name": "manual",
+    "config": {},
+    "steps": [
+      {
+        "cmd": "threshold",
+        "reply": {
+          "cancel": true
+        },
+        "calls": 0,
+        "holds": [
+          "A compaction is deferred until this run ends."
+        ],
+        "events": []
+      },
+      {
+        "cmd": "manual",
+        "calls": 0,
+        "holds": [],
+        "events": []
+      },
+      {
+        "cmd": "hold",
+        "calls": 0,
+        "holds": [],
+        "events": []
+      },
+      {
+        "cmd": "settle",
+        "calls": 0,
+        "holds": [],
+        "events": []
+      }
+    ]
+  },
+  {
+    "name": "overflow",
+    "config": {},
+    "steps": [
+      {
+        "cmd": "threshold",
+        "reply": {
+          "cancel": true
+        },
+        "calls": 0,
+        "holds": [
+          "A compaction is deferred until this run ends."
+        ],
+        "events": []
+      },
+      {
+        "cmd": "overflow",
+        "calls": 0,
+        "holds": [],
+        "events": []
+      },
+      {
+        "cmd": "hold",
+        "calls": 0,
+        "holds": [],
+        "events": []
+      },
+      {
+        "cmd": "settle",
+        "calls": 0,
+        "holds": [],
+        "events": []
+      }
+    ]
+  },
+  {
+    "name": "immediate",
+    "config": {},
+    "steps": [
+      {
+        "cmd": "run",
+        "calls": 0,
+        "holds": [],
+        "events": []
+      },
+      {
+        "cmd": "threshold",
+        "reply": {
+          "cancel": true
+        },
+        "calls": 0,
+        "holds": [
+          "A compaction is deferred until this run ends."
+        ],
+        "events": []
+      },
+      {
+        "cmd": "overflow",
+        "calls": 0,
+        "holds": [],
+        "events": []
+      },
+      {
+        "cmd": "persisted",
+        "entry": {
+          "id": "persisted",
+          "parentId": "initial-leaf"
+        },
+        "currentEntry": {
+          "id": "persisted",
+          "parentId": "initial-leaf"
+        },
+        "calls": 0,
+        "holds": [],
+        "events": []
+      },
+      {
+        "cmd": "threshold",
+        "reply": {
+          "cancel": true
+        },
+        "calls": 0,
+        "holds": [],
+        "events": []
+      },
+      {
+        "cmd": "settle",
+        "calls": 0,
+        "holds": [],
+        "events": []
+      }
+    ]
+  },
+  {
+    "name": "replacement",
+    "config": {},
+    "steps": [
+      {
+        "cmd": "threshold",
+        "reply": {
+          "cancel": true
+        },
+        "calls": 0,
+        "holds": [
+          "A compaction is deferred until this run ends."
+        ],
+        "events": []
+      },
+      {
+        "cmd": "settle",
+        "calls": 1,
+        "holds": [],
+        "events": []
+      },
+      {
+        "cmd": "start",
+        "calls": 1,
+        "holds": [],
+        "events": []
+      },
+      {
+        "cmd": "threshold",
+        "reply": {
+          "cancel": true
+        },
+        "calls": 1,
+        "holds": [
+          "A compaction is deferred until this run ends."
+        ],
+        "events": []
+      },
+      {
+        "cmd": "settle",
+        "calls": 2,
+        "holds": [],
+        "events": []
+      },
+      {
+        "cmd": "complete:0",
+        "calls": 2,
+        "holds": [],
+        "events": []
+      },
+      {
+        "cmd": "threshold",
+        "reply": {
+          "cancel": true
+        },
+        "calls": 2,
+        "holds": [],
+        "events": []
+      },
+      {
+        "cmd": "complete:1",
+        "calls": 2,
+        "holds": [],
+        "events": []
+      },
+      {
+        "cmd": "settle",
+        "calls": 2,
+        "holds": [],
+        "events": []
+      }
+    ]
+  },
+  {
+    "name": "stale error",
+    "config": {},
+    "steps": [
+      {
+        "cmd": "threshold",
+        "reply": {
+          "cancel": true
+        },
+        "calls": 0,
+        "holds": [
+          "A compaction is deferred until this run ends."
+        ],
+        "events": []
+      },
+      {
+        "cmd": "settle",
+        "calls": 1,
+        "holds": [],
+        "events": []
+      },
+      {
+        "cmd": "shutdown",
+        "calls": 1,
+        "holds": [],
+        "events": []
+      },
+      {
+        "cmd": "error:0",
+        "calls": 1,
+        "holds": [],
+        "events": []
+      },
+      {
+        "cmd": "hold",
+        "calls": 1,
+        "holds": [],
+        "events": []
+      }
+    ]
+  },
+  {
+    "name": "stale success",
+    "config": {},
+    "steps": [
+      {
+        "cmd": "threshold",
+        "reply": {
+          "cancel": true
+        },
+        "calls": 0,
+        "holds": [
+          "A compaction is deferred until this run ends."
+        ],
+        "events": []
+      },
+      {
+        "cmd": "settle",
+        "calls": 1,
+        "holds": [],
+        "events": []
+      },
+      {
+        "cmd": "shutdown",
+        "calls": 1,
+        "holds": [],
+        "events": []
+      },
+      {
+        "cmd": "complete:0",
+        "calls": 1,
+        "holds": [],
+        "events": []
+      }
+    ]
+  },
+  {
+    "name": "foreign entry",
+    "config": {},
+    "steps": [
+      {
+        "cmd": "overflow",
+        "calls": 0,
+        "holds": [],
+        "events": []
+      },
+      {
+        "cmd": "start",
+        "calls": 0,
+        "holds": [],
+        "events": []
+      },
+      {
+        "cmd": "run",
+        "calls": 0,
+        "holds": [],
+        "events": []
+      },
+      {
+        "cmd": "overflow",
+        "calls": 0,
+        "holds": [],
+        "events": []
+      },
+      {
+        "cmd": "foreign",
+        "entry": {
+          "id": "foreign",
+          "parentId": "initial-leaf"
+        },
+        "calls": 0,
+        "holds": [],
+        "events": []
+      },
+      {
+        "cmd": "persisted",
+        "entry": {
+          "id": "persisted",
+          "parentId": "initial-leaf"
+        },
+        "currentEntry": {
+          "id": "persisted",
+          "parentId": "initial-leaf"
+        },
+        "calls": 0,
+        "holds": [],
+        "events": []
+      },
+      {
+        "cmd": "threshold",
+        "reply": {
+          "cancel": true
+        },
+        "calls": 0,
+        "holds": [],
+        "events": []
+      },
+      {
+        "cmd": "settle",
+        "calls": 0,
+        "holds": [],
+        "events": []
+      }
+    ]
+  },
+  {
+    "name": "branch advanced",
+    "config": {},
+    "steps": [
+      {
+        "cmd": "run",
+        "calls": 0,
+        "holds": [],
+        "events": []
+      },
+      {
+        "cmd": "overflow",
+        "calls": 0,
+        "holds": [],
+        "events": []
+      },
+      {
+        "cmd": "advanced",
+        "entry": {
+          "id": "advanced",
+          "parentId": "new-custom-entry"
+        },
+        "currentEntry": {
+          "id": "advanced",
+          "parentId": "new-custom-entry"
+        },
+        "calls": 0,
+        "holds": [],
+        "events": []
+      },
+      {
+        "cmd": "threshold",
+        "reply": {
+          "cancel": true
+        },
+        "calls": 0,
+        "holds": [],
+        "events": []
+      },
+      {
+        "cmd": "settle",
+        "calls": 0,
+        "holds": [],
+        "events": []
+      }
+    ]
+  },
+  {
+    "name": "retry",
+    "config": {},
+    "steps": [
+      {
+        "cmd": "run",
+        "calls": 0,
+        "holds": [],
+        "events": []
+      },
+      {
+        "cmd": "overflow",
+        "calls": 0,
+        "holds": [],
+        "events": []
+      },
+      {
+        "cmd": "failed",
+        "calls": 0,
+        "holds": [],
+        "events": []
+      },
+      {
+        "cmd": "overflow",
+        "calls": 0,
+        "holds": [],
+        "events": []
+      },
+      {
+        "cmd": "persisted",
+        "entry": {
+          "id": "persisted",
+          "parentId": "initial-leaf"
+        },
+        "currentEntry": {
+          "id": "persisted",
+          "parentId": "initial-leaf"
+        },
+        "calls": 0,
+        "holds": [],
+        "events": []
+      },
+      {
+        "cmd": "threshold",
+        "reply": {
+          "cancel": true
+        },
+        "calls": 0,
+        "holds": [],
+        "events": []
+      },
+      {
+        "cmd": "settle",
+        "calls": 0,
+        "holds": [],
+        "events": []
+      }
+    ]
+  },
+  {
+    "name": "queued",
+    "config": {},
+    "steps": [
+      {
+        "cmd": "run",
+        "calls": 0,
+        "holds": [],
+        "events": []
+      },
+      {
+        "cmd": "threshold",
+        "reply": {
+          "cancel": true
+        },
+        "calls": 0,
+        "holds": [
+          "A compaction is deferred until this run ends."
+        ],
+        "events": []
+      },
+      {
+        "cmd": "settle",
+        "calls": 1,
+        "holds": [],
+        "events": []
+      },
+      {
+        "cmd": "manual",
+        "calls": 1,
+        "holds": [],
+        "events": []
+      },
+      {
+        "cmd": "run",
+        "calls": 1,
+        "holds": [],
+        "events": []
+      },
+      {
+        "cmd": "threshold",
+        "reply": {
+          "cancel": true
+        },
+        "calls": 1,
+        "holds": [
+          "A compaction is deferred until this run ends."
+        ],
+        "events": []
+      },
+      {
+        "cmd": "settle",
+        "calls": 1,
+        "holds": [
+          "A compaction is deferred until this run ends."
+        ],
+        "events": []
+      },
+      {
+        "cmd": "persisted",
+        "entry": {
+          "id": "persisted",
+          "parentId": "initial-leaf"
+        },
+        "currentEntry": {
+          "id": "persisted",
+          "parentId": "initial-leaf"
+        },
+        "calls": 1,
+        "holds": [
+          "A compaction is deferred until this run ends."
+        ],
+        "events": []
+      },
+      {
+        "cmd": "idle",
+        "calls": 1,
+        "holds": [
+          "A compaction is deferred until this run ends."
+        ],
+        "events": []
+      },
+      {
+        "cmd": "complete:0",
+        "calls": 2,
+        "holds": [],
+        "events": []
+      },
+      {
+        "cmd": "hold",
+        "calls": 2,
+        "holds": [],
+        "events": []
+      }
+    ]
+  },
+  {
+    "name": "disabled",
+    "config": {
+      "postAgentRunCompaction": false
+    },
+    "steps": [
+      {
+        "cmd": "run",
+        "calls": 0,
+        "holds": [],
+        "events": []
+      },
+      {
+        "cmd": "threshold",
+        "calls": 0,
+        "holds": [],
+        "events": []
+      },
+      {
+        "cmd": "hold",
+        "calls": 0,
+        "holds": [],
+        "events": []
+      },
+      {
+        "cmd": "settle",
+        "calls": 0,
+        "holds": [],
+        "events": []
+      }
+    ]
+  },
+  {
+    "name": "ineligible",
+    "config": {},
+    "steps": [
+      {
+        "cmd": "other",
+        "calls": 0,
+        "holds": [],
+        "events": []
+      },
+      {
+        "cmd": "threshold",
+        "calls": 0,
+        "holds": [],
+        "events": []
+      },
+      {
+        "cmd": "hold",
+        "calls": 0,
+        "holds": [],
+        "events": []
+      },
+      {
+        "cmd": "settle",
+        "calls": 0,
+        "holds": [],
+        "events": []
+      }
+    ]
+  },
+  {
+    "name": "change model",
+    "config": {},
+    "steps": [
+      {
+        "cmd": "threshold",
+        "reply": {
+          "cancel": true
+        },
+        "calls": 0,
+        "holds": [
+          "A compaction is deferred until this run ends."
+        ],
+        "events": []
+      },
+      {
+        "cmd": "other",
+        "calls": 0,
+        "holds": [
+          "A compaction is deferred until this run ends."
+        ],
+        "events": []
+      },
+      {
+        "cmd": "settle",
+        "calls": 0,
+        "holds": [],
+        "events": []
+      },
+      {
+        "cmd": "gpt",
+        "calls": 0,
+        "holds": [],
+        "events": []
+      },
+      {
+        "cmd": "settle",
+        "calls": 0,
+        "holds": [],
+        "events": []
+      }
+    ]
+  },
+  {
+    "name": "idle",
+    "config": {},
+    "steps": [
+      {
+        "cmd": "idle",
+        "calls": 0,
+        "holds": [],
+        "events": []
+      },
+      {
+        "cmd": "threshold",
+        "calls": 0,
+        "holds": [],
+        "events": []
+      },
+      {
+        "cmd": "settle",
+        "calls": 0,
+        "holds": [],
+        "events": []
+      }
+    ]
+  },
+  {
+    "name": "foreign entry without successor",
+    "config": {},
+    "steps": [
+      {
+        "cmd": "run",
+        "calls": 0,
+        "holds": [],
+        "events": []
+      },
+      {
+        "cmd": "overflow",
+        "calls": 0,
+        "holds": [],
+        "events": []
+      },
+      {
+        "cmd": "foreign",
+        "entry": {
+          "id": "foreign",
+          "parentId": "initial-leaf"
+        },
+        "calls": 0,
+        "holds": [],
+        "events": []
+      },
+      {
+        "cmd": "threshold",
+        "reply": {
+          "cancel": true
+        },
+        "calls": 0,
+        "holds": [
+          "A compaction is deferred until this run ends."
+        ],
+        "events": []
+      },
+      {
+        "cmd": "hold",
+        "calls": 0,
+        "holds": [
+          "A compaction is deferred until this run ends."
+        ],
+        "events": []
+      },
+      {
+        "cmd": "settle",
+        "calls": 1,
+        "holds": [],
+        "events": []
+      }
+    ]
+  },
+  {
+    "name": "foreign entry with reused id",
+    "config": {},
+    "steps": [
+      {
+        "cmd": "run",
+        "calls": 0,
+        "holds": [],
+        "events": []
+      },
+      {
+        "cmd": "overflow",
+        "calls": 0,
+        "holds": [],
+        "events": []
+      },
+      {
+        "cmd": "reused",
+        "entry": {
+          "id": "reused",
+          "parentId": "initial-leaf"
+        },
+        "currentEntry": {
+          "id": "reused",
+          "parentId": "other-leaf"
+        },
+        "calls": 0,
+        "holds": [],
+        "events": []
+      },
+      {
+        "cmd": "threshold",
+        "reply": {
+          "cancel": true
+        },
+        "calls": 0,
+        "holds": [
+          "A compaction is deferred until this run ends."
+        ],
+        "events": []
+      },
+      {
+        "cmd": "hold",
+        "calls": 0,
+        "holds": [
+          "A compaction is deferred until this run ends."
+        ],
+        "events": []
+      },
+      {
+        "cmd": "settle",
+        "calls": 1,
+        "holds": [],
+        "events": []
+      }
+    ]
+  },
+  {
+    "name": "queued while busy",
+    "config": {},
+    "steps": [
+      {
+        "cmd": "run",
+        "calls": 0,
+        "holds": [],
+        "events": []
+      },
+      {
+        "cmd": "threshold",
+        "reply": {
+          "cancel": true
+        },
+        "calls": 0,
+        "holds": [
+          "A compaction is deferred until this run ends."
+        ],
+        "events": []
+      },
+      {
+        "cmd": "settle",
+        "calls": 1,
+        "holds": [],
+        "events": []
+      },
+      {
+        "cmd": "run",
+        "calls": 1,
+        "holds": [],
+        "events": []
+      },
+      {
+        "cmd": "threshold",
+        "reply": {
+          "cancel": true
+        },
+        "calls": 1,
+        "holds": [
+          "A compaction is deferred until this run ends."
+        ],
+        "events": []
+      },
+      {
+        "cmd": "settle",
+        "calls": 1,
+        "holds": [
+          "A compaction is deferred until this run ends."
+        ],
+        "events": []
+      },
+      {
+        "cmd": "complete:0",
+        "calls": 1,
+        "holds": [
+          "A compaction is deferred until this run ends."
+        ],
+        "events": []
+      },
+      {
+        "cmd": "hold",
+        "calls": 1,
+        "holds": [
+          "A compaction is deferred until this run ends."
+        ],
+        "events": []
+      },
+      {
+        "cmd": "settle",
+        "calls": 2,
+        "holds": [],
+        "events": []
+      }
+    ]
+  },
+  {
+    "name": "failed immediate with deferred retry",
+    "config": {},
+    "steps": [
+      {
+        "cmd": "run",
+        "calls": 0,
+        "holds": [],
+        "events": []
+      },
+      {
+        "cmd": "overflow",
+        "calls": 0,
+        "holds": [],
+        "events": []
+      },
+      {
+        "cmd": "failed",
+        "calls": 0,
+        "holds": [],
+        "events": []
+      },
+      {
+        "cmd": "threshold",
+        "reply": {
+          "cancel": true
+        },
+        "calls": 0,
+        "holds": [
+          "A compaction is deferred until this run ends."
+        ],
+        "events": []
+      },
+      {
+        "cmd": "hold",
+        "calls": 0,
+        "holds": [
+          "A compaction is deferred until this run ends."
+        ],
+        "events": []
+      },
+      {
+        "cmd": "settle",
+        "calls": 1,
+        "holds": [],
+        "events": []
+      }
+    ]
+  },
+  {
+    "name": "cancelled after shutdown",
+    "config": {},
+    "steps": [
+      {
+        "cmd": "run",
+        "calls": 0,
+        "holds": [],
+        "events": []
+      },
+      {
+        "cmd": "threshold",
+        "reply": {
+          "cancel": true
+        },
+        "calls": 0,
+        "holds": [
+          "A compaction is deferred until this run ends."
+        ],
+        "events": []
+      },
+      {
+        "cmd": "settle",
+        "calls": 1,
+        "holds": [],
+        "events": []
+      },
+      {
+        "cmd": "shutdown",
+        "calls": 1,
+        "holds": [],
+        "events": []
+      },
+      {
+        "cmd": "cancelled:0",
+        "calls": 1,
+        "holds": [],
+        "events": []
+      },
+      {
+        "cmd": "hold",
+        "calls": 1,
+        "holds": [],
+        "events": []
+      }
+    ]
+  },
+  {
+    "name": "explicit compaction",
+    "config": {},
+    "steps": [
+      {
+        "cmd": "run",
+        "calls": 0,
+        "holds": [],
+        "events": []
+      },
+      {
+        "cmd": "manual",
+        "calls": 0,
+        "holds": [],
+        "events": []
+      },
+      {
+        "cmd": "overflow",
+        "calls": 0,
+        "holds": [],
+        "events": []
+      },
+      {
+        "cmd": "settle",
+        "calls": 0,
+        "holds": [],
+        "events": []
+      }
+    ]
+  }
+]

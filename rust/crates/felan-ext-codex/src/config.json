@@ -1,0 +1,47 @@
+{
+  "id": "codex",
+  "title": "Codex tools",
+  "fields": {
+    "fast": {
+      "type": "boolean",
+      "default": false,
+      "description": "Legacy fast mode; use priority instead",
+      "deprecated": "Use priority instead"
+    },
+    "priority": {
+      "type": "string",
+      "description": "Service priority; overrides fast when set. Unsupported ultrafast models use fast.",
+      "values": [
+        "normal",
+        "fast",
+        "ultrafast"
+      ],
+      "optional": true
+    },
+    "verbosity": {
+      "type": "string",
+      "default": "low",
+      "description": "Codex response verbosity",
+      "values": [
+        "low",
+        "medium",
+        "high"
+      ]
+    },
+    "forceCachedWebSockets": {
+      "type": "boolean",
+      "default": true,
+      "description": "Prefer cached WebSocket transport"
+    },
+    "postAgentRunCompaction": {
+      "type": "boolean",
+      "default": true,
+      "description": "Defer GPT threshold compaction until the agent run settles"
+    },
+    "imageGeneration": {
+      "type": "boolean",
+      "default": true,
+      "description": "Offer Codex subscription image models (openai-codex login) to generate_images"
+    }
+  }
+}

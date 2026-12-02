@@ -1,0 +1,2398 @@
+{
+  "configs": [
+    {},
+    {
+      "fast": true
+    },
+    {
+      "priority": "normal",
+      "fast": true
+    },
+    {
+      "priority": "ultrafast",
+      "verbosity": "high"
+    },
+    {
+      "priority": "fast",
+      "verbosity": "medium",
+      "forceCachedWebSockets": false
+    },
+    {
+      "priority": "normal"
+    },
+    {
+      "priority": "fast",
+      "fast": true
+    },
+    {
+      "priority": "ultrafast",
+      "fast": true
+    }
+  ],
+  "models": [
+    {
+      "provider": "openai-codex",
+      "id": "gpt-6-astra",
+      "api": "openai-codex-responses"
+    },
+    {
+      "provider": "openai",
+      "id": "gpt-6.1-sol",
+      "api": "openai-responses"
+    },
+    {
+      "provider": "openai-codex",
+      "id": "gpt-6.2-astra",
+      "api": "openai-codex-responses"
+    },
+    {
+      "provider": "openai",
+      "id": "gpt-6.2-sol",
+      "api": "openai-responses"
+    },
+    {
+      "provider": "openai",
+      "id": "gpt-6-sol",
+      "api": "openai-responses"
+    },
+    {
+      "provider": "openai",
+      "id": "GPT",
+      "api": "openai-responses"
+    },
+    {
+      "provider": "openai",
+      "id": "gpt-",
+      "api": "openai-responses"
+    },
+    {
+      "provider": "openai",
+      "id": "gpt5",
+      "api": "openai-responses"
+    },
+    {
+      "provider": "openai",
+      "id": "o3",
+      "api": "openai-responses"
+    },
+    {
+      "provider": "OpenAI",
+      "id": "gpt-6-astra",
+      "api": "openai-responses"
+    },
+    {
+      "provider": "custom",
+      "id": "gpt-6-astra",
+      "api": "openai-responses"
+    },
+    {
+      "provider": "openai",
+      "id": "gpt-6-astra",
+      "api": "openai-completions"
+    },
+    {
+      "provider": "openai-codex",
+      "id": "codex-mini",
+      "api": "openai-codex-responses"
+    },
+    {
+      "provider": "openai",
+      "id": "gpt-6-astra",
+      "api": "openai-codex-responses"
+    },
+    {
+      "provider": "openai-codex",
+      "id": "gpt-6-astra",
+      "api": "openai-responses"
+    }
+  ],
+  "payloads": [
+    {},
+    {
+      "model": "keep",
+      "reasoning": {
+        "effort": "high"
+      },
+      "text": {
+        "format": {
+          "type": "text"
+        }
+      },
+      "service_tier": "ultrafast"
+    },
+    {
+      "tools": [
+        {
+          "type": "function",
+          "strict": null,
+          "name": "a"
+        },
+        {
+          "type": "function",
+          "strict": true
+        },
+        {
+          "type": "function",
+          "strict": false
+        },
+        {
+          "type": "function"
+        },
+        {
+          "type": "other",
+          "strict": null
+        },
+        null,
+        1
+      ],
+      "text": "bad"
+    },
+    {
+      "tools": {},
+      "text": null
+    },
+    [],
+    null,
+    1
+  ],
+  "options": [
+    null,
+    {
+      "transport": "websocket",
+      "serviceTier": "ultrafast"
+    },
+    {
+      "transport": "sse"
+    },
+    {
+      "transport": "websocket-cached"
+    },
+    {
+      "transport": "auto",
+      "textVerbosity": "medium"
+    }
+  ],
+  "matrix": [
+    {
+      "c": 0,
+      "m": 0,
+      "p": 0,
+      "o": 0,
+      "eligible": true,
+      "native": true,
+      "output": {
+        "text": {
+          "verbosity": "low"
+        }
+      },
+      "passed": {
+        "textVerbosity": "low"
+      }
+    },
+    {
+      "c": 0,
+      "m": 1,
+      "p": 1,
+      "o": 1,
+      "eligible": true,
+      "native": true,
+      "output": {
+        "model": "keep",
+        "reasoning": {
+          "effort": "high"
+        },
+        "text": {
+          "format": {
+            "type": "text"
+          },
+          "verbosity": "low"
+        },
+        "service_tier": "ultrafast"
+      },
+      "passed": {
+        "transport": "websocket",
+        "serviceTier": "ultrafast"
+      }
+    },
+    {
+      "c": 0,
+      "m": 2,
+      "p": 2,
+      "o": 2,
+      "eligible": true,
+      "native": true,
+      "output": {
+        "tools": [
+          {
+            "type": "function",
+            "strict": false,
+            "name": "a"
+          },
+          {
+            "type": "function",
+            "strict": true
+          },
+          {
+            "type": "function",
+            "strict": false
+          },
+          {
+            "type": "function"
+          },
+          {
+            "type": "other",
+            "strict": null
+          },
+          null,
+          1
+        ],
+        "text": {
+          "verbosity": "low"
+        }
+      },
+      "passed": {
+        "transport": "sse",
+        "textVerbosity": "low"
+      }
+    },
+    {
+      "c": 0,
+      "m": 3,
+      "p": 3,
+      "o": 3,
+      "eligible": true,
+      "native": true,
+      "output": {
+        "tools": {},
+        "text": {
+          "verbosity": "low"
+        }
+      },
+      "passed": {
+        "transport": "websocket-cached"
+      }
+    },
+    {
+      "c": 0,
+      "m": 4,
+      "p": 4,
+      "o": 4,
+      "eligible": true,
+      "native": true,
+      "passed": {
+        "transport": "auto",
+        "textVerbosity": "medium"
+      }
+    },
+    {
+      "c": 0,
+      "m": 5,
+      "p": 5,
+      "o": 0,
+      "eligible": true,
+      "native": true,
+      "passed": {}
+    },
+    {
+      "c": 0,
+      "m": 6,
+      "p": 6,
+      "o": 1,
+      "eligible": true,
+      "native": true,
+      "passed": {
+        "transport": "websocket",
+        "serviceTier": "ultrafast"
+      }
+    },
+    {
+      "c": 0,
+      "m": 7,
+      "p": 0,
+      "o": 2,
+      "eligible": false,
+      "native": false,
+      "passed": {
+        "transport": "sse"
+      }
+    },
+    {
+      "c": 0,
+      "m": 8,
+      "p": 1,
+      "o": 3,
+      "eligible": false,
+      "native": false,
+      "passed": {
+        "transport": "websocket-cached"
+      }
+    },
+    {
+      "c": 0,
+      "m": 9,
+      "p": 2,
+      "o": 4,
+      "eligible": false,
+      "native": false,
+      "passed": {
+        "transport": "auto",
+        "textVerbosity": "medium"
+      }
+    },
+    {
+      "c": 0,
+      "m": 10,
+      "p": 3,
+      "o": 0,
+      "eligible": false,
+      "native": false
+    },
+    {
+      "c": 0,
+      "m": 11,
+      "p": 4,
+      "o": 1,
+      "eligible": true,
+      "native": false,
+      "passed": {
+        "transport": "websocket",
+        "serviceTier": "ultrafast"
+      }
+    },
+    {
+      "c": 0,
+      "m": 12,
+      "p": 5,
+      "o": 2,
+      "eligible": false,
+      "native": false,
+      "passed": {
+        "transport": "sse"
+      }
+    },
+    {
+      "c": 0,
+      "m": 13,
+      "p": 6,
+      "o": 3,
+      "eligible": true,
+      "native": true,
+      "passed": {
+        "transport": "websocket-cached",
+        "textVerbosity": "low"
+      }
+    },
+    {
+      "c": 0,
+      "m": 14,
+      "p": 0,
+      "o": 4,
+      "eligible": true,
+      "native": true,
+      "output": {
+        "text": {
+          "verbosity": "low"
+        }
+      },
+      "passed": {
+        "transport": "auto",
+        "textVerbosity": "medium"
+      }
+    },
+    {
+      "c": 1,
+      "m": 0,
+      "p": 1,
+      "o": 1,
+      "eligible": true,
+      "native": true,
+      "output": {
+        "model": "keep",
+        "reasoning": {
+          "effort": "high"
+        },
+        "text": {
+          "format": {
+            "type": "text"
+          },
+          "verbosity": "low"
+        },
+        "service_tier": "priority"
+      },
+      "passed": {
+        "transport": "websocket-cached",
+        "serviceTier": "priority",
+        "textVerbosity": "low"
+      }
+    },
+    {
+      "c": 1,
+      "m": 1,
+      "p": 2,
+      "o": 2,
+      "eligible": true,
+      "native": true,
+      "output": {
+        "tools": [
+          {
+            "type": "function",
+            "strict": false,
+            "name": "a"
+          },
+          {
+            "type": "function",
+            "strict": true
+          },
+          {
+            "type": "function",
+            "strict": false
+          },
+          {
+            "type": "function"
+          },
+          {
+            "type": "other",
+            "strict": null
+          },
+          null,
+          1
+        ],
+        "text": {
+          "verbosity": "low"
+        },
+        "service_tier": "priority"
+      },
+      "passed": {
+        "transport": "sse",
+        "serviceTier": "priority"
+      }
+    },
+    {
+      "c": 1,
+      "m": 2,
+      "p": 3,
+      "o": 3,
+      "eligible": true,
+      "native": true,
+      "output": {
+        "tools": {},
+        "text": {
+          "verbosity": "low"
+        },
+        "service_tier": "priority"
+      },
+      "passed": {
+        "transport": "websocket-cached",
+        "serviceTier": "priority",
+        "textVerbosity": "low"
+      }
+    },
+    {
+      "c": 1,
+      "m": 3,
+      "p": 4,
+      "o": 4,
+      "eligible": true,
+      "native": true,
+      "passed": {
+        "transport": "auto",
+        "textVerbosity": "medium",
+        "serviceTier": "priority"
+      }
+    },
+    {
+      "c": 1,
+      "m": 4,
+      "p": 5,
+      "o": 0,
+      "eligible": true,
+      "native": true,
+      "passed": {
+        "serviceTier": "priority"
+      }
+    },
+    {
+      "c": 1,
+      "m": 5,
+      "p": 6,
+      "o": 1,
+      "eligible": true,
+      "native": true,
+      "passed": {
+        "transport": "websocket",
+        "serviceTier": "priority"
+      }
+    },
+    {
+      "c": 1,
+      "m": 6,
+      "p": 0,
+      "o": 2,
+      "eligible": true,
+      "native": true,
+      "output": {
+        "service_tier": "priority",
+        "text": {
+          "verbosity": "low"
+        }
+      },
+      "passed": {
+        "transport": "sse",
+        "serviceTier": "priority"
+      }
+    },
+    {
+      "c": 1,
+      "m": 7,
+      "p": 1,
+      "o": 3,
+      "eligible": false,
+      "native": false,
+      "passed": {
+        "transport": "websocket-cached"
+      }
+    },
+    {
+      "c": 1,
+      "m": 8,
+      "p": 2,
+      "o": 4,
+      "eligible": false,
+      "native": false,
+      "passed": {
+        "transport": "auto",
+        "textVerbosity": "medium"
+      }
+    },
+    {
+      "c": 1,
+      "m": 9,
+      "p": 3,
+      "o": 0,
+      "eligible": false,
+      "native": false
+    },
+    {
+      "c": 1,
+      "m": 10,
+      "p": 4,
+      "o": 1,
+      "eligible": false,
+      "native": false,
+      "passed": {
+        "transport": "websocket",
+        "serviceTier": "ultrafast"
+      }
+    },
+    {
+      "c": 1,
+      "m": 11,
+      "p": 5,
+      "o": 2,
+      "eligible": true,
+      "native": false,
+      "passed": {
+        "transport": "sse"
+      }
+    },
+    {
+      "c": 1,
+      "m": 12,
+      "p": 6,
+      "o": 3,
+      "eligible": false,
+      "native": false,
+      "passed": {
+        "transport": "websocket-cached"
+      }
+    },
+    {
+      "c": 1,
+      "m": 13,
+      "p": 0,
+      "o": 4,
+      "eligible": true,
+      "native": true,
+      "output": {
+        "service_tier": "priority",
+        "text": {
+          "verbosity": "low"
+        }
+      },
+      "passed": {
+        "transport": "auto",
+        "textVerbosity": "low",
+        "serviceTier": "priority"
+      }
+    },
+    {
+      "c": 1,
+      "m": 14,
+      "p": 1,
+      "o": 0,
+      "eligible": true,
+      "native": true,
+      "output": {
+        "model": "keep",
+        "reasoning": {
+          "effort": "high"
+        },
+        "text": {
+          "format": {
+            "type": "text"
+          },
+          "verbosity": "low"
+        },
+        "service_tier": "priority"
+      },
+      "passed": {
+        "serviceTier": "priority"
+      }
+    },
+    {
+      "c": 2,
+      "m": 0,
+      "p": 2,
+      "o": 2,
+      "eligible": true,
+      "native": true,
+      "output": {
+        "tools": [
+          {
+            "type": "function",
+            "strict": false,
+            "name": "a"
+          },
+          {
+            "type": "function",
+            "strict": true
+          },
+          {
+            "type": "function",
+            "strict": false
+          },
+          {
+            "type": "function"
+          },
+          {
+            "type": "other",
+            "strict": null
+          },
+          null,
+          1
+        ],
+        "text": {
+          "verbosity": "low"
+        },
+        "service_tier": "default"
+      },
+      "passed": {
+        "transport": "sse",
+        "serviceTier": "default",
+        "textVerbosity": "low"
+      }
+    },
+    {
+      "c": 2,
+      "m": 1,
+      "p": 3,
+      "o": 3,
+      "eligible": true,
+      "native": true,
+      "output": {
+        "tools": {},
+        "text": {
+          "verbosity": "low"
+        },
+        "service_tier": "default"
+      },
+      "passed": {
+        "transport": "websocket-cached",
+        "serviceTier": "default"
+      }
+    },
+    {
+      "c": 2,
+      "m": 2,
+      "p": 4,
+      "o": 4,
+      "eligible": true,
+      "native": true,
+      "passed": {
+        "transport": "auto",
+        "textVerbosity": "low",
+        "serviceTier": "default"
+      }
+    },
+    {
+      "c": 2,
+      "m": 3,
+      "p": 5,
+      "o": 0,
+      "eligible": true,
+      "native": true,
+      "passed": {
+        "serviceTier": "default"
+      }
+    },
+    {
+      "c": 2,
+      "m": 4,
+      "p": 6,
+      "o": 1,
+      "eligible": true,
+      "native": true,
+      "passed": {
+        "transport": "websocket",
+        "serviceTier": "default"
+      }
+    },
+    {
+      "c": 2,
+      "m": 5,
+      "p": 0,
+      "o": 2,
+      "eligible": true,
+      "native": true,
+      "output": {
+        "service_tier": "default",
+        "text": {
+          "verbosity": "low"
+        }
+      },
+      "passed": {
+        "transport": "sse",
+        "serviceTier": "default"
+      }
+    },
+    {
+      "c": 2,
+      "m": 6,
+      "p": 1,
+      "o": 3,
+      "eligible": true,
+      "native": true,
+      "output": {
+        "model": "keep",
+        "reasoning": {
+          "effort": "high"
+        },
+        "text": {
+          "format": {
+            "type": "text"
+          },
+          "verbosity": "low"
+        },
+        "service_tier": "default"
+      },
+      "passed": {
+        "transport": "websocket-cached",
+        "serviceTier": "default"
+      }
+    },
+    {
+      "c": 2,
+      "m": 7,
+      "p": 2,
+      "o": 4,
+      "eligible": false,
+      "native": false,
+      "passed": {
+        "transport": "auto",
+        "textVerbosity": "medium"
+      }
+    },
+    {
+      "c": 2,
+      "m": 8,
+      "p": 3,
+      "o": 0,
+      "eligible": false,
+      "native": false
+    },
+    {
+      "c": 2,
+      "m": 9,
+      "p": 4,
+      "o": 1,
+      "eligible": false,
+      "native": false,
+      "passed": {
+        "transport": "websocket",
+        "serviceTier": "ultrafast"
+      }
+    },
+    {
+      "c": 2,
+      "m": 10,
+      "p": 5,
+      "o": 2,
+      "eligible": false,
+      "native": false,
+      "passed": {
+        "transport": "sse"
+      }
+    },
+    {
+      "c": 2,
+      "m": 11,
+      "p": 6,
+      "o": 3,
+      "eligible": true,
+      "native": false,
+      "passed": {
+        "transport": "websocket-cached"
+      }
+    },
+    {
+      "c": 2,
+      "m": 12,
+      "p": 0,
+      "o": 4,
+      "eligible": false,
+      "native": false,
+      "passed": {
+        "transport": "auto",
+        "textVerbosity": "medium"
+      }
+    },
+    {
+      "c": 2,
+      "m": 13,
+      "p": 1,
+      "o": 0,
+      "eligible": true,
+      "native": true,
+      "output": {
+        "model": "keep",
+        "reasoning": {
+          "effort": "high"
+        },
+        "text": {
+          "format": {
+            "type": "text"
+          },
+          "verbosity": "low"
+        },
+        "service_tier": "default"
+      },
+      "passed": {
+        "serviceTier": "default",
+        "textVerbosity": "low"
+      }
+    },
+    {
+      "c": 2,
+      "m": 14,
+      "p": 2,
+      "o": 1,
+      "eligible": true,
+      "native": true,
+      "output": {
+        "tools": [
+          {
+            "type": "function",
+            "strict": false,
+            "name": "a"
+          },
+          {
+            "type": "function",
+            "strict": true
+          },
+          {
+            "type": "function",
+            "strict": false
+          },
+          {
+            "type": "function"
+          },
+          {
+            "type": "other",
+            "strict": null
+          },
+          null,
+          1
+        ],
+        "text": {
+          "verbosity": "low"
+        },
+        "service_tier": "default"
+      },
+      "passed": {
+        "transport": "websocket",
+        "serviceTier": "default"
+      }
+    },
+    {
+      "c": 3,
+      "m": 0,
+      "p": 3,
+      "o": 3,
+      "eligible": true,
+      "native": true,
+      "output": {
+        "tools": {},
+        "text": {
+          "verbosity": "high"
+        },
+        "service_tier": "ultrafast"
+      },
+      "passed": {
+        "transport": "websocket-cached",
+        "serviceTier": "ultrafast",
+        "textVerbosity": "high"
+      }
+    },
+    {
+      "c": 3,
+      "m": 1,
+      "p": 4,
+      "o": 4,
+      "eligible": true,
+      "native": true,
+      "passed": {
+        "transport": "auto",
+        "textVerbosity": "medium",
+        "serviceTier": "ultrafast"
+      }
+    },
+    {
+      "c": 3,
+      "m": 2,
+      "p": 5,
+      "o": 0,
+      "eligible": true,
+      "native": true,
+      "passed": {
+        "serviceTier": "ultrafast",
+        "textVerbosity": "high"
+      }
+    },
+    {
+      "c": 3,
+      "m": 3,
+      "p": 6,
+      "o": 1,
+      "eligible": true,
+      "native": true,
+      "passed": {
+        "transport": "websocket",
+        "serviceTier": "ultrafast"
+      }
+    },
+    {
+      "c": 3,
+      "m": 4,
+      "p": 0,
+      "o": 2,
+      "eligible": true,
+      "native": true,
+      "output": {
+        "service_tier": "priority",
+        "text": {
+          "verbosity": "high"
+        }
+      },
+      "passed": {
+        "transport": "sse",
+        "serviceTier": "priority"
+      }
+    },
+    {
+      "c": 3,
+      "m": 5,
+      "p": 1,
+      "o": 3,
+      "eligible": true,
+      "native": true,
+      "output": {
+        "model": "keep",
+        "reasoning": {
+          "effort": "high"
+        },
+        "text": {
+          "format": {
+            "type": "text"
+          },
+          "verbosity": "high"
+        },
+        "service_tier": "priority"
+      },
+      "passed": {
+        "transport": "websocket-cached",
+        "serviceTier": "priority"
+      }
+    },
+    {
+      "c": 3,
+      "m": 6,
+      "p": 2,
+      "o": 4,
+      "eligible": true,
+      "native": true,
+      "output": {
+        "tools": [
+          {
+            "type": "function",
+            "strict": false,
+            "name": "a"
+          },
+          {
+            "type": "function",
+            "strict": true
+          },
+          {
+            "type": "function",
+            "strict": false
+          },
+          {
+            "type": "function"
+          },
+          {
+            "type": "other",
+            "strict": null
+          },
+          null,
+          1
+        ],
+        "text": {
+          "verbosity": "high"
+        },
+        "service_tier": "priority"
+      },
+      "passed": {
+        "transport": "auto",
+        "textVerbosity": "medium",
+        "serviceTier": "priority"
+      }
+    },
+    {
+      "c": 3,
+      "m": 7,
+      "p": 3,
+      "o": 0,
+      "eligible": false,
+      "native": false
+    },
+    {
+      "c": 3,
+      "m": 8,
+      "p": 4,
+      "o": 1,
+      "eligible": false,
+      "native": false,
+      "passed": {
+        "transport": "websocket",
+        "serviceTier": "ultrafast"
+      }
+    },
+    {
+      "c": 3,
+      "m": 9,
+      "p": 5,
+      "o": 2,
+      "eligible": false,
+      "native": false,
+      "passed": {
+        "transport": "sse"
+      }
+    },
+    {
+      "c": 3,
+      "m": 10,
+      "p": 6,
+      "o": 3,
+      "eligible": false,
+      "native": false,
+      "passed": {
+        "transport": "websocket-cached"
+      }
+    },
+    {
+      "c": 3,
+      "m": 11,
+      "p": 0,
+      "o": 4,
+      "eligible": true,
+      "native": false,
+      "passed": {
+        "transport": "auto",
+        "textVerbosity": "medium"
+      }
+    },
+    {
+      "c": 3,
+      "m": 12,
+      "p": 1,
+      "o": 0,
+      "eligible": false,
+      "native": false
+    },
+    {
+      "c": 3,
+      "m": 13,
+      "p": 2,
+      "o": 1,
+      "eligible": true,
+      "native": true,
+      "output": {
+        "tools": [
+          {
+            "type": "function",
+            "strict": false,
+            "name": "a"
+          },
+          {
+            "type": "function",
+            "strict": true
+          },
+          {
+            "type": "function",
+            "strict": false
+          },
+          {
+            "type": "function"
+          },
+          {
+            "type": "other",
+            "strict": null
+          },
+          null,
+          1
+        ],
+        "text": {
+          "verbosity": "high"
+        },
+        "service_tier": "ultrafast"
+      },
+      "passed": {
+        "transport": "websocket",
+        "serviceTier": "ultrafast",
+        "textVerbosity": "high"
+      }
+    },
+    {
+      "c": 3,
+      "m": 14,
+      "p": 3,
+      "o": 2,
+      "eligible": true,
+      "native": true,
+      "output": {
+        "tools": {},
+        "text": {
+          "verbosity": "high"
+        },
+        "service_tier": "ultrafast"
+      },
+      "passed": {
+        "transport": "sse",
+        "serviceTier": "ultrafast"
+      }
+    },
+    {
+      "c": 4,
+      "m": 0,
+      "p": 4,
+      "o": 4,
+      "eligible": true,
+      "native": true,
+      "passed": {
+        "transport": "auto",
+        "textVerbosity": "medium",
+        "serviceTier": "priority"
+      }
+    },
+    {
+      "c": 4,
+      "m": 1,
+      "p": 5,
+      "o": 0,
+      "eligible": true,
+      "native": true,
+      "passed": {
+        "serviceTier": "priority"
+      }
+    },
+    {
+      "c": 4,
+      "m": 2,
+      "p": 6,
+      "o": 1,
+      "eligible": true,
+      "native": true,
+      "passed": {
+        "transport": "websocket",
+        "serviceTier": "priority",
+        "textVerbosity": "medium"
+      }
+    },
+    {
+      "c": 4,
+      "m": 3,
+      "p": 0,
+      "o": 2,
+      "eligible": true,
+      "native": true,
+      "output": {
+        "service_tier": "priority",
+        "text": {
+          "verbosity": "medium"
+        }
+      },
+      "passed": {
+        "transport": "sse",
+        "serviceTier": "priority"
+      }
+    },
+    {
+      "c": 4,
+      "m": 4,
+      "p": 1,
+      "o": 3,
+      "eligible": true,
+      "native": true,
+      "output": {
+        "model": "keep",
+        "reasoning": {
+          "effort": "high"
+        },
+        "text": {
+          "format": {
+            "type": "text"
+          },
+          "verbosity": "medium"
+        },
+        "service_tier": "priority"
+      },
+      "passed": {
+        "transport": "websocket-cached",
+        "serviceTier": "priority"
+      }
+    },
+    {
+      "c": 4,
+      "m": 5,
+      "p": 2,
+      "o": 4,
+      "eligible": true,
+      "native": true,
+      "output": {
+        "tools": [
+          {
+            "type": "function",
+            "strict": false,
+            "name": "a"
+          },
+          {
+            "type": "function",
+            "strict": true
+          },
+          {
+            "type": "function",
+            "strict": false
+          },
+          {
+            "type": "function"
+          },
+          {
+            "type": "other",
+            "strict": null
+          },
+          null,
+          1
+        ],
+        "text": {
+          "verbosity": "medium"
+        },
+        "service_tier": "priority"
+      },
+      "passed": {
+        "transport": "auto",
+        "textVerbosity": "medium",
+        "serviceTier": "priority"
+      }
+    },
+    {
+      "c": 4,
+      "m": 6,
+      "p": 3,
+      "o": 0,
+      "eligible": true,
+      "native": true,
+      "output": {
+        "tools": {},
+        "text": {
+          "verbosity": "medium"
+        },
+        "service_tier": "priority"
+      },
+      "passed": {
+        "serviceTier": "priority"
+      }
+    },
+    {
+      "c": 4,
+      "m": 7,
+      "p": 4,
+      "o": 1,
+      "eligible": false,
+      "native": false,
+      "passed": {
+        "transport": "websocket",
+        "serviceTier": "ultrafast"
+      }
+    },
+    {
+      "c": 4,
+      "m": 8,
+      "p": 5,
+      "o": 2,
+      "eligible": false,
+      "native": false,
+      "passed": {
+        "transport": "sse"
+      }
+    },
+    {
+      "c": 4,
+      "m": 9,
+      "p": 6,
+      "o": 3,
+      "eligible": false,
+      "native": false,
+      "passed": {
+        "transport": "websocket-cached"
+      }
+    },
+    {
+      "c": 4,
+      "m": 10,
+      "p": 0,
+      "o": 4,
+      "eligible": false,
+      "native": false,
+      "passed": {
+        "transport": "auto",
+        "textVerbosity": "medium"
+      }
+    },
+    {
+      "c": 4,
+      "m": 11,
+      "p": 1,
+      "o": 0,
+      "eligible": true,
+      "native": false
+    },
+    {
+      "c": 4,
+      "m": 12,
+      "p": 2,
+      "o": 1,
+      "eligible": false,
+      "native": false,
+      "passed": {
+        "transport": "websocket",
+        "serviceTier": "ultrafast"
+      }
+    },
+    {
+      "c": 4,
+      "m": 13,
+      "p": 3,
+      "o": 2,
+      "eligible": true,
+      "native": true,
+      "output": {
+        "tools": {},
+        "text": {
+          "verbosity": "medium"
+        },
+        "service_tier": "priority"
+      },
+      "passed": {
+        "transport": "sse",
+        "serviceTier": "priority",
+        "textVerbosity": "medium"
+      }
+    },
+    {
+      "c": 4,
+      "m": 14,
+      "p": 4,
+      "o": 3,
+      "eligible": true,
+      "native": true,
+      "passed": {
+        "transport": "websocket-cached",
+        "serviceTier": "priority"
+      }
+    },
+    {
+      "c": 5,
+      "m": 0,
+      "p": 5,
+      "o": 0,
+      "eligible": true,
+      "native": true,
+      "passed": {
+        "serviceTier": "default",
+        "textVerbosity": "low"
+      }
+    },
+    {
+      "c": 5,
+      "m": 1,
+      "p": 6,
+      "o": 1,
+      "eligible": true,
+      "native": true,
+      "passed": {
+        "transport": "websocket",
+        "serviceTier": "default"
+      }
+    },
+    {
+      "c": 5,
+      "m": 2,
+      "p": 0,
+      "o": 2,
+      "eligible": true,
+      "native": true,
+      "output": {
+        "service_tier": "default",
+        "text": {
+          "verbosity": "low"
+        }
+      },
+      "passed": {
+        "transport": "sse",
+        "serviceTier": "default",
+        "textVerbosity": "low"
+      }
+    },
+    {
+      "c": 5,
+      "m": 3,
+      "p": 1,
+      "o": 3,
+      "eligible": true,
+      "native": true,
+      "output": {
+        "model": "keep",
+        "reasoning": {
+          "effort": "high"
+        },
+        "text": {
+          "format": {
+            "type": "text"
+          },
+          "verbosity": "low"
+        },
+        "service_tier": "default"
+      },
+      "passed": {
+        "transport": "websocket-cached",
+        "serviceTier": "default"
+      }
+    },
+    {
+      "c": 5,
+      "m": 4,
+      "p": 2,
+      "o": 4,
+      "eligible": true,
+      "native": true,
+      "output": {
+        "tools": [
+          {
+            "type": "function",
+            "strict": false,
+            "name": "a"
+          },
+          {
+            "type": "function",
+            "strict": true
+          },
+          {
+            "type": "function",
+            "strict": false
+          },
+          {
+            "type": "function"
+          },
+          {
+            "type": "other",
+            "strict": null
+          },
+          null,
+          1
+        ],
+        "text": {
+          "verbosity": "low"
+        },
+        "service_tier": "default"
+      },
+      "passed": {
+        "transport": "auto",
+        "textVerbosity": "medium",
+        "serviceTier": "default"
+      }
+    },
+    {
+      "c": 5,
+      "m": 5,
+      "p": 3,
+      "o": 0,
+      "eligible": true,
+      "native": true,
+      "output": {
+        "tools": {},
+        "text": {
+          "verbosity": "low"
+        },
+        "service_tier": "default"
+      },
+      "passed": {
+        "serviceTier": "default"
+      }
+    },
+    {
+      "c": 5,
+      "m": 6,
+      "p": 4,
+      "o": 1,
+      "eligible": true,
+      "native": true,
+      "passed": {
+        "transport": "websocket",
+        "serviceTier": "default"
+      }
+    },
+    {
+      "c": 5,
+      "m": 7,
+      "p": 5,
+      "o": 2,
+      "eligible": false,
+      "native": false,
+      "passed": {
+        "transport": "sse"
+      }
+    },
+    {
+      "c": 5,
+      "m": 8,
+      "p": 6,
+      "o": 3,
+      "eligible": false,
+      "native": false,
+      "passed": {
+        "transport": "websocket-cached"
+      }
+    },
+    {
+      "c": 5,
+      "m": 9,
+      "p": 0,
+      "o": 4,
+      "eligible": false,
+      "native": false,
+      "passed": {
+        "transport": "auto",
+        "textVerbosity": "medium"
+      }
+    },
+    {
+      "c": 5,
+      "m": 10,
+      "p": 1,
+      "o": 0,
+      "eligible": false,
+      "native": false
+    },
+    {
+      "c": 5,
+      "m": 11,
+      "p": 2,
+      "o": 1,
+      "eligible": true,
+      "native": false,
+      "passed": {
+        "transport": "websocket",
+        "serviceTier": "ultrafast"
+      }
+    },
+    {
+      "c": 5,
+      "m": 12,
+      "p": 3,
+      "o": 2,
+      "eligible": false,
+      "native": false,
+      "passed": {
+        "transport": "sse"
+      }
+    },
+    {
+      "c": 5,
+      "m": 13,
+      "p": 4,
+      "o": 3,
+      "eligible": true,
+      "native": true,
+      "passed": {
+        "transport": "websocket-cached",
+        "serviceTier": "default",
+        "textVerbosity": "low"
+      }
+    },
+    {
+      "c": 5,
+      "m": 14,
+      "p": 5,
+      "o": 4,
+      "eligible": true,
+      "native": true,
+      "passed": {
+        "transport": "auto",
+        "textVerbosity": "medium",
+        "serviceTier": "default"
+      }
+    },
+    {
+      "c": 6,
+      "m": 0,
+      "p": 6,
+      "o": 1,
+      "eligible": true,
+      "native": true,
+      "passed": {
+        "transport": "websocket-cached",
+        "serviceTier": "priority",
+        "textVerbosity": "low"
+      }
+    },
+    {
+      "c": 6,
+      "m": 1,
+      "p": 0,
+      "o": 2,
+      "eligible": true,
+      "native": true,
+      "output": {
+        "service_tier": "priority",
+        "text": {
+          "verbosity": "low"
+        }
+      },
+      "passed": {
+        "transport": "sse",
+        "serviceTier": "priority"
+      }
+    },
+    {
+      "c": 6,
+      "m": 2,
+      "p": 1,
+      "o": 3,
+      "eligible": true,
+      "native": true,
+      "output": {
+        "model": "keep",
+        "reasoning": {
+          "effort": "high"
+        },
+        "text": {
+          "format": {
+            "type": "text"
+          },
+          "verbosity": "low"
+        },
+        "service_tier": "priority"
+      },
+      "passed": {
+        "transport": "websocket-cached",
+        "serviceTier": "priority",
+        "textVerbosity": "low"
+      }
+    },
+    {
+      "c": 6,
+      "m": 3,
+      "p": 2,
+      "o": 4,
+      "eligible": true,
+      "native": true,
+      "output": {
+        "tools": [
+          {
+            "type": "function",
+            "strict": false,
+            "name": "a"
+          },
+          {
+            "type": "function",
+            "strict": true
+          },
+          {
+            "type": "function",
+            "strict": false
+          },
+          {
+            "type": "function"
+          },
+          {
+            "type": "other",
+            "strict": null
+          },
+          null,
+          1
+        ],
+        "text": {
+          "verbosity": "low"
+        },
+        "service_tier": "priority"
+      },
+      "passed": {
+        "transport": "auto",
+        "textVerbosity": "medium",
+        "serviceTier": "priority"
+      }
+    },
+    {
+      "c": 6,
+      "m": 4,
+      "p": 3,
+      "o": 0,
+      "eligible": true,
+      "native": true,
+      "output": {
+        "tools": {},
+        "text": {
+          "verbosity": "low"
+        },
+        "service_tier": "priority"
+      },
+      "passed": {
+        "serviceTier": "priority"
+      }
+    },
+    {
+      "c": 6,
+      "m": 5,
+      "p": 4,
+      "o": 1,
+      "eligible": true,
+      "native": true,
+      "passed": {
+        "transport": "websocket",
+        "serviceTier": "priority"
+      }
+    },
+    {
+      "c": 6,
+      "m": 6,
+      "p": 5,
+      "o": 2,
+      "eligible": true,
+      "native": true,
+      "passed": {
+        "transport": "sse",
+        "serviceTier": "priority"
+      }
+    },
+    {
+      "c": 6,
+      "m": 7,
+      "p": 6,
+      "o": 3,
+      "eligible": false,
+      "native": false,
+      "passed": {
+        "transport": "websocket-cached"
+      }
+    },
+    {
+      "c": 6,
+      "m": 8,
+      "p": 0,
+      "o": 4,
+      "eligible": false,
+      "native": false,
+      "passed": {
+        "transport": "auto",
+        "textVerbosity": "medium"
+      }
+    },
+    {
+      "c": 6,
+      "m": 9,
+      "p": 1,
+      "o": 0,
+      "eligible": false,
+      "native": false
+    },
+    {
+      "c": 6,
+      "m": 10,
+      "p": 2,
+      "o": 1,
+      "eligible": false,
+      "native": false,
+      "passed": {
+        "transport": "websocket",
+        "serviceTier": "ultrafast"
+      }
+    },
+    {
+      "c": 6,
+      "m": 11,
+      "p": 3,
+      "o": 2,
+      "eligible": true,
+      "native": false,
+      "passed": {
+        "transport": "sse"
+      }
+    },
+    {
+      "c": 6,
+      "m": 12,
+      "p": 4,
+      "o": 3,
+      "eligible": false,
+      "native": false,
+      "passed": {
+        "transport": "websocket-cached"
+      }
+    },
+    {
+      "c": 6,
+      "m": 13,
+      "p": 5,
+      "o": 4,
+      "eligible": true,
+      "native": true,
+      "passed": {
+        "transport": "auto",
+        "textVerbosity": "low",
+        "serviceTier": "priority"
+      }
+    },
+    {
+      "c": 6,
+      "m": 14,
+      "p": 6,
+      "o": 0,
+      "eligible": true,
+      "native": true,
+      "passed": {
+        "serviceTier": "priority"
+      }
+    },
+    {
+      "c": 7,
+      "m": 0,
+      "p": 0,
+      "o": 2,
+      "eligible": true,
+      "native": true,
+      "output": {
+        "service_tier": "ultrafast",
+        "text": {
+          "verbosity": "low"
+        }
+      },
+      "passed": {
+        "transport": "sse",
+        "serviceTier": "ultrafast",
+        "textVerbosity": "low"
+      }
+    },
+    {
+      "c": 7,
+      "m": 1,
+      "p": 1,
+      "o": 3,
+      "eligible": true,
+      "native": true,
+      "output": {
+        "model": "keep",
+        "reasoning": {
+          "effort": "high"
+        },
+        "text": {
+          "format": {
+            "type": "text"
+          },
+          "verbosity": "low"
+        },
+        "service_tier": "ultrafast"
+      },
+      "passed": {
+        "transport": "websocket-cached",
+        "serviceTier": "ultrafast"
+      }
+    },
+    {
+      "c": 7,
+      "m": 2,
+      "p": 2,
+      "o": 4,
+      "eligible": true,
+      "native": true,
+      "output": {
+        "tools": [
+          {
+            "type": "function",
+            "strict": false,
+            "name": "a"
+          },
+          {
+            "type": "function",
+            "strict": true
+          },
+          {
+            "type": "function",
+            "strict": false
+          },
+          {
+            "type": "function"
+          },
+          {
+            "type": "other",
+            "strict": null
+          },
+          null,
+          1
+        ],
+        "text": {
+          "verbosity": "low"
+        },
+        "service_tier": "ultrafast"
+      },
+      "passed": {
+        "transport": "auto",
+        "textVerbosity": "low",
+        "serviceTier": "ultrafast"
+      }
+    },
+    {
+      "c": 7,
+      "m": 3,
+      "p": 3,
+      "o": 0,
+      "eligible": true,
+      "native": true,
+      "output": {
+        "tools": {},
+        "text": {
+          "verbosity": "low"
+        },
+        "service_tier": "ultrafast"
+      },
+      "passed": {
+        "serviceTier": "ultrafast"
+      }
+    },
+    {
+      "c": 7,
+      "m": 4,
+      "p": 4,
+      "o": 1,
+      "eligible": true,
+      "native": true,
+      "passed": {
+        "transport": "websocket",
+        "serviceTier": "priority"
+      }
+    },
+    {
+      "c": 7,
+      "m": 5,
+      "p": 5,
+      "o": 2,
+      "eligible": true,
+      "native": true,
+      "passed": {
+        "transport": "sse",
+        "serviceTier": "priority"
+      }
+    },
+    {
+      "c": 7,
+      "m": 6,
+      "p": 6,
+      "o": 3,
+      "eligible": true,
+      "native": true,
+      "passed": {
+        "transport": "websocket-cached",
+        "serviceTier": "priority"
+      }
+    },
+    {
+      "c": 7,
+      "m": 7,
+      "p": 0,
+      "o": 4,
+      "eligible": false,
+      "native": false,
+      "passed": {
+        "transport": "auto",
+        "textVerbosity": "medium"
+      }
+    },
+    {
+      "c": 7,
+      "m": 8,
+      "p": 1,
+      "o": 0,
+      "eligible": false,
+      "native": false
+    },
+    {
+      "c": 7,
+      "m": 9,
+      "p": 2,
+      "o": 1,
+      "eligible": false,
+      "native": false,
+      "passed": {
+        "transport": "websocket",
+        "serviceTier": "ultrafast"
+      }
+    },
+    {
+      "c": 7,
+      "m": 10,
+      "p": 3,
+      "o": 2,
+      "eligible": false,
+      "native": false,
+      "passed": {
+        "transport": "sse"
+      }
+    },
+    {
+      "c": 7,
+      "m": 11,
+      "p": 4,
+      "o": 3,
+      "eligible": true,
+      "native": false,
+      "passed": {
+        "transport": "websocket-cached"
+      }
+    },
+    {
+      "c": 7,
+      "m": 12,
+      "p": 5,
+      "o": 4,
+      "eligible": false,
+      "native": false,
+      "passed": {
+        "transport": "auto",
+        "textVerbosity": "medium"
+      }
+    },
+    {
+      "c": 7,
+      "m": 13,
+      "p": 6,
+      "o": 0,
+      "eligible": true,
+      "native": true,
+      "passed": {
+        "serviceTier": "ultrafast",
+        "textVerbosity": "low"
+      }
+    },
+    {
+      "c": 7,
+      "m": 14,
+      "p": 0,
+      "o": 1,
+      "eligible": true,
+      "native": true,
+      "output": {
+        "service_tier": "ultrafast",
+        "text": {
+          "verbosity": "low"
+        }
+      },
+      "passed": {
+        "transport": "websocket",
+        "serviceTier": "ultrafast"
+      }
+    }
+  ],
+  "activations": [
+    {
+      "initial": [
+        "read",
+        "bash",
+        "edit",
+        "write",
+        "grep",
+        "find",
+        "ls",
+        "ask_user",
+        "Agent",
+        "TaskCreate"
+      ],
+      "replies": [
+        {
+          "m": null,
+          "active": [
+            "read",
+            "bash",
+            "edit",
+            "write",
+            "grep",
+            "find",
+            "ls",
+            "ask_user",
+            "Agent",
+            "TaskCreate"
+          ]
+        },
+        {
+          "m": 0,
+          "active": [
+            "read",
+            "bash",
+            "grep",
+            "find",
+            "ls",
+            "ask_user",
+            "Agent",
+            "TaskCreate",
+            "apply_patch"
+          ]
+        },
+        {
+          "m": 1,
+          "active": [
+            "read",
+            "bash",
+            "grep",
+            "find",
+            "ls",
+            "ask_user",
+            "Agent",
+            "TaskCreate",
+            "apply_patch"
+          ]
+        },
+        {
+          "m": 7,
+          "active": [
+            "read",
+            "bash",
+            "grep",
+            "find",
+            "ls",
+            "ask_user",
+            "Agent",
+            "TaskCreate",
+            "edit",
+            "write"
+          ]
+        },
+        {
+          "m": 5,
+          "active": [
+            "read",
+            "bash",
+            "grep",
+            "find",
+            "ls",
+            "ask_user",
+            "Agent",
+            "TaskCreate",
+            "apply_patch"
+          ]
+        },
+        {
+          "m": 12,
+          "active": [
+            "read",
+            "bash",
+            "grep",
+            "find",
+            "ls",
+            "ask_user",
+            "Agent",
+            "TaskCreate",
+            "edit",
+            "write"
+          ]
+        },
+        {
+          "m": 10,
+          "active": [
+            "read",
+            "bash",
+            "grep",
+            "find",
+            "ls",
+            "ask_user",
+            "Agent",
+            "TaskCreate",
+            "edit",
+            "write"
+          ]
+        }
+      ]
+    },
+    {
+      "initial": [
+        "apply_patch",
+        "Agent",
+        "write",
+        "bash"
+      ],
+      "replies": [
+        {
+          "m": null,
+          "active": [
+            "Agent",
+            "write",
+            "bash"
+          ]
+        },
+        {
+          "m": 0,
+          "active": [
+            "Agent",
+            "bash",
+            "apply_patch"
+          ]
+        },
+        {
+          "m": 1,
+          "active": [
+            "Agent",
+            "bash",
+            "apply_patch"
+          ]
+        },
+        {
+          "m": 7,
+          "active": [
+            "Agent",
+            "bash",
+            "write"
+          ]
+        },
+        {
+          "m": 5,
+          "active": [
+            "Agent",
+            "bash",
+            "apply_patch"
+          ]
+        },
+        {
+          "m": 12,
+          "active": [
+            "Agent",
+            "bash",
+            "write"
+          ]
+        },
+        {
+          "m": 10,
+          "active": [
+            "Agent",
+            "bash",
+            "write"
+          ]
+        }
+      ]
+    },
+    {
+      "initial": [
+        "read",
+        "bash"
+      ],
+      "replies": [
+        {
+          "m": null,
+          "active": [
+            "read",
+            "bash"
+          ]
+        },
+        {
+          "m": 0,
+          "active": [
+            "read",
+            "bash",
+            "apply_patch"
+          ]
+        },
+        {
+          "m": 1,
+          "active": [
+            "read",
+            "bash",
+            "apply_patch"
+          ]
+        },
+        {
+          "m": 7,
+          "active": [
+            "read",
+            "bash"
+          ]
+        },
+        {
+          "m": 5,
+          "active": [
+            "read",
+            "bash",
+            "apply_patch"
+          ]
+        },
+        {
+          "m": 12,
+          "active": [
+            "read",
+            "bash"
+          ]
+        },
+        {
+          "m": 10,
+          "active": [
+            "read",
+            "bash"
+          ]
+        }
+      ]
+    }
+  ],
+  "registrations": {
+    "hooks": [
+      "session_before_compact",
+      "agent_settled",
+      "agent_start",
+      "session_compact",
+      "session_start",
+      "session_shutdown",
+      "tool_result",
+      "model_select",
+      "before_provider_request"
+    ],
+    "bus": [
+      "felan:run-hold"
+    ],
+    "tools": [
+      "apply_patch"
+    ]
+  }
+}

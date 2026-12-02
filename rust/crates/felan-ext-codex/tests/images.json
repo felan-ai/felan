@@ -1,0 +1,2512 @@
+[
+  {
+    "id": "gpt-image-2",
+    "input": [
+      {
+        "type": "text",
+        "text": "  draw  "
+      }
+    ],
+    "apiKey": "fixture.eyJodHRwczovL2FwaS5vcGVuYWkuY29tL2F1dGgiOnsiY2hhdGdwdF9hY2NvdW50X2lkIjoiZml4dHVyZS1hY2NvdW50In19.fixture",
+    "status": 200,
+    "payload": {
+      "data": [
+        {
+          "b64_json": "AQ=="
+        },
+        {
+          "b64_json": "AQID"
+        }
+      ],
+      "usage": {
+        "input_tokens": 0,
+        "output_tokens": 2,
+        "total_tokens": 2
+      }
+    },
+    "hasId": true,
+    "sent": {
+      "url": "https://chatgpt.com/backend-api/codex/images/generations",
+      "method": "POST",
+      "headers": {
+        "accept": "application/json",
+        "authorization": "Bearer fixture.eyJodHRwczovL2FwaS5vcGVuYWkuY29tL2F1dGgiOnsiY2hhdGdwdF9hY2NvdW50X2lkIjoiZml4dHVyZS1hY2NvdW50In19.fixture",
+        "chatgpt-account-id": "fixture-account",
+        "content-type": "application/json",
+        "originator": "pi"
+      },
+      "body": "{\"prompt\":\"draw\",\"model\":\"gpt-image-2\",\"background\":\"opaque\",\"quality\":\"auto\",\"size\":\"auto\"}"
+    },
+    "result": {
+      "api": "openai-codex-images",
+      "provider": "openai-codex-images",
+      "model": "gpt-image-2",
+      "output": [
+        {
+          "type": "image",
+          "data": "AQ==",
+          "mimeType": "image/png"
+        },
+        {
+          "type": "image",
+          "data": "AQID",
+          "mimeType": "image/png"
+        }
+      ],
+      "stopReason": "stop",
+      "usage": {
+        "input": 0,
+        "output": 2,
+        "cacheRead": 0,
+        "cacheWrite": 0,
+        "totalTokens": 2,
+        "cost": {
+          "input": 0,
+          "output": 0,
+          "cacheRead": 0,
+          "cacheWrite": 0,
+          "total": 0
+        }
+      },
+      "responseId": "fixture-id"
+    }
+  },
+  {
+    "id": "gpt-image-2.5",
+    "input": [
+      {
+        "type": "text",
+        "text": "  draw  "
+      },
+      {
+        "type": "image",
+        "mimeType": "image/png",
+        "data": "AQ=="
+      },
+      {
+        "type": "text",
+        "text": "  draw  "
+      }
+    ],
+    "apiKey": "fixture.eyJodHRwczovL2FwaS5vcGVuYWkuY29tL2F1dGgiOnsiY2hhdGdwdF9hY2NvdW50X2lkIjoiZml4dHVyZS1hY2NvdW50In19.fixture",
+    "status": 200,
+    "payload": {
+      "data": [
+        {
+          "b64_json": "AQ=="
+        }
+      ]
+    },
+    "sent": {
+      "url": "https://chatgpt.com/backend-api/codex/images/edits",
+      "method": "POST",
+      "headers": {
+        "accept": "application/json",
+        "authorization": "Bearer fixture.eyJodHRwczovL2FwaS5vcGVuYWkuY29tL2F1dGgiOnsiY2hhdGdwdF9hY2NvdW50X2lkIjoiZml4dHVyZS1hY2NvdW50In19.fixture",
+        "chatgpt-account-id": "fixture-account",
+        "content-type": "application/json",
+        "originator": "pi"
+      },
+      "body": "{\"images\":[{\"image_url\":\"data:image/png;base64,AQ==\"}],\"prompt\":\"draw  \\n\\n  draw\",\"model\":\"gpt-image-2.5\",\"background\":\"opaque\",\"quality\":\"auto\",\"size\":\"auto\"}"
+    },
+    "result": {
+      "api": "openai-codex-images",
+      "provider": "openai-codex-images",
+      "model": "gpt-image-2.5",
+      "output": [
+        {
+          "type": "image",
+          "data": "AQ==",
+          "mimeType": "image/png"
+        }
+      ],
+      "stopReason": "stop"
+    }
+  },
+  {
+    "id": "gpt-image-2",
+    "input": [
+      {
+        "type": "image",
+        "mimeType": "image/png",
+        "data": "AQ=="
+      },
+      {
+        "type": "image",
+        "mimeType": "image/png",
+        "data": "AQ=="
+      },
+      {
+        "type": "image",
+        "mimeType": "image/png",
+        "data": "AQ=="
+      },
+      {
+        "type": "image",
+        "mimeType": "image/png",
+        "data": "AQ=="
+      },
+      {
+        "type": "image",
+        "mimeType": "image/png",
+        "data": "AQ=="
+      },
+      {
+        "type": "text",
+        "text": "  draw  "
+      }
+    ],
+    "apiKey": "fixture.eyJodHRwczovL2FwaS5vcGVuYWkuY29tL2F1dGgiOnsiY2hhdGdwdF9hY2NvdW50X2lkIjoiZml4dHVyZS1hY2NvdW50In19.fixture",
+    "status": 200,
+    "payload": {
+      "data": [
+        {
+          "b64_json": "AQ=="
+        }
+      ]
+    },
+    "sent": {
+      "url": "https://chatgpt.com/backend-api/codex/images/edits",
+      "method": "POST",
+      "headers": {
+        "accept": "application/json",
+        "authorization": "Bearer fixture.eyJodHRwczovL2FwaS5vcGVuYWkuY29tL2F1dGgiOnsiY2hhdGdwdF9hY2NvdW50X2lkIjoiZml4dHVyZS1hY2NvdW50In19.fixture",
+        "chatgpt-account-id": "fixture-account",
+        "content-type": "application/json",
+        "originator": "pi"
+      },
+      "body": "{\"images\":[{\"image_url\":\"data:image/png;base64,AQ==\"},{\"image_url\":\"data:image/png;base64,AQ==\"},{\"image_url\":\"data:image/png;base64,AQ==\"},{\"image_url\":\"data:image/png;base64,AQ==\"},{\"image_url\":\"data:image/png;base64,AQ==\"}],\"prompt\":\"draw\",\"model\":\"gpt-image-2\",\"background\":\"opaque\",\"quality\":\"auto\",\"size\":\"auto\"}"
+    },
+    "result": {
+      "api": "openai-codex-images",
+      "provider": "openai-codex-images",
+      "model": "gpt-image-2",
+      "output": [
+        {
+          "type": "image",
+          "data": "AQ==",
+          "mimeType": "image/png"
+        }
+      ],
+      "stopReason": "stop"
+    }
+  },
+  {
+    "id": "gpt-image-2",
+    "input": [
+      {
+        "type": "image",
+        "mimeType": "image/png",
+        "data": "AQ=="
+      },
+      {
+        "type": "image",
+        "mimeType": "image/png",
+        "data": "AQ=="
+      },
+      {
+        "type": "image",
+        "mimeType": "image/png",
+        "data": "AQ=="
+      },
+      {
+        "type": "image",
+        "mimeType": "image/png",
+        "data": "AQ=="
+      },
+      {
+        "type": "image",
+        "mimeType": "image/png",
+        "data": "AQ=="
+      },
+      {
+        "type": "image",
+        "mimeType": "image/png",
+        "data": "AQ=="
+      },
+      {
+        "type": "text",
+        "text": "  draw  "
+      }
+    ],
+    "apiKey": "fixture.eyJodHRwczovL2FwaS5vcGVuYWkuY29tL2F1dGgiOnsiY2hhdGdwdF9hY2NvdW50X2lkIjoiZml4dHVyZS1hY2NvdW50In19.fixture",
+    "status": 200,
+    "payload": {
+      "data": [
+        {
+          "b64_json": "AQ=="
+        }
+      ]
+    },
+    "result": {
+      "api": "openai-codex-images",
+      "provider": "openai-codex-images",
+      "model": "gpt-image-2",
+      "output": [],
+      "stopReason": "error",
+      "errorMessage": "Codex image edits support at most 5 reference images."
+    }
+  },
+  {
+    "id": "gpt-image-2",
+    "input": [
+      {
+        "type": "text",
+        "text": "  draw  "
+      }
+    ],
+    "apiKey": "",
+    "status": 200,
+    "payload": {
+      "data": [
+        {
+          "b64_json": "AQ=="
+        }
+      ]
+    },
+    "result": {
+      "api": "openai-codex-images",
+      "provider": "openai-codex-images",
+      "model": "gpt-image-2",
+      "output": [],
+      "stopReason": "error",
+      "errorMessage": "Run /login openai-codex to generate images."
+    }
+  },
+  {
+    "id": "gpt-image-2",
+    "input": [
+      {
+        "type": "text",
+        "text": "  draw  "
+      }
+    ],
+    "apiKey": " ",
+    "status": 200,
+    "payload": {
+      "data": [
+        {
+          "b64_json": "AQ=="
+        }
+      ]
+    },
+    "result": {
+      "api": "openai-codex-images",
+      "provider": "openai-codex-images",
+      "model": "gpt-image-2",
+      "output": [],
+      "stopReason": "error",
+      "errorMessage": "Run /login openai-codex to generate images."
+    }
+  },
+  {
+    "id": "gpt-image-2",
+    "input": [
+      {
+        "type": "text",
+        "text": "  draw  "
+      }
+    ],
+    "apiKey": "no-account",
+    "status": 200,
+    "payload": {
+      "data": [
+        {
+          "b64_json": "AQ=="
+        }
+      ]
+    },
+    "result": {
+      "api": "openai-codex-images",
+      "provider": "openai-codex-images",
+      "model": "gpt-image-2",
+      "output": [],
+      "stopReason": "error",
+      "errorMessage": "Log in again with /login openai-codex to generate images."
+    }
+  },
+  {
+    "id": "gpt-image-2",
+    "input": [
+      {
+        "type": "text",
+        "text": "  draw  "
+      }
+    ],
+    "apiKey": "fixture.e30.fixture",
+    "status": 200,
+    "payload": {
+      "data": [
+        {
+          "b64_json": "AQ=="
+        }
+      ]
+    },
+    "result": {
+      "api": "openai-codex-images",
+      "provider": "openai-codex-images",
+      "model": "gpt-image-2",
+      "output": [],
+      "stopReason": "error",
+      "errorMessage": "Log in again with /login openai-codex to generate images."
+    }
+  },
+  {
+    "id": "gpt-image-2",
+    "input": [
+      {
+        "type": "text",
+        "text": "  draw  "
+      }
+    ],
+    "apiKey": "fixture.eyJodHRwczovL2FwaS5vcGVuYWkuY29tL2F1dGgiOnsiY2hhdGdwdF9hY2NvdW50X2lkIjoxfX0.fixture",
+    "status": 200,
+    "payload": {
+      "data": [
+        {
+          "b64_json": "AQ=="
+        }
+      ]
+    },
+    "result": {
+      "api": "openai-codex-images",
+      "provider": "openai-codex-images",
+      "model": "gpt-image-2",
+      "output": [],
+      "stopReason": "error",
+      "errorMessage": "Log in again with /login openai-codex to generate images."
+    }
+  },
+  {
+    "id": "gpt-image-2",
+    "input": [
+      {
+        "type": "text",
+        "text": "  draw  "
+      }
+    ],
+    "apiKey": "fixture.eyJodHRwczovL2FwaS5vcGVuYWkuY29tL2F1dGgiOnsiY2hhdGdwdF9hY2NvdW50X2lkIjoiICAgIn19.fixture",
+    "status": 200,
+    "payload": {
+      "data": [
+        {
+          "b64_json": "AQ=="
+        }
+      ]
+    },
+    "result": {
+      "api": "openai-codex-images",
+      "provider": "openai-codex-images",
+      "model": "gpt-image-2",
+      "output": [],
+      "stopReason": "error",
+      "errorMessage": "Log in again with /login openai-codex to generate images."
+    }
+  },
+  {
+    "id": "gpt-image-2",
+    "input": [
+      {
+        "type": "text",
+        "text": "  draw  "
+      }
+    ],
+    "apiKey": "a.A+/=.b",
+    "status": 200,
+    "payload": {
+      "data": [
+        {
+          "b64_json": "AQ=="
+        }
+      ]
+    },
+    "result": {
+      "api": "openai-codex-images",
+      "provider": "openai-codex-images",
+      "model": "gpt-image-2",
+      "output": [],
+      "stopReason": "error",
+      "errorMessage": "Log in again with /login openai-codex to generate images."
+    }
+  },
+  {
+    "id": "gpt-image-2",
+    "input": [],
+    "apiKey": "fixture.eyJodHRwczovL2FwaS5vcGVuYWkuY29tL2F1dGgiOnsiY2hhdGdwdF9hY2NvdW50X2lkIjoiZml4dHVyZS1hY2NvdW50In19.fixture",
+    "status": 200,
+    "payload": {
+      "data": [
+        {
+          "b64_json": "AQ=="
+        }
+      ]
+    },
+    "result": {
+      "api": "openai-codex-images",
+      "provider": "openai-codex-images",
+      "model": "gpt-image-2",
+      "output": [],
+      "stopReason": "error",
+      "errorMessage": "A prompt is required to generate Codex images."
+    }
+  },
+  {
+    "id": "gpt-image-2",
+    "input": [
+      {
+        "type": "image",
+        "mimeType": "image/png",
+        "data": "AQ=="
+      }
+    ],
+    "apiKey": "fixture.eyJodHRwczovL2FwaS5vcGVuYWkuY29tL2F1dGgiOnsiY2hhdGdwdF9hY2NvdW50X2lkIjoiZml4dHVyZS1hY2NvdW50In19.fixture",
+    "status": 200,
+    "payload": {
+      "data": [
+        {
+          "b64_json": "AQ=="
+        }
+      ]
+    },
+    "result": {
+      "api": "openai-codex-images",
+      "provider": "openai-codex-images",
+      "model": "gpt-image-2",
+      "output": [],
+      "stopReason": "error",
+      "errorMessage": "A prompt is required to generate Codex images."
+    }
+  },
+  {
+    "id": "gpt-image-2",
+    "input": [
+      {
+        "type": "text",
+        "text": " "
+      }
+    ],
+    "apiKey": "fixture.eyJodHRwczovL2FwaS5vcGVuYWkuY29tL2F1dGgiOnsiY2hhdGdwdF9hY2NvdW50X2lkIjoiZml4dHVyZS1hY2NvdW50In19.fixture",
+    "status": 200,
+    "payload": {
+      "data": [
+        {
+          "b64_json": "AQ=="
+        }
+      ]
+    },
+    "result": {
+      "api": "openai-codex-images",
+      "provider": "openai-codex-images",
+      "model": "gpt-image-2",
+      "output": [],
+      "stopReason": "error",
+      "errorMessage": "A prompt is required to generate Codex images."
+    }
+  },
+  {
+    "id": "gpt-image-2",
+    "input": [
+      {
+        "type": "text",
+        "text": "  draw  "
+      }
+    ],
+    "apiKey": "fixture.eyJodHRwczovL2FwaS5vcGVuYWkuY29tL2F1dGgiOnsiY2hhdGdwdF9hY2NvdW50X2lkIjoiZml4dHVyZS1hY2NvdW50In19.fixture",
+    "status": 401,
+    "payload": {
+      "data": [
+        {
+          "b64_json": "AQ=="
+        }
+      ]
+    },
+    "sent": {
+      "url": "https://chatgpt.com/backend-api/codex/images/generations",
+      "method": "POST",
+      "headers": {
+        "accept": "application/json",
+        "authorization": "Bearer fixture.eyJodHRwczovL2FwaS5vcGVuYWkuY29tL2F1dGgiOnsiY2hhdGdwdF9hY2NvdW50X2lkIjoiZml4dHVyZS1hY2NvdW50In19.fixture",
+        "chatgpt-account-id": "fixture-account",
+        "content-type": "application/json",
+        "originator": "pi"
+      },
+      "body": "{\"prompt\":\"draw\",\"model\":\"gpt-image-2\",\"background\":\"opaque\",\"quality\":\"auto\",\"size\":\"auto\"}"
+    },
+    "result": {
+      "api": "openai-codex-images",
+      "provider": "openai-codex-images",
+      "model": "gpt-image-2",
+      "output": [],
+      "stopReason": "error",
+      "errorMessage": "The Codex login was rejected. Run /login openai-codex."
+    }
+  },
+  {
+    "id": "gpt-image-2",
+    "input": [
+      {
+        "type": "text",
+        "text": "  draw  "
+      }
+    ],
+    "apiKey": "fixture.eyJodHRwczovL2FwaS5vcGVuYWkuY29tL2F1dGgiOnsiY2hhdGdwdF9hY2NvdW50X2lkIjoiZml4dHVyZS1hY2NvdW50In19.fixture",
+    "status": 403,
+    "payload": {
+      "data": [
+        {
+          "b64_json": "AQ=="
+        }
+      ]
+    },
+    "sent": {
+      "url": "https://chatgpt.com/backend-api/codex/images/generations",
+      "method": "POST",
+      "headers": {
+        "accept": "application/json",
+        "authorization": "Bearer fixture.eyJodHRwczovL2FwaS5vcGVuYWkuY29tL2F1dGgiOnsiY2hhdGdwdF9hY2NvdW50X2lkIjoiZml4dHVyZS1hY2NvdW50In19.fixture",
+        "chatgpt-account-id": "fixture-account",
+        "content-type": "application/json",
+        "originator": "pi"
+      },
+      "body": "{\"prompt\":\"draw\",\"model\":\"gpt-image-2\",\"background\":\"opaque\",\"quality\":\"auto\",\"size\":\"auto\"}"
+    },
+    "result": {
+      "api": "openai-codex-images",
+      "provider": "openai-codex-images",
+      "model": "gpt-image-2",
+      "output": [],
+      "stopReason": "error",
+      "errorMessage": "The Codex login was rejected. Run /login openai-codex."
+    }
+  },
+  {
+    "id": "gpt-image-2",
+    "input": [
+      {
+        "type": "text",
+        "text": "  draw  "
+      }
+    ],
+    "apiKey": "fixture.eyJodHRwczovL2FwaS5vcGVuYWkuY29tL2F1dGgiOnsiY2hhdGdwdF9hY2NvdW50X2lkIjoiZml4dHVyZS1hY2NvdW50In19.fixture",
+    "status": 429,
+    "payload": {
+      "data": [
+        {
+          "b64_json": "AQ=="
+        }
+      ]
+    },
+    "sent": {
+      "url": "https://chatgpt.com/backend-api/codex/images/generations",
+      "method": "POST",
+      "headers": {
+        "accept": "application/json",
+        "authorization": "Bearer fixture.eyJodHRwczovL2FwaS5vcGVuYWkuY29tL2F1dGgiOnsiY2hhdGdwdF9hY2NvdW50X2lkIjoiZml4dHVyZS1hY2NvdW50In19.fixture",
+        "chatgpt-account-id": "fixture-account",
+        "content-type": "application/json",
+        "originator": "pi"
+      },
+      "body": "{\"prompt\":\"draw\",\"model\":\"gpt-image-2\",\"background\":\"opaque\",\"quality\":\"auto\",\"size\":\"auto\"}"
+    },
+    "result": {
+      "api": "openai-codex-images",
+      "provider": "openai-codex-images",
+      "model": "gpt-image-2",
+      "output": [],
+      "stopReason": "error",
+      "errorMessage": "Codex usage limit reached."
+    }
+  },
+  {
+    "id": "gpt-image-2",
+    "input": [
+      {
+        "type": "text",
+        "text": "  draw  "
+      }
+    ],
+    "apiKey": "fixture.eyJodHRwczovL2FwaS5vcGVuYWkuY29tL2F1dGgiOnsiY2hhdGdwdF9hY2NvdW50X2lkIjoiZml4dHVyZS1hY2NvdW50In19.fixture",
+    "status": 500,
+    "payload": {
+      "data": [
+        {
+          "b64_json": "AQ=="
+        }
+      ]
+    },
+    "sent": {
+      "url": "https://chatgpt.com/backend-api/codex/images/generations",
+      "method": "POST",
+      "headers": {
+        "accept": "application/json",
+        "authorization": "Bearer fixture.eyJodHRwczovL2FwaS5vcGVuYWkuY29tL2F1dGgiOnsiY2hhdGdwdF9hY2NvdW50X2lkIjoiZml4dHVyZS1hY2NvdW50In19.fixture",
+        "chatgpt-account-id": "fixture-account",
+        "content-type": "application/json",
+        "originator": "pi"
+      },
+      "body": "{\"prompt\":\"draw\",\"model\":\"gpt-image-2\",\"background\":\"opaque\",\"quality\":\"auto\",\"size\":\"auto\"}"
+    },
+    "result": {
+      "api": "openai-codex-images",
+      "provider": "openai-codex-images",
+      "model": "gpt-image-2",
+      "output": [],
+      "stopReason": "error",
+      "errorMessage": "Codex image request failed (HTTP 500)."
+    }
+  },
+  {
+    "id": "gpt-image-2",
+    "input": [
+      {
+        "type": "text",
+        "text": "  draw  "
+      }
+    ],
+    "apiKey": "fixture.eyJodHRwczovL2FwaS5vcGVuYWkuY29tL2F1dGgiOnsiY2hhdGdwdF9hY2NvdW50X2lkIjoiZml4dHVyZS1hY2NvdW50In19.fixture",
+    "status": 200,
+    "raw": "bad json",
+    "payload": {
+      "data": [
+        {
+          "b64_json": "AQ=="
+        }
+      ]
+    },
+    "sent": {
+      "url": "https://chatgpt.com/backend-api/codex/images/generations",
+      "method": "POST",
+      "headers": {
+        "accept": "application/json",
+        "authorization": "Bearer fixture.eyJodHRwczovL2FwaS5vcGVuYWkuY29tL2F1dGgiOnsiY2hhdGdwdF9hY2NvdW50X2lkIjoiZml4dHVyZS1hY2NvdW50In19.fixture",
+        "chatgpt-account-id": "fixture-account",
+        "content-type": "application/json",
+        "originator": "pi"
+      },
+      "body": "{\"prompt\":\"draw\",\"model\":\"gpt-image-2\",\"background\":\"opaque\",\"quality\":\"auto\",\"size\":\"auto\"}"
+    },
+    "result": {
+      "api": "openai-codex-images",
+      "provider": "openai-codex-images",
+      "model": "gpt-image-2",
+      "output": [],
+      "stopReason": "error",
+      "errorMessage": "Codex image request failed."
+    }
+  },
+  {
+    "id": "gpt-image-2",
+    "input": [
+      {
+        "type": "text",
+        "text": "  draw  "
+      }
+    ],
+    "apiKey": "fixture.eyJodHRwczovL2FwaS5vcGVuYWkuY29tL2F1dGgiOnsiY2hhdGdwdF9hY2NvdW50X2lkIjoiZml4dHVyZS1hY2NvdW50In19.fixture",
+    "status": 200,
+    "payload": {
+      "data": [
+        {
+          "b64_json": "AQ=="
+        }
+      ]
+    },
+    "netError": true,
+    "sent": {
+      "url": "https://chatgpt.com/backend-api/codex/images/generations",
+      "method": "POST",
+      "headers": {
+        "accept": "application/json",
+        "authorization": "Bearer fixture.eyJodHRwczovL2FwaS5vcGVuYWkuY29tL2F1dGgiOnsiY2hhdGdwdF9hY2NvdW50X2lkIjoiZml4dHVyZS1hY2NvdW50In19.fixture",
+        "chatgpt-account-id": "fixture-account",
+        "content-type": "application/json",
+        "originator": "pi"
+      },
+      "body": "{\"prompt\":\"draw\",\"model\":\"gpt-image-2\",\"background\":\"opaque\",\"quality\":\"auto\",\"size\":\"auto\"}"
+    },
+    "result": {
+      "api": "openai-codex-images",
+      "provider": "openai-codex-images",
+      "model": "gpt-image-2",
+      "output": [],
+      "stopReason": "error",
+      "errorMessage": "Codex image request failed."
+    }
+  },
+  {
+    "id": "gpt-image-2",
+    "input": [
+      {
+        "type": "text",
+        "text": "  draw  "
+      }
+    ],
+    "apiKey": "fixture.eyJodHRwczovL2FwaS5vcGVuYWkuY29tL2F1dGgiOnsiY2hhdGdwdF9hY2NvdW50X2lkIjoiZml4dHVyZS1hY2NvdW50In19.fixture",
+    "status": 200,
+    "payload": {
+      "data": [
+        {
+          "b64_json": "AQ=="
+        }
+      ]
+    },
+    "abort": "before",
+    "result": {
+      "api": "openai-codex-images",
+      "provider": "openai-codex-images",
+      "model": "gpt-image-2",
+      "output": [],
+      "stopReason": "aborted",
+      "errorMessage": "Codex image request aborted."
+    }
+  },
+  {
+    "id": "gpt-image-2",
+    "input": [
+      {
+        "type": "text",
+        "text": "  draw  "
+      }
+    ],
+    "apiKey": "fixture.eyJodHRwczovL2FwaS5vcGVuYWkuY29tL2F1dGgiOnsiY2hhdGdwdF9hY2NvdW50X2lkIjoiZml4dHVyZS1hY2NvdW50In19.fixture",
+    "status": 200,
+    "payload": {
+      "data": [
+        {
+          "b64_json": "AQ=="
+        }
+      ]
+    },
+    "abort": "during",
+    "sent": {
+      "url": "https://chatgpt.com/backend-api/codex/images/generations",
+      "method": "POST",
+      "headers": {
+        "accept": "application/json",
+        "authorization": "Bearer fixture.eyJodHRwczovL2FwaS5vcGVuYWkuY29tL2F1dGgiOnsiY2hhdGdwdF9hY2NvdW50X2lkIjoiZml4dHVyZS1hY2NvdW50In19.fixture",
+        "chatgpt-account-id": "fixture-account",
+        "content-type": "application/json",
+        "originator": "pi"
+      },
+      "body": "{\"prompt\":\"draw\",\"model\":\"gpt-image-2\",\"background\":\"opaque\",\"quality\":\"auto\",\"size\":\"auto\"}"
+    },
+    "result": {
+      "api": "openai-codex-images",
+      "provider": "openai-codex-images",
+      "model": "gpt-image-2",
+      "output": [],
+      "stopReason": "aborted",
+      "errorMessage": "Codex image request aborted."
+    }
+  },
+  {
+    "id": "gpt-image-2",
+    "input": [
+      {
+        "type": "text",
+        "text": "  draw  "
+      }
+    ],
+    "apiKey": "fixture.eyJodHRwczovL2FwaS5vcGVuYWkuY29tL2F1dGgiOnsiY2hhdGdwdF9hY2NvdW50X2lkIjoiZml4dHVyZS1hY2NvdW50In19.fixture",
+    "status": 200,
+    "payload": {
+      "data": [
+        {
+          "b64_json": "AQ=="
+        }
+      ]
+    },
+    "timeout": true,
+    "sent": {
+      "url": "https://chatgpt.com/backend-api/codex/images/generations",
+      "method": "POST",
+      "headers": {
+        "accept": "application/json",
+        "authorization": "Bearer fixture.eyJodHRwczovL2FwaS5vcGVuYWkuY29tL2F1dGgiOnsiY2hhdGdwdF9hY2NvdW50X2lkIjoiZml4dHVyZS1hY2NvdW50In19.fixture",
+        "chatgpt-account-id": "fixture-account",
+        "content-type": "application/json",
+        "originator": "pi"
+      },
+      "body": "{\"prompt\":\"draw\",\"model\":\"gpt-image-2\",\"background\":\"opaque\",\"quality\":\"auto\",\"size\":\"auto\"}"
+    },
+    "result": {
+      "api": "openai-codex-images",
+      "provider": "openai-codex-images",
+      "model": "gpt-image-2",
+      "output": [],
+      "stopReason": "error",
+      "errorMessage": "Codex image request timed out."
+    }
+  },
+  {
+    "id": "gpt-image-2",
+    "input": [
+      {
+        "type": "text",
+        "text": "  draw  "
+      }
+    ],
+    "apiKey": "fixture.eyJodHRwczovL2FwaS5vcGVuYWkuY29tL2F1dGgiOnsiY2hhdGdwdF9hY2NvdW50X2lkIjoiZml4dHVyZS1hY2NvdW50In19.fixture",
+    "status": 200,
+    "payload": null,
+    "sent": {
+      "url": "https://chatgpt.com/backend-api/codex/images/generations",
+      "method": "POST",
+      "headers": {
+        "accept": "application/json",
+        "authorization": "Bearer fixture.eyJodHRwczovL2FwaS5vcGVuYWkuY29tL2F1dGgiOnsiY2hhdGdwdF9hY2NvdW50X2lkIjoiZml4dHVyZS1hY2NvdW50In19.fixture",
+        "chatgpt-account-id": "fixture-account",
+        "content-type": "application/json",
+        "originator": "pi"
+      },
+      "body": "{\"prompt\":\"draw\",\"model\":\"gpt-image-2\",\"background\":\"opaque\",\"quality\":\"auto\",\"size\":\"auto\"}"
+    },
+    "result": {
+      "api": "openai-codex-images",
+      "provider": "openai-codex-images",
+      "model": "gpt-image-2",
+      "output": [],
+      "stopReason": "error",
+      "errorMessage": "Codex returned no image data."
+    }
+  },
+  {
+    "id": "gpt-image-2",
+    "input": [
+      {
+        "type": "text",
+        "text": "  draw  "
+      }
+    ],
+    "apiKey": "fixture.eyJodHRwczovL2FwaS5vcGVuYWkuY29tL2F1dGgiOnsiY2hhdGdwdF9hY2NvdW50X2lkIjoiZml4dHVyZS1hY2NvdW50In19.fixture",
+    "status": 200,
+    "payload": {},
+    "sent": {
+      "url": "https://chatgpt.com/backend-api/codex/images/generations",
+      "method": "POST",
+      "headers": {
+        "accept": "application/json",
+        "authorization": "Bearer fixture.eyJodHRwczovL2FwaS5vcGVuYWkuY29tL2F1dGgiOnsiY2hhdGdwdF9hY2NvdW50X2lkIjoiZml4dHVyZS1hY2NvdW50In19.fixture",
+        "chatgpt-account-id": "fixture-account",
+        "content-type": "application/json",
+        "originator": "pi"
+      },
+      "body": "{\"prompt\":\"draw\",\"model\":\"gpt-image-2\",\"background\":\"opaque\",\"quality\":\"auto\",\"size\":\"auto\"}"
+    },
+    "result": {
+      "api": "openai-codex-images",
+      "provider": "openai-codex-images",
+      "model": "gpt-image-2",
+      "output": [],
+      "stopReason": "error",
+      "errorMessage": "Codex returned no image data."
+    }
+  },
+  {
+    "id": "gpt-image-2",
+    "input": [
+      {
+        "type": "text",
+        "text": "  draw  "
+      }
+    ],
+    "apiKey": "fixture.eyJodHRwczovL2FwaS5vcGVuYWkuY29tL2F1dGgiOnsiY2hhdGdwdF9hY2NvdW50X2lkIjoiZml4dHVyZS1hY2NvdW50In19.fixture",
+    "status": 200,
+    "payload": {
+      "data": []
+    },
+    "sent": {
+      "url": "https://chatgpt.com/backend-api/codex/images/generations",
+      "method": "POST",
+      "headers": {
+        "accept": "application/json",
+        "authorization": "Bearer fixture.eyJodHRwczovL2FwaS5vcGVuYWkuY29tL2F1dGgiOnsiY2hhdGdwdF9hY2NvdW50X2lkIjoiZml4dHVyZS1hY2NvdW50In19.fixture",
+        "chatgpt-account-id": "fixture-account",
+        "content-type": "application/json",
+        "originator": "pi"
+      },
+      "body": "{\"prompt\":\"draw\",\"model\":\"gpt-image-2\",\"background\":\"opaque\",\"quality\":\"auto\",\"size\":\"auto\"}"
+    },
+    "result": {
+      "api": "openai-codex-images",
+      "provider": "openai-codex-images",
+      "model": "gpt-image-2",
+      "output": [],
+      "stopReason": "error",
+      "errorMessage": "Codex returned no image data."
+    }
+  },
+  {
+    "id": "gpt-image-2",
+    "input": [
+      {
+        "type": "text",
+        "text": "  draw  "
+      }
+    ],
+    "apiKey": "fixture.eyJodHRwczovL2FwaS5vcGVuYWkuY29tL2F1dGgiOnsiY2hhdGdwdF9hY2NvdW50X2lkIjoiZml4dHVyZS1hY2NvdW50In19.fixture",
+    "status": 200,
+    "payload": {
+      "data": null
+    },
+    "sent": {
+      "url": "https://chatgpt.com/backend-api/codex/images/generations",
+      "method": "POST",
+      "headers": {
+        "accept": "application/json",
+        "authorization": "Bearer fixture.eyJodHRwczovL2FwaS5vcGVuYWkuY29tL2F1dGgiOnsiY2hhdGdwdF9hY2NvdW50X2lkIjoiZml4dHVyZS1hY2NvdW50In19.fixture",
+        "chatgpt-account-id": "fixture-account",
+        "content-type": "application/json",
+        "originator": "pi"
+      },
+      "body": "{\"prompt\":\"draw\",\"model\":\"gpt-image-2\",\"background\":\"opaque\",\"quality\":\"auto\",\"size\":\"auto\"}"
+    },
+    "result": {
+      "api": "openai-codex-images",
+      "provider": "openai-codex-images",
+      "model": "gpt-image-2",
+      "output": [],
+      "stopReason": "error",
+      "errorMessage": "Codex returned no image data."
+    }
+  },
+  {
+    "id": "gpt-image-2",
+    "input": [
+      {
+        "type": "text",
+        "text": "  draw  "
+      }
+    ],
+    "apiKey": "fixture.eyJodHRwczovL2FwaS5vcGVuYWkuY29tL2F1dGgiOnsiY2hhdGdwdF9hY2NvdW50X2lkIjoiZml4dHVyZS1hY2NvdW50In19.fixture",
+    "status": 200,
+    "payload": {
+      "data": [
+        {}
+      ]
+    },
+    "sent": {
+      "url": "https://chatgpt.com/backend-api/codex/images/generations",
+      "method": "POST",
+      "headers": {
+        "accept": "application/json",
+        "authorization": "Bearer fixture.eyJodHRwczovL2FwaS5vcGVuYWkuY29tL2F1dGgiOnsiY2hhdGdwdF9hY2NvdW50X2lkIjoiZml4dHVyZS1hY2NvdW50In19.fixture",
+        "chatgpt-account-id": "fixture-account",
+        "content-type": "application/json",
+        "originator": "pi"
+      },
+      "body": "{\"prompt\":\"draw\",\"model\":\"gpt-image-2\",\"background\":\"opaque\",\"quality\":\"auto\",\"size\":\"auto\"}"
+    },
+    "result": {
+      "api": "openai-codex-images",
+      "provider": "openai-codex-images",
+      "model": "gpt-image-2",
+      "output": [],
+      "stopReason": "error",
+      "errorMessage": "Codex returned no image data."
+    }
+  },
+  {
+    "id": "gpt-image-2",
+    "input": [
+      {
+        "type": "text",
+        "text": "  draw  "
+      }
+    ],
+    "apiKey": "fixture.eyJodHRwczovL2FwaS5vcGVuYWkuY29tL2F1dGgiOnsiY2hhdGdwdF9hY2NvdW50X2lkIjoiZml4dHVyZS1hY2NvdW50In19.fixture",
+    "status": 200,
+    "payload": {
+      "data": [
+        {
+          "b64_json": ""
+        }
+      ]
+    },
+    "sent": {
+      "url": "https://chatgpt.com/backend-api/codex/images/generations",
+      "method": "POST",
+      "headers": {
+        "accept": "application/json",
+        "authorization": "Bearer fixture.eyJodHRwczovL2FwaS5vcGVuYWkuY29tL2F1dGgiOnsiY2hhdGdwdF9hY2NvdW50X2lkIjoiZml4dHVyZS1hY2NvdW50In19.fixture",
+        "chatgpt-account-id": "fixture-account",
+        "content-type": "application/json",
+        "originator": "pi"
+      },
+      "body": "{\"prompt\":\"draw\",\"model\":\"gpt-image-2\",\"background\":\"opaque\",\"quality\":\"auto\",\"size\":\"auto\"}"
+    },
+    "result": {
+      "api": "openai-codex-images",
+      "provider": "openai-codex-images",
+      "model": "gpt-image-2",
+      "output": [],
+      "stopReason": "error",
+      "errorMessage": "Codex returned no image data."
+    }
+  },
+  {
+    "id": "gpt-image-2",
+    "input": [
+      {
+        "type": "text",
+        "text": "  draw  "
+      }
+    ],
+    "apiKey": "fixture.eyJodHRwczovL2FwaS5vcGVuYWkuY29tL2F1dGgiOnsiY2hhdGdwdF9hY2NvdW50X2lkIjoiZml4dHVyZS1hY2NvdW50In19.fixture",
+    "status": 200,
+    "payload": {
+      "data": [
+        {
+          "b64_json": "%%%%"
+        }
+      ]
+    },
+    "sent": {
+      "url": "https://chatgpt.com/backend-api/codex/images/generations",
+      "method": "POST",
+      "headers": {
+        "accept": "application/json",
+        "authorization": "Bearer fixture.eyJodHRwczovL2FwaS5vcGVuYWkuY29tL2F1dGgiOnsiY2hhdGdwdF9hY2NvdW50X2lkIjoiZml4dHVyZS1hY2NvdW50In19.fixture",
+        "chatgpt-account-id": "fixture-account",
+        "content-type": "application/json",
+        "originator": "pi"
+      },
+      "body": "{\"prompt\":\"draw\",\"model\":\"gpt-image-2\",\"background\":\"opaque\",\"quality\":\"auto\",\"size\":\"auto\"}"
+    },
+    "result": {
+      "api": "openai-codex-images",
+      "provider": "openai-codex-images",
+      "model": "gpt-image-2",
+      "output": [],
+      "stopReason": "error",
+      "errorMessage": "Codex returned no image data."
+    }
+  },
+  {
+    "id": "gpt-image-2",
+    "input": [
+      {
+        "type": "text",
+        "text": "  draw  "
+      }
+    ],
+    "apiKey": "fixture.eyJodHRwczovL2FwaS5vcGVuYWkuY29tL2F1dGgiOnsiY2hhdGdwdF9hY2NvdW50X2lkIjoiZml4dHVyZS1hY2NvdW50In19.fixture",
+    "status": 200,
+    "payload": {
+      "data": [
+        {
+          "b64_json": "AQ"
+        }
+      ]
+    },
+    "sent": {
+      "url": "https://chatgpt.com/backend-api/codex/images/generations",
+      "method": "POST",
+      "headers": {
+        "accept": "application/json",
+        "authorization": "Bearer fixture.eyJodHRwczovL2FwaS5vcGVuYWkuY29tL2F1dGgiOnsiY2hhdGdwdF9hY2NvdW50X2lkIjoiZml4dHVyZS1hY2NvdW50In19.fixture",
+        "chatgpt-account-id": "fixture-account",
+        "content-type": "application/json",
+        "originator": "pi"
+      },
+      "body": "{\"prompt\":\"draw\",\"model\":\"gpt-image-2\",\"background\":\"opaque\",\"quality\":\"auto\",\"size\":\"auto\"}"
+    },
+    "result": {
+      "api": "openai-codex-images",
+      "provider": "openai-codex-images",
+      "model": "gpt-image-2",
+      "output": [],
+      "stopReason": "error",
+      "errorMessage": "Codex returned no image data."
+    }
+  },
+  {
+    "id": "gpt-image-2",
+    "input": [
+      {
+        "type": "text",
+        "text": "  draw  "
+      }
+    ],
+    "apiKey": "fixture.eyJodHRwczovL2FwaS5vcGVuYWkuY29tL2F1dGgiOnsiY2hhdGdwdF9hY2NvdW50X2lkIjoiZml4dHVyZS1hY2NvdW50In19.fixture",
+    "status": 200,
+    "payload": {
+      "data": [
+        {
+          "b64_json": "AQI"
+        }
+      ]
+    },
+    "sent": {
+      "url": "https://chatgpt.com/backend-api/codex/images/generations",
+      "method": "POST",
+      "headers": {
+        "accept": "application/json",
+        "authorization": "Bearer fixture.eyJodHRwczovL2FwaS5vcGVuYWkuY29tL2F1dGgiOnsiY2hhdGdwdF9hY2NvdW50X2lkIjoiZml4dHVyZS1hY2NvdW50In19.fixture",
+        "chatgpt-account-id": "fixture-account",
+        "content-type": "application/json",
+        "originator": "pi"
+      },
+      "body": "{\"prompt\":\"draw\",\"model\":\"gpt-image-2\",\"background\":\"opaque\",\"quality\":\"auto\",\"size\":\"auto\"}"
+    },
+    "result": {
+      "api": "openai-codex-images",
+      "provider": "openai-codex-images",
+      "model": "gpt-image-2",
+      "output": [],
+      "stopReason": "error",
+      "errorMessage": "Codex returned no image data."
+    }
+  },
+  {
+    "id": "gpt-image-2",
+    "input": [
+      {
+        "type": "text",
+        "text": "  draw  "
+      }
+    ],
+    "apiKey": "fixture.eyJodHRwczovL2FwaS5vcGVuYWkuY29tL2F1dGgiOnsiY2hhdGdwdF9hY2NvdW50X2lkIjoiZml4dHVyZS1hY2NvdW50In19.fixture",
+    "status": 200,
+    "payload": {
+      "data": [
+        {
+          "b64_json": "AQ="
+        }
+      ]
+    },
+    "sent": {
+      "url": "https://chatgpt.com/backend-api/codex/images/generations",
+      "method": "POST",
+      "headers": {
+        "accept": "application/json",
+        "authorization": "Bearer fixture.eyJodHRwczovL2FwaS5vcGVuYWkuY29tL2F1dGgiOnsiY2hhdGdwdF9hY2NvdW50X2lkIjoiZml4dHVyZS1hY2NvdW50In19.fixture",
+        "chatgpt-account-id": "fixture-account",
+        "content-type": "application/json",
+        "originator": "pi"
+      },
+      "body": "{\"prompt\":\"draw\",\"model\":\"gpt-image-2\",\"background\":\"opaque\",\"quality\":\"auto\",\"size\":\"auto\"}"
+    },
+    "result": {
+      "api": "openai-codex-images",
+      "provider": "openai-codex-images",
+      "model": "gpt-image-2",
+      "output": [],
+      "stopReason": "error",
+      "errorMessage": "Codex returned no image data."
+    }
+  },
+  {
+    "id": "gpt-image-2",
+    "input": [
+      {
+        "type": "text",
+        "text": "  draw  "
+      }
+    ],
+    "apiKey": "fixture.eyJodHRwczovL2FwaS5vcGVuYWkuY29tL2F1dGgiOnsiY2hhdGdwdF9hY2NvdW50X2lkIjoiZml4dHVyZS1hY2NvdW50In19.fixture",
+    "status": 200,
+    "payload": {
+      "data": [
+        {
+          "b64_json": "A==="
+        }
+      ]
+    },
+    "sent": {
+      "url": "https://chatgpt.com/backend-api/codex/images/generations",
+      "method": "POST",
+      "headers": {
+        "accept": "application/json",
+        "authorization": "Bearer fixture.eyJodHRwczovL2FwaS5vcGVuYWkuY29tL2F1dGgiOnsiY2hhdGdwdF9hY2NvdW50X2lkIjoiZml4dHVyZS1hY2NvdW50In19.fixture",
+        "chatgpt-account-id": "fixture-account",
+        "content-type": "application/json",
+        "originator": "pi"
+      },
+      "body": "{\"prompt\":\"draw\",\"model\":\"gpt-image-2\",\"background\":\"opaque\",\"quality\":\"auto\",\"size\":\"auto\"}"
+    },
+    "result": {
+      "api": "openai-codex-images",
+      "provider": "openai-codex-images",
+      "model": "gpt-image-2",
+      "output": [],
+      "stopReason": "error",
+      "errorMessage": "Codex returned no image data."
+    }
+  },
+  {
+    "id": "gpt-image-2",
+    "input": [
+      {
+        "type": "text",
+        "text": "  draw  "
+      }
+    ],
+    "apiKey": "fixture.eyJodHRwczovL2FwaS5vcGVuYWkuY29tL2F1dGgiOnsiY2hhdGdwdF9hY2NvdW50X2lkIjoiZml4dHVyZS1hY2NvdW50In19.fixture",
+    "status": 200,
+    "payload": {
+      "data": [
+        {
+          "b64_json": "A=AA"
+        }
+      ]
+    },
+    "sent": {
+      "url": "https://chatgpt.com/backend-api/codex/images/generations",
+      "method": "POST",
+      "headers": {
+        "accept": "application/json",
+        "authorization": "Bearer fixture.eyJodHRwczovL2FwaS5vcGVuYWkuY29tL2F1dGgiOnsiY2hhdGdwdF9hY2NvdW50X2lkIjoiZml4dHVyZS1hY2NvdW50In19.fixture",
+        "chatgpt-account-id": "fixture-account",
+        "content-type": "application/json",
+        "originator": "pi"
+      },
+      "body": "{\"prompt\":\"draw\",\"model\":\"gpt-image-2\",\"background\":\"opaque\",\"quality\":\"auto\",\"size\":\"auto\"}"
+    },
+    "result": {
+      "api": "openai-codex-images",
+      "provider": "openai-codex-images",
+      "model": "gpt-image-2",
+      "output": [],
+      "stopReason": "error",
+      "errorMessage": "Codex returned no image data."
+    }
+  },
+  {
+    "id": "gpt-image-2",
+    "input": [
+      {
+        "type": "text",
+        "text": "  draw  "
+      }
+    ],
+    "apiKey": "fixture.eyJodHRwczovL2FwaS5vcGVuYWkuY29tL2F1dGgiOnsiY2hhdGdwdF9hY2NvdW50X2lkIjoiZml4dHVyZS1hY2NvdW50In19.fixture",
+    "status": 200,
+    "payload": {
+      "data": [
+        {
+          "b64_json": "===="
+        }
+      ]
+    },
+    "sent": {
+      "url": "https://chatgpt.com/backend-api/codex/images/generations",
+      "method": "POST",
+      "headers": {
+        "accept": "application/json",
+        "authorization": "Bearer fixture.eyJodHRwczovL2FwaS5vcGVuYWkuY29tL2F1dGgiOnsiY2hhdGdwdF9hY2NvdW50X2lkIjoiZml4dHVyZS1hY2NvdW50In19.fixture",
+        "chatgpt-account-id": "fixture-account",
+        "content-type": "application/json",
+        "originator": "pi"
+      },
+      "body": "{\"prompt\":\"draw\",\"model\":\"gpt-image-2\",\"background\":\"opaque\",\"quality\":\"auto\",\"size\":\"auto\"}"
+    },
+    "result": {
+      "api": "openai-codex-images",
+      "provider": "openai-codex-images",
+      "model": "gpt-image-2",
+      "output": [],
+      "stopReason": "error",
+      "errorMessage": "Codex returned no image data."
+    }
+  },
+  {
+    "id": "gpt-image-2",
+    "input": [
+      {
+        "type": "text",
+        "text": "  draw  "
+      }
+    ],
+    "apiKey": "fixture.eyJodHRwczovL2FwaS5vcGVuYWkuY29tL2F1dGgiOnsiY2hhdGdwdF9hY2NvdW50X2lkIjoiZml4dHVyZS1hY2NvdW50In19.fixture",
+    "status": 200,
+    "payload": {
+      "data": [
+        {
+          "b64_json": "AQ==\n"
+        }
+      ]
+    },
+    "sent": {
+      "url": "https://chatgpt.com/backend-api/codex/images/generations",
+      "method": "POST",
+      "headers": {
+        "accept": "application/json",
+        "authorization": "Bearer fixture.eyJodHRwczovL2FwaS5vcGVuYWkuY29tL2F1dGgiOnsiY2hhdGdwdF9hY2NvdW50X2lkIjoiZml4dHVyZS1hY2NvdW50In19.fixture",
+        "chatgpt-account-id": "fixture-account",
+        "content-type": "application/json",
+        "originator": "pi"
+      },
+      "body": "{\"prompt\":\"draw\",\"model\":\"gpt-image-2\",\"background\":\"opaque\",\"quality\":\"auto\",\"size\":\"auto\"}"
+    },
+    "result": {
+      "api": "openai-codex-images",
+      "provider": "openai-codex-images",
+      "model": "gpt-image-2",
+      "output": [],
+      "stopReason": "error",
+      "errorMessage": "Codex returned no image data."
+    }
+  },
+  {
+    "id": "gpt-image-2",
+    "input": [
+      {
+        "type": "text",
+        "text": "  draw  "
+      }
+    ],
+    "apiKey": "fixture.eyJodHRwczovL2FwaS5vcGVuYWkuY29tL2F1dGgiOnsiY2hhdGdwdF9hY2NvdW50X2lkIjoiZml4dHVyZS1hY2NvdW50In19.fixture",
+    "status": 200,
+    "payload": {
+      "data": [
+        {
+          "b64_json": "AQ-_"
+        }
+      ]
+    },
+    "sent": {
+      "url": "https://chatgpt.com/backend-api/codex/images/generations",
+      "method": "POST",
+      "headers": {
+        "accept": "application/json",
+        "authorization": "Bearer fixture.eyJodHRwczovL2FwaS5vcGVuYWkuY29tL2F1dGgiOnsiY2hhdGdwdF9hY2NvdW50X2lkIjoiZml4dHVyZS1hY2NvdW50In19.fixture",
+        "chatgpt-account-id": "fixture-account",
+        "content-type": "application/json",
+        "originator": "pi"
+      },
+      "body": "{\"prompt\":\"draw\",\"model\":\"gpt-image-2\",\"background\":\"opaque\",\"quality\":\"auto\",\"size\":\"auto\"}"
+    },
+    "result": {
+      "api": "openai-codex-images",
+      "provider": "openai-codex-images",
+      "model": "gpt-image-2",
+      "output": [],
+      "stopReason": "error",
+      "errorMessage": "Codex returned no image data."
+    }
+  },
+  {
+    "id": "gpt-image-2",
+    "input": [
+      {
+        "type": "text",
+        "text": "  draw  "
+      }
+    ],
+    "apiKey": "fixture.eyJodHRwczovL2FwaS5vcGVuYWkuY29tL2F1dGgiOnsiY2hhdGdwdF9hY2NvdW50X2lkIjoiZml4dHVyZS1hY2NvdW50In19.fixture",
+    "status": 200,
+    "payload": {
+      "data": [
+        {
+          "b64_json": "AQ=="
+        }
+      ]
+    },
+    "sent": {
+      "url": "https://chatgpt.com/backend-api/codex/images/generations",
+      "method": "POST",
+      "headers": {
+        "accept": "application/json",
+        "authorization": "Bearer fixture.eyJodHRwczovL2FwaS5vcGVuYWkuY29tL2F1dGgiOnsiY2hhdGdwdF9hY2NvdW50X2lkIjoiZml4dHVyZS1hY2NvdW50In19.fixture",
+        "chatgpt-account-id": "fixture-account",
+        "content-type": "application/json",
+        "originator": "pi"
+      },
+      "body": "{\"prompt\":\"draw\",\"model\":\"gpt-image-2\",\"background\":\"opaque\",\"quality\":\"auto\",\"size\":\"auto\"}"
+    },
+    "result": {
+      "api": "openai-codex-images",
+      "provider": "openai-codex-images",
+      "model": "gpt-image-2",
+      "output": [
+        {
+          "type": "image",
+          "data": "AQ==",
+          "mimeType": "image/png"
+        }
+      ],
+      "stopReason": "stop"
+    }
+  },
+  {
+    "id": "gpt-image-2",
+    "input": [
+      {
+        "type": "text",
+        "text": "  draw  "
+      }
+    ],
+    "apiKey": "fixture.eyJodHRwczovL2FwaS5vcGVuYWkuY29tL2F1dGgiOnsiY2hhdGdwdF9hY2NvdW50X2lkIjoiZml4dHVyZS1hY2NvdW50In19.fixture",
+    "status": 200,
+    "payload": {
+      "data": [
+        {
+          "b64_json": "AQI="
+        }
+      ]
+    },
+    "sent": {
+      "url": "https://chatgpt.com/backend-api/codex/images/generations",
+      "method": "POST",
+      "headers": {
+        "accept": "application/json",
+        "authorization": "Bearer fixture.eyJodHRwczovL2FwaS5vcGVuYWkuY29tL2F1dGgiOnsiY2hhdGdwdF9hY2NvdW50X2lkIjoiZml4dHVyZS1hY2NvdW50In19.fixture",
+        "chatgpt-account-id": "fixture-account",
+        "content-type": "application/json",
+        "originator": "pi"
+      },
+      "body": "{\"prompt\":\"draw\",\"model\":\"gpt-image-2\",\"background\":\"opaque\",\"quality\":\"auto\",\"size\":\"auto\"}"
+    },
+    "result": {
+      "api": "openai-codex-images",
+      "provider": "openai-codex-images",
+      "model": "gpt-image-2",
+      "output": [
+        {
+          "type": "image",
+          "data": "AQI=",
+          "mimeType": "image/png"
+        }
+      ],
+      "stopReason": "stop"
+    }
+  },
+  {
+    "id": "gpt-image-2",
+    "input": [
+      {
+        "type": "text",
+        "text": "  draw  "
+      }
+    ],
+    "apiKey": "fixture.eyJodHRwczovL2FwaS5vcGVuYWkuY29tL2F1dGgiOnsiY2hhdGdwdF9hY2NvdW50X2lkIjoiZml4dHVyZS1hY2NvdW50In19.fixture",
+    "status": 200,
+    "payload": {
+      "data": [
+        {
+          "b64_json": "AQID"
+        }
+      ]
+    },
+    "sent": {
+      "url": "https://chatgpt.com/backend-api/codex/images/generations",
+      "method": "POST",
+      "headers": {
+        "accept": "application/json",
+        "authorization": "Bearer fixture.eyJodHRwczovL2FwaS5vcGVuYWkuY29tL2F1dGgiOnsiY2hhdGdwdF9hY2NvdW50X2lkIjoiZml4dHVyZS1hY2NvdW50In19.fixture",
+        "chatgpt-account-id": "fixture-account",
+        "content-type": "application/json",
+        "originator": "pi"
+      },
+      "body": "{\"prompt\":\"draw\",\"model\":\"gpt-image-2\",\"background\":\"opaque\",\"quality\":\"auto\",\"size\":\"auto\"}"
+    },
+    "result": {
+      "api": "openai-codex-images",
+      "provider": "openai-codex-images",
+      "model": "gpt-image-2",
+      "output": [
+        {
+          "type": "image",
+          "data": "AQID",
+          "mimeType": "image/png"
+        }
+      ],
+      "stopReason": "stop"
+    }
+  },
+  {
+    "id": "gpt-image-2",
+    "input": [
+      {
+        "type": "text",
+        "text": "  draw  "
+      }
+    ],
+    "apiKey": "fixture.eyJodHRwczovL2FwaS5vcGVuYWkuY29tL2F1dGgiOnsiY2hhdGdwdF9hY2NvdW50X2lkIjoiZml4dHVyZS1hY2NvdW50In19.fixture",
+    "status": 200,
+    "payload": {
+      "data": [
+        {
+          "b64_json": "AR=="
+        }
+      ]
+    },
+    "sent": {
+      "url": "https://chatgpt.com/backend-api/codex/images/generations",
+      "method": "POST",
+      "headers": {
+        "accept": "application/json",
+        "authorization": "Bearer fixture.eyJodHRwczovL2FwaS5vcGVuYWkuY29tL2F1dGgiOnsiY2hhdGdwdF9hY2NvdW50X2lkIjoiZml4dHVyZS1hY2NvdW50In19.fixture",
+        "chatgpt-account-id": "fixture-account",
+        "content-type": "application/json",
+        "originator": "pi"
+      },
+      "body": "{\"prompt\":\"draw\",\"model\":\"gpt-image-2\",\"background\":\"opaque\",\"quality\":\"auto\",\"size\":\"auto\"}"
+    },
+    "result": {
+      "api": "openai-codex-images",
+      "provider": "openai-codex-images",
+      "model": "gpt-image-2",
+      "output": [
+        {
+          "type": "image",
+          "data": "AR==",
+          "mimeType": "image/png"
+        }
+      ],
+      "stopReason": "stop"
+    }
+  },
+  {
+    "id": "gpt-image-2",
+    "input": [
+      {
+        "type": "text",
+        "text": "  draw  "
+      }
+    ],
+    "apiKey": "fixture.eyJodHRwczovL2FwaS5vcGVuYWkuY29tL2F1dGgiOnsiY2hhdGdwdF9hY2NvdW50X2lkIjoiZml4dHVyZS1hY2NvdW50In19.fixture",
+    "status": 200,
+    "payload": {
+      "data": [
+        {
+          "b64_json": "AQJ="
+        }
+      ]
+    },
+    "sent": {
+      "url": "https://chatgpt.com/backend-api/codex/images/generations",
+      "method": "POST",
+      "headers": {
+        "accept": "application/json",
+        "authorization": "Bearer fixture.eyJodHRwczovL2FwaS5vcGVuYWkuY29tL2F1dGgiOnsiY2hhdGdwdF9hY2NvdW50X2lkIjoiZml4dHVyZS1hY2NvdW50In19.fixture",
+        "chatgpt-account-id": "fixture-account",
+        "content-type": "application/json",
+        "originator": "pi"
+      },
+      "body": "{\"prompt\":\"draw\",\"model\":\"gpt-image-2\",\"background\":\"opaque\",\"quality\":\"auto\",\"size\":\"auto\"}"
+    },
+    "result": {
+      "api": "openai-codex-images",
+      "provider": "openai-codex-images",
+      "model": "gpt-image-2",
+      "output": [
+        {
+          "type": "image",
+          "data": "AQJ=",
+          "mimeType": "image/png"
+        }
+      ],
+      "stopReason": "stop"
+    }
+  },
+  {
+    "id": "gpt-image-2",
+    "input": [
+      {
+        "type": "text",
+        "text": "  draw  "
+      }
+    ],
+    "apiKey": "fixture.eyJodHRwczovL2FwaS5vcGVuYWkuY29tL2F1dGgiOnsiY2hhdGdwdF9hY2NvdW50X2lkIjoiZml4dHVyZS1hY2NvdW50In19.fixture",
+    "status": 200,
+    "payload": {
+      "data": [
+        {
+          "b64_json": 4
+        }
+      ]
+    },
+    "sent": {
+      "url": "https://chatgpt.com/backend-api/codex/images/generations",
+      "method": "POST",
+      "headers": {
+        "accept": "application/json",
+        "authorization": "Bearer fixture.eyJodHRwczovL2FwaS5vcGVuYWkuY29tL2F1dGgiOnsiY2hhdGdwdF9hY2NvdW50X2lkIjoiZml4dHVyZS1hY2NvdW50In19.fixture",
+        "chatgpt-account-id": "fixture-account",
+        "content-type": "application/json",
+        "originator": "pi"
+      },
+      "body": "{\"prompt\":\"draw\",\"model\":\"gpt-image-2\",\"background\":\"opaque\",\"quality\":\"auto\",\"size\":\"auto\"}"
+    },
+    "result": {
+      "api": "openai-codex-images",
+      "provider": "openai-codex-images",
+      "model": "gpt-image-2",
+      "output": [],
+      "stopReason": "error",
+      "errorMessage": "Codex returned no image data."
+    }
+  },
+  {
+    "id": "gpt-image-2",
+    "input": [
+      {
+        "type": "text",
+        "text": "  draw  "
+      }
+    ],
+    "apiKey": "fixture.eyJodHRwczovL2FwaS5vcGVuYWkuY29tL2F1dGgiOnsiY2hhdGdwdF9hY2NvdW50X2lkIjoiZml4dHVyZS1hY2NvdW50In19.fixture",
+    "status": 200,
+    "payload": {
+      "output_format": "jpeg",
+      "data": [
+        {
+          "b64_json": "iVBORw0KGgo="
+        }
+      ]
+    },
+    "sent": {
+      "url": "https://chatgpt.com/backend-api/codex/images/generations",
+      "method": "POST",
+      "headers": {
+        "accept": "application/json",
+        "authorization": "Bearer fixture.eyJodHRwczovL2FwaS5vcGVuYWkuY29tL2F1dGgiOnsiY2hhdGdwdF9hY2NvdW50X2lkIjoiZml4dHVyZS1hY2NvdW50In19.fixture",
+        "chatgpt-account-id": "fixture-account",
+        "content-type": "application/json",
+        "originator": "pi"
+      },
+      "body": "{\"prompt\":\"draw\",\"model\":\"gpt-image-2\",\"background\":\"opaque\",\"quality\":\"auto\",\"size\":\"auto\"}"
+    },
+    "result": {
+      "api": "openai-codex-images",
+      "provider": "openai-codex-images",
+      "model": "gpt-image-2",
+      "output": [
+        {
+          "type": "image",
+          "data": "iVBORw0KGgo=",
+          "mimeType": "image/png"
+        }
+      ],
+      "stopReason": "stop"
+    }
+  },
+  {
+    "id": "gpt-image-2",
+    "input": [
+      {
+        "type": "text",
+        "text": "  draw  "
+      }
+    ],
+    "apiKey": "fixture.eyJodHRwczovL2FwaS5vcGVuYWkuY29tL2F1dGgiOnsiY2hhdGdwdF9hY2NvdW50X2lkIjoiZml4dHVyZS1hY2NvdW50In19.fixture",
+    "status": 200,
+    "payload": {
+      "output_format": "png",
+      "data": [
+        {
+          "b64_json": "/9j/4A=="
+        }
+      ]
+    },
+    "sent": {
+      "url": "https://chatgpt.com/backend-api/codex/images/generations",
+      "method": "POST",
+      "headers": {
+        "accept": "application/json",
+        "authorization": "Bearer fixture.eyJodHRwczovL2FwaS5vcGVuYWkuY29tL2F1dGgiOnsiY2hhdGdwdF9hY2NvdW50X2lkIjoiZml4dHVyZS1hY2NvdW50In19.fixture",
+        "chatgpt-account-id": "fixture-account",
+        "content-type": "application/json",
+        "originator": "pi"
+      },
+      "body": "{\"prompt\":\"draw\",\"model\":\"gpt-image-2\",\"background\":\"opaque\",\"quality\":\"auto\",\"size\":\"auto\"}"
+    },
+    "result": {
+      "api": "openai-codex-images",
+      "provider": "openai-codex-images",
+      "model": "gpt-image-2",
+      "output": [
+        {
+          "type": "image",
+          "data": "/9j/4A==",
+          "mimeType": "image/jpeg"
+        }
+      ],
+      "stopReason": "stop"
+    }
+  },
+  {
+    "id": "gpt-image-2",
+    "input": [
+      {
+        "type": "text",
+        "text": "  draw  "
+      }
+    ],
+    "apiKey": "fixture.eyJodHRwczovL2FwaS5vcGVuYWkuY29tL2F1dGgiOnsiY2hhdGdwdF9hY2NvdW50X2lkIjoiZml4dHVyZS1hY2NvdW50In19.fixture",
+    "status": 200,
+    "payload": {
+      "output_format": "png",
+      "data": [
+        {
+          "b64_json": "UklGRnh4eHhXRUJQ"
+        }
+      ]
+    },
+    "sent": {
+      "url": "https://chatgpt.com/backend-api/codex/images/generations",
+      "method": "POST",
+      "headers": {
+        "accept": "application/json",
+        "authorization": "Bearer fixture.eyJodHRwczovL2FwaS5vcGVuYWkuY29tL2F1dGgiOnsiY2hhdGdwdF9hY2NvdW50X2lkIjoiZml4dHVyZS1hY2NvdW50In19.fixture",
+        "chatgpt-account-id": "fixture-account",
+        "content-type": "application/json",
+        "originator": "pi"
+      },
+      "body": "{\"prompt\":\"draw\",\"model\":\"gpt-image-2\",\"background\":\"opaque\",\"quality\":\"auto\",\"size\":\"auto\"}"
+    },
+    "result": {
+      "api": "openai-codex-images",
+      "provider": "openai-codex-images",
+      "model": "gpt-image-2",
+      "output": [
+        {
+          "type": "image",
+          "data": "UklGRnh4eHhXRUJQ",
+          "mimeType": "image/webp"
+        }
+      ],
+      "stopReason": "stop"
+    }
+  },
+  {
+    "id": "gpt-image-2",
+    "input": [
+      {
+        "type": "text",
+        "text": "  draw  "
+      }
+    ],
+    "apiKey": "fixture.eyJodHRwczovL2FwaS5vcGVuYWkuY29tL2F1dGgiOnsiY2hhdGdwdF9hY2NvdW50X2lkIjoiZml4dHVyZS1hY2NvdW50In19.fixture",
+    "status": 200,
+    "payload": {
+      "output_format": "png",
+      "data": [
+        {
+          "b64_json": "R0lGODdh"
+        }
+      ]
+    },
+    "sent": {
+      "url": "https://chatgpt.com/backend-api/codex/images/generations",
+      "method": "POST",
+      "headers": {
+        "accept": "application/json",
+        "authorization": "Bearer fixture.eyJodHRwczovL2FwaS5vcGVuYWkuY29tL2F1dGgiOnsiY2hhdGdwdF9hY2NvdW50X2lkIjoiZml4dHVyZS1hY2NvdW50In19.fixture",
+        "chatgpt-account-id": "fixture-account",
+        "content-type": "application/json",
+        "originator": "pi"
+      },
+      "body": "{\"prompt\":\"draw\",\"model\":\"gpt-image-2\",\"background\":\"opaque\",\"quality\":\"auto\",\"size\":\"auto\"}"
+    },
+    "result": {
+      "api": "openai-codex-images",
+      "provider": "openai-codex-images",
+      "model": "gpt-image-2",
+      "output": [
+        {
+          "type": "image",
+          "data": "R0lGODdh",
+          "mimeType": "image/gif"
+        }
+      ],
+      "stopReason": "stop"
+    }
+  },
+  {
+    "id": "gpt-image-2",
+    "input": [
+      {
+        "type": "text",
+        "text": "  draw  "
+      }
+    ],
+    "apiKey": "fixture.eyJodHRwczovL2FwaS5vcGVuYWkuY29tL2F1dGgiOnsiY2hhdGdwdF9hY2NvdW50X2lkIjoiZml4dHVyZS1hY2NvdW50In19.fixture",
+    "status": 200,
+    "payload": {
+      "output_format": "png",
+      "data": [
+        {
+          "b64_json": "R0lGODlh"
+        }
+      ]
+    },
+    "sent": {
+      "url": "https://chatgpt.com/backend-api/codex/images/generations",
+      "method": "POST",
+      "headers": {
+        "accept": "application/json",
+        "authorization": "Bearer fixture.eyJodHRwczovL2FwaS5vcGVuYWkuY29tL2F1dGgiOnsiY2hhdGdwdF9hY2NvdW50X2lkIjoiZml4dHVyZS1hY2NvdW50In19.fixture",
+        "chatgpt-account-id": "fixture-account",
+        "content-type": "application/json",
+        "originator": "pi"
+      },
+      "body": "{\"prompt\":\"draw\",\"model\":\"gpt-image-2\",\"background\":\"opaque\",\"quality\":\"auto\",\"size\":\"auto\"}"
+    },
+    "result": {
+      "api": "openai-codex-images",
+      "provider": "openai-codex-images",
+      "model": "gpt-image-2",
+      "output": [
+        {
+          "type": "image",
+          "data": "R0lGODlh",
+          "mimeType": "image/gif"
+        }
+      ],
+      "stopReason": "stop"
+    }
+  },
+  {
+    "id": "gpt-image-2",
+    "input": [
+      {
+        "type": "text",
+        "text": "  draw  "
+      }
+    ],
+    "apiKey": "fixture.eyJodHRwczovL2FwaS5vcGVuYWkuY29tL2F1dGgiOnsiY2hhdGdwdF9hY2NvdW50X2lkIjoiZml4dHVyZS1hY2NvdW50In19.fixture",
+    "status": 200,
+    "payload": {
+      "output_format": "png",
+      "data": [
+        {
+          "b64_json": "AQID"
+        }
+      ]
+    },
+    "sent": {
+      "url": "https://chatgpt.com/backend-api/codex/images/generations",
+      "method": "POST",
+      "headers": {
+        "accept": "application/json",
+        "authorization": "Bearer fixture.eyJodHRwczovL2FwaS5vcGVuYWkuY29tL2F1dGgiOnsiY2hhdGdwdF9hY2NvdW50X2lkIjoiZml4dHVyZS1hY2NvdW50In19.fixture",
+        "chatgpt-account-id": "fixture-account",
+        "content-type": "application/json",
+        "originator": "pi"
+      },
+      "body": "{\"prompt\":\"draw\",\"model\":\"gpt-image-2\",\"background\":\"opaque\",\"quality\":\"auto\",\"size\":\"auto\"}"
+    },
+    "result": {
+      "api": "openai-codex-images",
+      "provider": "openai-codex-images",
+      "model": "gpt-image-2",
+      "output": [
+        {
+          "type": "image",
+          "data": "AQID",
+          "mimeType": "image/png"
+        }
+      ],
+      "stopReason": "stop"
+    }
+  },
+  {
+    "id": "gpt-image-2",
+    "input": [
+      {
+        "type": "text",
+        "text": "  draw  "
+      }
+    ],
+    "apiKey": "fixture.eyJodHRwczovL2FwaS5vcGVuYWkuY29tL2F1dGgiOnsiY2hhdGdwdF9hY2NvdW50X2lkIjoiZml4dHVyZS1hY2NvdW50In19.fixture",
+    "status": 200,
+    "payload": {
+      "output_format": "jpeg",
+      "data": [
+        {
+          "b64_json": "AQID"
+        }
+      ]
+    },
+    "sent": {
+      "url": "https://chatgpt.com/backend-api/codex/images/generations",
+      "method": "POST",
+      "headers": {
+        "accept": "application/json",
+        "authorization": "Bearer fixture.eyJodHRwczovL2FwaS5vcGVuYWkuY29tL2F1dGgiOnsiY2hhdGdwdF9hY2NvdW50X2lkIjoiZml4dHVyZS1hY2NvdW50In19.fixture",
+        "chatgpt-account-id": "fixture-account",
+        "content-type": "application/json",
+        "originator": "pi"
+      },
+      "body": "{\"prompt\":\"draw\",\"model\":\"gpt-image-2\",\"background\":\"opaque\",\"quality\":\"auto\",\"size\":\"auto\"}"
+    },
+    "result": {
+      "api": "openai-codex-images",
+      "provider": "openai-codex-images",
+      "model": "gpt-image-2",
+      "output": [
+        {
+          "type": "image",
+          "data": "AQID",
+          "mimeType": "image/jpeg"
+        }
+      ],
+      "stopReason": "stop"
+    }
+  },
+  {
+    "id": "gpt-image-2",
+    "input": [
+      {
+        "type": "text",
+        "text": "  draw  "
+      }
+    ],
+    "apiKey": "fixture.eyJodHRwczovL2FwaS5vcGVuYWkuY29tL2F1dGgiOnsiY2hhdGdwdF9hY2NvdW50X2lkIjoiZml4dHVyZS1hY2NvdW50In19.fixture",
+    "status": 200,
+    "payload": {
+      "output_format": "gif",
+      "data": [
+        {
+          "b64_json": "AQID"
+        }
+      ]
+    },
+    "sent": {
+      "url": "https://chatgpt.com/backend-api/codex/images/generations",
+      "method": "POST",
+      "headers": {
+        "accept": "application/json",
+        "authorization": "Bearer fixture.eyJodHRwczovL2FwaS5vcGVuYWkuY29tL2F1dGgiOnsiY2hhdGdwdF9hY2NvdW50X2lkIjoiZml4dHVyZS1hY2NvdW50In19.fixture",
+        "chatgpt-account-id": "fixture-account",
+        "content-type": "application/json",
+        "originator": "pi"
+      },
+      "body": "{\"prompt\":\"draw\",\"model\":\"gpt-image-2\",\"background\":\"opaque\",\"quality\":\"auto\",\"size\":\"auto\"}"
+    },
+    "result": {
+      "api": "openai-codex-images",
+      "provider": "openai-codex-images",
+      "model": "gpt-image-2",
+      "output": [
+        {
+          "type": "image",
+          "data": "AQID",
+          "mimeType": "image/gif"
+        }
+      ],
+      "stopReason": "stop"
+    }
+  },
+  {
+    "id": "gpt-image-2",
+    "input": [
+      {
+        "type": "text",
+        "text": "  draw  "
+      }
+    ],
+    "apiKey": "fixture.eyJodHRwczovL2FwaS5vcGVuYWkuY29tL2F1dGgiOnsiY2hhdGdwdF9hY2NvdW50X2lkIjoiZml4dHVyZS1hY2NvdW50In19.fixture",
+    "status": 200,
+    "payload": {
+      "output_format": "webp",
+      "data": [
+        {
+          "b64_json": "AQID"
+        }
+      ]
+    },
+    "sent": {
+      "url": "https://chatgpt.com/backend-api/codex/images/generations",
+      "method": "POST",
+      "headers": {
+        "accept": "application/json",
+        "authorization": "Bearer fixture.eyJodHRwczovL2FwaS5vcGVuYWkuY29tL2F1dGgiOnsiY2hhdGdwdF9hY2NvdW50X2lkIjoiZml4dHVyZS1hY2NvdW50In19.fixture",
+        "chatgpt-account-id": "fixture-account",
+        "content-type": "application/json",
+        "originator": "pi"
+      },
+      "body": "{\"prompt\":\"draw\",\"model\":\"gpt-image-2\",\"background\":\"opaque\",\"quality\":\"auto\",\"size\":\"auto\"}"
+    },
+    "result": {
+      "api": "openai-codex-images",
+      "provider": "openai-codex-images",
+      "model": "gpt-image-2",
+      "output": [
+        {
+          "type": "image",
+          "data": "AQID",
+          "mimeType": "image/webp"
+        }
+      ],
+      "stopReason": "stop"
+    }
+  },
+  {
+    "id": "gpt-image-2",
+    "input": [
+      {
+        "type": "text",
+        "text": "  draw  "
+      }
+    ],
+    "apiKey": "fixture.eyJodHRwczovL2FwaS5vcGVuYWkuY29tL2F1dGgiOnsiY2hhdGdwdF9hY2NvdW50X2lkIjoiZml4dHVyZS1hY2NvdW50In19.fixture",
+    "status": 200,
+    "payload": {
+      "output_format": "unknown",
+      "data": [
+        {
+          "b64_json": "AQID"
+        }
+      ]
+    },
+    "sent": {
+      "url": "https://chatgpt.com/backend-api/codex/images/generations",
+      "method": "POST",
+      "headers": {
+        "accept": "application/json",
+        "authorization": "Bearer fixture.eyJodHRwczovL2FwaS5vcGVuYWkuY29tL2F1dGgiOnsiY2hhdGdwdF9hY2NvdW50X2lkIjoiZml4dHVyZS1hY2NvdW50In19.fixture",
+        "chatgpt-account-id": "fixture-account",
+        "content-type": "application/json",
+        "originator": "pi"
+      },
+      "body": "{\"prompt\":\"draw\",\"model\":\"gpt-image-2\",\"background\":\"opaque\",\"quality\":\"auto\",\"size\":\"auto\"}"
+    },
+    "result": {
+      "api": "openai-codex-images",
+      "provider": "openai-codex-images",
+      "model": "gpt-image-2",
+      "output": [
+        {
+          "type": "image",
+          "data": "AQID",
+          "mimeType": "image/png"
+        }
+      ],
+      "stopReason": "stop"
+    }
+  },
+  {
+    "id": "gpt-image-2",
+    "input": [
+      {
+        "type": "text",
+        "text": "  draw  "
+      }
+    ],
+    "apiKey": "fixture.eyJodHRwczovL2FwaS5vcGVuYWkuY29tL2F1dGgiOnsiY2hhdGdwdF9hY2NvdW50X2lkIjoiZml4dHVyZS1hY2NvdW50In19.fixture",
+    "status": 200,
+    "payload": {
+      "output_format": {},
+      "data": [
+        {
+          "b64_json": "AQID"
+        }
+      ]
+    },
+    "sent": {
+      "url": "https://chatgpt.com/backend-api/codex/images/generations",
+      "method": "POST",
+      "headers": {
+        "accept": "application/json",
+        "authorization": "Bearer fixture.eyJodHRwczovL2FwaS5vcGVuYWkuY29tL2F1dGgiOnsiY2hhdGdwdF9hY2NvdW50X2lkIjoiZml4dHVyZS1hY2NvdW50In19.fixture",
+        "chatgpt-account-id": "fixture-account",
+        "content-type": "application/json",
+        "originator": "pi"
+      },
+      "body": "{\"prompt\":\"draw\",\"model\":\"gpt-image-2\",\"background\":\"opaque\",\"quality\":\"auto\",\"size\":\"auto\"}"
+    },
+    "result": {
+      "api": "openai-codex-images",
+      "provider": "openai-codex-images",
+      "model": "gpt-image-2",
+      "output": [
+        {
+          "type": "image",
+          "data": "AQID",
+          "mimeType": "image/png"
+        }
+      ],
+      "stopReason": "stop"
+    }
+  },
+  {
+    "id": "gpt-image-2",
+    "input": [
+      {
+        "type": "text",
+        "text": "  draw  "
+      }
+    ],
+    "apiKey": "fixture.eyJodHRwczovL2FwaS5vcGVuYWkuY29tL2F1dGgiOnsiY2hhdGdwdF9hY2NvdW50X2lkIjoiZml4dHVyZS1hY2NvdW50In19.fixture",
+    "status": 200,
+    "payload": {
+      "output_format": null,
+      "data": [
+        {
+          "b64_json": "AQID"
+        }
+      ]
+    },
+    "sent": {
+      "url": "https://chatgpt.com/backend-api/codex/images/generations",
+      "method": "POST",
+      "headers": {
+        "accept": "application/json",
+        "authorization": "Bearer fixture.eyJodHRwczovL2FwaS5vcGVuYWkuY29tL2F1dGgiOnsiY2hhdGdwdF9hY2NvdW50X2lkIjoiZml4dHVyZS1hY2NvdW50In19.fixture",
+        "chatgpt-account-id": "fixture-account",
+        "content-type": "application/json",
+        "originator": "pi"
+      },
+      "body": "{\"prompt\":\"draw\",\"model\":\"gpt-image-2\",\"background\":\"opaque\",\"quality\":\"auto\",\"size\":\"auto\"}"
+    },
+    "result": {
+      "api": "openai-codex-images",
+      "provider": "openai-codex-images",
+      "model": "gpt-image-2",
+      "output": [
+        {
+          "type": "image",
+          "data": "AQID",
+          "mimeType": "image/png"
+        }
+      ],
+      "stopReason": "stop"
+    }
+  },
+  {
+    "id": "gpt-image-2",
+    "input": [
+      {
+        "type": "text",
+        "text": "  draw  "
+      }
+    ],
+    "apiKey": "fixture.eyJodHRwczovL2FwaS5vcGVuYWkuY29tL2F1dGgiOnsiY2hhdGdwdF9hY2NvdW50X2lkIjoiZml4dHVyZS1hY2NvdW50In19.fixture",
+    "status": 200,
+    "payload": {
+      "usage": {},
+      "data": [
+        {
+          "b64_json": "AQ=="
+        }
+      ]
+    },
+    "sent": {
+      "url": "https://chatgpt.com/backend-api/codex/images/generations",
+      "method": "POST",
+      "headers": {
+        "accept": "application/json",
+        "authorization": "Bearer fixture.eyJodHRwczovL2FwaS5vcGVuYWkuY29tL2F1dGgiOnsiY2hhdGdwdF9hY2NvdW50X2lkIjoiZml4dHVyZS1hY2NvdW50In19.fixture",
+        "chatgpt-account-id": "fixture-account",
+        "content-type": "application/json",
+        "originator": "pi"
+      },
+      "body": "{\"prompt\":\"draw\",\"model\":\"gpt-image-2\",\"background\":\"opaque\",\"quality\":\"auto\",\"size\":\"auto\"}"
+    },
+    "result": {
+      "api": "openai-codex-images",
+      "provider": "openai-codex-images",
+      "model": "gpt-image-2",
+      "output": [
+        {
+          "type": "image",
+          "data": "AQ==",
+          "mimeType": "image/png"
+        }
+      ],
+      "stopReason": "stop"
+    }
+  },
+  {
+    "id": "gpt-image-2",
+    "input": [
+      {
+        "type": "text",
+        "text": "  draw  "
+      }
+    ],
+    "apiKey": "fixture.eyJodHRwczovL2FwaS5vcGVuYWkuY29tL2F1dGgiOnsiY2hhdGdwdF9hY2NvdW50X2lkIjoiZml4dHVyZS1hY2NvdW50In19.fixture",
+    "status": 200,
+    "payload": {
+      "usage": null,
+      "data": [
+        {
+          "b64_json": "AQ=="
+        }
+      ]
+    },
+    "sent": {
+      "url": "https://chatgpt.com/backend-api/codex/images/generations",
+      "method": "POST",
+      "headers": {
+        "accept": "application/json",
+        "authorization": "Bearer fixture.eyJodHRwczovL2FwaS5vcGVuYWkuY29tL2F1dGgiOnsiY2hhdGdwdF9hY2NvdW50X2lkIjoiZml4dHVyZS1hY2NvdW50In19.fixture",
+        "chatgpt-account-id": "fixture-account",
+        "content-type": "application/json",
+        "originator": "pi"
+      },
+      "body": "{\"prompt\":\"draw\",\"model\":\"gpt-image-2\",\"background\":\"opaque\",\"quality\":\"auto\",\"size\":\"auto\"}"
+    },
+    "result": {
+      "api": "openai-codex-images",
+      "provider": "openai-codex-images",
+      "model": "gpt-image-2",
+      "output": [
+        {
+          "type": "image",
+          "data": "AQ==",
+          "mimeType": "image/png"
+        }
+      ],
+      "stopReason": "stop"
+    }
+  },
+  {
+    "id": "gpt-image-2",
+    "input": [
+      {
+        "type": "text",
+        "text": "  draw  "
+      }
+    ],
+    "apiKey": "fixture.eyJodHRwczovL2FwaS5vcGVuYWkuY29tL2F1dGgiOnsiY2hhdGdwdF9hY2NvdW50X2lkIjoiZml4dHVyZS1hY2NvdW50In19.fixture",
+    "status": 200,
+    "payload": {
+      "usage": {
+        "input_tokens": -1,
+        "output_tokens": 3,
+        "total_tokens": 3
+      },
+      "data": [
+        {
+          "b64_json": "AQ=="
+        }
+      ]
+    },
+    "sent": {
+      "url": "https://chatgpt.com/backend-api/codex/images/generations",
+      "method": "POST",
+      "headers": {
+        "accept": "application/json",
+        "authorization": "Bearer fixture.eyJodHRwczovL2FwaS5vcGVuYWkuY29tL2F1dGgiOnsiY2hhdGdwdF9hY2NvdW50X2lkIjoiZml4dHVyZS1hY2NvdW50In19.fixture",
+        "chatgpt-account-id": "fixture-account",
+        "content-type": "application/json",
+        "originator": "pi"
+      },
+      "body": "{\"prompt\":\"draw\",\"model\":\"gpt-image-2\",\"background\":\"opaque\",\"quality\":\"auto\",\"size\":\"auto\"}"
+    },
+    "result": {
+      "api": "openai-codex-images",
+      "provider": "openai-codex-images",
+      "model": "gpt-image-2",
+      "output": [
+        {
+          "type": "image",
+          "data": "AQ==",
+          "mimeType": "image/png"
+        }
+      ],
+      "stopReason": "stop"
+    }
+  },
+  {
+    "id": "gpt-image-2",
+    "input": [
+      {
+        "type": "text",
+        "text": "  draw  "
+      }
+    ],
+    "apiKey": "fixture.eyJodHRwczovL2FwaS5vcGVuYWkuY29tL2F1dGgiOnsiY2hhdGdwdF9hY2NvdW50X2lkIjoiZml4dHVyZS1hY2NvdW50In19.fixture",
+    "status": 200,
+    "payload": {
+      "usage": {
+        "input_tokens": 1,
+        "output_tokens": -1,
+        "total_tokens": 0
+      },
+      "data": [
+        {
+          "b64_json": "AQ=="
+        }
+      ]
+    },
+    "sent": {
+      "url": "https://chatgpt.com/backend-api/codex/images/generations",
+      "method": "POST",
+      "headers": {
+        "accept": "application/json",
+        "authorization": "Bearer fixture.eyJodHRwczovL2FwaS5vcGVuYWkuY29tL2F1dGgiOnsiY2hhdGdwdF9hY2NvdW50X2lkIjoiZml4dHVyZS1hY2NvdW50In19.fixture",
+        "chatgpt-account-id": "fixture-account",
+        "content-type": "application/json",
+        "originator": "pi"
+      },
+      "body": "{\"prompt\":\"draw\",\"model\":\"gpt-image-2\",\"background\":\"opaque\",\"quality\":\"auto\",\"size\":\"auto\"}"
+    },
+    "result": {
+      "api": "openai-codex-images",
+      "provider": "openai-codex-images",
+      "model": "gpt-image-2",
+      "output": [
+        {
+          "type": "image",
+          "data": "AQ==",
+          "mimeType": "image/png"
+        }
+      ],
+      "stopReason": "stop"
+    }
+  },
+  {
+    "id": "gpt-image-2",
+    "input": [
+      {
+        "type": "text",
+        "text": "  draw  "
+      }
+    ],
+    "apiKey": "fixture.eyJodHRwczovL2FwaS5vcGVuYWkuY29tL2F1dGgiOnsiY2hhdGdwdF9hY2NvdW50X2lkIjoiZml4dHVyZS1hY2NvdW50In19.fixture",
+    "status": 200,
+    "payload": {
+      "usage": {
+        "input_tokens": 1,
+        "output_tokens": 1,
+        "total_tokens": -1
+      },
+      "data": [
+        {
+          "b64_json": "AQ=="
+        }
+      ]
+    },
+    "sent": {
+      "url": "https://chatgpt.com/backend-api/codex/images/generations",
+      "method": "POST",
+      "headers": {
+        "accept": "application/json",
+        "authorization": "Bearer fixture.eyJodHRwczovL2FwaS5vcGVuYWkuY29tL2F1dGgiOnsiY2hhdGdwdF9hY2NvdW50X2lkIjoiZml4dHVyZS1hY2NvdW50In19.fixture",
+        "chatgpt-account-id": "fixture-account",
+        "content-type": "application/json",
+        "originator": "pi"
+      },
+      "body": "{\"prompt\":\"draw\",\"model\":\"gpt-image-2\",\"background\":\"opaque\",\"quality\":\"auto\",\"size\":\"auto\"}"
+    },
+    "result": {
+      "api": "openai-codex-images",
+      "provider": "openai-codex-images",
+      "model": "gpt-image-2",
+      "output": [
+        {
+          "type": "image",
+          "data": "AQ==",
+          "mimeType": "image/png"
+        }
+      ],
+      "stopReason": "stop"
+    }
+  },
+  {
+    "id": "gpt-image-2",
+    "input": [
+      {
+        "type": "text",
+        "text": "  draw  "
+      }
+    ],
+    "apiKey": "fixture.eyJodHRwczovL2FwaS5vcGVuYWkuY29tL2F1dGgiOnsiY2hhdGdwdF9hY2NvdW50X2lkIjoiZml4dHVyZS1hY2NvdW50In19.fixture",
+    "status": 200,
+    "payload": {
+      "usage": {
+        "input_tokens": "1",
+        "output_tokens": 0,
+        "total_tokens": 1
+      },
+      "data": [
+        {
+          "b64_json": "AQ=="
+        }
+      ]
+    },
+    "sent": {
+      "url": "https://chatgpt.com/backend-api/codex/images/generations",
+      "method": "POST",
+      "headers": {
+        "accept": "application/json",
+        "authorization": "Bearer fixture.eyJodHRwczovL2FwaS5vcGVuYWkuY29tL2F1dGgiOnsiY2hhdGdwdF9hY2NvdW50X2lkIjoiZml4dHVyZS1hY2NvdW50In19.fixture",
+        "chatgpt-account-id": "fixture-account",
+        "content-type": "application/json",
+        "originator": "pi"
+      },
+      "body": "{\"prompt\":\"draw\",\"model\":\"gpt-image-2\",\"background\":\"opaque\",\"quality\":\"auto\",\"size\":\"auto\"}"
+    },
+    "result": {
+      "api": "openai-codex-images",
+      "provider": "openai-codex-images",
+      "model": "gpt-image-2",
+      "output": [
+        {
+          "type": "image",
+          "data": "AQ==",
+          "mimeType": "image/png"
+        }
+      ],
+      "stopReason": "stop"
+    }
+  },
+  {
+    "id": "gpt-image-2",
+    "input": [
+      {
+        "type": "text",
+        "text": "  draw  "
+      }
+    ],
+    "apiKey": "fixture.eyJodHRwczovL2FwaS5vcGVuYWkuY29tL2F1dGgiOnsiY2hhdGdwdF9hY2NvdW50X2lkIjoiZml4dHVyZS1hY2NvdW50In19.fixture",
+    "status": 200,
+    "payload": {
+      "usage": {
+        "input_tokens": 0,
+        "output_tokens": 0,
+        "total_tokens": 0
+      },
+      "data": [
+        {
+          "b64_json": "AQ=="
+        }
+      ]
+    },
+    "sent": {
+      "url": "https://chatgpt.com/backend-api/codex/images/generations",
+      "method": "POST",
+      "headers": {
+        "accept": "application/json",
+        "authorization": "Bearer fixture.eyJodHRwczovL2FwaS5vcGVuYWkuY29tL2F1dGgiOnsiY2hhdGdwdF9hY2NvdW50X2lkIjoiZml4dHVyZS1hY2NvdW50In19.fixture",
+        "chatgpt-account-id": "fixture-account",
+        "content-type": "application/json",
+        "originator": "pi"
+      },
+      "body": "{\"prompt\":\"draw\",\"model\":\"gpt-image-2\",\"background\":\"opaque\",\"quality\":\"auto\",\"size\":\"auto\"}"
+    },
+    "result": {
+      "api": "openai-codex-images",
+      "provider": "openai-codex-images",
+      "model": "gpt-image-2",
+      "output": [
+        {
+          "type": "image",
+          "data": "AQ==",
+          "mimeType": "image/png"
+        }
+      ],
+      "stopReason": "stop",
+      "usage": {
+        "input": 0,
+        "output": 0,
+        "cacheRead": 0,
+        "cacheWrite": 0,
+        "totalTokens": 0,
+        "cost": {
+          "input": 0,
+          "output": 0,
+          "cacheRead": 0,
+          "cacheWrite": 0,
+          "total": 0
+        }
+      }
+    }
+  }
+]

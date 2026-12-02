@@ -1,0 +1,51 @@
+{
+  "id": "fusion",
+  "title": "Fusion",
+  "fields": {
+    "participants": {
+      "type": "json",
+      "default": [],
+      "label": "Participant models",
+      "description": "Distinct authenticated provider/model references; choose at least two before running /fusion."
+    },
+    "fusionModel": {
+      "type": "string",
+      "default": "inherit",
+      "label": "Fusion model",
+      "description": "Authenticated provider/model reference for comparisons and synthesis, or inherit the current model."
+    },
+    "concurrency": {
+      "type": "number",
+      "default": 4,
+      "label": "Parallel requests",
+      "description": "Maximum simultaneous participant requests (1–8)."
+    },
+    "timeoutSeconds": {
+      "type": "number",
+      "default": 120,
+      "label": "Request timeout",
+      "description": "Maximum seconds for each model request (10–600)."
+    },
+    "maxOutputChars": {
+      "type": "number",
+      "default": 12000,
+      "label": "Answer size limit",
+      "description": "Maximum visible characters retained per model answer (1000–50000)."
+    },
+    "thinking": {
+      "type": "string",
+      "default": "off",
+      "label": "Thinking level",
+      "description": "Thinking level used for participant, comparison, and fusion requests.",
+      "values": [
+        "off",
+        "minimal",
+        "low",
+        "medium",
+        "high",
+        "xhigh",
+        "max"
+      ]
+    }
+  }
+}

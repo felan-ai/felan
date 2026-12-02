@@ -1,0 +1,23 @@
+{
+  "name": "apply_patch",
+  "label": "apply_patch",
+  "description": "Safely apply a structured patch to workspace files",
+  "promptSnippet": "Edit files with a structured patch",
+  "promptGuidelines": [
+    "Order each Update File section's hunks from top to bottom and preserve exact indentation."
+  ],
+  "parameters": {
+    "type": "object",
+    "required": [
+      "input"
+    ],
+    "properties": {
+      "input": {
+        "type": "string",
+        "description": "Full patch text. Use *** Begin Patch / *** End Patch with Add/Update/Delete File sections. *** Move to: path must immediately follow its Update File header and still needs a nonempty @@ hunk; use one unchanged context line for a pure move. Order each file's hunks top-to-bottom; indentation is literal"
+      }
+    },
+    "additionalProperties": false
+  },
+  "executionMode": "sequential"
+}

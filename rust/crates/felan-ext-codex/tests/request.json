@@ -1,0 +1,2674 @@
+{
+  "priorityIds": [
+    "gpt-6-astra",
+    "gpt-6.1-sol",
+    "gpt-6.2-astra",
+    "gpt-6.2-sol",
+    "gpt-6.2-astra-preview",
+    "gpt-6.2-sol-preview",
+    "gpt-5.6-sol",
+    "gpt-unknown"
+  ],
+  "priority": [
+    {
+      "overrides": {},
+      "provider": "openai-codex",
+      "api": "openai-codex-responses",
+      "tiers": [
+        [
+          null,
+          null,
+          null
+        ],
+        [
+          null,
+          null,
+          null
+        ],
+        [
+          null,
+          null,
+          null
+        ],
+        [
+          null,
+          null,
+          null
+        ],
+        [
+          null,
+          null,
+          null
+        ],
+        [
+          null,
+          null,
+          null
+        ],
+        [
+          null,
+          null,
+          null
+        ],
+        [
+          null,
+          null,
+          null
+        ]
+      ]
+    },
+    {
+      "overrides": {},
+      "provider": "openai",
+      "api": "openai-codex-responses",
+      "tiers": [
+        [
+          null,
+          null,
+          null
+        ],
+        [
+          null,
+          null,
+          null
+        ],
+        [
+          null,
+          null,
+          null
+        ],
+        [
+          null,
+          null,
+          null
+        ],
+        [
+          null,
+          null,
+          null
+        ],
+        [
+          null,
+          null,
+          null
+        ],
+        [
+          null,
+          null,
+          null
+        ],
+        [
+          null,
+          null,
+          null
+        ]
+      ]
+    },
+    {
+      "overrides": {},
+      "provider": "openai",
+      "api": "openai-responses",
+      "tiers": [
+        [
+          null,
+          null,
+          null
+        ],
+        [
+          null,
+          null,
+          null
+        ],
+        [
+          null,
+          null,
+          null
+        ],
+        [
+          null,
+          null,
+          null
+        ],
+        [
+          null,
+          null,
+          null
+        ],
+        [
+          null,
+          null,
+          null
+        ],
+        [
+          null,
+          null,
+          null
+        ],
+        [
+          null,
+          null,
+          null
+        ]
+      ]
+    },
+    {
+      "overrides": {
+        "fast": true
+      },
+      "provider": "openai-codex",
+      "api": "openai-codex-responses",
+      "tiers": [
+        [
+          "priority",
+          "priority",
+          "priority"
+        ],
+        [
+          "priority",
+          "priority",
+          "priority"
+        ],
+        [
+          "priority",
+          "priority",
+          "priority"
+        ],
+        [
+          "priority",
+          "priority",
+          "priority"
+        ],
+        [
+          "priority",
+          "priority",
+          "priority"
+        ],
+        [
+          "priority",
+          "priority",
+          "priority"
+        ],
+        [
+          "priority",
+          "priority",
+          "priority"
+        ],
+        [
+          "priority",
+          "priority",
+          "priority"
+        ]
+      ]
+    },
+    {
+      "overrides": {
+        "fast": true
+      },
+      "provider": "openai",
+      "api": "openai-codex-responses",
+      "tiers": [
+        [
+          "priority",
+          "priority",
+          "priority"
+        ],
+        [
+          "priority",
+          "priority",
+          "priority"
+        ],
+        [
+          "priority",
+          "priority",
+          "priority"
+        ],
+        [
+          "priority",
+          "priority",
+          "priority"
+        ],
+        [
+          "priority",
+          "priority",
+          "priority"
+        ],
+        [
+          "priority",
+          "priority",
+          "priority"
+        ],
+        [
+          "priority",
+          "priority",
+          "priority"
+        ],
+        [
+          "priority",
+          "priority",
+          "priority"
+        ]
+      ]
+    },
+    {
+      "overrides": {
+        "fast": true
+      },
+      "provider": "openai",
+      "api": "openai-responses",
+      "tiers": [
+        [
+          "priority",
+          "priority",
+          "priority"
+        ],
+        [
+          "priority",
+          "priority",
+          "priority"
+        ],
+        [
+          "priority",
+          "priority",
+          "priority"
+        ],
+        [
+          "priority",
+          "priority",
+          "priority"
+        ],
+        [
+          "priority",
+          "priority",
+          "priority"
+        ],
+        [
+          "priority",
+          "priority",
+          "priority"
+        ],
+        [
+          "priority",
+          "priority",
+          "priority"
+        ],
+        [
+          "priority",
+          "priority",
+          "priority"
+        ]
+      ]
+    },
+    {
+      "overrides": {
+        "priority": "normal",
+        "fast": false
+      },
+      "provider": "openai-codex",
+      "api": "openai-codex-responses",
+      "tiers": [
+        [
+          "default",
+          "default",
+          "default"
+        ],
+        [
+          "default",
+          "default",
+          "default"
+        ],
+        [
+          "default",
+          "default",
+          "default"
+        ],
+        [
+          "default",
+          "default",
+          "default"
+        ],
+        [
+          "default",
+          "default",
+          "default"
+        ],
+        [
+          "default",
+          "default",
+          "default"
+        ],
+        [
+          "default",
+          "default",
+          "default"
+        ],
+        [
+          "default",
+          "default",
+          "default"
+        ]
+      ]
+    },
+    {
+      "overrides": {
+        "priority": "normal",
+        "fast": false
+      },
+      "provider": "openai",
+      "api": "openai-codex-responses",
+      "tiers": [
+        [
+          "default",
+          "default",
+          "default"
+        ],
+        [
+          "default",
+          "default",
+          "default"
+        ],
+        [
+          "default",
+          "default",
+          "default"
+        ],
+        [
+          "default",
+          "default",
+          "default"
+        ],
+        [
+          "default",
+          "default",
+          "default"
+        ],
+        [
+          "default",
+          "default",
+          "default"
+        ],
+        [
+          "default",
+          "default",
+          "default"
+        ],
+        [
+          "default",
+          "default",
+          "default"
+        ]
+      ]
+    },
+    {
+      "overrides": {
+        "priority": "normal",
+        "fast": false
+      },
+      "provider": "openai",
+      "api": "openai-responses",
+      "tiers": [
+        [
+          "default",
+          "default",
+          "default"
+        ],
+        [
+          "default",
+          "default",
+          "default"
+        ],
+        [
+          "default",
+          "default",
+          "default"
+        ],
+        [
+          "default",
+          "default",
+          "default"
+        ],
+        [
+          "default",
+          "default",
+          "default"
+        ],
+        [
+          "default",
+          "default",
+          "default"
+        ],
+        [
+          "default",
+          "default",
+          "default"
+        ],
+        [
+          "default",
+          "default",
+          "default"
+        ]
+      ]
+    },
+    {
+      "overrides": {
+        "priority": "normal",
+        "fast": true
+      },
+      "provider": "openai-codex",
+      "api": "openai-codex-responses",
+      "tiers": [
+        [
+          "default",
+          "default",
+          "default"
+        ],
+        [
+          "default",
+          "default",
+          "default"
+        ],
+        [
+          "default",
+          "default",
+          "default"
+        ],
+        [
+          "default",
+          "default",
+          "default"
+        ],
+        [
+          "default",
+          "default",
+          "default"
+        ],
+        [
+          "default",
+          "default",
+          "default"
+        ],
+        [
+          "default",
+          "default",
+          "default"
+        ],
+        [
+          "default",
+          "default",
+          "default"
+        ]
+      ]
+    },
+    {
+      "overrides": {
+        "priority": "normal",
+        "fast": true
+      },
+      "provider": "openai",
+      "api": "openai-codex-responses",
+      "tiers": [
+        [
+          "default",
+          "default",
+          "default"
+        ],
+        [
+          "default",
+          "default",
+          "default"
+        ],
+        [
+          "default",
+          "default",
+          "default"
+        ],
+        [
+          "default",
+          "default",
+          "default"
+        ],
+        [
+          "default",
+          "default",
+          "default"
+        ],
+        [
+          "default",
+          "default",
+          "default"
+        ],
+        [
+          "default",
+          "default",
+          "default"
+        ],
+        [
+          "default",
+          "default",
+          "default"
+        ]
+      ]
+    },
+    {
+      "overrides": {
+        "priority": "normal",
+        "fast": true
+      },
+      "provider": "openai",
+      "api": "openai-responses",
+      "tiers": [
+        [
+          "default",
+          "default",
+          "default"
+        ],
+        [
+          "default",
+          "default",
+          "default"
+        ],
+        [
+          "default",
+          "default",
+          "default"
+        ],
+        [
+          "default",
+          "default",
+          "default"
+        ],
+        [
+          "default",
+          "default",
+          "default"
+        ],
+        [
+          "default",
+          "default",
+          "default"
+        ],
+        [
+          "default",
+          "default",
+          "default"
+        ],
+        [
+          "default",
+          "default",
+          "default"
+        ]
+      ]
+    },
+    {
+      "overrides": {
+        "priority": "fast",
+        "fast": false
+      },
+      "provider": "openai-codex",
+      "api": "openai-codex-responses",
+      "tiers": [
+        [
+          "priority",
+          "priority",
+          "priority"
+        ],
+        [
+          "priority",
+          "priority",
+          "priority"
+        ],
+        [
+          "priority",
+          "priority",
+          "priority"
+        ],
+        [
+          "priority",
+          "priority",
+          "priority"
+        ],
+        [
+          "priority",
+          "priority",
+          "priority"
+        ],
+        [
+          "priority",
+          "priority",
+          "priority"
+        ],
+        [
+          "priority",
+          "priority",
+          "priority"
+        ],
+        [
+          "priority",
+          "priority",
+          "priority"
+        ]
+      ]
+    },
+    {
+      "overrides": {
+        "priority": "fast",
+        "fast": false
+      },
+      "provider": "openai",
+      "api": "openai-codex-responses",
+      "tiers": [
+        [
+          "priority",
+          "priority",
+          "priority"
+        ],
+        [
+          "priority",
+          "priority",
+          "priority"
+        ],
+        [
+          "priority",
+          "priority",
+          "priority"
+        ],
+        [
+          "priority",
+          "priority",
+          "priority"
+        ],
+        [
+          "priority",
+          "priority",
+          "priority"
+        ],
+        [
+          "priority",
+          "priority",
+          "priority"
+        ],
+        [
+          "priority",
+          "priority",
+          "priority"
+        ],
+        [
+          "priority",
+          "priority",
+          "priority"
+        ]
+      ]
+    },
+    {
+      "overrides": {
+        "priority": "fast",
+        "fast": false
+      },
+      "provider": "openai",
+      "api": "openai-responses",
+      "tiers": [
+        [
+          "priority",
+          "priority",
+          "priority"
+        ],
+        [
+          "priority",
+          "priority",
+          "priority"
+        ],
+        [
+          "priority",
+          "priority",
+          "priority"
+        ],
+        [
+          "priority",
+          "priority",
+          "priority"
+        ],
+        [
+          "priority",
+          "priority",
+          "priority"
+        ],
+        [
+          "priority",
+          "priority",
+          "priority"
+        ],
+        [
+          "priority",
+          "priority",
+          "priority"
+        ],
+        [
+          "priority",
+          "priority",
+          "priority"
+        ]
+      ]
+    },
+    {
+      "overrides": {
+        "priority": "fast",
+        "fast": true
+      },
+      "provider": "openai-codex",
+      "api": "openai-codex-responses",
+      "tiers": [
+        [
+          "priority",
+          "priority",
+          "priority"
+        ],
+        [
+          "priority",
+          "priority",
+          "priority"
+        ],
+        [
+          "priority",
+          "priority",
+          "priority"
+        ],
+        [
+          "priority",
+          "priority",
+          "priority"
+        ],
+        [
+          "priority",
+          "priority",
+          "priority"
+        ],
+        [
+          "priority",
+          "priority",
+          "priority"
+        ],
+        [
+          "priority",
+          "priority",
+          "priority"
+        ],
+        [
+          "priority",
+          "priority",
+          "priority"
+        ]
+      ]
+    },
+    {
+      "overrides": {
+        "priority": "fast",
+        "fast": true
+      },
+      "provider": "openai",
+      "api": "openai-codex-responses",
+      "tiers": [
+        [
+          "priority",
+          "priority",
+          "priority"
+        ],
+        [
+          "priority",
+          "priority",
+          "priority"
+        ],
+        [
+          "priority",
+          "priority",
+          "priority"
+        ],
+        [
+          "priority",
+          "priority",
+          "priority"
+        ],
+        [
+          "priority",
+          "priority",
+          "priority"
+        ],
+        [
+          "priority",
+          "priority",
+          "priority"
+        ],
+        [
+          "priority",
+          "priority",
+          "priority"
+        ],
+        [
+          "priority",
+          "priority",
+          "priority"
+        ]
+      ]
+    },
+    {
+      "overrides": {
+        "priority": "fast",
+        "fast": true
+      },
+      "provider": "openai",
+      "api": "openai-responses",
+      "tiers": [
+        [
+          "priority",
+          "priority",
+          "priority"
+        ],
+        [
+          "priority",
+          "priority",
+          "priority"
+        ],
+        [
+          "priority",
+          "priority",
+          "priority"
+        ],
+        [
+          "priority",
+          "priority",
+          "priority"
+        ],
+        [
+          "priority",
+          "priority",
+          "priority"
+        ],
+        [
+          "priority",
+          "priority",
+          "priority"
+        ],
+        [
+          "priority",
+          "priority",
+          "priority"
+        ],
+        [
+          "priority",
+          "priority",
+          "priority"
+        ]
+      ]
+    },
+    {
+      "overrides": {
+        "priority": "ultrafast",
+        "fast": false
+      },
+      "provider": "openai-codex",
+      "api": "openai-codex-responses",
+      "tiers": [
+        [
+          "ultrafast",
+          "ultrafast",
+          "ultrafast"
+        ],
+        [
+          "ultrafast",
+          "ultrafast",
+          "ultrafast"
+        ],
+        [
+          "ultrafast",
+          "ultrafast",
+          "ultrafast"
+        ],
+        [
+          "ultrafast",
+          "ultrafast",
+          "ultrafast"
+        ],
+        [
+          "priority",
+          "priority",
+          "priority"
+        ],
+        [
+          "priority",
+          "priority",
+          "priority"
+        ],
+        [
+          "priority",
+          "priority",
+          "priority"
+        ],
+        [
+          "priority",
+          "priority",
+          "priority"
+        ]
+      ]
+    },
+    {
+      "overrides": {
+        "priority": "ultrafast",
+        "fast": false
+      },
+      "provider": "openai",
+      "api": "openai-codex-responses",
+      "tiers": [
+        [
+          "ultrafast",
+          "ultrafast",
+          "ultrafast"
+        ],
+        [
+          "ultrafast",
+          "ultrafast",
+          "ultrafast"
+        ],
+        [
+          "ultrafast",
+          "ultrafast",
+          "ultrafast"
+        ],
+        [
+          "ultrafast",
+          "ultrafast",
+          "ultrafast"
+        ],
+        [
+          "priority",
+          "priority",
+          "priority"
+        ],
+        [
+          "priority",
+          "priority",
+          "priority"
+        ],
+        [
+          "priority",
+          "priority",
+          "priority"
+        ],
+        [
+          "priority",
+          "priority",
+          "priority"
+        ]
+      ]
+    },
+    {
+      "overrides": {
+        "priority": "ultrafast",
+        "fast": false
+      },
+      "provider": "openai",
+      "api": "openai-responses",
+      "tiers": [
+        [
+          "ultrafast",
+          "ultrafast",
+          "ultrafast"
+        ],
+        [
+          "ultrafast",
+          "ultrafast",
+          "ultrafast"
+        ],
+        [
+          "ultrafast",
+          "ultrafast",
+          "ultrafast"
+        ],
+        [
+          "ultrafast",
+          "ultrafast",
+          "ultrafast"
+        ],
+        [
+          "priority",
+          "priority",
+          "priority"
+        ],
+        [
+          "priority",
+          "priority",
+          "priority"
+        ],
+        [
+          "priority",
+          "priority",
+          "priority"
+        ],
+        [
+          "priority",
+          "priority",
+          "priority"
+        ]
+      ]
+    },
+    {
+      "overrides": {
+        "priority": "ultrafast",
+        "fast": true
+      },
+      "provider": "openai-codex",
+      "api": "openai-codex-responses",
+      "tiers": [
+        [
+          "ultrafast",
+          "ultrafast",
+          "ultrafast"
+        ],
+        [
+          "ultrafast",
+          "ultrafast",
+          "ultrafast"
+        ],
+        [
+          "ultrafast",
+          "ultrafast",
+          "ultrafast"
+        ],
+        [
+          "ultrafast",
+          "ultrafast",
+          "ultrafast"
+        ],
+        [
+          "priority",
+          "priority",
+          "priority"
+        ],
+        [
+          "priority",
+          "priority",
+          "priority"
+        ],
+        [
+          "priority",
+          "priority",
+          "priority"
+        ],
+        [
+          "priority",
+          "priority",
+          "priority"
+        ]
+      ]
+    },
+    {
+      "overrides": {
+        "priority": "ultrafast",
+        "fast": true
+      },
+      "provider": "openai",
+      "api": "openai-codex-responses",
+      "tiers": [
+        [
+          "ultrafast",
+          "ultrafast",
+          "ultrafast"
+        ],
+        [
+          "ultrafast",
+          "ultrafast",
+          "ultrafast"
+        ],
+        [
+          "ultrafast",
+          "ultrafast",
+          "ultrafast"
+        ],
+        [
+          "ultrafast",
+          "ultrafast",
+          "ultrafast"
+        ],
+        [
+          "priority",
+          "priority",
+          "priority"
+        ],
+        [
+          "priority",
+          "priority",
+          "priority"
+        ],
+        [
+          "priority",
+          "priority",
+          "priority"
+        ],
+        [
+          "priority",
+          "priority",
+          "priority"
+        ]
+      ]
+    },
+    {
+      "overrides": {
+        "priority": "ultrafast",
+        "fast": true
+      },
+      "provider": "openai",
+      "api": "openai-responses",
+      "tiers": [
+        [
+          "ultrafast",
+          "ultrafast",
+          "ultrafast"
+        ],
+        [
+          "ultrafast",
+          "ultrafast",
+          "ultrafast"
+        ],
+        [
+          "ultrafast",
+          "ultrafast",
+          "ultrafast"
+        ],
+        [
+          "ultrafast",
+          "ultrafast",
+          "ultrafast"
+        ],
+        [
+          "priority",
+          "priority",
+          "priority"
+        ],
+        [
+          "priority",
+          "priority",
+          "priority"
+        ],
+        [
+          "priority",
+          "priority",
+          "priority"
+        ],
+        [
+          "priority",
+          "priority",
+          "priority"
+        ]
+      ]
+    }
+  ],
+  "traces": [
+    {
+      "name": "tier after model select",
+      "overrides": {
+        "priority": "ultrafast",
+        "fast": false
+      },
+      "steps": [
+        {
+          "model": {
+            "provider": "openai-codex",
+            "id": "gpt-6-astra",
+            "api": "openai-codex-responses"
+          },
+          "payload": {
+            "model": "gpt-6-astra",
+            "reasoning": {
+              "effort": "high"
+            }
+          },
+          "select": true,
+          "output": {
+            "model": "gpt-6-astra",
+            "reasoning": {
+              "effort": "high"
+            },
+            "service_tier": "ultrafast",
+            "text": {
+              "verbosity": "low"
+            }
+          },
+          "native": {
+            "serviceTier": "ultrafast",
+            "textVerbosity": "low"
+          }
+        },
+        {
+          "model": {
+            "provider": "openai-codex",
+            "id": "gpt-6.1-sol",
+            "api": "openai-codex-responses"
+          },
+          "payload": {
+            "model": "gpt-6.1-sol",
+            "reasoning": {
+              "effort": "high"
+            }
+          },
+          "select": true,
+          "output": {
+            "model": "gpt-6.1-sol",
+            "reasoning": {
+              "effort": "high"
+            },
+            "service_tier": "ultrafast",
+            "text": {
+              "verbosity": "low"
+            }
+          },
+          "native": {
+            "serviceTier": "ultrafast",
+            "textVerbosity": "low"
+          }
+        },
+        {
+          "model": {
+            "provider": "openai-codex",
+            "id": "gpt-6.2-astra",
+            "api": "openai-codex-responses"
+          },
+          "payload": {
+            "model": "gpt-6.2-astra",
+            "reasoning": {
+              "effort": "high"
+            }
+          },
+          "select": true,
+          "output": {
+            "model": "gpt-6.2-astra",
+            "reasoning": {
+              "effort": "high"
+            },
+            "service_tier": "ultrafast",
+            "text": {
+              "verbosity": "low"
+            }
+          },
+          "native": {
+            "serviceTier": "ultrafast",
+            "textVerbosity": "low"
+          }
+        },
+        {
+          "model": {
+            "provider": "openai-codex",
+            "id": "gpt-6.2-sol",
+            "api": "openai-codex-responses"
+          },
+          "payload": {
+            "model": "gpt-6.2-sol",
+            "reasoning": {
+              "effort": "high"
+            }
+          },
+          "select": true,
+          "output": {
+            "model": "gpt-6.2-sol",
+            "reasoning": {
+              "effort": "high"
+            },
+            "service_tier": "ultrafast",
+            "text": {
+              "verbosity": "low"
+            }
+          },
+          "native": {
+            "serviceTier": "ultrafast",
+            "textVerbosity": "low"
+          }
+        },
+        {
+          "model": {
+            "provider": "openai-codex",
+            "id": "gpt-6-sol",
+            "api": "openai-codex-responses"
+          },
+          "payload": {
+            "model": "gpt-6-sol",
+            "reasoning": {
+              "effort": "high"
+            }
+          },
+          "select": true,
+          "output": {
+            "model": "gpt-6-sol",
+            "reasoning": {
+              "effort": "high"
+            },
+            "service_tier": "priority",
+            "text": {
+              "verbosity": "low"
+            }
+          },
+          "native": {
+            "serviceTier": "priority",
+            "textVerbosity": "low"
+          }
+        },
+        {
+          "model": {
+            "provider": "openai-codex",
+            "id": "gpt-6-astra",
+            "api": "openai-codex-responses"
+          },
+          "payload": {
+            "model": "gpt-6-astra",
+            "reasoning": {
+              "effort": "high"
+            }
+          },
+          "select": true,
+          "output": {
+            "model": "gpt-6-astra",
+            "reasoning": {
+              "effort": "high"
+            },
+            "service_tier": "ultrafast",
+            "text": {
+              "verbosity": "low"
+            }
+          },
+          "native": {
+            "serviceTier": "ultrafast",
+            "textVerbosity": "low"
+          }
+        }
+      ]
+    },
+    {
+      "name": "reasoning update",
+      "overrides": {},
+      "steps": [
+        {
+          "model": {
+            "provider": "openai-codex",
+            "id": "gpt-6.1-sol",
+            "api": "openai-codex-responses"
+          },
+          "payload": {
+            "model": "gpt-6.1-sol",
+            "reasoning": {
+              "effort": "medium"
+            },
+            "input": [
+              {
+                "role": "user",
+                "content": "Continue"
+              },
+              {
+                "type": "configuration_update",
+                "reasoning": {
+                  "effort": "high"
+                }
+              }
+            ]
+          },
+          "output": {
+            "model": "gpt-6.1-sol",
+            "reasoning": {
+              "effort": "medium"
+            },
+            "input": [
+              {
+                "role": "user",
+                "content": "Continue"
+              },
+              {
+                "type": "configuration_update",
+                "reasoning": {
+                  "effort": "high"
+                }
+              }
+            ],
+            "text": {
+              "verbosity": "low"
+            }
+          },
+          "native": {
+            "textVerbosity": "low"
+          }
+        },
+        {
+          "model": {
+            "provider": "openai",
+            "id": "gpt-6.1-sol",
+            "api": "openai-codex-responses"
+          },
+          "payload": {
+            "model": "gpt-6.1-sol",
+            "reasoning": {
+              "effort": "medium"
+            },
+            "input": [
+              {
+                "role": "user",
+                "content": "Continue"
+              },
+              {
+                "type": "configuration_update",
+                "reasoning": {
+                  "effort": "high"
+                }
+              }
+            ]
+          },
+          "output": {
+            "model": "gpt-6.1-sol",
+            "reasoning": {
+              "effort": "medium"
+            },
+            "input": [
+              {
+                "role": "user",
+                "content": "Continue"
+              },
+              {
+                "type": "configuration_update",
+                "reasoning": {
+                  "effort": "high"
+                }
+              }
+            ],
+            "text": {
+              "verbosity": "low"
+            }
+          },
+          "native": {
+            "textVerbosity": "low"
+          }
+        },
+        {
+          "model": {
+            "provider": "openai",
+            "id": "gpt-6.1-sol",
+            "api": "openai-responses"
+          },
+          "payload": {
+            "model": "gpt-6.1-sol",
+            "reasoning": {
+              "effort": "medium"
+            },
+            "input": [
+              {
+                "role": "user",
+                "content": "Continue"
+              },
+              {
+                "type": "configuration_update",
+                "reasoning": {
+                  "effort": "high"
+                }
+              }
+            ]
+          },
+          "output": {
+            "model": "gpt-6.1-sol",
+            "reasoning": {
+              "effort": "medium"
+            },
+            "input": [
+              {
+                "role": "user",
+                "content": "Continue"
+              },
+              {
+                "type": "configuration_update",
+                "reasoning": {
+                  "effort": "high"
+                }
+              }
+            ],
+            "text": {
+              "verbosity": "low"
+            }
+          },
+          "native": {}
+        }
+      ]
+    },
+    {
+      "name": "premium tier preserved",
+      "overrides": {},
+      "steps": [
+        {
+          "model": {
+            "provider": "openai-codex",
+            "id": "gpt-6-astra",
+            "api": "openai-codex-responses"
+          },
+          "payload": {
+            "service_tier": "ultrafast"
+          },
+          "options": {
+            "serviceTier": "ultrafast",
+            "transport": "sse"
+          },
+          "output": {
+            "service_tier": "ultrafast",
+            "text": {
+              "verbosity": "low"
+            }
+          },
+          "native": {
+            "serviceTier": "ultrafast",
+            "transport": "sse",
+            "textVerbosity": "low"
+          }
+        }
+      ]
+    },
+    {
+      "name": "premium tier overridden",
+      "overrides": {
+        "priority": "normal"
+      },
+      "steps": [
+        {
+          "model": {
+            "provider": "openai-codex",
+            "id": "gpt-6-astra",
+            "api": "openai-codex-responses"
+          },
+          "payload": {
+            "service_tier": "ultrafast"
+          },
+          "options": {
+            "serviceTier": "ultrafast",
+            "transport": "sse"
+          },
+          "output": {
+            "service_tier": "default",
+            "text": {
+              "verbosity": "low"
+            }
+          },
+          "native": {
+            "serviceTier": "default",
+            "transport": "sse",
+            "textVerbosity": "low"
+          }
+        }
+      ]
+    },
+    {
+      "name": "verbosity merge",
+      "overrides": {
+        "fast": true,
+        "verbosity": "medium"
+      },
+      "steps": [
+        {
+          "model": {
+            "provider": "openai",
+            "id": "gpt-5.4",
+            "api": "openai-responses"
+          },
+          "payload": {
+            "model": "gpt-5.4",
+            "text": {
+              "format": {
+                "type": "text"
+              }
+            }
+          },
+          "output": {
+            "model": "gpt-5.4",
+            "text": {
+              "format": {
+                "type": "text"
+              },
+              "verbosity": "medium"
+            },
+            "service_tier": "priority"
+          },
+          "native": {
+            "serviceTier": "priority"
+          }
+        }
+      ]
+    },
+    {
+      "name": "strictness hook",
+      "overrides": {},
+      "steps": [
+        {
+          "model": {
+            "provider": "openai-codex",
+            "id": "gpt-6-astra",
+            "api": "openai-codex-responses"
+          },
+          "payload": {
+            "tools": [
+              {
+                "type": "function",
+                "name": "optional",
+                "strict": null,
+                "parameters": {}
+              },
+              {
+                "type": "function",
+                "name": "strict",
+                "strict": true,
+                "parameters": {}
+              },
+              {
+                "type": "function",
+                "name": "loose",
+                "strict": false,
+                "parameters": {}
+              },
+              {
+                "type": "function",
+                "name": "absent",
+                "parameters": {}
+              },
+              {
+                "type": "custom",
+                "name": "grammar",
+                "strict": null,
+                "format": {
+                  "type": "grammar"
+                }
+              },
+              {
+                "type": "web_search_preview",
+                "strict": null
+              }
+            ]
+          },
+          "output": {
+            "tools": [
+              {
+                "type": "function",
+                "name": "optional",
+                "strict": false,
+                "parameters": {}
+              },
+              {
+                "type": "function",
+                "name": "strict",
+                "strict": true,
+                "parameters": {}
+              },
+              {
+                "type": "function",
+                "name": "loose",
+                "strict": false,
+                "parameters": {}
+              },
+              {
+                "type": "function",
+                "name": "absent",
+                "parameters": {}
+              },
+              {
+                "type": "custom",
+                "name": "grammar",
+                "strict": null,
+                "format": {
+                  "type": "grammar"
+                }
+              },
+              {
+                "type": "web_search_preview",
+                "strict": null
+              }
+            ],
+            "text": {
+              "verbosity": "low"
+            }
+          },
+          "native": {
+            "textVerbosity": "low"
+          }
+        }
+      ]
+    },
+    {
+      "name": "strictness",
+      "overrides": {
+        "verbosity": "high"
+      },
+      "steps": [
+        {
+          "model": {
+            "provider": "openai",
+            "id": "gpt-6-astra",
+            "api": "openai-responses"
+          },
+          "payload": {
+            "tools": [
+              {
+                "type": "function",
+                "name": "optional",
+                "strict": null,
+                "parameters": {}
+              },
+              {
+                "type": "function",
+                "name": "strict",
+                "strict": true,
+                "parameters": {}
+              },
+              {
+                "type": "function",
+                "name": "loose",
+                "strict": false,
+                "parameters": {}
+              },
+              {
+                "type": "function",
+                "name": "absent",
+                "parameters": {}
+              },
+              {
+                "type": "custom",
+                "name": "grammar",
+                "strict": null,
+                "format": {
+                  "type": "grammar"
+                }
+              },
+              {
+                "type": "web_search_preview",
+                "strict": null
+              }
+            ]
+          },
+          "output": {
+            "tools": [
+              {
+                "type": "function",
+                "name": "optional",
+                "strict": false,
+                "parameters": {}
+              },
+              {
+                "type": "function",
+                "name": "strict",
+                "strict": true,
+                "parameters": {}
+              },
+              {
+                "type": "function",
+                "name": "loose",
+                "strict": false,
+                "parameters": {}
+              },
+              {
+                "type": "function",
+                "name": "absent",
+                "parameters": {}
+              },
+              {
+                "type": "custom",
+                "name": "grammar",
+                "strict": null,
+                "format": {
+                  "type": "grammar"
+                }
+              },
+              {
+                "type": "web_search_preview",
+                "strict": null
+              }
+            ],
+            "text": {
+              "verbosity": "high"
+            }
+          },
+          "native": {}
+        },
+        {
+          "model": {
+            "provider": "openai-codex",
+            "id": "gpt-6-astra",
+            "api": "openai-codex-responses"
+          },
+          "payload": {
+            "tools": [
+              {
+                "type": "function",
+                "name": "optional",
+                "strict": null,
+                "parameters": {}
+              },
+              {
+                "type": "function",
+                "name": "strict",
+                "strict": true,
+                "parameters": {}
+              },
+              {
+                "type": "function",
+                "name": "loose",
+                "strict": false,
+                "parameters": {}
+              },
+              {
+                "type": "function",
+                "name": "absent",
+                "parameters": {}
+              },
+              {
+                "type": "custom",
+                "name": "grammar",
+                "strict": null,
+                "format": {
+                  "type": "grammar"
+                }
+              },
+              {
+                "type": "web_search_preview",
+                "strict": null
+              }
+            ]
+          },
+          "output": {
+            "tools": [
+              {
+                "type": "function",
+                "name": "optional",
+                "strict": false,
+                "parameters": {}
+              },
+              {
+                "type": "function",
+                "name": "strict",
+                "strict": true,
+                "parameters": {}
+              },
+              {
+                "type": "function",
+                "name": "loose",
+                "strict": false,
+                "parameters": {}
+              },
+              {
+                "type": "function",
+                "name": "absent",
+                "parameters": {}
+              },
+              {
+                "type": "custom",
+                "name": "grammar",
+                "strict": null,
+                "format": {
+                  "type": "grammar"
+                }
+              },
+              {
+                "type": "web_search_preview",
+                "strict": null
+              }
+            ],
+            "text": {
+              "verbosity": "high"
+            }
+          },
+          "native": {
+            "textVerbosity": "high"
+          }
+        }
+      ]
+    },
+    {
+      "name": "malformed and compatible tools",
+      "overrides": {},
+      "steps": [
+        {
+          "model": {
+            "provider": "openai",
+            "id": "gpt-5.4",
+            "api": "openai-responses"
+          },
+          "payload": {
+            "tools": [
+              {
+                "type": "function",
+                "name": "tool",
+                "strict": false
+              }
+            ]
+          },
+          "output": {
+            "tools": [
+              {
+                "type": "function",
+                "name": "tool",
+                "strict": false
+              }
+            ],
+            "text": {
+              "verbosity": "low"
+            }
+          },
+          "native": {}
+        },
+        {
+          "model": {
+            "provider": "openai",
+            "id": "gpt-5.4",
+            "api": "openai-responses"
+          },
+          "payload": {
+            "tools": "not-an-array"
+          },
+          "output": {
+            "tools": "not-an-array",
+            "text": {
+              "verbosity": "low"
+            }
+          },
+          "native": {}
+        }
+      ]
+    },
+    {
+      "name": "ineligible payloads",
+      "overrides": {
+        "fast": true,
+        "verbosity": "high"
+      },
+      "steps": [
+        {
+          "model": {
+            "provider": "custom",
+            "id": "gpt-6-astra",
+            "api": "openai-responses"
+          },
+          "payload": {
+            "untouched": true
+          },
+          "options": {
+            "transport": "websocket"
+          },
+          "native": {
+            "transport": "websocket"
+          }
+        },
+        {
+          "model": {
+            "provider": "openai",
+            "id": "o3",
+            "api": "openai-responses"
+          },
+          "payload": {
+            "untouched": true
+          },
+          "options": {
+            "transport": "websocket"
+          },
+          "native": {
+            "transport": "websocket"
+          }
+        },
+        {
+          "model": {
+            "provider": "openai",
+            "id": "gpt-6-astra",
+            "api": "openai-completions"
+          },
+          "payload": {
+            "untouched": true
+          },
+          "options": {
+            "transport": "websocket"
+          },
+          "native": {
+            "transport": "websocket"
+          }
+        },
+        {
+          "model": {
+            "provider": "anthropic",
+            "id": "gpt-5.4",
+            "api": "openai-responses"
+          },
+          "payload": {
+            "untouched": true
+          },
+          "options": {
+            "transport": "websocket"
+          },
+          "native": {
+            "transport": "websocket"
+          }
+        },
+        {
+          "model": {
+            "provider": "anthropic",
+            "id": "gpt-5.4",
+            "api": "openai-responses"
+          },
+          "payload": {
+            "tools": [
+              {
+                "type": "function",
+                "name": "optional",
+                "strict": null,
+                "parameters": {}
+              },
+              {
+                "type": "function",
+                "name": "strict",
+                "strict": true,
+                "parameters": {}
+              },
+              {
+                "type": "function",
+                "name": "loose",
+                "strict": false,
+                "parameters": {}
+              },
+              {
+                "type": "function",
+                "name": "absent",
+                "parameters": {}
+              },
+              {
+                "type": "custom",
+                "name": "grammar",
+                "strict": null,
+                "format": {
+                  "type": "grammar"
+                }
+              },
+              {
+                "type": "web_search_preview",
+                "strict": null
+              }
+            ]
+          }
+        },
+        {
+          "model": {
+            "provider": "openai",
+            "id": "gpt-6-astra",
+            "api": "openai-responses"
+          },
+          "payload": null,
+          "native": {
+            "serviceTier": "priority"
+          }
+        },
+        {
+          "payload": {
+            "tools": [
+              {
+                "type": "function",
+                "name": "optional",
+                "strict": null,
+                "parameters": {}
+              },
+              {
+                "type": "function",
+                "name": "strict",
+                "strict": true,
+                "parameters": {}
+              },
+              {
+                "type": "function",
+                "name": "loose",
+                "strict": false,
+                "parameters": {}
+              },
+              {
+                "type": "function",
+                "name": "absent",
+                "parameters": {}
+              },
+              {
+                "type": "custom",
+                "name": "grammar",
+                "strict": null,
+                "format": {
+                  "type": "grammar"
+                }
+              },
+              {
+                "type": "web_search_preview",
+                "strict": null
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "ineligible normal",
+      "overrides": {
+        "priority": "normal"
+      },
+      "steps": [
+        {
+          "model": {
+            "provider": "custom",
+            "id": "gpt-6-astra",
+            "api": "openai-responses"
+          },
+          "payload": {},
+          "options": {
+            "transport": "sse"
+          },
+          "native": {
+            "transport": "sse"
+          }
+        },
+        {
+          "model": {
+            "provider": "openai",
+            "id": "o3",
+            "api": "openai-responses"
+          },
+          "payload": {},
+          "options": {
+            "transport": "sse"
+          },
+          "native": {
+            "transport": "sse"
+          }
+        },
+        {
+          "model": {
+            "provider": "openai",
+            "id": "gpt-6-astra",
+            "api": "openai-completions"
+          },
+          "payload": {},
+          "options": {
+            "transport": "sse"
+          },
+          "native": {
+            "transport": "sse"
+          }
+        }
+      ]
+    },
+    {
+      "name": "ineligible fast",
+      "overrides": {
+        "priority": "fast"
+      },
+      "steps": [
+        {
+          "model": {
+            "provider": "custom",
+            "id": "gpt-6-astra",
+            "api": "openai-responses"
+          },
+          "payload": {},
+          "options": {
+            "transport": "sse"
+          },
+          "native": {
+            "transport": "sse"
+          }
+        },
+        {
+          "model": {
+            "provider": "openai",
+            "id": "o3",
+            "api": "openai-responses"
+          },
+          "payload": {},
+          "options": {
+            "transport": "sse"
+          },
+          "native": {
+            "transport": "sse"
+          }
+        },
+        {
+          "model": {
+            "provider": "openai",
+            "id": "gpt-6-astra",
+            "api": "openai-completions"
+          },
+          "payload": {},
+          "options": {
+            "transport": "sse"
+          },
+          "native": {
+            "transport": "sse"
+          }
+        }
+      ]
+    },
+    {
+      "name": "ineligible ultrafast",
+      "overrides": {
+        "priority": "ultrafast"
+      },
+      "steps": [
+        {
+          "model": {
+            "provider": "custom",
+            "id": "gpt-6-astra",
+            "api": "openai-responses"
+          },
+          "payload": {},
+          "options": {
+            "transport": "sse"
+          },
+          "native": {
+            "transport": "sse"
+          }
+        },
+        {
+          "model": {
+            "provider": "openai",
+            "id": "o3",
+            "api": "openai-responses"
+          },
+          "payload": {},
+          "options": {
+            "transport": "sse"
+          },
+          "native": {
+            "transport": "sse"
+          }
+        },
+        {
+          "model": {
+            "provider": "openai",
+            "id": "gpt-6-astra",
+            "api": "openai-completions"
+          },
+          "payload": {},
+          "options": {
+            "transport": "sse"
+          },
+          "native": {
+            "transport": "sse"
+          }
+        }
+      ]
+    },
+    {
+      "name": "native fields",
+      "overrides": {
+        "fast": true,
+        "verbosity": "high"
+      },
+      "steps": [
+        {
+          "model": {
+            "provider": "openai-codex",
+            "id": "gpt-5.3-codex",
+            "api": "openai-codex-responses"
+          },
+          "payload": {},
+          "options": {
+            "transport": "websocket",
+            "sessionId": "session-1"
+          },
+          "output": {
+            "service_tier": "priority",
+            "text": {
+              "verbosity": "high"
+            }
+          },
+          "native": {
+            "transport": "websocket-cached",
+            "sessionId": "session-1",
+            "serviceTier": "priority",
+            "textVerbosity": "high"
+          }
+        },
+        {
+          "model": {
+            "provider": "openai",
+            "id": "gpt-5.4",
+            "api": "openai-responses"
+          },
+          "payload": {},
+          "options": {
+            "transport": "websocket",
+            "sessionId": "session-1"
+          },
+          "output": {
+            "service_tier": "priority",
+            "text": {
+              "verbosity": "high"
+            }
+          },
+          "native": {
+            "transport": "websocket",
+            "sessionId": "session-1",
+            "serviceTier": "priority"
+          }
+        },
+        {
+          "model": {
+            "provider": "custom",
+            "id": "gpt-5.4",
+            "api": "openai-responses"
+          },
+          "payload": {},
+          "options": {
+            "transport": "websocket",
+            "sessionId": "session-1"
+          },
+          "native": {
+            "transport": "websocket",
+            "sessionId": "session-1"
+          }
+        },
+        {
+          "model": {
+            "provider": "openai-codex",
+            "id": "gpt-5.3-codex",
+            "api": "openai-completions"
+          },
+          "payload": {},
+          "options": {
+            "transport": "websocket",
+            "sessionId": "session-1"
+          },
+          "native": {
+            "transport": "websocket",
+            "sessionId": "session-1"
+          }
+        },
+        {
+          "model": {
+            "provider": "openai-codex",
+            "id": "gpt-6-astra",
+            "api": "openai-codex-responses"
+          },
+          "payload": {},
+          "options": {
+            "transport": "websocket",
+            "sessionId": "session-1"
+          },
+          "output": {
+            "service_tier": "priority",
+            "text": {
+              "verbosity": "high"
+            }
+          },
+          "native": {
+            "transport": "websocket-cached",
+            "sessionId": "session-1",
+            "serviceTier": "priority",
+            "textVerbosity": "high"
+          }
+        }
+      ]
+    },
+    {
+      "name": "transport cache true",
+      "overrides": {
+        "forceCachedWebSockets": true
+      },
+      "steps": [
+        {
+          "model": {
+            "provider": "openai-codex",
+            "id": "gpt-5.3-codex",
+            "api": "openai-codex-responses"
+          },
+          "payload": {},
+          "options": {},
+          "output": {
+            "text": {
+              "verbosity": "low"
+            }
+          },
+          "native": {
+            "textVerbosity": "low"
+          }
+        },
+        {
+          "model": {
+            "provider": "openai-codex",
+            "id": "gpt-5.3-codex",
+            "api": "openai-codex-responses"
+          },
+          "payload": {},
+          "options": {
+            "transport": "websocket"
+          },
+          "output": {
+            "text": {
+              "verbosity": "low"
+            }
+          },
+          "native": {
+            "transport": "websocket-cached",
+            "textVerbosity": "low"
+          }
+        },
+        {
+          "model": {
+            "provider": "openai-codex",
+            "id": "gpt-5.3-codex",
+            "api": "openai-codex-responses"
+          },
+          "payload": {},
+          "options": {
+            "transport": "websocket-cached"
+          },
+          "output": {
+            "text": {
+              "verbosity": "low"
+            }
+          },
+          "native": {
+            "transport": "websocket-cached",
+            "textVerbosity": "low"
+          }
+        },
+        {
+          "model": {
+            "provider": "openai-codex",
+            "id": "gpt-5.3-codex",
+            "api": "openai-codex-responses"
+          },
+          "payload": {},
+          "options": {
+            "transport": "sse"
+          },
+          "output": {
+            "text": {
+              "verbosity": "low"
+            }
+          },
+          "native": {
+            "transport": "sse",
+            "textVerbosity": "low"
+          }
+        },
+        {
+          "model": {
+            "provider": "openai-codex",
+            "id": "gpt-5.3-codex",
+            "api": "openai-codex-responses"
+          },
+          "payload": {},
+          "options": {
+            "transport": "auto"
+          },
+          "output": {
+            "text": {
+              "verbosity": "low"
+            }
+          },
+          "native": {
+            "transport": "auto",
+            "textVerbosity": "low"
+          }
+        }
+      ]
+    },
+    {
+      "name": "transport cache false",
+      "overrides": {
+        "forceCachedWebSockets": false
+      },
+      "steps": [
+        {
+          "model": {
+            "provider": "openai-codex",
+            "id": "gpt-5.3-codex",
+            "api": "openai-codex-responses"
+          },
+          "payload": {},
+          "options": {},
+          "output": {
+            "text": {
+              "verbosity": "low"
+            }
+          },
+          "native": {
+            "textVerbosity": "low"
+          }
+        },
+        {
+          "model": {
+            "provider": "openai-codex",
+            "id": "gpt-5.3-codex",
+            "api": "openai-codex-responses"
+          },
+          "payload": {},
+          "options": {
+            "transport": "websocket"
+          },
+          "output": {
+            "text": {
+              "verbosity": "low"
+            }
+          },
+          "native": {
+            "transport": "websocket",
+            "textVerbosity": "low"
+          }
+        },
+        {
+          "model": {
+            "provider": "openai-codex",
+            "id": "gpt-5.3-codex",
+            "api": "openai-codex-responses"
+          },
+          "payload": {},
+          "options": {
+            "transport": "websocket-cached"
+          },
+          "output": {
+            "text": {
+              "verbosity": "low"
+            }
+          },
+          "native": {
+            "transport": "websocket-cached",
+            "textVerbosity": "low"
+          }
+        },
+        {
+          "model": {
+            "provider": "openai-codex",
+            "id": "gpt-5.3-codex",
+            "api": "openai-codex-responses"
+          },
+          "payload": {},
+          "options": {
+            "transport": "sse"
+          },
+          "output": {
+            "text": {
+              "verbosity": "low"
+            }
+          },
+          "native": {
+            "transport": "sse",
+            "textVerbosity": "low"
+          }
+        },
+        {
+          "model": {
+            "provider": "openai-codex",
+            "id": "gpt-5.3-codex",
+            "api": "openai-codex-responses"
+          },
+          "payload": {},
+          "options": {
+            "transport": "auto"
+          },
+          "output": {
+            "text": {
+              "verbosity": "low"
+            }
+          },
+          "native": {
+            "transport": "auto",
+            "textVerbosity": "low"
+          }
+        }
+      ]
+    }
+  ],
+  "eligibility": [
+    {
+      "eligible": false
+    },
+    {
+      "model": {
+        "provider": "openai",
+        "id": "gpt-5.4",
+        "api": "openai-responses"
+      },
+      "eligible": true
+    },
+    {
+      "model": {
+        "provider": "openai-codex",
+        "id": "gpt-5.3-codex",
+        "api": "openai-codex-responses"
+      },
+      "eligible": true
+    },
+    {
+      "model": {
+        "provider": "openai-codex",
+        "id": "gpt-6-astra",
+        "api": "openai-codex-responses"
+      },
+      "eligible": true
+    },
+    {
+      "model": {
+        "provider": "openai",
+        "id": "o3",
+        "api": "openai-responses"
+      },
+      "eligible": false
+    },
+    {
+      "model": {
+        "provider": "openai-codex",
+        "id": "codex-mini",
+        "api": "openai-codex-responses"
+      },
+      "eligible": false
+    },
+    {
+      "model": {
+        "provider": "custom",
+        "id": "gpt-5.4",
+        "api": "openai-responses"
+      },
+      "eligible": false
+    },
+    {
+      "model": {
+        "provider": "OpenAI",
+        "id": "gpt-5.4",
+        "api": "openai-responses"
+      },
+      "eligible": false
+    }
+  ]
+}
