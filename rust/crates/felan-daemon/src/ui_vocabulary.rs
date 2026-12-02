@@ -543,7 +543,8 @@ impl BoundUi {
         let inner = b.owner()?;
         inner.outside()?;
         b.check()?;
-        let form = felan_protocol::parse_ui_form(&json!(form))?;
+        let form = UiForm::from_wire(wire::parse_ui_form(&json!(form))?)
+            .map_err(|e| invalid(&e.to_string()))?;
         if o.timeout_ms.is_some_and(|n| !(1..=2147483647).contains(&n)) {
             return Err(invalid("Invalid UI timeout."));
         }
@@ -613,8 +614,9 @@ impl BoundUi {
 impl ExtensionUi for BoundUi {
     fn can_request(&self, f: &UiForm, a: Option<Audience>) -> bool {
         self.0.check().is_ok()
-            && felan_protocol::parse_ui_form(&json!(f))
+            && wire::parse_ui_form(&json!(f))
                 .ok()
+                .and_then(|f| UiForm::from_wire(f).ok())
                 .is_some_and(|f| {
                     self.0
                         .owner()

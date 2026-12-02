@@ -2,12 +2,48 @@ use crate::Result;
 use async_trait::async_trait;
 use felan_agent::CancellationToken;
 pub use felan_protocol::{
-    InteractionCancellationReason as CancelReason, UiActionRequest, UiActionSource, UiForm,
-    UiFormAnswer, UiStatus, UiStatusSeverity,
+    InteractionCancellationReason as CancelReason, UiActionRequest, UiActionSource, UiFormAnswer,
+    UiStatus, UiStatusSeverity,
 };
 use futures::future::BoxFuture;
-use serde::{Deserialize, Serialize};
+use serde::{Deserialize, Deserializer, Serialize, Serializer};
+use serde_json::Value;
 use std::sync::Arc;
+
+/// A validated form that keeps the key order its author wrote.
+///
+/// Frames and stored interactions carry the form in that order, and the typed model serializes in
+/// declaration order, so the typed model alone cannot reproduce them.
+#[derive(Clone, Debug, PartialEq)]
+pub struct UiForm {
+    wire: Value,
+    typed: felan_protocol::UiForm,
+}
+impl UiForm {
+    pub fn from_wire(wire: Value) -> serde_json::Result<Self> {
+        let typed = serde_json::from_value(wire.clone())?;
+        Ok(Self { wire, typed })
+    }
+    pub fn wire(&self) -> &Value {
+        &self.wire
+    }
+}
+impl std::ops::Deref for UiForm {
+    type Target = felan_protocol::UiForm;
+    fn deref(&self) -> &Self::Target {
+        &self.typed
+    }
+}
+impl Serialize for UiForm {
+    fn serialize<S: Serializer>(&self, serializer: S) -> std::result::Result<S::Ok, S::Error> {
+        self.wire.serialize(serializer)
+    }
+}
+impl<'de> Deserialize<'de> for UiForm {
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> std::result::Result<Self, D::Error> {
+        Self::from_wire(Value::deserialize(deserializer)?).map_err(serde::de::Error::custom)
+    }
+}
 #[derive(Clone, Copy, Debug, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Audience {
