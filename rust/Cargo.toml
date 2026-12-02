@@ -16,6 +16,7 @@ publish = false
 unsafe_code = "deny"
 
 [workspace.dependencies]
+felan-json = { path = "crates/felan-json" }
 felan-protocol = { path = "crates/felan-protocol" }
 felan-runtime = { path = "crates/felan-runtime" }
 felan-session = { path = "crates/felan-session" }
@@ -54,7 +55,8 @@ rusqlite = { version = "0.43", features = ["bundled"] }
 ryu-js = "1"
 serde = { version = "1", features = ["derive"] }
 # preserve_order keeps object keys in insertion order, which every compared output depends on.
-serde_json = { version = "1", features = ["preserve_order"] }
+# float_roundtrip makes number parsing correctly rounded, as JSON.parse is.
+serde_json = { version = "1", features = ["preserve_order", "float_roundtrip"] }
 sha2 = "0.11"
 similar = "3"
 tempfile = "3"

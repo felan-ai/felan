@@ -10,3 +10,4 @@ Behavior the port must keep exactly, learned from corrections. Every agent promp
 - Error codes and messages that reach the wire or the command line must match the original exactly.
 - Use indexmap where the order of a Map, Set or object reaches output. JavaScript puts integer-like object keys first in ascending numeric order.
 - Timestamps are milliseconds since the epoch as in the original. Do not parse or format dates in local time unless the original does.
+- Parse compared JSON with felan_json::parse and write it with felan_json::to_string. serde_json needs the float_roundtrip feature, which the workspace enables, or large numbers round differently from JSON.parse.

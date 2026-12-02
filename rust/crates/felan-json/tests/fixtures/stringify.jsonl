@@ -1,0 +1,37 @@
+{"source":"1","compact":"1","pretty":"1"}
+{"source":"1.0","compact":"1","pretty":"1"}
+{"source":"-0","compact":"0","pretty":"0"}
+{"source":"0.1","compact":"0.1","pretty":"0.1"}
+{"source":"1e21","compact":"1e+21","pretty":"1e+21"}
+{"source":"1e-7","compact":"1e-7","pretty":"1e-7"}
+{"source":"123456789012345680000","compact":"123456789012345680000","pretty":"123456789012345680000"}
+{"source":"1.5e300","compact":"1.5e+300","pretty":"1.5e+300"}
+{"source":"5e-324","compact":"5e-324","pretty":"5e-324"}
+{"source":"9007199254740993","compact":"9007199254740992","pretty":"9007199254740992"}
+{"source":"-9007199254740993","compact":"-9007199254740992","pretty":"-9007199254740992"}
+{"source":"18446744073709551615","compact":"18446744073709552000","pretty":"18446744073709552000"}
+{"source":"0.000001","compact":"0.000001","pretty":"0.000001"}
+{"source":"0.0000001","compact":"1e-7","pretty":"1e-7"}
+{"source":"100","compact":"100","pretty":"100"}
+{"source":"1E3","compact":"1000","pretty":"1000"}
+{"source":"-1.50","compact":"-1.5","pretty":"-1.5"}
+{"source":"2.5e-3","compact":"0.0025","pretty":"0.0025"}
+{"source":"4.35","compact":"4.35","pretty":"4.35"}
+{"source":"0.30000000000000004","compact":"0.30000000000000004","pretty":"0.30000000000000004"}
+{"source":"\"plain\"","compact":"\"plain\"","pretty":"\"plain\""}
+{"source":"\"quote \\\" backslash \\\\ slash /\"","compact":"\"quote \\\" backslash \\\\ slash /\"","pretty":"\"quote \\\" backslash \\\\ slash /\""}
+{"source":"\"\\u0000\\u0001\\u0008\\u0009\\u000a\\u000b\\u000c\\u000d\\u001f\\u007f\"","compact":"\"\\u0000\\u0001\\b\\t\\n\\u000b\\f\\r\\u001f\"","pretty":"\"\\u0000\\u0001\\b\\t\\n\\u000b\\f\\r\\u001f\""}
+{"source":"\"\\u2028\\u2029\"","compact":"\"  \"","pretty":"\"  \""}
+{"source":"\"emoji \\ud83d\\ude00 and é and 日本\"","compact":"\"emoji 😀 and é and 日本\"","pretty":"\"emoji 😀 and é and 日本\""}
+{"source":"\"\"","compact":"\"\"","pretty":"\"\""}
+{"source":"true","compact":"true","pretty":"true"}
+{"source":"false","compact":"false","pretty":"false"}
+{"source":"null","compact":"null","pretty":"null"}
+{"source":"[]","compact":"[]","pretty":"[]"}
+{"source":"{}","compact":"{}","pretty":"{}"}
+{"source":"[1,[2,[3,[]]],{\"a\":[]}]","compact":"[1,[2,[3,[]]],{\"a\":[]}]","pretty":"[\n  1,\n  [\n    2,\n    [\n      3,\n      []\n    ]\n  ],\n  {\n    \"a\": []\n  }\n]"}
+{"source":"{\"b\":1,\"a\":2,\"c\":{\"z\":1,\"y\":2}}","compact":"{\"b\":1,\"a\":2,\"c\":{\"z\":1,\"y\":2}}","pretty":"{\n  \"b\": 1,\n  \"a\": 2,\n  \"c\": {\n    \"z\": 1,\n    \"y\": 2\n  }\n}"}
+{"source":"{\"a\":1,\"a\":2,\"b\":3}","compact":"{\"a\":2,\"b\":3}","pretty":"{\n  \"a\": 2,\n  \"b\": 3\n}"}
+{"source":"{\"2\":\"x\",\"b\":1,\"1\":\"y\",\"a\":2}","compact":"{\"1\":\"y\",\"2\":\"x\",\"b\":1,\"a\":2}","pretty":"{\n  \"1\": \"y\",\n  \"2\": \"x\",\n  \"b\": 1,\n  \"a\": 2\n}"}
+{"source":"{\"text\":\"line\\nbreak\",\"n\":1.0,\"list\":[1.0,2.50,-0.0,1e2],\"nested\":{\"k\":\"v\"}}","compact":"{\"text\":\"line\\nbreak\",\"n\":1,\"list\":[1,2.5,0,100],\"nested\":{\"k\":\"v\"}}","pretty":"{\n  \"text\": \"line\\nbreak\",\n  \"n\": 1,\n  \"list\": [\n    1,\n    2.5,\n    0,\n    100\n  ],\n  \"nested\": {\n    \"k\": \"v\"\n  }\n}"}
+{"source":" { \"spaced\" : [ 1 , 2 ] } ","compact":"{\"spaced\":[1,2]}","pretty":"{\n  \"spaced\": [\n    1,\n    2\n  ]\n}"}
