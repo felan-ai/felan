@@ -12,3 +12,19 @@ publish.workspace = true
 workspace = true
 
 [dependencies]
+felan-json.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+indexmap.workspace = true
+futures.workspace = true
+tokio = { workspace = true, features = ["rt", "sync", "macros", "time"] }
+tokio-util.workspace = true
+eventsource-stream.workspace = true
+reqwest = { workspace = true, features = ["stream", "native-tls", "gzip", "deflate", "brotli"] }
+rand.workspace = true
+httpdate = "1"
+jsonschema = { version = "0.64", default-features = false }
+
+[dev-dependencies]
+tempfile.workspace = true
+tokio = { workspace = true, features = ["net", "io-util"] }

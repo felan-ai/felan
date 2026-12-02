@@ -1,0 +1,257 @@
+{
+  "cfg": {
+    "providers": {
+      "fixture/team": {
+        "api": "openai-completions",
+        "baseUrl": "http://localhost:12345/v1",
+        "apiKey": "$FELAN_TEST_PROVIDER_KEY",
+        "headers": {
+          "X-Mode": "provider",
+          "X-Env": "${FELAN_TEST_HEADER}:$$"
+        },
+        "authHeader": true,
+        "models": [
+          {
+            "id": "one"
+          },
+          {
+            "id": "a/b",
+            "headers": {
+              "x-mode": "model"
+            },
+            "cost": {
+              "input": 1,
+              "output": 2,
+              "cacheRead": 0.1,
+              "cacheWrite": 0.5
+            },
+            "reasoning": true,
+            "thinkingLevelMap": {
+              "high": "heavy"
+            }
+          }
+        ],
+        "modelOverrides": {
+          "a/b": {
+            "name": "Override",
+            "maxTokens": 900,
+            "cost": {
+              "output": 3
+            },
+            "headers": {
+              "X-Mode": "override"
+            },
+            "thinkingLevelMap": {
+              "max": "max"
+            }
+          }
+        }
+      },
+      "fixture-stored": {
+        "baseUrl": "http://localhost:12345/v1",
+        "api": "openai-completions",
+        "apiKey": "unused-fixture",
+        "headers": {
+          "X-Env": "${FELAN_TEST_HEADER}"
+        },
+        "models": [
+          {
+            "id": "stored"
+          }
+        ]
+      },
+      "fixture-no-key": {
+        "baseUrl": "http://localhost:12345/v1",
+        "api": "openai-completions",
+        "models": [
+          {
+            "id": "bare"
+          }
+        ]
+      }
+    }
+  },
+  "credentials": {
+    "fixture-stored": {
+      "type": "api_key",
+      "key": "$STORED",
+      "env": {
+        "STORED": "stored-fixture",
+        "FELAN_TEST_HEADER": "stored-header"
+      }
+    }
+  },
+  "models": [
+    {
+      "id": "one",
+      "name": "one",
+      "api": "openai-completions",
+      "provider": "fixture/team",
+      "baseUrl": "http://localhost:12345/v1",
+      "reasoning": false,
+      "input": [
+        "text"
+      ],
+      "cost": {
+        "input": 0,
+        "output": 0,
+        "cacheRead": 0,
+        "cacheWrite": 0
+      },
+      "contextWindow": 128000,
+      "maxTokens": 16384
+    },
+    {
+      "id": "a/b",
+      "name": "Override",
+      "api": "openai-completions",
+      "provider": "fixture/team",
+      "baseUrl": "http://localhost:12345/v1",
+      "reasoning": true,
+      "thinkingLevelMap": {
+        "high": "heavy",
+        "max": "max"
+      },
+      "input": [
+        "text"
+      ],
+      "cost": {
+        "input": 1,
+        "output": 3,
+        "cacheRead": 0.1,
+        "cacheWrite": 0.5
+      },
+      "contextWindow": 128000,
+      "maxTokens": 900
+    },
+    {
+      "id": "stored",
+      "name": "stored",
+      "api": "openai-completions",
+      "provider": "fixture-stored",
+      "baseUrl": "http://localhost:12345/v1",
+      "reasoning": false,
+      "input": [
+        "text"
+      ],
+      "cost": {
+        "input": 0,
+        "output": 0,
+        "cacheRead": 0,
+        "cacheWrite": 0
+      },
+      "contextWindow": 128000,
+      "maxTokens": 16384
+    },
+    {
+      "id": "bare",
+      "name": "bare",
+      "api": "openai-completions",
+      "provider": "fixture-no-key",
+      "baseUrl": "http://localhost:12345/v1",
+      "reasoning": false,
+      "input": [
+        "text"
+      ],
+      "cost": {
+        "input": 0,
+        "output": 0,
+        "cacheRead": 0,
+        "cacheWrite": 0
+      },
+      "contextWindow": 128000,
+      "maxTokens": 16384
+    }
+  ],
+  "auth": [
+    {
+      "ok": true,
+      "apiKey": "environment-fixture",
+      "headers": {
+        "X-Mode": "provider",
+        "X-Env": "env-header:$",
+        "Authorization": "Bearer environment-fixture"
+      }
+    },
+    {
+      "ok": true,
+      "apiKey": "environment-fixture",
+      "headers": {
+        "X-Env": "env-header:$",
+        "Authorization": "Bearer environment-fixture",
+        "x-mode": "model"
+      }
+    },
+    {
+      "ok": true,
+      "apiKey": "stored-fixture",
+      "headers": {
+        "X-Env": "stored-header"
+      },
+      "env": {
+        "STORED": "stored-fixture",
+        "FELAN_TEST_HEADER": "stored-header"
+      }
+    },
+    {
+      "ok": true
+    }
+  ],
+  "refs": [
+    "FIXTURE/TEAM/A/B",
+    " a/b ",
+    "fixture-stored/stored",
+    "absent"
+  ],
+  "resolutions": [
+    "a/b",
+    "a/b",
+    "stored",
+    null
+  ],
+  "changedCredentials": {
+    "fixture-stored": {
+      "type": "api_key",
+      "key": "new-stored-fixture",
+      "env": {
+        "FELAN_TEST_HEADER": "new-header"
+      }
+    }
+  },
+  "changed": {
+    "ok": true,
+    "apiKey": "new-stored-fixture",
+    "headers": {
+      "X-Env": "new-header"
+    },
+    "env": {
+      "FELAN_TEST_HEADER": "new-header"
+    }
+  },
+  "missing": {
+    "role": "assistant",
+    "content": [],
+    "api": "openai-completions",
+    "provider": "fixture-no-key",
+    "model": "bare",
+    "usage": {
+      "input": 0,
+      "output": 0,
+      "cacheRead": 0,
+      "cacheWrite": 0,
+      "totalTokens": 0,
+      "cost": {
+        "input": 0,
+        "output": 0,
+        "cacheRead": 0,
+        "cacheWrite": 0,
+        "total": 0
+      }
+    },
+    "stopReason": "error",
+    "errorMessage": "Provider is not configured: fixture-no-key",
+    "timestamp": 0,
+    "durationMs": 0
+  },
+  "missingDefault": "No default stream function configured. Pass streamFn explicitly or call setDefaultStreamFn()."
+}

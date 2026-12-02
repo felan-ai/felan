@@ -1,0 +1,76 @@
+[
+  {
+    "raw": {},
+    "result": null
+  },
+  {
+    "raw": {
+      "input": 4.5,
+      "output": 2,
+      "cacheRead": 1
+    },
+    "result": {
+      "input": 4.5,
+      "output": 2,
+      "cacheRead": 1,
+      "cacheWrite": 0,
+      "totalTokens": 7.5,
+      "cost": {
+        "input": 0.000007875,
+        "output": 0.000009,
+        "cacheRead": 2.5e-7,
+        "cacheWrite": 0,
+        "total": 0.000017125,
+        "totalFromProvider": false
+      }
+    }
+  },
+  {
+    "raw": {
+      "input": 1,
+      "cost": {
+        "total": 0.8,
+        "totalFromProvider": true
+      }
+    },
+    "result": {
+      "input": 1,
+      "output": 0,
+      "cacheRead": 0,
+      "cacheWrite": 0,
+      "totalTokens": 1,
+      "cost": {
+        "input": 0,
+        "output": 0,
+        "cacheRead": 0,
+        "cacheWrite": 0,
+        "total": 0.8,
+        "totalFromProvider": true
+      }
+    }
+  },
+  {
+    "raw": {
+      "output": 4,
+      "imageOutput": 1,
+      "cacheWrite": 2,
+      "reasoning": -1
+    },
+    "result": {
+      "input": 0,
+      "output": 4,
+      "cacheRead": 0,
+      "cacheWrite": 2,
+      "imageOutput": 1,
+      "totalTokens": 6,
+      "cost": {
+        "input": 0,
+        "output": 0.000018,
+        "cacheRead": 0,
+        "cacheWrite": 0.000004,
+        "total": 0.000022,
+        "totalFromProvider": false
+      }
+    }
+  }
+]
