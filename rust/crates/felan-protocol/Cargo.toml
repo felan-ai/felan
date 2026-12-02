@@ -1,0 +1,14 @@
+[package]
+name = "felan-protocol"
+description = "Felan session protocol version 1: types, bounded parsers, framing and limits. No I/O."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]

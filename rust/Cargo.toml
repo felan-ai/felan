@@ -1,0 +1,70 @@
+[workspace]
+resolver = "3"
+members = ["crates/*"]
+# rust-anything scaffolds standalone unit crates here; they are folded into product crates once their cases pass.
+exclude = ["units"]
+
+[workspace.package]
+version = "0.0.0"
+edition = "2024"
+rust-version = "1.97"
+license = "MIT"
+repository = "https://github.com/felan-ai/felan"
+publish = false
+
+[workspace.lints.rust]
+unsafe_code = "deny"
+
+[workspace.dependencies]
+felan-protocol = { path = "crates/felan-protocol" }
+felan-runtime = { path = "crates/felan-runtime" }
+felan-session = { path = "crates/felan-session" }
+felan-store = { path = "crates/felan-store" }
+felan-models = { path = "crates/felan-models" }
+felan-agent = { path = "crates/felan-agent" }
+felan-tools = { path = "crates/felan-tools" }
+felan-extension = { path = "crates/felan-extension" }
+felan-engine = { path = "crates/felan-engine" }
+felan-ext-background-bash = { path = "crates/felan-ext-background-bash" }
+felan-ext-ask-user = { path = "crates/felan-ext-ask-user" }
+felan-ext-tasks = { path = "crates/felan-ext-tasks" }
+felan-daemon = { path = "crates/felan-daemon" }
+
+async-trait = "0.1"
+base64 = "0.23"
+bytes = "1"
+clap = "4"
+eventsource-stream = "0.2"
+fancy-regex = "0.20"
+futures = "0.3"
+globset = "0.4"
+hex = "0.4"
+hmac = "0.13"
+ignore = "0.4"
+indexmap = { version = "2", features = ["serde"] }
+jsonschema = "0.64"
+libc = "0.2"
+nix = "0.32"
+portable-pty = "0.9"
+pretty_assertions = "1"
+rand = "0.10"
+regex = "1"
+reqwest = { version = "0.13", default-features = false }
+rusqlite = { version = "0.43", features = ["bundled"] }
+ryu-js = "1"
+serde = { version = "1", features = ["derive"] }
+# preserve_order keeps object keys in insertion order, which every compared output depends on.
+serde_json = { version = "1", features = ["preserve_order"] }
+sha2 = "0.11"
+similar = "3"
+tempfile = "3"
+thiserror = "2"
+time = "0.3"
+tokio = "1"
+tokio-util = "0.7"
+tracing = "0.1"
+tracing-subscriber = "0.3"
+unicode-segmentation = "1"
+url = "2"
+uuid = "1"
+walkdir = "2"
