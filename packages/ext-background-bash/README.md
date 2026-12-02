@@ -41,6 +41,7 @@ runtime's explicit POSIX shell flavor and `runtime.processes.startShell`.
 
 - `bash({ command })` waits on a detached job and removes it when the command finishes within its timeout.
 - `bash({ command, timeout: 120 })` runs the command as a detached job, waits up to 120 seconds, then promotes the same job to a listed background job without restarting it.
+- `timeout` is in seconds. A foreground wait above 600 seconds is capped at 600 seconds, whether it comes from `timeout` or `foregroundTimeoutSeconds`; the promoted job keeps running and its finish notice still arrives. Interactive (`tty: true`) waits and `wait_background_bash` are not capped.
 - `bash({ command, background: true })` or `bash({ command, timeout: 0 })` starts a detached process with a durable job record.
 - `bash({ command, timeout: 0, tty: true })` starts an interactive PTY immediately. All `tty: true` jobs create their record before launch so the daemon can register the PTY under its job ID.
 - `write_background_bash({ id, chars })` sends exact stdin/control bytes to a PTY job.

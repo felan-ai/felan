@@ -28,7 +28,12 @@ describe('foreground bash routing', () => {
     { config: undefined, timeout: undefined, expected: 120_000 },
     { config: 4.5, timeout: undefined, expected: 4_500 },
     { config: 4.5, timeout: 0.25, expected: 250 },
-  ])('passes the resolved timeout $expected and unchanged command to the foreground runner', async ({ config, timeout, expected }) => {
+    { config: undefined, timeout: 600, expected: 600_000 },
+    { config: undefined, timeout: 600.5, expected: 600_000 },
+    { config: undefined, timeout: 180_000, expected: 600_000 },
+    { config: undefined, timeout: Number.MAX_VALUE, expected: 600_000 },
+    { config: 1_200, timeout: undefined, expected: 600_000 },
+  ])('passes the resolved timeout $expected for config $config and timeout $timeout to the foreground runner', async ({ config, timeout, expected }) => {
     const f = await fixture({ config });
     const command = "export RTK_DB_PATH='/tmp/rtk.db'; rtk git status";
     const controller = new AbortController();
@@ -37,6 +42,47 @@ describe('foreground bash routing', () => {
       expect.objectContaining({ root: '/storage' }), command, { timeoutMs: expected, noticeSession: 'session-1', signal: controller.signal });
     expect(result.details).toEqual({ background: false, exitCode: 0, truncated: false });
     expect(f.start).not.toHaveBeenCalled();
+  });
+
+  it('starts timeout: 0 in the background without a foreground wait', async () => {
+    const f = await fixture();
+    const job = { meta: { id: 'bash-20261126000000-abcdef', command: 'command' }, status: { status: 'running' } } as unknown as BackgroundBashJob;
+    f.start.mockResolvedValue(job);
+    const result = await f.bash({ command: 'command', timeout: 0 });
+    expect(f.start).toHaveBeenCalledExactlyOnceWith('command', { noticeSession: 'session-1' });
+    expect(runForegroundCommand).not.toHaveBeenCalled();
+    expect(result.details).toMatchObject({ background: true, id: job.meta.id });
+  });
+
+  it('documents the timeout unit and maximum without rejecting larger values', async () => {
+    const f = await fixture();
+    const bash = f.tools.get('bash')!;
+    const timeout = (bash.parameters as { properties: { timeout: { description: string; maximum?: number } } }).properties.timeout;
+    expect(timeout.description).toContain('Seconds, not milliseconds');
+    expect(timeout.description).toContain('above 600 wait 600');
+    expect(timeout.maximum).toBeUndefined();
+    expect(bash.promptGuidelines).toContainEqual(expect.stringContaining('timeout in seconds, at most 600'));
+  });
+
+  it('waits the full timeout above the maximum for an interactive command', async () => {
+    const f = await fixture();
+    const job = { meta: { id: 'bash-20261126000000-abcdef' }, status: { status: 'completed', exitCode: 0 } } as unknown as BackgroundBashJob;
+    vi.spyOn(BackgroundBashManager.prototype, 'startInteractive').mockResolvedValue({ job, process: {} } as never);
+    const read = vi.spyOn(BackgroundBashManager.prototype, 'readInteractive').mockResolvedValue({ running: false, output: 'done' } as never);
+    vi.spyOn(BackgroundBashManager.prototype, 'get').mockResolvedValue(job);
+    const result = await f.bash({ command: 'command', tty: true, timeout: 180_000 });
+    expect(read.mock.calls[0]![1]).toBeGreaterThan(179_000_000);
+    expect(runForegroundCommand).not.toHaveBeenCalled();
+    expect(result.content[0]).toMatchObject({ text: 'Exit: 0\n\ndone' });
+  });
+
+  it('passes a wait_background_bash timeout above the maximum through unchanged', async () => {
+    const f = await fixture();
+    const job = { meta: { id: 'bash-20261126000000-abcdef', command: 'command' }, status: { status: 'running' } } as unknown as BackgroundBashJob;
+    const wait = vi.spyOn(BackgroundBashManager.prototype, 'wait').mockResolvedValue({ job, timedOut: true });
+    await f.tools.get('wait_background_bash')!.execute('test-wait', { id: job.meta.id, timeout: 180_000 }, undefined, undefined,
+      f.ctx as Parameters<ToolDefinition['execute']>[4]);
+    expect(wait).toHaveBeenCalledExactlyOnceWith(job.meta.id, 180_000, undefined);
   });
 
   it('formats a truncated foreground result without a spill path or exit code', async () => {
@@ -118,7 +164,7 @@ async function fixture(options: { config?: number | undefined; processes?: boole
   vi.mocked(runForegroundCommand).mockResolvedValue({ kind: 'exited', output: 'output', exitCode: 0, truncated: false });
   await handlers.get('session_start')?.({}, ctx);
   return {
-    runtime, tools, start, shell,
+    runtime, tools, start, shell, ctx,
     bash: (params: Record<string, unknown>, signal?: AbortSignal) => tools.get('bash')!.execute(
       'test-bash', params, signal, undefined, ctx as Parameters<ToolDefinition['execute']>[4],
     ),
