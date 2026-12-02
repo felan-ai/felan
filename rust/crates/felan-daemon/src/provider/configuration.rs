@@ -140,7 +140,16 @@ impl ServicePort for HostConfiguration {
         if signal.is_cancelled() {
             return Err(fail("Operation cancelled."));
         }
-        if op != "get" {
+        if matches!(op, "prepare" | "set") {
+            self.input.owner.assert_current()?;
+            validate_update(&self.input.definitions, &params["values"])?;
+            if op == "prepare" {
+                return Ok(json!({}));
+            }
+            if params["scope"] != "global" {
+                return Err(fail("This configuration scope is read-only."));
+            }
+        } else if op != "get" {
             return Err(fail("Operation unavailable or rejected."));
         }
         self.input.owner.assert_current()?;
@@ -169,11 +178,39 @@ impl ServicePort for HostConfiguration {
                 }),
                 ..Default::default()
             },
-            async |_| read(),
+            async |lock| {
+                self.input.owner.assert_owns_path(&path)?;
+                let mut settings = read()?;
+                if op == "set" {
+                    merge(&mut settings, &params["values"])?;
+                    use std::{io::Write, os::unix::fs::OpenOptionsExt};
+                    let tmp = path.with_added_extension(format!("{}.tmp", uuid::Uuid::new_v4()));
+                    let mut file = std::fs::OpenOptions::new()
+                        .write(true)
+                        .create_new(true)
+                        .mode(0o600)
+                        .open(&tmp)?;
+                    let result: Result<()> = (|| {
+                        writeln!(file, "{}", felan_json::to_string_pretty(&settings))?;
+                        self.input.owner.assert_owns_path(&path)?;
+                        lock.assert_current()?;
+                        std::fs::rename(&tmp, &path)?;
+                        Ok(())
+                    })();
+                    if result.is_err() {
+                        let _ = std::fs::remove_file(&tmp);
+                    }
+                    result?;
+                }
+                Ok(settings)
+            },
         )
         .await?;
         #[cfg(not(unix))]
         let settings = read()?;
+        if op == "set" {
+            return Ok(json!({}));
+        }
         if !settings.is_object() {
             return Err(fail("settings.json must contain an object"));
         }
@@ -289,4 +326,116 @@ impl ServicePort for HostConfiguration {
             &json!({"writable":params["scope"]=="global","values":values,"extensions":extensions}),
         )?)
     }
+}
+
+fn validate_update(defs: &[Value], values: &Value) -> Result<()> {
+    felan_protocol::parse_named("ConfigValuesSchema", values)?;
+    if values.as_object().is_none_or(|v| v.is_empty()) {
+        return Err(fail("Empty configuration update."));
+    }
+    packages(vec![], values)?;
+    if let Some(groups) = values["extensionConfig"].as_object() {
+        for (id, fields) in groups {
+            let d = defs
+                .iter()
+                .find(|d| d["id"] == *id)
+                .ok_or_else(|| fail("Extension is not available in this daemon."))?;
+            for (key, value) in fields
+                .as_object()
+                .ok_or_else(|| fail("Invalid extension configuration."))?
+            {
+                if d["fields"]
+                    .get(key)
+                    .is_none_or(|f| f["sensitive"] == true || f["deprecated"] == true)
+                {
+                    return Err(fail("Configuration field is unavailable."));
+                }
+                validate(d, key, value, "daemon configuration")?;
+            }
+        }
+    }
+    let invalid = |v: &str| {
+        v.bytes().any(|b| b.is_ascii_control()) || felan_engine::tiers::parse_reference(v).is_none()
+    };
+    if values["defaultModel"].as_str().is_some_and(invalid) {
+        return Err(fail("Default model must be an exact provider/model-id."));
+    }
+    if values["scopedModels"].as_array().is_some_and(|a| {
+        a.iter()
+            .filter_map(Value::as_str)
+            .any(|s| s.bytes().any(|b| b.is_ascii_control()))
+    }) {
+        return Err(fail("Invalid configured model scope."));
+    }
+    Ok(())
+}
+fn merge(settings: &mut Value, values: &Value) -> Result<()> {
+    if !settings.is_object() {
+        return Err(fail("settings.json must contain an object"));
+    }
+    for (key, group, field) in [
+        ("autoCompact", "compaction", "enabled"),
+        ("imageAutoResize", "images", "autoResize"),
+        ("blockImages", "images", "blockImages"),
+        ("codemode", "codemode", "mode"),
+        ("classifierModel", "felanClassifier", "model"),
+    ] {
+        if let Some(v) = values.get(key) {
+            if settings.get(group).is_some_and(|o| !o.is_object()) {
+                return Err(fail(format!("{group} must be an object")));
+            }
+            if key == "classifierModel"
+                && v.as_str().is_none_or(|s| {
+                    s.trim() != "auto" && felan_engine::tiers::parse_reference(s).is_none()
+                })
+            {
+                return Err(fail(
+                    "felanClassifier.model must be \"auto\" or an exact provider/model-id",
+                ));
+            }
+            settings[group][field] = v.clone();
+        }
+    }
+    for (key, field) in [
+        ("skillCommands", "enableSkillCommands"),
+        ("cacheWarming", "cacheWarming"),
+        ("scopedModels", "enabledModels"),
+        ("defaultThinking", "defaultThinkingLevel"),
+        ("steeringMode", "steeringMode"),
+        ("followUpMode", "followUpMode"),
+        ("transport", "transport"),
+        ("httpIdleTimeoutMs", "httpIdleTimeoutMs"),
+        ("modelThinkingLevels", "modelThinkingLevels"),
+    ] {
+        if let Some(v) = values.get(key) {
+            settings[field] = v.clone();
+        }
+    }
+    if let Some(model) = values["defaultModel"]
+        .as_str()
+        .and_then(felan_engine::tiers::parse_reference)
+    {
+        settings["defaultProvider"] = model.provider.into();
+        settings["defaultModel"] = model.id.into();
+    }
+    for group in ["extensionConfig", "builtinExtensions"] {
+        if let Some(entries) = values[group].as_object() {
+            if settings.get(group).is_some_and(|v| !v.is_object()) {
+                return Err(fail(format!("{group} must be an object")));
+            }
+            for (k, v) in entries {
+                if group == "extensionConfig" {
+                    if settings[group].get(k).is_some_and(|v| !v.is_object()) {
+                        return Err(fail(format!("extensionConfig.{k} must be an object")));
+                    }
+                    for (field, v) in v.as_object().unwrap() {
+                        settings[group][k][field] = v.clone();
+                    }
+                } else {
+                    settings[group][k] = v.clone();
+                }
+            }
+        }
+    }
+    Ok(())
 }

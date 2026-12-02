@@ -8,7 +8,7 @@ use std::{
 };
 use tokio::{
     io::{AsyncWriteExt, WriteHalf},
-    sync::mpsc,
+    sync::{mpsc, oneshot},
 };
 
 type Writer = WriteHalf<LocalConnection>;
@@ -39,6 +39,7 @@ impl Schedule {
                 writer: Some(writer),
                 bytes: Vec::new(),
                 count: 0,
+                acknowledgments: Vec::new(),
             }),
         })
     }
@@ -47,6 +48,7 @@ struct State {
     writer: Option<Writer>,
     bytes: Vec<u8>,
     count: usize,
+    acknowledgments: Vec<oneshot::Sender<()>>,
 }
 pub(crate) struct Output {
     schedule: mpsc::UnboundedSender<Arc<Output>>,
@@ -55,6 +57,17 @@ pub(crate) struct Output {
 }
 impl Output {
     pub(crate) fn send(self: &Arc<Self>, v: &Value) -> Result<()> {
+        self.enqueue(v, None)
+    }
+    pub(crate) async fn send_and_flush(self: &Arc<Self>, v: &Value) -> Result<()> {
+        let (ack, sent) = oneshot::channel();
+        self.enqueue(v, Some(ack))?;
+        tokio::select! {
+            ack = sent => ack.map_err(|_| Error::new("unavailable", "Connection is closed.")),
+            _ = self.closed.cancelled() => Err(Error::new("unavailable", "Connection is closed.")),
+        }
+    }
+    fn enqueue(self: &Arc<Self>, v: &Value, ack: Option<oneshot::Sender<()>>) -> Result<()> {
         let bytes = felan_protocol::encode_frame(v)?;
         let mut s = self.state.lock().unwrap();
         if self.closed.is_cancelled()
@@ -67,6 +80,7 @@ impl Output {
         let schedule = s.count == 0 && s.writer.is_some();
         s.bytes.extend(bytes);
         s.count += 1;
+        s.acknowledgments.extend(ack);
         if schedule {
             self.schedule
                 .send(self.clone())
@@ -75,13 +89,17 @@ impl Output {
         Ok(())
     }
     async fn flush(self: Arc<Self>) {
-        let (mut writer, bytes) = {
+        let (mut writer, bytes, acknowledgments) = {
             let mut s = self.state.lock().unwrap();
             let Some(writer) = s.writer.take() else {
                 return;
             };
             s.count = 0;
-            (writer, std::mem::take(&mut s.bytes))
+            (
+                writer,
+                std::mem::take(&mut s.bytes),
+                std::mem::take(&mut s.acknowledgments),
+            )
         };
         if writer.write_all(&bytes).await.is_err() {
             self.closed.cancel();
@@ -89,6 +107,9 @@ impl Output {
         }
         let mut s = self.state.lock().unwrap();
         s.writer = Some(writer);
+        for ack in acknowledgments {
+            let _ = ack.send(());
+        }
         if s.count != 0 {
             let _ = self.schedule.send(self.clone());
         }

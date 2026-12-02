@@ -180,7 +180,7 @@ pub struct Instance {
     pub inline_extensions: Vec<String>,
 }
 struct Module {
-    url: String,
+    identity: String,
     factory: Arc<dyn ProviderFactory>,
     declaration: Declaration,
     options: Option<Value>,
@@ -224,10 +224,10 @@ impl ProviderPlan {
         }
         let mut modules = IndexMap::new();
         for (spec, rows) in &groups {
-            let url = &manager.exports[*spec].module_url;
+            let identity = &manager.exports[*spec];
             let factory = factories.get(*spec).ok_or_else(|| {
                 fail(format!(
-                    "Configured provider {url} must default-export a service provider."
+                    "Configured provider {identity} must default-export a service provider."
                 ))
             })?;
             let d = factory.declaration();
@@ -252,7 +252,7 @@ impl ProviderPlan {
                 || d.provides.iter().any(|k| keys.get(k) != Some(spec))
             {
                 return Err(fail(format!(
-                    "Configured provider {url} contract declarations do not match host.json."
+                    "Configured provider {identity} contract declarations do not match host.json."
                 )));
             }
             let first = rows[0].get("options");
@@ -260,7 +260,7 @@ impl ProviderPlan {
                 r.get("options").map(felan_json::to_string) != first.map(felan_json::to_string)
             }) {
                 return Err(fail(format!(
-                    "Provider {url} has conflicting options across its configured contracts."
+                    "Provider {identity} has conflicting options across its configured contracts."
                 )));
             }
             let options = match (&d.options, first) {
@@ -269,13 +269,17 @@ impl ProviderPlan {
                     v.unwrap_or(&json!({})),
                 )?),
                 (None, None) => None,
-                _ => return Err(fail(format!("Provider {url} does not accept options."))),
+                _ => {
+                    return Err(fail(format!(
+                        "Provider {identity} does not accept options."
+                    )));
+                }
             };
             mandatory.extend(d.requires.iter().cloned());
             modules.insert(
                 *spec,
                 Module {
-                    url: url.clone(),
+                    identity: identity.clone(),
                     factory: factory.clone(),
                     declaration: d,
                     options,
@@ -296,14 +300,14 @@ impl ProviderPlan {
                     {
                         return Err(fail(format!(
                             "Daemon provider {} cannot depend on session service {k}.",
-                            m.url
+                            m.identity
                         )));
                     }
                     deps.insert(*spec);
                 } else if d.requires.contains(k) {
                     return Err(fail(format!(
                         "Provider {} requires unconfigured service {k}.",
-                        m.url
+                        m.identity
                     )));
                 }
             }
@@ -389,7 +393,7 @@ impl ProviderPlan {
             if services.keys().any(|k| !d.provides.contains(k)) {
                 return Err(fail(format!(
                     "Provider {} did not implement exactly its declared contracts.",
-                    m.url
+                    m.identity
                 )));
             }
             if d.provides
@@ -398,7 +402,7 @@ impl ProviderPlan {
             {
                 return Err(fail(format!(
                     "Provider {} omitted a required contract.",
-                    m.url
+                    m.identity
                 )));
             }
             scope.services.extend(services);

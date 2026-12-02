@@ -196,6 +196,7 @@ impl AgentSession {
                 return Ok(());
             }
             E::AgentEnd { .. } => {
+                self.flush_bash()?;
                 self.nested.clear();
                 let messages: Vec<_> = self
                     .finalized

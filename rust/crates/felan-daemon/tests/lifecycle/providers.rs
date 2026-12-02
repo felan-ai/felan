@@ -1,7 +1,7 @@
 use super::{host::FixtureHost, node, repo};
 use crate::{
     Error, Result,
-    host_config::{HostConfig, HostManager, ProviderExport},
+    host_config::{HostConfig, HostManager},
     lifecycle::{DaemonWork, Mode},
     provider::*,
     supervisor::{BoundedDaemonLogs, LogStream},
@@ -111,8 +111,8 @@ async fn graph_scope_hooks_and_log_bytes() {
         let mut manager = HostManager {
             package: "test-manager".into(),
             version: "1".into(),
-            anchor: "file:///test/manager.js".parse().unwrap(),
-            packaged_default: None,
+            default_config: None,
+            reported_config_digest: Default::default(),
             exports: Default::default(),
             reported_digest: Default::default(),
         };
@@ -120,13 +120,9 @@ async fn graph_scope_hooks_and_log_bytes() {
         let mut services = Vec::new();
         for row in case["modules"].as_array().unwrap() {
             let spec = row["id"].as_str().unwrap();
-            manager.exports.insert(
-                spec.into(),
-                ProviderExport {
-                    module_url: format!("file:///test/{spec}.js"),
-                    compiled_identity: spec.into(),
-                },
-            );
+            manager
+                .exports
+                .insert(spec.into(), format!("file:///test/{spec}.js"));
             factories.insert(
                 spec.into(),
                 Arc::new(Factory(Arc::new(Fake {

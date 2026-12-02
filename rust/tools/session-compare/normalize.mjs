@@ -18,7 +18,7 @@ export function normalized(files) {
   for (const row of lines(files['transcripts/1.jsonl'])) {
     if (/^[a-f0-9]{8}$/.test(row.id)) entries.set(row.id, `<entry:${entries.size + 1}>`);
   }
-  for (const { frame } of lines(files['client-frames.jsonl'])) requests.set(frame.id, frame);
+  for (const { frame } of lines(files['client-frames.jsonl'])) requests.set(frame.id, frame.control ? { v: 1, id: frame.id, op: frame.op, params: frame.params } : frame);
   const owners = new Map();
   for (const { frame } of lines(files['server-frames.jsonl'])) {
     if (frame.result?.operations && frame.result.identity) {
@@ -26,6 +26,7 @@ export function normalized(files) {
     }
   }
   const generations = [...owners.values()];
+  const starts = new Map();
   const result = {};
   function visit(o, k, parent, file) {
     if (Array.isArray(o)) return o.map((x) => visit(x, '', o, file));
@@ -33,6 +34,10 @@ export function normalized(files) {
       return Object.fromEntries(Object.entries(o).map(([field, v]) => [field, visit(v, field, o, file)]));
     }
     if (typeof o === 'number') {
+      if (rules.numberedEpochFields.includes(k) && Number.isSafeInteger(o) && /^\d{13}$/.test(o)) {
+        if (!starts.has(o)) starts.set(o, `<${k}:${starts.size + 1}>`);
+        return starts.get(o);
+      }
       if (rules.epochFields.includes(k) && Number.isSafeInteger(o) && /^\d{13}$/.test(o)) return '<epoch-ms>';
       if (rules.elapsedFields.includes(k) && Number.isSafeInteger(o) && o >= 0) return '<elapsed-ms>';
     }

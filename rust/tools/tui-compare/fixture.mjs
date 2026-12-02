@@ -48,13 +48,7 @@ export function stage() {
   try {
     const profile = join(base, 'isolated.sb');
     const denied = [home, join(tmp, `felan-${process.getuid()}-daemon-v1`)];
-    // Until the Rust binary stops reading the checkout it was compiled in, FELAN_TUI_ALLOW_CHECKOUT_READ=1 lets the
-    // sandboxed processes read the worktree. Nothing else under the account home becomes readable.
-    const ancestors = [];
-    for (let d = dirname(repo); d.startsWith(home); d = dirname(d)) ancestors.push(d);
-    const checkout = process.env.FELAN_TUI_ALLOW_CHECKOUT_READ === '1'
-      ? ` (allow file-read* (subpath ${JSON.stringify(repo)})) ${ancestors.map(d => `(allow file-read-metadata (literal ${JSON.stringify(d)}))`).join(' ')}` : '';
-    writeFileSync(profile, `(version 1) (allow default) (deny file-read* file-write* ${denied.map(p => `(subpath ${JSON.stringify(p)})`).join(' ')})${checkout}`);
+    writeFileSync(profile, `(version 1) (allow default) (deny file-read* file-write* ${denied.map(p => `(subpath ${JSON.stringify(p)})`).join(' ')})`);
     copyFileSync(process.execPath, join(base, 'node'), constants.COPYFILE_FICLONE);
     copy(join(repo, 'node_modules'), join(base, 'node_modules'));
     for (const group of ['apps', 'packages']) for (const pkg of readdirSync(join(repo, group))) {

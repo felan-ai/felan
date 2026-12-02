@@ -67,6 +67,18 @@ test('changing a frame, removing a SQL row or breaking a Pi parent link fails', 
   const errors = differences(ref, candidate);
   for (const file of [server, transcript, store]) assert(errors.some((e) => e.startsWith(file + ':')), file);
 });
+test('queue and shell tokens preserve repeated ids and start times', options, () => {
+  const [a, b] = ['11111111-1111-4111-8111-111111111111', '22222222-2222-4222-8222-222222222222'];
+  const rows = (id, startedAt, change = {}) => ({
+    'sample.jsonl': JSON.stringify({ id, startedAt }) + '\n' +
+      JSON.stringify({ itemId: id, resourceId: `foreground:${id}`, startedAt, ...change }) + '\n',
+  });
+  const ref = rows(a, 1700000000000), second = 1800000000000;
+  assert.deepEqual(differences(ref, rows(b, second)), []);
+  for (const change of [{ itemId: a }, { resourceId: `foreground:${a}` }, { startedAt: second + 1 }]) {
+    assert.equal(differences(ref, rows(b, second, change)).length, 1);
+  }
+});
 test('frame order and line count matter', options, () => {
   const ref = read('s01'), file = 'server-frames.jsonl', lines = ref[file].trimEnd().split('\n');
   const a = [...lines];

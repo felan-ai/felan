@@ -688,18 +688,75 @@ version = "0.0.0"
 [[package]]
 name = "felan-ext-context"
 version = "0.0.0"
+dependencies = [
+ "async-trait",
+ "felan-extension",
+ "felan-json",
+ "felan-models",
+ "felan-runtime",
+ "indexmap",
+ "regex",
+ "serde_json",
+ "tempfile",
+ "time",
+ "tokio",
+]
 
 [[package]]
 name = "felan-ext-context-view"
 version = "0.0.0"
+dependencies = [
+ "async-trait",
+ "felan-agent",
+ "felan-extension",
+ "felan-json",
+ "felan-models",
+ "felan-protocol",
+ "felan-runtime",
+ "icu_collator",
+ "indexmap",
+ "regex",
+ "serde_json",
+ "tokio",
+]
 
 [[package]]
 name = "felan-ext-discretestack"
 version = "0.0.0"
+dependencies = [
+ "async-trait",
+ "felan-extension",
+ "felan-json",
+ "felan-models",
+ "felan-runtime",
+ "futures",
+ "indexmap",
+ "reqwest",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "tokio",
+]
 
 [[package]]
 name = "felan-ext-felan-api"
 version = "0.0.0"
+dependencies = [
+ "async-trait",
+ "felan-agent",
+ "felan-extension",
+ "felan-json",
+ "felan-models",
+ "felan-runtime",
+ "futures",
+ "hex",
+ "indexmap",
+ "serde",
+ "serde_json",
+ "sha2",
+ "tokio",
+ "url",
+]
 
 [[package]]
 name = "felan-ext-fusion"
@@ -741,6 +798,15 @@ dependencies = [
 [[package]]
 name = "felan-ext-output-style"
 version = "0.0.0"
+dependencies = [
+ "async-trait",
+ "felan-extension",
+ "felan-json",
+ "felan-models",
+ "felan-runtime",
+ "serde_json",
+ "tokio",
+]
 
 [[package]]
 name = "felan-ext-powerline"

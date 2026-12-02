@@ -94,6 +94,7 @@ struct Pending {
     steering: Vec<String>,
     follow_up: Vec<String>,
     custom: Vec<Value>,
+    bash: Vec<Value>,
     next_turn: Vec<Value>,
 }
 pub struct AgentSession {

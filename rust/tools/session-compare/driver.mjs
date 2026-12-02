@@ -115,6 +115,17 @@ export async function drive(i, cmd, scenario, art, provider) {
         art.output = output;
         continue;
       }
+      if (step.disconnect) {
+        assert(c, `No connection ${id} to disconnect`);
+        c.socket.destroy();
+        clients.delete(id);
+        continue;
+      }
+      if (step.waitForStop) {
+        const exit = await Promise.race([d.child.done, sleep(5000, undefined, { ref: false })]);
+        assert.equal(exit?.code, 0, `Management request did not stop the daemon: ${JSON.stringify(exit)}`);
+        continue;
+      }
       if (step.restart) {
         for (const x of clients.values()) x.socket.destroy();
         clients.clear();
@@ -132,10 +143,10 @@ export async function drive(i, cmd, scenario, art, provider) {
         continue;
       }
       let frame;
-      if (step.send) {
+      if (step.send || step.control) {
         vars.revision = c.revision();
         vars.branch = c.branch() ?? vars.branch;
-        const request = { v: 1, id: uuid7(), ...fill(step.send, vars) };
+        const request = { ...(step.control ? { control: 1 } : { v: 1 }), id: uuid7(), ...fill(step.send ?? step.control, vars) };
         c.send(request);
         frame = await c.wait({ re: request.id });
         assert.equal(frame.outcome, 'accepted', `${request.op}: ${JSON.stringify(frame.error)}`);

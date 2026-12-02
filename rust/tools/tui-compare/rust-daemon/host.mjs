@@ -10,10 +10,11 @@ assert(['a', 'b'].some(side => root === join(realpathSync('/tmp'), `felan-tui-co
 assert.equal(target.kind, 'isolated');
 assert.equal(target.directory, join(root, 'rt'));
 assert.equal(process.env.FELAN_AGENT_DIR, join(target.directory, 'agent'));
-const { providerDigest } = await resolveClientHostComposition(target, index === -1 ? undefined : args[index + 1]);
+const { providerDigest, configDigest } = await resolveClientHostComposition(target, index === -1 ? undefined : args[index + 1]);
 assert.match(providerDigest, /^[a-f0-9]{64}$/);
+assert.match(configDigest, /^[a-f0-9]{64}$/);
 // A daemon that fails before it owns its runtime directory has nowhere to log, so keep its stderr here.
-const child = spawn(process.env.FELAN_TUI_RUST_DAEMON, [...args, '--provider-digest', providerDigest],
+const child = spawn(process.env.FELAN_TUI_RUST_DAEMON, [...args, '--provider-digest', providerDigest, '--config-digest', configDigest],
   { stdio: ['ignore', 'ignore', openSync(join(root, 'rust-daemon.stderr.log'), 'a', 0o600), 3] });
 for (const signal of ['SIGINT', 'SIGTERM']) process.on(signal, () => child.kill(signal));
 child.once('exit', (code, signal) => { process.exitCode = code ?? (signal === 'SIGINT' ? 130 : 143); });

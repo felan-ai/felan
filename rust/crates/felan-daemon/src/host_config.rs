@@ -12,7 +12,6 @@ use std::{
     path::{Path, PathBuf},
     sync::LazyLock,
 };
-use url::Url;
 
 pub const MANAGER_PACKAGE: &str = "@felan-ai/felan";
 pub const MANAGER_VERSION: &str = "0.41.1";
@@ -213,18 +212,13 @@ pub fn load_host_config(
     })
 }
 #[derive(Clone, Debug)]
-pub struct ProviderExport {
-    pub module_url: String,
-    pub compiled_identity: String,
-}
-#[derive(Clone, Debug)]
 pub struct HostManager {
     pub package: String,
     pub version: String,
-    pub anchor: Url,
-    pub packaged_default: Option<PathBuf>,
-    pub exports: IndexMap<String, ProviderExport>,
+    pub default_config: Option<&'static str>,
+    pub exports: IndexMap<String, String>,
     pub reported_digest: ReportedDigest,
+    pub reported_config_digest: ReportedDigest,
 }
 /// The provider digest a launcher's clients expect (ADR-023). The daemon reports it while the
 /// configuration loaded at launch is current, so a later configuration change still shows.
@@ -258,6 +252,17 @@ pub struct HostComposition {
     pub config_digest: String,
 }
 impl HostManager {
+    pub(crate) fn load(&self, agent: &Path, explicit: Option<&Path>) -> Result<HostConfig> {
+        match load_host_config(agent, explicit, None) {
+            Ok(loaded) => Ok(loaded.config),
+            Err(e) if e.code == "host_config_missing" && self.default_config.is_some() => {
+                let raw = felan_json::parse(self.default_config.unwrap())
+                    .map_err(|_| invalid("Built-in host configuration is not valid JSON."))?;
+                HostConfig::parse(&raw)
+            }
+            Err(e) => Err(e),
+        }
+    }
     pub fn resolve(&self, config: &HostConfig) -> Result<HostComposition> {
         if !valid_package_specifier(&self.package)
             || !(1..=128).contains(&self.version.encode_utf16().count())
@@ -267,12 +272,6 @@ impl HostManager {
                 "Managing package identity is invalid.",
             ));
         }
-        if self.anchor.scheme() != "file" {
-            return Err(Error::new(
-                "invalid_manager",
-                "Managing package resolution anchor must be a file URL.",
-            ));
-        }
         let mut resolved = IndexMap::new();
         for row in config.services() {
             let spec = row["use"].as_str().unwrap();
@@ -280,22 +279,11 @@ impl HostManager {
                 continue;
             }
             let export = self.exports.get(spec).ok_or_else(|| {
-                let anchor = self.anchor.to_file_path().unwrap_or_default();
-                let self_package = spec.strip_prefix(&self.package).and_then(|s| s.strip_prefix('/'));
-                let reason = match (self_package, anchor.parent().and_then(Path::parent)) {
-                    (Some(subpath), Some(root)) => format!(r#"Package subpath './{subpath}' is not defined by "exports" in {} imported from {}"#, root.join("package.json").display(), anchor.display()),
-                    _ => missing_package(spec, &self.anchor),
-                };
-                let reason = format!("Error: {reason}").replace(|c:char| c.is_ascii_control(), "?");
-                let reason = String::from_utf16_lossy(&reason.encode_utf16().take(512).collect::<Vec<_>>());
-                Error::new("provider_unavailable", format!("Configured provider {spec} is not exported by the managing installation ({reason})."))
-            })?;
-            if !export.module_url.starts_with("file:") {
-                return Err(Error::new(
+                Error::new(
                     "provider_unavailable",
-                    format!("Configured provider {spec} did not resolve to an installed file."),
-                ));
-            }
+                    format!("Configured provider {spec} is not compiled into this host."),
+                )
+            })?;
             resolved.insert(spec, export);
         }
         // localeCompare uses these primary weights for the ASCII punctuation permitted in a package export.
@@ -311,32 +299,17 @@ impl HostManager {
                 .cmp(b.bytes().map(weight))
                 .then_with(|| b.cmp(a))
         });
-        let urls: Vec<_> = resolved.iter().map(|(s, e)| (s, &e.module_url)).collect();
-        let codes: Vec<_> = resolved
-            .iter()
-            .map(|(s, e)| (s, &e.compiled_identity))
-            .collect();
+        let codes: Vec<_> = resolved.into_iter().collect();
         let manager = [&self.package, &self.version];
         Ok(HostComposition {
             manager_package: self.package.clone(),
             manager_version: self.version.clone(),
-            config_digest: digest(
-                &json!({"manager":manager,"config":config.value(),"providers":urls}),
-            ),
+            config_digest: self.reported_config_digest.apply(digest(
+                &json!({"manager":manager,"config":config.value(),"providers":codes}),
+            )),
             provider_digest: self.reported_digest.apply(digest(
                 &json!({"manager":manager,"services":config.services(),"providers":codes}),
             )),
         })
     }
-}
-pub(crate) fn missing_package(spec: &str, anchor: &Url) -> String {
-    let name = spec
-        .split('/')
-        .take(if spec.starts_with('@') { 2 } else { 1 })
-        .collect::<Vec<_>>()
-        .join("/");
-    format!(
-        "Cannot find package '{name}' imported from {}",
-        anchor.to_file_path().unwrap_or_default().display()
-    )
 }

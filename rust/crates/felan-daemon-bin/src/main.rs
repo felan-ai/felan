@@ -38,13 +38,12 @@ async fn start(
     {
         return Err(invalid());
     }
-    let (mut manager, factories) = local_installation(
-        &Path::new(env!("CARGO_MANIFEST_DIR")).join("../../.."),
-        M1_EXTENSIONS.map(String::from),
-        Default::default(),
-    )?;
+    let (mut manager, factories) =
+        local_installation(M1_EXTENSIONS.map(String::from), Default::default())?;
     manager.reported_digest =
         felan_daemon::host_config::ReportedDigest::new(args.provider_digest.clone());
+    manager.reported_config_digest =
+        felan_daemon::host_config::ReportedDigest::new(args.config_digest.clone());
     let coordinator = sibling_coordinator(&dir)?;
     let work = SessionServer::new(Arc::new(|package| match package {
         "@felan-ai/ext-ask-user" => Some(Box::new(felan_ext_ask_user::AskUserExtension::default())),

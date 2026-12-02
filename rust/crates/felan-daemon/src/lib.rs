@@ -7,6 +7,8 @@ pub mod broker;
 #[cfg(unix)]
 pub mod commands;
 #[cfg(unix)]
+mod configuration;
+#[cfg(unix)]
 mod context_ui;
 #[cfg(all(test, unix))]
 #[path = "../tests/support/mod.rs"]
@@ -24,17 +26,23 @@ pub mod lock;
 #[cfg(unix)]
 pub mod native_ownership;
 #[cfg(unix)]
+mod operational_log;
+#[cfg(unix)]
 pub mod ownership;
 pub mod projection;
 pub mod provider;
 #[cfg(unix)]
 pub mod registry;
 pub mod server;
+#[cfg(unix)]
+mod session_actions;
 pub mod session_history;
 #[cfg(unix)]
 pub mod session_lifecycle;
 #[cfg(unix)]
 pub mod session_services;
+#[cfg(unix)]
+mod shell;
 pub mod supervisor;
 pub mod target;
 pub mod ui_vocabulary;

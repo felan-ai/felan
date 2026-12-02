@@ -22,7 +22,6 @@ felan-extension.workspace = true
 felan-session.workspace = true
 felan-runtime.workspace = true
 felan-models.workspace = true
-url.workspace = true
 async-trait.workspace = true
 hmac.workspace = true
 time.workspace = true

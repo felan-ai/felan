@@ -1,0 +1,114 @@
+{
+  "name": "input-queue",
+  "steps": [
+    {
+      "send": {
+        "op": "hello",
+        "params": {
+          "clientVersion": "$version",
+          "protocol": 1,
+          "kind": "headless",
+          "interactionKinds": [
+            "form"
+          ],
+          "capabilities": [],
+          "target": "$target"
+        }
+      }
+    },
+    {
+      "send": {
+        "op": "host.status",
+        "params": {}
+      }
+    },
+    {
+      "send": {
+        "op": "sessions.create",
+        "params": {
+          "cwd": "$cwd"
+        }
+      },
+      "save": {
+        "session": "result.sessionId"
+      }
+    },
+    {
+      "send": {
+        "op": "attach",
+        "session": "$session",
+        "params": {
+          "expected": "$identity"
+        }
+      },
+      "save": {
+        "attachment": "result.attachmentId",
+        "branch": "result.snapshot.branch"
+      }
+    },
+    {
+      "send": {
+        "op": "prompt",
+        "session": "$session",
+        "params": {
+          "text": "Say hello."
+        }
+      },
+      "save": {
+        "run": "result.runId"
+      }
+    },
+    {
+      "wait": {
+        "change.type": "run.updated",
+        "change.run.state": "idle",
+        "change.run.id": "$run"
+      }
+    },
+    {
+      "send": {
+        "op": "steer",
+        "session": "$session",
+        "params": {
+          "text": "Next turn"
+        }
+      }
+    },
+    {
+      "send": {
+        "op": "follow_up",
+        "session": "$session",
+        "params": {
+          "text": "One more"
+        }
+      }
+    },
+    {
+      "send": {
+        "op": "queue.clear",
+        "session": "$session",
+        "params": {}
+      }
+    },
+    {
+      "send": {
+        "op": "close",
+        "session": "$session",
+        "params": {}
+      }
+    }
+  ],
+  "provider": [
+    {
+      "parts": [
+        {
+          "text": "Hello"
+        },
+        {
+          "text": " 🌍",
+          "delay": 100
+        }
+      ]
+    }
+  ]
+}

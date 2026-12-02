@@ -60,6 +60,7 @@ pub struct LaunchArgs {
     pub host_config: Option<PathBuf>,
     pub replacing: Option<DaemonIdentity>,
     pub provider_digest: Option<String>,
+    pub config_digest: Option<String>,
 }
 impl LaunchArgs {
     pub fn parse(args: &[String]) -> Result<Self> {
@@ -74,6 +75,7 @@ impl LaunchArgs {
             host_config: None,
             replacing: None,
             provider_digest: None,
+            config_digest: None,
         };
         while let Some(opt) = it.next() {
             match opt.as_str() {
@@ -88,14 +90,22 @@ impl LaunchArgs {
                     )?;
                     launch.replacing = Some(serde_json::from_value(v).map_err(|_| err())?);
                 }
-                "--provider-digest" if launch.provider_digest.is_none() => {
+                "--provider-digest" | "--config-digest" => {
+                    let value = if opt == "--provider-digest" {
+                        &mut launch.provider_digest
+                    } else {
+                        &mut launch.config_digest
+                    };
+                    if value.is_some() {
+                        return Err(err());
+                    }
                     let hex = it.next().ok_or_else(err)?;
                     if hex.len() != 64
                         || !hex.bytes().all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f'))
                     {
                         return Err(err());
                     }
-                    launch.provider_digest = Some(hex.clone());
+                    *value = Some(hex.clone());
                 }
                 _ => return Err(err()),
             }

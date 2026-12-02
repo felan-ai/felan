@@ -9,8 +9,7 @@ async fn start(
         lifecycle::{ServiceOptions, sibling_coordinator, start_service},
         provider::{M1_EXTENSIONS, local_installation},
     };
-    use std::{path::Path, sync::Arc};
-    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../..");
+    use std::sync::Arc;
     let fixture = args
         .target
         .directory
@@ -31,7 +30,7 @@ async fn start(
         ));
     }
     let (manager, factories) =
-        local_installation(&root, M1_EXTENSIONS.map(String::from), Default::default())?;
+        local_installation(M1_EXTENSIONS.map(String::from), Default::default())?;
     let coord = sibling_coordinator(&args.target.directory)?;
     start_service(
         args,

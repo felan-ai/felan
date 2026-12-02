@@ -132,6 +132,7 @@ pub struct SessionProjection {
     display_dirty: bool,
     origin: Option<Value>,
     runtime_run: Option<String>,
+    command: Option<(String, IndexSet<String>)>,
     generation: Option<String>,
     compacting: bool,
     compaction_dirty: bool,
@@ -222,6 +223,7 @@ impl SessionProjection {
             display_dirty: false,
             origin: None,
             runtime_run: None,
+            command: None,
             generation: None,
             compacting: false,
             compaction_dirty: false,
@@ -352,6 +354,57 @@ impl SessionProjection {
             self.presentation.insert(id.into(), p);
             Ok(())
         }
+    }
+    pub(crate) fn set_command_run(&mut self, run: Option<&str>) {
+        self.command = run.map(|id| (id.to_owned(), IndexSet::new()));
+    }
+    fn sync_command_state(&mut self, idle: bool, store: &mut ControlStore) -> Result<()> {
+        let Some((id, views)) = &self.command else {
+            return Ok(());
+        };
+        let meta = store.session_metadata(&self.id)?;
+        let mut run = meta["run"].clone();
+        let state = if idle && !views.is_empty() {
+            "waiting"
+        } else {
+            "running"
+        };
+        if run["id"] == *id
+            && run["state"] != state
+            && matches!(run["state"].as_str(), Some("running" | "waiting"))
+        {
+            run["state"] = state.into();
+            self.publish(
+                store,
+                json!({"type":"run.updated","run":run}),
+                Some(json!({"run":run})),
+            )?;
+        }
+        Ok(())
+    }
+    pub(crate) fn set_ui_element(
+        &mut self,
+        store: &mut ControlStore,
+        element: &Value,
+        idle: bool,
+    ) -> Result<()> {
+        self.set_presentation(store, element)?;
+        if let Some((_, views)) = &mut self.command {
+            let id = s(&element["id"]);
+            if matches!(element["kind"].as_str(), Some("view" | "document"))
+                && element["actions"].as_array().is_some_and(|actions| {
+                    actions
+                        .iter()
+                        .any(|a| a["target"] == "element" && a["outcome"] == "cancel")
+                })
+            {
+                views.insert(id.into());
+            } else {
+                views.shift_remove(id);
+            }
+            self.sync_command_state(idle, store)?;
+        }
+        Ok(())
     }
     pub fn presentations(&self) -> Vec<&Value> {
         self.presentation.values().collect()
@@ -787,6 +840,7 @@ impl SessionProjection {
             )?;
             self.catalog = key;
         }
+        self.sync_command_state(view.idle, store)?;
         if let Some(hook) = self.on_refresh.clone() {
             hook(self, view, store)?;
         }

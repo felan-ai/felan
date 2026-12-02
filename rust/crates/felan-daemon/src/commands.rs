@@ -2,7 +2,7 @@ use crate::{
     Error, Result,
     admission::{Command, Handler, Outcome},
     projection::prompt_input,
-    registry::Registry,
+    registry::{Entry, Registry},
 };
 use felan_engine::PromptInput;
 use felan_extension::hooks::InputSource;
@@ -19,9 +19,22 @@ pub(crate) const OPERATIONS: &[&str] = &[
     "sessions.create",
     "close",
     "prompt",
+    "steer",
+    "follow_up",
     "cancel",
+    "set_model",
+    "set_thinking",
+    "command.invoke",
+    "session.rename",
     "session.history",
+    "shell.execute",
+    "config.get",
+    "config.set",
+    "queue.clear",
     "ui.action",
+    "host.stop",
+    "host.restart",
+    "host.logs",
     "interaction.answer",
 ];
 pub(crate) fn reject(code: &'static str) -> Error {
@@ -31,11 +44,69 @@ pub(crate) fn accepted(req: &Value, result: Value) -> Value {
     json!({"v":1,"re":req["id"],"outcome":"accepted","result":result})
 }
 impl Registry {
-    fn commit(&self, cmd: &Command, session: &str) -> Result<()> {
+    pub(crate) fn commit(&self, cmd: &Command, session: &str) -> Result<()> {
         cmd.dispatch(|| ())?;
         let meta = self.input.store.lock().unwrap().session_metadata(session)?;
         self.entry(session)?.publish(json!({"v":1,"session":session,"rev":meta["revision"],"change":{"type":"run.updated","run":meta["run"]}}));
         Ok(())
+    }
+    pub(crate) async fn start_run(
+        &self,
+        cmd: &Command,
+        e: &Entry,
+        session: &str,
+        origin: &Value,
+        join: bool,
+    ) -> Result<(String, bool)> {
+        if e.busy.load(Ordering::Acquire) {
+            if !join {
+                return Err(Error::new("busy", "Wait for the current run to finish."));
+            }
+            let row = self.input.store.lock().unwrap().session_metadata(session)?;
+            let id = row["run"]["id"]
+                .as_str()
+                .ok_or_else(|| reject("busy"))?
+                .to_owned();
+            self.commit(cmd, session)?;
+            return Ok((id, false));
+        }
+        e.projection.with_state(|p, v, s| {
+            p.set_origin(origin.clone());
+            p.sync_cursor(v, s)
+        })?;
+        self.commit(cmd, session)?;
+        let id = uuid::Uuid::new_v4().to_string();
+        let run = json!({"state":"running","id":id,"origin":origin});
+        e.projection.with_state(|p, _, s| {
+            if cmd.request["op"] == "command.invoke" {
+                p.set_command_run(Some(&id));
+            }
+            p.publish(
+                s,
+                json!({"type":"run.updated","run":run}),
+                Some(json!({"run":run})),
+            )
+        })?;
+        e.flush().await?;
+        e.busy.store(true, Ordering::Release);
+        e.run_done.send_replace(false);
+        Ok((id, true))
+    }
+    pub(crate) fn finish_run(&self, e: &Entry, id: &str) {
+        e.busy.store(false, Ordering::Release);
+        if e.projection
+            .with_state(|p, v, s| {
+                p.set_command_run(None);
+                if !e.cancelling.load(Ordering::Acquire) {
+                    p.settle_run(s, v, Some(id))?;
+                }
+                p.refresh(v, s)
+            })
+            .is_err()
+        {
+            self.fenced.store(true, Ordering::Release);
+        }
+        e.run_done.send_replace(true);
     }
     pub(crate) fn handler(
         self: &Arc<Self>,
@@ -67,59 +138,63 @@ impl Registry {
                         let session_id = r.create(params).await?;
                         json!({"sessionId":session_id})
                     }
-                    Some("prompt") => {
+                    Some("prompt" | "command.invoke") => {
                         let e = r.entry(session)?;
-                        if e.busy.load(Ordering::Acquire) {
-                            return Err(
-                                Error::new("busy", "Wait for the current run to finish.").into()
-                            );
-                        }
-                        let p = prompt_input(params);
-                        let input = PromptInput {
-                            source: Some(InputSource::Rpc),
-                            expand: Some(false),
-                            images: Some(
-                                serde_json::from_value(p["images"].clone()).map_err(Error::from)?,
-                            ),
-                            ..Default::default()
-                        };
-                        e.projection.with_state(|p, v, s| {
-                            p.set_origin(origin.clone());
-                            p.sync_cursor(v, s)
-                        })?;
-                        r.commit(cmd, session)?;
-                        let id = uuid::Uuid::new_v4().to_string();
-                        let run = json!({"state":"running","id":id,"origin":origin});
-                        e.projection.with_state(|p, _, s| {
-                            p.publish(
-                                s,
-                                json!({"type":"run.updated","run":run}),
-                                Some(json!({"run":run})),
+                        let command = req["op"] == "command.invoke";
+                        let (text, images) = if command {
+                            let name = params["name"].as_str().unwrap();
+                            let commands = e.engine.commands();
+                            if !commands.iter().any(|c| c.invocation_name == name) {
+                                return Err(Error::new(
+                                    "unavailable",
+                                    crate::session_actions::unknown_command(name, &commands),
+                                )
+                                .into());
+                            }
+                            if params["attachments"]
+                                .as_array()
+                                .is_some_and(|a| !a.is_empty())
+                                || params.get("delivery").is_some()
+                            {
+                                return Err(Error::new(
+                                    "invalid_request",
+                                    "Extension commands do not accept attachments or delivery.",
+                                )
+                                .into());
+                            }
+                            let args = params["arguments"].as_str().unwrap();
+                            (
+                                if args.is_empty() {
+                                    format!("/{name}")
+                                } else {
+                                    format!("/{name} {args}")
+                                },
+                                None,
                             )
-                        })?;
-                        e.flush().await?;
-                        e.busy.store(true, Ordering::Release);
-                        e.run_done.send_replace(false);
+                        } else {
+                            let p = prompt_input(params);
+                            (
+                                p["text"].as_str().unwrap().to_owned(),
+                                Some(
+                                    serde_json::from_value(p["images"].clone())
+                                        .map_err(Error::from)?,
+                                ),
+                            )
+                        };
+                        let (id, started) = r.start_run(cmd, &e, session, &origin, command).await?;
                         let run_id = id.clone();
                         tokio::spawn(async move {
                             let _ = response_sent.await;
-                            let outcome = e
-                                .engine
-                                .prompt_with(p["text"].as_str().unwrap_or_default(), input)
-                                .await;
-                            e.busy.store(false, Ordering::Release);
-                            if e.projection
-                                .with_state(|p, v, s| {
-                                    if !e.cancelling.load(Ordering::Acquire) {
-                                        p.settle_run(s, v, Some(&run_id))?;
-                                    }
-                                    p.refresh(v, s)
-                                })
-                                .is_err()
-                            {
-                                r.fenced.store(true, Ordering::Release);
+                            let input = PromptInput {
+                                source: Some(InputSource::Rpc),
+                                images,
+                                expand: Some(command),
+                                ..Default::default()
+                            };
+                            let outcome = e.engine.prompt_with(&text, input).await;
+                            if started {
+                                r.finish_run(&e, &run_id);
                             }
-                            e.run_done.send_replace(true);
                             if let Err(message) = outcome {
                                 eprintln!(
                                     "Session prompt failed: {}",
@@ -127,7 +202,20 @@ impl Registry {
                                 );
                             }
                         });
-                        json!({"runId":id})
+                        if command {
+                            json!({"runId":id,"status":"started"})
+                        } else {
+                            json!({"runId":id})
+                        }
+                    }
+                    Some(
+                        "steer" | "follow_up" | "queue.clear" | "session.rename" | "set_model"
+                        | "set_thinking",
+                    ) => r.session_action(cmd, session, &origin).await?,
+                    Some("shell.execute") => r.shell(cmd, session, &origin, response_sent).await?,
+                    Some("config.set") => {
+                        r.configure(cmd).await?;
+                        json!({})
                     }
                     Some("ui.action") => {
                         let action = r.entry(session)?.ui.prepare_action(params)?;
@@ -169,6 +257,8 @@ impl Registry {
                                 p.transition_for_safety(s, "cancelling", run)
                             })?;
                             let mut done = e.run_done.subscribe();
+                            e.cancel_shells();
+                            e.cancel_views().await?;
                             e.engine.abort().await;
                             done.wait_for(|done| *done)
                                 .await

@@ -38,12 +38,13 @@ impl Drop for Active<'_> {
         self.0.busy.send_replace(false);
     }
 }
+pub type QueueObserver<'a> = dyn Fn(&Value) -> Result<()> + Sync + 'a;
 impl AgentSession {
     pub async fn prompt(&self, text: &str) -> Result<Submission> {
         self.prompt_with(text, PromptInput::default()).await
     }
     pub async fn prompt_with(&self, text: &str, input: PromptInput) -> Result<Submission> {
-        self.input(text, input, false).await
+        self.input(text, input, false, None).await
     }
     pub async fn steer(&self, text: &str) -> Result<Submission> {
         self.input(
@@ -53,6 +54,7 @@ impl AgentSession {
                 ..Default::default()
             },
             true,
+            None,
         )
         .await
     }
@@ -64,10 +66,25 @@ impl AgentSession {
                 ..Default::default()
             },
             true,
+            None,
         )
         .await
     }
-    async fn input(&self, text: &str, input: PromptInput, queue: bool) -> Result<Submission> {
+    pub async fn queue_input(
+        &self,
+        text: &str,
+        input: PromptInput,
+        observe: &QueueObserver<'_>,
+    ) -> Result<Submission> {
+        self.input(text, input, true, Some(observe)).await
+    }
+    async fn input(
+        &self,
+        text: &str,
+        input: PromptInput,
+        queue: bool,
+        observe: Option<&QueueObserver<'_>>,
+    ) -> Result<Submission> {
         if self.closed.load(Ordering::Acquire) {
             return Err("Session is closed".into());
         }
@@ -123,6 +140,9 @@ impl AgentSession {
         if queue || self.is_streaming() {
             let behavior=behavior.ok_or("Agent is already processing. Specify streamingBehavior ('steer' or 'followUp') to queue the message.")?;
             let m = self.user(&text, images.as_deref());
+            if let Some(observe) = observe {
+                observe(&m)?;
+            }
             {
                 let mut p = self.pending.lock().unwrap();
                 match behavior {
@@ -199,6 +219,43 @@ impl AgentSession {
             _ => t.append_message(m.clone()),
         }
         .map_err(err)
+    }
+    pub fn record_bash_result(
+        &self,
+        command: &str,
+        output: String,
+        exit_code: Option<i32>,
+        truncated: bool,
+        full_output: Option<String>,
+        exclude: bool,
+    ) -> Result<()> {
+        let mut m = json!({"role":"bashExecution","command":command,"output":output});
+        if let Some(code) = exit_code {
+            m["exitCode"] = code.into();
+        }
+        m["cancelled"] = exit_code.is_none().into();
+        m["truncated"] = truncated.into();
+        if let Some(path) = full_output {
+            m["fullOutputPath"] = path.into();
+        }
+        m["timestamp"] = self.clock.timestamp().into();
+        m["excludeFromContext"] = exclude.into();
+        self.pending.lock().unwrap().bash.push(m);
+        if !self.is_streaming() {
+            self.flush_bash()?;
+        }
+        Ok(())
+    }
+    pub(crate) fn flush_bash(&self) -> Result<()> {
+        let messages = std::mem::take(&mut self.pending.lock().unwrap().bash);
+        if !messages.is_empty() {
+            for m in messages {
+                self.persist(&m)?;
+            }
+            self.agent
+                .set_messages(self.read_transcript(|t| t.build_session_context().messages));
+        }
+        Ok(())
     }
     pub(crate) fn append_custom(&self, m: Value) -> Result<()> {
         self.persist(&m)?;
@@ -307,7 +364,7 @@ impl AgentSession {
         for action in actions {
             match action {
                 Deferred::User(text, input) => {
-                    Box::pin(self.input(&text, input, false)).await?;
+                    Box::pin(self.input(&text, input, false, None)).await?;
                 }
                 Deferred::Custom(message) => {
                     Box::pin(self.start(h::Trigger::Custom { message })).await?

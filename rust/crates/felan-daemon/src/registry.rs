@@ -17,6 +17,8 @@ pub(crate) struct Entry {
     pub services: felan_extension::services::Services,
     pub context_ui: Arc<crate::context_ui::DaemonUi>,
     pub engine: Arc<AgentSession>,
+    pub runtime: Arc<dyn felan_runtime::AgentRuntime>,
+    pub shells: tokio::sync::watch::Sender<IndexMap<String, felan_models::CancellationToken>>,
     pub projection: LiveProjection,
     pub scope: uuid::Uuid,
     pub run_done: tokio::sync::watch::Sender<bool>,
@@ -26,6 +28,46 @@ pub(crate) struct Entry {
     pub barrier: mpsc::Sender<oneshot::Sender<()>>,
 }
 impl Entry {
+    pub async fn cancel_views(&self) -> Result<()> {
+        let mut seen = std::collections::HashSet::new();
+        let signal = felan_models::CancellationToken::new();
+        let close = async {
+            for _ in 0..8 {
+                let actions=self.projection.with_state(|p,_,_| Ok(p.presentations().into_iter().filter_map(|view| {
+                    let action=view["actions"].as_array()?.iter().find(|a| a["target"]=="element" && a["outcome"]=="cancel")?;
+                    if !seen.insert((view["id"].as_str()?.to_owned(),view["revision"].as_u64()?)){return None;}
+                    Some(json!({"elementId":view["id"],"revision":view["revision"],"actionId":action["id"],"outcome":"cancel","values":{}}))
+                }).collect::<Vec<_>>()))?;
+                if actions.is_empty() {
+                    break;
+                }
+                for action in actions {
+                    let _ = self
+                        .ui
+                        .dispatch(
+                            &action,
+                            felan_extension::ui::ActionContext {
+                                request_id: uuid::Uuid::new_v4().to_string(),
+                                signal: signal.clone(),
+                            },
+                        )
+                        .await;
+                }
+            }
+            Ok(())
+        };
+        let result = tokio::time::timeout(std::time::Duration::from_millis(250), close).await;
+        signal.cancel();
+        result.unwrap_or(Ok(()))
+    }
+    pub fn cancel_shells(&self) {
+        for signal in self.shells.borrow().values() {
+            signal.cancel();
+        }
+    }
+    pub async fn wait_shells(&self) {
+        let _ = self.shells.subscribe().wait_for(|s| s.is_empty()).await;
+    }
     pub fn publish(&self, frame: Value) {
         self.attachments
             .lock()
@@ -42,6 +84,7 @@ impl Entry {
 
 pub(crate) struct Registry {
     pub broker: crate::broker::Broker,
+    pub host: std::sync::OnceLock<crate::provider::HostServices>,
     pub input: RegistryInputs,
     pub extensions: Extensions,
     pub entries: Mutex<IndexMap<String, Arc<Entry>>>,
@@ -66,6 +109,7 @@ impl Registry {
         Ok(Self {
             opening: Default::default(),
             broker: Default::default(),
+            host: Default::default(),
             input,
             extensions,
             entries: Default::default(),
@@ -104,6 +148,9 @@ impl Registry {
     pub async fn close(&self, id: &str, closed: bool) -> Result<()> {
         let e = self.entry(id)?;
         e.context_ui.cancel_dialogs();
+        e.cancel_views().await?;
+        e.cancel_shells();
+        e.wait_shells().await;
         if e.busy.load(Ordering::Acquire) {
             e.engine.abort().await;
         }

@@ -1,7 +1,7 @@
 use super::*;
 use crate::{
     admission::{Options, OrderedAdmission, StoreProtocol},
-    host_config::{HostComposition, HostConfig, HostManager, load_host_config},
+    host_config::{HostComposition, HostConfig, HostManager},
     ipc::{LocalConnection, LocalIpcListener, listen_local_ipc},
     ownership::{DaemonOwnership, OwnershipStatus},
     provider::{
@@ -23,6 +23,7 @@ pub struct RegistryInputs {
     pub providers: Arc<LoadedProviders>,
     pub models: Arc<ModelRegistry>,
     pub config: HostConfig,
+    pub logs: Arc<Mutex<BoundedDaemonLogs>>,
 }
 #[async_trait]
 pub trait DaemonWork: Send + Sync {
@@ -90,12 +91,10 @@ pub struct DaemonService {
 }
 impl DaemonService {
     pub fn current_composition(&self) -> Result<HostComposition> {
-        let cfg = load_host_config(
-            self.owner.target().agent_dir(),
-            self.config_path.as_deref(),
-            self.manager.packaged_default.as_deref(),
-        )?;
-        self.manager.resolve(&cfg.config)
+        let cfg = self
+            .manager
+            .load(self.owner.target().agent_dir(), self.config_path.as_deref())?;
+        self.manager.resolve(&cfg)
     }
     pub async fn request_stop(&self) -> Result<Value> {
         let mut bytes = *uuid::Uuid::new_v4().as_bytes();
@@ -123,6 +122,7 @@ struct Resources {
     listener: tokio::sync::Mutex<Option<LocalIpcListener>>,
     stop: CancellationToken,
     jobs: Mutex<Vec<JoinHandle<()>>>,
+    admission: OrderedAdmission,
 }
 #[async_trait]
 impl LifecycleHost for Resources {
@@ -162,39 +162,25 @@ impl LifecycleHost for Resources {
             && !self.work.fenced()
     }
     fn record(&self, event: &'static str) -> Result<()> {
-        let (level, message) = match event {
-            "started" => ("info", "Daemon is ready."),
-            "stop_requested" => ("info", "Explicit daemon stop requested."),
-            "restart_requested" => ("info", "Explicit daemon restart requested."),
-            "drain_blocked" => (
-                "error",
-                "Daemon shutdown is blocked; ownership remains held.",
-            ),
-            "drain_cancelled" => (
-                "warning",
-                "Daemon drain did not finish because work is still active; the daemon keeps running. Use force to interrupt it.",
-            ),
-            "releasing" => ("info", "Owned work settled; releasing daemon ownership."),
-            "hold_started" => (
-                "info",
-                "Daemon is idle and holds admission closed until a stop or restart arrives.",
-            ),
-            "hold_expired" => (
-                "info",
-                "No stop or restart arrived while the daemon held admission; admission reopened.",
-            ),
-            "legacy_warmup_failed" => (
-                "warning",
-                "Pre-daemon session titles could not be read in the background; listings read them on request.",
-            ),
-            _ => return Err(Error::new("invalid_request", "Unknown operational event.")),
-        };
+        let (level, message) = crate::operational_log::event(event)
+            .ok_or_else(|| Error::new("invalid_request", "Unknown operational event."))?;
         self.logs.lock().unwrap().write(
             LogStream::Stdout,
             &felan_json::to_string(&json!({"timestamp":now(),"level":level,"message":message})),
         )
     }
     fn on_blocked(&self, b: &Value) {
+        let detail = format!(
+            "Daemon shutdown failed at {}: {}",
+            b["step"].as_str().unwrap_or("settlement"),
+            b["message"].as_str().unwrap_or_default()
+        );
+        let _ = self.logs.lock().unwrap().write(
+            LogStream::Stdout,
+            &felan_json::to_string(
+                &json!({"timestamp":now(),"level":"error","message":diagnostic_message(&detail)}),
+            ),
+        );
         let mut row = json!({"event":"shutdown_blocked"});
         row.as_object_mut()
             .unwrap()
@@ -227,6 +213,7 @@ impl LifecycleHost for Resources {
         if signal.is_cancelled() {
             return Err(Error::new("unavailable", "Settlement cancelled."));
         }
+        self.admission.settle().await;
         self.work.settle_commands().await?;
         self.providers.settle(mode).await
     }
@@ -238,6 +225,7 @@ impl LifecycleHost for Resources {
                 .map_err(|_| Error::new("unavailable", "Daemon background work failed."))?;
         }
         self.work.seal_commands();
+        self.admission.settle().await;
         self.work.settle_commands().await?;
         self.work.dispose_sessions().await?;
         self.providers.dispose().await?;
@@ -266,12 +254,7 @@ pub async fn start_service(
         let logs = Arc::new(Mutex::new(BoundedDaemonLogs::open(owner.clone(), 32768)?));
         sink = Some(logs.clone());
         let agent = owner.target().agent_dir();
-        let cfg = load_host_config(
-            agent,
-            args.host_config.as_deref(),
-            options.manager.packaged_default.as_deref(),
-        )?
-        .config;
+        let cfg = options.manager.load(agent, args.host_config.as_deref())?;
         let plan = ProviderPlan::resolve(
             &cfg,
             &options.manager,
@@ -303,6 +286,7 @@ pub async fn start_service(
             providers: loaded.clone(),
             models: models.clone(),
             config: cfg.clone(),
+            logs: logs.clone(),
         })
         .await?;
         let setup_storage = owner.assert_owns_path(&agent.join("storage/setup"))?;
@@ -348,6 +332,7 @@ pub async fn start_service(
             listener: Default::default(),
             stop: CancellationToken::new(),
             jobs: Default::default(),
+            admission: admission.clone(),
         });
         resources = Some(r.clone());
         let lifecycle =

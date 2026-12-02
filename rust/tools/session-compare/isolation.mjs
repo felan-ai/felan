@@ -1,3 +1,4 @@
+import './isolated-target.mjs';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
@@ -39,6 +40,7 @@ export function isolate() {
   }
   i.env = {
     PATH: process.env.PATH,
+    NODE_OPTIONS: `--import=${new URL('./isolated-target.mjs', import.meta.url).href}`,
     LANG: 'en_US.UTF-8',
     TZ: 'UTC',
     SHELL: '/bin/bash',
@@ -125,17 +127,18 @@ export function jsonClient(i, prompt) {
   ], ['ignore', 'pipe', 'pipe']);
 }
 // A launcher tells a Rust daemon which provider digest its TypeScript clients expect (ADR-023).
-export async function expectedProviderDigest(target, host) {
+async function expectedComposition(target, host) {
   const { resolveClientHostComposition } = await import(pathToFileURL(join(dist, 'daemon-entrypoint.js')).href);
-  return (await resolveClientHostComposition(target, host)).providerDigest;
+  return resolveClientHostComposition(target, host);
 }
 export async function daemon(i, cmd) {
+  const composition = cmd && await expectedComposition(i.target, i.host);
   const c = child(i, cmd ?? process.execPath, [
     ...(cmd ? [] : [join(dist, 'daemon-host.js')]),
     JSON.stringify(i.target),
     '--host-config',
     i.host,
-    ...(cmd ? ['--provider-digest', await expectedProviderDigest(i.target, i.host)] : []),
+    ...(cmd ? ['--provider-digest', composition.providerDigest, '--config-digest', composition.configDigest] : []),
   ], ['ignore', 'ignore', 'pipe', 'pipe']);
   const deadline = performance.now() + 10_000;
   const channel = c.stdio[3];

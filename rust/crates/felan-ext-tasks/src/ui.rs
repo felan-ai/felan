@@ -5,7 +5,6 @@ use crate::{
 };
 use felan_agent::CancellationToken;
 use felan_extension::ui::{ElementHandle, ExtensionUi, OnAction, PresentOptions};
-use felan_protocol::UiActionSource;
 use serde_json::Value;
 use std::sync::{Arc, Mutex};
 use tokio::sync::{mpsc, oneshot};
@@ -58,20 +57,19 @@ impl Screen<'_> {
         }
         let current = self.view.render(state)?;
         let kind = s(current, "kind").to_owned();
-        let element: UiActionSource =
-            serde_json::from_value(current.clone()).map_err(|e| e.to_string())?;
+        let element = current.clone();
         let previous = self.handle.0.lock().unwrap().clone();
         let Some((previous_kind, handle)) = previous else {
             return Ok(());
         };
         let result = async {
             if previous_kind == kind {
-                return handle.update(element).await;
+                return handle.update_wire(element).await;
             }
             self.handle.close().await?;
             if !self.lifetime.is_cancelled() {
                 self.handle
-                    .set(kind, self.ui.present(element, self.options()).await?);
+                    .set(kind, self.ui.present_wire(element, self.options()).await?);
             }
             Ok(())
         }
@@ -207,8 +205,7 @@ pub async fn show(
         let initial = screen.view.render(&state)?;
         let kind = s(initial, "kind").to_owned();
         let revision = initial["revision"].clone();
-        let element = serde_json::from_value(initial.clone()).map_err(|e| e.to_string())?;
-        let presenting = ui.present(element, screen.options());
+        let presenting = ui.present_wire(initial.clone(), screen.options());
         tokio::pin!(presenting);
         loop {
             tokio::select! {

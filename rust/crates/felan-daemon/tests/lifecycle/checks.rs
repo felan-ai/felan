@@ -23,7 +23,7 @@ fn host_json() -> PathBuf {
 }
 fn options(dir: PathBuf) -> ServiceOptions {
     let (manager, factories) =
-        local_installation(&repo(), M1_EXTENSIONS.map(String::from), Default::default()).unwrap();
+        local_installation(M1_EXTENSIONS.map(String::from), Default::default()).unwrap();
     ServiceOptions::new(manager, factories, dir)
 }
 fn node(script: &str, args: &[&Path]) -> Option<Vec<u8>> {
@@ -129,7 +129,17 @@ async fn config_and_resolution_match_installed_manager() {
         match actual {
             Ok((d, info)) => {
                 assert_eq!(d, expected["digest"]);
-                assert_eq!(info.config_digest, expected["configDigest"]);
+                let mut launcher = opt.manager.clone();
+                launcher.reported_config_digest =
+                    ReportedDigest::new(Some(expected["configDigest"].as_str().unwrap().into()));
+                assert_eq!(
+                    launcher
+                        .resolve(&HostConfig::parse(&case["input"]).unwrap())
+                        .unwrap()
+                        .config_digest,
+                    expected["configDigest"]
+                );
+                assert_ne!(info.config_digest, expected["configDigest"]);
                 assert_ne!(info.provider_digest, expected["providerDigest"]);
                 if let Some(src) = &src_digest {
                     assert_eq!(
@@ -143,7 +153,36 @@ async fn config_and_resolution_match_installed_manager() {
             }
             Err(e) => {
                 assert_eq!(e.code, expected["error"], "{case}");
-                assert_eq!(e.message, expected["message"]);
+                if e.code == "provider_unavailable" {
+                    assert_eq!(
+                        e.message,
+                        format!(
+                            "Configured provider {} is not compiled into this host.",
+                            case["input"]["services"][0]["use"].as_str().unwrap()
+                        )
+                    );
+                } else if e.code == "ERR_MODULE_NOT_FOUND" {
+                    assert_eq!(
+                        e.message,
+                        "Extension @not-installed/extension is not compiled into this host."
+                    );
+                } else {
+                    let mut message = expected["message"].as_str().unwrap().to_string();
+                    for spec in opt
+                        .manager
+                        .exports
+                        .keys()
+                        .filter(|s| s.starts_with("@felan-ai/felan/providers/"))
+                    {
+                        let url = format!(
+                            "file://{}/apps/felan/dist/providers/{}.js",
+                            repo().display(),
+                            spec.rsplit('/').next().unwrap()
+                        );
+                        message = message.replace(&url, &opt.manager.exports[spec]);
+                    }
+                    assert_eq!(e.message, message);
+                }
             }
         }
     }
@@ -210,6 +249,7 @@ async fn durable_hold_and_drain() {
         host_config: Some(host_json()),
         replacing: None,
         provider_digest: None,
+        config_digest: None,
     };
     let svc = start_service(args, options(f.coord()), work.clone())
         .await

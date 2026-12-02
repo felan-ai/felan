@@ -442,7 +442,10 @@ struct Handle(Arc<Element>);
 #[async_trait]
 impl ElementHandle for Handle {
     async fn update(&self, e: UiActionSource) -> felan_extension::Result<()> {
-        self.0.update(json!(e), false).await.map_err(|e| e.message)
+        self.update_wire(json!(e)).await
+    }
+    async fn update_wire(&self, e: Value) -> felan_extension::Result<()> {
+        self.0.update(e, false).await.map_err(|e| e.message)
     }
     async fn close(&self) -> felan_extension::Result<()> {
         let owner = self.0.binding.owner().map_err(|e| e.message)?;
@@ -658,6 +661,13 @@ impl ExtensionUi for BoundUi {
         e: UiActionSource,
         o: PresentOptions,
     ) -> felan_extension::Result<Arc<dyn ElementHandle>> {
-        self.present(json!(e), o).await.map_err(|e| e.message)
+        self.present_wire(json!(e), o).await
+    }
+    async fn present_wire(
+        &self,
+        e: Value,
+        o: PresentOptions,
+    ) -> felan_extension::Result<Arc<dyn ElementHandle>> {
+        self.present(e, o).await.map_err(|e| e.message)
     }
 }

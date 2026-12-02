@@ -37,8 +37,8 @@ const pending = new Map(), noise = {};
 // Compare mode only: FELAN_COMPARE_ONLY=s01,s04 limits the cases, and FELAN_COMPARE_KEEP=<dir> saves what the daemon produced.
 const only = mode === 'compare' && process.env.FELAN_COMPARE_ONLY ? new Set(process.env.FELAN_COMPARE_ONLY.split(',')) : undefined;
 const keep = mode === 'compare' ? process.env.FELAN_COMPARE_KEEP : undefined;
-for (let n = 1; n <= 9; n++) {
-  const id = `s0${n}`;
+for (const filename of readdirSync(join(cases, 'scenarios')).filter(f => f.endsWith('.json')).sort()) {
+  const id = filename.slice(0, -5);
   if (only && !only.has(id)) continue;
   try {
     const actual = await capture(id, cmd);

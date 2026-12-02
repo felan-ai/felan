@@ -148,7 +148,12 @@ impl Registry {
             .iter()
             .map(|e| e["package"].as_str().unwrap().to_string())
             .collect::<Vec<_>>();
-        provider.validate_configuration(&env, &packages, &[])?;
+        let overrides = if let Some((id, _)) = resume {
+            self.input.store.lock().unwrap().session_metadata(id)?["profile"]["extensionConfigOverrides"].as_array().cloned().unwrap_or_default()
+        } else {
+            Vec::new()
+        };
+        provider.validate_configuration(&env, &packages, &overrides)?;
         let transcript = if let Some((id, path)) = resume {
             let t = Transcript::open(path)?;
             if t.session_id() != id || t.cwd() != cwd {
@@ -168,7 +173,7 @@ impl Registry {
             environment: env,
             root_id: id.clone(),
             packages,
-            overrides: vec![],
+            overrides,
             model: params.get("model").cloned(),
             thinking_level: params["thinking"].as_str().map(String::from),
         })?;
@@ -326,6 +331,8 @@ impl Registry {
                 LiveProjection::bind(&id, engine.clone(), self.input.store.clone(), reader)?;
             let (barrier, mut sync) = mpsc::channel::<oneshot::Sender<()>>(8);
             let entry = Arc::new(Entry {
+                runtime:comp.runtime.clone(),
+                shells: tokio::sync::watch::channel(Default::default()).0,
                 run_done: tokio::sync::watch::channel(true).0,
                 cancelling: false.into(),
                 ui,

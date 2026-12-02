@@ -147,6 +147,22 @@ async fn form_contract() {
     v.dispose().await.unwrap()
 }
 #[tokio::test]
+async fn presentation_keeps_author_key_order_on_create_and_update() {
+    let (cb, _v, ui) = fixture();
+    let mut input = json!({"kind":"document","hint":{"version":"1","id":"test"},"id":"doc","revision":1,"title":"Title","markdown":"body","actions":[],"fallback":"Fallback"});
+    let handle = ui
+        .present_wire(input.clone(), PresentOptions::default())
+        .await
+        .unwrap();
+    input["revision"] = 2.into();
+    handle.update_wire(input.clone()).await.unwrap();
+    for (i, update) in cb.updates.lock().unwrap().iter().enumerate() {
+        input["id"] = update["id"].clone();
+        input["revision"] = (i + 1).into();
+        assert_eq!(felan_json::to_string(update), felan_json::to_string(&input));
+    }
+}
+#[tokio::test]
 async fn element_contract() {
     let (cb, v, ui) = fixture();
     assert_eq!(

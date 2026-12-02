@@ -84,6 +84,10 @@ pub struct PresentOptions {
 #[async_trait]
 pub trait ElementHandle: Send + Sync {
     async fn update(&self, element: UiActionSource) -> Result<()>;
+    async fn update_wire(&self, element: Value) -> Result<()> {
+        self.update(serde_json::from_value(element).map_err(|e| e.to_string())?)
+            .await
+    }
     async fn close(&self) -> Result<()>;
 }
 #[async_trait]
@@ -98,6 +102,17 @@ pub trait ExtensionUi: Send + Sync {
         element: UiActionSource,
         options: PresentOptions,
     ) -> Result<Arc<dyn ElementHandle>>;
+    async fn present_wire(
+        &self,
+        element: Value,
+        options: PresentOptions,
+    ) -> Result<Arc<dyn ElementHandle>> {
+        self.present(
+            serde_json::from_value(element).map_err(|e| e.to_string())?,
+            options,
+        )
+        .await
+    }
 }
 pub struct UnavailableUi;
 fn unavailable<T>() -> Result<T> {

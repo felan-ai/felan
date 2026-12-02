@@ -128,7 +128,7 @@ impl UiCallbacks for SessionUi {
         self.registry()?
             .entry(&self.session)?
             .projection
-            .with_state(|p, _, s| p.set_presentation(s, &value))
+            .with_state(|p, v, s| p.set_ui_element(s, &value, v.idle))
     }
     async fn request(&self, form: UiForm, o: VocabularyRequest) -> Result<UiRequestResult> {
         Ok(

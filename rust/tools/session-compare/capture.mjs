@@ -8,7 +8,7 @@ import { provider } from './provider.mjs';
 
 const jsonl = (rows) => rows.map((r) => JSON.stringify(r) + '\n').join('');
 export async function capture(name, cmd) {
-  assert(/^s0[1-9]$/.test(name));
+  assert(/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(name));
   const scenario = JSON.parse(readFileSync(join(cases, 'scenarios', name + '.json'), 'utf8'));
   const i = isolate(), art = { client: [], server: [], provider: [] };
   let p;

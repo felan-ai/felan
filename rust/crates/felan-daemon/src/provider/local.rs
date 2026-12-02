@@ -1,12 +1,11 @@
 use super::*;
-use crate::host_config::{MANAGER_PACKAGE, MANAGER_VERSION, ProviderExport, missing_package};
+use crate::host_config::{MANAGER_PACKAGE, MANAGER_VERSION};
 use felan_runtime::{Host, HostAgentRuntime, HostAgentRuntimeOptions, PathAccess};
 use std::{
     fs, io,
     path::Component,
     sync::{LazyLock, Mutex},
 };
-use url::Url;
 
 static MANIFEST: LazyLock<Value> =
     LazyLock::new(|| felan_json::parse(include_str!("local_manifest.json")).unwrap());
@@ -21,42 +20,22 @@ pub const M1_EXTENSIONS: [&str; 3] = [
 struct LocalFactory {
     spec: String,
     extensions: Arc<IndexSet<String>>,
-    anchor: Url,
     host_ports: IndexMap<String, Arc<dyn ServicePort>>,
 }
 pub fn local_installation(
-    root: &Path,
     extensions: impl IntoIterator<Item = String>,
     host_ports: IndexMap<String, Arc<dyn ServicePort>>,
 ) -> Result<(HostManager, Factories)> {
-    let root = root.canonicalize()?;
-    let dist = root.join("apps/felan/dist");
-    let file_url = |p: PathBuf| {
-        Url::from_file_path(p).map_err(|_| {
-            Error::new(
-                "invalid_manager",
-                "Managing package resolution anchor is invalid.",
-            )
-        })
-    };
-    let anchor = file_url(dist.join("daemon-host.js"))?;
     let mut exports = IndexMap::new();
     let mut factories = Factories::new();
     let extensions = Arc::new(extensions.into_iter().collect());
-    for (spec, d) in MANIFEST.as_object().unwrap() {
-        exports.insert(
-            spec.clone(),
-            ProviderExport {
-                module_url: file_url(root.join(d["module"].as_str().unwrap()))?.into(),
-                compiled_identity: format!("felan-daemon/local/v1/{spec}"),
-            },
-        );
+    for spec in MANIFEST.as_object().unwrap().keys() {
+        exports.insert(spec.clone(), format!("felan-daemon/local/v1/{spec}"));
         factories.insert(
             spec.clone(),
             Arc::new(LocalFactory {
                 spec: spec.clone(),
                 extensions: Arc::clone(&extensions),
-                anchor: file_url(dist.join("providers/extensions.js"))?,
                 host_ports: host_ports.clone(),
             }),
         );
@@ -65,8 +44,8 @@ pub fn local_installation(
         HostManager {
             package: MANAGER_PACKAGE.into(),
             version: MANAGER_VERSION.into(),
-            anchor,
-            packaged_default: Some(dist.join("host.json")),
+            default_config: Some(include_str!("host.json")),
+            reported_config_digest: Default::default(),
             exports,
             reported_digest: Default::default(),
         },
@@ -102,7 +81,6 @@ struct LocalSessionRuntime {
     environments: Mutex<Vec<std::sync::Weak<SessionEnvironment>>>,
     runtime: Arc<dyn RuntimeProvider>,
     extensions: Arc<IndexSet<String>>,
-    anchor: Url,
     exempt: Vec<String>,
 }
 fn canonical(p: &Path) -> Result<PathBuf> {
@@ -274,7 +252,7 @@ impl SessionRuntimeProvider for LocalSessionRuntime {
             if !self.extensions.contains(p) {
                 return Err(Error::new(
                     "ERR_MODULE_NOT_FOUND",
-                    missing_package(p, &self.anchor),
+                    format!("Extension {p} is not compiled into this host."),
                 ));
             }
             if let Some(v) = CONFIGS.get(p) {
@@ -578,7 +556,6 @@ impl ProviderFactory for LocalFactory {
                         environments: Default::default(),
                         runtime: runtime.clone(),
                         extensions: self.extensions.clone(),
-                        anchor: self.anchor.clone(),
                         exempt,
                     }))
                 }

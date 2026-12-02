@@ -6,7 +6,7 @@ pub(crate) mod output;
 mod local {
     use crate::{
         Result,
-        admission::{OrderedAdmission, diagnostic_message},
+        admission::OrderedAdmission,
         commands::{OPERATIONS, accepted, reject},
         host_config::DAEMON_VERSION,
         ipc::LocalConnection,
@@ -21,12 +21,17 @@ mod local {
     use serde_json::{Value, json};
     use std::{
         collections::HashMap,
-        sync::{Arc, OnceLock, atomic::Ordering},
+        sync::{
+            Arc, Mutex, OnceLock,
+            atomic::{AtomicBool, Ordering},
+        },
         time::Duration,
     };
     use tokio::{io::AsyncReadExt, sync::oneshot};
 
     pub struct SessionServer {
+        sealed: AtomicBool,
+        interruptions: Mutex<Vec<(String, String)>>,
         schedule: super::output::Schedule,
         extensions: Extensions,
         registry: OnceLock<Arc<Registry>>,
@@ -34,6 +39,8 @@ mod local {
     impl SessionServer {
         pub fn new(extensions: Extensions) -> Self {
             Self {
+                sealed: false.into(),
+                interruptions: Default::default(),
                 schedule: super::output::Schedule::new(),
                 extensions,
                 registry: Default::default(),
@@ -55,6 +62,18 @@ mod local {
         attachments: HashMap<String, String>,
         out: Sender,
     }
+    fn lifecycle_detail(result: &mut Value, lc: &HostLifecycle) {
+        if let Some(b) = lc.blocked() {
+            result["blocked"] = b;
+        }
+        if let Some(h) = lc.held() {
+            result["held"] = h;
+        }
+        result["stopModes"] = json!(lc.modes());
+        if lc.holds_runs() {
+            result["holdsRuns"] = true.into();
+        }
+    }
     impl Registry {
         async fn receive(
             self: &Arc<Self>,
@@ -64,7 +83,7 @@ mod local {
             admission: &OrderedAdmission,
             gate: oneshot::Receiver<()>,
         ) -> Result<Value> {
-            self.check()?;
+            self.input.owner.assert_current()?;
             let owner = &self.input.owner;
             let ident = owner.identity();
             let check = |v: &Value| {
@@ -75,12 +94,35 @@ mod local {
             if raw.get("control").is_some() {
                 let req = wire::parse_control_request(raw)?;
                 check(&req["params"]["expected"])?;
-                if req["op"] != "host.status" {
-                    return Err(reject("unavailable"));
+                let result = if req["op"] == "host.status" {
+                    None
+                } else {
+                    let command =
+                        json!({"v":1,"id":req["id"],"op":req["op"],"params":req["params"]});
+                    let outcome = async {
+                        admission
+                            .submit(&command, &self.principal(), Some(lc.handler()), None)?
+                            .await
+                    }
+                    .await;
+                    Some(outcome.unwrap_or_else(|e| {
+                        crate::admission::failure(req["id"].as_str().unwrap(), &e)
+                    }))
+                };
+                let mut frame = json!({"control":1,"re":req["id"],"identity":ident,"daemonVersion":DAEMON_VERSION,"supportedProtocol":1,"state":lc.state()});
+                lifecycle_detail(&mut frame, lc);
+                frame["outcome"] = "accepted".into();
+                if let Some(result) = result.filter(|r| r["outcome"] != "accepted") {
+                    frame["outcome"] = "rejected".into();
+                    frame["error"] = result["error"].clone();
                 }
-                return Ok(
-                    json!({"control":1,"re":req["id"],"identity":ident,"daemonVersion":DAEMON_VERSION,"supportedProtocol":1,"state":lc.state(),"stopModes":lc.modes(),"holdsRuns":true,"outcome":"accepted"}),
-                );
+                return Ok(frame);
+            }
+            if !matches!(
+                raw["op"].as_str(),
+                Some("host.status" | "host.logs" | "host.stop" | "host.restart")
+            ) {
+                self.check()?;
             }
             if raw["op"] == "hello" && (raw["v"] != 1 || raw["params"]["protocol"] != 1) {
                 felan_protocol::parse_named("BootstrapHelloSchema", raw)?;
@@ -146,10 +188,30 @@ mod local {
             if op == "ui.action" && !client.ui_actions {
                 return Err(reject("unavailable"));
             }
+            let retained = felan_protocol::operation_definition(op)
+                .is_some_and(|d| d.storage == "durable")
+                && self
+                    .input
+                    .store
+                    .lock()
+                    .unwrap()
+                    .request(req["id"].as_str().unwrap())?
+                    .is_some();
             if self.draining.load(Ordering::Acquire)
-                && !matches!(op, "host.status" | "cancel" | "close" | "detach")
+                && !retained
+                && !matches!(
+                    op,
+                    "host.status"
+                        | "host.logs"
+                        | "host.stop"
+                        | "host.restart"
+                        | "cancel"
+                        | "close"
+                        | "detach"
+                        | "interaction.answer"
+                )
             {
-                return Err(reject("busy"));
+                return Err(lc.blocked_work_error().unwrap_or_else(|| reject("busy")));
             }
             match op {
                 "host.status" => {
@@ -168,10 +230,21 @@ mod local {
                         .map(|(_, e)| e.attachments.lock().unwrap().len())
                         .sum::<usize>();
                     let providers = usize::from(self.input.providers.busy().await);
-                    Ok(accepted(
-                        &req,
-                        json!({"state":lc.state(),"identity":ident,"daemonVersion":DAEMON_VERSION,"protocol":1,"stopModes":lc.modes(),"holdsRuns":lc.holds_runs(),"composition":composition,"active":{"sessions":sessions,"runs":runs,"work":runs+providers,"attachments":attachments,"workByKind":{"sessions":runs,"processes":0,"interactions":0,"providers":providers}},"setupNeeds":[]}),
-                    ))
+                    let mut result = json!({"state":lc.state(),"identity":ident,"daemonVersion":DAEMON_VERSION,"protocol":1});
+                    lifecycle_detail(&mut result, lc);
+                    result["composition"] = json!(composition);
+                    result["active"] = json!({"sessions":sessions,"runs":runs,"work":runs+providers,"attachments":attachments,"workByKind":{"sessions":runs,"processes":0,"interactions":0,"providers":providers}});
+                    result["setupNeeds"] = json!([]);
+                    Ok(accepted(&req, result))
+                }
+                "host.logs" => Ok(accepted(
+                    &req,
+                    crate::operational_log::page(&mut self.input.logs.lock().unwrap(), params)?,
+                )),
+                "host.stop" | "host.restart" => {
+                    admission
+                        .submit(&req, &principal, Some(lc.handler()), None)?
+                        .await
                 }
                 "attach" => {
                     check(&params["expected"])?;
@@ -229,15 +302,11 @@ mod local {
                     Ok(accepted(&req, json!({})))
                 }
                 _ => {
-                    let retained = self
-                        .input
-                        .store
-                        .lock()
-                        .unwrap()
-                        .request(req["id"].as_str().unwrap())?
-                        .is_some();
                     if !retained && !sid.is_empty() && !client.attachments.contains_key(sid) {
                         return Err(reject("forbidden"));
+                    }
+                    if op == "config.get" {
+                        return Ok(accepted(&req, self.configuration(&req).await?));
                     }
                     if op == "sessions.list" {
                         return Ok(accepted(&req, self.list(params)?));
@@ -281,8 +350,8 @@ mod local {
                 .set(Arc::new(Registry::new(i, self.extensions.clone())?))
                 .map_err(|_| reject("busy"))
         }
-        async fn bind_host_services(&self, _: HostServices) -> Result<()> {
-            Ok(())
+        async fn bind_host_services(&self, host: HostServices) -> Result<()> {
+            self.reg().host.set(host).map_err(|_| reject("busy"))
         }
         async fn connection(
             &self,
@@ -329,17 +398,27 @@ mod local {
                         break 'read;
                     }
                     let (done, gate) = oneshot::channel();
-                    let v = match self
-                        .reg()
-                        .receive(&raw, &mut client, &lc, &admission, gate)
-                        .await
+                    let response = if self.sealed.load(Ordering::Acquire)
+                        && lc.state() != "blocked"
+                        && !(raw.get("control").is_some() && raw["op"] == "host.status")
                     {
-                        Ok(v) => v,
-                        Err(e) => {
-                            json!({"v":1,"re":raw["id"],"outcome":"rejected","error":{"code":if felan_protocol::ERROR_CODES.contains(&e.code){e.code}else{"unavailable"},"message":diagnostic_message(&e.message),"retryable":false}})
-                        }
+                        Err(reject("busy"))
+                    } else {
+                        self.reg()
+                            .receive(&raw, &mut client, &lc, &admission, gate)
+                            .await
                     };
-                    if client.out.send(&v).is_err() {
+                    let v = response.unwrap_or_else(|e| {
+                        crate::admission::failure(raw["id"].as_str().unwrap(), &e)
+                    });
+                    let sent = if matches!(raw["op"].as_str(), Some("host.stop" | "host.restart")) {
+                        let sent = client.out.send_and_flush(&v).await;
+                        lc.after_response(raw["id"].as_str().unwrap(), v["outcome"] == "accepted");
+                        sent
+                    } else {
+                        client.out.send(&v)
+                    };
+                    if sent.is_err() {
                         break 'read;
                     }
                     if let Some(h) = client.header.take()
@@ -394,20 +473,53 @@ mod local {
         }
         async fn wait_for_drain(&self, signal: CancellationToken) -> Result<()> {
             for (_, e) in self.reg().residents() {
-                tokio::select! {_=signal.cancelled()=>return Err(reject("busy")),_=e.engine.wait_for_idle()=>{}}
+                e.cancel_views().await?;
+                let mut done = e.run_done.subscribe();
+                let settled = async {
+                    let _ = done.wait_for(|idle| *idle).await;
+                    e.engine.wait_for_idle().await;
+                    e.wait_shells().await;
+                };
+                tokio::select! {_=signal.cancelled()=>return Err(reject("busy")),_=settled=>{}}
             }
             Ok(())
         }
         async fn shutdown_registry(&self, interrupt: bool) -> Result<()> {
+            if self.fenced() {
+                return Err(reject("unavailable"));
+            }
             if interrupt {
-                for (_, e) in self.reg().residents() {
-                    e.engine.abort().await;
-                }
+                let rows = self.reg().input.store.lock().unwrap().session_metadatas()?;
+                self.interruptions
+                    .lock()
+                    .unwrap()
+                    .extend(rows.iter().filter_map(|row| {
+                        (row["state"] == "open"
+                            && matches!(
+                                row["run"]["state"].as_str(),
+                                Some("running" | "waiting" | "cancelling")
+                            ))
+                        .then(|| {
+                            Some((
+                                row["id"].as_str()?.into(),
+                                row["run"]["id"].as_str()?.into(),
+                            ))
+                        })?
+                    }));
+                futures::future::join_all(self.reg().residents().into_iter().map(
+                    |(_, e)| async move {
+                        e.context_ui.cancel_dialogs();
+                        let _ = e.cancel_views().await;
+                        e.cancel_shells();
+                        e.engine.abort().await;
+                    },
+                ))
+                .await;
             }
             Ok(())
         }
         fn seal_commands(&self) {
-            self.reg().draining.store(true, Ordering::Release)
+            self.sealed.store(true, Ordering::Release)
         }
         async fn settle_commands(&self) -> Result<()> {
             self.wait_for_drain(CancellationToken::new()).await
@@ -415,6 +527,12 @@ mod local {
         async fn dispose_sessions(&self) -> Result<()> {
             for (id, _) in self.reg().residents() {
                 self.reg().close(&id, false).await?;
+            }
+            let mut store = self.reg().input.store.lock().unwrap();
+            for (id, run) in self.interruptions.lock().unwrap().drain(..) {
+                if store.session_metadata(&id)?["state"] == "open" {
+                    store.interrupt_session_run(&id, &run)?;
+                }
             }
             Ok(())
         }

@@ -28,10 +28,6 @@ Only the Rust side loads `rust-daemon/register.mjs` with `NODE_OPTIONS`. Its res
 
 Readiness requires a rendered header and a created session in the fixture's control database, not just an unchanged editor while the daemon starts. If the optional dependency checklist appears, the runner saves the first screen and presses Escape. It never approves an installation. The `startup` scenario compares both the first-launch screen and the ready editor. At shutdown the runner closes the private tmux server before calling `daemon stop --daemon-runtime` so a reconnecting TUI cannot start another daemon. It checks the process list before deleting each fixture and refuses to delete a live one.
 
-## Rust launch prerequisite
-
-The executable must start without reading the checkout under the account home. The M1 binary still does: `rust/crates/felan-daemon-bin/src/main.rs` passes its compile-time checkout to `local_installation`, and the sandbox ends that launch with exit code 1 before readiness. Until the binary is self-contained (ADR-023), run the mixed pair with `FELAN_TUI_ALLOW_CHECKOUT_READ=1`. It adds a read-only exception for the worktree and nothing else under the account home.
-
 The Rust daemon's standard error goes to `rust-daemon.stderr.log` in the fixture root, because a daemon that fails before it owns its runtime directory has nowhere else to log. `--keep` copies it to the output directory.
 
 ## Shutdown

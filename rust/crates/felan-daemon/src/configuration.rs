@@ -1,0 +1,112 @@
+use crate::{Error, Result, admission::Command, commands::reject, registry::Registry};
+use serde_json::{Value, json};
+use std::sync::Arc;
+
+impl Registry {
+    async fn config_call(&self, method: &str, params: Value) -> Result<Value> {
+        self.host
+            .get()
+            .ok_or_else(|| reject("unavailable"))?
+            .configuration
+            .call(method, params, Default::default())
+            .await
+    }
+    pub(crate) async fn configuration(&self, req: &Value) -> Result<Value> {
+        let mut params = req["params"].clone();
+        let session = req["session"].as_str();
+        if params["scope"] != "session" {
+            if let Some(id) = session {
+                params["model"] =
+                    self.input.store.lock().unwrap().session_metadata(id)?["model"].clone();
+            }
+            return self.config_call("get", params).await;
+        }
+        let mut result = self.config_call("get", json!({"scope":"global"})).await?;
+        let row = self
+            .input
+            .store
+            .lock()
+            .unwrap()
+            .session_metadata(session.ok_or_else(|| reject("invalid_request"))?)?;
+        for group in row["profile"]["extensionConfigOverrides"]
+            .as_array()
+            .into_iter()
+            .flatten()
+        {
+            let Some(id) = group["extensionId"].as_str() else {
+                continue;
+            };
+            if let Some(fields) = group["values"].as_object() {
+                for (field, v) in fields {
+                    if result["values"]["extensionConfig"][id].get(field).is_some() {
+                        result["values"]["extensionConfig"][id][field] = v.clone();
+                    }
+                }
+            }
+        }
+        Ok(result)
+    }
+    pub(crate) async fn configure(self: &Arc<Self>, cmd: &Command) -> Result<()> {
+        let req = &cmd.request;
+        let params = &req["params"];
+        if params["scope"] != "session" {
+            let current = self
+                .config_call("get", json!({"scope":params["scope"]}))
+                .await?;
+            if current["writable"] != true {
+                return Err(Error::new(
+                    "unavailable",
+                    "This configuration scope is read-only.",
+                ));
+            }
+            self.config_call("prepare", params.clone()).await?;
+            cmd.dispatch(|| ())?;
+            self.config_call("set", params.clone()).await?;
+            return Ok(());
+        }
+        let sid = req["session"]
+            .as_str()
+            .ok_or_else(|| reject("invalid_request"))?;
+        let e = self.entry(sid)?;
+        self.config_call("prepare", params.clone()).await?;
+        cmd.assert_dispatch()?;
+        let row = self.input.store.lock().unwrap().session_metadata(sid)?;
+        let mut overrides = row["profile"]["extensionConfigOverrides"]
+            .as_array()
+            .cloned()
+            .unwrap_or_default();
+        if let Some(groups) = params["values"]["extensionConfig"].as_object() {
+            for (id, fields) in groups {
+                if let Some(row) = overrides.iter_mut().find(|r| r["extensionId"] == *id) {
+                    for (key, v) in fields.as_object().unwrap() {
+                        row["values"][key] = v.clone();
+                    }
+                } else {
+                    overrides.push(json!({"extensionId":id,"source":"CLI","values":fields}));
+                }
+            }
+        }
+        let stored = self
+            .input
+            .store
+            .lock()
+            .unwrap()
+            .configure_session(
+                req["id"].as_str().unwrap(),
+                params["values"].clone(),
+                json!(overrides),
+            )?
+            .value;
+        if e.busy.load(std::sync::atomic::Ordering::Acquire) {
+            e.publish(json!({"v":1,"session":sid,"rev":stored["revision"],"change":{"type":"run.updated","run":stored["run"]}}));
+        } else {
+            let clients = std::mem::take(&mut *e.attachments.lock().unwrap());
+            self.close(sid, false).await?;
+            for (out, _) in clients.values() {
+                out.closed.cancel();
+            }
+            self.restore(sid).await?;
+        }
+        Ok(())
+    }
+}

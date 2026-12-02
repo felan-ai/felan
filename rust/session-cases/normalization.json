@@ -21,7 +21,9 @@
     "installId",
     "observedTip",
     "key",
-    "piPath"
+    "piPath",
+    "itemId",
+    "resourceId"
   ],
   "epochFields": [
     "timestamp",
@@ -43,5 +45,13 @@
   "sqliteStoreIdKey": "storeId",
   "requestDigest": "verify-canonical-sha256",
   "order": [],
-  "lineCount": []
+  "lineCount": [],
+  "numberedEpochFields": [
+    "startedAt"
+  ],
+  "fieldReasons": {
+    "itemId": "The daemon allocates a fresh UUID for each queued input. Responses and queue changes must refer to the same item.",
+    "resourceId": "A foreground shell resource embeds its request UUID. The resource row, presentation and response must agree.",
+    "startedAt": "Each shell launch records wall-clock milliseconds. Repeated observations of each start time must agree."
+  }
 }

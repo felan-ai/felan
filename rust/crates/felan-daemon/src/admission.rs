@@ -91,7 +91,7 @@ pub fn diagnostic_message(message: &str) -> String {
         s.into()
     }
 }
-fn failure(id: &str, e: &Error) -> Value {
+pub(crate) fn failure(id: &str, e: &Error) -> Value {
     let code = if felan_protocol::ERROR_CODES.contains(&e.code) || e.code == "host_blocked" {
         e.code
     } else {
@@ -244,6 +244,20 @@ impl OrderedAdmission {
             options,
             state: Mutex::new(State::default()),
         })))
+    }
+    pub(crate) async fn settle(&self) {
+        let pending: Vec<_> = self
+            .0
+            .state
+            .lock()
+            .unwrap()
+            .pending
+            .values()
+            .cloned()
+            .collect();
+        for mut request in pending {
+            let _ = wait_result(&mut request).await;
+        }
     }
     pub fn submit(
         &self,
