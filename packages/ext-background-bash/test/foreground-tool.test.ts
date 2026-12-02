@@ -28,11 +28,13 @@ describe('foreground bash routing', () => {
     { config: undefined, timeout: undefined, expected: 120_000 },
     { config: 4.5, timeout: undefined, expected: 4_500 },
     { config: 4.5, timeout: 0.25, expected: 250 },
-    { config: undefined, timeout: 600, expected: 600_000 },
-    { config: undefined, timeout: 600.5, expected: 600_000 },
-    { config: undefined, timeout: 180_000, expected: 600_000 },
-    { config: undefined, timeout: Number.MAX_VALUE, expected: 600_000 },
-    { config: 1_200, timeout: undefined, expected: 600_000 },
+    { config: undefined, timeout: 120, expected: 120_000 },
+    { config: undefined, timeout: 120.5, expected: 120_000 },
+    { config: undefined, timeout: 180_000, expected: 120_000 },
+    { config: undefined, timeout: Number.MAX_VALUE, expected: 120_000 },
+    { config: 1_200, timeout: undefined, expected: 1_200_000 },
+    { config: 1_200, timeout: 900, expected: 900_000 },
+    { config: 1_200, timeout: 180_000, expected: 1_200_000 },
   ])('passes the resolved timeout $expected for config $config and timeout $timeout to the foreground runner', async ({ config, timeout, expected }) => {
     const f = await fixture({ config });
     const command = "export RTK_DB_PATH='/tmp/rtk.db'; rtk git status";
@@ -54,17 +56,30 @@ describe('foreground bash routing', () => {
     expect(result.details).toMatchObject({ background: true, id: job.meta.id });
   });
 
-  it('documents the timeout unit and maximum without rejecting larger values', async () => {
-    const f = await fixture();
+  it.each([
+    { config: undefined, cap: '120' },
+    { config: 45, cap: '45' },
+  ])('documents the timeout unit and the configured cap $cap without rejecting larger values', async ({ config, cap }) => {
+    const f = await fixture({ config });
     const bash = f.tools.get('bash')!;
     const timeout = (bash.parameters as { properties: { timeout: { description: string; maximum?: number } } }).properties.timeout;
     expect(timeout.description).toContain('Seconds, not milliseconds');
-    expect(timeout.description).toContain('above 600 wait 600');
+    expect(timeout.description).toContain(`Defaults to and is capped at ${cap};`);
     expect(timeout.maximum).toBeUndefined();
-    expect(bash.promptGuidelines).toContainEqual(expect.stringContaining('timeout in seconds, at most 600'));
+    expect(bash.promptGuidelines).toContainEqual(expect.stringContaining(`timeout in seconds, at most ${cap},`));
   });
 
-  it('waits the full timeout above the maximum for an interactive command', async () => {
+  it('starts a command in the background when the configured cap is 0, whatever timeout it passes', async () => {
+    const f = await fixture({ config: 0 });
+    const job = { meta: { id: 'bash-20261126000000-abcdef', command: 'command' }, status: { status: 'running' } } as unknown as BackgroundBashJob;
+    f.start.mockResolvedValue(job);
+    const result = await f.bash({ command: 'command', timeout: 30 });
+    expect(f.start).toHaveBeenCalledExactlyOnceWith('command', { noticeSession: 'session-1' });
+    expect(runForegroundCommand).not.toHaveBeenCalled();
+    expect(result.details).toMatchObject({ background: true, id: job.meta.id });
+  });
+
+  it('waits the full timeout above the cap for an interactive command', async () => {
     const f = await fixture();
     const job = { meta: { id: 'bash-20261126000000-abcdef' }, status: { status: 'completed', exitCode: 0 } } as unknown as BackgroundBashJob;
     vi.spyOn(BackgroundBashManager.prototype, 'startInteractive').mockResolvedValue({ job, process: {} } as never);
@@ -76,7 +91,7 @@ describe('foreground bash routing', () => {
     expect(result.content[0]).toMatchObject({ text: 'Exit: 0\n\ndone' });
   });
 
-  it('passes a wait_background_bash timeout above the maximum through unchanged', async () => {
+  it('passes a wait_background_bash timeout above the cap through unchanged', async () => {
     const f = await fixture();
     const job = { meta: { id: 'bash-20261126000000-abcdef', command: 'command' }, status: { status: 'running' } } as unknown as BackgroundBashJob;
     const wait = vi.spyOn(BackgroundBashManager.prototype, 'wait').mockResolvedValue({ job, timedOut: true });
