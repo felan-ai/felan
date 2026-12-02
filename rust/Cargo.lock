@@ -494,6 +494,21 @@ version = "0.0.0"
 [[package]]
 name = "felan-engine"
 version = "0.0.0"
+dependencies = [
+ "async-trait",
+ "felan-agent",
+ "felan-extension",
+ "felan-json",
+ "felan-models",
+ "felan-runtime",
+ "felan-session",
+ "felan-tools",
+ "futures",
+ "indexmap",
+ "serde_json",
+ "tempfile",
+ "tokio",
+]
 
 [[package]]
 name = "felan-ext-ask-user"
@@ -514,10 +529,46 @@ dependencies = [
 [[package]]
 name = "felan-ext-background-bash"
 version = "0.0.0"
+dependencies = [
+ "async-trait",
+ "felan-agent",
+ "felan-extension",
+ "felan-json",
+ "felan-models",
+ "felan-protocol",
+ "felan-runtime",
+ "hex",
+ "indexmap",
+ "rand",
+ "regex",
+ "serde_json",
+ "sha2",
+ "tempfile",
+ "time",
+ "tokio",
+ "uuid",
+]
 
 [[package]]
 name = "felan-ext-tasks"
 version = "0.0.0"
+dependencies = [
+ "async-trait",
+ "felan-agent",
+ "felan-extension",
+ "felan-json",
+ "felan-models",
+ "felan-protocol",
+ "felan-runtime",
+ "icu_collator",
+ "indexmap",
+ "rand",
+ "serde_json",
+ "sha2",
+ "tempfile",
+ "time",
+ "tokio",
+]
 
 [[package]]
 name = "felan-extension"

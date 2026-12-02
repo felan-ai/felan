@@ -1,0 +1,173 @@
+{
+  "capability": {
+    "id": "ask-user",
+    "instructions": "Use ask_user when the user’s intent is ambiguous, a decision requires explicit input, or multiple valid options materially change the work. Gather relevant context first and include a concise summary with the question. Batch known related clarifications into one wizard of at most 4 questions; use a single question when follow-up choices depend on the first answer."
+  },
+  "declaration": {
+    "name": "ask_user",
+    "description": "Ask the user one focused question, or batch up to four related questions into a wizard with optional multiple-choice answers. Before calling, gather context and pass a short summary through context.",
+    "parameters": {
+      "type": "object",
+      "properties": {
+        "question": {
+          "type": "string",
+          "minLength": 1,
+          "description": "The question to ask the user. Use this for single-question calls."
+        },
+        "header": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Short label for this question in wizard navigation, e.g. 'Scope' or 'Library'."
+        },
+        "context": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Relevant context to show before the question (summary of findings)"
+        },
+        "options": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "title"
+            ],
+            "properties": {
+              "title": {
+                "type": "string",
+                "minLength": 1,
+                "description": "Short title for this option"
+              },
+              "description": {
+                "type": "string",
+                "minLength": 1,
+                "description": "Longer description explaining this option"
+              }
+            },
+            "additionalProperties": false
+          },
+          "description": "List of options for the user to choose from"
+        },
+        "allowMultiple": {
+          "type": "boolean",
+          "description": "Allow selecting multiple options. Default: false"
+        },
+        "allowFreeform": {
+          "type": "boolean",
+          "description": "Add a freeform text option. Default: true"
+        },
+        "allowComment": {
+          "type": "boolean",
+          "description": "Collect an optional comment after selecting one or more options. Default: false"
+        },
+        "questions": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "question"
+            ],
+            "properties": {
+              "question": {
+                "type": "string",
+                "minLength": 1,
+                "description": "The focused question to ask the user"
+              },
+              "header": {
+                "type": "string",
+                "minLength": 1,
+                "description": "Short label for this question in wizard navigation"
+              },
+              "context": {
+                "type": "string",
+                "minLength": 1,
+                "description": "Relevant context to show before this question"
+              },
+              "options": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "required": [
+                    "title"
+                  ],
+                  "properties": {
+                    "title": {
+                      "type": "string",
+                      "minLength": 1,
+                      "description": "Short title for this option"
+                    },
+                    "description": {
+                      "type": "string",
+                      "minLength": 1,
+                      "description": "Longer description explaining this option"
+                    }
+                  },
+                  "additionalProperties": false
+                },
+                "description": "List of options for the user to choose from"
+              },
+              "allowMultiple": {
+                "type": "boolean",
+                "description": "Allow selecting multiple options for this question. Default: false"
+              },
+              "allowFreeform": {
+                "type": "boolean",
+                "description": "Add a freeform text option for this question. Default: true"
+              },
+              "allowComment": {
+                "type": "boolean",
+                "description": "Collect an optional comment for this question. Default: false"
+              }
+            },
+            "additionalProperties": false
+          },
+          "minItems": 1,
+          "maxItems": 4,
+          "description": "Related questions to ask together as a wizard. Limit 4. Use this instead of separate ask_user calls when multiple related clarifications are known. Omit for a single-question call."
+        },
+        "displayMode": {
+          "type": "string",
+          "enum": [
+            "overlay",
+            "inline"
+          ],
+          "description": "UI rendering mode. 'overlay' shows a centered modal, 'inline' renders in-place. Omit to respect the host preference."
+        },
+        "singleSelectLayout": {
+          "type": "string",
+          "enum": [
+            "auto",
+            "list"
+          ],
+          "description": "Single-select layout. 'auto' uses a details pane on wide terminals; 'list' always keeps descriptions below options. Omit to respect the host preference."
+        },
+        "overlayToggleKey": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Shortcut for hiding/showing the overlay popup, e.g. 'alt+o'. Pass 'off' to disable."
+        },
+        "commentToggleKey": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Shortcut for toggling optional extra context, e.g. 'ctrl+g'. Pass 'off' to disable."
+        },
+        "timeout": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "description": "Auto-dismiss after N milliseconds."
+        }
+      },
+      "additionalProperties": false
+    }
+  },
+  "label": "Ask User",
+  "executionMode": "sequential",
+  "promptSnippet": "Ask the user focused questions interactively, batching related questions into a wizard when possible",
+  "promptGuidelines": [
+    "Before calling ask_user, gather context with tools and pass a short summary via the context field.",
+    "Use ask_user when intent is ambiguous, a decision requires explicit input, or multiple valid options exist.",
+    "Batch known related clarifications with questions[] in one wizard of at most 4 questions.",
+    "Use the single-question shape when one answer resolves the decision boundary or follow-ups depend on that answer.",
+    "Keep wizard questions focused and independent.",
+    "When the tool reports deferred delivery, end the turn without further actions and wait for the user response."
+  ]
+}

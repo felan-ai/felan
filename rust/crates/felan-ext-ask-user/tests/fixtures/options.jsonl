@@ -1,0 +1,15 @@
+{"input":null,"result":null}
+{"input":[],"result":null}
+{"input":{},"result":null}
+{"input":"","result":null}
+{"input":"﻿","result":null}
+{"input":"  ok  ","result":{"title":"ok"}}
+{"input":"","result":{"title":""}}
+{"input":false,"result":{"title":"false"}}
+{"input":true,"result":{"title":"true"}}
+{"input":1e-8,"result":{"title":"1e-8"}}
+{"input":100000000000000000000,"result":{"title":"100000000000000000000"}}
+{"input":1e+21,"result":{"title":"1e+21"}}
+{"input":{"title":" ","label":3,"description":" x "},"result":{"title":"3","description":"x"}}
+{"input":{"name":false},"result":{"title":"false"}}
+{"input":{"option":{}},"result":null}
