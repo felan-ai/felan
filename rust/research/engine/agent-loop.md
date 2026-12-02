@@ -1,0 +1,30 @@
+# Agent loop
+
+Paths in this note are relative to `packages/agent-core/node_modules/@earendil-works/pi-agent-core/dist/`.
+
+## One run, one or more requests
+
+1. `Agent.prompt` refuses concurrent prompts, normalizes string and images or takes messages, then runs with a snapshot. `continue` refuses empty or system-only history. After an assistant it must drain steering, else follow-up, else throw. Starting from drained steering suppresses the first steering poll. `agent.js:246-344`
+2. A new run copies history and declares changes in executable tools. It emits `agent_start`, `turn_start`, then `message_start`, `message_end` for each initial message. Continuation emits the two starts without replaying history. Tool declarations are differences against replayed system messages. Amend the last pending system message or insert an empty-content system message before the first non-system message. `agent-loop.js:48-80`, `agent-loop.js:214-260`
+3. Poll steering before the first request. For later requests, call `prepareNextTurn` on the finished turn, accept replacement context, model, thinking level and prepared messages. Poll again only if nothing was already pending. Emit `turn_start`, then start/end each prepared message followed by queued input with tool differences applied. Run `prepareRequest` before sending. `agent-loop.js:84-146`
+4. Transform context, convert to LLM messages, normalize, obtain fresh provider key or configured fallback, merge client identity, pass the run signal. Stream `start` inserts the partial and emits `message_start`. Each text, thinking or toolcall start/delta/end replaces the last partial and emits `message_update` with the raw `assistantMessageEvent` and a shallow message copy. Ignore those events before a partial exists. On `done`, `error` or iterator exhaustion, use `response.result()`, attach requested `thinkingLevel` or `off`, replace the partial or synthesize the missing start, then emit `message_end`. `agent-loop.js:265-339`
+5. An errored or aborted assistant skips tools, calls `finishTurn`, emits `turn_end` with empty tool results and `agent_end` with this run's new messages. Otherwise, execute tool calls, append ordered results, call `finishTurn`, emit `turn_end`. An `end` decision exits immediately. Another tool round or steering takes precedence over explicit `continue`; only when those run out poll follow-up, then take a context-only continuation if still requested. Finally emit `agent_end`. `agent-loop.js:145-213`
+
+## A batch of tool calls
+
+- Select `toolCall` blocks in assistant content order. A `length` finish fails *every* call, emits start/end execution and start/end error message for each, and permits another turn. If global strategy or any named tool requires sequential execution, the entire batch is sequential. Otherwise the default is parallel. `agent-loop.js:161-176`, `agent-loop.js:348-379`, `agent.js:141-148`
+- Emit `tool_execution_start` with raw arguments before preparation. Check abort, find by name, optionally prepare arguments, validate, then await `beforeToolCall` with validated args. Unknown tool, invalid args, abort, block or thrown hook become immediate errors. A block can request termination. Immediate errors do not run the after hook. `agent-loop.js:380-405`, `agent-loop.js:465-539`
+- Sequential: prepare, execute with signal and partial updates, finalize, emit execution end, emit tool-result message start/end before starting the next call. Parallel: await starts and preparations serially first, including ends of immediate errors. Launch prepared calls together, recheck abort, emit each execution end as it finishes. Wait for all before publishing tool-result messages in original call order. `agent-loop.js:380-461`
+- Partial updates carry call id, name, args and partial result. Measure rounded monotonic milliseconds when execute settles, then await outstanding updates; ignore callbacks arriving after execution. Apply the same timing on failure. `afterToolCall` can replace content, details, usage, terminate and error bit. If content changes without new structured content, drop the stale structured content. A thrown after hook becomes an error result with text and empty details. `agent-loop.js:540-548`, `agent-loop.js:568-645`
+- Execution end carries the full result, error bit and optional duration. The transcript tool result carries role, call id/name, content defaulting to `[]`, details, usage, error bit, optional duration and a fresh timestamp. Only unanimous `terminate === true` in a nonempty batch suppresses the next tool-driven request. `agent-loop.js:168-176`, `agent-loop.js:462-464`, `agent-loop.js:646-674`
+
+## State and settlement
+
+- Steering and follow-up are independent FIFOs. A drain takes one by default or all in `all` mode. Peek does not consume. Aborting signals the active controller, not the queues. Reset while idle clears both and retains only the current system baseline. `agent.js:60-85`, `agent.js:141-142`, `agent.js:187-245`
+- The state reducer runs before listeners. Start/update replace `streamingMessage`, end appends history, execution start/end copy and modify pending IDs, turn end captures assistant error, agent end clears the streaming message. Listeners run serially and are awaited with the same signal. A thrown run error produces a synthetic assistant with empty text, empty usage, current model, error string and stop reason derived from abort state; it emits message start/end, turn end, agent end with only that failure. Cleanup runs in `finally`. `agent.js:345-438`
+
+## Traps
+
+- `agent_end` listeners still see an active run. `waitForIdle` resolves after listener completion and cleanup. `agent.js:225-231`, `agent.js:385-398`
+- Steering is polled between turns, not between individual tool invocations. Do not cancel sibling tools when steering arrives. `agent-loop.js:184-202`, `agent-loop.js:380-461`
+- Completion order of execution-end events is not necessarily the order of persisted tool results. `agent-loop.js:434-456`
