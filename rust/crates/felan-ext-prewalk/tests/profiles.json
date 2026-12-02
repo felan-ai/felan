@@ -1,0 +1,4916 @@
+[
+  {
+    "current": {
+      "id": "gpt-6-luna",
+      "provider": "openai-codex",
+      "name": "gpt-6-luna",
+      "reasoning": true,
+      "api": "openai-completions",
+      "baseUrl": "https://invalid.example",
+      "input": [
+        "text"
+      ],
+      "cost": {
+        "input": 0,
+        "output": 0,
+        "cacheRead": 0,
+        "cacheWrite": 0
+      },
+      "contextWindow": 128000,
+      "maxTokens": 4000
+    },
+    "models": [
+      {
+        "id": "gpt-6-luna",
+        "provider": "openai-codex",
+        "name": "gpt-6-luna",
+        "reasoning": true,
+        "api": "openai-completions",
+        "baseUrl": "https://invalid.example",
+        "input": [
+          "text"
+        ],
+        "cost": {
+          "input": 0,
+          "output": 0,
+          "cacheRead": 0,
+          "cacheWrite": 0
+        },
+        "contextWindow": 128000,
+        "maxTokens": 4000
+      },
+      {
+        "id": "gpt-6-sol",
+        "provider": "openai-codex",
+        "name": "gpt-6-sol",
+        "reasoning": true,
+        "api": "openai-completions",
+        "baseUrl": "https://invalid.example",
+        "input": [
+          "text"
+        ],
+        "cost": {
+          "input": 0,
+          "output": 0,
+          "cacheRead": 0,
+          "cacheWrite": 0
+        },
+        "contextWindow": 128000,
+        "maxTokens": 4000,
+        "thinkingLevelMap": {
+          "xhigh": "xhigh",
+          "max": "max"
+        }
+      },
+      {
+        "id": "gpt-6-astra",
+        "provider": "openai-codex",
+        "name": "gpt-6-astra",
+        "reasoning": true,
+        "api": "openai-completions",
+        "baseUrl": "https://invalid.example",
+        "input": [
+          "text"
+        ],
+        "cost": {
+          "input": 0,
+          "output": 0,
+          "cacheRead": 0,
+          "cacheWrite": 0
+        },
+        "contextWindow": 128000,
+        "maxTokens": 4000
+      }
+    ],
+    "thinking": "off",
+    "result": [
+      {
+        "model": "openai-codex/gpt-6-sol",
+        "tier": "high",
+        "thinking": "high"
+      },
+      {
+        "model": "openai-codex/gpt-6-sol",
+        "tier": "high",
+        "thinking": "xhigh"
+      },
+      {
+        "model": "openai-codex/gpt-6-sol",
+        "tier": "high",
+        "thinking": "max"
+      },
+      {
+        "model": "openai-codex/gpt-6-astra",
+        "tier": "xhigh",
+        "thinking": "high"
+      }
+    ]
+  },
+  {
+    "current": {
+      "id": "gpt-6-sol",
+      "provider": "openai-codex",
+      "name": "gpt-6-sol",
+      "reasoning": true,
+      "api": "openai-completions",
+      "baseUrl": "https://invalid.example",
+      "input": [
+        "text"
+      ],
+      "cost": {
+        "input": 0,
+        "output": 0,
+        "cacheRead": 0,
+        "cacheWrite": 0
+      },
+      "contextWindow": 128000,
+      "maxTokens": 4000,
+      "thinkingLevelMap": {
+        "xhigh": "xhigh",
+        "max": "max"
+      }
+    },
+    "models": [
+      {
+        "id": "gpt-6-luna",
+        "provider": "openai-codex",
+        "name": "gpt-6-luna",
+        "reasoning": true,
+        "api": "openai-completions",
+        "baseUrl": "https://invalid.example",
+        "input": [
+          "text"
+        ],
+        "cost": {
+          "input": 0,
+          "output": 0,
+          "cacheRead": 0,
+          "cacheWrite": 0
+        },
+        "contextWindow": 128000,
+        "maxTokens": 4000
+      },
+      {
+        "id": "gpt-6-sol",
+        "provider": "openai-codex",
+        "name": "gpt-6-sol",
+        "reasoning": true,
+        "api": "openai-completions",
+        "baseUrl": "https://invalid.example",
+        "input": [
+          "text"
+        ],
+        "cost": {
+          "input": 0,
+          "output": 0,
+          "cacheRead": 0,
+          "cacheWrite": 0
+        },
+        "contextWindow": 128000,
+        "maxTokens": 4000,
+        "thinkingLevelMap": {
+          "xhigh": "xhigh",
+          "max": "max"
+        }
+      },
+      {
+        "id": "gpt-6-astra",
+        "provider": "openai-codex",
+        "name": "gpt-6-astra",
+        "reasoning": true,
+        "api": "openai-completions",
+        "baseUrl": "https://invalid.example",
+        "input": [
+          "text"
+        ],
+        "cost": {
+          "input": 0,
+          "output": 0,
+          "cacheRead": 0,
+          "cacheWrite": 0
+        },
+        "contextWindow": 128000,
+        "maxTokens": 4000
+      }
+    ],
+    "thinking": "off",
+    "result": [
+      {
+        "model": "openai-codex/gpt-6-sol",
+        "tier": "high",
+        "thinking": "high"
+      },
+      {
+        "model": "openai-codex/gpt-6-sol",
+        "tier": "high",
+        "thinking": "xhigh"
+      },
+      {
+        "model": "openai-codex/gpt-6-sol",
+        "tier": "high",
+        "thinking": "max"
+      },
+      {
+        "model": "openai-codex/gpt-6-astra",
+        "tier": "xhigh",
+        "thinking": "high"
+      }
+    ]
+  },
+  {
+    "current": {
+      "id": "gpt-6-astra",
+      "provider": "openai-codex",
+      "name": "gpt-6-astra",
+      "reasoning": true,
+      "api": "openai-completions",
+      "baseUrl": "https://invalid.example",
+      "input": [
+        "text"
+      ],
+      "cost": {
+        "input": 0,
+        "output": 0,
+        "cacheRead": 0,
+        "cacheWrite": 0
+      },
+      "contextWindow": 128000,
+      "maxTokens": 4000
+    },
+    "models": [
+      {
+        "id": "gpt-6-sol",
+        "provider": "openai-codex",
+        "name": "gpt-6-sol",
+        "reasoning": true,
+        "api": "openai-completions",
+        "baseUrl": "https://invalid.example",
+        "input": [
+          "text"
+        ],
+        "cost": {
+          "input": 0,
+          "output": 0,
+          "cacheRead": 0,
+          "cacheWrite": 0
+        },
+        "contextWindow": 128000,
+        "maxTokens": 4000,
+        "thinkingLevelMap": {
+          "xhigh": "xhigh",
+          "max": "max"
+        }
+      },
+      {
+        "id": "gpt-6-astra",
+        "provider": "openai-codex",
+        "name": "gpt-6-astra",
+        "reasoning": true,
+        "api": "openai-completions",
+        "baseUrl": "https://invalid.example",
+        "input": [
+          "text"
+        ],
+        "cost": {
+          "input": 0,
+          "output": 0,
+          "cacheRead": 0,
+          "cacheWrite": 0
+        },
+        "contextWindow": 128000,
+        "maxTokens": 4000
+      }
+    ],
+    "thinking": "off",
+    "result": [
+      {
+        "model": "openai-codex/gpt-6-astra",
+        "tier": "xhigh",
+        "thinking": "high"
+      },
+      {
+        "model": "openai-codex/gpt-6-sol",
+        "tier": "high",
+        "thinking": "high"
+      },
+      {
+        "model": "openai-codex/gpt-6-sol",
+        "tier": "high",
+        "thinking": "xhigh"
+      },
+      {
+        "model": "openai-codex/gpt-6-sol",
+        "tier": "high",
+        "thinking": "max"
+      }
+    ]
+  },
+  {
+    "current": {
+      "id": "gpt-6-luna",
+      "provider": "openai-codex",
+      "name": "gpt-6-luna",
+      "reasoning": true,
+      "api": "openai-completions",
+      "baseUrl": "https://invalid.example",
+      "input": [
+        "text"
+      ],
+      "cost": {
+        "input": 0,
+        "output": 0,
+        "cacheRead": 0,
+        "cacheWrite": 0
+      },
+      "contextWindow": 128000,
+      "maxTokens": 4000
+    },
+    "models": [
+      {
+        "id": "gpt-6-luna",
+        "provider": "openai-codex",
+        "name": "gpt-6-luna",
+        "reasoning": true,
+        "api": "openai-completions",
+        "baseUrl": "https://invalid.example",
+        "input": [
+          "text"
+        ],
+        "cost": {
+          "input": 0,
+          "output": 0,
+          "cacheRead": 0,
+          "cacheWrite": 0
+        },
+        "contextWindow": 128000,
+        "maxTokens": 4000
+      },
+      {
+        "id": "claude-opus-4-6",
+        "provider": "anthropic",
+        "name": "claude-opus-4-6",
+        "reasoning": true,
+        "api": "openai-completions",
+        "baseUrl": "https://invalid.example",
+        "input": [
+          "text"
+        ],
+        "cost": {
+          "input": 0,
+          "output": 0,
+          "cacheRead": 0,
+          "cacheWrite": 0
+        },
+        "contextWindow": 128000,
+        "maxTokens": 4000
+      }
+    ],
+    "thinking": "off",
+    "result": []
+  },
+  {
+    "current": {
+      "id": "gpt-6-luna",
+      "provider": "openai-codex",
+      "name": "gpt-6-luna",
+      "reasoning": true,
+      "api": "openai-completions",
+      "baseUrl": "https://invalid.example",
+      "input": [
+        "text"
+      ],
+      "cost": {
+        "input": 0,
+        "output": 0,
+        "cacheRead": 0,
+        "cacheWrite": 0
+      },
+      "contextWindow": 128000,
+      "maxTokens": 4000
+    },
+    "models": [
+      {
+        "id": "gpt-6-luna",
+        "provider": "openai-codex",
+        "name": "gpt-6-luna",
+        "reasoning": true,
+        "api": "openai-completions",
+        "baseUrl": "https://invalid.example",
+        "input": [
+          "text"
+        ],
+        "cost": {
+          "input": 0,
+          "output": 0,
+          "cacheRead": 0,
+          "cacheWrite": 0
+        },
+        "contextWindow": 128000,
+        "maxTokens": 4000
+      },
+      {
+        "id": "gpt-6-astra",
+        "provider": "openai-codex",
+        "name": "gpt-6-astra",
+        "reasoning": true,
+        "api": "openai-completions",
+        "baseUrl": "https://invalid.example",
+        "input": [
+          "text"
+        ],
+        "cost": {
+          "input": 0,
+          "output": 0,
+          "cacheRead": 0,
+          "cacheWrite": 0
+        },
+        "contextWindow": 128000,
+        "maxTokens": 4000
+      }
+    ],
+    "thinking": "off",
+    "result": [
+      {
+        "model": "openai-codex/gpt-6-astra",
+        "tier": "xhigh",
+        "thinking": "high"
+      }
+    ]
+  },
+  {
+    "current": {
+      "id": "gpt-6-luna",
+      "provider": "openai-codex",
+      "name": "gpt-6-luna",
+      "reasoning": true,
+      "api": "openai-completions",
+      "baseUrl": "https://invalid.example",
+      "input": [
+        "text"
+      ],
+      "cost": {
+        "input": 0,
+        "output": 0,
+        "cacheRead": 0,
+        "cacheWrite": 0
+      },
+      "contextWindow": 128000,
+      "maxTokens": 4000
+    },
+    "models": [
+      {
+        "id": "gpt-6-luna",
+        "provider": "openai-codex",
+        "name": "gpt-6-luna",
+        "reasoning": true,
+        "api": "openai-completions",
+        "baseUrl": "https://invalid.example",
+        "input": [
+          "text"
+        ],
+        "cost": {
+          "input": 0,
+          "output": 0,
+          "cacheRead": 0,
+          "cacheWrite": 0
+        },
+        "contextWindow": 128000,
+        "maxTokens": 4000
+      }
+    ],
+    "thinking": "off",
+    "result": []
+  },
+  {
+    "current": {
+      "id": "gpt-6-luna",
+      "provider": "openai-codex",
+      "name": "gpt-6-luna",
+      "reasoning": true,
+      "api": "openai-completions",
+      "baseUrl": "https://invalid.example",
+      "input": [
+        "text"
+      ],
+      "cost": {
+        "input": 0,
+        "output": 0,
+        "cacheRead": 0,
+        "cacheWrite": 0
+      },
+      "contextWindow": 128000,
+      "maxTokens": 4000
+    },
+    "models": [
+      {
+        "id": "gpt-6-luna",
+        "provider": "openai-codex",
+        "name": "gpt-6-luna",
+        "reasoning": true,
+        "api": "openai-completions",
+        "baseUrl": "https://invalid.example",
+        "input": [
+          "text"
+        ],
+        "cost": {
+          "input": 0,
+          "output": 0,
+          "cacheRead": 0,
+          "cacheWrite": 0
+        },
+        "contextWindow": 128000,
+        "maxTokens": 4000
+      },
+      {
+        "id": "gpt-6-sol",
+        "provider": "openai-codex",
+        "name": "gpt-6-sol",
+        "reasoning": false,
+        "api": "openai-completions",
+        "baseUrl": "https://invalid.example",
+        "input": [
+          "text"
+        ],
+        "cost": {
+          "input": 0,
+          "output": 0,
+          "cacheRead": 0,
+          "cacheWrite": 0
+        },
+        "contextWindow": 128000,
+        "maxTokens": 4000,
+        "thinkingLevelMap": {
+          "xhigh": "xhigh",
+          "max": "max"
+        }
+      },
+      {
+        "id": "gpt-6-astra",
+        "provider": "openai-codex",
+        "name": "gpt-6-astra",
+        "reasoning": true,
+        "api": "openai-completions",
+        "baseUrl": "https://invalid.example",
+        "input": [
+          "text"
+        ],
+        "cost": {
+          "input": 0,
+          "output": 0,
+          "cacheRead": 0,
+          "cacheWrite": 0
+        },
+        "contextWindow": 128000,
+        "maxTokens": 4000
+      }
+    ],
+    "thinking": "off",
+    "result": [
+      {
+        "model": "openai-codex/gpt-6-astra",
+        "tier": "xhigh",
+        "thinking": "high"
+      }
+    ]
+  },
+  {
+    "current": {
+      "id": "gpt-6-sol",
+      "provider": "openai-codex",
+      "name": "gpt-6-sol",
+      "reasoning": true,
+      "api": "openai-completions",
+      "baseUrl": "https://invalid.example",
+      "input": [
+        "text"
+      ],
+      "cost": {
+        "input": 0,
+        "output": 0,
+        "cacheRead": 0,
+        "cacheWrite": 0
+      },
+      "contextWindow": 128000,
+      "maxTokens": 4000,
+      "thinkingLevelMap": {
+        "xhigh": "xhigh",
+        "max": "max"
+      }
+    },
+    "models": [
+      {
+        "id": "gpt-6-sol",
+        "provider": "openai-codex",
+        "name": "gpt-6-sol",
+        "reasoning": true,
+        "api": "openai-completions",
+        "baseUrl": "https://invalid.example",
+        "input": [
+          "text"
+        ],
+        "cost": {
+          "input": 0,
+          "output": 0,
+          "cacheRead": 0,
+          "cacheWrite": 0
+        },
+        "contextWindow": 128000,
+        "maxTokens": 4000,
+        "thinkingLevelMap": {
+          "high": null,
+          "xhigh": null,
+          "max": null
+        }
+      },
+      {
+        "id": "gpt-5.5",
+        "provider": "openai-codex",
+        "name": "gpt-5.5",
+        "reasoning": true,
+        "api": "openai-completions",
+        "baseUrl": "https://invalid.example",
+        "input": [
+          "text"
+        ],
+        "cost": {
+          "input": 0,
+          "output": 0,
+          "cacheRead": 0,
+          "cacheWrite": 0
+        },
+        "contextWindow": 128000,
+        "maxTokens": 4000
+      }
+    ],
+    "thinking": "off",
+    "result": [
+      {
+        "model": "openai-codex/gpt-5.5",
+        "tier": "high",
+        "thinking": "high"
+      }
+    ]
+  },
+  {
+    "current": {
+      "id": "gpt-6-luna",
+      "provider": "openai-codex",
+      "name": "gpt-6-luna",
+      "reasoning": true,
+      "api": "openai-completions",
+      "baseUrl": "https://invalid.example",
+      "input": [
+        "text"
+      ],
+      "cost": {
+        "input": 0,
+        "output": 0,
+        "cacheRead": 0,
+        "cacheWrite": 0
+      },
+      "contextWindow": 128000,
+      "maxTokens": 4000
+    },
+    "models": [
+      {
+        "id": "gpt-6-luna",
+        "provider": "openai-codex",
+        "name": "gpt-6-luna",
+        "reasoning": true,
+        "api": "openai-completions",
+        "baseUrl": "https://invalid.example",
+        "input": [
+          "text"
+        ],
+        "cost": {
+          "input": 0,
+          "output": 0,
+          "cacheRead": 0,
+          "cacheWrite": 0
+        },
+        "contextWindow": 128000,
+        "maxTokens": 4000
+      },
+      {
+        "id": "gpt-6-sol",
+        "provider": "openai-codex",
+        "name": "gpt-6-sol",
+        "reasoning": true,
+        "api": "openai-completions",
+        "baseUrl": "https://invalid.example",
+        "input": [
+          "text"
+        ],
+        "cost": {
+          "input": 0,
+          "output": 0,
+          "cacheRead": 0,
+          "cacheWrite": 0
+        },
+        "contextWindow": 128000,
+        "maxTokens": 4000
+      }
+    ],
+    "thinking": "off",
+    "result": [
+      {
+        "model": "openai-codex/gpt-6-sol",
+        "tier": "high",
+        "thinking": "high"
+      }
+    ]
+  },
+  {
+    "current": {
+      "id": "gpt-6-luna",
+      "provider": "openai-codex",
+      "name": "gpt-6-luna",
+      "reasoning": true,
+      "api": "openai-completions",
+      "baseUrl": "https://invalid.example",
+      "input": [
+        "text"
+      ],
+      "cost": {
+        "input": 0,
+        "output": 0,
+        "cacheRead": 0,
+        "cacheWrite": 0
+      },
+      "contextWindow": 128000,
+      "maxTokens": 4000
+    },
+    "models": [
+      {
+        "id": "gpt-6-luna",
+        "provider": "openai-codex",
+        "name": "gpt-6-luna",
+        "reasoning": true,
+        "api": "openai-completions",
+        "baseUrl": "https://invalid.example",
+        "input": [
+          "text"
+        ],
+        "cost": {
+          "input": 0,
+          "output": 0,
+          "cacheRead": 0,
+          "cacheWrite": 0
+        },
+        "contextWindow": 128000,
+        "maxTokens": 4000
+      },
+      {
+        "id": "gpt-6-sol",
+        "provider": "openai-codex",
+        "name": "gpt-6-sol",
+        "reasoning": true,
+        "api": "openai-completions",
+        "baseUrl": "https://invalid.example",
+        "input": [
+          "text"
+        ],
+        "cost": {
+          "input": 0,
+          "output": 0,
+          "cacheRead": 0,
+          "cacheWrite": 0
+        },
+        "contextWindow": 128000,
+        "maxTokens": 4000,
+        "thinkingLevelMap": {
+          "high": null,
+          "xhigh": null,
+          "max": null
+        }
+      }
+    ],
+    "thinking": "off",
+    "result": []
+  },
+  {
+    "current": null,
+    "models": [
+      {
+        "id": "gpt-6-sol",
+        "provider": "openai-codex",
+        "name": "gpt-6-sol",
+        "reasoning": true,
+        "api": "openai-completions",
+        "baseUrl": "https://invalid.example",
+        "input": [
+          "text"
+        ],
+        "cost": {
+          "input": 0,
+          "output": 0,
+          "cacheRead": 0,
+          "cacheWrite": 0
+        },
+        "contextWindow": 128000,
+        "maxTokens": 4000,
+        "thinkingLevelMap": {
+          "xhigh": "xhigh",
+          "max": "max"
+        }
+      }
+    ],
+    "thinking": "off",
+    "result": []
+  },
+  {
+    "current": {
+      "id": "gpt-6-luna",
+      "provider": "openai-codex",
+      "name": "gpt-6-luna",
+      "reasoning": true,
+      "api": "openai-completions",
+      "baseUrl": "https://invalid.example",
+      "input": [
+        "text"
+      ],
+      "cost": {
+        "input": 0,
+        "output": 0,
+        "cacheRead": 0,
+        "cacheWrite": 0
+      },
+      "contextWindow": 128000,
+      "maxTokens": 4000
+    },
+    "models": [
+      {
+        "id": "gpt-6-luna",
+        "provider": "openai-codex",
+        "name": "gpt-6-luna",
+        "reasoning": true,
+        "api": "openai-completions",
+        "baseUrl": "https://invalid.example",
+        "input": [
+          "text"
+        ],
+        "cost": {
+          "input": 0,
+          "output": 0,
+          "cacheRead": 0,
+          "cacheWrite": 0
+        },
+        "contextWindow": 128000,
+        "maxTokens": 4000
+      },
+      {
+        "id": "gpt-6-sol",
+        "provider": "openai-codex",
+        "name": "gpt-6-sol",
+        "reasoning": true,
+        "api": "openai-completions",
+        "baseUrl": "https://invalid.example",
+        "input": [
+          "text"
+        ],
+        "cost": {
+          "input": 0,
+          "output": 0,
+          "cacheRead": 0,
+          "cacheWrite": 0
+        },
+        "contextWindow": 128000,
+        "maxTokens": 4000,
+        "thinkingLevelMap": {
+          "xhigh": "xhigh",
+          "max": "max"
+        }
+      },
+      {
+        "id": "gpt-6-astra",
+        "provider": "openai-codex",
+        "name": "gpt-6-astra",
+        "reasoning": true,
+        "api": "openai-completions",
+        "baseUrl": "https://invalid.example",
+        "input": [
+          "text"
+        ],
+        "cost": {
+          "input": 0,
+          "output": 0,
+          "cacheRead": 0,
+          "cacheWrite": 0
+        },
+        "contextWindow": 128000,
+        "maxTokens": 4000
+      }
+    ],
+    "thinking": "low",
+    "result": [
+      {
+        "model": "openai-codex/gpt-6-sol",
+        "tier": "high",
+        "thinking": "high"
+      },
+      {
+        "model": "openai-codex/gpt-6-sol",
+        "tier": "high",
+        "thinking": "xhigh"
+      },
+      {
+        "model": "openai-codex/gpt-6-sol",
+        "tier": "high",
+        "thinking": "max"
+      },
+      {
+        "model": "openai-codex/gpt-6-astra",
+        "tier": "xhigh",
+        "thinking": "high"
+      }
+    ]
+  },
+  {
+    "current": {
+      "id": "gpt-6-sol",
+      "provider": "openai-codex",
+      "name": "gpt-6-sol",
+      "reasoning": true,
+      "api": "openai-completions",
+      "baseUrl": "https://invalid.example",
+      "input": [
+        "text"
+      ],
+      "cost": {
+        "input": 0,
+        "output": 0,
+        "cacheRead": 0,
+        "cacheWrite": 0
+      },
+      "contextWindow": 128000,
+      "maxTokens": 4000,
+      "thinkingLevelMap": {
+        "xhigh": "xhigh",
+        "max": "max"
+      }
+    },
+    "models": [
+      {
+        "id": "gpt-6-luna",
+        "provider": "openai-codex",
+        "name": "gpt-6-luna",
+        "reasoning": true,
+        "api": "openai-completions",
+        "baseUrl": "https://invalid.example",
+        "input": [
+          "text"
+        ],
+        "cost": {
+          "input": 0,
+          "output": 0,
+          "cacheRead": 0,
+          "cacheWrite": 0
+        },
+        "contextWindow": 128000,
+        "maxTokens": 4000
+      },
+      {
+        "id": "gpt-6-sol",
+        "provider": "openai-codex",
+        "name": "gpt-6-sol",
+        "reasoning": true,
+        "api": "openai-completions",
+        "baseUrl": "https://invalid.example",
+        "input": [
+          "text"
+        ],
+        "cost": {
+          "input": 0,
+          "output": 0,
+          "cacheRead": 0,
+          "cacheWrite": 0
+        },
+        "contextWindow": 128000,
+        "maxTokens": 4000,
+        "thinkingLevelMap": {
+          "xhigh": "xhigh",
+          "max": "max"
+        }
+      },
+      {
+        "id": "gpt-6-astra",
+        "provider": "openai-codex",
+        "name": "gpt-6-astra",
+        "reasoning": true,
+        "api": "openai-completions",
+        "baseUrl": "https://invalid.example",
+        "input": [
+          "text"
+        ],
+        "cost": {
+          "input": 0,
+          "output": 0,
+          "cacheRead": 0,
+          "cacheWrite": 0
+        },
+        "contextWindow": 128000,
+        "maxTokens": 4000
+      }
+    ],
+    "thinking": "low",
+    "result": [
+      {
+        "model": "openai-codex/gpt-6-sol",
+        "tier": "high",
+        "thinking": "high"
+      },
+      {
+        "model": "openai-codex/gpt-6-sol",
+        "tier": "high",
+        "thinking": "xhigh"
+      },
+      {
+        "model": "openai-codex/gpt-6-sol",
+        "tier": "high",
+        "thinking": "max"
+      },
+      {
+        "model": "openai-codex/gpt-6-astra",
+        "tier": "xhigh",
+        "thinking": "high"
+      }
+    ]
+  },
+  {
+    "current": {
+      "id": "gpt-6-astra",
+      "provider": "openai-codex",
+      "name": "gpt-6-astra",
+      "reasoning": true,
+      "api": "openai-completions",
+      "baseUrl": "https://invalid.example",
+      "input": [
+        "text"
+      ],
+      "cost": {
+        "input": 0,
+        "output": 0,
+        "cacheRead": 0,
+        "cacheWrite": 0
+      },
+      "contextWindow": 128000,
+      "maxTokens": 4000
+    },
+    "models": [
+      {
+        "id": "gpt-6-sol",
+        "provider": "openai-codex",
+        "name": "gpt-6-sol",
+        "reasoning": true,
+        "api": "openai-completions",
+        "baseUrl": "https://invalid.example",
+        "input": [
+          "text"
+        ],
+        "cost": {
+          "input": 0,
+          "output": 0,
+          "cacheRead": 0,
+          "cacheWrite": 0
+        },
+        "contextWindow": 128000,
+        "maxTokens": 4000,
+        "thinkingLevelMap": {
+          "xhigh": "xhigh",
+          "max": "max"
+        }
+      },
+      {
+        "id": "gpt-6-astra",
+        "provider": "openai-codex",
+        "name": "gpt-6-astra",
+        "reasoning": true,
+        "api": "openai-completions",
+        "baseUrl": "https://invalid.example",
+        "input": [
+          "text"
+        ],
+        "cost": {
+          "input": 0,
+          "output": 0,
+          "cacheRead": 0,
+          "cacheWrite": 0
+        },
+        "contextWindow": 128000,
+        "maxTokens": 4000
+      }
+    ],
+    "thinking": "low",
+    "result": [
+      {
+        "model": "openai-codex/gpt-6-astra",
+        "tier": "xhigh",
+        "thinking": "high"
+      },
+      {
+        "model": "openai-codex/gpt-6-sol",
+        "tier": "high",
+        "thinking": "high"
+      },
+      {
+        "model": "openai-codex/gpt-6-sol",
+        "tier": "high",
+        "thinking": "xhigh"
+      },
+      {
+        "model": "openai-codex/gpt-6-sol",
+        "tier": "high",
+        "thinking": "max"
+      }
+    ]
+  },
+  {
+    "current": {
+      "id": "gpt-6-luna",
+      "provider": "openai-codex",
+      "name": "gpt-6-luna",
+      "reasoning": true,
+      "api": "openai-completions",
+      "baseUrl": "https://invalid.example",
+      "input": [
+        "text"
+      ],
+      "cost": {
+        "input": 0,
+        "output": 0,
+        "cacheRead": 0,
+        "cacheWrite": 0
+      },
+      "contextWindow": 128000,
+      "maxTokens": 4000
+    },
+    "models": [
+      {
+        "id": "gpt-6-luna",
+        "provider": "openai-codex",
+        "name": "gpt-6-luna",
+        "reasoning": true,
+        "api": "openai-completions",
+        "baseUrl": "https://invalid.example",
+        "input": [
+          "text"
+        ],
+        "cost": {
+          "input": 0,
+          "output": 0,
+          "cacheRead": 0,
+          "cacheWrite": 0
+        },
+        "contextWindow": 128000,
+        "maxTokens": 4000
+      },
+      {
+        "id": "claude-opus-4-6",
+        "provider": "anthropic",
+        "name": "claude-opus-4-6",
+        "reasoning": true,
+        "api": "openai-completions",
+        "baseUrl": "https://invalid.example",
+        "input": [
+          "text"
+        ],
+        "cost": {
+          "input": 0,
+          "output": 0,
+          "cacheRead": 0,
+          "cacheWrite": 0
+        },
+        "contextWindow": 128000,
+        "maxTokens": 4000
+      }
+    ],
+    "thinking": "low",
+    "result": []
+  },
+  {
+    "current": {
+      "id": "gpt-6-luna",
+      "provider": "openai-codex",
+      "name": "gpt-6-luna",
+      "reasoning": true,
+      "api": "openai-completions",
+      "baseUrl": "https://invalid.example",
+      "input": [
+        "text"
+      ],
+      "cost": {
+        "input": 0,
+        "output": 0,
+        "cacheRead": 0,
+        "cacheWrite": 0
+      },
+      "contextWindow": 128000,
+      "maxTokens": 4000
+    },
+    "models": [
+      {
+        "id": "gpt-6-luna",
+        "provider": "openai-codex",
+        "name": "gpt-6-luna",
+        "reasoning": true,
+        "api": "openai-completions",
+        "baseUrl": "https://invalid.example",
+        "input": [
+          "text"
+        ],
+        "cost": {
+          "input": 0,
+          "output": 0,
+          "cacheRead": 0,
+          "cacheWrite": 0
+        },
+        "contextWindow": 128000,
+        "maxTokens": 4000
+      },
+      {
+        "id": "gpt-6-astra",
+        "provider": "openai-codex",
+        "name": "gpt-6-astra",
+        "reasoning": true,
+        "api": "openai-completions",
+        "baseUrl": "https://invalid.example",
+        "input": [
+          "text"
+        ],
+        "cost": {
+          "input": 0,
+          "output": 0,
+          "cacheRead": 0,
+          "cacheWrite": 0
+        },
+        "contextWindow": 128000,
+        "maxTokens": 4000
+      }
+    ],
+    "thinking": "low",
+    "result": [
+      {
+        "model": "openai-codex/gpt-6-astra",
+        "tier": "xhigh",
+        "thinking": "high"
+      }
+    ]
+  },
+  {
+    "current": {
+      "id": "gpt-6-luna",
+      "provider": "openai-codex",
+      "name": "gpt-6-luna",
+      "reasoning": true,
+      "api": "openai-completions",
+      "baseUrl": "https://invalid.example",
+      "input": [
+        "text"
+      ],
+      "cost": {
+        "input": 0,
+        "output": 0,
+        "cacheRead": 0,
+        "cacheWrite": 0
+      },
+      "contextWindow": 128000,
+      "maxTokens": 4000
+    },
+    "models": [
+      {
+        "id": "gpt-6-luna",
+        "provider": "openai-codex",
+        "name": "gpt-6-luna",
+        "reasoning": true,
+        "api": "openai-completions",
+        "baseUrl": "https://invalid.example",
+        "input": [
+          "text"
+        ],
+        "cost": {
+          "input": 0,
+          "output": 0,
+          "cacheRead": 0,
+          "cacheWrite": 0
+        },
+        "contextWindow": 128000,
+        "maxTokens": 4000
+      }
+    ],
+    "thinking": "low",
+    "result": []
+  },
+  {
+    "current": {
+      "id": "gpt-6-luna",
+      "provider": "openai-codex",
+      "name": "gpt-6-luna",
+      "reasoning": true,
+      "api": "openai-completions",
+      "baseUrl": "https://invalid.example",
+      "input": [
+        "text"
+      ],
+      "cost": {
+        "input": 0,
+        "output": 0,
+        "cacheRead": 0,
+        "cacheWrite": 0
+      },
+      "contextWindow": 128000,
+      "maxTokens": 4000
+    },
+    "models": [
+      {
+        "id": "gpt-6-luna",
+        "provider": "openai-codex",
+        "name": "gpt-6-luna",
+        "reasoning": true,
+        "api": "openai-completions",
+        "baseUrl": "https://invalid.example",
+        "input": [
+          "text"
+        ],
+        "cost": {
+          "input": 0,
+          "output": 0,
+          "cacheRead": 0,
+          "cacheWrite": 0
+        },
+        "contextWindow": 128000,
+        "maxTokens": 4000
+      },
+      {
+        "id": "gpt-6-sol",
+        "provider": "openai-codex",
+        "name": "gpt-6-sol",
+        "reasoning": false,
+        "api": "openai-completions",
+        "baseUrl": "https://invalid.example",
+        "input": [
+          "text"
+        ],
+        "cost": {
+          "input": 0,
+          "output": 0,
+          "cacheRead": 0,
+          "cacheWrite": 0
+        },
+        "contextWindow": 128000,
+        "maxTokens": 4000,
+        "thinkingLevelMap": {
+          "xhigh": "xhigh",
+          "max": "max"
+        }
+      },
+      {
+        "id": "gpt-6-astra",
+        "provider": "openai-codex",
+        "name": "gpt-6-astra",
+        "reasoning": true,
+        "api": "openai-completions",
+        "baseUrl": "https://invalid.example",
+        "input": [
+          "text"
+        ],
+        "cost": {
+          "input": 0,
+          "output": 0,
+          "cacheRead": 0,
+          "cacheWrite": 0
+        },
+        "contextWindow": 128000,
+        "maxTokens": 4000
+      }
+    ],
+    "thinking": "low",
+    "result": [
+      {
+        "model": "openai-codex/gpt-6-astra",
+        "tier": "xhigh",
+        "thinking": "high"
+      }
+    ]
+  },
+  {
+    "current": {
+      "id": "gpt-6-sol",
+      "provider": "openai-codex",
+      "name": "gpt-6-sol",
+      "reasoning": true,
+      "api": "openai-completions",
+      "baseUrl": "https://invalid.example",
+      "input": [
+        "text"
+      ],
+      "cost": {
+        "input": 0,
+        "output": 0,
+        "cacheRead": 0,
+        "cacheWrite": 0
+      },
+      "contextWindow": 128000,
+      "maxTokens": 4000,
+      "thinkingLevelMap": {
+        "xhigh": "xhigh",
+        "max": "max"
+      }
+    },
+    "models": [
+      {
+        "id": "gpt-6-sol",
+        "provider": "openai-codex",
+        "name": "gpt-6-sol",
+        "reasoning": true,
+        "api": "openai-completions",
+        "baseUrl": "https://invalid.example",
+        "input": [
+          "text"
+        ],
+        "cost": {
+          "input": 0,
+          "output": 0,
+          "cacheRead": 0,
+          "cacheWrite": 0
+        },
+        "contextWindow": 128000,
+        "maxTokens": 4000,
+        "thinkingLevelMap": {
+          "high": null,
+          "xhigh": null,
+          "max": null
+        }
+      },
+      {
+        "id": "gpt-5.5",
+        "provider": "openai-codex",
+        "name": "gpt-5.5",
+        "reasoning": true,
+        "api": "openai-completions",
+        "baseUrl": "https://invalid.example",
+        "input": [
+          "text"
+        ],
+        "cost": {
+          "input": 0,
+          "output": 0,
+          "cacheRead": 0,
+          "cacheWrite": 0
+        },
+        "contextWindow": 128000,
+        "maxTokens": 4000
+      }
+    ],
+    "thinking": "low",
+    "result": [
+      {
+        "model": "openai-codex/gpt-5.5",
+        "tier": "high",
+        "thinking": "high"
+      }
+    ]
+  },
+  {
+    "current": {
+      "id": "gpt-6-luna",
+      "provider": "openai-codex",
+      "name": "gpt-6-luna",
+      "reasoning": true,
+      "api": "openai-completions",
+      "baseUrl": "https://invalid.example",
+      "input": [
+        "text"
+      ],
+      "cost": {
+        "input": 0,
+        "output": 0,
+        "cacheRead": 0,
+        "cacheWrite": 0
+      },
+      "contextWindow": 128000,
+      "maxTokens": 4000
+    },
+    "models": [
+      {
+        "id": "gpt-6-luna",
+        "provider": "openai-codex",
+        "name": "gpt-6-luna",
+        "reasoning": true,
+        "api": "openai-completions",
+        "baseUrl": "https://invalid.example",
+        "input": [
+          "text"
+        ],
+        "cost": {
+          "input": 0,
+          "output": 0,
+          "cacheRead": 0,
+          "cacheWrite": 0
+        },
+        "contextWindow": 128000,
+        "maxTokens": 4000
+      },
+      {
+        "id": "gpt-6-sol",
+        "provider": "openai-codex",
+        "name": "gpt-6-sol",
+        "reasoning": true,
+        "api": "openai-completions",
+        "baseUrl": "https://invalid.example",
+        "input": [
+          "text"
+        ],
+        "cost": {
+          "input": 0,
+          "output": 0,
+          "cacheRead": 0,
+          "cacheWrite": 0
+        },
+        "contextWindow": 128000,
+        "maxTokens": 4000
+      }
+    ],
+    "thinking": "low",
+    "result": [
+      {
+        "model": "openai-codex/gpt-6-sol",
+        "tier": "high",
+        "thinking": "high"
+      }
+    ]
+  },
+  {
+    "current": {
+      "id": "gpt-6-luna",
+      "provider": "openai-codex",
+      "name": "gpt-6-luna",
+      "reasoning": true,
+      "api": "openai-completions",
+      "baseUrl": "https://invalid.example",
+      "input": [
+        "text"
+      ],
+      "cost": {
+        "input": 0,
+        "output": 0,
+        "cacheRead": 0,
+        "cacheWrite": 0
+      },
+      "contextWindow": 128000,
+      "maxTokens": 4000
+    },
+    "models": [
+      {
+        "id": "gpt-6-luna",
+        "provider": "openai-codex",
+        "name": "gpt-6-luna",
+        "reasoning": true,
+        "api": "openai-completions",
+        "baseUrl": "https://invalid.example",
+        "input": [
+          "text"
+        ],
+        "cost": {
+          "input": 0,
+          "output": 0,
+          "cacheRead": 0,
+          "cacheWrite": 0
+        },
+        "contextWindow": 128000,
+        "maxTokens": 4000
+      },
+      {
+        "id": "gpt-6-sol",
+        "provider": "openai-codex",
+        "name": "gpt-6-sol",
+        "reasoning": true,
+        "api": "openai-completions",
+        "baseUrl": "https://invalid.example",
+        "input": [
+          "text"
+        ],
+        "cost": {
+          "input": 0,
+          "output": 0,
+          "cacheRead": 0,
+          "cacheWrite": 0
+        },
+        "contextWindow": 128000,
+        "maxTokens": 4000,
+        "thinkingLevelMap": {
+          "high": null,
+          "xhigh": null,
+          "max": null
+        }
+      }
+    ],
+    "thinking": "low",
+    "result": []
+  },
+  {
+    "current": null,
+    "models": [
+      {
+        "id": "gpt-6-sol",
+        "provider": "openai-codex",
+        "name": "gpt-6-sol",
+        "reasoning": true,
+        "api": "openai-completions",
+        "baseUrl": "https://invalid.example",
+        "input": [
+          "text"
+        ],
+        "cost": {
+          "input": 0,
+          "output": 0,
+          "cacheRead": 0,
+          "cacheWrite": 0
+        },
+        "contextWindow": 128000,
+        "maxTokens": 4000,
+        "thinkingLevelMap": {
+          "xhigh": "xhigh",
+          "max": "max"
+        }
+      }
+    ],
+    "thinking": "low",
+    "result": []
+  },
+  {
+    "current": {
+      "id": "gpt-6-luna",
+      "provider": "openai-codex",
+      "name": "gpt-6-luna",
+      "reasoning": true,
+      "api": "openai-completions",
+      "baseUrl": "https://invalid.example",
+      "input": [
+        "text"
+      ],
+      "cost": {
+        "input": 0,
+        "output": 0,
+        "cacheRead": 0,
+        "cacheWrite": 0
+      },
+      "contextWindow": 128000,
+      "maxTokens": 4000
+    },
+    "models": [
+      {
+        "id": "gpt-6-luna",
+        "provider": "openai-codex",
+        "name": "gpt-6-luna",
+        "reasoning": true,
+        "api": "openai-completions",
+        "baseUrl": "https://invalid.example",
+        "input": [
+          "text"
+        ],
+        "cost": {
+          "input": 0,
+          "output": 0,
+          "cacheRead": 0,
+          "cacheWrite": 0
+        },
+        "contextWindow": 128000,
+        "maxTokens": 4000
+      },
+      {
+        "id": "gpt-6-sol",
+        "provider": "openai-codex",
+        "name": "gpt-6-sol",
+        "reasoning": true,
+        "api": "openai-completions",
+        "baseUrl": "https://invalid.example",
+        "input": [
+          "text"
+        ],
+        "cost": {
+          "input": 0,
+          "output": 0,
+          "cacheRead": 0,
+          "cacheWrite": 0
+        },
+        "contextWindow": 128000,
+        "maxTokens": 4000,
+        "thinkingLevelMap": {
+          "xhigh": "xhigh",
+          "max": "max"
+        }
+      },
+      {
+        "id": "gpt-6-astra",
+        "provider": "openai-codex",
+        "name": "gpt-6-astra",
+        "reasoning": true,
+        "api": "openai-completions",
+        "baseUrl": "https://invalid.example",
+        "input": [
+          "text"
+        ],
+        "cost": {
+          "input": 0,
+          "output": 0,
+          "cacheRead": 0,
+          "cacheWrite": 0
+        },
+        "contextWindow": 128000,
+        "maxTokens": 4000
+      }
+    ],
+    "thinking": "medium",
+    "result": [
+      {
+        "model": "openai-codex/gpt-6-sol",
+        "tier": "high",
+        "thinking": "high"
+      },
+      {
+        "model": "openai-codex/gpt-6-sol",
+        "tier": "high",
+        "thinking": "xhigh"
+      },
+      {
+        "model": "openai-codex/gpt-6-sol",
+        "tier": "high",
+        "thinking": "max"
+      },
+      {
+        "model": "openai-codex/gpt-6-astra",
+        "tier": "xhigh",
+        "thinking": "high"
+      }
+    ]
+  },
+  {
+    "current": {
+      "id": "gpt-6-sol",
+      "provider": "openai-codex",
+      "name": "gpt-6-sol",
+      "reasoning": true,
+      "api": "openai-completions",
+      "baseUrl": "https://invalid.example",
+      "input": [
+        "text"
+      ],
+      "cost": {
+        "input": 0,
+        "output": 0,
+        "cacheRead": 0,
+        "cacheWrite": 0
+      },
+      "contextWindow": 128000,
+      "maxTokens": 4000,
+      "thinkingLevelMap": {
+        "xhigh": "xhigh",
+        "max": "max"
+      }
+    },
+    "models": [
+      {
+        "id": "gpt-6-luna",
+        "provider": "openai-codex",
+        "name": "gpt-6-luna",
+        "reasoning": true,
+        "api": "openai-completions",
+        "baseUrl": "https://invalid.example",
+        "input": [
+          "text"
+        ],
+        "cost": {
+          "input": 0,
+          "output": 0,
+          "cacheRead": 0,
+          "cacheWrite": 0
+        },
+        "contextWindow": 128000,
+        "maxTokens": 4000
+      },
+      {
+        "id": "gpt-6-sol",
+        "provider": "openai-codex",
+        "name": "gpt-6-sol",
+        "reasoning": true,
+        "api": "openai-completions",
+        "baseUrl": "https://invalid.example",
+        "input": [
+          "text"
+        ],
+        "cost": {
+          "input": 0,
+          "output": 0,
+          "cacheRead": 0,
+          "cacheWrite": 0
+        },
+        "contextWindow": 128000,
+        "maxTokens": 4000,
+        "thinkingLevelMap": {
+          "xhigh": "xhigh",
+          "max": "max"
+        }
+      },
+      {
+        "id": "gpt-6-astra",
+        "provider": "openai-codex",
+        "name": "gpt-6-astra",
+        "reasoning": true,
+        "api": "openai-completions",
+        "baseUrl": "https://invalid.example",
+        "input": [
+          "text"
+        ],
+        "cost": {
+          "input": 0,
+          "output": 0,
+          "cacheRead": 0,
+          "cacheWrite": 0
+        },
+        "contextWindow": 128000,
+        "maxTokens": 4000
+      }
+    ],
+    "thinking": "medium",
+    "result": [
+      {
+        "model": "openai-codex/gpt-6-sol",
+        "tier": "high",
+        "thinking": "high"
+      },
+      {
+        "model": "openai-codex/gpt-6-sol",
+        "tier": "high",
+        "thinking": "xhigh"
+      },
+      {
+        "model": "openai-codex/gpt-6-sol",
+        "tier": "high",
+        "thinking": "max"
+      },
+      {
+        "model": "openai-codex/gpt-6-astra",
+        "tier": "xhigh",
+        "thinking": "high"
+      }
+    ]
+  },
+  {
+    "current": {
+      "id": "gpt-6-astra",
+      "provider": "openai-codex",
+      "name": "gpt-6-astra",
+      "reasoning": true,
+      "api": "openai-completions",
+      "baseUrl": "https://invalid.example",
+      "input": [
+        "text"
+      ],
+      "cost": {
+        "input": 0,
+        "output": 0,
+        "cacheRead": 0,
+        "cacheWrite": 0
+      },
+      "contextWindow": 128000,
+      "maxTokens": 4000
+    },
+    "models": [
+      {
+        "id": "gpt-6-sol",
+        "provider": "openai-codex",
+        "name": "gpt-6-sol",
+        "reasoning": true,
+        "api": "openai-completions",
+        "baseUrl": "https://invalid.example",
+        "input": [
+          "text"
+        ],
+        "cost": {
+          "input": 0,
+          "output": 0,
+          "cacheRead": 0,
+          "cacheWrite": 0
+        },
+        "contextWindow": 128000,
+        "maxTokens": 4000,
+        "thinkingLevelMap": {
+          "xhigh": "xhigh",
+          "max": "max"
+        }
+      },
+      {
+        "id": "gpt-6-astra",
+        "provider": "openai-codex",
+        "name": "gpt-6-astra",
+        "reasoning": true,
+        "api": "openai-completions",
+        "baseUrl": "https://invalid.example",
+        "input": [
+          "text"
+        ],
+        "cost": {
+          "input": 0,
+          "output": 0,
+          "cacheRead": 0,
+          "cacheWrite": 0
+        },
+        "contextWindow": 128000,
+        "maxTokens": 4000
+      }
+    ],
+    "thinking": "medium",
+    "result": [
+      {
+        "model": "openai-codex/gpt-6-astra",
+        "tier": "xhigh",
+        "thinking": "high"
+      },
+      {
+        "model": "openai-codex/gpt-6-sol",
+        "tier": "high",
+        "thinking": "high"
+      },
+      {
+        "model": "openai-codex/gpt-6-sol",
+        "tier": "high",
+        "thinking": "xhigh"
+      },
+      {
+        "model": "openai-codex/gpt-6-sol",
+        "tier": "high",
+        "thinking": "max"
+      }
+    ]
+  },
+  {
+    "current": {
+      "id": "gpt-6-luna",
+      "provider": "openai-codex",
+      "name": "gpt-6-luna",
+      "reasoning": true,
+      "api": "openai-completions",
+      "baseUrl": "https://invalid.example",
+      "input": [
+        "text"
+      ],
+      "cost": {
+        "input": 0,
+        "output": 0,
+        "cacheRead": 0,
+        "cacheWrite": 0
+      },
+      "contextWindow": 128000,
+      "maxTokens": 4000
+    },
+    "models": [
+      {
+        "id": "gpt-6-luna",
+        "provider": "openai-codex",
+        "name": "gpt-6-luna",
+        "reasoning": true,
+        "api": "openai-completions",
+        "baseUrl": "https://invalid.example",
+        "input": [
+          "text"
+        ],
+        "cost": {
+          "input": 0,
+          "output": 0,
+          "cacheRead": 0,
+          "cacheWrite": 0
+        },
+        "contextWindow": 128000,
+        "maxTokens": 4000
+      },
+      {
+        "id": "claude-opus-4-6",
+        "provider": "anthropic",
+        "name": "claude-opus-4-6",
+        "reasoning": true,
+        "api": "openai-completions",
+        "baseUrl": "https://invalid.example",
+        "input": [
+          "text"
+        ],
+        "cost": {
+          "input": 0,
+          "output": 0,
+          "cacheRead": 0,
+          "cacheWrite": 0
+        },
+        "contextWindow": 128000,
+        "maxTokens": 4000
+      }
+    ],
+    "thinking": "medium",
+    "result": []
+  },
+  {
+    "current": {
+      "id": "gpt-6-luna",
+      "provider": "openai-codex",
+      "name": "gpt-6-luna",
+      "reasoning": true,
+      "api": "openai-completions",
+      "baseUrl": "https://invalid.example",
+      "input": [
+        "text"
+      ],
+      "cost": {
+        "input": 0,
+        "output": 0,
+        "cacheRead": 0,
+        "cacheWrite": 0
+      },
+      "contextWindow": 128000,
+      "maxTokens": 4000
+    },
+    "models": [
+      {
+        "id": "gpt-6-luna",
+        "provider": "openai-codex",
+        "name": "gpt-6-luna",
+        "reasoning": true,
+        "api": "openai-completions",
+        "baseUrl": "https://invalid.example",
+        "input": [
+          "text"
+        ],
+        "cost": {
+          "input": 0,
+          "output": 0,
+          "cacheRead": 0,
+          "cacheWrite": 0
+        },
+        "contextWindow": 128000,
+        "maxTokens": 4000
+      },
+      {
+        "id": "gpt-6-astra",
+        "provider": "openai-codex",
+        "name": "gpt-6-astra",
+        "reasoning": true,
+        "api": "openai-completions",
+        "baseUrl": "https://invalid.example",
+        "input": [
+          "text"
+        ],
+        "cost": {
+          "input": 0,
+          "output": 0,
+          "cacheRead": 0,
+          "cacheWrite": 0
+        },
+        "contextWindow": 128000,
+        "maxTokens": 4000
+      }
+    ],
+    "thinking": "medium",
+    "result": [
+      {
+        "model": "openai-codex/gpt-6-astra",
+        "tier": "xhigh",
+        "thinking": "high"
+      }
+    ]
+  },
+  {
+    "current": {
+      "id": "gpt-6-luna",
+      "provider": "openai-codex",
+      "name": "gpt-6-luna",
+      "reasoning": true,
+      "api": "openai-completions",
+      "baseUrl": "https://invalid.example",
+      "input": [
+        "text"
+      ],
+      "cost": {
+        "input": 0,
+        "output": 0,
+        "cacheRead": 0,
+        "cacheWrite": 0
+      },
+      "contextWindow": 128000,
+      "maxTokens": 4000
+    },
+    "models": [
+      {
+        "id": "gpt-6-luna",
+        "provider": "openai-codex",
+        "name": "gpt-6-luna",
+        "reasoning": true,
+        "api": "openai-completions",
+        "baseUrl": "https://invalid.example",
+        "input": [
+          "text"
+        ],
+        "cost": {
+          "input": 0,
+          "output": 0,
+          "cacheRead": 0,
+          "cacheWrite": 0
+        },
+        "contextWindow": 128000,
+        "maxTokens": 4000
+      }
+    ],
+    "thinking": "medium",
+    "result": []
+  },
+  {
+    "current": {
+      "id": "gpt-6-luna",
+      "provider": "openai-codex",
+      "name": "gpt-6-luna",
+      "reasoning": true,
+      "api": "openai-completions",
+      "baseUrl": "https://invalid.example",
+      "input": [
+        "text"
+      ],
+      "cost": {
+        "input": 0,
+        "output": 0,
+        "cacheRead": 0,
+        "cacheWrite": 0
+      },
+      "contextWindow": 128000,
+      "maxTokens": 4000
+    },
+    "models": [
+      {
+        "id": "gpt-6-luna",
+        "provider": "openai-codex",
+        "name": "gpt-6-luna",
+        "reasoning": true,
+        "api": "openai-completions",
+        "baseUrl": "https://invalid.example",
+        "input": [
+          "text"
+        ],
+        "cost": {
+          "input": 0,
+          "output": 0,
+          "cacheRead": 0,
+          "cacheWrite": 0
+        },
+        "contextWindow": 128000,
+        "maxTokens": 4000
+      },
+      {
+        "id": "gpt-6-sol",
+        "provider": "openai-codex",
+        "name": "gpt-6-sol",
+        "reasoning": false,
+        "api": "openai-completions",
+        "baseUrl": "https://invalid.example",
+        "input": [
+          "text"
+        ],
+        "cost": {
+          "input": 0,
+          "output": 0,
+          "cacheRead": 0,
+          "cacheWrite": 0
+        },
+        "contextWindow": 128000,
+        "maxTokens": 4000,
+        "thinkingLevelMap": {
+          "xhigh": "xhigh",
+          "max": "max"
+        }
+      },
+      {
+        "id": "gpt-6-astra",
+        "provider": "openai-codex",
+        "name": "gpt-6-astra",
+        "reasoning": true,
+        "api": "openai-completions",
+        "baseUrl": "https://invalid.example",
+        "input": [
+          "text"
+        ],
+        "cost": {
+          "input": 0,
+          "output": 0,
+          "cacheRead": 0,
+          "cacheWrite": 0
+        },
+        "contextWindow": 128000,
+        "maxTokens": 4000
+      }
+    ],
+    "thinking": "medium",
+    "result": [
+      {
+        "model": "openai-codex/gpt-6-astra",
+        "tier": "xhigh",
+        "thinking": "high"
+      }
+    ]
+  },
+  {
+    "current": {
+      "id": "gpt-6-sol",
+      "provider": "openai-codex",
+      "name": "gpt-6-sol",
+      "reasoning": true,
+      "api": "openai-completions",
+      "baseUrl": "https://invalid.example",
+      "input": [
+        "text"
+      ],
+      "cost": {
+        "input": 0,
+        "output": 0,
+        "cacheRead": 0,
+        "cacheWrite": 0
+      },
+      "contextWindow": 128000,
+      "maxTokens": 4000,
+      "thinkingLevelMap": {
+        "xhigh": "xhigh",
+        "max": "max"
+      }
+    },
+    "models": [
+      {
+        "id": "gpt-6-sol",
+        "provider": "openai-codex",
+        "name": "gpt-6-sol",
+        "reasoning": true,
+        "api": "openai-completions",
+        "baseUrl": "https://invalid.example",
+        "input": [
+          "text"
+        ],
+        "cost": {
+          "input": 0,
+          "output": 0,
+          "cacheRead": 0,
+          "cacheWrite": 0
+        },
+        "contextWindow": 128000,
+        "maxTokens": 4000,
+        "thinkingLevelMap": {
+          "high": null,
+          "xhigh": null,
+          "max": null
+        }
+      },
+      {
+        "id": "gpt-5.5",
+        "provider": "openai-codex",
+        "name": "gpt-5.5",
+        "reasoning": true,
+        "api": "openai-completions",
+        "baseUrl": "https://invalid.example",
+        "input": [
+          "text"
+        ],
+        "cost": {
+          "input": 0,
+          "output": 0,
+          "cacheRead": 0,
+          "cacheWrite": 0
+        },
+        "contextWindow": 128000,
+        "maxTokens": 4000
+      }
+    ],
+    "thinking": "medium",
+    "result": [
+      {
+        "model": "openai-codex/gpt-5.5",
+        "tier": "high",
+        "thinking": "high"
+      }
+    ]
+  },
+  {
+    "current": {
+      "id": "gpt-6-luna",
+      "provider": "openai-codex",
+      "name": "gpt-6-luna",
+      "reasoning": true,
+      "api": "openai-completions",
+      "baseUrl": "https://invalid.example",
+      "input": [
+        "text"
+      ],
+      "cost": {
+        "input": 0,
+        "output": 0,
+        "cacheRead": 0,
+        "cacheWrite": 0
+      },
+      "contextWindow": 128000,
+      "maxTokens": 4000
+    },
+    "models": [
+      {
+        "id": "gpt-6-luna",
+        "provider": "openai-codex",
+        "name": "gpt-6-luna",
+        "reasoning": true,
+        "api": "openai-completions",
+        "baseUrl": "https://invalid.example",
+        "input": [
+          "text"
+        ],
+        "cost": {
+          "input": 0,
+          "output": 0,
+          "cacheRead": 0,
+          "cacheWrite": 0
+        },
+        "contextWindow": 128000,
+        "maxTokens": 4000
+      },
+      {
+        "id": "gpt-6-sol",
+        "provider": "openai-codex",
+        "name": "gpt-6-sol",
+        "reasoning": true,
+        "api": "openai-completions",
+        "baseUrl": "https://invalid.example",
+        "input": [
+          "text"
+        ],
+        "cost": {
+          "input": 0,
+          "output": 0,
+          "cacheRead": 0,
+          "cacheWrite": 0
+        },
+        "contextWindow": 128000,
+        "maxTokens": 4000
+      }
+    ],
+    "thinking": "medium",
+    "result": [
+      {
+        "model": "openai-codex/gpt-6-sol",
+        "tier": "high",
+        "thinking": "high"
+      }
+    ]
+  },
+  {
+    "current": {
+      "id": "gpt-6-luna",
+      "provider": "openai-codex",
+      "name": "gpt-6-luna",
+      "reasoning": true,
+      "api": "openai-completions",
+      "baseUrl": "https://invalid.example",
+      "input": [
+        "text"
+      ],
+      "cost": {
+        "input": 0,
+        "output": 0,
+        "cacheRead": 0,
+        "cacheWrite": 0
+      },
+      "contextWindow": 128000,
+      "maxTokens": 4000
+    },
+    "models": [
+      {
+        "id": "gpt-6-luna",
+        "provider": "openai-codex",
+        "name": "gpt-6-luna",
+        "reasoning": true,
+        "api": "openai-completions",
+        "baseUrl": "https://invalid.example",
+        "input": [
+          "text"
+        ],
+        "cost": {
+          "input": 0,
+          "output": 0,
+          "cacheRead": 0,
+          "cacheWrite": 0
+        },
+        "contextWindow": 128000,
+        "maxTokens": 4000
+      },
+      {
+        "id": "gpt-6-sol",
+        "provider": "openai-codex",
+        "name": "gpt-6-sol",
+        "reasoning": true,
+        "api": "openai-completions",
+        "baseUrl": "https://invalid.example",
+        "input": [
+          "text"
+        ],
+        "cost": {
+          "input": 0,
+          "output": 0,
+          "cacheRead": 0,
+          "cacheWrite": 0
+        },
+        "contextWindow": 128000,
+        "maxTokens": 4000,
+        "thinkingLevelMap": {
+          "high": null,
+          "xhigh": null,
+          "max": null
+        }
+      }
+    ],
+    "thinking": "medium",
+    "result": []
+  },
+  {
+    "current": null,
+    "models": [
+      {
+        "id": "gpt-6-sol",
+        "provider": "openai-codex",
+        "name": "gpt-6-sol",
+        "reasoning": true,
+        "api": "openai-completions",
+        "baseUrl": "https://invalid.example",
+        "input": [
+          "text"
+        ],
+        "cost": {
+          "input": 0,
+          "output": 0,
+          "cacheRead": 0,
+          "cacheWrite": 0
+        },
+        "contextWindow": 128000,
+        "maxTokens": 4000,
+        "thinkingLevelMap": {
+          "xhigh": "xhigh",
+          "max": "max"
+        }
+      }
+    ],
+    "thinking": "medium",
+    "result": []
+  },
+  {
+    "current": {
+      "id": "gpt-6-luna",
+      "provider": "openai-codex",
+      "name": "gpt-6-luna",
+      "reasoning": true,
+      "api": "openai-completions",
+      "baseUrl": "https://invalid.example",
+      "input": [
+        "text"
+      ],
+      "cost": {
+        "input": 0,
+        "output": 0,
+        "cacheRead": 0,
+        "cacheWrite": 0
+      },
+      "contextWindow": 128000,
+      "maxTokens": 4000
+    },
+    "models": [
+      {
+        "id": "gpt-6-luna",
+        "provider": "openai-codex",
+        "name": "gpt-6-luna",
+        "reasoning": true,
+        "api": "openai-completions",
+        "baseUrl": "https://invalid.example",
+        "input": [
+          "text"
+        ],
+        "cost": {
+          "input": 0,
+          "output": 0,
+          "cacheRead": 0,
+          "cacheWrite": 0
+        },
+        "contextWindow": 128000,
+        "maxTokens": 4000
+      },
+      {
+        "id": "gpt-6-sol",
+        "provider": "openai-codex",
+        "name": "gpt-6-sol",
+        "reasoning": true,
+        "api": "openai-completions",
+        "baseUrl": "https://invalid.example",
+        "input": [
+          "text"
+        ],
+        "cost": {
+          "input": 0,
+          "output": 0,
+          "cacheRead": 0,
+          "cacheWrite": 0
+        },
+        "contextWindow": 128000,
+        "maxTokens": 4000,
+        "thinkingLevelMap": {
+          "xhigh": "xhigh",
+          "max": "max"
+        }
+      },
+      {
+        "id": "gpt-6-astra",
+        "provider": "openai-codex",
+        "name": "gpt-6-astra",
+        "reasoning": true,
+        "api": "openai-completions",
+        "baseUrl": "https://invalid.example",
+        "input": [
+          "text"
+        ],
+        "cost": {
+          "input": 0,
+          "output": 0,
+          "cacheRead": 0,
+          "cacheWrite": 0
+        },
+        "contextWindow": 128000,
+        "maxTokens": 4000
+      }
+    ],
+    "thinking": "high",
+    "result": [
+      {
+        "model": "openai-codex/gpt-6-sol",
+        "tier": "high",
+        "thinking": "high"
+      },
+      {
+        "model": "openai-codex/gpt-6-sol",
+        "tier": "high",
+        "thinking": "xhigh"
+      },
+      {
+        "model": "openai-codex/gpt-6-sol",
+        "tier": "high",
+        "thinking": "max"
+      },
+      {
+        "model": "openai-codex/gpt-6-astra",
+        "tier": "xhigh",
+        "thinking": "high"
+      }
+    ]
+  },
+  {
+    "current": {
+      "id": "gpt-6-sol",
+      "provider": "openai-codex",
+      "name": "gpt-6-sol",
+      "reasoning": true,
+      "api": "openai-completions",
+      "baseUrl": "https://invalid.example",
+      "input": [
+        "text"
+      ],
+      "cost": {
+        "input": 0,
+        "output": 0,
+        "cacheRead": 0,
+        "cacheWrite": 0
+      },
+      "contextWindow": 128000,
+      "maxTokens": 4000,
+      "thinkingLevelMap": {
+        "xhigh": "xhigh",
+        "max": "max"
+      }
+    },
+    "models": [
+      {
+        "id": "gpt-6-luna",
+        "provider": "openai-codex",
+        "name": "gpt-6-luna",
+        "reasoning": true,
+        "api": "openai-completions",
+        "baseUrl": "https://invalid.example",
+        "input": [
+          "text"
+        ],
+        "cost": {
+          "input": 0,
+          "output": 0,
+          "cacheRead": 0,
+          "cacheWrite": 0
+        },
+        "contextWindow": 128000,
+        "maxTokens": 4000
+      },
+      {
+        "id": "gpt-6-sol",
+        "provider": "openai-codex",
+        "name": "gpt-6-sol",
+        "reasoning": true,
+        "api": "openai-completions",
+        "baseUrl": "https://invalid.example",
+        "input": [
+          "text"
+        ],
+        "cost": {
+          "input": 0,
+          "output": 0,
+          "cacheRead": 0,
+          "cacheWrite": 0
+        },
+        "contextWindow": 128000,
+        "maxTokens": 4000,
+        "thinkingLevelMap": {
+          "xhigh": "xhigh",
+          "max": "max"
+        }
+      },
+      {
+        "id": "gpt-6-astra",
+        "provider": "openai-codex",
+        "name": "gpt-6-astra",
+        "reasoning": true,
+        "api": "openai-completions",
+        "baseUrl": "https://invalid.example",
+        "input": [
+          "text"
+        ],
+        "cost": {
+          "input": 0,
+          "output": 0,
+          "cacheRead": 0,
+          "cacheWrite": 0
+        },
+        "contextWindow": 128000,
+        "maxTokens": 4000
+      }
+    ],
+    "thinking": "high",
+    "result": [
+      {
+        "model": "openai-codex/gpt-6-sol",
+        "tier": "high",
+        "thinking": "high"
+      },
+      {
+        "model": "openai-codex/gpt-6-sol",
+        "tier": "high",
+        "thinking": "xhigh"
+      },
+      {
+        "model": "openai-codex/gpt-6-sol",
+        "tier": "high",
+        "thinking": "max"
+      },
+      {
+        "model": "openai-codex/gpt-6-astra",
+        "tier": "xhigh",
+        "thinking": "high"
+      }
+    ]
+  },
+  {
+    "current": {
+      "id": "gpt-6-astra",
+      "provider": "openai-codex",
+      "name": "gpt-6-astra",
+      "reasoning": true,
+      "api": "openai-completions",
+      "baseUrl": "https://invalid.example",
+      "input": [
+        "text"
+      ],
+      "cost": {
+        "input": 0,
+        "output": 0,
+        "cacheRead": 0,
+        "cacheWrite": 0
+      },
+      "contextWindow": 128000,
+      "maxTokens": 4000
+    },
+    "models": [
+      {
+        "id": "gpt-6-sol",
+        "provider": "openai-codex",
+        "name": "gpt-6-sol",
+        "reasoning": true,
+        "api": "openai-completions",
+        "baseUrl": "https://invalid.example",
+        "input": [
+          "text"
+        ],
+        "cost": {
+          "input": 0,
+          "output": 0,
+          "cacheRead": 0,
+          "cacheWrite": 0
+        },
+        "contextWindow": 128000,
+        "maxTokens": 4000,
+        "thinkingLevelMap": {
+          "xhigh": "xhigh",
+          "max": "max"
+        }
+      },
+      {
+        "id": "gpt-6-astra",
+        "provider": "openai-codex",
+        "name": "gpt-6-astra",
+        "reasoning": true,
+        "api": "openai-completions",
+        "baseUrl": "https://invalid.example",
+        "input": [
+          "text"
+        ],
+        "cost": {
+          "input": 0,
+          "output": 0,
+          "cacheRead": 0,
+          "cacheWrite": 0
+        },
+        "contextWindow": 128000,
+        "maxTokens": 4000
+      }
+    ],
+    "thinking": "high",
+    "result": [
+      {
+        "model": "openai-codex/gpt-6-astra",
+        "tier": "xhigh",
+        "thinking": "high"
+      },
+      {
+        "model": "openai-codex/gpt-6-sol",
+        "tier": "high",
+        "thinking": "high"
+      },
+      {
+        "model": "openai-codex/gpt-6-sol",
+        "tier": "high",
+        "thinking": "xhigh"
+      },
+      {
+        "model": "openai-codex/gpt-6-sol",
+        "tier": "high",
+        "thinking": "max"
+      }
+    ]
+  },
+  {
+    "current": {
+      "id": "gpt-6-luna",
+      "provider": "openai-codex",
+      "name": "gpt-6-luna",
+      "reasoning": true,
+      "api": "openai-completions",
+      "baseUrl": "https://invalid.example",
+      "input": [
+        "text"
+      ],
+      "cost": {
+        "input": 0,
+        "output": 0,
+        "cacheRead": 0,
+        "cacheWrite": 0
+      },
+      "contextWindow": 128000,
+      "maxTokens": 4000
+    },
+    "models": [
+      {
+        "id": "gpt-6-luna",
+        "provider": "openai-codex",
+        "name": "gpt-6-luna",
+        "reasoning": true,
+        "api": "openai-completions",
+        "baseUrl": "https://invalid.example",
+        "input": [
+          "text"
+        ],
+        "cost": {
+          "input": 0,
+          "output": 0,
+          "cacheRead": 0,
+          "cacheWrite": 0
+        },
+        "contextWindow": 128000,
+        "maxTokens": 4000
+      },
+      {
+        "id": "claude-opus-4-6",
+        "provider": "anthropic",
+        "name": "claude-opus-4-6",
+        "reasoning": true,
+        "api": "openai-completions",
+        "baseUrl": "https://invalid.example",
+        "input": [
+          "text"
+        ],
+        "cost": {
+          "input": 0,
+          "output": 0,
+          "cacheRead": 0,
+          "cacheWrite": 0
+        },
+        "contextWindow": 128000,
+        "maxTokens": 4000
+      }
+    ],
+    "thinking": "high",
+    "result": []
+  },
+  {
+    "current": {
+      "id": "gpt-6-luna",
+      "provider": "openai-codex",
+      "name": "gpt-6-luna",
+      "reasoning": true,
+      "api": "openai-completions",
+      "baseUrl": "https://invalid.example",
+      "input": [
+        "text"
+      ],
+      "cost": {
+        "input": 0,
+        "output": 0,
+        "cacheRead": 0,
+        "cacheWrite": 0
+      },
+      "contextWindow": 128000,
+      "maxTokens": 4000
+    },
+    "models": [
+      {
+        "id": "gpt-6-luna",
+        "provider": "openai-codex",
+        "name": "gpt-6-luna",
+        "reasoning": true,
+        "api": "openai-completions",
+        "baseUrl": "https://invalid.example",
+        "input": [
+          "text"
+        ],
+        "cost": {
+          "input": 0,
+          "output": 0,
+          "cacheRead": 0,
+          "cacheWrite": 0
+        },
+        "contextWindow": 128000,
+        "maxTokens": 4000
+      },
+      {
+        "id": "gpt-6-astra",
+        "provider": "openai-codex",
+        "name": "gpt-6-astra",
+        "reasoning": true,
+        "api": "openai-completions",
+        "baseUrl": "https://invalid.example",
+        "input": [
+          "text"
+        ],
+        "cost": {
+          "input": 0,
+          "output": 0,
+          "cacheRead": 0,
+          "cacheWrite": 0
+        },
+        "contextWindow": 128000,
+        "maxTokens": 4000
+      }
+    ],
+    "thinking": "high",
+    "result": [
+      {
+        "model": "openai-codex/gpt-6-astra",
+        "tier": "xhigh",
+        "thinking": "high"
+      }
+    ]
+  },
+  {
+    "current": {
+      "id": "gpt-6-luna",
+      "provider": "openai-codex",
+      "name": "gpt-6-luna",
+      "reasoning": true,
+      "api": "openai-completions",
+      "baseUrl": "https://invalid.example",
+      "input": [
+        "text"
+      ],
+      "cost": {
+        "input": 0,
+        "output": 0,
+        "cacheRead": 0,
+        "cacheWrite": 0
+      },
+      "contextWindow": 128000,
+      "maxTokens": 4000
+    },
+    "models": [
+      {
+        "id": "gpt-6-luna",
+        "provider": "openai-codex",
+        "name": "gpt-6-luna",
+        "reasoning": true,
+        "api": "openai-completions",
+        "baseUrl": "https://invalid.example",
+        "input": [
+          "text"
+        ],
+        "cost": {
+          "input": 0,
+          "output": 0,
+          "cacheRead": 0,
+          "cacheWrite": 0
+        },
+        "contextWindow": 128000,
+        "maxTokens": 4000
+      }
+    ],
+    "thinking": "high",
+    "result": []
+  },
+  {
+    "current": {
+      "id": "gpt-6-luna",
+      "provider": "openai-codex",
+      "name": "gpt-6-luna",
+      "reasoning": true,
+      "api": "openai-completions",
+      "baseUrl": "https://invalid.example",
+      "input": [
+        "text"
+      ],
+      "cost": {
+        "input": 0,
+        "output": 0,
+        "cacheRead": 0,
+        "cacheWrite": 0
+      },
+      "contextWindow": 128000,
+      "maxTokens": 4000
+    },
+    "models": [
+      {
+        "id": "gpt-6-luna",
+        "provider": "openai-codex",
+        "name": "gpt-6-luna",
+        "reasoning": true,
+        "api": "openai-completions",
+        "baseUrl": "https://invalid.example",
+        "input": [
+          "text"
+        ],
+        "cost": {
+          "input": 0,
+          "output": 0,
+          "cacheRead": 0,
+          "cacheWrite": 0
+        },
+        "contextWindow": 128000,
+        "maxTokens": 4000
+      },
+      {
+        "id": "gpt-6-sol",
+        "provider": "openai-codex",
+        "name": "gpt-6-sol",
+        "reasoning": false,
+        "api": "openai-completions",
+        "baseUrl": "https://invalid.example",
+        "input": [
+          "text"
+        ],
+        "cost": {
+          "input": 0,
+          "output": 0,
+          "cacheRead": 0,
+          "cacheWrite": 0
+        },
+        "contextWindow": 128000,
+        "maxTokens": 4000,
+        "thinkingLevelMap": {
+          "xhigh": "xhigh",
+          "max": "max"
+        }
+      },
+      {
+        "id": "gpt-6-astra",
+        "provider": "openai-codex",
+        "name": "gpt-6-astra",
+        "reasoning": true,
+        "api": "openai-completions",
+        "baseUrl": "https://invalid.example",
+        "input": [
+          "text"
+        ],
+        "cost": {
+          "input": 0,
+          "output": 0,
+          "cacheRead": 0,
+          "cacheWrite": 0
+        },
+        "contextWindow": 128000,
+        "maxTokens": 4000
+      }
+    ],
+    "thinking": "high",
+    "result": [
+      {
+        "model": "openai-codex/gpt-6-astra",
+        "tier": "xhigh",
+        "thinking": "high"
+      }
+    ]
+  },
+  {
+    "current": {
+      "id": "gpt-6-sol",
+      "provider": "openai-codex",
+      "name": "gpt-6-sol",
+      "reasoning": true,
+      "api": "openai-completions",
+      "baseUrl": "https://invalid.example",
+      "input": [
+        "text"
+      ],
+      "cost": {
+        "input": 0,
+        "output": 0,
+        "cacheRead": 0,
+        "cacheWrite": 0
+      },
+      "contextWindow": 128000,
+      "maxTokens": 4000,
+      "thinkingLevelMap": {
+        "xhigh": "xhigh",
+        "max": "max"
+      }
+    },
+    "models": [
+      {
+        "id": "gpt-6-sol",
+        "provider": "openai-codex",
+        "name": "gpt-6-sol",
+        "reasoning": true,
+        "api": "openai-completions",
+        "baseUrl": "https://invalid.example",
+        "input": [
+          "text"
+        ],
+        "cost": {
+          "input": 0,
+          "output": 0,
+          "cacheRead": 0,
+          "cacheWrite": 0
+        },
+        "contextWindow": 128000,
+        "maxTokens": 4000,
+        "thinkingLevelMap": {
+          "high": null,
+          "xhigh": null,
+          "max": null
+        }
+      },
+      {
+        "id": "gpt-5.5",
+        "provider": "openai-codex",
+        "name": "gpt-5.5",
+        "reasoning": true,
+        "api": "openai-completions",
+        "baseUrl": "https://invalid.example",
+        "input": [
+          "text"
+        ],
+        "cost": {
+          "input": 0,
+          "output": 0,
+          "cacheRead": 0,
+          "cacheWrite": 0
+        },
+        "contextWindow": 128000,
+        "maxTokens": 4000
+      }
+    ],
+    "thinking": "high",
+    "result": [
+      {
+        "model": "openai-codex/gpt-5.5",
+        "tier": "high",
+        "thinking": "high"
+      }
+    ]
+  },
+  {
+    "current": {
+      "id": "gpt-6-luna",
+      "provider": "openai-codex",
+      "name": "gpt-6-luna",
+      "reasoning": true,
+      "api": "openai-completions",
+      "baseUrl": "https://invalid.example",
+      "input": [
+        "text"
+      ],
+      "cost": {
+        "input": 0,
+        "output": 0,
+        "cacheRead": 0,
+        "cacheWrite": 0
+      },
+      "contextWindow": 128000,
+      "maxTokens": 4000
+    },
+    "models": [
+      {
+        "id": "gpt-6-luna",
+        "provider": "openai-codex",
+        "name": "gpt-6-luna",
+        "reasoning": true,
+        "api": "openai-completions",
+        "baseUrl": "https://invalid.example",
+        "input": [
+          "text"
+        ],
+        "cost": {
+          "input": 0,
+          "output": 0,
+          "cacheRead": 0,
+          "cacheWrite": 0
+        },
+        "contextWindow": 128000,
+        "maxTokens": 4000
+      },
+      {
+        "id": "gpt-6-sol",
+        "provider": "openai-codex",
+        "name": "gpt-6-sol",
+        "reasoning": true,
+        "api": "openai-completions",
+        "baseUrl": "https://invalid.example",
+        "input": [
+          "text"
+        ],
+        "cost": {
+          "input": 0,
+          "output": 0,
+          "cacheRead": 0,
+          "cacheWrite": 0
+        },
+        "contextWindow": 128000,
+        "maxTokens": 4000
+      }
+    ],
+    "thinking": "high",
+    "result": [
+      {
+        "model": "openai-codex/gpt-6-sol",
+        "tier": "high",
+        "thinking": "high"
+      }
+    ]
+  },
+  {
+    "current": {
+      "id": "gpt-6-luna",
+      "provider": "openai-codex",
+      "name": "gpt-6-luna",
+      "reasoning": true,
+      "api": "openai-completions",
+      "baseUrl": "https://invalid.example",
+      "input": [
+        "text"
+      ],
+      "cost": {
+        "input": 0,
+        "output": 0,
+        "cacheRead": 0,
+        "cacheWrite": 0
+      },
+      "contextWindow": 128000,
+      "maxTokens": 4000
+    },
+    "models": [
+      {
+        "id": "gpt-6-luna",
+        "provider": "openai-codex",
+        "name": "gpt-6-luna",
+        "reasoning": true,
+        "api": "openai-completions",
+        "baseUrl": "https://invalid.example",
+        "input": [
+          "text"
+        ],
+        "cost": {
+          "input": 0,
+          "output": 0,
+          "cacheRead": 0,
+          "cacheWrite": 0
+        },
+        "contextWindow": 128000,
+        "maxTokens": 4000
+      },
+      {
+        "id": "gpt-6-sol",
+        "provider": "openai-codex",
+        "name": "gpt-6-sol",
+        "reasoning": true,
+        "api": "openai-completions",
+        "baseUrl": "https://invalid.example",
+        "input": [
+          "text"
+        ],
+        "cost": {
+          "input": 0,
+          "output": 0,
+          "cacheRead": 0,
+          "cacheWrite": 0
+        },
+        "contextWindow": 128000,
+        "maxTokens": 4000,
+        "thinkingLevelMap": {
+          "high": null,
+          "xhigh": null,
+          "max": null
+        }
+      }
+    ],
+    "thinking": "high",
+    "result": []
+  },
+  {
+    "current": null,
+    "models": [
+      {
+        "id": "gpt-6-sol",
+        "provider": "openai-codex",
+        "name": "gpt-6-sol",
+        "reasoning": true,
+        "api": "openai-completions",
+        "baseUrl": "https://invalid.example",
+        "input": [
+          "text"
+        ],
+        "cost": {
+          "input": 0,
+          "output": 0,
+          "cacheRead": 0,
+          "cacheWrite": 0
+        },
+        "contextWindow": 128000,
+        "maxTokens": 4000,
+        "thinkingLevelMap": {
+          "xhigh": "xhigh",
+          "max": "max"
+        }
+      }
+    ],
+    "thinking": "high",
+    "result": []
+  },
+  {
+    "current": {
+      "id": "gpt-6-luna",
+      "provider": "openai-codex",
+      "name": "gpt-6-luna",
+      "reasoning": true,
+      "api": "openai-completions",
+      "baseUrl": "https://invalid.example",
+      "input": [
+        "text"
+      ],
+      "cost": {
+        "input": 0,
+        "output": 0,
+        "cacheRead": 0,
+        "cacheWrite": 0
+      },
+      "contextWindow": 128000,
+      "maxTokens": 4000
+    },
+    "models": [
+      {
+        "id": "gpt-6-luna",
+        "provider": "openai-codex",
+        "name": "gpt-6-luna",
+        "reasoning": true,
+        "api": "openai-completions",
+        "baseUrl": "https://invalid.example",
+        "input": [
+          "text"
+        ],
+        "cost": {
+          "input": 0,
+          "output": 0,
+          "cacheRead": 0,
+          "cacheWrite": 0
+        },
+        "contextWindow": 128000,
+        "maxTokens": 4000
+      },
+      {
+        "id": "gpt-6-sol",
+        "provider": "openai-codex",
+        "name": "gpt-6-sol",
+        "reasoning": true,
+        "api": "openai-completions",
+        "baseUrl": "https://invalid.example",
+        "input": [
+          "text"
+        ],
+        "cost": {
+          "input": 0,
+          "output": 0,
+          "cacheRead": 0,
+          "cacheWrite": 0
+        },
+        "contextWindow": 128000,
+        "maxTokens": 4000,
+        "thinkingLevelMap": {
+          "xhigh": "xhigh",
+          "max": "max"
+        }
+      },
+      {
+        "id": "gpt-6-astra",
+        "provider": "openai-codex",
+        "name": "gpt-6-astra",
+        "reasoning": true,
+        "api": "openai-completions",
+        "baseUrl": "https://invalid.example",
+        "input": [
+          "text"
+        ],
+        "cost": {
+          "input": 0,
+          "output": 0,
+          "cacheRead": 0,
+          "cacheWrite": 0
+        },
+        "contextWindow": 128000,
+        "maxTokens": 4000
+      }
+    ],
+    "thinking": "xhigh",
+    "result": [
+      {
+        "model": "openai-codex/gpt-6-sol",
+        "tier": "high",
+        "thinking": "xhigh"
+      },
+      {
+        "model": "openai-codex/gpt-6-sol",
+        "tier": "high",
+        "thinking": "high"
+      },
+      {
+        "model": "openai-codex/gpt-6-sol",
+        "tier": "high",
+        "thinking": "max"
+      },
+      {
+        "model": "openai-codex/gpt-6-astra",
+        "tier": "xhigh",
+        "thinking": "high"
+      }
+    ]
+  },
+  {
+    "current": {
+      "id": "gpt-6-sol",
+      "provider": "openai-codex",
+      "name": "gpt-6-sol",
+      "reasoning": true,
+      "api": "openai-completions",
+      "baseUrl": "https://invalid.example",
+      "input": [
+        "text"
+      ],
+      "cost": {
+        "input": 0,
+        "output": 0,
+        "cacheRead": 0,
+        "cacheWrite": 0
+      },
+      "contextWindow": 128000,
+      "maxTokens": 4000,
+      "thinkingLevelMap": {
+        "xhigh": "xhigh",
+        "max": "max"
+      }
+    },
+    "models": [
+      {
+        "id": "gpt-6-luna",
+        "provider": "openai-codex",
+        "name": "gpt-6-luna",
+        "reasoning": true,
+        "api": "openai-completions",
+        "baseUrl": "https://invalid.example",
+        "input": [
+          "text"
+        ],
+        "cost": {
+          "input": 0,
+          "output": 0,
+          "cacheRead": 0,
+          "cacheWrite": 0
+        },
+        "contextWindow": 128000,
+        "maxTokens": 4000
+      },
+      {
+        "id": "gpt-6-sol",
+        "provider": "openai-codex",
+        "name": "gpt-6-sol",
+        "reasoning": true,
+        "api": "openai-completions",
+        "baseUrl": "https://invalid.example",
+        "input": [
+          "text"
+        ],
+        "cost": {
+          "input": 0,
+          "output": 0,
+          "cacheRead": 0,
+          "cacheWrite": 0
+        },
+        "contextWindow": 128000,
+        "maxTokens": 4000,
+        "thinkingLevelMap": {
+          "xhigh": "xhigh",
+          "max": "max"
+        }
+      },
+      {
+        "id": "gpt-6-astra",
+        "provider": "openai-codex",
+        "name": "gpt-6-astra",
+        "reasoning": true,
+        "api": "openai-completions",
+        "baseUrl": "https://invalid.example",
+        "input": [
+          "text"
+        ],
+        "cost": {
+          "input": 0,
+          "output": 0,
+          "cacheRead": 0,
+          "cacheWrite": 0
+        },
+        "contextWindow": 128000,
+        "maxTokens": 4000
+      }
+    ],
+    "thinking": "xhigh",
+    "result": [
+      {
+        "model": "openai-codex/gpt-6-sol",
+        "tier": "high",
+        "thinking": "xhigh"
+      },
+      {
+        "model": "openai-codex/gpt-6-sol",
+        "tier": "high",
+        "thinking": "high"
+      },
+      {
+        "model": "openai-codex/gpt-6-sol",
+        "tier": "high",
+        "thinking": "max"
+      },
+      {
+        "model": "openai-codex/gpt-6-astra",
+        "tier": "xhigh",
+        "thinking": "high"
+      }
+    ]
+  },
+  {
+    "current": {
+      "id": "gpt-6-astra",
+      "provider": "openai-codex",
+      "name": "gpt-6-astra",
+      "reasoning": true,
+      "api": "openai-completions",
+      "baseUrl": "https://invalid.example",
+      "input": [
+        "text"
+      ],
+      "cost": {
+        "input": 0,
+        "output": 0,
+        "cacheRead": 0,
+        "cacheWrite": 0
+      },
+      "contextWindow": 128000,
+      "maxTokens": 4000
+    },
+    "models": [
+      {
+        "id": "gpt-6-sol",
+        "provider": "openai-codex",
+        "name": "gpt-6-sol",
+        "reasoning": true,
+        "api": "openai-completions",
+        "baseUrl": "https://invalid.example",
+        "input": [
+          "text"
+        ],
+        "cost": {
+          "input": 0,
+          "output": 0,
+          "cacheRead": 0,
+          "cacheWrite": 0
+        },
+        "contextWindow": 128000,
+        "maxTokens": 4000,
+        "thinkingLevelMap": {
+          "xhigh": "xhigh",
+          "max": "max"
+        }
+      },
+      {
+        "id": "gpt-6-astra",
+        "provider": "openai-codex",
+        "name": "gpt-6-astra",
+        "reasoning": true,
+        "api": "openai-completions",
+        "baseUrl": "https://invalid.example",
+        "input": [
+          "text"
+        ],
+        "cost": {
+          "input": 0,
+          "output": 0,
+          "cacheRead": 0,
+          "cacheWrite": 0
+        },
+        "contextWindow": 128000,
+        "maxTokens": 4000
+      }
+    ],
+    "thinking": "xhigh",
+    "result": [
+      {
+        "model": "openai-codex/gpt-6-astra",
+        "tier": "xhigh",
+        "thinking": "high"
+      },
+      {
+        "model": "openai-codex/gpt-6-sol",
+        "tier": "high",
+        "thinking": "xhigh"
+      },
+      {
+        "model": "openai-codex/gpt-6-sol",
+        "tier": "high",
+        "thinking": "high"
+      },
+      {
+        "model": "openai-codex/gpt-6-sol",
+        "tier": "high",
+        "thinking": "max"
+      }
+    ]
+  },
+  {
+    "current": {
+      "id": "gpt-6-luna",
+      "provider": "openai-codex",
+      "name": "gpt-6-luna",
+      "reasoning": true,
+      "api": "openai-completions",
+      "baseUrl": "https://invalid.example",
+      "input": [
+        "text"
+      ],
+      "cost": {
+        "input": 0,
+        "output": 0,
+        "cacheRead": 0,
+        "cacheWrite": 0
+      },
+      "contextWindow": 128000,
+      "maxTokens": 4000
+    },
+    "models": [
+      {
+        "id": "gpt-6-luna",
+        "provider": "openai-codex",
+        "name": "gpt-6-luna",
+        "reasoning": true,
+        "api": "openai-completions",
+        "baseUrl": "https://invalid.example",
+        "input": [
+          "text"
+        ],
+        "cost": {
+          "input": 0,
+          "output": 0,
+          "cacheRead": 0,
+          "cacheWrite": 0
+        },
+        "contextWindow": 128000,
+        "maxTokens": 4000
+      },
+      {
+        "id": "claude-opus-4-6",
+        "provider": "anthropic",
+        "name": "claude-opus-4-6",
+        "reasoning": true,
+        "api": "openai-completions",
+        "baseUrl": "https://invalid.example",
+        "input": [
+          "text"
+        ],
+        "cost": {
+          "input": 0,
+          "output": 0,
+          "cacheRead": 0,
+          "cacheWrite": 0
+        },
+        "contextWindow": 128000,
+        "maxTokens": 4000
+      }
+    ],
+    "thinking": "xhigh",
+    "result": []
+  },
+  {
+    "current": {
+      "id": "gpt-6-luna",
+      "provider": "openai-codex",
+      "name": "gpt-6-luna",
+      "reasoning": true,
+      "api": "openai-completions",
+      "baseUrl": "https://invalid.example",
+      "input": [
+        "text"
+      ],
+      "cost": {
+        "input": 0,
+        "output": 0,
+        "cacheRead": 0,
+        "cacheWrite": 0
+      },
+      "contextWindow": 128000,
+      "maxTokens": 4000
+    },
+    "models": [
+      {
+        "id": "gpt-6-luna",
+        "provider": "openai-codex",
+        "name": "gpt-6-luna",
+        "reasoning": true,
+        "api": "openai-completions",
+        "baseUrl": "https://invalid.example",
+        "input": [
+          "text"
+        ],
+        "cost": {
+          "input": 0,
+          "output": 0,
+          "cacheRead": 0,
+          "cacheWrite": 0
+        },
+        "contextWindow": 128000,
+        "maxTokens": 4000
+      },
+      {
+        "id": "gpt-6-astra",
+        "provider": "openai-codex",
+        "name": "gpt-6-astra",
+        "reasoning": true,
+        "api": "openai-completions",
+        "baseUrl": "https://invalid.example",
+        "input": [
+          "text"
+        ],
+        "cost": {
+          "input": 0,
+          "output": 0,
+          "cacheRead": 0,
+          "cacheWrite": 0
+        },
+        "contextWindow": 128000,
+        "maxTokens": 4000
+      }
+    ],
+    "thinking": "xhigh",
+    "result": [
+      {
+        "model": "openai-codex/gpt-6-astra",
+        "tier": "xhigh",
+        "thinking": "high"
+      }
+    ]
+  },
+  {
+    "current": {
+      "id": "gpt-6-luna",
+      "provider": "openai-codex",
+      "name": "gpt-6-luna",
+      "reasoning": true,
+      "api": "openai-completions",
+      "baseUrl": "https://invalid.example",
+      "input": [
+        "text"
+      ],
+      "cost": {
+        "input": 0,
+        "output": 0,
+        "cacheRead": 0,
+        "cacheWrite": 0
+      },
+      "contextWindow": 128000,
+      "maxTokens": 4000
+    },
+    "models": [
+      {
+        "id": "gpt-6-luna",
+        "provider": "openai-codex",
+        "name": "gpt-6-luna",
+        "reasoning": true,
+        "api": "openai-completions",
+        "baseUrl": "https://invalid.example",
+        "input": [
+          "text"
+        ],
+        "cost": {
+          "input": 0,
+          "output": 0,
+          "cacheRead": 0,
+          "cacheWrite": 0
+        },
+        "contextWindow": 128000,
+        "maxTokens": 4000
+      }
+    ],
+    "thinking": "xhigh",
+    "result": []
+  },
+  {
+    "current": {
+      "id": "gpt-6-luna",
+      "provider": "openai-codex",
+      "name": "gpt-6-luna",
+      "reasoning": true,
+      "api": "openai-completions",
+      "baseUrl": "https://invalid.example",
+      "input": [
+        "text"
+      ],
+      "cost": {
+        "input": 0,
+        "output": 0,
+        "cacheRead": 0,
+        "cacheWrite": 0
+      },
+      "contextWindow": 128000,
+      "maxTokens": 4000
+    },
+    "models": [
+      {
+        "id": "gpt-6-luna",
+        "provider": "openai-codex",
+        "name": "gpt-6-luna",
+        "reasoning": true,
+        "api": "openai-completions",
+        "baseUrl": "https://invalid.example",
+        "input": [
+          "text"
+        ],
+        "cost": {
+          "input": 0,
+          "output": 0,
+          "cacheRead": 0,
+          "cacheWrite": 0
+        },
+        "contextWindow": 128000,
+        "maxTokens": 4000
+      },
+      {
+        "id": "gpt-6-sol",
+        "provider": "openai-codex",
+        "name": "gpt-6-sol",
+        "reasoning": false,
+        "api": "openai-completions",
+        "baseUrl": "https://invalid.example",
+        "input": [
+          "text"
+        ],
+        "cost": {
+          "input": 0,
+          "output": 0,
+          "cacheRead": 0,
+          "cacheWrite": 0
+        },
+        "contextWindow": 128000,
+        "maxTokens": 4000,
+        "thinkingLevelMap": {
+          "xhigh": "xhigh",
+          "max": "max"
+        }
+      },
+      {
+        "id": "gpt-6-astra",
+        "provider": "openai-codex",
+        "name": "gpt-6-astra",
+        "reasoning": true,
+        "api": "openai-completions",
+        "baseUrl": "https://invalid.example",
+        "input": [
+          "text"
+        ],
+        "cost": {
+          "input": 0,
+          "output": 0,
+          "cacheRead": 0,
+          "cacheWrite": 0
+        },
+        "contextWindow": 128000,
+        "maxTokens": 4000
+      }
+    ],
+    "thinking": "xhigh",
+    "result": [
+      {
+        "model": "openai-codex/gpt-6-astra",
+        "tier": "xhigh",
+        "thinking": "high"
+      }
+    ]
+  },
+  {
+    "current": {
+      "id": "gpt-6-sol",
+      "provider": "openai-codex",
+      "name": "gpt-6-sol",
+      "reasoning": true,
+      "api": "openai-completions",
+      "baseUrl": "https://invalid.example",
+      "input": [
+        "text"
+      ],
+      "cost": {
+        "input": 0,
+        "output": 0,
+        "cacheRead": 0,
+        "cacheWrite": 0
+      },
+      "contextWindow": 128000,
+      "maxTokens": 4000,
+      "thinkingLevelMap": {
+        "xhigh": "xhigh",
+        "max": "max"
+      }
+    },
+    "models": [
+      {
+        "id": "gpt-6-sol",
+        "provider": "openai-codex",
+        "name": "gpt-6-sol",
+        "reasoning": true,
+        "api": "openai-completions",
+        "baseUrl": "https://invalid.example",
+        "input": [
+          "text"
+        ],
+        "cost": {
+          "input": 0,
+          "output": 0,
+          "cacheRead": 0,
+          "cacheWrite": 0
+        },
+        "contextWindow": 128000,
+        "maxTokens": 4000,
+        "thinkingLevelMap": {
+          "high": null,
+          "xhigh": null,
+          "max": null
+        }
+      },
+      {
+        "id": "gpt-5.5",
+        "provider": "openai-codex",
+        "name": "gpt-5.5",
+        "reasoning": true,
+        "api": "openai-completions",
+        "baseUrl": "https://invalid.example",
+        "input": [
+          "text"
+        ],
+        "cost": {
+          "input": 0,
+          "output": 0,
+          "cacheRead": 0,
+          "cacheWrite": 0
+        },
+        "contextWindow": 128000,
+        "maxTokens": 4000
+      }
+    ],
+    "thinking": "xhigh",
+    "result": [
+      {
+        "model": "openai-codex/gpt-5.5",
+        "tier": "high",
+        "thinking": "high"
+      }
+    ]
+  },
+  {
+    "current": {
+      "id": "gpt-6-luna",
+      "provider": "openai-codex",
+      "name": "gpt-6-luna",
+      "reasoning": true,
+      "api": "openai-completions",
+      "baseUrl": "https://invalid.example",
+      "input": [
+        "text"
+      ],
+      "cost": {
+        "input": 0,
+        "output": 0,
+        "cacheRead": 0,
+        "cacheWrite": 0
+      },
+      "contextWindow": 128000,
+      "maxTokens": 4000
+    },
+    "models": [
+      {
+        "id": "gpt-6-luna",
+        "provider": "openai-codex",
+        "name": "gpt-6-luna",
+        "reasoning": true,
+        "api": "openai-completions",
+        "baseUrl": "https://invalid.example",
+        "input": [
+          "text"
+        ],
+        "cost": {
+          "input": 0,
+          "output": 0,
+          "cacheRead": 0,
+          "cacheWrite": 0
+        },
+        "contextWindow": 128000,
+        "maxTokens": 4000
+      },
+      {
+        "id": "gpt-6-sol",
+        "provider": "openai-codex",
+        "name": "gpt-6-sol",
+        "reasoning": true,
+        "api": "openai-completions",
+        "baseUrl": "https://invalid.example",
+        "input": [
+          "text"
+        ],
+        "cost": {
+          "input": 0,
+          "output": 0,
+          "cacheRead": 0,
+          "cacheWrite": 0
+        },
+        "contextWindow": 128000,
+        "maxTokens": 4000
+      }
+    ],
+    "thinking": "xhigh",
+    "result": [
+      {
+        "model": "openai-codex/gpt-6-sol",
+        "tier": "high",
+        "thinking": "high"
+      }
+    ]
+  },
+  {
+    "current": {
+      "id": "gpt-6-luna",
+      "provider": "openai-codex",
+      "name": "gpt-6-luna",
+      "reasoning": true,
+      "api": "openai-completions",
+      "baseUrl": "https://invalid.example",
+      "input": [
+        "text"
+      ],
+      "cost": {
+        "input": 0,
+        "output": 0,
+        "cacheRead": 0,
+        "cacheWrite": 0
+      },
+      "contextWindow": 128000,
+      "maxTokens": 4000
+    },
+    "models": [
+      {
+        "id": "gpt-6-luna",
+        "provider": "openai-codex",
+        "name": "gpt-6-luna",
+        "reasoning": true,
+        "api": "openai-completions",
+        "baseUrl": "https://invalid.example",
+        "input": [
+          "text"
+        ],
+        "cost": {
+          "input": 0,
+          "output": 0,
+          "cacheRead": 0,
+          "cacheWrite": 0
+        },
+        "contextWindow": 128000,
+        "maxTokens": 4000
+      },
+      {
+        "id": "gpt-6-sol",
+        "provider": "openai-codex",
+        "name": "gpt-6-sol",
+        "reasoning": true,
+        "api": "openai-completions",
+        "baseUrl": "https://invalid.example",
+        "input": [
+          "text"
+        ],
+        "cost": {
+          "input": 0,
+          "output": 0,
+          "cacheRead": 0,
+          "cacheWrite": 0
+        },
+        "contextWindow": 128000,
+        "maxTokens": 4000,
+        "thinkingLevelMap": {
+          "high": null,
+          "xhigh": null,
+          "max": null
+        }
+      }
+    ],
+    "thinking": "xhigh",
+    "result": []
+  },
+  {
+    "current": null,
+    "models": [
+      {
+        "id": "gpt-6-sol",
+        "provider": "openai-codex",
+        "name": "gpt-6-sol",
+        "reasoning": true,
+        "api": "openai-completions",
+        "baseUrl": "https://invalid.example",
+        "input": [
+          "text"
+        ],
+        "cost": {
+          "input": 0,
+          "output": 0,
+          "cacheRead": 0,
+          "cacheWrite": 0
+        },
+        "contextWindow": 128000,
+        "maxTokens": 4000,
+        "thinkingLevelMap": {
+          "xhigh": "xhigh",
+          "max": "max"
+        }
+      }
+    ],
+    "thinking": "xhigh",
+    "result": []
+  },
+  {
+    "current": {
+      "id": "gpt-6-luna",
+      "provider": "openai-codex",
+      "name": "gpt-6-luna",
+      "reasoning": true,
+      "api": "openai-completions",
+      "baseUrl": "https://invalid.example",
+      "input": [
+        "text"
+      ],
+      "cost": {
+        "input": 0,
+        "output": 0,
+        "cacheRead": 0,
+        "cacheWrite": 0
+      },
+      "contextWindow": 128000,
+      "maxTokens": 4000
+    },
+    "models": [
+      {
+        "id": "gpt-6-luna",
+        "provider": "openai-codex",
+        "name": "gpt-6-luna",
+        "reasoning": true,
+        "api": "openai-completions",
+        "baseUrl": "https://invalid.example",
+        "input": [
+          "text"
+        ],
+        "cost": {
+          "input": 0,
+          "output": 0,
+          "cacheRead": 0,
+          "cacheWrite": 0
+        },
+        "contextWindow": 128000,
+        "maxTokens": 4000
+      },
+      {
+        "id": "gpt-6-sol",
+        "provider": "openai-codex",
+        "name": "gpt-6-sol",
+        "reasoning": true,
+        "api": "openai-completions",
+        "baseUrl": "https://invalid.example",
+        "input": [
+          "text"
+        ],
+        "cost": {
+          "input": 0,
+          "output": 0,
+          "cacheRead": 0,
+          "cacheWrite": 0
+        },
+        "contextWindow": 128000,
+        "maxTokens": 4000,
+        "thinkingLevelMap": {
+          "xhigh": "xhigh",
+          "max": "max"
+        }
+      },
+      {
+        "id": "gpt-6-astra",
+        "provider": "openai-codex",
+        "name": "gpt-6-astra",
+        "reasoning": true,
+        "api": "openai-completions",
+        "baseUrl": "https://invalid.example",
+        "input": [
+          "text"
+        ],
+        "cost": {
+          "input": 0,
+          "output": 0,
+          "cacheRead": 0,
+          "cacheWrite": 0
+        },
+        "contextWindow": 128000,
+        "maxTokens": 4000
+      }
+    ],
+    "thinking": "max",
+    "result": [
+      {
+        "model": "openai-codex/gpt-6-sol",
+        "tier": "high",
+        "thinking": "max"
+      },
+      {
+        "model": "openai-codex/gpt-6-sol",
+        "tier": "high",
+        "thinking": "high"
+      },
+      {
+        "model": "openai-codex/gpt-6-sol",
+        "tier": "high",
+        "thinking": "xhigh"
+      },
+      {
+        "model": "openai-codex/gpt-6-astra",
+        "tier": "xhigh",
+        "thinking": "high"
+      }
+    ]
+  },
+  {
+    "current": {
+      "id": "gpt-6-sol",
+      "provider": "openai-codex",
+      "name": "gpt-6-sol",
+      "reasoning": true,
+      "api": "openai-completions",
+      "baseUrl": "https://invalid.example",
+      "input": [
+        "text"
+      ],
+      "cost": {
+        "input": 0,
+        "output": 0,
+        "cacheRead": 0,
+        "cacheWrite": 0
+      },
+      "contextWindow": 128000,
+      "maxTokens": 4000,
+      "thinkingLevelMap": {
+        "xhigh": "xhigh",
+        "max": "max"
+      }
+    },
+    "models": [
+      {
+        "id": "gpt-6-luna",
+        "provider": "openai-codex",
+        "name": "gpt-6-luna",
+        "reasoning": true,
+        "api": "openai-completions",
+        "baseUrl": "https://invalid.example",
+        "input": [
+          "text"
+        ],
+        "cost": {
+          "input": 0,
+          "output": 0,
+          "cacheRead": 0,
+          "cacheWrite": 0
+        },
+        "contextWindow": 128000,
+        "maxTokens": 4000
+      },
+      {
+        "id": "gpt-6-sol",
+        "provider": "openai-codex",
+        "name": "gpt-6-sol",
+        "reasoning": true,
+        "api": "openai-completions",
+        "baseUrl": "https://invalid.example",
+        "input": [
+          "text"
+        ],
+        "cost": {
+          "input": 0,
+          "output": 0,
+          "cacheRead": 0,
+          "cacheWrite": 0
+        },
+        "contextWindow": 128000,
+        "maxTokens": 4000,
+        "thinkingLevelMap": {
+          "xhigh": "xhigh",
+          "max": "max"
+        }
+      },
+      {
+        "id": "gpt-6-astra",
+        "provider": "openai-codex",
+        "name": "gpt-6-astra",
+        "reasoning": true,
+        "api": "openai-completions",
+        "baseUrl": "https://invalid.example",
+        "input": [
+          "text"
+        ],
+        "cost": {
+          "input": 0,
+          "output": 0,
+          "cacheRead": 0,
+          "cacheWrite": 0
+        },
+        "contextWindow": 128000,
+        "maxTokens": 4000
+      }
+    ],
+    "thinking": "max",
+    "result": [
+      {
+        "model": "openai-codex/gpt-6-sol",
+        "tier": "high",
+        "thinking": "max"
+      },
+      {
+        "model": "openai-codex/gpt-6-sol",
+        "tier": "high",
+        "thinking": "high"
+      },
+      {
+        "model": "openai-codex/gpt-6-sol",
+        "tier": "high",
+        "thinking": "xhigh"
+      },
+      {
+        "model": "openai-codex/gpt-6-astra",
+        "tier": "xhigh",
+        "thinking": "high"
+      }
+    ]
+  },
+  {
+    "current": {
+      "id": "gpt-6-astra",
+      "provider": "openai-codex",
+      "name": "gpt-6-astra",
+      "reasoning": true,
+      "api": "openai-completions",
+      "baseUrl": "https://invalid.example",
+      "input": [
+        "text"
+      ],
+      "cost": {
+        "input": 0,
+        "output": 0,
+        "cacheRead": 0,
+        "cacheWrite": 0
+      },
+      "contextWindow": 128000,
+      "maxTokens": 4000
+    },
+    "models": [
+      {
+        "id": "gpt-6-sol",
+        "provider": "openai-codex",
+        "name": "gpt-6-sol",
+        "reasoning": true,
+        "api": "openai-completions",
+        "baseUrl": "https://invalid.example",
+        "input": [
+          "text"
+        ],
+        "cost": {
+          "input": 0,
+          "output": 0,
+          "cacheRead": 0,
+          "cacheWrite": 0
+        },
+        "contextWindow": 128000,
+        "maxTokens": 4000,
+        "thinkingLevelMap": {
+          "xhigh": "xhigh",
+          "max": "max"
+        }
+      },
+      {
+        "id": "gpt-6-astra",
+        "provider": "openai-codex",
+        "name": "gpt-6-astra",
+        "reasoning": true,
+        "api": "openai-completions",
+        "baseUrl": "https://invalid.example",
+        "input": [
+          "text"
+        ],
+        "cost": {
+          "input": 0,
+          "output": 0,
+          "cacheRead": 0,
+          "cacheWrite": 0
+        },
+        "contextWindow": 128000,
+        "maxTokens": 4000
+      }
+    ],
+    "thinking": "max",
+    "result": [
+      {
+        "model": "openai-codex/gpt-6-astra",
+        "tier": "xhigh",
+        "thinking": "high"
+      },
+      {
+        "model": "openai-codex/gpt-6-sol",
+        "tier": "high",
+        "thinking": "max"
+      },
+      {
+        "model": "openai-codex/gpt-6-sol",
+        "tier": "high",
+        "thinking": "high"
+      },
+      {
+        "model": "openai-codex/gpt-6-sol",
+        "tier": "high",
+        "thinking": "xhigh"
+      }
+    ]
+  },
+  {
+    "current": {
+      "id": "gpt-6-luna",
+      "provider": "openai-codex",
+      "name": "gpt-6-luna",
+      "reasoning": true,
+      "api": "openai-completions",
+      "baseUrl": "https://invalid.example",
+      "input": [
+        "text"
+      ],
+      "cost": {
+        "input": 0,
+        "output": 0,
+        "cacheRead": 0,
+        "cacheWrite": 0
+      },
+      "contextWindow": 128000,
+      "maxTokens": 4000
+    },
+    "models": [
+      {
+        "id": "gpt-6-luna",
+        "provider": "openai-codex",
+        "name": "gpt-6-luna",
+        "reasoning": true,
+        "api": "openai-completions",
+        "baseUrl": "https://invalid.example",
+        "input": [
+          "text"
+        ],
+        "cost": {
+          "input": 0,
+          "output": 0,
+          "cacheRead": 0,
+          "cacheWrite": 0
+        },
+        "contextWindow": 128000,
+        "maxTokens": 4000
+      },
+      {
+        "id": "claude-opus-4-6",
+        "provider": "anthropic",
+        "name": "claude-opus-4-6",
+        "reasoning": true,
+        "api": "openai-completions",
+        "baseUrl": "https://invalid.example",
+        "input": [
+          "text"
+        ],
+        "cost": {
+          "input": 0,
+          "output": 0,
+          "cacheRead": 0,
+          "cacheWrite": 0
+        },
+        "contextWindow": 128000,
+        "maxTokens": 4000
+      }
+    ],
+    "thinking": "max",
+    "result": []
+  },
+  {
+    "current": {
+      "id": "gpt-6-luna",
+      "provider": "openai-codex",
+      "name": "gpt-6-luna",
+      "reasoning": true,
+      "api": "openai-completions",
+      "baseUrl": "https://invalid.example",
+      "input": [
+        "text"
+      ],
+      "cost": {
+        "input": 0,
+        "output": 0,
+        "cacheRead": 0,
+        "cacheWrite": 0
+      },
+      "contextWindow": 128000,
+      "maxTokens": 4000
+    },
+    "models": [
+      {
+        "id": "gpt-6-luna",
+        "provider": "openai-codex",
+        "name": "gpt-6-luna",
+        "reasoning": true,
+        "api": "openai-completions",
+        "baseUrl": "https://invalid.example",
+        "input": [
+          "text"
+        ],
+        "cost": {
+          "input": 0,
+          "output": 0,
+          "cacheRead": 0,
+          "cacheWrite": 0
+        },
+        "contextWindow": 128000,
+        "maxTokens": 4000
+      },
+      {
+        "id": "gpt-6-astra",
+        "provider": "openai-codex",
+        "name": "gpt-6-astra",
+        "reasoning": true,
+        "api": "openai-completions",
+        "baseUrl": "https://invalid.example",
+        "input": [
+          "text"
+        ],
+        "cost": {
+          "input": 0,
+          "output": 0,
+          "cacheRead": 0,
+          "cacheWrite": 0
+        },
+        "contextWindow": 128000,
+        "maxTokens": 4000
+      }
+    ],
+    "thinking": "max",
+    "result": [
+      {
+        "model": "openai-codex/gpt-6-astra",
+        "tier": "xhigh",
+        "thinking": "high"
+      }
+    ]
+  },
+  {
+    "current": {
+      "id": "gpt-6-luna",
+      "provider": "openai-codex",
+      "name": "gpt-6-luna",
+      "reasoning": true,
+      "api": "openai-completions",
+      "baseUrl": "https://invalid.example",
+      "input": [
+        "text"
+      ],
+      "cost": {
+        "input": 0,
+        "output": 0,
+        "cacheRead": 0,
+        "cacheWrite": 0
+      },
+      "contextWindow": 128000,
+      "maxTokens": 4000
+    },
+    "models": [
+      {
+        "id": "gpt-6-luna",
+        "provider": "openai-codex",
+        "name": "gpt-6-luna",
+        "reasoning": true,
+        "api": "openai-completions",
+        "baseUrl": "https://invalid.example",
+        "input": [
+          "text"
+        ],
+        "cost": {
+          "input": 0,
+          "output": 0,
+          "cacheRead": 0,
+          "cacheWrite": 0
+        },
+        "contextWindow": 128000,
+        "maxTokens": 4000
+      }
+    ],
+    "thinking": "max",
+    "result": []
+  },
+  {
+    "current": {
+      "id": "gpt-6-luna",
+      "provider": "openai-codex",
+      "name": "gpt-6-luna",
+      "reasoning": true,
+      "api": "openai-completions",
+      "baseUrl": "https://invalid.example",
+      "input": [
+        "text"
+      ],
+      "cost": {
+        "input": 0,
+        "output": 0,
+        "cacheRead": 0,
+        "cacheWrite": 0
+      },
+      "contextWindow": 128000,
+      "maxTokens": 4000
+    },
+    "models": [
+      {
+        "id": "gpt-6-luna",
+        "provider": "openai-codex",
+        "name": "gpt-6-luna",
+        "reasoning": true,
+        "api": "openai-completions",
+        "baseUrl": "https://invalid.example",
+        "input": [
+          "text"
+        ],
+        "cost": {
+          "input": 0,
+          "output": 0,
+          "cacheRead": 0,
+          "cacheWrite": 0
+        },
+        "contextWindow": 128000,
+        "maxTokens": 4000
+      },
+      {
+        "id": "gpt-6-sol",
+        "provider": "openai-codex",
+        "name": "gpt-6-sol",
+        "reasoning": false,
+        "api": "openai-completions",
+        "baseUrl": "https://invalid.example",
+        "input": [
+          "text"
+        ],
+        "cost": {
+          "input": 0,
+          "output": 0,
+          "cacheRead": 0,
+          "cacheWrite": 0
+        },
+        "contextWindow": 128000,
+        "maxTokens": 4000,
+        "thinkingLevelMap": {
+          "xhigh": "xhigh",
+          "max": "max"
+        }
+      },
+      {
+        "id": "gpt-6-astra",
+        "provider": "openai-codex",
+        "name": "gpt-6-astra",
+        "reasoning": true,
+        "api": "openai-completions",
+        "baseUrl": "https://invalid.example",
+        "input": [
+          "text"
+        ],
+        "cost": {
+          "input": 0,
+          "output": 0,
+          "cacheRead": 0,
+          "cacheWrite": 0
+        },
+        "contextWindow": 128000,
+        "maxTokens": 4000
+      }
+    ],
+    "thinking": "max",
+    "result": [
+      {
+        "model": "openai-codex/gpt-6-astra",
+        "tier": "xhigh",
+        "thinking": "high"
+      }
+    ]
+  },
+  {
+    "current": {
+      "id": "gpt-6-sol",
+      "provider": "openai-codex",
+      "name": "gpt-6-sol",
+      "reasoning": true,
+      "api": "openai-completions",
+      "baseUrl": "https://invalid.example",
+      "input": [
+        "text"
+      ],
+      "cost": {
+        "input": 0,
+        "output": 0,
+        "cacheRead": 0,
+        "cacheWrite": 0
+      },
+      "contextWindow": 128000,
+      "maxTokens": 4000,
+      "thinkingLevelMap": {
+        "xhigh": "xhigh",
+        "max": "max"
+      }
+    },
+    "models": [
+      {
+        "id": "gpt-6-sol",
+        "provider": "openai-codex",
+        "name": "gpt-6-sol",
+        "reasoning": true,
+        "api": "openai-completions",
+        "baseUrl": "https://invalid.example",
+        "input": [
+          "text"
+        ],
+        "cost": {
+          "input": 0,
+          "output": 0,
+          "cacheRead": 0,
+          "cacheWrite": 0
+        },
+        "contextWindow": 128000,
+        "maxTokens": 4000,
+        "thinkingLevelMap": {
+          "high": null,
+          "xhigh": null,
+          "max": null
+        }
+      },
+      {
+        "id": "gpt-5.5",
+        "provider": "openai-codex",
+        "name": "gpt-5.5",
+        "reasoning": true,
+        "api": "openai-completions",
+        "baseUrl": "https://invalid.example",
+        "input": [
+          "text"
+        ],
+        "cost": {
+          "input": 0,
+          "output": 0,
+          "cacheRead": 0,
+          "cacheWrite": 0
+        },
+        "contextWindow": 128000,
+        "maxTokens": 4000
+      }
+    ],
+    "thinking": "max",
+    "result": [
+      {
+        "model": "openai-codex/gpt-5.5",
+        "tier": "high",
+        "thinking": "high"
+      }
+    ]
+  },
+  {
+    "current": {
+      "id": "gpt-6-luna",
+      "provider": "openai-codex",
+      "name": "gpt-6-luna",
+      "reasoning": true,
+      "api": "openai-completions",
+      "baseUrl": "https://invalid.example",
+      "input": [
+        "text"
+      ],
+      "cost": {
+        "input": 0,
+        "output": 0,
+        "cacheRead": 0,
+        "cacheWrite": 0
+      },
+      "contextWindow": 128000,
+      "maxTokens": 4000
+    },
+    "models": [
+      {
+        "id": "gpt-6-luna",
+        "provider": "openai-codex",
+        "name": "gpt-6-luna",
+        "reasoning": true,
+        "api": "openai-completions",
+        "baseUrl": "https://invalid.example",
+        "input": [
+          "text"
+        ],
+        "cost": {
+          "input": 0,
+          "output": 0,
+          "cacheRead": 0,
+          "cacheWrite": 0
+        },
+        "contextWindow": 128000,
+        "maxTokens": 4000
+      },
+      {
+        "id": "gpt-6-sol",
+        "provider": "openai-codex",
+        "name": "gpt-6-sol",
+        "reasoning": true,
+        "api": "openai-completions",
+        "baseUrl": "https://invalid.example",
+        "input": [
+          "text"
+        ],
+        "cost": {
+          "input": 0,
+          "output": 0,
+          "cacheRead": 0,
+          "cacheWrite": 0
+        },
+        "contextWindow": 128000,
+        "maxTokens": 4000
+      }
+    ],
+    "thinking": "max",
+    "result": [
+      {
+        "model": "openai-codex/gpt-6-sol",
+        "tier": "high",
+        "thinking": "high"
+      }
+    ]
+  },
+  {
+    "current": {
+      "id": "gpt-6-luna",
+      "provider": "openai-codex",
+      "name": "gpt-6-luna",
+      "reasoning": true,
+      "api": "openai-completions",
+      "baseUrl": "https://invalid.example",
+      "input": [
+        "text"
+      ],
+      "cost": {
+        "input": 0,
+        "output": 0,
+        "cacheRead": 0,
+        "cacheWrite": 0
+      },
+      "contextWindow": 128000,
+      "maxTokens": 4000
+    },
+    "models": [
+      {
+        "id": "gpt-6-luna",
+        "provider": "openai-codex",
+        "name": "gpt-6-luna",
+        "reasoning": true,
+        "api": "openai-completions",
+        "baseUrl": "https://invalid.example",
+        "input": [
+          "text"
+        ],
+        "cost": {
+          "input": 0,
+          "output": 0,
+          "cacheRead": 0,
+          "cacheWrite": 0
+        },
+        "contextWindow": 128000,
+        "maxTokens": 4000
+      },
+      {
+        "id": "gpt-6-sol",
+        "provider": "openai-codex",
+        "name": "gpt-6-sol",
+        "reasoning": true,
+        "api": "openai-completions",
+        "baseUrl": "https://invalid.example",
+        "input": [
+          "text"
+        ],
+        "cost": {
+          "input": 0,
+          "output": 0,
+          "cacheRead": 0,
+          "cacheWrite": 0
+        },
+        "contextWindow": 128000,
+        "maxTokens": 4000,
+        "thinkingLevelMap": {
+          "high": null,
+          "xhigh": null,
+          "max": null
+        }
+      }
+    ],
+    "thinking": "max",
+    "result": []
+  },
+  {
+    "current": null,
+    "models": [
+      {
+        "id": "gpt-6-sol",
+        "provider": "openai-codex",
+        "name": "gpt-6-sol",
+        "reasoning": true,
+        "api": "openai-completions",
+        "baseUrl": "https://invalid.example",
+        "input": [
+          "text"
+        ],
+        "cost": {
+          "input": 0,
+          "output": 0,
+          "cacheRead": 0,
+          "cacheWrite": 0
+        },
+        "contextWindow": 128000,
+        "maxTokens": 4000,
+        "thinkingLevelMap": {
+          "xhigh": "xhigh",
+          "max": "max"
+        }
+      }
+    ],
+    "thinking": "max",
+    "result": []
+  }
+]

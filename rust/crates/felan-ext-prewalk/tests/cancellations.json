@@ -1,0 +1,14 @@
+[
+  {
+    "shutdown": true,
+    "forwarded": true,
+    "drained": false,
+    "error": "This operation was aborted"
+  },
+  {
+    "shutdown": false,
+    "forwarded": true,
+    "drained": false,
+    "error": "This operation was aborted"
+  }
+]

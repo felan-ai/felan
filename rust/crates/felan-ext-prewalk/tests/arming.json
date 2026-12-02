@@ -1,0 +1,41 @@
+[
+  {
+    "tools": [
+      "read",
+      "edit"
+    ],
+    "result": {
+      "ok": true
+    }
+  },
+  {
+    "tools": [
+      "read",
+      "write"
+    ],
+    "result": {
+      "ok": true
+    }
+  },
+  {
+    "tools": [
+      "read",
+      "apply_patch"
+    ],
+    "result": {
+      "ok": true
+    }
+  },
+  {
+    "tools": [
+      "read",
+      "bash",
+      "exec_command",
+      "write_stdin"
+    ],
+    "result": {
+      "ok": false,
+      "reason": "Prewalk requires an active mutation tool (edit, write, or apply_patch)."
+    }
+  }
+]

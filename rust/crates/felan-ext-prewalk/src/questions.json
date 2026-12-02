@@ -1,0 +1,54 @@
+{
+  "entry": {
+    "route": {
+      "type": "choice",
+      "instructions": "Given `request` and `session`, should this request run through Prewalk, a plan-then-implement workflow in which a stronger model explores and records a task graph before a cheaper model implements and verifies it?",
+      "criteria": {
+        "prewalk": "The request asks for repository changes that span several files or layers, need dependency-aware planning, carry meaningful regression risk, or need broad verification, and `session` has not already planned or started that work.",
+        "regular": "The request is read-only, conversational, a small localized edit or routine one-file fix, a continuation of work already in progress, or otherwise gains nothing from a separate planning phase."
+      }
+    }
+  },
+  "depth": {
+    "depth": {
+      "type": "choice",
+      "instructions": "Given `request` and `session` (prior conversation and tool activity), how much repository exploration does planning `request` still need?",
+      "criteria": {
+        "sufficient": "`session` already contains the findings needed to plan: the relevant files, symbols, and constraints were inspected or explained.",
+        "targeted": "Some findings exist or the relevant locations are known or named, and only a few specific files or symbols remain to inspect.",
+        "deep": "The relevant surface is broad and largely unexplored in `session`; many unknown files or areas must be read to plan correctly."
+      }
+    }
+  },
+  "tier": {
+    "tier": {
+      "type": "choice",
+      "instructions": "Given `request`, the approved `plan`, and `tasks`, which model tier does implementing and verifying this plan need? The plan already fixes the approach.",
+      "criteria": {
+        "low": "Mechanical or well-specified changes that follow existing patterns closely.",
+        "medium": "Ordinary implementation with some judgment across a few files or tests.",
+        "high": "Subtle logic, concurrency, security, migrations, cross-cutting or risky changes, or difficult debugging even with the plan in hand."
+      }
+    },
+    "thinking": {
+      "type": "choice",
+      "instructions": "Given `request`, the approved `plan`, and `tasks`, how much reasoning effort does the implementation need?",
+      "criteria": {
+        "low": "Straightforward edits where the plan spells out each change.",
+        "medium": "Normal implementation requiring moderate reasoning.",
+        "high": "Intricate reasoning about correctness, edge cases, or failures."
+      }
+    }
+  },
+  "verdict": {
+    "verdict": {
+      "type": "choice",
+      "instructions": "Given `request`, the approved `plan`, `tasks`, `session` tool activity, and the implementer's `final_message`, is the requested work complete and verified? Judge from evidence in the activity (edits, commands, errors), not from claims in `final_message` alone.",
+      "criteria": {
+        "done": "Every requested change and task is addressed, relevant verification ran after the last edit, and nothing indicates failures, skipped scope, or unresolved errors.",
+        "gap": "Evidence shows missing scope, skipped tasks, failing or missing verification, unresolved errors, or the final message admits unfinished work.",
+        "unsure": "The evidence is insufficient to confirm completion and an independent review is needed to decide."
+      }
+    }
+  }
+}

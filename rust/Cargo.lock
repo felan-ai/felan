@@ -899,6 +899,7 @@ dependencies = [
  "felan-runtime",
  "felan-session",
  "icu_collator",
+ "indexmap",
  "regex",
  "serde_json",
  "tempfile",

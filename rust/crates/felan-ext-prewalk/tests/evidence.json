@@ -1,0 +1,394 @@
+[
+  {
+    "messages": [
+      {
+        "role": "user",
+        "content": "Fix this build"
+      },
+      {
+        "role": "assistant",
+        "content": [
+          {
+            "type": "toolCall",
+            "id": "e",
+            "name": "apply_patch",
+            "arguments": {
+              "path": "src/index.ts"
+            }
+          },
+          {
+            "type": "toolCall",
+            "id": "c",
+            "name": "bash",
+            "arguments": {
+              "command": "pnpm test"
+            }
+          }
+        ]
+      },
+      {
+        "role": "toolResult",
+        "toolCallId": "e",
+        "isError": false,
+        "details": {},
+        "content": [
+          {
+            "type": "text",
+            "text": "PRIVATE_OUTPUT"
+          }
+        ]
+      },
+      {
+        "role": "toolResult",
+        "toolCallId": "c",
+        "isError": false,
+        "details": {
+          "exitCode": 0
+        },
+        "content": [
+          {
+            "type": "text",
+            "text": "PRIVATE_OUTPUT"
+          }
+        ]
+      }
+    ],
+    "state": {
+      "request": "Fix this build",
+      "tasks": [],
+      "session": {
+        "conversation": [
+          {
+            "role": "user",
+            "text": "Fix this build"
+          }
+        ],
+        "tool_activity": [
+          {
+            "tool": "apply_patch",
+            "input": "src/index.ts",
+            "result": "ok"
+          },
+          {
+            "tool": "bash",
+            "input": "pnpm test",
+            "result": "ok",
+            "exit_code": 0
+          }
+        ],
+        "verification_after_last_mutation": true,
+        "failed_verification": false
+      },
+      "final_message": "Done"
+    },
+    "verdict": "done",
+    "calls": [
+      {
+        "state": {
+          "request": "Fix this build",
+          "tasks": [],
+          "session": {
+            "conversation": [
+              {
+                "role": "user",
+                "text": "Fix this build"
+              }
+            ],
+            "tool_activity": [
+              {
+                "tool": "apply_patch",
+                "input": "src/index.ts",
+                "result": "ok"
+              },
+              {
+                "tool": "bash",
+                "input": "pnpm test",
+                "result": "ok",
+                "exit_code": 0
+              }
+            ],
+            "verification_after_last_mutation": true,
+            "failed_verification": false
+          }
+        },
+        "questions": {
+          "depth": {
+            "type": "choice",
+            "instructions": "Given `request` and `session` (prior conversation and tool activity), how much repository exploration does planning `request` still need?",
+            "criteria": {
+              "sufficient": "`session` already contains the findings needed to plan: the relevant files, symbols, and constraints were inspected or explained.",
+              "targeted": "Some findings exist or the relevant locations are known or named, and only a few specific files or symbols remain to inspect.",
+              "deep": "The relevant surface is broad and largely unexplored in `session`; many unknown files or areas must be read to plan correctly."
+            }
+          }
+        },
+        "signal": false
+      },
+      {
+        "state": {
+          "request": "Fix this build",
+          "tasks": []
+        },
+        "questions": {
+          "tier": {
+            "type": "choice",
+            "instructions": "Given `request`, the approved `plan`, and `tasks`, which model tier does implementing and verifying this plan need? The plan already fixes the approach.",
+            "criteria": {
+              "low": "Mechanical or well-specified changes that follow existing patterns closely.",
+              "medium": "Ordinary implementation with some judgment across a few files or tests.",
+              "high": "Subtle logic, concurrency, security, migrations, cross-cutting or risky changes, or difficult debugging even with the plan in hand."
+            }
+          },
+          "thinking": {
+            "type": "choice",
+            "instructions": "Given `request`, the approved `plan`, and `tasks`, how much reasoning effort does the implementation need?",
+            "criteria": {
+              "low": "Straightforward edits where the plan spells out each change.",
+              "medium": "Normal implementation requiring moderate reasoning.",
+              "high": "Intricate reasoning about correctness, edge cases, or failures."
+            }
+          }
+        },
+        "signal": false
+      },
+      {
+        "state": {
+          "request": "Fix this build",
+          "tasks": [],
+          "session": {
+            "conversation": [
+              {
+                "role": "user",
+                "text": "Fix this build"
+              }
+            ],
+            "tool_activity": [
+              {
+                "tool": "apply_patch",
+                "input": "src/index.ts",
+                "result": "ok"
+              },
+              {
+                "tool": "bash",
+                "input": "pnpm test",
+                "result": "ok",
+                "exit_code": 0
+              }
+            ],
+            "verification_after_last_mutation": true,
+            "failed_verification": false
+          },
+          "final_message": "Done"
+        },
+        "questions": {
+          "verdict": {
+            "type": "choice",
+            "instructions": "Given `request`, the approved `plan`, `tasks`, `session` tool activity, and the implementer's `final_message`, is the requested work complete and verified? Judge from evidence in the activity (edits, commands, errors), not from claims in `final_message` alone.",
+            "criteria": {
+              "done": "Every requested change and task is addressed, relevant verification ran after the last edit, and nothing indicates failures, skipped scope, or unresolved errors.",
+              "gap": "Evidence shows missing scope, skipped tasks, failing or missing verification, unresolved errors, or the final message admits unfinished work.",
+              "unsure": "The evidence is insufficient to confirm completion and an independent review is needed to decide."
+            }
+          }
+        },
+        "signal": false
+      }
+    ]
+  },
+  {
+    "messages": [
+      {
+        "role": "user",
+        "content": "Fix this build"
+      },
+      {
+        "role": "assistant",
+        "content": [
+          {
+            "type": "toolCall",
+            "id": "e",
+            "name": "apply_patch",
+            "arguments": {
+              "path": "src/index.ts"
+            }
+          },
+          {
+            "type": "toolCall",
+            "id": "c",
+            "name": "bash",
+            "arguments": {
+              "command": "pnpm test"
+            }
+          }
+        ]
+      },
+      {
+        "role": "toolResult",
+        "toolCallId": "e",
+        "isError": false,
+        "details": {},
+        "content": [
+          {
+            "type": "text",
+            "text": "PRIVATE_OUTPUT"
+          }
+        ]
+      },
+      {
+        "role": "toolResult",
+        "toolCallId": "c",
+        "isError": true,
+        "details": {
+          "exitCode": 1
+        },
+        "content": [
+          {
+            "type": "text",
+            "text": "PRIVATE_OUTPUT"
+          }
+        ]
+      }
+    ],
+    "state": {
+      "request": "Fix this build",
+      "tasks": [],
+      "session": {
+        "conversation": [
+          {
+            "role": "user",
+            "text": "Fix this build"
+          }
+        ],
+        "tool_activity": [
+          {
+            "tool": "apply_patch",
+            "input": "src/index.ts",
+            "result": "ok"
+          },
+          {
+            "tool": "bash",
+            "input": "pnpm test",
+            "result": "failed",
+            "exit_code": 1
+          }
+        ],
+        "verification_after_last_mutation": false,
+        "failed_verification": true
+      },
+      "final_message": "Done"
+    },
+    "verdict": "unsure",
+    "calls": [
+      {
+        "state": {
+          "request": "Fix this build",
+          "tasks": [],
+          "session": {
+            "conversation": [
+              {
+                "role": "user",
+                "text": "Fix this build"
+              }
+            ],
+            "tool_activity": [
+              {
+                "tool": "apply_patch",
+                "input": "src/index.ts",
+                "result": "ok"
+              },
+              {
+                "tool": "bash",
+                "input": "pnpm test",
+                "result": "failed",
+                "exit_code": 1
+              }
+            ],
+            "verification_after_last_mutation": false,
+            "failed_verification": true
+          }
+        },
+        "questions": {
+          "depth": {
+            "type": "choice",
+            "instructions": "Given `request` and `session` (prior conversation and tool activity), how much repository exploration does planning `request` still need?",
+            "criteria": {
+              "sufficient": "`session` already contains the findings needed to plan: the relevant files, symbols, and constraints were inspected or explained.",
+              "targeted": "Some findings exist or the relevant locations are known or named, and only a few specific files or symbols remain to inspect.",
+              "deep": "The relevant surface is broad and largely unexplored in `session`; many unknown files or areas must be read to plan correctly."
+            }
+          }
+        },
+        "signal": false
+      },
+      {
+        "state": {
+          "request": "Fix this build",
+          "tasks": []
+        },
+        "questions": {
+          "tier": {
+            "type": "choice",
+            "instructions": "Given `request`, the approved `plan`, and `tasks`, which model tier does implementing and verifying this plan need? The plan already fixes the approach.",
+            "criteria": {
+              "low": "Mechanical or well-specified changes that follow existing patterns closely.",
+              "medium": "Ordinary implementation with some judgment across a few files or tests.",
+              "high": "Subtle logic, concurrency, security, migrations, cross-cutting or risky changes, or difficult debugging even with the plan in hand."
+            }
+          },
+          "thinking": {
+            "type": "choice",
+            "instructions": "Given `request`, the approved `plan`, and `tasks`, how much reasoning effort does the implementation need?",
+            "criteria": {
+              "low": "Straightforward edits where the plan spells out each change.",
+              "medium": "Normal implementation requiring moderate reasoning.",
+              "high": "Intricate reasoning about correctness, edge cases, or failures."
+            }
+          }
+        },
+        "signal": false
+      },
+      {
+        "state": {
+          "request": "Fix this build",
+          "tasks": [],
+          "session": {
+            "conversation": [
+              {
+                "role": "user",
+                "text": "Fix this build"
+              }
+            ],
+            "tool_activity": [
+              {
+                "tool": "apply_patch",
+                "input": "src/index.ts",
+                "result": "ok"
+              },
+              {
+                "tool": "bash",
+                "input": "pnpm test",
+                "result": "failed",
+                "exit_code": 1
+              }
+            ],
+            "verification_after_last_mutation": false,
+            "failed_verification": true
+          },
+          "final_message": "Done"
+        },
+        "questions": {
+          "verdict": {
+            "type": "choice",
+            "instructions": "Given `request`, the approved `plan`, `tasks`, `session` tool activity, and the implementer's `final_message`, is the requested work complete and verified? Judge from evidence in the activity (edits, commands, errors), not from claims in `final_message` alone.",
+            "criteria": {
+              "done": "Every requested change and task is addressed, relevant verification ran after the last edit, and nothing indicates failures, skipped scope, or unresolved errors.",
+              "gap": "Evidence shows missing scope, skipped tasks, failing or missing verification, unresolved errors, or the final message admits unfinished work.",
+              "unsure": "The evidence is insufficient to confirm completion and an independent review is needed to decide."
+            }
+          }
+        },
+        "signal": false
+      }
+    ]
+  }
+]

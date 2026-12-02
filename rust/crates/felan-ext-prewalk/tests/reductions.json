@@ -1,0 +1,1349 @@
+[
+  {
+    "options": {},
+    "steps": [
+      {
+        "begin": false,
+        "calls": [
+          [
+            "a",
+            "edit"
+          ]
+        ],
+        "results": [
+          {
+            "toolCallId": "a",
+            "isError": false
+          }
+        ],
+        "allow": true,
+        "approve": false,
+        "decision": {
+          "state": {
+            "mutationCallIds": [],
+            "taskCreateCallIds": [],
+            "taskClaimCallIds": [],
+            "taskCreateSucceeded": false,
+            "taskClaimSucceeded": false,
+            "taskGateRequired": false,
+            "taskGraphReady": true,
+            "continuationCount": 0,
+            "continuationArmed": true,
+            "handoffArmed": true,
+            "reviewRequired": false,
+            "reviewApproved": false
+          },
+          "shouldHandoff": true,
+          "shouldContinue": false
+        }
+      }
+    ]
+  },
+  {
+    "options": {},
+    "steps": [
+      {
+        "begin": false,
+        "calls": [
+          [
+            "a",
+            "write"
+          ]
+        ],
+        "results": [
+          {
+            "toolCallId": "a",
+            "isError": false
+          }
+        ],
+        "allow": true,
+        "approve": false,
+        "decision": {
+          "state": {
+            "mutationCallIds": [],
+            "taskCreateCallIds": [],
+            "taskClaimCallIds": [],
+            "taskCreateSucceeded": false,
+            "taskClaimSucceeded": false,
+            "taskGateRequired": false,
+            "taskGraphReady": true,
+            "continuationCount": 0,
+            "continuationArmed": true,
+            "handoffArmed": true,
+            "reviewRequired": false,
+            "reviewApproved": false
+          },
+          "shouldHandoff": true,
+          "shouldContinue": false
+        }
+      }
+    ]
+  },
+  {
+    "options": {},
+    "steps": [
+      {
+        "begin": false,
+        "calls": [
+          [
+            "a",
+            "apply_patch"
+          ]
+        ],
+        "results": [
+          {
+            "toolCallId": "a",
+            "isError": false
+          }
+        ],
+        "allow": true,
+        "approve": false,
+        "decision": {
+          "state": {
+            "mutationCallIds": [],
+            "taskCreateCallIds": [],
+            "taskClaimCallIds": [],
+            "taskCreateSucceeded": false,
+            "taskClaimSucceeded": false,
+            "taskGateRequired": false,
+            "taskGraphReady": true,
+            "continuationCount": 0,
+            "continuationArmed": true,
+            "handoffArmed": true,
+            "reviewRequired": false,
+            "reviewApproved": false
+          },
+          "shouldHandoff": true,
+          "shouldContinue": false
+        }
+      }
+    ]
+  },
+  {
+    "options": {},
+    "steps": [
+      {
+        "begin": false,
+        "calls": [
+          [
+            "a",
+            "TaskCreate"
+          ]
+        ],
+        "results": [
+          {
+            "toolCallId": "a",
+            "isError": false
+          }
+        ],
+        "allow": true,
+        "approve": false,
+        "decision": {
+          "state": {
+            "mutationCallIds": [],
+            "taskCreateCallIds": [],
+            "taskClaimCallIds": [],
+            "taskCreateSucceeded": true,
+            "taskClaimSucceeded": false,
+            "taskGateRequired": false,
+            "taskGraphReady": true,
+            "continuationCount": 0,
+            "continuationArmed": true,
+            "handoffArmed": true,
+            "reviewRequired": false,
+            "reviewApproved": false
+          },
+          "shouldHandoff": false,
+          "shouldContinue": false
+        }
+      }
+    ]
+  },
+  {
+    "options": {},
+    "steps": [
+      {
+        "begin": false,
+        "calls": [
+          [
+            "a",
+            "TaskUpdate"
+          ]
+        ],
+        "results": [
+          {
+            "toolCallId": "a",
+            "isError": false
+          }
+        ],
+        "allow": true,
+        "approve": false,
+        "decision": {
+          "state": {
+            "mutationCallIds": [],
+            "taskCreateCallIds": [],
+            "taskClaimCallIds": [],
+            "taskCreateSucceeded": false,
+            "taskClaimSucceeded": false,
+            "taskGateRequired": false,
+            "taskGraphReady": true,
+            "continuationCount": 0,
+            "continuationArmed": true,
+            "handoffArmed": true,
+            "reviewRequired": false,
+            "reviewApproved": false
+          },
+          "shouldHandoff": false,
+          "shouldContinue": false
+        }
+      }
+    ]
+  },
+  {
+    "options": {},
+    "steps": [
+      {
+        "begin": false,
+        "calls": [
+          [
+            "a",
+            "TaskList"
+          ]
+        ],
+        "results": [
+          {
+            "toolCallId": "a",
+            "isError": false
+          }
+        ],
+        "allow": true,
+        "approve": false,
+        "decision": {
+          "state": {
+            "mutationCallIds": [],
+            "taskCreateCallIds": [],
+            "taskClaimCallIds": [],
+            "taskCreateSucceeded": false,
+            "taskClaimSucceeded": false,
+            "taskGateRequired": false,
+            "taskGraphReady": true,
+            "continuationCount": 0,
+            "continuationArmed": true,
+            "handoffArmed": true,
+            "reviewRequired": false,
+            "reviewApproved": false
+          },
+          "shouldHandoff": false,
+          "shouldContinue": false
+        }
+      }
+    ]
+  },
+  {
+    "options": {},
+    "steps": [
+      {
+        "begin": false,
+        "calls": [
+          [
+            "a",
+            "TaskGet"
+          ]
+        ],
+        "results": [
+          {
+            "toolCallId": "a",
+            "isError": false
+          }
+        ],
+        "allow": true,
+        "approve": false,
+        "decision": {
+          "state": {
+            "mutationCallIds": [],
+            "taskCreateCallIds": [],
+            "taskClaimCallIds": [],
+            "taskCreateSucceeded": false,
+            "taskClaimSucceeded": false,
+            "taskGateRequired": false,
+            "taskGraphReady": true,
+            "continuationCount": 0,
+            "continuationArmed": true,
+            "handoffArmed": true,
+            "reviewRequired": false,
+            "reviewApproved": false
+          },
+          "shouldHandoff": false,
+          "shouldContinue": false
+        }
+      }
+    ]
+  },
+  {
+    "options": {},
+    "steps": [
+      {
+        "begin": false,
+        "calls": [
+          [
+            "a",
+            "read"
+          ]
+        ],
+        "results": [
+          {
+            "toolCallId": "a",
+            "isError": false
+          }
+        ],
+        "allow": true,
+        "approve": false,
+        "decision": {
+          "state": {
+            "mutationCallIds": [],
+            "taskCreateCallIds": [],
+            "taskClaimCallIds": [],
+            "taskCreateSucceeded": false,
+            "taskClaimSucceeded": false,
+            "taskGateRequired": false,
+            "taskGraphReady": true,
+            "continuationCount": 0,
+            "continuationArmed": true,
+            "handoffArmed": true,
+            "reviewRequired": false,
+            "reviewApproved": false
+          },
+          "shouldHandoff": false,
+          "shouldContinue": false
+        }
+      }
+    ]
+  },
+  {
+    "options": {},
+    "steps": [
+      {
+        "begin": false,
+        "calls": [
+          [
+            "a",
+            "bash"
+          ]
+        ],
+        "results": [
+          {
+            "toolCallId": "a",
+            "isError": false
+          }
+        ],
+        "allow": true,
+        "approve": false,
+        "decision": {
+          "state": {
+            "mutationCallIds": [],
+            "taskCreateCallIds": [],
+            "taskClaimCallIds": [],
+            "taskCreateSucceeded": false,
+            "taskClaimSucceeded": false,
+            "taskGateRequired": false,
+            "taskGraphReady": true,
+            "continuationCount": 0,
+            "continuationArmed": true,
+            "handoffArmed": true,
+            "reviewRequired": false,
+            "reviewApproved": false
+          },
+          "shouldHandoff": false,
+          "shouldContinue": false
+        }
+      }
+    ]
+  },
+  {
+    "options": {},
+    "steps": [
+      {
+        "begin": false,
+        "calls": [
+          [
+            "a",
+            "exec_command"
+          ]
+        ],
+        "results": [
+          {
+            "toolCallId": "a",
+            "isError": false
+          }
+        ],
+        "allow": true,
+        "approve": false,
+        "decision": {
+          "state": {
+            "mutationCallIds": [],
+            "taskCreateCallIds": [],
+            "taskClaimCallIds": [],
+            "taskCreateSucceeded": false,
+            "taskClaimSucceeded": false,
+            "taskGateRequired": false,
+            "taskGraphReady": true,
+            "continuationCount": 0,
+            "continuationArmed": true,
+            "handoffArmed": true,
+            "reviewRequired": false,
+            "reviewApproved": false
+          },
+          "shouldHandoff": false,
+          "shouldContinue": false
+        }
+      }
+    ]
+  },
+  {
+    "options": {},
+    "steps": [
+      {
+        "begin": false,
+        "calls": [
+          [
+            "a",
+            "write_stdin"
+          ]
+        ],
+        "results": [
+          {
+            "toolCallId": "a",
+            "isError": false
+          }
+        ],
+        "allow": true,
+        "approve": false,
+        "decision": {
+          "state": {
+            "mutationCallIds": [],
+            "taskCreateCallIds": [],
+            "taskClaimCallIds": [],
+            "taskCreateSucceeded": false,
+            "taskClaimSucceeded": false,
+            "taskGateRequired": false,
+            "taskGraphReady": true,
+            "continuationCount": 0,
+            "continuationArmed": true,
+            "handoffArmed": true,
+            "reviewRequired": false,
+            "reviewApproved": false
+          },
+          "shouldHandoff": false,
+          "shouldContinue": false
+        }
+      }
+    ]
+  },
+  {
+    "options": {
+      "handoffArmed": false
+    },
+    "steps": [
+      {
+        "begin": false,
+        "calls": [
+          [
+            "m",
+            "edit"
+          ]
+        ],
+        "results": [
+          {
+            "toolCallId": "m",
+            "isError": false
+          }
+        ],
+        "allow": true,
+        "approve": false,
+        "decision": {
+          "state": {
+            "mutationCallIds": [],
+            "taskCreateCallIds": [],
+            "taskClaimCallIds": [],
+            "taskCreateSucceeded": false,
+            "taskClaimSucceeded": false,
+            "taskGateRequired": false,
+            "taskGraphReady": true,
+            "continuationCount": 0,
+            "continuationArmed": true,
+            "handoffArmed": false,
+            "reviewRequired": false,
+            "reviewApproved": false
+          },
+          "shouldHandoff": false,
+          "shouldContinue": false
+        }
+      },
+      {
+        "begin": true,
+        "calls": [
+          [
+            "m",
+            "edit"
+          ]
+        ],
+        "results": [
+          {
+            "toolCallId": "m",
+            "isError": false
+          }
+        ],
+        "allow": true,
+        "approve": false,
+        "decision": {
+          "state": {
+            "mutationCallIds": [],
+            "taskCreateCallIds": [],
+            "taskClaimCallIds": [],
+            "taskCreateSucceeded": false,
+            "taskClaimSucceeded": false,
+            "taskGateRequired": false,
+            "taskGraphReady": true,
+            "continuationCount": 0,
+            "continuationArmed": true,
+            "handoffArmed": true,
+            "reviewRequired": false,
+            "reviewApproved": false
+          },
+          "shouldHandoff": true,
+          "shouldContinue": false
+        }
+      }
+    ]
+  },
+  {
+    "options": {},
+    "steps": [
+      {
+        "begin": false,
+        "calls": [
+          [
+            "m",
+            "edit"
+          ]
+        ],
+        "results": [
+          {
+            "toolCallId": "m",
+            "isError": true
+          },
+          {
+            "toolCallId": "b",
+            "isError": false
+          }
+        ],
+        "allow": true,
+        "approve": false,
+        "decision": {
+          "state": {
+            "mutationCallIds": [],
+            "taskCreateCallIds": [],
+            "taskClaimCallIds": [],
+            "taskCreateSucceeded": false,
+            "taskClaimSucceeded": false,
+            "taskGateRequired": false,
+            "taskGraphReady": true,
+            "continuationCount": 0,
+            "continuationArmed": true,
+            "handoffArmed": true,
+            "reviewRequired": false,
+            "reviewApproved": false
+          },
+          "shouldHandoff": false,
+          "shouldContinue": false
+        }
+      }
+    ]
+  },
+  {
+    "options": {
+      "reviewRequired": true
+    },
+    "steps": [
+      {
+        "begin": false,
+        "calls": [
+          [
+            "m",
+            "edit"
+          ]
+        ],
+        "results": [
+          {
+            "toolCallId": "m",
+            "isError": false
+          }
+        ],
+        "allow": true,
+        "approve": false,
+        "decision": {
+          "state": {
+            "mutationCallIds": [],
+            "taskCreateCallIds": [],
+            "taskClaimCallIds": [],
+            "taskCreateSucceeded": false,
+            "taskClaimSucceeded": false,
+            "taskGateRequired": false,
+            "taskGraphReady": true,
+            "continuationCount": 0,
+            "continuationArmed": true,
+            "handoffArmed": true,
+            "reviewRequired": true,
+            "reviewApproved": false
+          },
+          "shouldHandoff": false,
+          "shouldContinue": false
+        }
+      },
+      {
+        "begin": true,
+        "calls": [
+          [
+            "m",
+            "edit"
+          ]
+        ],
+        "results": [
+          {
+            "toolCallId": "m",
+            "isError": false
+          }
+        ],
+        "allow": true,
+        "approve": true,
+        "decision": {
+          "state": {
+            "mutationCallIds": [],
+            "taskCreateCallIds": [],
+            "taskClaimCallIds": [],
+            "taskCreateSucceeded": false,
+            "taskClaimSucceeded": false,
+            "taskGateRequired": false,
+            "taskGraphReady": true,
+            "continuationCount": 0,
+            "continuationArmed": true,
+            "handoffArmed": true,
+            "reviewRequired": true,
+            "reviewApproved": true
+          },
+          "shouldHandoff": true,
+          "shouldContinue": false
+        }
+      }
+    ]
+  },
+  {
+    "options": {
+      "taskGateRequired": true
+    },
+    "steps": [
+      {
+        "begin": true,
+        "calls": [
+          [
+            "m",
+            "edit"
+          ]
+        ],
+        "results": [
+          {
+            "toolCallId": "m",
+            "isError": false
+          }
+        ],
+        "allow": true,
+        "approve": false,
+        "decision": {
+          "state": {
+            "mutationCallIds": [],
+            "taskCreateCallIds": [],
+            "taskClaimCallIds": [],
+            "taskCreateSucceeded": false,
+            "taskClaimSucceeded": false,
+            "taskGateRequired": true,
+            "taskGraphReady": false,
+            "continuationCount": 0,
+            "continuationArmed": true,
+            "handoffArmed": true,
+            "reviewRequired": false,
+            "reviewApproved": false
+          },
+          "shouldHandoff": false,
+          "shouldContinue": false
+        }
+      },
+      {
+        "begin": true,
+        "calls": [
+          [
+            "c",
+            "TaskCreate"
+          ],
+          [
+            "u",
+            "TaskUpdate",
+            "in_progress"
+          ],
+          [
+            "m",
+            "edit"
+          ]
+        ],
+        "results": [
+          {
+            "toolCallId": "c",
+            "isError": true
+          },
+          {
+            "toolCallId": "u",
+            "isError": true
+          },
+          {
+            "toolCallId": "m",
+            "isError": false
+          }
+        ],
+        "allow": true,
+        "approve": false,
+        "decision": {
+          "state": {
+            "mutationCallIds": [],
+            "taskCreateCallIds": [],
+            "taskClaimCallIds": [],
+            "taskCreateSucceeded": false,
+            "taskClaimSucceeded": false,
+            "taskGateRequired": true,
+            "taskGraphReady": false,
+            "continuationCount": 0,
+            "continuationArmed": true,
+            "handoffArmed": true,
+            "reviewRequired": false,
+            "reviewApproved": false
+          },
+          "shouldHandoff": false,
+          "shouldContinue": false
+        }
+      },
+      {
+        "begin": true,
+        "calls": [
+          [
+            "c",
+            "TaskCreate"
+          ],
+          [
+            "u",
+            "TaskUpdate",
+            "in_progress"
+          ],
+          [
+            "m",
+            "edit"
+          ]
+        ],
+        "results": [
+          {
+            "toolCallId": "c",
+            "isError": false
+          },
+          {
+            "toolCallId": "u",
+            "isError": false
+          },
+          {
+            "toolCallId": "m",
+            "isError": false
+          }
+        ],
+        "allow": true,
+        "approve": false,
+        "decision": {
+          "state": {
+            "mutationCallIds": [],
+            "taskCreateCallIds": [],
+            "taskClaimCallIds": [],
+            "taskCreateSucceeded": true,
+            "taskClaimSucceeded": true,
+            "taskGateRequired": true,
+            "taskGraphReady": true,
+            "continuationCount": 0,
+            "continuationArmed": true,
+            "handoffArmed": true,
+            "reviewRequired": false,
+            "reviewApproved": false
+          },
+          "shouldHandoff": true,
+          "shouldContinue": false
+        }
+      }
+    ]
+  },
+  {
+    "options": {
+      "taskGateRequired": true
+    },
+    "steps": [
+      {
+        "begin": true,
+        "calls": [
+          [
+            "c",
+            "TaskCreate"
+          ]
+        ],
+        "results": [
+          {
+            "toolCallId": "c",
+            "isError": false
+          }
+        ],
+        "allow": true,
+        "approve": false,
+        "decision": {
+          "state": {
+            "mutationCallIds": [],
+            "taskCreateCallIds": [],
+            "taskClaimCallIds": [],
+            "taskCreateSucceeded": true,
+            "taskClaimSucceeded": false,
+            "taskGateRequired": true,
+            "taskGraphReady": false,
+            "continuationCount": 0,
+            "continuationArmed": true,
+            "handoffArmed": true,
+            "reviewRequired": false,
+            "reviewApproved": false
+          },
+          "shouldHandoff": false,
+          "shouldContinue": false
+        }
+      },
+      {
+        "begin": true,
+        "calls": [
+          [
+            "u",
+            "TaskUpdate",
+            "in_progress"
+          ],
+          [
+            "m",
+            "edit"
+          ]
+        ],
+        "results": [
+          {
+            "toolCallId": "u",
+            "isError": false
+          },
+          {
+            "toolCallId": "m",
+            "isError": false
+          }
+        ],
+        "allow": true,
+        "approve": false,
+        "decision": {
+          "state": {
+            "mutationCallIds": [],
+            "taskCreateCallIds": [],
+            "taskClaimCallIds": [],
+            "taskCreateSucceeded": true,
+            "taskClaimSucceeded": true,
+            "taskGateRequired": true,
+            "taskGraphReady": true,
+            "continuationCount": 0,
+            "continuationArmed": true,
+            "handoffArmed": true,
+            "reviewRequired": false,
+            "reviewApproved": false
+          },
+          "shouldHandoff": true,
+          "shouldContinue": false
+        }
+      }
+    ]
+  },
+  {
+    "options": {
+      "taskGateRequired": true
+    },
+    "steps": [
+      {
+        "begin": true,
+        "calls": [
+          [
+            "u",
+            "TaskUpdate",
+            "completed"
+          ],
+          [
+            "l",
+            "TaskList"
+          ],
+          [
+            "g",
+            "TaskGet"
+          ],
+          [
+            "m",
+            "edit"
+          ]
+        ],
+        "results": [
+          {
+            "toolCallId": "u",
+            "isError": false
+          },
+          {
+            "toolCallId": "l",
+            "isError": false
+          },
+          {
+            "toolCallId": "g",
+            "isError": false
+          },
+          {
+            "toolCallId": "m",
+            "isError": false
+          }
+        ],
+        "allow": true,
+        "approve": false,
+        "decision": {
+          "state": {
+            "mutationCallIds": [],
+            "taskCreateCallIds": [],
+            "taskClaimCallIds": [],
+            "taskCreateSucceeded": false,
+            "taskClaimSucceeded": false,
+            "taskGateRequired": true,
+            "taskGraphReady": false,
+            "continuationCount": 0,
+            "continuationArmed": true,
+            "handoffArmed": true,
+            "reviewRequired": false,
+            "reviewApproved": false
+          },
+          "shouldHandoff": false,
+          "shouldContinue": false
+        }
+      }
+    ]
+  },
+  {
+    "options": {},
+    "steps": [
+      {
+        "begin": true,
+        "calls": [],
+        "results": [],
+        "allow": false,
+        "approve": false,
+        "decision": {
+          "state": {
+            "mutationCallIds": [],
+            "taskCreateCallIds": [],
+            "taskClaimCallIds": [],
+            "taskCreateSucceeded": false,
+            "taskClaimSucceeded": false,
+            "taskGateRequired": false,
+            "taskGraphReady": true,
+            "continuationCount": 0,
+            "continuationArmed": true,
+            "handoffArmed": true,
+            "reviewRequired": false,
+            "reviewApproved": false
+          },
+          "shouldHandoff": false,
+          "shouldContinue": false
+        }
+      },
+      {
+        "begin": true,
+        "calls": [],
+        "results": [],
+        "allow": true,
+        "approve": false,
+        "decision": {
+          "state": {
+            "mutationCallIds": [],
+            "taskCreateCallIds": [],
+            "taskClaimCallIds": [],
+            "taskCreateSucceeded": false,
+            "taskClaimSucceeded": false,
+            "taskGateRequired": false,
+            "taskGraphReady": true,
+            "continuationCount": 1,
+            "continuationArmed": false,
+            "handoffArmed": true,
+            "reviewRequired": false,
+            "reviewApproved": false
+          },
+          "shouldHandoff": false,
+          "shouldContinue": true
+        }
+      },
+      {
+        "begin": true,
+        "calls": [],
+        "results": [],
+        "allow": true,
+        "approve": false,
+        "decision": {
+          "state": {
+            "mutationCallIds": [],
+            "taskCreateCallIds": [],
+            "taskClaimCallIds": [],
+            "taskCreateSucceeded": false,
+            "taskClaimSucceeded": false,
+            "taskGateRequired": false,
+            "taskGraphReady": true,
+            "continuationCount": 1,
+            "continuationArmed": false,
+            "handoffArmed": true,
+            "reviewRequired": false,
+            "reviewApproved": false
+          },
+          "shouldHandoff": false,
+          "shouldContinue": false
+        }
+      },
+      {
+        "begin": true,
+        "calls": [],
+        "results": [
+          {
+            "toolCallId": "x",
+            "isError": true
+          }
+        ],
+        "allow": true,
+        "approve": false,
+        "decision": {
+          "state": {
+            "mutationCallIds": [],
+            "taskCreateCallIds": [],
+            "taskClaimCallIds": [],
+            "taskCreateSucceeded": false,
+            "taskClaimSucceeded": false,
+            "taskGateRequired": false,
+            "taskGraphReady": true,
+            "continuationCount": 1,
+            "continuationArmed": false,
+            "handoffArmed": true,
+            "reviewRequired": false,
+            "reviewApproved": false
+          },
+          "shouldHandoff": false,
+          "shouldContinue": false
+        }
+      },
+      {
+        "begin": true,
+        "calls": [],
+        "results": [],
+        "allow": true,
+        "approve": false,
+        "decision": {
+          "state": {
+            "mutationCallIds": [],
+            "taskCreateCallIds": [],
+            "taskClaimCallIds": [],
+            "taskCreateSucceeded": false,
+            "taskClaimSucceeded": false,
+            "taskGateRequired": false,
+            "taskGraphReady": true,
+            "continuationCount": 1,
+            "continuationArmed": false,
+            "handoffArmed": true,
+            "reviewRequired": false,
+            "reviewApproved": false
+          },
+          "shouldHandoff": false,
+          "shouldContinue": false
+        }
+      },
+      {
+        "begin": true,
+        "calls": [],
+        "results": [
+          {
+            "toolCallId": "r",
+            "isError": false
+          }
+        ],
+        "allow": true,
+        "approve": false,
+        "decision": {
+          "state": {
+            "mutationCallIds": [],
+            "taskCreateCallIds": [],
+            "taskClaimCallIds": [],
+            "taskCreateSucceeded": false,
+            "taskClaimSucceeded": false,
+            "taskGateRequired": false,
+            "taskGraphReady": true,
+            "continuationCount": 1,
+            "continuationArmed": true,
+            "handoffArmed": true,
+            "reviewRequired": false,
+            "reviewApproved": false
+          },
+          "shouldHandoff": false,
+          "shouldContinue": false
+        }
+      },
+      {
+        "begin": true,
+        "calls": [],
+        "results": [],
+        "allow": true,
+        "approve": false,
+        "decision": {
+          "state": {
+            "mutationCallIds": [],
+            "taskCreateCallIds": [],
+            "taskClaimCallIds": [],
+            "taskCreateSucceeded": false,
+            "taskClaimSucceeded": false,
+            "taskGateRequired": false,
+            "taskGraphReady": true,
+            "continuationCount": 2,
+            "continuationArmed": false,
+            "handoffArmed": true,
+            "reviewRequired": false,
+            "reviewApproved": false
+          },
+          "shouldHandoff": false,
+          "shouldContinue": true
+        }
+      },
+      {
+        "begin": true,
+        "calls": [],
+        "results": [
+          {
+            "toolCallId": "r",
+            "isError": false
+          }
+        ],
+        "allow": true,
+        "approve": false,
+        "decision": {
+          "state": {
+            "mutationCallIds": [],
+            "taskCreateCallIds": [],
+            "taskClaimCallIds": [],
+            "taskCreateSucceeded": false,
+            "taskClaimSucceeded": false,
+            "taskGateRequired": false,
+            "taskGraphReady": true,
+            "continuationCount": 2,
+            "continuationArmed": true,
+            "handoffArmed": true,
+            "reviewRequired": false,
+            "reviewApproved": false
+          },
+          "shouldHandoff": false,
+          "shouldContinue": false
+        }
+      },
+      {
+        "begin": true,
+        "calls": [],
+        "results": [],
+        "allow": true,
+        "approve": false,
+        "decision": {
+          "state": {
+            "mutationCallIds": [],
+            "taskCreateCallIds": [],
+            "taskClaimCallIds": [],
+            "taskCreateSucceeded": false,
+            "taskClaimSucceeded": false,
+            "taskGateRequired": false,
+            "taskGraphReady": true,
+            "continuationCount": 3,
+            "continuationArmed": false,
+            "handoffArmed": true,
+            "reviewRequired": false,
+            "reviewApproved": false
+          },
+          "shouldHandoff": false,
+          "shouldContinue": true
+        }
+      },
+      {
+        "begin": true,
+        "calls": [],
+        "results": [
+          {
+            "toolCallId": "r",
+            "isError": false
+          }
+        ],
+        "allow": true,
+        "approve": false,
+        "decision": {
+          "state": {
+            "mutationCallIds": [],
+            "taskCreateCallIds": [],
+            "taskClaimCallIds": [],
+            "taskCreateSucceeded": false,
+            "taskClaimSucceeded": false,
+            "taskGateRequired": false,
+            "taskGraphReady": true,
+            "continuationCount": 3,
+            "continuationArmed": true,
+            "handoffArmed": true,
+            "reviewRequired": false,
+            "reviewApproved": false
+          },
+          "shouldHandoff": false,
+          "shouldContinue": false
+        }
+      },
+      {
+        "begin": true,
+        "calls": [],
+        "results": [],
+        "allow": true,
+        "approve": false,
+        "decision": {
+          "state": {
+            "mutationCallIds": [],
+            "taskCreateCallIds": [],
+            "taskClaimCallIds": [],
+            "taskCreateSucceeded": false,
+            "taskClaimSucceeded": false,
+            "taskGateRequired": false,
+            "taskGraphReady": true,
+            "continuationCount": 3,
+            "continuationArmed": true,
+            "handoffArmed": true,
+            "reviewRequired": false,
+            "reviewApproved": false
+          },
+          "shouldHandoff": false,
+          "shouldContinue": false
+        }
+      },
+      {
+        "begin": true,
+        "calls": [],
+        "results": [
+          {
+            "toolCallId": "r",
+            "isError": false
+          }
+        ],
+        "allow": true,
+        "approve": false,
+        "decision": {
+          "state": {
+            "mutationCallIds": [],
+            "taskCreateCallIds": [],
+            "taskClaimCallIds": [],
+            "taskCreateSucceeded": false,
+            "taskClaimSucceeded": false,
+            "taskGateRequired": false,
+            "taskGraphReady": true,
+            "continuationCount": 3,
+            "continuationArmed": true,
+            "handoffArmed": true,
+            "reviewRequired": false,
+            "reviewApproved": false
+          },
+          "shouldHandoff": false,
+          "shouldContinue": false
+        }
+      },
+      {
+        "begin": true,
+        "calls": [],
+        "results": [],
+        "allow": true,
+        "approve": false,
+        "decision": {
+          "state": {
+            "mutationCallIds": [],
+            "taskCreateCallIds": [],
+            "taskClaimCallIds": [],
+            "taskCreateSucceeded": false,
+            "taskClaimSucceeded": false,
+            "taskGateRequired": false,
+            "taskGraphReady": true,
+            "continuationCount": 3,
+            "continuationArmed": true,
+            "handoffArmed": true,
+            "reviewRequired": false,
+            "reviewApproved": false
+          },
+          "shouldHandoff": false,
+          "shouldContinue": false
+        }
+      },
+      {
+        "begin": true,
+        "calls": [],
+        "results": [
+          {
+            "toolCallId": "r",
+            "isError": false
+          }
+        ],
+        "allow": true,
+        "approve": false,
+        "decision": {
+          "state": {
+            "mutationCallIds": [],
+            "taskCreateCallIds": [],
+            "taskClaimCallIds": [],
+            "taskCreateSucceeded": false,
+            "taskClaimSucceeded": false,
+            "taskGateRequired": false,
+            "taskGraphReady": true,
+            "continuationCount": 3,
+            "continuationArmed": true,
+            "handoffArmed": true,
+            "reviewRequired": false,
+            "reviewApproved": false
+          },
+          "shouldHandoff": false,
+          "shouldContinue": false
+        }
+      },
+      {
+        "begin": true,
+        "calls": [],
+        "results": [],
+        "allow": true,
+        "approve": false,
+        "decision": {
+          "state": {
+            "mutationCallIds": [],
+            "taskCreateCallIds": [],
+            "taskClaimCallIds": [],
+            "taskCreateSucceeded": false,
+            "taskClaimSucceeded": false,
+            "taskGateRequired": false,
+            "taskGraphReady": true,
+            "continuationCount": 3,
+            "continuationArmed": true,
+            "handoffArmed": true,
+            "reviewRequired": false,
+            "reviewApproved": false
+          },
+          "shouldHandoff": false,
+          "shouldContinue": false
+        }
+      }
+    ]
+  }
+]

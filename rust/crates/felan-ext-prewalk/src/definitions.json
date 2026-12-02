@@ -1,0 +1,123 @@
+{
+  "config": {
+    "id": "prewalk",
+    "title": "Prewalk",
+    "fields": {
+      "targetModel": {
+        "type": "string",
+        "default": "low",
+        "description": "Implementation model tier or exact model"
+      },
+      "targetThinking": {
+        "type": "string",
+        "default": "medium",
+        "description": "Implementation thinking level",
+        "values": [
+          "off",
+          "low",
+          "medium",
+          "high",
+          "xhigh",
+          "max"
+        ]
+      },
+      "restorePlanner": {
+        "type": "boolean",
+        "default": true,
+        "description": "Restore the planner after implementation"
+      },
+      "entryApproval": {
+        "type": "string",
+        "default": "ask",
+        "description": "Approval policy for model-entered Prewalk",
+        "values": [
+          "ask",
+          "allow",
+          "deny"
+        ]
+      },
+      "planReview": {
+        "type": "string",
+        "default": "inherit",
+        "description": "Plan review policy; inherit asks when entry approval asks",
+        "values": [
+          "inherit",
+          "ask",
+          "skip"
+        ]
+      }
+    }
+  },
+  "tools": [
+    {
+      "name": "enter_prewalk",
+      "label": "Enter Prewalk",
+      "description": "Enter same-session Prewalk for a complex repository task that requires substantial exploration, coordinated multi-file changes, dependency-aware planning, or broad verification. Do not call it for small localized edits, routine one-file fixes, read-only work, or when injected guidance already directs planning or implementation. Call this once, as the only tool call in the response. Conversation or repository activity from earlier requests does not prevent entry. Prefer to enter before exploring the current task; if its complexity becomes clear after read-only exploration, enter before its first mutation.",
+      "promptSnippet": "Enter Prewalk for complex repository work before mutation",
+      "executionMode": "sequential",
+      "parameters": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "exit_plan_mode",
+      "label": "Exit Plan Mode",
+      "description": "Present the completed Prewalk plan for user review. Pass the full plan and call this as the only tool in the response. Approval returns to planning so the first focused mutation can trigger the implementation-model handoff. Feedback keeps planning active; cancellation exits Prewalk.",
+      "promptSnippet": "Present a completed Prewalk plan for approval, feedback, or cancellation",
+      "executionMode": "sequential",
+      "parameters": {
+        "type": "object",
+        "required": [
+          "plan"
+        ],
+        "properties": {
+          "plan": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 32000,
+            "description": "The complete plan to present to the user for review."
+          }
+        },
+        "additionalProperties": false
+      }
+    }
+  ],
+  "hooks": [
+    "session_shutdown",
+    "session_start",
+    "input",
+    "before_agent_start",
+    "context",
+    "turn_start",
+    "tool_call",
+    "turn_end",
+    "agent_before_settle",
+    "message_end",
+    "model_select",
+    "thinking_level_select",
+    "agent_settled",
+    "session_shutdown"
+  ],
+  "events": [
+    "felan:run-hold"
+  ],
+  "services": {
+    "optional": [
+      {
+        "id": "felan.sessions",
+        "major": 1,
+        "key": "felan.sessions@1"
+      }
+    ]
+  },
+  "capability": {
+    "id": "prewalk",
+    "instructions": "Use Prewalk for complex repository work that benefits from substantial exploration, coordinated multi-file changes, dependency-aware planning, or broad verification. Do not use it for small localized edits, routine one-file fixes, read-only requests, or when injected planning or implementation guidance is already present. For a new complex file-changing task without that guidance, call enter_prewalk as the only tool call in the response. Conversation or repository activity from earlier requests does not prevent entry. Prefer to enter before exploring the current task; if its complexity becomes clear after read-only exploration, enter before its first mutation. Depending on the configured entry policy, the tool may ask the user for approval or decline model-requested entry; if declined, continue on the regular path. The tool is available in the root session and mutation-capable subagents. During an active run, follow the injected planning, task-tracking, implementation, and verification guidance. The user can enter explicitly with /prewalk or exit with /prewalk exit (or /prewalk off)."
+  },
+  "command": {
+    "name": "prewalk",
+    "description": "Enter Prewalk, inspect status, or exit its model-routing lifecycle"
+  }
+}
