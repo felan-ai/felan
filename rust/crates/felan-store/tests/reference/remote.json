@@ -1,0 +1,1 @@
+{"records":[["a","value:a"],["z","value:z"],["é","value:é"]],"outbox":[{"seq":2,"bytes":3,"data":"item:2"},{"seq":3,"bytes":3,"data":"item:3"}],"duplicate":{"message":"UNIQUE constraint failed: remote_outbox.session, remote_outbox.seq","code":"ERR_SQLITE_ERROR"},"after":"value:é"}

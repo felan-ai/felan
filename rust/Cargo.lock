@@ -474,7 +474,6 @@ dependencies = [
  "futures",
  "httpdate",
  "indexmap",
- "json-strip-comments",
  "jsonschema",
  "rand",
  "reqwest",
@@ -488,6 +487,16 @@ dependencies = [
 [[package]]
 name = "felan-protocol"
 version = "0.0.0"
+dependencies = [
+ "base64",
+ "felan-json",
+ "flate2",
+ "indexmap",
+ "regex",
+ "serde",
+ "serde_json",
+ "url",
+]
 
 [[package]]
 name = "felan-runtime"
@@ -497,6 +506,7 @@ dependencies = [
  "async-trait",
  "felan-json",
  "filedescriptor",
+ "indexmap",
  "nix 0.32.0",
  "portable-pty",
  "regex",
@@ -531,7 +541,7 @@ dependencies = [
  "felan-json",
  "hex",
  "indexmap",
- "libc",
+ "nix 0.32.0",
  "regex",
  "rusqlite",
  "same-file",
@@ -1040,15 +1050,6 @@ dependencies = [
  "cfg-if",
  "futures-util",
  "wasm-bindgen",
-]
-
-[[package]]
-name = "json-strip-comments"
-version = "3.1.3"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "e6da542c53c54a5df6dc91dff7dab9f196fd5f860162694782525290c58f1de9"
-dependencies = [
- "memchr",
 ]
 
 [[package]]
