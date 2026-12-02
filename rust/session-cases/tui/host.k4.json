@@ -123,6 +123,9 @@
       "package": "@felan-ai/ext-discretestack"
     },
     {
+      "package": "@felan-ai/ext-session-compaction"
+    },
+    {
       "package": "@felan-ai/ext-markitdown"
     },
     {

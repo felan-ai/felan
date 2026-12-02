@@ -49,11 +49,8 @@ impl AgentSession {
         }
         self.emit(event);
     }
-    pub(crate) async fn retry(&self) -> Result<bool> {
-        let Some((m, id)) = self.last_assistant.lock().unwrap().take() else {
-            return Ok(false);
-        };
-        if !self.will_retry(&m) {
+    pub(crate) async fn retry(&self, m: &Value, id: &str) -> Result<bool> {
+        if !self.will_retry(m) {
             if m["stopReason"] == "error" {
                 self.end_retry(m.get("errorMessage"));
             }
@@ -71,6 +68,14 @@ impl AgentSession {
             .min(p["maxAgentDelayMs"].as_u64().unwrap_or(60000));
         let mut abort = self.retry_cancel.subscribe();
         self.emit(json!({"type":"auto_retry_start","attempt":attempt,"maxAttempts":max,"delayMs":delay,"errorMessage":m["errorMessage"].as_str().filter(|s|!s.is_empty()).unwrap_or("Unknown error")}));
+        self.omit_attempt(m, id)?;
+        if !self.aborted.load(Ordering::Acquire) {
+            tokio::select! {_ = abort.changed()=>(),_ = tokio::time::sleep(Duration::from_millis(delay))=>return Ok(true)}
+        }
+        self.end_retry(Some(&json!("Retry cancelled")));
+        Ok(false)
+    }
+    pub(crate) fn omit_attempt(&self, m: &Value, id: &str) -> Result<()> {
         let edits = {
             let mut t = self.transcript.lock().unwrap();
             let projection = t.build_session_projection();
@@ -81,7 +86,7 @@ impl AgentSession {
                 .filter(|b| b["type"] == "toolCall")
                 .map(|b| &b["id"])
                 .collect::<Vec<_>>();
-            let mut targets = vec![id.clone()];
+            let mut targets = vec![id.to_owned()];
             for e in projection
                 .entries
                 .iter()
@@ -111,10 +116,6 @@ impl AgentSession {
         }
         self.agent
             .set_messages(self.read_transcript(|t| t.build_session_context().messages));
-        if !self.aborted.load(Ordering::Acquire) {
-            tokio::select! {_ = abort.changed()=>(),_ = tokio::time::sleep(Duration::from_millis(delay))=>return Ok(true)}
-        }
-        self.end_retry(Some(&json!("Retry cancelled")));
-        Ok(false)
+        Ok(())
     }
 }

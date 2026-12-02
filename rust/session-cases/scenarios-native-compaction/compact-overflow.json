@@ -1,0 +1,24 @@
+{
+  "steps": [
+    {"send": {"op": "hello", "params": {"clientVersion": "$version", "protocol": 1, "kind": "headless", "interactionKinds": ["form"], "capabilities": [], "target": "$target"}}},
+    {"send": {"op": "sessions.create", "params": {"cwd": "$cwd"}}, "save": {"session": "result.sessionId"}},
+    {"send": {"op": "attach", "session": "$session", "params": {"expected": "$identity"}}},
+    {"send": {"op": "prompt", "session": "$session", "params": {"text": "The first turn records the violet bicycle and the blue road. Keep the route and the travel notes."}}, "save": {"run": "result.runId"}},
+    {"wait": {"change.type": "run.updated", "change.run.state": "idle", "change.run.id": "$run"}},
+    {"send": {"op": "prompt", "session": "$session", "params": {"text": "For the second turn, explain where the route ends and which blue signs mark the last segment."}}, "save": {"run": "result.runId"}},
+    {"wait": {"change.type": "run.updated", "change.run.state": "idle", "change.run.id": "$run"}},
+    {"send": {"op": "prompt", "session": "$session", "params": {"text": "Check the landmark one more time and tell me where to stop when I meet the bicycle group at the end of the blue road."}}, "save": {"run": "result.runId"}},
+    {"wait": {"change.type": "presentation.updated", "change.presentation.id": "compaction:progress"}},
+    {"release": "summary"},
+    {"wait": {"change.type": "run.updated", "change.run.state": "idle", "change.run.id": "$run"}}
+  ],
+  "provider": [
+    {"parts": [{"text": "The bicycle followed the blue road."}]},
+    {"parts": [{"text": "The route ends at the red bridge under the blue signs."}]},
+    {"error": "This model's maximum context length is 8192 tokens."},
+    {"parts": [{"text": "The route follows the blue road to the red bridge.", "after": "summary"}]},
+    {"parts": [{"text": "The user asked where to meet the bicycle group."}]},
+    {"parts": [{"text": "The landmark is the red bridge."}]}
+  ],
+  "model": {"contextWindow": 8192, "settings": {"compaction": {"keepRecentTokens": 20, "reserveTokens": 3000}}}
+}

@@ -105,7 +105,7 @@ impl SessionView {
 }
 pub type RefreshHook =
     dyn Fn(&mut SessionProjection, &SessionView, &mut ControlStore) -> Result<()> + Send + Sync;
-pub type Projector = dyn Fn(&Value, &Value) -> Result<Value> + Send + Sync;
+pub type Projector = dyn Fn(&Value, &Value) -> Result<Option<Value>> + Send + Sync;
 pub struct SessionProjection {
     id: String,
     seen: HashSet<String>,
@@ -470,7 +470,11 @@ impl SessionProjection {
         }
         let m = project_pi_message(e, &id, origin);
         let m = if let Some(f) = &self.project {
-            sanitize_message(f(e, &m).unwrap_or(Value::Null), &m, None)
+            match f(e, &m) {
+                Ok(None) => m,
+                Ok(Some(message)) => sanitize_message(message, &m, None),
+                Err(_) => sanitize_message(Value::Null, &m, None),
+            }
         } else {
             m
         };

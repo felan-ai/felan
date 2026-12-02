@@ -823,5 +823,165 @@
       "order": 0,
       "lineCount": 0
     }
+  },
+  "compact-branch": {
+    "client-frames.jsonl": {
+      "value": 8,
+      "order": 0,
+      "lineCount": 0
+    },
+    "server-frames.jsonl": {
+      "value": 32,
+      "order": 0,
+      "lineCount": 0
+    },
+    "provider-requests.jsonl": {
+      "value": 0,
+      "order": 0,
+      "lineCount": 0
+    },
+    "control-store.json": {
+      "value": 27,
+      "order": 0,
+      "lineCount": 0
+    },
+    "transcripts/1.jsonl": {
+      "value": 9,
+      "order": 0,
+      "lineCount": 0
+    },
+    "transcripts/paths.json": {
+      "value": 1,
+      "order": 0,
+      "lineCount": 0
+    }
+  },
+  "compact-manual": {
+    "client-frames.jsonl": {
+      "value": 7,
+      "order": 0,
+      "lineCount": 0
+    },
+    "server-frames.jsonl": {
+      "value": 34,
+      "order": 0,
+      "lineCount": 0
+    },
+    "provider-requests.jsonl": {
+      "value": 0,
+      "order": 0,
+      "lineCount": 0
+    },
+    "control-store.json": {
+      "value": 29,
+      "order": 0,
+      "lineCount": 0
+    },
+    "transcripts/1.jsonl": {
+      "value": 9,
+      "order": 0,
+      "lineCount": 0
+    },
+    "transcripts/paths.json": {
+      "value": 1,
+      "order": 0,
+      "lineCount": 0
+    }
+  },
+  "compact-threshold": {
+    "client-frames.jsonl": {
+      "value": 5,
+      "order": 0,
+      "lineCount": 0
+    },
+    "server-frames.jsonl": {
+      "value": 29,
+      "order": 0,
+      "lineCount": 0
+    },
+    "provider-requests.jsonl": {
+      "value": 0,
+      "order": 0,
+      "lineCount": 0
+    },
+    "control-store.json": {
+      "value": 25,
+      "order": 0,
+      "lineCount": 0
+    },
+    "transcripts/1.jsonl": {
+      "value": 9,
+      "order": 0,
+      "lineCount": 0
+    },
+    "transcripts/paths.json": {
+      "value": 1,
+      "order": 0,
+      "lineCount": 0
+    }
+  },
+  "compact-overflow": {
+    "client-frames.jsonl": {
+      "value": 6,
+      "order": 0,
+      "lineCount": 0
+    },
+    "server-frames.jsonl": {
+      "value": 43,
+      "order": 0,
+      "lineCount": 0
+    },
+    "provider-requests.jsonl": {
+      "value": 0,
+      "order": 0,
+      "lineCount": 0
+    },
+    "control-store.json": {
+      "value": 33,
+      "order": 0,
+      "lineCount": 0
+    },
+    "transcripts/1.jsonl": {
+      "value": 13,
+      "order": 0,
+      "lineCount": 0
+    },
+    "transcripts/paths.json": {
+      "value": 1,
+      "order": 0,
+      "lineCount": 0
+    }
+  },
+  "compact-cancelled": {
+    "client-frames.jsonl": {
+      "value": 11,
+      "order": 0,
+      "lineCount": 0
+    },
+    "server-frames.jsonl": {
+      "value": 42,
+      "order": 0,
+      "lineCount": 0
+    },
+    "provider-requests.jsonl": {
+      "value": 0,
+      "order": 0,
+      "lineCount": 0
+    },
+    "control-store.json": {
+      "value": 35,
+      "order": 0,
+      "lineCount": 0
+    },
+    "transcripts/1.jsonl": {
+      "value": 8,
+      "order": 0,
+      "lineCount": 0
+    },
+    "transcripts/paths.json": {
+      "value": 1,
+      "order": 0,
+      "lineCount": 0
+    }
   }
 }

@@ -96,6 +96,7 @@ async function step(s, action, build) {
     await mux(s, 'send-keys', '-t', s.pane, '-l', '--', action.text ?? action.prompt);
     if ('prompt' in action) await send(s, 'Enter');
   } else if (action.keys) await send(s, ...[action.keys].flat());
+  else if (action.release) s.model.release(action.release);
   else if (action.resize) await mux(s, 'resize-window', '-t', s.pane, '-x', String(action.resize[0]), '-y', String(action.resize[1]));
   else if (action.wait) await wait(s, action.wait);
   else if (action.resume) { s.resuming = true; await launch(s, build, action.resume); if (action.resume === 'fresh') await ready(s); }

@@ -34,6 +34,7 @@ mod local {
         interruptions: Mutex<Vec<(String, String)>>,
         schedule: super::output::Schedule,
         extensions: Extensions,
+        projector: Option<Arc<crate::projection::Projector>>,
         registry: OnceLock<Arc<Registry>>,
     }
     impl SessionServer {
@@ -43,8 +44,16 @@ mod local {
                 interruptions: Default::default(),
                 schedule: super::output::Schedule::new(),
                 extensions,
+                projector: None,
                 registry: Default::default(),
             }
+        }
+        pub fn with_message_projector(
+            mut self,
+            projector: Arc<crate::projection::Projector>,
+        ) -> Self {
+            self.projector = Some(projector);
+            self
         }
         fn reg(&self) -> &Arc<Registry> {
             self.registry
@@ -373,7 +382,11 @@ mod local {
         }
         async fn create_registry_and_broker(&self, i: RegistryInputs) -> Result<()> {
             self.registry
-                .set(Arc::new(Registry::new(i, self.extensions.clone())?))
+                .set(Arc::new(Registry::new(
+                    i,
+                    self.extensions.clone(),
+                    self.projector.clone(),
+                )?))
                 .map_err(|_| reject("busy"))
         }
         async fn bind_host_services(&self, host: HostServices) -> Result<()> {

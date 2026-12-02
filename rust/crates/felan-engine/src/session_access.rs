@@ -55,7 +55,7 @@ impl SessionAccess for SessionHandle {
         Ok(commands)
     }
     fn is_idle(&self) -> Result<bool> {
-        Ok(!self.session()?.is_streaming())
+        Ok(self.session()?.is_idle())
     }
     fn has_pending_messages(&self) -> Result<bool> {
         let s = self.session()?;
@@ -83,6 +83,9 @@ impl SessionAccess for SessionHandle {
             context_window: window,
             percent: tokens.map(|n| 100. * (n / window)),
         }))
+    }
+    async fn compact(&self, instructions: Option<&str>) -> Result<h::Compaction> {
+        self.session()?.compact(instructions).await
     }
     async fn send_user_message(&self, m: UserMessage) -> Result<()> {
         self.session()?

@@ -1,11 +1,15 @@
 use crate::{
-    Error, Result, admission::Command, commands::reject, projection::prompt_input,
-    registry::Registry,
+    Error, Result,
+    admission::Command,
+    commands::reject,
+    projection::prompt_input,
+    registry::{Entry, Registry},
 };
 use felan_engine::{PromptInput, Submission};
 use felan_extension::hooks::{InputSource, StreamingBehavior};
+use futures::{StreamExt, stream::FuturesUnordered};
 use serde_json::{Value, json};
-use std::sync::Mutex;
+use std::sync::{Mutex, atomic::Ordering};
 
 pub(crate) fn unknown_command(name: &str, commands: &[felan_extension::ResolvedCommand]) -> String {
     let query: Vec<_> = name.to_lowercase().chars().collect();
@@ -55,6 +59,97 @@ pub(crate) fn unknown_command(name: &str, commands: &[felan_extension::ResolvedC
     message
 }
 impl Registry {
+    pub(crate) async fn compact_run(&self, e: &Entry, run: &str, instructions: Option<&str>) {
+        let compact = if e.cancelling.load(Ordering::Acquire) {
+            Ok(())
+        } else {
+            e.engine.compact(instructions).await.map(|_| ())
+        };
+        let delivery = self.deliver_compaction_input(e).await;
+        let _ = e.projection.with_state(|p, v, s| {
+            p.set_manual_compaction(false);
+            if let Err(error) = &delivery {
+                p.discard_compaction_input(v, s)?;
+                p.set_presentation(s, &json!({"id":"queue-delivery-error","kind":"notification","level":"error","text":crate::admission::diagnostic_message(&format!("Queued input could not be sent after compaction: {}", error.message))}))?;
+            }
+            Ok(())
+        });
+        self.finish_run(e, run);
+        if let Err(message) = compact
+            && !e.cancelling.load(Ordering::Acquire)
+        {
+            eprintln!(
+                "Session compaction failed: {}",
+                crate::admission::diagnostic_message(&message)
+            );
+            let _ = e.projection.with_state(|p, _, s| {
+                p.set_presentation(s, &json!({"id":"run-error","kind":"notification","level":"error","text":"Run failed. Inspect the session before retrying."}))
+            });
+        }
+    }
+
+    async fn deliver_compaction_input(&self, e: &Entry) -> Result<()> {
+        let mut active = FuturesUnordered::new();
+        let dispatched = async {
+            loop {
+                let item = e.projection.with_state(|p, v, s| {
+                    if p.compaction_inputs().is_empty() {
+                        p.set_manual_compaction(false);
+                        return Ok(None);
+                    }
+                    if e.cancelling.load(Ordering::Acquire) {
+                        let count = p.discard_compaction_input(v, s)?;
+                        p.set_manual_compaction(false);
+                        let subject = if count == 1 { "message was" } else { "messages were" };
+                        p.set_presentation(s, &json!({"id":"queue-discarded","kind":"notification","level":"warning","text":format!("{count} queued {subject} discarded because compaction was cancelled.")}))?;
+                        return Ok(None);
+                    }
+                    let item = p.take_compaction_input(v, s)?;
+                    if let Some(item) = &item && v.idle {
+                        p.set_origin(item["origin"].clone());
+                    }
+                    Ok(item)
+                })?;
+                let Some(item) = item else { return Ok(()) };
+                self.check()?;
+                let (started, mut running) = tokio::sync::oneshot::channel();
+                let mut delivery = Box::pin(async move {
+                    let prompt = prompt_input(&item["prompt"]);
+                    let kind = item["kind"].as_str().unwrap();
+                    let input = PromptInput {
+                        source: Some(InputSource::Rpc),
+                        images: Some(serde_json::from_value(prompt["images"].clone())?),
+                        streaming_behavior: Some(delivery_kind(kind)),
+                        expand: Some(false),
+                    };
+                    e.engine.deliver_input(prompt["text"].as_str().unwrap(), input, &|m| {
+                        e.projection.with_state(|p, _, _| {
+                            p.observe_enqueue(m, kind, Some(&item["origin"]));
+                            Ok(())
+                        }).map_err(|e| e.message)
+                    }, started).await.map_err(|s| Error::new("unavailable", s))
+                });
+                loop {
+                    tokio::select! {
+                        biased;
+                        signal = &mut running => {
+                            if signal.is_ok() { active.push(delivery); } else { delivery.await?; }
+                            break;
+                        }
+                        result = &mut delivery => { result?; break; }
+                        Some(result) = active.next(), if !active.is_empty() => { result?; }
+                    }
+                }
+            }
+        }.await;
+        let mut result = dispatched;
+        while let Some(delivered) = active.next().await {
+            if result.is_ok() {
+                result = delivered.map(|_| ());
+            }
+        }
+        result
+    }
     pub(crate) async fn session_action(
         &self,
         cmd: &Command,
@@ -69,21 +164,37 @@ impl Registry {
         let mut result = json!({});
         match op {
             "steer" | "follow_up" => {
-                if !e
-                    .projection
-                    .with_state(|p, _, _| Ok(p.can_observe_queue()))?
-                {
-                    return Err(reject("unavailable"));
+                let native = e.engine.queues();
+                let held = e.projection.with_state(|p, _, _| {
+                    if p.holds_compaction_input() {
+                        return p
+                            .prepare_compaction_input(
+                                op,
+                                params,
+                                origin,
+                                req["id"].as_str().unwrap(),
+                                &json!({"steering":native.0,"followUp":native.1}),
+                            )
+                            .map(Some);
+                    }
+                    if !p.can_observe_queue() {
+                        return Err(reject("unavailable"));
+                    }
+                    Ok(None)
+                })?;
+                if let Some(item) = held {
+                    self.commit(cmd, sid)?;
+                    let id = e
+                        .projection
+                        .with_state(|p, v, s| p.enqueue_prepared(item, v, s))?;
+                    e.flush().await?;
+                    return Ok(json!({"itemId":id}));
                 }
                 let prompt = prompt_input(params);
                 let input = PromptInput {
                     source: Some(InputSource::Rpc),
                     images: Some(serde_json::from_value(prompt["images"].clone())?),
-                    streaming_behavior: Some(if op == "steer" {
-                        StreamingBehavior::Steer
-                    } else {
-                        StreamingBehavior::FollowUp
-                    }),
+                    streaming_behavior: Some(delivery_kind(op)),
                     ..Default::default()
                 };
                 self.commit(cmd, sid)?;
@@ -177,5 +288,13 @@ impl Registry {
         e.projection.with_state(|p, v, s| p.refresh(v, s))?;
         e.flush().await?;
         Ok(result)
+    }
+}
+
+fn delivery_kind(op: &str) -> StreamingBehavior {
+    if op == "steer" {
+        StreamingBehavior::Steer
+    } else {
+        StreamingBehavior::FollowUp
     }
 }

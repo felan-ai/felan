@@ -1,0 +1,19 @@
+{
+  "steps": [
+    {"send": {"op": "hello", "params": {"clientVersion": "$version", "protocol": 1, "kind": "headless", "interactionKinds": ["form"], "capabilities": [], "target": "$target"}}},
+    {"send": {"op": "sessions.create", "params": {"cwd": "$cwd"}}, "save": {"session": "result.sessionId"}},
+    {"send": {"op": "attach", "session": "$session", "params": {"expected": "$identity"}}},
+    {"send": {"op": "prompt", "session": "$session", "params": {"text": "The first turn records the violet bicycle and the blue road. Keep the route and the travel notes."}}, "save": {"run": "result.runId"}},
+    {"wait": {"change.type": "run.updated", "change.run.state": "idle", "change.run.id": "$run"}},
+    {"send": {"op": "prompt", "session": "$session", "params": {"text": "For the second turn, explain where the route ends and which blue signs mark the last segment."}}, "save": {"run": "result.runId"}},
+    {"wait": {"change.type": "run.updated", "change.run.state": "idle", "change.run.id": "$run"}},
+    {"send": {"op": "session.tree", "session": "$session", "params": {}}, "save": {"earlierReply": "result.entries.4.id"}},
+    {"send": {"op": "session.branch.select", "session": "$session", "params": {"entryId": "$earlierReply", "summarize": true}}},
+    {"send": {"op": "session.tree", "session": "$session", "params": {}}, "expect": {"result.entries.7.kind": "branch_summary"}}
+  ],
+  "provider": [
+    {"parts": [{"text": "The bicycle followed the blue road."}]},
+    {"parts": [{"text": "The route ends at the red bridge under the blue signs."}]},
+    {"parts": [{"text": "The abandoned branch ended at the red bridge."}]}
+  ]
+}

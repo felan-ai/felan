@@ -179,7 +179,7 @@ fn recorded_sequences() -> Result<()> {
                             Some("identity")=>msg["id"]=json!("foreign"),
                             _=>{msg["customType"]=json!("fixture.projected");msg["details"]=json!({"tokensBefore":e["tokensBefore"].as_u64().unwrap_or_default()});}
                         }
-                        Ok(msg)
+                        Ok(Some(msg))
                     })));
                 }
                 "present" => p.set_presentation(&mut store, x)?,

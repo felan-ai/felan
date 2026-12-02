@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { setTimeout as sleep } from 'node:timers/promises';
 
-export async function provider(i, scripts, records, host = 'm1', titles = []) {
+export async function provider(i, scripts, records, host = 'm1', titles = [], { contextWindow = 128000, settings = {} } = {}) {
   let failure, next = 0, titleIndex = 0;
   if (host !== 'm1') mkdirSync(join(i.agent, 'storage/agent/savings/v1'), { recursive: true, mode: 0o700 });
   const gates = new EventEmitter(), released = new Set();
@@ -26,7 +26,12 @@ export async function provider(i, scripts, records, host = 'm1', titles = []) {
     const script = title ? { parts: [{ text: titles[titleIndex++] ?? 'Scripted session title' }] } : scripts[next++];
     records.push({ method: req.method, path: req.url, headers, body });
     if (!script || req.method !== 'POST' || req.url !== '/v1/chat/completions') {
-      throw Error('Unexpected provider request');
+      throw Error(`Unexpected provider request ${records.length}: ${req.method} ${req.url}`);
+    }
+    if (script.error) {
+      res.writeHead(400, { 'content-type': 'application/json' });
+      res.end(JSON.stringify({ error: { message: script.error, code: 'context_length_exceeded' } }));
+      return;
     }
     res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-cache' });
     function emit(delta, finish_reason = null, usage) {
@@ -82,7 +87,7 @@ export async function provider(i, scripts, records, host = 'm1', titles = []) {
             name: 'Script',
             reasoning: false,
             input: ['text'],
-            contextWindow: 128000,
+            contextWindow,
             maxTokens: 4096,
             cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 },
           }],
@@ -90,7 +95,7 @@ export async function provider(i, scripts, records, host = 'm1', titles = []) {
       },
     }),
   );
-  writeFileSync(join(i.agent, 'settings.json'), JSON.stringify({ defaultProvider: 'm1', defaultModel: 'script' }));
+  writeFileSync(join(i.agent, 'settings.json'), JSON.stringify({ defaultProvider: 'm1', defaultModel: 'script', ...settings }));
   return {
     release(name) {
       released.add(name);

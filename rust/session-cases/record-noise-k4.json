@@ -230,7 +230,7 @@
       "lineCount": 0
     },
     "server-frames.jsonl": {
-      "value": 28,
+      "value": 30,
       "order": 0,
       "lineCount": 0
     },
@@ -262,7 +262,7 @@
       "lineCount": 0
     },
     "server-frames.jsonl": {
-      "value": 16,
+      "value": 19,
       "order": 0,
       "lineCount": 0
     },
@@ -1044,6 +1044,38 @@
     },
     "transcripts/paths.json": {
       "value": 0,
+      "order": 0,
+      "lineCount": 0
+    }
+  },
+  "compact-branch": {
+    "client-frames.jsonl": {
+      "value": 8,
+      "order": 0,
+      "lineCount": 0
+    },
+    "server-frames.jsonl": {
+      "value": 32,
+      "order": 0,
+      "lineCount": 0
+    },
+    "provider-requests.jsonl": {
+      "value": 0,
+      "order": 0,
+      "lineCount": 0
+    },
+    "control-store.json": {
+      "value": 27,
+      "order": 0,
+      "lineCount": 0
+    },
+    "transcripts/1.jsonl": {
+      "value": 9,
+      "order": 0,
+      "lineCount": 0
+    },
+    "transcripts/paths.json": {
+      "value": 1,
       "order": 0,
       "lineCount": 0
     }

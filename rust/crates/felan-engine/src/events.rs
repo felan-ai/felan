@@ -47,6 +47,8 @@ impl AgentSession {
             }
             E::MessageStart { message } => {
                 if message["role"] == "user" {
+                    self.overflow_recovery_attempted
+                        .store(false, Ordering::Release);
                     let text = message["content"]
                         .as_str()
                         .map(str::to_owned)
@@ -126,6 +128,10 @@ impl AgentSession {
                         .unwrap()
                         .push((message.clone(), id.clone()));
                     if message["role"] == "assistant" {
+                        if !matches!(message["stopReason"].as_str(), Some("error" | "length")) {
+                            self.overflow_recovery_attempted
+                                .store(false, Ordering::Release);
+                        }
                         if message["stopReason"] != "error" {
                             self.end_retry(None);
                         }

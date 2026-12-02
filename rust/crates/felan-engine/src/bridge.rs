@@ -306,7 +306,28 @@ fn apply(t: &mut Transcript, entries: &[h::BoundaryDraft]) -> Result<Vec<Value>>
                 target_id,
                 replacement,
             } => t.append_context_edit(target_id, replacement.clone()),
-            h::BoundaryDraft::Compaction { .. } => return Err("Compaction is unavailable".into()),
+            h::BoundaryDraft::Compaction {
+                summary,
+                first_kept_entry_id,
+                details,
+                usage,
+            } => {
+                let tokens = felan_compaction::estimate_projected_context_tokens(
+                    &t.build_session_projection(),
+                    &t.get_branch(None),
+                )
+                .tokens;
+                t.append_compaction(
+                    summary,
+                    first_kept_entry_id.as_deref(),
+                    tokens,
+                    felan_session::SummaryOptions {
+                        details: details.clone(),
+                        from_hook: Some(true),
+                        usage: usage.as_ref().map(|u| json!(u)),
+                    },
+                )
+            }
         }
         .map_err(err)?;
         if let Some(e) = t.entry(&id) {

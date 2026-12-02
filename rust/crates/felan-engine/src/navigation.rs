@@ -1,5 +1,5 @@
 use super::*;
-use felan_compaction::{SummaryModel, collect_branch_entries, generate_branch_summary};
+use felan_compaction::{collect_branch_entries, generate_branch_summary};
 
 impl AgentSession {
     pub async fn navigate_tree(&self, target: &str, summarize: bool) -> Result<bool> {
@@ -13,6 +13,13 @@ impl AgentSession {
         if old.as_deref() == Some(target) {
             return Ok(true);
         }
+        if summarize && !self.selected.load(Ordering::Acquire) {
+            return Err("No model available for summarization".into());
+        }
+        if !self.read_transcript(|t| t.entry(target).is_some()) {
+            return Err(format!("Entry {target} not found"));
+        }
+        let guard = self.start_summary().map_err(|_| "Wait for the current compaction or tree navigation to finish before navigating the session tree.")?;
         let prep = self.read_transcript(|t| {
             let path = collect_branch_entries(t, old.as_deref(), target);
             h::TreePreparation {
@@ -26,7 +33,7 @@ impl AgentSession {
                 label: None,
             }
         });
-        let signal = felan_models::CancellationToken::new();
+        let signal = guard.signal.clone();
         let mut event = h::SessionBeforeTree {
             preparation: prep,
             signal: signal.clone(),
@@ -36,7 +43,7 @@ impl AgentSession {
             .session_before(&mut event, &self.context())
             .await
             .unwrap_or_default();
-        if reply.cancel == Some(true) {
+        if reply.cancel == Some(true) || signal.is_cancelled() {
             return Ok(false);
         }
         let mut summary = None;
@@ -56,18 +63,7 @@ impl AgentSession {
                     .model
                     .ok_or("No model available for summarization")?;
                 let settings = self.settings();
-                let opts = felan_models::StreamOptions {
-                    signal,
-                    ..Default::default()
-                };
-                let sm = SummaryModel {
-                    model: &m,
-                    stream: &*self.stream,
-                    options: opts,
-                    retry: Some(
-                        serde_json::from_value(settings["retry"].clone()).unwrap_or_default(),
-                    ),
-                };
+                let sm = self.summary_model(&m, signal.clone()).await;
                 let entries = event
                     .preparation
                     .entries_to_summarize
@@ -96,6 +92,9 @@ impl AgentSession {
                     },
                 ));
             }
+        }
+        if signal.is_cancelled() {
+            return Ok(false);
         }
         let (mut event, messages, tools) = {
             let mut t = self.transcript.lock().unwrap();

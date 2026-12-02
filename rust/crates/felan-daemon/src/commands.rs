@@ -24,6 +24,7 @@ pub(crate) const OPERATIONS: &[&str] = &[
     "cancel",
     "set_model",
     "set_thinking",
+    "compact",
     "fork",
     "command.invoke",
     "session.rename",
@@ -161,6 +162,36 @@ impl Registry {
                         cmd.dispatch(|| ())?;
                         let session_id = r.create(&creation).await?;
                         json!({"sessionId":session_id})
+                    }
+                    Some("compact") => {
+                        if params["method"].as_str().is_some_and(|m| m != "summary") {
+                            return Err(reject("unavailable").into());
+                        }
+                        let e = r.entry(session)?;
+                        if e.busy.load(Ordering::Acquire) || !e.engine.is_idle() {
+                            return Err(
+                                Error::new("busy", "Wait for the current run to finish.").into()
+                            );
+                        }
+                        if let Some(message) = e
+                            .engine
+                            .compaction_unavailable()
+                            .map_err(|s| Error::new("unavailable", s))?
+                        {
+                            return Err(Error::new("unavailable", message).into());
+                        }
+                        let (id, _) = r.start_run(cmd, &e, session, &origin, false).await?;
+                        e.projection.with_state(|p, _, _| {
+                            p.set_manual_compaction(true);
+                            Ok(())
+                        })?;
+                        let run_id = id.clone();
+                        let instructions = params["instructions"].as_str().map(str::to_owned);
+                        tokio::spawn(async move {
+                            let _ = response_sent.await;
+                            r.compact_run(&e, &run_id, instructions.as_deref()).await;
+                        });
+                        json!({"runId":id})
                     }
                     Some("prompt" | "command.invoke") => {
                         let e = r.entry(session)?;

@@ -30,7 +30,7 @@ for (const [signal, code] of [['SIGINT', 130], ['SIGTERM', 143]]) process.once(s
 
 export function scenarioDirectories(host) {
   assert(['m1', 'k4', 'k4-title'].includes(host), 'Unknown comparison host');
-  if (host === 'm1') return ['scenarios'];
+  if (host === 'm1') return ['scenarios', 'scenarios-native-compaction'];
   return host === 'k4' ? ['scenarios', 'scenarios-k4'] : [`scenarios-${host}`];
 }
 

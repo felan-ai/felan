@@ -39,12 +39,18 @@ test('provider bytes are not normalized and the M1 tools are the only tools offe
   for (const id of readdirSync(refs)) {
     const ref = read(id), key = 'provider-requests.jsonl';
     const lines = ref[key].split('\n').filter(Boolean).map((l) => JSON.parse(l));
-    const scenario = JSON.parse(readFileSync(new URL(`../scenarios/${id}.json`, refs), 'utf8'));
+    const path = ['scenarios', 'scenarios-native-compaction'].map(dir => new URL(`../${dir}/${id}.json`, refs)).find(existsSync);
+    const scenario = JSON.parse(readFileSync(path, 'utf8'));
     assert.equal(lines.length, scenario.provider.length, id);
     for (const req of lines) {
       assert.equal(req.method, 'POST');
       assert.equal(req.path, '/v1/chat/completions');
-      const names = JSON.parse(req.body).tools.map((t) => t.function.name);
+      const body = JSON.parse(req.body);
+      if (body.messages[0].content.startsWith('You are a context summarization assistant.')) {
+        assert(!Object.hasOwn(body, 'tools'));
+        continue;
+      }
+      const names = body.tools.map((t) => t.function.name);
       assert.equal(names.length, tools.size);
       assert.deepEqual(new Set(names), tools);
     }
@@ -59,11 +65,11 @@ test('K4 uses the compiled host and keeps the packaged extension order', () => {
   const k4 = readJson('../../session-cases/tui/host.k4.json');
   const installed = readJson('../../../apps/felan/src/host.json');
   const names = new Set(k4.extensions.map(e => e.package));
-  assert.equal(names.size, 14);
+  assert.equal(names.size, 15);
   assert.deepEqual(k4.extensions, installed.extensions.filter(e => names.has(e.package)));
   assert.deepEqual(k4.services, installed.services);
   assert.deepEqual(k4, readJson('../../crates/felan-daemon/src/provider/host.json'));
-  for (const [host, excluded] of Object.entries({ k4: ['powerline', 'session-title'], 'k4-title': ['powerline'] })) {
+  for (const [host, excluded] of Object.entries({ k4: ['powerline', 'session-title'], 'k4-title': ['powerline', 'session-compaction'] })) {
     const packages = excluded.map(name => '@felan-ai/ext-' + name);
     assert.deepEqual(readJson(`../../session-cases/host.${host}.json`), {
       ...k4, extensions: k4.extensions.filter(e => !packages.includes(e.package)),
@@ -204,4 +210,16 @@ test('the client build probe rule drops only a status request that follows hello
   const driver = { ...probe, connection: 'a' };
   const onDriver = { ...ref, [client]: text([rows[0], driver, ...rows.slice(1)]) };
   assert(differences(ref, onDriver, declared).some((s) => s.startsWith(client + ':')));
+});
+
+test('compaction and branch pointers must refer to the same recorded entries', options, () => {
+  const file = 'transcripts/1.jsonl';
+  for (const [id, field] of [['compact-manual', 'firstKeptEntryId'], ['compact-branch', 'fromId']]) {
+    const ref = read(id);
+    const before = ref[file];
+    const wrong = JSON.parse(before.trimEnd().split('\n')[1]).id;
+    const after = before.replace(new RegExp(`"${field}":"[a-f0-9]{8}"`), `"${field}":"${wrong}"`);
+    assert.notEqual(after, before);
+    assert(differences(ref, { ...ref, [file]: after }).some(error => error.startsWith(file + ':')));
+  }
 });

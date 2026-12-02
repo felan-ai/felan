@@ -85,6 +85,10 @@ export function normalized(files) {
     if (k === 'source' && parent?.kind === 'automation' && o.startsWith('interaction:') && interactionIds.has(o.slice(12))) {
       return 'interaction:' + visit(o.slice(12), 'interactionId', parent, file);
     }
+    if (k === 'firstKeptEntryId' && (parent?.type === 'compaction' || 'tokensBefore' in (parent ?? {})) ||
+        k === 'fromId' && parent?.type === 'branch_summary') {
+      return entries.get(o) ?? o;
+    }
     const pathList = file === 'transcripts/paths.json';
     if (!rules.idFields.includes(k) && !pathList && !(k === 'value' && parent?.key === rules.sqliteStoreIdKey)) {
       return o;

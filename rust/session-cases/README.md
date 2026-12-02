@@ -17,19 +17,21 @@ node --test rust/tools/session-compare/compare.test.mjs
 
 | Host | Extensions and cases | Recordings |
 | --- | --- | --- |
-| `m1` or unset | Three extensions, 25 original cases | `reference/` |
-| `k4` | Twelve extensions, the original cases and seven cases in `scenarios-k4/` | `reference-k4/` |
-| `k4-title` | The twelve plus session title. Both cases wait for the generated title before listing or renaming the session. | `reference-k4-title/` |
+| `m1` or unset | Three extensions, 30 cases | `reference/` |
+| `k4` | Thirteen extensions, 33 cases in `scenarios/` and `scenarios-k4/` | `reference-k4/` |
+| `k4-title` | The original twelve plus session title. Both cases wait for the generated title before listing or renaming the session. | `reference-k4-title/` |
 
 Powerline and session title publish in the background. The original cases do not wait for them. The dedicated cases compare every frame, including the ones before each wait. Five TypeScript runs of `generated-title` received the title request before the agent request. The provider gives each its own scripted answer and compares the HTTP bodies in arrival order. All hosts start without provider credentials. The K4 fixtures create an empty savings directory to avoid a failed background read at shutdown.
 
-For settled TUI screens with all fourteen extensions, run `node rust/tools/tui-compare/run.mjs --host-config rust/session-cases/tui/host.k4.json`. The twelve-extension `host.k4.json` in this directory is for frame comparisons.
+For settled TUI screens with all fifteen extensions, run `node rust/tools/tui-compare/run.mjs --host-config rust/session-cases/tui/host.k4.json`. The thirteen-extension `host.k4.json` in this directory is for frame comparisons.
 
 `record` runs each selected scenario twice in separate fresh environments. It writes new references only after all selected pairs match under the rules below. If a reference already exists, it checks the reference instead of overwriting it. Do not edit recorded output to make a port pass. Changing the reference behavior requires approval and a new ADR.
 
 `FELAN_COMPARE_ONLY=s01,s04` limits either command to the named cases. In compare mode, `FELAN_COMPARE_KEEP=/tmp/some-dir` saves the daemon's artifacts in one folder per completed case so they can be diffed against `reference/`. A case that fails before capture finishes writes nothing.
 
 `compare` runs each case once and reports the first differing line and column in each unequal artifact, or the operation that could not complete. It continues with subsequent cases and exits nonzero on any failure. A reference run is installation-specific: the provider prompt contains the canonical cwd, the protocol principal contains the UID, and the composition digests include installed module URLs. These references use macOS and `/private/tmp`. A different checkout path, OS, account or package build can produce real byte differences. The runner does not disguise them as Rust parity.
+
+The native compaction cases in `scenarios-native-compaction/` run only on M1. With the session-compaction extension loaded, the verified-summary request includes real entry IDs that differ between two TypeScript runs. Provider requests are never normalized. The K4 frame catalog keeps the extension enabled, and the K4 tmux cases exercise its verified summaries.
 
 ## Cases and artifacts
 
@@ -44,6 +46,14 @@ For settled TUI screens with all fourteen extensions, run `node rust/tools/tui-c
 | s07 | After the first prompt finishes, list sessions and fetch history at the current revision and branch. Stop with `SIGTERM`, wait for exit zero, launch a new instance on the same store, reattach and prompt again. |
 | s08 | Use `TaskList` and `TaskGet` on an empty graph. The second call exercises the missing-task result. Neither call puts a newly allocated random task ID into the next HTTP body. |
 | s09 | Run the built `cli.js --daemon-runtime <directory> --mode json "Say hello."`. Record both real client connections, both directions, and stdout. |
+
+| Case | What runs |
+| --- | --- |
+| compact-cancelled | Reject compacting an empty session, then cancel during the summary and verify that the queued steer is discarded. |
+| compact-manual | Reject an unavailable method, then compact with custom instructions and wait for the run to settle. |
+| compact-threshold | Use a smaller model context window. The second turn crosses the compaction threshold, writes a summary and settles without another agent response. |
+| compact-overflow | Return a context length error. Check that the summary and split-turn prefix replace the failed attempt in the next request. |
+| compact-branch | Select an earlier assistant entry and summarize the abandoned branch. |
 
 The session operations have five more cases:
 
@@ -67,7 +77,7 @@ FELAN_COMPARE_ONLY=session-cross-open,session-export-html,session-files,session-
 
 Each scenario contains `steps` and one `provider` entry per expected POST. `send` supplies `op`, `params` and an optional `session`; the driver adds `v` and a fresh UUIDv7 `id`. It waits for the correlated accepted reply. `save` binds dotted field paths from a reply or event. Strings beginning with `$` reference these bindings or the fixture's cwd, client version, wire target and current daemon identity. `wait` matches all its dotted field predicates against frames since the last send on that connection, including frames that arrived before the reply. `expect` checks dotted fields of the matched frame. `reject` requires a rejected reply with the given error code. The `on` field selects the connection. `restart: "ts"` switches to TypeScript. `restart: true` launches the selected daemon again. Completion requires an idle update for the prompted **run ID**; attach can emit an earlier idle update with no run ID.
 
-Each provider entry supplies ordered `parts`, optional `finish` and optional `usage`. A part carries `text` or a function `tool`, its `id` and `args`. A `delay` is in milliseconds. An `after` part waits for the driver's named `release` or a closed response. The runner opens only a loopback listener on an OS-assigned port. It installs `models.json` and `settings.json` in the isolated agent directory. `m1/script` uses `openai-completions`, the loopback `/v1` URL and a dummy local key. `host.m1.json` keeps the packaged services, including the memory scheduler service, but loads only `ext-ask-user`, `ext-tasks` and `ext-background-bash` as extensions.
+Each provider entry supplies ordered `parts`, optional `finish` and optional `usage`, or an HTTP context-length `error`. A scenario can set its scripted `model.contextWindow` and merge `model.settings` into the default fixture settings. A part carries `text` or a function `tool`, its `id` and `args`. A `delay` is in milliseconds. An `after` part waits for the driver's named `release` or a closed response. The runner opens only a loopback listener on an OS-assigned port. It installs `models.json` and `settings.json` in the isolated agent directory. `m1/script` uses `openai-completions`, the loopback `/v1` URL and a dummy local key. `host.m1.json` keeps the packaged services, including the memory scheduler service, but loads only `ext-ask-user`, `ext-tasks` and `ext-background-bash` as extensions.
 
 Each `reference/sNN/` has:
 
@@ -83,7 +93,7 @@ Each `reference/sNN/` has:
 
 `normalization.json` lists the allowed differences. `normalize.mjs` applies them in memory to both runs; the artifacts retain their original bytes.
 
-- Version 4 and 7 UUIDs in the listed identity fields map to numbered tokens shared across artifacts in one case. UUID versions and references still have to agree. Only eight-digit entry IDs found in a captured Pi transcript or JSONL export get entry tokens. A copied entry keeps the same token across files. The tree parent, label target and copied transcript source must still refer to the correct entry or session. A transcript filename keeps its directory, session ID and suffix; only its ISO filename timestamp gets a time token.
+- Version 4 and 7 UUIDs in the listed identity fields map to numbered tokens shared across artifacts in one case. UUID versions and references still have to agree. Only eight-digit entry IDs found in a captured Pi transcript or JSONL export get entry tokens. A copied entry keeps the same token across files. The tree parent, label target and copied transcript source must still refer to the correct entry or session. Compaction's `firstKeptEntryId` and a branch summary's `fromId` also have to refer to the same entries. A transcript filename keeps its directory, session ID and suffix; only its ISO filename timestamp gets a time token.
 - Named millisecond clocks, ISO `timestamp` strings, the SQLite `meta.clock` string and nonnegative integer `durationMs` measurements get typed tokens. No rule ignores revisions, sequence numbers, code point offsets, token counts, costs, exit codes, model names or message text.
 - The control store hashes request payloads that include fresh IDs. The runner verifies a stored digest against the original request using the built `canonicalRequestPayload` before substituting a digest token. The internal `host.stop` comes from `SIGTERM` and uses the hello identity for that generation and `mode: "drain"`. The byte count remains exact. The runner also checks the request retention deadline against `requestRetainUntil`.
 - The provider request file has **no normalization**. The stable, exclusively created cwd makes the original request bodies reproducible. Other JSON must retain its key order, serialization and line boundaries. The recorder permits no order or line-count noise in these cases. `record-noise.json` counts changed raw lines by artifact in the two accepted runs. A line counts as value noise only if its normalized output matches. The absence of lines for an event is not a value difference.
@@ -118,4 +128,4 @@ ADR 0046 separates wire compatibility from an installed build match. There is on
 
 In s09 the first headless connection creates and attaches. JSON mode detaches it, opens another connection with `native.events`, verifies that capability and attaches again. An interrupted native event sequence or connection fails JSON mode because it cannot replay stdout. After the run the client issues `host.status` to drain terminal events before it flushes output and detaches. Both sets of frames are part of the reference. See `apps/felan/src/headless.ts:64-91,101-125,144-158`.
 
-Powerline has no frame-level cases. It publishes its first status from background work when a session starts. On the TypeScript daemon that status arrives as a frame after `attach`. On the Rust daemon it can already be in the attach snapshot. Which one happens is timing, and no scenario step can fix the order without changing stored rows. Powerline is checked by the replay tests in `crates/felan-ext-powerline` and by the tmux scenarios, which compare settled screens with all fourteen extensions loaded.
+Powerline has no frame-level cases. It publishes its first status from background work when a session starts. On the TypeScript daemon that status arrives as a frame after `attach`. On the Rust daemon it can already be in the attach snapshot. Which one happens is timing, and no scenario step can fix the order without changing stored rows. Powerline is checked by the replay tests in `crates/felan-ext-powerline` and by the tmux scenarios, which compare settled screens with all fifteen extensions loaded.

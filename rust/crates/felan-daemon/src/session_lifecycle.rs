@@ -39,14 +39,23 @@ fn catalog(
     models: &[Value],
     sources: &indexmap::IndexMap<String, String>,
 ) -> Result<Value> {
-    let mut defs = indexmap::IndexMap::new();
+    let mut active = indexmap::IndexMap::new();
     for t in engine.state().context.tools {
         let d = t.declaration();
-        defs.insert(
+        active.insert(
             d.name.clone(),
             json!({"name":d.name,"description":d.description,"parameters":d.parameters}),
         );
     }
+    // The catalog follows registry order. The active list appends a tool that a package
+    // registers after startup, which would move it behind tools of later packages.
+    let mut defs = indexmap::IndexMap::new();
+    for name in engine.registered_tool_names() {
+        if let Some(def) = active.shift_remove(&name) {
+            defs.insert(name, def);
+        }
+    }
+    defs.extend(active);
     defs.insert(
         "powershell".into(),
         felan_json::parse(include_str!("session_lifecycle/powershell.json"))?,
@@ -467,6 +476,10 @@ impl Registry {
             }
             let (projection, frames) =
                 LiveProjection::bind(&id, engine.clone(), self.input.store.clone(), reader)?;
+            projection.with_state(|p, _, _| {
+                p.set_projector(self.projector.clone());
+                Ok(())
+            })?;
             let (barrier, mut sync) = mpsc::channel::<oneshot::Sender<()>>(8);
             let entry = Arc::new(Entry {
                 last_detached: crate::lifecycle::now().into(),

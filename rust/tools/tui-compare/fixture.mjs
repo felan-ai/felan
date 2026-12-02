@@ -127,6 +127,6 @@ export async function fixture(saved, runtime, build, scenario, binary, host) {
     mkdirSync(dirname(join(workspace, file)), { recursive: true });
     writeFileSync(join(workspace, file), contents, { flag: 'wx' });
   }
-  const requests = [], model = await provider({ agent }, scenario.provider ?? [], requests, host.kind, scenario.titles);
+  const requests = [], model = await provider({ agent }, scenario.provider ?? [], requests, host.kind, scenario.titles, scenario.model);
   return { ...saved, root, workspace, profile: build.profile, rt, agent, env, model, requests, port: new URL(JSON.parse(readFileSync(join(agent, 'models.json'))).providers.m1.baseUrl).port, side: basename(root).at(-1) };
 }

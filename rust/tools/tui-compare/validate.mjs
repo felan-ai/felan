@@ -22,6 +22,7 @@ export function validate(catalog) {
         checkpoints.add(value);
       } else if (kind === 'text' || kind === 'prompt') assert(text(value));
       else if (kind === 'keys') assert(text(value) || (Array.isArray(value) && value.length && value.every(text)), 'Invalid keys');
+      else if (kind === 'release') assert(name(value) && provider.some(reply => reply.parts.some(part => part.after === value)), 'Unknown provider gate');
       else if (kind === 'resize') assert(Array.isArray(value) && value.length === 2 && value.every(n => Number.isInteger(n) && n >= 20 && n <= 300));
       else if (kind === 'resume') assert(value === true || value === 'picker' || value === 'fresh', 'Invalid second-client resume mode');
       else if (kind === 'waitForEviction') assert(value === true);

@@ -1,6 +1,7 @@
 //! Felan's in-process session over a Pi transcript and a host runtime.
 mod actions;
 mod bridge;
+mod compaction;
 mod events;
 mod navigation;
 mod nested;
@@ -104,6 +105,7 @@ pub struct AgentSession {
     pub step_hold: StepHold,
     agent: Agent,
     stream: Arc<dyn StreamFn>,
+    summary_stream_needs_auth: bool,
     rt: Arc<dyn AgentRuntime>,
     models: Arc<felan_extension::providers::SessionModels>,
     transcript: Mutex<Transcript>,
@@ -132,6 +134,8 @@ pub struct AgentSession {
     attempt: AtomicU64,
     last_assistant: Mutex<Option<(Value, String)>>,
     retry_cancel: watch::Sender<()>,
+    summary: Mutex<Option<felan_models::CancellationToken>>,
+    overflow_recovery_attempted: AtomicBool,
     context: ExtensionContext,
     outcome: Mutex<h::Outcome>,
     pub model_fallback: Option<String>,
@@ -233,9 +237,12 @@ impl AgentSession {
         let handle = o.actions.clone();
         config.hooks = Arc::new(handle.clone());
         let mut stream: Arc<dyn StreamFn> = models.clone();
+        let mut wrapped = false;
         for ext in o.runner.execution_contributions() {
             stream = ext.wrap_stream_fn(stream);
+            wrapped = true;
         }
+        let summary_stream_needs_auth = o.stream_fn.is_some() || wrapped;
         let stream = o.stream_fn.unwrap_or(stream);
         config.stream_fn = Some(stream.clone());
         let opts = &mut config.options;
@@ -294,6 +301,7 @@ impl AgentSession {
         let s = Arc::new(Self {
             agent,
             stream,
+            summary_stream_needs_auth,
             rt: o.runtime,
             models,
             transcript: Mutex::new(o.transcript),
@@ -322,6 +330,8 @@ impl AgentSession {
             attempt: 0.into(),
             last_assistant: Default::default(),
             retry_cancel: watch::channel(()).0,
+            summary: Default::default(),
+            overflow_recovery_attempted: false.into(),
             context: o.context,
             outcome: Mutex::new(h::Outcome::Completed),
             step_hold: StepHold::default(),
@@ -384,6 +394,9 @@ impl AgentSession {
     pub fn is_streaming(&self) -> bool {
         *self.busy.borrow() && self.deferred.lock().unwrap().is_none()
     }
+    pub fn is_idle(&self) -> bool {
+        !self.is_streaming() && self.summary.lock().unwrap().is_none()
+    }
     pub fn read_transcript<T>(&self, f: impl FnOnce(&Transcript) -> T) -> T {
         f(&self.transcript.lock().unwrap())
     }
@@ -436,6 +449,11 @@ impl AgentSession {
     }
     pub fn active_tools(&self) -> Vec<String> {
         self.base.lock().unwrap().selected_tools.clone()
+    }
+    /// Names of every registered tool, active or not, grouped by the package that registered it
+    /// in load order. A package that registers a tool late keeps its place, as in Pi's registry.
+    pub fn registered_tool_names(&self) -> Vec<String> {
+        self.registry.lock().unwrap().keys().cloned().collect()
     }
     pub fn apply_tools(&self, names: &[String]) {
         let map = self.registry.lock().unwrap().clone();
@@ -540,6 +558,9 @@ impl AgentSession {
             self.aborted.store(true, Ordering::Release);
             self.retry_cancel.send_replace(());
             self.agent.abort();
+        }
+        if let Some(signal) = self.summary.lock().unwrap().as_ref() {
+            signal.cancel();
         }
         self.wait_for_idle().await;
     }

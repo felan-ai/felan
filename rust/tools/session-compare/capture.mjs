@@ -31,7 +31,7 @@ export async function capture(name, cmd, host = 'm1') {
   let p;
   try {
     if (scenario.legacyTranscript) seedLegacyTranscript(i, scenario.legacyTranscript);
-    p = await provider(i, scenario.provider, art.provider, host);
+    p = await provider(i, scenario.provider, art.provider, host, [], scenario.model);
     await drive(i, cmd, scenario, art, p);
     p.verify();
     const files = {

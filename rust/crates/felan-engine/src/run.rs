@@ -18,9 +18,9 @@ pub(crate) enum Deferred {
     User(String, PromptInput),
     Custom(Value),
 }
-struct Activity<'a>(&'a watch::Sender<usize>);
+pub(crate) struct Activity<'a>(&'a watch::Sender<usize>);
 impl<'a> Activity<'a> {
-    fn new(tx: &'a watch::Sender<usize>) -> Self {
+    pub(crate) fn new(tx: &'a watch::Sender<usize>) -> Self {
         tx.send_modify(|n| *n += 1);
         Self(tx)
     }
@@ -44,7 +44,7 @@ impl AgentSession {
         self.prompt_with(text, PromptInput::default()).await
     }
     pub async fn prompt_with(&self, text: &str, input: PromptInput) -> Result<Submission> {
-        self.input(text, input, false, None).await
+        self.input(text, input, false, None, None).await
     }
     pub async fn steer(&self, text: &str) -> Result<Submission> {
         self.input(
@@ -54,6 +54,7 @@ impl AgentSession {
                 ..Default::default()
             },
             true,
+            None,
             None,
         )
         .await
@@ -67,6 +68,7 @@ impl AgentSession {
             },
             true,
             None,
+            None,
         )
         .await
     }
@@ -76,7 +78,17 @@ impl AgentSession {
         input: PromptInput,
         observe: &QueueObserver<'_>,
     ) -> Result<Submission> {
-        self.input(text, input, true, Some(observe)).await
+        self.input(text, input, true, Some(observe), None).await
+    }
+    pub async fn deliver_input(
+        &self,
+        text: &str,
+        input: PromptInput,
+        observe: &QueueObserver<'_>,
+        started: tokio::sync::oneshot::Sender<()>,
+    ) -> Result<Submission> {
+        self.input(text, input, false, Some(observe), Some(started))
+            .await
     }
     async fn input(
         &self,
@@ -84,6 +96,7 @@ impl AgentSession {
         input: PromptInput,
         queue: bool,
         observe: Option<&QueueObserver<'_>>,
+        started: Option<tokio::sync::oneshot::Sender<()>>,
     ) -> Result<Submission> {
         if self.closed.load(Ordering::Acquire) {
             return Err("Session is closed".into());
@@ -164,10 +177,13 @@ impl AgentSession {
         if !self.models.has_configured_auth(&model.provider).await? {
             return Err(format!("No API key found for {}.", model.provider));
         }
-        self.start(h::Trigger::User {
-            prompt: text,
-            images,
-        })
+        self.start_notified(
+            h::Trigger::User {
+                prompt: text,
+                images,
+            },
+            started,
+        )
         .await?;
         Ok(Submission::Started)
     }
@@ -273,8 +289,18 @@ impl AgentSession {
         Ok(())
     }
     pub(crate) async fn start(&self, trigger: h::Trigger) -> Result<()> {
+        self.start_notified(trigger, None).await
+    }
+    async fn start_notified(
+        &self,
+        trigger: h::Trigger,
+        started: Option<tokio::sync::oneshot::Sender<()>>,
+    ) -> Result<()> {
         if self.closed.load(Ordering::Acquire) {
             return Err("Session is closed".into());
+        }
+        if self.summary.lock().unwrap().is_some() {
+            return Err("Agent is already processing.".into());
         }
         let _activity = Activity::new(&self.activities);
         if !self.busy.send_if_modified(|b| {
@@ -289,6 +315,29 @@ impl AgentSession {
             return Err("Agent is already processing.".into());
         }
         let _guard = Active(self);
+        if let Some(started) = started {
+            let _ = started.send(());
+        }
+        let previous = self.read_transcript(|t| {
+            t.build_session_projection()
+                .entries
+                .into_iter()
+                .rev()
+                .find_map(|e| {
+                    let m = e
+                        .messages
+                        .into_iter()
+                        .rev()
+                        .find(|m| m["role"] == "assistant")?;
+                    Some((m, e.source_entry["id"].as_str()?.to_owned()))
+                })
+        });
+        if let Some((m, id)) = previous {
+            self.check_compaction(&m, &id, false).await?;
+        }
+        if self.aborted.load(Ordering::Acquire) {
+            return Ok(());
+        }
 
         let base = self.base.lock().unwrap().clone();
         let selected = base.selected_tools.clone();
@@ -334,10 +383,14 @@ impl AgentSession {
         let result = async {
             self.agent.prompt_messages(messages).await?;
             while !self.aborted.load(Ordering::Acquire) {
-                if !self.retry().await?
-                    && !self.agent.has_queued_messages()
-                    && !self.before_settle().await?
-                {
+                let last = self.last_assistant.lock().unwrap().take();
+                let resume = if let Some((message, id)) = last {
+                    self.retry(&message, &id).await?
+                        || self.check_compaction(&message, &id, true).await?
+                } else {
+                    false
+                };
+                if !resume && !self.agent.has_queued_messages() && !self.before_settle().await? {
                     break;
                 }
                 if self.aborted.load(Ordering::Acquire) {
@@ -364,7 +417,7 @@ impl AgentSession {
         for action in actions {
             match action {
                 Deferred::User(text, input) => {
-                    Box::pin(self.input(&text, input, false, None)).await?;
+                    Box::pin(self.input(&text, input, false, None, None)).await?;
                 }
                 Deferred::Custom(message) => {
                     Box::pin(self.start(h::Trigger::Custom { message })).await?

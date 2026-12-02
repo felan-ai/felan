@@ -101,13 +101,18 @@ pub(crate) struct Registry {
     pub host: std::sync::OnceLock<crate::provider::HostServices>,
     pub input: RegistryInputs,
     pub extensions: Extensions,
+    pub projector: Option<Arc<crate::projection::Projector>>,
     pub entries: Mutex<IndexMap<String, Arc<Entry>>>,
     pub opening: tokio::sync::Mutex<()>,
     pub draining: AtomicBool,
     pub fenced: AtomicBool,
 }
 impl Registry {
-    pub fn new(input: RegistryInputs, extensions: Extensions) -> Result<Self> {
+    pub fn new(
+        input: RegistryInputs,
+        extensions: Extensions,
+        projector: Option<Arc<crate::projection::Projector>>,
+    ) -> Result<Self> {
         let mut recovery = felan_store::RecoveryPlan::default();
         {
             let mut store = input.store.lock().unwrap();
@@ -132,6 +137,7 @@ impl Registry {
             host: Default::default(),
             input,
             extensions,
+            projector,
             entries: Default::default(),
             draining: false.into(),
             fenced: false.into(),

@@ -32,6 +32,9 @@ const EXTENSIONS: &[(&str, Factory)] = &[
             felan_ext_discretestack::DiscreteStackExtension::with_credentials(credentials.clone()),
         )
     }),
+    ("@felan-ai/ext-session-compaction", |_| {
+        Box::new(felan_ext_session_compaction::SessionCompactionExtension)
+    }),
     ("@felan-ai/ext-markitdown", |_| {
         Box::new(felan_ext_markitdown::MarkitdownExtension::default())
     }),
@@ -118,6 +121,17 @@ async fn start(
             .iter()
             .find(|(name, _)| *name == package)
             .map(|(_, create)| create(&credentials))
+    }))
+    .with_message_projector(Arc::new(|entry, message| {
+        use felan_ext_session_compaction::presentation;
+        if entry["type"] != "compaction" {
+            return Ok(None);
+        }
+        let mut message = message.clone();
+        message["customType"] = presentation::COMPACTION_MESSAGE_TYPE.into();
+        message["details"] =
+            presentation::for_entry(entry).map_err(|s| Error::new("unavailable", s))?;
+        Ok(Some(message))
     }));
     start_service(
         args,

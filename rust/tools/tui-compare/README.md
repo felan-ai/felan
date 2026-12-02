@@ -89,6 +89,12 @@ The parity steps are `text`, `keys`, `prompt`, `wait`, `checkpoint` and `resize`
 
 For cancellation, gate the second text part with `after` and never release it. For background bash the completion notice starts another model turn, so script a reply to that notice as well. This case requests a PTY so the process has a real terminal and the macOS sandbox does not need the set-ID `ps` executable to allocate a process group. Run the new case against `ts,ts` twice before treating a mixed-pair difference as a Rust finding.
 
+## Compaction
+
+The `compact-manual` and `compact-threshold` cases hold the scripted summary until the TUI displays `Compacting context`. A `release` step opens the named provider gate. They then compare the compaction notice and expand the summary with Ctrl+O. The default configuration uses the native summary. The K4 configuration loads the session-compaction extension and uses its verified summary.
+
+The `compact-branch` case selects `Summarize` in `/tree`, then reopens the tree and checks the written branch summary.
+
 ## Process control, restart and eviction
 
 `process-control` starts a PTY, opens its output in `/processes`, sends stdin with the document action, reads it back and stops the job. `restart-slow` confirms a restart during a gated reply. `restart-question` uses a second TUI to confirm restart while the first shows the question. Both restart cases launch a new client with `--continue` after the restart notice. `idle-eviction` leaves the original session with `/new` and waits for its control row to become evicted before reopening it through `/sessions`.
