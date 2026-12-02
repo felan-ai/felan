@@ -1,0 +1,68 @@
+{
+  "schema": "rust-anything/bridge@1",
+  "root": "../../..",
+  "unit": "packages/ext-tasks/src/data.ts",
+  "language": "ts",
+  "kind": "napi",
+  "crate_name": "data-rs",
+  "exports": [
+    {
+      "name": "parseTaskViewRequest",
+      "file": "packages/ext-tasks/src/data.ts",
+      "line": 32,
+      "params": [
+        {
+          "name": "value",
+          "ts_type": "unknown",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "TaskViewRequest",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "parseTaskViewAction",
+      "file": "packages/ext-tasks/src/data.ts",
+      "line": 40,
+      "params": [
+        {
+          "name": "value",
+          "ts_type": "unknown",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "({ action: 'close' } | { action: 'detail'; taskId: string })",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    }
+  ],
+  "classes": [],
+  "js_only": [
+    {
+      "name": "createTaskViewPublication",
+      "file": "packages/ext-tasks/src/data.ts",
+      "line": 47,
+      "reason": "uses `TaskState`, which mentions `TASK_STATUS_VALUES`, a class or library type"
+    },
+    {
+      "name": "parseTaskViewFrame",
+      "file": "packages/ext-tasks/src/data.ts",
+      "line": 98,
+      "reason": "uses `Task`, which mentions `TASK_STATUS_VALUES`, a class or library type"
+    },
+    {
+      "name": "assembleTaskView",
+      "file": "packages/ext-tasks/src/data.ts",
+      "line": 120,
+      "reason": "uses `TaskState`, which mentions `TASK_STATUS_VALUES`, a class or library type"
+    }
+  ],
+  "end_state": "scaffold"
+}

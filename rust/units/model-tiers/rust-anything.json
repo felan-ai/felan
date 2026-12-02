@@ -1,0 +1,86 @@
+{
+  "schema": "rust-anything/bridge@1",
+  "root": "../../..",
+  "unit": "packages/agent-core/src/model-tiers.ts",
+  "language": "ts",
+  "kind": "napi",
+  "crate_name": "model-tiers-rs",
+  "exports": [
+    {
+      "name": "parseModelReference",
+      "file": "packages/agent-core/src/model-tiers.ts",
+      "line": 25,
+      "params": [
+        {
+          "name": "value",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "ModelReference | undefined",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "formatModelReference",
+      "file": "packages/agent-core/src/model-tiers.ts",
+      "line": 35,
+      "params": [
+        {
+          "name": "model",
+          "ts_type": "ModelReference",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "getModelFamily",
+      "file": "packages/agent-core/src/model-tiers.ts",
+      "line": 39,
+      "params": [
+        {
+          "name": "model",
+          "ts_type": "ModelReference",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    }
+  ],
+  "classes": [],
+  "js_only": [
+    {
+      "name": "isModelTier",
+      "file": "packages/agent-core/src/model-tiers.ts",
+      "line": 21,
+      "reason": "uses `MODEL_TIERS`, a type the bridge cannot see through: a class or library type crosses as a plain JSON object"
+    },
+    {
+      "name": "getModelStrength",
+      "file": "packages/agent-core/src/model-tiers.ts",
+      "line": 46,
+      "reason": "uses `MODEL_TIERS`, a type the bridge cannot see through: a class or library type crosses as a plain JSON object"
+    },
+    {
+      "name": "selectModelForTier",
+      "file": "packages/agent-core/src/model-tiers.ts",
+      "line": 66,
+      "reason": "uses `MODEL_TIERS`, a type the bridge cannot see through: a class or library type crosses as a plain JSON object"
+    }
+  ],
+  "end_state": "scaffold"
+}

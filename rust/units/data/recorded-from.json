@@ -1,0 +1,14 @@
+{
+  "unit": "packages/ext-tasks/src/data.ts",
+  "files": 5,
+  "fingerprint": "8cbf96d3180cc7bd",
+  "loosened": {
+    "float_tolerance": null,
+    "ignore_key_order": false
+  },
+  "cases": 51,
+  "cases_hash": "dd8d21b835c5e2f5",
+  "generated": 51,
+  "dropped": 0,
+  "inapplicable": 0
+}

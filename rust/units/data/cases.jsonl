@@ -1,0 +1,51 @@
+{"fn":"parseTaskViewRequest","args":[{"a":"b"}],"error":"Invalid task presentation data.","error_type":"Error","post":true}
+{"fn":"parseTaskViewRequest","args":[0],"error":"Invalid task presentation data.","error_type":"Error","post":true}
+{"fn":"parseTaskViewRequest","args":["x"],"error":"Invalid task presentation data.","error_type":"Error","post":true}
+{"fn":"parseTaskViewRequest","args":[[]],"error":"Invalid task presentation data.","error_type":"Error","post":true}
+{"fn":"parseTaskViewRequest","args":[null],"error":"Invalid task presentation data.","error_type":"Error","post":true}
+{"fn":"parseTaskViewRequest","args":[{}],"error":"Invalid task presentation data.","error_type":"Error","post":true}
+{"fn":"parseTaskViewRequest","args":[true],"error":"Invalid task presentation data.","error_type":"Error","post":true}
+{"fn":"parseTaskViewRequest","args":[{"a":{"b":"c"}}],"error":"Invalid task presentation data.","error_type":"Error","post":true}
+{"fn":"parseTaskViewRequest","args":[["a",1]],"error":"Invalid task presentation data.","error_type":"Error","post":true}
+{"fn":"parseTaskViewRequest","args":[{"2":4,"10":3,"zebra":1,"apple":2,"é":5,"Apple":6}],"error":"Invalid task presentation data.","error_type":"Error","post":true}
+{"fn":"parseTaskViewRequest","args":[{"n":9007199254740992,"f":1e+21,"t":0.1,"neg":-7}],"error":"Invalid task presentation data.","error_type":"Error","post":true}
+{"fn":"parseTaskViewRequest","args":[[3,1,2]],"error":"Invalid task presentation data.","error_type":"Error","post":true}
+{"fn":"parseTaskViewAction","args":[["a",1]],"error":"Invalid task presentation data.","error_type":"Error","post":true}
+{"fn":"parseTaskViewAction","args":[[]],"error":"Invalid task presentation data.","error_type":"Error","post":true}
+{"fn":"parseTaskViewAction","args":[true],"error":"Invalid task presentation data.","error_type":"Error","post":true}
+{"fn":"parseTaskViewAction","args":[0],"error":"Invalid task presentation data.","error_type":"Error","post":true}
+{"fn":"parseTaskViewAction","args":[{}],"error":"Invalid task presentation data.","error_type":"Error","post":true}
+{"fn":"parseTaskViewAction","args":[{"a":{"b":"c"}}],"error":"Invalid task presentation data.","error_type":"Error","post":true}
+{"fn":"parseTaskViewAction","args":[{"a":"b"}],"error":"Invalid task presentation data.","error_type":"Error","post":true}
+{"fn":"parseTaskViewAction","args":[null],"error":"Invalid task presentation data.","error_type":"Error","post":true}
+{"fn":"parseTaskViewAction","args":["x"],"error":"Invalid task presentation data.","error_type":"Error","post":true}
+{"fn":"parseTaskViewAction","args":[{"2":4,"10":3,"zebra":1,"apple":2,"é":5,"Apple":6}],"error":"Invalid task presentation data.","error_type":"Error","post":true}
+{"fn":"parseTaskViewAction","args":[{"n":9007199254740992,"f":1e+21,"t":0.1,"neg":-7}],"error":"Invalid task presentation data.","error_type":"Error","post":true}
+{"fn":"parseTaskViewAction","args":[[3,1,2]],"error":"Invalid task presentation data.","error_type":"Error","post":true}
+{"fn":"parseTaskViewRequest","args":[{"viewId":""}],"error":"Invalid task presentation data.","error_type":"Error","post":true}
+{"fn":"parseTaskViewRequest","args":[{"viewId":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"}],"ok":{"viewId":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"},"post":true}
+{"fn":"parseTaskViewRequest","args":[{"viewId":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"}],"error":"Invalid task presentation data.","error_type":"Error","post":true}
+{"fn":"parseTaskViewRequest","args":[{"viewId":"-a_B9"}],"ok":{"viewId":"-a_B9"},"post":true}
+{"fn":"parseTaskViewRequest","args":[{"viewId":"a\n"}],"error":"Invalid task presentation data.","error_type":"Error","post":true}
+{"fn":"parseTaskViewRequest","args":[{"viewId":"a😀"}],"error":"Invalid task presentation data.","error_type":"Error","post":true}
+{"fn":"parseTaskViewRequest","args":[{"selectedTaskId":"T-A0000Z","viewId":"main"}],"ok":{"viewId":"main","selectedTaskId":"T-A0000Z"},"post":true}
+{"fn":"parseTaskViewRequest","args":[{"selectedTaskId":null,"viewId":"main"}],"error":"Invalid task presentation data.","error_type":"Error","post":true}
+{"fn":"parseTaskViewRequest","args":[{"selectedTaskId":{"$undefined":true},"viewId":"v"}],"ok":{"viewId":"v"},"post":true}
+{"fn":"parseTaskViewRequest","args":[{"selectedTaskId":"T-00a001","viewId":"main"}],"error":"Invalid task presentation data.","error_type":"Error","post":true}
+{"fn":"parseTaskViewRequest","args":[{"viewId":"v","extra":null}],"error":"Invalid task presentation data.","error_type":"Error","post":true}
+{"fn":"parseTaskViewAction","args":[{"action":"close"}],"ok":{"action":"close"},"post":true}
+{"fn":"parseTaskViewAction","args":[{"taskId":"T-A0000Z","action":"detail"}],"ok":{"action":"detail","taskId":"T-A0000Z"},"post":true}
+{"fn":"parseTaskViewAction","args":[{"action":"detail","taskId":"T-A0000Z\n"}],"error":"Invalid task presentation data.","error_type":"Error","post":true}
+{"fn":"parseTaskViewAction","args":[{"action":"detail","taskId":"T-00000"}],"error":"Invalid task presentation data.","error_type":"Error","post":true}
+{"fn":"parseTaskViewAction","args":[{"action":"detail","taskId":"T-AAAAAA","other":1}],"error":"Invalid task presentation data.","error_type":"Error","post":true}
+{"fn":"parseTaskViewAction","args":[{"action":"close","taskId":null}],"error":"Invalid task presentation data.","error_type":"Error","post":true}
+{"fn":"parseTaskViewAction","args":[{"action":"detail","extra":1}],"error":"Invalid task presentation data.","error_type":"Error","post":true}
+{"fn":"parseTaskViewRequest","args":[{"viewId":"view","selectedTaskId":"T-00005J"}],"ok":{"viewId":"view","selectedTaskId":"T-00005J"},"post":true}
+{"fn":"parseTaskViewRequest","args":[{"viewId":"view","selectedTaskId":"T-000001"}],"ok":{"viewId":"view","selectedTaskId":"T-000001"},"post":true}
+{"fn":"parseTaskViewAction","args":[{"action":"detail","taskId":"T-000001"}],"ok":{"action":"detail","taskId":"T-000001"},"post":true}
+{"fn":"parseTaskViewAction","args":[{"action":"delete","taskId":"T-000001"}],"error":"Invalid task presentation data.","error_type":"Error","post":true}
+{"fn":"parseTaskViewAction","args":[{"action":"close","extra":true}],"error":"Invalid task presentation data.","error_type":"Error","post":true}
+{"fn":"parseTaskViewAction","args":[{"action":"detail","taskId":"../x"}],"error":"Invalid task presentation data.","error_type":"Error","post":true}
+{"fn":"parseTaskViewRequest","args":[{"viewId":"view","displayMode":["inline"]}],"error":"Invalid task presentation data.","error_type":"Error","post":true}
+{"fn":"parseTaskViewRequest","args":[{"viewId":"view"}],"ok":{"viewId":"view"},"post":true}
+{"fn":"parseTaskViewRequest","args":[{"viewId":"view","selectedTaskId":"T-999999"}],"ok":{"viewId":"view","selectedTaskId":"T-999999"},"post":true}

@@ -1,0 +1,55 @@
+{
+  "schema": "rust-anything/bridge@1",
+  "root": "../../..",
+  "unit": "apps/felan/src/cli-command-suggestions.ts",
+  "language": "ts",
+  "kind": "napi",
+  "crate_name": "cli-command-suggestions-rs",
+  "exports": [
+    {
+      "name": "suggestCommand",
+      "file": "apps/felan/src/cli-command-suggestions.ts",
+      "line": 5,
+      "params": [
+        {
+          "name": "input",
+          "ts_type": "string",
+          "optional": false,
+          "rest": false
+        },
+        {
+          "name": "candidates",
+          "ts_type": "readonly string[]",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string | undefined",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    },
+    {
+      "name": "suggestTopLevelCommand",
+      "file": "apps/felan/src/cli-command-suggestions.ts",
+      "line": 12,
+      "params": [
+        {
+          "name": "args",
+          "ts_type": "readonly string[]",
+          "optional": false,
+          "rest": false
+        }
+      ],
+      "returns": "string | undefined",
+      "is_async": false,
+      "is_generator": false,
+      "type_params": [],
+      "uses_instanceof": false
+    }
+  ],
+  "classes": [],
+  "js_only": [],
+  "end_state": "scaffold"
+}

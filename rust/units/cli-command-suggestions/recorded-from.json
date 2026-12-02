@@ -1,0 +1,26 @@
+{
+  "unit": "apps/felan/src/cli-command-suggestions.ts",
+  "files": 1,
+  "fingerprint": "7e4af8ce13badef5",
+  "loosened": {
+    "float_tolerance": null,
+    "ignore_key_order": false
+  },
+  "cases": 479,
+  "cases_hash": "876e6a4df173d420",
+  "coverage": {
+    "lines": 54,
+    "reached": 54,
+    "files": [
+      {
+        "file": "apps/felan/src/cli-command-suggestions.ts",
+        "lines": 54,
+        "reached": 54,
+        "missed": ""
+      }
+    ]
+  },
+  "generated": 479,
+  "dropped": 0,
+  "inapplicable": 0
+}
