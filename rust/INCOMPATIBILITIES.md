@@ -30,7 +30,7 @@ Each entry says what differs, who notices, why, and whether it is permanent.
 ## Until the port is complete
 
 ### I-004 The Rust daemon advertises fewer operations
-- **What differs.** The hello result lists only implemented operations. `crates/felan-daemon/src/commands.rs` has the list, 38 entries on 2026-12-02. The TypeScript daemon advertises 53.
+- **What differs.** The hello result lists only implemented operations. `crates/felan-daemon/src/commands.rs` has the list, 39 entries after K5. The TypeScript daemon advertises 53.
 - **Who notices.** A client that calls an operation the Rust daemon lacks gets a rejection. The TypeScript TUI shows "The daemon does not support <operation>."
 - **Tolerated by.** `advertised-operations` in the session comparison.
 
@@ -71,6 +71,29 @@ Work an extension starts without waiting for it, such as the output-style saving
 - Prompt history: relative paths resolve against the host runtime directory, and dates must be RFC 3339 or an ISO date.
 - Felan API: a resolved API URL that contains credentials is rejected, and an omitted query is not distinguished from an empty one.
 - Session compaction: prepared messages are matched to earlier entries by fingerprint and order, not object identity. Timestamps must be RFC 3339.
+
+### I-012 Web pages are extracted with different libraries (`felan-ext-web-access`)
+The TypeScript package uses LinkeDOM, Mozilla Readability and Turndown. The Rust crate uses `html5ever`, `dom_smoothie` and `htmd`. Every recorded page matches, including tables, nested lists, code blocks and malformed markup. Other markup can yield a different article selection, title or Markdown.
+
+### I-013 The memory worker does not follow symlinks (`felan-ext-memory`)
+- **What differs.** The Rust worker rejects any path that goes through a symlink. The TypeScript worker checks the lexical path, and in a test it followed a link from `.memory` to a file outside the staging directory.
+- **Why.** Following the link lets the worker read outside its allowed directories. This is a defect in the original that the port does not reproduce.
+
+### I-014 A session title update waits for the reply to end
+The Rust daemon publishes title metadata while a reply streams and defers the title-only branch update until the reply ends, so the TypeScript TUI keeps the live reply text.
+
+### I-015 An extension's first status can be part of the attach snapshot
+Powerline publishes its first status from background work at session start. The TypeScript daemon sends it as a frame after `attach`. The Rust daemon is often done before `attach`, so the status is already in the snapshot. The client shows the same state either way. This is why powerline has no frame-level scenarios.
+
+### I-016 The tool catalog keeps a package's place for late tools
+Both daemons list tools grouped by the package that registered them. This entry records a defect that was fixed in the port, not a difference: an earlier Rust build listed tools in activation order.
+
+### I-017 Smaller differences in the later extension crates
+- RTK optimizer: search result sorting, and edge cases of JSON detection and UTF-16 truncation.
+- Claude Code: a late result from a discarded query cannot enter the replacement stream. Debug logs omit the full prompt.
+- MCP: the OAuth authorization form is never shown as a session form. Until the daemon routes host-console forms, interactive MCP authorization is unavailable.
+- Insights: a saved report is not opened in a browser until the daemon routes host-console forms.
+- Memory: dates must be RFC 3339 or an ISO date, and `/memory open` needs host-console forms.
 
 ## Small differences in diagnostics
 

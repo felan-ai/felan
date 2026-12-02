@@ -62,31 +62,44 @@ The session task list holds the live state. "Kind" follows ADR-025: one core tas
 | X1 | context, context-view, output-style, model-tools, discretestack | five extension crates | K0 | leaf | done |
 | X2 | session-title, prompt-history, felan-api | three extension crates | K0 | leaf | done |
 | X3 | subagents | felan-ext-subagents | K0 | leaf | done |
-| X4 | fusion, codex | two extension crates | K0 | leaf | open |
+| X4 | fusion, codex | two extension crates | K0 | leaf | done |
 | X5 | markitdown, powerline | two extension crates | K0 | leaf | done |
 | X6 | prewalk | felan-ext-prewalk | K0 | leaf | done |
-| X7 | codebase-memory | felan-ext-codebase-memory | K0 | leaf | open |
-| X8 | browser | felan-ext-browser | K0 | leaf | open |
-| X9 | web-access | felan-ext-web-access | K0 | leaf | open |
-| X10 | mcp | felan-ext-mcp | K0 | leaf | open |
+| X7 | codebase-memory | felan-ext-codebase-memory | K0 | leaf | done |
+| X8 | browser | felan-ext-browser | K0 | leaf | done |
+| X9 | web-access | felan-ext-web-access | K0 | leaf | done |
+| X10 | mcp | felan-ext-mcp | K0 | leaf | done |
 | X11 | session-compaction | felan-ext-session-compaction | K0 | leaf | done |
-| X12 | insights | felan-ext-insights | K0 | leaf | open |
-| X13 | rtk-optimizer | felan-ext-rtk-optimizer | K0 | leaf | open |
-| X14 | claude-code through a Node helper | felan-ext-claude-code | K0 | leaf | open |
-| X15 | memory | felan-ext-memory | K0 | leaf | open |
-| K4 | First extension wave in the binary | core crates | K3, X1, X2, X5, X6 | core | open |
-| K5 | Compaction in the engine, compact operation | core crates | K4, L1, X11 | core | open |
+| X12 | insights | felan-ext-insights | K0 | leaf | done |
+| X13 | rtk-optimizer | felan-ext-rtk-optimizer | K0 | leaf | done |
+| X14 | claude-code through a Node helper | felan-ext-claude-code | K0 | leaf | done, gaps in X14b |
+| X15 | memory | felan-ext-memory | K0 | leaf | done |
+| X15b | memory part 2: coordinator, dreaming, runs, scheduler service | felan-ext-memory | X15 | leaf | done, gaps in X15c |
+| X15c | Close the verification gaps in the memory crate | felan-ext-memory | X15b | leaf | open |
+| X14b | Close the verification gaps in the Claude Code crate | felan-ext-claude-code | X14 | leaf | open |
+| K4 | First extension wave in the binary | core crates | K3, X1, X2, X5, X6 | core | done |
+| K5 | Compaction in the engine, compact operation | core crates | K4, L1, X11 | core | done |
 | K6 | Executions and subagents | core crates | K5, X3, X4 | core | open |
 | K7 | Real providers, logins, setup operations | core crates, felan-models | K6, P1, P2, P3, P4, X14 | core | open |
-| K8 | Remaining extensions, default host configuration | core crates | K7, X7, X8, X9, X10, X12, X13, X15 | core | open |
+| K8 | Remaining extensions, default host configuration | core crates | K7, X7, X8, X9, X10, X12, X13, X15b, X15c | core | open |
 | M3 | tmux catalogs A to D match with the scripted model and the default host config | coordinating session | K8 | gate | open |
-| R2 | Close the gaps in felan-remote | felan-remote | R1 | leaf | open |
+| R2 | Close the gaps in felan-remote | felan-remote | R1 | leaf | done |
 | K9 | Remote connector in the daemon | core crates | K8, R1, R2 | core | open |
 | M4 | Live run with real credentials and paid prompts, allowed by the user on 2026-12-02 | coordinating session | K8 | gate | open |
 
 ## Not planned yet
 
 Rust clients and the Rust TUI (phase 6 of the plan), the cloud host in felan-platform (phase 7), Windows IPC, the Google, Bedrock, Vertex and Mistral adapters, distribution and cutover.
+
+## State after K5 (2026-12-02)
+
+Measured by the coordinating session on a release build of commit `ec8af611`.
+
+- The daemon registers 15 extensions and advertises 39 operations.
+- Session comparison on the Rust daemon: 30 of 30 scenarios with three extensions, 33 of 33 with the thirteen deterministic extensions, 2 of 2 dedicated session-title scenarios.
+- tmux comparison: 27 of 28 scenarios with three extensions and 35 of 36 with fifteen. The one difference in both is the first-launch "Manage optional extensions" checklist (K7).
+- All 26 extension crates exist. Eleven are not registered yet: subagents, fusion and codex (K6), claude-code (K7), codebase-memory, browser, web-access, mcp, rtk-optimizer, insights and memory (K8).
+- Comparisons run against the release build. Frame comparison uses the deterministic extensions only. Powerline and session-title publish from background work and are covered by tmux and by dedicated scenarios (see `session-cases/README.md`).
 
 ## State at milestone M2 (2026-12-02)
 
