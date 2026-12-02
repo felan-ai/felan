@@ -81,7 +81,7 @@ The session task list holds the live state. "Kind" follows ADR-025: one core tas
 | K8 | Remaining extensions, default host configuration | core crates | K7, X7, X8, X9, X10, X12, X13, X15 | core | open |
 | M3 | tmux catalogs A to D match with the scripted model and the default host config | coordinating session | K8 | gate | open |
 | K9 | Remote connector in the daemon | core crates | K8, R1 | core | open |
-| M4 | Live run through scripts/tui-parity with real credentials | needs the user each time | K8 | gate | open |
+| M4 | Live run with real credentials and paid prompts, allowed by the user on 2026-12-02 | coordinating session | K8 | gate | open |
 
 ## Not planned yet
 
@@ -95,5 +95,4 @@ Rust clients and the Rust TUI (phase 6 of the plan), the cloud host in felan-pla
 
 ## Open questions
 
-- Whether a live run with real credentials (M4) may copy `auth.json` into a sandbox and make paid requests. The existing harness does this by design. Ask the user before the first run.
 - The cost of an owned message snapshot per streaming event (ADR-022) has not been measured.
