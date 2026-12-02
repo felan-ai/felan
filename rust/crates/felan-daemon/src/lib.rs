@@ -1,1 +1,104 @@
-//! Daemon host library: IPC, admission, registry, projection, broker, lifecycle and provider traits.
+//! Daemon host library.
+#[cfg(test)]
+extern crate self as felan_daemon;
+pub mod admission;
+pub mod broker;
+pub mod commands;
+#[cfg(all(test, unix))]
+#[path = "../tests/support/mod.rs"]
+mod test_support;
+pub mod client {
+    pub use crate::ipc::connect_local_ipc;
+    pub use crate::target::{DaemonTarget, ResolvedDaemonTarget, resolve_daemon_target};
+}
+pub mod host_config;
+#[cfg(unix)]
+pub mod ipc;
+pub mod lifecycle;
+#[cfg(unix)]
+pub mod lock;
+#[cfg(unix)]
+pub mod native_ownership;
+#[cfg(unix)]
+pub mod ownership;
+pub mod projection;
+pub mod provider;
+pub mod registry;
+pub mod server;
+pub mod session_history;
+pub mod session_lifecycle;
+pub mod session_services;
+pub mod supervisor;
+pub mod target;
+pub mod ui_vocabulary;
+#[cfg(not(unix))]
+mod unsupported;
+#[cfg(not(unix))]
+pub use unsupported::{ipc, ownership};
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Error {
+    pub code: &'static str,
+    pub message: String,
+}
+impl Error {
+    pub fn new(code: &'static str, message: impl Into<String>) -> Self {
+        Self {
+            code,
+            message: message.into(),
+        }
+    }
+}
+impl std::fmt::Display for Error {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(&self.message)
+    }
+}
+impl std::error::Error for Error {}
+impl From<serde_json::Error> for Error {
+    fn from(_: serde_json::Error) -> Self {
+        Self::new("unavailable", "A file or response contains invalid JSON.")
+    }
+}
+impl From<std::io::Error> for Error {
+    fn from(e: std::io::Error) -> Self {
+        Self::new(
+            match e.kind() {
+                std::io::ErrorKind::NotFound => "ENOENT",
+                std::io::ErrorKind::PermissionDenied => "EACCES",
+                std::io::ErrorKind::AlreadyExists => "EEXIST",
+                _ => "native_failure",
+            },
+            e.to_string(),
+        )
+    }
+}
+#[cfg(unix)]
+impl From<nix::errno::Errno> for Error {
+    fn from(e: nix::errno::Errno) -> Self {
+        Self::from(std::io::Error::from(e))
+    }
+}
+impl From<felan_protocol::ProtocolValidationError> for Error {
+    fn from(e: felan_protocol::ProtocolValidationError) -> Self {
+        Self::new(
+            felan_protocol::ERROR_CODES
+                .iter()
+                .copied()
+                .find(|c| e.code.as_ref().and_then(|v| v.as_str()) == Some(c))
+                .unwrap_or("invalid_request"),
+            e.message,
+        )
+    }
+}
+impl From<felan_store::StoreError> for Error {
+    fn from(e: felan_store::StoreError) -> Self {
+        Self::new(e.code, e.message)
+    }
+}
+impl From<Error> for felan_store::StoreError {
+    fn from(e: Error) -> Self {
+        Self::new(e.code, e.message)
+    }
+}
+pub type Result<T> = std::result::Result<T, Error>;

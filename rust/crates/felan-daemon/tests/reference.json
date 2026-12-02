@@ -1,0 +1,199 @@
+{
+  "lockName": "isolated-9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08.lock",
+  "principal": true,
+  "ownedRoots": [
+    "/rt"
+  ],
+  "namespaceBusy": "owner_running",
+  "rootConflict": "root_conflict",
+  "long": "invalid_endpoint",
+  "runtimeMode": 448,
+  "noSocket": "unavailable",
+  "socketMode": 384,
+  "ready": "ready",
+  "receipt": {
+    "control": 1,
+    "re": "probe",
+    "identity": {
+      "namespaceId": "test",
+      "instanceId": "instance",
+      "agentDir": "/rt/agent",
+      "rootSet": [
+        "/rt"
+      ]
+    },
+    "daemonVersion": "stub",
+    "supportedProtocol": 1,
+    "state": "ready",
+    "outcome": "accepted"
+  },
+  "coalesced": [
+    "first"
+  ],
+  "controlErrors": [
+    "invalid_readiness",
+    "invalid_readiness",
+    "invalid_readiness",
+    "readiness_timeout"
+  ],
+  "live": "endpoint_live",
+  "forged": "unavailable",
+  "unsafe": "unsafe_endpoint",
+  "localBusy": "ELOCKED",
+  "compromised": "ECOMPROMISED",
+  "phases": [
+    "intent",
+    "dispatch_intent"
+  ],
+  "accepted": {
+    "v": 1,
+    "re": "01a3185c-5000-7000-8000-000000000001",
+    "outcome": "accepted",
+    "result": {
+      "runId": "run"
+    }
+  },
+  "unwired": {
+    "v": 1,
+    "re": "01a3185c-5000-7000-8000-000000000002",
+    "outcome": "rejected",
+    "error": {
+      "code": "unavailable",
+      "message": "No handler is available for this operation.",
+      "retryable": false
+    }
+  },
+  "withdrawn": {
+    "v": 1,
+    "re": "01a3185c-5000-7000-8000-000000000003",
+    "outcome": "rejected",
+    "error": {
+      "code": "busy",
+      "message": "Daemon is draining.",
+      "retryable": false
+    }
+  },
+  "late": {
+    "v": 1,
+    "re": "01a3185c-5000-7000-8000-000000000004",
+    "outcome": "indeterminate",
+    "error": {
+      "code": "indeterminate",
+      "message": "The operation started but its outcome is unknown. Inspect the current session before retrying.",
+      "retryable": false
+    }
+  },
+  "noDispatch": {
+    "v": 1,
+    "re": "01a3185c-5000-7000-8000-000000000005",
+    "outcome": "rejected",
+    "error": {
+      "code": "invalid_request",
+      "message": "Acceptance requires committed dispatch intent.",
+      "retryable": false
+    }
+  },
+  "badResult": {
+    "v": 1,
+    "re": "01a3185c-5000-7000-8000-000000000006",
+    "outcome": "indeterminate",
+    "error": {
+      "code": "indeterminate",
+      "message": "The operation started but its outcome is unknown. Inspect the current session before retrying.",
+      "retryable": false
+    }
+  },
+  "preFailure": {
+    "v": 1,
+    "re": "01a3185c-5000-7000-8000-000000000007",
+    "outcome": "rejected",
+    "error": {
+      "code": "request_conflict",
+      "message": "Readable failure",
+      "retryable": false
+    }
+  },
+  "retained": {
+    "v": 1,
+    "re": "01a3185c-5000-7000-8000-000000000008",
+    "outcome": "rejected",
+    "error": {
+      "code": "unavailable",
+      "message": "The daemon stopped before this request was dispatched.",
+      "retryable": false
+    }
+  },
+  "conflict": "request_conflict",
+  "principalError": "invalid_request",
+  "invalidOp": "invalid_request",
+  "capacity": "request_capacity",
+  "duplicateCapacity": "request_capacity",
+  "diagnostic": "401 from provider: Authorization: [redacted] [redacted] apiKey=[redacted] {\"refresh_token\": [redacted]} [redacted]",
+  "jsonDiagnostic": "A file or response contains invalid JSON.",
+  "invalidLimits": "Admission limits must preserve bounded safety capacity.",
+  "maintenance": {
+    "id": "01a33c68-d401-7000-8000-000000000033",
+    "pruned": {
+      "s": 3
+    },
+    "resources": 0,
+    "interrupt": "resync_required",
+    "retry": {},
+    "dispatch": {
+      "s": 4
+    }
+  },
+  "deleted": {
+    "id": "01a33c68-d401-7000-8000-000000000044",
+    "at": 1800604800001,
+    "state": "closed",
+    "residency": "evicted",
+    "projections": [],
+    "revisions": {
+      "s": 6
+    },
+    "reopen": "not_found",
+    "restored": 1800604800001,
+    "remaining": [
+      0,
+      0
+    ]
+  },
+  "faults": [
+    {
+      "error": "storage_failure",
+      "effects": 0,
+      "retained": null
+    },
+    {
+      "error": "storage_failure",
+      "effects": 0,
+      "retained": "rejected"
+    },
+    {
+      "error": "storage_failure",
+      "effects": 1,
+      "retained": "indeterminate"
+    },
+    {
+      "error": "storage_failure",
+      "effects": 0,
+      "retained": "rejected"
+    },
+    {
+      "error": "storage_failure",
+      "effects": 0,
+      "retained": "indeterminate"
+    },
+    {
+      "error": "storage_failure",
+      "effects": 1,
+      "retained": "accepted"
+    }
+  ],
+  "fenced": "ownership_lost",
+  "ledgerAfterRelease": {
+    "version": 1,
+    "claims": []
+  }
+}
