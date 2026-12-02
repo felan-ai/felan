@@ -1,0 +1,3197 @@
+{
+  "models": [
+    {
+      "provider": "openai-codex",
+      "id": "gpt-5.6-luna"
+    },
+    {
+      "provider": "anthropic",
+      "id": "claude-haiku-4-5"
+    },
+    {
+      "provider": "anthropic",
+      "id": "claude-opus-4-6"
+    },
+    {
+      "provider": "anthropic",
+      "id": "claude-fable-5"
+    }
+  ],
+  "execution": {
+    "id": "child",
+    "state": "running",
+    "description": "Inspect",
+    "label": "explore",
+    "parent": "parent",
+    "session": {
+      "id": "child-session",
+      "root": "root"
+    },
+    "createdAt": "2026-01-02",
+    "startedAt": "2026-01-03"
+  },
+  "pages": [
+    [
+      {
+        "id": "done",
+        "state": "completed",
+        "result": {
+          "text": "long reply",
+          "truncated": false
+        }
+      },
+      {
+        "id": "queued",
+        "state": "queued"
+      }
+    ],
+    [
+      {
+        "id": "child",
+        "state": "running",
+        "description": "Inspect",
+        "label": "explore",
+        "parent": "parent",
+        "session": {
+          "id": "child-session",
+          "root": "root"
+        },
+        "createdAt": "2026-01-02",
+        "startedAt": "2026-01-03"
+      },
+      {
+        "id": "err",
+        "state": "failed",
+        "result": {
+          "text": "partial",
+          "error": "timed_out: limit",
+          "truncated": true
+        }
+      },
+      {
+        "id": "older",
+        "state": "running",
+        "createdAt": "2026-01-01"
+      }
+    ]
+  ],
+  "cases": [
+    {
+      "c": {
+        "tool": "Agent",
+        "args": {
+          "prompt": "Investigate",
+          "description": "Status",
+          "subagent_type": "explore"
+        },
+        "savings": true,
+        "pages": [
+          []
+        ]
+      },
+      "calls": [
+        [
+          "executions",
+          {
+            "includeDescendants": false
+          }
+        ],
+        [
+          "create",
+          {
+            "prompt": "Investigate",
+            "description": "Status",
+            "label": "explore",
+            "appendSystemPrompt": "You are a read-focused Felan Code subagent. Investigate the assigned task and report findings without modifying files.",
+            "allowChildren": false,
+            "notifyOnCompletion": true,
+            "excludedTools": [
+              "bash",
+              "edit",
+              "write",
+              "exec_command",
+              "write_stdin",
+              "write_background_bash",
+              "stop_background_bash",
+              "apply_patch",
+              "enter_prewalk"
+            ],
+            "model": {
+              "provider": "anthropic",
+              "id": "claude-haiku-4-5"
+            },
+            "thinking": "off"
+          },
+          true
+        ]
+      ],
+      "logs": [
+        {
+          "level": "debug",
+          "fields": {
+            "component": "subagent-routing",
+            "event": "configuration",
+            "mode": "static",
+            "reason": "turn-classification-unavailable"
+          },
+          "msg": "subagent routing configured"
+        }
+      ],
+      "result": {
+        "content": [
+          {
+            "type": "text",
+            "text": "agent_id: child\nstatus: running\ntype: explore\ndescription: Inspect"
+          }
+        ],
+        "details": {
+          "agentId": "child",
+          "parentSessionId": "parent",
+          "rootSessionId": "root",
+          "type": "explore",
+          "description": "Inspect",
+          "status": "running",
+          "createdAt": "2026-01-02",
+          "startedAt": "2026-01-03"
+        }
+      },
+      "saved": {
+        "savings/explore-routing/child.json": "{\"version\":1,\"entry\":{\"executionId\":\"child\",\"parentModel\":{\"provider\":\"anthropic\",\"id\":\"claude-opus-4-6\"}}}"
+      },
+      "hooks": [
+        "session_start",
+        "session_shutdown"
+      ]
+    },
+    {
+      "c": {
+        "tool": "Agent",
+        "args": {
+          "prompt": "Investigate",
+          "description": "Status",
+          "subagent_type": "explore"
+        },
+        "savings": true,
+        "pages": [
+          []
+        ],
+        "noParent": true
+      },
+      "calls": [
+        [
+          "executions",
+          {
+            "includeDescendants": false
+          }
+        ],
+        [
+          "create",
+          {
+            "prompt": "Investigate",
+            "description": "Status",
+            "label": "explore",
+            "appendSystemPrompt": "You are a read-focused Felan Code subagent. Investigate the assigned task and report findings without modifying files.",
+            "allowChildren": false,
+            "notifyOnCompletion": true,
+            "excludedTools": [
+              "bash",
+              "edit",
+              "write",
+              "exec_command",
+              "write_stdin",
+              "write_background_bash",
+              "stop_background_bash",
+              "apply_patch",
+              "enter_prewalk"
+            ],
+            "model": {
+              "provider": "openai-codex",
+              "id": "gpt-5.6-luna"
+            },
+            "thinking": "off"
+          },
+          true
+        ]
+      ],
+      "logs": [
+        {
+          "level": "debug",
+          "fields": {
+            "component": "subagent-routing",
+            "event": "configuration",
+            "mode": "static",
+            "reason": "turn-classification-unavailable"
+          },
+          "msg": "subagent routing configured"
+        }
+      ],
+      "result": {
+        "content": [
+          {
+            "type": "text",
+            "text": "agent_id: child\nstatus: running\ntype: explore\ndescription: Inspect"
+          }
+        ],
+        "details": {
+          "agentId": "child",
+          "parentSessionId": "parent",
+          "rootSessionId": "root",
+          "type": "explore",
+          "description": "Inspect",
+          "status": "running",
+          "createdAt": "2026-01-02",
+          "startedAt": "2026-01-03"
+        }
+      },
+      "saved": {},
+      "hooks": [
+        "session_start",
+        "session_shutdown"
+      ]
+    },
+    {
+      "c": {
+        "tool": "Agent",
+        "args": {
+          "prompt": "Investigate",
+          "description": "Status",
+          "subagent_type": "explore"
+        },
+        "savings": true,
+        "pages": [
+          []
+        ],
+        "error": "unavailable"
+      },
+      "calls": [
+        [
+          "executions",
+          {
+            "includeDescendants": false
+          }
+        ],
+        [
+          "create",
+          {
+            "prompt": "Investigate",
+            "description": "Status",
+            "label": "explore",
+            "appendSystemPrompt": "You are a read-focused Felan Code subagent. Investigate the assigned task and report findings without modifying files.",
+            "allowChildren": false,
+            "notifyOnCompletion": true,
+            "excludedTools": [
+              "bash",
+              "edit",
+              "write",
+              "exec_command",
+              "write_stdin",
+              "write_background_bash",
+              "stop_background_bash",
+              "apply_patch",
+              "enter_prewalk"
+            ],
+            "model": {
+              "provider": "anthropic",
+              "id": "claude-haiku-4-5"
+            },
+            "thinking": "off"
+          },
+          true
+        ]
+      ],
+      "logs": [
+        {
+          "level": "debug",
+          "fields": {
+            "component": "subagent-routing",
+            "event": "configuration",
+            "mode": "static",
+            "reason": "turn-classification-unavailable"
+          },
+          "msg": "subagent routing configured"
+        }
+      ],
+      "result": {
+        "content": [
+          {
+            "type": "text",
+            "text": "Subagent error: parent_unavailable — service rejected"
+          }
+        ],
+        "details": {
+          "error": {
+            "code": "parent_unavailable",
+            "message": "service rejected"
+          }
+        }
+      },
+      "saved": {},
+      "hooks": [
+        "session_start",
+        "session_shutdown"
+      ]
+    },
+    {
+      "c": {
+        "tool": "Agent",
+        "args": {
+          "prompt": "Investigate",
+          "description": "Status",
+          "subagent_type": "general"
+        },
+        "savings": true,
+        "pages": [
+          []
+        ]
+      },
+      "calls": [
+        [
+          "executions",
+          {
+            "includeDescendants": false
+          }
+        ],
+        [
+          "create",
+          {
+            "prompt": "Investigate",
+            "description": "Status",
+            "label": "general",
+            "appendSystemPrompt": "You are a general-purpose Felan Code subagent. Complete the assigned task and report a concise result.",
+            "allowChildren": true,
+            "notifyOnCompletion": true,
+            "model": {
+              "provider": "anthropic",
+              "id": "claude-opus-4-6"
+            },
+            "thinking": "high"
+          },
+          true
+        ]
+      ],
+      "logs": [
+        {
+          "level": "debug",
+          "fields": {
+            "component": "subagent-routing",
+            "event": "configuration",
+            "mode": "static",
+            "reason": "turn-classification-unavailable"
+          },
+          "msg": "subagent routing configured"
+        }
+      ],
+      "result": {
+        "content": [
+          {
+            "type": "text",
+            "text": "agent_id: child\nstatus: running\ntype: explore\ndescription: Inspect"
+          }
+        ],
+        "details": {
+          "agentId": "child",
+          "parentSessionId": "parent",
+          "rootSessionId": "root",
+          "type": "explore",
+          "description": "Inspect",
+          "status": "running",
+          "createdAt": "2026-01-02",
+          "startedAt": "2026-01-03"
+        }
+      },
+      "saved": {},
+      "hooks": [
+        "session_start",
+        "session_shutdown"
+      ]
+    },
+    {
+      "c": {
+        "tool": "Agent",
+        "args": {
+          "prompt": "Investigate",
+          "description": "Status",
+          "subagent_type": "general"
+        }
+      },
+      "calls": [
+        [
+          "create",
+          {
+            "prompt": "Investigate",
+            "description": "Status",
+            "label": "general",
+            "appendSystemPrompt": "You are a general-purpose Felan Code subagent. Complete the assigned task and report a concise result.",
+            "allowChildren": true,
+            "notifyOnCompletion": true,
+            "model": {
+              "provider": "anthropic",
+              "id": "claude-opus-4-6"
+            },
+            "thinking": "high"
+          },
+          true
+        ]
+      ],
+      "logs": [
+        {
+          "level": "debug",
+          "fields": {
+            "component": "subagent-routing",
+            "event": "configuration",
+            "mode": "static",
+            "reason": "turn-classification-unavailable"
+          },
+          "msg": "subagent routing configured"
+        }
+      ],
+      "result": {
+        "content": [
+          {
+            "type": "text",
+            "text": "agent_id: child\nstatus: running\ntype: explore\ndescription: Inspect"
+          }
+        ],
+        "details": {
+          "agentId": "child",
+          "parentSessionId": "parent",
+          "rootSessionId": "root",
+          "type": "explore",
+          "description": "Inspect",
+          "status": "running",
+          "createdAt": "2026-01-02",
+          "startedAt": "2026-01-03"
+        }
+      }
+    },
+    {
+      "c": {
+        "tool": "Agent",
+        "args": {
+          "prompt": "Investigate",
+          "description": "Status",
+          "subagent_type": "general"
+        },
+        "parentThinking": "minimal"
+      },
+      "calls": [
+        [
+          "create",
+          {
+            "prompt": "Investigate",
+            "description": "Status",
+            "label": "general",
+            "appendSystemPrompt": "You are a general-purpose Felan Code subagent. Complete the assigned task and report a concise result.",
+            "allowChildren": true,
+            "notifyOnCompletion": true,
+            "model": {
+              "provider": "anthropic",
+              "id": "claude-opus-4-6"
+            },
+            "thinking": "low"
+          },
+          true
+        ]
+      ],
+      "logs": [
+        {
+          "level": "debug",
+          "fields": {
+            "component": "subagent-routing",
+            "event": "configuration",
+            "mode": "static",
+            "reason": "turn-classification-unavailable"
+          },
+          "msg": "subagent routing configured"
+        }
+      ],
+      "result": {
+        "content": [
+          {
+            "type": "text",
+            "text": "agent_id: child\nstatus: running\ntype: explore\ndescription: Inspect"
+          }
+        ],
+        "details": {
+          "agentId": "child",
+          "parentSessionId": "parent",
+          "rootSessionId": "root",
+          "type": "explore",
+          "description": "Inspect",
+          "status": "running",
+          "createdAt": "2026-01-02",
+          "startedAt": "2026-01-03"
+        }
+      }
+    },
+    {
+      "c": {
+        "tool": "Agent",
+        "args": {
+          "prompt": "Investigate",
+          "description": "Status",
+          "subagent_type": "general",
+          "thinking": "max"
+        }
+      },
+      "calls": [
+        [
+          "create",
+          {
+            "prompt": "Investigate",
+            "description": "Status",
+            "label": "general",
+            "appendSystemPrompt": "You are a general-purpose Felan Code subagent. Complete the assigned task and report a concise result.",
+            "allowChildren": true,
+            "notifyOnCompletion": true,
+            "model": {
+              "provider": "anthropic",
+              "id": "claude-opus-4-6"
+            },
+            "thinking": "max"
+          },
+          true
+        ]
+      ],
+      "logs": [
+        {
+          "level": "debug",
+          "fields": {
+            "component": "subagent-routing",
+            "event": "configuration",
+            "mode": "static",
+            "reason": "turn-classification-unavailable"
+          },
+          "msg": "subagent routing configured"
+        }
+      ],
+      "result": {
+        "content": [
+          {
+            "type": "text",
+            "text": "agent_id: child\nstatus: running\ntype: explore\ndescription: Inspect"
+          }
+        ],
+        "details": {
+          "agentId": "child",
+          "parentSessionId": "parent",
+          "rootSessionId": "root",
+          "type": "explore",
+          "description": "Inspect",
+          "status": "running",
+          "createdAt": "2026-01-02",
+          "startedAt": "2026-01-03"
+        }
+      }
+    },
+    {
+      "c": {
+        "tool": "Agent",
+        "args": {
+          "prompt": "Investigate",
+          "description": "Status",
+          "subagent_type": "unknown"
+        }
+      },
+      "calls": [],
+      "logs": [
+        {
+          "level": "debug",
+          "fields": {
+            "component": "subagent-routing",
+            "event": "configuration",
+            "mode": "static",
+            "reason": "turn-classification-unavailable"
+          },
+          "msg": "subagent routing configured"
+        }
+      ],
+      "result": {
+        "content": [
+          {
+            "type": "text",
+            "text": "Subagent error: unknown_agent_type — unknown subagent type: unknown"
+          }
+        ],
+        "details": {
+          "error": {
+            "code": "unknown_agent_type",
+            "message": "unknown subagent type: unknown"
+          }
+        }
+      }
+    },
+    {
+      "c": {
+        "tool": "Agent",
+        "args": {
+          "prompt": "Investigate",
+          "description": "Status",
+          "subagent_type": "general"
+        },
+        "empty": true
+      },
+      "calls": [],
+      "logs": [
+        {
+          "level": "debug",
+          "fields": {
+            "component": "subagent-routing",
+            "event": "configuration",
+            "mode": "static",
+            "reason": "discovery-agent-unavailable"
+          },
+          "msg": "subagent routing configured"
+        }
+      ],
+      "result": {
+        "content": [
+          {
+            "type": "text",
+            "text": "Subagent error: unknown_agent_type — unknown subagent type: general"
+          }
+        ],
+        "details": {
+          "error": {
+            "code": "unknown_agent_type",
+            "message": "unknown subagent type: general"
+          }
+        }
+      }
+    },
+    {
+      "c": {
+        "tool": "Agent",
+        "args": {
+          "prompt": "Investigate",
+          "description": "Status",
+          "subagent_type": "worker",
+          "thinking": "low",
+          "model": "ignored"
+        },
+        "files": {
+          "home/.agents/agents/user.md": "---\ndescription: User agent\n---\nWork",
+          "home/.agents/agents/shared.md": "---\ndescription: User\n---\nWork",
+          "agent/agents/shared.md": "---\ndescription: Personal override\n---\nWork",
+          "agent/agents/reviewer.md": "---\ndescription: Personal reviewer\n---\nWork",
+          ".agents/agents/reviewer.md": "---\ndescription: Shared reviewer\n---\nWork",
+          ".felan/agents/reviewer.md": "---\ndescription: Project reviewer\n---\nReview only",
+          ".felan/agents/extra.md": "---\ndescription: Analysis  and\t review\nid: worker\nmodel: provider/model\nthinking: max\nmax_turns: 0x9\ntimeout_seconds: 1.2e2\nallow_nesting: true\nunsupported: dropped\n---\n  Custom\nprompt  ",
+          ".pi/agents/ambient.md": "---\ndescription: Not loaded\n---\nWork"
+        }
+      },
+      "calls": [
+        [
+          "create",
+          {
+            "prompt": "Investigate",
+            "description": "Status",
+            "label": "worker",
+            "appendSystemPrompt": "Custom\nprompt",
+            "allowChildren": true,
+            "notifyOnCompletion": true,
+            "model": {
+              "provider": "provider",
+              "id": "model"
+            },
+            "thinking": "max",
+            "maxTurns": 9,
+            "timeoutMs": 120000
+          },
+          true
+        ]
+      ],
+      "logs": [
+        {
+          "level": "debug",
+          "fields": {
+            "component": "subagent-routing",
+            "event": "configuration",
+            "mode": "static",
+            "reason": "turn-classification-unavailable"
+          },
+          "msg": "subagent routing configured"
+        }
+      ],
+      "result": {
+        "content": [
+          {
+            "type": "text",
+            "text": "agent_id: child\nstatus: running\ntype: explore\ndescription: Inspect"
+          }
+        ],
+        "details": {
+          "agentId": "child",
+          "parentSessionId": "parent",
+          "rootSessionId": "root",
+          "type": "explore",
+          "description": "Inspect",
+          "status": "running",
+          "createdAt": "2026-01-02",
+          "startedAt": "2026-01-03"
+        }
+      }
+    },
+    {
+      "c": {
+        "tool": "Agent",
+        "args": {
+          "prompt": "Investigate",
+          "description": "Status",
+          "subagent_type": "worker",
+          "max_turns": 1,
+          "timeout_seconds": 2
+        },
+        "files": {
+          "home/.agents/agents/user.md": "---\ndescription: User agent\n---\nWork",
+          "home/.agents/agents/shared.md": "---\ndescription: User\n---\nWork",
+          "agent/agents/shared.md": "---\ndescription: Personal override\n---\nWork",
+          "agent/agents/reviewer.md": "---\ndescription: Personal reviewer\n---\nWork",
+          ".agents/agents/reviewer.md": "---\ndescription: Shared reviewer\n---\nWork",
+          ".felan/agents/reviewer.md": "---\ndescription: Project reviewer\n---\nReview only",
+          ".felan/agents/extra.md": "---\ndescription: Analysis  and\t review\nid: worker\nmodel: provider/model\nthinking: max\nmax_turns: 0x9\ntimeout_seconds: 1.2e2\nallow_nesting: true\nunsupported: dropped\n---\n  Custom\nprompt  ",
+          ".pi/agents/ambient.md": "---\ndescription: Not loaded\n---\nWork"
+        }
+      },
+      "calls": [
+        [
+          "create",
+          {
+            "prompt": "Investigate",
+            "description": "Status",
+            "label": "worker",
+            "appendSystemPrompt": "Custom\nprompt",
+            "allowChildren": true,
+            "notifyOnCompletion": true,
+            "model": {
+              "provider": "provider",
+              "id": "model"
+            },
+            "thinking": "max",
+            "maxTurns": 1,
+            "timeoutMs": 2000
+          },
+          true
+        ]
+      ],
+      "logs": [
+        {
+          "level": "debug",
+          "fields": {
+            "component": "subagent-routing",
+            "event": "configuration",
+            "mode": "static",
+            "reason": "turn-classification-unavailable"
+          },
+          "msg": "subagent routing configured"
+        }
+      ],
+      "result": {
+        "content": [
+          {
+            "type": "text",
+            "text": "agent_id: child\nstatus: running\ntype: explore\ndescription: Inspect"
+          }
+        ],
+        "details": {
+          "agentId": "child",
+          "parentSessionId": "parent",
+          "rootSessionId": "root",
+          "type": "explore",
+          "description": "Inspect",
+          "status": "running",
+          "createdAt": "2026-01-02",
+          "startedAt": "2026-01-03"
+        }
+      }
+    },
+    {
+      "c": {
+        "tool": "Agent",
+        "args": {
+          "prompt": "Investigate",
+          "description": "Status",
+          "subagent_type": "reviewer",
+          "model": "inherit"
+        }
+      },
+      "calls": [
+        [
+          "create",
+          {
+            "prompt": "Investigate",
+            "description": "Status",
+            "label": "reviewer",
+            "appendSystemPrompt": "You are a code-review subagent for Felan Code. Inspect the assigned work for correctness, security, and regressions without modifying files.",
+            "allowChildren": false,
+            "notifyOnCompletion": true,
+            "excludedTools": [
+              "bash",
+              "edit",
+              "write",
+              "exec_command",
+              "write_stdin",
+              "write_background_bash",
+              "stop_background_bash",
+              "apply_patch",
+              "enter_prewalk"
+            ],
+            "model": {
+              "provider": "anthropic",
+              "id": "claude-opus-4-6"
+            },
+            "thinking": "high"
+          },
+          true
+        ]
+      ],
+      "logs": [
+        {
+          "level": "debug",
+          "fields": {
+            "component": "subagent-routing",
+            "event": "configuration",
+            "mode": "static",
+            "reason": "turn-classification-unavailable"
+          },
+          "msg": "subagent routing configured"
+        }
+      ],
+      "result": {
+        "content": [
+          {
+            "type": "text",
+            "text": "agent_id: child\nstatus: running\ntype: explore\ndescription: Inspect"
+          }
+        ],
+        "details": {
+          "agentId": "child",
+          "parentSessionId": "parent",
+          "rootSessionId": "root",
+          "type": "explore",
+          "description": "Inspect",
+          "status": "running",
+          "createdAt": "2026-01-02",
+          "startedAt": "2026-01-03"
+        }
+      }
+    },
+    {
+      "c": {
+        "tool": "Agent",
+        "args": {
+          "prompt": "Investigate",
+          "description": "Status",
+          "subagent_type": "explore",
+          "model": "invalid",
+          "thinking": "max"
+        }
+      },
+      "calls": [
+        [
+          "create",
+          {
+            "prompt": "Investigate",
+            "description": "Status",
+            "label": "explore",
+            "appendSystemPrompt": "You are a read-focused Felan Code subagent. Investigate the assigned task and report findings without modifying files.",
+            "allowChildren": false,
+            "notifyOnCompletion": true,
+            "excludedTools": [
+              "bash",
+              "edit",
+              "write",
+              "exec_command",
+              "write_stdin",
+              "write_background_bash",
+              "stop_background_bash",
+              "apply_patch",
+              "enter_prewalk"
+            ],
+            "model": {
+              "provider": "anthropic",
+              "id": "claude-haiku-4-5"
+            },
+            "thinking": "off"
+          },
+          true
+        ]
+      ],
+      "logs": [
+        {
+          "level": "debug",
+          "fields": {
+            "component": "subagent-routing",
+            "event": "configuration",
+            "mode": "static",
+            "reason": "turn-classification-unavailable"
+          },
+          "msg": "subagent routing configured"
+        }
+      ],
+      "result": {
+        "content": [
+          {
+            "type": "text",
+            "text": "agent_id: child\nstatus: running\ntype: explore\ndescription: Inspect"
+          }
+        ],
+        "details": {
+          "agentId": "child",
+          "parentSessionId": "parent",
+          "rootSessionId": "root",
+          "type": "explore",
+          "description": "Inspect",
+          "status": "running",
+          "createdAt": "2026-01-02",
+          "startedAt": "2026-01-03"
+        }
+      }
+    },
+    {
+      "c": {
+        "tool": "Agent",
+        "args": {
+          "prompt": "Investigate",
+          "description": "Status",
+          "subagent_type": "general",
+          "model": "auto"
+        }
+      },
+      "calls": [],
+      "logs": [
+        {
+          "level": "debug",
+          "fields": {
+            "component": "subagent-routing",
+            "event": "configuration",
+            "mode": "static",
+            "reason": "turn-classification-unavailable"
+          },
+          "msg": "subagent routing configured"
+        }
+      ],
+      "result": {
+        "content": [
+          {
+            "type": "text",
+            "text": "Subagent error: unsupported_model — model must be inherit, xhigh, high, medium, low, or an exact provider/model reference"
+          }
+        ],
+        "details": {
+          "error": {
+            "code": "unsupported_model",
+            "message": "model must be inherit, xhigh, high, medium, low, or an exact provider/model reference"
+          }
+        }
+      }
+    },
+    {
+      "c": {
+        "tool": "Agent",
+        "args": {
+          "prompt": "Investigate",
+          "description": "Status",
+          "subagent_type": "general",
+          "model": "preferred-model"
+        }
+      },
+      "calls": [],
+      "logs": [
+        {
+          "level": "debug",
+          "fields": {
+            "component": "subagent-routing",
+            "event": "configuration",
+            "mode": "static",
+            "reason": "turn-classification-unavailable"
+          },
+          "msg": "subagent routing configured"
+        }
+      ],
+      "result": {
+        "content": [
+          {
+            "type": "text",
+            "text": "Subagent error: unsupported_model — model must be inherit, xhigh, high, medium, low, or an exact provider/model reference"
+          }
+        ],
+        "details": {
+          "error": {
+            "code": "unsupported_model",
+            "message": "model must be inherit, xhigh, high, medium, low, or an exact provider/model reference"
+          }
+        }
+      }
+    },
+    {
+      "c": {
+        "tool": "Agent",
+        "args": {
+          "prompt": "Investigate",
+          "description": "Status",
+          "subagent_type": "general",
+          "model": "/model"
+        }
+      },
+      "calls": [],
+      "logs": [
+        {
+          "level": "debug",
+          "fields": {
+            "component": "subagent-routing",
+            "event": "configuration",
+            "mode": "static",
+            "reason": "turn-classification-unavailable"
+          },
+          "msg": "subagent routing configured"
+        }
+      ],
+      "result": {
+        "content": [
+          {
+            "type": "text",
+            "text": "Subagent error: unsupported_model — model must be inherit, xhigh, high, medium, low, or an exact provider/model reference"
+          }
+        ],
+        "details": {
+          "error": {
+            "code": "unsupported_model",
+            "message": "model must be inherit, xhigh, high, medium, low, or an exact provider/model reference"
+          }
+        }
+      }
+    },
+    {
+      "c": {
+        "tool": "Agent",
+        "args": {
+          "prompt": "Investigate",
+          "description": "Status",
+          "subagent_type": "general",
+          "model": "provider/"
+        }
+      },
+      "calls": [],
+      "logs": [
+        {
+          "level": "debug",
+          "fields": {
+            "component": "subagent-routing",
+            "event": "configuration",
+            "mode": "static",
+            "reason": "turn-classification-unavailable"
+          },
+          "msg": "subagent routing configured"
+        }
+      ],
+      "result": {
+        "content": [
+          {
+            "type": "text",
+            "text": "Subagent error: unsupported_model — model must be inherit, xhigh, high, medium, low, or an exact provider/model reference"
+          }
+        ],
+        "details": {
+          "error": {
+            "code": "unsupported_model",
+            "message": "model must be inherit, xhigh, high, medium, low, or an exact provider/model reference"
+          }
+        }
+      }
+    },
+    {
+      "c": {
+        "tool": "Agent",
+        "args": {
+          "prompt": "Investigate",
+          "description": "Status",
+          "subagent_type": "general",
+          "model": "inherit"
+        }
+      },
+      "calls": [
+        [
+          "create",
+          {
+            "prompt": "Investigate",
+            "description": "Status",
+            "label": "general",
+            "appendSystemPrompt": "You are a general-purpose Felan Code subagent. Complete the assigned task and report a concise result.",
+            "allowChildren": true,
+            "notifyOnCompletion": true,
+            "model": {
+              "provider": "anthropic",
+              "id": "claude-opus-4-6"
+            },
+            "thinking": "high"
+          },
+          true
+        ]
+      ],
+      "logs": [
+        {
+          "level": "debug",
+          "fields": {
+            "component": "subagent-routing",
+            "event": "configuration",
+            "mode": "static",
+            "reason": "turn-classification-unavailable"
+          },
+          "msg": "subagent routing configured"
+        }
+      ],
+      "result": {
+        "content": [
+          {
+            "type": "text",
+            "text": "agent_id: child\nstatus: running\ntype: explore\ndescription: Inspect"
+          }
+        ],
+        "details": {
+          "agentId": "child",
+          "parentSessionId": "parent",
+          "rootSessionId": "root",
+          "type": "explore",
+          "description": "Inspect",
+          "status": "running",
+          "createdAt": "2026-01-02",
+          "startedAt": "2026-01-03"
+        }
+      }
+    },
+    {
+      "c": {
+        "tool": "Agent",
+        "args": {
+          "prompt": "Investigate",
+          "description": "Status",
+          "subagent_type": "general",
+          "model": "provider/other/model"
+        }
+      },
+      "calls": [
+        [
+          "create",
+          {
+            "prompt": "Investigate",
+            "description": "Status",
+            "label": "general",
+            "appendSystemPrompt": "You are a general-purpose Felan Code subagent. Complete the assigned task and report a concise result.",
+            "allowChildren": true,
+            "notifyOnCompletion": true,
+            "model": {
+              "provider": "provider",
+              "id": "other/model"
+            },
+            "thinking": "high"
+          },
+          true
+        ]
+      ],
+      "logs": [
+        {
+          "level": "debug",
+          "fields": {
+            "component": "subagent-routing",
+            "event": "configuration",
+            "mode": "static",
+            "reason": "turn-classification-unavailable"
+          },
+          "msg": "subagent routing configured"
+        }
+      ],
+      "result": {
+        "content": [
+          {
+            "type": "text",
+            "text": "agent_id: child\nstatus: running\ntype: explore\ndescription: Inspect"
+          }
+        ],
+        "details": {
+          "agentId": "child",
+          "parentSessionId": "parent",
+          "rootSessionId": "root",
+          "type": "explore",
+          "description": "Inspect",
+          "status": "running",
+          "createdAt": "2026-01-02",
+          "startedAt": "2026-01-03"
+        }
+      }
+    },
+    {
+      "c": {
+        "tool": "Agent",
+        "args": {
+          "prompt": "Investigate",
+          "description": "Status",
+          "subagent_type": "general",
+          "model": "high"
+        }
+      },
+      "calls": [
+        [
+          "create",
+          {
+            "prompt": "Investigate",
+            "description": "Status",
+            "label": "general",
+            "appendSystemPrompt": "You are a general-purpose Felan Code subagent. Complete the assigned task and report a concise result.",
+            "allowChildren": true,
+            "notifyOnCompletion": true,
+            "model": {
+              "provider": "anthropic",
+              "id": "claude-opus-4-6"
+            },
+            "thinking": "high"
+          },
+          true
+        ]
+      ],
+      "logs": [
+        {
+          "level": "debug",
+          "fields": {
+            "component": "subagent-routing",
+            "event": "configuration",
+            "mode": "static",
+            "reason": "turn-classification-unavailable"
+          },
+          "msg": "subagent routing configured"
+        }
+      ],
+      "result": {
+        "content": [
+          {
+            "type": "text",
+            "text": "agent_id: child\nstatus: running\ntype: explore\ndescription: Inspect"
+          }
+        ],
+        "details": {
+          "agentId": "child",
+          "parentSessionId": "parent",
+          "rootSessionId": "root",
+          "type": "explore",
+          "description": "Inspect",
+          "status": "running",
+          "createdAt": "2026-01-02",
+          "startedAt": "2026-01-03"
+        }
+      }
+    },
+    {
+      "c": {
+        "tool": "Agent",
+        "args": {
+          "prompt": "Investigate",
+          "description": "Status",
+          "subagent_type": "general",
+          "model": "xhigh"
+        }
+      },
+      "calls": [
+        [
+          "create",
+          {
+            "prompt": "Investigate",
+            "description": "Status",
+            "label": "general",
+            "appendSystemPrompt": "You are a general-purpose Felan Code subagent. Complete the assigned task and report a concise result.",
+            "allowChildren": true,
+            "notifyOnCompletion": true,
+            "model": {
+              "provider": "anthropic",
+              "id": "claude-fable-5"
+            },
+            "thinking": "high"
+          },
+          true
+        ]
+      ],
+      "logs": [
+        {
+          "level": "debug",
+          "fields": {
+            "component": "subagent-routing",
+            "event": "configuration",
+            "mode": "static",
+            "reason": "turn-classification-unavailable"
+          },
+          "msg": "subagent routing configured"
+        }
+      ],
+      "result": {
+        "content": [
+          {
+            "type": "text",
+            "text": "agent_id: child\nstatus: running\ntype: explore\ndescription: Inspect"
+          }
+        ],
+        "details": {
+          "agentId": "child",
+          "parentSessionId": "parent",
+          "rootSessionId": "root",
+          "type": "explore",
+          "description": "Inspect",
+          "status": "running",
+          "createdAt": "2026-01-02",
+          "startedAt": "2026-01-03"
+        }
+      }
+    },
+    {
+      "c": {
+        "tool": "Agent",
+        "args": {
+          "prompt": "Investigate",
+          "description": "Status",
+          "subagent_type": "general",
+          "model": "medium"
+        }
+      },
+      "calls": [],
+      "logs": [
+        {
+          "level": "debug",
+          "fields": {
+            "component": "subagent-routing",
+            "event": "configuration",
+            "mode": "static",
+            "reason": "turn-classification-unavailable"
+          },
+          "msg": "subagent routing configured"
+        }
+      ],
+      "result": {
+        "content": [
+          {
+            "type": "text",
+            "text": "Subagent error: unsupported_model — no authenticated model is available for the medium tier"
+          }
+        ],
+        "details": {
+          "error": {
+            "code": "unsupported_model",
+            "message": "no authenticated model is available for the medium tier"
+          }
+        }
+      }
+    },
+    {
+      "c": {
+        "tool": "Agent",
+        "args": {
+          "prompt": "Investigate",
+          "description": "Status",
+          "subagent_type": "general",
+          "model": "low"
+        }
+      },
+      "calls": [
+        [
+          "create",
+          {
+            "prompt": "Investigate",
+            "description": "Status",
+            "label": "general",
+            "appendSystemPrompt": "You are a general-purpose Felan Code subagent. Complete the assigned task and report a concise result.",
+            "allowChildren": true,
+            "notifyOnCompletion": true,
+            "model": {
+              "provider": "anthropic",
+              "id": "claude-haiku-4-5"
+            },
+            "thinking": "high"
+          },
+          true
+        ]
+      ],
+      "logs": [
+        {
+          "level": "debug",
+          "fields": {
+            "component": "subagent-routing",
+            "event": "configuration",
+            "mode": "static",
+            "reason": "turn-classification-unavailable"
+          },
+          "msg": "subagent routing configured"
+        }
+      ],
+      "result": {
+        "content": [
+          {
+            "type": "text",
+            "text": "agent_id: child\nstatus: running\ntype: explore\ndescription: Inspect"
+          }
+        ],
+        "details": {
+          "agentId": "child",
+          "parentSessionId": "parent",
+          "rootSessionId": "root",
+          "type": "explore",
+          "description": "Inspect",
+          "status": "running",
+          "createdAt": "2026-01-02",
+          "startedAt": "2026-01-03"
+        }
+      }
+    },
+    {
+      "c": {
+        "tool": "Agent",
+        "args": {
+          "prompt": "Investigate",
+          "description": "Status",
+          "subagent_type": "general",
+          "model": "inherit"
+        },
+        "noParent": true
+      },
+      "calls": [],
+      "logs": [
+        {
+          "level": "debug",
+          "fields": {
+            "component": "subagent-routing",
+            "event": "configuration",
+            "mode": "static",
+            "reason": "turn-classification-unavailable"
+          },
+          "msg": "subagent routing configured"
+        }
+      ],
+      "result": {
+        "content": [
+          {
+            "type": "text",
+            "text": "Subagent error: unsupported_model — parent has no model to inherit"
+          }
+        ],
+        "details": {
+          "error": {
+            "code": "unsupported_model",
+            "message": "parent has no model to inherit"
+          }
+        }
+      }
+    },
+    {
+      "c": {
+        "tool": "Agent",
+        "args": {
+          "prompt": "Investigate",
+          "description": "Status",
+          "subagent_type": "general"
+        },
+        "noParent": true
+      },
+      "calls": [
+        [
+          "create",
+          {
+            "prompt": "Investigate",
+            "description": "Status",
+            "label": "general",
+            "appendSystemPrompt": "You are a general-purpose Felan Code subagent. Complete the assigned task and report a concise result.",
+            "allowChildren": true,
+            "notifyOnCompletion": true,
+            "thinking": "high"
+          },
+          true
+        ]
+      ],
+      "logs": [
+        {
+          "level": "debug",
+          "fields": {
+            "component": "subagent-routing",
+            "event": "configuration",
+            "mode": "static",
+            "reason": "turn-classification-unavailable"
+          },
+          "msg": "subagent routing configured"
+        }
+      ],
+      "result": {
+        "content": [
+          {
+            "type": "text",
+            "text": "agent_id: child\nstatus: running\ntype: explore\ndescription: Inspect"
+          }
+        ],
+        "details": {
+          "agentId": "child",
+          "parentSessionId": "parent",
+          "rootSessionId": "root",
+          "type": "explore",
+          "description": "Inspect",
+          "status": "running",
+          "createdAt": "2026-01-02",
+          "startedAt": "2026-01-03"
+        }
+      }
+    },
+    {
+      "c": {
+        "tool": "cancel_subagent",
+        "args": {
+          "agent_id": "child"
+        },
+        "error": "unavailable"
+      },
+      "calls": [
+        [
+          "cancel",
+          "child",
+          null
+        ]
+      ],
+      "logs": [
+        {
+          "level": "debug",
+          "fields": {
+            "component": "subagent-routing",
+            "event": "configuration",
+            "mode": "static",
+            "reason": "turn-classification-unavailable"
+          },
+          "msg": "subagent routing configured"
+        }
+      ],
+      "result": {
+        "content": [
+          {
+            "type": "text",
+            "text": "Subagent error: parent_unavailable — service rejected"
+          }
+        ],
+        "details": {
+          "error": {
+            "code": "parent_unavailable",
+            "message": "service rejected"
+          }
+        }
+      }
+    },
+    {
+      "c": {
+        "tool": "cancel_subagent",
+        "args": {
+          "agent_id": "child"
+        },
+        "error": "invalid"
+      },
+      "calls": [
+        [
+          "cancel",
+          "child",
+          null
+        ]
+      ],
+      "logs": [
+        {
+          "level": "debug",
+          "fields": {
+            "component": "subagent-routing",
+            "event": "configuration",
+            "mode": "static",
+            "reason": "turn-classification-unavailable"
+          },
+          "msg": "subagent routing configured"
+        }
+      ],
+      "result": {
+        "content": [
+          {
+            "type": "text",
+            "text": "Subagent error: invalid_request — service rejected"
+          }
+        ],
+        "details": {
+          "error": {
+            "code": "invalid_request",
+            "message": "service rejected"
+          }
+        }
+      }
+    },
+    {
+      "c": {
+        "tool": "cancel_subagent",
+        "args": {
+          "agent_id": "child"
+        },
+        "error": "stale"
+      },
+      "calls": [
+        [
+          "cancel",
+          "child",
+          null
+        ]
+      ],
+      "logs": [
+        {
+          "level": "debug",
+          "fields": {
+            "component": "subagent-routing",
+            "event": "configuration",
+            "mode": "static",
+            "reason": "turn-classification-unavailable"
+          },
+          "msg": "subagent routing configured"
+        }
+      ],
+      "result": {
+        "content": [
+          {
+            "type": "text",
+            "text": "Subagent error: not_steerable — service rejected"
+          }
+        ],
+        "details": {
+          "error": {
+            "code": "not_steerable",
+            "message": "service rejected"
+          }
+        }
+      }
+    },
+    {
+      "c": {
+        "tool": "cancel_subagent",
+        "args": {
+          "agent_id": "child"
+        },
+        "error": "inaccessible"
+      },
+      "calls": [
+        [
+          "cancel",
+          "child",
+          null
+        ]
+      ],
+      "logs": [
+        {
+          "level": "debug",
+          "fields": {
+            "component": "subagent-routing",
+            "event": "configuration",
+            "mode": "static",
+            "reason": "turn-classification-unavailable"
+          },
+          "msg": "subagent routing configured"
+        }
+      ],
+      "result": {
+        "content": [
+          {
+            "type": "text",
+            "text": "Subagent error: not_child — service rejected"
+          }
+        ],
+        "details": {
+          "error": {
+            "code": "not_child",
+            "message": "service rejected"
+          }
+        }
+      }
+    },
+    {
+      "c": {
+        "tool": "cancel_subagent",
+        "args": {
+          "agent_id": "child"
+        },
+        "error": "oversize"
+      },
+      "calls": [
+        [
+          "cancel",
+          "child",
+          null
+        ]
+      ],
+      "logs": [
+        {
+          "level": "debug",
+          "fields": {
+            "component": "subagent-routing",
+            "event": "configuration",
+            "mode": "static",
+            "reason": "turn-classification-unavailable"
+          },
+          "msg": "subagent routing configured"
+        }
+      ],
+      "result": {
+        "content": [
+          {
+            "type": "text",
+            "text": "Subagent error: invalid_request — service rejected"
+          }
+        ],
+        "details": {
+          "error": {
+            "code": "invalid_request",
+            "message": "service rejected"
+          }
+        }
+      }
+    },
+    {
+      "c": {
+        "tool": "cancel_subagent",
+        "args": {
+          "agent_id": "child"
+        },
+        "error": "unsupported"
+      },
+      "calls": [
+        [
+          "cancel",
+          "child",
+          null
+        ]
+      ],
+      "logs": [
+        {
+          "level": "debug",
+          "fields": {
+            "component": "subagent-routing",
+            "event": "configuration",
+            "mode": "static",
+            "reason": "turn-classification-unavailable"
+          },
+          "msg": "subagent routing configured"
+        }
+      ],
+      "result": {
+        "content": [
+          {
+            "type": "text",
+            "text": "Subagent error: invalid_request — service rejected"
+          }
+        ],
+        "details": {
+          "error": {
+            "code": "invalid_request",
+            "message": "service rejected"
+          }
+        }
+      }
+    },
+    {
+      "c": {
+        "tool": "Agent",
+        "args": {
+          "prompt": "Investigate",
+          "description": "Status",
+          "subagent_type": "general"
+        },
+        "error": "unavailable"
+      },
+      "calls": [
+        [
+          "create",
+          {
+            "prompt": "Investigate",
+            "description": "Status",
+            "label": "general",
+            "appendSystemPrompt": "You are a general-purpose Felan Code subagent. Complete the assigned task and report a concise result.",
+            "allowChildren": true,
+            "notifyOnCompletion": true,
+            "model": {
+              "provider": "anthropic",
+              "id": "claude-opus-4-6"
+            },
+            "thinking": "high"
+          },
+          true
+        ]
+      ],
+      "logs": [
+        {
+          "level": "debug",
+          "fields": {
+            "component": "subagent-routing",
+            "event": "configuration",
+            "mode": "static",
+            "reason": "turn-classification-unavailable"
+          },
+          "msg": "subagent routing configured"
+        }
+      ],
+      "result": {
+        "content": [
+          {
+            "type": "text",
+            "text": "Subagent error: parent_unavailable — service rejected"
+          }
+        ],
+        "details": {
+          "error": {
+            "code": "parent_unavailable",
+            "message": "service rejected"
+          }
+        }
+      }
+    },
+    {
+      "c": {
+        "tool": "list_subagents",
+        "args": {},
+        "error": "unavailable"
+      },
+      "calls": [
+        [
+          "executions",
+          {
+            "includeDescendants": false
+          }
+        ]
+      ],
+      "logs": [
+        {
+          "level": "debug",
+          "fields": {
+            "component": "subagent-routing",
+            "event": "configuration",
+            "mode": "static",
+            "reason": "turn-classification-unavailable"
+          },
+          "msg": "subagent routing configured"
+        }
+      ],
+      "result": {
+        "content": [
+          {
+            "type": "text",
+            "text": "Subagent error: parent_unavailable — service rejected"
+          }
+        ],
+        "details": {
+          "error": {
+            "code": "parent_unavailable",
+            "message": "service rejected"
+          }
+        }
+      }
+    },
+    {
+      "c": {
+        "tool": "get_subagent_result",
+        "args": {
+          "agent_id": "child"
+        },
+        "error": "unavailable"
+      },
+      "calls": [
+        [
+          "execution",
+          "child",
+          false
+        ]
+      ],
+      "logs": [
+        {
+          "level": "debug",
+          "fields": {
+            "component": "subagent-routing",
+            "event": "configuration",
+            "mode": "static",
+            "reason": "turn-classification-unavailable"
+          },
+          "msg": "subagent routing configured"
+        }
+      ],
+      "result": {
+        "content": [
+          {
+            "type": "text",
+            "text": "Subagent error: parent_unavailable — service rejected"
+          }
+        ],
+        "details": {
+          "error": {
+            "code": "parent_unavailable",
+            "message": "service rejected"
+          }
+        }
+      }
+    },
+    {
+      "c": {
+        "tool": "steer_subagent",
+        "args": {
+          "agent_id": "child",
+          "message": "Focus"
+        },
+        "error": "unavailable"
+      },
+      "calls": [
+        [
+          "steer",
+          "child",
+          "Focus"
+        ]
+      ],
+      "logs": [
+        {
+          "level": "debug",
+          "fields": {
+            "component": "subagent-routing",
+            "event": "configuration",
+            "mode": "static",
+            "reason": "turn-classification-unavailable"
+          },
+          "msg": "subagent routing configured"
+        }
+      ],
+      "result": {
+        "content": [
+          {
+            "type": "text",
+            "text": "Subagent error: parent_unavailable — service rejected"
+          }
+        ],
+        "details": {
+          "error": {
+            "code": "parent_unavailable",
+            "message": "service rejected"
+          }
+        }
+      }
+    },
+    {
+      "c": {
+        "tool": "get_subagent_result",
+        "args": {
+          "agent_id": "child"
+        }
+      },
+      "calls": [
+        [
+          "execution",
+          "child",
+          false
+        ]
+      ],
+      "logs": [
+        {
+          "level": "debug",
+          "fields": {
+            "component": "subagent-routing",
+            "event": "configuration",
+            "mode": "static",
+            "reason": "turn-classification-unavailable"
+          },
+          "msg": "subagent routing configured"
+        }
+      ],
+      "result": {
+        "content": [
+          {
+            "type": "text",
+            "text": "agent_id: child\nstatus: running\ntype: explore\ndescription: Inspect"
+          }
+        ],
+        "details": {
+          "agentId": "child",
+          "parentSessionId": "parent",
+          "rootSessionId": "root",
+          "type": "explore",
+          "description": "Inspect",
+          "status": "running",
+          "createdAt": "2026-01-02",
+          "startedAt": "2026-01-03"
+        }
+      }
+    },
+    {
+      "c": {
+        "tool": "get_subagent_result",
+        "args": {
+          "agent_id": "child",
+          "acknowledge_completion": true
+        }
+      },
+      "calls": [
+        [
+          "execution",
+          "child",
+          true
+        ]
+      ],
+      "logs": [
+        {
+          "level": "debug",
+          "fields": {
+            "component": "subagent-routing",
+            "event": "configuration",
+            "mode": "static",
+            "reason": "turn-classification-unavailable"
+          },
+          "msg": "subagent routing configured"
+        }
+      ],
+      "result": {
+        "content": [
+          {
+            "type": "text",
+            "text": "agent_id: child\nstatus: running\ntype: explore\ndescription: Inspect"
+          }
+        ],
+        "details": {
+          "agentId": "child",
+          "parentSessionId": "parent",
+          "rootSessionId": "root",
+          "type": "explore",
+          "description": "Inspect",
+          "status": "running",
+          "createdAt": "2026-01-02",
+          "startedAt": "2026-01-03"
+        }
+      }
+    },
+    {
+      "c": {
+        "tool": "steer_subagent",
+        "args": {
+          "agent_id": "child",
+          "message": "Focus"
+        }
+      },
+      "calls": [
+        [
+          "steer",
+          "child",
+          "Focus"
+        ],
+        [
+          "execution",
+          "child",
+          false
+        ]
+      ],
+      "logs": [
+        {
+          "level": "debug",
+          "fields": {
+            "component": "subagent-routing",
+            "event": "configuration",
+            "mode": "static",
+            "reason": "turn-classification-unavailable"
+          },
+          "msg": "subagent routing configured"
+        }
+      ],
+      "result": {
+        "content": [
+          {
+            "type": "text",
+            "text": "agent_id: child\nstatus: running\ntype: explore\ndescription: Inspect"
+          }
+        ],
+        "details": {
+          "agentId": "child",
+          "parentSessionId": "parent",
+          "rootSessionId": "root",
+          "type": "explore",
+          "description": "Inspect",
+          "status": "running",
+          "createdAt": "2026-01-02",
+          "startedAt": "2026-01-03"
+        }
+      }
+    },
+    {
+      "c": {
+        "tool": "cancel_subagent",
+        "args": {
+          "agent_id": "child",
+          "reason": "Stop"
+        }
+      },
+      "calls": [
+        [
+          "cancel",
+          "child",
+          "Stop"
+        ],
+        [
+          "execution",
+          "child",
+          false
+        ]
+      ],
+      "logs": [
+        {
+          "level": "debug",
+          "fields": {
+            "component": "subagent-routing",
+            "event": "configuration",
+            "mode": "static",
+            "reason": "turn-classification-unavailable"
+          },
+          "msg": "subagent routing configured"
+        }
+      ],
+      "result": {
+        "content": [
+          {
+            "type": "text",
+            "text": "agent_id: child\nstatus: running\ntype: explore\ndescription: Inspect"
+          }
+        ],
+        "details": {
+          "agentId": "child",
+          "parentSessionId": "parent",
+          "rootSessionId": "root",
+          "type": "explore",
+          "description": "Inspect",
+          "status": "running",
+          "createdAt": "2026-01-02",
+          "startedAt": "2026-01-03"
+        }
+      }
+    },
+    {
+      "c": {
+        "tool": "get_subagent_result",
+        "args": {
+          "agent_id": "child"
+        },
+        "row": {
+          "id": "child",
+          "state": "failed",
+          "result": {
+            "text": "",
+            "error": "timed_out: deadline",
+            "truncated": false
+          }
+        }
+      },
+      "calls": [
+        [
+          "execution",
+          "child",
+          false
+        ]
+      ],
+      "logs": [
+        {
+          "level": "debug",
+          "fields": {
+            "component": "subagent-routing",
+            "event": "configuration",
+            "mode": "static",
+            "reason": "turn-classification-unavailable"
+          },
+          "msg": "subagent routing configured"
+        }
+      ],
+      "result": {
+        "content": [
+          {
+            "type": "text",
+            "text": "agent_id: child\nstatus: timed_out\ntype: session\ndescription: \nresult:\n\nerror: timed_out: deadline"
+          }
+        ],
+        "details": {
+          "agentId": "child",
+          "parentSessionId": "",
+          "rootSessionId": "",
+          "type": "session",
+          "description": "",
+          "status": "timed_out",
+          "createdAt": "",
+          "result": "",
+          "error": "timed_out: deadline"
+        }
+      }
+    },
+    {
+      "c": {
+        "tool": "get_subagent_result",
+        "args": {
+          "agent_id": "child"
+        },
+        "row": {
+          "id": "child",
+          "state": "failed",
+          "result": {
+            "text": "",
+            "error": "model_request_failed: transport",
+            "truncated": false
+          }
+        }
+      },
+      "calls": [
+        [
+          "execution",
+          "child",
+          false
+        ]
+      ],
+      "logs": [
+        {
+          "level": "debug",
+          "fields": {
+            "component": "subagent-routing",
+            "event": "configuration",
+            "mode": "static",
+            "reason": "turn-classification-unavailable"
+          },
+          "msg": "subagent routing configured"
+        }
+      ],
+      "result": {
+        "content": [
+          {
+            "type": "text",
+            "text": "agent_id: child\nstatus: failed\ntype: session\ndescription: \nresult:\n\nerror: model_request_failed: transport"
+          }
+        ],
+        "details": {
+          "agentId": "child",
+          "parentSessionId": "",
+          "rootSessionId": "",
+          "type": "session",
+          "description": "",
+          "status": "failed",
+          "createdAt": "",
+          "result": "",
+          "error": "model_request_failed: transport"
+        }
+      }
+    },
+    {
+      "c": {
+        "tool": "get_subagent_result",
+        "args": {
+          "agent_id": "child"
+        },
+        "row": {
+          "id": "child",
+          "state": "failed",
+          "result": {
+            "text": "",
+            "error": "",
+            "truncated": false
+          }
+        }
+      },
+      "calls": [
+        [
+          "execution",
+          "child",
+          false
+        ]
+      ],
+      "logs": [
+        {
+          "level": "debug",
+          "fields": {
+            "component": "subagent-routing",
+            "event": "configuration",
+            "mode": "static",
+            "reason": "turn-classification-unavailable"
+          },
+          "msg": "subagent routing configured"
+        }
+      ],
+      "result": {
+        "content": [
+          {
+            "type": "text",
+            "text": "agent_id: child\nstatus: failed\ntype: session\ndescription: \nresult:\n"
+          }
+        ],
+        "details": {
+          "agentId": "child",
+          "parentSessionId": "",
+          "rootSessionId": "",
+          "type": "session",
+          "description": "",
+          "status": "failed",
+          "createdAt": "",
+          "result": ""
+        }
+      }
+    },
+    {
+      "c": {
+        "tool": "list_subagents",
+        "args": {},
+        "pages": [
+          []
+        ]
+      },
+      "calls": [
+        [
+          "executions",
+          {
+            "includeDescendants": false
+          }
+        ]
+      ],
+      "logs": [
+        {
+          "level": "debug",
+          "fields": {
+            "component": "subagent-routing",
+            "event": "configuration",
+            "mode": "static",
+            "reason": "turn-classification-unavailable"
+          },
+          "msg": "subagent routing configured"
+        }
+      ],
+      "result": {
+        "content": [
+          {
+            "type": "text",
+            "text": "No subagents."
+          }
+        ],
+        "details": []
+      }
+    },
+    {
+      "c": {
+        "tool": "list_subagents",
+        "args": {}
+      },
+      "calls": [
+        [
+          "executions",
+          {
+            "includeDescendants": false
+          }
+        ],
+        [
+          "executions",
+          {
+            "includeDescendants": false,
+            "cursor": "1"
+          }
+        ]
+      ],
+      "logs": [
+        {
+          "level": "debug",
+          "fields": {
+            "component": "subagent-routing",
+            "event": "configuration",
+            "mode": "static",
+            "reason": "turn-classification-unavailable"
+          },
+          "msg": "subagent routing configured"
+        }
+      ],
+      "result": {
+        "content": [
+          {
+            "type": "text",
+            "text": "agent_id: older\nstatus: running\ntype: session\ndescription: \n\nagent_id: child\nstatus: running\ntype: explore\ndescription: Inspect\n\nagent_id: queued\nstatus: queued\ntype: session\ndescription: \n\nagent_id: err\nstatus: timed_out\ntype: session\ndescription: \n\nagent_id: done\nstatus: completed\ntype: session\ndescription: "
+          }
+        ],
+        "details": [
+          {
+            "agentId": "older",
+            "parentSessionId": "",
+            "rootSessionId": "",
+            "type": "session",
+            "description": "",
+            "status": "running",
+            "createdAt": "2026-01-01"
+          },
+          {
+            "agentId": "child",
+            "parentSessionId": "parent",
+            "rootSessionId": "root",
+            "type": "explore",
+            "description": "Inspect",
+            "status": "running",
+            "createdAt": "2026-01-02",
+            "startedAt": "2026-01-03"
+          },
+          {
+            "agentId": "queued",
+            "parentSessionId": "",
+            "rootSessionId": "",
+            "type": "session",
+            "description": "",
+            "status": "queued",
+            "createdAt": ""
+          },
+          {
+            "agentId": "err",
+            "parentSessionId": "",
+            "rootSessionId": "",
+            "type": "session",
+            "description": "",
+            "status": "timed_out",
+            "createdAt": ""
+          },
+          {
+            "agentId": "done",
+            "parentSessionId": "",
+            "rootSessionId": "",
+            "type": "session",
+            "description": "",
+            "status": "completed",
+            "createdAt": ""
+          }
+        ]
+      }
+    },
+    {
+      "c": {
+        "tool": "list_subagents",
+        "args": {
+          "include_descendants": true,
+          "limit": 2
+        }
+      },
+      "calls": [
+        [
+          "executions",
+          {
+            "includeDescendants": true
+          }
+        ],
+        [
+          "executions",
+          {
+            "includeDescendants": true,
+            "cursor": "1"
+          }
+        ]
+      ],
+      "logs": [
+        {
+          "level": "debug",
+          "fields": {
+            "component": "subagent-routing",
+            "event": "configuration",
+            "mode": "static",
+            "reason": "turn-classification-unavailable"
+          },
+          "msg": "subagent routing configured"
+        }
+      ],
+      "result": {
+        "content": [
+          {
+            "type": "text",
+            "text": "agent_id: older\nstatus: running\ntype: session\ndescription: \n\nagent_id: child\nstatus: running\ntype: explore\ndescription: Inspect\n\nShowing at most 2 subagents; use get_subagent_result for a specific child."
+          }
+        ],
+        "details": [
+          {
+            "agentId": "older",
+            "parentSessionId": "",
+            "rootSessionId": "",
+            "type": "session",
+            "description": "",
+            "status": "running",
+            "createdAt": "2026-01-01"
+          },
+          {
+            "agentId": "child",
+            "parentSessionId": "parent",
+            "rootSessionId": "root",
+            "type": "explore",
+            "description": "Inspect",
+            "status": "running",
+            "createdAt": "2026-01-02",
+            "startedAt": "2026-01-03"
+          }
+        ]
+      }
+    },
+    {
+      "c": {
+        "tool": "Agent",
+        "args": {
+          "prompt": "Investigate",
+          "description": "Status",
+          "subagent_type": "general"
+        },
+        "classified": "high"
+      },
+      "calls": [
+        [
+          "classify",
+          {
+            "prompt": "Investigate",
+            "description": "Status",
+            "subagent_type": "general",
+            "agent_description": "General-purpose agent for implementation and investigation"
+          },
+          {
+            "model_tier": {
+              "type": "choice",
+              "instructions": "Given `subagent_type`, `agent_description`, `prompt`, and `description`, choose the model tier that matches the difficulty of the task the child agent must perform.",
+              "criteria": {
+                "low": "Mechanical lookup, file reading or summarising, or simple edits.",
+                "medium": "Ordinary implementation or investigation.",
+                "high": "Difficult debugging, cross-cutting or risky changes, or code review.",
+                "xhigh": "Unusually complex architecture, design, planning, or high-stakes review."
+              }
+            }
+          }
+        ],
+        [
+          "create",
+          {
+            "prompt": "Investigate",
+            "description": "Status",
+            "label": "general",
+            "appendSystemPrompt": "You are a general-purpose Felan Code subagent. Complete the assigned task and report a concise result.",
+            "allowChildren": true,
+            "notifyOnCompletion": true,
+            "model": {
+              "provider": "anthropic",
+              "id": "claude-opus-4-6"
+            },
+            "thinking": "high"
+          },
+          true
+        ]
+      ],
+      "logs": [
+        {
+          "level": "debug",
+          "fields": {
+            "component": "subagent-routing",
+            "event": "configuration",
+            "mode": "static",
+            "reason": "turn-classification-unavailable"
+          },
+          "msg": "subagent routing configured"
+        },
+        {
+          "level": "debug",
+          "fields": {
+            "component": "subagent-model",
+            "event": "decision",
+            "outcome": "classified",
+            "type": "general",
+            "tier": "high"
+          },
+          "msg": "subagent model tier decision"
+        }
+      ],
+      "result": {
+        "content": [
+          {
+            "type": "text",
+            "text": "agent_id: child\nstatus: running\ntype: explore\ndescription: Inspect"
+          }
+        ],
+        "details": {
+          "agentId": "child",
+          "parentSessionId": "parent",
+          "rootSessionId": "root",
+          "type": "explore",
+          "description": "Inspect",
+          "status": "running",
+          "createdAt": "2026-01-02",
+          "startedAt": "2026-01-03"
+        }
+      }
+    },
+    {
+      "c": {
+        "tool": "Agent",
+        "args": {
+          "prompt": "Investigate",
+          "description": "Status",
+          "subagent_type": "general"
+        },
+        "classified": "urgent"
+      },
+      "calls": [
+        [
+          "classify",
+          {
+            "prompt": "Investigate",
+            "description": "Status",
+            "subagent_type": "general",
+            "agent_description": "General-purpose agent for implementation and investigation"
+          },
+          {
+            "model_tier": {
+              "type": "choice",
+              "instructions": "Given `subagent_type`, `agent_description`, `prompt`, and `description`, choose the model tier that matches the difficulty of the task the child agent must perform.",
+              "criteria": {
+                "low": "Mechanical lookup, file reading or summarising, or simple edits.",
+                "medium": "Ordinary implementation or investigation.",
+                "high": "Difficult debugging, cross-cutting or risky changes, or code review.",
+                "xhigh": "Unusually complex architecture, design, planning, or high-stakes review."
+              }
+            }
+          }
+        ],
+        [
+          "create",
+          {
+            "prompt": "Investigate",
+            "description": "Status",
+            "label": "general",
+            "appendSystemPrompt": "You are a general-purpose Felan Code subagent. Complete the assigned task and report a concise result.",
+            "allowChildren": true,
+            "notifyOnCompletion": true,
+            "model": {
+              "provider": "anthropic",
+              "id": "claude-opus-4-6"
+            },
+            "thinking": "high"
+          },
+          true
+        ]
+      ],
+      "logs": [
+        {
+          "level": "debug",
+          "fields": {
+            "component": "subagent-routing",
+            "event": "configuration",
+            "mode": "static",
+            "reason": "turn-classification-unavailable"
+          },
+          "msg": "subagent routing configured"
+        },
+        {
+          "level": "warn",
+          "fields": {
+            "component": "subagent-model",
+            "event": "decision",
+            "outcome": "invalid_choice",
+            "type": "general",
+            "choice": "urgent"
+          },
+          "msg": "subagent model tier classification returned an invalid choice"
+        }
+      ],
+      "result": {
+        "content": [
+          {
+            "type": "text",
+            "text": "agent_id: child\nstatus: running\ntype: explore\ndescription: Inspect"
+          }
+        ],
+        "details": {
+          "agentId": "child",
+          "parentSessionId": "parent",
+          "rootSessionId": "root",
+          "type": "explore",
+          "description": "Inspect",
+          "status": "running",
+          "createdAt": "2026-01-02",
+          "startedAt": "2026-01-03"
+        }
+      }
+    },
+    {
+      "c": {
+        "tool": "Agent",
+        "args": {
+          "prompt": "Investigate",
+          "description": "Status",
+          "subagent_type": "general"
+        },
+        "classified": "throw"
+      },
+      "calls": [
+        [
+          "classify",
+          {
+            "prompt": "Investigate",
+            "description": "Status",
+            "subagent_type": "general",
+            "agent_description": "General-purpose agent for implementation and investigation"
+          },
+          {
+            "model_tier": {
+              "type": "choice",
+              "instructions": "Given `subagent_type`, `agent_description`, `prompt`, and `description`, choose the model tier that matches the difficulty of the task the child agent must perform.",
+              "criteria": {
+                "low": "Mechanical lookup, file reading or summarising, or simple edits.",
+                "medium": "Ordinary implementation or investigation.",
+                "high": "Difficult debugging, cross-cutting or risky changes, or code review.",
+                "xhigh": "Unusually complex architecture, design, planning, or high-stakes review."
+              }
+            }
+          }
+        ],
+        [
+          "create",
+          {
+            "prompt": "Investigate",
+            "description": "Status",
+            "label": "general",
+            "appendSystemPrompt": "You are a general-purpose Felan Code subagent. Complete the assigned task and report a concise result.",
+            "allowChildren": true,
+            "notifyOnCompletion": true,
+            "model": {
+              "provider": "anthropic",
+              "id": "claude-opus-4-6"
+            },
+            "thinking": "high"
+          },
+          true
+        ]
+      ],
+      "logs": [
+        {
+          "level": "debug",
+          "fields": {
+            "component": "subagent-routing",
+            "event": "configuration",
+            "mode": "static",
+            "reason": "turn-classification-unavailable"
+          },
+          "msg": "subagent routing configured"
+        },
+        {
+          "level": "warn",
+          "fields": {
+            "component": "subagent-model",
+            "event": "decision",
+            "outcome": "failed",
+            "type": "general",
+            "error": {
+              "name": "Error",
+              "message": "classifier unavailable"
+            }
+          },
+          "msg": "subagent model tier classification failed"
+        }
+      ],
+      "result": {
+        "content": [
+          {
+            "type": "text",
+            "text": "agent_id: child\nstatus: running\ntype: explore\ndescription: Inspect"
+          }
+        ],
+        "details": {
+          "agentId": "child",
+          "parentSessionId": "parent",
+          "rootSessionId": "root",
+          "type": "explore",
+          "description": "Inspect",
+          "status": "running",
+          "createdAt": "2026-01-02",
+          "startedAt": "2026-01-03"
+        }
+      }
+    },
+    {
+      "c": {
+        "tool": "Agent",
+        "args": {
+          "prompt": "Investigate",
+          "description": "Status",
+          "subagent_type": "general"
+        },
+        "classified": "high",
+        "noModels": true
+      },
+      "calls": [
+        [
+          "classify",
+          {
+            "prompt": "Investigate",
+            "description": "Status",
+            "subagent_type": "general",
+            "agent_description": "General-purpose agent for implementation and investigation"
+          },
+          {
+            "model_tier": {
+              "type": "choice",
+              "instructions": "Given `subagent_type`, `agent_description`, `prompt`, and `description`, choose the model tier that matches the difficulty of the task the child agent must perform.",
+              "criteria": {
+                "low": "Mechanical lookup, file reading or summarising, or simple edits.",
+                "medium": "Ordinary implementation or investigation.",
+                "high": "Difficult debugging, cross-cutting or risky changes, or code review.",
+                "xhigh": "Unusually complex architecture, design, planning, or high-stakes review."
+              }
+            }
+          }
+        ],
+        [
+          "create",
+          {
+            "prompt": "Investigate",
+            "description": "Status",
+            "label": "general",
+            "appendSystemPrompt": "You are a general-purpose Felan Code subagent. Complete the assigned task and report a concise result.",
+            "allowChildren": true,
+            "notifyOnCompletion": true,
+            "model": {
+              "provider": "anthropic",
+              "id": "claude-opus-4-6"
+            },
+            "thinking": "high"
+          },
+          true
+        ]
+      ],
+      "logs": [
+        {
+          "level": "debug",
+          "fields": {
+            "component": "subagent-routing",
+            "event": "configuration",
+            "mode": "static",
+            "reason": "turn-classification-unavailable"
+          },
+          "msg": "subagent routing configured"
+        },
+        {
+          "level": "debug",
+          "fields": {
+            "component": "subagent-model",
+            "event": "decision",
+            "outcome": "classified",
+            "type": "general",
+            "tier": "high"
+          },
+          "msg": "subagent model tier decision"
+        },
+        {
+          "level": "warn",
+          "fields": {
+            "component": "subagent-model",
+            "event": "decision",
+            "outcome": "unavailable_tier",
+            "type": "general",
+            "tier": "high"
+          },
+          "msg": "subagent classifier tier unavailable; using the parent model"
+        }
+      ],
+      "result": {
+        "content": [
+          {
+            "type": "text",
+            "text": "agent_id: child\nstatus: running\ntype: explore\ndescription: Inspect"
+          }
+        ],
+        "details": {
+          "agentId": "child",
+          "parentSessionId": "parent",
+          "rootSessionId": "root",
+          "type": "explore",
+          "description": "Inspect",
+          "status": "running",
+          "createdAt": "2026-01-02",
+          "startedAt": "2026-01-03"
+        }
+      }
+    },
+    {
+      "c": {
+        "tool": "Agent",
+        "args": {
+          "prompt": "Investigate",
+          "description": "Status",
+          "subagent_type": "general",
+          "model": "inherit"
+        },
+        "classified": "throw"
+      },
+      "calls": [
+        [
+          "create",
+          {
+            "prompt": "Investigate",
+            "description": "Status",
+            "label": "general",
+            "appendSystemPrompt": "You are a general-purpose Felan Code subagent. Complete the assigned task and report a concise result.",
+            "allowChildren": true,
+            "notifyOnCompletion": true,
+            "model": {
+              "provider": "anthropic",
+              "id": "claude-opus-4-6"
+            },
+            "thinking": "high"
+          },
+          true
+        ]
+      ],
+      "logs": [
+        {
+          "level": "debug",
+          "fields": {
+            "component": "subagent-routing",
+            "event": "configuration",
+            "mode": "static",
+            "reason": "turn-classification-unavailable"
+          },
+          "msg": "subagent routing configured"
+        }
+      ],
+      "result": {
+        "content": [
+          {
+            "type": "text",
+            "text": "agent_id: child\nstatus: running\ntype: explore\ndescription: Inspect"
+          }
+        ],
+        "details": {
+          "agentId": "child",
+          "parentSessionId": "parent",
+          "rootSessionId": "root",
+          "type": "explore",
+          "description": "Inspect",
+          "status": "running",
+          "createdAt": "2026-01-02",
+          "startedAt": "2026-01-03"
+        }
+      }
+    },
+    {
+      "c": {
+        "tool": "Agent",
+        "args": {
+          "prompt": "Investigate",
+          "description": "Status",
+          "subagent_type": "general",
+          "model": "low"
+        },
+        "classified": "throw"
+      },
+      "calls": [
+        [
+          "create",
+          {
+            "prompt": "Investigate",
+            "description": "Status",
+            "label": "general",
+            "appendSystemPrompt": "You are a general-purpose Felan Code subagent. Complete the assigned task and report a concise result.",
+            "allowChildren": true,
+            "notifyOnCompletion": true,
+            "model": {
+              "provider": "anthropic",
+              "id": "claude-haiku-4-5"
+            },
+            "thinking": "high"
+          },
+          true
+        ]
+      ],
+      "logs": [
+        {
+          "level": "debug",
+          "fields": {
+            "component": "subagent-routing",
+            "event": "configuration",
+            "mode": "static",
+            "reason": "turn-classification-unavailable"
+          },
+          "msg": "subagent routing configured"
+        }
+      ],
+      "result": {
+        "content": [
+          {
+            "type": "text",
+            "text": "agent_id: child\nstatus: running\ntype: explore\ndescription: Inspect"
+          }
+        ],
+        "details": {
+          "agentId": "child",
+          "parentSessionId": "parent",
+          "rootSessionId": "root",
+          "type": "explore",
+          "description": "Inspect",
+          "status": "running",
+          "createdAt": "2026-01-02",
+          "startedAt": "2026-01-03"
+        }
+      }
+    },
+    {
+      "c": {
+        "tool": "Agent",
+        "args": {
+          "prompt": "Investigate",
+          "description": "Status",
+          "subagent_type": "general",
+          "model": "provider/exact"
+        },
+        "classified": "throw"
+      },
+      "calls": [
+        [
+          "create",
+          {
+            "prompt": "Investigate",
+            "description": "Status",
+            "label": "general",
+            "appendSystemPrompt": "You are a general-purpose Felan Code subagent. Complete the assigned task and report a concise result.",
+            "allowChildren": true,
+            "notifyOnCompletion": true,
+            "model": {
+              "provider": "provider",
+              "id": "exact"
+            },
+            "thinking": "high"
+          },
+          true
+        ]
+      ],
+      "logs": [
+        {
+          "level": "debug",
+          "fields": {
+            "component": "subagent-routing",
+            "event": "configuration",
+            "mode": "static",
+            "reason": "turn-classification-unavailable"
+          },
+          "msg": "subagent routing configured"
+        }
+      ],
+      "result": {
+        "content": [
+          {
+            "type": "text",
+            "text": "agent_id: child\nstatus: running\ntype: explore\ndescription: Inspect"
+          }
+        ],
+        "details": {
+          "agentId": "child",
+          "parentSessionId": "parent",
+          "rootSessionId": "root",
+          "type": "explore",
+          "description": "Inspect",
+          "status": "running",
+          "createdAt": "2026-01-02",
+          "startedAt": "2026-01-03"
+        }
+      }
+    },
+    {
+      "c": {
+        "tool": "Agent",
+        "args": {
+          "prompt": "Investigate",
+          "description": "Status",
+          "subagent_type": "general",
+          "model": "high"
+        },
+        "classified": "high",
+        "noModels": true
+      },
+      "calls": [],
+      "logs": [
+        {
+          "level": "debug",
+          "fields": {
+            "component": "subagent-routing",
+            "event": "configuration",
+            "mode": "static",
+            "reason": "turn-classification-unavailable"
+          },
+          "msg": "subagent routing configured"
+        }
+      ],
+      "result": {
+        "content": [
+          {
+            "type": "text",
+            "text": "Subagent error: unsupported_model — no authenticated model is available for the high tier"
+          }
+        ],
+        "details": {
+          "error": {
+            "code": "unsupported_model",
+            "message": "no authenticated model is available for the high tier"
+          }
+        }
+      }
+    },
+    {
+      "c": {
+        "tool": "Agent",
+        "args": {
+          "prompt": "Investigate",
+          "description": "Status",
+          "subagent_type": "reviewer"
+        },
+        "classified": "throw"
+      },
+      "calls": [
+        [
+          "create",
+          {
+            "prompt": "Investigate",
+            "description": "Status",
+            "label": "reviewer",
+            "appendSystemPrompt": "You are a code-review subagent for Felan Code. Inspect the assigned work for correctness, security, and regressions without modifying files.",
+            "allowChildren": false,
+            "notifyOnCompletion": true,
+            "excludedTools": [
+              "bash",
+              "edit",
+              "write",
+              "exec_command",
+              "write_stdin",
+              "write_background_bash",
+              "stop_background_bash",
+              "apply_patch",
+              "enter_prewalk"
+            ],
+            "model": {
+              "provider": "anthropic",
+              "id": "claude-opus-4-6"
+            },
+            "thinking": "high"
+          },
+          true
+        ]
+      ],
+      "logs": [
+        {
+          "level": "debug",
+          "fields": {
+            "component": "subagent-routing",
+            "event": "configuration",
+            "mode": "static",
+            "reason": "turn-classification-unavailable"
+          },
+          "msg": "subagent routing configured"
+        }
+      ],
+      "result": {
+        "content": [
+          {
+            "type": "text",
+            "text": "agent_id: child\nstatus: running\ntype: explore\ndescription: Inspect"
+          }
+        ],
+        "details": {
+          "agentId": "child",
+          "parentSessionId": "parent",
+          "rootSessionId": "root",
+          "type": "explore",
+          "description": "Inspect",
+          "status": "running",
+          "createdAt": "2026-01-02",
+          "startedAt": "2026-01-03"
+        }
+      }
+    }
+  ]
+}

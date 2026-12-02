@@ -1,0 +1,31 @@
+[
+  {
+    "descriptor": {
+      "id": "general",
+      "description": "General-purpose agent for implementation and investigation",
+      "allowNesting": true
+    },
+    "prompt": "You are a general-purpose Felan Code subagent. Complete the assigned task and report a concise result."
+  },
+  {
+    "descriptor": {
+      "id": "explore",
+      "description": "Read-focused agent for codebase exploration and analysis",
+      "model": "low",
+      "thinking": "off",
+      "allowNesting": false
+    },
+    "prompt": "You are a read-focused Felan Code subagent. Investigate the assigned task and report findings without modifying files.",
+    "toolProfile": "inspection"
+  },
+  {
+    "descriptor": {
+      "id": "reviewer",
+      "description": "Code reviewer focused on correctness and regressions",
+      "model": "high",
+      "allowNesting": false
+    },
+    "prompt": "You are a code-review subagent for Felan Code. Inspect the assigned work for correctness, security, and regressions without modifying files.",
+    "toolProfile": "inspection"
+  }
+]

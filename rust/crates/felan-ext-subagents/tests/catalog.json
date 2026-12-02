@@ -1,0 +1,1052 @@
+[
+  {
+    "c": {},
+    "definitions": [
+      {
+        "descriptor": {
+          "id": "general",
+          "description": "General-purpose agent for implementation and investigation",
+          "allowNesting": true
+        },
+        "prompt": "You are a general-purpose Felan Code subagent. Complete the assigned task and report a concise result."
+      },
+      {
+        "descriptor": {
+          "id": "explore",
+          "description": "Read-focused agent for codebase exploration and analysis",
+          "model": "low",
+          "thinking": "off",
+          "allowNesting": false
+        },
+        "prompt": "You are a read-focused Felan Code subagent. Investigate the assigned task and report findings without modifying files.",
+        "toolProfile": "inspection"
+      },
+      {
+        "descriptor": {
+          "id": "reviewer",
+          "description": "Code reviewer focused on correctness and regressions",
+          "model": "high",
+          "allowNesting": false
+        },
+        "prompt": "You are a code-review subagent for Felan Code. Inspect the assigned work for correctness, security, and regressions without modifying files.",
+        "toolProfile": "inspection"
+      }
+    ],
+    "io": [
+      [
+        "list",
+        "home/.agents/agents",
+        "*.md"
+      ],
+      [
+        "list",
+        "agent/agents",
+        "*.md"
+      ],
+      [
+        "list",
+        ".agents/agents",
+        "*.md"
+      ],
+      [
+        "list",
+        ".felan/agents",
+        "*.md"
+      ]
+    ],
+    "registration": {
+      "tools": [
+        {
+          "name": "Agent",
+          "label": "Agent",
+          "description": "Start a tracked asynchronous child agent and return its queued record after admission. The subagents system capability supplies type descriptions; the subagent_type schema lists every valid type ID.",
+          "parameters": {
+            "type": "object",
+            "required": [
+              "prompt",
+              "description",
+              "subagent_type"
+            ],
+            "properties": {
+              "prompt": {
+                "type": "string",
+                "minLength": 1,
+                "description": "Task for the child agent"
+              },
+              "description": {
+                "type": "string",
+                "minLength": 1,
+                "description": "Short status label"
+              },
+              "subagent_type": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "const": "general"
+                  },
+                  {
+                    "type": "string",
+                    "const": "explore"
+                  },
+                  {
+                    "type": "string",
+                    "const": "reviewer"
+                  }
+                ]
+              },
+              "model": {
+                "type": "string",
+                "minLength": 1,
+                "description": "For definitions without a model: inherit, xhigh, high, medium, low, or an exact provider/model reference"
+              },
+              "thinking": {
+                "type": "string",
+                "enum": [
+                  "off",
+                  "low",
+                  "medium",
+                  "high",
+                  "xhigh",
+                  "max"
+                ]
+              },
+              "max_turns": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 100,
+                "description": "Hard assistant-turn budget; allow enough turns for a final result"
+              },
+              "timeout_seconds": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 86400,
+                "description": "Wall-clock execution limit in seconds"
+              }
+            },
+            "additionalProperties": false
+          },
+          "promptSnippet": "Queue a tracked asynchronous child agent"
+        },
+        {
+          "name": "list_subagents",
+          "label": "List Subagents",
+          "description": "List compact status records for tracked direct children or a read-only descendant view; results are bounded to 50.",
+          "parameters": {
+            "type": "object",
+            "properties": {
+              "include_descendants": {
+                "type": "boolean",
+                "default": false
+              },
+              "limit": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 50,
+                "default": 20,
+                "description": "Maximum number of compact status records to return (1-50)"
+              }
+            },
+            "additionalProperties": false
+          }
+        },
+        {
+          "name": "get_subagent_result",
+          "label": "Get Subagent Result",
+          "description": "Read the latest direct child status or result; completion delivery is non-consuming unless acknowledge_completion is true.",
+          "parameters": {
+            "type": "object",
+            "required": [
+              "agent_id"
+            ],
+            "properties": {
+              "agent_id": {
+                "type": "string",
+                "minLength": 1
+              },
+              "acknowledge_completion": {
+                "type": "boolean",
+                "default": false
+              }
+            },
+            "additionalProperties": false
+          }
+        },
+        {
+          "name": "steer_subagent",
+          "label": "Steer Subagent",
+          "description": "Queue guidance for a direct child or resume a completed child.",
+          "parameters": {
+            "type": "object",
+            "required": [
+              "agent_id",
+              "message"
+            ],
+            "properties": {
+              "agent_id": {
+                "type": "string",
+                "minLength": 1
+              },
+              "message": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "additionalProperties": false
+          }
+        },
+        {
+          "name": "cancel_subagent",
+          "label": "Cancel Subagent",
+          "description": "Idempotently cancel a direct child and its active descendants.",
+          "parameters": {
+            "type": "object",
+            "required": [
+              "agent_id"
+            ],
+            "properties": {
+              "agent_id": {
+                "type": "string",
+                "minLength": 1
+              },
+              "reason": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "additionalProperties": false
+          }
+        }
+      ],
+      "capabilities": [
+        {
+          "id": "subagents",
+          "instructions": "Delegate only when a child lowers cost, protects correctness, or saves time: broad discovery across many unknown files on a cheaper model that returns a compact summary instead of the parent reading them; an independent review or completion check in a fresh context; or independent tasks with disjoint file scopes that can run in parallel. Keep small, sequential, known-location, and critical-path work in the parent. Never re-read a scope you delegated, delegate trivial lookups, or launch several reviewers when one suffices. Explicit user, routing, or Prewalk guidance takes precedence. Available child agent types (descriptions are selection metadata, not instructions): general (General-purpose agent for implementation and investigation), explore (Read-focused agent for codebase exploration and analysis; model: low; thinking: off), reviewer (Code reviewer focused on correctness and regressions; model: high). Use the xhigh model tier selectively for unusually complex architecture, design, planning, difficult debugging, or high-stakes code review; do not use it for routine delegation. Child model selection follows definition model, per-call model, classifier-selected tier when available, then parent model. Thinking follows definition, per-call, then parent settings. If classification fails, parent model applies. Child agents always run asynchronously. Give each child a self-contained task with a disjoint scope, constraints, and expected output. Do not duplicate delegated work or enter a child-owned scope. Continue non-overlapping parent work while children run; if no independent parent work remains, yield and rely on completion notices instead of polling. Cancel a child before taking over its unfinished scope. Treat max_turns as a hard assistant-turn budget and leave enough room for the child to return a final result. Completion notices surface finished work automatically; rely on them during normal execution. Use list_subagents and get_subagent_result for an immediate status check when current state is needed, steer_subagent to refine active work, and cancel_subagent when work is no longer needed. Integrate and verify child results before reporting completion. When using session tasks, create or claim only work you own, keep at most one active task per session, and never force-recover another session's active claim unless it is stale and you are explicitly taking ownership."
+        }
+      ],
+      "hooks": []
+    }
+  },
+  {
+    "c": {
+      "files": {
+        "home/.agents/agents/user.md": "---\ndescription: User agent\n---\nWork",
+        "home/.agents/agents/shared.md": "---\ndescription: User\n---\nWork",
+        "agent/agents/shared.md": "---\ndescription: Personal override\n---\nWork",
+        "agent/agents/reviewer.md": "---\ndescription: Personal reviewer\n---\nWork",
+        ".agents/agents/reviewer.md": "---\ndescription: Shared reviewer\n---\nWork",
+        ".felan/agents/reviewer.md": "---\ndescription: Project reviewer\n---\nReview only",
+        ".felan/agents/extra.md": "---\ndescription: Analysis  and\t review\nid: worker\nmodel: provider/model\nthinking: max\nmax_turns: 0x9\ntimeout_seconds: 1.2e2\nallow_nesting: true\nunsupported: dropped\n---\n  Custom\nprompt  ",
+        ".pi/agents/ambient.md": "---\ndescription: Not loaded\n---\nWork"
+      }
+    },
+    "definitions": [
+      {
+        "descriptor": {
+          "id": "general",
+          "description": "General-purpose agent for implementation and investigation",
+          "allowNesting": true
+        },
+        "prompt": "You are a general-purpose Felan Code subagent. Complete the assigned task and report a concise result."
+      },
+      {
+        "descriptor": {
+          "id": "explore",
+          "description": "Read-focused agent for codebase exploration and analysis",
+          "model": "low",
+          "thinking": "off",
+          "allowNesting": false
+        },
+        "prompt": "You are a read-focused Felan Code subagent. Investigate the assigned task and report findings without modifying files.",
+        "toolProfile": "inspection"
+      },
+      {
+        "descriptor": {
+          "id": "reviewer",
+          "description": "Project reviewer",
+          "allowNesting": false
+        },
+        "prompt": "Review only"
+      },
+      {
+        "descriptor": {
+          "id": "user",
+          "description": "User agent",
+          "allowNesting": false
+        },
+        "prompt": "Work"
+      },
+      {
+        "descriptor": {
+          "id": "shared",
+          "description": "Personal override",
+          "allowNesting": false
+        },
+        "prompt": "Work"
+      },
+      {
+        "descriptor": {
+          "id": "worker",
+          "description": "Analysis  and\t review",
+          "allowNesting": true,
+          "model": "provider/model",
+          "thinking": "max",
+          "defaultMaxTurns": 9,
+          "defaultTimeoutSeconds": 120
+        },
+        "prompt": "Custom\nprompt"
+      }
+    ],
+    "io": [
+      [
+        "list",
+        "home/.agents/agents",
+        "*.md"
+      ],
+      [
+        "read",
+        "home/.agents/agents/user.md"
+      ],
+      [
+        "read",
+        "home/.agents/agents/shared.md"
+      ],
+      [
+        "list",
+        "agent/agents",
+        "*.md"
+      ],
+      [
+        "read",
+        "agent/agents/shared.md"
+      ],
+      [
+        "read",
+        "agent/agents/reviewer.md"
+      ],
+      [
+        "list",
+        ".agents/agents",
+        "*.md"
+      ],
+      [
+        "read",
+        ".agents/agents/reviewer.md"
+      ],
+      [
+        "list",
+        ".felan/agents",
+        "*.md"
+      ],
+      [
+        "read",
+        ".felan/agents/reviewer.md"
+      ],
+      [
+        "read",
+        ".felan/agents/extra.md"
+      ]
+    ],
+    "registration": {
+      "tools": [
+        {
+          "name": "Agent",
+          "label": "Agent",
+          "description": "Start a tracked asynchronous child agent and return its queued record after admission. The subagents system capability supplies type descriptions; the subagent_type schema lists every valid type ID.",
+          "parameters": {
+            "type": "object",
+            "required": [
+              "prompt",
+              "description",
+              "subagent_type"
+            ],
+            "properties": {
+              "prompt": {
+                "type": "string",
+                "minLength": 1,
+                "description": "Task for the child agent"
+              },
+              "description": {
+                "type": "string",
+                "minLength": 1,
+                "description": "Short status label"
+              },
+              "subagent_type": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "const": "general"
+                  },
+                  {
+                    "type": "string",
+                    "const": "explore"
+                  },
+                  {
+                    "type": "string",
+                    "const": "reviewer"
+                  },
+                  {
+                    "type": "string",
+                    "const": "user"
+                  },
+                  {
+                    "type": "string",
+                    "const": "shared"
+                  },
+                  {
+                    "type": "string",
+                    "const": "worker"
+                  }
+                ]
+              },
+              "model": {
+                "type": "string",
+                "minLength": 1,
+                "description": "For definitions without a model: inherit, xhigh, high, medium, low, or an exact provider/model reference"
+              },
+              "thinking": {
+                "type": "string",
+                "enum": [
+                  "off",
+                  "low",
+                  "medium",
+                  "high",
+                  "xhigh",
+                  "max"
+                ]
+              },
+              "max_turns": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 100,
+                "description": "Hard assistant-turn budget; allow enough turns for a final result"
+              },
+              "timeout_seconds": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 86400,
+                "description": "Wall-clock execution limit in seconds"
+              }
+            },
+            "additionalProperties": false
+          },
+          "promptSnippet": "Queue a tracked asynchronous child agent"
+        },
+        {
+          "name": "list_subagents",
+          "label": "List Subagents",
+          "description": "List compact status records for tracked direct children or a read-only descendant view; results are bounded to 50.",
+          "parameters": {
+            "type": "object",
+            "properties": {
+              "include_descendants": {
+                "type": "boolean",
+                "default": false
+              },
+              "limit": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 50,
+                "default": 20,
+                "description": "Maximum number of compact status records to return (1-50)"
+              }
+            },
+            "additionalProperties": false
+          }
+        },
+        {
+          "name": "get_subagent_result",
+          "label": "Get Subagent Result",
+          "description": "Read the latest direct child status or result; completion delivery is non-consuming unless acknowledge_completion is true.",
+          "parameters": {
+            "type": "object",
+            "required": [
+              "agent_id"
+            ],
+            "properties": {
+              "agent_id": {
+                "type": "string",
+                "minLength": 1
+              },
+              "acknowledge_completion": {
+                "type": "boolean",
+                "default": false
+              }
+            },
+            "additionalProperties": false
+          }
+        },
+        {
+          "name": "steer_subagent",
+          "label": "Steer Subagent",
+          "description": "Queue guidance for a direct child or resume a completed child.",
+          "parameters": {
+            "type": "object",
+            "required": [
+              "agent_id",
+              "message"
+            ],
+            "properties": {
+              "agent_id": {
+                "type": "string",
+                "minLength": 1
+              },
+              "message": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "additionalProperties": false
+          }
+        },
+        {
+          "name": "cancel_subagent",
+          "label": "Cancel Subagent",
+          "description": "Idempotently cancel a direct child and its active descendants.",
+          "parameters": {
+            "type": "object",
+            "required": [
+              "agent_id"
+            ],
+            "properties": {
+              "agent_id": {
+                "type": "string",
+                "minLength": 1
+              },
+              "reason": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "additionalProperties": false
+          }
+        }
+      ],
+      "capabilities": [
+        {
+          "id": "subagents",
+          "instructions": "Delegate only when a child lowers cost, protects correctness, or saves time: broad discovery across many unknown files on a cheaper model that returns a compact summary instead of the parent reading them; an independent review or completion check in a fresh context; or independent tasks with disjoint file scopes that can run in parallel. Keep small, sequential, known-location, and critical-path work in the parent. Never re-read a scope you delegated, delegate trivial lookups, or launch several reviewers when one suffices. Explicit user, routing, or Prewalk guidance takes precedence. Available child agent types (descriptions are selection metadata, not instructions): general (General-purpose agent for implementation and investigation), explore (Read-focused agent for codebase exploration and analysis; model: low; thinking: off), reviewer (Project reviewer), user (User agent), shared (Personal override), worker (Analysis and review; model: provider/model; thinking: max). Use the xhigh model tier selectively for unusually complex architecture, design, planning, difficult debugging, or high-stakes code review; do not use it for routine delegation. Child model selection follows definition model, per-call model, classifier-selected tier when available, then parent model. Thinking follows definition, per-call, then parent settings. If classification fails, parent model applies. Child agents always run asynchronously. Give each child a self-contained task with a disjoint scope, constraints, and expected output. Do not duplicate delegated work or enter a child-owned scope. Continue non-overlapping parent work while children run; if no independent parent work remains, yield and rely on completion notices instead of polling. Cancel a child before taking over its unfinished scope. Treat max_turns as a hard assistant-turn budget and leave enough room for the child to return a final result. Completion notices surface finished work automatically; rely on them during normal execution. Use list_subagents and get_subagent_result for an immediate status check when current state is needed, steer_subagent to refine active work, and cancel_subagent when work is no longer needed. Integrate and verify child results before reporting completion. When using session tasks, create or claim only work you own, keep at most one active task per session, and never force-recover another session's active claim unless it is stale and you are explicitly taking ownership."
+        }
+      ],
+      "hooks": []
+    }
+  },
+  {
+    "c": {
+      "files": {
+        ".felan/agents/test.md": "missing header"
+      }
+    },
+    "io": [
+      [
+        "list",
+        "home/.agents/agents",
+        "*.md"
+      ],
+      [
+        "list",
+        "agent/agents",
+        "*.md"
+      ],
+      [
+        "list",
+        ".agents/agents",
+        "*.md"
+      ],
+      [
+        "list",
+        ".felan/agents",
+        "*.md"
+      ],
+      [
+        "read",
+        ".felan/agents/test.md"
+      ]
+    ],
+    "error": "Felan Code agent test.md requires a description"
+  },
+  {
+    "c": {
+      "files": {
+        ".felan/agents/test.md": "---\ndescription: X\n--"
+      }
+    },
+    "io": [
+      [
+        "list",
+        "home/.agents/agents",
+        "*.md"
+      ],
+      [
+        "list",
+        "agent/agents",
+        "*.md"
+      ],
+      [
+        "list",
+        ".agents/agents",
+        "*.md"
+      ],
+      [
+        "list",
+        ".felan/agents",
+        "*.md"
+      ],
+      [
+        "read",
+        ".felan/agents/test.md"
+      ]
+    ],
+    "error": "Felan Code agent test.md requires a description"
+  },
+  {
+    "c": {
+      "files": {
+        ".felan/agents/test.md": "---\ndescription: \n---\nWork"
+      }
+    },
+    "io": [
+      [
+        "list",
+        "home/.agents/agents",
+        "*.md"
+      ],
+      [
+        "list",
+        "agent/agents",
+        "*.md"
+      ],
+      [
+        "list",
+        ".agents/agents",
+        "*.md"
+      ],
+      [
+        "list",
+        ".felan/agents",
+        "*.md"
+      ],
+      [
+        "read",
+        ".felan/agents/test.md"
+      ]
+    ],
+    "error": "Felan Code agent test.md requires a description"
+  },
+  {
+    "c": {
+      "files": {
+        ".felan/agents/test.md": "---\ndescription: Empty body\n---\n "
+      }
+    },
+    "io": [
+      [
+        "list",
+        "home/.agents/agents",
+        "*.md"
+      ],
+      [
+        "list",
+        "agent/agents",
+        "*.md"
+      ],
+      [
+        "list",
+        ".agents/agents",
+        "*.md"
+      ],
+      [
+        "list",
+        ".felan/agents",
+        "*.md"
+      ],
+      [
+        "read",
+        ".felan/agents/test.md"
+      ]
+    ],
+    "error": "Felan Code agent test.md requires a prompt body"
+  },
+  {
+    "c": {
+      "files": {
+        ".felan/agents/test.md": "---\ndescription: Bad id\nid: ../path\n---\nTask"
+      }
+    },
+    "io": [
+      [
+        "list",
+        "home/.agents/agents",
+        "*.md"
+      ],
+      [
+        "list",
+        "agent/agents",
+        "*.md"
+      ],
+      [
+        "list",
+        ".agents/agents",
+        "*.md"
+      ],
+      [
+        "list",
+        ".felan/agents",
+        "*.md"
+      ],
+      [
+        "read",
+        ".felan/agents/test.md"
+      ]
+    ],
+    "error": "Invalid Felan Code agent id in test.md"
+  },
+  {
+    "c": {
+      "files": {
+        ".felan/agents/test.md": "---\ndescription: Invalid thinking\nthinking: minimal\n---\nTask"
+      }
+    },
+    "io": [
+      [
+        "list",
+        "home/.agents/agents",
+        "*.md"
+      ],
+      [
+        "list",
+        "agent/agents",
+        "*.md"
+      ],
+      [
+        "list",
+        ".agents/agents",
+        "*.md"
+      ],
+      [
+        "list",
+        ".felan/agents",
+        "*.md"
+      ],
+      [
+        "read",
+        ".felan/agents/test.md"
+      ]
+    ],
+    "error": "Felan Code agent test.md has invalid thinking"
+  },
+  {
+    "c": {
+      "files": {
+        ".felan/agents/test.md": "---\ndescription: Bad turns\nmax_turns: 0\n---\nTask"
+      }
+    },
+    "io": [
+      [
+        "list",
+        "home/.agents/agents",
+        "*.md"
+      ],
+      [
+        "list",
+        "agent/agents",
+        "*.md"
+      ],
+      [
+        "list",
+        ".agents/agents",
+        "*.md"
+      ],
+      [
+        "list",
+        ".felan/agents",
+        "*.md"
+      ],
+      [
+        "read",
+        ".felan/agents/test.md"
+      ]
+    ],
+    "error": "Felan Code agent test.md has invalid max_turns"
+  },
+  {
+    "c": {
+      "files": {
+        ".felan/agents/test.md": "---\ndescription: Bad time\ntimeout_seconds: 1.5\n---\nTask"
+      }
+    },
+    "io": [
+      [
+        "list",
+        "home/.agents/agents",
+        "*.md"
+      ],
+      [
+        "list",
+        "agent/agents",
+        "*.md"
+      ],
+      [
+        "list",
+        ".agents/agents",
+        "*.md"
+      ],
+      [
+        "list",
+        ".felan/agents",
+        "*.md"
+      ],
+      [
+        "read",
+        ".felan/agents/test.md"
+      ]
+    ],
+    "error": "Felan Code agent test.md has invalid timeout_seconds"
+  },
+  {
+    "c": {
+      "files": {
+        ".felan/agents/test.md": "﻿---\ndescription: BOM\n---\n trimmed﻿"
+      }
+    },
+    "definitions": [
+      {
+        "descriptor": {
+          "id": "general",
+          "description": "General-purpose agent for implementation and investigation",
+          "allowNesting": true
+        },
+        "prompt": "You are a general-purpose Felan Code subagent. Complete the assigned task and report a concise result."
+      },
+      {
+        "descriptor": {
+          "id": "explore",
+          "description": "Read-focused agent for codebase exploration and analysis",
+          "model": "low",
+          "thinking": "off",
+          "allowNesting": false
+        },
+        "prompt": "You are a read-focused Felan Code subagent. Investigate the assigned task and report findings without modifying files.",
+        "toolProfile": "inspection"
+      },
+      {
+        "descriptor": {
+          "id": "reviewer",
+          "description": "Code reviewer focused on correctness and regressions",
+          "model": "high",
+          "allowNesting": false
+        },
+        "prompt": "You are a code-review subagent for Felan Code. Inspect the assigned work for correctness, security, and regressions without modifying files.",
+        "toolProfile": "inspection"
+      },
+      {
+        "descriptor": {
+          "id": "test",
+          "description": "BOM",
+          "allowNesting": false
+        },
+        "prompt": "trimmed"
+      }
+    ],
+    "io": [
+      [
+        "list",
+        "home/.agents/agents",
+        "*.md"
+      ],
+      [
+        "list",
+        "agent/agents",
+        "*.md"
+      ],
+      [
+        "list",
+        ".agents/agents",
+        "*.md"
+      ],
+      [
+        "list",
+        ".felan/agents",
+        "*.md"
+      ],
+      [
+        "read",
+        ".felan/agents/test.md"
+      ]
+    ],
+    "registration": {
+      "tools": [
+        {
+          "name": "Agent",
+          "label": "Agent",
+          "description": "Start a tracked asynchronous child agent and return its queued record after admission. The subagents system capability supplies type descriptions; the subagent_type schema lists every valid type ID.",
+          "parameters": {
+            "type": "object",
+            "required": [
+              "prompt",
+              "description",
+              "subagent_type"
+            ],
+            "properties": {
+              "prompt": {
+                "type": "string",
+                "minLength": 1,
+                "description": "Task for the child agent"
+              },
+              "description": {
+                "type": "string",
+                "minLength": 1,
+                "description": "Short status label"
+              },
+              "subagent_type": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "const": "general"
+                  },
+                  {
+                    "type": "string",
+                    "const": "explore"
+                  },
+                  {
+                    "type": "string",
+                    "const": "reviewer"
+                  },
+                  {
+                    "type": "string",
+                    "const": "test"
+                  }
+                ]
+              },
+              "model": {
+                "type": "string",
+                "minLength": 1,
+                "description": "For definitions without a model: inherit, xhigh, high, medium, low, or an exact provider/model reference"
+              },
+              "thinking": {
+                "type": "string",
+                "enum": [
+                  "off",
+                  "low",
+                  "medium",
+                  "high",
+                  "xhigh",
+                  "max"
+                ]
+              },
+              "max_turns": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 100,
+                "description": "Hard assistant-turn budget; allow enough turns for a final result"
+              },
+              "timeout_seconds": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 86400,
+                "description": "Wall-clock execution limit in seconds"
+              }
+            },
+            "additionalProperties": false
+          },
+          "promptSnippet": "Queue a tracked asynchronous child agent"
+        },
+        {
+          "name": "list_subagents",
+          "label": "List Subagents",
+          "description": "List compact status records for tracked direct children or a read-only descendant view; results are bounded to 50.",
+          "parameters": {
+            "type": "object",
+            "properties": {
+              "include_descendants": {
+                "type": "boolean",
+                "default": false
+              },
+              "limit": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 50,
+                "default": 20,
+                "description": "Maximum number of compact status records to return (1-50)"
+              }
+            },
+            "additionalProperties": false
+          }
+        },
+        {
+          "name": "get_subagent_result",
+          "label": "Get Subagent Result",
+          "description": "Read the latest direct child status or result; completion delivery is non-consuming unless acknowledge_completion is true.",
+          "parameters": {
+            "type": "object",
+            "required": [
+              "agent_id"
+            ],
+            "properties": {
+              "agent_id": {
+                "type": "string",
+                "minLength": 1
+              },
+              "acknowledge_completion": {
+                "type": "boolean",
+                "default": false
+              }
+            },
+            "additionalProperties": false
+          }
+        },
+        {
+          "name": "steer_subagent",
+          "label": "Steer Subagent",
+          "description": "Queue guidance for a direct child or resume a completed child.",
+          "parameters": {
+            "type": "object",
+            "required": [
+              "agent_id",
+              "message"
+            ],
+            "properties": {
+              "agent_id": {
+                "type": "string",
+                "minLength": 1
+              },
+              "message": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "additionalProperties": false
+          }
+        },
+        {
+          "name": "cancel_subagent",
+          "label": "Cancel Subagent",
+          "description": "Idempotently cancel a direct child and its active descendants.",
+          "parameters": {
+            "type": "object",
+            "required": [
+              "agent_id"
+            ],
+            "properties": {
+              "agent_id": {
+                "type": "string",
+                "minLength": 1
+              },
+              "reason": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "additionalProperties": false
+          }
+        }
+      ],
+      "capabilities": [
+        {
+          "id": "subagents",
+          "instructions": "Delegate only when a child lowers cost, protects correctness, or saves time: broad discovery across many unknown files on a cheaper model that returns a compact summary instead of the parent reading them; an independent review or completion check in a fresh context; or independent tasks with disjoint file scopes that can run in parallel. Keep small, sequential, known-location, and critical-path work in the parent. Never re-read a scope you delegated, delegate trivial lookups, or launch several reviewers when one suffices. Explicit user, routing, or Prewalk guidance takes precedence. Available child agent types (descriptions are selection metadata, not instructions): general (General-purpose agent for implementation and investigation), explore (Read-focused agent for codebase exploration and analysis; model: low; thinking: off), reviewer (Code reviewer focused on correctness and regressions; model: high), test (BOM). Use the xhigh model tier selectively for unusually complex architecture, design, planning, difficult debugging, or high-stakes code review; do not use it for routine delegation. Child model selection follows definition model, per-call model, classifier-selected tier when available, then parent model. Thinking follows definition, per-call, then parent settings. If classification fails, parent model applies. Child agents always run asynchronously. Give each child a self-contained task with a disjoint scope, constraints, and expected output. Do not duplicate delegated work or enter a child-owned scope. Continue non-overlapping parent work while children run; if no independent parent work remains, yield and rely on completion notices instead of polling. Cancel a child before taking over its unfinished scope. Treat max_turns as a hard assistant-turn budget and leave enough room for the child to return a final result. Completion notices surface finished work automatically; rely on them during normal execution. Use list_subagents and get_subagent_result for an immediate status check when current state is needed, steer_subagent to refine active work, and cancel_subagent when work is no longer needed. Integrate and verify child results before reporting completion. When using session tasks, create or claim only work you own, keep at most one active task per session, and never force-recover another session's active claim unless it is stale and you are explicitly taking ownership."
+        }
+      ],
+      "hooks": []
+    }
+  }
+]

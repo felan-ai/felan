@@ -1,0 +1,159 @@
+{
+  "tools": [
+    {
+      "name": "Agent",
+      "label": "Agent",
+      "description": "Start a tracked asynchronous child agent and return its queued record after admission. The subagents system capability supplies type descriptions; the subagent_type schema lists every valid type ID.",
+      "parameters": {
+        "type": "object",
+        "required": [
+          "prompt",
+          "description",
+          "subagent_type"
+        ],
+        "properties": {
+          "prompt": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Task for the child agent"
+          },
+          "description": {
+            "type": "string",
+            "minLength": 1,
+            "description": "Short status label"
+          },
+          "subagent_type": {
+            "type": "string",
+            "minLength": 1
+          },
+          "model": {
+            "type": "string",
+            "minLength": 1,
+            "description": "For definitions without a model: inherit, xhigh, high, medium, low, or an exact provider/model reference"
+          },
+          "thinking": {
+            "type": "string",
+            "enum": [
+              "off",
+              "low",
+              "medium",
+              "high",
+              "xhigh",
+              "max"
+            ]
+          },
+          "max_turns": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "description": "Hard assistant-turn budget; allow enough turns for a final result"
+          },
+          "timeout_seconds": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 86400,
+            "description": "Wall-clock execution limit in seconds"
+          }
+        },
+        "additionalProperties": false
+      },
+      "promptSnippet": "Queue a tracked asynchronous child agent"
+    },
+    {
+      "name": "list_subagents",
+      "label": "List Subagents",
+      "description": "List compact status records for tracked direct children or a read-only descendant view; results are bounded to 50.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "include_descendants": {
+            "type": "boolean",
+            "default": false
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 50,
+            "default": 20,
+            "description": "Maximum number of compact status records to return (1-50)"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "get_subagent_result",
+      "label": "Get Subagent Result",
+      "description": "Read the latest direct child status or result; completion delivery is non-consuming unless acknowledge_completion is true.",
+      "parameters": {
+        "type": "object",
+        "required": [
+          "agent_id"
+        ],
+        "properties": {
+          "agent_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "acknowledge_completion": {
+            "type": "boolean",
+            "default": false
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "steer_subagent",
+      "label": "Steer Subagent",
+      "description": "Queue guidance for a direct child or resume a completed child.",
+      "parameters": {
+        "type": "object",
+        "required": [
+          "agent_id",
+          "message"
+        ],
+        "properties": {
+          "agent_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "message": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "cancel_subagent",
+      "label": "Cancel Subagent",
+      "description": "Idempotently cancel a direct child and its active descendants.",
+      "parameters": {
+        "type": "object",
+        "required": [
+          "agent_id"
+        ],
+        "properties": {
+          "agent_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "additionalProperties": false
+      }
+    }
+  ],
+  "capabilities": [
+    {
+      "id": "subagents",
+      "instructions": "Delegate only when a child lowers cost, protects correctness, or saves time: broad discovery across many unknown files on a cheaper model that returns a compact summary instead of the parent reading them; an independent review or completion check in a fresh context; or independent tasks with disjoint file scopes that can run in parallel. Keep small, sequential, known-location, and critical-path work in the parent. Never re-read a scope you delegated, delegate trivial lookups, or launch several reviewers when one suffices. Explicit user, routing, or Prewalk guidance takes precedence. No child agent types are currently available. Use the xhigh model tier selectively for unusually complex architecture, design, planning, difficult debugging, or high-stakes code review; do not use it for routine delegation. Child model selection follows definition model, per-call model, classifier-selected tier when available, then parent model. Thinking follows definition, per-call, then parent settings. If classification fails, parent model applies. Child agents always run asynchronously. Give each child a self-contained task with a disjoint scope, constraints, and expected output. Do not duplicate delegated work or enter a child-owned scope. Continue non-overlapping parent work while children run; if no independent parent work remains, yield and rely on completion notices instead of polling. Cancel a child before taking over its unfinished scope. Treat max_turns as a hard assistant-turn budget and leave enough room for the child to return a final result. Completion notices surface finished work automatically; rely on them during normal execution. Use list_subagents and get_subagent_result for an immediate status check when current state is needed, steer_subagent to refine active work, and cancel_subagent when work is no longer needed. Integrate and verify child results before reporting completion. When using session tasks, create or claim only work you own, keep at most one active task per session, and never force-recover another session's active claim unless it is stale and you are explicitly taking ownership."
+    }
+  ],
+  "hooks": []
+}
