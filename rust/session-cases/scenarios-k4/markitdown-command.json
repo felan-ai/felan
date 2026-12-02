@@ -3,7 +3,7 @@
   "steps": [
     {"send": {"op": "hello", "params": {"clientVersion": "$version", "protocol": 1, "kind": "headless", "interactionKinds": ["form"], "capabilities": [], "target": "$target"}}},
     {"send": {"op": "sessions.create", "params": {"cwd": "$cwd"}}, "save": {"session": "result.sessionId"}},
-    {"send": {"op": "attach", "session": "$session", "params": {"expected": "$identity"}}, "expect": {"result.snapshot.catalog.commands.3.name": "markitdown"}},
+    {"send": {"op": "attach", "session": "$session", "params": {"expected": "$identity"}}, "expect": {"result.snapshot.catalog.commands.5.name": "markitdown"}},
     {"send": {"op": "command.invoke", "session": "$session", "params": {"name": "markitdown", "arguments": "invalid"}}},
     {"wait": {"change.type": "presentation.updated", "change.presentation.kind": "notification", "change.presentation.text": "Usage: /markitdown [install]"}, "expect": {"change.presentation.level": "warning"}}
   ],

@@ -1,6 +1,10 @@
 {
   "name": "Fork from an earlier user message, label and branch, clone the tree and reload",
   "transcriptCount": 3,
+  "variablesByHost": {
+    "m1": {"branchedEntryCount": 10},
+    "k4": {"branchedEntryCount": 11}
+  },
   "steps": [
     {"send": {"op": "hello", "params": {"clientVersion": "$version", "protocol": 1, "kind": "headless", "interactionKinds": ["form"], "capabilities": [], "target": "$target"}}},
     {"send": {"op": "sessions.create", "params": {"cwd": "$cwd"}}, "save": {"session": "result.sessionId"}},
@@ -23,11 +27,11 @@
     {"send": {"op": "session.branch.select", "session": "$session", "params": {"entryId": "$earlierReply", "summarize": false}}},
     {"send": {"op": "prompt", "session": "$session", "params": {"text": "Start the alternate branch."}}, "save": {"run": "result.runId"}},
     {"wait": {"change.type": "run.updated", "change.run.state": "idle", "change.run.id": "$run"}},
-    {"send": {"op": "session.tree", "session": "$session", "params": {}}, "save": {"alternateTip": "result.branch"}, "expect": {"result.entries.length": 10}},
+    {"send": {"op": "session.tree", "session": "$session", "params": {}}, "save": {"alternateTip": "result.branch"}, "expect": {"result.entries.length": "$branchedEntryCount"}},
     {"send": {"op": "session.clone", "session": "$session", "params": {}}, "save": {"clone": "result.sessionId"}},
     {"send": {"op": "hello", "params": {"clientVersion": "$version", "protocol": 1, "kind": "headless", "interactionKinds": ["form"], "capabilities": [], "target": "$target"}}, "on": "clone"},
     {"send": {"op": "attach", "session": "$clone", "params": {"expected": "$identity"}}, "on": "clone"},
-    {"send": {"op": "session.tree", "session": "$clone", "params": {}}, "on": "clone", "expect": {"result.entries.length": 10, "result.entries.4.label": "Branch point", "result.branch": "$alternateTip"}},
+    {"send": {"op": "session.tree", "session": "$clone", "params": {}}, "on": "clone", "expect": {"result.entries.length": "$branchedEntryCount", "result.entries.4.label": "Branch point", "result.branch": "$alternateTip"}},
     {"disconnect": true, "on": "clone"},
     {"disconnect": true},
     {"send": {"op": "hello", "params": {"clientVersion": "$version", "protocol": 1, "kind": "headless", "interactionKinds": ["form"], "capabilities": [], "target": "$target"}}},

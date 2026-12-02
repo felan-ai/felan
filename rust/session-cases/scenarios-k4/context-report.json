@@ -3,7 +3,7 @@
   "steps": [
     {"send": {"op": "hello", "params": {"clientVersion": "$version", "protocol": 1, "kind": "headless", "interactionKinds": ["form"], "capabilities": ["ui.document", "ui.action"], "target": "$target"}}},
     {"send": {"op": "sessions.create", "params": {"cwd": "$cwd"}}, "save": {"session": "result.sessionId"}},
-    {"send": {"op": "attach", "session": "$session", "params": {"expected": "$identity"}}, "expect": {"result.snapshot.catalog.commands.4.name": "progressive-context", "result.snapshot.catalog.commands.5.name": "context"}},
+    {"send": {"op": "attach", "session": "$session", "params": {"expected": "$identity"}}, "expect": {"result.snapshot.catalog.commands.6.name": "progressive-context", "result.snapshot.catalog.commands.7.name": "context"}},
     {"send": {"op": "prompt", "session": "$session", "params": {"text": "Read fixture.txt."}}, "save": {"run": "result.runId"}},
     {"wait": {"change.type": "message.completed", "change.message.role": "tool", "change.message.content.0.id": "call_read"}, "expect": {"change.message.content.0.isError": false, "change.message.content.0.text": "A violet bicycle.\n"}},
     {"wait": {"change.type": "run.updated", "change.run.state": "idle", "change.run.id": "$run"}},

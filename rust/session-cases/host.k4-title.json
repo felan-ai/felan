@@ -105,6 +105,9 @@
       "package": "@felan-ai/ext-ask-user"
     },
     {
+      "package": "@felan-ai/ext-subagents"
+    },
+    {
       "package": "@felan-ai/ext-tasks"
     },
     {
@@ -117,7 +120,13 @@
       "package": "@felan-ai/ext-model-tools"
     },
     {
+      "package": "@felan-ai/ext-fusion"
+    },
+    {
       "package": "@felan-ai/ext-background-bash"
+    },
+    {
+      "package": "@felan-ai/ext-codex"
     },
     {
       "package": "@felan-ai/ext-discretestack"

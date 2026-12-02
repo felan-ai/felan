@@ -757,7 +757,7 @@
       "lineCount": 0
     },
     "server-frames.jsonl": {
-      "value": 61,
+      "value": 63,
       "order": 0,
       "lineCount": 0
     },
@@ -767,12 +767,12 @@
       "lineCount": 0
     },
     "control-store.json": {
-      "value": 63,
+      "value": 67,
       "order": 0,
       "lineCount": 0
     },
     "transcripts/1.jsonl": {
-      "value": 11,
+      "value": 12,
       "order": 0,
       "lineCount": 0
     },
@@ -782,7 +782,7 @@
       "lineCount": 0
     },
     "transcripts/3.jsonl": {
-      "value": 11,
+      "value": 12,
       "order": 0,
       "lineCount": 0
     },
@@ -1055,7 +1055,7 @@
       "lineCount": 0
     },
     "server-frames.jsonl": {
-      "value": 32,
+      "value": 33,
       "order": 0,
       "lineCount": 0
     },
@@ -1108,6 +1108,154 @@
     },
     "transcripts/2.jsonl": {
       "value": 9,
+      "order": 0,
+      "lineCount": 0
+    },
+    "transcripts/paths.json": {
+      "value": 1,
+      "order": 0,
+      "lineCount": 0
+    }
+  },
+  "executions-empty": {
+    "client-frames.jsonl": {
+      "value": 8,
+      "order": 0,
+      "lineCount": 0
+    },
+    "server-frames.jsonl": {
+      "value": 8,
+      "order": 0,
+      "lineCount": 0
+    },
+    "provider-requests.jsonl": {
+      "value": 0,
+      "order": 0,
+      "lineCount": 0
+    },
+    "control-store.json": {
+      "value": 13,
+      "order": 0,
+      "lineCount": 0
+    },
+    "transcripts/1.jsonl": {
+      "value": 3,
+      "order": 0,
+      "lineCount": 0
+    },
+    "transcripts/paths.json": {
+      "value": 1,
+      "order": 0,
+      "lineCount": 0
+    }
+  },
+  "execution-cancel": {
+    "client-frames.jsonl": {
+      "value": 9,
+      "order": 0,
+      "lineCount": 0
+    },
+    "server-frames.jsonl": {
+      "value": 47,
+      "order": 0,
+      "lineCount": 0
+    },
+    "provider-requests.jsonl": {
+      "value": 0,
+      "order": 0,
+      "lineCount": 0
+    },
+    "control-store.json": {
+      "value": 45,
+      "order": 0,
+      "lineCount": 0
+    },
+    "transcripts/1.jsonl": {
+      "value": 10,
+      "order": 0,
+      "lineCount": 0
+    },
+    "transcripts/2.jsonl": {
+      "value": 9,
+      "order": 0,
+      "lineCount": 0
+    },
+    "transcripts/paths.json": {
+      "value": 1,
+      "order": 0,
+      "lineCount": 0
+    }
+  },
+  "execution-cancel-tree": {
+    "client-frames.jsonl": {
+      "value": 14,
+      "order": 0,
+      "lineCount": 0
+    },
+    "server-frames.jsonl": {
+      "value": 66,
+      "order": 0,
+      "lineCount": 0
+    },
+    "provider-requests.jsonl": {
+      "value": 0,
+      "order": 0,
+      "lineCount": 0
+    },
+    "control-store.json": {
+      "value": 59,
+      "order": 0,
+      "lineCount": 0
+    },
+    "transcripts/1.jsonl": {
+      "value": 10,
+      "order": 0,
+      "lineCount": 0
+    },
+    "transcripts/2.jsonl": {
+      "value": 10,
+      "order": 0,
+      "lineCount": 0
+    },
+    "transcripts/3.jsonl": {
+      "value": 7,
+      "order": 0,
+      "lineCount": 0
+    },
+    "transcripts/paths.json": {
+      "value": 1,
+      "order": 0,
+      "lineCount": 0
+    }
+  },
+  "execution-steer": {
+    "client-frames.jsonl": {
+      "value": 9,
+      "order": 0,
+      "lineCount": 0
+    },
+    "server-frames.jsonl": {
+      "value": 48,
+      "order": 0,
+      "lineCount": 0
+    },
+    "provider-requests.jsonl": {
+      "value": 0,
+      "order": 0,
+      "lineCount": 0
+    },
+    "control-store.json": {
+      "value": 51,
+      "order": 0,
+      "lineCount": 0
+    },
+    "transcripts/1.jsonl": {
+      "value": 10,
+      "order": 0,
+      "lineCount": 0
+    },
+    "transcripts/2.jsonl": {
+      "value": 11,
       "order": 0,
       "lineCount": 0
     },

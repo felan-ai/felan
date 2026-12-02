@@ -157,6 +157,28 @@ impl Registry {
             .map(|_| ())
             .map_err(|e| crate::Error::new("unavailable", e))
     }
+    pub(crate) fn cancel_session_questions(&self, session: &str) -> Result<()> {
+        let rows = self.input.store.lock().unwrap().interactions()?;
+        for item in rows.iter().filter(|item| {
+            item["scope"]["session"] == session
+                && matches!(item["state"].as_str(), Some("waiting" | "deferred"))
+        }) {
+            let id = item["id"]
+                .as_str()
+                .ok_or_else(|| reject("invalid_request"))?;
+            let commit = self
+                .input
+                .store
+                .lock()
+                .unwrap()
+                .cancel_interaction(id, "abort")?;
+            self.interaction(&commit)?;
+            if let Some(tx) = self.broker.waiters.lock().unwrap().remove(id) {
+                let _ = tx.send(Reply::Cancelled(CancelReason::Abort));
+            }
+        }
+        Ok(())
+    }
     pub(crate) fn drain_questions(&self) -> Result<()> {
         let ids = self
             .broker

@@ -29,6 +29,7 @@ pub(crate) struct Entry {
     pub run_done: tokio::sync::watch::Sender<bool>,
     pub held: AtomicBool,
     pub cancelling: AtomicBool,
+    pub closing: AtomicBool,
     pub busy: Arc<AtomicBool>,
     pub attachments: Mutex<IndexMap<String, (Sender, Option<u64>)>>,
     pub barrier: mpsc::Sender<oneshot::Sender<()>>,

@@ -40,7 +40,7 @@ export function isolate(exportFormat = 'jsonl', host = 'm1') {
   const root = join(realpathSync('/tmp'), 'felan-session-compare-m1');
   mkdirSync(root, { mode: 0o700 });
   const directory = join(root, 'rt'), agent = join(directory, 'agent'), work = join(root, 'work');
-  const i = { root, directory, work, agent, exportPath: join(work, `session.${exportFormat}`), ino: lstatSync(root).ino, children: new Set() };
+  const i = { root, directory, work, agent, hostName: host, exportPath: join(work, `session.${exportFormat}`), ino: lstatSync(root).ino, children: new Set() };
   active.add(i);
   for (const path of [agent, work, ...['home', 'tmp', 'config', 'cache', 'data', 'run'].map((p) => join(root, p))]) {
     mkdirSync(path, { recursive: true, mode: 0o700 });

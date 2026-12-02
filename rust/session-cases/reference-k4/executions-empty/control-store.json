@@ -1,0 +1,66 @@
+{
+  "continuations": [],
+  "held_runs": [],
+  "interactions": [],
+  "meta": [
+    {
+      "key": "format",
+      "value": "1"
+    },
+    {
+      "key": "storeId",
+      "value": "e79f8927-abdb-4a4b-8ea7-bb9c1850010d"
+    },
+    {
+      "key": "namespace",
+      "value": "cli-8dfa3cf7124bf122b374e87a131209d4"
+    },
+    {
+      "key": "agentDir",
+      "value": "/private/tmp/felan-session-compare-m1/rt/agent"
+    },
+    {
+      "key": "clock",
+      "value": "1796252787905"
+    }
+  ],
+  "projections": [],
+  "remote_outbox": [],
+  "remote_records": [
+    {
+      "kind": "settings",
+      "id": "settings",
+      "data": "{\"version\":1,\"settings\":{\"installId\":\"36e088b6-207b-42e7-b9db-516d87aa7e4b\",\"share\":\"on-request\",\"projects\":[]}}"
+    }
+  ],
+  "requests": [
+    {
+      "id": "01a23902-647d-7278-b777-bd10b23a72da",
+      "ord": 1,
+      "data": "{\"id\":\"01a23902-647d-7278-b777-bd10b23a72da\",\"principal\":\"local:501:cli-8dfa3cf7124bf122b374e87a131209d4\",\"op\":\"sessions.create\",\"admittedAt\":1796252787839,\"retainUntil\":1796857587839,\"identity\":{\"sha256\":\"c4c04e21a9d496edaf07608eee25009e7bb1c0b2b90953376cf51cb48fa6897a\",\"bytes\":86},\"phase\":\"terminal\",\"response\":{\"v\":1,\"re\":\"01a23902-647d-7278-b777-bd10b23a72da\",\"outcome\":\"accepted\",\"result\":{\"sessionId\":\"01a23902-6485-7746-ae19-498c4690ef3f\"}}}"
+    },
+    {
+      "id": "01a23902-64b9-770c-aeb0-56203464b4fd",
+      "ord": 3,
+      "data": "{\"id\":\"01a23902-64b9-770c-aeb0-56203464b4fd\",\"principal\":\"local:501:cli-8dfa3cf7124bf122b374e87a131209d4\",\"session\":\"01a23902-6485-7746-ae19-498c4690ef3f\",\"op\":\"executions.steer\",\"admittedAt\":1796252787897,\"retainUntil\":1796857587897,\"identity\":{\"sha256\":\"dae6ad6b4ba96cfd4fe0fc4dcdfeabbb9d59175a96198c0988fe9e5d7b6d9dce\",\"bytes\":132},\"phase\":\"terminal\",\"response\":{\"v\":1,\"re\":\"01a23902-64b9-770c-aeb0-56203464b4fd\",\"outcome\":\"rejected\",\"error\":{\"code\":\"forbidden\",\"message\":\"Operation unavailable or rejected.\",\"retryable\":false}}}"
+    },
+    {
+      "id": "01a23902-64ba-7edc-8026-454299ff09af",
+      "ord": 4,
+      "data": "{\"id\":\"01a23902-64ba-7edc-8026-454299ff09af\",\"principal\":\"local:501:cli-8dfa3cf7124bf122b374e87a131209d4\",\"session\":\"01a23902-6485-7746-ae19-498c4690ef3f\",\"op\":\"executions.cancel\",\"admittedAt\":1796252787899,\"retainUntil\":1796857587899,\"identity\":{\"sha256\":\"3feb7779e2ef94994197d128cf419326d23119ee4f7a9576f12e7f34b5e94756\",\"bytes\":111},\"phase\":\"terminal\",\"response\":{\"v\":1,\"re\":\"01a23902-64ba-7edc-8026-454299ff09af\",\"outcome\":\"rejected\",\"error\":{\"code\":\"forbidden\",\"message\":\"Operation unavailable or rejected.\",\"retryable\":false}}}"
+    },
+    {
+      "id": "01a23902-64bc-76f2-9862-eb34a1fcaf67",
+      "ord": 5,
+      "data": "{\"id\":\"01a23902-64bc-76f2-9862-eb34a1fcaf67\",\"principal\":\"local:501:cli-8dfa3cf7124bf122b374e87a131209d4\",\"op\":\"host.stop\",\"admittedAt\":1796252787900,\"retainUntil\":1796857587900,\"identity\":{\"sha256\":\"1febb6fb2d3536f1d3eb8000ea877be7e55a4d98129e8a97cc8bd33468b7b228\",\"bytes\":277},\"phase\":\"terminal\",\"response\":{\"v\":1,\"re\":\"01a23902-64bc-76f2-9862-eb34a1fcaf67\",\"outcome\":\"accepted\",\"result\":{\"state\":\"draining\"}}}"
+    }
+  ],
+  "resources": [],
+  "sessions": [
+    {
+      "id": "01a23902-6485-7746-ae19-498c4690ef3f",
+      "ord": 2,
+      "data": "{\"id\":\"01a23902-6485-7746-ae19-498c4690ef3f\",\"root\":\"01a23902-6485-7746-ae19-498c4690ef3f\",\"cwd\":\"/private/tmp/felan-session-compare-m1/work\",\"piPath\":\"/private/tmp/felan-session-compare-m1/rt/agent/sessions/2026-12-02T23-06-27-845Z_01a23902-6485-7746-ae19-498c4690ef3f.jsonl\",\"title\":\"\",\"state\":\"open\",\"residency\":\"evicted\",\"run\":{\"state\":\"idle\"},\"draft\":true,\"policy\":{\"effective\":\"host-default\",\"generation\":0},\"branch\":\"815a8b1c\",\"observedTip\":\"815a8b1c\",\"model\":{\"provider\":\"m1\",\"id\":\"script\"},\"thinking\":\"off\",\"revision\":4097,\"updatedAt\":1796252787905,\"activityAt\":1796252787869}"
+    }
+  ]
+}

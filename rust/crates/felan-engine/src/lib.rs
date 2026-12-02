@@ -134,6 +134,7 @@ pub struct AgentSession {
     activities: watch::Sender<usize>,
     deferred: Mutex<Option<Vec<run::Deferred>>>,
     aborted: AtomicBool,
+    closing: AtomicBool,
     closed: AtomicBool,
     turn: AtomicU64,
     attempt: AtomicU64,
@@ -334,6 +335,7 @@ impl AgentSession {
             activities: watch::channel(0).0,
             deferred: Default::default(),
             aborted: false.into(),
+            closing: false.into(),
             closed: false.into(),
             turn: 0.into(),
             attempt: 0.into(),
@@ -464,6 +466,15 @@ impl AgentSession {
     pub fn registered_tool_names(&self) -> Vec<String> {
         self.registry.lock().unwrap().keys().cloned().collect()
     }
+    pub fn registered_tool_declarations(&self) -> Vec<felan_models::Tool> {
+        self.registry
+            .lock()
+            .unwrap()
+            .values()
+            .filter(|t| !matches!(t.metadata.exposure, ToolExposure::Hidden))
+            .map(|t| t.tool.declaration().clone())
+            .collect()
+    }
     pub fn apply_tools(&self, names: &[String]) {
         let map = self.registry.lock().unwrap().clone();
         let previous = self.active_tools();
@@ -562,7 +573,11 @@ impl AgentSession {
         let mut rx = self.activities.subscribe();
         let _ = rx.wait_for(|n| *n == 0).await;
     }
-    pub async fn abort(&self) {
+    pub fn request_close(&self) {
+        self.closing.store(true, Ordering::Release);
+        self.request_abort();
+    }
+    pub fn request_abort(&self) {
         if self.is_streaming() {
             self.aborted.store(true, Ordering::Release);
             self.retry_cancel.send_replace(());
@@ -571,6 +586,9 @@ impl AgentSession {
         if let Some(signal) = self.summary.lock().unwrap().as_ref() {
             signal.cancel();
         }
+    }
+    pub async fn abort(&self) {
+        self.request_abort();
         self.wait_for_idle().await;
     }
     pub async fn shutdown(&self, reason: h::ShutdownReason, target_session_file: Option<String>) {

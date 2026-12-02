@@ -3,7 +3,7 @@
   "steps": [
     {"send": {"op": "hello", "params": {"clientVersion": "$version", "protocol": 1, "kind": "headless", "interactionKinds": ["form"], "capabilities": [], "target": "$target"}}},
     {"send": {"op": "sessions.create", "params": {"cwd": "$cwd"}}, "save": {"session": "result.sessionId"}},
-    {"send": {"op": "attach", "session": "$session", "params": {"expected": "$identity"}}, "expect": {"result.snapshot.catalog.tools.13.name": "enter_prewalk", "result.snapshot.catalog.tools.13.active": true, "result.snapshot.catalog.tools.14.name": "exit_plan_mode", "result.snapshot.catalog.tools.14.active": true}},
+    {"send": {"op": "attach", "session": "$session", "params": {"expected": "$identity"}}, "expect": {"result.snapshot.catalog.tools.18.name": "enter_prewalk", "result.snapshot.catalog.tools.18.active": true, "result.snapshot.catalog.tools.19.name": "exit_plan_mode", "result.snapshot.catalog.tools.19.active": true}},
     {"send": {"op": "prompt", "session": "$session", "params": {"text": "Try to submit a plan without entering Prewalk."}}, "save": {"run": "result.runId"}},
     {"wait": {"change.type": "message.completed", "change.message.role": "tool", "change.message.content.0.id": "call_exit_plan"}, "expect": {"change.message.content.0.isError": true, "change.message.content.0.text": "exit_plan_mode requires an active Prewalk planning run; current phase is idle."}},
     {"wait": {"change.type": "run.updated", "change.run.state": "idle", "change.run.id": "$run"}}

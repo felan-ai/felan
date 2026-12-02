@@ -7,7 +7,7 @@ use crate::{
     session_lifecycle::OpenTarget,
 };
 use felan_extension::{
-    Delivery, HostActions, MessageOptions,
+    Delivery, MessageOptions,
     hooks::CustomMessage,
     services::{
         Execution, ExecutionInput, ExecutionState, Page, PageOptions, SessionError,
@@ -291,7 +291,10 @@ impl Registry {
         let _opening = self.opening.lock().await;
         check_signal(signal)?;
         let entry = self.execution_entry(parent)?;
-        if self.draining.load(Ordering::Acquire) || entry.cancelling.load(Ordering::Acquire) {
+        if self.draining.load(Ordering::Acquire)
+            || entry.cancelling.load(Ordering::Acquire)
+            || entry.closing.load(Ordering::Acquire)
+        {
             return Err(error(Code::Unavailable));
         }
         let (root, owner) = {
@@ -378,6 +381,7 @@ impl Registry {
         if check_signal(signal).is_err()
             || owner["state"] != "open"
             || entry.cancelling.load(Ordering::Acquire)
+            || entry.closing.load(Ordering::Acquire)
         {
             self.finish_execution(
                 &row,
@@ -392,6 +396,10 @@ impl Registry {
             ));
         }
         let result = records::view(self, &row);
+        entry
+            .projection
+            .with_state(|p, v, s| p.refresh(v, s))
+            .map_err(unavailable)?;
         self.publish_executions(text(&root["id"]), &id)
             .map_err(unavailable)?;
         self.start_queued(text(&root["id"])).map_err(unavailable)?;
@@ -412,7 +420,7 @@ impl Registry {
             let Ok(parent) = self.entry(text(&row["parent"])) else {
                 continue;
             };
-            if parent.cancelling.load(Ordering::Acquire) {
+            if parent.cancelling.load(Ordering::Acquire) || parent.closing.load(Ordering::Acquire) {
                 continue;
             }
             let Ok(entry) = self.entry(id) else { continue };
@@ -505,11 +513,11 @@ impl Registry {
         } else {
             tokio::select! { biased;
                 result = &mut run => result,
-                () = stop.cancelled() => { engine.abort().await; run.await }
+                () = stop.cancelled() => { engine.request_abort(); run.await }
                 () = timer => {
                     let message = format!("Execution timed out after {} milliseconds", request["timeoutMs"]);
                     self.cancel_execution_tree(id, "timed_out", "timed_out", &message, false).await?;
-                    engine.abort().await;
+                    engine.request_abort();
                     run.await
                 }
             }
@@ -637,10 +645,25 @@ impl Registry {
         } else if self.executions.jobs.lock().unwrap().contains_key(id)
             && self.entry(id).is_ok_and(|e| e.engine.is_streaming())
         {
-            self.entry(id)
-                .map_err(unavailable)?
+            let entry = self.entry(id).map_err(unavailable)?;
+            entry
                 .engine
-                .steer(message)
+                .queue_input(
+                    message,
+                    felan_engine::PromptInput {
+                        streaming_behavior: Some(felan_extension::hooks::StreamingBehavior::Steer),
+                        ..Default::default()
+                    },
+                    &|message| {
+                        entry
+                            .projection
+                            .with_state(|p, _, _| {
+                                p.observe_enqueue(message, "steer", None);
+                                Ok(())
+                            })
+                            .map_err(|e| e.message)
+                    },
+                )
                 .await
                 .map_err(unavailable)?;
             return Ok(());
@@ -732,11 +755,15 @@ impl Registry {
             let children = self.execution_rows(id, true)?;
             for sid in std::iter::once(id).chain(children.iter().map(|r| text(&r["id"]))) {
                 if let Ok(e) = self.entry(sid) {
-                    e.cancelling.store(true, Ordering::Release);
+                    e.closing.store(true, Ordering::Release);
                 }
             }
             children
         };
+        self.cancel_session_questions(id)?;
+        if let Ok(entry) = self.entry(id) {
+            entry.engine.request_close();
+        }
         self.cancel_execution_tree(
             id,
             "cancelled",
@@ -794,30 +821,40 @@ impl Registry {
             if !turn && !settled && !completion {
                 return;
             }
-            let registry = registry.clone();
-            let identity = identity.clone();
-            tokio::spawn(async move {
-                let Some(r) = registry.upgrade() else { return };
-                let work = || -> Result<()> {
-                    if turn
-                        && identity.parent.is_some()
-                        && r.entry(&identity.id)
-                            .is_ok_and(|e| !e.held.load(Ordering::Acquire))
-                    {
-                        r.publish_executions(&identity.root, &identity.id)?;
-                    }
-                    if settled {
-                        r.start_queued(&identity.root)?;
-                    }
-                    r.deliver_completions(&identity.id, turn)
-                };
-                if let Err(e) = work() {
+            let work = move |r: &Arc<Registry>, identity: &SessionRef| -> Result<()> {
+                if turn
+                    && identity.parent.is_some()
+                    && r.entry(&identity.id)
+                        .is_ok_and(|e| !e.held.load(Ordering::Acquire))
+                {
+                    r.publish_executions(&identity.root, &identity.id)?;
+                }
+                if settled {
+                    r.start_queued(&identity.root)?;
+                }
+                r.deliver_completions(&identity.id, turn)
+            };
+            let run = move |r: &Arc<Registry>, identity: &SessionRef| {
+                if let Err(e) = work(r, identity) {
                     eprintln!(
                         "Execution event failed: {}",
                         crate::admission::diagnostic_message(&e.message)
                     );
                 }
-            });
+            };
+            if turn {
+                if let Some(r) = registry.upgrade() {
+                    run(&r, &identity);
+                }
+            } else {
+                let registry = registry.clone();
+                let identity = identity.clone();
+                tokio::spawn(async move {
+                    if let Some(r) = registry.upgrade() {
+                        run(&r, &identity);
+                    }
+                });
+            }
         }));
     }
 
@@ -826,7 +863,17 @@ impl Registry {
             return Ok(());
         };
         let active = entry.engine.is_streaming();
+        let closing = entry.closing.load(Ordering::Acquire);
         let rows = self.execution_rows(parent, false)?;
+        if rows.is_empty()
+            || matches!(
+                self.input.store.lock().unwrap().session_metadata(parent)?["execution"]["outcome"]
+                    .as_str(),
+                Some("cancelled" | "timed_out")
+            )
+        {
+            return Ok(());
+        }
         let mut notices = Vec::new();
         for row in rows
             .iter()
@@ -847,12 +894,15 @@ impl Registry {
                             .is_some_and(|a| a.iter().any(|n| n["deliveryId"] == delivery))
                 })
             });
-            if persisted {
+            if persisted && !closing {
                 self.executions.deliveries.lock().unwrap().shift_remove(id);
                 let mut updated = e.clone();
                 updated["completionPending"] = false.into();
                 self.update_execution(row, updated)?;
-            } else if (!active || at_turn_end) && !entry.cancelling.load(Ordering::Acquire) {
+            } else if !persisted
+                && (at_turn_end || !active && !closing)
+                && !(closing && e["error"]["code"] == "host_shutdown")
+            {
                 let mut deliveries = self.executions.deliveries.lock().unwrap();
                 if deliveries.get(id).is_some_and(|d| d == delivery) {
                     continue;
@@ -911,7 +961,8 @@ impl Registry {
             };
             entry
                 .actions
-                .send_message(
+                .handle
+                .send_message_observed(
                     CustomMessage {
                         custom_type: COMPLETION.into(),
                         content: felan_models::InputContent::Text(content),
@@ -921,6 +972,15 @@ impl Registry {
                     MessageOptions {
                         trigger_turn: Some(true),
                         deliver_as: Some(Delivery::Steer),
+                    },
+                    |message, kind| {
+                        entry
+                            .projection
+                            .with_state(|p, _, _| {
+                                p.observe_enqueue(message, kind, None);
+                                Ok(())
+                            })
+                            .map_err(|e| e.message)
                     },
                 )
                 .map_err(|e| Error::new("unavailable", e))?;

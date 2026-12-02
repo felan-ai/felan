@@ -95,6 +95,7 @@ async function connection(i, id, art) {
 }
 export async function drive(i, cmd, scenario, art, provider) {
   const vars = {
+    ...scenario.variablesByHost?.[i.hostName],
     cwd: i.work, version: FELAN_VERSION, target: protocolTarget(i.resolved), exportPath: i.exportPath,
   };
   const clients = new Map();
@@ -144,6 +145,21 @@ export async function drive(i, cmd, scenario, art, provider) {
       }
       if (step.waitForRequests) {
         await provider.waitForRequests(step.waitForRequests);
+        continue;
+      }
+      if (step.waitForMessages) {
+        check(i);
+        const { session, count } = fill(step.waitForMessages, vars);
+        const db = new DatabaseSync(join(i.agent, 'daemon-control/control.sqlite'), { readOnly: true });
+        try {
+          const query = db.prepare(`SELECT count(*) AS count FROM projections
+            WHERE json_extract(id, '$[0]') = ? AND json_extract(data, '$.value.type') = 'message'`);
+          const deadline = performance.now() + 20000;
+          while (query.get(session).count < count) {
+            assert(performance.now() < deadline, `Session ${session} did not project ${count} messages`);
+            await sleep(20);
+          }
+        } finally { db.close(); }
         continue;
       }
       if (step.waitExecution) {

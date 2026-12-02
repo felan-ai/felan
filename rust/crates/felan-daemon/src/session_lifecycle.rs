@@ -50,10 +50,11 @@ fn catalog(
     // The catalog follows registry order. The active list appends a tool that a package
     // registers after startup, which would move it behind tools of later packages.
     let mut defs = indexmap::IndexMap::new();
-    for name in engine.registered_tool_names() {
-        if let Some(def) = active.shift_remove(&name) {
-            defs.insert(name, def);
-        }
+    for d in engine.registered_tool_declarations() {
+        let def = active.shift_remove(&d.name).unwrap_or_else(
+            || json!({"name":d.name,"description":d.description,"parameters":d.parameters}),
+        );
+        defs.insert(d.name, def);
     }
     defs.extend(active);
     defs.insert(
@@ -441,13 +442,18 @@ impl Registry {
             let models=registry.get_available().await.map_err(unavailable)?.iter().map(|m|json!(m)).collect::<Vec<_>>();
             session_models.set(registry).map_err(|_|unavailable("Duplicate session model binding."))?;
             let before_request = slot.clone();
+            let parent_entry = identity.parent.as_deref().and_then(|id| self.entry(id).ok()).map(|e| Arc::downgrade(&e));
             let first_request = AtomicBool::new(true);
             opts.runner
                 .add_group("<inline:daemon-projection>")
                 .map_err(unavailable)?
                 .on::<felan_extension::hooks::BeforeProviderRequest>(move |_, _| {
                     let slot = first_request.swap(false,Ordering::AcqRel).then(||before_request.clone());
+                    let parent = slot.as_ref().and(parent_entry.as_ref()).and_then(Weak::upgrade);
                     Box::pin(async move {
+                        if let Some(parent) = parent {
+                            parent.projection.with_state(|p,v,s|p.refresh(v,s)).map_err(|e|e.message)?;
+                        }
                         if let Some(entry) = slot.as_ref().and_then(|s|s.get()).and_then(Weak::upgrade) {
                             entry
                                 .projection
@@ -494,21 +500,25 @@ impl Registry {
                     .unwrap()
                     .update_session(&id, json!({"state":"open","residency":"warm"}))?;
             } else {
-                let mut row = json!({
-                    "id":id,"root":identity.root,"cwd":cwd,"piPath":path,"title":view.title,
+                let mut row = json!({"id":id,"root":identity.root});
+                if let OpenTarget::Child(child) = source {
+                    row["parent"] = child["parent"].clone();
+                    row["execution"] = child["execution"].clone();
+                }
+                let mut fields = json!({
+                    "cwd":cwd,"piPath":path,"title":view.title,
                     "state":"open","residency":"warm","run":{"state":"idle"},"draft":true,
                     "policy":{"effective":params["requirePolicy"].as_str().unwrap_or("host-default"),"generation":0},
                     "branch":branch,"observedTip":view.entries.last().map_or_else(||json!(id),|r|r["id"].clone()),
                     "model":view.model,"thinking":view.thinking
                 });
                 if let OpenTarget::Child(child) = source {
-                    row["parent"] = child["parent"].clone();
-                    row["execution"] = child["execution"].clone();
-                    row["policy"] = child["policy"].clone();
+                    fields["policy"] = child["policy"].clone();
                 }
                 if !matches!(source, OpenTarget::New) {
-                    row.as_object_mut().unwrap().shift_remove("draft");
+                    fields.as_object_mut().unwrap().shift_remove("draft");
                 }
+                row.as_object_mut().unwrap().extend(std::mem::take(fields.as_object_mut().unwrap()));
                 if params["profile"].is_object() {
                     row["profile"] = params["profile"].clone();
                 }
@@ -534,6 +544,7 @@ impl Registry {
                 run_done: tokio::sync::watch::channel(true).0,
                 held:false.into(),
                 cancelling: false.into(),
+                closing: false.into(),
                 ui,
                 context_ui,
                 services,

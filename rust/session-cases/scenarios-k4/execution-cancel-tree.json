@@ -1,0 +1,33 @@
+{
+  "name": "List a nested execution and cancel it through its parent",
+  "transcriptCount": 3,
+  "steps": [
+    {"send": {"op": "hello", "params": {"clientVersion": "$version", "protocol": 1, "kind": "headless", "interactionKinds": ["form"], "capabilities": [], "target": "$target"}}},
+    {"send": {"op": "host.status", "params": {}}},
+    {"send": {"op": "sessions.create", "params": {"cwd": "$cwd"}}, "save": {"session": "result.sessionId"}},
+    {"send": {"op": "attach", "session": "$session", "params": {"expected": "$identity"}}, "save": {"attachment": "result.attachmentId", "branch": "result.snapshot.branch"}},
+    {"send": {"op": "prompt", "session": "$session", "params": {"text": "Ask me before continuing, and start a child to read the note."}}, "save": {"run": "result.runId"}},
+    {"wait": {"change.type": "interaction.requested"}, "save": {"interaction": "change.interaction.id"}},
+    {"wait": {"change.type": "tool.updated", "change.tool.name": "ask_user", "change.tool.output": "Waiting for user input..."}},
+    {"waitForRequests": 2},
+    {"send": {"op": "executions.list", "session": "$session", "params": {}}, "save": {"child": "result.items.0.id"}},
+    {"send": {"op": "hello", "params": {"clientVersion": "$version", "protocol": 1, "kind": "headless", "interactionKinds": ["form"], "capabilities": [], "target": "$target"}}, "on": "child"},
+    {"on": "child", "send": {"op": "attach", "session": "$child", "params": {"expected": "$identity"}}},
+    {"release": "start-grandchild"},
+    {"on": "child", "wait": {"change.type": "interaction.requested"}},
+    {"on": "child", "wait": {"change.type": "tool.updated", "change.tool.name": "ask_user", "change.tool.output": "Waiting for user input..."}},
+    {"waitForRequests": 3},
+    {"send": {"op": "executions.list", "session": "$session", "params": {"includeDescendants": true}}, "save": {"child": "result.items.0.id", "grandchild": "result.items.1.id"}},
+    {"send": {"op": "executions.list", "session": "$session", "params": {}}, "expect": {"result.items.length": 1}},
+    {"send": {"op": "executions.read", "session": "$session", "params": {"executionId": "$grandchild"}}, "reject": "forbidden"},
+    {"disconnect": true, "on": "child"},
+    {"send": {"op": "executions.cancel", "session": "$session", "params": {"executionId": "$child", "reason": "Stop both executions."}}, "expect": {"result.state": "cancelled"}},
+    {"send": {"op": "executions.list", "session": "$session", "params": {"includeDescendants": true}}, "expect": {"result.items.1.id": "$grandchild", "result.items.1.parent": "$child", "result.items.1.state": "cancelled", "result.items.1.result.error": "cancelled_by_parent: Stop both executions."}},
+    {"send": {"op": "close", "session": "$session", "params": {}}}
+  ],
+  "provider": [
+    {"parts": [{"tool": "Agent", "args": {"prompt": "Read fixture.txt and report what it describes.", "description": "Read the note", "subagent_type": "general"}, "id": "call_agent"}, {"tool": "ask_user", "args": {"question": "Which color?"}, "id": "call_ask_user"}], "finish": "tool_calls"},
+    {"parts": [{"after": "start-grandchild", "tool": "Agent", "id": "call_grandchild", "args": {"prompt": "Describe the bicycle.", "description": "Describe bicycle", "subagent_type": "general"}}, {"tool": "ask_user", "args": {"question": "Is the bicycle red?"}, "id": "call_child_ask_user"}], "finish": "tool_calls"},
+    {"parts": [{"after": "held-until-cancelled", "text": "This response must not finish."}]}
+  ]
+}

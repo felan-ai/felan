@@ -1,0 +1,25 @@
+{
+  "name": "Cancel a child while its model request is open",
+  "transcriptCount": 2,
+  "steps": [
+    {"send": {"op": "hello", "params": {"clientVersion": "$version", "protocol": 1, "kind": "headless", "interactionKinds": ["form"], "capabilities": [], "target": "$target"}}},
+    {"send": {"op": "host.status", "params": {}}},
+    {"send": {"op": "sessions.create", "params": {"cwd": "$cwd"}}, "save": {"session": "result.sessionId"}},
+    {"send": {"op": "attach", "session": "$session", "params": {"expected": "$identity"}}, "save": {"attachment": "result.attachmentId", "branch": "result.snapshot.branch"}},
+    {"send": {"op": "prompt", "session": "$session", "params": {"text": "Ask me before continuing, and start a child to read the note."}}, "save": {"run": "result.runId"}},
+    {"wait": {"change.type": "interaction.requested"}, "save": {"interaction": "change.interaction.id"}},
+    {"wait": {"change.type": "tool.updated", "change.tool.name": "ask_user", "change.tool.output": "Waiting for user input..."}},
+    {"release": "child-tool"},
+    {"waitForRequests": 3},
+    {"send": {"op": "executions.list", "session": "$session", "params": {}}, "save": {"child": "result.items.0.id"}},
+    {"waitForMessages": {"session": "$child", "count": 4}},
+    {"send": {"op": "executions.cancel", "session": "$session", "params": {"executionId": "$child", "reason": "No longer needed."}}, "expect": {"result.state": "cancelled", "result.result.error": "cancelled_by_parent: No longer needed."}},
+    {"send": {"op": "executions.read", "session": "$session", "params": {"executionId": "$child"}}, "expect": {"result.state": "cancelled"}},
+    {"send": {"op": "close", "session": "$session", "params": {}}}
+  ],
+  "provider": [
+    {"parts": [{"tool": "Agent", "args": {"prompt": "Read fixture.txt and report what it describes.", "description": "Read the note", "subagent_type": "general"}, "id": "call_agent"}, {"tool": "ask_user", "args": {"question": "Which color?"}, "id": "call_ask_user"}], "finish": "tool_calls"},
+    {"parts": [{"tool": "read", "args": {"path": "fixture.txt"}, "id": "call_read", "after": "child-tool"}], "finish": "tool_calls"},
+    {"parts": [{"after": "held-until-cancelled", "text": "This response must not finish."}]}
+  ]
+}

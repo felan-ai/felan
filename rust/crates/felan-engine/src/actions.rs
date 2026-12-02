@@ -26,18 +26,23 @@ impl SessionHandle {
             .filter(|s| !s.invalidated.load(Ordering::Acquire))
             .ok_or_else(|| "Session is unavailable".into())
     }
-}
-#[async_trait]
-impl HostActions for SessionHandle {
-    fn context(&self) -> ExtensionContext {
-        self.session().map(|s| s.context()).unwrap_or_default()
-    }
-    fn send_message(&self, m: h::CustomMessage, o: MessageOptions) -> Result<()> {
+    pub fn send_message_observed(
+        &self,
+        m: h::CustomMessage,
+        o: MessageOptions,
+        observe: impl FnOnce(&Value, &str) -> Result<()>,
+    ) -> Result<()> {
         let s = self.session()?;
         let app = s.custom(m);
         if matches!(o.deliver_as, Some(Delivery::NextTurn)) {
             s.pending.lock().unwrap().next_turn.push(app);
         } else if s.is_streaming() && o.trigger_turn != Some(false) {
+            let kind = if matches!(o.deliver_as, Some(Delivery::FollowUp)) {
+                "follow_up"
+            } else {
+                "steer"
+            };
+            observe(&app, kind)?;
             if matches!(o.deliver_as, Some(Delivery::FollowUp)) {
                 s.agent.follow_up(app);
             } else {
@@ -55,6 +60,15 @@ impl HostActions for SessionHandle {
             s.append_custom(app)?;
         }
         Ok(())
+    }
+}
+#[async_trait]
+impl HostActions for SessionHandle {
+    fn context(&self) -> ExtensionContext {
+        self.session().map(|s| s.context()).unwrap_or_default()
+    }
+    fn send_message(&self, m: h::CustomMessage, o: MessageOptions) -> Result<()> {
+        self.send_message_observed(m, o, |_, _| Ok(()))
     }
     fn get_active_tools(&self) -> Result<Vec<String>> {
         Ok(self.session()?.active_tools())
