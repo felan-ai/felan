@@ -29,6 +29,11 @@ pub enum Mode {
 }
 #[derive(Clone, Default)]
 pub struct ExtensionContext {
+    pub ui: Option<Arc<dyn ContextUi>>,
+    pub session_access: Option<Arc<dyn crate::session::SessionAccess>>,
+    pub model_registry: Option<Arc<crate::providers::SessionModels>>,
+    pub tool_host: Option<Arc<dyn crate::tool_context::NestedTools>>,
+    pub tool_call_id: Option<String>,
     pub mode: Mode,
     pub has_ui: bool,
     pub cwd: String,
@@ -42,7 +47,9 @@ pub struct ExtensionContext {
 pub type StatusSink = Arc<dyn Fn(&str, Option<&str>) -> Result<()> + Send + Sync>;
 impl ExtensionContext {
     pub fn set_status(&self, id: &str, text: Option<&str>) -> Result<()> {
-        if let Some(f) = &self.status {
+        if let Some(ui) = &self.ui {
+            ui.present(PresentationChange::Status(id, text))
+        } else if let Some(f) = &self.status {
             f(id, text)
         } else {
             Ok(())
@@ -249,10 +256,12 @@ pub struct Registration {
 }
 #[derive(Default)]
 pub(crate) struct Group {
+    pub(crate) providers: Mutex<crate::providers::ProviderList>,
+    pub(crate) bus: Weak<crate::named_events::EventBus>,
     pub path: String,
     pub handlers: Mutex<Handlers>,
     tools: Mutex<IndexMap<String, RegisteredTool>>,
-    commands: Mutex<IndexMap<String, Command>>,
+    commands: Mutex<IndexMap<String, (Command, Option<ArgumentCompletions>)>>,
     shortcuts: Mutex<IndexMap<String, Shortcut>>,
     actions: Option<Arc<dyn HostActions>>,
     execution: Option<Arc<dyn ExecutionContribution>>,
@@ -284,6 +293,14 @@ impl Registration {
         Ok(())
     }
     pub fn register_command(&self, name: &str, command: Command) -> Result<()> {
+        self.register_command_with_completions(name, command, None)
+    }
+    pub fn register_command_with_completions(
+        &self,
+        name: &str,
+        command: Command,
+        completions: Option<ArgumentCompletions>,
+    ) -> Result<()> {
         let g = self.group()?;
         if name.is_empty() {
             return Err(format!(
@@ -291,7 +308,10 @@ impl Registration {
                 g.path
             ));
         }
-        g.commands.lock().unwrap().insert(name.into(), command);
+        g.commands
+            .lock()
+            .unwrap()
+            .insert(name.into(), (command, completions));
         Ok(())
     }
     pub fn register_shortcut(&self, key: &str, shortcut: Shortcut) -> Result<()> {
@@ -365,8 +385,19 @@ pub struct Command {
     pub description: Option<String>,
     pub handler: CommandHandler,
 }
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize)]
+pub struct CompletionItem {
+    pub value: String,
+    pub label: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub description: Option<String>,
+}
+pub type ArgumentCompletions = Arc<
+    dyn for<'a> Fn(&'a str) -> BoxFuture<'a, Result<Option<Vec<CompletionItem>>>> + Send + Sync,
+>;
 #[derive(Clone)]
 pub struct ResolvedCommand {
+    pub get_argument_completions: Option<ArgumentCompletions>,
     pub name: String,
     pub invocation_name: String,
     pub source: String,
@@ -403,7 +434,8 @@ impl Runner {
         }
         Ok(())
     }
-    fn insert_group(&mut self, g: Group) -> Registration {
+    fn insert_group(&mut self, mut g: Group) -> Registration {
+        g.bus = Arc::downgrade(&self.bus);
         let g = Arc::new(g);
         let r = Registration {
             owner: Arc::downgrade(&g),
@@ -469,6 +501,7 @@ impl Runner {
             })
             .await
         {
+            self.bus.remove_package(name);
             self.groups.pop();
             self.capabilities.truncate(n);
             config_binding.revoke();
@@ -495,13 +528,14 @@ impl Runner {
         let mut counts = HashMap::<String, usize>::new();
         let mut out = vec![];
         for g in &self.groups {
-            for (n, c) in &*g.commands.lock().unwrap() {
+            for (n, (c, completions)) in &*g.commands.lock().unwrap() {
                 *counts.entry(n.clone()).or_default() += 1;
                 out.push(ResolvedCommand {
                     name: n.clone(),
                     invocation_name: n.clone(),
                     source: g.path.clone(),
                     command: c.clone(),
+                    get_argument_completions: completions.clone(),
                 });
             }
         }
@@ -637,6 +671,7 @@ impl AgentTool for ExtensionTool {
     ) -> Result<AgentToolResult> {
         let mut ctx = self.host.context();
         ctx.signal = Some(signal.clone());
+        ctx.tool_call_id = Some(id.to_owned());
         (self.execute)(id, args, signal, update, ctx).await
     }
 }

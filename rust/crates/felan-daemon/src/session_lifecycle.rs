@@ -11,7 +11,6 @@ use felan_engine::{AgentSession, SessionOptions};
 use felan_extension::{LoadResult, config::ConfigOverride};
 use felan_session::Transcript;
 use serde_json::{Value, json};
-use sha2::{Digest, Sha256};
 use std::{
     path::Path,
     sync::{
@@ -187,10 +186,11 @@ impl Registry {
             })
             .await?;
         let opened = async {
-            let ui = crate::ui_vocabulary::UiVocabulary::new(Arc::new(crate::broker::SessionUi {
+            let port = Arc::new(crate::broker::SessionUi {
                 registry: Arc::downgrade(self),
                 session: id.clone(),
-            }));
+            });
+            let ui = crate::ui_vocabulary::UiVocabulary::new(port.clone());
             let mut opts = SessionOptions::new(comp.runtime.clone(), transcript, self.input.models.clone());
             opts.settings = match std::fs::read_to_string(dir.join("settings.json")) {
                 Ok(s) => felan_json::parse(&s)?,
@@ -225,11 +225,14 @@ impl Registry {
                 handle: opts.actions.clone(),
                 registering: true.into(),
             });
+            let services=felan_extension::services::Services::default();
+            scope.lock().await.bind_extension_services(&services)?;
             for package in &comp.packages {
                 let ext = (self.extensions)(package)
                     .ok_or_else(|| unavailable(format!("Extension {package} is unavailable.")))?;
                 let mut binding = opts.actions.binding(comp.runtime.clone());
                 binding.ui = ui.create_extension_ui(package)?;
+                binding.services=services.clone();
                 binding.actions = actions.clone();
                 binding.agent_dir = dir.to_string_lossy().into_owned();
                 if !matches!(
@@ -265,7 +268,6 @@ impl Registry {
                 .map(|m| json!(m))
                 .collect::<Vec<_>>();
             let slot = Arc::new(OnceLock::<Weak<Entry>>::new());
-            let callback = slot.clone();
             let before_request = slot.clone();
             opts.runner
                 .add_group("<inline:daemon-projection>")
@@ -292,22 +294,8 @@ impl Registry {
                 })
                 .map_err(unavailable)?;
             opts.context.has_ui = true;
-            opts.context.status = Some(Arc::new(move |key, text| {
-                let Some(entry) = callback.get().and_then(Weak::upgrade) else {
-                    return Ok(());
-                };
-                let id = format!("status:{}", hex::encode(Sha256::digest(key)));
-                let value = match text {
-                    Some(t) => {
-                        json!({"id":id,"kind":"status","key":key,"value":{"kind":"text","text":t},"fallback":if t.is_empty(){"Status".into()}else{String::from_utf16_lossy(&t.encode_utf16().take(1024).collect::<Vec<_>>())}})
-                    }
-                    None => json!({"id":id,"remove":true}),
-                };
-                entry
-                    .projection
-                    .with_state(|p, _, s| p.set_presentation(s, &value))
-                    .map_err(|e| e.message)
-            }));
+            let context_ui=Arc::new(crate::context_ui::DaemonUi::new(port,slot.clone()));
+            opts.context.ui=Some(context_ui.clone());
             let engine = AgentSession::compose(opts).await.map_err(unavailable)?;
             actions.registering.store(false, Ordering::Release);
             let busy = Arc::new(AtomicBool::new(false));
@@ -341,6 +329,8 @@ impl Registry {
                 run_done: tokio::sync::watch::channel(true).0,
                 cancelling: false.into(),
                 ui,
+                context_ui,
+                services,
                 engine: engine.clone(),
                 projection,
                 scope: scope_id,

@@ -84,11 +84,7 @@ impl SelectionAutomation for Selection {
         })
     }
 }
-#[derive(Clone)]
-pub struct ScopedModel {
-    pub model: Model,
-    pub thinking_level: Option<String>,
-}
+pub use felan_extension::session::ScopedModel;
 fn same(a: &Model, b: &Model) -> bool {
     a.provider == b.provider
         && a.id == b.id
@@ -103,7 +99,7 @@ impl AgentSession {
         let state = self.state();
         let scope = self.scoped.lock().unwrap().clone();
         let scoped = !scope.is_empty();
-        let available = self.models.get_available().collect::<Vec<_>>();
+        let available = self.models.get_available().await?;
         let candidates = if scoped {
             scope
                 .into_iter()
@@ -150,11 +146,7 @@ impl AgentSession {
         explicit: Option<&str>,
         source: h::ModelSelectSource,
     ) -> Result<()> {
-        if !self
-            .models
-            .get_available()
-            .any(|m| m.provider == model.provider)
-        {
+        if !self.models.has_configured_auth(&model.provider).await? {
             return Err(format!("No API key for {}/{}", model.provider, model.id));
         }
         let state = self.state();

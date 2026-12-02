@@ -8,7 +8,7 @@ mod validation;
 
 pub use agent::*;
 pub use contract::*;
-pub use execution::{UpdateSink, run_tool_call};
+pub use execution::{ToolInvocation, UpdateSink, run_tool_call};
 pub use felan_models::{CancellationToken, StreamFn, get_default_stream_fn, set_default_stream_fn};
 pub use run::{
     AgentEventStream, agent_loop, agent_loop_continue, run_agent_loop, run_agent_loop_continue,

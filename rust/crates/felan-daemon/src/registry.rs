@@ -14,6 +14,8 @@ pub(crate) type Sender = Arc<crate::server::output::Output>;
 
 pub(crate) struct Entry {
     pub ui: crate::ui_vocabulary::UiVocabulary,
+    pub services: felan_extension::services::Services,
+    pub context_ui: Arc<crate::context_ui::DaemonUi>,
     pub engine: Arc<AgentSession>,
     pub projection: LiveProjection,
     pub scope: uuid::Uuid,
@@ -101,6 +103,7 @@ impl Registry {
     }
     pub async fn close(&self, id: &str, closed: bool) -> Result<()> {
         let e = self.entry(id)?;
+        e.context_ui.cancel_dialogs();
         if e.busy.load(Ordering::Acquire) {
             e.engine.abort().await;
         }
@@ -108,6 +111,8 @@ impl Registry {
         e.engine
             .shutdown(felan_extension::hooks::ShutdownReason::Quit, None)
             .await;
+        e.services.revoke();
+        e.context_ui.dispose();
         e.ui.dispose().await?;
         e.projection.with_state(|p, v, s| {
             p.refresh(v, s)?;

@@ -132,6 +132,7 @@ pub struct AgentContext {
 }
 
 pub struct ToolCallContext<'a> {
+    pub parent_tool_call_id: Option<&'a str>,
     pub assistant_message: &'a AgentMessage,
     pub tool_call: &'a AgentToolCall,
     pub args: &'a Value,
@@ -139,6 +140,7 @@ pub struct ToolCallContext<'a> {
 }
 #[derive(Default)]
 pub struct BeforeToolCallResult {
+    pub arguments: Option<Value>,
     pub block: bool,
     pub reason: Option<String>,
     pub terminate: bool,
@@ -180,6 +182,7 @@ pub struct TurnUpdate {
 
 #[async_trait]
 pub trait AgentHooks: Send + Sync {
+    fn annotate_tool_message(&self, _message: &mut AgentMessage) {}
     async fn transform_context(
         &self,
         messages: Vec<AgentMessage>,

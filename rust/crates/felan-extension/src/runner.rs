@@ -21,7 +21,8 @@ pub(crate) struct Handlers {
     by_type: HashMap<TypeId, Box<dyn Any + Send + Sync>>,
     next: u64,
 }
-pub struct Subscription(Box<dyn Fn() + Send + Sync>);
+#[derive(Clone)]
+pub struct Subscription(pub(crate) Arc<dyn Fn() + Send + Sync>);
 impl Subscription {
     pub fn unsubscribe(&self) {
         (self.0)()
@@ -47,7 +48,7 @@ impl Registration {
             .unwrap();
         slots.insert(id, Arc::new(f));
         let owner = Arc::downgrade(&owner);
-        Ok(Subscription(Box::new(move || {
+        Ok(Subscription(Arc::new(move || {
             if let Some(owner) = owner.upgrade()
                 && let Some(s) = owner
                     .handlers
@@ -64,10 +65,11 @@ impl Registration {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct HookError {
     pub extension_path: String,
-    pub event: &'static str,
+    pub event: String,
     pub error: String,
 }
 pub struct Runner {
+    pub(crate) bus: Arc<crate::named_events::EventBus>,
     pub(crate) packages: std::collections::HashSet<String>,
     pub(crate) groups: Vec<Arc<Group>>,
     pub(crate) capabilities: Vec<crate::Capability>,
@@ -80,11 +82,13 @@ impl Default for Runner {
 }
 impl Runner {
     pub fn new(on_error: impl Fn(HookError) + Send + Sync + 'static) -> Self {
+        let errors: Arc<dyn Fn(HookError) + Send + Sync> = Arc::new(on_error);
         Self {
+            bus: Arc::new(crate::named_events::EventBus::new(errors.clone())),
             packages: Default::default(),
             groups: vec![],
             capabilities: vec![],
-            errors: Arc::new(on_error),
+            errors,
         }
     }
     fn snapshot<E: Hook>(&self) -> Vec<(Arc<Group>, Arc<Handler<E>>)> {
@@ -115,7 +119,7 @@ impl Runner {
     fn error<E: Hook>(&self, g: &Group, error: String) {
         (self.errors)(HookError {
             extension_path: g.path.clone(),
-            event: E::NAME,
+            event: E::NAME.into(),
             error,
         })
     }
@@ -175,7 +179,7 @@ impl Runner {
                 Ok(Some(_)) => (),
                 other => errors.push(HookError {
                     extension_path: g.path.clone(),
-                    event: ProjectTrust::NAME,
+                    event: ProjectTrust::NAME.into(),
                     error: other.err().unwrap_or_else(|| {
                         "Cannot read properties of undefined (reading 'trusted')".into()
                     }),

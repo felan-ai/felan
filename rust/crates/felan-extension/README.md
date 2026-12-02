@@ -1,25 +1,108 @@
-# felan-extension
+# Writing an extension crate
 
-`Extension` is the package contract for compiled extensions. `Runner` dispatches hooks. Neither starts an agent, opens a session, discovers packages on disk, nor owns the daemon's UI or credentials.
+Implement `felan_extension::Extension`. Register callbacks in `register` and use the context passed to each callback for current session state. The extension does not need a daemon or engine dependency.
+
+## A complete example
+
+This crate displays the session ID in the status area and removes it when the session closes. Put both files under `rust/crates/felan-ext-session-id/`.
+
+`Cargo.toml`
+
+```toml
+[package]
+name = "felan-ext-session-id"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+async-trait.workspace = true
+felan-extension.workspace = true
+```
+
+`src/lib.rs`
+
+```rust
+use async_trait::async_trait;
+use felan_extension::{Extension, Init, Result, hooks::{SessionShutdown, SessionStart}};
+
+pub struct SessionId;
+
+#[async_trait]
+impl Extension for SessionId {
+    fn name(&self) -> &str {
+        "@felan-ai/ext-session-id"
+    }
+
+    async fn register(&self, init: &mut Init<'_>) -> Result<()> {
+        init.api.registration.on::<SessionStart>(|_, ctx| Box::pin(async move {
+            ctx.set_status("session-id", Some(&ctx.session_id))?;
+            Ok(None)
+        }))?;
+        init.api.registration.on::<SessionShutdown>(|_, ctx| Box::pin(async move {
+            ctx.set_status("session-id", None)?;
+            Ok(None)
+        }))?;
+        Ok(())
+    }
+}
+```
+
+To load it, the host links the crate and passes `&SessionId` to `Runner::load` with its overrides and `Binding`. Adding a Cargo dependency alone does not activate the extension.
+
+## TypeScript calls and Rust equivalents
+
+Here `api` is `init.api`, `reg` is `api.registration`, `ctx` is the current `ExtensionContext`, and `session` is `ctx.session()?`. Outside a callback, `api.actions.context()` returns a fresh context. [The usage inventory](../../research/engine/extension-usage.md) lists the packages that use each call.
+
+| TypeScript | Rust |
+| --- | --- |
+| `pi.on(event, handler)` | `reg.on::<Event>(handler)`. See [Engine calls](#engine-calls) for event and reply types. `Ok(None)` means no reply. Call `Subscription::unsubscribe` to unregister. |
+| `pi.events.on`, `pi.events.emit` | `reg.on_event::<T>(channel, handler)`, `reg.emit_event(channel, &mut data)`. The bus calls listeners synchronously in registration order. For run holds use `named_events::RunHold`. For PDF conversion claim `named_events::PdfRequest` in the listener and pass the conversion future to `respond`. |
+| `pi.registerTool` | `reg.register_tool(tool, metadata)` takes an `Arc<dyn AgentTool>` and `ToolMetadata`. Use `ExtensionTool` when the tool needs the current context. Edit `ToolCall.input` to change prepared arguments before execution. |
+| Nested tool inventory and `ctx.executeTool` | `ctx.callable_tools()?`, `ctx.execute_tool(name, args, options).await?`. A nested call inherits the parent's signal unless overridden. Check `outcome.is_error` for tool failures. Its events carry the parent tool call ID. |
+| `pi.registerCommand`, `getArgumentCompletions` | `reg.register_command(name, command)` or `reg.register_command_with_completions(name, command, Some(callback))`. The host reads `get_argument_completions` on the resolved command. |
+| `pi.registerShortcut`, `pi.registerCapability` | `reg.register_shortcut(key, shortcut)`, `init.register_capability(id, instructions)`. Register capabilities during initialization. |
+| `pi.registerProvider(provider)`, `pi.registerProvider(name, config)` | `reg.register_provider` takes an `Arc<dyn ModelProvider>` with text or image models and credential resolution. `reg.register_provider_config` takes a provider ID and `ProviderConfig` with models, an optional API key and a stream function. |
+| `associateExtensionConfig`, `pi.config`, `pi.updateConfig` | Return a `ConfigDefinition` from `Extension::config_definition`. Read `api.config`. Write with `api.config_binding.update(patch).await`. A successful write does not replace the current snapshot. |
+| `serviceRequirements`, `pi.services.get` | Return `services::Requirements` from `Extension::service_requirements`; call `api.services.get(&CONTRACT)?`. Handle `None` for optional services. A daemon provider can export its implementation via `Service::Extension` with a typed `ProvidedService`. |
+| `execution.wrapStreamFunction`, `execution.supportsNativeThinkingUpdates` | Return an `ExecutionContribution` from `Extension::execution`. Implement `wrap_stream_fn` or `supports_native_thinking_updates`. |
+| `pi.runtime`, `pi.agentDir`, `pi.exec` | `api.runtime` implements `AgentRuntime`. Use `api.agent_dir` for the agent directory and `api.exec(command, args, options).await` for a process. |
+| `pi.savings.report`, `pi.turnClassification.register`, `pi.turnClassification.result` | Use `report` on `api.automation.savings`, or `register` and `result` on `api.automation.turn_classification`. Both services are optional. |
+| `pi.selectionAutomation.acquire`, `owner`, `isAutomated`, `onManualThinkingSelection` | On `api.automation.selection`, use `acquire`, `owner`, `is_automated` and `on_manual_thinking_selection`. Call the returned release callback to drop a claim or listener. |
+| `ctx.cwd`, `mode`, `hasUI`, `model`, `thinkingLevel`, `signal` | `ctx.cwd`, `ctx.mode`, `ctx.has_ui`, `ctx.model`, `ctx.thinking_level`, `ctx.signal`. The last three are optional. |
+| `ctx.getSystemPrompt`, `ctx.getSystemPromptOptions`, `ctx.getContextUsage`, `ctx.scopedModels` | Call the function in `ctx.get_system_prompt` when present. Use `session.system_prompt_options()`, `session.context_usage()` and `session.scoped_models()`. Usage can be absent, and a known context window can have an unknown token count. |
+| `ctx.isIdle`, `ctx.hasPendingMessages`, `ctx.waitForIdle`, `ctx.compact` | `session.is_idle()`, `session.has_pending_messages()`, `session.wait_for_idle().await`, `session.compact(instructions).await`. Compaction requires an engine implementation. |
+| `ctx.sessionManager.getSessionId`, `getSessionName`, `getSessionFile`, `getSessionDir`, `getCwd`, `getHeader` | Use `ctx.session_id` for the ID or call `ctx.read_transcript` with a closure. Its `Transcript` has `session_id()`, `session_name()`, `session_file()`, `session_dir()`, `cwd()` and `header()`. Return owned data, for example `ctx.read_transcript(\|t\| t.session_name().map(str::to_owned))?`. |
+| `ctx.sessionManager.getEntries`, `getEntry`, `getLeafId`, `getBranch`, `buildContextEntries`, `buildSessionProjection` | Inside `read_transcript`, use `entries()`, `entry(id)`, `leaf_id()`, `get_branch(from_id)`, `build_context_entries()` and `build_session_projection()`. Do not reenter session actions while the transcript is locked. |
+| `ctx.modelRegistry.find`, `getAll`, `getAvailable`, `hasConfiguredAuth`, `getProviderAuthStatus`, `getProviderAuth`, `getApiKeyAndHeaders` | On `ctx.model_registry` use `find`, `get_all`, `get_available`, `has_configured_auth`, `get_provider_auth` and `get_api_key_and_headers`. Codex reads only `.configured` on the status object; use `has_configured_auth` for that field. Credentials and availability calls are async. |
+| `ctx.modelRegistry.streamSimple`, `complete` | `felan_models::StreamFn::stream` and `SessionModels::complete`. Both use the session registry, which includes extension provider registrations. |
+| `pi.getActiveTools`, `pi.setActiveTools`, `pi.getAllTools`, `pi.getCommands` | `api.actions.get_active_tools()`, `api.actions.set_active_tools(names)`, `session.all_tools()`, `session.commands()`. Commands include extension invocation names and loaded skills. |
+| `pi.getSessionName`, `pi.setSessionName`, `pi.setLabel`, `pi.appendEntry` | Read `Transcript::session_name` via `ctx.read_transcript`. Use `session.set_session_name(name).await`, `session.set_label(entry_id, label)` and `session.append_entry(custom_type, data)`. Renaming notifies `SessionInfoChanged` handlers. |
+| `pi.getSettings`, `pi.getThinkingLevel`, `pi.setThinkingLevel`, `pi.setModel` | `session.settings()`, `ctx.thinking_level`, `api.set_thinking_level(level, update_default)`, `api.set_model(model, update_default).await`. |
+| `pi.sendUserMessage`, `pi.sendMessage` | `session.send_user_message(UserMessage { .. }).await` enters the prompt path. `api.actions.send_message(message, options)` delivers a custom message. |
+| `ctx.ui.select`, `confirm`, `input`, `editor` | Call `ContextUi::dialog` on `ctx.ui` with `Dialog::Select`, `Confirm`, `Input` or `Editor`. Check for `None` before reading the answer. |
+| `ctx.ui.notify`, `setStatus`, `setWidget`, `setTitle`, `setWorkingMessage`, `setWorkingVisible` | Use `ContextUi::present` with the corresponding `PresentationChange` or `ctx.set_status(key, text)`. Pass `None` to remove a status or widget. Widgets accept lines of text. |
+| `ctx.ui.getToolsExpanded`, `setToolsExpanded`, `setWorkingIndicator`, `setHiddenThinkingLabel` | `ContextUi::tools_expanded`, `PresentationChange::ToolsExpanded`, `WorkingIndicator`, `HiddenThinkingLabel`. The last two are no-ops in the daemon, as in TypeScript. |
+| `pi.ui.canRequest`, `request`, `notify`, `status`, `removeStatus`, `present` | `api.ui.can_request`, `request`, `notify`, `status`, `remove_status`, `present`. Use protocol form and element types. Accept, defer and cancel are distinct request outcomes. `present` accepts an optional action handler and returns an `ElementHandle` with async `update` and `close` methods. |
+
+## Unimplemented calls and host limits
+
+- The daemon supports session-audience forms. It does not route forms to a local console or to the initiating attachment. For host and owner audiences `can_request` returns false and the session broker returns `Cancelled(Unsupported)` instead of broadening the audience. It never stores transient form contents. `ext-insights` needs host confirmation before opening a report, `ext-memory` before opening a directory, and `ext-mcp` for its transient OAuth authorization dialog. No first-party extension requests owner audience. Do not send these forms to the session as a fallback.
+- `session_before_switch`, `session_before_fork`, `session_before_tree`, `session_tree`, `session_before_compact`, `session_compact` and `session_compact_failed` have typed events and runner dispatch. The engine does not yet implement the underlying history and compaction operations. `SessionAccess::compact` returns an error until the engine supplies compaction.
+- `before_provider_headers` has a mutable header event, but `felan-models` needs a callback after transport header assembly and before sending. Registering a handler does not change outgoing requests today.
+- `getCommands` does not return prompt-template commands because the engine does not load a template command catalog. `getProviderAuthStatus` has no full status object. `has_configured_auth` covers the configured flag used by first-party code. Typed service keys do not supply implementations: the host must bind each required service before loading a package.
+- Browser authorization and live view, the MCP OAuth callback, and the memory scheduler have package-owned service types rather than constants in `felan-extension`. Declare the typed key with `ServiceContract::new(id, major)` in the package that owns it.
+- The TypeScript daemon rejects terminal input handlers, custom Pi components, component widgets, editor text getters and setters, editor paste, component replacement, autocomplete and themes. Use `ContextUi::unsupported` for the same warning and error. The portable `editor` dialog and `present` for protocol documents and views do not require a terminal component.
+- No first-party package uses Pi's flag API, terminal renderer registrations, `registerMarkdownTransformer`, virtual model registration, provider unregistration or MCP server registration. Felan uses config fields rather than flags, and the MCP extension registers ordinary tools. These unused Pi APIs are absent. The runtime does not load JavaScript extensions under ADR-004.
 
 ## Loading packages
 
 Create a runner with `Runner::new(on_error)`. Call `Runner::load` once per package, in composition order. Supply its overrides and a `Binding` with the host runtime, agent directory, actions, service registry and package-specific UI. `Binding::new` uses the runtime cwd, an empty registry and `UnavailableUi`. A missing required service returns `LoadResult::MissingService` without calling the factory. A duplicate package or invalid config returns an error. Read `execution_contributions()` in load order after registration succeeds.
 
 `Extension::register` receives `Init`. Use `init.register_capability` during this call. Clone `init.api.registration` to register a shortcut or replace a tool later. `Registration::on::<E>` binds a handler to its event and reply types. The handler borrows the event and context until its future resolves. `Ok(None)` means no reply. Call `Subscription::unsubscribe` to remove that registration. Dropping the handle does not unsubscribe. The runner takes a snapshot before awaiting the first handler for an event. Unsubscribing another package during a dispatch cannot remove it from that snapshot.
-
-| Registration in Pi or Felan | Rust |
-| --- | --- |
-| `on` | `Registration::on::<E>` |
-| `registerTool` | `Registration::register_tool`, with an `Arc<dyn AgentTool>` and `ToolMetadata`. `ExtensionTool` adapts execution to include a fresh context. It forwards argument preparation, schema, execution mode, call ID, signal and update callback. |
-| `registerCommand` | `Registration::register_command`. `Runner::commands` returns resolved invocation names, including numeric suffixes for collisions. |
-| `registerShortcut` | `Registration::register_shortcut`. `Runner::shortcuts` takes resolved built-in bindings and returns the winning registrations and warnings. |
-| `registerCapability` | `Init::register_capability`. `Runner::capabilities` retains the source and order. `format_capabilities` builds the prompt section. |
-| `associateExtensionConfig`, `serviceRequirements`, `execution` | `Extension::config_definition`, `service_requirements`, `execution` |
-| `registerFlag`, `getFlag` | Omitted. Felan removes both from its declared API and uses extension config instead. |
-| `registerMessageRenderer`, `registerEntryRenderer`, `registerMarkdownTransformer`, `registerToolRenderer` | Omitted. These register Pi terminal components or transform the client's rendered text. The three compiled packages use protocol UI instead. |
-| Both `registerProvider` overloads, `unregisterProvider`, `registerVirtualModel`, `unregisterVirtualModel` | Omitted. The M1 model registry has no extension-owned provider or virtual routing registration. None of the three packages registers one. |
-| `registerMcpServer`, `unregisterMcpServer`, `getMcpServers` | Omitted. The slice has no MCP connector or server-config validator. The `McpServersChange` hook accepts host-supplied server records. |
 
 `Runner::tools` returns the first package's current definition of each tool. Re-registering within a package replaces the definition without moving it. Registration calls `HostActions::refresh_tools` after releasing the registry lock. The engine supplies active tool selection and custom-message delivery through `HostActions`. Do not hold a host lock across dispatch if a handler can reacquire it.
 
@@ -67,13 +150,9 @@ The engine intercepts tool calls and results. The registered tool wrapper does n
 
 `ui::ExtensionUi` takes `UiForm`, `UiStatus` and `UiActionSource` from `felan-protocol`. It provides availability, notifications, status changes, form requests and element presentation. Actions carry a request ID and cancellation signal. The returned element handle supports update and close. A request can answer, defer or cancel. An unavailable UI cancels with `Unsupported` or `Abort` and rejects other output. Context status text uses `ExtensionContext::set_status`, separate from portable `UiStatus` items. Hosts may supply package-bound savings, classification and selection automation through `Binding::automation`.
 
-## Limits and integration work
+## Rust and JavaScript values
 
-- ADR-004 excludes JavaScript loading. Rust types exclude invalid JS replies such as a `user_bash` result containing both `operations` and `result`. `Err(String)` has no JS stack or arbitrary thrown value. API registration handles expire with the runner. A host must revoke its session-bound actions when a session is replaced.
-- The engine supplies context for each dispatch. This is a snapshot, not Pi's proxy with live getters for model registry, session manager and every terminal command. `session_id`, status, UI availability, cancellation, model, thinking level and the prompt getter support the three packages. Pi's named event bus, command completion and session-replacement callbacks, nested `executeTool`, terminal renderers and other unused Pi actions are not implemented. Opening, closing and nesting blocking terminal prompts belongs to the presenting host. Service contracts do not implement providers.
-- `ToolCall.input` is an object map so custom tool names keep their arguments. The runner exposes mutations. To pass them through `felan-agent` before execution, `AgentHooks::before_tool_call` needs a mutable prepared argument or a replacement in its return type. `felan-models::StreamOptions` has payload, response and chunk hooks but no assembled-header hook. It needs one to inject or delete transport-generated headers. Neither limitation prevents testing the runner directly.
 - An owned Rust field does not distinguish assigning a new JS property from mutating its referenced object. Use the documented reply for replacements, `edit_options` for prompt edits, and mutable maps for header and tool argument edits. Rust represents absent values separately from explicit JSON null in tool-result details and structured content. It does not represent JS getters, sparse arrays, symbols or cyclic objects in config. `CliOption::parse` uses `felan_json::parse`; its invalid-JSON diagnostic is not V8's text, and it inherits that parser's numeric and Unicode limits.
-- The caller resolves the prompt and validates boundary drafts against the session branch. The crate provides the compaction hook contract, not an implementation of compaction. Update the workspace lockfile when integrating the crate dependencies.
 
 ## Verification
 

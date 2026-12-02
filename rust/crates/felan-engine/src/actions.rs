@@ -69,7 +69,7 @@ impl HostActions for SessionHandle {
     }
     async fn set_model(&self, m: Model, update: bool) -> Result<bool> {
         let s = self.session()?;
-        if !s.models.get_available().any(|a| a.provider == m.provider) {
+        if !s.models.has_configured_auth(&m.provider).await? {
             return Ok(false);
         }
         let switch = s.switch_model(m, update, !update, None, h::ModelSelectSource::Set);

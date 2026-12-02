@@ -664,6 +664,25 @@ async fn compare(steps: Value) {
     f.shutdown().await;
     f.rt.dispose_shared().await;
     let mut actual = json!(results);
+    for responses in [&mut expected, &mut actual] {
+        for response in responses.as_array_mut().unwrap() {
+            let info = &response["details"]["job"]["info"];
+            if info["status"] != "unknown" || info["executionMode"] != "attached" {
+                continue;
+            }
+            let started = info["startedAt"].as_u64().unwrap();
+            let completed = info["completedAt"].as_u64().unwrap();
+            let seconds = (completed.checked_sub(started).unwrap() + 500) / 1000;
+            let duration = if seconds < 60 {
+                format!("Duration: {seconds}s")
+            } else {
+                format!("Duration: {}m{}s", seconds / 60, seconds % 60)
+            };
+            let text = response["content"][0]["text"].as_str().unwrap();
+            assert!(text.lines().any(|line| line == duration), "{text}");
+            response["content"][0]["text"] = text.replace(&duration, "Duration: <elapsed>").into();
+        }
+    }
     normalize(&mut expected);
     normalize(&mut actual);
     for (i, (a, e)) in actual

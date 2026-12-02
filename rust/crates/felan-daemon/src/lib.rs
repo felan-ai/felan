@@ -6,6 +6,8 @@ pub mod admission;
 pub mod broker;
 #[cfg(unix)]
 pub mod commands;
+#[cfg(unix)]
+mod context_ui;
 #[cfg(all(test, unix))]
 #[path = "../tests/support/mod.rs"]
 mod test_support;

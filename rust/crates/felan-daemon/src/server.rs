@@ -49,8 +49,9 @@ mod local {
         id: String,
         kind: Option<String>,
         native: bool,
+        ui_actions: bool,
         header: Option<Value>,
-        form: bool,
+        kinds: Vec<&'static str>,
         attachments: HashMap<String, String>,
         out: Sender,
     }
@@ -117,17 +118,33 @@ mod local {
                         .is_some_and(|a| a.iter().any(|v| v == k))
                 })
                 .collect();
-                client.form = kinds.contains(&"form");
-                client.native = params["capabilities"]
-                    .as_array()
-                    .is_some_and(|a| a.iter().any(|v| v == "native.events"));
+                client.kinds = kinds.clone();
+                let caps: Vec<_> = felan_protocol::UI_CAPABILITIES
+                    .iter()
+                    .copied()
+                    .filter(|c| {
+                        params["capabilities"]
+                            .as_array()
+                            .is_some_and(|a| a.iter().any(|v| v == c))
+                    })
+                    .collect();
+                client.native = caps.contains(&"native.events");
+                client.ui_actions = caps.contains(&"ui.action");
+                let operations: Vec<_> = OPERATIONS
+                    .iter()
+                    .copied()
+                    .filter(|op| *op != "ui.action" || client.ui_actions)
+                    .collect();
                 return Ok(accepted(
                     &req,
-                    json!({"attachmentId":client.id,"principal":principal,"daemonVersion":DAEMON_VERSION,"protocol":1,"identity":ident,"composition":composition,"operations":OPERATIONS,"interactionKinds":kinds,"capabilities":if client.native{vec!["native.events"]}else{vec![]}}),
+                    json!({"attachmentId":client.id,"principal":principal,"daemonVersion":DAEMON_VERSION,"protocol":1,"identity":ident,"composition":composition,"operations":operations,"interactionKinds":kinds,"capabilities":caps}),
                 ));
             }
             if client.kind.is_none() {
                 return Err(reject("forbidden"));
+            }
+            if op == "ui.action" && !client.ui_actions {
+                return Err(reject("unavailable"));
             }
             if self.draining.load(Ordering::Acquire)
                 && !matches!(op, "host.status" | "cancel" | "close" | "detach")
@@ -239,7 +256,13 @@ mod local {
                             &req,
                             &principal,
                             OPERATIONS.contains(&op).then(|| {
-                                self.handler(origin, client.id.clone(), client.form, gate)
+                                self.handler(
+                                    origin,
+                                    client.id.clone(),
+                                    client.kinds.clone(),
+                                    client.out.closed.clone(),
+                                    gate,
+                                )
                             }),
                             None,
                         )?
@@ -273,8 +296,9 @@ mod local {
                 id: uuid::Uuid::new_v4().to_string(),
                 kind: None,
                 native: false,
+                ui_actions: false,
                 header: None,
-                form: false,
+                kinds: vec![],
                 attachments: HashMap::new(),
                 out,
             };

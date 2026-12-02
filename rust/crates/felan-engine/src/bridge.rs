@@ -74,6 +74,11 @@ pub(crate) fn tool_id(id: &str, name: &str) -> h::ToolId {
 }
 #[async_trait]
 impl AgentHooks for SessionHandle {
+    fn annotate_tool_message(&self, message: &mut Value) {
+        if let Ok(s) = self.session() {
+            s.nested.annotate(message);
+        }
+    }
     async fn transform_context(
         &self,
         mut messages: Vec<Value>,
@@ -214,8 +219,14 @@ impl AgentHooks for SessionHandle {
         _: &CancellationToken,
     ) -> Result<BeforeToolCallResult> {
         let s = self.session()?;
+        if !s.runner.has_handlers::<h::ToolCall>() {
+            return Ok(Default::default());
+        }
         let mut event = h::ToolCall {
-            tool: tool_id(&call.tool_call.id, &call.tool_call.name),
+            tool: h::ToolId {
+                parent_tool_call_id: call.parent_tool_call_id.map(str::to_owned),
+                ..tool_id(&call.tool_call.id, &call.tool_call.name)
+            },
             input: call.args.as_object().cloned().unwrap_or_default(),
         };
         let r = s
@@ -223,13 +234,8 @@ impl AgentHooks for SessionHandle {
             .tool_call(&mut event, &s.context())
             .await?
             .unwrap_or_default();
-        if !r.block.unwrap_or(false) && call.args.as_object() != Some(&event.input) {
-            s.arguments.lock().unwrap().insert(
-                (call.tool_call.id.clone(), call.tool_call.name.clone()),
-                event.input,
-            );
-        }
         Ok(BeforeToolCallResult {
+            arguments: Some(Value::Object(event.input)),
             block: r.block.unwrap_or(false),
             reason: r.reason,
             terminate: r.terminate.unwrap_or(false),
@@ -243,19 +249,15 @@ impl AgentHooks for SessionHandle {
         _: &CancellationToken,
     ) -> Result<Option<AgentToolResult>> {
         let s = self.session()?;
-        let changed = s
-            .arguments
-            .lock()
-            .unwrap()
-            .shift_remove(&(call.tool_call.id.clone(), call.tool_call.name.clone()));
         if !s.runner.has_handlers::<h::ToolResult>() {
             return Ok(None);
         }
         let event = h::ToolResult {
-            tool: tool_id(&call.tool_call.id, &call.tool_call.name),
-            input: changed
-                .or_else(|| call.args.as_object().cloned())
-                .unwrap_or_default(),
+            tool: h::ToolId {
+                parent_tool_call_id: call.parent_tool_call_id.map(str::to_owned),
+                ..tool_id(&call.tool_call.id, &call.tool_call.name)
+            },
+            input: call.args.as_object().cloned().unwrap_or_default(),
             content: serde_json::from_value(result.get("content").cloned().unwrap_or(json!([])))
                 .map_err(err)?,
             details: result.get("details").cloned(),

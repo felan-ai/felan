@@ -2,9 +2,13 @@
 pub mod automation;
 pub mod config;
 pub mod hooks;
+pub mod named_events;
+pub mod providers;
 mod registration;
 mod runner;
 pub mod services;
+pub mod session;
+pub mod tool_context;
 pub mod ui;
 pub use felan_runtime::{
     Logger, LoggerDestination, LoggerFields, LoggerLevel, LoggerOptions, create_logger,

@@ -522,14 +522,50 @@ dependencies = [
 [[package]]
 name = "felan-auth"
 version = "0.0.0"
+dependencies = [
+ "async-trait",
+ "base64",
+ "felan-json",
+ "hmac",
+ "httpdate",
+ "rand",
+ "reqwest",
+ "serde_json",
+ "sha2",
+ "tempfile",
+ "thiserror 2.0.21",
+ "tokio",
+ "url",
+]
 
 [[package]]
 name = "felan-catalog"
 version = "0.0.0"
+dependencies = [
+ "felan-json",
+ "felan-models",
+ "icu_collator",
+ "indexmap",
+ "regex",
+ "serde",
+ "serde_json",
+ "tempfile",
+]
 
 [[package]]
 name = "felan-compaction"
 version = "0.0.0"
+dependencies = [
+ "felan-json",
+ "felan-models",
+ "felan-session",
+ "futures",
+ "regex",
+ "serde",
+ "serde_json",
+ "tokio",
+ "uuid",
+]
 
 [[package]]
 name = "felan-daemon"

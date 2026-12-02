@@ -141,11 +141,7 @@ impl AgentSession {
             return Err("No model selected.".into());
         }
         let model = self.state().model;
-        if !self
-            .models
-            .get_available()
-            .any(|m| m.provider == model.provider)
-        {
+        if !self.models.has_configured_auth(&model.provider).await? {
             return Err(format!("No API key found for {}.", model.provider));
         }
         self.start(h::Trigger::User {

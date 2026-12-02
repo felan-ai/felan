@@ -30,6 +30,25 @@ pub trait UiCallbacks: Send + Sync {
 fn invalid(s: &str) -> Error {
     Error::new("invalid_request", s)
 }
+pub(crate) fn validate_request_options(
+    audience: Audience,
+    timeout_ms: Option<u64>,
+    transient: Option<bool>,
+    deferrable: Option<bool>,
+) -> Result<()> {
+    if timeout_ms.is_some_and(|n| !(1..=2147483647).contains(&n)) {
+        return Err(invalid("Invalid UI timeout."));
+    }
+    if transient == Some(true) {
+        if !matches!(audience, Audience::Host) {
+            return Err(invalid("Transient UI requests require the host audience."));
+        }
+        if deferrable == Some(true) {
+            return Err(invalid("Transient UI requests cannot be deferred."));
+        }
+    }
+    Ok(())
+}
 fn stale() -> Error {
     Error::new("stale_request", "UI element is stale or foreign.")
 }
@@ -545,18 +564,8 @@ impl BoundUi {
         b.check()?;
         let form = UiForm::from_wire(wire::parse_ui_form(&json!(form))?)
             .map_err(|e| invalid(&e.to_string()))?;
-        if o.timeout_ms.is_some_and(|n| !(1..=2147483647).contains(&n)) {
-            return Err(invalid("Invalid UI timeout."));
-        }
         let audience = o.audience.unwrap_or(Audience::Session);
-        if o.transient == Some(true) {
-            if !matches!(audience, Audience::Host) {
-                return Err(invalid("Transient UI requests require the host audience."));
-            }
-            if o.deferrable == Some(true) {
-                return Err(invalid("Transient UI requests cannot be deferred."));
-            }
-        }
+        validate_request_options(audience, o.timeout_ms, o.transient, o.deferrable)?;
         let caller = o.signal.unwrap_or_default();
         let cancelled = |reason| Ok(UiRequestResult::Cancelled { reason });
         if caller.is_cancelled() {

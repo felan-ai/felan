@@ -1,0 +1,236 @@
+use crate::{
+    Registration, Result, Runner,
+    services::{AssistantImages, ImageModelInfo, ImagesContext},
+};
+use async_trait::async_trait;
+use felan_models::{
+    AssistantMessage, AssistantMessageEventStream, CancellationToken, Context, Model,
+    ModelRegistry, RequestAuth, StreamFn, StreamOptions,
+};
+use indexmap::IndexMap;
+use std::sync::{Arc, Weak};
+
+#[async_trait]
+pub trait ModelProvider: StreamFn {
+    fn id(&self) -> &str;
+    fn models(&self) -> &[Model];
+    fn image_models(&self) -> &[ImageModelInfo] {
+        &[]
+    }
+    async fn configured(&self) -> Result<bool>;
+    async fn resolve_auth(&self, model: &Model, options: &StreamOptions) -> Result<RequestAuth>;
+    async fn generate_images(
+        &self,
+        _id: &str,
+        _context: ImagesContext,
+        _signal: CancellationToken,
+    ) -> Result<AssistantImages> {
+        Err("Image generation is not available for this provider".into())
+    }
+}
+
+pub struct ProviderConfig {
+    pub models: Vec<Model>,
+    pub api_key: Option<String>,
+    pub stream_simple: Arc<dyn StreamFn>,
+}
+struct ConfiguredProvider {
+    id: String,
+    config: ProviderConfig,
+}
+impl StreamFn for ConfiguredProvider {
+    fn stream(
+        &self,
+        m: &Model,
+        ctx: &Context,
+        mut o: StreamOptions,
+    ) -> Result<AssistantMessageEventStream> {
+        if o.api_key.is_none() {
+            o.api_key.clone_from(&self.config.api_key);
+        }
+        self.config.stream_simple.stream(m, ctx, o)
+    }
+}
+#[async_trait]
+impl ModelProvider for ConfiguredProvider {
+    fn id(&self) -> &str {
+        &self.id
+    }
+    fn models(&self) -> &[Model] {
+        &self.config.models
+    }
+    async fn configured(&self) -> Result<bool> {
+        Ok(self.config.api_key.as_ref().is_some_and(|s| !s.is_empty()))
+    }
+    async fn resolve_auth(&self, _: &Model, options: &StreamOptions) -> Result<RequestAuth> {
+        Ok(RequestAuth {
+            api_key: options
+                .api_key
+                .clone()
+                .or_else(|| self.config.api_key.clone()),
+            ..Default::default()
+        })
+    }
+}
+impl Registration {
+    pub fn register_provider(&self, p: Arc<dyn ModelProvider>) -> Result<()> {
+        self.insert_provider(p, true)
+    }
+    pub fn register_provider_config(&self, id: &str, config: ProviderConfig) -> Result<()> {
+        self.insert_provider(
+            Arc::new(ConfiguredProvider {
+                id: id.into(),
+                config,
+            }),
+            false,
+        )
+    }
+    fn insert_provider(&self, p: Arc<dyn ModelProvider>, native: bool) -> Result<()> {
+        let group = self.group()?;
+        if p.id().is_empty()
+            || p.models().iter().any(|m| m.provider != p.id())
+            || p.image_models().iter().any(|m| m.provider != p.id())
+        {
+            return Err("Provider id does not match registered models".into());
+        }
+        let id = p.id().to_owned();
+        group.providers.lock().unwrap().insert(id, (native, p));
+        Ok(())
+    }
+}
+pub(crate) type ProviderList = IndexMap<String, (bool, Arc<dyn ModelProvider>)>;
+pub struct SessionModels {
+    host: Arc<ModelRegistry>,
+    groups: Vec<Weak<crate::registration::Group>>,
+}
+impl Runner {
+    pub fn model_registry(&self, host: Arc<ModelRegistry>) -> SessionModels {
+        SessionModels {
+            host,
+            groups: self.groups.iter().map(Arc::downgrade).collect(),
+        }
+    }
+}
+impl SessionModels {
+    fn providers(&self) -> IndexMap<String, Arc<dyn ModelProvider>> {
+        let mut providers = IndexMap::new();
+        let mut native = IndexMap::new();
+        for group in self.groups.iter().filter_map(Weak::upgrade) {
+            for (id, (is_native, p)) in group.providers.lock().unwrap().iter() {
+                if *is_native {
+                    native.insert(id.clone(), p.clone());
+                } else {
+                    providers.insert(id.clone(), p.clone());
+                }
+            }
+        }
+        providers.extend(native);
+        providers
+    }
+    pub fn get_all(&self) -> Vec<Model> {
+        let ext = self.providers();
+        let mut out: Vec<_> = self
+            .host
+            .get_all()
+            .iter()
+            .filter(|m| !ext.contains_key(&m.provider))
+            .cloned()
+            .collect();
+        for p in ext.values() {
+            out.extend_from_slice(p.models());
+        }
+        out
+    }
+    pub fn find(&self, provider: &str, id: &str) -> Option<Model> {
+        if let Some(p) = self.providers().get(provider) {
+            p.models().iter().find(|m| m.id == id).cloned()
+        } else {
+            self.host.find(provider, id).cloned()
+        }
+    }
+    pub async fn get_available(&self) -> Result<Vec<Model>> {
+        let ext = self.providers();
+        let mut out: Vec<_> = self
+            .host
+            .get_available()
+            .filter(|m| !ext.contains_key(&m.provider))
+            .cloned()
+            .collect();
+        for p in ext.values() {
+            if !p.models().is_empty() && p.configured().await? {
+                out.extend_from_slice(p.models());
+            }
+        }
+        Ok(out)
+    }
+    pub async fn get_available_images(&self) -> Result<Vec<ImageModelInfo>> {
+        let mut out = vec![];
+        for p in self.providers().values() {
+            if !p.image_models().is_empty() && p.configured().await? {
+                out.extend_from_slice(p.image_models());
+            }
+        }
+        Ok(out)
+    }
+    pub async fn has_configured_auth(&self, id: &str) -> Result<bool> {
+        if let Some(p) = self.providers().get(id) {
+            p.configured().await
+        } else {
+            Ok(self.host.get_available().any(|m| m.provider == id))
+        }
+    }
+    pub async fn get_provider_auth(&self, id: &str) -> Result<Option<RequestAuth>> {
+        let Some(m) = self.get_all().into_iter().find(|m| m.provider == id) else {
+            return Ok(None);
+        };
+        self.get_api_key_and_headers(&m, &Default::default())
+            .await
+            .map(Some)
+    }
+    pub async fn get_api_key_and_headers(
+        &self,
+        m: &Model,
+        o: &StreamOptions,
+    ) -> Result<RequestAuth> {
+        if let Some(p) = self.providers().get(&m.provider) {
+            p.resolve_auth(m, o).await
+        } else {
+            self.host.get_api_key_and_headers(m, o)
+        }
+    }
+    pub async fn complete(
+        &self,
+        m: &Model,
+        ctx: &Context,
+        o: StreamOptions,
+    ) -> Result<AssistantMessage> {
+        self.stream(m, ctx, o)?.result().await
+    }
+    pub async fn generate_images(
+        &self,
+        provider: &str,
+        id: &str,
+        ctx: ImagesContext,
+        signal: CancellationToken,
+    ) -> Result<AssistantImages> {
+        let p = self
+            .providers()
+            .shift_remove(provider)
+            .ok_or("Image provider is unavailable")?;
+        p.generate_images(id, ctx, signal).await
+    }
+}
+impl StreamFn for SessionModels {
+    fn stream(
+        &self,
+        m: &Model,
+        ctx: &Context,
+        o: StreamOptions,
+    ) -> Result<AssistantMessageEventStream> {
+        if let Some(p) = self.providers().get(&m.provider) {
+            p.stream(m, ctx, o)
+        } else {
+            self.host.stream(m, ctx, o)
+        }
+    }
+}

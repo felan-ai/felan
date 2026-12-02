@@ -2,11 +2,13 @@
 mod actions;
 mod bridge;
 mod events;
+mod nested;
 pub mod prompt;
 pub mod resources;
 mod retry;
 mod run;
 pub mod selection;
+mod session_access;
 pub mod tiers;
 pub mod tools;
 
@@ -97,7 +99,7 @@ struct Pending {
 pub struct AgentSession {
     agent: Agent,
     rt: Arc<dyn AgentRuntime>,
-    models: Arc<ModelRegistry>,
+    models: Arc<felan_extension::providers::SessionModels>,
     transcript: Mutex<Transcript>,
     runner: Runner,
     clock: Arc<dyn Clock>,
@@ -109,7 +111,7 @@ pub struct AgentSession {
     project: Option<Value>,
     custom_tools: Vec<RegisteredTool>,
     registry: Mutex<IndexMap<String, RegisteredTool>>,
-    arguments: tools::Arguments,
+    nested: nested::NestedCalls,
     finalized: Mutex<Vec<(Value, String)>>,
     edited: AtomicBool,
     listeners: Mutex<IndexMap<u64, Listener>>,
@@ -145,9 +147,15 @@ impl AgentSession {
     pub async fn compose(mut o: SessionOptions) -> Result<Arc<Self>> {
         let history = o.transcript.build_session_context();
         let existing = !history.messages.is_empty();
+        let models = Arc::new(o.runner.model_registry(o.models));
+        let available_models = if o.model.is_none() {
+            models.get_available().await?
+        } else {
+            Vec::new()
+        };
         let available = |p: &str, id: &str| {
-            o.models
-                .get_available()
+            available_models
+                .iter()
                 .find(|m| m.provider == p && m.id == id)
                 .cloned()
         };
@@ -169,7 +177,7 @@ impl AgentSession {
                 .as_str()
                 .zip(o.settings["defaultModel"].as_str())
                 .and_then(|(p, id)| available(p, id))
-                .or_else(|| o.models.get_available().next().cloned());
+                .or_else(|| available_models.first().cloned());
             if let (Some(s), Some(m)) = (&mut fallback, &model) {
                 s.push_str(&format!(". Using {}/{}", m.provider, m.id));
             }
@@ -218,7 +226,7 @@ impl AgentSession {
         let project = prompt::project(&*o.runtime, clock.timestamp()).await;
         let handle = o.actions.clone();
         config.hooks = Arc::new(handle.clone());
-        let mut stream: Arc<dyn StreamFn> = o.models.clone();
+        let mut stream: Arc<dyn StreamFn> = models.clone();
         for ext in o.runner.execution_contributions() {
             stream = ext.wrap_stream_fn(stream);
         }
@@ -306,10 +314,13 @@ impl AgentSession {
         };
         o.context.cwd = base.cwd.clone();
         o.context.session_id = o.transcript.session_id().into();
+        o.context.session_access = Some(Arc::new(handle.clone()));
+        o.context.model_registry = Some(models.clone());
+        o.context.tool_host = Some(Arc::new(handle.clone()));
         let s = Arc::new(Self {
             agent,
             rt: o.runtime,
-            models: o.models,
+            models,
             transcript: Mutex::new(o.transcript),
             runner: o.runner,
             clock,
@@ -321,7 +332,7 @@ impl AgentSession {
             project,
             custom_tools: o.custom_tools,
             registry: Mutex::new(registry),
-            arguments: Default::default(),
+            nested: Default::default(),
             finalized: Default::default(),
             edited: false.into(),
             listeners: Default::default(),
@@ -441,6 +452,12 @@ impl AgentSession {
             f(&v);
         }
     }
+    pub fn run_hold_refusals(&self) -> Vec<String> {
+        self.runner.run_hold_refusals()
+    }
+    pub fn commands(&self) -> Vec<felan_extension::ResolvedCommand> {
+        self.runner.commands()
+    }
     pub fn active_tools(&self) -> Vec<String> {
         self.base.lock().unwrap().selected_tools.clone()
     }
@@ -457,12 +474,7 @@ impl AgentSession {
             })
             .cloned()
             .collect();
-        let (tools, hidden) = tools::loadout(
-            &map,
-            &active,
-            &self.arguments,
-            self.runner.has_handlers::<h::ToolCall>(),
-        );
+        let (tools, hidden) = tools::loadout(&map, &active);
         self.agent.set_tools(tools);
         let mut b = self.base.lock().unwrap();
         b.hidden_tools = hidden;
@@ -567,6 +579,7 @@ impl AgentSession {
                     &self.context(),
                 )
                 .await;
+            self.runner.revoke_event_bus();
             self.selection.reset();
             self.invalidated.store(true, Ordering::Release);
             self.listeners.lock().unwrap().clear();

@@ -73,6 +73,25 @@ impl<T: ?Sized> ServiceContract<T> {
         self.key.clone()
     }
 }
+#[derive(Clone)]
+pub struct ProvidedService {
+    pub key: ServiceKey,
+    value: Arc<dyn Any + Send + Sync>,
+}
+impl ProvidedService {
+    pub fn new<T: ?Sized + Send + Sync + 'static>(
+        contract: &ServiceContract<T>,
+        implementation: Arc<T>,
+    ) -> Self {
+        Self {
+            key: contract.key(),
+            value: Arc::new(implementation),
+        }
+    }
+    pub fn install(&self, services: &Services) -> Result<()> {
+        services.insert(self.key.clone(), self.value.clone())
+    }
+}
 #[derive(Default)]
 struct Scope {
     values: HashMap<ServiceKey, Arc<dyn Any + Send + Sync>>,
@@ -97,14 +116,16 @@ impl Services {
         contract: &ServiceContract<T>,
         implementation: Arc<T>,
     ) -> Result<()> {
+        self.insert(contract.key(), Arc::new(implementation))
+    }
+    fn insert(&self, key: ServiceKey, value: Arc<dyn Any + Send + Sync>) -> Result<()> {
         let mut s = self.active()?;
-        if s.values.contains_key(&contract.key) {
+        if s.values.contains_key(&key) {
             return Err(format!(
-                "Service {} already has a provider in this scope.",
-                contract.key
+                "Service {key} already has a provider in this scope."
             ));
         }
-        s.values.insert(contract.key(), Arc::new(implementation));
+        s.values.insert(key, value);
         Ok(())
     }
     fn lookup(&self, key: &ServiceKey) -> Result<Option<Arc<dyn Any + Send + Sync>>> {
@@ -275,6 +296,7 @@ pub struct TextModelInfo {
     pub context_window: f64,
     pub max_tokens: f64,
 }
+#[derive(Clone)]
 pub struct ImageModelInfo {
     pub id: String,
     pub name: String,
@@ -587,3 +609,142 @@ pub mod execution_limits {
     pub const RESULT_TEXT_BYTES: usize = 64 * 1024;
     pub const RESULT_ERROR_BYTES: usize = 4096;
 }
+
+pub struct SavingsSummary {
+    pub saved_cost_usd: f64,
+    pub has_unpriced_measurements: bool,
+}
+#[async_trait]
+pub trait UsageService: Send + Sync {
+    async fn query_savings(
+        &self,
+        from_ms: i64,
+        to_ms: i64,
+        signal: Option<&CancellationToken>,
+    ) -> Result<SavingsSummary>;
+}
+pub const USAGE_SERVICE: ServiceContract<dyn UsageService> =
+    ServiceContract::builtin("felan.usage");
+
+pub enum SettleMode {
+    Drain,
+    Force,
+}
+#[async_trait]
+pub trait RuntimeLifecycle: Send + Sync {
+    fn busy(&self) -> bool;
+    async fn settle(&self, mode: SettleMode) -> Result<()>;
+    async fn dispose(&self) -> Result<()>;
+}
+pub trait RuntimeLifetime: Send + Sync {
+    fn register(&self, lifecycle: Arc<dyn RuntimeLifecycle>) -> Result<crate::automation::Release>;
+}
+pub const RUNTIME_LIFETIME_SERVICE: ServiceContract<dyn RuntimeLifetime> =
+    ServiceContract::builtin("felan.runtime.lifetime");
+
+pub struct WorkerOptions {
+    pub runtime: Arc<dyn AgentRuntime>,
+    pub transcript: felan_session::Transcript,
+    pub settings: Value,
+    pub model: ModelReference,
+    pub thinking_level: Option<String>,
+    pub custom_tools: Vec<crate::RegisteredTool>,
+    pub append_system_prompt: Vec<String>,
+    pub allowed_tools: Vec<String>,
+    pub signal: Option<CancellationToken>,
+}
+#[async_trait]
+pub trait HostWorker: Send + Sync {
+    async fn abort(&self) -> Result<()>;
+    async fn bind_extensions(&self, mode: crate::Mode) -> Result<()>;
+    fn active_tools(&self) -> Result<Vec<String>>;
+    fn set_active_tools(&self, names: Vec<String>) -> Result<()>;
+    fn messages(&self) -> Result<Vec<Value>>;
+    fn thinking_level(&self) -> Result<String>;
+    async fn prompt(&self, prompt: &str) -> Result<()>;
+    fn subscribe(
+        &self,
+        listener: Arc<dyn Fn(&Value) + Send + Sync>,
+    ) -> Result<crate::automation::Release>;
+    async fn dispose(&self) -> Result<()>;
+}
+#[async_trait]
+pub trait WorkerLauncher: Send + Sync {
+    async fn open(&self, options: WorkerOptions) -> Result<Arc<dyn HostWorker>>;
+}
+pub const HOST_WORKERS_SERVICE: ServiceContract<dyn WorkerLauncher> =
+    ServiceContract::builtin("felan.host.workers");
+pub enum SessionsSelector {
+    Project { cwd: String },
+    All,
+}
+#[async_trait]
+pub trait HostMaintenance: Send + Sync {
+    fn agent_dir(&self) -> &std::path::Path;
+    fn model_runtime(&self) -> &crate::providers::SessionModels;
+    fn signal(&self) -> CancellationToken;
+    async fn allowed_models(
+        &self,
+        signal: Option<&CancellationToken>,
+    ) -> Result<Option<Vec<ModelReference>>>;
+    fn sessions(&self, selector: SessionsSelector) -> Result<Arc<dyn SessionsHistory>>;
+    fn workers(&self) -> &dyn WorkerLauncher;
+}
+pub const HOST_MAINTENANCE_SERVICE: ServiceContract<dyn HostMaintenance> =
+    ServiceContract::builtin("felan.host.maintenance");
+pub const HOST_MODELS_SERVICE: ServiceContract<dyn ModelsService> =
+    ServiceContract::builtin("felan.host.models");
+
+pub enum ApiMethod {
+    Get,
+    Post,
+    Put,
+    Patch,
+    Delete,
+}
+pub enum ApiTarget {
+    Api,
+    Docs,
+}
+pub enum ApiQueryValue {
+    String(String),
+    Number(serde_json::Number),
+    Bool(bool),
+}
+pub struct PlatformRequest {
+    pub method: Option<ApiMethod>,
+    pub target: Option<ApiTarget>,
+    pub path: Option<String>,
+    pub query: IndexMap<String, ApiQueryValue>,
+    pub body: Option<Value>,
+}
+pub enum PlatformError {
+    InvalidRequest,
+    RequestTooLarge,
+    Timeout,
+    NetworkError,
+    ResponseError,
+    HttpError,
+}
+pub struct PlatformResponse {
+    pub text: Vec<String>,
+    pub method: ApiMethod,
+    pub target: Option<ApiTarget>,
+    pub path: String,
+    pub ok: bool,
+    pub truncated: bool,
+    pub status: Option<u16>,
+    pub error: Option<PlatformError>,
+    pub is_error: bool,
+}
+#[async_trait]
+pub trait FelanPlatform: Send + Sync {
+    fn team_slug(&self) -> Option<&str>;
+    async fn execute(
+        &self,
+        request: PlatformRequest,
+        signal: Option<&CancellationToken>,
+    ) -> Result<PlatformResponse>;
+}
+pub const FELAN_PLATFORM_SERVICE: ServiceContract<dyn FelanPlatform> =
+    ServiceContract::builtin("felan.platform");

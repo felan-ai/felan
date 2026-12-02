@@ -131,6 +131,7 @@ impl AgentHooks for Script {
         Ok(BeforeToolCallResult {
             block: c.args["op"] == "blocked" || c.args["op"] == "blockStop",
             reason: Some("denied".into()),
+            arguments: None,
             terminate: c.args["op"] == "blockStop",
         })
     }

@@ -21,6 +21,7 @@ pub(crate) const OPERATIONS: &[&str] = &[
     "prompt",
     "cancel",
     "session.history",
+    "ui.action",
     "interaction.answer",
 ];
 pub(crate) fn reject(code: &'static str) -> Error {
@@ -40,7 +41,8 @@ impl Registry {
         self: &Arc<Self>,
         origin: Value,
         client: String,
-        form: bool,
+        kinds: Vec<&'static str>,
+        signal: felan_models::CancellationToken,
         response_sent: oneshot::Receiver<()>,
     ) -> Handler {
         let r = self.clone();
@@ -127,9 +129,24 @@ impl Registry {
                         });
                         json!({"runId":id})
                     }
+                    Some("ui.action") => {
+                        let action = r.entry(session)?.ui.prepare_action(params)?;
+                        let request = req.clone();
+                        let ctx = felan_extension::ui::ActionContext {
+                            request_id: req["id"].as_str().unwrap().into(),
+                            signal,
+                        };
+                        cmd.dispatch(|| ())?;
+                        return Ok(Outcome::pending(async move {
+                            r.input.store.lock().unwrap().assert_current()?;
+                            action.invoke(ctx).await?;
+                            r.input.store.lock().unwrap().assert_current()?;
+                            Ok(accepted(&request, json!({})))
+                        }));
+                    }
                     Some("interaction.answer") => {
                         cmd.assert_dispatch()?;
-                        r.answer(req, &client, form)?;
+                        r.answer(req, &client, &kinds)?;
                         json!({})
                     }
                     Some("cancel") => {

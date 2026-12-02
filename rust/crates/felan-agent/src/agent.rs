@@ -184,6 +184,9 @@ impl Agent {
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner)
     }
+    pub fn tool_execution(&self) -> ToolExecutionMode {
+        self.inner().config.tool_execution
+    }
     pub fn state(&self) -> AgentState {
         self.inner().state.clone()
     }

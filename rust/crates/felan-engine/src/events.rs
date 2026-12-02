@@ -13,7 +13,17 @@ impl AgentSession {
         Some((m.clone(), id.clone(), results, ids))
     }
     pub(crate) async fn event(&self, event: E) -> Result<()> {
+        self.event_from(event, None).await
+    }
+    pub(crate) async fn event_from(&self, event: E, parent: Option<&str>) -> Result<()> {
         let mut wire = json!(&event);
+        if let Some(id) = parent {
+            wire["parentToolCallId"] = id.into();
+        }
+        let tool = |id: &str, name: &str| h::ToolId {
+            parent_tool_call_id: parent.map(str::to_owned),
+            ..tool_id(id, name)
+        };
         let ctx = self.context();
         match event {
             E::AgentStart => {
@@ -21,7 +31,6 @@ impl AgentSession {
                     self.agent.abort();
                 }
                 self.finalized.lock().unwrap().clear();
-                self.arguments.lock().unwrap().clear();
                 self.turn.store(0, Ordering::Release);
                 self.runner.notify(&mut h::AgentStart {}, &ctx).await;
             }
@@ -133,7 +142,7 @@ impl AgentSession {
                 self.runner
                     .notify(
                         &mut h::ToolExecutionStart {
-                            tool: tool_id(&tool_call_id, &tool_name),
+                            tool: tool(&tool_call_id, &tool_name),
                             args,
                         },
                         &ctx,
@@ -149,7 +158,7 @@ impl AgentSession {
                 self.runner
                     .notify(
                         &mut h::ToolExecutionUpdate {
-                            tool: tool_id(&tool_call_id, &tool_name),
+                            tool: tool(&tool_call_id, &tool_name),
                             args,
                             partial_result,
                         },
@@ -167,7 +176,7 @@ impl AgentSession {
                 self.runner
                     .notify(
                         &mut h::ToolExecutionEnd {
-                            tool: tool_id(&tool_call_id, &tool_name),
+                            tool: tool(&tool_call_id, &tool_name),
                             result,
                             is_error,
                             duration_ms: duration_ms.map(|n| n as f64),
@@ -187,6 +196,7 @@ impl AgentSession {
                 return Ok(());
             }
             E::AgentEnd { .. } => {
+                self.nested.clear();
                 let messages: Vec<_> = self
                     .finalized
                     .lock()

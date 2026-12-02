@@ -3,7 +3,7 @@ use crate::{
     commands::reject,
     lifecycle::now,
     registry::Registry,
-    ui_vocabulary::{UiCallbacks, VocabularyRequest},
+    ui_vocabulary::{UiCallbacks, VocabularyRequest, validate_request_options},
 };
 use async_trait::async_trait;
 use felan_extension::ui::{Audience, CancelReason, UiForm, UiRequestResult};
@@ -17,7 +17,12 @@ use tokio::sync::oneshot;
 
 #[derive(Default)]
 pub(crate) struct Broker {
-    waiters: Mutex<HashMap<String, oneshot::Sender<UiRequestResult>>>,
+    waiters: Mutex<HashMap<String, oneshot::Sender<Reply>>>,
+}
+pub(crate) enum Reply {
+    Answered(Value),
+    Deferred(String),
+    Cancelled(CancelReason),
 }
 pub(crate) struct SessionUi {
     pub registry: Weak<Registry>,
@@ -42,7 +47,7 @@ impl Registry {
         self.entry(sid)?.publish(json!({"v":1,"session":sid,"rev":c.revisions[sid],"change":{"type":kind,"interaction":v}}));
         Ok(())
     }
-    pub(crate) fn answer(&self, req: &Value, client: &str, form_eligible: bool) -> Result<()> {
+    pub(crate) fn answer(&self, req: &Value, client: &str, kinds: &[&str]) -> Result<()> {
         let args = &req["params"];
         let id = args["interactionId"].as_str().unwrap();
         let answer = &args["answer"];
@@ -54,8 +59,7 @@ impl Registry {
                 .find(|i| i["id"] == id)
                 .ok_or_else(|| reject("not_found"))?;
             if item["scope"]["session"] != req["session"]
-                || !form_eligible
-                || item["request"]["kind"] != "form"
+                || !kinds.contains(&item["request"]["kind"].as_str().unwrap_or_default())
             {
                 return Err(reject("forbidden"));
             }
@@ -70,13 +74,9 @@ impl Registry {
         };
         self.interaction(&commit)?;
         let result = if answer.get("cancelled").is_some() {
-            UiRequestResult::Cancelled {
-                reason: serde_json::from_value(answer["reason"].clone())?,
-            }
+            Reply::Cancelled(serde_json::from_value(answer["reason"].clone())?)
         } else {
-            UiRequestResult::Answered {
-                answer: serde_json::from_value(answer.clone())?,
-            }
+            Reply::Answered(answer.clone())
         };
         if let Some(tx) = self.broker.waiters.lock().unwrap().remove(id) {
             let _ = tx.send(result);
@@ -99,18 +99,11 @@ impl Registry {
                 continue;
             };
             let (c, result) = if i["deferrable"] == true {
-                (
-                    s.defer_interaction(&id)?,
-                    UiRequestResult::Deferred {
-                        interaction_id: id.clone(),
-                    },
-                )
+                (s.defer_interaction(&id)?, Reply::Deferred(id.clone()))
             } else {
                 (
                     s.cancel_interaction(&id, "drain")?,
-                    UiRequestResult::Cancelled {
-                        reason: CancelReason::Drain,
-                    },
+                    Reply::Cancelled(CancelReason::Drain),
                 )
             };
             drop(s);
@@ -138,28 +131,40 @@ impl UiCallbacks for SessionUi {
             .with_state(|p, _, s| p.set_presentation(s, &value))
     }
     async fn request(&self, form: UiForm, o: VocabularyRequest) -> Result<UiRequestResult> {
+        Ok(
+            match self.ask(json!({"kind":"form","form":form}), o).await? {
+                Reply::Answered(value) => UiRequestResult::Answered {
+                    answer: serde_json::from_value(value)?,
+                },
+                Reply::Deferred(interaction_id) => UiRequestResult::Deferred { interaction_id },
+                Reply::Cancelled(reason) => UiRequestResult::Cancelled { reason },
+            },
+        )
+    }
+}
+impl SessionUi {
+    pub(crate) async fn ask(&self, request: Value, o: VocabularyRequest) -> Result<Reply> {
         let r = self.registry()?;
         r.check()?;
         if r.draining.load(Ordering::Acquire) {
             return Err(reject("busy"));
         }
+        validate_request_options(o.audience, o.timeout_ms, o.transient, o.deferrable)?;
         if !matches!(o.audience, Audience::Session) {
-            return Ok(UiRequestResult::Cancelled {
-                reason: CancelReason::Unsupported,
-            });
+            return Ok(Reply::Cancelled(CancelReason::Unsupported));
         }
         let id = uuid::Uuid::new_v4().to_string();
-        let (sid, form) = (&self.session, json!(form));
+        let sid = &self.session;
         let commit = {
             let mut s = r.input.store.lock().unwrap();
             let m = s.session_metadata(sid)?;
             let at = now().max(s.snapshot()?.clock as u64);
-            let mut item = json!({"id":id,"state":"waiting","scope":{"kind":"session","session":sid,"root":m["root"]},"request":{"kind":"form","form":form},"createdAt":at});
+            let mut item = json!({"id":id,"state":"waiting","scope":{"kind":"session","session":sid,"root":m["root"]},"request":request,"createdAt":at});
             if let Some(b) = o.deferrable {
                 item["deferrable"] = json!(b)
             }
             if let Some(t) = o.timeout_ms {
-                item["expiresAt"] = json!(at + t)
+                item["expiresAt"] = json!(at.saturating_add(t))
             }
             s.put_interaction(&item)?
         };
@@ -168,7 +173,7 @@ impl UiCallbacks for SessionUi {
         r.interaction(&commit)?;
         tokio::select! {biased; v=rx=>v.map_err(|_|reject("unavailable")),_=o.signal.cancelled()=>{
             r.broker.waiters.lock().unwrap().remove(&id);let reason=if commit.value["expiresAt"].as_u64().is_some_and(|t|t<=now()){CancelReason::Timeout}else{CancelReason::Abort};
-            let c=r.input.store.lock().unwrap().cancel_interaction(&id,reason.as_str())?;r.interaction(&c)?;Ok(UiRequestResult::Cancelled{reason})
+            let c=r.input.store.lock().unwrap().cancel_interaction(&id,reason.as_str())?;r.interaction(&c)?;Ok(Reply::Cancelled(reason))
         }}
     }
 }

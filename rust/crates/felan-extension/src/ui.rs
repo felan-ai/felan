@@ -134,3 +134,57 @@ impl ExtensionUi for UnavailableUi {
         unavailable()
     }
 }
+
+pub enum Dialog {
+    Select {
+        title: String,
+        choices: Vec<String>,
+    },
+    Confirm {
+        title: String,
+        message: String,
+    },
+    Input {
+        title: String,
+        placeholder: Option<String>,
+    },
+    Editor {
+        title: String,
+        initial_value: String,
+    },
+}
+pub enum DialogAnswer {
+    Choice(String),
+    Confirmed(bool),
+    Text(String),
+}
+pub enum WidgetPlacement {
+    AboveEditor,
+    BelowEditor,
+}
+pub enum PresentationChange<'a> {
+    Notify(UiStatusSeverity, &'a str),
+    Status(&'a str, Option<&'a str>),
+    Widget(&'a str, Option<&'a [String]>, WidgetPlacement),
+    Title(&'a str),
+    WorkingMessage(Option<&'a str>),
+    WorkingVisible(bool),
+    ToolsExpanded(bool),
+    WorkingIndicator,
+    HiddenThinkingLabel,
+}
+#[async_trait]
+pub trait ContextUi: Send + Sync {
+    fn present(&self, change: PresentationChange<'_>) -> Result<()>;
+    fn tools_expanded(&self) -> Result<bool>;
+    async fn dialog(&self, dialog: Dialog, options: RequestOptions)
+    -> Result<Option<DialogAnswer>>;
+    fn unsupported(&self, surface: &str) -> Result<()> {
+        let message = format!("Extension UI {surface} is unsupported in daemon sessions.");
+        self.present(PresentationChange::Notify(
+            UiStatusSeverity::Warning,
+            &message,
+        ))?;
+        Err(message)
+    }
+}

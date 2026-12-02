@@ -117,6 +117,7 @@ pub trait ServicePort: Send + Sync {
 }
 #[derive(Clone)]
 pub enum Service {
+    Extension(felan_extension::services::ProvidedService),
     Maintenance(Arc<HostMaintenance>),
     Runtime(Arc<dyn RuntimeProvider>),
     SessionRuntime(Arc<dyn SessionRuntimeProvider>),
@@ -437,6 +438,22 @@ impl ManagedScope {
     }
     pub fn services(&self) -> &Services {
         &self.services
+    }
+    pub fn bind_extension_services(
+        &self,
+        registry: &felan_extension::services::Services,
+    ) -> Result<()> {
+        for (key, service) in &self.services {
+            if let Service::Extension(provider) = service {
+                if provider.key.to_string() != *key {
+                    return Err(fail(
+                        "Extension service does not match its declared contract.",
+                    ));
+                }
+                provider.install(registry).map_err(fail)?;
+            }
+        }
+        Ok(())
     }
     pub fn inline_extensions(&self) -> impl Iterator<Item = &str> {
         self.instances

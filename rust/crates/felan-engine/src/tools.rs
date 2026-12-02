@@ -122,10 +122,7 @@ pub fn registry(
     map
 }
 
-pub(crate) type Arguments =
-    Arc<std::sync::Mutex<IndexMap<(String, String), serde_json::Map<String, Value>>>>;
 pub(crate) struct DeclaredTool {
-    arguments: Arguments,
     definition: Tool,
     inner: Arc<dyn AgentTool>,
 }
@@ -156,22 +153,12 @@ impl AgentTool for DeclaredTool {
         signal: &CancellationToken,
         update: &ToolUpdate<'_>,
     ) -> Result<AgentToolResult, String> {
-        let args = self
-            .arguments
-            .lock()
-            .unwrap()
-            .get(&(id.into(), self.definition.name.clone()))
-            .cloned()
-            .map(Value::Object)
-            .unwrap_or(args);
         self.inner.execute(id, args, signal, update).await
     }
 }
 pub(crate) fn loadout(
     map: &IndexMap<String, RegisteredTool>,
     active: &indexmap::IndexSet<String>,
-    arguments: &Arguments,
-    hooked: bool,
 ) -> (Vec<Arc<dyn AgentTool>>, Vec<String>) {
     use felan_extension::{ToolExposure, ToolLoadout};
     let registered = map.values().cloned().collect::<Vec<_>>();
@@ -204,15 +191,12 @@ pub(crate) fn loadout(
         .into_iter()
         .map(|t| {
             let description = descriptions.get(&t.tool.declaration().name);
-            if hooked || description.is_some() {
+            if let Some(description) = description {
                 let mut definition = t.tool.declaration().clone();
-                if let Some(s) = description {
-                    definition.description = s.clone();
-                }
+                definition.description = description.clone();
                 Arc::new(DeclaredTool {
                     definition,
                     inner: t.tool,
-                    arguments: arguments.clone(),
                 }) as Arc<dyn AgentTool>
             } else {
                 t.tool

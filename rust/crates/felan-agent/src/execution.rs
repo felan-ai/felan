@@ -28,6 +28,7 @@ fn immediate(call: &AgentToolCall, error: String, terminate: bool) -> AgentToolC
     }
 }
 struct Batch<'a> {
+    parent: Option<&'a str>,
     context: &'a AgentContext,
     assistant: &'a AgentMessage,
     config: &'a AgentLoopConfig,
@@ -40,6 +41,7 @@ struct Prepared<'a> {
 impl<'a> Batch<'a> {
     fn context<'b>(&'b self, call: &'b AgentToolCall, args: &'b Value) -> ToolCallContext<'b> {
         ToolCallContext {
+            parent_tool_call_id: self.parent,
             assistant_message: self.assistant,
             tool_call: call,
             args,
@@ -83,7 +85,10 @@ impl<'a> Batch<'a> {
                 before.terminate,
             )));
         }
-        Ok(Prepared { tool, args })
+        Ok(Prepared {
+            tool,
+            args: before.arguments.unwrap_or(args),
+        })
     }
     async fn execute(
         &self,
@@ -166,8 +171,18 @@ impl<'a> Batch<'a> {
     }
 }
 
-pub async fn run_tool_call(
-    call: &AgentToolCall,
+pub struct ToolInvocation<'a> {
+    pub call: &'a AgentToolCall,
+    pub parent: Option<&'a str>,
+}
+impl<'a> From<&'a AgentToolCall> for ToolInvocation<'a> {
+    fn from(call: &'a AgentToolCall) -> Self {
+        Self { call, parent: None }
+    }
+}
+
+pub async fn run_tool_call<'a>(
+    invocation: impl Into<ToolInvocation<'a>>,
     assistant: &AgentMessage,
     context: &AgentContext,
     tools: Option<&[Arc<dyn AgentTool>]>,
@@ -175,7 +190,9 @@ pub async fn run_tool_call(
     signal: &CancellationToken,
     updates: Option<UpdateSink>,
 ) -> Result<AgentToolCallOutcome, String> {
+    let ToolInvocation { call, parent } = invocation.into();
     let batch = Batch {
+        parent,
         context,
         assistant,
         config,
@@ -219,7 +236,7 @@ async fn end(out: &AgentToolCallOutcome, emit: &EventSink) -> Result<(), String>
 async fn publish(
     out: &AgentToolCallOutcome,
     emit: &EventSink,
-    clock: &dyn Clock,
+    config: &AgentLoopConfig,
 ) -> Result<Value, String> {
     let mut m = json!({"role":"toolResult","toolCallId":out.tool_call.id,"toolName":out.tool_call.name,"content":out.result.get("content").filter(|v|!v.is_null()).cloned().unwrap_or_else(||json!([]))});
     for key in ["details", "usage"] {
@@ -231,7 +248,8 @@ async fn publish(
     if let Some(d) = out.duration_ms {
         m["durationMs"] = d.into();
     }
-    m["timestamp"] = clock.timestamp().into();
+    m["timestamp"] = config.clock.timestamp().into();
+    config.hooks.annotate_tool_message(&mut m);
     crate::run::message_events(&m, emit).await?;
     Ok(m)
 }
@@ -244,6 +262,7 @@ pub(crate) async fn execute_batch(
     calls: &[AgentToolCall],
 ) -> Result<(Vec<AgentMessage>, bool), String> {
     let batch = Batch {
+        parent: None,
         context,
         assistant,
         config,
@@ -291,7 +310,7 @@ pub(crate) async fn execute_batch(
                 Err(o) => *o,
             };
             end(&outcome, emit).await?;
-            messages.push(publish(&outcome, emit, config.clock.as_ref()).await?);
+            messages.push(publish(&outcome, emit, config).await?);
             terminate &= outcome.result.get("terminate") == Some(&Value::Bool(true));
         } else {
             if let Err(o) = &prepared {
@@ -320,7 +339,7 @@ pub(crate) async fn execute_batch(
         .into_iter()
         .collect::<Result<Vec<_>, _>>()?;
         for out in outcomes {
-            messages.push(publish(&out, emit, config.clock.as_ref()).await?);
+            messages.push(publish(&out, emit, config).await?);
             terminate &= out.result.get("terminate") == Some(&Value::Bool(true));
         }
     }
