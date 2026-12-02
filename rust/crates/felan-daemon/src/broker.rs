@@ -199,12 +199,18 @@ impl UiCallbacks for SessionUi {
             })
     }
     async fn publish(&self, value: Value) -> Result<()> {
-        self.entry
+        let entry = self
+            .entry
             .get()
             .and_then(Weak::upgrade)
-            .ok_or_else(|| reject("unavailable"))?
+            .ok_or_else(|| reject("unavailable"))?;
+        entry
             .projection
-            .with_state(|p, v, s| p.set_ui_element(s, &value, v.idle))
+            .with_state(|p, v, s| p.set_ui_element(s, &value, v.idle))?;
+        if !entry.attachments.lock().unwrap().is_empty() {
+            entry.flush().await?;
+        }
+        Ok(())
     }
     async fn request(&self, form: UiForm, o: VocabularyRequest) -> Result<UiRequestResult> {
         Ok(

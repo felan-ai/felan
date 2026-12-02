@@ -190,6 +190,13 @@ impl Agent {
     pub fn state(&self) -> AgentState {
         self.inner().state.clone()
     }
+    pub fn selection(&self) -> (Model, String) {
+        let inner = self.inner();
+        (
+            inner.state.model.clone(),
+            inner.state.thinking_level.clone(),
+        )
+    }
     pub fn set_messages(&self, messages: Vec<AgentMessage>) {
         self.inner().state.context.messages = messages;
     }

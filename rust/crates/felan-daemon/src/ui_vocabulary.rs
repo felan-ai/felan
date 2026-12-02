@@ -640,8 +640,17 @@ impl ExtensionUi for BoundUi {
         self.write(p, "notify").await.map_err(|e| e.message)
     }
     async fn status(&self, item: UiStatus) -> felan_extension::Result<()> {
-        let v = wire::parse_ui_presentation(&json!(item)).map_err(|e| e.message)?;
-        self.write(v, "status").await.map_err(|e| e.message)
+        let mut value = json!({"id":item.id,"kind":item.kind,"key":item.key});
+        if let Some(hint) = item.hint {
+            value["hint"] = json!(hint);
+        }
+        value["value"] = json!(item.value);
+        if let Some(severity) = item.severity {
+            value["severity"] = json!(severity);
+        }
+        value["fallback"] = item.fallback.into();
+        let status = wire::parse_ui_presentation(&value).map_err(|e| e.message)?;
+        self.write(status, "status").await.map_err(|e| e.message)
     }
     async fn remove_status(&self, id: &str) -> felan_extension::Result<()> {
         wire::parse_named("IdSchema", &json!(id)).map_err(|e| e.message)?;

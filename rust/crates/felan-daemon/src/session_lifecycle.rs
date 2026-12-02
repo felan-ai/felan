@@ -414,6 +414,7 @@ impl Registry {
                                     Ok(())
                                 })
                                 .map_err(|e| e.message)?;
+                            entry.flush().await.map_err(|e|e.message)?;
                         }
                         Ok(None)
                     })

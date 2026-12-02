@@ -42,7 +42,7 @@ fn allowed(inputs: &SessionInputs, provider: &str, id: &str) -> bool {
 }
 async fn available(inputs: &SessionInputs, provider: Option<&str>) -> Result<Vec<Model>> {
     let mut models = if let Some(registry) = inputs.session_models.get() {
-        registry.get_available().await?
+        registry.get_available_for(provider).await?
     } else {
         inputs.models.get_available().cloned().collect()
     };
@@ -65,6 +65,120 @@ fn redact(m: &mut AssistantMessage) {
         StopReason::Aborted => Some("Model request aborted.".into()),
         _ => None,
     };
+}
+async fn model_events(
+    session: Option<&SessionInputs>,
+    gate: &super::Gate,
+    reference: &ModelReference,
+    ctx: &Context,
+    opts: ModelCallOptions,
+    tx: Option<&felan_models::EventSender>,
+) -> Event {
+    let signal = opts.signal.unwrap_or_default();
+    let run = async {
+        let _guard = gate
+            .enter()
+            .map_err(|_| "Model inference is unavailable before activation or while settling.")?;
+        check_signal(Some(&signal))?;
+        let session = session.ok_or("Model scope is unavailable.")?;
+        let model = available(session, Some(&reference.provider))
+            .await?
+            .into_iter()
+            .find(|m| m.id == reference.id)
+            .ok_or("Requested model is unavailable in this session.")?;
+        let id = felan_json::to_string(&json!([
+            session.session_id,
+            opts.session_id.unwrap_or_default()
+        ]));
+        let stop = signal.child_token();
+        let _cancel = stop.clone().drop_guard();
+        let o = StreamOptions {
+            signal: stop,
+            session_id: Some(format!("felan-models:{}", hex::encode(Sha256::digest(id)))),
+            max_tokens: opts.max_tokens,
+            reasoning: opts.reasoning,
+            cache_retention: opts.cache_retention,
+            max_retries: opts.max_retries,
+            timeout_ms: opts.timeout_ms,
+            ..Default::default()
+        };
+        let registry: &dyn StreamFn = match session.session_models.get() {
+            Some(registry) => registry.as_ref(),
+            None => session.models.as_ref(),
+        };
+        let mut stream = registry
+            .stream(&model, ctx, o)
+            .map_err(|_| "Model request failed.")?;
+        loop {
+            let event = tokio::select! {biased; _=gate.signal.cancelled()=>return Err("Model request aborted.".into()), _=signal.cancelled()=>return Err("Model request aborted.".into()), e=stream.next()=>e};
+            let mut e = event.ok_or("Model stream closed without a final message")?;
+            match e {
+                Event::Done {
+                    ref mut message, ..
+                }
+                | Event::Error {
+                    error: ref mut message,
+                    ..
+                } => {
+                    redact(message);
+                    return Ok(e);
+                }
+                _ if tx.is_none() => continue,
+                _ => (),
+            }
+            let m = match &mut e {
+                Event::Done { message, .. } => message,
+                Event::Error { error, .. } => error,
+                Event::Start { partial }
+                | Event::TextStart { partial, .. }
+                | Event::TextDelta { partial, .. }
+                | Event::TextEnd { partial, .. }
+                | Event::ThinkingStart { partial, .. }
+                | Event::ThinkingDelta { partial, .. }
+                | Event::ThinkingEnd { partial, .. }
+                | Event::ToolcallStart { partial, .. }
+                | Event::ToolcallDelta { partial, .. }
+                | Event::ToolcallEnd { partial, .. } => partial,
+            };
+            redact(m);
+            if let Some(tx) = tx {
+                tx.push(e)
+            }
+        }
+    };
+    match run.await {
+        Ok(event) => event,
+        Err(message) => {
+            let reason = if signal.is_cancelled() || gate.signal.is_cancelled() {
+                StopReason::Aborted
+            } else {
+                StopReason::Error
+            };
+            Event::Error {
+                reason,
+                error: AssistantMessage {
+                    role: Default::default(),
+                    content: vec![],
+                    api: String::new(),
+                    provider: reference.provider.clone(),
+                    model: reference.id.clone(),
+                    usage: Default::default(),
+                    stop_reason: reason,
+                    timestamp: crate::lifecycle::now() as i64,
+                    response_id: None,
+                    response_model: None,
+                    raw_stop_reason: None,
+                    provider_thinking_level: None,
+                    thinking_level: None,
+                    diagnostics: None,
+                    deferred: None,
+                    error_message: Some(message),
+                    end_turn: None,
+                    duration_ms: None,
+                },
+            }
+        }
+    }
 }
 #[async_trait]
 impl ModelsService for LocalService {
@@ -98,7 +212,10 @@ impl ModelsService for LocalService {
         ctx: Context,
         opts: ModelCallOptions,
     ) -> Result<AssistantMessage> {
-        self.stream_simple(model, ctx, opts).result().await
+        match model_events(self.session.as_deref(), &self.gate, model, &ctx, opts, None).await {
+            Event::Done { message, .. } | Event::Error { error: message, .. } => Ok(message),
+            _ => unreachable!("model_events only returns terminal events"),
+        }
     }
     fn stream_simple(
         &self,
@@ -111,96 +228,9 @@ impl ModelsService for LocalService {
         let reference = reference.clone();
         let gate = self.gate.clone();
         tokio::spawn(async move {
-            let signal = opts.signal.unwrap_or_default();
-            let run = async {
-                let _guard = gate.enter().map_err(
-                    |_| "Model inference is unavailable before activation or while settling.",
-                )?;
-                check_signal(Some(&signal))?;
-                let session = session.ok_or("Model scope is unavailable.")?;
-                let model = available(&session, Some(&reference.provider))
-                    .await?
-                    .into_iter()
-                    .find(|m| m.id == reference.id)
-                    .ok_or("Requested model is unavailable in this session.")?;
-                let id = felan_json::to_string(&json!([
-                    session.session_id,
-                    opts.session_id.unwrap_or_default()
-                ]));
-                let stop = signal.child_token();
-                let _cancel = stop.clone().drop_guard();
-                let o = StreamOptions {
-                    signal: stop,
-                    session_id: Some(format!("felan-models:{}", hex::encode(Sha256::digest(id)))),
-                    max_tokens: opts.max_tokens,
-                    reasoning: opts.reasoning,
-                    cache_retention: opts.cache_retention,
-                    max_retries: opts.max_retries,
-                    timeout_ms: opts.timeout_ms,
-                    ..Default::default()
-                };
-                let registry: &dyn StreamFn = match session.session_models.get() {
-                    Some(registry) => registry.as_ref(),
-                    None => session.models.as_ref(),
-                };
-                let mut stream = registry
-                    .stream(&model, &ctx, o)
-                    .map_err(|_| "Model request failed.")?;
-                loop {
-                    let event = tokio::select! {biased; _=gate.signal.cancelled()=>return Err("Model request aborted.".into()), _=signal.cancelled()=>return Err("Model request aborted.".into()), e=stream.next()=>e};
-                    let mut e = event.ok_or("Model stream closed without a final message")?;
-                    let terminal = matches!(e, Event::Done { .. } | Event::Error { .. });
-                    let m = match &mut e {
-                        Event::Done { message, .. } => message,
-                        Event::Error { error, .. } => error,
-                        Event::Start { partial }
-                        | Event::TextStart { partial, .. }
-                        | Event::TextDelta { partial, .. }
-                        | Event::TextEnd { partial, .. }
-                        | Event::ThinkingStart { partial, .. }
-                        | Event::ThinkingDelta { partial, .. }
-                        | Event::ThinkingEnd { partial, .. }
-                        | Event::ToolcallStart { partial, .. }
-                        | Event::ToolcallDelta { partial, .. }
-                        | Event::ToolcallEnd { partial, .. } => partial,
-                    };
-                    redact(m);
-                    tx.push(e);
-                    if terminal {
-                        return Ok::<_, String>(());
-                    }
-                }
-            };
-            if let Err(message) = run.await {
-                let reason = if signal.is_cancelled() || gate.signal.is_cancelled() {
-                    StopReason::Aborted
-                } else {
-                    StopReason::Error
-                };
-                tx.push(Event::Error {
-                    reason,
-                    error: AssistantMessage {
-                        role: Default::default(),
-                        content: vec![],
-                        api: String::new(),
-                        provider: reference.provider,
-                        model: reference.id,
-                        usage: Default::default(),
-                        stop_reason: reason,
-                        timestamp: crate::lifecycle::now() as i64,
-                        response_id: None,
-                        response_model: None,
-                        raw_stop_reason: None,
-                        provider_thinking_level: None,
-                        thinking_level: None,
-                        diagnostics: None,
-                        deferred: None,
-                        error_message: Some(message),
-                        end_turn: None,
-                        duration_ms: None,
-                    },
-                });
-            }
+            let terminal =
+                model_events(session.as_deref(), &gate, &reference, &ctx, opts, Some(&tx)).await;
+            tx.push(terminal);
         });
         rx
     }

@@ -2,7 +2,7 @@ use crate::{
     AssistantMessageEventStream, Context, Model, StreamFn, StreamOptions,
     compat::{arr, detect, s},
     history::{normalized, resolved},
-    request::{build, retention},
+    request::{build_normalized, retention},
     response::Response,
     tools::grammar_property,
 };
@@ -47,6 +47,9 @@ impl StreamFn for OpenAiCompletions {
     }
 }
 impl OpenAiCompletions {
+    pub fn session_http_client() -> Result<Client, String> {
+        client(&StreamOptions::default())
+    }
     pub fn stream_full(
         &self,
         m: &Model,
@@ -346,9 +349,10 @@ async fn run(
         return Err(format!("Unsupported API: {}", m.api));
     }
     let c = detect(m);
-    let msgs = resolved(normalized(ctx)?, &c);
+    let normalized = normalized(ctx)?;
+    let msgs = resolved(normalized.clone(), &c);
     let headers = headers(m, o, Some((&c, &msgs)))?;
-    let mut payload = build(m, ctx, o, simple)?;
+    let mut payload = build_normalized(m, normalized, o, simple)?;
     if let Some(hook) = &o.on_payload
         && let Some(v) = hook(payload.clone(), m.clone()).await?
     {

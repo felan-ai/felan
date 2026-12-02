@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
 import { dirname, join, relative } from 'node:path';
 import { capture } from './capture.mjs';
-import { cases } from './isolation.mjs';
+import { cases, scenarioDirectories } from './isolation.mjs';
 import { differences } from './normalize.mjs';
 
 const [mode, flag, arg, ...extra] = process.argv.slice(2);
@@ -16,8 +16,9 @@ const cmd = flag === '--daemon-cmd' ? realpathSync(arg) : undefined;
 const declared = cmd ? JSON.parse(readFileSync(join(cases, 'declared-differences.json'), 'utf8')) : undefined;
 const declaredUsed = new Set();
 const host = process.env.FELAN_COMPARE_HOST ?? 'm1';
-assert(['m1', 'k4'].includes(host), 'Unknown comparison host');
-const root = join(cases, host === 'm1' ? 'reference' : 'reference-k4');
+const suffix = host === 'm1' ? '' : `-${host}`;
+const catalogs = scenarioDirectories(host);
+const root = join(cases, `reference${suffix}`);
 function readReference(id) {
   const dir = join(root, id), files = {};
   for (const entry of readdirSync(dir, { recursive: true, withFileTypes: true }).filter((e) => e.isFile())) {
@@ -36,10 +37,8 @@ function classify(before, after) {
   return counts;
 }
 const pending = new Map();
-const noisePath = join(cases, host === 'm1' ? 'record-noise.json' : 'record-noise-k4.json');
+const noisePath = join(cases, `record-noise${suffix}.json`);
 const noise = existsSync(noisePath) && mode === 'record' ? JSON.parse(readFileSync(noisePath, 'utf8')) : {};
-const catalogs = ['scenarios'];
-if (host === 'k4' && existsSync(join(cases, 'scenarios-k4'))) catalogs.push('scenarios-k4');
 const scenarios = catalogs.flatMap(dir => readdirSync(join(cases, dir)).filter(f => f.endsWith('.json')).map(f => f.slice(0, -5))).sort();
 assert.equal(new Set(scenarios).size, scenarios.length, 'Duplicate scenario name');
 const only = process.env.FELAN_COMPARE_ONLY ? new Set(process.env.FELAN_COMPARE_ONLY.split(',')) : undefined;

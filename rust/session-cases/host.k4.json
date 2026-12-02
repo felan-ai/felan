@@ -132,16 +132,10 @@
       "package": "@felan-ai/ext-context-view"
     },
     {
-      "package": "@felan-ai/ext-powerline"
-    },
-    {
       "package": "@felan-ai/ext-output-style"
     },
     {
       "package": "@felan-ai/ext-prompt-history"
-    },
-    {
-      "package": "@felan-ai/ext-session-title"
     }
   ],
   "policy": {

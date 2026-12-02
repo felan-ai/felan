@@ -28,6 +28,12 @@ process.on('exit', () => {
 });
 for (const [signal, code] of [['SIGINT', 130], ['SIGTERM', 143]]) process.once(signal, () => process.exit(code));
 
+export function scenarioDirectories(host) {
+  assert(['m1', 'k4', 'k4-powerline', 'k4-title'].includes(host), 'Unknown comparison host');
+  if (host === 'm1') return ['scenarios'];
+  return host === 'k4' ? ['scenarios', 'scenarios-k4'] : [`scenarios-${host}`];
+}
+
 export function isolate(exportFormat = 'jsonl', host = 'm1') {
   assert(['darwin', 'linux'].includes(process.platform), 'M1 uses POSIX local IPC');
   assert(['jsonl', 'html'].includes(exportFormat), 'Unknown export format');
@@ -67,7 +73,7 @@ export function isolate(exportFormat = 'jsonl', host = 'm1') {
   i.resolved = resolveDaemonTarget(i.target);
   check(i);
   i.host = join(agent, 'host.json');
-  assert(['m1', 'k4'].includes(host));
+  scenarioDirectories(host);
   copyFileSync(join(cases, `host.${host}.json`), i.host);
   chmodSync(i.host, 0o600);
   writeFileSync(join(work, 'fixture.txt'), 'A violet bicycle.\n');

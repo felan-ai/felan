@@ -63,8 +63,15 @@ pub(crate) fn build(
     o: &StreamOptions,
     simple: bool,
 ) -> Result<Value, String> {
+    build_normalized(m, normalized(ctx)?, o, simple)
+}
+pub(crate) fn build_normalized(
+    m: &Model,
+    msgs: Vec<Value>,
+    o: &StreamOptions,
+    simple: bool,
+) -> Result<Value, String> {
     let c = detect(m);
-    let msgs = normalized(ctx)?;
     let mut max = o.max_tokens;
     if simple {
         let n = max.unwrap_or(m.max_tokens);

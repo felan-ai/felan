@@ -368,8 +368,12 @@ impl AgentSession {
             })
             .await?;
         let appended = apply(&mut self.transcript.lock().unwrap(), &result.state.entries)?;
-        self.agent
-            .set_messages(self.read_transcript(|t| t.build_session_context().messages));
+        let messages = if result.valid && result.state.entries.is_empty() {
+            result.state.context.context_messages
+        } else {
+            self.read_transcript(|t| t.build_session_context().messages)
+        };
+        self.agent.set_messages(messages);
         for entry in appended {
             self.emit(json!({"type":"entry_appended","entry":entry}));
         }

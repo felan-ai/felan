@@ -239,6 +239,7 @@ impl AgentSession {
         let stream = o.stream_fn.unwrap_or(stream);
         config.stream_fn = Some(stream.clone());
         let opts = &mut config.options;
+        opts.http_client = Some(felan_models::OpenAiCompletions::session_http_client()?);
         opts.reasoning = Some(level);
         opts.session_id = Some(o.transcript.session_id().into());
         opts.thinking_budgets =
@@ -387,12 +388,12 @@ impl AgentSession {
         f(&self.transcript.lock().unwrap())
     }
     pub fn context(&self) -> ExtensionContext {
-        let state = self.state();
+        let (model, thinking) = self.agent.selection();
         let opts = self.options();
         ExtensionContext {
             signal: self.agent.signal(),
-            model: self.selected.load(Ordering::Acquire).then_some(state.model),
-            thinking_level: Some(state.thinking_level),
+            model: self.selected.load(Ordering::Acquire).then_some(model),
+            thinking_level: Some(thinking),
             get_system_prompt: Some(Arc::new(move || prompt::render(&opts))),
             ..self.context.clone()
         }

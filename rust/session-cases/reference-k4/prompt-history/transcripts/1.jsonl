@@ -1,0 +1,4 @@
+{"type":"session","version":3,"id":"legacy-violet","timestamp":"2022-01-02T03:04:05.000Z","cwd":"/private/tmp/felan-session-compare-m1/work"}
+{"type":"message","id":"ab12cd34","parentId":null,"timestamp":"2022-01-02T03:04:06.000Z","message":{"role":"user","content":[{"type":"text","text":"Can you find the violet bicycle?"}],"timestamp":1641092646000}}
+{"type":"session_info","id":"ab12cd35","parentId":"ab12cd34","timestamp":"2022-01-02T03:04:07.000Z","name":"Violet archive"}
+{"type":"thinking_level_change","id":"52f6174d","parentId":"ab12cd35","timestamp":"2026-12-02T17:19:25.183Z","thinkingLevel":"off"}

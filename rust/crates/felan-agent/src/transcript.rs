@@ -21,7 +21,7 @@ pub(crate) fn initial_system(prompt: Option<&str>, tools: &[Arc<dyn AgentTool>])
 fn items<'a>(v: &'a Value, k: &str) -> impl Iterator<Item = &'a Value> {
     v[k].as_array().into_iter().flatten()
 }
-fn replay_tools<'a>(messages: impl Iterator<Item = &'a Value>) -> IndexMap<String, Value> {
+fn replay_tools<'a>(messages: impl Iterator<Item = &'a Value>) -> IndexMap<&'a str, &'a Value> {
     let mut tools = IndexMap::new();
     for m in messages.filter(|m| m["role"] == "system") {
         for t in items(m, "toolsRemoved") {
@@ -31,7 +31,7 @@ fn replay_tools<'a>(messages: impl Iterator<Item = &'a Value>) -> IndexMap<Strin
         }
         for t in items(m, "toolsAdded") {
             if let Some(name) = t["name"].as_str() {
-                tools.insert(name.to_owned(), t.clone());
+                tools.insert(name, t);
             }
         }
     }
@@ -73,7 +73,7 @@ pub(crate) fn current_system(messages: &[AgentMessage]) -> Option<Value> {
         felan_json::order_keys(&mut m["sections"]);
     }
     if !tools.is_empty() {
-        m["toolsAdded"] = tools.into_values().collect();
+        m["toolsAdded"] = tools.into_values().cloned().collect();
     }
     m["timestamp"] = stamp.cloned().unwrap_or_else(|| 0.into());
     Some(m)
@@ -100,7 +100,37 @@ fn declaration_key(v: &Value) -> String {
     if let Some(c) = v.get("constrainedSampling") {
         out["constrainedSampling"] = c.clone();
     }
+    felan_json::order_keys(&mut out);
     felan_json::to_string(&out)
+}
+fn same_ordered_value(a: &Value, b: &Value) -> bool {
+    match (a, b) {
+        (Value::Object(a), Value::Object(b)) => {
+            a.len() == b.len()
+                && a.iter()
+                    .zip(b)
+                    .all(|((ka, va), (kb, vb))| ka == kb && same_ordered_value(va, vb))
+        }
+        (Value::Array(a), Value::Array(b)) => {
+            a.len() == b.len() && a.iter().zip(b).all(|(a, b)| same_ordered_value(a, b))
+        }
+        _ => a == b,
+    }
+}
+fn same_declaration(stored: &Value, tool: &felan_models::Tool) -> bool {
+    if stored["name"] != tool.name || stored["description"] != tool.description {
+        return false;
+    }
+    let constraints_match = match (
+        stored.get("constrainedSampling"),
+        &tool.constrained_sampling,
+    ) {
+        (None, None) => true,
+        (Some(a), Some(b)) => same_ordered_value(a, b),
+        _ => false,
+    };
+    constraints_match && same_ordered_value(&stored["parameters"], &tool.parameters)
+        || declaration_key(stored) == declaration_key(&json!(tool))
 }
 pub(crate) fn declare_changes(
     context: &AgentContext,
@@ -117,27 +147,27 @@ pub(crate) fn declare_changes(
                 .map(|(_, m)| m),
         ),
     );
-    let current = declarations(&context.tools);
+    let current = context.tools.iter().map(|tool| tool.declaration());
     let current_by_name: IndexMap<_, _> = current
-        .iter()
-        .map(|v| (v["name"].as_str().unwrap_or_default(), v))
+        .clone()
+        .map(|tool| (tool.name.as_str(), tool))
         .collect();
     let removed: Vec<_> = previous
         .iter()
-        .filter(|(name, v)| {
+        .filter(|(name, stored)| {
             current_by_name
-                .get(name.as_str())
-                .is_none_or(|t| declaration_key(t) != declaration_key(v))
+                .get(*name)
+                .is_none_or(|tool| !same_declaration(stored, tool))
         })
         .map(|(name, _)| json!({"name":name}))
         .collect();
     let added: Vec<_> = current
-        .into_iter()
-        .filter(|v| {
+        .filter(|tool| {
             previous
-                .get(v["name"].as_str().unwrap_or_default())
-                .is_none_or(|t| declaration_key(t) != declaration_key(v))
+                .get(tool.name.as_str())
+                .is_none_or(|stored| !same_declaration(stored, tool))
         })
+        .map(|tool| json!(tool))
         .collect();
     if added.is_empty()
         && removed.is_empty()
@@ -163,4 +193,28 @@ pub(crate) fn declare_changes(
         }
     }
     pending
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn declaration_comparison_keeps_javascript_key_order() {
+        let tool = felan_models::Tool {
+            name: "read".into(),
+            description: "Read".into(),
+            parameters: json!({"fields":{"1":true,"2":false,"path":{},"encoding":{}}}),
+            constrained_sampling: None,
+        };
+        let mut stored = json!(&tool);
+        assert!(same_declaration(&stored, &tool));
+        stored["parameters"]["fields"] = json!({"path":{},"2":false,"1":true,"encoding":{}});
+        assert!(same_declaration(&stored, &tool));
+        stored["parameters"]["fields"] = json!({"encoding":{},"2":false,"1":true,"path":{}});
+        assert!(!same_declaration(&stored, &tool));
+        stored = json!(&tool);
+        stored["constrainedSampling"] = Value::Null;
+        assert!(!same_declaration(&stored, &tool));
+    }
 }

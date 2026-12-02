@@ -1,0 +1,13 @@
+{
+  "name": "Rename a session after its generated title arrives",
+  "steps": [
+    {"send": {"op": "hello", "params": {"clientVersion": "$version", "protocol": 1, "kind": "headless", "interactionKinds": ["form"], "capabilities": [], "target": "$target"}}},
+    {"send": {"op": "sessions.create", "params": {"cwd": "$cwd"}}, "save": {"session": "result.sessionId"}},
+    {"send": {"op": "attach", "session": "$session", "params": {"expected": "$identity"}}},
+    {"send": {"op": "prompt", "session": "$session", "params": {"text": "Describe the violet bicycle."}}, "save": {"run": "result.runId"}},
+    {"wait": {"change.type": "run.updated", "change.run.state": "idle", "change.run.id": "$run"}},
+    {"wait": {"change.type": "metadata.updated", "change.title": "Scripted session title"}, "expect": {"change.state": "open", "change.residency": "warm"}},
+    {"send": {"op": "session.rename", "session": "$session", "params": {"name": "Manually named"}}}
+  ],
+  "provider": [{"parts": [{"text": "A violet bicycle."}]}]
+}

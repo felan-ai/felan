@@ -1,13 +1,12 @@
 {
-  "name": "Show the current session prompt in prompt history",
+  "name": "Open prompt history for a pre-daemon conversation",
   "steps": [
     {"send": {"op": "hello", "params": {"clientVersion": "$version", "protocol": 1, "kind": "headless", "interactionKinds": ["form"], "capabilities": ["ui.view", "ui.action"], "target": "$target"}}},
-    {"send": {"op": "sessions.create", "params": {"cwd": "$cwd"}}, "save": {"session": "result.sessionId"}},
+    {"send": {"op": "sessions.list", "params": {"cwd": "$cwd"}}, "save": {"session": "result.entries.0.session"}},
     {"send": {"op": "attach", "session": "$session", "params": {"expected": "$identity"}}, "expect": {"result.snapshot.catalog.commands.6.name": "prompt-history"}},
-    {"send": {"op": "prompt", "session": "$session", "params": {"text": "Find the violet bicycle."}}, "save": {"run": "result.runId"}},
-    {"wait": {"change.type": "run.updated", "change.run.state": "idle", "change.run.id": "$run"}},
     {"send": {"op": "command.invoke", "session": "$session", "params": {"name": "prompt-history", "arguments": ""}}},
-    {"wait": {"change.type": "presentation.updated", "change.presentation.kind": "view", "change.presentation.hint.id": "felan.prompt-history", "change.presentation.items.0.values.preview": "Find the violet bicycle."}, "expect": {"change.presentation.hint.version": "1", "change.presentation.items.0.values.clipped": false, "change.presentation.query.values.scope": "session", "change.presentation.query.values.query": ""}}
+    {"wait": {"change.type": "presentation.updated", "change.presentation.kind": "view", "change.presentation.hint.id": "felan.prompt-history", "change.presentation.items.0.values.preview": "Can you find the violet bicycle?"}, "expect": {"change.presentation.hint.version": "1", "change.presentation.items.0.values.clipped": false, "change.presentation.query.values.scope": "session", "change.presentation.query.values.query": ""}}
   ],
-  "provider": [{"parts": [{"text": "The bicycle is violet."}]}]
+  "provider": [],
+  "legacyTranscript": "legacy-violet"
 }

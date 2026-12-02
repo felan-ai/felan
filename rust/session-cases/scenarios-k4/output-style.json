@@ -1,19 +1,12 @@
 {
-  "name": "Switch the session output style between model turns",
+  "name": "Select explanatory output when creating the session",
   "steps": [
     {"send": {"op": "hello", "params": {"clientVersion": "$version", "protocol": 1, "kind": "headless", "interactionKinds": ["form"], "capabilities": [], "target": "$target"}}},
-    {"send": {"op": "sessions.create", "params": {"cwd": "$cwd"}}, "save": {"session": "result.sessionId"}},
+    {"send": {"op": "sessions.create", "params": {"cwd": "$cwd", "config": {"extensionConfig": {"outputStyle": {"style": "explanatory"}}}}}, "save": {"session": "result.sessionId"}},
     {"send": {"op": "attach", "session": "$session", "params": {"expected": "$identity"}}},
-    {"send": {"op": "config.get", "session": "$session", "params": {"scope": "session"}}, "expect": {"result.values.extensionConfig.outputStyle.style": "concise"}},
-    {"send": {"op": "prompt", "session": "$session", "params": {"text": "Give a short answer."}}, "save": {"run": "result.runId"}},
-    {"wait": {"change.type": "run.updated", "change.run.state": "idle", "change.run.id": "$run"}},
-    {"send": {"op": "config.set", "session": "$session", "params": {"scope": "session", "values": {"extensionConfig": {"outputStyle": {"style": "explanatory"}}}}}},
     {"send": {"op": "config.get", "session": "$session", "params": {"scope": "session"}}, "expect": {"result.values.extensionConfig.outputStyle.style": "explanatory"}},
     {"send": {"op": "prompt", "session": "$session", "params": {"text": "Explain the answer."}}, "save": {"run": "result.runId"}},
     {"wait": {"change.type": "run.updated", "change.run.state": "idle", "change.run.id": "$run"}}
   ],
-  "provider": [
-    {"parts": [{"text": "Violet."}]},
-    {"parts": [{"text": "The bicycle is violet."}]}
-  ]
+  "provider": [{"parts": [{"text": "The bicycle is violet."}]}]
 }

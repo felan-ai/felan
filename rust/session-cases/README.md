@@ -13,9 +13,18 @@ node rust/tools/session-compare/run.mjs compare --daemon-cmd /absolute/path/to/d
 node --test rust/tools/session-compare/compare.test.mjs
 ```
 
-Set `FELAN_COMPARE_HOST=k4` to run the same steps with `host.k4.json` and the additional scenarios under `scenarios-k4/`. The K4 recording directory is `reference-k4/`. Each assistant title request receives a separate scripted reply. The capture still compares the original HTTP bodies in arrival order. Both fixtures start without provider credentials. The K4 fixture creates an empty savings directory because the TypeScript daemon can report a failed background read of a missing directory at shutdown.
+`FELAN_COMPARE_HOST` selects a host and its recordings:
 
-The full K4 reference is incomplete. Powerline publishes view and status updates in the background. Two TypeScript runs can put these updates on opposite sides of a protocol reply or return different snapshot revisions. The recorder refuses those pairs. A missing reference is a failure, not a skipped scenario.
+| Host | Extensions and cases | Recordings |
+| --- | --- | --- |
+| `m1` or unset | Three extensions, 25 original cases | `reference/` |
+| `k4` | Twelve extensions, the original cases and seven cases in `scenarios-k4/` | `reference-k4/` |
+| `k4-powerline` | The twelve plus Powerline. Both cases wait for its context percentage status before continuing. | `reference-k4-powerline/` |
+| `k4-title` | The twelve plus session title. Both cases wait for the generated title before listing or renaming the session. | `reference-k4-title/` |
+
+Powerline and session title publish in the background. The original cases do not wait for them. The dedicated cases compare every frame, including the ones before each wait. Five TypeScript runs of `generated-title` received the title request before the agent request. The provider gives each its own scripted answer and compares the HTTP bodies in arrival order. All hosts start without provider credentials. The K4 fixtures create an empty savings directory to avoid a failed background read at shutdown.
+
+For settled TUI screens with all fourteen extensions, run `node rust/tools/tui-compare/run.mjs --host-config rust/session-cases/tui/host.k4.json`. The twelve-extension `host.k4.json` in this directory is for frame comparisons.
 
 `record` runs each selected scenario twice in separate fresh environments. It writes new references only after all selected pairs match under the rules below. If a reference already exists, it checks the reference instead of overwriting it. Do not edit recorded output to make a port pass. Changing the reference behavior requires approval and a new ADR.
 

@@ -149,15 +149,23 @@ impl SessionModels {
         }
     }
     pub async fn get_available(&self) -> Result<Vec<Model>> {
+        self.get_available_for(None).await
+    }
+    pub async fn get_available_for(&self, provider: Option<&str>) -> Result<Vec<Model>> {
         let ext = self.providers();
         let mut out: Vec<_> = self
             .host
             .get_available()
-            .filter(|m| !ext.contains_key(&m.provider))
+            .filter(|m| {
+                provider.is_none_or(|id| id == m.provider) && !ext.contains_key(&m.provider)
+            })
             .cloned()
             .collect();
         for p in ext.values() {
-            if !p.models().is_empty() && p.configured().await? {
+            if provider.is_none_or(|id| p.id() == id)
+                && !p.models().is_empty()
+                && p.configured().await?
+            {
                 out.extend_from_slice(p.models());
             }
         }

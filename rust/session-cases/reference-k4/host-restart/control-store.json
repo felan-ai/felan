@@ -1,0 +1,77 @@
+{
+  "continuations": [],
+  "held_runs": [],
+  "interactions": [],
+  "meta": [
+    {
+      "key": "format",
+      "value": "1"
+    },
+    {
+      "key": "storeId",
+      "value": "ee539497-bf4e-4d89-9adc-9b5600876d94"
+    },
+    {
+      "key": "namespace",
+      "value": "cli-8dfa3cf7124bf122b374e87a131209d4"
+    },
+    {
+      "key": "agentDir",
+      "value": "/private/tmp/felan-session-compare-m1/rt/agent"
+    },
+    {
+      "key": "clock",
+      "value": "1796230923339"
+    }
+  ],
+  "projections": [
+    {
+      "id": "[\"01a237b4-c375-754a-90a7-41e023f5d7b1\",\"message:d73113ef\"]",
+      "ord": 4,
+      "data": "{\"key\":\"message:d73113ef\",\"updatedAt\":1796230923215,\"value\":{\"type\":\"message\",\"id\":\"d73113ef\",\"entryId\":\"d73113ef\",\"state\":\"observed\"}}"
+    },
+    {
+      "id": "[\"01a237b4-c375-754a-90a7-41e023f5d7b1\",\"message:781dc2e9\"]",
+      "ord": 5,
+      "data": "{\"key\":\"message:781dc2e9\",\"updatedAt\":1796230923216,\"value\":{\"type\":\"message\",\"id\":\"781dc2e9\",\"entryId\":\"781dc2e9\",\"state\":\"observed\"}}"
+    },
+    {
+      "id": "[\"01a237b4-c375-754a-90a7-41e023f5d7b1\",\"message:4b9af2e4-4c05-4927-a4b2-70345c394ce1\"]",
+      "ord": 6,
+      "data": "{\"key\":\"message:4b9af2e4-4c05-4927-a4b2-70345c394ce1\",\"updatedAt\":1796230923330,\"value\":{\"type\":\"message\",\"id\":\"4b9af2e4-4c05-4927-a4b2-70345c394ce1\",\"entryId\":\"c5a3ffd5\",\"state\":\"observed\"}}"
+    }
+  ],
+  "remote_outbox": [],
+  "remote_records": [
+    {
+      "kind": "settings",
+      "id": "settings",
+      "data": "{\"version\":1,\"settings\":{\"installId\":\"f00e0872-1109-4542-9653-04385a3e932c\",\"share\":\"on-request\",\"projects\":[]}}"
+    }
+  ],
+  "requests": [
+    {
+      "id": "01a237b4-c36c-72b0-9cf2-24201a7bbeea",
+      "ord": 1,
+      "data": "{\"id\":\"01a237b4-c36c-72b0-9cf2-24201a7bbeea\",\"principal\":\"local:501:cli-8dfa3cf7124bf122b374e87a131209d4\",\"op\":\"sessions.create\",\"admittedAt\":1796230923118,\"retainUntil\":1796835723118,\"identity\":{\"sha256\":\"c4c04e21a9d496edaf07608eee25009e7bb1c0b2b90953376cf51cb48fa6897a\",\"bytes\":86},\"phase\":\"terminal\",\"response\":{\"v\":1,\"re\":\"01a237b4-c36c-72b0-9cf2-24201a7bbeea\",\"outcome\":\"accepted\",\"result\":{\"sessionId\":\"01a237b4-c375-754a-90a7-41e023f5d7b1\"}}}"
+    },
+    {
+      "id": "01a237b4-c3a0-7e84-bb8e-abceafae56fe",
+      "ord": 3,
+      "data": "{\"id\":\"01a237b4-c3a0-7e84-bb8e-abceafae56fe\",\"principal\":\"local:501:cli-8dfa3cf7124bf122b374e87a131209d4\",\"session\":\"01a237b4-c375-754a-90a7-41e023f5d7b1\",\"op\":\"prompt\",\"admittedAt\":1796230923169,\"retainUntil\":1796835723169,\"identity\":{\"sha256\":\"013327fdd59fe451e0838d680d4d146f73a83ff9d137e5ac56e649222b45a086\",\"bytes\":95},\"phase\":\"terminal\",\"response\":{\"v\":1,\"re\":\"01a237b4-c3a0-7e84-bb8e-abceafae56fe\",\"outcome\":\"accepted\",\"result\":{\"runId\":\"de474ee2-4efa-4897-819c-d890d4f5b1b3\"}}}"
+    },
+    {
+      "id": "01a237b4-c445-7cad-963f-7e27920a3083",
+      "ord": 7,
+      "data": "{\"id\":\"01a237b4-c445-7cad-963f-7e27920a3083\",\"principal\":\"local:501:cli-8dfa3cf7124bf122b374e87a131209d4\",\"op\":\"host.restart\",\"admittedAt\":1796230923333,\"retainUntil\":1796835723333,\"identity\":{\"sha256\":\"c292d2ee06d6c61ec5ff577d82e59a2a7bb9f105ccc775478ec370b4fbfd7ebe\",\"bytes\":280},\"phase\":\"terminal\",\"response\":{\"v\":1,\"re\":\"01a237b4-c445-7cad-963f-7e27920a3083\",\"outcome\":\"accepted\",\"result\":{\"state\":\"draining\"}}}"
+    }
+  ],
+  "resources": [],
+  "sessions": [
+    {
+      "id": "01a237b4-c375-754a-90a7-41e023f5d7b1",
+      "ord": 2,
+      "data": "{\"id\":\"01a237b4-c375-754a-90a7-41e023f5d7b1\",\"root\":\"01a237b4-c375-754a-90a7-41e023f5d7b1\",\"cwd\":\"/private/tmp/felan-session-compare-m1/work\",\"piPath\":\"/private/tmp/felan-session-compare-m1/rt/agent/sessions/2026-12-02T17-02-03-125Z_01a237b4-c375-754a-90a7-41e023f5d7b1.jsonl\",\"title\":\"\",\"state\":\"open\",\"residency\":\"evicted\",\"run\":{\"state\":\"idle\",\"id\":\"de474ee2-4efa-4897-819c-d890d4f5b1b3\",\"origin\":{\"kind\":\"headless\",\"attachment\":\"89e85ce7-aa1d-4c0c-b1e0-a1c06af41eaa\"}},\"draft\":false,\"policy\":{\"effective\":\"host-default\",\"generation\":0},\"branch\":\"c5a3ffd5\",\"observedTip\":\"c5a3ffd5\",\"model\":{\"provider\":\"m1\",\"id\":\"script\"},\"thinking\":\"off\",\"revision\":4097,\"updatedAt\":1796230923339,\"activityAt\":1796230923330}"
+    }
+  ]
+}

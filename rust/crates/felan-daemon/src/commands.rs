@@ -142,7 +142,7 @@ impl Registry {
                 let params = &req["params"];
                 let result = match req["op"].as_str() {
                     Some("sessions.create") => {
-                        if ["requirePolicy", "extensions", "config"]
+                        if ["requirePolicy", "extensions"]
                             .iter()
                             .any(|k| params.get(k).is_some())
                         {
@@ -151,8 +151,15 @@ impl Registry {
                         if r.input.models.get_available().next().is_none() {
                             return Err(Error::new("authentication_required","No model is available. Log in with /login or configure a provider API key.").into());
                         }
+                        let mut creation = params.clone();
+                        if let Some(config) = params.get("config") {
+                            let overrides = r.session_overrides(config, vec![]).await?;
+                            if !overrides.is_empty() {
+                                creation["profile"] = json!({"extensionConfigOverrides":overrides});
+                            }
+                        }
                         cmd.dispatch(|| ())?;
-                        let session_id = r.create(params).await?;
+                        let session_id = r.create(&creation).await?;
                         json!({"sessionId":session_id})
                     }
                     Some("prompt" | "command.invoke") => {
@@ -200,16 +207,43 @@ impl Registry {
                         };
                         let (id, started) = r.start_run(cmd, &e, session, &origin, command).await?;
                         let run_id = id.clone();
+                        let engine = e.engine.clone();
+                        let mut effect = Box::pin(async move {
+                            engine
+                                .prompt_with(
+                                    &text,
+                                    PromptInput {
+                                        source: Some(InputSource::Rpc),
+                                        images,
+                                        expand: Some(command),
+                                        ..Default::default()
+                                    },
+                                )
+                                .await
+                        });
+                        let mut outcome = None;
+                        if command {
+                            if let std::task::Poll::Ready(result) = futures::poll!(effect.as_mut())
+                            {
+                                outcome = Some(result);
+                            }
+                            if let Err(error) = e.flush().await {
+                                if started {
+                                    r.finish_run(&e, &run_id);
+                                }
+                                return Err(error.into());
+                            }
+                        }
                         tokio::spawn(async move {
                             let _ = response_sent.await;
-                            let input = PromptInput {
-                                source: Some(InputSource::Rpc),
-                                images,
-                                expand: Some(command),
-                                ..Default::default()
+                            let outcome = match outcome {
+                                Some(result) => result,
+                                None => effect.await,
                             };
-                            let outcome = e.engine.prompt_with(&text, input).await;
                             if started {
+                                if command && let Err(error) = e.flush().await {
+                                    eprintln!("Command presentation failed: {error}");
+                                }
                                 r.finish_run(&e, &run_id);
                             }
                             if let Err(message) = outcome {

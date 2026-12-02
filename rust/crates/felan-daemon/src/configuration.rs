@@ -46,6 +46,26 @@ impl Registry {
         }
         Ok(result)
     }
+    pub(crate) async fn session_overrides(
+        &self,
+        values: &Value,
+        mut overrides: Vec<Value>,
+    ) -> Result<Vec<Value>> {
+        self.config_call("prepare", json!({"scope":"global","values":values}))
+            .await?;
+        if let Some(groups) = values["extensionConfig"].as_object() {
+            for (id, fields) in groups {
+                if let Some(row) = overrides.iter_mut().find(|r| r["extensionId"] == *id) {
+                    for (key, v) in fields.as_object().unwrap() {
+                        row["values"][key] = v.clone();
+                    }
+                } else {
+                    overrides.push(json!({"extensionId":id,"source":"CLI","values":fields}));
+                }
+            }
+        }
+        Ok(overrides)
+    }
     pub(crate) async fn configure(self: &Arc<Self>, cmd: &Command) -> Result<()> {
         let req = &cmd.request;
         let params = &req["params"];
@@ -68,24 +88,13 @@ impl Registry {
             .as_str()
             .ok_or_else(|| reject("invalid_request"))?;
         let e = self.entry(sid)?;
-        self.config_call("prepare", params.clone()).await?;
-        cmd.assert_dispatch()?;
         let row = self.input.store.lock().unwrap().session_metadata(sid)?;
-        let mut overrides = row["profile"]["extensionConfigOverrides"]
+        let previous = row["profile"]["extensionConfigOverrides"]
             .as_array()
             .cloned()
             .unwrap_or_default();
-        if let Some(groups) = params["values"]["extensionConfig"].as_object() {
-            for (id, fields) in groups {
-                if let Some(row) = overrides.iter_mut().find(|r| r["extensionId"] == *id) {
-                    for (key, v) in fields.as_object().unwrap() {
-                        row["values"][key] = v.clone();
-                    }
-                } else {
-                    overrides.push(json!({"extensionId":id,"source":"CLI","values":fields}));
-                }
-            }
-        }
+        let overrides = self.session_overrides(&params["values"], previous).await?;
+        cmd.assert_dispatch()?;
         let stored = self
             .input
             .store

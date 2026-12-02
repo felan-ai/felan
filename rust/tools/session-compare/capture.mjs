@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, utimesSync, writeFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
-import { cases, cleanup, isolate } from './isolation.mjs';
+import { cases, cleanup, isolate, scenarioDirectories } from './isolation.mjs';
 import { drive } from './driver.mjs';
 import { provider } from './provider.mjs';
 
@@ -23,8 +23,9 @@ function seedLegacyTranscript(i, name) {
 }
 export async function capture(name, cmd, host = 'm1') {
   assert(/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(name));
-  const extensionCase = join(cases, 'scenarios-k4', name + '.json');
-  const scenario = JSON.parse(readFileSync(host === 'k4' && existsSync(extensionCase) ? extensionCase : join(cases, 'scenarios', name + '.json'), 'utf8'));
+  const paths = scenarioDirectories(host).map(dir => join(cases, dir, name + '.json')).filter(path => existsSync(path));
+  assert.equal(paths.length, 1, `Expected one ${name} scenario on ${host}`);
+  const scenario = JSON.parse(readFileSync(paths[0], 'utf8'));
   const exportFormat = scenario.captureExport === true ? 'jsonl' : scenario.captureExport;
   const i = isolate(exportFormat, host), art = { client: [], server: [], provider: [] };
   let p;

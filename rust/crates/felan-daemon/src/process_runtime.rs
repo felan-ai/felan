@@ -250,9 +250,6 @@ impl AgentRuntime for ProcessRuntime {
     fn cwd(&self) -> &Path {
         self.raw.cwd()
     }
-    fn host(&self) -> Option<&Host> {
-        self.raw.host()
-    }
     fn user_home(&self) -> Option<&Path> {
         self.raw.user_home()
     }

@@ -1,0 +1,10 @@
+{
+  "name": "Read the initial Powerline context usage",
+  "steps": [
+    {"send": {"op": "hello", "params": {"clientVersion": "$version", "protocol": 1, "kind": "headless", "interactionKinds": ["form"], "capabilities": [], "target": "$target"}}},
+    {"send": {"op": "sessions.create", "params": {"cwd": "$cwd"}}, "save": {"session": "result.sessionId"}},
+    {"send": {"op": "attach", "session": "$session", "params": {"expected": "$identity"}}},
+    {"wait": {"change.type": "presentation.updated", "change.presentation.key": "powerline-context-percent"}, "expect": {"change.presentation.value.value": 0}}
+  ],
+  "provider": []
+}
