@@ -43,4 +43,5 @@ The comparison runner uses one fixed `/tmp` directory. Never run two comparisons
 
 - `RULES.md` holds the port rules. Read `AGENTS.md` before starting a daemon or a client.
 - The M1 binary resolves its installation from the checkout it was compiled in (`crates/felan-daemon-bin/src/main.rs`). It is a comparison stand-in, not a distributable daemon.
-- Subagents ran out of turns in six of 22 tasks. Tell each task to stop adding features by turn 75 and to run the full checks before anything optional.
+- Subagents ran out of turns in six of 22 tasks before M1 and in about a third of the tasks after it. Tell each task to stop adding features by turn 80, to run the full checks before anything optional, and to reserve its last turns for closing the task record. Resume a subagent that stopped early with an ordered list.
+- Implementation subagents ran on `openai-codex/gpt-6.2-astra` until 2026-12-02. The user then switched them to `openai-codex/gpt-6.2-sol` for every task launched after that.
