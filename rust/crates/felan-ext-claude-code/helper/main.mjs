@@ -5,8 +5,7 @@ import { once } from 'node:events';
 const input = createInterface({ input: process.stdin, crlfDelay: Infinity });
 const lines = input[Symbol.asyncIterator]();
 const prompts = makePromptStream();
-const pending = new Map();
-const delivered = new Map();
+const toolMailbox = makeToolMailbox();
 let query;
 let turn = 0;
 let idle = false;
@@ -28,23 +27,13 @@ function childEnv(settings, probe) {
   }
   return env;
 }
-function toolResult(id) {
-  if (delivered.has(id)) {
-    const result = delivered.get(id);
-    delivered.delete(id);
-    return result;
-  }
-  return new Promise((resolve) => pending.set(id, resolve));
-}
 async function controls() {
   for await (const line of lines) {
     const request = JSON.parse(line);
     if (request.op === 'discard') {
       discarding = true;
       prompts.fail(Error('conversation rewritten'));
-      for (const resolve of pending.values()) resolve({content:[{type:'text',text:'Context was compacted; this query was discarded.'}]});
-      pending.clear();
-      delivered.clear();
+      toolMailbox.release('Context was compacted; this query was discarded.');
       void query.interrupt?.().catch(()=>{});
       // Let the released MCP handlers return before Rust disposes this helper.
       await new Promise(setImmediate);
@@ -75,12 +64,7 @@ async function controls() {
         await send({missedSteer:true});
       }
     }
-    for (const result of request.results ?? []) {
-      if (pending.has(result.toolCallId)) {
-        pending.get(result.toolCallId)(result);
-        pending.delete(result.toolCallId);
-      } else delivered.set(result.toolCallId, result);
-    }
+    for (const result of request.results ?? []) toolMailbox.deliver(result);
   }
 }
 async function main() {
@@ -116,7 +100,7 @@ async function main() {
   let prompt = prompts.stream;
   if (request.tools?.length) {
     options.mcpServers = {'custom-tools':createToolServer(sdk, 'custom-tools', request.tools.map(t=>({
-      name:t.name, description:t.description, inputSchema:t.parameters, handler:toolResult,
+      name:t.name, description:t.description, inputSchema:t.parameters, handler:toolMailbox.take,
     })))};
   }
   if (request.op === 'summary') {
@@ -124,14 +108,32 @@ async function main() {
   } else if (!probe) {
     void prompts.push(userMessage(request.prompt)).catch(()=>{});
   }
-  query = sdk.query({prompt, options});
+  if (!probe) {
+    await send({inherited:['ANTHROPIC_API_KEY','ANTHROPIC_AUTH_TOKEN','ANTHROPIC_BASE_URL'].some(k=>env[k] !== undefined)});
+  }
+  try { query = sdk.query({prompt, options}); }
+  catch (error) {
+    if (probe) throw error;
+    await send({queryError:error instanceof Error ? error.message : String(error)});
+    return;
+  }
   if (probe) {
-    const rows = await query.supportedModels();
-    if (!Array.isArray(rows)) throw Error('Claude Code returned an invalid model list');
+    let rows, timer;
+    try {
+      rows = await Promise.race([query.supportedModels(), new Promise((_, reject) => {
+        timer = setTimeout(() => reject(Error('Claude Code did not list its models within 20s')), 20000);
+      })]);
+      if (!Array.isArray(rows)) throw Error('Claude Code returned an invalid model list');
+    } finally {
+      clearTimeout(timer);
+      prompts.end();
+      const completed = query;
+      query = undefined;
+      completed.close();
+    }
     await send({models:rows.filter(r=>typeof r?.value === 'string').map(({value,resolvedModel}) => typeof resolvedModel === 'string' ? {value,resolvedModel} : {value})});
     return;
   }
-  await send({inherited:['ANTHROPIC_API_KEY','ANTHROPIC_AUTH_TOKEN','ANTHROPIC_BASE_URL'].some(k=>env[k] !== undefined)});
   const stream = (async () => {
     for await (const message of query) {
       logs.record(message);
@@ -158,7 +160,7 @@ try { await main(); }
 catch (err) { await send(idle ? {stale:true,rotate:true} : {error:err instanceof Error ? err.message : String(err)}); }
 finally {
   prompts.fail(Error('Query ended'));
-  for (const resolve of pending.values()) resolve({content:[{type:'text',text:'Query ended'}],isError:true});
+  toolMailbox.release('Query ended');
   query?.close();
   input.close();
   process.stdin.destroy();

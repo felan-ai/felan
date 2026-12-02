@@ -222,13 +222,24 @@ async fn original_provider_through_stdio() {
             })
         }));
         let id = o.session_id.clone().unwrap_or_default();
+        let worker_cwd = root.join("worker");
+        let worker_check = root.join("sdk-check-worker");
+        let (hooks_runner, cwd) = if c["worker"] == true {
+            fs::create_dir(&worker_cwd).unwrap();
+            fs::write(&worker_check, []).unwrap();
+            (&worker, worker_cwd.as_path())
+        } else {
+            (&runner, root)
+        };
+        let notices = Arc::new(CapturedNotices::default());
         let session = ExtensionContext {
             session_id: id,
-            cwd: root.to_string_lossy().into(),
+            cwd: cwd.to_string_lossy().into(),
+            ui: Some(notices.clone()),
             ..Default::default()
         };
         if let Some(reason) = c["lifecycle"].as_str() {
-            runner
+            hooks_runner
                 .notify(
                     &mut hooks::SessionStart {
                         reason: race_start_reason(reason),
@@ -258,8 +269,8 @@ async fn original_provider_through_stdio() {
                 Arc::new(move |_| Ok(key.clone())),
             );
             assert!(
-                runner
-                    .before_agent_start(&mut event, &ExtensionContext::default())
+                hooks_runner
+                    .before_agent_start(&mut event, &session)
                     .await
                     .is_empty()
             );
@@ -290,7 +301,16 @@ async fn original_provider_through_stdio() {
         })
         .await
         .expect("Claude helper reply");
-        assert_eq!(msg, c["result"], "{name} final");
+        let mut expected = c["result"].clone();
+        if name == "routing-captured-refusal" {
+            let error = expected["errorMessage"].as_str().unwrap();
+            if let Some(short) = error.strip_suffix(
+                " CLAUDE_BRIDGE_DEBUG=1 writes the full prompt to\n  <agent>/claude-bridge.log.",
+            ) {
+                expected["errorMessage"] = json!(short);
+            }
+        }
+        assert_eq!(msg, expected, "{name} final");
         assert_eq!(json!(events), c["events"], "{name} events");
         assert_eq!(
             json!(*responses.lock().unwrap()),
@@ -310,9 +330,16 @@ async fn original_provider_through_stdio() {
             let records = race_trace(&agent.join("claude-bridge-diag.log"));
             let record = records.last().unwrap();
             assert_eq!(record["label"], "prompt_capture_unresolved");
-            assert_eq!(record["error"], c["result"]["errorMessage"]);
+            assert_eq!(record["error"], expected["errorMessage"]);
         }
-        runner
+        if let Some(expected) = c.get("notices") {
+            assert_eq!(
+                json!(*notices.0.lock().unwrap()),
+                *expected,
+                "{name} notices"
+            );
+        }
+        hooks_runner
             .notify(
                 &mut hooks::SessionShutdown {
                     reason: hooks::ShutdownReason::Quit,
@@ -321,6 +348,9 @@ async fn original_provider_through_stdio() {
                 &session,
             )
             .await;
+        if c["worker"] == true {
+            fs::remove_file(worker_check).unwrap();
+        }
     }
     fs::write(root.join("live-script"), []).unwrap();
     let ctx = ExtensionContext {
@@ -458,6 +488,8 @@ async fn original_provider_through_stdio() {
 
 struct FakeNpm<'a> {
     runtime: HostAgentRuntime,
+    kind: rt::RuntimeKind,
+    storage_calls: std::sync::Mutex<Vec<rt::StorageScope>>,
     scenario: &'a str,
     calls: std::sync::Mutex<Vec<Value>>,
 }
@@ -466,7 +498,7 @@ use std::path::PathBuf;
 #[async_trait]
 impl rt::AgentRuntime for FakeNpm<'_> {
     fn kind(&self) -> rt::RuntimeKind {
-        rt::RuntimeKind::Host
+        self.kind
     }
     fn cwd(&self) -> &Path {
         self.runtime.cwd()
@@ -478,6 +510,7 @@ impl rt::AgentRuntime for FakeNpm<'_> {
         self.runtime.files()
     }
     fn storage(&self, scope: rt::StorageScope) -> &dyn rt::AgentRuntimeStorage {
+        self.storage_calls.lock().unwrap().push(scope);
         self.runtime.storage(scope)
     }
     async fn exec(
@@ -569,6 +602,8 @@ async fn original_managed_install_matrix() {
         .unwrap();
         let rt = FakeNpm {
             runtime,
+            kind: rt::RuntimeKind::Host,
+            storage_calls: Default::default(),
             scenario: case["scenario"].as_str().unwrap(),
             calls: Default::default(),
         };
@@ -596,11 +631,19 @@ async fn original_managed_install_matrix() {
 
 #[test]
 fn original_helper_matrix() {
+    replay_helper("helper-cases.mjs");
+}
+
+fn replay_helper(name: &str) {
     if !node() {
         return;
     }
     let output = Command::new("node")
-        .arg(Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/helper-cases.mjs"))
+        .arg(
+            Path::new(env!("CARGO_MANIFEST_DIR"))
+                .join("tests")
+                .join(name),
+        )
         .arg("--replay")
         .output()
         .unwrap();
@@ -613,19 +656,17 @@ fn original_helper_matrix() {
 
 #[test]
 fn original_logging_paths_and_helper_logs() {
-    if !node() {
-        return;
-    }
-    let output = Command::new("node")
-        .arg(Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/logging.mjs"))
-        .arg("--replay")
-        .output()
-        .unwrap();
-    assert!(
-        output.status.success(),
-        "{}",
-        String::from_utf8_lossy(&output.stderr)
-    );
+    replay_helper("logging.mjs");
+}
+
+#[test]
+fn original_probe_transcript() {
+    replay_helper("probe.mjs");
+}
+
+#[test]
+fn original_tool_mailbox() {
+    replay_helper("queue.mjs");
 }
 
 #[tokio::test]
@@ -740,6 +781,7 @@ async fn replay_race(case: &Value, rewrite_control: &Value) {
     let mut contexts = HashMap::<&str, ExtensionContext>::new();
     let mut streams = HashMap::<&str, (AssistantMessageEventStream, CancellationToken)>::new();
     let mut signals = HashMap::<&str, CancellationToken>::new();
+    let mut finished_signals = HashMap::<&str, CancellationToken>::new();
     let mut retirement = None;
     for action in case["actions"].as_array().unwrap() {
         if let Some(id) = action["start"].as_str() {
@@ -783,7 +825,8 @@ async fn replay_race(case: &Value, rewrite_control: &Value) {
                 (registry.stream(&model, &context, opts).unwrap(), signal),
             );
         } else if let Some(key) = action["finish"].as_str() {
-            let (stream, _) = streams.remove(key).unwrap();
+            let (stream, signal) = streams.remove(key).unwrap();
+            finished_signals.insert(key, signal);
             let mut result = json!(stream.result().await.unwrap());
             result.as_object_mut().unwrap().remove("timestamp");
             result.as_object_mut().unwrap().remove("durationMs");
@@ -799,7 +842,17 @@ async fn replay_race(case: &Value, rewrite_control: &Value) {
                 assert_eq!(result, action["result"], "{name}/{key}");
             }
         } else if let Some(key) = action["abort"].as_str() {
-            streams[key].1.cancel();
+            streams
+                .get(key)
+                .map(|(_, signal)| signal)
+                .or_else(|| finished_signals.get(key))
+                .unwrap()
+                .cancel();
+        } else if let Some(key) = action["reuseSignal"].as_str() {
+            signals.insert(
+                action["id"].as_str().unwrap(),
+                finished_signals[key].clone(),
+            );
         } else if let Some(key) = action["release"].as_str() {
             if key != "effort" {
                 fs::write(root.join(format!("race-release-{key}")), []).unwrap();
@@ -939,5 +992,169 @@ fn race_start_reason(reason: &str) -> hooks::StartReason {
         "resume" => hooks::StartReason::Resume,
         "fork" => hooks::StartReason::Fork,
         reason => panic!("unexpected start reason {reason}"),
+    }
+}
+
+#[tokio::test]
+async fn original_provider_authentication() {
+    if !node() {
+        return;
+    }
+    let keys = [
+        "ANTHROPIC_API_KEY",
+        "ANTHROPIC_AUTH_TOKEN",
+        "ANTHROPIC_BASE_URL",
+    ];
+    if std::env::var_os("FELAN_CLAUDE_AUTH_REPLAY").is_none() {
+        let temp = tempfile::tempdir_in("/tmp").unwrap();
+        let output = Command::new(std::env::current_exe().unwrap())
+            .args(["--exact", "original_provider_authentication", "--nocapture"])
+            .env("HOME", temp.path())
+            .env("FELAN_AGENT_DIR", temp.path().join("agent"))
+            .env("FELAN_CLAUDE_AUTH_REPLAY", "1")
+            .env_remove("CLAUDE_BRIDGE_DEBUG")
+            .env_remove("CLAUDE_BRIDGE_RECORD_STREAM")
+            .env("FELAN_BRIDGE_TEST_ENV", "preserved")
+            .env("CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC", "daemon-value")
+            .envs(keys.map(|key| (key, format!("test-{key}"))))
+            .output()
+            .unwrap();
+        assert!(
+            output.status.success(),
+            "{}\n{}",
+            String::from_utf8_lossy(&output.stdout),
+            String::from_utf8_lossy(&output.stderr)
+        );
+        return;
+    }
+    let cases = felan_json::parse(include_str!("auth.json")).unwrap();
+    let temp = tempfile::tempdir_in("/tmp").unwrap();
+    let root = temp.path();
+    let agent = root.join("agent");
+    install(&agent);
+    let runtime = Arc::new(
+        HostAgentRuntime::new(
+            root,
+            HostAgentRuntimeOptions::new(root.join("session"), &agent),
+        )
+        .unwrap(),
+    );
+    let before: std::collections::BTreeMap<_, _> = std::env::vars_os().collect();
+    for inherit in [false, true] {
+        let extension = ClaudeCodeExtension::default();
+        let mut runner = Runner::default();
+        runner
+            .load(
+                &extension,
+                &[felan_extension::config::ConfigOverride {
+                    extension_id: "claude-code".into(),
+                    values: serde_json::from_value(
+                        json!({"inheritAnthropicEnvironment":inherit,"autoMemoryEnabled":inherit}),
+                    )
+                    .unwrap(),
+                    source: "test".into(),
+                }],
+                Binding::new(runtime.clone(), Arc::new(Actions)),
+            )
+            .await
+            .unwrap();
+        let registry = runner.model_registry(Arc::new(ModelRegistry::load(&agent)));
+        let model = registry.find("claude-code", "claude-haiku-4-5").unwrap();
+        let session = ExtensionContext {
+            session_id: "auth".into(),
+            cwd: root.to_string_lossy().into(),
+            ..Default::default()
+        };
+        for (i, c) in cases
+            .as_array()
+            .unwrap()
+            .iter()
+            .enumerate()
+            .filter(|(_, c)| c["inherit"] == inherit)
+        {
+            let live = c["live"] == true;
+            if live {
+                runner
+                    .notify(
+                        &mut hooks::SessionStart {
+                            reason: hooks::StartReason::New,
+                            previous_session_file: None,
+                        },
+                        &session,
+                    )
+                    .await;
+            }
+            fs::write(
+                root.join("auth-script"),
+                felan_json::to_string(&c["script"]),
+            )
+            .unwrap();
+            let context = serde_json::from_value(c["context"].clone()).unwrap();
+            let options = StreamOptions {
+                session_id: live.then(|| session.session_id.clone()),
+                reasoning: Some("high".into()),
+                ..Default::default()
+            };
+            let mut stream = registry.stream(&model, &context, options).unwrap();
+            let (events, result) = tokio::time::timeout(Duration::from_secs(30), async {
+                let mut events = vec![];
+                while let Some(event) = stream.next().await {
+                    events.push(json!(event)["type"].clone());
+                }
+                (events, json!(stream.result().await.unwrap()))
+            })
+            .await
+            .unwrap();
+            assert_eq!(json!(events), c["events"], "case {i} events");
+            for k in ["content", "stopReason", "errorMessage"] {
+                assert_eq!(result[k], c[k], "case {i} {k}");
+            }
+            let options = read(&root.join("auth-options"));
+            assert_eq!(options["env"], c["env"], "case {i} environment");
+            assert_eq!(
+                options["autoMemory"], c["autoMemory"],
+                "case {i} auto-memory"
+            );
+            if live {
+                runner
+                    .notify(
+                        &mut hooks::SessionShutdown {
+                            reason: hooks::ShutdownReason::Quit,
+                            target_session_file: None,
+                        },
+                        &session,
+                    )
+                    .await;
+            }
+        }
+    }
+    assert!(std::env::vars_os().collect::<std::collections::BTreeMap<_, _>>() == before);
+}
+
+#[path = "activation/replay.rs"]
+mod activation;
+
+#[derive(Default)]
+struct CapturedNotices(std::sync::Mutex<Vec<Value>>);
+#[async_trait]
+impl felan_extension::ui::ContextUi for CapturedNotices {
+    fn present(&self, change: felan_extension::ui::PresentationChange<'_>) -> Result<()> {
+        if let felan_extension::ui::PresentationChange::Notify(level, text) = change {
+            self.0
+                .lock()
+                .unwrap()
+                .push(json!({"text":text,"level":level}));
+        }
+        Ok(())
+    }
+    fn tools_expanded(&self) -> Result<bool> {
+        Ok(false)
+    }
+    async fn dialog(
+        &self,
+        _: felan_extension::ui::Dialog,
+        _: felan_extension::ui::RequestOptions,
+    ) -> Result<Option<felan_extension::ui::DialogAnswer>> {
+        unreachable!()
     }
 }

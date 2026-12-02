@@ -130,6 +130,35 @@ function flattenRootCombinators(schema) {
         delete flat.required;
     return { schema: flat, note: combinatorNote(combinators, branchesOf) };
 }
+export function makeToolMailbox() {
+    const pending = new Map(), delivered = new Map();
+    return {
+        pending, delivered,
+        take(id) {
+            if (delivered.has(id)) {
+                const result = delivered.get(id);
+                delivered.delete(id);
+                return result;
+            }
+            return new Promise(resolve => pending.set(id, resolve));
+        },
+        deliver(result) {
+            const id = result.toolCallId;
+            if (!id) return;
+            const resolve = pending.get(id);
+            if (resolve) {
+                pending.delete(id);
+                resolve(result);
+            } else delivered.set(id, result);
+        },
+        release(text) {
+            const result = {content:[{type:'text',text}]};
+            for (const resolve of pending.values()) resolve(result);
+            pending.clear();
+            delivered.clear();
+        },
+    };
+}
 export function createToolServer(sdk, name, tools) {
     const { McpServer, CallToolRequestSchema, ListToolsRequestSchema } = sdk;
     const server = new McpServer({ name, version: "1.0.0" }, { capabilities: { tools: {} } });

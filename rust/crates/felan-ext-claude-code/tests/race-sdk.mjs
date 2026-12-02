@@ -9,7 +9,8 @@ export function raceQuery({prompt, options}, name, generation, trace, wait) {
   const file = join(process.env.CLAUDE_CONFIG_DIR, 'projects', project, `${resume}.jsonl`);
   const history = resume && existsSync(file) ? readFileSync(file, 'utf8').trim().split('\n')
     .map(line => JSON.parse(line).message.content) : [];
-  trace({spawn: generation, cwd: basename(cwd), resume: resume ? resume.startsWith('00000000-0000-4000-8000-') ? resume : 'rotated' : null, ...(history.length && {history}), ...(persistSession === false && {isolated: true, system: options.systemPrompt ?? null, tools: !!mcpServers})});
+  trace({spawn: generation, cwd: realpathSync(cwd)===realpathSync(process.cwd())?'<runtime-cwd>':basename(cwd), resume: resume ? resume.startsWith('00000000-0000-4000-8000-') ? resume : 'rotated' : null, ...(history.length && {history}), ...(persistSession === false && {isolated: true, system: options.systemPrompt ?? null, tools: !!mcpServers})});
+  if (name==='thinking-off') trace({thinking:options.thinking ?? null,effort:options.effort ?? null});
   const server = mcpServers?.['custom-tools'].instance;
   const answer = text => ({type:'result', subtype:'success', result:text});
   const q = (async function* () {
@@ -32,7 +33,15 @@ export function raceQuery({prompt, options}, name, generation, trace, wait) {
         if(name==='late-error') throw Error('Late failure');
         if(name==='late-abort') return;
       }
-      if ((name.startsWith('rewrite') && name !== 'rewrite-before-query' && generation <= (['rewrite-twice','rewrite-siblings','rewrite-late-result','rewrite-both','rewrite-unattributed'].includes(name) ? 2 : 1) && i === 1) || (name.startsWith('steer') && generation === 1 && i === 1)) {
+      if(name==='failed-retry'&&generation===1) {
+        yield {type:'result',subtype:'error_during_execution',errors:['offline']};
+        return;
+      }
+      if (name==='cross-child'&&i===1) {
+        const gate=generation===1?'late':'child';
+        trace({gate});await wait(gate);
+      }
+      if ((name.startsWith('orphan-')&&name!=='orphan-start'&&generation===1&&i===1) || (name.startsWith('rewrite') && name !== 'rewrite-before-query' && generation <= (['rewrite-twice','rewrite-siblings','rewrite-late-result','rewrite-both','rewrite-unattributed'].includes(name) ? 2 : 1) && i === 1) || (name.startsWith('steer') && generation === 1 && i === 1)) {
         const id = `toolu_${generation}`;
         yield {type:'assistant',message:{id:`tool-${generation}`,content:[{type:'tool_use',id,name:'mcp__custom-tools__read',input:{file_path:id}}]}};
         const pending = server.handlers.get('tools/call')({params:{name:'read',_meta:{'claudecode/toolUseId':id}}});
@@ -45,6 +54,7 @@ export function raceQuery({prompt, options}, name, generation, trace, wait) {
           next = iterator.next();
         }
         const result = await pending;
+        if (name.startsWith('orphan-')) return;
         trace({tool: id, result});
         if (name.startsWith('rewrite') && !['rewrite-siblings','rewrite-late-result','rewrite-unattributed'].includes(name)) return;
         if (name.startsWith('rewrite') && result.isError !== true) {

@@ -10,6 +10,16 @@ export function recoveryQuery({prompt, options}, scenario, generation, trace, ha
   const history = resume && existsSync(path)
     ? readFileSync(path, 'utf8').trim().split('\n').map(l => JSON.parse(l).message.content) : [];
   trace({spawn:generation, resume:resume === sessionId ? 'same' : resume ? 'rotated' : null, effort, history});
+  if(scenario==='effort-timeout'&&generation===1) {
+    const timer=globalThis.setTimeout;
+    globalThis.setTimeout=(cb,ms,...args)=>{
+      if(ms!==10000)return timer(cb,ms,...args);
+      globalThis.setTimeout=timer;
+      const handle=timer(cb,0,...args);
+      handle.unref=()=>handle;
+      return handle;
+    };
+  }
   let close;
   const closed = new Promise(resolve => { close = resolve; });
   const q = (async function* () {
@@ -38,9 +48,10 @@ export function recoveryQuery({prompt, options}, scenario, generation, trace, ha
         return;
       }
     }
+    if(generation===1 && scenario==='effort-stray') yield {type:'system',subtype:'status',status:null};
   })();
   q.close=close;
   q.interrupt=async()=>close();
-  q.applyFlagSettings=async settings=>{trace({settings});if(scenario==='effort-failure')throw Error('rejected');};
+  q.applyFlagSettings=async settings=>{trace({settings});if(generation===1&&['effort-failure','effort-stray'].includes(scenario))throw Error('rejected');if(generation===1&&scenario==='effort-timeout')return new Promise(()=>{});};
   return q;
 }

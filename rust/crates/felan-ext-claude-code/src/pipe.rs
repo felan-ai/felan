@@ -165,7 +165,7 @@ pub async fn probe(runtime: &dyn AgentRuntime, entry: &Path, c: &Config) -> Resu
     if let Some(path) = c.get("pathToClaudeCodeExecutable") {
         options["pathToClaudeCodeExecutable"] = path.clone();
     }
-    let result = tokio::time::timeout(Duration::from_secs(20), async {
+    let result = tokio::time::timeout(Duration::from_secs(25), async {
         pipe.send(&json!({"op":"probe","entry":entry,"settings":c,"options":options,"agentDir":runtime.storage(StorageScope::Agent).root()}))
             .await?;
         pipe.next().await

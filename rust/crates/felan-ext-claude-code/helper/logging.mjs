@@ -27,9 +27,9 @@ function queryLogs(agentDir, op) {
     append(paths.diagnostic, JSON.stringify({ts:stamp(),moduleInstanceId:instance,label,...data}));
     debug(`DIAG: ${label} (see ${paths.diagnostic})`);
   };
-  const tag = op === 'summary' ? 'compact-summary' : 'provider';
+  const tag = op === 'probe' ? 'supported-models' : op === 'summary' ? 'compact-summary' : 'provider';
   const cli = {};
-  if (enabled && (op === 'query' || op === 'summary')) {
+  if (enabled && (op === 'query' || op === 'summary' || op === 'probe')) {
     const directory = joinLogPath(dirname(paths.debug), 'cc-cli-logs');
     try { makeLogDirectory(directory,{recursive:true}); } catch {}
     cli.debug = true;

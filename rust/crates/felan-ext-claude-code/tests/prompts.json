@@ -600,5 +600,139 @@
         "append": "persist"
       }
     }
+  },
+  {
+    "key": "long-lived context key",
+    "options": {
+      "customPrompt": "Parent stays while child prompts churn."
+    },
+    "source": "before_agent_start"
+  },
+  {
+    "label": "durable-parent-0",
+    "key": "long-lived context key",
+    "read": true,
+    "summary": false,
+    "result": {
+      "stop": "stop",
+      "request": {
+        "append": "Parent stays while child prompts churn."
+      }
+    }
+  },
+  {
+    "fill": 255,
+    "start": 255
+  },
+  {
+    "label": "durable-parent-1",
+    "key": "long-lived context key",
+    "read": true,
+    "summary": false,
+    "result": {
+      "stop": "stop",
+      "request": {
+        "append": "Parent stays while child prompts churn."
+      }
+    }
+  },
+  {
+    "fill": 255,
+    "start": 510
+  },
+  {
+    "label": "durable-parent-2",
+    "key": "long-lived context key",
+    "read": true,
+    "summary": false,
+    "result": {
+      "stop": "stop",
+      "request": {
+        "append": "Parent stays while child prompts churn."
+      }
+    }
+  },
+  {
+    "fill": 255,
+    "start": 765
+  },
+  {
+    "label": "durable-parent-final",
+    "key": "long-lived context key",
+    "read": true,
+    "summary": false,
+    "result": {
+      "stop": "stop",
+      "request": {
+        "append": "Parent stays while child prompts churn."
+      }
+    }
+  },
+  {
+    "key": "same key before widening",
+    "options": {
+      "customPrompt": "Do not duplicate."
+    },
+    "source": "before_agent_start"
+  },
+  {
+    "key": "idempotent widened",
+    "options": {
+      "customPrompt": "Do not duplicate."
+    },
+    "source": "agent_start"
+  },
+  {
+    "countDeltaBase": true
+  },
+  {
+    "key": "idempotent widened",
+    "options": {
+      "customPrompt": "Do not duplicate."
+    },
+    "source": "turn_start"
+  },
+  {
+    "key": "idempotent widened",
+    "options": {
+      "customPrompt": "Do not duplicate."
+    },
+    "source": "turn_start"
+  },
+  {
+    "countDelta": 0
+  },
+  {
+    "label": "idempotent-notifications",
+    "key": "idempotent widened",
+    "read": true,
+    "summary": false,
+    "result": {
+      "stop": "stop",
+      "request": {
+        "append": "Do not duplicate."
+      }
+    }
+  },
+  {
+    "key": "capture-owned",
+    "options": {
+      "sections": {
+        "mcp_servers": "original distinct section"
+      }
+    },
+    "source": "before_agent_start"
+  },
+  {
+    "label": "capture-owned",
+    "key": "capture-owned",
+    "read": true,
+    "summary": false,
+    "result": {
+      "stop": "stop",
+      "request": {
+        "append": "<mcp_servers>\noriginal distinct section\n</mcp_servers>"
+      }
+    }
   }
 ]

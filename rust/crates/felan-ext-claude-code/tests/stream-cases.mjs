@@ -22,6 +22,7 @@ export const scripted={
  'served-fallback':[assistant('msg',call('unknown','Read'),call('served'))],
  'usage-patches':[stream({type:'message_start',message:{id:'usage',usage:{input_tokens:10,cache_read_input_tokens:15,cache_creation_input_tokens:7,cache_creation:{ephemeral_1h_input_tokens:4},output_tokens:100,output_tokens_details:{thinking_tokens:40}}}}),stream({type:'message_delta',usage:{output_tokens:120}}),stop,final],
  'callback-error':[{type:'rate_limit_event',rate_limit_info:{status:'allowed',resetsAt:1789770600,unifiedWindows:{five_hour:{utilization:0.14,resetsAt:1789770600},seven_day:{utilization:0.01,resetsAt:1790042400},seven_day_overage_included:{utilization:0.5},seven_day_opus:{utilization:0.3}}}},final],
+ 'rate-warning':[{type:'rate_limit_event',rate_limit_info:{status:'allowed_warning',rateLimitType:'five_hour'}},final],
  'rate-rejection':[{type:'rate_limit_event',rate_limit_info:{status:'rejected',rateLimitType:'five_hour'}},failure],
  'synthetic-error':[synthetic,failure], 'stalled-synthetic':[...stalled,synthetic,failure],
  'joined-errors':[{type:'result',subtype:'error_during_execution',errors:['one','two']}],

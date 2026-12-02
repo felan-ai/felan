@@ -1,0 +1,107 @@
+{
+  "requirements": {
+    "id": "claude-code",
+    "title": "Claude Code",
+    "optional": [
+      "felan.runtime.dependencies"
+    ]
+  },
+  "missing": [
+    {
+      "kind": "host",
+      "commands": [
+        "claude-code"
+      ],
+      "warnings": [
+        {
+          "msg": "Claude Code provider not registered: SDK unavailable",
+          "installHint": true
+        }
+      ],
+      "errors": [],
+      "providers": [],
+      "hooks": [],
+      "requests": [
+        "agent"
+      ],
+      "notifications": [
+        {
+          "text": "Provider: not registered\nplan=pro\nlongContextExtraUsage=false\nforceTwoHundredK=[]",
+          "level": "warning"
+        }
+      ]
+    },
+    {
+      "kind": "docker",
+      "commands": [
+        "claude-code"
+      ],
+      "warnings": [
+        {
+          "msg": "Claude Code provider not registered: SDK unavailable",
+          "installHint": true
+        }
+      ],
+      "errors": [],
+      "providers": [],
+      "hooks": [],
+      "requests": [
+        "agent"
+      ],
+      "notifications": [
+        {
+          "text": "Provider: not registered\nplan=pro\nlongContextExtraUsage=false\nforceTwoHundredK=[]",
+          "level": "warning"
+        }
+      ]
+    }
+  ],
+  "registrations": [
+    {
+      "existing": false,
+      "before": [
+        {
+          "name": "claude-code",
+          "models": [
+            "claude-haiku-4-5"
+          ]
+        }
+      ],
+      "after": [
+        {
+          "name": "claude-code",
+          "models": [
+            "claude-haiku-4-5"
+          ]
+        }
+      ],
+      "passive": [
+        null,
+        null
+      ]
+    },
+    {
+      "existing": true,
+      "before": [
+        {
+          "name": "claude-code",
+          "models": [
+            "claude-haiku-4-5"
+          ]
+        }
+      ],
+      "after": [
+        {
+          "name": "claude-code",
+          "models": [
+            "claude-haiku-4-5"
+          ]
+        }
+      ],
+      "passive": [
+        null,
+        null
+      ]
+    }
+  ]
+}

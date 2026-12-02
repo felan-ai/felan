@@ -419,15 +419,28 @@ mod tests {
     fn original_prompt_capture_matrix() {
         let prompts = Prompts::default();
         let steps = felan_json::parse(include_str!("../tests/prompts.json")).unwrap();
+        let mut count_base = 0;
         for step in steps.as_array().unwrap() {
             if let Some(count) = step["fill"].as_u64() {
-                for i in 0..count {
+                let start = step["start"].as_u64().unwrap_or_default();
+                for i in start..start + count {
                     prompts.record(
                         format!("churn {i};"),
                         PromptOptions::default(),
                         "before_agent_start",
                     );
                 }
+                continue;
+            }
+            if step["countDeltaBase"] == true {
+                count_base = prompts.captures.lock().unwrap().keys.len();
+                continue;
+            }
+            if let Some(delta) = step["countDelta"].as_u64() {
+                assert_eq!(
+                    prompts.captures.lock().unwrap().keys.len() as u64,
+                    count_base as u64 + delta
+                );
                 continue;
             }
             let key = step["key"].as_str().unwrap();

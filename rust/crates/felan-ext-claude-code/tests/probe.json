@@ -1,0 +1,170 @@
+[
+  {
+    "kind": "filtered",
+    "answer": {
+      "models": [
+        {
+          "value": "opus",
+          "resolvedModel": "claude-opus-5-5"
+        },
+        {
+          "value": "haiku"
+        }
+      ]
+    },
+    "trace": {
+      "request": {
+        "flags": {
+          "tools": [],
+          "strictMcpConfig": true,
+          "persistSession": false,
+          "pathToClaudeCodeExecutable": "/opt/claude"
+        },
+        "env": {
+          "DISABLE_ERROR_REPORTING": "1",
+          "DISABLE_AUTOUPDATER": "1",
+          "DISABLE_BUG_COMMAND": "1",
+          "ENABLE_CLAUDEAI_MCP_SERVERS": "0",
+          "DISABLE_AUTO_COMPACT": "1"
+        }
+      },
+      "closed": 1,
+      "seen": []
+    }
+  },
+  {
+    "kind": "opted-out",
+    "answer": {
+      "models": []
+    },
+    "trace": {
+      "request": {
+        "flags": {
+          "tools": [],
+          "strictMcpConfig": true,
+          "persistSession": false
+        },
+        "env": {
+          "ANTHROPIC_API_KEY": "test-key",
+          "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC": "true",
+          "DISABLE_TELEMETRY": "1",
+          "DISABLE_ERROR_REPORTING": "1",
+          "DISABLE_AUTOUPDATER": "1",
+          "DISABLE_BUG_COMMAND": "1",
+          "ENABLE_CLAUDEAI_MCP_SERVERS": "0",
+          "DISABLE_AUTO_COMPACT": "1"
+        }
+      },
+      "closed": 1,
+      "seen": []
+    }
+  },
+  {
+    "kind": "failed",
+    "answer": {
+      "error": "Not logged in"
+    },
+    "trace": {
+      "request": {
+        "flags": {
+          "tools": [],
+          "strictMcpConfig": true,
+          "persistSession": false,
+          "pathToClaudeCodeExecutable": "/opt/claude"
+        },
+        "env": {
+          "DISABLE_ERROR_REPORTING": "1",
+          "DISABLE_AUTOUPDATER": "1",
+          "DISABLE_BUG_COMMAND": "1",
+          "ENABLE_CLAUDEAI_MCP_SERVERS": "0",
+          "DISABLE_AUTO_COMPACT": "1"
+        }
+      },
+      "closed": 1,
+      "seen": []
+    }
+  },
+  {
+    "kind": "recover",
+    "answer": {
+      "models": [
+        {
+          "value": "opus",
+          "resolvedModel": "claude-opus-5-5"
+        },
+        {
+          "value": "haiku"
+        }
+      ]
+    },
+    "trace": {
+      "request": {
+        "flags": {
+          "tools": [],
+          "strictMcpConfig": true,
+          "persistSession": false,
+          "pathToClaudeCodeExecutable": "/opt/claude"
+        },
+        "env": {
+          "DISABLE_ERROR_REPORTING": "1",
+          "DISABLE_AUTOUPDATER": "1",
+          "DISABLE_BUG_COMMAND": "1",
+          "ENABLE_CLAUDEAI_MCP_SERVERS": "0",
+          "DISABLE_AUTO_COMPACT": "1"
+        }
+      },
+      "closed": 1,
+      "seen": []
+    }
+  },
+  {
+    "kind": "invalid",
+    "answer": {
+      "error": "Claude Code returned an invalid model list"
+    },
+    "trace": {
+      "request": {
+        "flags": {
+          "tools": [],
+          "strictMcpConfig": true,
+          "persistSession": false,
+          "pathToClaudeCodeExecutable": "/opt/claude"
+        },
+        "env": {
+          "DISABLE_ERROR_REPORTING": "1",
+          "DISABLE_AUTOUPDATER": "1",
+          "DISABLE_BUG_COMMAND": "1",
+          "ENABLE_CLAUDEAI_MCP_SERVERS": "0",
+          "DISABLE_AUTO_COMPACT": "1"
+        }
+      },
+      "closed": 1,
+      "seen": []
+    }
+  },
+  {
+    "kind": "timeout",
+    "answer": {
+      "error": "Claude Code did not list its models within 20s"
+    },
+    "trace": {
+      "request": {
+        "flags": {
+          "tools": [],
+          "strictMcpConfig": true,
+          "persistSession": false,
+          "pathToClaudeCodeExecutable": "/opt/claude"
+        },
+        "env": {
+          "DISABLE_ERROR_REPORTING": "1",
+          "DISABLE_AUTOUPDATER": "1",
+          "DISABLE_BUG_COMMAND": "1",
+          "ENABLE_CLAUDEAI_MCP_SERVERS": "0",
+          "DISABLE_AUTO_COMPACT": "1"
+        }
+      },
+      "closed": 1,
+      "seen": []
+    }
+  }
+]

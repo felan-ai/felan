@@ -43,5 +43,21 @@ try {
  const keep='@PARENT@', child='@CHILD@';record(keep,{customPrompt:'persist'});record(child,{customPrompt:`${keep} first child`});
  steps.push({fill:255});for(let i=0;i<255;i++){hooks.before_agent_start({systemPrompt:`churn ${i};`,systemPromptOptions:{}});}
  await query('evicted-parent-child',child);record('@NEXT@',{customPrompt:`${keep} linked after eviction`});await query('relink-evicted','@NEXT@');await query('revive-evicted',keep);
+ const durable='long-lived context key';record(durable,{customPrompt:'Parent stays while child prompts churn.'});
+ for (const i of [0,1,2]) {
+   await query(`durable-parent-${i}`,durable);
+   const start=(i+1)*255;steps.push({fill:255,start});
+   for(let j=start;j<start+255;j++)hooks.before_agent_start({systemPrompt:`churn ${j};`,systemPromptOptions:{}});
+ }
+ await query('durable-parent-final',durable);
+ record('same key before widening',{customPrompt:'Do not duplicate.'});record('idempotent widened',{},'agent_start');
+ const size=__test.promptCaptures.size; steps.push({countDeltaBase:true});
+ record('idempotent widened',{},'turn_start');record('idempotent widened',{},'turn_start');
+ steps.push({countDelta:__test.promptCaptures.size-size});
+ await query('idempotent-notifications','idempotent widened');
+ const sections={mcp_servers:'original distinct section'};
+ record('capture-owned',{sections});steps.at(-1).options=structuredClone(steps.at(-1).options);
+ sections.mcp_servers='mutated';
+ await query('capture-owned','capture-owned');
  const path=new URL('prompts.json',import.meta.url), data=JSON.stringify(steps,null,2)+'\n';if(process.argv.includes('--write'))await writeFile(path,data);else if(await readFile(path,'utf8')!==data)throw Error('Prompt capture oracle changed');
 } finally {process.chdir(cwd);await rm(dir,{recursive:true,force:true});}

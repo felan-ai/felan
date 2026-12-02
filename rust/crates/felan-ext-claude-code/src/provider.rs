@@ -35,6 +35,7 @@ struct Live {
     key: Value,
     effort: Option<String>,
     inherited: bool,
+    parked_signal: Option<CancellationToken>,
     session_id: Option<String>,
     cursor: usize,
 }
@@ -307,6 +308,32 @@ impl Provider {
             };
             (cwd, live, summary, slot, s.ui.get(id).cloned())
         };
+        if !summary
+            && o.signal.is_cancelled()
+            && matches!(c.messages.last(), Some(Message::ToolResult(_)))
+            && let Ok(mut state) = slot.state.try_lock()
+            && !state.rewritten
+            && !state.live.as_ref().is_some_and(|live| {
+                live.parked_signal
+                    .as_ref()
+                    .is_some_and(|signal| !signal.is_cancelled())
+            })
+        {
+            if state
+                .live
+                .as_ref()
+                .is_some_and(|live| live.parked_signal.is_some())
+                && let Some(live) = state.live.take()
+            {
+                state.rotate = true;
+                live.pipe.close().await;
+            }
+            if let Some((_, cursor)) = &mut state.resume {
+                *cursor = c.messages.len();
+            }
+            t.finish_without_start(out);
+            return Ok(());
+        }
         let mut state = tokio::select! {biased;_=o.signal.cancelled()=>return Err("Operation aborted".into()),_=slot.cancel.cancelled()=>return Err("Operation aborted".into()),state=slot.state.lock()=>state};
         let work = async {
             let system = if summary {
@@ -346,6 +373,14 @@ impl Provider {
             let key = json!([key, tools]);
             'attempt: loop {
                 let mut old = state.live.take();
+                if old
+                    .as_ref()
+                    .and_then(|live| live.parked_signal.as_ref())
+                    .is_some_and(CancellationToken::is_cancelled)
+                {
+                    state.rotate = true;
+                    old.take().unwrap().pipe.close().await;
+                }
                 if state.rewritten && old.as_ref().is_some_and(|l| !l.ids.is_empty()) {
                     state.rotate = true;
                     old.take().unwrap().pipe.discard().await;
@@ -385,6 +420,7 @@ impl Provider {
                         l.number += 1;
                         l.effort = effort.clone();
                         l.ids.clear();
+                        l.parked_signal = None;
                         resumed = true;
                     }
                 }
@@ -452,6 +488,7 @@ impl Provider {
                         effort: effort.clone(),
                         ids: vec![],
                         inherited: false,
+                        parked_signal: None,
                     }
                 };
                 t.inherited = l.inherited;
@@ -464,7 +501,7 @@ impl Provider {
                             l.pipe.close().await;
                             continue 'attempt;
                         }
-                        Err(e) => return Err(e),
+                        Err(e) => return Err(events::describe_failure(e, t.inherited)),
                     };
                     if unanswered
                         && (frame["retry"] == true
@@ -507,6 +544,12 @@ impl Provider {
                         l.inherited = b;
                         t.inherited = b;
                         continue;
+                    }
+                    if let Some(error) = frame["queryError"].as_str() {
+                        if !summary {
+                            t.start(out);
+                        }
+                        return Err(events::describe_failure(error.into(), t.inherited));
                     }
                     if frame["turn"].as_u64() != Some(l.number) {
                         continue;
@@ -583,6 +626,7 @@ impl Provider {
                             state.rotate = false;
                         }
                         l.ids = t.tool_ids();
+                        l.parked_signal = (!l.ids.is_empty()).then(|| o.signal.clone());
                         if t.msg.stop_reason != StopReason::Error
                             && !slot.cancel.is_cancelled()
                             && (!l.ids.is_empty() || live && !preserve)

@@ -25,9 +25,9 @@ try {
   const hooks={}, cases=[];
   activateClaudeCodeBridge({on(n,f){hooks[n]=f;},registerProvider(_n,v){cfg=v;}},{settings:{},agentDir:dir,supportedModels:[{value:'claude-haiku-4-5'}]});
   const model={...cfg.models[0],provider:'claude-code',api:'claude-code',baseUrl:'claude-code'};
-  for (const name of ['rewrite-once','rewrite-before-query','rewrite-twice','rewrite-siblings','rewrite-late-result','rewrite-both','rewrite-unattributed','steer-image','steer-undrained','steer-rejected','cancel-retire','cancel-effort','late-new','late-resume','late-fork','late-shutdown','late-success','late-error','late-abort','summary-compact','summary-tree']) {
+  for (const name of ['rewrite-once','rewrite-before-query','rewrite-twice','rewrite-siblings','rewrite-late-result','rewrite-both','rewrite-unattributed','steer-image','steer-undrained','steer-rejected','cancel-retire','cancel-effort','late-new','late-resume','late-fork','late-shutdown','late-success','late-error','late-abort','summary-compact','summary-tree','cursor-system','cursor-short','clear-sibling','clear-shutdown','failed-retry','untracked','orphan-start','orphan-aborted','orphan-retry','cross-child','thinking-off']) {
     const ctx = {}, actions = [], trace = [];
-    const gates = Object.fromEntries(['late','retire','effort','summary'].map(key=>[key,Promise.withResolvers()]));
+    const gates = Object.fromEntries(['late','child','retire','effort','summary'].map(key=>[key,Promise.withResolvers()]));
     let generation=0;
     __test.setQuery(request=>raceQuery(request,name,++generation,row=>trace.push(row),key=>gates[key].promise));
     async function start(id, reason='new', suffix=id) {
@@ -92,6 +92,58 @@ try {
         a = await finish(begin(`continuation-${i}`,c));
       }
       await finish(begin('next',append(c,a,user('next'))));
+    } else if(name.startsWith('cursor')) {
+      const system={role:'system',content:'',timestamp:0,toolsAdded:tools};
+      const patch={role:'system',content:'',timestamp:0,toolsRemoved:[{name:'grep'}]};
+      const base=name==='cursor-system' ? {...first,messages:[system,...first.messages]} : first;
+      const a=await finish(begin('first',base));
+      const next=append(base,a,...(name==='cursor-system'?[patch]:[]),user('add history'));
+      const b=await finish(begin('longer',next));
+      if(name==='cursor-short') await finish(begin('shorter',{...first,messages:[user('child only')]}));
+      await finish(begin('next',append(next,b,user('parent continues'))));
+    } else if(name.startsWith('clear-')) {
+      await start('B');
+      const a=await finish(begin('a',first));
+      const opts={sessionId:'B',reasoning:'high'};
+      const b=await finish(begin('b',first,opts));
+      actions.push({rewrite:'B'});hooks.session_compact({},ctx.B);
+      if(name==='clear-shutdown') clear('A');
+      else await start('A','resume','new-cwd');
+      await finish(begin('next-B',append(first,b,user('still B')),opts));
+      await finish(begin('next-A',{...first,messages:[user('new A')]}));
+    } else if(name==='failed-retry') {
+      await finish(begin('failed',first));
+      await finish(begin('tracked',{messages:[user('stay tracked')],systemPrompt:'uncaptured while tracked'}));
+      await finish(begin('retry',first));
+    } else if(name==='untracked') {
+      for(const i of [1,2]) await finish(begin(`untracked-${i}`,first,{sessionId:'untracked',reasoning:'high'}));
+    } else if(name.startsWith('orphan-')) {
+      const assistant={role:'assistant',provider:'claude-code',api:'claude-code',model:model.id,stopReason:'toolUse',content:[{type:'toolCall',id:'toolu_checkpoint',name:'read',arguments:{path:'seeded'}}],usage:{input:0,output:0,cacheRead:0,cacheWrite:0,totalTokens:0,cost:{input:0,output:0,cacheRead:0,cacheWrite:0,total:0}}};
+      if(name==='orphan-start') {
+        await finish(begin('restart',append(first,assistant,tool('toolu_checkpoint'))));
+      } else {
+        const p=begin('before-abort',first);
+        await finish(p);await reached('parked','toolu_1');
+        abort(p);
+        if(name==='orphan-aborted') {
+          actions.push({reuseSignal:p.key,id:'aborted'});
+          gates.aborted={controller:p.controller};
+          await finish(begin('aborted-result',append(first,assistant,tool('toolu_checkpoint')),undefined,'aborted'));
+        } else await finish(begin('later-result',append(first,assistant,tool('toolu_checkpoint'))));
+      }
+    } else if(name==='cross-child') {
+      await start('B');
+      const a=begin('parent',first);await reached('gate','late');
+      const b=begin('child',first,{sessionId:'B',reasoning:'high'});await reached('gate','child');
+      release('late');const parent=await finish(a);
+      release('child');await finish(b);
+      await finish(begin('parent-next',append(first,parent,user('same parent'))));
+    } else if(name==='thinking-off') {
+      let c=first;
+      for(const [key,reasoning] of [['off',undefined],['on','high'],['off-again',undefined]]) {
+        const answer=await finish(begin(key,c,{sessionId:'A',reasoning}));
+        c=append(c,answer,user(key));
+      }
     } else if(name.startsWith('summary')) {
       await start('B');
       for(const id of ['A','B']) {

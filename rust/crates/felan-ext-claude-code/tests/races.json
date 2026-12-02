@@ -7729,5 +7729,3202 @@
         "prompt": "B"
       }
     ]
+  },
+  {
+    "name": "cursor-system",
+    "actions": [
+      {
+        "start": "A",
+        "reason": "new",
+        "cwd": "cursor-system-A"
+      },
+      {
+        "begin": "first",
+        "context": {
+          "messages": [
+            {
+              "role": "system",
+              "content": "",
+              "timestamp": 0,
+              "toolsAdded": [
+                {
+                  "name": "read",
+                  "description": "Read",
+                  "parameters": {
+                    "type": "object",
+                    "properties": {}
+                  }
+                }
+              ]
+            },
+            {
+              "role": "user",
+              "timestamp": 0,
+              "content": "first"
+            }
+          ],
+          "tools": [
+            {
+              "name": "read",
+              "description": "Read",
+              "parameters": {
+                "type": "object",
+                "properties": {}
+              }
+            }
+          ]
+        },
+        "opts": {
+          "sessionId": "A",
+          "reasoning": "high"
+        }
+      },
+      {
+        "finish": "first",
+        "result": {
+          "role": "assistant",
+          "content": [
+            {
+              "type": "text",
+              "text": "Answer 1.1"
+            }
+          ],
+          "api": "claude-code",
+          "provider": "claude-code",
+          "model": "claude-haiku-4-5",
+          "usage": {
+            "input": 0,
+            "output": 0,
+            "cacheRead": 0,
+            "cacheWrite": 0,
+            "totalTokens": 0,
+            "cost": {
+              "input": 0,
+              "output": 0,
+              "cacheRead": 0,
+              "cacheWrite": 0,
+              "total": 0
+            }
+          },
+          "stopReason": "stop"
+        }
+      },
+      {
+        "begin": "longer",
+        "context": {
+          "messages": [
+            {
+              "role": "system",
+              "content": "",
+              "timestamp": 0,
+              "toolsAdded": [
+                {
+                  "name": "read",
+                  "description": "Read",
+                  "parameters": {
+                    "type": "object",
+                    "properties": {}
+                  }
+                }
+              ]
+            },
+            {
+              "role": "user",
+              "timestamp": 0,
+              "content": "first"
+            },
+            {
+              "role": "assistant",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Answer 1.1"
+                }
+              ],
+              "api": "claude-code",
+              "provider": "claude-code",
+              "model": "claude-haiku-4-5",
+              "usage": {
+                "input": 0,
+                "output": 0,
+                "cacheRead": 0,
+                "cacheWrite": 0,
+                "totalTokens": 0,
+                "cost": {
+                  "input": 0,
+                  "output": 0,
+                  "cacheRead": 0,
+                  "cacheWrite": 0,
+                  "total": 0
+                }
+              },
+              "stopReason": "stop",
+              "timestamp": 0
+            },
+            {
+              "role": "system",
+              "content": "",
+              "timestamp": 0,
+              "toolsRemoved": [
+                {
+                  "name": "grep"
+                }
+              ]
+            },
+            {
+              "role": "user",
+              "timestamp": 0,
+              "content": "add history"
+            }
+          ],
+          "tools": [
+            {
+              "name": "read",
+              "description": "Read",
+              "parameters": {
+                "type": "object",
+                "properties": {}
+              }
+            }
+          ]
+        },
+        "opts": {
+          "sessionId": "A",
+          "reasoning": "high"
+        }
+      },
+      {
+        "finish": "longer",
+        "result": {
+          "role": "assistant",
+          "content": [
+            {
+              "type": "text",
+              "text": "Answer 1.2"
+            }
+          ],
+          "api": "claude-code",
+          "provider": "claude-code",
+          "model": "claude-haiku-4-5",
+          "usage": {
+            "input": 0,
+            "output": 0,
+            "cacheRead": 0,
+            "cacheWrite": 0,
+            "totalTokens": 0,
+            "cost": {
+              "input": 0,
+              "output": 0,
+              "cacheRead": 0,
+              "cacheWrite": 0,
+              "total": 0
+            }
+          },
+          "stopReason": "stop"
+        }
+      },
+      {
+        "begin": "next",
+        "context": {
+          "messages": [
+            {
+              "role": "system",
+              "content": "",
+              "timestamp": 0,
+              "toolsAdded": [
+                {
+                  "name": "read",
+                  "description": "Read",
+                  "parameters": {
+                    "type": "object",
+                    "properties": {}
+                  }
+                }
+              ]
+            },
+            {
+              "role": "user",
+              "timestamp": 0,
+              "content": "first"
+            },
+            {
+              "role": "assistant",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Answer 1.1"
+                }
+              ],
+              "api": "claude-code",
+              "provider": "claude-code",
+              "model": "claude-haiku-4-5",
+              "usage": {
+                "input": 0,
+                "output": 0,
+                "cacheRead": 0,
+                "cacheWrite": 0,
+                "totalTokens": 0,
+                "cost": {
+                  "input": 0,
+                  "output": 0,
+                  "cacheRead": 0,
+                  "cacheWrite": 0,
+                  "total": 0
+                }
+              },
+              "stopReason": "stop",
+              "timestamp": 0
+            },
+            {
+              "role": "system",
+              "content": "",
+              "timestamp": 0,
+              "toolsRemoved": [
+                {
+                  "name": "grep"
+                }
+              ]
+            },
+            {
+              "role": "user",
+              "timestamp": 0,
+              "content": "add history"
+            },
+            {
+              "role": "assistant",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Answer 1.2"
+                }
+              ],
+              "api": "claude-code",
+              "provider": "claude-code",
+              "model": "claude-haiku-4-5",
+              "usage": {
+                "input": 0,
+                "output": 0,
+                "cacheRead": 0,
+                "cacheWrite": 0,
+                "totalTokens": 0,
+                "cost": {
+                  "input": 0,
+                  "output": 0,
+                  "cacheRead": 0,
+                  "cacheWrite": 0,
+                  "total": 0
+                }
+              },
+              "stopReason": "stop",
+              "timestamp": 0
+            },
+            {
+              "role": "user",
+              "timestamp": 0,
+              "content": "parent continues"
+            }
+          ],
+          "tools": [
+            {
+              "name": "read",
+              "description": "Read",
+              "parameters": {
+                "type": "object",
+                "properties": {}
+              }
+            }
+          ]
+        },
+        "opts": {
+          "sessionId": "A",
+          "reasoning": "high"
+        }
+      },
+      {
+        "finish": "next",
+        "result": {
+          "role": "assistant",
+          "content": [
+            {
+              "type": "text",
+              "text": "Answer 1.3"
+            }
+          ],
+          "api": "claude-code",
+          "provider": "claude-code",
+          "model": "claude-haiku-4-5",
+          "usage": {
+            "input": 0,
+            "output": 0,
+            "cacheRead": 0,
+            "cacheWrite": 0,
+            "totalTokens": 0,
+            "cost": {
+              "input": 0,
+              "output": 0,
+              "cacheRead": 0,
+              "cacheWrite": 0,
+              "total": 0
+            }
+          },
+          "stopReason": "stop"
+        }
+      },
+      {
+        "shutdown": "A"
+      }
+    ],
+    "trace": [
+      {
+        "spawn": 1,
+        "cwd": "cursor-system-A",
+        "resume": null
+      },
+      {
+        "prompt": {
+          "type": "user",
+          "message": {
+            "role": "user",
+            "content": [
+              {
+                "type": "text",
+                "text": "first"
+              }
+            ]
+          },
+          "parent_tool_use_id": null
+        }
+      },
+      {
+        "prompt": {
+          "type": "user",
+          "message": {
+            "role": "user",
+            "content": [
+              {
+                "type": "text",
+                "text": "add history"
+              }
+            ]
+          },
+          "parent_tool_use_id": null
+        }
+      },
+      {
+        "prompt": {
+          "type": "user",
+          "message": {
+            "role": "user",
+            "content": [
+              {
+                "type": "text",
+                "text": "parent continues"
+              }
+            ]
+          },
+          "parent_tool_use_id": null
+        }
+      }
+    ]
+  },
+  {
+    "name": "cursor-short",
+    "actions": [
+      {
+        "start": "A",
+        "reason": "new",
+        "cwd": "cursor-short-A"
+      },
+      {
+        "begin": "first",
+        "context": {
+          "messages": [
+            {
+              "role": "user",
+              "timestamp": 0,
+              "content": "first"
+            }
+          ],
+          "tools": [
+            {
+              "name": "read",
+              "description": "Read",
+              "parameters": {
+                "type": "object",
+                "properties": {}
+              }
+            }
+          ]
+        },
+        "opts": {
+          "sessionId": "A",
+          "reasoning": "high"
+        }
+      },
+      {
+        "finish": "first",
+        "result": {
+          "role": "assistant",
+          "content": [
+            {
+              "type": "text",
+              "text": "Answer 1.1"
+            }
+          ],
+          "api": "claude-code",
+          "provider": "claude-code",
+          "model": "claude-haiku-4-5",
+          "usage": {
+            "input": 0,
+            "output": 0,
+            "cacheRead": 0,
+            "cacheWrite": 0,
+            "totalTokens": 0,
+            "cost": {
+              "input": 0,
+              "output": 0,
+              "cacheRead": 0,
+              "cacheWrite": 0,
+              "total": 0
+            }
+          },
+          "stopReason": "stop"
+        }
+      },
+      {
+        "begin": "longer",
+        "context": {
+          "messages": [
+            {
+              "role": "user",
+              "timestamp": 0,
+              "content": "first"
+            },
+            {
+              "role": "assistant",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Answer 1.1"
+                }
+              ],
+              "api": "claude-code",
+              "provider": "claude-code",
+              "model": "claude-haiku-4-5",
+              "usage": {
+                "input": 0,
+                "output": 0,
+                "cacheRead": 0,
+                "cacheWrite": 0,
+                "totalTokens": 0,
+                "cost": {
+                  "input": 0,
+                  "output": 0,
+                  "cacheRead": 0,
+                  "cacheWrite": 0,
+                  "total": 0
+                }
+              },
+              "stopReason": "stop",
+              "timestamp": 0
+            },
+            {
+              "role": "user",
+              "timestamp": 0,
+              "content": "add history"
+            }
+          ],
+          "tools": [
+            {
+              "name": "read",
+              "description": "Read",
+              "parameters": {
+                "type": "object",
+                "properties": {}
+              }
+            }
+          ]
+        },
+        "opts": {
+          "sessionId": "A",
+          "reasoning": "high"
+        }
+      },
+      {
+        "finish": "longer",
+        "result": {
+          "role": "assistant",
+          "content": [
+            {
+              "type": "text",
+              "text": "Answer 1.2"
+            }
+          ],
+          "api": "claude-code",
+          "provider": "claude-code",
+          "model": "claude-haiku-4-5",
+          "usage": {
+            "input": 0,
+            "output": 0,
+            "cacheRead": 0,
+            "cacheWrite": 0,
+            "totalTokens": 0,
+            "cost": {
+              "input": 0,
+              "output": 0,
+              "cacheRead": 0,
+              "cacheWrite": 0,
+              "total": 0
+            }
+          },
+          "stopReason": "stop"
+        }
+      },
+      {
+        "begin": "shorter",
+        "context": {
+          "messages": [
+            {
+              "role": "user",
+              "timestamp": 0,
+              "content": "child only"
+            }
+          ],
+          "tools": [
+            {
+              "name": "read",
+              "description": "Read",
+              "parameters": {
+                "type": "object",
+                "properties": {}
+              }
+            }
+          ]
+        },
+        "opts": {
+          "sessionId": "A",
+          "reasoning": "high"
+        }
+      },
+      {
+        "finish": "shorter",
+        "result": {
+          "role": "assistant",
+          "content": [
+            {
+              "type": "text",
+              "text": "Answer 2.1"
+            }
+          ],
+          "api": "claude-code",
+          "provider": "claude-code",
+          "model": "claude-haiku-4-5",
+          "usage": {
+            "input": 0,
+            "output": 0,
+            "cacheRead": 0,
+            "cacheWrite": 0,
+            "totalTokens": 0,
+            "cost": {
+              "input": 0,
+              "output": 0,
+              "cacheRead": 0,
+              "cacheWrite": 0,
+              "total": 0
+            }
+          },
+          "stopReason": "stop"
+        }
+      },
+      {
+        "begin": "next",
+        "context": {
+          "messages": [
+            {
+              "role": "user",
+              "timestamp": 0,
+              "content": "first"
+            },
+            {
+              "role": "assistant",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Answer 1.1"
+                }
+              ],
+              "api": "claude-code",
+              "provider": "claude-code",
+              "model": "claude-haiku-4-5",
+              "usage": {
+                "input": 0,
+                "output": 0,
+                "cacheRead": 0,
+                "cacheWrite": 0,
+                "totalTokens": 0,
+                "cost": {
+                  "input": 0,
+                  "output": 0,
+                  "cacheRead": 0,
+                  "cacheWrite": 0,
+                  "total": 0
+                }
+              },
+              "stopReason": "stop",
+              "timestamp": 0
+            },
+            {
+              "role": "user",
+              "timestamp": 0,
+              "content": "add history"
+            },
+            {
+              "role": "assistant",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Answer 1.2"
+                }
+              ],
+              "api": "claude-code",
+              "provider": "claude-code",
+              "model": "claude-haiku-4-5",
+              "usage": {
+                "input": 0,
+                "output": 0,
+                "cacheRead": 0,
+                "cacheWrite": 0,
+                "totalTokens": 0,
+                "cost": {
+                  "input": 0,
+                  "output": 0,
+                  "cacheRead": 0,
+                  "cacheWrite": 0,
+                  "total": 0
+                }
+              },
+              "stopReason": "stop",
+              "timestamp": 0
+            },
+            {
+              "role": "user",
+              "timestamp": 0,
+              "content": "parent continues"
+            }
+          ],
+          "tools": [
+            {
+              "name": "read",
+              "description": "Read",
+              "parameters": {
+                "type": "object",
+                "properties": {}
+              }
+            }
+          ]
+        },
+        "opts": {
+          "sessionId": "A",
+          "reasoning": "high"
+        }
+      },
+      {
+        "finish": "next",
+        "result": {
+          "role": "assistant",
+          "content": [
+            {
+              "type": "text",
+              "text": "Answer 3.1"
+            }
+          ],
+          "api": "claude-code",
+          "provider": "claude-code",
+          "model": "claude-haiku-4-5",
+          "usage": {
+            "input": 0,
+            "output": 0,
+            "cacheRead": 0,
+            "cacheWrite": 0,
+            "totalTokens": 0,
+            "cost": {
+              "input": 0,
+              "output": 0,
+              "cacheRead": 0,
+              "cacheWrite": 0,
+              "total": 0
+            }
+          },
+          "stopReason": "stop"
+        }
+      },
+      {
+        "shutdown": "A"
+      }
+    ],
+    "trace": [
+      {
+        "spawn": 1,
+        "cwd": "cursor-short-A",
+        "resume": null
+      },
+      {
+        "prompt": {
+          "type": "user",
+          "message": {
+            "role": "user",
+            "content": [
+              {
+                "type": "text",
+                "text": "first"
+              }
+            ]
+          },
+          "parent_tool_use_id": null
+        }
+      },
+      {
+        "prompt": {
+          "type": "user",
+          "message": {
+            "role": "user",
+            "content": [
+              {
+                "type": "text",
+                "text": "add history"
+              }
+            ]
+          },
+          "parent_tool_use_id": null
+        }
+      },
+      {
+        "spawn": 2,
+        "cwd": "cursor-short-A",
+        "resume": null
+      },
+      {
+        "prompt": {
+          "type": "user",
+          "message": {
+            "role": "user",
+            "content": [
+              {
+                "type": "text",
+                "text": "child only"
+              }
+            ]
+          },
+          "parent_tool_use_id": null
+        }
+      },
+      {
+        "spawn": 3,
+        "cwd": "cursor-short-A",
+        "resume": "00000000-0000-4000-8000-000000000001"
+      },
+      {
+        "prompt": {
+          "type": "user",
+          "message": {
+            "role": "user",
+            "content": [
+              {
+                "type": "text",
+                "text": "parent continues"
+              }
+            ]
+          },
+          "parent_tool_use_id": null
+        }
+      }
+    ]
+  },
+  {
+    "name": "clear-sibling",
+    "actions": [
+      {
+        "start": "A",
+        "reason": "new",
+        "cwd": "clear-sibling-A"
+      },
+      {
+        "start": "B",
+        "reason": "new",
+        "cwd": "clear-sibling-B"
+      },
+      {
+        "begin": "a",
+        "context": {
+          "messages": [
+            {
+              "role": "user",
+              "timestamp": 0,
+              "content": "first"
+            }
+          ],
+          "tools": [
+            {
+              "name": "read",
+              "description": "Read",
+              "parameters": {
+                "type": "object",
+                "properties": {}
+              }
+            }
+          ]
+        },
+        "opts": {
+          "sessionId": "A",
+          "reasoning": "high"
+        }
+      },
+      {
+        "finish": "a",
+        "result": {
+          "role": "assistant",
+          "content": [
+            {
+              "type": "text",
+              "text": "Answer 1.1"
+            }
+          ],
+          "api": "claude-code",
+          "provider": "claude-code",
+          "model": "claude-haiku-4-5",
+          "usage": {
+            "input": 0,
+            "output": 0,
+            "cacheRead": 0,
+            "cacheWrite": 0,
+            "totalTokens": 0,
+            "cost": {
+              "input": 0,
+              "output": 0,
+              "cacheRead": 0,
+              "cacheWrite": 0,
+              "total": 0
+            }
+          },
+          "stopReason": "stop"
+        }
+      },
+      {
+        "begin": "b",
+        "context": {
+          "messages": [
+            {
+              "role": "user",
+              "timestamp": 0,
+              "content": "first"
+            }
+          ],
+          "tools": [
+            {
+              "name": "read",
+              "description": "Read",
+              "parameters": {
+                "type": "object",
+                "properties": {}
+              }
+            }
+          ]
+        },
+        "opts": {
+          "sessionId": "B",
+          "reasoning": "high"
+        }
+      },
+      {
+        "finish": "b",
+        "result": {
+          "role": "assistant",
+          "content": [
+            {
+              "type": "text",
+              "text": "Answer 2.1"
+            }
+          ],
+          "api": "claude-code",
+          "provider": "claude-code",
+          "model": "claude-haiku-4-5",
+          "usage": {
+            "input": 0,
+            "output": 0,
+            "cacheRead": 0,
+            "cacheWrite": 0,
+            "totalTokens": 0,
+            "cost": {
+              "input": 0,
+              "output": 0,
+              "cacheRead": 0,
+              "cacheWrite": 0,
+              "total": 0
+            }
+          },
+          "stopReason": "stop"
+        }
+      },
+      {
+        "rewrite": "B"
+      },
+      {
+        "start": "A",
+        "reason": "resume",
+        "cwd": "clear-sibling-new-cwd"
+      },
+      {
+        "begin": "next-B",
+        "context": {
+          "messages": [
+            {
+              "role": "user",
+              "timestamp": 0,
+              "content": "first"
+            },
+            {
+              "role": "assistant",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Answer 2.1"
+                }
+              ],
+              "api": "claude-code",
+              "provider": "claude-code",
+              "model": "claude-haiku-4-5",
+              "usage": {
+                "input": 0,
+                "output": 0,
+                "cacheRead": 0,
+                "cacheWrite": 0,
+                "totalTokens": 0,
+                "cost": {
+                  "input": 0,
+                  "output": 0,
+                  "cacheRead": 0,
+                  "cacheWrite": 0,
+                  "total": 0
+                }
+              },
+              "stopReason": "stop",
+              "timestamp": 0
+            },
+            {
+              "role": "user",
+              "timestamp": 0,
+              "content": "still B"
+            }
+          ],
+          "tools": [
+            {
+              "name": "read",
+              "description": "Read",
+              "parameters": {
+                "type": "object",
+                "properties": {}
+              }
+            }
+          ]
+        },
+        "opts": {
+          "sessionId": "B",
+          "reasoning": "high"
+        }
+      },
+      {
+        "finish": "next-B",
+        "result": {
+          "role": "assistant",
+          "content": [
+            {
+              "type": "text",
+              "text": "Answer 3.1"
+            }
+          ],
+          "api": "claude-code",
+          "provider": "claude-code",
+          "model": "claude-haiku-4-5",
+          "usage": {
+            "input": 0,
+            "output": 0,
+            "cacheRead": 0,
+            "cacheWrite": 0,
+            "totalTokens": 0,
+            "cost": {
+              "input": 0,
+              "output": 0,
+              "cacheRead": 0,
+              "cacheWrite": 0,
+              "total": 0
+            }
+          },
+          "stopReason": "stop"
+        }
+      },
+      {
+        "begin": "next-A",
+        "context": {
+          "messages": [
+            {
+              "role": "user",
+              "timestamp": 0,
+              "content": "new A"
+            }
+          ],
+          "tools": [
+            {
+              "name": "read",
+              "description": "Read",
+              "parameters": {
+                "type": "object",
+                "properties": {}
+              }
+            }
+          ]
+        },
+        "opts": {
+          "sessionId": "A",
+          "reasoning": "high"
+        }
+      },
+      {
+        "finish": "next-A",
+        "result": {
+          "role": "assistant",
+          "content": [
+            {
+              "type": "text",
+              "text": "Answer 4.1"
+            }
+          ],
+          "api": "claude-code",
+          "provider": "claude-code",
+          "model": "claude-haiku-4-5",
+          "usage": {
+            "input": 0,
+            "output": 0,
+            "cacheRead": 0,
+            "cacheWrite": 0,
+            "totalTokens": 0,
+            "cost": {
+              "input": 0,
+              "output": 0,
+              "cacheRead": 0,
+              "cacheWrite": 0,
+              "total": 0
+            }
+          },
+          "stopReason": "stop"
+        }
+      },
+      {
+        "shutdown": "A"
+      },
+      {
+        "shutdown": "B"
+      }
+    ],
+    "trace": [
+      {
+        "spawn": 1,
+        "cwd": "clear-sibling-A",
+        "resume": null
+      },
+      {
+        "prompt": {
+          "type": "user",
+          "message": {
+            "role": "user",
+            "content": [
+              {
+                "type": "text",
+                "text": "first"
+              }
+            ]
+          },
+          "parent_tool_use_id": null
+        }
+      },
+      {
+        "spawn": 2,
+        "cwd": "clear-sibling-B",
+        "resume": null
+      },
+      {
+        "prompt": {
+          "type": "user",
+          "message": {
+            "role": "user",
+            "content": [
+              {
+                "type": "text",
+                "text": "first"
+              }
+            ]
+          },
+          "parent_tool_use_id": null
+        }
+      },
+      {
+        "spawn": 3,
+        "cwd": "clear-sibling-B",
+        "resume": "00000000-0000-4000-8000-000000000002",
+        "history": [
+          "first",
+          [
+            {
+              "type": "text",
+              "text": "Answer 2.1"
+            }
+          ]
+        ]
+      },
+      {
+        "prompt": {
+          "type": "user",
+          "message": {
+            "role": "user",
+            "content": [
+              {
+                "type": "text",
+                "text": "still B"
+              }
+            ]
+          },
+          "parent_tool_use_id": null
+        }
+      },
+      {
+        "spawn": 4,
+        "cwd": "clear-sibling-new-cwd",
+        "resume": null
+      },
+      {
+        "prompt": {
+          "type": "user",
+          "message": {
+            "role": "user",
+            "content": [
+              {
+                "type": "text",
+                "text": "new A"
+              }
+            ]
+          },
+          "parent_tool_use_id": null
+        }
+      }
+    ]
+  },
+  {
+    "name": "clear-shutdown",
+    "actions": [
+      {
+        "start": "A",
+        "reason": "new",
+        "cwd": "clear-shutdown-A"
+      },
+      {
+        "start": "B",
+        "reason": "new",
+        "cwd": "clear-shutdown-B"
+      },
+      {
+        "begin": "a",
+        "context": {
+          "messages": [
+            {
+              "role": "user",
+              "timestamp": 0,
+              "content": "first"
+            }
+          ],
+          "tools": [
+            {
+              "name": "read",
+              "description": "Read",
+              "parameters": {
+                "type": "object",
+                "properties": {}
+              }
+            }
+          ]
+        },
+        "opts": {
+          "sessionId": "A",
+          "reasoning": "high"
+        }
+      },
+      {
+        "finish": "a",
+        "result": {
+          "role": "assistant",
+          "content": [
+            {
+              "type": "text",
+              "text": "Answer 1.1"
+            }
+          ],
+          "api": "claude-code",
+          "provider": "claude-code",
+          "model": "claude-haiku-4-5",
+          "usage": {
+            "input": 0,
+            "output": 0,
+            "cacheRead": 0,
+            "cacheWrite": 0,
+            "totalTokens": 0,
+            "cost": {
+              "input": 0,
+              "output": 0,
+              "cacheRead": 0,
+              "cacheWrite": 0,
+              "total": 0
+            }
+          },
+          "stopReason": "stop"
+        }
+      },
+      {
+        "begin": "b",
+        "context": {
+          "messages": [
+            {
+              "role": "user",
+              "timestamp": 0,
+              "content": "first"
+            }
+          ],
+          "tools": [
+            {
+              "name": "read",
+              "description": "Read",
+              "parameters": {
+                "type": "object",
+                "properties": {}
+              }
+            }
+          ]
+        },
+        "opts": {
+          "sessionId": "B",
+          "reasoning": "high"
+        }
+      },
+      {
+        "finish": "b",
+        "result": {
+          "role": "assistant",
+          "content": [
+            {
+              "type": "text",
+              "text": "Answer 2.1"
+            }
+          ],
+          "api": "claude-code",
+          "provider": "claude-code",
+          "model": "claude-haiku-4-5",
+          "usage": {
+            "input": 0,
+            "output": 0,
+            "cacheRead": 0,
+            "cacheWrite": 0,
+            "totalTokens": 0,
+            "cost": {
+              "input": 0,
+              "output": 0,
+              "cacheRead": 0,
+              "cacheWrite": 0,
+              "total": 0
+            }
+          },
+          "stopReason": "stop"
+        }
+      },
+      {
+        "rewrite": "B"
+      },
+      {
+        "shutdown": "A"
+      },
+      {
+        "begin": "next-B",
+        "context": {
+          "messages": [
+            {
+              "role": "user",
+              "timestamp": 0,
+              "content": "first"
+            },
+            {
+              "role": "assistant",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Answer 2.1"
+                }
+              ],
+              "api": "claude-code",
+              "provider": "claude-code",
+              "model": "claude-haiku-4-5",
+              "usage": {
+                "input": 0,
+                "output": 0,
+                "cacheRead": 0,
+                "cacheWrite": 0,
+                "totalTokens": 0,
+                "cost": {
+                  "input": 0,
+                  "output": 0,
+                  "cacheRead": 0,
+                  "cacheWrite": 0,
+                  "total": 0
+                }
+              },
+              "stopReason": "stop",
+              "timestamp": 0
+            },
+            {
+              "role": "user",
+              "timestamp": 0,
+              "content": "still B"
+            }
+          ],
+          "tools": [
+            {
+              "name": "read",
+              "description": "Read",
+              "parameters": {
+                "type": "object",
+                "properties": {}
+              }
+            }
+          ]
+        },
+        "opts": {
+          "sessionId": "B",
+          "reasoning": "high"
+        }
+      },
+      {
+        "finish": "next-B",
+        "result": {
+          "role": "assistant",
+          "content": [
+            {
+              "type": "text",
+              "text": "Answer 3.1"
+            }
+          ],
+          "api": "claude-code",
+          "provider": "claude-code",
+          "model": "claude-haiku-4-5",
+          "usage": {
+            "input": 0,
+            "output": 0,
+            "cacheRead": 0,
+            "cacheWrite": 0,
+            "totalTokens": 0,
+            "cost": {
+              "input": 0,
+              "output": 0,
+              "cacheRead": 0,
+              "cacheWrite": 0,
+              "total": 0
+            }
+          },
+          "stopReason": "stop"
+        }
+      },
+      {
+        "begin": "next-A",
+        "context": {
+          "messages": [
+            {
+              "role": "user",
+              "timestamp": 0,
+              "content": "new A"
+            }
+          ],
+          "tools": [
+            {
+              "name": "read",
+              "description": "Read",
+              "parameters": {
+                "type": "object",
+                "properties": {}
+              }
+            }
+          ]
+        },
+        "opts": {
+          "sessionId": "A",
+          "reasoning": "high"
+        }
+      },
+      {
+        "finish": "next-A",
+        "result": {
+          "role": "assistant",
+          "content": [
+            {
+              "type": "text",
+              "text": "Answer 4.1"
+            }
+          ],
+          "api": "claude-code",
+          "provider": "claude-code",
+          "model": "claude-haiku-4-5",
+          "usage": {
+            "input": 0,
+            "output": 0,
+            "cacheRead": 0,
+            "cacheWrite": 0,
+            "totalTokens": 0,
+            "cost": {
+              "input": 0,
+              "output": 0,
+              "cacheRead": 0,
+              "cacheWrite": 0,
+              "total": 0
+            }
+          },
+          "stopReason": "stop"
+        }
+      },
+      {
+        "shutdown": "B"
+      }
+    ],
+    "trace": [
+      {
+        "spawn": 1,
+        "cwd": "clear-shutdown-A",
+        "resume": null
+      },
+      {
+        "prompt": {
+          "type": "user",
+          "message": {
+            "role": "user",
+            "content": [
+              {
+                "type": "text",
+                "text": "first"
+              }
+            ]
+          },
+          "parent_tool_use_id": null
+        }
+      },
+      {
+        "spawn": 2,
+        "cwd": "clear-shutdown-B",
+        "resume": null
+      },
+      {
+        "prompt": {
+          "type": "user",
+          "message": {
+            "role": "user",
+            "content": [
+              {
+                "type": "text",
+                "text": "first"
+              }
+            ]
+          },
+          "parent_tool_use_id": null
+        }
+      },
+      {
+        "spawn": 3,
+        "cwd": "clear-shutdown-B",
+        "resume": "00000000-0000-4000-8000-000000000002",
+        "history": [
+          "first",
+          [
+            {
+              "type": "text",
+              "text": "Answer 2.1"
+            }
+          ]
+        ]
+      },
+      {
+        "prompt": {
+          "type": "user",
+          "message": {
+            "role": "user",
+            "content": [
+              {
+                "type": "text",
+                "text": "still B"
+              }
+            ]
+          },
+          "parent_tool_use_id": null
+        }
+      },
+      {
+        "spawn": 4,
+        "cwd": "<runtime-cwd>",
+        "resume": null
+      },
+      {
+        "prompt": {
+          "type": "user",
+          "message": {
+            "role": "user",
+            "content": [
+              {
+                "type": "text",
+                "text": "new A"
+              }
+            ]
+          },
+          "parent_tool_use_id": null
+        }
+      }
+    ]
+  },
+  {
+    "name": "failed-retry",
+    "actions": [
+      {
+        "start": "A",
+        "reason": "new",
+        "cwd": "failed-retry-A"
+      },
+      {
+        "begin": "failed",
+        "context": {
+          "messages": [
+            {
+              "role": "user",
+              "timestamp": 0,
+              "content": "first"
+            }
+          ],
+          "tools": [
+            {
+              "name": "read",
+              "description": "Read",
+              "parameters": {
+                "type": "object",
+                "properties": {}
+              }
+            }
+          ]
+        },
+        "opts": {
+          "sessionId": "A",
+          "reasoning": "high"
+        }
+      },
+      {
+        "finish": "failed",
+        "result": {
+          "role": "assistant",
+          "content": [],
+          "api": "claude-code",
+          "provider": "claude-code",
+          "model": "claude-haiku-4-5",
+          "usage": {
+            "input": 0,
+            "output": 0,
+            "cacheRead": 0,
+            "cacheWrite": 0,
+            "totalTokens": 0,
+            "cost": {
+              "input": 0,
+              "output": 0,
+              "cacheRead": 0,
+              "cacheWrite": 0,
+              "total": 0
+            }
+          },
+          "stopReason": "error",
+          "errorMessage": "offline"
+        }
+      },
+      {
+        "begin": "tracked",
+        "context": {
+          "messages": [
+            {
+              "role": "user",
+              "timestamp": 0,
+              "content": "stay tracked"
+            }
+          ],
+          "systemPrompt": "uncaptured while tracked"
+        },
+        "opts": {
+          "sessionId": "A",
+          "reasoning": "high"
+        }
+      },
+      {
+        "finish": "tracked",
+        "result": {
+          "role": "assistant",
+          "content": [],
+          "api": "claude-code",
+          "provider": "claude-code",
+          "model": "claude-haiku-4-5",
+          "usage": {
+            "input": 0,
+            "output": 0,
+            "cacheRead": 0,
+            "cacheWrite": 0,
+            "totalTokens": 0,
+            "cost": {
+              "input": 0,
+              "output": 0,
+              "cacheRead": 0,
+              "cacheWrite": 0,
+              "total": 0
+            }
+          },
+          "stopReason": "error",
+          "errorMessage": "prompt-capture: no capture for this 24-char system prompt, and it embeds none of the 0 known. No known captures to compare against. Claude Code would receive none of this turn's context files, skills or custom instructions. When the divergence sits at a section's opening tag, the capture and this prompt disagree about that section — pi's mcp_servers since pi 0.99.2, or one an extension added. Otherwise an extension loaded after Felan's Claude Code extension rewrote the system prompt from before_agent_start — one that wraps it is fine, one that rebuilds or strips it leaves nothing to match — or pi rebuilt the prompt outside before_agent_start (a late-registered tool or fresh resource discovery). See the @felan-ai/ext-claude-code README (Compatibility section) and run /claude-code status for prompt compatibility troubleshooting."
+        }
+      },
+      {
+        "begin": "retry",
+        "context": {
+          "messages": [
+            {
+              "role": "user",
+              "timestamp": 0,
+              "content": "first"
+            }
+          ],
+          "tools": [
+            {
+              "name": "read",
+              "description": "Read",
+              "parameters": {
+                "type": "object",
+                "properties": {}
+              }
+            }
+          ]
+        },
+        "opts": {
+          "sessionId": "A",
+          "reasoning": "high"
+        }
+      },
+      {
+        "finish": "retry",
+        "result": {
+          "role": "assistant",
+          "content": [
+            {
+              "type": "text",
+              "text": "Answer 2.1"
+            }
+          ],
+          "api": "claude-code",
+          "provider": "claude-code",
+          "model": "claude-haiku-4-5",
+          "usage": {
+            "input": 0,
+            "output": 0,
+            "cacheRead": 0,
+            "cacheWrite": 0,
+            "totalTokens": 0,
+            "cost": {
+              "input": 0,
+              "output": 0,
+              "cacheRead": 0,
+              "cacheWrite": 0,
+              "total": 0
+            }
+          },
+          "stopReason": "stop"
+        }
+      },
+      {
+        "shutdown": "A"
+      }
+    ],
+    "trace": [
+      {
+        "spawn": 1,
+        "cwd": "failed-retry-A",
+        "resume": null
+      },
+      {
+        "prompt": {
+          "type": "user",
+          "message": {
+            "role": "user",
+            "content": [
+              {
+                "type": "text",
+                "text": "first"
+              }
+            ]
+          },
+          "parent_tool_use_id": null
+        }
+      },
+      {
+        "spawn": 2,
+        "cwd": "failed-retry-A",
+        "resume": null
+      },
+      {
+        "prompt": {
+          "type": "user",
+          "message": {
+            "role": "user",
+            "content": [
+              {
+                "type": "text",
+                "text": "first"
+              }
+            ]
+          },
+          "parent_tool_use_id": null
+        }
+      }
+    ]
+  },
+  {
+    "name": "untracked",
+    "actions": [
+      {
+        "start": "A",
+        "reason": "new",
+        "cwd": "untracked-A"
+      },
+      {
+        "begin": "untracked-1",
+        "context": {
+          "messages": [
+            {
+              "role": "user",
+              "timestamp": 0,
+              "content": "first"
+            }
+          ],
+          "tools": [
+            {
+              "name": "read",
+              "description": "Read",
+              "parameters": {
+                "type": "object",
+                "properties": {}
+              }
+            }
+          ]
+        },
+        "opts": {
+          "sessionId": "untracked",
+          "reasoning": "high"
+        }
+      },
+      {
+        "finish": "untracked-1",
+        "result": {
+          "role": "assistant",
+          "content": [
+            {
+              "type": "text",
+              "text": "Answer 1.1"
+            }
+          ],
+          "api": "claude-code",
+          "provider": "claude-code",
+          "model": "claude-haiku-4-5",
+          "usage": {
+            "input": 0,
+            "output": 0,
+            "cacheRead": 0,
+            "cacheWrite": 0,
+            "totalTokens": 0,
+            "cost": {
+              "input": 0,
+              "output": 0,
+              "cacheRead": 0,
+              "cacheWrite": 0,
+              "total": 0
+            }
+          },
+          "stopReason": "stop"
+        }
+      },
+      {
+        "begin": "untracked-2",
+        "context": {
+          "messages": [
+            {
+              "role": "user",
+              "timestamp": 0,
+              "content": "first"
+            }
+          ],
+          "tools": [
+            {
+              "name": "read",
+              "description": "Read",
+              "parameters": {
+                "type": "object",
+                "properties": {}
+              }
+            }
+          ]
+        },
+        "opts": {
+          "sessionId": "untracked",
+          "reasoning": "high"
+        }
+      },
+      {
+        "finish": "untracked-2",
+        "result": {
+          "role": "assistant",
+          "content": [
+            {
+              "type": "text",
+              "text": "Answer 2.1"
+            }
+          ],
+          "api": "claude-code",
+          "provider": "claude-code",
+          "model": "claude-haiku-4-5",
+          "usage": {
+            "input": 0,
+            "output": 0,
+            "cacheRead": 0,
+            "cacheWrite": 0,
+            "totalTokens": 0,
+            "cost": {
+              "input": 0,
+              "output": 0,
+              "cacheRead": 0,
+              "cacheWrite": 0,
+              "total": 0
+            }
+          },
+          "stopReason": "stop"
+        }
+      },
+      {
+        "shutdown": "A"
+      }
+    ],
+    "trace": [
+      {
+        "spawn": 1,
+        "cwd": "<runtime-cwd>",
+        "resume": null
+      },
+      {
+        "prompt": {
+          "type": "user",
+          "message": {
+            "role": "user",
+            "content": [
+              {
+                "type": "text",
+                "text": "first"
+              }
+            ]
+          },
+          "parent_tool_use_id": null
+        }
+      },
+      {
+        "spawn": 2,
+        "cwd": "<runtime-cwd>",
+        "resume": null
+      },
+      {
+        "prompt": {
+          "type": "user",
+          "message": {
+            "role": "user",
+            "content": [
+              {
+                "type": "text",
+                "text": "first"
+              }
+            ]
+          },
+          "parent_tool_use_id": null
+        }
+      }
+    ]
+  },
+  {
+    "name": "orphan-start",
+    "actions": [
+      {
+        "start": "A",
+        "reason": "new",
+        "cwd": "orphan-start-A"
+      },
+      {
+        "begin": "restart",
+        "context": {
+          "messages": [
+            {
+              "role": "user",
+              "timestamp": 0,
+              "content": "first"
+            },
+            {
+              "role": "assistant",
+              "provider": "claude-code",
+              "api": "claude-code",
+              "model": "claude-haiku-4-5",
+              "stopReason": "toolUse",
+              "content": [
+                {
+                  "type": "toolCall",
+                  "id": "toolu_checkpoint",
+                  "name": "read",
+                  "arguments": {
+                    "path": "seeded"
+                  }
+                }
+              ],
+              "usage": {
+                "input": 0,
+                "output": 0,
+                "cacheRead": 0,
+                "cacheWrite": 0,
+                "totalTokens": 0,
+                "cost": {
+                  "input": 0,
+                  "output": 0,
+                  "cacheRead": 0,
+                  "cacheWrite": 0,
+                  "total": 0
+                }
+              },
+              "timestamp": 0
+            },
+            {
+              "role": "toolResult",
+              "timestamp": 0,
+              "toolName": "read",
+              "toolCallId": "toolu_checkpoint",
+              "isError": true,
+              "content": [
+                {
+                  "type": "text",
+                  "text": "result toolu_checkpoint"
+                }
+              ]
+            }
+          ],
+          "tools": [
+            {
+              "name": "read",
+              "description": "Read",
+              "parameters": {
+                "type": "object",
+                "properties": {}
+              }
+            }
+          ]
+        },
+        "opts": {
+          "sessionId": "A",
+          "reasoning": "high"
+        }
+      },
+      {
+        "finish": "restart",
+        "result": {
+          "role": "assistant",
+          "content": [
+            {
+              "type": "text",
+              "text": "Answer 1.1"
+            }
+          ],
+          "api": "claude-code",
+          "provider": "claude-code",
+          "model": "claude-haiku-4-5",
+          "usage": {
+            "input": 0,
+            "output": 0,
+            "cacheRead": 0,
+            "cacheWrite": 0,
+            "totalTokens": 0,
+            "cost": {
+              "input": 0,
+              "output": 0,
+              "cacheRead": 0,
+              "cacheWrite": 0,
+              "total": 0
+            }
+          },
+          "stopReason": "stop"
+        }
+      },
+      {
+        "shutdown": "A"
+      }
+    ],
+    "trace": [
+      {
+        "spawn": 1,
+        "cwd": "orphan-start-A",
+        "resume": "rotated",
+        "history": [
+          "first",
+          [
+            {
+              "type": "tool_use",
+              "id": "toolu_checkpoint",
+              "name": "mcp__custom-tools__read",
+              "input": {
+                "path": "seeded"
+              }
+            }
+          ],
+          [
+            {
+              "type": "tool_result",
+              "tool_use_id": "toolu_checkpoint",
+              "content": "result toolu_checkpoint",
+              "is_error": true
+            }
+          ]
+        ]
+      },
+      {
+        "prompt": {
+          "type": "user",
+          "message": {
+            "role": "user",
+            "content": [
+              {
+                "type": "text",
+                "text": "[Your session was interrupted and resumed. What precedes this ends with the tool result you were waiting for. Continue the task from there.]"
+              }
+            ]
+          },
+          "parent_tool_use_id": null
+        }
+      }
+    ]
+  },
+  {
+    "name": "orphan-aborted",
+    "actions": [
+      {
+        "start": "A",
+        "reason": "new",
+        "cwd": "orphan-aborted-A"
+      },
+      {
+        "begin": "before-abort",
+        "context": {
+          "messages": [
+            {
+              "role": "user",
+              "timestamp": 0,
+              "content": "first"
+            }
+          ],
+          "tools": [
+            {
+              "name": "read",
+              "description": "Read",
+              "parameters": {
+                "type": "object",
+                "properties": {}
+              }
+            }
+          ]
+        },
+        "opts": {
+          "sessionId": "A",
+          "reasoning": "high"
+        }
+      },
+      {
+        "finish": "before-abort",
+        "result": {
+          "role": "assistant",
+          "content": [
+            {
+              "type": "toolCall",
+              "id": "toolu_1",
+              "name": "read",
+              "arguments": {
+                "path": "toolu_1"
+              }
+            }
+          ],
+          "api": "claude-code",
+          "provider": "claude-code",
+          "model": "claude-haiku-4-5",
+          "usage": {
+            "input": 0,
+            "output": 0,
+            "cacheRead": 0,
+            "cacheWrite": 0,
+            "totalTokens": 0,
+            "cost": {
+              "input": 0,
+              "output": 0,
+              "cacheRead": 0,
+              "cacheWrite": 0,
+              "total": 0
+            }
+          },
+          "stopReason": "toolUse"
+        }
+      },
+      {
+        "reached": "parked",
+        "value": "toolu_1"
+      },
+      {
+        "abort": "before-abort"
+      },
+      {
+        "reuseSignal": "before-abort",
+        "id": "aborted"
+      },
+      {
+        "begin": "aborted-result",
+        "context": {
+          "messages": [
+            {
+              "role": "user",
+              "timestamp": 0,
+              "content": "first"
+            },
+            {
+              "role": "assistant",
+              "provider": "claude-code",
+              "api": "claude-code",
+              "model": "claude-haiku-4-5",
+              "stopReason": "toolUse",
+              "content": [
+                {
+                  "type": "toolCall",
+                  "id": "toolu_checkpoint",
+                  "name": "read",
+                  "arguments": {
+                    "path": "seeded"
+                  }
+                }
+              ],
+              "usage": {
+                "input": 0,
+                "output": 0,
+                "cacheRead": 0,
+                "cacheWrite": 0,
+                "totalTokens": 0,
+                "cost": {
+                  "input": 0,
+                  "output": 0,
+                  "cacheRead": 0,
+                  "cacheWrite": 0,
+                  "total": 0
+                }
+              },
+              "timestamp": 0
+            },
+            {
+              "role": "toolResult",
+              "timestamp": 0,
+              "toolName": "read",
+              "toolCallId": "toolu_checkpoint",
+              "isError": true,
+              "content": [
+                {
+                  "type": "text",
+                  "text": "result toolu_checkpoint"
+                }
+              ]
+            }
+          ],
+          "tools": [
+            {
+              "name": "read",
+              "description": "Read",
+              "parameters": {
+                "type": "object",
+                "properties": {}
+              }
+            }
+          ]
+        },
+        "opts": {
+          "sessionId": "A",
+          "reasoning": "high"
+        },
+        "signal": "aborted"
+      },
+      {
+        "finish": "aborted-result",
+        "result": {
+          "role": "assistant",
+          "content": [],
+          "api": "claude-code",
+          "provider": "claude-code",
+          "model": "claude-haiku-4-5",
+          "usage": {
+            "input": 0,
+            "output": 0,
+            "cacheRead": 0,
+            "cacheWrite": 0,
+            "totalTokens": 0,
+            "cost": {
+              "input": 0,
+              "output": 0,
+              "cacheRead": 0,
+              "cacheWrite": 0,
+              "total": 0
+            }
+          },
+          "stopReason": "stop"
+        }
+      },
+      {
+        "shutdown": "A"
+      }
+    ],
+    "trace": [
+      {
+        "spawn": 1,
+        "cwd": "orphan-aborted-A",
+        "resume": null
+      },
+      {
+        "prompt": {
+          "type": "user",
+          "message": {
+            "role": "user",
+            "content": [
+              {
+                "type": "text",
+                "text": "first"
+              }
+            ]
+          },
+          "parent_tool_use_id": null
+        }
+      },
+      {
+        "parked": "toolu_1"
+      }
+    ]
+  },
+  {
+    "name": "orphan-retry",
+    "actions": [
+      {
+        "start": "A",
+        "reason": "new",
+        "cwd": "orphan-retry-A"
+      },
+      {
+        "begin": "before-abort",
+        "context": {
+          "messages": [
+            {
+              "role": "user",
+              "timestamp": 0,
+              "content": "first"
+            }
+          ],
+          "tools": [
+            {
+              "name": "read",
+              "description": "Read",
+              "parameters": {
+                "type": "object",
+                "properties": {}
+              }
+            }
+          ]
+        },
+        "opts": {
+          "sessionId": "A",
+          "reasoning": "high"
+        }
+      },
+      {
+        "finish": "before-abort",
+        "result": {
+          "role": "assistant",
+          "content": [
+            {
+              "type": "toolCall",
+              "id": "toolu_1",
+              "name": "read",
+              "arguments": {
+                "path": "toolu_1"
+              }
+            }
+          ],
+          "api": "claude-code",
+          "provider": "claude-code",
+          "model": "claude-haiku-4-5",
+          "usage": {
+            "input": 0,
+            "output": 0,
+            "cacheRead": 0,
+            "cacheWrite": 0,
+            "totalTokens": 0,
+            "cost": {
+              "input": 0,
+              "output": 0,
+              "cacheRead": 0,
+              "cacheWrite": 0,
+              "total": 0
+            }
+          },
+          "stopReason": "toolUse"
+        }
+      },
+      {
+        "reached": "parked",
+        "value": "toolu_1"
+      },
+      {
+        "abort": "before-abort"
+      },
+      {
+        "begin": "later-result",
+        "context": {
+          "messages": [
+            {
+              "role": "user",
+              "timestamp": 0,
+              "content": "first"
+            },
+            {
+              "role": "assistant",
+              "provider": "claude-code",
+              "api": "claude-code",
+              "model": "claude-haiku-4-5",
+              "stopReason": "toolUse",
+              "content": [
+                {
+                  "type": "toolCall",
+                  "id": "toolu_checkpoint",
+                  "name": "read",
+                  "arguments": {
+                    "path": "seeded"
+                  }
+                }
+              ],
+              "usage": {
+                "input": 0,
+                "output": 0,
+                "cacheRead": 0,
+                "cacheWrite": 0,
+                "totalTokens": 0,
+                "cost": {
+                  "input": 0,
+                  "output": 0,
+                  "cacheRead": 0,
+                  "cacheWrite": 0,
+                  "total": 0
+                }
+              },
+              "timestamp": 0
+            },
+            {
+              "role": "toolResult",
+              "timestamp": 0,
+              "toolName": "read",
+              "toolCallId": "toolu_checkpoint",
+              "isError": true,
+              "content": [
+                {
+                  "type": "text",
+                  "text": "result toolu_checkpoint"
+                }
+              ]
+            }
+          ],
+          "tools": [
+            {
+              "name": "read",
+              "description": "Read",
+              "parameters": {
+                "type": "object",
+                "properties": {}
+              }
+            }
+          ]
+        },
+        "opts": {
+          "sessionId": "A",
+          "reasoning": "high"
+        }
+      },
+      {
+        "finish": "later-result",
+        "result": {
+          "role": "assistant",
+          "content": [
+            {
+              "type": "text",
+              "text": "Answer 2.1"
+            }
+          ],
+          "api": "claude-code",
+          "provider": "claude-code",
+          "model": "claude-haiku-4-5",
+          "usage": {
+            "input": 0,
+            "output": 0,
+            "cacheRead": 0,
+            "cacheWrite": 0,
+            "totalTokens": 0,
+            "cost": {
+              "input": 0,
+              "output": 0,
+              "cacheRead": 0,
+              "cacheWrite": 0,
+              "total": 0
+            }
+          },
+          "stopReason": "stop"
+        }
+      },
+      {
+        "shutdown": "A"
+      }
+    ],
+    "trace": [
+      {
+        "spawn": 1,
+        "cwd": "orphan-retry-A",
+        "resume": null
+      },
+      {
+        "prompt": {
+          "type": "user",
+          "message": {
+            "role": "user",
+            "content": [
+              {
+                "type": "text",
+                "text": "first"
+              }
+            ]
+          },
+          "parent_tool_use_id": null
+        }
+      },
+      {
+        "parked": "toolu_1"
+      },
+      {
+        "spawn": 2,
+        "cwd": "orphan-retry-A",
+        "resume": "rotated",
+        "history": [
+          "first",
+          [
+            {
+              "type": "tool_use",
+              "id": "toolu_checkpoint",
+              "name": "mcp__custom-tools__read",
+              "input": {
+                "path": "seeded"
+              }
+            }
+          ],
+          [
+            {
+              "type": "tool_result",
+              "tool_use_id": "toolu_checkpoint",
+              "content": "result toolu_checkpoint",
+              "is_error": true
+            }
+          ]
+        ]
+      },
+      {
+        "prompt": {
+          "type": "user",
+          "message": {
+            "role": "user",
+            "content": [
+              {
+                "type": "text",
+                "text": "[Your session was interrupted and resumed. What precedes this ends with the tool result you were waiting for. Continue the task from there.]"
+              }
+            ]
+          },
+          "parent_tool_use_id": null
+        }
+      }
+    ]
+  },
+  {
+    "name": "cross-child",
+    "actions": [
+      {
+        "start": "A",
+        "reason": "new",
+        "cwd": "cross-child-A"
+      },
+      {
+        "start": "B",
+        "reason": "new",
+        "cwd": "cross-child-B"
+      },
+      {
+        "begin": "parent",
+        "context": {
+          "messages": [
+            {
+              "role": "user",
+              "timestamp": 0,
+              "content": "first"
+            }
+          ],
+          "tools": [
+            {
+              "name": "read",
+              "description": "Read",
+              "parameters": {
+                "type": "object",
+                "properties": {}
+              }
+            }
+          ]
+        },
+        "opts": {
+          "sessionId": "A",
+          "reasoning": "high"
+        }
+      },
+      {
+        "reached": "gate",
+        "value": "late"
+      },
+      {
+        "begin": "child",
+        "context": {
+          "messages": [
+            {
+              "role": "user",
+              "timestamp": 0,
+              "content": "first"
+            }
+          ],
+          "tools": [
+            {
+              "name": "read",
+              "description": "Read",
+              "parameters": {
+                "type": "object",
+                "properties": {}
+              }
+            }
+          ]
+        },
+        "opts": {
+          "sessionId": "B",
+          "reasoning": "high"
+        }
+      },
+      {
+        "reached": "gate",
+        "value": "child"
+      },
+      {
+        "release": "late"
+      },
+      {
+        "finish": "parent",
+        "result": {
+          "role": "assistant",
+          "content": [
+            {
+              "type": "text",
+              "text": "Answer 1.1"
+            }
+          ],
+          "api": "claude-code",
+          "provider": "claude-code",
+          "model": "claude-haiku-4-5",
+          "usage": {
+            "input": 0,
+            "output": 0,
+            "cacheRead": 0,
+            "cacheWrite": 0,
+            "totalTokens": 0,
+            "cost": {
+              "input": 0,
+              "output": 0,
+              "cacheRead": 0,
+              "cacheWrite": 0,
+              "total": 0
+            }
+          },
+          "stopReason": "stop"
+        }
+      },
+      {
+        "release": "child"
+      },
+      {
+        "finish": "child",
+        "result": {
+          "role": "assistant",
+          "content": [
+            {
+              "type": "text",
+              "text": "Answer 2.1"
+            }
+          ],
+          "api": "claude-code",
+          "provider": "claude-code",
+          "model": "claude-haiku-4-5",
+          "usage": {
+            "input": 0,
+            "output": 0,
+            "cacheRead": 0,
+            "cacheWrite": 0,
+            "totalTokens": 0,
+            "cost": {
+              "input": 0,
+              "output": 0,
+              "cacheRead": 0,
+              "cacheWrite": 0,
+              "total": 0
+            }
+          },
+          "stopReason": "stop"
+        }
+      },
+      {
+        "begin": "parent-next",
+        "context": {
+          "messages": [
+            {
+              "role": "user",
+              "timestamp": 0,
+              "content": "first"
+            },
+            {
+              "role": "assistant",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Answer 1.1"
+                }
+              ],
+              "api": "claude-code",
+              "provider": "claude-code",
+              "model": "claude-haiku-4-5",
+              "usage": {
+                "input": 0,
+                "output": 0,
+                "cacheRead": 0,
+                "cacheWrite": 0,
+                "totalTokens": 0,
+                "cost": {
+                  "input": 0,
+                  "output": 0,
+                  "cacheRead": 0,
+                  "cacheWrite": 0,
+                  "total": 0
+                }
+              },
+              "stopReason": "stop",
+              "timestamp": 0
+            },
+            {
+              "role": "user",
+              "timestamp": 0,
+              "content": "same parent"
+            }
+          ],
+          "tools": [
+            {
+              "name": "read",
+              "description": "Read",
+              "parameters": {
+                "type": "object",
+                "properties": {}
+              }
+            }
+          ]
+        },
+        "opts": {
+          "sessionId": "A",
+          "reasoning": "high"
+        }
+      },
+      {
+        "finish": "parent-next",
+        "result": {
+          "role": "assistant",
+          "content": [
+            {
+              "type": "text",
+              "text": "Answer 1.2"
+            }
+          ],
+          "api": "claude-code",
+          "provider": "claude-code",
+          "model": "claude-haiku-4-5",
+          "usage": {
+            "input": 0,
+            "output": 0,
+            "cacheRead": 0,
+            "cacheWrite": 0,
+            "totalTokens": 0,
+            "cost": {
+              "input": 0,
+              "output": 0,
+              "cacheRead": 0,
+              "cacheWrite": 0,
+              "total": 0
+            }
+          },
+          "stopReason": "stop"
+        }
+      },
+      {
+        "shutdown": "A"
+      },
+      {
+        "shutdown": "B"
+      }
+    ],
+    "trace": [
+      {
+        "spawn": 1,
+        "cwd": "cross-child-A",
+        "resume": null
+      },
+      {
+        "prompt": {
+          "type": "user",
+          "message": {
+            "role": "user",
+            "content": [
+              {
+                "type": "text",
+                "text": "first"
+              }
+            ]
+          },
+          "parent_tool_use_id": null
+        }
+      },
+      {
+        "gate": "late"
+      },
+      {
+        "spawn": 2,
+        "cwd": "cross-child-B",
+        "resume": null
+      },
+      {
+        "prompt": {
+          "type": "user",
+          "message": {
+            "role": "user",
+            "content": [
+              {
+                "type": "text",
+                "text": "first"
+              }
+            ]
+          },
+          "parent_tool_use_id": null
+        }
+      },
+      {
+        "gate": "child"
+      },
+      {
+        "prompt": {
+          "type": "user",
+          "message": {
+            "role": "user",
+            "content": [
+              {
+                "type": "text",
+                "text": "same parent"
+              }
+            ]
+          },
+          "parent_tool_use_id": null
+        }
+      }
+    ]
+  },
+  {
+    "name": "thinking-off",
+    "actions": [
+      {
+        "start": "A",
+        "reason": "new",
+        "cwd": "thinking-off-A"
+      },
+      {
+        "begin": "off",
+        "context": {
+          "messages": [
+            {
+              "role": "user",
+              "timestamp": 0,
+              "content": "first"
+            }
+          ],
+          "tools": [
+            {
+              "name": "read",
+              "description": "Read",
+              "parameters": {
+                "type": "object",
+                "properties": {}
+              }
+            }
+          ]
+        },
+        "opts": {
+          "sessionId": "A"
+        }
+      },
+      {
+        "finish": "off",
+        "result": {
+          "role": "assistant",
+          "content": [
+            {
+              "type": "text",
+              "text": "Answer 1.1"
+            }
+          ],
+          "api": "claude-code",
+          "provider": "claude-code",
+          "model": "claude-haiku-4-5",
+          "usage": {
+            "input": 0,
+            "output": 0,
+            "cacheRead": 0,
+            "cacheWrite": 0,
+            "totalTokens": 0,
+            "cost": {
+              "input": 0,
+              "output": 0,
+              "cacheRead": 0,
+              "cacheWrite": 0,
+              "total": 0
+            }
+          },
+          "stopReason": "stop"
+        }
+      },
+      {
+        "begin": "on",
+        "context": {
+          "messages": [
+            {
+              "role": "user",
+              "timestamp": 0,
+              "content": "first"
+            },
+            {
+              "role": "assistant",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Answer 1.1"
+                }
+              ],
+              "api": "claude-code",
+              "provider": "claude-code",
+              "model": "claude-haiku-4-5",
+              "usage": {
+                "input": 0,
+                "output": 0,
+                "cacheRead": 0,
+                "cacheWrite": 0,
+                "totalTokens": 0,
+                "cost": {
+                  "input": 0,
+                  "output": 0,
+                  "cacheRead": 0,
+                  "cacheWrite": 0,
+                  "total": 0
+                }
+              },
+              "stopReason": "stop",
+              "timestamp": 0
+            },
+            {
+              "role": "user",
+              "timestamp": 0,
+              "content": "off"
+            }
+          ],
+          "tools": [
+            {
+              "name": "read",
+              "description": "Read",
+              "parameters": {
+                "type": "object",
+                "properties": {}
+              }
+            }
+          ]
+        },
+        "opts": {
+          "sessionId": "A",
+          "reasoning": "high"
+        }
+      },
+      {
+        "finish": "on",
+        "result": {
+          "role": "assistant",
+          "content": [
+            {
+              "type": "text",
+              "text": "Answer 2.1"
+            }
+          ],
+          "api": "claude-code",
+          "provider": "claude-code",
+          "model": "claude-haiku-4-5",
+          "usage": {
+            "input": 0,
+            "output": 0,
+            "cacheRead": 0,
+            "cacheWrite": 0,
+            "totalTokens": 0,
+            "cost": {
+              "input": 0,
+              "output": 0,
+              "cacheRead": 0,
+              "cacheWrite": 0,
+              "total": 0
+            }
+          },
+          "stopReason": "stop"
+        }
+      },
+      {
+        "begin": "off-again",
+        "context": {
+          "messages": [
+            {
+              "role": "user",
+              "timestamp": 0,
+              "content": "first"
+            },
+            {
+              "role": "assistant",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Answer 1.1"
+                }
+              ],
+              "api": "claude-code",
+              "provider": "claude-code",
+              "model": "claude-haiku-4-5",
+              "usage": {
+                "input": 0,
+                "output": 0,
+                "cacheRead": 0,
+                "cacheWrite": 0,
+                "totalTokens": 0,
+                "cost": {
+                  "input": 0,
+                  "output": 0,
+                  "cacheRead": 0,
+                  "cacheWrite": 0,
+                  "total": 0
+                }
+              },
+              "stopReason": "stop",
+              "timestamp": 0
+            },
+            {
+              "role": "user",
+              "timestamp": 0,
+              "content": "off"
+            },
+            {
+              "role": "assistant",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Answer 2.1"
+                }
+              ],
+              "api": "claude-code",
+              "provider": "claude-code",
+              "model": "claude-haiku-4-5",
+              "usage": {
+                "input": 0,
+                "output": 0,
+                "cacheRead": 0,
+                "cacheWrite": 0,
+                "totalTokens": 0,
+                "cost": {
+                  "input": 0,
+                  "output": 0,
+                  "cacheRead": 0,
+                  "cacheWrite": 0,
+                  "total": 0
+                }
+              },
+              "stopReason": "stop",
+              "timestamp": 0
+            },
+            {
+              "role": "user",
+              "timestamp": 0,
+              "content": "on"
+            }
+          ],
+          "tools": [
+            {
+              "name": "read",
+              "description": "Read",
+              "parameters": {
+                "type": "object",
+                "properties": {}
+              }
+            }
+          ]
+        },
+        "opts": {
+          "sessionId": "A"
+        }
+      },
+      {
+        "finish": "off-again",
+        "result": {
+          "role": "assistant",
+          "content": [
+            {
+              "type": "text",
+              "text": "Answer 3.1"
+            }
+          ],
+          "api": "claude-code",
+          "provider": "claude-code",
+          "model": "claude-haiku-4-5",
+          "usage": {
+            "input": 0,
+            "output": 0,
+            "cacheRead": 0,
+            "cacheWrite": 0,
+            "totalTokens": 0,
+            "cost": {
+              "input": 0,
+              "output": 0,
+              "cacheRead": 0,
+              "cacheWrite": 0,
+              "total": 0
+            }
+          },
+          "stopReason": "stop"
+        }
+      },
+      {
+        "shutdown": "A"
+      }
+    ],
+    "trace": [
+      {
+        "spawn": 1,
+        "cwd": "thinking-off-A",
+        "resume": null
+      },
+      {
+        "thinking": {
+          "type": "disabled"
+        },
+        "effort": null
+      },
+      {
+        "prompt": {
+          "type": "user",
+          "message": {
+            "role": "user",
+            "content": [
+              {
+                "type": "text",
+                "text": "first"
+              }
+            ]
+          },
+          "parent_tool_use_id": null
+        }
+      },
+      {
+        "spawn": 2,
+        "cwd": "thinking-off-A",
+        "resume": "00000000-0000-4000-8000-000000000001"
+      },
+      {
+        "thinking": null,
+        "effort": "high"
+      },
+      {
+        "prompt": {
+          "type": "user",
+          "message": {
+            "role": "user",
+            "content": [
+              {
+                "type": "text",
+                "text": "off"
+              }
+            ]
+          },
+          "parent_tool_use_id": null
+        }
+      },
+      {
+        "spawn": 3,
+        "cwd": "thinking-off-A",
+        "resume": "00000000-0000-4000-8000-000000000001"
+      },
+      {
+        "thinking": {
+          "type": "disabled"
+        },
+        "effort": null
+      },
+      {
+        "prompt": {
+          "type": "user",
+          "message": {
+            "role": "user",
+            "content": [
+              {
+                "type": "text",
+                "text": "on"
+              }
+            ]
+          },
+          "parent_tool_use_id": null
+        }
+      }
+    ]
   }
 ]

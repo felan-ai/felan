@@ -28,4 +28,16 @@ route('tools-uncaptured',{tools});
 route('multi-uncaptured',{messages:[user,user]});
 route('non-user-uncaptured',{messages:[assistant]});
 route('multi-exact-summary',{messages:[user,assistant,user],sessionId:'tracked',lifecycle:'new',cacheRetention:'none'});
+const harness = 'You are a coding assistant running inside pi';
+route('quoted-harness',{systemPrompt:`A quotation: ${harness}`});
+route('documentation-link',{systemPrompt:'See docs/custom-provider.md.'});
+routes.set('routing-captured-refusal',{
+  context:{messages:[user],systemPrompt:harness,tools},opts:{reasoning:'high'},
+  capture:{customPrompt:harness},captureKey:harness,
+});
+const image={type:'image',mimeType:'image/png',data:'aW1hZ2U='};
+route('trailing-user-blocks',{sessionId:'blocks',lifecycle:'new',systemPrompt:'',tools,
+  messages:[{...user,content:[{type:'text',text:'describe this'},image]},{...user,content:'image preview'}]});
+route('malformed-image',{sessionId:'blocks',lifecycle:'new',systemPrompt:'',tools,
+  messages:[{...user,content:[{type:'text',text:'ignore bad image'},{...image,data:''}]}]});
 route('non-harness-keyword',{systemPrompt:'You are an advisor. Explain why pi is useful.'});

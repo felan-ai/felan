@@ -19,7 +19,7 @@ try {
   activateClaudeCodeBridge({on(n,f){hooks[n]=f;},registerProvider(_n,v){cfg=v;}},{settings:{},agentDir:dir,supportedModels:[{value:'claude-haiku-4-5'}]});
   const model={...cfg.models[0],provider:'claude-code',api:'claude-code',baseUrl:'claude-code'};
   const user=content=>({role:'user',timestamp:0,content});
-  for(const name of ['effort-failure','exit-before-answer','idle-failure','abort-response','stale','diverged-history']) {
+  for(const name of ['effort-failure','effort-stray','effort-timeout','changed-tools','exit-before-answer','idle-failure','abort-response','stale','diverged-history']) {
     const id='recovery-'+name, ctx={cwd:dir+'/'+name,sessionManager:{getSessionId:()=>id},ui:{notify(){}}};
     await mkdir(ctx.cwd);
     hooks.session_start({reason:'new'},ctx);
@@ -27,7 +27,8 @@ try {
     __test.setQuery(r=>recoveryQuery(r,name,++generation,e=>trace.push(e),false));
     const context={messages:[user('first')]};
     for(let i=0;i<(name==='abort-response'?3:2);i++) {
-      const opts={sessionId:id,reasoning:name==='effort-failure'&&i>0?'low':'high'};
+      if(name==='changed-tools' && i===1)context.tools=[{name:'read',description:'Read',parameters:{type:'object',properties:{}}}];
+      const opts={sessionId:id,reasoning:name.startsWith('effort-')&&i>0?'low':'high'};
       const abort=name==='abort-response'&&i===1;
       const controller=new AbortController();
       const stream=cfg.streamSimple(model,context,{...opts,signal:controller.signal});

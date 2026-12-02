@@ -65,33 +65,34 @@ pub fn failure(v: &Value, inherited: bool) -> Option<String> {
             v["subtype"].as_str().unwrap_or("unknown result")
         )
     };
+    Some(describe_failure(err, inherited))
+}
+pub fn describe_failure(err: String, inherited: bool) -> String {
     let lc = err.to_lowercase();
-    Some(
-        if [
-            "invalid api key",
-            "please run /login",
-            "not logged in",
-            "authentication_error",
-            "oauth token has expired",
-            "invalid bearer token",
-            "invalid credentials",
-            "authentication failed",
-        ]
-        .iter()
-        .any(|term| lc.contains(term))
-        {
-            format!(
-                "Claude Code is not signed in on this machine; run `claude` and then `/login`, then retry.{}\n{err}",
-                if inherited {
-                    " ANTHROPIC_* variables were inherited; disable the inheritAnthropicEnvironment setting to use the Claude plan login."
-                } else {
-                    ""
-                }
-            )
-        } else {
-            err
-        },
-    )
+    if [
+        "invalid api key",
+        "please run /login",
+        "not logged in",
+        "authentication_error",
+        "oauth token has expired",
+        "invalid bearer token",
+        "invalid credentials",
+        "authentication failed",
+    ]
+    .iter()
+    .any(|term| lc.contains(term))
+    {
+        format!(
+            "Claude Code is not signed in on this machine; run `claude` and then `/login`, then retry.{}\n{err}",
+            if inherited {
+                " ANTHROPIC_* variables were inherited; disable the inheritAnthropicEnvironment setting to use the Claude plan login."
+            } else {
+                ""
+            }
+        )
+    } else {
+        err
+    }
 }
 fn args(name: &str, raw: &Map<String, Value>) -> Map<String, Value> {
     let name = name.to_ascii_lowercase();
@@ -194,7 +195,7 @@ impl Turn {
         cost.total = cost.input + cost.output + cost.cache_read + cost.cache_write;
         cost.total_from_provider = Some(false);
     }
-    fn start(&mut self, out: &EventSender) {
+    pub(crate) fn start(&mut self, out: &EventSender) {
         if !self.started {
             out.push(Event::Start {
                 partial: self.msg.clone(),
@@ -332,6 +333,9 @@ impl Turn {
     }
     pub fn finish(&mut self, out: &EventSender) {
         self.start(out);
+        self.finish_without_start(out);
+    }
+    pub fn finish_without_start(&mut self, out: &EventSender) {
         self.stamp();
         out.push(Event::Done {
             reason: if self.msg.stop_reason == StopReason::Length {

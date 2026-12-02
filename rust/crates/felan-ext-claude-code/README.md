@@ -16,7 +16,7 @@ Each stdin or stdout line is one UTF-8 JSON object. The first request contains `
 
 | Operation | Request and reply |
 | --- | --- |
-| `probe` | No user prompt. Returns `models` with `value` and optional `resolvedModel`. The Rust side allows 20 seconds for startup and discovery after starting the helper. |
+| `probe` | No user prompt. Returns `models` with `value` and optional `resolvedModel`. The helper allows 20 seconds for discovery. The Rust side allows 25 seconds for helper startup and discovery together. |
 | `query` | Sends `prompt`, `tools`, `live`, optional converted `history`, `previous` session ID and `rotate`. The helper creates the SDK prompt iterator and in-process MCP server. When a rebuild is required, it writes the Claude session JSONL before requesting `resume`. An ordinary rebuild preserves the prior UUID. After an abort or an idle process failure it rotates the UUID to avoid a late writer. |
 | `summary` | Sends a one-off string or image prompt. No MCP tools, no persistence, one turn. Does not advance the live session cursor. |
 | `continue` | Later input on a query pipe. Sends `results` keyed by `toolCallId`, optional `prompt` and optional `effort`. The helper applies a changed effort before writing the next prompt. A refusal or ten-second timeout returns `retry`; Rust starts a fresh query. |
@@ -27,7 +27,7 @@ Closing stdin retires an idle query. The helper ends its prompt iterator; Rust w
 
 ## Offline verification
 
-Run `cargo test -p felan-ext-claude-code` in `rust/`. The provider tests inject a fake managed entry and run the embedded helper. They do not download the SDK, invoke the real Claude executable, contact a service, or use a production daemon. `original_provider_through_stdio` compares the recorded SDK calls, model events, final messages and rate-limit callbacks. `live.json` compares reversed parallel tool calls and an effort change. `recovery.json` compares six multi-turn traces, including an actual exit of the fake helper, a mid-response abort and the session file used on recovery. `races.json` compares cross-session routing, tool continuations, cancellations and late results. `history-import.json` records every converted prefix of the 310-message fixture and the complete session records.
+Run `cargo test -p felan-ext-claude-code` in `rust/`. The provider tests inject a fake managed entry and run the embedded helper. They do not download the SDK, invoke the real Claude executable, contact a service, or use a production daemon. `original_provider_through_stdio` compares the recorded SDK calls, model events, final messages and rate-limit callbacks. `live.json` compares reversed parallel tool calls and an effort change. `recovery.json` compares nine multi-turn traces, including an actual exit of the fake helper, a mid-response abort, a silent effort change and the session file used on recovery. `races.json` compares cross-session routing, tool continuations, cancellations and late results. `probe.json` and `auth.json` compare discovery, environment filtering and provider errors. `activation.json` checks passive activation and registration. `queue.json` checks both ways of matching a result to a tool handler. `history-import.json` records every converted prefix of the 310-message fixture and the complete session records.
 
 To check the recordings against the built TypeScript package, run `node tests/record-all.mjs` from this crate. Pass `--write` only when intentionally updating the recordings. The generators import the existing `packages/ext-claude-code/dist` and inject doubles. No package install or TypeScript build runs. Dynamic timestamps, synthetic record IDs and temporary directories are not golden values. The session checks compare record links, ID reuse or rotation, role, content and ordering instead.
 
@@ -44,7 +44,7 @@ To check the recordings against the built TypeScript package, run `node tests/re
 
 ## Test map
 
-The package contains 38 upstream test files and six first-party test files. The tables list all 384 named `it` or `it.each` declarations before expansion of loops and parameter tables. Names and links refer to the TypeScript worktree, including the `.mjs` files. A case name refers to the JSON recording of that name under `tests/`. `streams`, `live` and `recovery` run through `original_provider_through_stdio`. `races` runs through `original_provider_races`. `prompts`, `transcript`, `history`, `helper-cases` and `sdk-entry` run through the corresponding `original_*_matrix` test. `original_managed_install_traces` and `original_managed_inspection_traces` replay the managed runtime calls in `managed` and `inspect`. A row marked "Not ported" lacks a test of the stated behavior even when related code exists.
+The package contains 38 upstream test files and six first-party test files. The tables list all 384 named `it` or `it.each` declarations before expansion of loops and parameter tables. Names and links refer to the TypeScript worktree, including the `.mjs` files. A case name refers to the JSON recording of that name under `tests/`. `streams`, `live` and `recovery` run through `original_provider_through_stdio`. `races` runs through `original_provider_races`. `prompts`, `transcript`, `history`, `helper-cases`, `probe`, `queue`, `auth` and `sdk-entry` run through the corresponding `original_*_matrix` test. `original_managed_install_traces` and `original_managed_inspection_traces` replay the managed runtime calls in `managed` and `inspect`. A row marked "Not ported" lacks a test of the stated behavior even when related code exists.
 
 ### Source coverage
 
@@ -52,62 +52,62 @@ The package contains 38 upstream test files and six first-party test files. The 
 
 | Original test | Rust coverage |
 | --- | --- |
-| [asks Claude Code without a prompt in the child environment and closes it](../../../packages/ext-claude-code/test/bridge-felan.test.mjs#L159) | Not ported. The fake entry checks the query environment, not every probe environment field or a close spy. |
-| [keeps telemetry off for the probe when the daemon environment opts out](../../../packages/ext-claude-code/test/bridge-felan.test.mjs#L186) | Not ported. The fake entry checks the query environment, not every probe environment field or a close spy. |
+| [asks Claude Code without a prompt in the child environment and closes it](../../../packages/ext-claude-code/test/bridge-felan.test.mjs#L159) | `original_probe_transcript/filtered` checks the SDK options, empty input and close count. |
+| [keeps telemetry off for the probe when the daemon environment opts out](../../../packages/ext-claude-code/test/bridge-felan.test.mjs#L186) | `original_probe_transcript/opted-out` |
 | [reuses one answer across activations and asks again when the child settings change](../../../packages/ext-claude-code/test/bridge-felan.test.mjs#L196) | Not ported. Rust probes per activation. The TypeScript discovery cache is not present. |
-| [asks again after a failed answer](../../../packages/ext-claude-code/test/bridge-felan.test.mjs#L208) | Not ported. Rust probes per activation. The TypeScript discovery cache is not present. |
-| [gives up on a Claude Code process that never answers](../../../packages/ext-claude-code/test/bridge-felan.test.mjs#L222) | Not ported. No clock-controlled test of the 20-second discovery timeout. |
-| [keeps well-formed rows and rejects an answer that is not a list](../../../packages/ext-claude-code/test/bridge-felan.test.mjs#L236) | Not ported. The fake discards malformed rows, but it does not return a non-array model list. |
+| [asks again after a failed answer](../../../packages/ext-claude-code/test/bridge-felan.test.mjs#L208) | `original_probe_transcript/failed`, `recover` |
+| [gives up on a Claude Code process that never answers](../../../packages/ext-claude-code/test/bridge-felan.test.mjs#L222) | `original_probe_transcript/timeout` advances the SDK discovery timer and checks the query closes. |
+| [keeps well-formed rows and rejects an answer that is not a list](../../../packages/ext-claude-code/test/bridge-felan.test.mjs#L236) | `original_probe_transcript/filtered`, `invalid` |
 | [registers only the catalog models Claude Code offers](../../../packages/ext-claude-code/test/bridge-felan.test.mjs#L248) | `offered_models_and_plan_policy` |
 | [registers for every activation with the same stream function before session_start](../../../packages/ext-claude-code/test/bridge-felan.test.mjs#L264) | Not ported. Provider state is per activation. No test pins an old stream function across activations. |
-| [clears only the starting session on %s](../../../packages/ext-claude-code/test/bridge-felan.test.mjs#L277) | Not ported. The late-query cases check replacement for one session, without a sibling UI and a pending sibling rewrite. |
+| [clears only the starting session on %s](../../../packages/ext-claude-code/test/bridge-felan.test.mjs#L277) | `races/clear-sibling`, `late-new`, `late-resume`, `late-fork` |
 | [shutting down A preserves B mirror, rewrite mark, cwd and warning UI](../../../packages/ext-claude-code/test/bridge-felan.test.mjs#L302) | Not ported. The sibling rewrite cases do not combine shutdown with a rejected-rate warning and an integrity warning in the other session. |
-| [leaves plan-utilization warnings to the status bar](../../../packages/ext-claude-code/test/bridge-felan.test.mjs#L330) | Not ported. No UI notification spy in the rate-limit callback fixtures. |
+| [leaves plan-utilization warnings to the status bar](../../../packages/ext-claude-code/test/bridge-felan.test.mjs#L330) | `streams/rate-warning` records the SDK rate response and checks that no popup is shown. |
 | [does not replant a mirror after %s while a query finishes](../../../packages/ext-claude-code/test/bridge-felan.test.mjs#L337) | `races/late-new`, `late-resume`, `late-fork`, `late-shutdown` |
 | [does not change a replacement mirror after a cleared query ends with %s](../../../packages/ext-claude-code/test/bridge-felan.test.mjs#L363) | `races/late-success`, `late-error`, `late-abort` check that the replacement process stays live after the old turn ends. |
 | [answers the next prompt on the same process and stops it when the session shuts down](../../../packages/ext-claude-code/test/bridge-felan.test.mjs#L397) | `live` compares the process count, prompts and flag settings; the test closes the worker session. |
-| [resumes on a fresh process once the live one exits when %s changed](../../../packages/ext-claude-code/test/bridge-felan.test.mjs#L421) | Not ported. Diverged history is covered, but not every changed spawn setting. |
+| [resumes on a fresh process once the live one exits when %s changed](../../../packages/ext-claude-code/test/bridge-felan.test.mjs#L421) | `recovery/changed-tools`, `diverged-history` compare the process and resume traces. |
 | [applies another thinking level to the running process before writing the prompt](../../../packages/ext-claude-code/test/bridge-felan.test.mjs#L437) | `live` compares the process count, prompts and flag settings; the test closes the worker session. |
-| [reruns the turn on a fresh process when the running one refuses the thinking level and sends %s](../../../packages/ext-claude-code/test/bridge-felan.test.mjs#L454) | Not ported. The effort rejection is recorded; late frames from a retiring query during flag application are not. |
+| [reruns the turn on a fresh process when the running one refuses the thinking level and sends %s](../../../packages/ext-claude-code/test/bridge-felan.test.mjs#L454) | `recovery/effort-failure`, `effort-stray` check that the retiring process does not take the new prompt. |
 | [reruns the turn on a fresh process when the query cannot change the thinking level](../../../packages/ext-claude-code/test/bridge-felan.test.mjs#L473) | `recovery/effort-failure` rejects the live change and checks a new process and its resume ID. |
 | [ends an aborted turn without writing its prompt while the thinking level is pending](../../../packages/ext-claude-code/test/bridge-felan.test.mjs#L489) | `races/cancel-effort` |
-| [reruns the turn on a fresh process when the thinking level gets no answer](../../../packages/ext-claude-code/test/bridge-felan.test.mjs#L512) | Not ported. The fixture rejects a flag change. It does not wedge it or cancel it mid-change. |
+| [reruns the turn on a fresh process when the thinking level gets no answer](../../../packages/ext-claude-code/test/bridge-felan.test.mjs#L512) | `recovery/effort-timeout` makes the ten-second timer expire while flag application remains pending. |
 | [stops declaring cache-safe thinking changes for a model Claude Code reports without per-turn effort](../../../packages/ext-claude-code/test/bridge-felan.test.mjs#L534) | Not ported. The model policy is checked against the catalog, not a per-turn capability downgrade at runtime. |
-| [disables thinking for the off level on a fresh process where the model allows it](../../../packages/ext-claude-code/test/bridge-felan.test.mjs#L553) | Not ported. Model policy covers effort mappings. No live off/on/off sequence. |
+| [disables thinking for the off level on a fresh process where the model allows it](../../../packages/ext-claude-code/test/bridge-felan.test.mjs#L553) | `races/thinking-off` checks the SDK options and resume ID on each process. |
 | [declares cache-safe thinking changes only for per-turn effort Claude Code models](../../../packages/ext-claude-code/test/bridge-felan.test.mjs#L576) | `original_model_policy` |
 | [retires an idle process when the session switches to another model](../../../packages/ext-claude-code/test/bridge-felan.test.mjs#L585) | `races/cancel-retire` |
-| [ends the process with a failed turn](../../../packages/ext-claude-code/test/bridge-felan.test.mjs#L598) | Not ported. Terminal errors are recorded, not the failed process lifetime. |
+| [ends the process with a failed turn](../../../packages/ext-claude-code/test/bridge-felan.test.mjs#L598) | `races/failed-retry` checks that the next valid turn starts a new process. |
 | [kills the process when a live turn is aborted](../../../packages/ext-claude-code/test/bridge-felan.test.mjs#L609) | `recovery/abort-response` |
 | [reruns a prompt on a fresh process when the live one exited before answering it](../../../packages/ext-claude-code/test/bridge-felan.test.mjs#L627) | `recovery/exit-before-answer` |
 | [keeps a delivered answer intact when the idle process later fails](../../../packages/ext-claude-code/test/bridge-felan.test.mjs#L656) | `recovery/idle-failure` |
 | [ends a steered turn with its process, keeping an answer to an undrained steer in that turn](../../../packages/ext-claude-code/test/bridge-felan.test.mjs#L667) | `races/steer-undrained` |
 | [retires an idle process that answers a prompt pi never sent, and rebuilds the next turn](../../../packages/ext-claude-code/test/bridge-felan.test.mjs#L685) | `recovery/stale` |
 | [aborts a call waiting on a retiring process without starting a query](../../../packages/ext-claude-code/test/bridge-felan.test.mjs#L703) | `races/cancel-retire` |
-| [keeps one process per turn for sessions that never started](../../../packages/ext-claude-code/test/bridge-felan.test.mjs#L722) | Not ported. The stream cases use untracked sessions but do not count repeated launches for a single untracked ID. |
-| [does not mutate the daemon environment at activation or query time](../../../packages/ext-claude-code/test/bridge-felan.test.mjs#L732) | Not ported. The fake entry rejects leaked credential variables. There is no populated environment matrix for both values of the inheritance flag. |
-| [filters both query paths with inheritAnthropicEnvironment=%s](../../../packages/ext-claude-code/test/bridge-felan.test.mjs#L746) | Not ported. The fake entry rejects leaked credential variables. There is no populated environment matrix for both values of the inheritance flag. |
+| [keeps one process per turn for sessions that never started](../../../packages/ext-claude-code/test/bridge-felan.test.mjs#L722) | `races/untracked` checks repeated calls with the same untracked ID. |
+| [does not mutate the daemon environment at activation or query time](../../../packages/ext-claude-code/test/bridge-felan.test.mjs#L732) | `original_provider_authentication` compares daemon environment before and after the activation and calls. |
+| [filters both query paths with inheritAnthropicEnvironment=%s](../../../packages/ext-claude-code/test/bridge-felan.test.mjs#L746) | `original_provider_authentication` compares both query paths with both inheritance settings. |
 | [uses a nonpersistent isolated query with tools=%s](../../../packages/ext-claude-code/test/bridge-felan.test.mjs#L766) | `streams/routing-undefined-tools-*` |
 | [isolates a Models-service call with a synthetic session ID and tools=%s](../../../packages/ext-claude-code/test/bridge-felan.test.mjs#L778) | `streams/routing-synthetic-tools-*` |
 | [isolates exact and embedded captured prompts for untracked sessionId=%s](../../../packages/ext-claude-code/test/bridge-felan.test.mjs#L791) | `streams/routing-{undefined,synthetic,untracked}-{exact,embedded}` |
 | [fails closed for an uncaptured, tool-less live session after %s](../../../packages/ext-claude-code/test/bridge-felan.test.mjs#L808) | `streams/routing-live-uncaptured-{new,resume,fork}` |
 | [keeps exact and derived captures on the provider path for live sessionId=%s](../../../packages/ext-claude-code/test/bridge-felan.test.mjs#L819) | `streams/routing-{captured,child}-session-{exact,embedded}` |
-| [untracks a shutdown session without untracking another live session](../../../packages/ext-claude-code/test/bridge-felan.test.mjs#L845) | Not ported. Routing tests cover tracked and untracked sessions separately, without a shutdown between the two. |
+| [untracks a shutdown session without untracking another live session](../../../packages/ext-claude-code/test/bridge-felan.test.mjs#L845) | `races/clear-shutdown` keeps B tracked and checks the runtime cwd fallback for A. |
 | [untracks cleared sessions with reset sessionId=%s](../../../packages/ext-claude-code/test/bridge-felan.test.mjs#L863) | Not ported. Rust clears state through lifecycle hooks and has no process-wide test reset command. |
 | [never tracks synthetic or undefined lifecycle sessionId=%s](../../../packages/ext-claude-code/test/bridge-felan.test.mjs#L872) | `streams/routing-empty-lifecycle`, `routing-synthetic-lifecycle` |
-| [keeps a live session tracked after an SDK failure clears its mirror](../../../packages/ext-claude-code/test/bridge-felan.test.mjs#L880) | Not ported. The routing tests do not retry an uncaptured prompt immediately after an SDK failure in the same live session. |
+| [keeps a live session tracked after an SDK failure clears its mirror](../../../packages/ext-claude-code/test/bridge-felan.test.mjs#L880) | `races/failed-retry` rejects the uncaptured follow-up and then starts a fresh query. |
 | [normalizes transcript prompt and tool removals before selecting the isolated path](../../../packages/ext-claude-code/test/bridge-felan.test.mjs#L892) | `races/summary-compact`, `summary-tree` replay a system patch that removes the last tool. |
 | [preserves images in isolated prompts with accompanying text=%s](../../../packages/ext-claude-code/test/bridge-felan.test.mjs#L906) | `streams/image-summary`, `image-only-summary` |
 | [preserves capture failures for $label instead of bypassing them](../../../packages/ext-claude-code/test/bridge-felan.test.mjs#L925) | `streams/routing-{tools,multi,non-user}-uncaptured` |
 | [keeps cacheRetention none routing for a session-scoped multi-message summary](../../../packages/ext-claude-code/test/bridge-felan.test.mjs#L938) | `streams/routing-multi-exact-summary` |
 | [rejects isolated harness text: %s](../../../packages/ext-claude-code/test/bridge-felan.test.mjs#L947) | `prompts/guard-summary` |
-| [allows non-harness references: %s](../../../packages/ext-claude-code/test/bridge-felan.test.mjs#L965) | Not ported. References in operator text are tested, not each isolated-query reference. |
-| [labels %s in provider and isolated result errors](../../../packages/ext-claude-code/test/bridge-felan.test.mjs#L975) | Not ported. `streams/invalid-login` checks one result error. It does not cover every throw, credential inheritance and sync/async combination. |
-| [handles thrown SDK errors with inherited credentials=%s](../../../packages/ext-claude-code/test/bridge-felan.test.mjs#L988) | Not ported. `streams/invalid-login` checks one result error. It does not cover every throw, credential inheritance and sync/async combination. |
-| [reports synchronous SDK failures on the stream with options=%s](../../../packages/ext-claude-code/test/bridge-felan.test.mjs#L1001) | Not ported. `streams/invalid-login` checks one result error. It does not cover every throw, credential inheritance and sync/async combination. |
-| [retains query-time environment attribution when a later activation changes settings](../../../packages/ext-claude-code/test/bridge-felan.test.mjs#L1010) | Not ported. `streams/invalid-login` checks one result error. It does not cover every throw, credential inheritance and sync/async combination. |
-| [does not diagnose a successful mention or unrelated error as an authentication failure](../../../packages/ext-claude-code/test/bridge-felan.test.mjs#L1026) | Not ported. `streams/auth-mention` covers a successful mention. The unrelated-error branch has no dedicated capture. |
+| [allows non-harness references: %s](../../../packages/ext-claude-code/test/bridge-felan.test.mjs#L965) | `streams/routing-quoted-harness`, `routing-documentation-link` |
+| [labels %s in provider and isolated result errors](../../../packages/ext-claude-code/test/bridge-felan.test.mjs#L975) | `original_provider_authentication` checks all six authentication messages on both query paths. |
+| [handles thrown SDK errors with inherited credentials=%s](../../../packages/ext-claude-code/test/bridge-felan.test.mjs#L988) | `original_provider_authentication` checks async errors with and without inherited credentials. |
+| [reports synchronous SDK failures on the stream with options=%s](../../../packages/ext-claude-code/test/bridge-felan.test.mjs#L1001) | `original_provider_authentication` checks sync throws and stream events on both query paths. |
+| [retains query-time environment attribution when a later activation changes settings](../../../packages/ext-claude-code/test/bridge-felan.test.mjs#L1010) | Not ported. Each activation has immutable settings. An activation cannot change another activation's in-flight attribution. |
+| [does not diagnose a successful mention or unrelated error as an authentication failure](../../../packages/ext-claude-code/test/bridge-felan.test.mjs#L1026) | `original_provider_authentication` checks the successful mention, overloaded error and the SDK error field variants. |
 | [uses the latest activation settings even through the first registered provider](../../../packages/ext-claude-code/test/bridge-felan.test.mjs#L1035) | Not ported. Provider state is per activation. No test pins an old stream function across activations. |
-| [serves a worker that loads only the worker hooks with its own instructions and cwd](../../../packages/ext-claude-code/test/bridge-felan.test.mjs#L1064) | Not ported. Worker registration and session sharing are checked; a full memory-worker execution is outside the crate test. |
+| [serves a worker that loads only the worker hooks with its own instructions and cwd](../../../packages/ext-claude-code/test/bridge-felan.test.mjs#L1064) | `streams/worker` starts the session and captures its instructions through the worker hooks. The SDK request compares cwd, instructions and tools. |
 | [registers no worker hooks before the provider activates](../../../packages/ext-claude-code/test/bridge-felan.test.mjs#L1084) | `original_provider_through_stdio` checks a worker before activation. |
 
 #### `command.test.ts`
@@ -115,7 +115,7 @@ The package contains 38 upstream test files and six first-party test files. The 
 | Original test | Rust coverage |
 | --- | --- |
 | [shows status for %j without requiring an installation service](../../../packages/ext-claude-code/test/command.test.ts#L85) | `original_command_matrix` |
-| [inspects agent storage on a non-host runtime](../../../packages/ext-claude-code/test/command.test.ts#L112) | Not ported. The command fixture uses a host runtime. Non-host storage calls are not recorded. |
+| [inspects agent storage on a non-host runtime](../../../packages/ext-claude-code/test/command.test.ts#L112) | `original_missing_sdk_activation` runs the status command on Docker and checks agent storage and the notification. |
 | [explains that installation requires the local Felan host when the service is absent](../../../packages/ext-claude-code/test/command.test.ts#L124) | `original_command_matrix` |
 | [delegates installation with the command signal and asks for a new session or reload](../../../packages/ext-claude-code/test/command.test.ts#L132) | `original_command_matrix` |
 | [reports a host %s result](../../../packages/ext-claude-code/test/command.test.ts#L156) | `original_command_matrix` |
@@ -128,13 +128,13 @@ The package contains 38 upstream test files and six first-party test files. The 
 
 | Original test | Rust coverage |
 | --- | --- |
-| [associates the definition and optional installation service with the extension](../../../packages/ext-claude-code/test/extension.test.ts#L124) | Not ported. Command and config are checked, not the association of the optional service key with the extension. |
+| [associates the definition and optional installation service with the extension](../../../packages/ext-claude-code/test/extension.test.ts#L124) | `original_missing_sdk_activation` compares the config identity and optional service key. |
 | [declares native thinking updates for per-turn effort models](../../../packages/ext-claude-code/test/extension.test.ts#L130) | `original_model_policy` |
 | [resolves all documented defaults and omits the optional executable](../../../packages/ext-claude-code/test/extension.test.ts#L136) | `settings_from_original` compares owned Rust configuration values and validation errors. |
 | [maps validated settings without sharing the model array](../../../packages/ext-claude-code/test/extension.test.ts#L151) | `settings_from_original` compares owned Rust configuration values and validation errors. |
 | [rejects invalid %s: %j](../../../packages/ext-claude-code/test/extension.test.ts#L166) | `settings_from_original` compares owned Rust configuration values and validation errors. |
-| [registers only the command when a non-host runtime has no installed SDK](../../../packages/ext-claude-code/test/extension.test.ts#L187) | Not ported. The successful registration is recorded. Missing SDK startup warnings and absence of an install call are not captured. |
-| [logs a missing SDK without registering a provider or installing anything](../../../packages/ext-claude-code/test/extension.test.ts#L223) | Not ported. The successful registration is recorded. Missing SDK startup warnings and absence of an install call are not captured. |
+| [registers only the command when a non-host runtime has no installed SDK](../../../packages/ext-claude-code/test/extension.test.ts#L187) | `original_missing_sdk_activation/docker` compares command registration and the warning without installing. |
+| [logs a missing SDK without registering a provider or installing anything](../../../packages/ext-claude-code/test/extension.test.ts#L223) | `original_missing_sdk_activation/host` compares command registration and the warning without installing. |
 
 #### `managed.test.ts`
 
@@ -173,7 +173,7 @@ The package contains 38 upstream test files and six first-party test files. The 
 | [requires move support before executing npm or modifying the target](../../../packages/ext-claude-code/test/managed.test.ts#L668) | `managed/no-move` |
 | [cleans staging when promotion fails](../../../packages/ext-claude-code/test/managed.test.ts#L681) | `managed/promotion-fails` |
 | [reports failed staging cleanup without touching the previous state](../../../packages/ext-claude-code/test/managed.test.ts#L692) | `managed/failed-cleanup` |
-| [refuses to install on %s without accessing storage or executing npm](../../../packages/ext-claude-code/test/managed.test.ts#L706) | Not ported. `managed/docker-install` and `daytona-install` cover both non-host runtimes. The Windows build itself is untested. |
+| [refuses to install on %s without accessing storage or executing npm](../../../packages/ext-claude-code/test/managed.test.ts#L706) | `original_managed_install_traces` replays `managed/docker-install` and `daytona-install` and checks neither case accesses storage or executes npm. |
 | [loads an SDK preinstalled in a %s runtime image](../../../packages/ext-claude-code/test/managed.test.ts#L718) | `inspect/docker-preinstalled`, `daytona-preinstalled` |
 | [reports a missing SDK on %s without executing npm](../../../packages/ext-claude-code/test/managed.test.ts#L728) | `inspect/docker-missing`, `daytona-missing` |
 | [rejects Windows storage %s](../../../packages/ext-claude-code/test/managed.test.ts#L737) | `inspect/windows-storage` and `managed/windows-storage` for drive and UNC paths. |
@@ -214,7 +214,7 @@ The package contains 38 upstream test files and six first-party test files. The 
 | [lets a child embedding the widened parent resolve by inheritance](../../../packages/ext-claude-code/test/upstream/unit-agent-start-capture.test.mjs#L47) | `prompts/child-after-widening` |
 | [carries the stashed portable parts onto the widened key](../../../packages/ext-claude-code/test/upstream/unit-agent-start-capture.test.mjs#L62) | `prompts/agent-start-rekeys` |
 | [re-keys a prompt rebuilt between turns with the stashed portable parts](../../../packages/ext-claude-code/test/upstream/unit-agent-start-capture.test.mjs#L80) | `prompts/turn-start-rekeys` |
-| [is idempotent when the same prompt is re-fired](../../../packages/ext-claude-code/test/upstream/unit-agent-start-capture.test.mjs#L101) | Not ported. The prompt matrix compares projections, not the size of the registry after repeated hook notifications. |
+| [is idempotent when the same prompt is re-fired](../../../packages/ext-claude-code/test/upstream/unit-agent-start-capture.test.mjs#L101) | `prompts/idempotent-notifications` compares the change in capture count after repeated notifications. |
 
 #### `upstream/unit-agents-md.test.mjs`
 
@@ -245,7 +245,7 @@ The package contains 38 upstream test files and six first-party test files. The 
 
 | Original test | Rust coverage |
 | --- | --- |
-| [bridge leaves compaction and branch-summary ownership to Pi and other extensions](../../../packages/ext-claude-code/test/upstream/unit-compaction-coexistence.test.mjs#L10) | Not ported. The runner test checks hook names, not an actual compaction owner alongside the bridge. |
+| [bridge leaves compaction and branch-summary ownership to Pi and other extensions](../../../packages/ext-claude-code/test/upstream/unit-compaction-coexistence.test.mjs#L10) | `original_registration_and_passive_summary_hooks` compares the absent replies from the before-compact and before-tree hooks. |
 | [compaction owner: ${owner}](../../../packages/ext-claude-code/test/upstream/unit-compaction-coexistence.test.mjs#L24) | Not ported. The runner test checks hook names, not an actual compaction owner alongside the bridge. |
 
 #### `upstream/unit-config.test.mjs`
@@ -253,7 +253,7 @@ The package contains 38 upstream test files and six first-party test files. The 
 | Original test | Rust coverage |
 | --- | --- |
 | [disables auto-memory by default](../../../packages/ext-claude-code/test/upstream/unit-config.test.mjs#L6) | `streams/text` |
-| [allows auto-memory to be enabled](../../../packages/ext-claude-code/test/upstream/unit-config.test.mjs#L10) | Not ported. No enabled auto-memory SDK query in the request replay. |
+| [allows auto-memory to be enabled](../../../packages/ext-claude-code/test/upstream/unit-config.test.mjs#L10) | `original_provider_authentication` checks auto-memory on live queries and its absence on isolated queries. |
 
 #### `upstream/unit-convert-determinism.test.mjs`
 
@@ -270,8 +270,8 @@ The package contains 38 upstream test files and six first-party test files. The 
 
 | Original test | Rust coverage |
 | --- | --- |
-| [a foreground child in the parent's first turn cannot claim the parent's conversation](../../../packages/ext-claude-code/test/upstream/unit-cross-session-turns.test.mjs#L124) | Not ported. No simultaneous foreground/background parent and child turn, or missed-steer delivery, in the SDK fixture. |
-| [a background child finishing after the parent leaves the parent's conversation in place](../../../packages/ext-claude-code/test/upstream/unit-cross-session-turns.test.mjs#L152) | Not ported. No simultaneous foreground/background parent and child turn, or missed-steer delivery, in the SDK fixture. |
+| [a foreground child in the parent's first turn cannot claim the parent's conversation](../../../packages/ext-claude-code/test/upstream/unit-cross-session-turns.test.mjs#L124) | `races/cross-child` holds the parent while a child begins and checks both process IDs. |
+| [a background child finishing after the parent leaves the parent's conversation in place](../../../packages/ext-claude-code/test/upstream/unit-cross-session-turns.test.mjs#L152) | `races/cross-child` finishes the child after the parent and checks reuse of the parent process. |
 | [a missed steer survives successful completion and rebuilds the next turn](../../../packages/ext-claude-code/test/upstream/unit-cross-session-turns.test.mjs#L179) | `races/steer-rejected` checks delivery failure followed by a rebuild from the missed steer. |
 | [a missed steer in the first turn rebuilds even without an existing mirror](../../../packages/ext-claude-code/test/upstream/unit-cross-session-turns.test.mjs#L215) | Not ported. No simultaneous foreground/background parent and child turn, or missed-steer delivery, in the SDK fixture. |
 
@@ -435,8 +435,8 @@ The package contains 38 upstream test files and six first-party test files. The 
 | --- | --- |
 | [after a restart, starts a fresh query that answers the turn](../../../packages/ext-claude-code/test/upstream/unit-orphan-result-after-restart.test.mjs#L97) | `streams/orphan-result` |
 | [after compaction rewrote the history, tells Claude Code its context was compacted](../../../packages/ext-claude-code/test/upstream/unit-orphan-result-after-restart.test.mjs#L109) | `races/rewrite-before-query` |
-| [after an abort, ends the turn without a query](../../../packages/ext-claude-code/test/upstream/unit-orphan-result-after-restart.test.mjs#L121) | Not ported. `recovery/exit-before-answer` covers loss of an idle helper. This test ends at a checkpointed tool result, which the recovery fixture does not simulate. |
-| [a session aborted earlier still resumes a later retry ending at a tool result](../../../packages/ext-claude-code/test/upstream/unit-orphan-result-after-restart.test.mjs#L140) | Not ported. `recovery/exit-before-answer` covers loss of an idle helper. This test ends at a checkpointed tool result, which the recovery fixture does not simulate. |
+| [after an abort, ends the turn without a query](../../../packages/ext-claude-code/test/upstream/unit-orphan-result-after-restart.test.mjs#L121) | `races/orphan-aborted` |
+| [a session aborted earlier still resumes a later retry ending at a tool result](../../../packages/ext-claude-code/test/upstream/unit-orphan-result-after-restart.test.mjs#L140) | `races/orphan-retry` |
 | [a parked query that fails resumes on pi's retry, even after an earlier abort (#192)](../../../packages/ext-claude-code/test/upstream/unit-orphan-result-after-restart.test.mjs#L161) | Not ported. `recovery/exit-before-answer` covers loss of an idle helper. This test ends at a checkpointed tool result, which the recovery fixture does not simulate. |
 | [an abort in one session does not orphan another session's resumed result](../../../packages/ext-claude-code/test/upstream/unit-orphan-result-after-restart.test.mjs#L193) | Not ported. `recovery/exit-before-answer` covers loss of an idle helper. This test ends at a checkpointed tool result, which the recovery fixture does not simulate. |
 
@@ -444,9 +444,9 @@ The package contains 38 upstream test files and six first-party test files. The 
 
 | Original test | Rust coverage |
 | --- | --- |
-| [keeps images and text from the trailing run of user messages](../../../packages/ext-claude-code/test/upstream/unit-prompt-blocks.test.mjs#L10) | Not ported. The image summary checks one user message, not a multi-message user run. |
+| [keeps images and text from the trailing run of user messages](../../../packages/ext-claude-code/test/upstream/unit-prompt-blocks.test.mjs#L10) | `streams/routing-trailing-user-blocks` |
 | [does not reach past the current user turn](../../../packages/ext-claude-code/test/upstream/unit-prompt-blocks.test.mjs#L26) | `streams/history` separates the current user turn from imported history. |
-| [skips malformed image blocks instead of throwing](../../../packages/ext-claude-code/test/upstream/unit-prompt-blocks.test.mjs#L38) | Not ported. Malformed or off-type input is not part of the Rust model content contract. |
+| [skips malformed image blocks instead of throwing](../../../packages/ext-claude-code/test/upstream/unit-prompt-blocks.test.mjs#L38) | `streams/routing-malformed-image` uses an empty data string. Missing required fields are rejected by the typed model. |
 | [throws a legible error on off-type content](../../../packages/ext-claude-code/test/upstream/unit-prompt-blocks.test.mjs#L55) | Not ported. Malformed or off-type input is not part of the Rust model content contract. |
 | [does not replay the current turn as session history](../../../packages/ext-claude-code/test/upstream/unit-prompt-blocks.test.mjs#L68) | `streams/history` separates the current user turn from imported history. |
 
@@ -455,7 +455,7 @@ The package contains 38 upstream test files and six first-party test files. The 
 | Original test | Rust coverage |
 | --- | --- |
 | [fails the turn on the stream when no capture accounts for the prompt](../../../packages/ext-claude-code/test/upstream/unit-prompt-capture-turn-failure.test.mjs#L54) | `streams/routing-live-uncaptured-new` checks the error event, diagnostic file and absence of an SDK call. |
-| [fails the turn on the stream when the sendability guard refuses the capture](../../../packages/ext-claude-code/test/upstream/unit-prompt-capture-turn-failure.test.mjs#L63) | Not ported. The prompt matrix checks the sendability guard directly. The provider test does not send a captured but unsendable prompt. |
+| [fails the turn on the stream when the sendability guard refuses the capture](../../../packages/ext-claude-code/test/upstream/unit-prompt-capture-turn-failure.test.mjs#L63) | `streams/routing-captured-refusal` compares the stream error and the diagnostic, and checks that no query starts. |
 
 #### `upstream/unit-prompt-capture.test.mjs`
 
@@ -464,7 +464,7 @@ The package contains 38 upstream test files and six first-party test files. The 
 | [keeps parent and child captures isolated](../../../packages/ext-claude-code/test/upstream/unit-prompt-capture.test.mjs#L38) | `prompts/nested-longest-and-skills`, `parent-isolated` |
 | [derives a transient capture when a later extension wrapped the prompt](../../../packages/ext-claude-code/test/upstream/unit-prompt-capture.test.mjs#L49) | `prompts/wrapped-multiple` |
 | [revives an exact capture whose lookup key was evicted](../../../packages/ext-claude-code/test/upstream/unit-prompt-capture.test.mjs#L73) | `prompts/revive-evicted` |
-| [keeps a parent alive that is only ever resolved, never re-recorded](../../../packages/ext-claude-code/test/upstream/unit-prompt-capture.test.mjs#L88) | Not ported. No test interleaves repeated parent reads with eviction pressure. |
+| [keeps a parent alive that is only ever resolved, never re-recorded](../../../packages/ext-claude-code/test/upstream/unit-prompt-capture.test.mjs#L88) | `prompts/durable-parent-final` keeps the parent across three rounds of capture eviction by reading it after each round. |
 | [throws rather than silently dropping instructions it cannot account for](../../../packages/ext-claude-code/test/upstream/unit-prompt-capture.test.mjs#L103) | `prompts/no-known-captures`, `closest` |
 | [reports tied closest keys and includes a same-length key beyond the sample limit](../../../packages/ext-claude-code/test/upstream/unit-prompt-capture.test.mjs#L115) | `prompts/same-length-diagnostic` |
 | [reports missing extension additions when a prompt is a recorded key with its tail missing](../../../packages/ext-claude-code/test/upstream/unit-prompt-capture.test.mjs#L138) | `prompts/truncated` |
@@ -479,7 +479,7 @@ The package contains 38 upstream test files and six first-party test files. The 
 | [allows an enabled child skill when the inherited copy is hidden](../../../packages/ext-claude-code/test/upstream/unit-prompt-capture.test.mjs#L255) | `prompts/nested-longest-and-skills`, `parent-isolated` |
 | [projects a recorded section after the appended instructions, in pi's wrapper format](../../../packages/ext-claude-code/test/upstream/unit-prompt-capture.test.mjs#L267) | `prompts/parent-isolated`, `nested-longest-and-skills` |
 | [skips an empty section, as pi's builder does](../../../packages/ext-claude-code/test/upstream/unit-prompt-capture.test.mjs#L277) | `prompts/parent-isolated`, `nested-longest-and-skills` |
-| [keeps the recorded sections when the caller mutates its own map](../../../packages/ext-claude-code/test/upstream/unit-prompt-capture.test.mjs#L284) | Not ported. No capture fixture mutates the original options object after recording. |
+| [keeps the recorded sections when the caller mutates its own map](../../../packages/ext-claude-code/test/upstream/unit-prompt-capture.test.mjs#L284) | `prompts/capture-owned` checks the same snapshot as the original. Rust takes ownership of the recorded options. |
 | [drops a section a later recording no longer carries](../../../packages/ext-claude-code/test/upstream/unit-prompt-capture.test.mjs#L294) | `prompts/live-parent-update` |
 | [projects an inherited prompt's section through a child, once](../../../packages/ext-claude-code/test/upstream/unit-prompt-capture.test.mjs#L303) | `prompts/parent-isolated`, `nested-longest-and-skills` |
 | [refuses a section carrying pi's preamble or Anthropic's trigger pair](../../../packages/ext-claude-code/test/upstream/unit-prompt-capture.test.mjs#L316) | `prompts/guard-section`, `guard-context` |
@@ -511,8 +511,8 @@ The package contains 38 upstream test files and six first-party test files. The 
 | Original test | Rust coverage |
 | --- | --- |
 | [first session registers at activation](../../../packages/ext-claude-code/test/upstream/unit-provider-registration.test.mjs#L40) | `original_provider_through_stdio` |
-| [later session registers at activation when its registry lacks the provider](../../../packages/ext-claude-code/test/upstream/unit-provider-registration.test.mjs#L46) | Not ported. No test registers the extension twice against differently populated registries. |
-| [later session registers immediately even when the registry already has the provider](../../../packages/ext-claude-code/test/upstream/unit-provider-registration.test.mjs#L57) | Not ported. No test registers the extension twice against differently populated registries. |
+| [later session registers at activation when its registry lacks the provider](../../../packages/ext-claude-code/test/upstream/unit-provider-registration.test.mjs#L46) | `original_registration_and_passive_summary_hooks` compares the available model before and after session starts with no prior provider. |
+| [later session registers immediately even when the registry already has the provider](../../../packages/ext-claude-code/test/upstream/unit-provider-registration.test.mjs#L57) | `original_registration_and_passive_summary_hooks` compares the available model when the registry already has a provider with that ID. |
 
 #### `upstream/unit-querycontext.test.mjs`
 
@@ -524,12 +524,12 @@ The package contains 38 upstream test files and six first-party test files. The 
 
 | Original test | Rust coverage |
 | --- | --- |
-| [hands a handler the result that arrived before it, isError included](../../../packages/ext-claude-code/test/upstream/unit-queue.test.mjs#L50) | Not ported. `live` checks the output of the two-call exchange. No assertion inspects the helper maps or inserts a missing/rejected steer here. |
+| [hands a handler the result that arrived before it, isError included](../../../packages/ext-claude-code/test/upstream/unit-queue.test.mjs#L50) | `original_tool_mailbox/mixed` |
 | [parks a handler that arrives before its result, then releases it](../../../packages/ext-claude-code/test/upstream/unit-queue.test.mjs#L62) | `live` resolves pending handlers in reverse order. |
 | [pairs parallel calls by tool_use id, not by call or delivery order](../../../packages/ext-claude-code/test/upstream/unit-queue.test.mjs#L80) | `live` resolves pending handlers in reverse order. |
-| [moves an id between the maps without ever holding it in both](../../../packages/ext-claude-code/test/upstream/unit-queue.test.mjs#L98) | Not ported. `live` checks the output of the two-call exchange. No assertion inspects the helper maps or inserts a missing/rejected steer here. |
-| [leaves only the unanswered handler parked when a result never arrives](../../../packages/ext-claude-code/test/upstream/unit-queue.test.mjs#L120) | Not ported. `live` checks the output of the two-call exchange. No assertion inspects the helper maps or inserts a missing/rejected steer here. |
-| [answers every parked handler and forgets queued results](../../../packages/ext-claude-code/test/upstream/unit-queue.test.mjs#L136) | Not ported. `live` checks the output of the two-call exchange. No assertion inspects the helper maps or inserts a missing/rejected steer here. |
+| [moves an id between the maps without ever holding it in both](../../../packages/ext-claude-code/test/upstream/unit-queue.test.mjs#L98) | `original_tool_mailbox/mixed` compares both maps after each operation. |
+| [leaves only the unanswered handler parked when a result never arrives](../../../packages/ext-claude-code/test/upstream/unit-queue.test.mjs#L120) | `original_tool_mailbox/abandoned` observes the remaining handler before closing. |
+| [answers every parked handler and forgets queued results](../../../packages/ext-claude-code/test/upstream/unit-queue.test.mjs#L136) | `original_tool_mailbox/abandoned` compares the released handler and both emptied maps. |
 | [unwedges a delivery parked on the steer ack, leaving no handler waiting](../../../packages/ext-claude-code/test/upstream/unit-queue.test.mjs#L156) | Not ported. `live` checks the output of the two-call exchange. No assertion inspects the helper maps or inserts a missing/rejected steer here. |
 | [collects only the current turn, stopping at the previous assistant message](../../../packages/ext-claude-code/test/upstream/unit-queue.test.mjs#L179) | `original_transcript_matrix` checks the current turn results only. |
 | [walks past user messages injected among the results, keeping isError](../../../packages/ext-claude-code/test/upstream/unit-queue.test.mjs#L196) | `original_transcript_matrix` checks steers among results and error flags. |
@@ -552,9 +552,9 @@ The package contains 38 upstream test files and six first-party test files. The 
 
 | Original test | Rust coverage |
 | --- | --- |
-| [returns the remembered cwd for its session only](../../../packages/ext-claude-code/test/upstream/unit-session-cwd.test.mjs#L14) | Not ported. No isolated cwd lookup/eviction test across multiple concurrent sessions or module instances. |
-| [falls back to process.cwd() for null and undefined](../../../packages/ext-claude-code/test/upstream/unit-session-cwd.test.mjs#L21) | Not ported. No isolated cwd lookup/eviction test across multiple concurrent sessions or module instances. |
-| [forget removes the entry](../../../packages/ext-claude-code/test/upstream/unit-session-cwd.test.mjs#L26) | Not ported. No isolated cwd lookup/eviction test across multiple concurrent sessions or module instances. |
+| [returns the remembered cwd for its session only](../../../packages/ext-claude-code/test/upstream/unit-session-cwd.test.mjs#L14) | `races/cross-child` compares each query cwd against its session. |
+| [falls back to process.cwd() for null and undefined](../../../packages/ext-claude-code/test/upstream/unit-session-cwd.test.mjs#L21) | `races/untracked`, `clear-shutdown` check the runtime cwd fallback, including eviction after shutdown. |
+| [forget removes the entry](../../../packages/ext-claude-code/test/upstream/unit-session-cwd.test.mjs#L26) | `races/clear-shutdown` observes the fallback for the same ID after shutdown. |
 | [shares the store across module instances via globalThis](../../../packages/ext-claude-code/test/upstream/unit-session-cwd.test.mjs#L32) | Not ported. No isolated cwd lookup/eviction test across multiple concurrent sessions or module instances. |
 | [runs Claude Code in the cwd registered at session_start](../../../packages/ext-claude-code/test/upstream/unit-session-cwd.test.mjs#L42) | `recovery/stale` and `diverged-history` open the mirror in the registered cwd. |
 
@@ -588,7 +588,7 @@ The package contains 38 upstream test files and six first-party test files. The 
 | [ignores counts from cycles that belong to the next pi turn](../../../packages/ext-claude-code/test/upstream/unit-stream-replay.test.mjs#L121) | `streams/text`, `single-tool`, `parallel-tools` |
 | [surfaces the tool call under its pi name and ends the turn on it](../../../packages/ext-claude-code/test/upstream/unit-stream-replay.test.mjs#L134) | `streams/text`, `single-tool`, `parallel-tools` |
 | [keeps every parallel call, in emission order](../../../packages/ext-claude-code/test/upstream/unit-stream-replay.test.mjs#L147) | `streams/text`, `single-tool`, `parallel-tools` |
-| [leaves nothing unmapped when the served tool list is empty](../../../packages/ext-claude-code/test/upstream/unit-stream-replay.test.mjs#L160) | Not ported. The fake does not replay the full parallel fixture with an empty served-tool list. |
+| [leaves nothing unmapped when the served tool list is empty](../../../packages/ext-claude-code/test/upstream/unit-stream-replay.test.mjs#L160) | `streams/parallel-unserved` replays the parallel tool trace with no MCP tools. |
 
 #### `upstream/unit-summary-cwd.test.mjs`
 
@@ -600,10 +600,10 @@ The package contains 38 upstream test files and six first-party test files. The 
 
 | Original test | Rust coverage |
 | --- | --- |
-| [takes the clean-start path when a transcript system message precedes the first user message](../../../packages/ext-claude-code/test/upstream/unit-sync-shared-session.test.mjs#L24) | Not ported. The recovery cases use user/assistant/tool histories. No dedicated shorter-context, system-message cursor or attachment case. |
-| [keeps cursor arithmetic consistent when system messages punctuate the history](../../../packages/ext-claude-code/test/upstream/unit-sync-shared-session.test.mjs#L42) | Not ported. The recovery cases use user/assistant/tool histories. No dedicated shorter-context, system-message cursor or attachment case. |
-| [starts a fresh session for a shorter context and preserves the parent's](../../../packages/ext-claude-code/test/upstream/unit-sync-shared-session.test.mjs#L81) | Not ported. The recovery cases use user/assistant/tool histories. No dedicated shorter-context, system-message cursor or attachment case. |
-| [does not report a count mismatch when a rebuild carries an attachment](../../../packages/ext-claude-code/test/upstream/unit-sync-shared-session.test.mjs#L119) | Not ported. The recovery cases use user/assistant/tool histories. No dedicated shorter-context, system-message cursor or attachment case. |
+| [takes the clean-start path when a transcript system message precedes the first user message](../../../packages/ext-claude-code/test/upstream/unit-sync-shared-session.test.mjs#L24) | `races/cursor-system` compares the first process starting without resume. |
+| [keeps cursor arithmetic consistent when system messages punctuate the history](../../../packages/ext-claude-code/test/upstream/unit-sync-shared-session.test.mjs#L42) | `races/cursor-system` compares reuse when a system patch punctuates the history. |
+| [starts a fresh session for a shorter context and preserves the parent's](../../../packages/ext-claude-code/test/upstream/unit-sync-shared-session.test.mjs#L81) | `races/cursor-short` compares the fresh child query and continued parent conversation. |
+| [does not report a count mismatch when a rebuild carries an attachment](../../../packages/ext-claude-code/test/upstream/unit-sync-shared-session.test.mjs#L119) | `original_helper_matrix/rebuild-carries-seeded-files` compares the attachment records and the absence of an integrity warning. |
 
 #### `upstream/unit-transcript-replay-order.test.mjs`
 
