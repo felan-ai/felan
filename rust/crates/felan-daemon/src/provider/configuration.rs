@@ -96,6 +96,16 @@ fn validate(def: &Value, key: &str, v: &Value, source: &str) -> Result<()> {
             "{source}.{key} must be a finite non-negative number"
         )));
     }
+    if id == "sessionCompaction"
+        && key == "minContextTokens"
+        && !v
+            .as_f64()
+            .is_some_and(|n| n.is_finite() && n >= 0. && n.fract() == 0.)
+    {
+        return Err(fail(format!(
+            "{source} Must be a finite integer greater than or equal to 0"
+        )));
+    }
     Ok(())
 }
 pub(super) fn resolve(

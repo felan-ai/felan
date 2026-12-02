@@ -24,6 +24,71 @@ fn norm(v: &Value) -> String {
     })
     .into_owned()
 }
+
+#[test]
+fn title_update_preserves_live_text_until_message_end() -> Result<()> {
+    let Some(f) = support::isolated("title_update_preserves_live_text_until_message_end") else {
+        return Ok(());
+    };
+    let owner = f.owner()?;
+    let mut store = ControlStore::open(
+        Arc::new(owner.clone()),
+        Arc::new(StoreProtocol),
+        StoreOptions::default(),
+    )?;
+    let id = "session";
+    store.create_session(json!({"id":id,"root":id,"cwd":"/project","piPath":owner.target().directory().join("session.jsonl"),"state":"open","residency":"warm","run":{"state":"idle"},"policy":{"effective":"host-default","generation":0},"title":""}))?;
+    let mut view = SessionView {
+        leaf: Some("entry-a".into()),
+        entries: vec![
+            json!({"type":"thinking_level_change","id":"entry-a","parentId":null,"thinkingLevel":"off"}),
+        ],
+        ..Default::default()
+    };
+    let mut projection = SessionProjection::new(id, &view, &mut store)?;
+    let message = json!({"role":"assistant"});
+    projection.receive(
+        &json!({"type":"message_start","message":message}),
+        &view,
+        &mut store,
+    )?;
+    projection.delta_utf16(&mut store, 0, "assistant", "Waiting here.".encode_utf16())?;
+    assert!(
+        projection
+            .take_frames()
+            .iter()
+            .any(|f| f["text"] == "Waiting here.")
+    );
+
+    view.leaf = Some("entry-b".into());
+    view.entries.push(
+        json!({"type":"session_info","id":"entry-b","parentId":"entry-a","name":"New title"}),
+    );
+    view.title = "New title".into();
+    projection.refresh(&view, &mut store)?;
+    let frames = projection.take_frames();
+    assert!(frames.iter().any(|f| f["change"]["title"] == "New title"));
+    assert!(
+        !frames
+            .iter()
+            .any(|f| f["change"]["type"] == "branch.updated")
+    );
+
+    projection.receive(
+        &json!({"type":"message_end","message":message}),
+        &view,
+        &mut store,
+    )?;
+    projection.refresh(&view, &mut store)?;
+    assert!(
+        projection
+            .take_frames()
+            .iter()
+            .any(|f| f["change"]["branch"] == "entry-b")
+    );
+    Ok(())
+}
+
 #[test]
 fn recorded_sequences() -> Result<()> {
     let Some(f) = support::isolated("recorded_sequences") else {

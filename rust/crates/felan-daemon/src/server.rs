@@ -604,6 +604,7 @@ mod local {
                 })?;
                 self.reg().close(&id, false).await?;
             }
+            self.reg().agent_logs.close().await;
             let mut store = self.reg().input.store.lock().unwrap();
             for (id, run) in self.interruptions.lock().unwrap().drain(..) {
                 if store.session_metadata(&id)?["state"] == "open" {

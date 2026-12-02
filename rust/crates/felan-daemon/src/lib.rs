@@ -3,6 +3,8 @@
 extern crate self as felan_daemon;
 pub mod admission;
 #[cfg(unix)]
+mod agent_logs;
+#[cfg(unix)]
 pub mod broker;
 #[cfg(unix)]
 pub mod commands;

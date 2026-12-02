@@ -18,6 +18,7 @@ pub(crate) struct ProcessRuntime {
     registry: Weak<Registry>,
     session: String,
     raw: Arc<dyn AgentRuntime>,
+    logger: Option<Arc<dyn Logger>>,
     closed: Arc<AtomicBool>,
 }
 impl ProcessRuntime {
@@ -29,6 +30,7 @@ impl ProcessRuntime {
         Arc::new(Self {
             registry: Arc::downgrade(registry),
             session: session.into(),
+            logger: registry.agent_logs.logger(raw.clone()),
             raw,
             closed: Default::default(),
         })
@@ -257,7 +259,7 @@ impl AgentRuntime for ProcessRuntime {
         self.raw.classifier()
     }
     fn logger(&self) -> &dyn Logger {
-        self.raw.logger()
+        self.logger.as_deref().unwrap_or_else(|| self.raw.logger())
     }
     fn private_runtime(&self) -> Option<&dyn AgentRuntimePrivateRuntime> {
         self.raw.private_runtime()

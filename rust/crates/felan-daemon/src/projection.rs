@@ -511,6 +511,19 @@ impl SessionProjection {
             .or(view.transcript_id.as_deref())
             .unwrap_or(&self.id);
         if stored["branch"] != branch || stored["observedTip"] != tip {
+            // A branch update clears the client's live text, even when only a title was appended.
+            if self.assistant.is_some() && branch == tip {
+                let mut title_parent = branch.as_str();
+                for entry in view.entries.iter().rev() {
+                    if entry["type"] != "session_info" || entry["id"] != title_parent {
+                        break;
+                    }
+                    title_parent = entry["parentId"].as_str().unwrap_or(&self.id);
+                    if stored["branch"] == title_parent && stored["observedTip"] == title_parent {
+                        return Ok(());
+                    }
+                }
+            }
             let c = store.update_session(&self.id, json!({"branch":branch,"observedTip":tip}))?;
             let rev = c.value["revision"].as_i64().unwrap_or_default();
             let history = self.history(view, rev, None, limits::PAGE_ENTRIES)?;
