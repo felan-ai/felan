@@ -12,3 +12,15 @@ publish.workspace = true
 workspace = true
 
 [dependencies]
+felan-json.workspace = true
+felan-models.workspace = true
+felan-session.workspace = true
+futures.workspace = true
+regex.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+tokio = { workspace = true, features = ["macros", "time"] }
+uuid = { workspace = true, features = ["v7"] }
+
+[dev-dependencies]
+tokio = { workspace = true, features = ["rt"] }
