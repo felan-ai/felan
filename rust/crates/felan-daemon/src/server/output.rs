@@ -1,0 +1,96 @@
+use crate::{Error, Result, ipc::LocalConnection};
+use felan_models::CancellationToken;
+use felan_protocol::limits;
+use serde_json::Value;
+use std::{
+    sync::{Arc, Mutex},
+    task::Poll,
+};
+use tokio::{
+    io::{AsyncWriteExt, WriteHalf},
+    sync::mpsc,
+};
+
+type Writer = WriteHalf<LocalConnection>;
+pub(crate) struct Schedule(mpsc::UnboundedSender<Arc<Output>>);
+impl Schedule {
+    pub(crate) fn new() -> Self {
+        let (tx, mut rx) = mpsc::unbounded_channel::<Arc<Output>>();
+        tokio::spawn(async move {
+            while let Some(output) = rx.recv().await {
+                tokio::task::yield_now().await;
+                let mut next = Some(output);
+                while let Some(out) = next.take() {
+                    let mut write = Box::pin(out.flush());
+                    if matches!(futures::poll!(&mut write), Poll::Pending) {
+                        tokio::spawn(write);
+                    }
+                    next = rx.try_recv().ok();
+                }
+            }
+        });
+        Self(tx)
+    }
+    pub(crate) fn connection(&self, writer: Writer) -> Arc<Output> {
+        Arc::new(Output {
+            schedule: self.0.clone(),
+            closed: CancellationToken::new(),
+            state: Mutex::new(State {
+                writer: Some(writer),
+                bytes: Vec::new(),
+                count: 0,
+            }),
+        })
+    }
+}
+struct State {
+    writer: Option<Writer>,
+    bytes: Vec<u8>,
+    count: usize,
+}
+pub(crate) struct Output {
+    schedule: mpsc::UnboundedSender<Arc<Output>>,
+    state: Mutex<State>,
+    pub closed: CancellationToken,
+}
+impl Output {
+    pub(crate) fn send(self: &Arc<Self>, v: &Value) -> Result<()> {
+        let bytes = felan_protocol::encode_frame(v)?;
+        let mut s = self.state.lock().unwrap();
+        if self.closed.is_cancelled()
+            || s.bytes.len() + bytes.len() > limits::UNSENT_BYTES
+            || s.count >= 1024
+        {
+            self.closed.cancel();
+            return Err(Error::new("resync_required", "resync_required"));
+        }
+        let schedule = s.count == 0 && s.writer.is_some();
+        s.bytes.extend(bytes);
+        s.count += 1;
+        if schedule {
+            self.schedule
+                .send(self.clone())
+                .map_err(|_| Error::new("unavailable", "Connection is closed."))?;
+        }
+        Ok(())
+    }
+    async fn flush(self: Arc<Self>) {
+        let (mut writer, bytes) = {
+            let mut s = self.state.lock().unwrap();
+            let Some(writer) = s.writer.take() else {
+                return;
+            };
+            s.count = 0;
+            (writer, std::mem::take(&mut s.bytes))
+        };
+        if writer.write_all(&bytes).await.is_err() {
+            self.closed.cancel();
+            return;
+        }
+        let mut s = self.state.lock().unwrap();
+        s.writer = Some(writer);
+        if s.count != 0 {
+            let _ = self.schedule.send(self.clone());
+        }
+    }
+}

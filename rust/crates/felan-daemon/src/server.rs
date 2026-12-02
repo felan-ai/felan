@@ -1,1 +1,415 @@
+#[cfg(unix)]
+pub(crate) mod native;
+#[cfg(unix)]
+pub(crate) mod output;
+#[cfg(unix)]
+mod local {
+    use crate::{
+        Result,
+        admission::{OrderedAdmission, diagnostic_message},
+        commands::{OPERATIONS, accepted, reject},
+        host_config::DAEMON_VERSION,
+        ipc::LocalConnection,
+        lifecycle::{Activity, DaemonWork, HostLifecycle, RegistryInputs},
+        provider::{HostServices, ServicePort},
+        registry::{Extensions, Registry, Sender},
+        session_services::Unavailable,
+    };
+    use async_trait::async_trait;
+    use felan_models::CancellationToken;
+    use felan_protocol::{JsonLineDecoder, wire};
+    use serde_json::{Value, json};
+    use std::{
+        collections::HashMap,
+        sync::{Arc, OnceLock, atomic::Ordering},
+        time::Duration,
+    };
+    use tokio::{io::AsyncReadExt, sync::oneshot};
 
+    pub struct SessionServer {
+        schedule: super::output::Schedule,
+        extensions: Extensions,
+        registry: OnceLock<Arc<Registry>>,
+    }
+    impl SessionServer {
+        pub fn new(extensions: Extensions) -> Self {
+            Self {
+                schedule: super::output::Schedule::new(),
+                extensions,
+                registry: Default::default(),
+            }
+        }
+        fn reg(&self) -> &Arc<Registry> {
+            self.registry
+                .get()
+                .expect("Registry is initialized before serving connections.")
+        }
+    }
+    struct Client {
+        id: String,
+        kind: Option<String>,
+        native: bool,
+        header: Option<Value>,
+        form: bool,
+        attachments: HashMap<String, String>,
+        out: Sender,
+    }
+    impl Registry {
+        async fn receive(
+            self: &Arc<Self>,
+            raw: &Value,
+            client: &mut Client,
+            lc: &HostLifecycle,
+            admission: &OrderedAdmission,
+            gate: oneshot::Receiver<()>,
+        ) -> Result<Value> {
+            self.check()?;
+            let owner = &self.input.owner;
+            let ident = owner.identity();
+            let check = |v: &Value| {
+                owner
+                    .target()
+                    .assert_identity(&serde_json::from_value(v.clone())?, ident)
+            };
+            if raw.get("control").is_some() {
+                let req = wire::parse_control_request(raw)?;
+                check(&req["params"]["expected"])?;
+                if req["op"] != "host.status" {
+                    return Err(reject("unavailable"));
+                }
+                return Ok(
+                    json!({"control":1,"re":req["id"],"identity":ident,"daemonVersion":DAEMON_VERSION,"supportedProtocol":1,"state":lc.state(),"stopModes":lc.modes(),"holdsRuns":true,"outcome":"accepted"}),
+                );
+            }
+            if raw["op"] == "hello" && (raw["v"] != 1 || raw["params"]["protocol"] != 1) {
+                felan_protocol::parse_named("BootstrapHelloSchema", raw)?;
+                return Ok(
+                    json!({"control":1,"re":raw["id"],"identity":ident,"daemonVersion":DAEMON_VERSION,"supportedProtocol":1,"state":"ready","outcome":"mismatch"}),
+                );
+            }
+            let req = wire::parse_client_envelope(raw)?;
+            let op = req["op"].as_str().unwrap();
+            let params = &req["params"];
+            let sid = req["session"].as_str().unwrap_or_default();
+            let principal = self.principal();
+            let composition = &self.input.providers.plan.composition;
+            if op == "hello" {
+                if client.kind.is_some() {
+                    return Err(reject("invalid_request"));
+                }
+                if params["target"] != owner.target().protocol_target() {
+                    return Err(reject("target_mismatch"));
+                }
+                client.kind = params["kind"].as_str().map(String::from);
+                let kinds: Vec<_> = [
+                    "select",
+                    "confirm",
+                    "input",
+                    "editor",
+                    "tool_approval",
+                    "dependency",
+                    "form",
+                ]
+                .into_iter()
+                .filter(|k| {
+                    params["interactionKinds"]
+                        .as_array()
+                        .is_some_and(|a| a.iter().any(|v| v == k))
+                })
+                .collect();
+                client.form = kinds.contains(&"form");
+                client.native = params["capabilities"]
+                    .as_array()
+                    .is_some_and(|a| a.iter().any(|v| v == "native.events"));
+                return Ok(accepted(
+                    &req,
+                    json!({"attachmentId":client.id,"principal":principal,"daemonVersion":DAEMON_VERSION,"protocol":1,"identity":ident,"composition":composition,"operations":OPERATIONS,"interactionKinds":kinds,"capabilities":if client.native{vec!["native.events"]}else{vec![]}}),
+                ));
+            }
+            if client.kind.is_none() {
+                return Err(reject("forbidden"));
+            }
+            if self.draining.load(Ordering::Acquire)
+                && !matches!(op, "host.status" | "cancel" | "close" | "detach")
+            {
+                return Err(reject("busy"));
+            }
+            match op {
+                "host.status" => {
+                    let rows = self.input.store.lock().unwrap().session_metadatas()?;
+                    let residents = self.residents();
+                    let sessions = rows
+                        .iter()
+                        .filter(|row| row["state"] == "open" && row["draft"] != true)
+                        .count();
+                    let runs = residents
+                        .iter()
+                        .filter(|(_, e)| e.busy.load(Ordering::Acquire))
+                        .count();
+                    let attachments = residents
+                        .iter()
+                        .map(|(_, e)| e.attachments.lock().unwrap().len())
+                        .sum::<usize>();
+                    let providers = usize::from(self.input.providers.busy().await);
+                    Ok(accepted(
+                        &req,
+                        json!({"state":lc.state(),"identity":ident,"daemonVersion":DAEMON_VERSION,"protocol":1,"stopModes":lc.modes(),"holdsRuns":lc.holds_runs(),"composition":composition,"active":{"sessions":sessions,"runs":runs,"work":runs+providers,"attachments":attachments,"workByKind":{"sessions":runs,"processes":0,"interactions":0,"providers":providers}},"setupNeeds":[]}),
+                    ))
+                }
+                "attach" => {
+                    check(&params["expected"])?;
+                    if params.get("requirePolicy").is_some() {
+                        return Err(reject("unavailable"));
+                    }
+                    let e = self.restore(sid).await?;
+                    let snapshot = e.projection.with_state(|p, v, s| {
+                        let pending = s
+                            .interactions()?
+                            .into_iter()
+                            .filter(|i| {
+                                i["scope"]["session"] == sid
+                                    && matches!(i["state"].as_str(), Some("waiting" | "deferred"))
+                            })
+                            .map(|i| (*i).clone())
+                            .collect::<Vec<_>>();
+                        p.snapshot(
+                            v,
+                            s,
+                            &json!({"children":[],"processes":[],"interactions":pending}),
+                        )
+                    })?;
+                    e.flush().await?;
+                    let id = uuid::Uuid::new_v4().to_string();
+                    let mut a = e.attachments.lock().unwrap();
+                    if let Some(old) = client.attachments.insert(sid.into(), id.clone()) {
+                        a.shift_remove(&old);
+                    }
+                    let seq = if client.native {
+                        client.header = e.engine.read_transcript(|t| {
+                            t.header().map(|h| super::native::frame(sid, 0, h))
+                        });
+                        Some(u64::from(client.header.is_some()))
+                    } else {
+                        None
+                    };
+                    a.insert(id.clone(), (client.out.clone(), seq));
+                    Ok(accepted(
+                        &req,
+                        json!({"attachmentId":id,"snapshot":snapshot}),
+                    ))
+                }
+                "detach" => {
+                    let Some(id) = client.attachments.get(sid) else {
+                        return Err(reject("forbidden"));
+                    };
+                    if &params["attachmentId"] != id {
+                        return Err(reject("forbidden"));
+                    }
+                    if let Ok(e) = self.entry(sid) {
+                        e.attachments.lock().unwrap().shift_remove(id);
+                    }
+                    client.attachments.remove(sid);
+                    Ok(accepted(&req, json!({})))
+                }
+                _ => {
+                    let retained = self
+                        .input
+                        .store
+                        .lock()
+                        .unwrap()
+                        .request(req["id"].as_str().unwrap())?
+                        .is_some();
+                    if !retained && !sid.is_empty() && !client.attachments.contains_key(sid) {
+                        return Err(reject("forbidden"));
+                    }
+                    if op == "sessions.list" {
+                        return Ok(accepted(&req, self.list(params)?));
+                    }
+                    if op == "session.history" {
+                        return Ok(accepted(&req, self.history(&req)?));
+                    }
+                    if felan_protocol::operation_definition(op)
+                        .is_none_or(|d| d.storage != "durable")
+                    {
+                        return Err(reject("unavailable"));
+                    }
+                    let origin = json!({"kind":client.kind,"attachment":client.attachments.get(sid).unwrap_or(&client.id)});
+                    admission
+                        .submit(
+                            &req,
+                            &principal,
+                            OPERATIONS.contains(&op).then(|| {
+                                self.handler(origin, client.id.clone(), client.form, gate)
+                            }),
+                            None,
+                        )?
+                        .await
+                }
+            }
+        }
+    }
+    #[async_trait]
+    impl DaemonWork for SessionServer {
+        fn maintenance(&self) -> Arc<dyn ServicePort> {
+            Arc::new(Unavailable)
+        }
+        async fn create_registry_and_broker(&self, i: RegistryInputs) -> Result<()> {
+            self.registry
+                .set(Arc::new(Registry::new(i, self.extensions.clone())?))
+                .map_err(|_| reject("busy"))
+        }
+        async fn bind_host_services(&self, _: HostServices) -> Result<()> {
+            Ok(())
+        }
+        async fn connection(
+            &self,
+            c: LocalConnection,
+            lc: HostLifecycle,
+            admission: OrderedAdmission,
+        ) {
+            let (mut reader, writer) = tokio::io::split(c);
+            let out = self.schedule.connection(writer);
+            let mut client = Client {
+                id: uuid::Uuid::new_v4().to_string(),
+                kind: None,
+                native: false,
+                header: None,
+                form: false,
+                attachments: HashMap::new(),
+                out,
+            };
+            let mut decoder = JsonLineDecoder::new();
+            let mut buf = [0; 16384];
+            let deadline = tokio::time::Instant::now() + Duration::from_secs(2);
+            'read: loop {
+                let read = async {
+                    tokio::select! {n=reader.read(&mut buf)=>n,_=client.out.closed.cancelled()=>Ok(0)}
+                };
+                let n = if client.kind.is_none() {
+                    match tokio::time::timeout_at(deadline, read).await {
+                        Ok(v) => v,
+                        Err(_) => break,
+                    }
+                } else {
+                    read.await
+                };
+                let Ok(n) = n else { break };
+                if n == 0 {
+                    break;
+                }
+                let Ok(inputs) = decoder.push(&buf[..n]) else {
+                    break;
+                };
+                for raw in inputs {
+                    if felan_protocol::parse_named("IdSchema", &raw["id"]).is_err() {
+                        break 'read;
+                    }
+                    let (done, gate) = oneshot::channel();
+                    let v = match self
+                        .reg()
+                        .receive(&raw, &mut client, &lc, &admission, gate)
+                        .await
+                    {
+                        Ok(v) => v,
+                        Err(e) => {
+                            json!({"v":1,"re":raw["id"],"outcome":"rejected","error":{"code":if felan_protocol::ERROR_CODES.contains(&e.code){e.code}else{"unavailable"},"message":diagnostic_message(&e.message),"retryable":false}})
+                        }
+                    };
+                    if client.out.send(&v).is_err() {
+                        break 'read;
+                    }
+                    if let Some(h) = client.header.take()
+                        && client.out.send(&h).is_err()
+                    {
+                        break 'read;
+                    }
+                    let _ = done.send(());
+                }
+            }
+            for (sid, id) in client.attachments {
+                if let Ok(e) = self.reg().entry(&sid) {
+                    e.attachments.lock().unwrap().shift_remove(&id);
+                }
+            }
+        }
+        fn begin_drain(&self) -> Result<()> {
+            self.reg().draining.store(true, Ordering::Release);
+            Ok(())
+        }
+        fn end_drain(&self) -> Result<()> {
+            self.reg().draining.store(false, Ordering::Release);
+            Ok(())
+        }
+        fn hold_admission(&self) -> Result<()> {
+            self.begin_drain()
+        }
+        fn holds_runs(&self) -> bool {
+            true
+        }
+        fn fenced(&self) -> bool {
+            self.reg().fenced.load(Ordering::Acquire)
+        }
+        async fn activity(&self) -> Result<Activity> {
+            let n = self
+                .reg()
+                .residents()
+                .iter()
+                .filter(|(_, e)| e.busy.load(Ordering::Acquire))
+                .count() as u64;
+            Ok(Activity {
+                runs: n,
+                work: n,
+                ..Default::default()
+            })
+        }
+        async fn drain_setup(&self) -> Result<()> {
+            Ok(())
+        }
+        async fn drain_broker(&self) -> Result<()> {
+            self.reg().drain_questions()
+        }
+        async fn wait_for_drain(&self, signal: CancellationToken) -> Result<()> {
+            for (_, e) in self.reg().residents() {
+                tokio::select! {_=signal.cancelled()=>return Err(reject("busy")),_=e.engine.wait_for_idle()=>{}}
+            }
+            Ok(())
+        }
+        async fn shutdown_registry(&self, interrupt: bool) -> Result<()> {
+            if interrupt {
+                for (_, e) in self.reg().residents() {
+                    e.engine.abort().await;
+                }
+            }
+            Ok(())
+        }
+        fn seal_commands(&self) {
+            self.reg().draining.store(true, Ordering::Release)
+        }
+        async fn settle_commands(&self) -> Result<()> {
+            self.wait_for_drain(CancellationToken::new()).await
+        }
+        async fn dispose_sessions(&self) -> Result<()> {
+            for (id, _) in self.reg().residents() {
+                self.reg().close(&id, false).await?;
+            }
+            Ok(())
+        }
+        async fn evict_idle(&self) -> Result<()> {
+            Ok(())
+        }
+        async fn warm_legacy(&self, _: CancellationToken) -> Result<()> {
+            Ok(())
+        }
+        async fn restore_recovered(&self) -> Result<()> {
+            Ok(())
+        }
+        async fn ownership_lost(&self) {
+            self.reg().fenced.store(true, Ordering::Release);
+            for (_, e) in self.reg().residents() {
+                e.engine.abort().await;
+            }
+        }
+    }
+}
+#[cfg(unix)]
+pub use local::SessionServer;

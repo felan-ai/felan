@@ -1,1 +1,174 @@
+use crate::{
+    Result,
+    commands::reject,
+    lifecycle::now,
+    registry::Registry,
+    ui_vocabulary::{UiCallbacks, VocabularyRequest},
+};
+use async_trait::async_trait;
+use felan_extension::ui::{Audience, CancelReason, UiForm, UiRequestResult};
+use felan_store::ControlCommit;
+use serde_json::{Value, json};
+use std::{
+    collections::HashMap,
+    sync::{Arc, Mutex, Weak, atomic::Ordering},
+};
+use tokio::sync::oneshot;
 
+#[derive(Default)]
+pub(crate) struct Broker {
+    waiters: Mutex<HashMap<String, oneshot::Sender<UiRequestResult>>>,
+}
+pub(crate) struct SessionUi {
+    pub registry: Weak<Registry>,
+    pub session: String,
+}
+impl SessionUi {
+    fn registry(&self) -> Result<Arc<Registry>> {
+        self.registry.upgrade().ok_or_else(|| reject("unavailable"))
+    }
+}
+impl Registry {
+    fn interaction(&self, c: &ControlCommit<Value>) -> Result<()> {
+        let v = &c.value;
+        let sid = v["scope"]["session"]
+            .as_str()
+            .ok_or_else(|| reject("invalid_request"))?;
+        let kind = if matches!(v["state"].as_str(), Some("waiting" | "deferred")) {
+            "interaction.requested"
+        } else {
+            "interaction.resolved"
+        };
+        self.entry(sid)?.publish(json!({"v":1,"session":sid,"rev":c.revisions[sid],"change":{"type":kind,"interaction":v}}));
+        Ok(())
+    }
+    pub(crate) fn answer(&self, req: &Value, client: &str, form_eligible: bool) -> Result<()> {
+        let args = &req["params"];
+        let id = args["interactionId"].as_str().unwrap();
+        let answer = &args["answer"];
+        let commit = {
+            let mut s = self.input.store.lock().unwrap();
+            let rows = s.interactions()?;
+            let item = rows
+                .iter()
+                .find(|i| i["id"] == id)
+                .ok_or_else(|| reject("not_found"))?;
+            if item["scope"]["session"] != req["session"]
+                || !form_eligible
+                || item["request"]["kind"] != "form"
+            {
+                return Err(reject("forbidden"));
+            }
+            if item["state"] != "waiting" || item["expiresAt"].as_u64().is_some_and(|t| t <= now())
+            {
+                return Err(reject("already_resolved"));
+            }
+            if answer.get("cancelled").is_none() {
+                felan_protocol::wire::validate_interaction_answer(item, answer)?;
+            }
+            s.answer_interaction(req["id"].as_str().unwrap(), answer, None, Some(client))?
+        };
+        self.interaction(&commit)?;
+        let result = if answer.get("cancelled").is_some() {
+            UiRequestResult::Cancelled {
+                reason: serde_json::from_value(answer["reason"].clone())?,
+            }
+        } else {
+            UiRequestResult::Answered {
+                answer: serde_json::from_value(answer.clone())?,
+            }
+        };
+        if let Some(tx) = self.broker.waiters.lock().unwrap().remove(id) {
+            let _ = tx.send(result);
+        }
+        Ok(())
+    }
+    pub(crate) fn drain_questions(&self) -> Result<()> {
+        let ids = self
+            .broker
+            .waiters
+            .lock()
+            .unwrap()
+            .keys()
+            .cloned()
+            .collect::<Vec<_>>();
+        for id in ids {
+            let mut s = self.input.store.lock().unwrap();
+            let rows = s.interactions()?;
+            let Some(i) = rows.iter().find(|i| i["id"] == id) else {
+                continue;
+            };
+            let (c, result) = if i["deferrable"] == true {
+                (
+                    s.defer_interaction(&id)?,
+                    UiRequestResult::Deferred {
+                        interaction_id: id.clone(),
+                    },
+                )
+            } else {
+                (
+                    s.cancel_interaction(&id, "drain")?,
+                    UiRequestResult::Cancelled {
+                        reason: CancelReason::Drain,
+                    },
+                )
+            };
+            drop(s);
+            self.interaction(&c)?;
+            if let Some(tx) = self.broker.waiters.lock().unwrap().remove(&id) {
+                let _ = tx.send(result);
+            }
+        }
+        Ok(())
+    }
+}
+#[async_trait]
+impl UiCallbacks for SessionUi {
+    fn can_request(&self, _: &UiForm, a: Audience) -> bool {
+        matches!(a, Audience::Session)
+            && self.registry().is_ok_and(|r| {
+                r.entry(&self.session)
+                    .is_ok_and(|e| !e.attachments.lock().unwrap().is_empty())
+            })
+    }
+    async fn publish(&self, value: Value) -> Result<()> {
+        self.registry()?
+            .entry(&self.session)?
+            .projection
+            .with_state(|p, _, s| p.set_presentation(s, &value))
+    }
+    async fn request(&self, form: UiForm, o: VocabularyRequest) -> Result<UiRequestResult> {
+        let r = self.registry()?;
+        r.check()?;
+        if r.draining.load(Ordering::Acquire) {
+            return Err(reject("busy"));
+        }
+        if !matches!(o.audience, Audience::Session) {
+            return Ok(UiRequestResult::Cancelled {
+                reason: CancelReason::Unsupported,
+            });
+        }
+        let id = uuid::Uuid::new_v4().to_string();
+        let (sid, form) = (&self.session, json!(form));
+        let commit = {
+            let mut s = r.input.store.lock().unwrap();
+            let m = s.session_metadata(sid)?;
+            let at = now().max(s.snapshot()?.clock as u64);
+            let mut item = json!({"id":id,"state":"waiting","scope":{"kind":"session","session":sid,"root":m["root"]},"request":{"kind":"form","form":form},"createdAt":at});
+            if let Some(b) = o.deferrable {
+                item["deferrable"] = json!(b)
+            }
+            if let Some(t) = o.timeout_ms {
+                item["expiresAt"] = json!(at + t)
+            }
+            s.put_interaction(&item)?
+        };
+        let (tx, rx) = oneshot::channel();
+        r.broker.waiters.lock().unwrap().insert(id.clone(), tx);
+        r.interaction(&commit)?;
+        tokio::select! {biased; v=rx=>v.map_err(|_|reject("unavailable")),_=o.signal.cancelled()=>{
+            r.broker.waiters.lock().unwrap().remove(&id);let reason=if commit.value["expiresAt"].as_u64().is_some_and(|t|t<=now()){CancelReason::Timeout}else{CancelReason::Abort};
+            let c=r.input.store.lock().unwrap().cancel_interaction(&id,reason.as_str())?;r.interaction(&c)?;Ok(UiRequestResult::Cancelled{reason})
+        }}
+    }
+}

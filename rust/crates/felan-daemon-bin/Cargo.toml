@@ -16,3 +16,10 @@ path = "src/main.rs"
 workspace = true
 
 [dependencies]
+felan-daemon.workspace = true
+felan-ext-ask-user.workspace = true
+felan-ext-tasks.workspace = true
+felan-ext-background-bash.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true

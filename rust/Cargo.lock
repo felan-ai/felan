@@ -551,6 +551,13 @@ dependencies = [
 [[package]]
 name = "felan-daemon-bin"
 version = "0.0.0"
+dependencies = [
+ "felan-daemon",
+ "felan-ext-ask-user",
+ "felan-ext-background-bash",
+ "felan-ext-tasks",
+ "tempfile",
+]
 
 [[package]]
 name = "felan-engine"

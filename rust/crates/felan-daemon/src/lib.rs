@@ -2,7 +2,9 @@
 #[cfg(test)]
 extern crate self as felan_daemon;
 pub mod admission;
+#[cfg(unix)]
 pub mod broker;
+#[cfg(unix)]
 pub mod commands;
 #[cfg(all(test, unix))]
 #[path = "../tests/support/mod.rs"]
@@ -23,10 +25,13 @@ pub mod native_ownership;
 pub mod ownership;
 pub mod projection;
 pub mod provider;
+#[cfg(unix)]
 pub mod registry;
 pub mod server;
 pub mod session_history;
+#[cfg(unix)]
 pub mod session_lifecycle;
+#[cfg(unix)]
 pub mod session_services;
 pub mod supervisor;
 pub mod target;
