@@ -29,17 +29,14 @@ Each entry says what differs, who notices, why, and whether it is permanent.
 
 ## Until the port is complete
 
-### I-004 The Rust daemon advertises fewer operations
-- **What differs.** The hello result lists only implemented operations. `crates/felan-daemon/src/commands.rs` has the list, 50 entries after K7b. The TypeScript daemon advertises 53. The three missing ones are `session.remote`, `remote.status` and `remote.configure` (K9).
-- **Who notices.** A client that calls an operation the Rust daemon lacks gets a rejection. The TypeScript TUI shows "The daemon does not support <operation>."
-- **Tolerated by.** `advertised-operations` in the session comparison.
+### I-004 Resolved: the Rust daemon advertised fewer operations
+Until K9 the hello result lacked `session.remote`, `remote.status` and `remote.configure`. The Rust daemon now advertises the same 53 operations in the same order, and the `advertised-operations` declared difference is gone.
 
 ### I-005 Features not ported yet
 `MAP.md` lists the units that are open. The "Not ported" sections of the crate READMEs list gaps inside finished units. The ones a user can meet today:
 - DiscreteStack does not resolve a stored key written as a shell command (K7d).
 - A MarkItDown install that has started cannot be cancelled (K7d).
 - Forms addressed to the host console or to one attachment are unsupported. Insights (open report), memory (open directory) and MCP (OAuth authorization) need them.
-- `felan-remote` does not yet coalesce text deltas, replay display text after a reconnect, or shorten oversized changes (R2).
 - `felan-catalog` lacks some `minimatch` syntax in scope patterns, live catalog discovery and the legacy Radius credential cache.
 - Windows is unverified everywhere, including the credential file lock.
 
@@ -108,6 +105,14 @@ The TypeScript daemon runs each login in a worker process and stops the worker w
 
 ### I-020 A host configuration that names an unknown extension fails with a different message
 Both daemons refuse to start, with exit code 1 and no socket. TypeScript reports the module loader's error: `Cannot find package '@felan-ai/ext-fixture-not-installed' imported from <path>/apps/felan/dist/providers/extensions.js`. Rust has no module loader. Its extensions are compiled in, and it reports `Extension @felan-ai/ext-fixture-not-installed is not compiled into this host.` A missing service, a wrong service major and an extension disabled through `builtinExtensions` give the same result on both, and scenarios on the packaged host compare them.
+
+### I-021 A session's changes reach the platform in different requests
+- **What differs.** The remote connector publishes the same events with the same sequence numbers, revisions and content, in a different number of `publish_session_events` requests. The TypeScript connector cuts them by a 0 ms timer and by what arrives while a request is in flight. The Rust connector takes every queued change and then publishes. In the recorded remote prompt TypeScript sends three requests and Rust two.
+- **Who notices.** Nobody who reads the published session. The platform applies events by sequence number.
+- **Tolerated by.** `publication-batches` in the session comparison (ADR-030).
+
+### I-022 Frames after the reply to a stop request depend on how long shutdown takes
+Both daemons publish a session's last changes (run idle, a removed status, eviction) while they shut down, and close the client's connection soon after. Whether those frames reach a client that is still attached depends on how much the daemon has to dispose. The TypeScript recordings contain them on the k4 host and not on the three-extension host, and the Rust daemon matches both. A client must read the state from its next attach snapshot. A Rust connector that never had a credential, a recorded session or a request is not waited for at shutdown, so that it does not change this timing.
 
 ## Small differences in diagnostics
 

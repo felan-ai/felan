@@ -97,12 +97,25 @@ The session task list holds the live state. "Kind" follows ADR-025: one core tas
 | K8e | The tmux catalog passes reliably on the packaged host | core crates, felan-ext-powerline | K8d | core | done |
 | M3 | tmux catalogs A to D match with the scripted model and the default host config | coordinating session | K8 | gate | open |
 | R2 | Close the gaps in felan-remote | felan-remote | R1 | leaf | done |
-| K9 | Remote connector in the daemon | core crates | K8d, R1, R2 | core | open |
+| K9 | Remote connector in the daemon | core crates, felan-remote, felan-store | K8d, R1, R2 | core | done, remote skill commands with M3 |
 | M4 | Live run with real credentials and paid prompts, allowed by the user on 2026-12-02 | coordinating session | K8 | gate | open |
 
 ## Not planned yet
 
 Rust clients and the Rust TUI (phase 6 of the plan), the cloud host in felan-platform (phase 7), Windows IPC, the Google, Bedrock, Vertex and Mistral adapters, distribution and cutover.
+
+## State after K9 (2026-12-04)
+
+Measured by the coordinating session on a release build of the commit that wires the connector.
+
+- The Rust daemon implements `session.remote`, `remote.status` and `remote.configure` with `felan-remote` and advertises the same 53 operations as the TypeScript daemon, in its order. The `advertised-operations` declared difference is removed.
+- An eighth session host, `k9`, runs the three-extension host against a loopback platform (`rust/tools/session-compare/platform-fixture.mjs`, HTTP and the Phoenix WebSocket on a fixed port). Five scenarios: configure, pair, publish a shared session, accept a prompt claimed through the platform, and replay the outbox after a crash. Both daemons match all five. The HTTP requests, WebSocket frames, `remote_outbox` and `remote_records` rows are compared.
+- The connector runs on its own thread with a second connection to the control database (`felan-store`, ownership-checked). It observes the frames a session publishes.
+- `occurredAt` joined the named clocks the comparison replaces. A backfilled message carries its own timestamp instead of the publication clock, and a test in `felan-remote` checks that.
+- One new declared difference, `publication-batches` (ADR-030, I-021): TypeScript and Rust cut a session's changes into publish requests at different points.
+- Shutdown: the daemon stops the connector after it disposes the sessions, because the connector records their eviction for the next start. It does not wait for a connector that was never used. Waiting lengthened every shutdown and let three session frames reach a client after the `host.stop` reply on the three-extension host, where the TypeScript recording has none (I-022).
+- Session comparison: the Rust daemon matches every recording, 31, 40, 2, 10, 4, 33, 5 and 5 on the eight hosts, 130 in total. Format and workspace lint are clean. 132 tests pass on felan-daemon, felan-daemon-bin, felan-engine, felan-remote and felan-store.
+- Not done: a skill command invoked through the platform. The TypeScript daemon lets a remote `command.invoke` run skills only. The Rust daemon rejects every remote command, because it does not run skill commands locally either. That gap is tracked with M3.
 
 ## State after K8e (2026-12-04)
 
