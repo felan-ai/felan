@@ -48,6 +48,57 @@
       }
     }
   },
+  "@felan-ai/ext-fusion": {
+    "id": "fusion",
+    "title": "Fusion",
+    "fields": {
+      "participants": {
+        "type": "json",
+        "default": [],
+        "label": "Participant models",
+        "description": "Distinct authenticated provider/model references; choose at least two before running /fusion."
+      },
+      "fusionModel": {
+        "type": "string",
+        "default": "inherit",
+        "label": "Fusion model",
+        "description": "Authenticated provider/model reference for comparisons and synthesis, or inherit the current model."
+      },
+      "concurrency": {
+        "type": "number",
+        "default": 4,
+        "label": "Parallel requests",
+        "description": "Maximum simultaneous participant requests (1–8)."
+      },
+      "timeoutSeconds": {
+        "type": "number",
+        "default": 120,
+        "label": "Request timeout",
+        "description": "Maximum seconds for each model request (10–600)."
+      },
+      "maxOutputChars": {
+        "type": "number",
+        "default": 12000,
+        "label": "Answer size limit",
+        "description": "Maximum visible characters retained per model answer (1000–50000)."
+      },
+      "thinking": {
+        "type": "string",
+        "default": "off",
+        "label": "Thinking level",
+        "description": "Thinking level used for participant, comparison, and fusion requests.",
+        "values": [
+          "off",
+          "minimal",
+          "low",
+          "medium",
+          "high",
+          "xhigh",
+          "max"
+        ]
+      }
+    }
+  },
   "@felan-ai/ext-background-bash": {
     "id": "backgroundBash",
     "title": "Background processes",
@@ -56,6 +107,52 @@
         "type": "number",
         "default": 120,
         "description": "Seconds before a foreground Bash command is promoted to the background"
+      }
+    }
+  },
+  "@felan-ai/ext-codex": {
+    "id": "codex",
+    "title": "Codex tools",
+    "fields": {
+      "fast": {
+        "type": "boolean",
+        "default": false,
+        "description": "Legacy fast mode; use priority instead",
+        "deprecated": true
+      },
+      "priority": {
+        "type": "string",
+        "description": "Service priority; overrides fast when set. Unsupported ultrafast models use fast.",
+        "values": [
+          "normal",
+          "fast",
+          "ultrafast"
+        ]
+      },
+      "verbosity": {
+        "type": "string",
+        "default": "low",
+        "description": "Codex response verbosity",
+        "values": [
+          "low",
+          "medium",
+          "high"
+        ]
+      },
+      "forceCachedWebSockets": {
+        "type": "boolean",
+        "default": true,
+        "description": "Prefer cached WebSocket transport"
+      },
+      "postAgentRunCompaction": {
+        "type": "boolean",
+        "default": true,
+        "description": "Defer GPT threshold compaction until the agent run settles"
+      },
+      "imageGeneration": {
+        "type": "boolean",
+        "default": true,
+        "description": "Offer Codex subscription image models (openai-codex login) to generate_images"
       }
     }
   },

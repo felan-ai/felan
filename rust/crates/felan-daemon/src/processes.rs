@@ -5,13 +5,36 @@ use base64::{
     Engine as _,
     engine::general_purpose::{STANDARD, URL_SAFE_NO_PAD},
 };
-use felan_runtime::{AgentRuntimeProcess, ProcessReadOptions, TerminationSignal};
+use felan_runtime::{
+    AgentRuntime, AgentRuntimeProcess, FileReadOptions, ProcessReadOptions, StorageScope,
+    TerminationSignal,
+};
 use indexmap::IndexMap;
 use serde_json::{Value, json};
 use std::{
     collections::HashSet,
+    path::{Path, PathBuf},
     sync::{Arc, Mutex},
 };
+
+pub struct DetachedProcess {
+    pub id: String,
+    pub command: String,
+    pub started_at: u64,
+    pub start_identity: String,
+    pub state: &'static str,
+    pub output: PathBuf,
+    pub exit_code: Option<i64>,
+    pub notice_pending: bool,
+}
+
+#[async_trait::async_trait]
+pub trait DetachedProcessAdapter: Send + Sync {
+    fn describe(&self, root: &Path, path: &Path, content: &[u8])
+    -> Result<Option<DetachedProcess>>;
+    async fn verified(&self, runtime: Arc<dyn AgentRuntime>, id: &str) -> Result<bool>;
+    async fn stop(&self, runtime: Arc<dyn AgentRuntime>, id: &str, signal: &str) -> Result<()>;
+}
 
 #[derive(Default)]
 pub(crate) struct Processes {
@@ -95,6 +118,120 @@ impl Processes {
     }
 }
 impl Registry {
+    pub(crate) fn observe_detached_process(
+        &self,
+        sid: &str,
+        storage: &Path,
+        path: &Path,
+        content: &[u8],
+    ) -> Result<()> {
+        let Some(adapter) = &self.process_adapter else {
+            return Ok(());
+        };
+        let path = storage.join(path);
+        let Some(process) = adapter.describe(storage, &path, content)? else {
+            return Ok(());
+        };
+        self.store_detached_process(sid, &path, process, false)
+    }
+
+    fn store_detached_process(
+        &self,
+        sid: &str,
+        path: &Path,
+        p: DetachedProcess,
+        controllable: bool,
+    ) -> Result<()> {
+        let mut store = self.input.store.lock().unwrap();
+        let prior = store.resource(&p.id)?;
+        let root = store.session_metadata(sid)?["root"].clone();
+        if prior.as_ref().is_some_and(|r| {
+            r["session"] != sid
+                || r["reference"] != json!(path)
+                || r["startIdentity"] != p.start_identity
+        }) {
+            return Err(unavailable("Background job identity changed."));
+        }
+        let state = p.state;
+        let command = crate::projection::bounded_text(&p.command, 16384);
+        let mut row = prior.unwrap_or_else(|| json!({"id":p.id,"session":sid,"root":root,"kind":"detached","state":state,"reference":path,"startIdentity":p.start_identity,"updatedAt":now()}));
+        row["state"] = state.into();
+        row["command"] = command.into();
+        row["startedAt"] = p.started_at.into();
+        if p.notice_pending {
+            row["notice"] = "pending".into();
+        } else {
+            row.as_object_mut().unwrap().shift_remove("notice");
+        }
+        if let Some(code) = p.exit_code.filter(|_| state == "exited") {
+            row["exitCode"] = code.into();
+        }
+        let commit = store.put_resource(&row)?;
+        let mut view = json!({"id":p.id,"session":sid,"root":root,"kind":"detached","state":state,"command":command,"startedAt":p.started_at,"controllable":controllable && state == "running","outputOffset":0});
+        if let Some(code) = row.get("exitCode") {
+            view["exitCode"] = code.clone();
+        }
+        let mut views = self.processes.views.lock().unwrap();
+        if commit.revisions.is_empty() && views.get(&p.id) == Some(&view) {
+            return Ok(());
+        }
+        let rev = match commit.revisions.get(sid) {
+            Some(rev) => *rev,
+            None => store.advance_transient_revision(sid)?,
+        };
+        views.insert(p.id, view.clone());
+        drop(views);
+        drop(store);
+        if let Ok(e) = self.entry(sid) {
+            e.publish(json!({"v":1,"session":sid,"rev":rev,"change":{"type":"process.updated","process":view}}));
+        }
+        Ok(())
+    }
+
+    async fn detached_info(
+        &self,
+        row: &Value,
+    ) -> Result<(Arc<dyn AgentRuntime>, PathBuf, DetachedProcess)> {
+        let changed = || unavailable("Detached output identity changed.");
+        let sid = row["session"].as_str().ok_or_else(changed)?;
+        let runtime = self.entry(sid)?.process_runtime.clone();
+        let storage = runtime.storage(StorageScope::Session);
+        let reference = PathBuf::from(row["reference"].as_str().ok_or_else(changed)?);
+        let adapter = self.process_adapter.as_ref().ok_or_else(changed)?;
+        if !reference.starts_with(storage.root()) {
+            return Err(changed());
+        }
+        let bytes = storage
+            .read_file(
+                &reference,
+                &FileReadOptions {
+                    max_bytes: Some(65536),
+                },
+            )
+            .await
+            .map_err(unavailable)?;
+        let info = adapter
+            .describe(storage.root(), &reference, &bytes)?
+            .filter(|p| row["id"] == p.id && row["startIdentity"] == p.start_identity)
+            .ok_or_else(changed)?;
+        Ok((runtime, reference, info))
+    }
+
+    async fn refresh_detached(&self, row: &Value) -> Result<bool> {
+        if row["state"] == "exited" || self.process_adapter.is_none() {
+            return Ok(false);
+        }
+        let (runtime, reference, mut p) = self.detached_info(row).await?;
+        let adapter = self.process_adapter.as_ref().unwrap();
+        let verified = p.state == "running" && adapter.verified(runtime, &p.id).await?;
+        if p.state == "running" && !verified {
+            let (_, _, info) = self.detached_info(row).await?;
+            p = info;
+        }
+        self.store_detached_process(row["session"].as_str().unwrap(), &reference, p, verified)?;
+        Ok(verified)
+    }
+
     fn process_root(&self, sid: &str, root: &Value) -> Result<()> {
         if self.input.store.lock().unwrap().session_metadata(sid)?["root"] != *root {
             Err(reject("forbidden"))
@@ -131,6 +268,15 @@ impl Registry {
         let p = &req["params"];
         self.process_root(sid, &p["root"])?;
         if req["op"] == "processes.list" {
+            let rows = self
+                .input
+                .store
+                .lock()
+                .unwrap()
+                .resources(p["root"].as_str())?;
+            for row in rows.iter().filter(|r| r["kind"] == "detached") {
+                self.refresh_detached(row).await?;
+            }
             let rows = self
                 .input
                 .store
@@ -178,7 +324,29 @@ impl Registry {
             }
         } else {
             if row["kind"] == "detached" {
-                return Err(unavailable("Detached output identity is unavailable."));
+                use std::io::{Read, Seek};
+                let (_, _, info) = self.detached_info(&row).await?;
+                let path = self.input.owner.assert_owns_path(&info.output)?;
+                if path != info.output || !path.metadata()?.is_file() {
+                    return Err(unavailable("Detached output is outside its root storage."));
+                }
+                let mut file = std::fs::File::open(path)?;
+                file.seek(std::io::SeekFrom::Start(offset))?;
+                let mut data = Vec::new();
+                file.take(p["limit"].as_u64().unwrap())
+                    .read_to_end(&mut data)?;
+                self.process_row(sid, id)?;
+                result["data"] = STANDARD.encode(&data).into();
+                result["nextOffset"] = (offset + data.len() as u64).into();
+                result["state"] = if row["state"] == "exited" {
+                    row["state"].clone()
+                } else {
+                    info.state.into()
+                };
+                if let Some(code) = info.exit_code.filter(|_| result["state"] == "exited") {
+                    result["exitCode"] = code.into();
+                }
+                return Ok(result);
             }
             result["state"] = match row["state"].as_str() {
                 Some("exited") => "exited",
@@ -211,7 +379,14 @@ impl Registry {
         {
             return Err(unavailable("Process stdin is unavailable."));
         }
-        if !writing && process.is_none() && row["state"] != "exited" {
+        let detached = !writing && process.is_none() && row["kind"] == "detached";
+        let verified = detached && self.refresh_detached(&row).await?;
+        let row = if detached {
+            self.process_row(sid, id)?
+        } else {
+            row
+        };
+        if !writing && process.is_none() && row["state"] != "exited" && !verified {
             return Err(unavailable("Process identity is missing or unverified."));
         }
         self.commit(cmd, sid)?;
@@ -223,6 +398,20 @@ impl Registry {
             self.process_row(sid, id)?;
             Ok(json!({"writtenBytes":data.len()}))
         } else {
+            if verified {
+                let (runtime, _, _) = self.detached_info(&row).await?;
+                let signal = if p["signal"] == "SIGKILL" {
+                    "SIGKILL"
+                } else {
+                    "SIGTERM"
+                };
+                self.process_adapter
+                    .as_ref()
+                    .unwrap()
+                    .stop(runtime, id, signal)
+                    .await?;
+                self.refresh_detached(&self.process_row(sid, id)?).await?;
+            }
             if let Some(process) = process {
                 let signal = if p["signal"] == "SIGKILL" {
                     TerminationSignal::Kill

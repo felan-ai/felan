@@ -99,6 +99,13 @@ impl Registry {
         if let Some(tx) = self.broker.waiters.lock().unwrap().remove(id) {
             let _ = tx.send(result);
         }
+        if let Ok(entry) = self.entry(req["session"].as_str().unwrap_or_default())
+            && entry
+                .projection
+                .with_state(|p, _, _| Ok(p.has_command_run()))?
+        {
+            entry.flush().await?;
+        }
         if let Some(cid) = continuation {
             let r = self.clone();
             let item = commit.value;

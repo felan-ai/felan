@@ -12,19 +12,17 @@ use tokio::{
 };
 
 type Writer = WriteHalf<LocalConnection>;
-pub(crate) struct Schedule(mpsc::UnboundedSender<Arc<Output>>);
+type Scheduled = (Arc<Output>, u64);
+pub(crate) struct Schedule(mpsc::UnboundedSender<Scheduled>);
 impl Schedule {
     pub(crate) fn new() -> Self {
-        let (tx, mut rx) = mpsc::unbounded_channel::<Arc<Output>>();
+        let (tx, mut rx) = mpsc::unbounded_channel::<Scheduled>();
         tokio::spawn(async move {
             while let Some(output) = rx.recv().await {
                 tokio::task::yield_now().await;
                 let mut next = Some(output);
-                while let Some(out) = next.take() {
-                    let mut write = Box::pin(out.flush());
-                    if matches!(futures::poll!(&mut write), Poll::Pending) {
-                        tokio::spawn(write);
-                    }
+                while let Some((out, generation)) = next.take() {
+                    out.flush_ready(Some(generation)).await;
                     next = rx.try_recv().ok();
                 }
             }
@@ -40,6 +38,7 @@ impl Schedule {
                 bytes: Vec::new(),
                 count: 0,
                 sending: (0, 0),
+                generation: 0,
                 acknowledgments: Vec::new(),
             }),
         })
@@ -50,14 +49,21 @@ struct State {
     bytes: Vec<u8>,
     count: usize,
     sending: (usize, usize),
+    generation: u64,
     acknowledgments: Vec<oneshot::Sender<()>>,
 }
 pub(crate) struct Output {
-    schedule: mpsc::UnboundedSender<Arc<Output>>,
+    schedule: mpsc::UnboundedSender<Scheduled>,
     state: Mutex<State>,
     pub closed: CancellationToken,
 }
 impl Output {
+    pub(crate) async fn flush_ready(self: Arc<Self>, generation: Option<u64>) {
+        let mut write = Box::pin(self.flush(generation));
+        if matches!(futures::poll!(&mut write), Poll::Pending) {
+            tokio::spawn(write);
+        }
+    }
     pub(crate) fn send(self: &Arc<Self>, v: &Value) -> Result<()> {
         self.enqueue(v, None)
     }
@@ -84,15 +90,19 @@ impl Output {
         s.count += 1;
         s.acknowledgments.extend(ack);
         if schedule {
+            s.generation = s.generation.wrapping_add(1);
             self.schedule
-                .send(self.clone())
+                .send((self.clone(), s.generation))
                 .map_err(|_| Error::new("unavailable", "Connection is closed."))?;
         }
         Ok(())
     }
-    async fn flush(self: Arc<Self>) {
+    async fn flush(self: Arc<Self>, generation: Option<u64>) {
         let (mut writer, bytes, acknowledgments) = {
             let mut s = self.state.lock().unwrap();
+            if s.count == 0 || generation.is_some_and(|generation| generation != s.generation) {
+                return;
+            }
             let Some(writer) = s.writer.take() else {
                 return;
             };
@@ -116,7 +126,8 @@ impl Output {
             let _ = ack.send(());
         }
         if s.count != 0 {
-            let _ = self.schedule.send(self.clone());
+            s.generation = s.generation.wrapping_add(1);
+            let _ = self.schedule.send((self.clone(), s.generation));
         }
     }
 }

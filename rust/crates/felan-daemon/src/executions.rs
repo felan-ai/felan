@@ -400,6 +400,19 @@ impl Registry {
             .projection
             .with_state(|p, v, s| p.refresh(v, s))
             .map_err(unavailable)?;
+        if owner.get("parent").is_some() {
+            entry.flush().await.map_err(unavailable)?;
+            let outputs = entry
+                .attachments
+                .lock()
+                .unwrap()
+                .values()
+                .map(|(out, _)| out.clone())
+                .collect::<Vec<_>>();
+            for output in outputs {
+                output.flush_ready(None).await;
+            }
+        }
         self.publish_executions(text(&root["id"]), &id)
             .map_err(unavailable)?;
         self.start_queued(text(&root["id"])).map_err(unavailable)?;
@@ -524,6 +537,9 @@ impl Registry {
         };
         entry.busy.store(false, Ordering::Release);
         engine.apply_tools(&old_tools);
+        if stop.is_cancelled() {
+            engine.clear_queue();
+        }
         entry.projection.with_state(|p, v, s| {
             p.settle_run(s, v, s.session_metadata(id)?["run"]["id"].as_str())?;
             p.refresh(v, s)
@@ -724,7 +740,7 @@ impl Registry {
         if row.get("execution").is_some() {
             rows.insert(0, row);
         }
-        let mut done = Vec::new();
+        let mut cancelled = Vec::new();
         for row in rows {
             let id = text(&row["id"]);
             if row["execution"].get("completedAt").is_some()
@@ -733,18 +749,19 @@ impl Registry {
                 continue;
             }
             self.finish_execution(&row, outcome, Some((code, reason)))?;
-            if let Some(job) = self.executions.jobs.lock().unwrap().get(id) {
+            cancelled.push(id.to_owned());
+        }
+        for id in cancelled.iter().rev() {
+            let done = self.executions.jobs.lock().unwrap().get(id).map(|job| {
                 job.stop.cancel();
-                if wait {
-                    done.push(job.done.clone());
-                }
-            }
+                job.done.clone()
+            });
             if let Ok(e) = self.entry(id) {
                 e.context_ui.cancel_dialogs();
             }
-        }
-        for mut job in done {
-            let _ = job.wait_for(|done| *done).await;
+            if wait && let Some(mut job) = done {
+                let _ = job.wait_for(|done| *done).await;
+            }
         }
         Ok(())
     }
@@ -821,6 +838,7 @@ impl Registry {
             if !turn && !settled && !completion {
                 return;
             }
+            let aborted = event["message"]["stopReason"] == "aborted";
             let work = move |r: &Arc<Registry>, identity: &SessionRef| -> Result<()> {
                 if turn
                     && identity.parent.is_some()
@@ -832,7 +850,7 @@ impl Registry {
                 if settled {
                     r.start_queued(&identity.root)?;
                 }
-                r.deliver_completions(&identity.id, turn)
+                r.deliver_completions_at(&identity.id, turn, aborted)
             };
             let run = move |r: &Arc<Registry>, identity: &SessionRef| {
                 if let Err(e) = work(r, identity) {
@@ -859,6 +877,10 @@ impl Registry {
     }
 
     fn deliver_completions(&self, parent: &str, at_turn_end: bool) -> Result<()> {
+        self.deliver_completions_at(parent, at_turn_end, false)
+    }
+
+    fn deliver_completions_at(&self, parent: &str, at_turn_end: bool, aborted: bool) -> Result<()> {
         let Ok(entry) = self.entry(parent) else {
             return Ok(());
         };
@@ -866,7 +888,8 @@ impl Registry {
         let closing = entry.closing.load(Ordering::Acquire);
         let rows = self.execution_rows(parent, false)?;
         if rows.is_empty()
-            || matches!(
+            || !aborted
+                && matches!(
                 self.input.store.lock().unwrap().session_metadata(parent)?["execution"]["outcome"]
                     .as_str(),
                 Some("cancelled" | "timed_out")
@@ -984,6 +1007,9 @@ impl Registry {
                     },
                 )
                 .map_err(|e| Error::new("unavailable", e))?;
+            if aborted {
+                entry.projection.with_state(|p, v, s| p.refresh(v, s))?;
+            }
         }
         Ok(())
     }

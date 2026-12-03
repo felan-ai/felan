@@ -40,7 +40,7 @@ pub mod ownership;
 #[cfg(unix)]
 mod process_runtime;
 #[cfg(unix)]
-mod processes;
+pub mod processes;
 pub mod projection;
 pub mod provider;
 #[cfg(unix)]

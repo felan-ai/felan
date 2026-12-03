@@ -100,6 +100,7 @@ pub(crate) struct Registry {
     pub recovery: Mutex<felan_store::RecoveryPlan>,
     pub restoring: AtomicBool,
     pub processes: crate::processes::Processes,
+    pub process_adapter: Option<Arc<dyn crate::processes::DetachedProcessAdapter>>,
     pub executions: crate::executions::Executions,
     pub broker: crate::broker::Broker,
     pub host: std::sync::OnceLock<crate::provider::HostServices>,
@@ -117,6 +118,7 @@ impl Registry {
         input: RegistryInputs,
         extensions: Extensions,
         projector: Option<Arc<crate::projection::Projector>>,
+        process_adapter: Option<Arc<dyn crate::processes::DetachedProcessAdapter>>,
     ) -> Result<Self> {
         let mut recovery = felan_store::RecoveryPlan::default();
         {
@@ -138,6 +140,7 @@ impl Registry {
             recovery: Mutex::new(recovery),
             opening: Default::default(),
             processes: Default::default(),
+            process_adapter,
             executions: Default::default(),
             broker: Default::default(),
             host: Default::default(),

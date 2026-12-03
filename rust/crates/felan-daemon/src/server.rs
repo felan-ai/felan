@@ -35,6 +35,7 @@ mod local {
         schedule: super::output::Schedule,
         extensions: Extensions,
         projector: Option<Arc<crate::projection::Projector>>,
+        process_adapter: Option<Arc<dyn crate::processes::DetachedProcessAdapter>>,
         registry: OnceLock<Arc<Registry>>,
     }
     impl SessionServer {
@@ -45,6 +46,7 @@ mod local {
                 schedule: super::output::Schedule::new(),
                 extensions,
                 projector: None,
+                process_adapter: None,
                 registry: Default::default(),
             }
         }
@@ -59,6 +61,13 @@ mod local {
             self.registry
                 .get()
                 .expect("Registry is initialized before serving connections.")
+        }
+        pub fn with_detached_process_adapter(
+            mut self,
+            adapter: Arc<dyn crate::processes::DetachedProcessAdapter>,
+        ) -> Self {
+            self.process_adapter = Some(adapter);
+            self
         }
     }
     struct Client {
@@ -391,6 +400,7 @@ mod local {
                     i,
                     self.extensions.clone(),
                     self.projector.clone(),
+                    self.process_adapter.clone(),
                 )?))
                 .map_err(|_| reject("busy"))
         }

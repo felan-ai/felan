@@ -1,0 +1,20 @@
+{
+  "name": "Approve a scripted Fusion lineup and cancel its requests",
+  "model": {"extraModels": [{"id": "second", "name": "Second script"}]},
+  "steps": [
+    {"send": {"op": "hello", "params": {"clientVersion": "$version", "protocol": 1, "kind": "headless", "interactionKinds": ["form"], "capabilities": ["ui.progress", "ui.document", "ui.action"], "target": "$target"}}},
+    {"send": {"op": "sessions.create", "params": {"cwd": "$cwd", "config": {"extensionConfig": {"fusion": {"participants": ["m1/script", "m1/second"], "concurrency": 1}}}}}, "save": {"session": "result.sessionId"}},
+    {"send": {"op": "attach", "session": "$session", "params": {"expected": "$identity"}}},
+    {"send": {"op": "command.invoke", "session": "$session", "params": {"name": "fusion", "arguments": "What color should the bicycle be?"}}, "save": {"run": "result.runId"}},
+    {"wait": {"change.type": "interaction.requested", "change.interaction.request.form.title": "Compare independent answers?"}, "save": {"interaction": "change.interaction.id"}},
+    {"send": {"op": "interaction.answer", "session": "$session", "params": {"interactionId": "$interaction", "answer": {"kind": "form", "actionId": "compare", "outcome": "submit", "values": {}}}}},
+    {"wait": {"change.type": "presentation.updated", "change.presentation.kind": "progress", "change.presentation.label": "Asking participants and comparing answers"}},
+    {"waitForRequests": 2},
+    {"send": {"op": "cancel", "session": "$session", "params": {"runId": "$run"}}},
+    {"wait": {"change.type": "run.updated", "change.run.state": "idle", "change.run.id": "$run"}}
+  ],
+  "provider": [
+    {"parts": [{"text": "Paint the bicycle violet."}]},
+    {"parts": [{"after": "held-until-cancelled", "text": "Paint the bicycle orange."}]}
+  ]
+}

@@ -18,6 +18,7 @@ pub(crate) struct ProcessRuntime {
     registry: Weak<Registry>,
     session: String,
     raw: Arc<dyn AgentRuntime>,
+    session_storage: ProcessStorage,
     logger: Option<Arc<dyn Logger>>,
     closed: Arc<AtomicBool>,
 }
@@ -31,6 +32,11 @@ impl ProcessRuntime {
             registry: Arc::downgrade(registry),
             session: session.into(),
             logger: registry.agent_logs.logger(raw.clone()),
+            session_storage: ProcessStorage {
+                registry: Arc::downgrade(registry),
+                session: session.into(),
+                raw: raw.clone(),
+            },
             raw,
             closed: Default::default(),
         })
@@ -271,7 +277,10 @@ impl AgentRuntime for ProcessRuntime {
         self.raw.tasks()
     }
     fn storage(&self, scope: StorageScope) -> &dyn AgentRuntimeStorage {
-        self.raw.storage(scope)
+        match scope {
+            StorageScope::Session => &self.session_storage,
+            _ => self.raw.storage(scope),
+        }
     }
     async fn exec(
         &self,
@@ -312,5 +321,61 @@ impl AgentRuntime for ProcessRuntime {
     }
     async fn passive(&self, operation: PassiveOperation<'_>) -> Result<()> {
         self.raw.passive(operation).await
+    }
+}
+
+#[derive(Clone)]
+struct ProcessStorage {
+    registry: Weak<Registry>,
+    session: String,
+    raw: Arc<dyn AgentRuntime>,
+}
+
+#[async_trait]
+impl AgentRuntimeStorage for ProcessStorage {
+    fn root(&self) -> &Path {
+        self.raw.storage(StorageScope::Session).root()
+    }
+    async fn read_file(&self, path: &Path, options: &FileReadOptions) -> Result<Vec<u8>> {
+        self.raw
+            .storage(StorageScope::Session)
+            .read_file(path, options)
+            .await
+    }
+    async fn write_file(&self, path: &Path, content: &[u8]) -> Result<()> {
+        self.raw
+            .storage(StorageScope::Session)
+            .write_file(path, content)
+            .await?;
+        if let Some(registry) = self.registry.upgrade() {
+            registry
+                .observe_detached_process(&self.session, self.root(), path, content)
+                .map_err(err)?;
+        }
+        Ok(())
+    }
+    async fn append_file(&self, path: &Path, content: &[u8]) -> Result<()> {
+        self.raw
+            .storage(StorageScope::Session)
+            .append_file(path, content)
+            .await
+    }
+    async fn list_files(&self, path: &Path, options: &ListFilesOptions) -> Result<Vec<PathBuf>> {
+        self.raw
+            .storage(StorageScope::Session)
+            .list_files(path, options)
+            .await
+    }
+    async fn mkdir(&self, path: &Path, recursive: bool) -> Result<()> {
+        self.raw
+            .storage(StorageScope::Session)
+            .mkdir(path, recursive)
+            .await
+    }
+    async fn remove(&self, path: &Path, recursive: bool) -> Result<()> {
+        self.raw
+            .storage(StorageScope::Session)
+            .remove(path, recursive)
+            .await
     }
 }

@@ -4,7 +4,9 @@ import { join } from 'node:path';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { setTimeout as sleep } from 'node:timers/promises';
 
-export async function provider(i, scripts, records, host = 'm1', titles = [], { contextWindow = 128000, settings = {} } = {}) {
+export async function provider(i, scripts, records, host = 'm1', titles = [], {
+  contextWindow = 128000, settings = {}, providerName = 'm1', modelId = 'script', extraModels = [],
+} = {}) {
   let failure, next = 0, titleIndex = 0;
   if (host !== 'm1') mkdirSync(join(i.agent, 'storage/agent/savings/v1'), { recursive: true, mode: 0o700 });
   const gates = new EventEmitter(), released = new Set();
@@ -76,28 +78,29 @@ export async function provider(i, scripts, records, host = 'm1', titles = [], { 
   }
   http.listen(0, '127.0.0.1');
   await once(http, 'listening');
+  const model = {
+    id: modelId,
+    name: 'Script',
+    reasoning: false,
+    input: ['text'],
+    contextWindow,
+    maxTokens: 4096,
+    cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 },
+  };
   writeFileSync(
     join(i.agent, 'models.json'),
     JSON.stringify({
       providers: {
-        m1: {
+        [providerName]: {
           baseUrl: `http://127.0.0.1:${http.address().port}/v1`,
           api: 'openai-completions',
           apiKey: 'local-fixture',
-          models: [{
-            id: 'script',
-            name: 'Script',
-            reasoning: false,
-            input: ['text'],
-            contextWindow,
-            maxTokens: 4096,
-            cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 },
-          }],
+          models: [model, ...extraModels.map((extra) => ({ ...model, ...extra }))],
         },
       },
     }),
   );
-  writeFileSync(join(i.agent, 'settings.json'), JSON.stringify({ defaultProvider: 'm1', defaultModel: 'script', ...settings }));
+  writeFileSync(join(i.agent, 'settings.json'), JSON.stringify({ defaultProvider: providerName, defaultModel: modelId, ...settings }));
   return {
     async waitForRequests(count) {
       const signal = AbortSignal.timeout(20000);

@@ -16,13 +16,19 @@ impl AgentSession {
         self.event_from(event, None).await
     }
     pub(crate) async fn event_from(&self, mut event: E, parent: Option<&str>) -> Result<()> {
-        if self.closing.load(Ordering::Acquire)
-            && let E::MessageStart { message } | E::MessageEnd { message } = &mut event
+        if let E::MessageStart { message } | E::MessageEnd { message } = &mut event
             && message["api"] == "openai-completions"
             && message["stopReason"] == "aborted"
             && message["errorMessage"] == "This operation was aborted"
         {
-            message["errorMessage"] = json!("Request aborted");
+            if self.closing.load(Ordering::Acquire) {
+                message["errorMessage"] = json!("Request aborted");
+            } else if let Some(fields) = message.as_object_mut()
+                && let Some(timestamp) = fields.shift_remove("timestamp")
+                && let Some(index) = fields.keys().position(|key| key == "errorMessage")
+            {
+                fields.shift_insert(index + 1, "timestamp".into(), timestamp);
+            }
         }
         let mut wire = json!(&event);
         if let Some(id) = parent {

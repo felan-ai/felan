@@ -1,0 +1,16 @@
+{
+  "name": "Run the Codex patch tool with a scripted GPT model",
+  "model": {"providerName": "openai-codex", "modelId": "gpt-script"},
+  "steps": [
+    {"send": {"op": "hello", "params": {"clientVersion": "$version", "protocol": 1, "kind": "headless", "interactionKinds": [], "capabilities": [], "target": "$target"}}},
+    {"send": {"op": "sessions.create", "params": {"cwd": "$cwd"}}, "save": {"session": "result.sessionId"}},
+    {"send": {"op": "attach", "session": "$session", "params": {"expected": "$identity"}}},
+    {"send": {"op": "prompt", "session": "$session", "params": {"text": "Use apply_patch to write a note."}}, "save": {"run": "result.runId"}},
+    {"wait": {"change.type": "message.completed", "change.message.role": "tool", "change.message.content.0.id": "call_patch"}, "expect": {"change.message.content.0.isError": false}},
+    {"wait": {"change.type": "run.updated", "change.run.state": "idle", "change.run.id": "$run"}}
+  ],
+  "provider": [
+    {"parts": [{"tool": "apply_patch", "args": {"patch": "*** Begin Patch\n*** Add File: codex-note.txt\n+A violet bicycle.\n*** End Patch"}, "id": "call_patch"}], "finish": "tool_calls"},
+    {"parts": [{"text": "The note is ready."}]}
+  ]
+}

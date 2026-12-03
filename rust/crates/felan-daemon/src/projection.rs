@@ -336,6 +336,9 @@ impl SessionProjection {
         }
         Ok(())
     }
+    pub(crate) fn has_command_run(&self) -> bool {
+        self.command.is_some()
+    }
     pub fn set_presentation(&mut self, store: &mut ControlStore, v: &Value) -> Result<()> {
         let id = s(&v["id"]);
         if v.get("remove").is_some() {

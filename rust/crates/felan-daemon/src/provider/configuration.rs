@@ -106,6 +106,61 @@ fn validate(def: &Value, key: &str, v: &Value, source: &str) -> Result<()> {
             "{source} Must be a finite integer greater than or equal to 0"
         )));
     }
+    if id == "fusion" {
+        validate_fusion(key, v).map_err(|why| fail(format!("{source}.{key} {why}")))?;
+    }
+    Ok(())
+}
+
+fn validate_fusion(key: &str, value: &Value) -> std::result::Result<(), String> {
+    let reference = |value: &str| {
+        felan_engine::prompt::trim(value)
+            .split_once('/')
+            .is_some_and(|(provider, model)| {
+                !provider.is_empty()
+                    && !provider
+                        .chars()
+                        .any(|c| felan_engine::prompt::trim(c.encode_utf8(&mut [0; 4])).is_empty())
+                    && !model.is_empty()
+                    && !model.contains(['\n', '\r', '\u{2028}', '\u{2029}'])
+            })
+    };
+    if key == "participants" {
+        let Some(items) = value
+            .as_array()
+            .filter(|items| items.len() <= 8 && items.iter().all(Value::is_string))
+        else {
+            return Err(
+                "Participant models must be an array of at most eight provider/model references."
+                    .into(),
+            );
+        };
+        let items: Vec<_> = items.iter().filter_map(Value::as_str).collect();
+        if items.iter().collect::<IndexSet<_>>().len() != items.len() {
+            return Err("Participant models must be unique.".into());
+        }
+        if !items.into_iter().all(reference) {
+            return Err("Each participant must use provider/model format.".into());
+        }
+    }
+    if key == "fusionModel"
+        && value
+            .as_str()
+            .is_some_and(|v| v != "inherit" && !reference(v))
+    {
+        return Err("Fusion model must be inherit or use provider/model format.".into());
+    }
+    if let Some((min, max)) = match key {
+        "concurrency" => Some((1, 8)),
+        "timeoutSeconds" => Some((10, 600)),
+        "maxOutputChars" => Some((1000, 50000)),
+        _ => None,
+    } && !value
+        .as_f64()
+        .is_some_and(|n| n.fract() == 0. && (f64::from(min)..=f64::from(max)).contains(&n))
+    {
+        return Err(format!("Value must be an integer between {min} and {max}."));
+    }
     Ok(())
 }
 pub(super) fn resolve(
