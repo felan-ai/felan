@@ -43,6 +43,7 @@ felan-auth.workspace = true
 felan-ext-browser.workspace = true
 felan-ext-codebase-memory.workspace = true
 felan-ext-rtk-optimizer.workspace = true
+felan-ext-web-access.workspace = true
 felan-ext-claude-code.workspace = true
 felan-json.workspace = true
 felan-models.workspace = true

@@ -1,4 +1,5 @@
 use super::*;
+use felan_extension::config::{ConfigDefinition, FieldType};
 use std::sync::LazyLock;
 static BUILTINS: LazyLock<Value> =
     LazyLock::new(|| felan_json::parse(include_str!("builtin_names.json")).unwrap());
@@ -31,7 +32,46 @@ pub(super) struct ResolvedConfig {
     pub overrides: Vec<Value>,
     pub warnings: Vec<Value>,
 }
-fn validate(def: &Value, key: &str, v: &Value, source: &str) -> Result<()> {
+pub(super) fn schema(def: &ConfigDefinition) -> Value {
+    let fields = def
+        .fields
+        .iter()
+        .map(|(key, field)| {
+            let kind = match field.kind {
+                FieldType::Boolean => "boolean",
+                FieldType::Number => "number",
+                FieldType::String => "string",
+                FieldType::Json => "json",
+            };
+            let mut data = json!({"type":kind,"description":field.description});
+            if let Some(default) = &field.default {
+                data["default"] = default.clone();
+            }
+            if let Some(label) = &field.label {
+                data["label"] = json!(label);
+            }
+            if let Some(values) = &field.values {
+                data["values"] = json!(values);
+            }
+            if field.sensitive {
+                data["sensitive"] = true.into();
+            }
+            if field.deprecated.is_some() {
+                data["deprecated"] = true.into();
+            }
+            (key.clone(), data)
+        })
+        .collect::<serde_json::Map<_, _>>();
+    json!({"id":def.id,"title":def.title,"fields":fields})
+}
+
+fn validate(
+    configs: &IndexMap<String, ConfigDefinition>,
+    def: &Value,
+    key: &str,
+    v: &Value,
+    source: &str,
+) -> Result<()> {
     let id = def["id"].as_str().unwrap();
     let field = def["fields"]
         .get(key)
@@ -55,6 +95,16 @@ fn validate(def: &Value, key: &str, v: &Value, source: &str) -> Result<()> {
             .collect::<Vec<_>>()
             .join(", ");
         return Err(fail(format!("{source}.{key} must be one of: {choices}")));
+    }
+    if let Some(reason) = configs
+        .values()
+        .find(|def| def.id == id)
+        .and_then(|def| def.fields.get(key))
+        .and_then(|field| field.validate.as_ref())
+        .and_then(|validate| validate(v))
+        .filter(|reason| !reason.is_empty())
+    {
+        return Err(fail(format!("{source}.{key} {reason}")));
     }
     if id == "outputStyle"
         && key == "instructionsFile"
@@ -165,6 +215,7 @@ fn validate_fusion(key: &str, value: &Value) -> std::result::Result<(), String> 
 }
 pub(super) fn resolve(
     defs: &[Value],
+    configs: &IndexMap<String, ConfigDefinition>,
     settings: &Value,
     overrides: &[Value],
 ) -> Result<ResolvedConfig> {
@@ -199,7 +250,7 @@ pub(super) fn resolve(
             };
             let mut values = serde_json::Map::new();
             for (k, v) in props {
-                match validate(d, k, v, &source) {
+                match validate(configs, d, k, v, &source) {
                     Ok(()) => {
                         values.insert(k.clone(), v.clone());
                     }
@@ -231,7 +282,7 @@ pub(super) fn resolve(
             .as_object()
             .ok_or_else(|| fail(format!("{source} must provide an object for {id}")))?;
         for (k, v) in values {
-            validate(d, k, v, source)?;
+            validate(configs, d, k, v, source)?;
             out.values[id][k] = v.clone();
         }
     }
@@ -240,6 +291,7 @@ pub(super) fn resolve(
 
 pub(super) struct HostConfiguration {
     pub input: Arc<HostServicesRequest>,
+    pub configs: Arc<IndexMap<String, ConfigDefinition>>,
 }
 pub(super) async fn access_settings(
     input: &HostServicesRequest,
@@ -316,7 +368,7 @@ impl ServicePort for HostConfiguration {
         }
         if matches!(op, "prepare" | "set") {
             self.input.owner.assert_current()?;
-            validate_update(&self.input.definitions, &params["values"])?;
+            validate_update(&self.input.definitions, &self.configs, &params["values"])?;
             if op == "prepare" {
                 return Ok(json!({}));
             }
@@ -372,7 +424,7 @@ impl ServicePort for HostConfiguration {
                     field["sensitive"] = true.into();
                 } else {
                     if let Some(v) = stored.and_then(|v| v.get(k)).or(f.get("default")) {
-                        validate(d, k, v, "daemon configuration")?;
+                        validate(&self.configs, d, k, v, "daemon configuration")?;
                         values[k] = v.clone();
                     }
                     if let Some(v) = f.get("values") {
@@ -451,7 +503,11 @@ impl ServicePort for HostConfiguration {
     }
 }
 
-fn validate_update(defs: &[Value], values: &Value) -> Result<()> {
+fn validate_update(
+    defs: &[Value],
+    configs: &IndexMap<String, ConfigDefinition>,
+    values: &Value,
+) -> Result<()> {
     felan_protocol::parse_named("ConfigValuesSchema", values)?;
     if values.as_object().is_none_or(|v| v.is_empty()) {
         return Err(fail("Empty configuration update."));
@@ -473,7 +529,7 @@ fn validate_update(defs: &[Value], values: &Value) -> Result<()> {
                 {
                     return Err(fail("Configuration field is unavailable."));
                 }
-                validate(d, key, value, "daemon configuration")?;
+                validate(configs, d, key, value, "daemon configuration")?;
             }
         }
     }

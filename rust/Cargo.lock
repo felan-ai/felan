@@ -748,6 +748,7 @@ dependencies = [
  "felan-ext-session-title",
  "felan-ext-subagents",
  "felan-ext-tasks",
+ "felan-ext-web-access",
  "felan-extension",
  "felan-json",
  "felan-models",
@@ -781,6 +782,7 @@ dependencies = [
  "indexmap",
  "regex",
  "serde_json",
+ "tempfile",
  "tokio",
  "yaml-rust2",
 ]

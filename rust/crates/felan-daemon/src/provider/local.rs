@@ -1,9 +1,11 @@
 mod extension_services;
+mod lifetime;
 mod models;
 mod setup;
 mod subscriptions;
 use super::*;
 use crate::host_config::{MANAGER_PACKAGE, MANAGER_VERSION};
+use felan_extension::config::ConfigDefinition;
 use felan_runtime::{Host, HostAgentRuntime, HostAgentRuntimeOptions, PathAccess};
 pub use setup::{SetupDependencies, SetupDependency};
 use std::{
@@ -27,6 +29,7 @@ struct LocalFactory {
     extensions: Arc<IndexSet<String>>,
     setup: LocalSetupOptions,
     host_ports: IndexMap<String, Arc<dyn ServicePort>>,
+    configs: Arc<IndexMap<String, ConfigDefinition>>,
 }
 #[derive(Clone, Default)]
 pub struct LocalSetupOptions {
@@ -58,9 +61,18 @@ pub fn local_installation_with_setup(
     host_ports: IndexMap<String, Arc<dyn ServicePort>>,
     setup: LocalSetupOptions,
 ) -> Result<(HostManager, Factories)> {
+    local_installation_with_builtin_configs(extensions, host_ports, setup, IndexMap::new())
+}
+pub fn local_installation_with_builtin_configs(
+    extensions: impl IntoIterator<Item = String>,
+    host_ports: IndexMap<String, Arc<dyn ServicePort>>,
+    setup: LocalSetupOptions,
+    configs: IndexMap<String, ConfigDefinition>,
+) -> Result<(HostManager, Factories)> {
     let mut exports = IndexMap::new();
     let mut factories = Factories::new();
     let extensions = Arc::new(extensions.into_iter().collect());
+    let configs = Arc::new(configs);
     for spec in MANIFEST.as_object().unwrap().keys() {
         exports.insert(spec.clone(), format!("felan-daemon/local/v1/{spec}"));
         factories.insert(
@@ -70,6 +82,7 @@ pub fn local_installation_with_setup(
                 extensions: Arc::clone(&extensions),
                 setup: setup.clone(),
                 host_ports: host_ports.clone(),
+                configs: configs.clone(),
             }),
         );
     }
@@ -116,6 +129,7 @@ struct LocalSessionRuntime {
     environments: Mutex<Vec<std::sync::Weak<SessionEnvironment>>>,
     runtime: Arc<dyn RuntimeProvider>,
     extensions: Arc<IndexSet<String>>,
+    configs: Arc<IndexMap<String, ConfigDefinition>>,
     exempt: Vec<String>,
 }
 fn canonical(p: &Path) -> Result<PathBuf> {
@@ -192,6 +206,7 @@ impl SessionRuntimeProvider for LocalSessionRuntime {
             .unwrap_or_else(|| {
                 Arc::new(configuration::HostConfiguration {
                     input: request.clone(),
+                    configs: self.configs.clone(),
                 })
             });
         let setup = self.host_ports.get("setup").cloned().or_else(|| {
@@ -316,7 +331,9 @@ impl SessionRuntimeProvider for LocalSessionRuntime {
                     format!("Extension {p} is not compiled into this host."),
                 ));
             }
-            if let Some(v) = CONFIGS.get(p) {
+            if let Some(def) = self.configs.get(p) {
+                out.push(configuration::schema(def));
+            } else if let Some(v) = CONFIGS.get(p) {
                 out.push(v.clone());
             }
         }
@@ -331,7 +348,12 @@ impl SessionRuntimeProvider for LocalSessionRuntime {
         self.check_environment(env)?;
         let settings = settings(&env.agent_dir);
         let packages = configuration::packages(allow.to_vec(), &settings)?;
-        configuration::resolve(&self.configuration(&packages)?, &settings, overrides)?;
+        configuration::resolve(
+            &self.configuration(&packages)?,
+            &self.configs,
+            &settings,
+            overrides,
+        )?;
         Ok(())
     }
     fn prepare(&self, r: SessionCompositionRequest) -> Result<SessionComposition> {
@@ -339,8 +361,12 @@ impl SessionRuntimeProvider for LocalSessionRuntime {
         self.check_environment(&env)?;
         let settings = settings(&env.agent_dir);
         let packages = configuration::packages(r.packages, &settings)?;
-        let config =
-            configuration::resolve(&self.configuration(&packages)?, &settings, &r.overrides)?;
+        let config = configuration::resolve(
+            &self.configuration(&packages)?,
+            &self.configs,
+            &settings,
+            &r.overrides,
+        )?;
         let mut diagnostics = env.diagnostics.clone();
         diagnostics.extend(config.warnings);
         let dynamic_thinking = if r.thinking_level.is_some() {
@@ -419,6 +445,7 @@ struct Gate {
     active: Mutex<bool>,
     count: tokio::sync::watch::Sender<usize>,
     signal: CancellationToken,
+    lifetimes: Arc<lifetime::Lifetimes>,
 }
 impl Gate {
     fn enter(&self) -> Result<InFlight<'_>> {
@@ -445,17 +472,19 @@ impl Drop for InFlight<'_> {
 #[async_trait]
 impl ProviderHooks for Arc<Gate> {
     fn busy(&self) -> bool {
-        *self.count.borrow() > 0
+        *self.count.borrow() > 0 || self.lifetimes.busy()
     }
     async fn activate(&self) -> Result<()> {
         *self.active.lock().unwrap() = true;
         Ok(())
     }
-    async fn settle(&self, _mode: Mode) -> Result<()> {
+    async fn settle(&self, mode: Mode) -> Result<()> {
+        self.lifetimes.settle(mode).await?;
         self.drain().await;
         Ok(())
     }
     async fn dispose(&self) -> Result<()> {
+        self.lifetimes.dispose().await?;
         self.drain().await;
         Ok(())
     }
@@ -480,6 +509,10 @@ impl ServicePort for LocalService {
             "felan.runtime.dependencies@1" => {
                 Some(ProvidedService::new(&RUNTIME_DEPENDENCIES_SERVICE, self))
             }
+            "felan.runtime.lifetime@1" => Some(ProvidedService::new(
+                &RUNTIME_LIFETIME_SERVICE,
+                self.gate.lifetimes.clone(),
+            )),
             _ => self.port.clone()?.extension(key),
         }
     }
@@ -585,6 +618,7 @@ impl ProviderFactory for LocalFactory {
             active: Mutex::new(false),
             count: tokio::sync::watch::channel(0).0,
             signal: c.signal,
+            lifetimes: Default::default(),
         });
         if self.spec.ends_with("/providers/secrets")
             && c.options
@@ -623,6 +657,7 @@ impl ProviderFactory for LocalFactory {
                         environments: Default::default(),
                         runtime: runtime.clone(),
                         extensions: self.extensions.clone(),
+                        configs: self.configs.clone(),
                         exempt,
                     }))
                 }

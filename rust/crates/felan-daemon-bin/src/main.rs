@@ -43,6 +43,9 @@ const EXTENSIONS: &[(&str, Factory)] = &[
     ("@felan-ai/ext-fusion", |_| {
         Box::new(felan_ext_fusion::FusionExtension)
     }),
+    ("@felan-ai/ext-web-access", |_| {
+        Box::new(felan_ext_web_access::WebAccessExtension)
+    }),
     ("@felan-ai/ext-background-bash", |_| {
         Box::new(felan_ext_background_bash::BackgroundBashExtension)
     }),
@@ -59,6 +62,12 @@ const EXTENSIONS: &[(&str, Factory)] = &[
     }),
     ("@felan-ai/ext-session-compaction", |_| {
         Box::new(felan_ext_session_compaction::SessionCompactionExtension)
+    }),
+    ("@felan-ai/ext-rtk-optimizer", |_| {
+        Box::new(felan_ext_rtk_optimizer::RtkOptimizerExtension)
+    }),
+    ("@felan-ai/ext-codebase-memory", |_| {
+        Box::new(felan_ext_codebase_memory::CodebaseMemoryExtension::default())
     }),
     ("@felan-ai/ext-markitdown", |_| {
         Box::new(felan_ext_markitdown::MarkitdownExtension::default())
@@ -89,7 +98,7 @@ async fn start(
     use felan_daemon::{
         Error,
         lifecycle::{ServiceOptions, sibling_coordinator, start_service},
-        provider::local_installation_with_dependencies,
+        provider::{LocalSetupOptions, local_installation_with_builtin_configs},
         server::SessionServer,
     };
     use std::path::Path;
@@ -122,10 +131,35 @@ async fn start(
     {
         return Err(invalid());
     }
-    let (mut manager, mut factories) = local_installation_with_dependencies(
+    let builtins = Builtins {
+        credentials: Arc::new(credentials::StoredCredentials::open(&dir.join("agent"))?),
+        claude_code: ClaudeCodeExtension::default(),
+    };
+    let configs = EXTENSIONS
+        .iter()
+        .filter_map(|(name, create)| {
+            matches!(
+                *name,
+                "@felan-ai/ext-rtk-optimizer"
+                    | "@felan-ai/ext-web-access"
+                    | "@felan-ai/ext-codebase-memory"
+            )
+            .then(|| {
+                create(&builtins)
+                    .config_definition()
+                    .map(|d| ((*name).into(), d))
+            })
+            .flatten()
+        })
+        .collect();
+    let (mut manager, mut factories) = local_installation_with_builtin_configs(
         EXTENSIONS.iter().map(|(name, _)| (*name).to_owned()),
         Default::default(),
-        Arc::new(setup_dependencies::HostDependencies),
+        LocalSetupOptions {
+            dependencies: Some(Arc::new(setup_dependencies::HostDependencies)),
+            ..Default::default()
+        },
+        configs,
     )?;
     factories.insert(
         platform::SPEC.into(),
@@ -141,10 +175,6 @@ async fn start(
     manager.reported_config_digest =
         felan_daemon::host_config::ReportedDigest::new(args.config_digest.clone());
     let coordinator = sibling_coordinator(&dir)?;
-    let builtins = Builtins {
-        credentials: Arc::new(credentials::StoredCredentials::open(&dir.join("agent"))?),
-        claude_code: ClaudeCodeExtension::default(),
-    };
     let work = SessionServer::new(Arc::new(move |package| {
         EXTENSIONS
             .iter()
