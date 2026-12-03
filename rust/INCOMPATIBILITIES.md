@@ -84,7 +84,7 @@ The TypeScript package uses LinkeDOM, Mozilla Readability and Turndown. The Rust
 The Rust daemon publishes title metadata while a reply streams and defers the title-only branch update until the reply ends, so the TypeScript TUI keeps the live reply text.
 
 ### I-015 An extension's first status can be part of the attach snapshot
-Powerline publishes its first status from background work at session start. The TypeScript daemon sends it as a frame after `attach`. The Rust daemon is often done before `attach`, so the status is already in the snapshot. The client shows the same state either way. This is why powerline has no frame-level scenarios.
+Powerline publishes its first status from background work at session start. The TypeScript daemon sends it as a frame after `attach`. The Rust daemon is often done before `attach`, so the status is already in the snapshot. The client shows the same state either way. This is why powerline has no frame-level scenarios. The two also redraw at different moments during a run. TypeScript redraws inside each hook and again when its git, savings and subscription refreshes finish. Rust hands the redraw to a worker task, which merges requests that arrive close together. With the packaged host and a scripted reply TypeScript published eight footer states in one turn and Rust six. The state after each event settles is the same, and the tmux catalogs compare it. A session scenario on a host with powerline switches the footer off through `builtinExtensions`.
 
 ### I-016 The tool catalog keeps a package's place for late tools
 Both daemons list tools grouped by the package that registered them. This entry records a defect that was fixed in the port, not a difference: an earlier Rust build listed tools in activation order.
@@ -105,6 +105,9 @@ The TypeScript daemon runs each login in a worker process and stops the worker w
 - **What differs.** After a Codex WebSocket connection fails and the adapter falls back to SSE, the assistant message in the transcript holds a `provider_transport_failure` diagnostic. TypeScript stores a JavaScript stack trace and the text "WebSocket error", with the `diagnostics` key before `responseId`. Rust stores no stack, its HTTP client's text, and the key after `rawStopReason`.
 - **Who notices.** Someone who compares transcript bytes or reads the diagnostic. Both daemons read each other's line, and the type and details are equal.
 - **Tolerated by.** `transport-failure-diagnostic` in `session-cases/declared-differences.json` (ADR-026, proposed).
+
+### I-020 A host configuration that names an unknown extension fails with a different message
+Both daemons refuse to start, with exit code 1 and no socket. TypeScript reports the module loader's error: `Cannot find package '@felan-ai/ext-fixture-not-installed' imported from <path>/apps/felan/dist/providers/extensions.js`. Rust has no module loader. Its extensions are compiled in, and it reports `Extension @felan-ai/ext-fixture-not-installed is not compiled into this host.` A missing service, a wrong service major and an extension disabled through `builtinExtensions` give the same result on both, and scenarios on the packaged host compare them.
 
 ## Small differences in diagnostics
 

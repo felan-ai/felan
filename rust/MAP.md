@@ -93,7 +93,8 @@ The session task list holds the live state. "Kind" follows ADR-025: one core tas
 | K8b4 | Existing-browser authorization: consent and setup forms, Chrome discovery, connection lease, policy persistence | core crates, felan-ext-browser | K8b3 | core | done, not run against a real Chrome |
 | K8c | Memory in the binary with its scheduler service | core crates, felan-ext-memory | K8b4, X15b, X15c | core | done, rest in K8c2 |
 | K8c2 | Memory dreaming runs, restart locks and `/memory open` in the binary | core crates, felan-ext-memory | K8c | core | done |
-| K8d | The default host configuration | core crates | K8c2 | core | open |
+| K8d | The default host configuration | core crates | K8c2 | core | done, tmux on the packaged host in K8e |
+| K8e | The tmux catalog passes reliably on the packaged host | core crates, felan-ext-powerline | K8d | core | open |
 | M3 | tmux catalogs A to D match with the scripted model and the default host config | coordinating session | K8 | gate | open |
 | R2 | Close the gaps in felan-remote | felan-remote | R1 | leaf | done |
 | K9 | Remote connector in the daemon | core crates | K8d, R1, R2 | core | open |
@@ -102,6 +103,23 @@ The session task list holds the live state. "Kind" follows ADR-025: one core tas
 ## Not planned yet
 
 Rust clients and the Rust TUI (phase 6 of the plan), the cloud host in felan-platform (phase 7), Windows IPC, the Google, Bedrock, Vertex and Mistral adapters, distribution and cutover.
+
+## State after K8d (2026-12-03)
+
+Measured by the coordinating session on a release build of the commit that adds the packaged host.
+
+- The binary's compiled-in host configuration is `apps/felan/src/host.json` itself (`include_str!`): 15 services, 26 extensions, the policy block. A unit test checks that the registered extensions are the listed ones in the same order.
+- A seventh session host, `packaged`, runs that file unmodified. Both daemons match its five recordings: tools, slash commands, config and host status; a prompt with a tool call with byte-identical provider requests (powerline switched off by a user setting, see I-015); a user host file with a missing service, with a wrong service major, and with an extension disabled through `builtinExtensions`.
+- Session comparison: both daemons match every recording (31, 40, 2, 10, 4, 33 and 5 on the seven hosts), 125 in total. Format and workspace lint are clean and 103 tests pass on felan-daemon and felan-daemon-bin.
+- The Rust daemon advertises every operation the TypeScript daemon does, in its order, except `session.remote`, `remote.status` and `remote.configure`. The declared difference removes only those three names now.
+- An unknown extension in a user host file stops both daemons at startup with different messages (I-020). No scenario compares the text.
+- tmux comparison: 31 of 31 on the three-extension host and 51 of 51 on the k4 host. On the packaged host three full runs passed 49, 50 and 50 of 51, each with different failures: `slash-list` and `tasks`, then `session-fork`, and before that `ask-user`. Each passes when run alone.
+  - `ask-user` is fixed. Its checkpoint is taken while the tool call is pending, and the footer showed whichever state the last background refresh had left. The scripted reply arrived within a few milliseconds, before that refresh on one daemon and after it on the other. The reply now starts after 100 ms, and both daemons show the same footer on all three hosts.
+  - `session-fork`: after the fork the Rust footer still showed `savings …` when the screen had been stable for 3.5 s, where TypeScript showed the loaded value.
+  - `slash-list`: the command list was 7 columns narrower on TypeScript, so one side listed a longer command name than the other when the list opened right after startup.
+  - `tasks`: neither side showed the scripted reply within 20 s.
+  These are open in K8e.
+- Still open in the core: the packaged-host tmux catalog (K8e), the remote connector (K9).
 
 ## State after K8c2 (2026-12-03)
 
