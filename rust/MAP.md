@@ -91,8 +91,9 @@ The session task list holds the live state. "Kind" follows ADR-025: one core tas
 | K8b2 | MCP in the binary with the OAuth callback service | core crates, felan-ext-mcp | K8b, X10 | core | done |
 | K8b3 | Insights in the binary | core crates, felan-ext-insights | K8b2, X12 | core | done |
 | K8b4 | Existing-browser authorization: consent and setup forms, Chrome discovery, connection lease, policy persistence | core crates, felan-ext-browser | K8b3 | core | done, not run against a real Chrome |
-| K8c | Memory in the binary with its scheduler service | core crates, felan-ext-memory | K8b4, X15b, X15c | core | open |
-| K8d | The default host configuration | core crates | K8c | core | open |
+| K8c | Memory in the binary with its scheduler service | core crates, felan-ext-memory | K8b4, X15b, X15c | core | done, rest in K8c2 |
+| K8c2 | Memory dreaming runs, restart locks and `/memory open` in the binary | core crates, felan-ext-memory | K8c | core | open |
+| K8d | The default host configuration | core crates | K8c2 | core | open |
 | M3 | tmux catalogs A to D match with the scripted model and the default host config | coordinating session | K8 | gate | open |
 | R2 | Close the gaps in felan-remote | felan-remote | R1 | leaf | done |
 | K9 | Remote connector in the daemon | core crates | K8d, R1, R2 | core | open |
@@ -101,6 +102,19 @@ The session task list holds the live state. "Kind" follows ADR-025: one core tas
 ## Not planned yet
 
 Rust clients and the Rust TUI (phase 6 of the plan), the cloud host in felan-platform (phase 7), Windows IPC, the Google, Bedrock, Vertex and Mistral adapters, distribution and cutover.
+
+## State after K8c (2026-12-03)
+
+Measured by the coordinating session on a release build of the commit that adds the memory scenarios.
+
+- The daemon registers 26 extensions. New: memory, with a worker factory in `felan-daemon-bin/src/memory.rs`, host workers and maintenance in `felan-daemon/src/workers.rs`, and the `felan.memory.scheduler` service.
+- Session comparison: both daemons match every recording (31, 40, 2, 10, 4 and 28 on the six hosts), 115 in total. tmux comparison: 31 of 31 and 51 of 51. Format and workspace lint are clean and 188 tests pass on felan-daemon, felan-daemon-bin and felan-ext-memory.
+- Memory scenarios: the canonical wiki projected into a new session's context with the Markdown files compared byte for byte, a memory note recorded as a pending checkpoint, the status shown by `/memory`, and a tmux scenario with the history view and the summary in a new session. TypeScript shows status in bare `/memory`; `/memory status` prints usage.
+- One comparison rule was added. The hidden memory context message names the session's own storage path, which contains a session identifier allocated at run time. The comparison replaces that identifier in the message and in the exact copy of the message in the provider request. It is the first rule that touches the provider request, and its unit test shows that a change to the system prompt, to the message text or to a path of another session still counts.
+- With memory registered, seventeen existing k8 scenarios needed their last scripted reply split by 100 ms to keep their frame order outside the daemon's 25 ms projection interval. All 25 were recorded again.
+- Found by the coordinating session's full pass and fixed: `coordinator_retries_external_writer_lease_like_typescript` in felan-ext-memory failed 5 of 12 runs of its test file. The coordinator publishes the state file first and the outcome second, and the test waited only for the first. It now waits for both, and passed 25 runs.
+- Not done, moved to K8c2: a dreaming run compared end to end, its cancellation by daemon stop, locks across a restart, and `/memory open`. In a dreaming run both daemons publish the scripted summary, but the Rust worker's retained journal lacks the model-change, thinking-level-change and system-message entries and uses a UUIDv4 session identifier where TypeScript uses UUIDv7. The Rust extension does not open the memory directory after the host form is confirmed.
+- Still open in the core: the rest of memory (K8c2), the default host configuration (K8d), the remote connector (K9).
 
 ## State after K8b4 (2026-12-03)
 
