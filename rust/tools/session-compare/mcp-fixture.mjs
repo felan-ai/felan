@@ -10,7 +10,7 @@ const clientId = 'mcp-fixture';
 const token = 'loopback-fixture-token';
 export const mcpConfig = kind => ({ mcpServers: { docs: {
   url: `${mcpOrigin}/mcp`, auth: 'oauth', httpTransport: 'streamable-http',
-  ...(['oauth', 'no-console'].includes(kind) ? { oauth: { clientId, redirectUri } } : {}),
+  ...(['oauth', 'oauth-denied', 'no-console'].includes(kind) ? { oauth: { clientId, redirectUri } } : {}),
 } } });
 
 export function fixtureSecretStorageSource(source) {
@@ -27,7 +27,7 @@ ${real}
     };`);
 }
 
-export async function followMcpAuthorization(markdown) {
+export async function followMcpAuthorization(markdown, kind) {
   const match = /^\[Open the authorization page\]\(([^()]+)\)$/.exec(markdown);
   assert(match, 'Expected one authorization link');
   const url = new URL(match[1]);
@@ -37,12 +37,17 @@ export async function followMcpAuthorization(markdown) {
   const callback = new URL(reply.headers.get('location'));
   assert(`${callback.origin}${callback.pathname}` === redirectUri, 'Refusing a non-fixture callback');
   const completed = await fetch(callback, { redirect: 'error', signal: AbortSignal.timeout(2000) });
+  if (kind === 'oauth-denied') {
+    assert.equal(completed.status, 400);
+    assert.equal(await completed.text(), 'OAuth authorization failed (access_denied). You can close this window.');
+    return;
+  }
   assert.equal(completed.status, 200);
   assert.equal(await completed.text(), 'OAuth authentication completed. You can close this window.');
 }
 
 export async function mcpFixture(kind, runs = 1) {
-  assert(['tools', 'failed', 'oauth', 'no-console'].includes(kind), 'Unknown MCP fixture');
+  assert(['tools', 'failed', 'oauth', 'oauth-denied', 'no-console'].includes(kind), 'Unknown MCP fixture');
   const requests = [], errors = [];
   let challenge, exchanged = false;
   const json = (res, body) => res.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify(body));
@@ -50,7 +55,7 @@ export async function mcpFixture(kind, runs = 1) {
     try {
       const url = new URL(req.url, mcpOrigin);
       assert.notEqual(kind, 'no-console', 'Authorization must not contact the server without an eligible console');
-      if (kind === 'oauth' && req.method === 'GET') {
+      if (['oauth', 'oauth-denied'].includes(kind) && req.method === 'GET') {
         switch (url.pathname) {
           case '/.well-known/oauth-protected-resource/mcp':
             return json(res, { resource: `${mcpOrigin}/mcp`, authorization_servers: [mcpOrigin] });
@@ -64,7 +69,12 @@ export async function mcpFixture(kind, runs = 1) {
             challenge = url.searchParams.get('code_challenge');
             const callback = new URL(redirectUri);
             callback.searchParams.set('state', url.searchParams.get('state'));
-            callback.searchParams.set('code', 'loopback-code');
+            if (kind === 'oauth-denied') {
+              // The denial arrives after the daemon's 25 ms projection interval, as a token exchange does.
+              await sleep(100);
+              callback.searchParams.set('error', 'access_denied');
+              callback.searchParams.set('error_description', 'The user declined the request.');
+            } else callback.searchParams.set('code', 'loopback-code');
             return res.writeHead(302, { location: callback.href }).end();
           }
         }
@@ -124,7 +134,7 @@ export async function mcpFixture(kind, runs = 1) {
     verify() {
       assert.deepEqual(errors, []);
       const handshake = ['initialize', 'notifications/initialized', 'tools/list'];
-      const expected = { failed: ['initialize'], tools: [...handshake, 'tools/call'], oauth: handshake, 'no-console': [] };
+      const expected = { failed: ['initialize'], tools: [...handshake, 'tools/call'], oauth: handshake, 'oauth-denied': [], 'no-console': [] };
       if (runs === 1) assert.deepEqual(requests, expected[kind]);
       else assert.deepEqual(requests.sort(), Array.from({ length: runs }, () => expected[kind]).flat().sort());
       assert.equal(exchanged, kind === 'oauth');

@@ -219,8 +219,8 @@ export async function drive(i, cmd, scenario, art, provider) {
         clients.set(id, c);
       }
       if (step.followMcpAuthorization) {
-        assert.equal(scenario.mcpFixture, 'oauth');
-        await followMcpAuthorization(fill(step.followMcpAuthorization, vars));
+        assert(['oauth', 'oauth-denied'].includes(scenario.mcpFixture));
+        await followMcpAuthorization(fill(step.followMcpAuthorization, vars), scenario.mcpFixture);
         continue;
       }
       if (step.release) {
