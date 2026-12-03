@@ -624,15 +624,19 @@ try {
       let terminalOffset = 0;
       let terminalOutput = '';
       let terminalSnapshot;
-      for (let attempt = 0; attempt < 5; attempt += 1) {
+      const terminalStartedAt = Date.now();
+      // ConPTY reports exit only after its output pipe drains, which a loaded Windows runner can delay by seconds.
+      while (Date.now() - terminalStartedAt < 30_000) {
         terminalSnapshot = await terminal.read(terminalOffset, { waitMs: 1000 });
         terminalOffset = terminalSnapshot.nextOffset;
         terminalOutput += new TextDecoder().decode(terminalSnapshot.output);
         if (!terminalSnapshot.running) break;
       }
+      const terminalElapsedMs = Date.now() - terminalStartedAt;
       await terminal.dispose();
       if (!terminalOutput.includes('packed-pty:true') || terminalSnapshot?.running !== false) {
-        throw new Error('Packed HostAgentRuntime PTY smoke failed: ' + terminalOutput);
+        throw new Error('Packed HostAgentRuntime PTY smoke failed after ' + terminalElapsedMs + 'ms (running: '
+          + terminalSnapshot?.running + ', exitCode: ' + terminalSnapshot?.exitCode + '): ' + JSON.stringify(terminalOutput));
       }
       const { fileURLToPath } = await import('node:url');
       const llamaPath = fileURLToPath(import.meta.resolve('@felan-ai/felan/internal/llama/extension'));
