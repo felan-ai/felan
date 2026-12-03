@@ -86,10 +86,13 @@ The session task list holds the live state. "Kind" follows ADR-025: one core tas
 | K7b | Setup and login operations, first-launch checklist, credential bindings, Claude Code | core crates | K7a, X14 | core | done |
 | K7c | Host-owned dependency list, machine-independent setup fixtures, OAuth callback pages, Claude Code comparison | core crates, felan-ext-markitdown, felan-ext-discretestack | K7b | core | done |
 | K7d | Codex WebSocket at daemon level, token refresh during a run, DiscreteStack command keys, MarkItDown install cancel | core crates, felan-models-responses, felan-ext-discretestack, felan-ext-markitdown | K7c | core | open |
-| K8 | Remaining extensions, default host configuration | core crates | K7d, X7, X8, X9, X10, X12, X13, X15b, X15c | core | open |
+| K8a | rtk-optimizer, web-access, codebase-memory and browser in the binary | core crates, the four extension crates | K7d, X7, X8, X9, X13 | core | open |
+| K8b | Forms for the host console and for one attachment, MCP and insights in the binary | core crates, felan-ext-mcp, felan-ext-insights | K8a, X10, X12 | core | open |
+| K8c | Memory in the binary with its scheduler service | core crates, felan-ext-memory | K8b, X15b, X15c | core | open |
+| K8d | The default host configuration | core crates | K8c | core | open |
 | M3 | tmux catalogs A to D match with the scripted model and the default host config | coordinating session | K8 | gate | open |
 | R2 | Close the gaps in felan-remote | felan-remote | R1 | leaf | done |
-| K9 | Remote connector in the daemon | core crates | K8, R1, R2 | core | open |
+| K9 | Remote connector in the daemon | core crates | K8d, R1, R2 | core | open |
 | M4 | Live run with real credentials and paid prompts, allowed by the user on 2026-12-02 | coordinating session | K8 | gate | open |
 
 ## Not planned yet
@@ -105,7 +108,7 @@ Measured by the coordinating session on a release build of commit `a335d1ee`.
 - The host binary owns the setup dependency list and calls the extension crates. Setup scenarios run with a fixture `PATH`. OAuth callback pages are Pi's HTML.
 - The provider header hook runs before adapter dispatch, as in Pi.
 - Live checks with a real `openai-codex` login in the sandbox: a prompt, a tool call and `host.subscriptions` each gave the same result on both daemons.
-- Still open in the core: Codex WebSocket scenarios at daemon level, a token refresh during a run, DiscreteStack command keys and MarkItDown install cancellation (K7d), seven extensions and the default host configuration (K8), the remote connector (K9).
+- Still open in the core: Codex WebSocket scenarios at daemon level, a token refresh during a run, DiscreteStack command keys and MarkItDown install cancellation (K7d), seven extensions and the default host configuration (K8a to K8d), the remote connector (K9).
 
 ## State after K7b (2026-12-03)
 
