@@ -254,5 +254,133 @@
       "order": 0,
       "lineCount": 0
     }
+  },
+  "browser-authorize": {
+    "client-frames.jsonl": {
+      "value": 5,
+      "order": 0,
+      "lineCount": 0
+    },
+    "server-frames.jsonl": {
+      "value": 21,
+      "order": 0,
+      "lineCount": 0
+    },
+    "provider-requests.jsonl": {
+      "value": 0,
+      "order": 0,
+      "lineCount": 0
+    },
+    "control-store.json": {
+      "value": 21,
+      "order": 0,
+      "lineCount": 0
+    },
+    "transcripts/1.jsonl": {
+      "value": 8,
+      "order": 0,
+      "lineCount": 0
+    },
+    "transcripts/paths.json": {
+      "value": 1,
+      "order": 0,
+      "lineCount": 0
+    }
+  },
+  "browser-run": {
+    "client-frames.jsonl": {
+      "value": 5,
+      "order": 0,
+      "lineCount": 0
+    },
+    "server-frames.jsonl": {
+      "value": 22,
+      "order": 0,
+      "lineCount": 0
+    },
+    "provider-requests.jsonl": {
+      "value": 0,
+      "order": 0,
+      "lineCount": 0
+    },
+    "control-store.json": {
+      "value": 21,
+      "order": 0,
+      "lineCount": 0
+    },
+    "transcripts/1.jsonl": {
+      "value": 8,
+      "order": 0,
+      "lineCount": 0
+    },
+    "transcripts/paths.json": {
+      "value": 1,
+      "order": 0,
+      "lineCount": 0
+    }
+  },
+  "browser-skill": {
+    "client-frames.jsonl": {
+      "value": 5,
+      "order": 0,
+      "lineCount": 0
+    },
+    "server-frames.jsonl": {
+      "value": 22,
+      "order": 0,
+      "lineCount": 0
+    },
+    "provider-requests.jsonl": {
+      "value": 0,
+      "order": 0,
+      "lineCount": 0
+    },
+    "control-store.json": {
+      "value": 21,
+      "order": 0,
+      "lineCount": 0
+    },
+    "transcripts/1.jsonl": {
+      "value": 8,
+      "order": 0,
+      "lineCount": 0
+    },
+    "transcripts/paths.json": {
+      "value": 1,
+      "order": 0,
+      "lineCount": 0
+    }
+  },
+  "config-definitions": {
+    "client-frames.jsonl": {
+      "value": 8,
+      "order": 0,
+      "lineCount": 0
+    },
+    "server-frames.jsonl": {
+      "value": 24,
+      "order": 0,
+      "lineCount": 0
+    },
+    "provider-requests.jsonl": {
+      "value": 0,
+      "order": 0,
+      "lineCount": 0
+    },
+    "control-store.json": {
+      "value": 19,
+      "order": 0,
+      "lineCount": 0
+    },
+    "transcripts/1.jsonl": {
+      "value": 6,
+      "order": 0,
+      "lineCount": 0
+    },
+    "transcripts/paths.json": {
+      "value": 1,
+      "order": 0,
+      "lineCount": 0
+    }
   }
 }

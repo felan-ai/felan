@@ -38,6 +38,17 @@ export default [
     steps: [{ prompt: '/codebase-memory' }, until('Use /codebase-memory install to install it.'), stable(), screen('unavailable')],
   },
   {
+    id: 'k8-browser-run',
+    tools: { rtk: '0.40.0', 'agent-browser': { fixture: 'agent-browser.sh' } },
+    provider: [
+      { parts: [{ tool: 'browser', id: 'call_browser', args: { operation: 'run', args: ['snapshot', '-i'] } }], finish: 'tool_calls' },
+      reply('The snapshot contains a violet bicycle.\n\n- Source: fixture\n- Command: snapshot\n- Mode: interactive elements\n- Result: success\n- Item: bicycle\n- Color: violet'),
+    ],
+    steps: [...turn('Inspect the browser fixture snapshot.', 'The snapshot contains a violet bicycle.'),
+      { resize: [120, 30] }, keys('M-t'), until('Tool Activity'),
+      until('agent-browser output:'), stable(), screen('result')],
+  },
+  {
     id: 'k4-powerline',
     provider: [reply('The powerline reply is complete.')],
     steps: [...turn('Show the powerline after a reply.', 'The powerline reply is complete.'), stable(), screen('reply-and-footer')],

@@ -22,6 +22,7 @@ node --test rust/tools/session-compare/compare.test.mjs
 | `k4-title` | The original twelve plus session title. Both cases wait for the generated title before listing or renaming the session. | `reference-k4-title/` |
 | `k7` | The M1 host with ten provider cases in `scenarios-k7/` | `reference-k7/` |
 | `k7b` | The M1 host with setup cases in `scenarios-k7b/` | `reference-k7b/` |
+| `k8` | The K4 host plus RTK, web access, Codebase Memory and browser, with their cases in `scenarios-k8/`. `config-definitions` reads the configuration schemas these extensions contribute. | `reference-k8/` |
 
 Powerline and session title publish in the background. The original cases do not wait for them. The dedicated cases compare every frame, including the ones before each wait. Five TypeScript runs of `generated-title` received the title request before the agent request. The provider gives each its own scripted answer and compares the HTTP bodies in arrival order. No host loads account credentials. The K4 fixtures create an empty savings directory to avoid a failed background read at shutdown.
 
@@ -30,6 +31,8 @@ For settled TUI screens with all fifteen extensions, run `node rust/tools/tui-co
 `record` runs each selected scenario twice in separate fresh environments. It writes new references only after all selected pairs match under the rules below. If a reference already exists, it checks the reference instead of overwriting it. Do not edit recorded output to make a port pass. Changing the reference behavior requires approval and a new ADR.
 
 `FELAN_COMPARE_ONLY=s01,s04` limits either command to the named cases. In compare mode, `FELAN_COMPARE_KEEP=/tmp/some-dir` saves the daemon's artifacts in one folder per completed case so they can be diffed against `reference/`. A case that fails before capture finishes writes nothing.
+
+The K8 browser cases use a stub `agent-browser` 0.37.1 for the full core skill and an interactive snapshot. The authorization case advertises no form support, so consent fails before either daemon can inspect Chrome. None of the cases starts or connects to a browser.
 
 `compare` runs each case once and reports the first differing line and column in each unequal artifact, or the operation that could not complete. It continues with subsequent cases and exits nonzero on any failure. A reference run is installation-specific: the provider prompt contains the canonical cwd, the protocol principal contains the UID, and the composition digests include installed module URLs. These references use macOS and `/private/tmp`. A different checkout path, OS, account or package build can produce real byte differences. The runner does not disguise them as Rust parity.
 

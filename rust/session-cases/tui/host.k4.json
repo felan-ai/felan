@@ -126,6 +126,9 @@
       "package": "@felan-ai/ext-web-access"
     },
     {
+      "package": "@felan-ai/ext-browser"
+    },
+    {
       "package": "@felan-ai/ext-background-bash"
     },
     {

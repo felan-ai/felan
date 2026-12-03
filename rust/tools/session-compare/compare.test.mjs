@@ -127,12 +127,12 @@ test('K4 uses the compiled host and keeps the packaged extension order', () => {
   const k4 = readJson('../../session-cases/tui/host.k4.json');
   const installed = readJson('../../../apps/felan/src/host.json');
   const names = new Set(k4.extensions.map(e => e.package));
-  assert.equal(names.size, 21);
+  assert.equal(names.size, 22);
   assert.deepEqual(k4.extensions, installed.extensions.filter(e => names.has(e.package)));
   assert.deepEqual(k4.services, installed.services);
   assert.deepEqual(k4, readJson('../../crates/felan-daemon/src/provider/host.json'));
   // The k4 hosts were recorded before these extensions were registered. The k8 host has them.
-  const later = ['web-access', 'rtk-optimizer', 'codebase-memory'];
+  const later = ['web-access', 'browser', 'rtk-optimizer', 'codebase-memory'];
   const hosts = { k4: ['powerline', 'session-title', ...later], 'k4-title': ['powerline', 'session-compaction', ...later], k8: ['powerline', 'session-title'] };
   for (const [host, excluded] of Object.entries(hosts)) {
     const packages = excluded.map(name => '@felan-ai/ext-' + name);
