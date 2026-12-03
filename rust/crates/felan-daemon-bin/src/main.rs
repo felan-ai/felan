@@ -5,9 +5,13 @@ mod codex;
 #[cfg(unix)]
 mod credentials;
 #[cfg(unix)]
+mod mcp_callback;
+#[cfg(unix)]
 mod platform;
 #[cfg(unix)]
 mod process_adapter;
+#[cfg(unix)]
+mod secret_storage;
 #[cfg(unix)]
 mod setup_dependencies;
 
@@ -35,6 +39,9 @@ const EXTENSIONS: &[(&str, Factory)] = &[
     }),
     ("@felan-ai/ext-prewalk", |_| {
         Box::new(felan_ext_prewalk::PrewalkExtension)
+    }),
+    ("@felan-ai/ext-mcp", |_| {
+        Box::new(felan_ext_mcp::McpExtension)
     }),
     ("@felan-ai/ext-felan-api", |_| {
         Box::new(felan_ext_felan_api::FelanApiExtension::default())
@@ -136,6 +143,7 @@ async fn start(
     {
         return Err(invalid());
     }
+    let fixture = std::env::var_os("FELAN_DAEMON_FIXTURE_HOST_IO").is_some_and(|s| s == "1");
     let builtins = Builtins {
         credentials: Arc::new(credentials::StoredCredentials::open(&dir.join("agent"))?),
         claude_code: ClaudeCodeExtension::default(),
@@ -153,6 +161,7 @@ async fn start(
         Default::default(),
         LocalSetupOptions {
             dependencies: Some(Arc::new(setup_dependencies::HostDependencies)),
+            secrets: Some(secret_storage::backend(fixture)),
             ..Default::default()
         },
         configs,
@@ -174,6 +183,13 @@ async fn start(
         browser_authorization::SPEC.into(),
         browser_authorization::IDENTITY.into(),
     );
+    factories.insert(
+        mcp_callback::SPEC.into(),
+        Arc::new(mcp_callback::Factory::new(fixture)),
+    );
+    manager
+        .exports
+        .insert(mcp_callback::SPEC.into(), mcp_callback::IDENTITY.into());
     manager.reported_digest =
         felan_daemon::host_config::ReportedDigest::new(args.provider_digest.clone());
     manager.reported_config_digest =

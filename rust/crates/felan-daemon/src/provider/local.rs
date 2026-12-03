@@ -35,6 +35,7 @@ struct LocalFactory {
 pub struct LocalSetupOptions {
     pub dependencies: Option<Arc<dyn SetupDependencies>>,
     pub oauth_runtime: Option<Arc<dyn felan_auth::OAuthRuntime>>,
+    pub secrets: Option<Arc<SecretBackend>>,
 }
 pub fn local_installation(
     extensions: impl IntoIterator<Item = String>,
@@ -503,6 +504,7 @@ struct LocalService {
     port: Option<Arc<dyn ServicePort>>,
     session: Option<Arc<SessionInputs>>,
     options: Option<Value>,
+    secrets: Option<Arc<SecretBackend>>,
 }
 #[async_trait]
 impl ServicePort for LocalService {
@@ -513,6 +515,9 @@ impl ServicePort for LocalService {
                 Some(ProvidedService::new(&MODELS_SERVICE, self))
             }
             "felan.usage@1" => Some(ProvidedService::new(&USAGE_SERVICE, self)),
+            "felan.secrets@1" if self.session.is_some() => {
+                Some(ProvidedService::new(&SECRETS_SERVICE, self))
+            }
             "felan.runtime.dependencies@1" => {
                 Some(ProvidedService::new(&RUNTIME_DEPENDENCIES_SERVICE, self))
             }
@@ -538,19 +543,22 @@ impl ServicePort for LocalService {
             }
             "felan.secrets@1" => {
                 let backend = self
-                    .session
+                    .secrets
                     .as_ref()
-                    .and_then(|s| s.secrets.as_ref())
                     .ok_or_else(|| secrets::secret_error("unavailable"))?;
                 let child = signal.child_token();
-                let abort = child.clone().drop_guard();
-                let result = tokio::select! {
+                let _abort = child.clone().drop_guard();
+                let operation = backend.request(op, p, self.options.as_ref(), child.clone());
+                tokio::pin!(operation);
+                return tokio::select! {
                     biased;
-                    _ = self.gate.signal.cancelled() => Err(secrets::secret_error("unavailable")),
-                    result = backend.request(op, p, self.options.as_ref(), child) => result,
+                    _ = self.gate.signal.cancelled() => {
+                        child.cancel();
+                        let _ = operation.await;
+                        Err(secrets::secret_error("unavailable"))
+                    }
+                    result = &mut operation => result,
                 };
-                drop(abort);
-                return result;
             }
             "felan.runtime.dependencies@1"
                 if op == "install"
@@ -705,6 +713,9 @@ impl ProviderFactory for LocalFactory {
                         gate: gate.clone(),
                         session: c.session.clone(),
                         options: c.options.clone(),
+                        secrets: inputs
+                            .and_then(|s| s.secrets.clone())
+                            .or_else(|| self.setup.secrets.clone()),
                     }))
                 }
             };

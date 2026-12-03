@@ -738,6 +738,7 @@ dependencies = [
  "felan-ext-felan-api",
  "felan-ext-fusion",
  "felan-ext-markitdown",
+ "felan-ext-mcp",
  "felan-ext-model-tools",
  "felan-ext-output-style",
  "felan-ext-powerline",
@@ -757,10 +758,12 @@ dependencies = [
  "futures",
  "nix 0.32.0",
  "reqwest",
+ "security-framework",
  "serde_json",
  "tempfile",
  "tokio",
  "tokio-util",
+ "url",
 ]
 
 [[package]]

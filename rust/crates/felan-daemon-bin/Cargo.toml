@@ -41,6 +41,7 @@ felan-ext-session-title.workspace = true
 async-trait.workspace = true
 felan-auth.workspace = true
 felan-ext-browser.workspace = true
+felan-ext-mcp.workspace = true
 felan-ext-codebase-memory.workspace = true
 felan-ext-rtk-optimizer.workspace = true
 felan-ext-web-access.workspace = true
@@ -53,8 +54,12 @@ futures.workspace = true
 nix = { workspace = true, features = ["fs"] }
 reqwest = { workspace = true, features = ["stream", "native-tls", "gzip", "deflate", "brotli"] }
 serde_json.workspace = true
-tokio = { workspace = true, features = ["io-util", "macros", "process", "rt", "time"] }
-tokio-util.workspace = true
+tokio = { workspace = true, features = ["io-util", "macros", "net", "process", "rt", "sync", "time"] }
+tokio-util = { workspace = true, features = ["rt"] }
+url.workspace = true
+
+[target.'cfg(target_os = "macos")'.dependencies]
+security-framework = "3.7"
 
 [dev-dependencies]
 tempfile.workspace = true

@@ -346,3 +346,68 @@ impl RuntimeDependenciesService for LocalService {
         })
     }
 }
+
+fn secret_error(error: crate::Error) -> SecretError {
+    match error.code {
+        "invalid" => SecretError::Invalid,
+        "conflict" => SecretError::Conflict,
+        _ => SecretError::Unavailable,
+    }
+}
+
+fn secret_record(value: serde_json::Value) -> std::result::Result<SecretRecord, SecretError> {
+    Ok(SecretRecord {
+        value: value["value"]
+            .as_str()
+            .ok_or(SecretError::Unavailable)?
+            .into(),
+        version: value["version"]
+            .as_str()
+            .ok_or(SecretError::Unavailable)?
+            .into(),
+    })
+}
+
+#[async_trait]
+impl SecretsService for LocalService {
+    async fn read(
+        &self,
+        address: &SecretAddress,
+        signal: Option<&CancellationToken>,
+    ) -> std::result::Result<Option<SecretRecord>, SecretError> {
+        let value = self
+            .call(
+                "read",
+                json!({"address": {"namespace": address.namespace, "key": address.key}}),
+                signal.cloned().unwrap_or_default(),
+            )
+            .await
+            .map_err(secret_error)?;
+        if value.is_null() {
+            Ok(None)
+        } else {
+            secret_record(value).map(Some)
+        }
+    }
+
+    async fn write(
+        &self,
+        address: &SecretAddress,
+        value: &str,
+        expected_version: Option<&str>,
+        signal: Option<&CancellationToken>,
+    ) -> std::result::Result<SecretRecord, SecretError> {
+        let value = self.call("write", json!({"address": {"namespace": address.namespace, "key": address.key}, "record": {"value": value, "expectedVersion": expected_version}}), signal.cloned().unwrap_or_default()).await.map_err(secret_error)?;
+        secret_record(value)
+    }
+
+    async fn remove(
+        &self,
+        address: &SecretAddress,
+        expected_version: &str,
+        signal: Option<&CancellationToken>,
+    ) -> std::result::Result<(), SecretError> {
+        self.call("remove", json!({"address": {"namespace": address.namespace, "key": address.key}, "expectedVersion": expected_version}), signal.cloned().unwrap_or_default()).await.map_err(secret_error)?;
+        Ok(())
+    }
+}

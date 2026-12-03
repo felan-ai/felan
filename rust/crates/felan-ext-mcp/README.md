@@ -19,7 +19,7 @@ The port uses one `reqwest` client per extension session for both MCP transports
 
 ## Not ported
 
-- The daemon does not route host-audience transient forms or bind the optional callback service yet. Explicit sign-in reports that a host authorization console is required. Discovery, saved credentials and refresh do not require the form or callback service.
+- Explicit sign-in requires a host authorization console. The local Rust daemon routes the transient form and binds the callback service. Discovery, saved credentials and refresh do not require the form or callback service.
 - The Rust crate does not export the TypeScript package's alternate JS OAuth session factory, injected `fetch` option or SDK connection factory. It uses the extension contracts for runtime files, environment, Secrets, UI and the callback. There is no late async OAuth session factory result to clean up.
 - This is a tool gateway client, not a port of the whole TypeScript SDK. It handles request responses delivered as JSON or SSE, not separate server-initiated Streamable HTTP streams or resumption of interrupted SSE streams. It does not expose server-to-client callbacks.
 

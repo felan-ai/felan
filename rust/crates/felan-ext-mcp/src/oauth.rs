@@ -265,7 +265,7 @@ impl OAuthSession {
         self.with_signal(signal, |signal| async move {
             let unavailable = || Authentication { status: "unavailable", message: format!("OAuth authentication for {name} requires a configured host authorization console.") };
             check_signal(&signal)?;
-            let Some(callback) = self.callback.as_deref() else { return Ok(unavailable()); };
+            let Some(callback) = self.callback.as_ref() else { return Ok(unavailable()); };
             if !authorization::can_authorize(self.ui.as_ref()) { return Ok(unavailable()); }
             let (active, started) = {
                 let mut sessions = self.authentications.lock().unwrap();
@@ -285,7 +285,7 @@ impl OAuthSession {
             let result = tokio::select! {
                 biased;
                 _ = active.cancelled.cancelled() => Ok(Authentication::cancelled(name)),
-                result = self.authorize(callback, name, server, signal) => result,
+                result = self.authorize(callback.clone(), name, server, signal) => result,
             };
             active.result.send_replace(Some(result.clone()));
             result
@@ -294,7 +294,7 @@ impl OAuthSession {
 
     async fn authorize(
         &self,
-        callback: &dyn McpOAuthCallbackService,
+        callback: Arc<dyn McpOAuthCallbackService>,
         name: &str,
         server: &ServerConfig,
         signal: CancellationToken,
@@ -361,17 +361,18 @@ impl OAuthSession {
         client["issuer"] = json!(issuer);
         let client_id = client["client_id"]
             .as_str()
-            .ok_or_else(|| "MCP OAuth client is invalid".to_owned())?;
+            .ok_or_else(|| "MCP OAuth client is invalid".to_owned())?
+            .to_owned();
         let mut url = endpoint("authorization_endpoint")?;
         {
             let challenge = URL_SAFE_NO_PAD.encode(Sha256::digest(verifier.as_bytes()));
             let mut query = url.query_pairs_mut();
             query.extend_pairs([
                 ("response_type", "code"),
-                ("client_id", client_id),
-                ("redirect_uri", &profile.1),
+                ("client_id", &client_id),
                 ("code_challenge", &challenge),
                 ("code_challenge_method", "S256"),
+                ("redirect_uri", &profile.1),
                 ("state", &state),
                 ("resource", &resource),
             ]);
@@ -389,98 +390,126 @@ impl OAuthSession {
         }
         let presentation_signal = signal.child_token();
         let _dismiss = presentation_signal.clone().drop_guard();
-        let result = tokio::select! {
-            reply = reservation.0.wait() => reply?,
-            result = authorization::present_authorization(self.ui.as_ref(), callback, name, url.as_str(), &presentation_signal) => { result?; return Ok(cancelled()); }
+        let mut presentation = tokio::spawn({
+            let ui = self.ui.clone();
+            let name = name.to_owned();
+            let signal = presentation_signal.clone();
+            async move {
+                authorization::present_authorization(
+                    ui.as_ref(),
+                    callback.as_ref(),
+                    &name,
+                    url.as_str(),
+                    &signal,
+                )
+                .await
+            }
+        });
+        let exchange = async {
+            let result = reservation.0.wait().await?;
+            if result.issuer.as_ref().is_some_and(|value| value != &issuer)
+                || (metadata["authorization_response_iss_parameter_supported"].as_bool()
+                    == Some(true)
+                    && result.issuer.is_none())
+            {
+                return Err(
+                    "MCP OAuth callback issuer does not match the authorization server".into(),
+                );
+            }
+            let secret = if let Some(env) = &config.client_secret_env {
+                self.runtime
+                    .get_environment_variable(env)
+                    .ok()
+                    .flatten()
+                    .filter(|s| !s.is_empty())
+                    .ok_or_else(|| {
+                        format!(
+                            "OAuth client secret environment variable is unavailable for {name}"
+                        )
+                    })
+                    .map(Some)?
+            } else {
+                config
+                    .client_secret
+                    .or_else(|| client["client_secret"].as_str().map(str::to_owned))
+            };
+            let mut fields = vec![
+                ("grant_type", "authorization_code"),
+                ("code", &result.code),
+                ("code_verifier", &verifier),
+                ("redirect_uri", &profile.1),
+                ("client_id", &client_id),
+                ("resource", &resource),
+            ];
+            if let Some(secret) = &secret {
+                fields.push(("client_secret", secret));
+            }
+            let body = url::form_urlencoded::Serializer::new(String::new())
+                .extend_pairs(fields)
+                .finish();
+            let response = self
+                .request(
+                    server,
+                    Method::POST,
+                    &token_endpoint,
+                    Some(("application/x-www-form-urlencoded", body)),
+                )
+                .await?;
+            let mut tokens = response
+                .json()
+                .map_err(|_| "MCP OAuth token response is invalid".to_owned())?;
+            if !response.ok() {
+                if tokens["error"] == "access_denied" {
+                    return Ok(cancelled());
+                }
+                return Err("MCP OAuth token exchange failed".into());
+            }
+            if !tokens["access_token"]
+                .as_str()
+                .is_some_and(|s| !s.is_empty())
+                || !tokens["token_type"]
+                    .as_str()
+                    .is_some_and(|s| s.eq_ignore_ascii_case("bearer"))
+            {
+                return Err("MCP OAuth token response is invalid".into());
+            }
+            tokens["issuer"] = json!(issuer);
+            let lock = account_lock(&address.key);
+            let _guard = lock.lock().await;
+            check_signal(&signal)?;
+            let value = Stored {
+                version: 1,
+                server_url: server.url.clone(),
+                oauth_profile: profile.0,
+                client_information: Some(client),
+                tokens: Some(tokens),
+            };
+            self.repository
+                .secrets
+                .write(
+                    &address,
+                    &felan_json::serialize(&value)
+                        .map_err(|_| "MCP OAuth token response is invalid".to_owned())?,
+                    version.as_deref(),
+                    Some(&signal),
+                )
+                .await
+                .map_err(|e| e.to_string())?;
+            Ok(Authentication {
+                status: "authenticated",
+                message: String::new(),
+            })
         };
-        presentation_signal.cancel();
-        if result.issuer.as_ref().is_some_and(|value| value != &issuer)
-            || (metadata["authorization_response_iss_parameter_supported"].as_bool() == Some(true)
-                && result.issuer.is_none())
-        {
-            return Err("MCP OAuth callback issuer does not match the authorization server".into());
-        }
-        let secret = if let Some(env) = &config.client_secret_env {
-            self.runtime
-                .get_environment_variable(env)
-                .ok()
-                .flatten()
-                .filter(|s| !s.is_empty())
-                .ok_or_else(|| {
-                    format!("OAuth client secret environment variable is unavailable for {name}")
-                })
-                .map(Some)?
-        } else {
-            config
-                .client_secret
-                .or_else(|| client["client_secret"].as_str().map(str::to_owned))
-        };
-        let mut fields = vec![
-            ("grant_type", "authorization_code"),
-            ("code", &result.code),
-            ("code_verifier", &verifier),
-            ("redirect_uri", &profile.1),
-            ("client_id", client_id),
-            ("resource", &resource),
-        ];
-        if let Some(secret) = &secret {
-            fields.push(("client_secret", secret));
-        }
-        let body = url::form_urlencoded::Serializer::new(String::new())
-            .extend_pairs(fields)
-            .finish();
-        let response = self
-            .request(
-                server,
-                Method::POST,
-                &token_endpoint,
-                Some(("application/x-www-form-urlencoded", body)),
-            )
-            .await?;
-        let mut tokens = response
-            .json()
-            .map_err(|_| "MCP OAuth token response is invalid".to_owned())?;
-        if !response.ok() {
-            if tokens["error"] == "access_denied" {
+        let outcome = tokio::select! {
+            result = &mut presentation => {
+                result.map_err(|error| error.to_string())??;
                 return Ok(cancelled());
             }
-            return Err("MCP OAuth token exchange failed".into());
-        }
-        if !tokens["access_token"]
-            .as_str()
-            .is_some_and(|s| !s.is_empty())
-            || !tokens["token_type"]
-                .as_str()
-                .is_some_and(|s| s.eq_ignore_ascii_case("bearer"))
-        {
-            return Err("MCP OAuth token response is invalid".into());
-        }
-        tokens["issuer"] = json!(issuer);
-        let lock = account_lock(&address.key);
-        let _guard = lock.lock().await;
-        check_signal(&signal)?;
-        let value = Stored {
-            version: 1,
-            server_url: server.url.clone(),
-            oauth_profile: profile.0,
-            client_information: Some(client),
-            tokens: Some(tokens),
+            result = exchange => result,
         };
-        self.repository
-            .secrets
-            .write(
-                &address,
-                &felan_json::serialize(&value)
-                    .map_err(|_| "MCP OAuth token response is invalid".to_owned())?,
-                version.as_deref(),
-                Some(&signal),
-            )
-            .await
-            .map_err(|e| e.to_string())?;
-        Ok(Authentication {
-            status: "authenticated",
-            message: String::new(),
-        })
+        presentation_signal.cancel();
+        let _ = presentation.await;
+        outcome
     }
 
     pub(crate) async fn logout(
