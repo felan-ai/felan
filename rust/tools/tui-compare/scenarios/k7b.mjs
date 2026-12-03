@@ -1,7 +1,7 @@
 const wait = text => ({ wait: { text, timeoutMs: 12000 } });
 const settled = { wait: { settle: true, timeoutMs: 4500 } };
 
-export default [{
+const dependencyChecklist = {
   id: 'k7b-dependencies',
   fakeMarkitdown: true,
   steps: [
@@ -12,8 +12,16 @@ export default [{
     { prompt: '/dependencies' }, wait('Manage optional extensions'),
     { keys: ['Down', 'Down', 'Down', 'Down', 'Space'] }, settled, { checkpoint: 'checked' },
     { keys: 'Enter' }, wait('Apply extension changes?'),
-    { keys: ['Down', 'Enter'] }, wait('MarkItDown: installed'), settled, { checkpoint: 'installed' },
   ],
+};
+
+export const dependencyNavigation = { ...dependencyChecklist, id: 'm3-dependencies-cancel', steps: [...dependencyChecklist.steps,
+  settled, { checkpoint: 'confirmation' }, { keys: 'Escape' }, settled, { checkpoint: 'cancelled' },
+] };
+
+export default [{ ...dependencyChecklist, steps: [...dependencyChecklist.steps,
+  { keys: ['Down', 'Enter'] }, wait('MarkItDown: installed'), settled, { checkpoint: 'installed' },
+],
 }, {
   id: 'k7b-login',
   steps: [

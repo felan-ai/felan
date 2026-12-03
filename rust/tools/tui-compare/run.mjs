@@ -10,9 +10,7 @@ import { webFixture } from '../session-compare/web-fixture.mjs';
 import { compare, strip } from './normalize.mjs';
 import { fixture, hostConfig, reserve, roots, safe, stage, tmp } from './fixture.mjs';
 import { validate } from './validate.mjs';
-import catalog from './scenarios/catalog.mjs';
-import k4 from './scenarios/k4.mjs';
-import k6 from './scenarios/k6.mjs';
+import { scenariosForHost } from './scenarios/catalog.mjs';
 
 const exec = promisify(execFile), tmux = '/opt/homebrew/bin/tmux';
 const json = (file, value) => writeFileSync(file, JSON.stringify(value, null, 2) + '\n');
@@ -248,7 +246,7 @@ async function main() {
   const { values } = parseArgs({ options: { pair: { type: 'string', default: 'ts,rust' }, scenario: { type: 'string', multiple: true }, keep: { type: 'boolean' }, 'host-config': { type: 'string' } } });
   assert(['ts,ts', 'ts,rust'].includes(values.pair), 'Expected --pair ts,ts or ts,rust');
   const host = hostConfig(values['host-config']);
-  const available = validate(host.kind === 'm1' ? catalog : [...catalog, ...k4, ...k6]);
+  const available = validate(scenariosForHost(host.kind));
   const selected = values.scenario ? available.filter(c => values.scenario.includes(c.id)) : available;
   for (const id of values.scenario ?? []) assert(selected.some(c => c.id === id), `Unknown scenario: ${id}`);
   for (const root of roots) assert(!lstatSync(root, { throwIfNoEntry: false }), `Refusing existing ${root}`);

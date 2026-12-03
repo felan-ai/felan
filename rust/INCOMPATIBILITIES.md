@@ -15,7 +15,7 @@ Each entry says what differs, who notices, why, and whether it is permanent.
 - **Tolerated by.** `streaming-usage` in `session-cases/declared-differences.json`.
 
 ### I-002 User and project Pi extensions are not loaded
-- **What differs.** `piExtensions.user` and `piExtensions.project` have no effect.
+- **What differs.** `piExtensions.user` and `piExtensions.project` have no effect. The TypeScript daemon asks at startup whether to trust a project's Pi extensions before it loads them. The Rust daemon has nothing to load and never asks.
 - **Who notices.** A user who wrote a JavaScript Pi extension.
 - **Why.** The Rust engine does not run JavaScript (ADR-004).
 

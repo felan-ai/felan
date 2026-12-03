@@ -5,9 +5,10 @@ import { join } from 'node:path';
 import { compare, normalize } from './normalize.mjs';
 import { hostConfig, tmp } from './fixture.mjs';
 import { validate } from './validate.mjs';
-import catalog from './scenarios/catalog.mjs';
+import catalog, { scenariosForHost } from './scenarios/catalog.mjs';
 import k4 from './scenarios/k4.mjs';
 import k6 from './scenarios/k6.mjs';
+import m3 from './scenarios/m3.mjs';
 
 const a = { root: '/tmp/fixture-a', port: '55555', sessionId: '01234567-aaaa-7000-8000-0123456789ab' };
 const b = { root: '/tmp/fixture-b', port: '55556', sessionId: '89abcdef-bbbb-7000-8000-0123456789ab' };
@@ -67,7 +68,7 @@ test('the catalog validates, including bounded waits, resize and second-client r
   const steps = [{ wait: { ms: 0 } }, { wait: { text: 'Ready', timeoutMs: 2000, onTimeout: 'observe' } }, { checkpoint: 'ready' }];
   validate([{ id: 'check', steps }]);
 });
-test('host selection keeps the original catalog and enables K4 and K6 scenarios by host name', () => {
+test('host selection adds M3 only on the packaged host', () => {
   assert.equal(hostConfig().kind, 'm1');
   assert.equal(hostConfig(new URL('../../../apps/felan/src/host.json', import.meta.url).pathname).kind, 'packaged');
   const dir = mkdtempSync(join(tmp, 'felan-tui-host-test-'));
@@ -75,8 +76,14 @@ test('host selection keeps the original catalog and enables K4 and K6 scenarios 
     const file = join(dir, 'host.k4.json');
     writeFileSync(file, '{"version":1}');
     assert.deepEqual(hostConfig(file), { file, kind: 'k4' });
-    assert.equal(validate([...catalog, ...k4, ...k6]).length, catalog.length + k4.length + k6.length);
-    assert(!catalog.some(scenario => /^k[46]-/.test(scenario.id)));
+    const k4Catalog = validate(scenariosForHost(hostConfig(file).kind));
+    const packaged = validate(scenariosForHost('packaged'));
+    assert.equal(scenariosForHost(hostConfig().kind), catalog);
+    assert.deepEqual(k4Catalog, [...catalog, ...k4, ...k6]);
+    assert.deepEqual(packaged.map(({ id }) => id), [...k4Catalog, ...m3].map(({ id }) => id).concat('m3-dependencies-cancel'));
+    const checkpoints = (scenarios, id) => scenarios.find(scenario => scenario.id === id).steps.flatMap(step => step.checkpoint ? [step.checkpoint] : []);
+    assert(checkpoints(packaged, 'k7b-dependencies').includes('installed'));
+    assert.deepEqual(checkpoints(packaged, 'm3-dependencies-cancel'), ['first-launch', 'navigated', 'dismissed', 'checked', 'confirmation', 'cancelled']);
     writeFileSync(file, '[]');
     assert.throws(() => hostConfig(file), /Invalid host config/);
   } finally { rmSync(dir, { recursive: true }); }
@@ -90,4 +97,15 @@ test('rejects ambiguous steps, unbounded waits, traversal and duplicate checkpoi
   assert.throws(() => validate([{ id: 'test', steps: [check], files: { '../host.json': '' } }]));
   assert.throws(() => validate([{ id: 'test', steps: [check], legacy: { id: '../oops', title: 'Legacy', prompt: 'Old note' } }]));
   assert.throws(() => validate([catalog[0], catalog[0]]));
+});
+
+test('validates multiple legacy files and requires a fixed transcript ID for task state', () => {
+  const scenario = { id: 'check', steps: [{ checkpoint: 'ready' }] };
+  const legacy = { id: 'legacy-note', prompt: 'Old note', timestamp: '2022-01-02T03:04:05.000Z' };
+  validate([{ ...scenario, legacy: [legacy, { ...legacy, id: 'other-note', title: 'Archived note' }] }]);
+  validate([{ ...scenario, legacy, taskFixture: true }]);
+  for (const bad of [[], [legacy, legacy], { ...legacy, timestamp: '../outside' }, { ...legacy, transcript: 'insights-blue' }]) {
+    assert.throws(() => validate([{ ...scenario, legacy: bad }]), /legacy session/);
+  }
+  assert.throws(() => validate([{ ...scenario, legacy: { transcript: 'insights-blue' }, taskFixture: true }]), /fixed legacy session ID/);
 });

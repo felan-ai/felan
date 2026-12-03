@@ -2,19 +2,29 @@ import assert from 'node:assert/strict';
 const name = s => typeof s === 'string' && /^[a-z\d][a-z\d_-]{0,63}$/i.test(s);
 const text = s => typeof s === 'string' && s.length > 0 && !s.includes('\0');
 const ms = n => Number.isInteger(n) && n > 0 && n <= 300000;
+const timestamp = s => typeof s === 'string' && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/.test(s) && Number.isFinite(Date.parse(s));
+function isLegacySession(session) {
+  if (!session || typeof session !== 'object' || Array.isArray(session)) return false;
+  if (Object.hasOwn(session, 'transcript')) return Object.keys(session).length === 1 && name(session.transcript);
+  return name(session.id) && text(session.prompt) && (session.title === undefined || text(session.title))
+    && (session.timestamp === undefined || timestamp(session.timestamp));
+}
 
 export function validate(catalog) {
   const ids = new Set();
-  for (const { id, steps, provider = [], files = {}, legacy } of catalog) {
+  for (const { id, steps, provider = [], files = {}, legacy, taskFixture, fixtureCredential } of catalog) {
     assert(name(id) && !ids.has(id), 'Invalid or duplicate scenario ID');
     ids.add(id);
     assert(Array.isArray(provider) && provider.every(reply => Array.isArray(reply.parts)), 'Expected scripted replies');
     assert(files && !Array.isArray(files) && typeof files === 'object');
     for (const [file, contents] of Object.entries(files)) assert(file.split('/').every(part => /^[\w.-]+$/.test(part) && !['.', '..'].includes(part)) && typeof contents === 'string', 'Invalid fixture file');
     if (legacy !== undefined) {
-      assert(legacy && (Object.keys(legacy).join() === 'transcript' ? name(legacy.transcript)
-        : name(legacy.id) && text(legacy.title) && text(legacy.prompt)), 'Invalid legacy session');
+      const sessions = [legacy].flat();
+      assert(sessions.length > 0 && sessions.every(isLegacySession), 'Invalid legacy session');
+      assert.equal(new Set(sessions.map(session => session.id ?? session.transcript)).size, sessions.length, 'Duplicate legacy session');
     }
+    if (taskFixture !== undefined) assert(taskFixture === true && name(legacy?.id), 'Task fixture needs a fixed legacy session ID');
+    assert(fixtureCredential === undefined || fixtureCredential === true, 'Invalid fixture flag');
     assert(Array.isArray(steps));
     const checkpoints = new Set();
     for (const step of steps) {

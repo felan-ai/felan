@@ -96,7 +96,7 @@ export function reserve(root) {
   assert(roots.includes(root));
   return ownedDir(root, p => { mkdirSync(p, { mode: 0o700 }); return p; });
 }
-function seedLegacySession(agent, cwd, { id, title, prompt, transcript }) {
+function seedLegacySession(agent, cwd, { id, title, prompt, transcript, timestamp = '2022-01-02T03:04:05.000Z' }) {
   const directory = join(agent, 'sessions', `--${cwd.slice(1).replaceAll('/', '-')}--`);
   mkdirSync(directory, { recursive: true });
   if (transcript !== undefined) {
@@ -110,12 +110,11 @@ function seedLegacySession(agent, cwd, { id, title, prompt, transcript }) {
     utimesSync(file, new Date(header.timestamp), new Date(header.timestamp));
     return;
   }
-  const timestamp = '2022-01-02T03:04:05.000Z';
   const file = join(directory, `${timestamp.replace(/[:.]/g, '-')}_${id}.jsonl`);
   const entries = [
     { type: 'session', version: 3, id, timestamp, cwd },
     { type: 'message', id: 'ab12cd34', parentId: null, timestamp, message: { role: 'user', content: [{ type: 'text', text: prompt }], timestamp: Date.parse(timestamp) } },
-    { type: 'session_info', id: 'ab12cd35', parentId: 'ab12cd34', timestamp, name: title },
+    ...(title ? [{ type: 'session_info', id: 'ab12cd35', parentId: 'ab12cd34', timestamp, name: title }] : []),
   ];
   writeFileSync(file, entries.map(entry => JSON.stringify(entry)).join('\n') + '\n', { flag: 'wx' });
   utimesSync(file, new Date(timestamp), new Date(timestamp));
@@ -167,12 +166,23 @@ esac
     assert.equal(realpathSync(p), p);
   }
   copyFileSync(host.file, join(agent, 'host.json'));
-  writeFileSync(join(agent, 'auth.json'), '{}', { mode: 0o600 });
+  const auth = scenario.fixtureCredential ? { m1: { type: 'api_key', key: 'local-fixture' } } : {};
+  writeFileSync(join(agent, 'auth.json'), JSON.stringify(auth), { mode: 0o600 });
   if (scenario.mcpFixture) {
     writeFileSync(join(agent, 'mcp.json'), JSON.stringify(mcpConfig(scenario.mcpFixture)), { flag: 'wx' });
   }
   if (scenario.memoryFixture) seedMemory(agent, workspace);
-  if (scenario.legacy) seedLegacySession(agent, workspace, scenario.legacy);
+  for (const legacy of [scenario.legacy ?? []].flat()) seedLegacySession(agent, workspace, legacy);
+  if (scenario.taskFixture) {
+    const directory = join(agent, 'storage', 'sessions', scenario.legacy.id, 'tasks');
+    mkdirSync(directory, { recursive: true, mode: 0o700 });
+    const timestamp = '2022-01-02T03:04:05.000Z';
+    const task = { status: 'pending', priority: 2, createdAt: timestamp, updatedAt: timestamp };
+    writeFileSync(join(directory, 'state.json'), JSON.stringify({ schemaVersion: 1, revision: 2, tasks: [
+      { ...task, id: 'T-AABB01', title: 'Write a violet note', description: 'Use the notebook on the shelf.', blockedBy: [] },
+      { ...task, id: 'T-AABB02', title: 'Check the note', blockedBy: ['T-AABB01'] },
+    ] }), { flag: 'wx' });
+  }
   for (const [file, contents] of Object.entries(scenario.files ?? {})) {
     assert(!isAbsolute(file) && !file.split('/').includes('..') && inside(workspace, join(workspace, file)));
     mkdirSync(dirname(join(workspace, file)), { recursive: true });

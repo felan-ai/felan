@@ -12,9 +12,9 @@ node rust/tools/tui-compare/run.mjs --scenario tool --keep
 
 `ts,rust` is the default. Side `a` is always the reference. Side `b` is the second daemon in `--pair`. The Rust executable defaults to `/tmp/felan-rust-target/parent/debug/felan-daemon`. To select another isolated build, set `FELAN_TUI_RUST_DAEMON` to its absolute path outside the account home.
 
-`--host-config <path>` selects the host configuration copied into both fixtures. Paths are relative to the working directory. Without it, the runner uses `rust/session-cases/host.m1.json` and the original catalog. Both `rust/session-cases/tui/host.k4.json` and `apps/felan/src/host.json` enable the full catalog and scripted session titles. The runner refuses a host config in the account's `.felan` directory.
+`--host-config <path>` selects the host configuration copied into both fixtures. Paths are relative to the working directory. Without it, the runner uses `rust/session-cases/host.m1.json` and the original catalog. Both `rust/session-cases/tui/host.k4.json` and `apps/felan/src/host.json` enable the K4 and K6 scenarios and scripted session titles. Only `apps/felan/src/host.json` adds the M3 scenarios. The runner refuses a host config in the account's `.felan` directory.
 
-Run one comparison at a time. Run each K4 scenario against two TypeScript daemons twice before comparing TypeScript with Rust. For example, from the worktree root:
+Run one comparison at a time. Run each new or changed scenario against two TypeScript daemons twice before comparing TypeScript with Rust. For example, from the worktree root:
 
 ```sh
 node rust/tools/tui-compare/run.mjs --host-config rust/session-cases/host.k4.json --scenario k4-powerline --pair ts,ts
@@ -30,7 +30,7 @@ The runner prints the output directory under `/tmp`. It writes the original `cap
 
 ## Isolation and launch
 
-Every scenario starts with fresh `/tmp/felan-tui-compare-a` and `/tmp/felan-tui-compare-b` directories. If either exists, the runner refuses to start. Each has a private tmux socket, a 120 by 40 detached session, its own `HOME`, `TMPDIR`, workspace, `rt/agent`, empty `auth.json` and a copy of the selected host config. The scripted provider writes `models.json` and `settings.json`. Panes run `/usr/bin/env -i` with an explicit environment. The TUI starts the daemon through `--daemon-runtime`, including on a cold Rust launch.
+Every scenario starts with fresh `/tmp/felan-tui-compare-a` and `/tmp/felan-tui-compare-b` directories. If either exists, the runner refuses to start. Each has a private tmux socket, a 120 by 40 detached session, its own `HOME`, `TMPDIR`, workspace, `rt/agent`, `auth.json` with no credentials except for the synthetic loopback key in `m3-logout-nav`, and a copy of the selected host config. The scripted provider writes `models.json` and `settings.json`. Panes run `/usr/bin/env -i` with an explicit environment. The TUI starts the daemon through `--daemon-runtime`, including on a cold Rust launch.
 
 The checkout and Node executable may live under the real home. The runner copies the executable, built packages and dependencies to a temporary build directory so clients do not need access to that home. It rejects external dependency links. The macOS sandbox denies tmux, the TUI and their descendants access to the account home and coordinator. It also applies to the stop client. The private fixture profile names the denied paths, not real credential values.
 
@@ -108,7 +108,7 @@ scenario('read-note', [
 ], [call('read', { path: 'note.txt' }), reply('Finished reading.')], { 'note.txt': 'A violet bicycle.\n' })
 ```
 
-The parity steps are `text`, `keys`, `prompt`, `wait`, `checkpoint` and `resize`. Use one action per step. A prompt sends text and Enter. `keys` accepts a tmux key or a list of keys. Wait for a fixed `ms`, for `text`, or use `idle: true` or `settle: true` with a bounded `timeoutMs`. `settle` returns when the screen has not changed for 450 ms, and `idle` after 700 ms with no activity text near the bottom. Neither returns while the footer shows `savings …`, which the footer shows until its first savings query has an answer. A text wait may set `onTimeout: 'observe'`. Prefer waiting for a distinctive model response or dialog label to sleeping. A `resume: true` step opens a second TUI with `--continue`. Use `resume: 'picker'` for `--resume`. Both modes leave the first TUI running in the same fixture. An optional `legacy` record with `id`, `title` and `prompt` seeds a pre-daemon Pi transcript for the fixture's working directory before launch. The runner does not create a control database row for the transcript.
+The parity steps are `text`, `keys`, `prompt`, `wait`, `checkpoint` and `resize`. Use one action per step. A prompt sends text and Enter. `keys` accepts a tmux key or a list of keys. Wait for a fixed `ms`, for `text`, or use `idle: true` or `settle: true` with a bounded `timeoutMs`. `settle` returns when the screen has not changed for 450 ms, and `idle` after 700 ms with no activity text near the bottom. Neither returns while the footer shows `savings …`, which the footer shows until its first savings query has an answer. A text wait may set `onTimeout: 'observe'`. Prefer waiting for a distinctive model response or dialog label to sleeping. A `resume: true` step opens a second TUI with `--continue`. Use `resume: 'picker'` for `--resume`. Both modes leave the first TUI running in the same fixture. An optional `legacy` record with `id` and `prompt` seeds a pre-daemon Pi transcript for the fixture's working directory before launch. Supply a `title` for a named session and an ISO UTC `timestamp` for a fixed age that differs from the default. An array seeds several transcripts. The runner does not create control database rows for these transcripts.
 
 For cancellation, gate the second text part with `after` and never release it. For background bash the completion notice starts another model turn, so script a reply to that notice as well. This case requests a PTY so the process has a real terminal and the macOS sandbox does not need the set-ID `ps` executable to allocate a process group. Run the new case against `ts,ts` twice before treating a mixed-pair difference as a Rust finding.
 
@@ -127,3 +127,51 @@ The `compact-branch` case selects `Summarize` in `/tree`, then reopens the tree 
 `k6-subagent-complete` spawns a worker through `Agent`, checks the rail and Alt+A navigator, then checks the parent's completion notice and the child's transcript. `k6-subagent-steer` enters a message in the navigator and checks that it reaches the child's transcript. `k6-subagent-cancel` stops the child with `x` and checks the notice in the parent. `k6-parent-cancel` presses Escape during the parent's reply. The worker stays active and delivers its result when released.
 
 `k6-fusion-review` starts `/fusion` with two configured participants, approves the three model calls and opens the review with both answers and the comparison. The scripted provider selects replies by requested model, so concurrent requests can arrive in either order. The scenario closes the review without asking for synthesis.
+
+## M3 coverage of the old TUI catalog
+
+The checked-in `scripts/tui-parity/scenarios/{A,B,C,D}.mjs` files contain 41 scenarios. This table maps all 41 to checkpoints on the packaged host. It omits side-specific steps for the released client, legacy preference migration and filesystem preference probes, command inventory probes, and blocked steps. Model turns use scripted replies. A checkpoint listed here is a comparison, not a claim that the two daemons already match.
+
+| Old scenario | Comparison scenario and checkpoints | Deliberate exclusions |
+| --- | --- | --- |
+| `A-startup` | `startup`: `first-launch`, `startup` | No legacy preference migration. |
+| `A-slash-list` | `slash-list`, `k4-slash-list`: `commands` | No separate command inventory. |
+| `A-autocomplete-filter` | `m3-autocomplete-filter`: `filtered`, `escaped` | None. |
+| `A-editor-clear` | `m3-editor-clear`: `submitted`, `help-page-2`, `help-page-3`, `help-page-4`, `help-page-up`, `help-arrow-scroll`, `help-bottom`, `history-inserted` | Both sides use `/help`. Up recalls the command from editor history. Ctrl+R opens prompt history, which has its own scenarios. |
+| `A-streaming` | `m3-exit-keys`: `streaming`; `greeting`: `greeting`; `k4-prompt-history`: `history`; `m3-history-scopes`: `project`, `all`, `inserted` | No live model prose. |
+| `A-tool-display` | `tool`: `collapsed`, `expanded` | The script chooses `read` instead of letting a live model choose. |
+| `A-bash` | `shell`: `context`, `no-context`; `m3-shell-output`: `delayed-output`, `stderr-nonzero` | None. |
+| `A-keys` | `cancel`: `cancelled`; `m3-exit-keys`: `cancelled`, `ctrl-c`, `ctrl-d` | No comparison to the released client's exit behavior. |
+| `A-resize` | `resize`: `narrow`, `wide` | None. |
+| `A-long-input` | `editor`: `multiline` | None. |
+| `A-notices` | `m3-unknown-command`: `unknown-command` | The packaged client rejects the command instead of sending it to the model. |
+| `B-model` | `model`: `selector`; `m3-model-choice`: `selector`, `enter-default`, `ctrl-s-session`, `fresh-default` | On the current writable host, Enter saves the default and Ctrl+S is session-only. The steps follow the actual labels. |
+| `B-thinking` | `m3-thinking`: `options`, `session-selected`, `reopened`, `default-selected` | The reasoning-capable fixture is used only for the selector. No live model request. |
+| `B-settings` | `m3-settings`: `sections`, `general`, `general-page-2`, `general-page-3`, `general-page-4`, `cursor-search`, `cursor-changed`, `cursor-persisted`, `ask-user-display`, `tasks-display`, `prompt-history-display`, `powerline-display`, `prewalk-before`, `prewalk-changed`, `prewalk-persisted` | No legacy or client file digests, timestamps or raw JSON. The screens compare effective values after reopening. |
+| `B-login-nav` | `m3-login-nav`: `methods`, `providers`, `provider-selection`, `filtered`, `back`, `cancelled` | No provider confirmation, credential entry or OAuth. |
+| `B-logout-nav` | `m3-logout-nav`: `accounts`, `cancelled` | Uses a synthetic loopback key. No account is removed. |
+| `B-sessions` | `m3-sessions`: `current-folder`, `all-scope`, `sort`, `named`, `paths`, `new`; `session-rename`: `name-input`, `renamed`, `renamed-list-row`; `session-fork`: `fork-picker`, `forked-with-draft`, `forked-answer` | No released-only `/name` command. |
+| `B-resume` | `m3-resume-scroll`: `list`, `down-6`, `bottom`, `up-5`, `all-scope`, `paths`, `short-terminal`, `short-scrolled`, `restored`, `closed`; `session-resume-list`: `current-and-legacy`, `resumed-in-second-client` | The daemon picker shows session IDs, not legacy transcript paths. It does not show the old client's message counts. |
+| `B-tree` | `session-tree`: `linear`, `branch-choice`, `rewound`, `two-branches`, `restored`, `original-branch-active` | No live model prose. |
+| `B-history` | `k4-prompt-history`: `history`; `m3-history-scopes`: `session`, `project`, `all`, `back-to-session`, `inserted` | No legacy preference migration. |
+| `B-themes` | `m3-themes`: `theme-search`, `picker`, `preview`, `applied` | Uses the built-in themes, not the account's custom files. |
+| `B-trust` | `m3-workspace-skill`: `workspace-skill` | The trust prompt is about project Pi extensions written in JavaScript. The Rust daemon never loads those (I-002 in `rust/INCOMPATIBILITIES.md`), so it has nothing to ask about and the prompt is not compared. The scenario checks that a workspace skill is listed. |
+| `C-subagent` | `k6-subagent-complete`: `rail`, `navigator`, `parent-result`, `completed-navigator`; `k6-subagent-steer`: `steer-accepted`, `steered-result`; `k6-subagent-cancel`: `stopped-navigator`, `parent-result`; `k6-parent-cancel`: `interrupted-parent`, `running-child`, `parent-result` | The script chooses the worker and its reply. |
+| `C-background` | `background`: `processes`; `process-control`: `running`, `written`, `stopped` | Uses `/processes` and its actions, not the old extension shortcut or the old 22-second refresh timing. |
+| `C-tasks` | `tasks`: `tasks`; `m3-task-detail`: `list`, `detail`, `back-to-list`, `graph`, `back-from-graph` | Uses `/tasks`, not the old extension shortcut. The detail scenario seeds task IDs because the detail and graph do not show the priority-labelled rows used to identify generated IDs. |
+| `C-ask-user` | `ask-user`: `question`, `answered` | No legacy preference migration. |
+| `C-prewalk` | `k4-prewalk`: `armed`, `status`, `exit` | None. |
+| `C-tools` | `m3-tool-inspector`: `alt-t`, `tools-command` | The script fixes the call and result. |
+| `D-memory` | `k8-memory`: `memory-history`, `new-session`; `m3-memory-lifecycle`: `view`, `closed-idle`, `reopened`, `reclosed-idle` | No account memory or requests to live models. |
+| `D-context` | `k4-context`: `context`; `m3-context-lifecycle`: `view`, `closed-idle`, `reopened`, `reclosed-idle` | No one-sided force-stop step. Daemon teardown still runs on both sides. |
+| `D-insights` | `m3-insights-filters`: `last-30-days`, `last-90-days`; `k8-insights`: `all-time` | Fixed-date transcripts replace account history. |
+| `D-savings` | `k4-slash-list`: `commands`; `m3-savings`: `dashboard`, `closed` | No saved account measurements. The dashboard compares the fixture's zero totals. |
+| `D-fusion-models` | `m3-fusion-models`: `unavailable-lineup`, `closed-idle`, `reopened`, `reclosed-idle` | No save or request to the unavailable model. |
+| `D-fusion` | `k6-fusion-review`: `approval`, `review` | Fixture lineup and replies replace live models. |
+| `D-web` | `m3-web-search`: `completed`, `result`; `k8-web-fetch`: `completed` | No public website or real search engine. The loopback SearXNG fixture returns one result. |
+| `D-mcp` | `k8-mcp`: `servers` | The panel uses one loopback server rather than an empty account inventory. The released client's extra Enter is omitted. |
+| `D-markitdown` | `k4-markitdown`: `status` | No installation. |
+| `D-rtk` | `m3-rtk-show`: `status`; `k8-rtk-ansi`: `completed` | Uses a version stub. No installation or released-client extra Enter. |
+| `D-codebase-memory` | `k8-codebase-memory`: `unavailable` | Compares unavailable status without installing the dependency. |
+| `D-dependencies` | `k7b-dependencies`: `first-launch`, `navigated`, `dismissed`, `checked`, `installed`; `m3-dependencies-cancel`: `confirmation`, `cancelled` | The installation is the fixture's stub for MarkItDown. No real package is installed. |
+| `D-progressive-context` | `m3-progressive-context`: `empty-list` | Checks the empty list from the old command, without loading real project files. |
