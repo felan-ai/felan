@@ -1,0 +1,50 @@
+{
+  "continuations": [],
+  "held_runs": [],
+  "interactions": [],
+  "meta": [
+    {
+      "key": "format",
+      "value": "1"
+    },
+    {
+      "key": "storeId",
+      "value": "31acb29c-d0cc-4c65-b768-41594c71b4d7"
+    },
+    {
+      "key": "namespace",
+      "value": "cli-8dfa3cf7124bf122b374e87a131209d4"
+    },
+    {
+      "key": "agentDir",
+      "value": "/private/tmp/felan-session-compare-m1/rt/agent"
+    },
+    {
+      "key": "clock",
+      "value": "1796270772358"
+    }
+  ],
+  "projections": [],
+  "remote_outbox": [],
+  "remote_records": [
+    {
+      "kind": "settings",
+      "id": "settings",
+      "data": "{\"version\":1,\"settings\":{\"installId\":\"bfde7b85-16bf-4344-a40e-ff7c1bd41d71\",\"share\":\"on-request\",\"projects\":[]}}"
+    }
+  ],
+  "requests": [
+    {
+      "id": "01a23a14-c231-7487-a30f-124d9f2a660b",
+      "ord": 1,
+      "data": "{\"id\":\"01a23a14-c231-7487-a30f-124d9f2a660b\",\"principal\":\"local:501:cli-8dfa3cf7124bf122b374e87a131209d4\",\"op\":\"host.setup.start\",\"admittedAt\":1796270768690,\"retainUntil\":1796875568690,\"identity\":{\"sha256\":\"f8441acb717b3bdb3edf6beab2c18105f4806971ea2fa0a43189bef07d53fb3d\",\"bytes\":97},\"phase\":\"terminal\",\"response\":{\"v\":1,\"re\":\"01a23a14-c231-7487-a30f-124d9f2a660b\",\"outcome\":\"accepted\",\"result\":{\"id\":\"8db667d5-3e70-4199-bb2c-02daf7e8da05\",\"kind\":\"login\",\"state\":\"running\",\"message\":\"Starting provider sign-in…\"}}}"
+    },
+    {
+      "id": "01a23a14-d084-7d65-9400-88eace5a62d2",
+      "ord": 2,
+      "data": "{\"id\":\"01a23a14-d084-7d65-9400-88eace5a62d2\",\"principal\":\"local:501:cli-8dfa3cf7124bf122b374e87a131209d4\",\"op\":\"host.stop\",\"admittedAt\":1796270772357,\"retainUntil\":1796875572357,\"identity\":{\"sha256\":\"1c69007ccb98efcf957e44f130f39dc301e46299e2190a021f9703d534ec2c56\",\"bytes\":277},\"phase\":\"terminal\",\"response\":{\"v\":1,\"re\":\"01a23a14-d084-7d65-9400-88eace5a62d2\",\"outcome\":\"accepted\",\"result\":{\"state\":\"draining\"}}}"
+    }
+  ],
+  "resources": [],
+  "sessions": []
+}

@@ -16,7 +16,7 @@ use felan_extension::{
     services::{RUNTIME_DEPENDENCIES_SERVICE, Requirements, ServiceAccess},
 };
 use felan_models::Model;
-use felan_runtime::{AgentRuntime, RuntimeKind, StorageScope};
+use felan_runtime::{AgentRuntime, CancellationToken, RuntimeKind, StorageScope};
 use serde_json::Value;
 use std::{
     path::{Path, PathBuf},
@@ -25,10 +25,13 @@ use std::{
         atomic::{AtomicBool, Ordering},
     },
 };
-#[derive(Default)]
+#[derive(Clone, Default)]
 pub struct ClaudeCodeExtension {
-    active: Mutex<Vec<Weak<provider::Provider>>>,
+    active: Arc<Mutex<Vec<Weak<provider::Provider>>>>,
 }
+
+pub use managed::InspectionError;
+
 struct Worker(Option<Arc<provider::Provider>>);
 #[async_trait]
 impl Extension for Worker {
@@ -43,6 +46,8 @@ impl Extension for Worker {
     }
 }
 impl ClaudeCodeExtension {
+    pub const SDK_VERSION: &str = managed::VERSION;
+
     pub fn worker_for(&self, runtime: &Arc<dyn AgentRuntime>) -> impl Extension + use<> {
         Worker(
             self.active
@@ -58,10 +63,22 @@ impl ClaudeCodeExtension {
         models::selected(config, None)
     }
     pub async fn install(runtime: &dyn AgentRuntime, on_status: impl Fn(&str)) -> Result<PathBuf> {
-        managed::install(runtime, on_status).await
+        Self::install_with_signal(runtime, &CancellationToken::new(), on_status).await
+    }
+    pub async fn install_with_signal(
+        runtime: &dyn AgentRuntime,
+        signal: &CancellationToken,
+        on_status: impl Fn(&str),
+    ) -> Result<PathBuf> {
+        managed::install(runtime, signal, on_status).await
     }
     pub async fn inspect(runtime: &dyn AgentRuntime) -> Result<PathBuf> {
         managed::inspect(runtime).await
+    }
+    pub async fn inspect_installation(
+        runtime: &dyn AgentRuntime,
+    ) -> std::result::Result<PathBuf, InspectionError> {
+        managed::inspect_installation(runtime).await
     }
 }
 impl ExecutionContribution for ClaudeCodeExtension {

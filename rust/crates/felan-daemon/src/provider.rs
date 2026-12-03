@@ -109,6 +109,24 @@ pub trait SessionRuntimeProvider: Send + Sync {
 }
 #[async_trait]
 pub trait ServicePort: Send + Sync {
+    fn disconnected(&self, _client: &str) {}
+    async fn activate_host(&self, _runtime: Arc<dyn AgentRuntime>) {}
+    fn session_extension(&self) -> Option<Arc<dyn felan_extension::Extension>> {
+        None
+    }
+    async fn subscription_usage(
+        &self,
+        _model: &felan_models::ModelReference,
+        _signal: &CancellationToken,
+    ) -> Option<felan_extension::services::SubscriptionUsage> {
+        None
+    }
+
+    fn set_draining(&self, _draining: bool) {}
+    async fn drain(&self) -> Result<()> {
+        Ok(())
+    }
+
     fn extension(
         self: Arc<Self>,
         _key: &str,

@@ -70,6 +70,12 @@ impl LoginSession {
 
     /// Deliver a loopback GET without treating an untrusted callback as pasted user input.
     pub async fn receive_callback(&mut self, method: &str, url: &str) -> Result<LoginStep> {
+        self.submit_callback(method, url)?;
+        self.advance(None).await
+    }
+
+    /// Validate and deliver a callback before waiting for the provider's next step.
+    pub fn submit_callback(&mut self, method: &str, url: &str) -> Result<()> {
         let (uri, state) = self
             .callback
             .as_ref()
@@ -113,11 +119,9 @@ impl LoginSession {
                 "radius" => "Radius",
                 s => s,
             };
-            return self
-                .advance(Some(Err(Error::msg(format!(
-                    "{name} authorization failed: {description}"
-                )))))
-                .await;
+            return self.send_callback(Err(Error::msg(format!(
+                "{name} authorization failed: {description}"
+            ))));
         }
         if query("code").is_none_or(|s| s.is_empty()) {
             return Err(Error::msg("Missing authorization code."));
@@ -127,8 +131,25 @@ impl LoginSession {
                 "OpenAI OAuth registration callback did not contain an issued client ID",
             ));
         }
-        self.from_callback.store(true, Ordering::Relaxed);
-        self.advance(Some(Ok(url.into()))).await
+        self.send_callback(Ok(url.into()))
+    }
+
+    fn send_callback(&mut self, answer: Result<String>) -> Result<()> {
+        let sender = self
+            .answer
+            .take()
+            .ok_or_else(|| Error::msg("Not waiting for an OAuth callback"))?;
+        self.callback = None;
+        self.from_callback.store(answer.is_ok(), Ordering::Relaxed);
+        sender
+            .send(answer)
+            .map_err(|_| Error::msg("OAuth callback expired"))
+    }
+
+    pub async fn wait_for_answer_expiry(&mut self) {
+        if let Some(answer) = &mut self.answer {
+            answer.closed().await;
+        }
     }
 
     pub async fn advance(&mut self, answer: Option<Result<String>>) -> Result<LoginStep> {

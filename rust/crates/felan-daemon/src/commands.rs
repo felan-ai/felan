@@ -48,6 +48,14 @@ pub(crate) const OPERATIONS: &[&str] = &[
     "processes.stop",
     "host.stop",
     "host.restart",
+    "host.setup.catalog",
+    "host.setup.start",
+    "host.setup.read",
+    "host.setup.answer",
+    "host.setup.cancel",
+    "host.setup.open_link",
+    "host.open_interaction",
+    "host.subscriptions",
     "host.logs",
     "interaction.answer",
     "executions.list",
@@ -62,6 +70,25 @@ pub(crate) fn accepted(req: &Value, result: Value) -> Value {
     json!({"v":1,"re":req["id"],"outcome":"accepted","result":result})
 }
 impl Registry {
+    async fn setup_model_ready(&self) -> bool {
+        if !self
+            .input
+            .config
+            .extensions()
+            .iter()
+            .any(|entry| entry["use"] == "@felan-ai/ext-claude-code")
+        {
+            return false;
+        }
+        if let Some(setup) = self.host.get().and_then(|host| host.setup.as_ref()) {
+            setup
+                .call("modelProviderReady", json!({}), Default::default())
+                .await
+                .is_ok_and(|ready| ready == true)
+        } else {
+            false
+        }
+    }
     pub(crate) fn commit(&self, cmd: &Command, session: &str) -> Result<()> {
         cmd.dispatch(|| ())?;
         let meta = self.input.store.lock().unwrap().session_metadata(session)?;
@@ -159,6 +186,7 @@ impl Registry {
                             .await
                             .map_err(crate::provider::fail)?
                             .is_empty()
+                            && !r.setup_model_ready().await
                         {
                             return Err(Error::new("authentication_required","No model is available. Log in with /login or configure a provider API key.").into());
                         }

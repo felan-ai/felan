@@ -65,7 +65,8 @@ export async function provider(i, scripts, records, host = 'm1', titles = [], {
         .filter((k) => req.headers[k]).map((k) => [k, req.headers[k]]),
     );
     const request = JSON.parse(body);
-    const title = ['k4', 'k4-title'].includes(host) && request.messages?.[0]?.content?.startsWith?.('Generate a concise navigation title for this work session.');
+    const title = ['k4', 'k4-title'].includes(host) && [request.messages?.[0]?.content, request.instructions]
+      .some(text => typeof text === 'string' && text.startsWith('Generate a concise navigation title for this work session.'));
     let script;
     if (title) script = { parts: [{ text: titles[titleIndex++] ?? 'Scripted session title' }] };
     else {

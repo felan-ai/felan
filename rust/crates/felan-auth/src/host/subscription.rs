@@ -26,6 +26,9 @@ pub struct Auth {
 #[async_trait]
 pub trait ModelRuntime: Send + Sync {
     fn is_using_subscription(&self, provider: &str) -> bool;
+    async fn current_subscription(&self, provider: &str) -> bool {
+        self.is_using_subscription(provider)
+    }
     fn model_base_url(&self, provider: &str, model: &str) -> Option<String>;
     async fn auth(&self, provider: &str, model: Option<&str>) -> Result<Option<Auth>>;
 }
@@ -221,7 +224,7 @@ pub async fn fetch_usage(
         "xai" => "xai",
         _ => return failure("NO_CREDENTIALS"),
     };
-    if model_provider != expected || !runtime.is_using_subscription(expected) {
+    if model_provider != expected || !runtime.current_subscription(expected).await {
         return failure("NO_CREDENTIALS");
     }
     if provider == "openai" {
@@ -301,7 +304,7 @@ async fn fetch_openai(
     let Some(id) = native_identity(native_token) else {
         return failure("COMPANION_UNAVAILABLE");
     };
-    if !runtime.is_using_subscription("openai-codex") {
+    if !runtime.current_subscription("openai-codex").await {
         return failure("COMPANION_UNAVAILABLE");
     }
     let companion = match runtime.auth("openai-codex", None).await {

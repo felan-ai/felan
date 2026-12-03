@@ -39,6 +39,8 @@ felan-ext-session-title.workspace = true
 
 [target.'cfg(unix)'.dependencies]
 async-trait.workspace = true
+felan-auth.workspace = true
+felan-ext-claude-code.workspace = true
 felan-json.workspace = true
 felan-models.workspace = true
 felan-models-responses.workspace = true

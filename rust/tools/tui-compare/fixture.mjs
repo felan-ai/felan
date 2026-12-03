@@ -114,6 +114,21 @@ export async function fixture(saved, runtime, build, scenario, binary, host) {
     assert(isAbsolute(safe(binary)), 'Rust daemon path must be absolute');
     env.FELAN_TUI_RUST_DAEMON = safe(realpathSync(binary));
   }
+  if (scenario.fakeMarkitdown) {
+    const bin = join(root, 'fake-bin');
+    mkdirSync(bin, { mode: 0o700 });
+    env.PATH = `${bin}:${env.PATH}`;
+    writeFileSync(join(bin, 'python3'), `#!/bin/sh
+case "$*" in
+  --version) echo 'Python 3.12.0' ;;
+  '-m venv '*) mkdir -p "$3/bin"; cp -- "$0" "$3/bin/python" ;;
+  '-m pip install '*) printf 'installed\n' > "\${0%/*}/markitdown.installed" ;;
+  '-m markitdown --version') test -f "\${0%/*}/markitdown.installed" && echo 'markitdown 0.1.7' ;;
+  '-m markitdown -o '*) test -f "\${0%/*}/markitdown.installed" && printf 'Felan MarkItDown PDF probe\n' > "$4" ;;
+  *) exit 1 ;;
+esac
+`, { mode: 0o700, flag: 'wx' });
+  }
   Object.values(env).forEach(safe);
   for (const p of [workspace, agent, env.HOME, env.TMPDIR, env.XDG_CONFIG_HOME, env.XDG_CACHE_HOME, env.XDG_DATA_HOME, env.XDG_RUNTIME_DIR]) {
     mkdirSync(p, { recursive: true, mode: 0o700 });

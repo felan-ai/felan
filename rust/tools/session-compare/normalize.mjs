@@ -48,6 +48,12 @@ export function normalized(files) {
     return ids.get(id);
   };
   const interactionIds = new Set(lines(files['server-frames.jsonl']).map(({frame}) => frame.change?.interaction?.id).filter(Boolean));
+  const setupJobs = new Set(), setupPrompts = new Set();
+  for (const { frame } of lines(files['server-frames.jsonl'])) {
+    if (!['host.setup.start', 'host.setup.read'].includes(requests.get(frame.re)?.op)) continue;
+    if (frame.result?.id) setupJobs.add(frame.result.id);
+    if (frame.result?.prompt?.id) setupPrompts.add(frame.result.prompt.id);
+  }
   const generations = [...owners.values()];
   const starts = new Map();
   const result = {};
@@ -96,6 +102,7 @@ export function normalized(files) {
     if (executionIds.size && ['text', 'content', 'output'].includes(k) && /^(?:agent_id: |Execution completion(?:s)?:)/.test(o)) {
       return o.replace(uuid, (id, version) => executionIds.has(id) ? identifier(id, version) : id);
     }
+    if (k === 'jobId' && setupJobs.has(o) || k === 'promptId' && setupPrompts.has(o)) return visit(o, 'id', parent, file);
     if (k === 'interaction' && parent?.phase && interactionIds.has(o)) return visit(o, 'interactionId', parent, file);
     if (k === 'source' && parent?.kind === 'automation' && o.startsWith('interaction:') && interactionIds.has(o.slice(12))) {
       return 'interaction:' + visit(o.slice(12), 'interactionId', parent, file);

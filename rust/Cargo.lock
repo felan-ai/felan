@@ -704,6 +704,7 @@ dependencies = [
  "futures",
  "hex",
  "hmac",
+ "icu_collator",
  "indexmap",
  "nix 0.32.0",
  "rand",
@@ -714,6 +715,7 @@ dependencies = [
  "tempfile",
  "time",
  "tokio",
+ "url",
  "uuid",
 ]
 
@@ -722,9 +724,11 @@ name = "felan-daemon-bin"
 version = "0.0.0"
 dependencies = [
  "async-trait",
+ "felan-auth",
  "felan-daemon",
  "felan-ext-ask-user",
  "felan-ext-background-bash",
+ "felan-ext-claude-code",
  "felan-ext-codex",
  "felan-ext-context",
  "felan-ext-context-view",

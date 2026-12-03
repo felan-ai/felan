@@ -1,0 +1,72 @@
+{
+  "name": "setup-cancel",
+  "transcriptCount": 0,
+  "steps": [
+    {
+      "send": {
+        "op": "hello",
+        "params": {
+          "clientVersion": "$version",
+          "protocol": 1,
+          "kind": "headless",
+          "interactionKinds": [
+            "form"
+          ],
+          "capabilities": [],
+          "target": "$target"
+        }
+      }
+    },
+    {
+      "send": {
+        "op": "host.setup.start",
+        "params": {
+          "kind": "login",
+          "provider": "discretestack",
+          "method": "api_key"
+        }
+      },
+      "save": {
+        "job": "result.id"
+      }
+    },
+    {
+      "waitForSetupWorker": 1800
+    },
+    {
+      "send": {
+        "op": "host.setup.read",
+        "params": {
+          "jobId": "$job"
+        }
+      },
+      "expect": {
+        "result.state": "waiting"
+      }
+    },
+    {
+      "send": {
+        "op": "host.setup.cancel",
+        "params": {
+          "jobId": "$job"
+        }
+      }
+    },
+    {
+      "waitForSetupWorker": 1800
+    },
+    {
+      "send": {
+        "op": "host.setup.read",
+        "params": {
+          "jobId": "$job"
+        }
+      },
+      "expect": {
+        "result.state": "cancelled",
+        "result.message": "Setup cancelled."
+      }
+    }
+  ],
+  "provider": []
+}

@@ -1,8 +1,11 @@
 mod extension_services;
 mod models;
+mod setup;
+mod subscriptions;
 use super::*;
 use crate::host_config::{MANAGER_PACKAGE, MANAGER_VERSION};
 use felan_runtime::{Host, HostAgentRuntime, HostAgentRuntimeOptions, PathAccess};
+pub use setup::SetupDependencies;
 use std::{
     fs, io,
     path::Component,
@@ -22,11 +25,26 @@ pub const M1_EXTENSIONS: [&str; 3] = [
 struct LocalFactory {
     spec: String,
     extensions: Arc<IndexSet<String>>,
+    dependencies: Option<Arc<dyn SetupDependencies>>,
     host_ports: IndexMap<String, Arc<dyn ServicePort>>,
 }
 pub fn local_installation(
     extensions: impl IntoIterator<Item = String>,
     host_ports: IndexMap<String, Arc<dyn ServicePort>>,
+) -> Result<(HostManager, Factories)> {
+    installation(extensions, host_ports, None)
+}
+pub fn local_installation_with_dependencies(
+    extensions: impl IntoIterator<Item = String>,
+    host_ports: IndexMap<String, Arc<dyn ServicePort>>,
+    dependencies: Arc<dyn SetupDependencies>,
+) -> Result<(HostManager, Factories)> {
+    installation(extensions, host_ports, Some(dependencies))
+}
+fn installation(
+    extensions: impl IntoIterator<Item = String>,
+    host_ports: IndexMap<String, Arc<dyn ServicePort>>,
+    dependencies: Option<Arc<dyn SetupDependencies>>,
 ) -> Result<(HostManager, Factories)> {
     let mut exports = IndexMap::new();
     let mut factories = Factories::new();
@@ -38,6 +56,7 @@ pub fn local_installation(
             Arc::new(LocalFactory {
                 spec: spec.clone(),
                 extensions: Arc::clone(&extensions),
+                dependencies: dependencies.clone(),
                 host_ports: host_ports.clone(),
             }),
         );
@@ -78,6 +97,8 @@ impl RuntimeProvider for LocalRuntime {
     }
 }
 struct LocalSessionRuntime {
+    dependencies: Option<Arc<dyn SetupDependencies>>,
+    models: std::sync::OnceLock<models::LocalModels>,
     host_ports: IndexMap<String, Arc<dyn ServicePort>>,
     initialized: std::sync::OnceLock<PathBuf>,
     environments: Mutex<Vec<std::sync::Weak<SessionEnvironment>>>,
@@ -161,11 +182,28 @@ impl SessionRuntimeProvider for LocalSessionRuntime {
                     input: request.clone(),
                 })
             });
+        let setup = self.host_ports.get("setup").cloned().or_else(|| {
+            let models = self.models.get()?.clone();
+            Some(Arc::new(setup::Setup::new(
+                request.clone(),
+                models,
+                self.dependencies.clone(),
+            )))
+        });
+        let subscriptions = self.host_ports.get("subscriptions").cloned().or_else(|| {
+            let models = self.models.get()?.clone();
+            Some(Arc::new(subscriptions::HostSubscriptions::new(
+                Arc::new(models),
+                Arc::new(felan_auth::HttpRuntime::new().ok()?),
+                Default::default(),
+                Default::default(),
+            )))
+        });
         Ok(HostServices {
             request,
             configuration,
-            setup: self.host_ports.get("setup").cloned(),
-            subscriptions: self.host_ports.get("subscriptions").cloned(),
+            setup,
+            subscriptions,
             prepare_root: self.host_ports.get("prepareRoot").cloned(),
         })
     }
@@ -179,7 +217,9 @@ impl SessionRuntimeProvider for LocalSessionRuntime {
             session_storage: agent_dir.join("storage/setup"),
             agent_storage: agent_dir.join("storage/agent"),
         })?;
-        Ok(Arc::new(models::LocalModels::load(agent_dir, runtime)?))
+        let models = models::LocalModels::load(agent_dir, runtime)?;
+        let _ = self.models.set(models.clone());
+        Ok(Arc::new(models))
     }
     fn resolve_environment(&self, r: EnvironmentRequest) -> Result<Arc<SessionEnvironment>> {
         absolute(&r.cwd)?;
@@ -425,6 +465,9 @@ impl ServicePort for LocalService {
                 Some(ProvidedService::new(&MODELS_SERVICE, self))
             }
             "felan.usage@1" => Some(ProvidedService::new(&USAGE_SERVICE, self)),
+            "felan.runtime.dependencies@1" => {
+                Some(ProvidedService::new(&RUNTIME_DEPENDENCIES_SERVICE, self))
+            }
             _ => self.port.clone()?.extension(key),
         }
     }
@@ -562,6 +605,8 @@ impl ProviderFactory for LocalFactory {
                         .collect();
                     Service::SessionRuntime(Arc::new(LocalSessionRuntime {
                         host_ports: self.host_ports.clone(),
+                        dependencies: self.dependencies.clone(),
+                        models: Default::default(),
                         initialized: Default::default(),
                         environments: Default::default(),
                         runtime: runtime.clone(),

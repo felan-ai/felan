@@ -389,3 +389,211 @@ mod tests {
         assert_eq!(tokens.refreshes.load(Ordering::Relaxed), 2);
     }
 }
+
+impl LocalModels {
+    fn provider_definition(&self, id: &str) -> Option<&Value> {
+        static DISCRETE_STACK: std::sync::LazyLock<Value> = std::sync::LazyLock::new(
+            || serde_json::json!({"id":"discretestack","name":"DiscreteStack","auth":{"apiKey":{"name":"DiscreteStack API key"}}}),
+        );
+        self.0
+            .catalog
+            .provider(id)
+            .or_else(|| (id == "discretestack").then_some(&DISCRETE_STACK))
+    }
+
+    pub(super) fn provider_label(&self, id: &str) -> String {
+        super::setup::clean(
+            self.provider_definition(id)
+                .and_then(|p| p["name"].as_str())
+                .unwrap_or(id),
+            8192,
+        )
+    }
+
+    pub(super) fn can_login(&self, id: &str, method: &str) -> bool {
+        self.provider_definition(id).is_some_and(|provider| {
+            provider["auth"]
+                .get(if method == "oauth" { "oauth" } else { "apiKey" })
+                .is_some()
+        })
+    }
+
+    pub(super) async fn setup_catalog(&self, agent_dir: &Path) -> Result<(Vec<Value>, Vec<Value>)> {
+        use serde_json::json;
+        let stored = self
+            .0
+            .storage
+            .snapshot()
+            .await
+            .map_err(|e| fail(e.to_string()))?;
+        let config = std::fs::read_to_string(agent_dir.join("models.json"))
+            .ok()
+            .and_then(|raw| felan_json::parse(&raw).ok())
+            .unwrap_or_default();
+        let env = environment();
+        let mut providers = Vec::new();
+        for id in self
+            .0
+            .catalog
+            .providers()
+            .chain(std::iter::once("discretestack"))
+            .collect::<indexmap::IndexSet<_>>()
+        {
+            let Some(provider) = self.provider_definition(id) else {
+                continue;
+            };
+            let auth = &provider["auth"];
+            let mut methods = Vec::new();
+            if auth.get("oauth").is_some() {
+                methods.push("oauth");
+            }
+            if auth.get("apiKey").is_some() {
+                methods.push("api_key");
+            }
+            if methods.is_empty() {
+                continue;
+            }
+            let source = if let Some(credential) = stored.get(id) {
+                let usable = match credential["type"].as_str() {
+                    Some("oauth") => {
+                        auth.get("oauth").is_some() && oauth_auth(id, credential).is_ok()
+                    }
+                    Some("api_key") => {
+                        auth.get("apiKey").is_some()
+                            && credential["key"]
+                                .as_str()
+                                .is_some_and(|key| !key.is_empty())
+                    }
+                    _ => false,
+                };
+                usable.then_some("stored".into())
+            } else if let Some(key) = config["providers"][id]["apiKey"].as_str() {
+                let names: Vec<_> = config_env_names(key);
+                if key.starts_with('!') {
+                    Some("models_json_command".into())
+                } else if names.is_empty() {
+                    Some("models_json_key".into())
+                } else {
+                    names
+                        .iter()
+                        .all(|n| env.contains_key(*n))
+                        .then(|| names.join(", "))
+                }
+            } else if id == "discretestack" {
+                env.get("DISCRETESTACK_API_KEY")
+                    .filter(|key| !key.is_empty())
+                    .map(|_| "DISCRETESTACK_API_KEY".into())
+            } else {
+                felan_catalog::find_env_keys(id, &env)
+                    .next()
+                    .map(str::to_owned)
+            };
+            let mut entry = json!({"id":id,"label":self.provider_label(id),"configured":source.is_some(),"methods":methods,
+                "subscription":auth["oauth"]["isSubscription"] == true,"apiKeyLogin":auth.get("apiKey").is_some()});
+            if let Some(name) = auth["apiKey"]["name"].as_str() {
+                entry["apiKeyName"] = super::setup::clean(name, 8192).into();
+            }
+            if let Some(source) = source {
+                let kind = if stored.get(id).is_some_and(|c| c["type"] == "oauth") {
+                    "oauth"
+                } else {
+                    "api_key"
+                };
+                entry["status"] = json!({"type":kind,"source":source});
+            }
+            if let Some(label) = auth["oauth"]["loginLabel"].as_str() {
+                entry["oauthLabel"] = super::setup::clean(label, 8192).into();
+            }
+            providers.push(entry);
+        }
+        let mut credentials: Vec<_> = stored.into_iter().filter_map(|(id, credential)| {
+            let kind = credential["type"].as_str()?;
+            let subscription = self.provider_definition(&id).is_some_and(|p| p["auth"]["oauth"]["isSubscription"] == true);
+            Some(json!({"id":id,"label":self.provider_label(&id),"type":kind,"subscription":subscription}))
+        }).collect();
+        let collator = icu_collator::Collator::try_new(Default::default(), Default::default())
+            .map_err(|e| fail(e.to_string()))?;
+        for rows in [&mut providers, &mut credentials] {
+            rows.sort_by(|a, b| {
+                collator.compare(
+                    a["label"].as_str().unwrap_or_default(),
+                    b["label"].as_str().unwrap_or_default(),
+                )
+            });
+        }
+        Ok((providers, credentials))
+    }
+}
+
+fn config_env_names(value: &str) -> Vec<&str> {
+    static PATTERN: std::sync::LazyLock<regex::Regex> = std::sync::LazyLock::new(|| {
+        regex::Regex::new(r"\$\{([A-Za-z_][A-Za-z0-9_]*)\}|\$([A-Za-z_][A-Za-z0-9_]*)").unwrap()
+    });
+    PATTERN
+        .captures_iter(value)
+        .filter_map(|c| c.get(1).or_else(|| c.get(2)))
+        .map(|m| m.as_str())
+        .collect()
+}
+
+#[async_trait]
+impl felan_auth::host::subscription::ModelRuntime for LocalModels {
+    fn is_using_subscription(&self, _provider: &str) -> bool {
+        false
+    }
+    async fn current_subscription(&self, provider: &str) -> bool {
+        self.provider_definition(provider)
+            .is_some_and(|p| p["auth"]["oauth"]["isSubscription"] == true)
+            && self
+                .0
+                .storage
+                .read(provider)
+                .await
+                .is_ok_and(|value| value.is_some_and(|c| c["type"] == "oauth"))
+    }
+    fn model_base_url(&self, provider: &str, model: &str) -> Option<String> {
+        Some(self.0.catalog.find(provider, model)?.base_url.clone())
+    }
+    async fn auth(
+        &self,
+        provider: &str,
+        model: Option<&str>,
+    ) -> felan_auth::Result<Option<felan_auth::host::subscription::Auth>> {
+        let Some(credential) = self
+            .0
+            .storage
+            .read(provider)
+            .await?
+            .filter(|c| c["type"] == "oauth")
+        else {
+            return Ok(None);
+        };
+        let Some(auth) = self
+            .0
+            .oauth
+            .current_oauth(provider, credential, None, &Value::Null)
+            .await?
+        else {
+            return Ok(None);
+        };
+        let headers = if let Some(model) = model.and_then(|id| self.0.catalog.find(provider, id)) {
+            self.0
+                .request_auth(model, &StreamOptions::default())
+                .await
+                .map_err(felan_auth::Error::msg)?
+                .headers
+        } else {
+            serde_json::from_value(
+                auth.get("headers")
+                    .cloned()
+                    .unwrap_or_else(|| serde_json::json!({})),
+            )?
+        };
+        Ok(Some(felan_auth::host::subscription::Auth {
+            source: "OAuth".into(),
+            api_key: auth["apiKey"].as_str().map(str::to_owned),
+            base_url: auth["baseUrl"].as_str().map(str::to_owned),
+            headers: headers.into_iter().collect(),
+        }))
+    }
+}

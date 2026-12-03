@@ -34,6 +34,33 @@ async fn only_looks_up_discretestack_from_the_isolated_agent_directory() {
 }
 
 #[tokio::test]
+async fn resolves_stored_key_templates_and_keeps_unresolved_rows() {
+    let root = fixture();
+    let auth = root.path().join("auth.json");
+    let lookup = StoredCredentials::open(root.path()).unwrap();
+    fs::write(
+        &auth,
+        r#"{"discretestack":{"type":"api_key","key":"${TOKEN}$$","env":{"TOKEN":"fixture","DISCRETESTACK_KEY_TYPE":"provider"}}}"#,
+    )
+    .unwrap();
+    let Some(Credential::ApiKey { key, env }) = lookup.read().await.unwrap() else {
+        panic!("missing stored DiscreteStack key");
+    };
+    assert_eq!(key, "fixture$");
+    assert_eq!(env["DISCRETESTACK_KEY_TYPE"], "provider");
+
+    fs::write(
+        auth,
+        r#"{"discretestack":{"type":"api_key","key":"${FELAN_TEST_MISSING_DISCRETESTACK_TOKEN}"}}"#,
+    )
+    .unwrap();
+    let Some(Credential::ApiKey { key, .. }) = lookup.read().await.unwrap() else {
+        panic!("unresolved stored credential was lost");
+    };
+    assert!(key.is_empty());
+}
+
+#[tokio::test]
 async fn rejects_symlinks_hardlinks_and_oversized_auth_files() {
     let root = fixture();
     let agent = root.path().join("agent");

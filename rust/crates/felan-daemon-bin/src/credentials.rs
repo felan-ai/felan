@@ -1,4 +1,5 @@
 use async_trait::async_trait;
+use felan_auth::resolve::{ProcessContext, config_value};
 use felan_ext_discretestack::{Credential, CredentialLookup, data::DISCRETESTACK_PROVIDER_ID};
 use felan_extension::Result;
 use nix::{
@@ -73,9 +74,17 @@ fn read(directory: &File) -> Result<Option<Credential>> {
     let Value::Object(mut rows) = felan_json::parse(text).map_err(|_| INVALID)? else {
         return Err(INVALID.into());
     };
-    rows.swap_remove(DISCRETESTACK_PROVIDER_ID)
-        .map(|row| serde_json::from_value(row).map_err(|_| INVALID.into()))
-        .transpose()
+    let Some(row) = rows.swap_remove(DISCRETESTACK_PROVIDER_ID) else {
+        return Ok(None);
+    };
+    let mut credential: Credential = serde_json::from_value(row).map_err(|_| INVALID)?;
+    if let Credential::ApiKey { key, env } = &mut credential {
+        let overlay = serde_json::to_value(env).map_err(|_| INVALID)?;
+        *key = config_value(key, &overlay, &ProcessContext)
+            .map_err(|_| INVALID)?
+            .unwrap_or_default();
+    }
+    Ok(Some(credential))
 }
 
 #[cfg(test)]

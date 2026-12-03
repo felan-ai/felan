@@ -29,7 +29,7 @@ process.on('exit', () => {
 for (const [signal, code] of [['SIGINT', 130], ['SIGTERM', 143]]) process.once(signal, () => process.exit(code));
 
 export function scenarioDirectories(host) {
-  assert(['m1', 'k4', 'k4-title', 'k7'].includes(host), 'Unknown comparison host');
+  assert(['m1', 'k4', 'k4-title', 'k7', 'k7b'].includes(host), 'Unknown comparison host');
   if (host === 'm1') return ['scenarios', 'scenarios-native-compaction'];
   return host === 'k4' ? ['scenarios', 'scenarios-k4'] : [`scenarios-${host}`];
 }
@@ -74,7 +74,7 @@ export function isolate(exportFormat = 'jsonl', host = 'm1') {
   check(i);
   i.host = join(agent, 'host.json');
   scenarioDirectories(host);
-  copyFileSync(join(cases, `host.${host === 'k7' ? 'm1' : host}.json`), i.host);
+  copyFileSync(join(cases, `host.${['k7','k7b'].includes(host) ? 'm1' : host}.json`), i.host);
   chmodSync(i.host, 0o600);
   writeFileSync(join(work, 'fixture.txt'), 'A violet bicycle.\n');
   return i;

@@ -188,6 +188,26 @@ async fn model_events(
 }
 #[async_trait]
 impl ModelsService for LocalService {
+    async fn subscription_usage(
+        &self,
+        model: &ModelReference,
+        signal: Option<&CancellationToken>,
+    ) -> Result<Option<SubscriptionUsage>> {
+        let _guard = self.gate.enter().map_err(|e| e.message)?;
+        let Some(port) = self
+            .session
+            .as_ref()
+            .and_then(|s| s.ports.get("subscriptions"))
+        else {
+            return Ok(None);
+        };
+        let signal = signal.cloned().unwrap_or_default();
+        Ok(tokio::select! {
+            biased;
+            _ = self.gate.signal.cancelled() => None,
+            result = port.subscription_usage(model, &signal) => result,
+        })
+    }
     async fn get_available(
         &self,
         provider: Option<&str>,
@@ -287,5 +307,42 @@ impl ModelsService for LocalService {
             ImagesStopReason::Aborted => Some("Model request aborted.".into()),
         };
         Ok(result)
+    }
+}
+
+#[async_trait]
+impl RuntimeDependenciesService for LocalService {
+    async fn install(&self, id: &str, signal: Option<&CancellationToken>) -> Result<InstallResult> {
+        let _guard = self.gate.enter().map_err(|e| e.message)?;
+        let Some(port) = self
+            .port
+            .as_ref()
+            .filter(|_| matches!(id, "markitdown" | "rtk" | "codebase-memory" | "claude-code"))
+        else {
+            return Ok(InstallResult::Unavailable(
+                "Dependency installation is unavailable.".into(),
+            ));
+        };
+        let caller = signal.cloned().unwrap_or_default();
+        let token = self.gate.signal.child_token();
+        let _cancel_on_drop = token.clone().drop_guard();
+        let install = port.call("install", json!({"id":id}), token.clone());
+        tokio::pin!(install);
+        let result = tokio::select! {
+            _ = caller.cancelled() => { token.cancel(); install.await }
+            result = &mut install => result,
+        }
+        .map_err(|e| e.message)?;
+        let message = || {
+            result["message"]
+                .as_str()
+                .unwrap_or("Dependency installation is unavailable.")
+                .to_owned()
+        };
+        Ok(match result["status"].as_str() {
+            Some("installed") => InstallResult::Installed,
+            Some("cancelled") => InstallResult::Cancelled(message()),
+            _ => InstallResult::Unavailable(message()),
+        })
     }
 }

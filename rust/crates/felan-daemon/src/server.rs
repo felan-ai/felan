@@ -6,7 +6,7 @@ pub(crate) mod output;
 mod local {
     use crate::{
         Result,
-        admission::OrderedAdmission,
+        admission::{Handler, OrderedAdmission, Outcome},
         commands::{OPERATIONS, accepted, reject},
         host_config::DAEMON_VERSION,
         ipc::LocalConnection,
@@ -93,6 +93,90 @@ mod local {
         }
     }
     impl Registry {
+        fn setup(&self) -> Option<&Arc<dyn ServicePort>> {
+            self.host.get()?.setup.as_ref()
+        }
+        fn subscriptions(&self) -> Option<&Arc<dyn ServicePort>> {
+            self.host.get()?.subscriptions.as_ref()
+        }
+        fn host_handler(self: &Arc<Self>, client: &Client) -> Handler {
+            let registry = self.clone();
+            let client_id = client.id.clone();
+            let signal = client.out.closed.clone();
+            let kinds = client.kinds.clone();
+            let sessions: std::collections::HashSet<_> =
+                client.attachments.keys().cloned().collect();
+            Box::new(move |cmd| {
+                Box::pin(async move {
+                    registry.check()?;
+                    let request = &cmd.request;
+                    let params = &request["params"];
+                    if request["op"] == "host.open_interaction" {
+                        let rows = registry
+                            .input
+                            .store
+                            .lock()
+                            .unwrap()
+                            .interactions()
+                            .map_err(crate::Error::from)?;
+                        let item = rows
+                            .iter()
+                            .find(|row| row["id"] == params["interactionId"])
+                            .ok_or_else(|| reject("not_found"))?;
+                        let scope = &item["scope"];
+                        let eligible = if scope["kind"] == "host" {
+                            scope.get("recipient").is_none_or(|id| id == &client_id)
+                        } else {
+                            scope["session"]
+                                .as_str()
+                                .is_some_and(|id| sessions.contains(id))
+                        };
+                        if !eligible
+                            || !kinds
+                                .contains(&item["request"]["kind"].as_str().unwrap_or_default())
+                            || !matches!(item["state"].as_str(), Some("waiting" | "deferred"))
+                        {
+                            return Err(reject("forbidden").into());
+                        }
+                        return Err(crate::Error::new(
+                            "unavailable",
+                            "This interaction cannot open an external application.",
+                        )
+                        .into());
+                    }
+                    let setup = registry
+                        .setup()
+                        .ok_or_else(|| reject("unavailable"))?
+                        .clone();
+                    if request["op"] == "host.setup.start" {
+                        setup
+                            .call("validateStart", params.clone(), signal.clone())
+                            .await?;
+                        let value = cmd
+                            .dispatch(|| {
+                                setup.call(
+                                    "start",
+                                    json!({"request":params,"client":client_id}),
+                                    signal,
+                                )
+                            })?
+                            .await?;
+                        return Ok(Outcome::ready(accepted(request, value)));
+                    }
+                    let mut params = params.clone();
+                    params["client"] = client_id.into();
+                    setup
+                        .call("prepareOpenLink", params.clone(), signal.clone())
+                        .await?;
+                    let reply = accepted(request, json!({}));
+                    cmd.dispatch(|| ())?;
+                    Ok(Outcome::pending(async move {
+                        setup.call("openLink", params, signal).await?;
+                        Ok(reply)
+                    }))
+                })
+            })
+        }
         async fn receive(
             self: &Arc<Self>,
             raw: &Value,
@@ -193,7 +277,12 @@ mod local {
                 let operations: Vec<_> = OPERATIONS
                     .iter()
                     .copied()
-                    .filter(|op| *op != "ui.action" || client.ui_actions)
+                    .filter(|op| match *op {
+                        "ui.action" => client.ui_actions,
+                        "host.subscriptions" => self.subscriptions().is_some(),
+                        op if op.starts_with("host.setup.") => self.setup().is_some(),
+                        _ => true,
+                    })
                     .collect();
                 return Ok(accepted(
                     &req,
@@ -228,6 +317,8 @@ mod local {
                         | "close"
                         | "detach"
                         | "interaction.answer"
+                        | "host.setup.read"
+                        | "host.setup.cancel"
                 )
             {
                 return Err(lc.blocked_work_error().unwrap_or_else(|| reject("busy")));
@@ -261,6 +352,29 @@ mod local {
                     &req,
                     crate::operational_log::page(&mut self.input.logs.lock().unwrap(), params)?,
                 )),
+                "host.setup.catalog" | "host.setup.read" | "host.setup.cancel"
+                | "host.setup.answer" => {
+                    let setup = self.setup().ok_or_else(|| reject("unavailable"))?;
+                    let mut params = params.clone();
+                    params["client"] = client.id.clone().into();
+                    let method = op.trim_start_matches("host.setup.");
+                    let result = setup
+                        .call(method, params, client.out.closed.clone())
+                        .await?;
+                    Ok(accepted(&req, result))
+                }
+                "host.subscriptions" => {
+                    let port = self.subscriptions().ok_or_else(|| reject("unavailable"))?;
+                    let result = port
+                        .call("read", params.clone(), client.out.closed.clone())
+                        .await?;
+                    Ok(accepted(&req, result))
+                }
+                "host.setup.start" | "host.setup.open_link" | "host.open_interaction" => {
+                    admission
+                        .submit(&req, &principal, Some(self.host_handler(client)), None)?
+                        .await
+                }
                 "host.stop" | "host.restart" => {
                     admission
                         .submit(&req, &principal, Some(lc.handler()), None)?
@@ -405,6 +519,11 @@ mod local {
                 .map_err(|_| reject("busy"))
         }
         async fn bind_host_services(&self, host: HostServices) -> Result<()> {
+            if let Some(subscriptions) = &host.subscriptions {
+                subscriptions
+                    .activate_host(host.request.runtime.clone())
+                    .await;
+            }
             self.reg().host.set(host).map_err(|_| reject("busy"))
         }
         async fn connection(
@@ -485,6 +604,9 @@ mod local {
                     let _ = done.send(());
                 }
             }
+            if let Some(setup) = self.reg().setup() {
+                setup.disconnected(&client.id);
+            }
             for (sid, id) in client.attachments {
                 if let Ok(e) = self.reg().entry(&sid) {
                     e.detach(&id);
@@ -493,11 +615,17 @@ mod local {
         }
         fn begin_drain(&self) -> Result<()> {
             self.reg().draining.store(true, Ordering::Release);
+            if let Some(setup) = self.reg().setup() {
+                setup.set_draining(true);
+            }
             Ok(())
         }
         fn end_drain(&self) -> Result<()> {
             self.reg().release_steps()?;
             self.reg().draining.store(false, Ordering::Release);
+            if let Some(setup) = self.reg().setup() {
+                setup.set_draining(false);
+            }
             Ok(())
         }
         fn hold_admission(&self) -> Result<()> {
@@ -541,6 +669,9 @@ mod local {
             })
         }
         async fn drain_setup(&self) -> Result<()> {
+            if let Some(setup) = self.reg().setup() {
+                setup.drain().await?;
+            }
             Ok(())
         }
         async fn drain_broker(&self) -> Result<()> {
@@ -618,6 +749,9 @@ mod local {
                     p.settle_run(s, v, s.session_metadata(&id)?["run"]["id"].as_str())
                 })?;
                 self.reg().close(&id, false).await?;
+            }
+            if let Some(subscriptions) = self.reg().subscriptions() {
+                subscriptions.drain().await?;
             }
             self.reg().agent_logs.close().await;
             let mut store = self.reg().input.store.lock().unwrap();

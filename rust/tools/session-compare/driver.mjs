@@ -125,6 +125,11 @@ export async function drive(i, cmd, scenario, art, provider) {
         clients.delete(id);
         continue;
       }
+      if (step.waitForSetupWorker) {
+        assert(Number.isInteger(step.waitForSetupWorker) && step.waitForSetupWorker > 0 && step.waitForSetupWorker <= 5000);
+        await sleep(step.waitForSetupWorker);
+        continue;
+      }
       if (step.waitForStop) {
         const exit = await Promise.race([d.child.done, sleep(5000, undefined, { ref: false })]);
         assert.equal(exit?.code, 0, `Management request did not stop the daemon: ${JSON.stringify(exit)}`);

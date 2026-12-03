@@ -1,0 +1,84 @@
+{
+  "name": "setup-api-key",
+  "transcriptCount": 0,
+  "steps": [
+    {
+      "send": {
+        "op": "hello",
+        "params": {
+          "clientVersion": "$version",
+          "protocol": 1,
+          "kind": "headless",
+          "interactionKinds": [
+            "form"
+          ],
+          "capabilities": [],
+          "target": "$target"
+        }
+      }
+    },
+    {
+      "send": {
+        "op": "host.setup.start",
+        "params": {
+          "kind": "login",
+          "provider": "discretestack",
+          "method": "api_key"
+        }
+      },
+      "save": {
+        "job": "result.id"
+      }
+    },
+    {
+      "waitForSetupWorker": 1800
+    },
+    {
+      "send": {
+        "op": "host.setup.read",
+        "params": {
+          "jobId": "$job"
+        }
+      },
+      "expect": {
+        "result.state": "waiting",
+        "result.prompt.secret": true
+      },
+      "save": {
+        "prompt": "result.prompt.id"
+      }
+    },
+    {
+      "send": {
+        "op": "host.setup.answer",
+        "params": {
+          "jobId": "$job",
+          "promptId": "$prompt",
+          "text": "synthetic-key-for-setup"
+        }
+      }
+    },
+    {
+      "waitForSetupWorker": 1800
+    },
+    {
+      "send": {
+        "op": "host.setup.read",
+        "params": {
+          "jobId": "$job"
+        }
+      },
+      "expect": {
+        "result.state": "completed",
+        "result.message": "Authentication saved."
+      }
+    },
+    {
+      "send": {
+        "op": "host.setup.catalog",
+        "params": {}
+      }
+    }
+  ],
+  "provider": []
+}

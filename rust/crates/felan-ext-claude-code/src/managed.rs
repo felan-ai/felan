@@ -1,7 +1,7 @@
 use felan_extension::Result;
 use felan_runtime::{
-    AgentRuntime, AgentRuntimeStorage, ExecOptions, FileKind, ListFilesOptions, RuntimeFiles,
-    RuntimeKind, StorageScope,
+    AgentRuntime, AgentRuntimeStorage, CancellationToken, ExecOptions, FileKind, ListFilesOptions,
+    RuntimeFiles, RuntimeKind, StorageScope,
 };
 use regex::Regex;
 use serde_json::{Value, json};
@@ -127,8 +127,23 @@ async fn verify(s: &dyn AgentRuntimeStorage, dir: &Path) -> Result<()> {
     })
 }
 pub async fn inspect(runtime: &dyn AgentRuntime) -> Result<PathBuf> {
+    inspect_installation(runtime).await.map_err(|e| e.reason)
+}
+
+#[derive(Debug)]
+pub struct InspectionError {
+    pub reason: String,
+    pub installed_version: Option<String>,
+}
+
+pub async fn inspect_installation(
+    runtime: &dyn AgentRuntime,
+) -> std::result::Result<PathBuf, InspectionError> {
     let s = runtime.storage(StorageScope::Agent);
-    supported(s.root())?;
+    supported(s.root()).map_err(|reason| InspectionError {
+        reason,
+        installed_version: None,
+    })?;
     let dir = Path::new(DIR);
     let entry = dir.join(ENTRY);
     let checked = async {
@@ -173,21 +188,33 @@ pub async fn inspect(runtime: &dyn AgentRuntime) -> Result<PathBuf> {
                     .is_ok()
             {
                 if v != VERSION {
-                    return Err(format!(
-                        "Claude Agent SDK {v} is installed, but Felan requires {VERSION}. Run /claude-code install to approve the update."
-                    ));
+                    return Err(InspectionError {
+                        reason: format!(
+                            "Claude Agent SDK {v} is installed, but Felan requires {VERSION}. Run /claude-code install to approve the update."
+                        ),
+                        installed_version: Some(v.into()),
+                    });
                 }
                 break;
             }
         }
-        return Err(format!(
-            "Claude Agent SDK is not installed or is incomplete; run /claude-code install. {}",
-            diag(e)
-        ));
+        return Err(InspectionError {
+            reason: format!(
+                "Claude Agent SDK is not installed or is incomplete; run /claude-code install. {}",
+                diag(e)
+            ),
+            installed_version: None,
+        });
     }
     Ok(s.root().join(entry))
 }
-async fn npm(rt: &dyn AgentRuntime, args: &[&str], cwd: &Path, ms: u64) -> Result<()> {
+async fn npm(
+    rt: &dyn AgentRuntime,
+    args: &[&str],
+    cwd: &Path,
+    ms: u64,
+    signal: &CancellationToken,
+) -> Result<()> {
     let r = rt
         .exec(
             "npm",
@@ -195,6 +222,7 @@ async fn npm(rt: &dyn AgentRuntime, args: &[&str], cwd: &Path, ms: u64) -> Resul
             &ExecOptions {
                 cwd: Some(cwd.into()),
                 timeout: Some(ms),
+                signal: Some(signal.clone()),
                 ..Default::default()
             },
         )
@@ -283,7 +311,20 @@ async fn sweep_stale_staging(
         }
     }
 }
-pub async fn install(rt: &dyn AgentRuntime, status: impl Fn(&str)) -> Result<PathBuf> {
+fn check_cancelled(signal: &CancellationToken) -> Result<()> {
+    if signal.is_cancelled() {
+        Err("This operation was aborted".into())
+    } else {
+        Ok(())
+    }
+}
+
+pub async fn install(
+    rt: &dyn AgentRuntime,
+    signal: &CancellationToken,
+    status: impl Fn(&str),
+) -> Result<PathBuf> {
+    check_cancelled(signal)?;
     if rt.kind() != RuntimeKind::Host {
         return Err(format!(
             "The managed Claude Agent SDK installs only on a host runtime; preinstall version {VERSION} in the {} runtime image instead.",
@@ -303,9 +344,10 @@ pub async fn install(rt: &dyn AgentRuntime, status: impl Fn(&str)) -> Result<Pat
         "The managed Claude Agent SDK requires runtime file move support for installation.",
     )?;
     status("Checking npm availability...");
-    npm(rt, &["--version"], rt.cwd(), 5000)
+    npm(rt, &["--version"], rt.cwd(), 5000, signal)
         .await
         .map_err(|e| format!("npm is required to install the Claude Agent SDK: {e}"))?;
+    check_cancelled(signal)?;
     sweep_stale_staging(rt, s, files).await;
     let staging = PathBuf::from(format!("{DIR}.staging-{}", uuid::Uuid::new_v4()));
     let attempt: Result<PathBuf> = async {
@@ -329,9 +371,11 @@ pub async fn install(rt: &dyn AgentRuntime, status: impl Fn(&str)) -> Result<Pat
             &["ci", "--ignore-scripts", "--no-audit", "--no-fund"],
             &s.root().join(&staging),
             INSTALL_TIMEOUT_MS,
+            signal,
         )
         .await
         .map_err(|e| format!("npm ci failed: {e}"))?;
+        check_cancelled(signal)?;
         status("Verifying the installed Claude Agent SDK and its dependencies...");
         verify(s, &staging).await?;
         s.write_file(&staging.join(ENTRY), SOURCE.as_bytes())
@@ -349,6 +393,7 @@ pub async fn install(rt: &dyn AgentRuntime, status: impl Fn(&str)) -> Result<Pat
             }
             return Ok(p);
         }
+        check_cancelled(signal)?;
         remove(s, Path::new(DIR)).await?;
         files
             .move_file(&s.root().join(&staging), &s.root().join(DIR))

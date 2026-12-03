@@ -426,6 +426,12 @@ impl Registry {
                     return Err(unavailable(format!("Missing service for {package}.")));
                 }
             }
+            if comp.packages.iter().any(|name| name == "@felan-ai/ext-claude-code")
+                && let Some(ext) = self.host.get().and_then(|host| host.subscriptions.as_ref()).and_then(|port| port.session_extension())
+            {
+                let binding = opts.actions.binding(runtime.clone());
+                opts.runner.load(ext.as_ref(), &[], binding).await.map_err(unavailable)?;
+            }
             let sources = opts
                 .runner
                 .tools()

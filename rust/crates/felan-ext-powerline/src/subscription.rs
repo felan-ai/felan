@@ -70,39 +70,61 @@ fn pct(v: &Value) -> f64 {
 fn window(label: &str, v: f64) -> Value {
     json!({"label":label,"usedPercent":v})
 }
+fn codex_windows(out: &mut Vec<Value>, limit: &Value, prefix: Option<&str>, now: i64) {
+    for (key, fallback) in [("primary_window", 10_800.), ("secondary_window", 86_400.)] {
+        let w = &limit[key];
+        if !w.is_object() {
+            continue;
+        }
+        let hours = (w["limit_window_seconds"]
+            .as_f64()
+            .filter(|n| *n > 0.)
+            .unwrap_or(fallback)
+            / 3600.)
+            .round() as u64;
+        let mut label = if hours >= 144 {
+            "Week".into()
+        } else if hours >= 24 {
+            "Day".into()
+        } else {
+            format!("{hours}h")
+        };
+        if let Some(prefix) = prefix {
+            let prefix: String = prefix
+                .chars()
+                .map(|c| if c.is_control() { ' ' } else { c })
+                .collect();
+            let end = prefix.len().min(8192 - label.len() - 1);
+            let prefix = &prefix[..prefix.floor_char_boundary(end)];
+            label = format!("{} {label}", prefix.trim());
+        }
+        let t = w["reset_at"]
+            .as_f64()
+            .filter(|n| *n > 0. && *n <= 8_640_000_000_000.)
+            .map(|n| (n * 1000.) as i64)
+            .or_else(|| {
+                w["reset_after_seconds"]
+                    .as_f64()
+                    .filter(|n| *n > 0. && *n <= 8_000_000_000_000.)
+                    .map(|n| now + (n * 1000.) as i64)
+            });
+        out.push(reset(window(&label, pct(&w["used_percent"])), t, now));
+    }
+}
 fn windows(p: &str, v: &Value, now: i64) -> Vec<Value> {
     let mut out = vec![];
     if matches!(p, "codex" | "openai") {
-        let limit = &v["rate_limit"];
-        for (key, fallback) in [("primary_window", 10_800.), ("secondary_window", 86_400.)] {
-            let w = &limit[key];
-            if !w.is_object() {
-                continue;
+        codex_windows(&mut out, &v["rate_limit"], None, now);
+        if p == "codex"
+            && let Some(entries) = v["additional_rate_limits"].as_array()
+        {
+            for entry in entries {
+                let label = |key| entry[key].as_str().map(trim).filter(|s| !s.is_empty());
+                let prefix = label("limit_name")
+                    .or_else(|| label("metered_feature"))
+                    .unwrap_or("Additional");
+                codex_windows(&mut out, &entry["rate_limit"], Some(prefix), now);
             }
-            let hours = (w["limit_window_seconds"]
-                .as_f64()
-                .filter(|n| *n > 0.)
-                .unwrap_or(fallback)
-                / 3600.)
-                .round() as u64;
-            let label = if hours >= 144 {
-                "Week".into()
-            } else if hours >= 24 {
-                "Day".into()
-            } else {
-                format!("{hours}h")
-            };
-            let t = w["reset_at"]
-                .as_f64()
-                .filter(|n| *n > 0. && *n <= 8_640_000_000_000.)
-                .map(|n| (n * 1000.) as i64)
-                .or_else(|| {
-                    w["reset_after_seconds"]
-                        .as_f64()
-                        .filter(|n| *n > 0. && *n <= 8_000_000_000_000.)
-                        .map(|n| now + (n * 1000.) as i64)
-                });
-            out.push(reset(window(&label, pct(&w["used_percent"])), t, now));
         }
     } else if p == "anthropic" {
         for (key, label) in [("five_hour", "5h"), ("seven_day", "Week")] {
@@ -144,6 +166,32 @@ fn windows(p: &str, v: &Value, now: i64) -> Vec<Value> {
         ));
     }
     out
+}
+fn trim(s: &str) -> &str {
+    s.trim_matches(|c: char| c == '\u{feff}' || c != '\u{85}' && c.is_whitespace())
+}
+
+fn tokens(value: &str) -> Vec<String> {
+    value
+        .to_lowercase()
+        .split(|c: char| !c.is_ascii_alphanumeric())
+        .filter(|s| !s.is_empty())
+        .map(str::to_owned)
+        .collect()
+}
+
+fn prioritize(windows: &mut [&Value], model: &str) {
+    if windows.len() <= 1 {
+        return;
+    }
+    let model = tokens(model);
+    if model.is_empty() {
+        return;
+    }
+    windows.sort_by_cached_key(|w| {
+        let label = tokens(w["label"].as_str().unwrap_or(""));
+        !(model.len() * 2 > label.len() && model.iter().all(|token| label.contains(token)))
+    });
 }
 fn header_windows(h: &Value, now: i64) -> Option<Vec<Value>> {
     let prefix = "anthropic-ratelimit-unified-";
@@ -280,7 +328,7 @@ impl Subscription {
         self.stop_request();
         let rec = self.records.entry(p).or_default();
         if now < rec.blocked_until || !force && rec.last.is_some_and(|last| now - last < 30_000) {
-            self.show(p, max, false, now);
+            self.show(p, &m.id, max, false, now);
             return None;
         }
         rec.last = Some(now);
@@ -297,7 +345,7 @@ impl Subscription {
             model_id: m.id.clone(),
             cancel: token.clone(),
         });
-        self.show(p, max, true, now);
+        self.show(p, &m.id, max, true, now);
         Some(Fetch {
             id,
             provider: p,
@@ -308,14 +356,22 @@ impl Subscription {
             token,
         })
     }
-    fn show(&mut self, p: &str, max: usize, loading: bool, now: i64) {
+    fn show(&mut self, p: &str, model: &str, max: usize, loading: bool, now: i64) {
         let rec = &self.records[p];
         let windows = if rec.missing_credentials {
             &[][..]
         } else {
             &rec.windows[..]
         };
-        let mut values = json!({"loading":loading,"windows":windows.iter().filter(|w|p=="openai" || date(&w["resetAt"]).is_none_or(|t|t>now)).take(max).collect::<Vec<_>>(),"provider":p});
+        let mut windows: Vec<_> = windows
+            .iter()
+            .filter(|w| p == "openai" || date(&w["resetAt"]).is_none_or(|t| t > now))
+            .collect();
+        if p == "codex" {
+            prioritize(&mut windows, model);
+        }
+        windows.truncate(max);
+        let mut values = json!({"loading":loading,"windows":windows,"provider":p});
         if rec.missing_credentials {
             values["error"] = json!({"code":"NO_CREDENTIALS"});
         } else if let Some(e) = &rec.error {
@@ -331,10 +387,9 @@ impl Subscription {
         max: usize,
         now: i64,
     ) -> bool {
-        if self.pending.as_ref().is_none_or(|s| s.id != id) {
+        let Some(pending) = self.pending.take_if(|pending| pending.id == id) else {
             return false;
-        }
-        self.pending = None;
+        };
         let rec = self.records.entry(p).or_default();
         match res {
             Ok(Some(SubscriptionUsage::Data(v))) => {
@@ -387,13 +442,35 @@ impl Subscription {
                 }
             }
         }
-        self.show(p, max, true, now);
+        self.show(p, &pending.model_id, max, true, now);
         true
     }
 }
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn prioritizes_matching_codex_windows_and_keeps_openai_plan_only() {
+        let payload = json!({
+            "rate_limit": {
+                "primary_window": {"used_percent": 20, "limit_window_seconds": 18000, "reset_at": 1795863600},
+                "secondary_window": {"used_percent": 55.5, "limit_window_seconds": 604800, "reset_at": 1795950000}
+            },
+            "additional_rate_limits": [{
+                "limit_name": " GPT-5 ",
+                "rate_limit": {"primary_window": {"used_percent": 23}}
+            }]
+        });
+        let now = 1_795_860_000_000;
+        let parsed = windows("codex", &payload, now);
+        let mut displayed: Vec<_> = parsed.iter().collect();
+        prioritize(&mut displayed, "gpt-5");
+        let recorded = r#"[{"label":"GPT-5 3h","usedPercent":23},{"label":"5h","usedPercent":20,"resetDescription":"1h","resetAt":"2026-11-28T11:00:00.000Z"},{"label":"Week","usedPercent":55.5,"resetDescription":"1d1h","resetAt":"2026-11-29T11:00:00.000Z"}]"#;
+        assert_eq!(felan_json::to_string(&json!(displayed)), recorded);
+        assert_eq!(windows("openai", &payload, now), parsed[..2]);
+    }
+
     #[test]
     fn replays_provider_windows_and_headers() {
         let data = felan_json::parse(include_str!("../tests/recorded.json")).unwrap();
@@ -463,8 +540,16 @@ mod controller_tests {
                 sub.headers(headers, max);
             }
             assert_eq!(json!(calls), row["calls"]);
+            let mut values = sub.values.clone().unwrap();
+            // The original controller recorder omits named Codex limits.
+            if values["provider"] == "codex" {
+                values["windows"]
+                    .as_array_mut()
+                    .unwrap()
+                    .retain(|w| !w["label"].as_str().unwrap().contains(' '));
+            }
             assert_eq!(
-                felan_json::to_string(sub.values.as_ref().unwrap()),
+                felan_json::to_string(&values),
                 felan_json::to_string(&row["values"]),
                 "{}",
                 row

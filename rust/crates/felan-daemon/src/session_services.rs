@@ -212,7 +212,7 @@ pub(crate) fn ports(
     cwd: &std::path::Path,
 ) -> Result<indexmap::IndexMap<String, Arc<dyn ServicePort>>> {
     let history = history::backend(registry, identity, cwd)?;
-    Ok([
+    let mut ports: indexmap::IndexMap<String, Arc<dyn ServicePort>> = [
         (
             "felan.sessions@1".into(),
             Arc::new(SessionServices {
@@ -225,7 +225,18 @@ pub(crate) fn ports(
             Arc::new(Unavailable),
         ),
     ]
-    .into())
+    .into();
+    if let Some(setup) = registry.host.get().and_then(|host| host.setup.clone()) {
+        ports.insert("felan.runtime.dependencies@1".into(), setup);
+    }
+    if let Some(subscriptions) = registry
+        .host
+        .get()
+        .and_then(|host| host.subscriptions.clone())
+    {
+        ports.insert("subscriptions".into(), subscriptions);
+    }
+    Ok(ports)
 }
 
 pub(crate) struct OpeningActions {

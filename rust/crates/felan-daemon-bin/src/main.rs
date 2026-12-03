@@ -6,11 +6,20 @@ mod credentials;
 mod platform;
 #[cfg(unix)]
 mod process_adapter;
+#[cfg(unix)]
+mod setup_dependencies;
 
+#[cfg(unix)]
+use felan_ext_claude_code::ClaudeCodeExtension;
 #[cfg(unix)]
 use std::sync::Arc;
 #[cfg(unix)]
-type Factory = fn(&Arc<credentials::StoredCredentials>) -> Box<dyn felan_extension::Extension>;
+struct Builtins {
+    credentials: Arc<credentials::StoredCredentials>,
+    claude_code: ClaudeCodeExtension,
+}
+#[cfg(unix)]
+type Factory = fn(&Builtins) -> Box<dyn felan_extension::Extension>;
 #[cfg(unix)]
 const EXTENSIONS: &[(&str, Factory)] = &[
     ("@felan-ai/ext-ask-user", |_| {
@@ -38,9 +47,14 @@ const EXTENSIONS: &[(&str, Factory)] = &[
         Box::new(felan_ext_background_bash::BackgroundBashExtension)
     }),
     ("@felan-ai/ext-codex", |_| Box::new(codex::Codex)),
-    ("@felan-ai/ext-discretestack", |credentials| {
+    ("@felan-ai/ext-claude-code", |builtins| {
+        Box::new(builtins.claude_code.clone())
+    }),
+    ("@felan-ai/ext-discretestack", |builtins| {
         Box::new(
-            felan_ext_discretestack::DiscreteStackExtension::with_credentials(credentials.clone()),
+            felan_ext_discretestack::DiscreteStackExtension::with_credentials(
+                builtins.credentials.clone(),
+            ),
         )
     }),
     ("@felan-ai/ext-session-compaction", |_| {
@@ -75,7 +89,7 @@ async fn start(
     use felan_daemon::{
         Error,
         lifecycle::{ServiceOptions, sibling_coordinator, start_service},
-        provider::local_installation,
+        provider::local_installation_with_dependencies,
         server::SessionServer,
     };
     use std::path::Path;
@@ -108,9 +122,10 @@ async fn start(
     {
         return Err(invalid());
     }
-    let (mut manager, mut factories) = local_installation(
+    let (mut manager, mut factories) = local_installation_with_dependencies(
         EXTENSIONS.iter().map(|(name, _)| (*name).to_owned()),
         Default::default(),
+        Arc::new(setup_dependencies::HostDependencies),
     )?;
     factories.insert(
         platform::SPEC.into(),
@@ -126,12 +141,15 @@ async fn start(
     manager.reported_config_digest =
         felan_daemon::host_config::ReportedDigest::new(args.config_digest.clone());
     let coordinator = sibling_coordinator(&dir)?;
-    let credentials = Arc::new(credentials::StoredCredentials::open(&dir.join("agent"))?);
+    let builtins = Builtins {
+        credentials: Arc::new(credentials::StoredCredentials::open(&dir.join("agent"))?),
+        claude_code: ClaudeCodeExtension::default(),
+    };
     let work = SessionServer::new(Arc::new(move |package| {
         EXTENSIONS
             .iter()
             .find(|(name, _)| *name == package)
-            .map(|(_, create)| create(&credentials))
+            .map(|(_, create)| create(&builtins))
     }))
     .with_detached_process_adapter(Arc::new(process_adapter::LocalProcessAdapter))
     .with_message_projector(Arc::new(|entry, message| {

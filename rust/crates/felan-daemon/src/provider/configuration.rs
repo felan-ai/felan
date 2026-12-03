@@ -241,6 +241,73 @@ pub(super) fn resolve(
 pub(super) struct HostConfiguration {
     pub input: Arc<HostServicesRequest>,
 }
+pub(super) async fn access_settings(
+    input: &HostServicesRequest,
+    update: Option<impl FnOnce(&mut Value) -> Result<()> + Send>,
+) -> Result<Value> {
+    input.owner.assert_current()?;
+    let path = input
+        .owner
+        .assert_owns_path(&input.agent_dir.join("settings.json"))?;
+    let read = || -> Result<Value> {
+        match std::fs::read_to_string(&path) {
+            Ok(raw) => felan_json::parse(&raw).map_err(|e| fail(e.to_string())),
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(json!({})),
+            Err(e) => Err(e.into()),
+        }
+    };
+    #[cfg(unix)]
+    let settings = crate::lock::with_local_file_lock(
+        &input.target,
+        &path,
+        crate::lock::LockOptions {
+            realpath: false,
+            retries: Some(crate::lock::Retries {
+                count: 10,
+                min: std::time::Duration::from_millis(20),
+                max: std::time::Duration::from_millis(50),
+                ..Default::default()
+            }),
+            ..Default::default()
+        },
+        async |lock| {
+            input.owner.assert_owns_path(&path)?;
+            let mut settings = read()?;
+            if !settings.is_object() {
+                return Err(fail("settings.json must contain an object"));
+            }
+            if let Some(update) = update {
+                update(&mut settings)?;
+                use std::{io::Write, os::unix::fs::OpenOptionsExt};
+                let tmp = path.with_added_extension(format!("{}.tmp", uuid::Uuid::new_v4()));
+                let mut file = std::fs::OpenOptions::new()
+                    .write(true)
+                    .create_new(true)
+                    .mode(0o600)
+                    .open(&tmp)?;
+                let result: Result<()> = (|| {
+                    writeln!(file, "{}", felan_json::to_string_pretty(&settings))?;
+                    input.owner.assert_owns_path(&path)?;
+                    lock.assert_current()?;
+                    std::fs::rename(&tmp, &path)?;
+                    Ok(())
+                })();
+                if result.is_err() {
+                    let _ = std::fs::remove_file(&tmp);
+                }
+                result?;
+            }
+            Ok(settings)
+        },
+    )
+    .await?;
+    #[cfg(not(unix))]
+    let settings = read()?;
+    #[cfg(not(unix))]
+    let _ = update;
+    Ok(settings)
+}
+
 #[async_trait]
 impl ServicePort for HostConfiguration {
     async fn call(&self, op: &str, params: Value, signal: CancellationToken) -> Result<Value> {
@@ -259,62 +326,11 @@ impl ServicePort for HostConfiguration {
         } else if op != "get" {
             return Err(fail("Operation unavailable or rejected."));
         }
-        self.input.owner.assert_current()?;
-        let path = self
-            .input
-            .owner
-            .assert_owns_path(&self.input.agent_dir.join("settings.json"))?;
-        let read = || -> Result<Value> {
-            match std::fs::read_to_string(&path) {
-                Ok(raw) => felan_json::parse(&raw).map_err(|e| fail(e.to_string())),
-                Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(json!({})),
-                Err(e) => Err(e.into()),
-            }
-        };
-        #[cfg(unix)]
-        let settings = crate::lock::with_local_file_lock(
-            &self.input.target,
-            &path,
-            crate::lock::LockOptions {
-                realpath: false,
-                retries: Some(crate::lock::Retries {
-                    count: 10,
-                    min: std::time::Duration::from_millis(20),
-                    max: std::time::Duration::from_millis(50),
-                    ..Default::default()
-                }),
-                ..Default::default()
-            },
-            async |lock| {
-                self.input.owner.assert_owns_path(&path)?;
-                let mut settings = read()?;
-                if op == "set" {
-                    merge(&mut settings, &params["values"])?;
-                    use std::{io::Write, os::unix::fs::OpenOptionsExt};
-                    let tmp = path.with_added_extension(format!("{}.tmp", uuid::Uuid::new_v4()));
-                    let mut file = std::fs::OpenOptions::new()
-                        .write(true)
-                        .create_new(true)
-                        .mode(0o600)
-                        .open(&tmp)?;
-                    let result: Result<()> = (|| {
-                        writeln!(file, "{}", felan_json::to_string_pretty(&settings))?;
-                        self.input.owner.assert_owns_path(&path)?;
-                        lock.assert_current()?;
-                        std::fs::rename(&tmp, &path)?;
-                        Ok(())
-                    })();
-                    if result.is_err() {
-                        let _ = std::fs::remove_file(&tmp);
-                    }
-                    result?;
-                }
-                Ok(settings)
-            },
+        let settings = access_settings(
+            &self.input,
+            (op == "set").then_some(|settings: &mut Value| merge(settings, &params["values"])),
         )
         .await?;
-        #[cfg(not(unix))]
-        let settings = read()?;
         if op == "set" {
             return Ok(json!({}));
         }
