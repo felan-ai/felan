@@ -200,6 +200,11 @@ impl Models {
             headers.insert(key, value);
         }
         options.headers = headers;
+        // Pi runs the extension header hook here (`Models.applyAuth`), so a handler sees the
+        // credential and caller headers but not the ones an adapter adds, such as Authorization.
+        if let Some(hook) = options.on_headers.take() {
+            options.headers = hook(options.headers, model.clone()).await?;
+        }
         let adapter: &dyn StreamFn = match model.api.as_str() {
             "openai-completions" => &OpenAiCompletions,
             "openai-responses" | "azure-openai-responses" | "openai-codex-responses" => {
@@ -352,6 +357,83 @@ mod tests {
                 })),
             })
         }
+    }
+
+    /// Pi applies `transformHeaders` in `Models.applyAuth`, before the adapter runs.
+    #[tokio::test]
+    async fn the_header_hook_runs_before_the_adapter_adds_its_own_headers() {
+        use tokio::io::{AsyncReadExt, AsyncWriteExt};
+
+        let fixture = tempfile::tempdir().unwrap();
+        let path = fixture.path();
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let config = json!({"providers": {"fixture": {
+            "baseUrl": format!("http://{}/v1", listener.local_addr().unwrap()),
+            "api": "openai-completions",
+            "apiKey": "fixture-key",
+            "models": [{
+                "id": "script", "name": "Script", "reasoning": false, "input": ["text"],
+                "contextWindow": 128000, "maxTokens": 4096,
+                "cost": {"input": 0, "output": 0, "cacheRead": 0, "cacheWrite": 0}
+            }]
+        }}});
+        std::fs::write(path.join("models.json"), config.to_string()).unwrap();
+        let server = tokio::spawn(async move {
+            let (mut stream, _) = listener.accept().await.unwrap();
+            let mut head = Vec::new();
+            let mut chunk = [0; 4096];
+            while !head.windows(4).any(|bytes| bytes == b"\r\n\r\n") {
+                let size = stream.read(&mut chunk).await.unwrap();
+                assert_ne!(size, 0, "the request head is complete");
+                head.extend_from_slice(&chunk[..size]);
+            }
+            stream
+                .write_all(
+                    b"HTTP/1.1 400 Bad Request\r\ncontent-length: 0\r\nconnection: close\r\n\r\n",
+                )
+                .await
+                .unwrap();
+            String::from_utf8_lossy(&head).to_lowercase()
+        });
+        let runtime =
+            HostAgentRuntime::new(path, HostAgentRuntimeOptions::new(path, path)).unwrap();
+        let models = LocalModels::load(path, Arc::new(runtime)).unwrap();
+        let model = models.find("fixture", "script").unwrap();
+        let seen = Arc::new(Mutex::new(None));
+        let captured = seen.clone();
+        let mut options = StreamOptions {
+            max_retries: Some(0),
+            ..Default::default()
+        };
+        for (name, value) in [("x-caller", "kept"), ("x-dropped", "value")] {
+            options.headers.insert(name.into(), Some(value.into()));
+        }
+        options.on_headers = Some(Arc::new(move |mut headers, _| {
+            *captured.lock().unwrap() = Some(headers.clone());
+            headers.insert("x-dropped".into(), None);
+            headers.insert("x-request-hook".into(), Some("applied".into()));
+            Box::pin(async move { Ok(headers) })
+        }));
+        let _ = models
+            .stream(model, &Context::default(), options)
+            .unwrap()
+            .result()
+            .await;
+        let request = server.await.unwrap();
+        let seen = seen.lock().unwrap().take().expect("the hook ran");
+        assert_eq!(seen["x-caller"].as_deref(), Some("kept"));
+        assert!(
+            seen.keys()
+                .all(|name| !name.eq_ignore_ascii_case("authorization")),
+            "the hook must not see the credential header: {seen:?}"
+        );
+        assert!(
+            request.contains("authorization: bearer fixture-key"),
+            "{request}"
+        );
+        assert!(request.contains("x-request-hook: applied"), "{request}");
+        assert!(request.contains("x-caller: kept"), "{request}");
+        assert!(!request.contains("x-dropped"), "{request}");
     }
 
     #[tokio::test]

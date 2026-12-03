@@ -63,19 +63,7 @@ pub(crate) struct Request<'a> {
 }
 
 fn headers_digest(req: &Request<'_>) -> [u8; 32] {
-    if req.options.on_headers.is_none() {
-        return Sha256::digest(req.headers["authorization"].as_bytes()).into();
-    }
-    let mut headers: Vec<_> = req.headers.iter().collect();
-    headers.sort_by_key(|(name, _)| name.as_str());
-    let mut digest = Sha256::new();
-    for (name, value) in headers {
-        digest.update(name.as_str());
-        digest.update(b":");
-        digest.update(value.as_bytes());
-        digest.update(b"\n");
-    }
-    digest.finalize().into()
+    Sha256::digest(req.headers["authorization"].as_bytes()).into()
 }
 
 fn settings(body: &Value) -> String {

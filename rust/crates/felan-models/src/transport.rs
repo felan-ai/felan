@@ -2,7 +2,7 @@ use crate::{
     AssistantMessageEventStream, Context, Model, StreamFn, StreamOptions,
     compat::{arr, detect, s},
     history::{normalized, resolved},
-    http::{apply_request_headers, set_request_header},
+    http::set_request_header,
     request::{build_normalized, retention},
     response::Response,
     tools::grammar_property,
@@ -357,7 +357,6 @@ async fn run(
         }
     }
     let client = client(o)?;
-    let headers = apply_request_headers(m, o, headers).await?;
     let mut attempt = 0;
     let resp = loop {
         let req = client

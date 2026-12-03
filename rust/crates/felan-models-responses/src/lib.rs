@@ -8,10 +8,7 @@ mod tools;
 mod websocket;
 
 use endpoint::{AZURE, CODEX, OPENAI};
-use felan_models::{
-    AssistantMessageEventStream, Context, Model, StreamFn, StreamOptions,
-    http::apply_request_headers,
-};
+use felan_models::{AssistantMessageEventStream, Context, Model, StreamFn, StreamOptions};
 use serde::Deserialize;
 use std::ops::{Deref, DerefMut};
 use websocket::WebSockets;
@@ -155,7 +152,6 @@ impl OpenAiResponses {
                     && o.transport() != Some("sse")
                 {
                     let headers = endpoint::headers(&m, &ctx, &o, &url, key, Some(account), true)?;
-                    let headers = apply_request_headers(&m, &o, headers).await?;
                     let mut url = url.clone();
                     let scheme = match url.scheme() {
                         "https" | "wss" => "wss",

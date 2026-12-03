@@ -1,4 +1,3 @@
-use crate::{Model, StreamOptions};
 use reqwest::header::{HeaderMap, HeaderName, HeaderValue};
 
 pub fn set_request_header(
@@ -24,28 +23,4 @@ pub fn set_request_header(
         headers.remove(name);
     }
     Ok(())
-}
-
-pub async fn apply_request_headers(
-    model: &Model,
-    options: &StreamOptions,
-    headers: HeaderMap,
-) -> Result<HeaderMap, String> {
-    let Some(hook) = &options.on_headers else {
-        return Ok(headers);
-    };
-    let input = headers
-        .iter()
-        .map(|(name, value)| {
-            (
-                name.to_string(),
-                Some(String::from_utf8_lossy(value.as_bytes()).into_owned()),
-            )
-        })
-        .collect();
-    let mut headers = HeaderMap::with_capacity(headers.len());
-    for (name, value) in hook(input, model.clone()).await? {
-        set_request_header(&mut headers, &name, value.as_deref())?;
-    }
-    Ok(headers)
 }

@@ -255,19 +255,6 @@ async fn codex_stream_options_reach_the_http_request() {
     let context = serde_json::from_value(case["context"].clone()).unwrap();
     let mut options: StreamOptions = serde_json::from_value(case["options"].clone()).unwrap();
     options.http_client = Some(reqwest::Client::builder().no_proxy().build().unwrap());
-    options.on_headers = Some(Arc::new(|mut headers, model| {
-        Box::pin(async move {
-            assert_eq!(model.api, "openai-codex-responses");
-            assert_eq!(headers["content-encoding"].as_deref(), Some("zstd"));
-            assert_eq!(
-                headers["chatgpt-account-id"].as_deref(),
-                Some("fixture-account")
-            );
-            headers.insert("originator".into(), None);
-            headers.insert("x-request-hook".into(), Some("applied".into()));
-            Ok(headers)
-        })
-    }));
     let events = OpenAiResponses::default()
         .stream(&model, &context, options)
         .unwrap();
@@ -283,8 +270,6 @@ async fn codex_stream_options_reach_the_http_request() {
     );
     let requests = server.await.unwrap();
     let request = &requests[0];
-    assert_eq!(request["headers"]["x-request-hook"], "applied");
-    assert!(request["headers"].get("originator").is_none());
     let encoded = STANDARD.decode(request["body"].as_str().unwrap()).unwrap();
     let body = zstd::stream::decode_all(encoded.as_slice()).unwrap();
     let body = felan_json::parse(std::str::from_utf8(&body).unwrap()).unwrap();

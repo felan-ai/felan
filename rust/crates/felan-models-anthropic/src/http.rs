@@ -1,5 +1,5 @@
 use crate::headers::sdk_body;
-use felan_models::{Model, StreamOptions, http::apply_request_headers};
+use felan_models::{Model, StreamOptions};
 use indexmap::IndexMap;
 use reqwest::{Client, Response, header::HeaderMap};
 use serde_json::Value;
@@ -172,7 +172,6 @@ impl Transport<'_> {
         let o = self.options;
         let mut headers = self.headers.clone();
         let body = sdk_body(&mut headers, params)?;
-        let headers = apply_request_headers(self.model, o, headers).await?;
         let base = &self.model.base_url;
         let url = format!(
             "{}/v1/messages?beta=true",

@@ -264,15 +264,6 @@ async fn stream_options_apply_metadata_and_disable_message_threads() {
             Ok(Some(payload))
         })
     }));
-    options.on_headers = Some(Arc::new(|mut headers, model| {
-        Box::pin(async move {
-            assert_eq!(model.api, "anthropic-messages");
-            assert_eq!(headers["anthropic-beta"].as_deref(), Some("payload-beta"));
-            headers.insert("anthropic-beta".into(), None);
-            headers.insert("x-request-hook".into(), Some("applied".into()));
-            Ok(headers)
-        })
-    }));
     let stream = AnthropicMessages::default()
         .stream(&model, &context, options)
         .unwrap();
@@ -288,8 +279,6 @@ async fn stream_options_apply_metadata_and_disable_message_threads() {
     );
     let requests = server.await.unwrap();
     let request = &requests[0];
-    assert_eq!(request["headers"]["x-request-hook"], "applied");
-    assert!(request["headers"].get("anthropic-beta").is_none());
     let body = felan_json::parse(request["body"].as_str().unwrap()).unwrap();
     assert!(body.get("thread").is_none());
     assert_eq!(body["metadata"], json!({"user_id":"fixture-user"}));
