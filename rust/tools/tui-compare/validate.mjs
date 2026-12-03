@@ -11,7 +11,10 @@ export function validate(catalog) {
     assert(Array.isArray(provider) && provider.every(reply => Array.isArray(reply.parts)), 'Expected scripted replies');
     assert(files && !Array.isArray(files) && typeof files === 'object');
     for (const [file, contents] of Object.entries(files)) assert(file.split('/').every(part => /^[\w.-]+$/.test(part) && !['.', '..'].includes(part)) && typeof contents === 'string', 'Invalid fixture file');
-    if (legacy !== undefined) assert(legacy && name(legacy.id) && text(legacy.title) && text(legacy.prompt), 'Invalid legacy session');
+    if (legacy !== undefined) {
+      assert(legacy && (Object.keys(legacy).join() === 'transcript' ? name(legacy.transcript)
+        : name(legacy.id) && text(legacy.title) && text(legacy.prompt)), 'Invalid legacy session');
+    }
     assert(Array.isArray(steps));
     const checkpoints = new Set();
     for (const step of steps) {

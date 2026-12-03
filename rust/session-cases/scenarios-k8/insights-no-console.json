@@ -1,0 +1,18 @@
+{
+  "name": "Report that opening the insights report needs a local console",
+  "steps": [
+    {"send": {"op": "hello", "params": {"clientVersion": "$version", "protocol": 1, "kind": "headless", "interactionKinds": [], "capabilities": ["ui.document", "ui.action"], "target": "$target"}}},
+    {"send": {"op": "sessions.list", "params": {"cwd": "$cwd"}}, "expect": {"result.entries.length": 1}, "save": {"session": "result.entries.0.session"}},
+    {"send": {"op": "attach", "session": "$session", "params": {"expected": "$identity"}}},
+    {"send": {"op": "command.invoke", "session": "$session", "params": {"name": "insights", "arguments": ""}}, "save": {"run": "result.runId"}},
+    {"wait": {"change.type": "presentation.updated", "change.presentation.kind": "document", "change.presentation.hint.id": "felan.insights-report", "change.presentation.revision": 1}, "expect": {"change.presentation.title": "Session insights (Last 30 days)"}, "save": {"element": "change.presentation.id"}},
+    {"wait": {"change.type": "run.updated", "change.run.state": "idle", "change.run.id": "$run"}},
+    {"send": {"op": "ui.action", "session": "$session", "params": {"elementId": "$element", "revision": 1, "actionId": "range", "outcome": "submit", "values": {"range": "all"}}}},
+    {"wait": {"change.type": "presentation.updated", "change.presentation.kind": "document", "change.presentation.hint.id": "felan.insights-report", "change.presentation.revision": 2}, "expect": {"change.presentation.title": "Session insights (All time)"}},
+    {"send": {"op": "ui.action", "session": "$session", "params": {"elementId": "$element", "revision": 2, "actionId": "open-browser", "outcome": "submit", "values": {}}}},
+    {"wait": {"change.type": "presentation.updated", "change.presentation.kind": "document", "change.presentation.hint.id": "felan.insights-report", "change.presentation.revision": 4}}
+  ],
+  "provider": [],
+  "tools": {"open": {"script": "exit 1"}, "xdg-open": {"script": "exit 1"}},
+  "legacyTranscripts": ["insights-blue"]
+}

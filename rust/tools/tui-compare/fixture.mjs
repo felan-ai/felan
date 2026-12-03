@@ -91,10 +91,21 @@ export function reserve(root) {
   assert(roots.includes(root));
   return ownedDir(root, p => { mkdirSync(p, { mode: 0o700 }); return p; });
 }
-function seedLegacySession(agent, cwd, { id, title, prompt }) {
-  const timestamp = '2022-01-02T03:04:05.000Z';
+function seedLegacySession(agent, cwd, { id, title, prompt, transcript }) {
   const directory = join(agent, 'sessions', `--${cwd.slice(1).replaceAll('/', '-')}--`);
   mkdirSync(directory, { recursive: true });
+  if (transcript !== undefined) {
+    // A complete recorded transcript from session-cases/fixtures, with the workspace in its header.
+    assert(/^[a-z0-9-]+$/.test(transcript) && id === undefined && title === undefined && prompt === undefined);
+    const data = readFileSync(new URL(`../../session-cases/fixtures/${transcript}.jsonl`, import.meta.url), 'utf8');
+    const end = data.indexOf('\n'), header = JSON.parse(data.slice(0, end));
+    assert.equal(header.cwd, '$cwd');
+    const file = join(directory, `${header.timestamp.replace(/[:.]/g, '-')}_${header.id}.jsonl`);
+    writeFileSync(file, JSON.stringify({ ...header, cwd }) + data.slice(end), { flag: 'wx' });
+    utimesSync(file, new Date(header.timestamp), new Date(header.timestamp));
+    return;
+  }
+  const timestamp = '2022-01-02T03:04:05.000Z';
   const file = join(directory, `${timestamp.replace(/[:.]/g, '-')}_${id}.jsonl`);
   const entries = [
     { type: 'session', version: 3, id, timestamp, cwd },

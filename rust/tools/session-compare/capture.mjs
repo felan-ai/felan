@@ -23,6 +23,22 @@ function seedLegacyTranscript(i, name) {
   const time = Date.parse(header.timestamp) / 1000;
   utimesSync(path, time, time);
 }
+function insightsReport(i) {
+  const dir = join(i.agent, 'storage/agent/insights-reports');
+  const html = readFileSync(join(dir, 'felan-insights.html'), 'utf8');
+  assert.match(html, /<title>Felan Code Insights<\/title>/);
+  const payload = html.match(/<script>window\.__FELAN_INSIGHTS_DATA__=(.*?);<\/script>/s);
+  assert(payload, 'Missing insights report data');
+  const { sessions, totalSessions, totalMessages, totalTokens } = JSON.parse(payload[1]);
+  const markdown = readFileSync(join(dir, 'felan-insights.md'), 'utf8');
+  assert(markdown.startsWith('# Felan Code Insights Report\n'));
+  const counts = markdown.match(/^## Overview\n\n(- Sessions: [^\n]+\n- Messages: [^\n]+\n- Tokens: [^\n]+)$/m);
+  assert(counts, 'Missing insights report counts');
+  return JSON.stringify({
+    sessions: sessions.map(({ id, messageCount, tokenUsage }) => ({ id, messageCount, tokenUsage })),
+    totalSessions, totalMessages, totalTokens, markdownCounts: counts[1],
+  }) + '\n';
+}
 function seedClaudeCode(i) {
   const lock = new URL('../../../packages/ext-claude-code/src/managed/agent-sdk-package-lock.json', import.meta.url);
   const dependencies = JSON.parse(readFileSync(lock, 'utf8')).packages[''].dependencies;
@@ -60,6 +76,7 @@ export async function captureScenario(scenario, cmd, host) {
     if (scenario.webFixture) web = await webFixture(scenario.webFixture);
     if (scenario.claudeCode) seedClaudeCode(i);
     if (scenario.legacyTranscript) seedLegacyTranscript(i, scenario.legacyTranscript);
+    for (const name of scenario.legacyTranscripts ?? []) seedLegacyTranscript(i, name);
     p = await provider(i, scenario.provider, art.provider, host, [], scenario.model);
     await drive(i, cmd, scenario, art, p);
     p.verify();
@@ -71,6 +88,7 @@ export async function captureScenario(scenario, cmd, host) {
       'provider-requests.jsonl': jsonl(art.provider),
     };
     if (art.output !== undefined) files['cli-output.jsonl'] = art.output;
+    if (scenario.captureInsightsReport) files['insights-report.json'] = insightsReport(i);
     if (exportFormat) {
       assert.equal(realpathSync(i.exportPath), i.exportPath);
       files[`exports/session.${exportFormat}`] = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true })

@@ -9,6 +9,19 @@ const turn = (prompt, answer) => [{ prompt }, until(answer), idle()];
 
 export default [
   {
+    id: 'k8-insights',
+    tools: {},
+    provider: [],
+    // The only session is dated 2022, so the totals, the day range and the hour chart do not depend on
+    // when the two sides run. A turn made here would start in a different hour on each side now and then.
+    // Insights reads the sessions a client has attached to, so the seeded one is resumed first. Its
+    // transcript already has a thinking-level entry, so resuming appends nothing dated today.
+    legacy: { transcript: 'insights-blue' },
+    steps: [{ prompt: '/resume' }, until('What color was the second bicycle?'), keys('Enter'), until('It was blue.'), stable(),
+      { prompt: '/insights' }, until('Felan Code Insights'), until('Last 30 days'), until('Loaded 1'),
+      keys('r'), until('Last 90 days'), keys('r'), until('All time'), until('Sessions 1   Messages 2'), stable(), screen('all-time')],
+  },
+  {
     id: 'k8-mcp',
     tools: { rtk: '0.40.0' },
     mcpFixture: 'tools',

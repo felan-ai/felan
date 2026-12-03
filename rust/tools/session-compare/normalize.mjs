@@ -8,6 +8,18 @@ const rules = JSON.parse(readFileSync(new URL('../../session-cases/normalization
 const uuid = new RegExp(rules.uuidPattern, 'g'), entry = new RegExp(rules.entryIdPattern, 'g');
 const iso = new RegExp(rules.isoPattern), filenameDate = new RegExp(rules.transcriptDatePattern);
 const oauthRandom = new RegExp(rules.oauthRandomPattern, 'g');
+const insightsInstant = new RegExp(rules.insightsDocument.instantPattern, 'g');
+const insightsRangeDate = new RegExp(rules.insightsDocument.rangeDatePattern, 'gm');
+// The dashboard is generated at the wall-clock time of the run. Session times come from the transcripts and stay.
+function insightsClock(document) {
+  const range = JSON.parse(document.data.dashboard).range;
+  assert(typeof range?.to === 'string', 'Expected an insights dashboard range');
+  return {
+    ...document,
+    markdown: document.markdown.replace(insightsRangeDate, '<date>'),
+    data: { ...document.data, dashboard: document.data.dashboard.replace(insightsInstant, (_, name) => `<${name}>`) },
+  };
+}
 const lines = (text) => text?.trimEnd().split('\n').filter(Boolean).map((line) => JSON.parse(line)) ?? [];
 function compact(text, indent, fn) {
   const value = JSON.parse(text), original = JSON.stringify(value, null, indent);
@@ -61,6 +73,9 @@ export function normalized(files) {
   function visit(o, k, parent, file) {
     if (Array.isArray(o)) return o.map((x) => visit(x, '', o, file));
     if (o !== null && typeof o === 'object') {
+      if (o.hint?.id === rules.insightsDocument.hint && typeof o.markdown === 'string' && typeof o.data?.dashboard === 'string') {
+        o = insightsClock(o);
+      }
       return Object.fromEntries(Object.entries(o).map(([field, v]) => [field, visit(v, field, o, file)]));
     }
     if (typeof o === 'number') {

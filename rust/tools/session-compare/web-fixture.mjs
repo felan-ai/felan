@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
 import { createServer } from 'node:http';
+import { setTimeout as sleep } from 'node:timers/promises';
 
 export const webOrigin = 'http://127.0.0.1:41081';
 const html = body => ['text/html; charset=utf-8', `<!doctype html><html><head><title>Fixture page</title></head><body><article><p>${body}</p></article></body></html>`];
@@ -21,10 +22,11 @@ const routes = {
 export async function webFixture(kind, runs = 1) {
   assert(Object.hasOwn(routes, kind), 'Unknown web fixture');
   const expected = routes[kind], visits = [];
-  const server = createServer((req, res) => {
+  const server = createServer(async (req, res) => {
     visits.push([req.method, req.url]);
     const response = Object.hasOwn(expected, req.url) && expected[req.url];
     if (!response || req.method !== 'GET') return res.writeHead(404).end();
+    if (kind === 'search') await sleep(100);
     const [type, body] = response;
     res.writeHead(200, { 'content-type': type }).end(body);
   });

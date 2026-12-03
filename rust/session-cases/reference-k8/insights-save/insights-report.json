@@ -1,0 +1,1 @@
+{"sessions":[{"id":"legacy-violet","messageCount":1,"tokenUsage":{"input":0,"output":0,"cacheRead":0,"cacheWrite":0,"total":0}},{"id":"insights-blue","messageCount":2,"tokenUsage":{"input":5,"output":4,"cacheRead":0,"cacheWrite":0,"total":9}}],"totalSessions":2,"totalMessages":3,"totalTokens":9,"markdownCounts":"- Sessions: 2\n- Messages: 3\n- Tokens: 9"}

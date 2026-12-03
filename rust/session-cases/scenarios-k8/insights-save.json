@@ -1,0 +1,16 @@
+{
+  "name": "Save insights HTML and Markdown from two recorded sessions",
+  "steps": [
+    {"send": {"op": "hello", "params": {"clientVersion": "$version", "protocol": 1, "kind": "headless", "interactionKinds": [], "capabilities": [], "target": "$target"}}},
+    {"send": {"op": "sessions.list", "params": {"cwd": "$cwd"}}, "expect": {"result.entries.length": 2}, "save": {"blue": "result.entries.0.session", "session": "result.entries.1.session"}},
+    {"send": {"op": "attach", "session": "$blue", "params": {"expected": "$identity"}}},
+    {"send": {"op": "attach", "session": "$session", "params": {"expected": "$identity"}}},
+    {"send": {"op": "command.invoke", "session": "$session", "params": {"name": "insights", "arguments": "--no-open --md"}}, "save": {"run": "result.runId"}},
+    {"wait": {"change.type": "run.updated", "change.run.state": "idle", "change.run.id": "$run"}}
+  ],
+  "provider": [],
+  "tools": {},
+  "legacyTranscripts": ["legacy-violet", "insights-blue"],
+  "transcriptCount": 2,
+  "captureInsightsReport": true
+}

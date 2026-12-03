@@ -166,7 +166,7 @@
       "lineCount": 0
     },
     "server-frames.jsonl": {
-      "value": 19,
+      "value": 21,
       "order": 0,
       "lineCount": 0
     },
@@ -635,6 +635,112 @@
     },
     "transcripts/paths.json": {
       "value": 1,
+      "order": 0,
+      "lineCount": 0
+    }
+  },
+  "insights-save": {
+    "client-frames.jsonl": {
+      "value": 5,
+      "order": 0,
+      "lineCount": 0
+    },
+    "server-frames.jsonl": {
+      "value": 13,
+      "order": 0,
+      "lineCount": 0
+    },
+    "provider-requests.jsonl": {
+      "value": 0,
+      "order": 0,
+      "lineCount": 0
+    },
+    "insights-report.json": {
+      "value": 0,
+      "order": 0,
+      "lineCount": 0
+    },
+    "control-store.json": {
+      "value": 12,
+      "order": 0,
+      "lineCount": 0
+    },
+    "transcripts/1.jsonl": {
+      "value": 0,
+      "order": 0,
+      "lineCount": 0
+    },
+    "transcripts/2.jsonl": {
+      "value": 1,
+      "order": 0,
+      "lineCount": 0
+    },
+    "transcripts/paths.json": {
+      "value": 0,
+      "order": 0,
+      "lineCount": 0
+    }
+  },
+  "insights-no-console": {
+    "client-frames.jsonl": {
+      "value": 6,
+      "order": 0,
+      "lineCount": 0
+    },
+    "server-frames.jsonl": {
+      "value": 20,
+      "order": 0,
+      "lineCount": 0
+    },
+    "provider-requests.jsonl": {
+      "value": 0,
+      "order": 0,
+      "lineCount": 0
+    },
+    "control-store.json": {
+      "value": 14,
+      "order": 0,
+      "lineCount": 0
+    },
+    "transcripts/1.jsonl": {
+      "value": 0,
+      "order": 0,
+      "lineCount": 0
+    },
+    "transcripts/paths.json": {
+      "value": 0,
+      "order": 0,
+      "lineCount": 0
+    }
+  },
+  "insights-open": {
+    "client-frames.jsonl": {
+      "value": 7,
+      "order": 0,
+      "lineCount": 0
+    },
+    "server-frames.jsonl": {
+      "value": 23,
+      "order": 0,
+      "lineCount": 0
+    },
+    "provider-requests.jsonl": {
+      "value": 0,
+      "order": 0,
+      "lineCount": 0
+    },
+    "control-store.json": {
+      "value": 18,
+      "order": 0,
+      "lineCount": 0
+    },
+    "transcripts/1.jsonl": {
+      "value": 0,
+      "order": 0,
+      "lineCount": 0
+    },
+    "transcripts/paths.json": {
+      "value": 0,
       "order": 0,
       "lineCount": 0
     }

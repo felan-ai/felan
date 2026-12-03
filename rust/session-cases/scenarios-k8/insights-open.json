@@ -1,0 +1,20 @@
+{
+  "name": "Open the saved insights report after a host form is confirmed",
+  "steps": [
+    {"send": {"op": "hello", "params": {"clientVersion": "$version", "protocol": 1, "kind": "headless", "interactionKinds": ["form"], "capabilities": ["ui.document", "ui.action"], "target": "$target"}}},
+    {"send": {"op": "sessions.list", "params": {"cwd": "$cwd"}}, "expect": {"result.entries.length": 1}, "save": {"session": "result.entries.0.session"}},
+    {"send": {"op": "attach", "session": "$session", "params": {"expected": "$identity"}}},
+    {"send": {"op": "command.invoke", "session": "$session", "params": {"name": "insights", "arguments": ""}}, "save": {"run": "result.runId"}},
+    {"wait": {"change.type": "presentation.updated", "change.presentation.kind": "document", "change.presentation.hint.id": "felan.insights-report", "change.presentation.revision": 1}, "expect": {"change.presentation.title": "Session insights (Last 30 days)"}, "save": {"element": "change.presentation.id"}},
+    {"wait": {"change.type": "run.updated", "change.run.state": "idle", "change.run.id": "$run"}},
+    {"send": {"op": "ui.action", "session": "$session", "params": {"elementId": "$element", "revision": 1, "actionId": "range", "outcome": "submit", "values": {"range": "all"}}}},
+    {"wait": {"change.type": "presentation.updated", "change.presentation.kind": "document", "change.presentation.hint.id": "felan.insights-report", "change.presentation.revision": 2}, "expect": {"change.presentation.title": "Session insights (All time)"}},
+    {"send": {"op": "ui.action", "session": "$session", "params": {"elementId": "$element", "revision": 2, "actionId": "open-browser", "outcome": "submit", "values": {}}}},
+    {"wait": {"interaction.state": "waiting", "interaction.scope.kind": "host", "interaction.request.form.title": "Open insights report"}, "save": {"interaction": "interaction.id"}},
+    {"send": {"op": "interaction.answer", "params": {"interactionId": "$interaction", "answer": {"kind": "form", "actionId": "open", "outcome": "submit", "values": {}}}}},
+    {"wait": {"change.type": "presentation.updated", "change.presentation.kind": "document", "change.presentation.hint.id": "felan.insights-report", "change.presentation.revision": 4}}
+  ],
+  "provider": [],
+  "tools": {"open": {"script": "[ \"$#\" -eq 1 ] || exit 1\ncase \"$1\" in\n  */storage/agent/insights-reports/felan-insights.html) sleep 0.1; exit 0 ;;\nesac\nexit 1"}, "xdg-open": {"script": "[ \"$#\" -eq 1 ] || exit 1\ncase \"$1\" in\n  */storage/agent/insights-reports/felan-insights.html) sleep 0.1; exit 0 ;;\nesac\nexit 1"}},
+  "legacyTranscripts": ["insights-blue"]
+}

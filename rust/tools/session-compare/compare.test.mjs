@@ -127,12 +127,12 @@ test('K4 uses the compiled host and keeps the packaged extension order', () => {
   const k4 = readJson('../../session-cases/tui/host.k4.json');
   const installed = readJson('../../../apps/felan/src/host.json');
   const names = new Set(k4.extensions.map(e => e.package));
-  assert.equal(names.size, 23);
+  assert.equal(names.size, 24);
   assert.deepEqual(k4.extensions, installed.extensions.filter(e => names.has(e.package)));
   assert.deepEqual(k4.services, installed.services);
   assert.deepEqual(k4, readJson('../../crates/felan-daemon/src/provider/host.json'));
   // The k4 hosts were recorded before these extensions were registered. The k8 host has them.
-  const later = ['mcp', 'web-access', 'browser', 'rtk-optimizer', 'codebase-memory'];
+  const later = ['mcp', 'web-access', 'browser', 'rtk-optimizer', 'codebase-memory', 'insights'];
   const hosts = { k4: ['powerline', 'session-title', ...later], 'k4-title': ['powerline', 'session-compaction', ...later], k8: ['powerline', 'session-title'] };
   for (const [host, excluded] of Object.entries(hosts)) {
     const packages = excluded.map(name => '@felan-ai/ext-' + name);
@@ -257,6 +257,34 @@ test('an authorization link hides its OAuth state and PKCE challenge only', opti
   assert.equal(normalized(link(a, b))[key], normalized(link(b, a))[key]);
   assert.notEqual(normalized(link(a, b))[key], normalized(link(a, b, 'other'))[key]);
   assert.notEqual(normalized(link(a, b))[key], normalized(link(a, 'short'))[key]);
+});
+test('an insights dashboard hides its generation time and range bounds only', options, () => {
+  const ref = read('s01'), key = 'server-frames.jsonl';
+  const shown = (at, { start = '2022-01-03T03:04:06.000Z', notice = 'Opened the HTML report on this host.', hint = 'felan.insights-report' } = {}) => {
+    const from = new Date(Date.parse(at) - 30 * 86400000).toISOString();
+    const dashboard = JSON.stringify({ generatedAt: at, range: { id: '30d', label: 'Last 30 days', from, to: at },
+      notice: { level: 'info', text: notice }, sessions: { rows: [{ start }] } });
+    const markdown = `# Felan Code Insights Report\n\nRange: Last 30 days (${from.slice(0, 10)} to ${at.slice(0, 10)})\n\n| ${start} |\n`;
+    return { ...ref, [key]: ref[key] + JSON.stringify({ connection: 'a', frame: { v: 1, change: { type: 'presentation.updated', presentation: {
+      kind: 'document', revision: 1, title: 'Session insights (Last 30 days)', markdown, data: { dashboard }, hint: { id: hint, version: '2' } } } } }) + '\n' };
+  };
+  const one = '2026-12-03T13:34:16.484Z', two = '2027-02-11T01:02:03.004Z';
+  assert.equal(normalized(shown(one))[key], normalized(shown(two))[key]);
+  assert.notEqual(normalized(shown(one))[key], normalized(shown(one, { start: '2022-01-04T03:04:06.000Z' }))[key]);
+  assert.notEqual(normalized(shown(one))[key], normalized(shown(one, { notice: 'The HTML report could not be opened in the browser.' }))[key]);
+  assert.notEqual(normalized(shown(one, { hint: 'other' }))[key], normalized(shown(two, { hint: 'other' }))[key]);
+});
+test('a UI action and its presentation name the element by the same token', options, () => {
+  const ref = read('s01'), id = (n) => `ui:${n}0000000-0000-4000-8000-000000000000:element:${n}0000000-0000-4000-8000-000000000001`;
+  const acted = (shown, named) => {
+    const files = normalized({ ...ref,
+      'server-frames.jsonl': ref['server-frames.jsonl'] + JSON.stringify({ connection: 'a', frame: { v: 1, change: { type: 'presentation.updated', presentation: { id: shown } } } }) + '\n',
+      'client-frames.jsonl': ref['client-frames.jsonl'] + JSON.stringify({ connection: 'a', frame: { v: 1, id: '10000000-0000-7000-8000-000000000000', op: 'ui.action', params: { elementId: named } } }) + '\n',
+    });
+    return files['client-frames.jsonl'] + files['server-frames.jsonl'];
+  };
+  assert.equal(acted(id('a'), id('a')), acted(id('b'), id('b')));
+  assert.notEqual(acted(id('a'), id('a')), acted(id('a'), id('b')));
 });
 test('a declared transport failure diagnostic hides the stack, the error text and the key position only', options, () => {
   const declared = JSON.parse(readFileSync(new URL('../../session-cases/declared-differences.json', import.meta.url)));
