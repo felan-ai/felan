@@ -221,7 +221,7 @@ impl Registry {
                 return Err(err);
             }
         };
-        self.processes.register(&id, process.clone());
+        self.processes.register(&id, process.clone(), false);
         let signal = CancellationToken::new();
         e.shells.send_modify(|s| {
             s.insert(id.clone(), signal.clone());

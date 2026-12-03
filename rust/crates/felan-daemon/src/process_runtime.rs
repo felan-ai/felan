@@ -55,13 +55,14 @@ impl ProcessRuntime {
         r.check().map_err(err)?;
         Ok(r)
     }
-    async fn start(
+    async fn start<P: AgentRuntimeProcess + ?Sized + 'static>(
         &self,
         id: &str,
         kind: &str,
         cmd: &str,
-        start: impl Future<Output = Result<Arc<dyn AgentRuntimeProcess>>> + Send,
-    ) -> Result<Arc<dyn AgentRuntimeProcess>> {
+        transport: bool,
+        start: impl Future<Output = Result<Arc<P>>> + Send,
+    ) -> Result<Arc<Tracked<P>>> {
         let r = self.current()?;
         if r.draining.load(Ordering::Acquire) {
             return Err(err("Session runtime is closed to new work."));
@@ -102,41 +103,35 @@ impl ProcessRuntime {
             id: id.into(),
             disposed: false.into(),
         });
-        r.processes.register(id, process.clone());
+        r.processes.register(id, process.clone(), transport);
         Ok(process)
     }
 }
-struct Tracked {
+struct Tracked<P: ?Sized> {
     owner: ProcessRuntime,
     view: Mutex<Value>,
-    raw: Arc<dyn AgentRuntimeProcess>,
     id: String,
     disposed: AtomicBool,
+    raw: Arc<P>,
 }
-impl Tracked {
+impl<P: ?Sized> Tracked<P> {
     fn current(&self) -> Result<Arc<Registry>> {
         if self.disposed.load(Ordering::Acquire) {
             return Err(err("Process handle is disposed."));
         }
         self.owner.current()
     }
-}
-#[async_trait]
-impl AgentRuntimeProcess for Tracked {
-    fn pid(&self) -> Option<u32> {
-        self.raw.pid()
-    }
-    async fn read(&self, offset: u64, o: &ProcessReadOptions) -> Result<ProcessSnapshot> {
-        let r = self.current()?;
-        let snapshot = self.raw.read(offset, o).await?;
-        self.current()?;
+    /// A read of one stream of a stdio process records an exit but leaves the output offset alone.
+    fn record(&self, r: &Registry, snapshot: &ProcessSnapshot, advance: bool) -> Result<()> {
         let mut view = self.view.lock().unwrap();
-        let next = view["outputOffset"]
-            .as_u64()
-            .unwrap()
-            .max(snapshot.next_offset);
+        let known = view["outputOffset"].as_u64().unwrap();
+        let next = if advance {
+            known.max(snapshot.next_offset)
+        } else {
+            known
+        };
         let ended = view["state"] == "running" && !snapshot.running;
-        if next != view["outputOffset"] || ended {
+        if next != known || ended {
             view["outputOffset"] = next.into();
             if ended {
                 view["state"] = "exited".into();
@@ -145,8 +140,21 @@ impl AgentRuntimeProcess for Tracked {
                     view["exitCode"] = code.into();
                 }
             }
-            r.processes.update(&r, &view, ended).map_err(err)?;
+            r.processes.update(r, &view, ended).map_err(err)?;
         }
+        Ok(())
+    }
+}
+#[async_trait]
+impl<P: AgentRuntimeProcess + ?Sized> AgentRuntimeProcess for Tracked<P> {
+    fn pid(&self) -> Option<u32> {
+        self.raw.pid()
+    }
+    async fn read(&self, offset: u64, o: &ProcessReadOptions) -> Result<ProcessSnapshot> {
+        let r = self.current()?;
+        let snapshot = self.raw.read(offset, o).await?;
+        self.current()?;
+        self.record(&r, &snapshot, true)?;
         Ok(snapshot)
     }
     async fn write(&self, data: &[u8]) -> Result<()> {
@@ -162,6 +170,22 @@ impl AgentRuntimeProcess for Tracked {
         self.raw.terminate(signal).await
     }
     async fn dispose(&self) -> Result<()> {
+        // A runtime may discard the exit state of a disposed handle, so it is read first.
+        let unread = {
+            let view = self.view.lock().unwrap();
+            (view["state"] == "running" && !self.disposed.load(Ordering::Acquire))
+                .then(|| view["outputOffset"].as_u64().unwrap())
+        };
+        let last = match unread {
+            Some(offset) => {
+                let options = ProcessReadOptions {
+                    max_bytes: Some(0),
+                    ..Default::default()
+                };
+                self.raw.read(offset, &options).await.ok()
+            }
+            None => None,
+        };
         self.raw.dispose().await?;
         if self.disposed.swap(true, Ordering::AcqRel) {
             return Ok(());
@@ -171,11 +195,38 @@ impl AgentRuntimeProcess for Tracked {
             if view["state"] == "running" {
                 view["state"] = "exited".into();
                 view["controllable"] = false.into();
+                if let Some(code) = last.filter(|s| !s.running).and_then(|s| s.exit_code) {
+                    view["exitCode"] = code.into();
+                }
                 r.processes.update(&r, &view, true).map_err(err)?;
             }
             r.processes.remove_handle(&self.id);
         }
         Ok(())
+    }
+}
+#[async_trait]
+impl AgentRuntimeStdioProcess for Tracked<dyn AgentRuntimeStdioProcess> {
+    async fn read_stdout(&self, offset: u64, o: &ProcessReadOptions) -> Result<ProcessSnapshot> {
+        let r = self.current()?;
+        let snapshot = self.raw.read_stdout(offset, o).await?;
+        self.current()?;
+        self.record(&r, &snapshot, false)?;
+        Ok(snapshot)
+    }
+    async fn read_stderr(&self, offset: u64, o: &ProcessReadOptions) -> Result<ProcessSnapshot> {
+        let r = self.current()?;
+        let snapshot = self.raw.read_stderr(offset, o).await?;
+        self.current()?;
+        self.record(&r, &snapshot, false)?;
+        Ok(snapshot)
+    }
+    async fn close_input(&self) -> Result<()> {
+        if self.disposed.load(Ordering::Acquire) {
+            return Ok(());
+        }
+        self.current()?;
+        self.raw.close_input().await
     }
 }
 #[async_trait]
@@ -188,16 +239,19 @@ impl AgentRuntimeTerminals for ProcessRuntime {
         let id =
             o.id.clone()
                 .unwrap_or_else(|| uuid::Uuid::new_v4().to_string());
-        self.start(
-            &id,
-            "pty",
-            cmd,
-            self.raw
-                .terminals()
-                .ok_or_else(|| err("Terminals unavailable"))?
-                .start_shell(cmd, o),
-        )
-        .await
+        let process: Arc<dyn AgentRuntimeProcess> = self
+            .start(
+                &id,
+                "pty",
+                cmd,
+                false,
+                self.raw
+                    .terminals()
+                    .ok_or_else(|| err("Terminals unavailable"))?
+                    .start_shell(cmd, o),
+            )
+            .await?;
+        Ok(process)
     }
     fn attach(&self, id: &str) -> Option<Arc<dyn AgentRuntimeProcess>> {
         let r = self.current().ok()?;
@@ -215,16 +269,19 @@ impl AgentRuntimeProcesses for ProcessRuntime {
         cmd: &str,
         o: &ShellProcessOptions,
     ) -> Result<Arc<dyn AgentRuntimeProcess>> {
-        self.start(
-            &uuid::Uuid::new_v4().to_string(),
-            "foreground",
-            cmd,
-            self.raw
-                .processes()
-                .ok_or_else(|| err("Processes unavailable"))?
-                .start_shell(cmd, o),
-        )
-        .await
+        let process: Arc<dyn AgentRuntimeProcess> = self
+            .start(
+                &uuid::Uuid::new_v4().to_string(),
+                "foreground",
+                cmd,
+                false,
+                self.raw
+                    .processes()
+                    .ok_or_else(|| err("Processes unavailable"))?
+                    .start_shell(cmd, o),
+            )
+            .await?;
+        Ok(process)
     }
     async fn start_stdio(
         &self,
@@ -232,12 +289,28 @@ impl AgentRuntimeProcesses for ProcessRuntime {
         args: &[String],
         o: &StdioProcessOptions,
     ) -> Result<Arc<dyn AgentRuntimeStdioProcess>> {
-        self.current()?;
-        self.raw
-            .processes()
-            .ok_or_else(|| err("Processes unavailable"))?
-            .start_stdio(cmd, args, o)
-            .await
+        if o.unlisted {
+            self.current()?;
+            return self
+                .raw
+                .processes()
+                .ok_or_else(|| err("Processes unavailable"))?
+                .start_stdio(cmd, args, o)
+                .await;
+        }
+        let process: Arc<dyn AgentRuntimeStdioProcess> = self
+            .start(
+                &uuid::Uuid::new_v4().to_string(),
+                "foreground",
+                cmd,
+                true,
+                self.raw
+                    .processes()
+                    .ok_or_else(|| err("Processes unavailable"))?
+                    .start_stdio(cmd, args, o),
+            )
+            .await?;
+        Ok(process)
     }
 }
 #[async_trait]

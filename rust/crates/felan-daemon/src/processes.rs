@@ -9,7 +9,7 @@ use felan_runtime::{
     AgentRuntime, AgentRuntimeProcess, FileReadOptions, ProcessReadOptions, StorageScope,
     TerminationSignal,
 };
-use indexmap::IndexMap;
+use indexmap::{IndexMap, IndexSet};
 use serde_json::{Value, json};
 use std::{
     collections::HashSet,
@@ -43,6 +43,8 @@ pub trait DetachedProcessAdapter: Send + Sync {
 pub(crate) struct Processes {
     views: Mutex<IndexMap<String, Value>>,
     handles: Mutex<IndexMap<String, Arc<dyn AgentRuntimeProcess>>>,
+    /// Stdio processes that carry a service protocol. They do not count as live work.
+    transports: Mutex<IndexSet<String>>,
 }
 fn unavailable(e: impl ToString) -> Error {
     Error::new("unavailable", e.to_string())
@@ -139,11 +141,15 @@ impl Processes {
         }
         Ok(())
     }
-    pub(crate) fn register(&self, id: &str, p: Arc<dyn AgentRuntimeProcess>) {
+    pub(crate) fn register(&self, id: &str, p: Arc<dyn AgentRuntimeProcess>, transport: bool) {
         self.handles.lock().unwrap().insert(id.into(), p);
+        if transport {
+            self.transports.lock().unwrap().insert(id.into());
+        }
     }
     pub(crate) fn remove_handle(&self, id: &str) {
         self.handles.lock().unwrap().shift_remove(id);
+        self.transports.lock().unwrap().shift_remove(id);
         self.views.lock().unwrap().shift_remove(id);
     }
     pub(crate) fn handle(&self, id: &str) -> Option<Arc<dyn AgentRuntimeProcess>> {
@@ -151,9 +157,11 @@ impl Processes {
     }
     pub(crate) fn live_count(&self) -> usize {
         let handles = self.handles.lock().unwrap();
+        let transports = self.transports.lock().unwrap();
         let views = self.views.lock().unwrap();
         handles
             .keys()
+            .filter(|id| !transports.contains(*id))
             .filter(|id| views.get(*id).is_some_and(|v| v["state"] == "running"))
             .count()
     }

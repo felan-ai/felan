@@ -1,5 +1,7 @@
 use felan_extension::{Result, config::Config};
-use felan_runtime::{AgentRuntime, AgentRuntimeStdioProcess, ProcessReadOptions, StorageScope};
+use felan_runtime::{
+    AgentRuntime, AgentRuntimeStdioProcess, ProcessReadOptions, StdioProcessOptions, StorageScope,
+};
 use serde_json::{Value, json};
 use std::{collections::VecDeque, path::Path, sync::Arc, time::Duration};
 const HELPER: &str = concat!(
@@ -30,7 +32,10 @@ impl Pipe {
             .start_stdio(
                 "node",
                 &["--input-type=module".into(), "--eval".into(), HELPER.into()],
-                &Default::default(),
+                &StdioProcessOptions {
+                    unlisted: true,
+                    ..Default::default()
+                },
             )
             .await
             .map_err(|e| e.to_string())?;

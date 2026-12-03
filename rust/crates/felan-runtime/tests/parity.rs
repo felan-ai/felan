@@ -168,7 +168,11 @@ async fn process_case(r: &HostAgentRuntime, kind: &str, command: &str, o: &Value
                 .start_stdio(
                     command,
                     &strings(&o["args"]),
-                    &StdioProcessOptions { cwd, env: env(o) },
+                    &StdioProcessOptions {
+                        cwd,
+                        env: env(o),
+                        unlisted: false,
+                    },
                 )
                 .await?,
         )

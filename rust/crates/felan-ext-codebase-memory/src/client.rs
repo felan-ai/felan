@@ -245,6 +245,7 @@ impl Launch {
                 ),
             ]
             .into(),
+            unlisted: false,
         })
     }
 

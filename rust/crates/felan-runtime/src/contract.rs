@@ -101,6 +101,9 @@ pub struct ExecResult {
 pub struct StdioProcessOptions {
     pub cwd: Option<PathBuf>,
     pub env: Environment,
+    /// Keeps the process out of the session's process list. For a helper that is part of an
+    /// extension's implementation and has no counterpart process in the TypeScript host.
+    pub unlisted: bool,
 }
 #[derive(Clone, Debug, Default)]
 pub struct ShellProcessOptions {
