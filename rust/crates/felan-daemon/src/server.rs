@@ -13,7 +13,7 @@ mod local {
         lifecycle::{Activity, DaemonWork, HostLifecycle, RegistryInputs},
         provider::{HostServices, ServicePort},
         registry::{Extensions, Registry, Sender},
-        session_services::Unavailable,
+        workers::Maintenance,
     };
     use async_trait::async_trait;
     use felan_models::CancellationToken;
@@ -37,6 +37,7 @@ mod local {
         projector: Option<Arc<crate::projection::Projector>>,
         process_adapter: Option<Arc<dyn crate::processes::DetachedProcessAdapter>>,
         registry: OnceLock<Arc<Registry>>,
+        maintenance: Arc<Maintenance>,
     }
     impl SessionServer {
         pub fn new(extensions: Extensions) -> Self {
@@ -48,6 +49,7 @@ mod local {
                 projector: None,
                 process_adapter: None,
                 registry: Default::default(),
+                maintenance: Arc::default(),
             }
         }
         pub fn with_message_projector(
@@ -494,7 +496,7 @@ mod local {
     #[async_trait]
     impl DaemonWork for SessionServer {
         fn maintenance(&self) -> Arc<dyn ServicePort> {
-            Arc::new(Unavailable)
+            self.maintenance.clone()
         }
         async fn create_registry_and_broker(&self, i: RegistryInputs) -> Result<()> {
             let registry = Arc::new(Registry::new(
@@ -504,6 +506,7 @@ mod local {
                 self.process_adapter.clone(),
             )?);
             registry.recover_host_questions()?;
+            self.maintenance.bind(&registry);
             self.registry.set(registry).map_err(|_| reject("busy"))
         }
         async fn bind_host_services(&self, host: HostServices) -> Result<()> {

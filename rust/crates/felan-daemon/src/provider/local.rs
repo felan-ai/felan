@@ -514,6 +514,7 @@ impl ServicePort for LocalService {
             "felan.models@1" if self.session.is_some() => {
                 Some(ProvidedService::new(&MODELS_SERVICE, self))
             }
+            "felan.host.models@1" => Some(ProvidedService::new(&HOST_MODELS_SERVICE, self)),
             "felan.usage@1" => Some(ProvidedService::new(&USAGE_SERVICE, self)),
             "felan.secrets@1" if self.session.is_some() => {
                 Some(ProvidedService::new(&SECRETS_SERVICE, self))

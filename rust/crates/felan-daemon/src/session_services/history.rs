@@ -17,7 +17,11 @@ use std::{
     sync::{Arc, Weak},
 };
 
-struct Reader(Weak<Registry>, String);
+struct Reader {
+    registry: Weak<Registry>,
+    session: Option<String>,
+    project: Option<String>,
+}
 fn unavailable() -> SessionError {
     SessionError::new(Code::Unavailable, None)
 }
@@ -26,18 +30,23 @@ fn inaccessible() -> SessionError {
 }
 impl Reader {
     fn registry(&self) -> SessionResult<Arc<Registry>> {
-        let registry = self.0.upgrade().ok_or_else(unavailable)?;
+        let registry = self.registry.upgrade().ok_or_else(unavailable)?;
         registry.check().map_err(|_| unavailable())?;
         registry
             .input
             .owner
             .assert_current()
             .map_err(|_| unavailable())?;
-        registry.entry(&self.1).map_err(|_| unavailable())?;
+        if let Some(id) = &self.session {
+            registry.entry(id).map_err(|_| unavailable())?;
+        }
         Ok(registry)
     }
-    fn source(registry: &Registry, row: Value) -> Option<Value> {
-        if row.get("deletedAt").is_some() || row["draft"] == true {
+    fn source(&self, registry: &Registry, row: Value) -> Option<Value> {
+        if row.get("deletedAt").is_some()
+            || row["draft"] == true
+            || self.project.as_ref().is_some_and(|cwd| row["cwd"] != *cwd)
+        {
             return None;
         }
         let id = row["id"].as_str()?;
@@ -107,7 +116,7 @@ impl HistoryReader for Reader {
             .map_err(|_| inaccessible())?;
         Ok(rows
             .into_iter()
-            .filter_map(|row| Self::source(&r, row))
+            .filter_map(|row| self.source(&r, row))
             .collect())
     }
     async fn refresh(
@@ -124,7 +133,7 @@ impl HistoryReader for Reader {
             .find_session_metadata(source["sessionId"].as_str().ok_or_else(inaccessible)?)
             .map_err(|_| inaccessible())?;
         Ok(row
-            .and_then(|row| Self::source(&r, row))
+            .and_then(|row| self.source(&r, row))
             .filter(|s| s["key"] == source["key"]))
     }
     async fn read(
@@ -201,8 +210,32 @@ pub(super) fn backend(
     SessionHistoryBackend::new(
         identity,
         cwd.to_string_lossy().into(),
-        Arc::new(Reader(Arc::downgrade(registry), id)),
+        Arc::new(Reader {
+            registry: Arc::downgrade(registry),
+            session: Some(id),
+            project: None,
+        }),
     )
     .map(Arc::new)
     .map_err(|e| Error::new("unavailable", e.message))
+}
+
+pub(crate) fn host_backend(
+    registry: &Arc<Registry>,
+    project: Option<String>,
+) -> SessionResult<Arc<SessionHistoryBackend>> {
+    SessionHistoryBackend::new(
+        SessionRef {
+            id: "host-maintenance".into(),
+            root: "host-maintenance".into(),
+            parent: None,
+        },
+        project.clone().unwrap_or_default(),
+        Arc::new(Reader {
+            registry: Arc::downgrade(registry),
+            session: None,
+            project,
+        }),
+    )
+    .map(Arc::new)
 }

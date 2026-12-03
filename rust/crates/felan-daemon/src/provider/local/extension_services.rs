@@ -214,9 +214,24 @@ impl ModelsService for LocalService {
         signal: Option<&CancellationToken>,
     ) -> Result<Vec<TextModelInfo>> {
         check_signal(signal)?;
-        let session = self.session.as_ref().ok_or("Model scope is unavailable.")?;
-        Ok(available(session, provider)
-            .await?
+        let models = if let Some(session) = &self.session {
+            available(session, provider).await?
+        } else {
+            let _guard = self.gate.enter().map_err(|e| e.message)?;
+            let models = self
+                .maintenance
+                .as_ref()
+                .and_then(|maintenance| maintenance.models.get())
+                .ok_or("Host models are unavailable before activation or while settling.")?;
+            models
+                .available_models(provider)
+                .await?
+                .into_iter()
+                .cloned()
+                .collect()
+        };
+        check_signal(signal)?;
+        Ok(models
             .into_iter()
             .map(|m| TextModelInfo {
                 id: m.id,

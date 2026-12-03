@@ -137,3 +137,6 @@ impl From<Error> for felan_store::StoreError {
     }
 }
 pub type Result<T> = std::result::Result<T, Error>;
+
+#[cfg(unix)]
+mod workers;

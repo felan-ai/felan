@@ -1,4 +1,4 @@
-mod history;
+pub(crate) mod history;
 use crate::{Error, Result, executions::check_signal, provider::ServicePort, registry::Registry};
 use async_trait::async_trait;
 use felan_extension::services::*;
@@ -211,6 +211,7 @@ pub(crate) fn ports(
     identity: SessionRef,
     cwd: &std::path::Path,
 ) -> Result<indexmap::IndexMap<String, Arc<dyn ServicePort>>> {
+    let identity_id = identity.id.clone();
     let history = history::backend(registry, identity, cwd)?;
     let mut ports: indexmap::IndexMap<String, Arc<dyn ServicePort>> = [
         (
@@ -219,6 +220,10 @@ pub(crate) fn ports(
                 registry: Arc::downgrade(registry),
                 history,
             }) as Arc<dyn ServicePort>,
+        ),
+        (
+            HOST_WORKERS_SERVICE.key().to_string(),
+            Arc::new(crate::workers::SessionWorkers::new(registry, identity_id)),
         ),
         (
             "felan.browser.authorization@1".into(),

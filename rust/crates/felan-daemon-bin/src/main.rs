@@ -7,6 +7,8 @@ mod credentials;
 #[cfg(unix)]
 mod mcp_callback;
 #[cfg(unix)]
+mod memory;
+#[cfg(unix)]
 mod platform;
 #[cfg(unix)]
 mod process_adapter;
@@ -92,6 +94,11 @@ const EXTENSIONS: &[(&str, Factory)] = &[
     }),
     ("@felan-ai/ext-insights", |_| {
         Box::new(felan_ext_insights::InsightsExtension)
+    }),
+    ("@felan-ai/ext-memory", |_| {
+        Box::new(felan_ext_memory::MemoryExtension::with_worker_factory(
+            Arc::new(memory::Worker),
+        ))
     }),
     ("@felan-ai/ext-powerline", |_| {
         Box::new(felan_ext_powerline::PowerlineExtension)
@@ -193,6 +200,10 @@ async fn start(
     manager
         .exports
         .insert(mcp_callback::SPEC.into(), mcp_callback::IDENTITY.into());
+    factories.insert(memory::SPEC.into(), Arc::new(memory::Factory));
+    manager
+        .exports
+        .insert(memory::SPEC.into(), memory::IDENTITY.into());
     manager.reported_digest =
         felan_daemon::host_config::ReportedDigest::new(args.provider_digest.clone());
     manager.reported_config_digest =

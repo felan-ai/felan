@@ -33,6 +33,7 @@ felan-ext-markitdown.workspace = true
 felan-ext-context.workspace = true
 felan-ext-context-view.workspace = true
 felan-ext-insights.workspace = true
+felan-ext-memory.workspace = true
 felan-ext-powerline.workspace = true
 felan-ext-output-style.workspace = true
 felan-ext-prompt-history.workspace = true
@@ -52,6 +53,7 @@ felan-json.workspace = true
 felan-models.workspace = true
 felan-models-responses.workspace = true
 felan-runtime.workspace = true
+felan-session.workspace = true
 futures.workspace = true
 httparse = "1"
 nix = { workspace = true, features = ["fs", "user"] }
