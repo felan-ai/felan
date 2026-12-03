@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { execFile } from 'node:child_process';
-import { existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { appendFileSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { parseArgs, promisify } from 'node:util';
@@ -54,25 +54,41 @@ function hasSession(s) {
   } finally { db?.close(); }
 }
 const onboarding = screen => screen.includes('Manage optional extensions') && screen.includes('Esc decide later');
-async function ready(s) {
+// Each screen change with its time, so a checkpoint that differs shows how the screen got there.
+function note(s, screen) {
+  if (screen === s.noted) return;
+  s.noted = screen;
+  appendFileSync(join(s.artifacts, `timeline.${s.side}.txt`),
+    `${Math.round(performance.now() - s.started)} ms\n${screen.trimEnd().split('\n').slice(-4).join('\n')}\n\n`);
+}
+const daemonStatus = async (s, build) => JSON.parse(await cmd(build.node, [build.cli, 'daemon', 'status', '--json', '--daemon-runtime', s.rt], s));
+// The daemon stores the session row before the client has attached to it. Input sent in between reaches a client
+// without a session: its command list has no extension commands and a prompt is not submitted. A first client also
+// waits until the daemon reports no active work, because session creation counts as work in `/daemon status`.
+async function ready(s, build, attachedBefore) {
   const end = performance.now() + 12000;
+  let status;
   do {
     checkSignal();
     const frame = await capture(s), screen = strip(frame);
+    note(s, screen);
     if (screen.includes('Pane is dead') && (await mux(s, 'display-message', '-p', '-t', s.pane, '#{pane_dead}')).trim() === '1') break;
     if (onboarding(screen)) {
       s.firstLaunch ??= frame;
       await send(s, 'Escape');
-    } else if (screen.includes('Felan Code') && !onboarding(screen) && hasSession(s)) {
-      await wait(s, { settle: true, timeoutMs: 3000 });
-      s.firstLaunch ??= await capture(s);
-      return;
+    } else if (screen.includes('Felan Code') && hasSession(s)) {
+      status = await daemonStatus(s, build);
+      if (attachedBefore === undefined ? status.attachments > 0 && status.activeTasks === 0 : status.attachments > attachedBefore) {
+        await wait(s, { settle: true, timeoutMs: 3000 });
+        s.firstLaunch ??= await capture(s);
+        return;
+      }
     }
     await sleep(120);
   } while (performance.now() < end);
   s.firstLaunch ??= await capture(s);
   s.startFailed = true;
-  s.issues.push('Client did not open a session; no scenario input was sent');
+  s.issues.push(`Client did not attach to a session; no scenario input was sent. Last daemon status: ${JSON.stringify(status)}`);
 }
 async function wait(s, condition) {
   if ('ms' in condition) { await sleep(condition.ms); checkSignal(); return; }
@@ -81,12 +97,14 @@ async function wait(s, condition) {
   do {
     checkSignal();
     const screen = strip(await capture(s)), now = performance.now();
+    note(s, screen);
     if (s.resuming && onboarding(screen)) { await send(s, 'Escape'); s.resuming = false; }
     if (condition.text && screen.toLowerCase().includes(condition.text.toLowerCase())) return;
     if (condition.idle || condition.settle) {
       if (previous !== screen) { previous = screen; changed = now; }
       const busy = /(?:working|thinking|generating|esc to (?:cancel|interrupt))/i.test(screen.trimEnd().split('\n').slice(-6).join('\n'));
-      if (now - changed >= (condition.idle ? 700 : 450) && (!condition.idle || !busy)) return;
+      // The footer shows `savings …` until its first query returns. A screen with it is still loading, however long it stays unchanged.
+      if (now - changed >= (condition.idle ? 700 : 450) && (!condition.idle || !busy) && !screen.includes('savings …')) return;
     }
     await sleep(95);
   } while (performance.now() < end);
@@ -102,7 +120,12 @@ async function step(s, action, build) {
   else if (action.release) s.model.release(action.release);
   else if (action.resize) await mux(s, 'resize-window', '-t', s.pane, '-x', String(action.resize[0]), '-y', String(action.resize[1]));
   else if (action.wait) await wait(s, action.wait);
-  else if (action.resume) { s.resuming = true; await launch(s, build, action.resume); if (action.resume === 'fresh') await ready(s); }
+  else if (action.resume) {
+    s.resuming = true;
+    const attachedBefore = action.resume === 'fresh' ? (await daemonStatus(s, build)).attachments : undefined;
+    await launch(s, build, action.resume);
+    if (action.resume === 'fresh') await ready(s, build, attachedBefore);
+  }
   else if (action.waitForEviction) {
     const db = new DatabaseSync(join(s.agent, 'daemon-control/control.sqlite'), { readOnly: true });
     try {
@@ -177,12 +200,12 @@ async function run(scenario, pair, build, out, keep, binary, host) {
     for (const root of roots) reserved.push(reserve(root));
     for (const [index, saved] of reserved.entries()) {
       const s = await fixture(saved, pair[index], build, scenario, binary, host);
-      s.processes = new Map(); s.executions = new Map(); s.artifacts = dir; s.waits = []; s.issues = []; sides.push(s);
+      s.processes = new Map(); s.executions = new Map(); s.artifacts = dir; s.waits = []; s.issues = []; s.started = performance.now(); sides.push(s);
     }
     await both(sides, async s => {
       s.launched = true;
       await launch(s, build);
-      await ready(s);
+      await ready(s, build);
     });
     for (const action of scenario.steps) {
       checkSignal();
