@@ -53,7 +53,10 @@ The runner stops each daemon with the client's own `daemon stop`, then `daemon s
 ```sh
 node rust/tools/tui-compare/live.mjs --provider openai-codex --model gpt-6-luna
 node rust/tools/tui-compare/live.mjs --provider openai-codex --model gpt-6-luna --prompt "Read the file note.txt with the read tool and reply with only its content."
+node rust/tools/tui-compare/live.mjs --provider openai-codex --op host.subscriptions
 ```
+
+With `--op host.subscriptions` it starts each daemon, calls the operation over the local socket from inside the sandbox, prints both replies and compares them with every number replaced, because the two readings are taken seconds apart. This costs no tokens.
 
 - It reads one credential from the real `auth.json`, writes it into each fixture and never prints it. This is the only read of the account home in this directory. Everything after that runs in the same sandbox as the tmux comparison.
 - It refuses an OAuth login that expires within 90 minutes. A refresh inside the sandbox rotates the refresh token and can invalidate the real login.

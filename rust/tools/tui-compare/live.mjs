@@ -28,6 +28,52 @@ async function survivors(root) {
   return stdout.split('\n').filter(line => line.includes(root)).map(line => Number(/^\s*(\d+)/.exec(line)[1]));
 }
 
+// Runs inside the sandbox from the staged build: one host operation over the daemon's local socket.
+const OPERATION_CLIENT = `
+import { createHash, randomBytes } from 'node:crypto';
+import { connectLocalIpc } from './apps/daemon/dist/daemon/ipc.js';
+import { protocolTarget, resolveDaemonTarget } from './apps/daemon/dist/daemon/target.js';
+import { FELAN_VERSION } from './apps/felan/dist/version.js';
+const [directory, op] = process.argv.slice(2);
+const id = () => {
+  const b = randomBytes(16); b.writeUIntBE(Date.now(), 0, 6); b[6] = 0x70 | b[6] & 15; b[8] = 0x80 | b[8] & 63;
+  const s = b.toString('hex');
+  return [s.slice(0, 8), s.slice(8, 12), s.slice(12, 16), s.slice(16, 20), s.slice(20)].join('-');
+};
+// The same target the CLI derives from --daemon-runtime (clientDaemonTarget in apps/felan).
+const namespaceId = 'cli-' + createHash('sha256').update(directory).digest('hex').slice(0, 32);
+const resolved = resolveDaemonTarget({ kind: 'isolated', directory, namespaceId, storeRoots: [directory] });
+const socket = await connectLocalIpc(resolved);
+socket.setEncoding('utf8');
+const waiting = new Map();
+let pending = '';
+socket.on('data', text => {
+  pending += text;
+  for (let n; (n = pending.indexOf('\\n')) !== -1; pending = pending.slice(n + 1)) {
+    const frame = JSON.parse(pending.slice(0, n));
+    waiting.get(frame.re)?.(frame);
+  }
+});
+const call = (op, params) => new Promise((resolve, reject) => {
+  const frame = { v: 1, id: id(), op, params };
+  waiting.set(frame.id, resolve);
+  setTimeout(() => reject(Error(op + ' timed out')), 60000).unref();
+  socket.write(JSON.stringify(frame) + '\\n');
+});
+const hello = await call('hello', { clientVersion: FELAN_VERSION, protocol: 1, kind: 'headless', interactionKinds: ['form'], capabilities: [], target: protocolTarget(resolved) });
+if (hello.outcome !== 'accepted') throw Error('hello: ' + JSON.stringify(hello).slice(0, 300));
+console.log(JSON.stringify(await call(op, {})));
+socket.destroy();
+`;
+
+// Shape of a result with numbers replaced by "n", so two readings taken seconds apart compare equal.
+function shape(value) {
+  if (typeof value === 'number') return 'n';
+  if (Array.isArray(value)) return value.map(shape);
+  if (value && typeof value === 'object') return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, shape(v)]));
+  return value;
+}
+
 async function run(kind, index, build, auth, options) {
   const saved = reserve(roots[index]), root = saved.directory;
   const rt = join(root, 'rt'), agent = join(rt, 'agent'), work = join(root, 'work');
@@ -56,6 +102,15 @@ async function run(kind, index, build, auth, options) {
   const result = { daemon: kind };
   const started = performance.now();
   try {
+    if (options.op) {
+      await sandboxed(['daemon', 'start', '--daemon-runtime', rt], 60000);
+      const { stdout } = await exec('/usr/bin/sandbox-exec', ['-f', build.profile, build.node, join(build.directory, 'live-op.mjs'), rt, options.op],
+        { cwd: build.directory, env, timeout: 90000, killSignal: 'SIGKILL', maxBuffer: 8 << 20 });
+      const frame = JSON.parse(stdout.trim().split('\n').at(-1));
+      Object.assign(result, { ok: frame.outcome === 'accepted', ms: Math.round(performance.now() - started), outcome: frame.outcome,
+        error: frame.error && JSON.stringify(frame.error).slice(0, 300), reply: frame.result });
+      return result;
+    }
     const { stdout } = await sandboxed(['--daemon-runtime', rt, '--mode', 'json', options.prompt], 240000);
     let text = '', usage, stop, error;
     for (const line of stdout.split('\n')) {
@@ -97,16 +152,18 @@ async function run(kind, index, build, auth, options) {
 }
 
 const { values } = parseArgs({ options: {
-  provider: { type: 'string' }, model: { type: 'string' }, 'host-config': { type: 'string' },
+  provider: { type: 'string' }, model: { type: 'string' }, 'host-config': { type: 'string' }, op: { type: 'string' },
   prompt: { type: 'string', default: 'Reply with exactly one word: pong' }, pair: { type: 'string', default: 'ts,rust' },
 } });
-assert(values.provider && values.model, 'Usage: live.mjs --provider <id> --model <id> [--pair ts,rust] [--host-config <file>]');
+assert(values.provider && (values.model || values.op), 'Usage: live.mjs --provider <id> (--model <id> | --op host.subscriptions) [--pair ts,rust] [--host-config <file>]');
+assert(!values.op || values.op === 'host.subscriptions', 'The only supported operation is host.subscriptions');
 assert(!values.prompt.startsWith('-') && values.prompt.length <= 200, 'Keep the prompt short');
 for (const root of roots) assert(!existsSync(root), `Refusing existing ${root}`);
 process.umask(0o077);
 const options = { ...values, host: hostConfig(values['host-config']), binary: process.env.FELAN_TUI_RUST_DAEMON ?? '/tmp/felan-rust-target/parent/release/felan-daemon' };
 const auth = seed(values.provider);
 const build = stage();
+if (values.op) writeFileSync(join(build.directory, 'live-op.mjs'), OPERATION_CLIENT, { flag: 'wx' });
 const results = [];
 try {
   for (const [index, kind] of values.pair.split(',').entries()) {
@@ -115,5 +172,10 @@ try {
   }
 } finally { build.remove(); }
 for (const r of results) console.log(JSON.stringify(r));
+if (values.op && results.length === 2 && results.every(r => r.ok)) {
+  const [a, b] = results.map(r => JSON.stringify(shape(r.reply)));
+  console.log(a === b ? 'Both daemons returned the same structure.' : 'The structures differ.');
+  if (a !== b) process.exitCode = 1;
+}
 if (results.some(r => r.credentialChanged)) console.error(`The ${values.provider} credential changed in the sandbox. The real login may need /login.`);
 if (results.some(r => !r.ok || r.credentialChanged)) process.exitCode = 1;
