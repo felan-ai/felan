@@ -1,0 +1,111 @@
+{
+  "name": "web-html",
+  "steps": [
+    {
+      "send": {
+        "op": "hello",
+        "params": {
+          "clientVersion": "$version",
+          "protocol": 1,
+          "kind": "headless",
+          "interactionKinds": [
+            "form"
+          ],
+          "capabilities": [],
+          "target": "$target"
+        }
+      }
+    },
+    {
+      "send": {
+        "op": "host.status",
+        "params": {}
+      }
+    },
+    {
+      "send": {
+        "op": "sessions.create",
+        "params": {
+          "cwd": "$cwd"
+        }
+      },
+      "save": {
+        "session": "result.sessionId"
+      }
+    },
+    {
+      "send": {
+        "op": "attach",
+        "session": "$session",
+        "params": {
+          "expected": "$identity"
+        }
+      },
+      "save": {
+        "attachment": "result.attachmentId",
+        "branch": "result.snapshot.branch"
+      }
+    },
+    {
+      "send": {
+        "op": "prompt",
+        "session": "$session",
+        "params": {
+          "text": "Read the html web fixture."
+        }
+      },
+      "save": {
+        "run": "result.runId"
+      }
+    },
+    {
+      "wait": {
+        "change.type": "run.updated",
+        "change.run.state": "idle",
+        "change.run.id": "$run"
+      }
+    }
+  ],
+  "provider": [
+    {
+      "parts": [
+        {
+          "tool": "fetch_content",
+          "args": {
+            "urls": [
+              "http://127.0.0.1:41081/page"
+            ],
+            "findText": [
+              "violet bicycle"
+            ],
+            "ignoreLlmsTxt": true
+          },
+          "id": "call_web"
+        }
+      ],
+      "finish": "tool_calls"
+    },
+    {
+      "parts": [
+        {
+          "text": "The fixture mentions a bicycle."
+        }
+      ]
+    }
+  ],
+  "webFixture": "html",
+  "tools": {},
+  "model": {
+    "settings": {
+      "extensionConfig": {
+        "webAccess": {
+          "ssrf": {
+            "allowRanges": [
+              "127.0.0.1/32"
+            ]
+          }
+        }
+      }
+    }
+  }
+}

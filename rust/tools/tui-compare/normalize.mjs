@@ -29,7 +29,7 @@ function rules(frame, { root, port, sessionId, processes = new Map(), executions
     return text
       .replace(timedAgent, '$1<duration>')
       .replace(timedAgentRow, (_, lead, gap, cost, duration) => lead + ' '.repeat(gap.length + duration.length - 1) + cost + '~')
-      .replace(/^(\s*✓ (?:Read \d+ files?|Updated \d+ task actions?|Ran \d+ commands?|Coordinated \d+ subagent actions?) · )\d+(?:\.\d+)?(?:ms|s|m(?: \d+s)?)(?=\s*$)/gm, '$1<duration>')
+      .replace(/^(\s*✓ (?:Read \d+ files?|Updated \d+ task actions?|Ran \d+ commands?|Coordinated \d+ subagent actions?|Completed \d+ web actions?) · )\d+(?:\.\d+)?(?:ms|s|m(?: \d+s)?)(?=\s*$)/gm, '$1<duration>')
       .replace(/^(│ +✓ Read \d+ files? · )(\d+(?:\.\d+)?(?:ms|s|m(?: \d+s)?))( *)(?=│|$)/gm,
         (_, lead, duration, pad) => lead + '~' + (pad.length ? ' '.repeat(pad.length + duration.length - 1) : ''));
   };

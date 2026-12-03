@@ -1,0 +1,101 @@
+{
+  "name": "rtk-streaming",
+  "steps": [
+    {
+      "send": {
+        "op": "hello",
+        "params": {
+          "clientVersion": "$version",
+          "protocol": 1,
+          "kind": "headless",
+          "interactionKinds": [
+            "form"
+          ],
+          "capabilities": [],
+          "target": "$target"
+        }
+      }
+    },
+    {
+      "send": {
+        "op": "host.status",
+        "params": {}
+      }
+    },
+    {
+      "send": {
+        "op": "sessions.create",
+        "params": {
+          "cwd": "$cwd"
+        }
+      },
+      "save": {
+        "session": "result.sessionId"
+      }
+    },
+    {
+      "send": {
+        "op": "attach",
+        "session": "$session",
+        "params": {
+          "expected": "$identity"
+        }
+      },
+      "save": {
+        "attachment": "result.attachmentId",
+        "branch": "result.snapshot.branch"
+      }
+    },
+    {
+      "send": {
+        "op": "prompt",
+        "session": "$session",
+        "params": {
+          "text": "Print both color batches."
+        }
+      },
+      "save": {
+        "run": "result.runId"
+      }
+    },
+    {
+      "wait": {
+        "change.type": "tool.updated",
+        "change.tool.id": "call_rtk",
+        "change.tool.state": "completed",
+        "change.tool.output": "Exit: 0\n\nCrimson batch, jade batch"
+      }
+    },
+    {
+      "wait": {
+        "change.type": "run.updated",
+        "change.run.state": "idle",
+        "change.run.id": "$run"
+      }
+    }
+  ],
+  "provider": [
+    {
+      "parts": [
+        {
+          "tool": "bash",
+          "args": {
+            "command": "printf '\\033[31mCrimson batch\\033[0m, \\033[32mjade batch\\033[0m'"
+          },
+          "id": "call_rtk"
+        }
+      ],
+      "finish": "tool_calls"
+    },
+    {
+      "parts": [
+        {
+          "text": "Both batches printed."
+        }
+      ]
+    }
+  ],
+  "tools": {
+    "rtk": "0.40.0"
+  }
+}

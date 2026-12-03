@@ -19,6 +19,8 @@ test('only the fixture path, selected session, provider port and measured tool d
   assert(match(' ✓ Read 1 file · 9ms', ' ✓ Read 1 file · 105ms'));
   assert(!match(' ✓ Read 1 file · 9ms', ' ✓ Read 1 file'));
   assert(!match(' ✓ Read 1 file · 9ms', ' ✓ Read 2 files · 9ms'));
+  assert(match(' ✓ Completed 1 web action · 39ms', ' ✓ Completed 1 web action · 11ms'));
+  assert(!match(' ✓ Completed 1 web action · 39ms', ' ✓ Completed 2 web actions · 39ms'));
   for (const value of ['T-CAFE00', '6 minutes', 'deadline: 12ms', 'v0.41.1', '16 tokens', '$3.00', '13:00', 'http://127.0.0.1:8080/v1', b.sessionId]) {
     assert.equal(normalize(value, a), value);
   }
@@ -72,7 +74,7 @@ test('host selection keeps the original catalog and enables K4 and K6 scenarios 
     const file = join(dir, 'host.k4.json');
     writeFileSync(file, '{"version":1}');
     assert.deepEqual(hostConfig(file), { file, kind: 'k4' });
-    assert.equal(validate([...catalog, ...k4, ...k6]).length, catalog.length + 13);
+    assert.equal(validate([...catalog, ...k4, ...k6]).length, catalog.length + k4.length + k6.length);
     assert(!catalog.some(scenario => /^k[46]-/.test(scenario.id)));
     writeFileSync(file, '[]');
     assert.throws(() => hostConfig(file), /Invalid host config/);

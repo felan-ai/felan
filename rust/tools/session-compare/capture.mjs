@@ -5,6 +5,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { cases, cleanup, isolate, scenarioDirectories } from './isolation.mjs';
 import { drive } from './driver.mjs';
 import { provider } from './provider.mjs';
+import { webFixture } from './web-fixture.mjs';
 
 const jsonl = (rows) => rows.map((r) => JSON.stringify(r) + '\n').join('');
 function seedLegacyTranscript(i, name) {
@@ -46,13 +47,15 @@ export async function capture(name, cmd, host = 'm1') {
   const scenario = JSON.parse(readFileSync(paths[0], 'utf8'));
   const exportFormat = scenario.captureExport === true ? 'jsonl' : scenario.captureExport;
   const i = isolate(exportFormat, host, scenario.tools), art = { client: [], server: [], provider: [] };
-  let p;
+  let p, web;
   try {
+    if (scenario.webFixture) web = await webFixture(scenario.webFixture);
     if (scenario.claudeCode) seedClaudeCode(i);
     if (scenario.legacyTranscript) seedLegacyTranscript(i, scenario.legacyTranscript);
     p = await provider(i, scenario.provider, art.provider, host, [], scenario.model);
     await drive(i, cmd, scenario, art, p);
     p.verify();
+    web?.verify();
     const files = {
       'client-frames.jsonl': art.client.join('\n') + '\n',
       'server-frames.jsonl': art.server.join('\n') + '\n',
@@ -95,6 +98,7 @@ export async function capture(name, cmd, host = 'm1') {
     files['transcripts/paths.json'] = JSON.stringify(paths.map((path) => relative(i.agent, path))) + '\n';
     return files;
   } finally {
+    web?.close();
     p?.close();
     await cleanup(i);
   }

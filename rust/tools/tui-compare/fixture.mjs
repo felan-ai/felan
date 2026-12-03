@@ -4,6 +4,7 @@ import { userInfo } from 'node:os';
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { provider } from '../session-compare/provider.mjs';
+import { fixtureTools } from '../session-compare/fixture-tools.mjs';
 
 export const tool = dirname(fileURLToPath(import.meta.url));
 const repo = resolve(tool, '../../..');
@@ -113,6 +114,12 @@ export async function fixture(saved, runtime, build, scenario, binary, host) {
     env.NODE_OPTIONS = `--import=${join(build.directory, 'rust-daemon/register.mjs')}`;
     assert(isAbsolute(safe(binary)), 'Rust daemon path must be absolute');
     env.FELAN_TUI_RUST_DAEMON = safe(realpathSync(binary));
+  }
+  if (scenario.tools !== undefined) {
+    assert(!scenario.fakeMarkitdown);
+    const bin = join(root, 'fake-bin');
+    fixtureTools(bin, scenario.tools);
+    env.PATH = `${bin}:${env.PATH}`;
   }
   if (scenario.fakeMarkitdown) {
     const bin = join(root, 'fake-bin');

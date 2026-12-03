@@ -8,6 +8,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { assertTargetIdentity, resolveDaemonTarget } from '../../../apps/daemon/dist/daemon/target.js';
 import { probeDaemon, readControlFrame } from '../../../apps/daemon/dist/daemon/ipc.js';
+import { fixtureScripts, fixtureTools } from './fixture-tools.mjs';
 
 export const cases = fileURLToPath(new URL('../../session-cases/', import.meta.url));
 const dist = fileURLToPath(new URL('../../../apps/felan/dist/', import.meta.url));
@@ -29,7 +30,7 @@ process.on('exit', () => {
 for (const [signal, code] of [['SIGINT', 130], ['SIGTERM', 143]]) process.once(signal, () => process.exit(code));
 
 export function scenarioDirectories(host) {
-  assert(['m1', 'k4', 'k4-title', 'k7', 'k7b'].includes(host), 'Unknown comparison host');
+  assert(['m1', 'k4', 'k4-title', 'k7', 'k7b', 'k8'].includes(host), 'Unknown comparison host');
   if (host === 'm1') return ['scenarios', 'scenarios-native-compaction'];
   return host === 'k4' ? ['scenarios', 'scenarios-k4'] : [`scenarios-${host}`];
 }
@@ -37,13 +38,7 @@ export function scenarioDirectories(host) {
 export function isolate(exportFormat = 'jsonl', host = 'm1', tools) {
   assert(['darwin', 'linux'].includes(process.platform), 'M1 uses POSIX local IPC');
   assert(['jsonl', 'html'].includes(exportFormat), 'Unknown export format');
-  if (tools !== undefined) {
-    assert(tools && typeof tools === 'object' && !Array.isArray(tools), 'Expected a tools map');
-    for (const [name, version] of Object.entries(tools)) {
-      assert(/^[a-zA-Z0-9][a-zA-Z0-9._-]*$/.test(name), 'Invalid fixture executable name');
-      assert(typeof version === 'string' && /^\d+\.\d+\.\d+$/.test(version), 'Invalid fixture version');
-    }
-  }
+  const scripts = tools === undefined ? undefined : fixtureScripts(tools);
   const root = join(realpathSync('/tmp'), 'felan-session-compare-m1');
   mkdirSync(root, { mode: 0o700 });
   const directory = join(root, 'rt'), agent = join(directory, 'agent'), work = join(root, 'work');
@@ -53,12 +48,7 @@ export function isolate(exportFormat = 'jsonl', host = 'm1', tools) {
     mkdirSync(path, { recursive: true, mode: 0o700 });
   }
   const bin = join(root, 'bin');
-  if (tools !== undefined) {
-    mkdirSync(bin, { mode: 0o700 });
-    for (const [name, version] of Object.entries(tools)) {
-      writeFileSync(join(bin, name), `#!/bin/sh\n[ "$#" -eq 1 ] && [ "$1" = --version ] || exit 1\nprintf '%s\\n' '${name} ${version}'\n`, { flag: 'wx', mode: 0o700 });
-    }
-  }
+  if (scripts) fixtureTools(bin, tools, scripts);
   i.env = {
     PATH: tools === undefined ? process.env.PATH : `${bin}:/usr/bin:/bin`,
     NODE_OPTIONS: `--import=${new URL('./isolated-target.mjs', import.meta.url).href}`,

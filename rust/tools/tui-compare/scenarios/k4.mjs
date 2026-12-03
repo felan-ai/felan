@@ -1,4 +1,5 @@
 import { keys, screen, settle } from '../../../../scripts/tui-parity/scenarios/helpers.mjs';
+import { webOrigin } from '../../session-compare/web-fixture.mjs';
 
 const until = text => ({ wait: { text, timeoutMs: 20000 } });
 const stable = () => settle(3500);
@@ -7,6 +8,35 @@ const reply = text => ({ parts: [{ text }] });
 const turn = (prompt, answer) => [{ prompt }, until(answer), idle()];
 
 export default [
+  {
+    id: 'k8-rtk-ansi',
+    tools: {
+      rtk: '0.40.0',
+      setsid: { script: `exec /usr/bin/perl -MPOSIX=setsid -e 'defined(setsid()) or die "setsid: $!"; exec @ARGV or die "exec: $!"' -- "$@"` },
+    },
+    provider: [
+      { parts: [{ tool: 'bash', id: 'call_rtk', args: { command: "printf '\\033[31mCrimson batch\\033[0m, \\033[32mjade batch\\033[0m'" } }], finish: 'tool_calls' },
+      reply('Both batches printed.'),
+    ],
+    steps: [...turn('Print both color batches.', 'Both batches printed.'), keys('C-o'),
+      until('Crimson batch, jade batch'), stable(), screen('completed')],
+  },
+  {
+    id: 'k8-web-fetch',
+    tools: { rtk: '0.40.0' },
+    webFixture: 'html',
+    model: { settings: { extensionConfig: { webAccess: { ssrf: { allowRanges: ['127.0.0.1/32'] } } } } },
+    provider: [
+      { parts: [{ tool: 'fetch_content', id: 'call_web', args: { urls: [`${webOrigin}/page`], findText: ['violet bicycle'], ignoreLlmsTxt: true } }], finish: 'tool_calls' },
+      reply('The page mentions a bicycle.'),
+    ],
+    steps: [...turn('Fetch the fixture page.', 'The page mentions a bicycle.'), stable(), screen('completed')],
+  },
+  {
+    id: 'k8-codebase-memory',
+    tools: { rtk: '0.40.0' },
+    steps: [{ prompt: '/codebase-memory' }, until('Use /codebase-memory install to install it.'), stable(), screen('unavailable')],
+  },
   {
     id: 'k4-powerline',
     provider: [reply('The powerline reply is complete.')],
