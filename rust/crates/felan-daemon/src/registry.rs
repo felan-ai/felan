@@ -112,6 +112,8 @@ pub(crate) struct Registry {
     pub opening: tokio::sync::Mutex<()>,
     pub draining: AtomicBool,
     pub fenced: AtomicBool,
+    #[cfg(unix)]
+    pub host_workers: crate::workers::HostWork,
 }
 impl Registry {
     pub fn new(
@@ -151,6 +153,8 @@ impl Registry {
             entries: Default::default(),
             draining: false.into(),
             fenced: false.into(),
+            #[cfg(unix)]
+            host_workers: Default::default(),
         })
     }
     pub fn entry(&self, id: &str) -> Result<Arc<Entry>> {

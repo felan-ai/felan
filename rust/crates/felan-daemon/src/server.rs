@@ -627,6 +627,7 @@ mod local {
         }
         fn begin_drain(&self) -> Result<()> {
             self.reg().draining.store(true, Ordering::Release);
+            self.reg().host_workers.interrupt();
             if let Some(setup) = self.reg().setup() {
                 setup.set_draining(true);
             }

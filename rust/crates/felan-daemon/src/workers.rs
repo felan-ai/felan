@@ -116,6 +116,30 @@ impl WorkerLauncher for Maintenance {
     }
 }
 
+/// The host workers that are open, and the signal the next one is opened under.
+///
+/// A drain interrupts them all, as `HostWorkers.interrupt` does in the original: workers opened
+/// before it see the old signal cancelled, and later ones get a fresh signal.
+#[derive(Default)]
+pub(crate) struct HostWork {
+    state: std::sync::Mutex<(CancellationToken, Vec<Weak<AgentSession>>)>,
+}
+impl HostWork {
+    pub(crate) fn interrupt(&self) {
+        let (signal, sessions) = std::mem::take(&mut *self.state.lock().unwrap());
+        signal.cancel();
+        for session in sessions.iter().filter_map(Weak::upgrade) {
+            session.request_abort();
+        }
+    }
+    fn admit(&self, session: &Arc<AgentSession>) -> CancellationToken {
+        let mut state = self.state.lock().unwrap();
+        state.1.retain(|session| session.strong_count() > 0);
+        state.1.push(Arc::downgrade(session));
+        state.0.clone()
+    }
+}
+
 pub(crate) struct SessionWorkers(Weak<Registry>, String);
 impl SessionWorkers {
     pub(crate) fn new(registry: &Arc<Registry>, session_id: String) -> Self {
@@ -258,16 +282,20 @@ async fn open(
     let engine = AgentSession::create(session).await?;
     engine.apply_tools(&options.allowed_tools);
     Ok(Arc::new(Worker {
+        host: registry.host_workers.admit(&engine),
         engine,
         allowed: options.allowed_tools,
         signal: options.signal.unwrap_or_default(),
         registry: Arc::downgrade(registry),
     }))
 }
+/// The text of the error an aborted signal without a reason throws in the original.
+const ABORTED: &str = "This operation was aborted";
 struct Worker {
     engine: Arc<AgentSession>,
     allowed: Vec<String>,
     signal: CancellationToken,
+    host: CancellationToken,
     registry: Weak<Registry>,
 }
 #[async_trait]
@@ -300,13 +328,16 @@ impl HostWorker for Worker {
             .registry
             .upgrade()
             .ok_or("Host maintenance is unavailable.")?;
+        if self.host.is_cancelled() {
+            return Err(ABORTED.into());
+        }
         check(&registry, Some(&self.signal))?;
         if !self.engine.is_idle() {
             return Err("Worker is already running.".into());
         }
         let operation = self.engine.prompt(prompt);
         tokio::pin!(operation);
-        tokio::select! {
+        let result = tokio::select! {
             biased;
             _ = self.signal.cancelled() => {
                 self.engine.request_abort();
@@ -314,7 +345,13 @@ impl HostWorker for Worker {
                 Err("Worker was interrupted.".into())
             }
             result = &mut operation => result.map(|_| ()),
+        };
+        // The original checks the host signal after the prompt whatever its outcome, so an
+        // interrupted worker reports the abort and not the aborted turn.
+        if self.host.is_cancelled() {
+            return Err(ABORTED.into());
         }
+        result
     }
     fn subscribe(&self, listener: Arc<dyn Fn(&Value) + Send + Sync>) -> Result<Release> {
         let id = self.engine.subscribe(listener);
