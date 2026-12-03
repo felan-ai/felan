@@ -53,6 +53,17 @@ Run the session comparison and the tmux comparison against a release build: `/op
 
 Tests that need Node helpers may call `node` on scripts inside your own scope. They must skip with a clear message when `node` or the built TypeScript `dist` is missing.
 
+## Comparison scenarios
+
+- A change to a host file changes the config digest and the tool list of every scenario of that host. After you edit `session-cases/host.<name>.json`, delete every directory under `session-cases/reference-<name>/` and record all of them again.
+- `crates/felan-daemon/src/provider/host.json` must stay identical to `session-cases/tui/host.k4.json`. `node --test rust/tools/session-compare/compare.test.mjs` checks this, the extension count, and how the session hosts derive from the tui host. Run it and `node --test rust/tools/tui-compare/compare.test.mjs` after you touch a host file, a scenario catalog or a tool.
+- Both daemons flush batched message frames 25 ms after the first event. A scenario whose steps finish inside that window records an order that depends on sub-millisecond margins. Make a stub reply take about 100 ms when frame order depends on it.
+- An extension may start background work when the session is created. Add a `wait` step for its last frame before the next step, and make the stub slow enough that the work cannot finish before the attach.
+- A recording that TypeScript does not reproduce twice is a defect of the scenario. Fix the scenario. Do not look for a rule to hide it.
+- A scenario's `tools` map replaces `PATH` with stub executables. A scenario without it inherits the machine's `PATH` and can find real installed tools, so every scenario of a host with tool-probing extensions needs one.
+- A session's stdio child started through `AgentRuntime::processes()` is listed as a foreground process, as in TypeScript. Set `StdioProcessOptions.unlisted` only for a helper that has no counterpart process in the TypeScript host.
+- When you register an extension that has a config definition, add its package to the host of `scenarios-k8/config-definitions.json`. That scenario compares the schema the daemon serves with TypeScript's.
+
 ## Budget and result
 
 - Work in this order: the behavior the acceptance criteria name, then its tests, then the full checks, then anything optional. Run format, lint and tests for your crates before you spend turns on extras.

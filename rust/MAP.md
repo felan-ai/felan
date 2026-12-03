@@ -86,9 +86,12 @@ The session task list holds the live state. "Kind" follows ADR-025: one core tas
 | K7b | Setup and login operations, first-launch checklist, credential bindings, Claude Code | core crates | K7a, X14 | core | done |
 | K7c | Host-owned dependency list, machine-independent setup fixtures, OAuth callback pages, Claude Code comparison | core crates, felan-ext-markitdown, felan-ext-discretestack | K7b | core | done |
 | K7d | Codex WebSocket at daemon level, token refresh during a run, DiscreteStack command keys, MarkItDown install cancel | core crates, felan-models-responses, felan-ext-discretestack, felan-ext-markitdown | K7c | core | done |
-| K8a | rtk-optimizer, web-access, codebase-memory and browser in the binary | core crates, the four extension crates | K7d, X7, X8, X9, X13 | core | open |
-| K8b | Forms for the host console and for one attachment, MCP and insights in the binary | core crates, felan-ext-mcp, felan-ext-insights | K8a, X10, X12 | core | open |
-| K8c | Memory in the binary with its scheduler service | core crates, felan-ext-memory | K8b, X15b, X15c | core | open |
+| K8a | rtk-optimizer, web-access, codebase-memory and browser in the binary | core crates, the four extension crates | K7d, X7, X8, X9, X13 | core | done |
+| K8b | Forms for the host console and for one attachment | core crates | K8a | core | open |
+| K8b2 | MCP in the binary with the OAuth callback service | core crates, felan-ext-mcp | K8b, X10 | core | open |
+| K8b3 | Insights in the binary | core crates, felan-ext-insights | K8b2, X12 | core | open |
+| K8b4 | Existing-browser authorization: consent and setup forms, Chrome discovery, connection lease, policy persistence | core crates, felan-ext-browser | K8b3 | core | open |
+| K8c | Memory in the binary with its scheduler service | core crates, felan-ext-memory | K8b4, X15b, X15c | core | open |
 | K8d | The default host configuration | core crates | K8c | core | open |
 | M3 | tmux catalogs A to D match with the scripted model and the default host config | coordinating session | K8 | gate | open |
 | R2 | Close the gaps in felan-remote | felan-remote | R1 | leaf | done |
@@ -98,6 +101,20 @@ The session task list holds the live state. "Kind" follows ADR-025: one core tas
 ## Not planned yet
 
 Rust clients and the Rust TUI (phase 6 of the plan), the cloud host in felan-platform (phase 7), Windows IPC, the Google, Bedrock, Vertex and Mistral adapters, distribution and cutover.
+
+## State after K8a (2026-12-03)
+
+Measured by the coordinating session on a release build of commit `a7732ea2`.
+
+- The daemon registers 23 extensions. New in K8a: rtk-optimizer, web-access, codebase-memory and browser.
+- Session comparison on the Rust daemon: 31 of 31 with three extensions, 40 of 40 with sixteen, 2 of 2 session-title scenarios, 10 of 10 provider scenarios, 4 of 4 setup and Claude Code scenarios, 12 of 12 on the new k8 host with twenty extensions. tmux comparison: 31 of 31 with three extensions and 48 of 48 with twenty-two.
+- Format and workspace lint are clean and 230 tests pass across the core crates, felan-runtime and the five extension crates K8a touched.
+- The daemon lists a session's stdio child as a foreground process, as the TypeScript daemon does. A Rust-only helper opts out with `StdioProcessOptions.unlisted`.
+- The engine publishes tool updates and results after hooks change them.
+- The binary passes every extension's config definition to the local provider. The schemas of the four new extensions equal TypeScript's (scenario `config-definitions`).
+- Browser authorization stops at consent. Consent and setup forms, Chrome discovery, the connection lease and policy persistence are K8b4.
+- Known intermittent, older than K8a: in one of eight full runs of the k4 host, `execution-child-tool` and `execution-steer` differed in `control-store.json` by the order of two rows. The child session's row must be written before the parent's 25 ms projection timer fires. Twelve measured runs wrote it about 20 ms after the prompt, and the timer is due at about 30 ms. The two scenarios passed 30 times alone and 8 times with every core busy, so the trigger is a stall of about 10 ms during child creation, most likely storage. TypeScript races the same timer, so the scenario cannot be redesigned around it. Open decision for the user: accept it, or compare that row order as unordered.
+- Still open in the core: host-console and owner forms (K8b), MCP (K8b2), insights (K8b3), the rest of browser authorization (K8b4), memory (K8c), the default host configuration (K8d), the remote connector (K9).
 
 ## State after K7d (2026-12-03)
 
