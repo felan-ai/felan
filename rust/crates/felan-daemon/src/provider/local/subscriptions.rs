@@ -159,9 +159,6 @@ impl ServicePort for HostSubscriptions {
         model: &felan_models::ModelReference,
         signal: &CancellationToken,
     ) -> Option<services::SubscriptionUsage> {
-        if !self.models.current_subscription(&model.provider).await {
-            return None;
-        }
         let usage = self.cache.read(
             self.models.as_ref(),
             self.http.as_ref(),

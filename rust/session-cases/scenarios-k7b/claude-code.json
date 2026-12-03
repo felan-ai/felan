@@ -1,0 +1,18 @@
+{
+  "name": "Claude Code prompt and tool call using the managed SDK fixture",
+  "claudeCode": true,
+  "steps": [
+    {"send":{"op":"hello","params":{"clientVersion":"$version","protocol":1,"kind":"headless","interactionKinds":["form"],"capabilities":[],"target":"$target"}}},
+    {"send":{"op":"sessions.create","params":{"cwd":"$cwd"}},"save":{"session":"result.sessionId"}},
+    {"send":{"op":"attach","session":"$session","params":{"expected":"$identity"}}},
+    {"send":{"op":"set_model","session":"$session","params":{"provider":"claude-code","id":"claude-haiku-4-5"}}},
+    {"wait":{"change.type":"model.updated","change.model.provider":"claude-code","change.model.id":"claude-haiku-4-5"}},
+    {"send":{"op":"prompt","session":"$session","params":{"text":"Read fixture.txt."}},"save":{"run":"result.runId"}},
+    {"wait":{"change.type":"message.completed","change.message.role":"user","change.message.content.0.text":"Read fixture.txt."}},
+    {"releaseClaudeSdk":true},
+    {"wait":{"change.type":"message.completed","change.message.role":"tool","change.message.content.0.text":"A violet bicycle.\n"}},
+    {"wait":{"change.type":"message.completed","change.message.role":"assistant","change.message.content.0.text":"Read the violet bicycle note."}},
+    {"wait":{"change.type":"run.updated","change.run.state":"idle","change.run.id":"$run"}}
+  ],
+  "provider": []
+}

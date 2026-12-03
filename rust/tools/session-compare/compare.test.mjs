@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import test from 'node:test';
 import { zstdDecompressSync } from 'node:zlib';
@@ -230,6 +231,17 @@ test('isolation refuses a live fixture and paths outside it', options, async () 
     assert.throws(() => isolate(), { code: 'EEXIST' });
     i.env.HOME = '/tmp';
     assert.throws(() => check(i));
+  } finally {
+    await cleanup(i);
+  }
+});
+test('fixture tools replace the inherited PATH', options, async () => {
+  const { isolate, cleanup } = await import('./isolation.mjs');
+  assert.throws(() => isolate(undefined, undefined, { '../elsewhere': '1.2.3' }), /Invalid fixture executable name/);
+  const i = isolate(undefined, undefined, { 'fixture-tool': '1.2.3' });
+  try {
+    assert.equal(i.env.PATH, `${i.root}/bin:/usr/bin:/bin`);
+    assert.equal(execFileSync('fixture-tool', ['--version'], { env: i.env, encoding: 'utf8' }), 'fixture-tool 1.2.3\n');
   } finally {
     await cleanup(i);
   }

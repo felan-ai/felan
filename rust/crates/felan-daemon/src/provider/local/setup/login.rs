@@ -23,6 +23,7 @@ pub(super) async fn login(
     provider: &str,
     method: &str,
     job: &Arc<Job>,
+    runtime: Option<Arc<dyn OAuthRuntime>>,
 ) -> Result<()> {
     job.check()?;
     input.owner.assert_current()?;
@@ -35,7 +36,10 @@ pub(super) async fn login(
         "api_key" => api_key(provider, &mut interaction).await?,
         "oauth" => {
             let (flow, options) = oauth_options(input, provider, job).await?;
-            let runtime = Arc::new(HttpRuntime::new().map_err(|_| failed())?);
+            let runtime = match runtime {
+                Some(runtime) => runtime,
+                None => Arc::new(HttpRuntime::new().map_err(|_| failed())?),
+            };
             tokio::select! {
                 biased;
                 _ = job.signal.cancelled() => return job.check(),
@@ -261,17 +265,18 @@ async fn oauth(
                 LoginStep::WaitForCallback { uri, prompt, .. } => {
                     let socket = listener.take().ok_or_else(failed)?;
                     let uri = Url::parse(&uri).map_err(|_| failed())?;
-                    let (answer, stream) =
-                        wait_for_callback(&mut session, &socket, &uri, &prompt, interaction)
-                            .await?;
+                    let (answer, stream) = wait_for_callback(
+                        &mut session,
+                        &socket,
+                        &uri,
+                        &prompt,
+                        provider,
+                        interaction,
+                    )
+                    .await?;
                     if let Some(stream) = stream {
                         if provider == "openai" {
-                            respond(
-                                stream,
-                                "200 OK",
-                                "ChatGPT authentication completed. You can close this window.",
-                            )
-                            .await;
+                            CallbackPage::success(provider).send(stream).await;
                         } else {
                             browser = Some(stream);
                         }
@@ -288,21 +293,16 @@ async fn oauth(
     }
     .await;
     if let Some(stream) = browser {
-        if result.is_ok() {
-            let name = if provider == "openrouter" {
-                "OpenRouter"
-            } else {
-                "Radius"
-            };
-            respond(
-                stream,
-                "200 OK",
-                &format!("Signed in to {name}. You may now close this page."),
-            )
-            .await;
+        let page = if result.is_ok() {
+            CallbackPage::success(provider)
         } else {
-            respond(stream, "502 Bad Gateway", "Provider sign-in failed.").await;
-        }
+            CallbackPage::error(
+                "502 Bad Gateway",
+                &format!("{} sign-in failed.", provider_name(provider)),
+                None,
+            )
+        };
+        page.send(stream).await;
     }
     result
 }
@@ -508,11 +508,13 @@ async fn wait_for_callback(
     listener: &TcpListener,
     uri: &Url,
     request: &Value,
+    provider: &str,
     interaction: &mut Interaction<'_>,
 ) -> Result<(Option<String>, Option<TcpStream>)> {
     enum Winner {
         Manual(String),
-        Browser(TcpStream, bool),
+        Browser(TcpStream),
+        Denied,
         Expired,
     }
     let prompt = interaction.prompt(request)?;
@@ -528,20 +530,16 @@ async fn wait_for_callback(
             };
             match session.submit_callback(&method, callback.as_str()) {
                 Ok(()) => {
-                    let denied = callback
-                        .query_pairs()
-                        .find(|(key, _)| key == "error")
-                        .is_some_and(|(_, value)| !value.is_empty());
-                    break Ok(Winner::Browser(stream, denied));
+                    if let Some(page) = CallbackPage::denial(provider, &callback) {
+                        page.send(stream).await;
+                        break Ok(Winner::Denied);
+                    }
+                    break Ok(Winner::Browser(stream));
                 }
                 Err(error) => {
-                    let message = error.to_string();
-                    let status = if message == "Callback route not found." {
-                        "404 Not Found"
-                    } else {
-                        "400 Bad Request"
-                    };
-                    respond(stream, status, &message).await;
+                    CallbackPage::rejection(provider, &callback, &error.to_string())
+                        .send(stream)
+                        .await;
                 }
             }
         }
@@ -550,16 +548,11 @@ async fn wait_for_callback(
     interaction.job.dismiss();
     match selected? {
         Winner::Manual(answer) => Ok((Some(interaction.answer(false, answer)?), None)),
-        Winner::Browser(stream, denied) => {
+        Winner::Browser(stream) => {
             interaction.count()?;
-            if denied {
-                respond(stream, "400 Bad Request", "Authorization failed.").await;
-                Ok((None, None))
-            } else {
-                Ok((None, Some(stream)))
-            }
+            Ok((None, Some(stream)))
         }
-        Winner::Expired => {
+        Winner::Expired | Winner::Denied => {
             interaction.count()?;
             Ok((None, None))
         }
@@ -574,7 +567,9 @@ async fn next_request(listener: &TcpListener, uri: &Url) -> io::Result<(TcpStrea
         {
             return Ok((stream, method, url));
         }
-        respond(stream, "400 Bad Request", "Invalid OAuth callback request.").await;
+        CallbackPage::error("400 Bad Request", "Invalid OAuth callback request.", None)
+            .send(stream)
+            .await;
     }
 }
 
@@ -615,10 +610,174 @@ async fn read_request(stream: &mut TcpStream, uri: &Url) -> io::Result<Option<(S
     Ok(parsed)
 }
 
-async fn respond(mut stream: TcpStream, status: &str, body: &str) {
-    let response = format!(
-        "HTTP/1.1 {status}\r\nContent-Type: text/plain; charset=utf-8\r\nContent-Length: {}\r\nCache-Control: no-store\r\nConnection: close\r\n\r\n{body}",
-        body.len()
-    );
-    let _ = tokio::time::timeout(CALLBACK_IO_TIMEOUT, stream.write_all(response.as_bytes())).await;
+fn provider_name(provider: &str) -> &str {
+    match provider {
+        "openai-codex" => "OpenAI",
+        "anthropic" => "Anthropic",
+        "openrouter" => "OpenRouter",
+        "radius" => "Radius",
+        other => other,
+    }
+}
+
+fn query<'a>(url: &'a Url, name: &str) -> Option<std::borrow::Cow<'a, str>> {
+    url.query_pairs()
+        .find(|(key, _)| key == name)
+        .map(|(_, value)| value)
+}
+
+struct CallbackPage {
+    status: &'static str,
+    body: String,
+}
+
+impl CallbackPage {
+    fn success(provider: &str) -> Self {
+        let message = if provider == "openai" {
+            "ChatGPT authentication completed. You can close this window.".into()
+        } else {
+            format!(
+                "Signed in to {}. You may now close this page.",
+                provider_name(provider)
+            )
+        };
+        Self::new("200 OK", "Authentication successful", &message, None)
+    }
+
+    fn denial(provider: &str, url: &Url) -> Option<Self> {
+        let error = query(url, "error").filter(|value| !value.is_empty())?;
+        let (message, details) = if provider == "openai" {
+            (
+                "ChatGPT was not connected.".into(),
+                format!("Error: {error}"),
+            )
+        } else {
+            (
+                format!("{} authorization failed.", provider_name(provider)),
+                query(url, "error_description")
+                    .unwrap_or(error)
+                    .into_owned(),
+            )
+        };
+        Some(Self::error("400 Bad Request", &message, Some(&details)))
+    }
+
+    fn rejection(provider: &str, url: &Url, reason: &str) -> Self {
+        let (status, message) = match reason {
+            "Callback route not found." => ("404 Not Found", reason),
+            "Missing authorization code." if provider == "openai" => {
+                ("400 Bad Request", "Missing authorization code")
+            }
+            "State mismatch." if provider == "openai" => (
+                "400 Bad Request",
+                if query(url, "code").is_none_or(|value| value.is_empty()) {
+                    "Missing authorization code"
+                } else if query(url, "state").is_none_or(|value| value.is_empty()) {
+                    "Missing OAuth state"
+                } else {
+                    "OAuth state mismatch"
+                },
+            ),
+            _ => ("400 Bad Request", reason),
+        };
+        Self::error(status, message, None)
+    }
+
+    fn error(status: &'static str, message: &str, details: Option<&str>) -> Self {
+        Self::new(status, "Authentication failed", message, details)
+    }
+
+    fn new(status: &'static str, title: &str, message: &str, details: Option<&str>) -> Self {
+        let mut template = include_str!("oauth_page.html").splitn(3, "{title}");
+        let start = template.next().unwrap();
+        let middle = template.next().unwrap();
+        let (before_message, end) = template.next().unwrap().split_once("{message}").unwrap();
+        let (before_details, end) = end.split_once("{details}").unwrap();
+        let message = escape_html(message);
+        let details = details
+            .filter(|s| !s.is_empty())
+            .map_or_else(String::new, |text| {
+                format!(r#"<div class="details">{}</div>"#, escape_html(text))
+            });
+        let body = format!(
+            "{start}{title}{middle}{title}{before_message}{message}{before_details}{details}{end}"
+        );
+        Self { status, body }
+    }
+
+    async fn send(self, mut stream: TcpStream) {
+        let response = format!(
+            "HTTP/1.1 {}\r\nContent-Type: text/html; charset=utf-8\r\nContent-Length: {}\r\nCache-Control: no-store\r\nConnection: close\r\n\r\n{}",
+            self.status,
+            self.body.len(),
+            self.body
+        );
+        let _ =
+            tokio::time::timeout(CALLBACK_IO_TIMEOUT, stream.write_all(response.as_bytes())).await;
+    }
+}
+
+fn escape_html(text: &str) -> String {
+    let mut escaped = String::with_capacity(text.len());
+    for ch in text.chars() {
+        let entity = match ch {
+            '&' => "&amp;",
+            '<' => "&lt;",
+            '>' => "&gt;",
+            '"' => "&quot;",
+            '\'' => "&#39;",
+            _ => {
+                escaped.push(ch);
+                continue;
+            }
+        };
+        escaped.push_str(entity);
+    }
+    escaped
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[tokio::test]
+    async fn callback_http_pages_match_pi_recording() {
+        let cases = felan_json::parse(include_str!(
+            "../../../../tests/fixtures/oauth-callback-pages.json"
+        ))
+        .unwrap();
+        let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let address = listener.local_addr().unwrap();
+        let base = Url::parse(&format!("http://{address}")).unwrap();
+        for (name, case) in cases.as_object().unwrap() {
+            let url = base.join(case["path"].as_str().unwrap()).unwrap();
+            let provider = "anthropic";
+            let page = match name.as_str() {
+                "success" => CallbackPage::success(provider),
+                "denied" => CallbackPage::denial(provider, &url).unwrap(),
+                "mismatch" => CallbackPage::rejection(provider, &url, "State mismatch."),
+                "unknown" => CallbackPage::rejection(provider, &url, "Callback route not found."),
+                _ => panic!("Unknown recording case {name}"),
+            };
+            let mut client = TcpStream::connect(address).await.unwrap();
+            let (socket, _) = listener.accept().await.unwrap();
+            page.send(socket).await;
+            let mut response = String::new();
+            client.read_to_string(&mut response).await.unwrap();
+            let (head, body) = response.split_once("\r\n\r\n").unwrap();
+            let mut headers = head.split("\r\n");
+            let status = headers
+                .next()
+                .unwrap()
+                .split(' ')
+                .nth(1)
+                .unwrap()
+                .parse::<u64>()
+                .unwrap();
+            assert_eq!(Some(status), case["status"].as_u64(), "{name}");
+            let content_type = headers.find_map(|line| line.strip_prefix("Content-Type: "));
+            assert_eq!(content_type, case["contentType"].as_str(), "{name}");
+            assert_eq!(Some(body), case["body"].as_str(), "{name}");
+        }
+    }
 }

@@ -283,8 +283,27 @@ impl Turn {
         });
     }
     fn full_block(&mut self, b: Block, out: &EventSender) {
+        self.start(out);
         let i = self.msg.content.len();
-        self.begin(b, out);
+        self.msg.content.push(b);
+        self.emit_full(i, out);
+    }
+    fn emit_full(&self, i: usize, out: &EventSender) {
+        let p = self.msg.clone();
+        out.push(match self.msg.content[i] {
+            Block::Text { .. } => Event::TextStart {
+                content_index: i,
+                partial: p,
+            },
+            Block::Thinking { .. } => Event::ThinkingStart {
+                content_index: i,
+                partial: p,
+            },
+            _ => Event::ToolcallStart {
+                content_index: i,
+                partial: p,
+            },
+        });
         match &self.msg.content[i] {
             Block::Text { text, .. } => out.push(Event::TextDelta {
                 content_index: i,
@@ -346,13 +365,14 @@ impl Turn {
             message: self.msg.clone(),
         });
     }
-    fn tool_boundary(&mut self, out: &EventSender) -> bool {
-        if self
-            .msg
+    fn at_tool_boundary(&self) -> bool {
+        self.msg
             .content
             .iter()
             .any(|b| matches!(b, Block::ToolCall { .. }))
-        {
+    }
+    fn tool_boundary(&mut self, out: &EventSender) -> bool {
+        if self.at_tool_boundary() {
             self.msg.stop_reason = StopReason::ToolUse;
             self.stamp();
             out.push(Event::Done {
@@ -428,16 +448,37 @@ impl Turn {
                     self.open = false;
                     self.blocks.clear();
                 }
+                // The TypeScript bridge pushes every event for a whole assistant message in one
+                // synchronous call and all of them point at one message object, so a consumer
+                // sees the final state on each. Apply the message before emitting anything.
+                let first = self.msg.content.len();
                 for b in m["content"].as_array().into_iter().flatten() {
                     if b["type"] == "text" && s(&b["text"]).is_empty() {
                         continue;
                     }
                     if let Some(block) = self.block(b, true) {
-                        self.full_block(block, out);
+                        self.msg.content.push(block);
                     }
                 }
                 self.usage(&m["usage"]);
-                return self.tool_boundary(out);
+                let boundary = self.at_tool_boundary();
+                if boundary {
+                    self.msg.stop_reason = StopReason::ToolUse;
+                    self.stamp();
+                }
+                if self.msg.content.len() > first {
+                    self.start(out);
+                }
+                for i in first..self.msg.content.len() {
+                    self.emit_full(i, out);
+                }
+                if boundary {
+                    out.push(Event::Done {
+                        reason: StopReason::ToolUse,
+                        message: self.msg.clone(),
+                    });
+                }
+                return boundary;
             }
             "stream_event" => {
                 self.streamed = true;

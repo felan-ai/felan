@@ -1,17 +1,111 @@
 use async_trait::async_trait;
-use felan_daemon::{Error, Result, provider::SetupDependencies};
+use felan_daemon::{
+    Error, Result,
+    provider::{SetupDependencies, SetupDependency},
+};
+use felan_ext_background_bash::inspect_background_bash_runtime;
+use felan_ext_browser::installer::{inspect as inspect_browser, install_managed_agent_browser};
 use felan_ext_claude_code::ClaudeCodeExtension;
+use felan_ext_codebase_memory::{inspect_codebase_memory_runtime, install_managed_codebase_memory};
 use felan_ext_markitdown::MarkitdownExtension;
+use felan_ext_rtk_optimizer::RtkOptimizerExtension;
 use felan_runtime::{AgentRuntime, CancellationToken};
 use serde_json::{Value, json};
+use std::sync::Arc;
+
+const DEFINITIONS: &[SetupDependency] = &[
+    SetupDependency {
+        id: "background-bash",
+        extension: "backgroundBash",
+        revision: 1,
+        label: "Background processes",
+        provides_models: false,
+        installable: false,
+        required_version: None,
+        description: "Detached processes require standard POSIX shell and process utilities. No OS utilities will be installed.",
+    },
+    SetupDependency {
+        id: "agent-browser",
+        extension: "browser",
+        revision: 2,
+        label: "agent-browser",
+        provides_models: false,
+        installable: true,
+        required_version: None,
+        description: "Download and verify reviewed agent-browser 0.37.1 in Felan agent storage.",
+    },
+    SetupDependency {
+        id: "claude-code",
+        extension: "claudeCode",
+        revision: 1,
+        label: "Claude Code",
+        provides_models: true,
+        installable: true,
+        required_version: Some(ClaudeCodeExtension::SDK_VERSION),
+        description: "Download the pinned Claude Agent SDK 0.3.322 (~330 MB) and its MCP peers into Felan agent storage under Anthropic's terms. Requires a Claude Code login.",
+    },
+    SetupDependency {
+        id: "codebase-memory",
+        extension: "codebaseMemory",
+        revision: 2,
+        label: "Codebase Memory",
+        provides_models: false,
+        installable: true,
+        required_version: None,
+        description: "Verify the pinned official installer and install Codebase Memory 0.11.0 in agent storage.",
+    },
+    SetupDependency {
+        id: "markitdown",
+        extension: "markitdown",
+        revision: 1,
+        label: "MarkItDown",
+        provides_models: false,
+        installable: true,
+        required_version: None,
+        description: "Create a private Python environment and install the pinned MarkItDown 0.1.7 document extras.",
+    },
+    SetupDependency {
+        id: "rtk",
+        extension: "rtkOptimizer",
+        revision: 1,
+        label: "RTK",
+        provides_models: false,
+        installable: true,
+        required_version: None,
+        description: "Verify the pinned official installer and install RTK 0.45.0 in agent storage.",
+    },
+];
 
 pub(crate) struct HostDependencies;
 
 #[async_trait]
 impl SetupDependencies for HostDependencies {
-    async fn check(&self, id: &str, runtime: &dyn AgentRuntime) -> Result<Option<Value>> {
-        Ok(Some(match id {
-            "claude-code" => match ClaudeCodeExtension::inspect_installation(runtime).await {
+    fn list(&self) -> &[SetupDependency] {
+        DEFINITIONS
+    }
+
+    async fn check(&self, id: &str, runtime: &Arc<dyn AgentRuntime>) -> Result<Value> {
+        let rt = runtime.as_ref();
+        Ok(match id {
+            "background-bash" => match inspect_background_bash_runtime(rt).await {
+                Ok(()) => json!({"available": true}),
+                Err(reason) => json!({"available": false, "reason": reason}),
+            },
+            "agent-browser" => status(
+                inspect_browser(runtime, None)
+                    .await
+                    .map(|invocation| invocation.version),
+            ),
+            "codebase-memory" => status(
+                inspect_codebase_memory_runtime(rt)
+                    .await
+                    .map(|invocation| invocation.version),
+            ),
+            "rtk" => {
+                let result = RtkOptimizerExtension::inspect_runtime(rt).await;
+                with_diagnostics(result.available, result.version, result.error)
+            }
+            "claude-code" => match ClaudeCodeExtension::inspect_installation(rt).await {
                 Ok(_) => json!({"available": true, "version": ClaudeCodeExtension::SDK_VERSION}),
                 Err(error) => {
                     let mut status = json!({"available": false, "reason": error.reason});
@@ -21,30 +115,46 @@ impl SetupDependencies for HostDependencies {
                     status
                 }
             },
-            "markitdown" => match MarkitdownExtension::detect_version(runtime).await {
-                Ok(version) => json!({"available": true, "version": version}),
-                Err(reason) => json!({"available": false, "reason": reason}),
-            },
-            _ => return Ok(None),
-        }))
+            "markitdown" => status(MarkitdownExtension::detect_version(rt).await),
+            _ => return Err(Error::new("unavailable", "Unknown dependency.")),
+        })
     }
 
     async fn install(
         &self,
         id: &str,
-        runtime: &dyn AgentRuntime,
+        runtime: &Arc<dyn AgentRuntime>,
         signal: CancellationToken,
+        report: &(dyn for<'a> Fn(&'a str) + Send + Sync),
     ) -> Result<()> {
         let cancelled = || Error::new("unavailable", "This operation was aborted");
         if signal.is_cancelled() {
             return Err(cancelled());
         }
-        let status = |message: &str| runtime.logger().info(Default::default(), Some(message));
+        let rt = runtime.as_ref();
         let result = match id {
-            "claude-code" => ClaudeCodeExtension::install_with_signal(runtime, &signal, status)
+            "agent-browser" => install_managed_agent_browser(runtime, &Default::default(), report)
                 .await
                 .map(|_| ()),
-            "markitdown" => MarkitdownExtension::install_managed(runtime, status)
+            "codebase-memory" => install_managed_codebase_memory(rt, report)
+                .await
+                .map(|_| ()),
+            "rtk" => RtkOptimizerExtension::install_managed_rtk(rt, report, Some(&signal))
+                .await
+                .map_err(|error| error.to_string())
+                .and_then(|result| {
+                    if result.available {
+                        Ok(())
+                    } else {
+                        Err(result
+                            .error
+                            .unwrap_or_else(|| "the installed dependency is unavailable.".into()))
+                    }
+                }),
+            "claude-code" => ClaudeCodeExtension::install_with_signal(rt, &signal, report)
+                .await
+                .map(|_| ()),
+            "markitdown" => MarkitdownExtension::install_managed(rt, report)
                 .await
                 .map(|_| ()),
             _ => {
@@ -61,6 +171,24 @@ impl SetupDependencies for HostDependencies {
     }
 }
 
+fn status(result: std::result::Result<String, String>) -> Value {
+    match result {
+        Ok(version) => with_diagnostics(true, Some(version), None),
+        Err(reason) => with_diagnostics(false, None, Some(reason)),
+    }
+}
+
+fn with_diagnostics(available: bool, version: Option<String>, reason: Option<String>) -> Value {
+    let mut status = json!({"available": available});
+    if let Some(version) = version {
+        status["version"] = version.into();
+    }
+    if let Some(reason) = reason {
+        status["reason"] = reason.into();
+    }
+    status
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -71,15 +199,16 @@ mod tests {
         let fixture = tempfile::tempdir_in("/tmp").unwrap();
         let root = fixture.path();
         let storage = root.join("storage/agent");
-        let runtime = HostAgentRuntime::new(
-            root,
-            HostAgentRuntimeOptions::new(root.join("storage/session"), storage.clone()),
-        )
-        .unwrap();
+        let runtime: Arc<dyn AgentRuntime> = Arc::new(
+            HostAgentRuntime::new(
+                root,
+                HostAgentRuntimeOptions::new(root.join("storage/session"), storage.clone()),
+            )
+            .unwrap(),
+        );
         let status = HostDependencies
             .check("claude-code", &runtime)
             .await
-            .unwrap()
             .unwrap();
         assert_eq!(status["available"], false);
         assert!(
@@ -93,7 +222,7 @@ mod tests {
         let signal = CancellationToken::new();
         signal.cancel();
         let err = HostDependencies
-            .install("claude-code", &runtime, signal)
+            .install("claude-code", &runtime, signal, &|_| {})
             .await
             .unwrap_err();
         assert_eq!(err.message, "This operation was aborted");

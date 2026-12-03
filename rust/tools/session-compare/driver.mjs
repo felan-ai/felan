@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { randomBytes } from 'node:crypto';
 import { EventEmitter, once } from 'node:events';
-import { lstatSync, readFileSync } from 'node:fs';
+import { lstatSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { setTimeout as sleep } from 'node:timers/promises';
@@ -215,6 +215,12 @@ export async function drive(i, cmd, scenario, art, provider) {
       }
       if (step.release) {
         provider.release(step.release);
+        continue;
+      }
+      if (step.releaseClaudeSdk) {
+        assert(scenario.claudeCode === true);
+        check(i);
+        writeFileSync(join(i.work, 'claude-sdk-release'), '', { flag: 'wx' });
         continue;
       }
       let frame;

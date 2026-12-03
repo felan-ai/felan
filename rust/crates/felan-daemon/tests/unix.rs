@@ -1,4 +1,6 @@
 #![cfg(unix)]
+#[path = "support/setup_oauth.rs"]
+mod setup_oauth;
 mod support;
 use felan_daemon::{Result, ipc::*, native_ownership::*, ownership::*, target::*};
 use felan_protocol::{JsonLineDecoder, encode_frame, wire};

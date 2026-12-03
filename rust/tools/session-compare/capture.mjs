@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, utimesSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, utimesSync, writeFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { cases, cleanup, isolate, scenarioDirectories } from './isolation.mjs';
@@ -21,15 +21,34 @@ function seedLegacyTranscript(i, name) {
   const time = Date.parse(header.timestamp) / 1000;
   utimesSync(path, time, time);
 }
+function seedClaudeCode(i) {
+  const lock = new URL('../../../packages/ext-claude-code/src/managed/agent-sdk-package-lock.json', import.meta.url);
+  const dependencies = JSON.parse(readFileSync(lock, 'utf8')).packages[''].dependencies;
+  const version = dependencies['@anthropic-ai/claude-agent-sdk'];
+  const sdk = join(i.agent, 'storage/agent/claude-code', `agent-sdk-${version}`);
+  const suffix = process.platform === 'linux' && !process.report.getReport().header.glibcVersionRuntime ? '-musl' : '';
+  const platformPackage = `@anthropic-ai/claude-agent-sdk-${process.platform}-${process.arch}${suffix}`;
+  for (const [name, packageVersion] of Object.entries({ ...dependencies, [platformPackage]: version })) {
+    const dir = join(sdk, 'node_modules', name);
+    mkdirSync(dir, { recursive: true, mode: 0o700 });
+    writeFileSync(join(dir, 'package.json'), JSON.stringify({ version: packageVersion }), { flag: 'wx' });
+  }
+  writeFileSync(join(sdk, 'node_modules', platformPackage, 'claude'), '', { flag: 'wx' });
+  copyFileSync(join(cases, 'fixtures/claude-sdk.mjs'), join(sdk, 'felan-claude-agent-sdk.mjs'));
+  const config = JSON.parse(readFileSync(i.host, 'utf8'));
+  config.extensions.push({ package: '@felan-ai/ext-claude-code' });
+  writeFileSync(i.host, JSON.stringify(config));
+}
 export async function capture(name, cmd, host = 'm1') {
   assert(/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(name));
   const paths = scenarioDirectories(host).map(dir => join(cases, dir, name + '.json')).filter(path => existsSync(path));
   assert.equal(paths.length, 1, `Expected one ${name} scenario on ${host}`);
   const scenario = JSON.parse(readFileSync(paths[0], 'utf8'));
   const exportFormat = scenario.captureExport === true ? 'jsonl' : scenario.captureExport;
-  const i = isolate(exportFormat, host), art = { client: [], server: [], provider: [] };
+  const i = isolate(exportFormat, host, scenario.tools), art = { client: [], server: [], provider: [] };
   let p;
   try {
+    if (scenario.claudeCode) seedClaudeCode(i);
     if (scenario.legacyTranscript) seedLegacyTranscript(i, scenario.legacyTranscript);
     p = await provider(i, scenario.provider, art.provider, host, [], scenario.model);
     await drive(i, cmd, scenario, art, p);

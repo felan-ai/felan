@@ -5,7 +5,7 @@ mod subscriptions;
 use super::*;
 use crate::host_config::{MANAGER_PACKAGE, MANAGER_VERSION};
 use felan_runtime::{Host, HostAgentRuntime, HostAgentRuntimeOptions, PathAccess};
-pub use setup::SetupDependencies;
+pub use setup::{SetupDependencies, SetupDependency};
 use std::{
     fs, io,
     path::Component,
@@ -25,26 +25,38 @@ pub const M1_EXTENSIONS: [&str; 3] = [
 struct LocalFactory {
     spec: String,
     extensions: Arc<IndexSet<String>>,
-    dependencies: Option<Arc<dyn SetupDependencies>>,
+    setup: LocalSetupOptions,
     host_ports: IndexMap<String, Arc<dyn ServicePort>>,
+}
+#[derive(Clone, Default)]
+pub struct LocalSetupOptions {
+    pub dependencies: Option<Arc<dyn SetupDependencies>>,
+    pub oauth_runtime: Option<Arc<dyn felan_auth::OAuthRuntime>>,
 }
 pub fn local_installation(
     extensions: impl IntoIterator<Item = String>,
     host_ports: IndexMap<String, Arc<dyn ServicePort>>,
 ) -> Result<(HostManager, Factories)> {
-    installation(extensions, host_ports, None)
+    local_installation_with_setup(extensions, host_ports, Default::default())
 }
 pub fn local_installation_with_dependencies(
     extensions: impl IntoIterator<Item = String>,
     host_ports: IndexMap<String, Arc<dyn ServicePort>>,
     dependencies: Arc<dyn SetupDependencies>,
 ) -> Result<(HostManager, Factories)> {
-    installation(extensions, host_ports, Some(dependencies))
+    local_installation_with_setup(
+        extensions,
+        host_ports,
+        LocalSetupOptions {
+            dependencies: Some(dependencies),
+            ..Default::default()
+        },
+    )
 }
-fn installation(
+pub fn local_installation_with_setup(
     extensions: impl IntoIterator<Item = String>,
     host_ports: IndexMap<String, Arc<dyn ServicePort>>,
-    dependencies: Option<Arc<dyn SetupDependencies>>,
+    setup: LocalSetupOptions,
 ) -> Result<(HostManager, Factories)> {
     let mut exports = IndexMap::new();
     let mut factories = Factories::new();
@@ -56,7 +68,7 @@ fn installation(
             Arc::new(LocalFactory {
                 spec: spec.clone(),
                 extensions: Arc::clone(&extensions),
-                dependencies: dependencies.clone(),
+                setup: setup.clone(),
                 host_ports: host_ports.clone(),
             }),
         );
@@ -97,7 +109,7 @@ impl RuntimeProvider for LocalRuntime {
     }
 }
 struct LocalSessionRuntime {
-    dependencies: Option<Arc<dyn SetupDependencies>>,
+    setup: LocalSetupOptions,
     models: std::sync::OnceLock<models::LocalModels>,
     host_ports: IndexMap<String, Arc<dyn ServicePort>>,
     initialized: std::sync::OnceLock<PathBuf>,
@@ -187,7 +199,7 @@ impl SessionRuntimeProvider for LocalSessionRuntime {
             Some(Arc::new(setup::Setup::new(
                 request.clone(),
                 models,
-                self.dependencies.clone(),
+                self.setup.clone(),
             )))
         });
         let subscriptions = self.host_ports.get("subscriptions").cloned().or_else(|| {
@@ -605,7 +617,7 @@ impl ProviderFactory for LocalFactory {
                         .collect();
                     Service::SessionRuntime(Arc::new(LocalSessionRuntime {
                         host_ports: self.host_ports.clone(),
-                        dependencies: self.dependencies.clone(),
+                        setup: self.setup.clone(),
                         models: Default::default(),
                         initialized: Default::default(),
                         environments: Default::default(),

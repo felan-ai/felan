@@ -1,6 +1,7 @@
 {
   "name": "setup-api-key",
   "transcriptCount": 0,
+  "tools": {},
   "steps": [
     {
       "send": {

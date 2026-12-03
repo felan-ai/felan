@@ -2,7 +2,8 @@ mod dependencies;
 mod login;
 
 use super::{
-    HostServicesRequest, ServicePort, configuration::access_settings, fail, models::LocalModels,
+    HostServicesRequest, LocalSetupOptions, ServicePort, configuration::access_settings, fail,
+    models::LocalModels,
 };
 use crate::{Result, commands::reject};
 use async_trait::async_trait;
@@ -15,14 +16,14 @@ use std::sync::{Arc, Mutex};
 use tokio::sync::{oneshot, watch};
 use uuid::Uuid;
 
-pub use dependencies::SetupDependencies;
+pub use dependencies::{SetupDependencies, SetupDependency};
 
 #[derive(Clone)]
 pub(super) struct Setup(Arc<Manager>);
 struct Manager {
     input: Arc<HostServicesRequest>,
     models: LocalModels,
-    dependencies: Option<Arc<dyn SetupDependencies>>,
+    options: LocalSetupOptions,
     jobs: Mutex<Jobs>,
 }
 #[derive(Default)]
@@ -216,12 +217,12 @@ impl Setup {
     pub(super) fn new(
         input: Arc<HostServicesRequest>,
         models: LocalModels,
-        dependencies: Option<Arc<dyn SetupDependencies>>,
+        options: LocalSetupOptions,
     ) -> Self {
         Self(Arc::new(Manager {
             input,
             models,
-            dependencies,
+            options,
             jobs: Mutex::default(),
         }))
     }
@@ -255,7 +256,10 @@ impl Setup {
             let mut seen = IndexSet::new();
             for choice in choices {
                 let id = text(choice, "id")?;
-                let dep = dependencies::find(id).ok_or_else(|| reject("invalid_request"))?;
+                let dep = self
+                    .0
+                    .find_dependency(id)
+                    .ok_or_else(|| reject("invalid_request"))?;
                 if !seen.insert(id) || (choice["action"] == "install" && !dep.installable) {
                     return Err(reject("invalid_request"));
                 }
@@ -340,6 +344,7 @@ impl Manager {
                     text(request, "provider")?,
                     text(request, "method")?,
                     job,
+                    self.options.oauth_runtime.clone(),
                 )
                 .await?;
                 job.check()?;
@@ -376,7 +381,7 @@ impl Manager {
         let settings = access_settings(&self.input, None::<fn(&mut Value) -> Result<()>>).await?;
         let (providers, credentials) = self.models.setup_catalog(&self.input.agent_dir).await?;
         let dependencies = futures::future::join_all(
-            dependencies::DEFINITIONS
+            self.dependency_list()
                 .iter()
                 .map(|dep| self.dependency(dep, &settings)),
         )
@@ -436,11 +441,23 @@ impl ServicePort for Setup {
             "modelProviderReady" => {
                 let settings =
                     access_settings(&self.0.input, None::<fn(&mut Value) -> Result<()>>).await?;
-                let dep = dependencies::find("claude-code").ok_or_else(|| reject("unavailable"))?;
-                let status = self.0.dependency(dep, &settings).await;
-                Ok(json!(
-                    status["enabled"] == true && status["available"] == true
-                ))
+                for dep in self
+                    .0
+                    .dependency_list()
+                    .iter()
+                    .filter(|dep| dep.provides_models)
+                {
+                    if settings["builtinExtensions"][dep.extension] != false
+                        && self
+                            .0
+                            .inspect(dep)
+                            .await
+                            .is_ok_and(|status| status["available"] == true)
+                    {
+                        return Ok(json!(true));
+                    }
+                }
+                Ok(json!(false))
             }
             "validateStart" => {
                 self.validate(&params, &self.0.jobs.lock().unwrap())?;
@@ -485,7 +502,11 @@ impl ServicePort for Setup {
                     return Ok(dependencies::cancelled());
                 }
                 let id = text(&params, "id")?;
-                if !dependencies::find(id).is_some_and(|dep| dep.installable) {
+                if !self
+                    .0
+                    .find_dependency(id)
+                    .is_some_and(|dep| dep.installable)
+                {
                     return Ok(dependencies::unavailable());
                 }
                 let (_, job) = self.start(

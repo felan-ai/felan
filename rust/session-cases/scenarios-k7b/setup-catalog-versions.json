@@ -1,0 +1,32 @@
+{
+  "name": "setup-catalog-versions",
+  "transcriptCount": 0,
+  "tools": {
+    "agent-browser": "1.2.3",
+    "codebase-memory-mcp": "1.2.3",
+    "markitdown": "1.2.3",
+    "rtk": "1.2.3"
+  },
+  "steps": [
+    {
+      "send": {
+        "op": "hello",
+        "params": {
+          "clientVersion": "$version",
+          "protocol": 1,
+          "kind": "headless",
+          "interactionKinds": ["form"],
+          "capabilities": [],
+          "target": "$target"
+        }
+      }
+    },
+    {
+      "send": {
+        "op": "host.setup.catalog",
+        "params": {}
+      }
+    }
+  ],
+  "provider": []
+}

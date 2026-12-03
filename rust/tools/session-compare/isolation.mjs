@@ -34,9 +34,16 @@ export function scenarioDirectories(host) {
   return host === 'k4' ? ['scenarios', 'scenarios-k4'] : [`scenarios-${host}`];
 }
 
-export function isolate(exportFormat = 'jsonl', host = 'm1') {
+export function isolate(exportFormat = 'jsonl', host = 'm1', tools) {
   assert(['darwin', 'linux'].includes(process.platform), 'M1 uses POSIX local IPC');
   assert(['jsonl', 'html'].includes(exportFormat), 'Unknown export format');
+  if (tools !== undefined) {
+    assert(tools && typeof tools === 'object' && !Array.isArray(tools), 'Expected a tools map');
+    for (const [name, version] of Object.entries(tools)) {
+      assert(/^[a-zA-Z0-9][a-zA-Z0-9._-]*$/.test(name), 'Invalid fixture executable name');
+      assert(typeof version === 'string' && /^\d+\.\d+\.\d+$/.test(version), 'Invalid fixture version');
+    }
+  }
   const root = join(realpathSync('/tmp'), 'felan-session-compare-m1');
   mkdirSync(root, { mode: 0o700 });
   const directory = join(root, 'rt'), agent = join(directory, 'agent'), work = join(root, 'work');
@@ -45,8 +52,15 @@ export function isolate(exportFormat = 'jsonl', host = 'm1') {
   for (const path of [agent, work, ...['home', 'tmp', 'config', 'cache', 'data', 'run'].map((p) => join(root, p))]) {
     mkdirSync(path, { recursive: true, mode: 0o700 });
   }
+  const bin = join(root, 'bin');
+  if (tools !== undefined) {
+    mkdirSync(bin, { mode: 0o700 });
+    for (const [name, version] of Object.entries(tools)) {
+      writeFileSync(join(bin, name), `#!/bin/sh\n[ "$#" -eq 1 ] && [ "$1" = --version ] || exit 1\nprintf '%s\\n' '${name} ${version}'\n`, { flag: 'wx', mode: 0o700 });
+    }
+  }
   i.env = {
-    PATH: process.env.PATH,
+    PATH: tools === undefined ? process.env.PATH : `${bin}:/usr/bin:/bin`,
     NODE_OPTIONS: `--import=${new URL('./isolated-target.mjs', import.meta.url).href}`,
     LANG: 'en_US.UTF-8',
     TZ: 'UTC',

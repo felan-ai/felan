@@ -21,6 +21,7 @@ node --test rust/tools/session-compare/compare.test.mjs
 | `k4` | Thirteen extensions, 33 cases in `scenarios/` and `scenarios-k4/` | `reference-k4/` |
 | `k4-title` | The original twelve plus session title. Both cases wait for the generated title before listing or renaming the session. | `reference-k4-title/` |
 | `k7` | The M1 host with six provider cases in `scenarios-k7/` | `reference-k7/` |
+| `k7b` | The M1 host with setup cases in `scenarios-k7b/` | `reference-k7b/` |
 
 Powerline and session title publish in the background. The original cases do not wait for them. The dedicated cases compare every frame, including the ones before each wait. Five TypeScript runs of `generated-title` received the title request before the agent request. The provider gives each its own scripted answer and compares the HTTP bodies in arrival order. No host loads account credentials. The K4 fixtures create an empty savings directory to avoid a failed background read at shutdown.
 
@@ -86,6 +87,8 @@ FELAN_TEST_DAEMON=/absolute/path/to/daemon node --test --test-name-pattern='deta
 Each scenario contains `steps` and one `provider` entry per expected POST. `send` supplies `op`, `params` and an optional `session`; the driver adds `v` and a fresh UUIDv7 `id`. It waits for the correlated accepted reply. `save` binds dotted field paths from a reply or event. Strings beginning with `$` reference these bindings or the fixture's cwd, client version, wire target and current daemon identity. `wait` matches all its dotted field predicates against frames since the last send on that connection, including frames that arrived before the reply. `expect` checks dotted fields of the matched frame. `reject` requires a rejected reply with the given error code. The `on` field selects the connection. `restart: "ts"` switches to TypeScript. `restart: true` launches the selected daemon again. Completion requires an idle update for the prompted **run ID**; attach can emit an earlier idle update with no run ID.
 
 Each provider entry supplies ordered `parts`, optional `finish` and optional `usage`, or an HTTP context-length `error`. A scenario can set its scripted `model.contextWindow` and merge `model.settings` into the default fixture settings. A part carries `text` or a function `tool`, its `id` and `args`. A `delay` is in milliseconds. An `after` part waits for the driver's named `release` or a closed response. The runner opens only a loopback listener on an OS-assigned port. It installs `models.json` and `settings.json` in the isolated agent directory. `m1/script` uses `openai-completions`, the loopback `/v1` URL and a dummy local key. `host.m1.json` keeps the packaged services, including the memory scheduler service, but loads only `ext-ask-user`, `ext-tasks` and `ext-background-bash` as extensions.
+
+A scenario with a `tools` map replaces `PATH` with a private fixture directory followed by `/usr/bin:/bin`. Each entry is an executable name and a version. The executable only answers `--version`, printing its name and version. An empty map restricts the fixture to system executables. `setup-api-key` uses an empty map, and `setup-catalog-versions` exercises the catalog with synthetic versions of the optional tools.
 
 ### Provider cases
 
