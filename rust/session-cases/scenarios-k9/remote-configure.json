@@ -1,0 +1,15 @@
+{
+  "name": "Configure sharing and override it for one session",
+  "platformFixture": true,
+  "transcriptCount": 1,
+  "provider": [],
+  "steps": [
+    {"send":{"op":"hello","params":{"clientVersion":"$version","protocol":1,"kind":"headless","interactionKinds":["form"],"capabilities":[],"target":"$target"}}},
+    {"send":{"op":"remote.status","params":{}},"expect":{"result.configured":false,"result.state":"off","result.share":"on-request","result.apiUrl":"$platform.origin"}},
+    {"send":{"op":"remote.configure","params":{"action":"share","share":"all"}},"expect":{"result.share":"all"}},
+    {"send":{"op":"sessions.create","params":{"cwd":"$cwd"}},"save":{"session":"result.sessionId"}},
+    {"send":{"op":"attach","session":"$session","params":{"expected":"$identity"}}},
+    {"send":{"op":"session.remote","session":"$session","params":{"shared":false}}},
+    {"send":{"op":"remote.status","params":{}},"expect":{"result.configured":false,"result.pending":0,"result.sessions":0}}
+  ]
+}

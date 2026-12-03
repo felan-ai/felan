@@ -1,0 +1,4 @@
+{"type":"session","version":3,"id":"c0de0000-c0de-4c0d-8000-000000000009","timestamp":"2022-01-03T03:04:05.000Z","cwd":"$cwd"}
+{"type":"message","id":"ab12bc34","parentId":null,"timestamp":"2022-01-03T03:04:06.000Z","message":{"role":"user","content":[{"type":"text","text":"What color was the second bicycle?"}],"timestamp":1641179046000}}
+{"type":"message","id":"ab12bc35","parentId":"ab12bc34","timestamp":"2022-01-03T03:04:07.000Z","message":{"role":"assistant","content":[{"type":"text","text":"It was blue."}],"api":"openai-completions","provider":"m1","model":"script","usage":{"input":5,"output":4,"cacheRead":0,"cacheWrite":0,"totalTokens":9,"cost":{"input":0,"output":0,"cacheRead":0,"cacheWrite":0,"total":0}},"stopReason":"stop","timestamp":1641179047000}}
+{"type":"thinking_level_change","id":"ab12bc36","parentId":"ab12bc35","timestamp":"2022-01-03T03:04:08.000Z","thinkingLevel":"off"}

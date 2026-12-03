@@ -356,19 +356,41 @@ test('a declared transport failure diagnostic hides the stack, the error text an
   assert.notEqual(moved[key], ts[key]);
   assert.deepEqual(differences(ts, moved), []);
 });
+test('declared publication batches join the requests of one session and keep every event', options, () => {
+  const declared = JSON.parse(readFileSync(new URL('../../session-cases/declared-differences.json', import.meta.url)));
+  const ref = read('s01'), key = 'platform-http.jsonl', path = '/rest/v1/rpc/publish_session_events';
+  const publish = (session, revision, seqs) => JSON.stringify({ path, method: 'POST', headers: {},
+    body: { p_session: { session, revision }, p_events: seqs.map((seq) => ({ session, seq })) } });
+  const claim = JSON.stringify({ path: '/rest/v1/rpc/claim_session_commands', method: 'POST', headers: {}, body: {} });
+  const file = (...lines) => ({ ...ref, [key]: lines.join('\n') + '\n' });
+  const three = file(publish('a', 1, [1, 2]), publish('a', 2, [3]), publish('a', 3, [4]));
+  const two = file(publish('a', 2, [1, 2, 3]), publish('a', 3, [4]));
+  assert.equal(differences(three, two).length, 1);
+  const used = new Set();
+  assert.deepEqual(differences(three, two, declared, used), []);
+  assert(used.has('publication-batches'));
+  // A missing event, another last row, another session and a request in between stay differences.
+  assert.equal(differences(three, file(publish('a', 3, [1, 2, 3])), declared).length, 1);
+  assert.equal(differences(three, file(publish('a', 4, [1, 2, 3, 4])), declared).length, 1);
+  assert.equal(differences(three, file(publish('a', 2, [1, 2, 3]), publish('b', 3, [4])), declared).length, 1);
+  assert.equal(differences(three, file(publish('a', 2, [1, 2, 3]), claim, publish('a', 3, [4])), declared).length, 1);
+});
 test('declared differences hide only the declared values', options, () => {
   const declared = JSON.parse(readFileSync(new URL('../../session-cases/declared-differences.json', import.meta.url)));
   const ref = read('s01'), key = 'server-frames.jsonl';
   const rows = ref[key].trim().split('\n').map((l) => JSON.parse(l));
   const hello = rows.find((r) => Array.isArray(r.frame.result?.operations));
-  const remote = new Set(declared.serverFrames.find(d => d.name === 'advertised-operations').omitOperations);
-  hello.frame.result.operations = hello.frame.result.operations.filter(op => !remote.has(op));
   hello.frame.result.composition.providerDigest = '0'.repeat(64);
   const candidate = { ...ref, [key]: rows.map((r) => JSON.stringify(r) + '\n').join('') };
   assert(differences(ref, candidate).some((s) => s.startsWith(key + ':')));
   const used = new Set();
   assert.deepEqual(differences(ref, candidate, declared, used), []);
-  assert.deepEqual([...used].sort(), ['advertised-operations', 'provider-digest']);
+  assert.deepEqual([...used], ['provider-digest']);
+  const remoteIndex = hello.frame.result.operations.indexOf('session.remote');
+  const [remote] = hello.frame.result.operations.splice(remoteIndex, 1);
+  const missing = { ...ref, [key]: rows.map(r => JSON.stringify(r) + '\n').join('') };
+  assert(differences(ref, missing, declared).some(s => s.startsWith(key + ':')));
+  hello.frame.result.operations.splice(remoteIndex, 0, remote);
   hello.frame.result.operations.splice(1, 0, 'not-advertised-by-typescript');
   const extra = { ...ref, [key]: rows.map((r) => JSON.stringify(r) + '\n').join('') };
   assert(differences(ref, extra, declared).some((s) => s.startsWith(key + ':')));

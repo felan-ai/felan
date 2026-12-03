@@ -8,6 +8,7 @@ import { provider } from './provider.mjs';
 import { webFixture } from './web-fixture.mjs';
 import { memoryDirectory, memoryWriterOwner, retainedMemoryManifest, seedMemory } from './memory-fixture.mjs';
 import { mcpConfig, mcpFixture } from './mcp-fixture.mjs';
+import { platformFixture } from './platform-fixture.mjs';
 
 const jsonl = (rows) => rows.map((r) => JSON.stringify(r) + '\n').join('');
 function seedLegacyTranscript(i, name) {
@@ -68,7 +69,7 @@ export async function capture(name, cmd, host = 'm1') {
 export async function captureScenario(scenario, cmd, host) {
   const exportFormat = scenario.captureExport === true ? 'jsonl' : scenario.captureExport;
   const i = isolate(exportFormat, host, scenario.tools), art = { client: [], server: [], provider: [] };
-  let p, web, mcp;
+  let p, web, mcp, platform;
   try {
     i.userHost = scenario.userHost;
     if (scenario.changeHost) {
@@ -96,8 +97,13 @@ export async function captureScenario(scenario, cmd, host) {
     if (scenario.claudeCode) seedClaudeCode(i);
     if (scenario.legacyTranscript) seedLegacyTranscript(i, scenario.legacyTranscript);
     for (const name of scenario.legacyTranscripts ?? []) seedLegacyTranscript(i, name);
+    if (scenario.platformFixture) {
+      platform = await platformFixture(scenario.platformFixture);
+      i.env.FELAN_API_URL = platform.origin;
+      if (scenario.platformFixture.holdFirstPublication) i.env.FELAN_DAEMON_FIXTURE_REMOTE_SECRET = '1';
+    }
     p = await provider(i, scenario.provider, art.provider, host, [], scenario.model);
-    await drive(i, cmd, scenario, art, p);
+    await drive(i, cmd, scenario, art, p, platform);
     p.verify();
     web?.verify();
     mcp?.verify();
@@ -106,6 +112,11 @@ export async function captureScenario(scenario, cmd, host) {
       'server-frames.jsonl': art.server.join('\n') + '\n',
       'provider-requests.jsonl': jsonl(art.provider),
     };
+    if (platform) {
+      platform.verify();
+      files['platform-http.jsonl'] = jsonl(platform.requests);
+      files['platform-websocket.jsonl'] = jsonl(platform.frames);
+    }
     if (art.output !== undefined) files['cli-output.jsonl'] = art.output;
     if (scenario.captureInsightsReport) files['insights-report.json'] = insightsReport(i);
     if (exportFormat) {
@@ -186,6 +197,6 @@ export async function captureScenario(scenario, cmd, host) {
     web?.close();
     mcp?.close();
     p?.close();
-    await cleanup(i);
+    try { await platform?.close(); } finally { await cleanup(i); }
   }
 }

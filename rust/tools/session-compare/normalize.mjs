@@ -184,18 +184,19 @@ export function normalized(files) {
     }
     if (k === 'stack' && typeof parent?.message === 'string' && file.startsWith('transcripts/')) return '<stack>';
     if (k === 'markdown' && typeof parent?.title === 'string') return o.replace(oauthRandom, (_, name) => `<${name}>`);
-    if (file === 'control-store.json' && k === 'data' && typeof parent.id === 'string') {
+    if (file === 'control-store.json' && k === 'data' &&
+      (typeof parent.id === 'string' || typeof parent.session === 'string' && Number.isSafeInteger(parent.seq))) {
       return compact(o, undefined, (row) => {
-        const req = requests.get(row.id) ??
-          (row.op === 'host.stop' && generations.length
-            ? { v: 1, id: row.id, op: row.op, params: { expected: generations.shift(), mode: 'drain' } }
-            : undefined);
-        if (rules.requestDigest === 'verify-canonical-sha256' && req && row.op && row.identity) {
-          const payload = canonicalRequestPayload(req), digest = createHash('sha256').update(payload).digest('hex');
-          if (row.identity.sha256 === digest) {
-            row.identity.sha256 = '<verified-request-digest>';
-          }
-          if (row.retainUntil !== requestRetainUntil(row.id, row.admittedAt)) {
+        if (rules.requestDigest === 'verify-canonical-sha256' && row.op && row.identity) {
+          const valid = req => createHash('sha256').update(canonicalRequestPayload(req)).digest('hex') === row.identity.sha256;
+          const req = requests.get(row.id);
+          const stop = !req && row.op === 'host.stop';
+          const generation = stop ? generations.findIndex(expected => valid({
+            v: 1, id: row.id, op: row.op, params: { expected, mode: 'drain' },
+          })) : -1;
+          if (generation !== -1) generations.splice(0, generation + 1);
+          if (req && valid(req) || generation !== -1) row.identity.sha256 = '<verified-request-digest>';
+          if ((req || stop) && row.retainUntil !== requestRetainUntil(row.id, row.admittedAt)) {
             row.retainUntil = `invalid retention: ${row.retainUntil - row.admittedAt}`;
           }
         }
@@ -287,7 +288,6 @@ export function normalized(files) {
 export function applyDeclared(files, declared, used = new Set()) {
   const name = 'server-frames.jsonl', client = 'client-frames.jsonl';
   if (!declared?.serverFrames?.length || typeof files[name] !== 'string') return files;
-  const omitOperations = new Set(declared.serverFrames.find(d => d.name === 'advertised-operations')?.omitOperations);
   // The real TypeScript client asks for host.status right after hello when the daemon's provider
   // digest differs from its own. Drop exactly those requests and their replies.
   const probes = new Set(), previous = new Map();
@@ -319,14 +319,6 @@ export function applyDeclared(files, declared, used = new Set()) {
     const result = row.frame?.outcome === 'accepted' ? row.frame.result : undefined;
     if (!result) return line;
     let changed = false;
-    if (Array.isArray(result.operations) && result.identity) {
-      const operations = result.operations.filter(op => !omitOperations.has(op));
-      if (operations.length !== result.operations.length) {
-        result.operations = operations;
-        used.add('advertised-operations');
-        changed = true;
-      }
-    }
     if (typeof result.composition?.providerDigest === 'string') {
       result.composition.providerDigest = '<declared:provider-digest>';
       used.add('provider-digest');
@@ -334,8 +326,31 @@ export function applyDeclared(files, declared, used = new Set()) {
     }
     return changed ? JSON.stringify(row) : line;
   }).join('\n');
-  return transportFailureDiagnostic(streamingUsage(
-    { ...files, [name]: text, ...(typeof clientText === 'string' && { [client]: clientText }) }, declared, used), declared, used);
+  return publicationBatches(transportFailureDiagnostic(streamingUsage(
+    { ...files, [name]: text, ...(typeof clientText === 'string' && { [client]: clientText }) }, declared, used), declared, used), declared, used);
+}
+
+// TypeScript cuts a session's changes into publish requests by a 0 ms timer and by what arrives while a
+// request is in flight. Rust publishes once it has taken every queued change. Consecutive publish
+// requests for one session are joined: every event stays, in order, with the session row of the last request.
+function publicationBatches(files, declared, used) {
+  const name = 'platform-http.jsonl', path = '/rest/v1/rpc/publish_session_events';
+  if (!declared?.platformRequests?.some((d) => d.name === 'publication-batches') || typeof files[name] !== 'string') return files;
+  const out = [];
+  let joined = false;
+  for (const line of files[name].split('\n')) {
+    let row;
+    try { row = line ? JSON.parse(line) : undefined; } catch { row = undefined; }
+    const publish = row?.path === path && JSON.stringify(row) === line && Array.isArray(row.body?.p_events) ? row : undefined;
+    const last = out.at(-1)?.publish;
+    if (publish && last && last.body.p_session?.session === publish.body.p_session?.session) {
+      publish.body = { ...publish.body, p_events: [...last.body.p_events, ...publish.body.p_events] };
+      out[out.length - 1] = { publish };
+      joined = true;
+    } else out.push(publish ? { publish } : { line });
+  }
+  if (joined) used.add('publication-batches');
+  return { ...files, [name]: out.map((entry) => entry.publish ? JSON.stringify(entry.publish) : entry.line).join('\n') };
 }
 
 // A transport failure diagnostic in a stored assistant message. TypeScript stores a JavaScript stack

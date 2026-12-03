@@ -95,8 +95,9 @@ async function connection(i, id, art) {
     },
   };
 }
-export async function drive(i, cmd, scenario, art, provider) {
+export async function drive(i, cmd, scenario, art, provider, platform) {
   const vars = {
+    platform: platform && { origin: platform.origin, hostId: platform.hostId },
     ...scenario.variablesByHost?.[i.hostName],
     cwd: i.work, version: FELAN_VERSION, target: protocolTarget(i.resolved), exportPath: i.exportPath,
   };
@@ -153,6 +154,16 @@ export async function drive(i, cmd, scenario, art, provider) {
             await sleep(250);
           }
         } finally { db.close(); }
+        continue;
+      }
+      if (step.remotePrompt) {
+        assert(platform);
+        platform.prompt(fill(step.remotePrompt, vars));
+        continue;
+      }
+      if (step.waitForPlatform) {
+        assert(platform);
+        await platform.wait(fill(step.waitForPlatform, vars));
         continue;
       }
       if (step.waitForRequests) {

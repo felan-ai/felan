@@ -1,0 +1,20 @@
+{
+  "name": "Replay a queued publication after crashing the daemon",
+  "platformFixture": {"holdFirstPublication":true},
+  "legacyTranscript": "remote-session",
+  "provider": [],
+  "steps": [
+    {"send":{"op":"hello","params":{"clientVersion":"$version","protocol":1,"kind":"headless","interactionKinds":["form"],"capabilities":[],"target":"$target"}}},
+    {"send":{"op":"remote.configure","params":{"action":"login","apiUrl":"$platform.origin"}},"expect":{"result.state":"connecting","result.configured":false,"result.pairing.userCode":"BCDF-GHJK"}},
+    {"waitForPlatform":{"event":"phx_join"}},
+    {"waitForPlatform":{"path":"/rest/v1/rpc/claim_session_commands","count":2}},
+    {"send":{"op":"attach","session":"c0de0000-c0de-4c0d-8000-000000000009","params":{"expected":"$identity"}}},
+    {"send":{"op":"session.remote","session":"c0de0000-c0de-4c0d-8000-000000000009","params":{"shared":true}}},
+    {"waitForPlatform":{"path":"/rest/v1/rpc/publish_session_events"}},
+    {"restart":"crash"},
+    {"send":{"op":"hello","params":{"clientVersion":"$version","protocol":1,"kind":"headless","interactionKinds":["form"],"capabilities":[],"target":"$target"}}},
+    {"waitForPlatform":{"path":"/rest/v1/rpc/publish_session_events","count":2}},
+    {"waitForPlatform":{"event":"phx_join","count":2}},
+    {"waitForPlatform":{"path":"/rest/v1/rpc/claim_session_commands","count":4}}
+  ]
+}

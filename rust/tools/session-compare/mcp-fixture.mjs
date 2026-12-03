@@ -16,8 +16,21 @@ export const mcpConfig = kind => ({ mcpServers: { docs: {
 export function fixtureSecretStorageSource(source) {
   const real = "    const { AsyncEntry } = await import('@napi-rs/keyring');\n    return new AsyncEntry(service, account);";
   assert.equal(source.split(real).length, 2, 'Unknown credential storage build. Refusing to start.');
-  return 'const fixtureSecrets = new Map();\n' + source.replace(real, `    if (process.env.FELAN_DAEMON_FIXTURE_HOST_IO !== '1') {
+  return `import { readFile as readSecretFile, writeFile as writeSecretFile, rm as removeSecretFile } from 'node:fs/promises';
+import { join as joinSecretPath } from 'node:path';
+const fixtureSecrets = new Map();
+` + source.replace(real, `    if (process.env.FELAN_DAEMON_FIXTURE_HOST_IO !== '1') {
 ${real}
+    }
+    if (service === 'felan.remote' && account === 'pat' && process.env.FELAN_DAEMON_FIXTURE_REMOTE_SECRET === '1') {
+      const file = joinSecretPath(process.env.FELAN_AGENT_DIR, 'fixture-remote-credential');
+      return {
+        getPassword: signal => readSecretFile(file, { encoding: 'utf8', signal }).catch(error => {
+          if (error.code !== 'ENOENT') throw error;
+        }),
+        setPassword: (value, signal) => writeSecretFile(file, value, { mode: 0o600, signal }),
+        deleteCredential: async signal => { signal?.throwIfAborted(); await removeSecretFile(file, { force: true }); },
+      };
     }
     const key = JSON.stringify([service, account]);
     return {

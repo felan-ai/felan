@@ -23,6 +23,7 @@ node --test rust/tools/session-compare/compare.test.mjs
 | `k7` | The M1 host with ten provider cases in `scenarios-k7/` | `reference-k7/` |
 | `k7b` | The M1 host with setup cases in `scenarios-k7b/` | `reference-k7b/` |
 | `k8` | The K4 host plus RTK, web access, Codebase Memory, browser and MCP, with their cases in `scenarios-k8/`. `config-definitions` reads the configuration schemas these extensions contribute. | `reference-k8/` |
+| `k9` | The M1 host with remote connector cases in `scenarios-k9/`. | `reference-k9/` |
 | `packaged` | `packaged-catalog` uses `apps/felan/src/host.json` unchanged and captures the tools, slash commands, config and host status. `packaged-prompt` runs a prompt with a tool call on it and compares the provider requests byte for byte, with the powerline footer switched off by a user setting, because the number and moment of its intermediate redraws depend on I/O timing. The user host cases exercise agent-directory lookup, missing or incompatible required services, and disabled tasks. | `reference-packaged/` |
 
 Powerline and session title publish in the background. The original cases do not wait for them. The dedicated cases compare every frame, including the ones before each wait. Five TypeScript runs of `generated-title` received the title request before the agent request. The provider gives each its own scripted answer and compares the HTTP bodies in arrival order. No host loads account credentials. The K4 fixtures create an empty savings directory to avoid a failed background read at shutdown.
@@ -122,6 +123,20 @@ K7 adds provider-specific headers to the existing `accept` and `content-type` ca
 
 A WebSocket upgrade has a `connection` number in open order, starting at 1. Each client frame records that number and its exact text in `body`. A refused upgrade has `upgrade: "refused"` instead of a connection number. The fixture checks each scripted frame's expected `connection` and `previousResponse` against what the client sent. The `disconnectProvider` step closes a connection by number and waits for the client to acknowledge the close.
 
+### Remote cases
+
+The `k9` host uses a mock platform at `127.0.0.1:39179`. The fixed port appears in pairing results and persisted configuration. The fixture accepts only synthetic credentials in isolated storage. `waitForPlatform` waits for a given HTTP `path` or Phoenix `event`, with an optional `count`. With `path` and `seq` it waits for a publish request that carries the event with that sequence number, however the daemon cut its requests.
+
+| Case | What runs |
+| --- | --- |
+| `remote-configure` | Read `remote.status`, change the host's default with `remote.configure`, then override sharing with `session.remote`. |
+| `remote-publish` | Share a session with a fixed transcript and publish its message history and current state. |
+| `remote-prompt` | Deliver a command hint over Phoenix, claim a prompt for the shared session, and wait for an accepted command outcome and an idle run. |
+| `remote-restart` | Hold the first publication response, crash the daemon with the unacknowledged rows in SQLite, then restart it with the same isolated credential and verify that it sends the same sequence again. |
+| `remote-pair` | Start browser pairing without opening a browser, approve the first poll, and wait for token exchange, registration, the Phoenix join and command claims. Confirm `remote.status` reports the paired host. |
+
+`platform-http.jsonl` captures each HTTP call in arrival order. The fixture checks the body against its canonical JSON before capture and checks the authorization headers without storing them. `platform-websocket.jsonl` captures upgrade paths and the exact outgoing Phoenix frame bodies.
+
 ### Artifact files
 
 Each `reference/sNN/` has:
@@ -142,8 +157,8 @@ Each `reference/sNN/` has:
 `normalization.json` lists the allowed differences. `normalize.mjs` applies them in memory to both runs; the artifacts retain their original bytes.
 
 - Version 4 and 7 UUIDs in the listed identity fields map to numbered tokens shared across artifacts in one case. UUID versions and references still have to agree. Only eight-digit entry IDs found in a captured Pi transcript or JSONL export get entry tokens. A copied entry keeps the same token across files. The tree parent, label target and copied transcript source must still refer to the correct entry or session. Compaction's `firstKeptEntryId` and a branch summary's `fromId` also have to refer to the same entries. A transcript filename keeps its directory, session ID and suffix; only its ISO filename timestamp gets a time token.
-- Named millisecond clocks, ISO `timestamp` strings, the SQLite `meta.clock` string and nonnegative integer `durationMs` measurements get typed tokens. No rule ignores revisions, sequence numbers, code point offsets, token counts, costs, exit codes, model names or message text.
-- The control store hashes request payloads that include fresh IDs. The runner verifies a stored digest against the original request using the built `canonicalRequestPayload` before substituting a digest token. The internal `host.stop` comes from `SIGTERM` and uses the hello identity for that generation and `mode: "drain"`. The byte count remains exact. The runner also checks the request retention deadline against `requestRetainUntil`.
+- Named millisecond clocks, ISO `timestamp` strings, the SQLite `meta.clock` string and nonnegative integer `durationMs` measurements get typed tokens. `occurredAt` is one of those clocks. The remote connector stamps a published change with its wall clock, except a backfilled message, which carries the message's own timestamp. The token hides that distinction, so a Rust test in `felan-remote` checks it. No rule ignores revisions, sequence numbers, code point offsets, token counts, costs, exit codes, model names or message text.
+- The control store hashes request payloads that include fresh IDs. The runner verifies a stored digest against the original request using the built `canonicalRequestPayload` before substituting a digest token. The internal `host.stop` comes from `SIGTERM` and uses the matching hello identity and `mode: "drain"`. A crash can leave a hello without a corresponding stop. The byte count remains exact. The runner also checks the request retention deadline against `requestRetainUntil`.
 - An MCP authorization link in a form's `markdown` carries a random OAuth `state` and the PKCE `code_challenge` of a random verifier. Two TypeScript runs differ in both. Only those two query values get tokens. The fixture authorization server checks that the verifier sent to the token endpoint hashes to the challenge it received, so the pairing is still verified.
 - A `ui.action` request names its element in `elementId` by the random identifier the daemon gave the presentation. It gets the same tokens as the presentation's `id`, so an action aimed at another element is still a difference.
 - `ord` in `control-store.json` numbers every row write. After a tool call starts a subagent, the daemon writes the child session's row when the tool runs and the projection row of the parent's streamed message when its 25 ms projection timer fires, about 5 ms later. In about one of eight full runs the timer wins, on either daemon. When that message row directly precedes the child's row, the comparison exchanges their two numbers, so both orders compare equal. No other write number is changed (ADR-028).
@@ -156,7 +171,14 @@ Each `reference/sNN/` has:
 
 ## Declared differences
 
-`declared-differences.json` lists what a Rust daemon cannot reproduce in the thin slice: the advertised operation list in a hello result, `composition.providerDigest`, and the extra `host.status` request the real TypeScript client sends after hello when that digest differs from its own. ADR-017 in `rust/DECISIONS.md` explains each. `compare --daemon-cmd` replaces the two values with tokens on both sides and drops the extra request with its reply before comparing, so differences after them stay visible, and prints every declared difference it applied. `record` and `compare --daemon ts` never read the file. Adding an entry needs a new ADR and the user's approval.
+`declared-differences.json` lists what a Rust daemon does not reproduce. Each entry names its ADR in `rust/DECISIONS.md`:
+
+- `composition.providerDigest`, and the extra `host.status` request the real TypeScript client sends after hello when that digest differs from its own (ADR-017). The value gets a token on both sides and the request is dropped with its reply.
+- Usage on a streaming delta event (ADR-022).
+- The stack, error text and key position of a stored transport failure diagnostic (ADR-026).
+- The boundaries between a session's publish requests to the platform (ADR-030). Consecutive `publish_session_events` requests for one session are joined into one with all their events and the last session row.
+
+`compare --daemon-cmd` applies them before comparing, so differences after them stay visible, and prints every declared difference it applied. `record` and `compare --daemon ts` never read the file. Adding an entry needs a new ADR and the user's approval.
 
 ## Isolation and launch contract
 
