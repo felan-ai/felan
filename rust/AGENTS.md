@@ -70,6 +70,8 @@ Tests that need Node helpers may call `node` on scripts inside your own scope. T
 - A scenario must not put a value computed from the current time on the wire or on the screen, unless `session-cases/README.md` documents a rule for exactly that value. To show session data, seed a transcript with fixed dates: `legacyTranscripts` in a session scenario, `legacy: { transcript }` in a tmux scenario. Use a transcript that already has a `thinking_level_change` entry, such as `fixtures/insights-blue.jsonl`. Attaching to a transcript without one appends an entry dated now.
 - The insights extension counted a seeded transcript only after a client had attached to it. Listing sessions was not enough.
 - A stub executable a scenario answers through (an opener, a helper) should take about 100 ms (`sleep 0.1`), for the same reason as a stub reply.
+- The daemon starts the assistant message at the first byte of a scripted reply. The first request of a daemon is slow enough that the pending messages are flushed before it. In a session created later the reply starts within a few milliseconds and the recorded order depends on that margin. Give the first reply of such a session `"startDelay": 100`.
+- Never record a scenario that lets the TypeScript daemon inspect the real Chrome. `FELAN_DAEMON_FIXTURE_HOST_IO=1` makes both daemons report that this host cannot verify Chrome (ADR-027), so a consent answered with "once" or "always" ends as unavailable. Do not unset the variable.
 
 ## Budget and result
 

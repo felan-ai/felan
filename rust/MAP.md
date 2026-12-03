@@ -90,7 +90,7 @@ The session task list holds the live state. "Kind" follows ADR-025: one core tas
 | K8b | Owner and host forms, browser consent | core crates | K8a | core | done |
 | K8b2 | MCP in the binary with the OAuth callback service | core crates, felan-ext-mcp | K8b, X10 | core | done |
 | K8b3 | Insights in the binary | core crates, felan-ext-insights | K8b2, X12 | core | done |
-| K8b4 | Existing-browser authorization: consent and setup forms, Chrome discovery, connection lease, policy persistence | core crates, felan-ext-browser | K8b3 | core | open |
+| K8b4 | Existing-browser authorization: consent and setup forms, Chrome discovery, connection lease, policy persistence | core crates, felan-ext-browser | K8b3 | core | done, not run against a real Chrome |
 | K8c | Memory in the binary with its scheduler service | core crates, felan-ext-memory | K8b4, X15b, X15c | core | open |
 | K8d | The default host configuration | core crates | K8c | core | open |
 | M3 | tmux catalogs A to D match with the scripted model and the default host config | coordinating session | K8 | gate | open |
@@ -101,6 +101,20 @@ The session task list holds the live state. "Kind" follows ADR-025: one core tas
 ## Not planned yet
 
 Rust clients and the Rust TUI (phase 6 of the plan), the cloud host in felan-platform (phase 7), Windows IPC, the Google, Bedrock, Vertex and Mistral adapters, distribution and cutover.
+
+## State after K8b4 (2026-12-03)
+
+Measured by the coordinating session on a release build of the commit that adds the always-allow scenario.
+
+- Existing-browser authorization is ported in `felan-daemon-bin/src/browser_authorization/`: Chrome discovery, the one-use loopback connection lease, the consent, setup and ready forms for the session owner, and saving the always-allow policy through the new session config writer in `felan-daemon`.
+- Session comparison: both daemons match every recording (31, 40, 2, 10, 4 and 25 on the six hosts), 112 in total. tmux comparison: 31 of 31 and 50 of 50. Format and workspace lint are clean and 108 tests pass on felan-daemon, felan-daemon-bin and felan-engine. The 25 browser tests passed ten runs in a row.
+- Nothing ran against a real Chrome or a real `agent-browser`. Discovery tests inject command output and use temporary directories, and lease tests connect to a loopback listener the test holds. With `FELAN_DAEMON_FIXTURE_HOST_IO=1` both daemons report that this host cannot verify Chrome, the TypeScript one through a stand-in that stops the daemon if it cannot be applied (ADR-027).
+- That stand-in made two "allow" scenarios safe to record. `browser-authorize-always` answers "Always allow", reads the saved policy back, and shows that a session created afterwards skips the consent form. On TypeScript a second request in the same session asks again, because the extension reads its policy when the session is created. Rust does the same.
+- Found in review and fixed: an invalid connection to the lease could hide a valid client that had connected before it, so the lease waited until it was cancelled. A test reproduces it.
+- Found by the always-allow scenario and fixed: the Rust daemon published the "Checking Chrome" status before the reply to the consent answer. The original saves the policy after file I/O, so the reply is written first. The config writer now lets the reply go first.
+- The scripted provider has a `startDelay` option. A reply that starts inside the daemon's 25 ms projection interval records an order no real provider produces. The first request of a daemon is slow enough by itself, and a session created later is not.
+- The known intermittent in `execution-child-tool` and `execution-steer` is closed by ADR-028: the comparison accepts the two racing writes in either order.
+- Still open in the core: memory (K8c), the default host configuration (K8d), the remote connector (K9).
 
 ## State after K8b3 (2026-12-03)
 
