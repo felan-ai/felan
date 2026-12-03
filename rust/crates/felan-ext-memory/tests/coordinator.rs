@@ -760,7 +760,8 @@ async fn coordinator_interval_and_explicit_backoff_match_typescript() {
     }
     f.worker(0).await.stop("success");
     until("initial publication", || async {
-        f.disk(&a).await[0].as_array().unwrap().is_empty()
+        let disk = f.disk(&a).await;
+        disk[0].as_array().unwrap().is_empty() && disk[4] == "success"
     })
     .await;
     for i in 6..=10 {
@@ -873,8 +874,10 @@ async fn coordinator_retries_external_writer_lease_like_typescript() {
     assert_eq!(f.state(&a).await, f.input["cases"]["writerContention"]);
     lease.release().await.unwrap();
     f.worker(0).await.stop("success");
+    // Publication writes the state file first and the outcome in the control file second.
     until("publication after writer release", || async {
-        f.disk(&a).await[0].as_array().unwrap().is_empty()
+        let disk = f.disk(&a).await;
+        disk[0].as_array().unwrap().is_empty() && disk[4] == "success"
     })
     .await;
     f.finish(
