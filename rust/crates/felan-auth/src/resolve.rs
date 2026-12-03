@@ -1,7 +1,48 @@
 use crate::{Error, OAUTH_PROVIDERS, OAuthRuntime, Result, device, refresh, storage::AuthStorage};
 use serde_json::{Value, json};
-use std::{path::PathBuf, sync::Arc, time::Duration};
+use std::{
+    collections::HashMap,
+    path::PathBuf,
+    sync::{Arc, LazyLock, Mutex, MutexGuard, PoisonError},
+    time::Duration,
+};
 use tokio::sync::oneshot;
+
+/// Results of shell-command config values, by the command text after `!`. Pi keeps them for the
+/// life of the process, so a key read from a secrets manager is fetched once and not for every
+/// model request. `None` records a command that failed or printed nothing.
+static COMMAND_RESULTS: LazyLock<Mutex<HashMap<String, Option<String>>>> =
+    LazyLock::new(Default::default);
+
+fn command_results() -> MutexGuard<'static, HashMap<String, Option<String>>> {
+    COMMAND_RESULTS
+        .lock()
+        .unwrap_or_else(PoisonError::into_inner)
+}
+
+/// The result of an earlier run of `command`, if there was one.
+pub fn remembered_command(command: &str) -> Option<Option<String>> {
+    command_results().get(command).cloned()
+}
+
+/// Records the output of `command` and returns the value later lookups get: the trimmed output,
+/// or `None` when the command failed or printed nothing.
+pub fn remember_command(command: &str, output: Option<&str>) -> Option<String> {
+    let value = output
+        .map(str::trim)
+        .filter(|text| !text.is_empty())
+        .map(str::to_owned);
+    command_results().insert(command.to_owned(), value.clone());
+    value
+}
+
+/// Saving a `!command` key runs it again on next use, even when the key did not change. A user
+/// can sign in to a secrets manager and save the key again to recover from a failure.
+pub fn forget_command(config: &str) {
+    if let Some(command) = config.strip_prefix('!') {
+        command_results().remove(command);
+    }
+}
 
 pub trait AuthContext: Send + Sync {
     fn env(&self, name: &str) -> Option<String>;

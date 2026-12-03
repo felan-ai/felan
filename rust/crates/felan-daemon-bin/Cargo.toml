@@ -52,7 +52,7 @@ futures.workspace = true
 nix = { workspace = true, features = ["fs"] }
 reqwest = { workspace = true, features = ["stream", "native-tls", "gzip", "deflate", "brotli"] }
 serde_json.workspace = true
-tokio = { workspace = true, features = ["macros", "rt"] }
+tokio = { workspace = true, features = ["io-util", "macros", "process", "rt", "time"] }
 tokio-util.workspace = true
 
 [dev-dependencies]

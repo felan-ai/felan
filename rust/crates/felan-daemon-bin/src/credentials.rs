@@ -1,5 +1,5 @@
 use async_trait::async_trait;
-use felan_auth::resolve::{ProcessContext, config_value};
+use felan_auth::resolve::{ProcessContext, config_value, remember_command, remembered_command};
 use felan_ext_discretestack::{Credential, CredentialLookup, data::DISCRETESTACK_PROVIDER_ID};
 use felan_extension::Result;
 use nix::{
@@ -14,10 +14,14 @@ use std::{
     io::{self, Read},
     os::unix::fs::{MetadataExt, OpenOptionsExt},
     path::Path,
+    process::Stdio,
     sync::Arc,
+    time::Duration,
 };
+use tokio::io::AsyncReadExt;
 
 const MAX_BYTES: u64 = 1024 * 1024;
+const COMMAND_TIMEOUT: Duration = Duration::from_secs(10);
 const READ_FAILED: &str = "Stored provider credentials could not be read.";
 const INVALID: &str = "Stored provider credentials are invalid.";
 
@@ -37,10 +41,57 @@ impl StoredCredentials {
 impl CredentialLookup for StoredCredentials {
     async fn read(&self) -> Result<Option<Credential>> {
         let directory = self.0.clone();
-        tokio::task::spawn_blocking(move || read(&directory))
+        let mut credential = tokio::task::spawn_blocking(move || read(&directory))
             .await
-            .map_err(|_| READ_FAILED)?
+            .map_err(|_| READ_FAILED)??;
+        if let Some(Credential::ApiKey { key, env }) = &mut credential {
+            let resolved = match key.strip_prefix('!') {
+                Some(command) => command_output(command).await,
+                None => {
+                    let overlay = serde_json::to_value(&*env).map_err(|_| INVALID)?;
+                    config_value(key, &overlay, &ProcessContext).map_err(|_| INVALID)?
+                }
+            };
+            *key = resolved.unwrap_or_default();
+        }
+        Ok(credential)
     }
+}
+
+/// The output of a key stored as `!command`. Pi runs such a command once per process with a
+/// ten second limit and at most 1 MiB of output, and treats failure and empty output alike.
+async fn command_output(command: &str) -> Option<String> {
+    if let Some(result) = remembered_command(command) {
+        return result;
+    }
+    let run = async {
+        let mut child = tokio::process::Command::new("/bin/sh")
+            .arg("-c")
+            .arg(command)
+            .stdin(Stdio::null())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::null())
+            .kill_on_drop(true)
+            .spawn()
+            .ok()?;
+        let mut bytes = Vec::new();
+        child
+            .stdout
+            .take()?
+            .take(MAX_BYTES + 1)
+            .read_to_end(&mut bytes)
+            .await
+            .ok()?;
+        if bytes.len() as u64 > MAX_BYTES || !child.wait().await.ok()?.success() {
+            return None;
+        }
+        Some(String::from_utf8_lossy(&bytes).into_owned())
+    };
+    let output = tokio::time::timeout(COMMAND_TIMEOUT, run)
+        .await
+        .ok()
+        .flatten();
+    remember_command(command, output.as_deref())
 }
 
 fn read(directory: &File) -> Result<Option<Credential>> {
@@ -77,14 +128,9 @@ fn read(directory: &File) -> Result<Option<Credential>> {
     let Some(row) = rows.swap_remove(DISCRETESTACK_PROVIDER_ID) else {
         return Ok(None);
     };
-    let mut credential: Credential = serde_json::from_value(row).map_err(|_| INVALID)?;
-    if let Credential::ApiKey { key, env } = &mut credential {
-        let overlay = serde_json::to_value(env).map_err(|_| INVALID)?;
-        *key = config_value(key, &overlay, &ProcessContext)
-            .map_err(|_| INVALID)?
-            .unwrap_or_default();
-    }
-    Ok(Some(credential))
+    serde_json::from_value(row)
+        .map(Some)
+        .map_err(|_| INVALID.into())
 }
 
 #[cfg(test)]

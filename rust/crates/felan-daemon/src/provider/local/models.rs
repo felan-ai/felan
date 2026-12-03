@@ -2,7 +2,7 @@ use super::{Result, fail};
 use async_trait::async_trait;
 use felan_auth::{
     HttpRuntime, OAuthRuntime,
-    resolve::{Resolver, oauth_auth},
+    resolve::{Resolver, oauth_auth, remember_command, remembered_command},
     storage::AuthStorage,
 };
 use felan_catalog::{
@@ -99,6 +99,10 @@ impl Models {
             let Some(command) = next else {
                 return resolved;
             };
+            if let Some(remembered) = remembered_command(&command) {
+                results.insert(command, remembered);
+                continue;
+            }
             let shell = if cfg!(windows) { "cmd.exe" } else { "/bin/sh" };
             let flag = if cfg!(windows) { "/c" } else { "-c" };
             let output = self
@@ -115,8 +119,15 @@ impl Models {
                 )
                 .await
                 .ok()
-                .filter(|o| o.code == 0 && !o.killed && o.truncated != Some(true));
-            results.insert(command, output.map(|o| o.stdout));
+                .filter(|o| o.code == 0 && !o.killed && o.truncated != Some(true))
+                .map(|o| o.stdout);
+            // An interrupted request says nothing about the command, so it is not remembered.
+            let value = if signal.is_cancelled() {
+                None
+            } else {
+                remember_command(&command, output.as_deref())
+            };
+            results.insert(command, value);
         }
     }
 
@@ -357,6 +368,124 @@ mod tests {
                 })),
             })
         }
+    }
+
+    /// The agent loop asks for credentials before every model request. A token that expires
+    /// between two requests of one prompt is refreshed once, and the second request carries it.
+    #[tokio::test]
+    async fn a_token_that_expires_between_two_model_requests_is_refreshed_for_the_second() {
+        use tokio::io::{AsyncReadExt, AsyncWriteExt};
+
+        let fixture = tempfile::tempdir().unwrap();
+        let path = fixture.path();
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let config = json!({"providers": {"anthropic": {
+            "baseUrl": format!("http://{}", listener.local_addr().unwrap())
+        }}});
+        std::fs::write(path.join("models.json"), config.to_string()).unwrap();
+        let server = tokio::spawn(async move {
+            let mut heads = Vec::new();
+            for _ in 0..2 {
+                let (mut stream, _) = listener.accept().await.unwrap();
+                let mut request = Vec::new();
+                let mut chunk = [0; 8192];
+                let (end, length) = loop {
+                    let size = stream.read(&mut chunk).await.unwrap();
+                    assert_ne!(size, 0, "the request head is complete");
+                    request.extend_from_slice(&chunk[..size]);
+                    if let Some(end) = request.windows(4).position(|bytes| bytes == b"\r\n\r\n") {
+                        let head = String::from_utf8_lossy(&request[..end]).to_lowercase();
+                        let length = head
+                            .lines()
+                            .find_map(|line| line.strip_prefix("content-length:"))
+                            .map_or(0, |value| value.trim().parse::<usize>().unwrap());
+                        heads.push(head);
+                        break (end + 4, length);
+                    }
+                };
+                while request.len() < end + length {
+                    let size = stream.read(&mut chunk).await.unwrap();
+                    assert_ne!(size, 0, "the request body is complete");
+                    request.extend_from_slice(&chunk[..size]);
+                }
+                stream
+                    .write_all(b"HTTP/1.1 400 Bad Request\r\ncontent-length: 0\r\nconnection: close\r\n\r\n")
+                    .await
+                    .unwrap();
+            }
+            heads
+        });
+        let runtime =
+            HostAgentRuntime::new(path, HostAgentRuntimeOptions::new(path, path)).unwrap();
+        let tokens = Arc::new(TokenService {
+            now: AtomicI64::new(1_000),
+            refreshes: AtomicU32::new(0),
+        });
+        let models = LocalModels::with_oauth(path, Arc::new(runtime), tokens.clone());
+        models.0.storage.modify("anthropic", |_| async {
+            Ok(Some(json!({"type":"oauth","expires":900,"access":"expired","refresh":"fixture-refresh-0"})))
+        }).await.unwrap();
+        let model = models.find("anthropic", "claude-opus-5").unwrap();
+        let request = || async {
+            let options = StreamOptions {
+                max_retries: Some(0),
+                ..Default::default()
+            };
+            let _ = models
+                .stream(model, &Context::default(), options)
+                .unwrap()
+                .result()
+                .await;
+        };
+        request().await;
+        tokens.now.store(312_000, Ordering::Relaxed);
+        request().await;
+        let heads = server.await.unwrap();
+        // The fixture token lacks the prefix of an Anthropic OAuth token, so the adapter sends it
+        // as an API key.
+        assert!(
+            heads[0].contains("x-api-key: fixture-access-1"),
+            "{}",
+            heads[0]
+        );
+        assert!(
+            heads[1].contains("x-api-key: fixture-access-2"),
+            "{}",
+            heads[1]
+        );
+        assert_eq!(tokens.refreshes.load(Ordering::Relaxed), 2);
+    }
+
+    #[tokio::test]
+    async fn a_command_api_key_runs_once_for_the_process() {
+        let fixture = tempfile::tempdir().unwrap();
+        let path = fixture.path();
+        let runs = path.join("runs");
+        let command = format!("printf x >> '{}'; printf fixture-key", runs.display());
+        let config = json!({"providers": {"fixture": {
+            "baseUrl": "http://127.0.0.1:9/v1",
+            "api": "openai-completions",
+            "apiKey": format!("!{command}"),
+            "models": [{
+                "id": "script", "name": "Script", "reasoning": false, "input": ["text"],
+                "contextWindow": 128000, "maxTokens": 4096,
+                "cost": {"input": 0, "output": 0, "cacheRead": 0, "cacheWrite": 0}
+            }]
+        }}});
+        std::fs::write(path.join("models.json"), config.to_string()).unwrap();
+        let runtime =
+            HostAgentRuntime::new(path, HostAgentRuntimeOptions::new(path, path)).unwrap();
+        let models = LocalModels::load(path, Arc::new(runtime)).unwrap();
+        let model = models.find("fixture", "script").unwrap();
+        let options = StreamOptions::default();
+        for _ in 0..2 {
+            let auth = models.resolve_auth(model, &options).await.unwrap();
+            assert_eq!(auth.api_key.as_deref(), Some("fixture-key"));
+        }
+        assert_eq!(std::fs::read_to_string(&runs).unwrap(), "x");
+        felan_auth::resolve::forget_command(&format!("!{command}"));
+        models.resolve_auth(model, &options).await.unwrap();
+        assert_eq!(std::fs::read_to_string(&runs).unwrap(), "xx");
     }
 
     /// Pi applies `transformHeaders` in `Models.applyAuth`, before the adapter runs.

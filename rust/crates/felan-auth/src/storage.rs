@@ -69,6 +69,11 @@ impl AuthStorage {
             if let Some(next) = next {
                 data.insert(provider.to_owned(), next.clone());
                 save(&file.path, data)?;
+                if next["type"] == "api_key"
+                    && let Some(key) = next["key"].as_str()
+                {
+                    crate::resolve::forget_command(key);
+                }
                 Ok(Some(next))
             } else {
                 Ok(current)

@@ -152,3 +152,40 @@ async fn cancelled_caller_does_not_discard_a_rotated_token() {
         case["authJson"].as_str().unwrap().as_bytes()
     );
 }
+
+#[tokio::test]
+async fn saving_a_command_key_forgets_its_remembered_result() {
+    use felan_auth::resolve::{forget_command, remember_command, remembered_command};
+
+    let fixture = tempfile::tempdir().unwrap();
+    let command = format!("printf fixture # {}", fixture.path().display());
+    assert_eq!(remembered_command(&command), None);
+    assert_eq!(
+        remember_command(&command, Some(" fixture\n")).as_deref(),
+        Some("fixture")
+    );
+    assert_eq!(
+        remembered_command(&command),
+        Some(Some("fixture".to_owned()))
+    );
+    assert_eq!(remember_command(&command, Some(" \n")), None);
+    assert_eq!(remembered_command(&command), Some(None));
+
+    let storage = AuthStorage::new(fixture.path().join("auth.json"));
+    let key = format!("!{command}");
+    storage
+        .modify("fixture", |_| async {
+            Ok(Some(json!({"type": "api_key", "key": key})))
+        })
+        .await
+        .unwrap();
+    assert_eq!(remembered_command(&command), None);
+
+    remember_command(&command, None);
+    forget_command(&command);
+    assert_eq!(
+        remembered_command(&command),
+        Some(None),
+        "only a config value that starts with ! names a command"
+    );
+}

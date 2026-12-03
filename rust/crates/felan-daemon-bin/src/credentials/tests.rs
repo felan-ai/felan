@@ -82,3 +82,41 @@ async fn rejects_symlinks_hardlinks_and_oversized_auth_files() {
     File::create(&auth).unwrap().set_len(MAX_BYTES + 1).unwrap();
     assert_eq!(lookup.read().await.err().as_deref(), Some(READ_FAILED));
 }
+
+#[tokio::test]
+async fn runs_a_stored_command_key_once_and_again_after_it_is_forgotten() {
+    let root = fixture();
+    let runs = root.path().join("runs");
+    let command = format!(
+        "printf x >> '{}'; printf ' fixture-command-key\\n'",
+        runs.display()
+    );
+    let row =
+        serde_json::json!({"discretestack": {"type": "api_key", "key": format!("!{command}")}});
+    fs::write(root.path().join("auth.json"), row.to_string()).unwrap();
+    let lookup = StoredCredentials::open(root.path()).unwrap();
+    for _ in 0..2 {
+        let Some(Credential::ApiKey { key, .. }) = lookup.read().await.unwrap() else {
+            panic!("missing stored DiscreteStack key");
+        };
+        assert_eq!(key, "fixture-command-key");
+    }
+    assert_eq!(fs::read_to_string(&runs).unwrap(), "x");
+    felan_auth::resolve::forget_command(&format!("!{command}"));
+    assert!(lookup.read().await.unwrap().is_some());
+    assert_eq!(fs::read_to_string(&runs).unwrap(), "xx");
+}
+
+#[tokio::test]
+async fn a_failing_stored_command_key_leaves_the_key_empty() {
+    let root = fixture();
+    let command = format!("exit 3 # {}", root.path().display());
+    let row =
+        serde_json::json!({"discretestack": {"type": "api_key", "key": format!("!{command}")}});
+    fs::write(root.path().join("auth.json"), row.to_string()).unwrap();
+    let lookup = StoredCredentials::open(root.path()).unwrap();
+    let Some(Credential::ApiKey { key, .. }) = lookup.read().await.unwrap() else {
+        panic!("unresolved stored credential was lost");
+    };
+    assert!(key.is_empty());
+}
