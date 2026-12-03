@@ -94,7 +94,7 @@ The session task list holds the live state. "Kind" follows ADR-025: one core tas
 | K8c | Memory in the binary with its scheduler service | core crates, felan-ext-memory | K8b4, X15b, X15c | core | done, rest in K8c2 |
 | K8c2 | Memory dreaming runs, restart locks and `/memory open` in the binary | core crates, felan-ext-memory | K8c | core | done |
 | K8d | The default host configuration | core crates | K8c2 | core | done, tmux on the packaged host in K8e |
-| K8e | The tmux catalog passes reliably on the packaged host | core crates, felan-ext-powerline | K8d | core | open |
+| K8e | The tmux catalog passes reliably on the packaged host | core crates, felan-ext-powerline | K8d | core | done |
 | M3 | tmux catalogs A to D match with the scripted model and the default host config | coordinating session | K8 | gate | open |
 | R2 | Close the gaps in felan-remote | felan-remote | R1 | leaf | done |
 | K9 | Remote connector in the daemon | core crates | K8d, R1, R2 | core | open |
@@ -103,6 +103,27 @@ The session task list holds the live state. "Kind" follows ADR-025: one core tas
 ## Not planned yet
 
 Rust clients and the Rust TUI (phase 6 of the plan), the cloud host in felan-platform (phase 7), Windows IPC, the Google, Bedrock, Vertex and Mistral adapters, distribution and cutover.
+
+## State after K8e (2026-12-04)
+
+Measured by the coordinating session on a release build of the commit that fixes `attach`.
+
+The packaged-host tmux catalog failed a different scenario on each full run. There were three causes. One was a defect in the Rust daemon and two were races in the comparison.
+
+- **A client that attached could miss an event (Rust daemon, fixed).** `attach` took the session snapshot, awaited a flush of the queued frames, and only then added the client to the session's attachments. A frame published while the flush awaited went to the earlier attachments only, so the new client had a snapshot from before it and never received it. The TypeScript daemon takes the snapshot and subscribes in one synchronous call. The Rust handler now takes the snapshot, sends the queued frames to the earlier attachments and inserts the new one with no await in between (`server.rs`, `Entry::publish_queued`). The daemon runs on a current-thread runtime, so no publish can interleave.
+  - Evidence: in `session-fork` the Rust footer showed `savings …` from the fork until the next prompt 3.5 s later, in 3 of 24 full or grouped runs and in none of 12 runs of the scenario alone. A build with timing output in the powerline worker showed the worker publishing the loaded value 24 ms after the forked session started, and the publish returning without error, in the failing run exactly as in a passing one. The client attaches to the forked session in those same milliseconds.
+  - No test reproduces the lost frame on demand. It needs a publish inside a window of a few milliseconds. The `session-fork` scenario is the check, and it now fails with a timed-out wait when the footer stays in its loading state.
+- **The driver sent input before the client had attached (comparison, fixed).** Readiness meant a session row in the control store and a screen that had not changed for 450 ms. The daemon stores the row before the client attaches. Under load the TypeScript side was still unattached when the driver typed. `slash-list` then listed only the client's built-in commands, which made the name column 7 characters narrower (`progressive-context` is the widest extension command). `daemon-status` showed `1 active tasks · 0 attachments` on TypeScript against `0 active tasks · 1 attachments` on Rust. The `tasks` failure, where neither side showed the reply in 20 s, fits a prompt typed before attach, but its artifacts were not kept and this is not confirmed. The driver now asks the daemon through the client's own `daemon status --json` and waits for an attachment, and for a first client also for no active work.
+- **A checkpoint taken while a tool call is pending shows the footer of the last background refresh (comparison, fixed).** `restart-question` failed the same way `ask-user` did in K8d: `ctx 15` on TypeScript, `ctx 11k` on Rust. Both scenarios now start the reply that makes the call after 500 ms.
+
+Two changes make the next mismatch easier to read. A `settle` or `idle` wait no longer returns while the footer shows `savings …`. The timelines showed that indicator for about 465 ms on the TypeScript side in `restart-question` in three runs, longer than the 450 ms window. Each scenario directory now holds a per-side timeline of the screen changes the driver saw.
+
+Verification, each command run alone:
+
+- Format and workspace lint are clean. 103 tests pass on felan-daemon and felan-daemon-bin.
+- The Rust daemon matches all 125 session recordings on the seven hosts.
+- tmux: 31 of 31 on the three-extension host, 51 of 51 on the k4 host, and 51 of 51 in each of five consecutive full runs on the packaged host. Ten more runs of the nine scenarios from `resume` to `session-fork` passed 90 of 90.
+- Still open in the core: the remote connector (K9).
 
 ## State after K8d (2026-12-03)
 
@@ -115,10 +136,10 @@ Measured by the coordinating session on a release build of the commit that adds 
 - An unknown extension in a user host file stops both daemons at startup with different messages (I-020). No scenario compares the text.
 - tmux comparison: 31 of 31 on the three-extension host and 51 of 51 on the k4 host. On the packaged host three full runs passed 49, 50 and 50 of 51, each with different failures: `slash-list` and `tasks`, then `session-fork`, and before that `ask-user`. Each passes when run alone.
   - `ask-user` is fixed. Its checkpoint is taken while the tool call is pending, and the footer showed whichever state the last background refresh had left. The scripted reply arrived within a few milliseconds, before that refresh on one daemon and after it on the other. The reply now starts after 100 ms, and both daemons show the same footer on all three hosts.
-  - `session-fork`: after the fork the Rust footer still showed `savings …` when the screen had been stable for 3.5 s, where TypeScript showed the loaded value.
+  - `session-fork`: after the fork the Rust footer still showed `savings …` at the checkpoint, which is taken once the screen has not changed for 450 ms. TypeScript showed the loaded value.
   - `slash-list`: the command list was 7 columns narrower on TypeScript, so one side listed a longer command name than the other when the list opened right after startup.
   - `tasks`: neither side showed the scripted reply within 20 s.
-  These are open in K8e.
+  K8e found the causes, see the next section.
 - Still open in the core: the packaged-host tmux catalog (K8e), the remote connector (K9).
 
 ## State after K8c2 (2026-12-03)
