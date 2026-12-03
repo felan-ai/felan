@@ -377,11 +377,12 @@ export class RegistryProcesses {
     if (this.live.get(row.id) !== live || live.view.session !== row.session || live.view.root !== row.root || live.view.kind !== row.kind) throw new Error('Retained process identity changed.');
   }
 
-  blocksEviction(root: string): boolean { return this.activeCount(root) > 0; }
-  /** In-flight runtime operations plus running or unverified processes of a root; stdio service transports are excluded. */
-  activeCount(root: string): number {
-    return [...this.operations.values()].filter(({ scope, passive }) => scope.root === root && !passive).length
-      + this.options.store.resources(root).filter(row => !this.live.get(row.id)?.transport && (row.state === 'running' || row.state === 'reconciling')).length;
+  blocksEviction(root: string, sessions?: ReadonlySet<string>): boolean { return this.activeCount(root, sessions) > 0; }
+  /** In-flight runtime operations plus running or unverified processes of a root, or only of `sessions` in it; stdio service transports are excluded. */
+  activeCount(root: string, sessions?: ReadonlySet<string>): number {
+    const owns = (scope: Scope) => scope.root === root && (!sessions || sessions.has(scope.session));
+    return [...this.operations.values()].filter(({ scope, passive }) => owns(scope) && !passive).length
+      + this.options.store.resources(root).filter(row => owns(row) && !this.live.get(row.id)?.transport && (row.state === 'running' || row.state === 'reconciling')).length;
   }
   /** Work a daemon stop would interrupt: in-flight runtime operations and live non-transport processes. Detached jobs survive the daemon. */
   async interruptibleCount(): Promise<number> {

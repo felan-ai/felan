@@ -1317,12 +1317,19 @@ export class SessionRegistry {
     // The caller closes the store/profile and releases ownership only after this resolves.
   }
 
+  /**
+   * A root stays for process and interaction work anywhere in its tree, since descendant processes fall back to its lifetime.
+   * A child stays only for its own: evicting it settles nothing else, and gating it on the whole tree kept every finished
+   * subagent resident while any other session of the tree had work. A child also stays until its parent accepts its completion
+   * notice, because its execution host shutdown cancels the delivery retry.
+   */
   private busy(id: string): boolean {
     const entry = this.require(id); const stored = this.options.store.sessionMetadata(id);
+    const own = stored.parent ? new Set([id]) : undefined;
     return this.copyClaims.has(stored.piPath) || this.reservations.has(stored.piPath) || !entry.binding.runtime.session.isIdle || entry.binding.runtime.session.pendingMessageCount > 0 || entry.dispatches.size > 0
-      || ['running', 'waiting', 'cancelling'].includes(stored.run.state) || !!entry.host?.hasPendingWork() || !!entry.host?.hasActiveJobs() || !!entry.host?.hasExecutingJobs()
-      || [...entry.services].some(service => !service.disposeWhenIdle || service.busy()) || this.processes.blocksEviction(stored.root)
-      || this.options.store.interactions().some(item => item.scope.kind === 'session' && item.scope.root === stored.root && item.state === 'waiting');
+      || ['running', 'waiting', 'cancelling'].includes(stored.run.state) || !!stored.execution?.completionPending || !!entry.host?.hasPendingWork() || !!entry.host?.hasActiveJobs() || !!entry.host?.hasExecutingJobs()
+      || [...entry.services].some(service => !service.disposeWhenIdle || service.busy()) || this.processes.blocksEviction(stored.root, own)
+      || this.options.store.interactions().some(item => item.scope.kind === 'session' && item.scope.root === stored.root && (!own || own.has(item.scope.session)) && item.state === 'waiting');
   }
 
   /** Whether a turn or admitted run is in progress, the condition Pi itself uses to defer conflicting work. */

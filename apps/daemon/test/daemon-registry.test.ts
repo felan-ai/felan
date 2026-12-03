@@ -154,6 +154,22 @@ describe.skipIf(!supported)('daemon session registry', () => {
     expect(f.store.session(b.sessionId).policy.effective).toBe('acp-strict');
   });
 
+  it('evicts an idle child while other sessions of its tree hold processes or questions, and keeps a child with its own', async () => {
+    const f = await fixture(); const root = await f.registry.create({ cwd: f.cwd, target: { kind: 'new' } });
+    const child = () => f.registry.create({ cwd: f.cwd, target: { kind: 'new' }, parentSessionId: root.sessionId, rootSessionId: root.sessionId });
+    const idle = await child(); const running = await child(); const asking = await child();
+    const ask = (id: string, session: string) => f.store.putInteraction({ id, scope: { kind: 'session', session, root: root.sessionId },
+      request: { kind: 'input', title: 'Continue?' }, deferrable: true, state: 'waiting', createdAt: now });
+    f.store.putResource({ id: 'root-job', session: root.sessionId, root: root.sessionId, kind: 'detached', state: 'running', updatedAt: now });
+    f.store.putResource({ id: 'child-pty', session: running.sessionId, root: root.sessionId, kind: 'pty', state: 'running', updatedAt: now });
+    ask('root-ask', root.sessionId); ask('child-ask', asking.sessionId);
+    expect(await f.registry.evictIdle()).toEqual([idle.sessionId]);
+    f.store.putResource({ id: 'child-pty', session: running.sessionId, root: root.sessionId, kind: 'pty', state: 'exited', updatedAt: now });
+    f.store.deferInteraction('child-ask');
+    expect(await f.registry.evictIdle()).toEqual([running.sessionId, asking.sessionId]);
+    expect(f.registry.binding(root.sessionId)).toBeDefined();
+  });
+
   it('holds nondeferred interaction runtime, allows deferred waits to survive eviction', async () => {
     const f = await fixture(); const b = await f.registry.create({ cwd: f.cwd, target: { kind: 'new' } });
     f.store.putInteraction({ id: 'ask', scope: { kind: 'session', session: b.sessionId, root: b.sessionId }, request: { kind: 'input', title: 'Continue?' }, deferrable: true, state: 'waiting', createdAt: now });

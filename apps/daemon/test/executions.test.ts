@@ -139,6 +139,19 @@ describe('registry-owned executions', () => {
     expect(stale).toEqual([]); expect(delivered).toEqual([expect.objectContaining({ executionId: id, status: 'completed', summary: 'done' })]);
   });
 
+  it('keeps a finished child resident until its parent accepts the completion notice', async () => {
+    const f = await realFixture(); const host = f.registry.executionHost(f.root.sessionId);
+    let accept = false;
+    host.attachParent({ deliverCompletion: async () => accept ? 'delivered' : 'queued' });
+    const child = await host.spawnSession({ ...request(), notifyOnCompletion: true }); if (!child.ok) throw new Error(child.error.message);
+    const id = child.value.executionId;
+    await vi.waitFor(() => expect(f.store.session(id).execution).toMatchObject({ outcome: 'completed', completionPending: true }));
+    expect(await f.registry.evictIdle()).not.toContain(id);
+    accept = true;
+    await vi.waitFor(() => expect(f.store.session(id).execution?.completionPending).toBe(false));
+    expect(await f.registry.evictIdle()).toContain(id);
+  });
+
   it('retains completion delivery in canonical state until acknowledged, with non-consuming reads', async () => {
     const f = await realFixture(); const host = f.registry.executionHost(f.root.sessionId);
     const notices: ExecutionCompletionNotice[] = [];

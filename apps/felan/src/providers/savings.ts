@@ -16,29 +16,37 @@ export default defineServiceProvider({
   scope: 'session',
   provides: [USAGE_SERVICE],
   async create(provider) {
-    const savings = new SavingsService({ runtime: provider.runtime, rootSessionId: provider.rootSessionId, projectKey: '' });
+    const storage = provider.runtime.storage('agent');
+    const lifetime = new AbortController();
+    const background = AbortSignal.any([provider.signal, lifetime.signal]);
     let active = false;
-    const queries = new Set<Promise<unknown>>();
-    const drain = async () => { active = false; while (queries.size) await Promise.allSettled([...queries]); };
+    const pending = new Set<Promise<unknown>>();
+    const track = <T>(work: Promise<T>): Promise<T> => {
+      pending.add(work);
+      void work.then(() => pending.delete(work), () => pending.delete(work));
+      return work;
+    };
+    const drain = async () => { active = false; while (pending.size) await Promise.allSettled([...pending]); };
     const value: UsageService = {
       querySavings({ from, to, signal }) {
-        const query = (async () => {
+        return track((async () => {
           if (!active || provider.signal.aborted) throw new Error('Usage service is inactive.');
           signal?.throwIfAborted();
           if (!(from instanceof Date) || !(to instanceof Date) || !Number.isFinite(from.getTime()) || !Number.isFinite(to.getTime()) || from > to) throw new Error('Invalid savings date range.');
-          const report = await savings.query({ scope: 'all', from, to });
+          const totals = await sharedSavingsUsage.query(storage, from, to, signal ? AbortSignal.any([provider.signal, signal]) : provider.signal);
           provider.signal.throwIfAborted(); signal?.throwIfAborted();
-          return { savedCostUsd: report.savedCostUsd, hasUnpricedMeasurements: report.hasUnpricedMeasurements };
-        })();
-        queries.add(query);
-        void query.then(() => queries.delete(query), () => queries.delete(query));
-        return query;
+          const compaction = active ? sharedSavingsUsage.compactInBackground(storage, background, error =>
+            provider.runtime.logger.warn({ component: 'savings', error: errorMessage(error) }, 'Savings compaction failed.')) : undefined;
+          if (compaction) track(compaction);
+          return { ...totals };
+        })());
       },
     };
     return { implementations: [{ contract: USAGE_SERVICE, value }],
       async activate() { provider.signal.throwIfAborted(); active = true; },
-      async settle() { await drain(); },
-      async dispose() { await drain(); } };
+      // Compaction is safe to stop at any step and the next query restarts it, so it never delays a settle.
+      async settle() { lifetime.abort(); await drain(); },
+      async dispose() { lifetime.abort(); await drain(); } };
   },
 });
 
@@ -137,6 +145,28 @@ export interface SavingsReport {
   readonly diagnostics: readonly string[];
 }
 
+export interface SavingsUsageTotals {
+  readonly savedCostUsd: number;
+  readonly hasUnpricedMeasurements: boolean;
+}
+
+export interface SavingsUsageCacheOptions {
+  readonly ttlMs?: number;
+  readonly now?: () => number;
+}
+
+export interface SavingsCompactionOptions {
+  readonly now?: Date;
+  readonly inactiveMs?: number;
+  readonly signal?: AbortSignal;
+}
+
+export interface SavingsCompactionResult {
+  readonly archivedWriters: number;
+  readonly archiveFiles: number;
+  readonly removedWriters: number;
+}
+
 interface Snapshot {
   readonly version: 1;
   readonly writerId: string;
@@ -145,14 +175,161 @@ interface Snapshot {
   readonly buckets: readonly SavingsBucket[];
 }
 
+interface Archive {
+  readonly version: 1;
+  readonly kind: 'archive';
+  readonly createdAt: string;
+  readonly writers: readonly unknown[];
+}
+
+interface DayRange { readonly from?: string; readonly to?: string }
+interface UsageScan { readonly controller: AbortController; readonly promise: Promise<SavingsUsageTotals>; waiters: number }
+
 const ROOT = 'savings/v1';
 const WRITER_PATTERN = /^(?:savings\/v1\/)?writers\/([a-f0-9-]{36})\/(\d+)\.json$/u;
+const ARCHIVE_PATTERN = /^(?:savings\/v1\/)?archive\/(\d{4}-\d{2}-\d{2})_(\d{4}-\d{2}-\d{2})_[a-f0-9-]{36}\.json$/u;
+const DAY_PATTERN = /^\d{4}-\d{2}-\d{2}$/u;
 const MAX_BUCKETS = 2_000;
 const MAX_SNAPSHOT_BYTES = 2 * 1024 * 1024;
+const MAX_ARCHIVE_BYTES = 4 * 1024 * 1024;
 const MAX_GENERATIONS = 4;
 const MAX_SNAPSHOT_FILES = 10_000;
+const DAY_MS = 24 * 60 * 60 * 1000;
+const ARCHIVE_AFTER_MS = 7 * DAY_MS;
 const encoder = new TextEncoder();
 const decoder = new TextDecoder();
+
+export class SavingsUsageCache {
+  readonly #ttlMs: number;
+  readonly #now: () => number;
+  readonly #results = new Map<string, { readonly root: string; readonly at: number; readonly value: SavingsUsageTotals }>();
+  readonly #scans = new Map<string, UsageScan>();
+  readonly #epochs = new Map<string, number>();
+  readonly #compactedAt = new Map<string, number>();
+  readonly #compactions = new Map<string, Promise<void>>();
+
+  constructor(options: SavingsUsageCacheOptions = {}) {
+    this.#ttlMs = options.ttlMs ?? 30_000;
+    this.#now = options.now ?? Date.now;
+  }
+
+  query(storage: AgentRuntimeStorage, from: Date, to: Date, signal?: AbortSignal): Promise<SavingsUsageTotals> {
+    if (signal?.aborted) return Promise.reject(signal.reason);
+    const key = JSON.stringify([storage.root, day(from), day(to)]);
+    const cached = this.#results.get(key);
+    if (cached && this.#now() - cached.at < this.#ttlMs) return Promise.resolve(cached.value);
+    return this.#wait(key, this.#scans.get(key) ?? this.#scan(key, storage, from, to), signal);
+  }
+
+  compactInBackground(storage: AgentRuntimeStorage, signal: AbortSignal, onError?: (error: unknown) => void): Promise<void> | undefined {
+    const { root } = storage;
+    const last = this.#compactedAt.get(root);
+    if (signal.aborted || this.#compactions.has(root) || (last !== undefined && this.#now() - last < DAY_MS)) return undefined;
+    this.#compactedAt.set(root, this.#now());
+    const compaction = compactSavings(storage, { now: new Date(this.#now()), signal })
+      .then(() => {}, (error: unknown) => { if (signal.aborted) this.#compactedAt.delete(root); else onError?.(error); })
+      .finally(() => { this.#compactions.delete(root); this.#invalidate(root); });
+    this.#compactions.set(root, compaction);
+    return compaction;
+  }
+
+  #scan(key: string, storage: AgentRuntimeStorage, from: Date, to: Date): UsageScan {
+    const controller = new AbortController();
+    const promise = (async () => {
+      // Files move while a compaction runs, so a scan overlapping one could miss writers.
+      await this.#compactions.get(storage.root);
+      controller.signal.throwIfAborted();
+      const epoch = this.#epochs.get(storage.root) ?? 0;
+      const { snapshots, diagnostics } = await readSnapshots(storage, { from: day(from), to: day(to) }, controller.signal);
+      controller.signal.throwIfAborted();
+      const report = buildReport(snapshots.flatMap(({ buckets }) => buckets), { scope: 'all', from, to }, '', '', diagnostics);
+      const value = { savedCostUsd: report.savedCostUsd, hasUnpricedMeasurements: report.hasUnpricedMeasurements };
+      // A compaction that started during the scan may have hidden writers from it; such a result is returned once but never cached.
+      if ((this.#epochs.get(storage.root) ?? 0) === epoch) {
+        const now = this.#now();
+        for (const [cachedKey, entry] of this.#results) if (now - entry.at >= this.#ttlMs) this.#results.delete(cachedKey);
+        this.#results.set(key, { root: storage.root, at: now, value });
+      }
+      return value;
+    })();
+    const scan: UsageScan = { controller, promise, waiters: 0 };
+    const release = () => { if (this.#scans.get(key) === scan) this.#scans.delete(key); };
+    void promise.then(release, release);
+    this.#scans.set(key, scan);
+    return scan;
+  }
+
+  #wait(key: string, scan: UsageScan, signal: AbortSignal | undefined): Promise<SavingsUsageTotals> {
+    scan.waiters++;
+    return new Promise((resolve, reject) => {
+      let done = false;
+      const finish = () => {
+        if (done) return false;
+        done = true; scan.waiters--;
+        signal?.removeEventListener('abort', abort);
+        return true;
+      };
+      const abort = () => {
+        if (!finish()) return;
+        if (scan.waiters === 0) {
+          if (this.#scans.get(key) === scan) this.#scans.delete(key);
+          scan.controller.abort(signal!.reason);
+        }
+        reject(signal!.reason);
+      };
+      signal?.addEventListener('abort', abort, { once: true });
+      scan.promise.then((value) => { if (finish()) resolve(value); }, (error: unknown) => { if (finish()) reject(error); });
+    });
+  }
+
+  #invalidate(root: string): void {
+    this.#epochs.set(root, (this.#epochs.get(root) ?? 0) + 1);
+    for (const [key, entry] of this.#results) if (entry.root === root) this.#results.delete(key);
+  }
+}
+
+const sharedSavingsUsage = new SavingsUsageCache();
+
+export async function compactSavings(storage: AgentRuntimeStorage, options: SavingsCompactionOptions = {}): Promise<SavingsCompactionResult> {
+  const { signal } = options;
+  const now = options.now ?? new Date();
+  const cutoff = now.getTime() - (options.inactiveMs ?? ARCHIVE_AFTER_MS);
+  let files: string[];
+  try { files = await storage.listFiles(ROOT, { recursive: true, pattern: '**/*.json', limit: MAX_SNAPSHOT_FILES + 1, ...(signal ? { signal } : {}) }); } catch (error) {
+    signal?.throwIfAborted();
+    if (isMissing(error)) return { archivedWriters: 0, archiveFiles: 0, removedWriters: 0 };
+    throw error;
+  }
+  const inactive: Array<{ readonly snapshot: Snapshot; readonly paths: readonly string[] }> = [];
+  for (const [writerId, generations] of indexSavingsFiles(files).writers) {
+    signal?.throwIfAborted();
+    let value: unknown;
+    try { value = JSON.parse(decoder.decode(await storage.readFile(generations[0]!.path, { maxBytes: MAX_SNAPSHOT_BYTES }))); } catch { continue; }
+    // Only a valid newest generation proves inactivity; an unreadable one may be a write in progress.
+    if (!isSnapshot(value) || value.writerId !== writerId || !(Date.parse(value.updatedAt) < cutoff) || !value.buckets.every((bucket) => DAY_PATTERN.test(bucket.day))) continue;
+    inactive.push({ snapshot: value, paths: generations.map(({ path }) => path) });
+  }
+  const archives = archiveFiles(inactive.map(({ snapshot }) => snapshot).filter(({ buckets }) => buckets.length > 0), now.toISOString());
+  if (archives.length > 0) await storage.mkdir(`${ROOT}/archive`, { recursive: true });
+  for (const { path, bytes } of archives) {
+    signal?.throwIfAborted();
+    await storage.writeFile(path, bytes);
+  }
+  let removedWriters = 0;
+  for (const { snapshot, paths } of inactive) {
+    signal?.throwIfAborted();
+    for (const path of paths) await removeIfPresent(storage, path);
+    const directory = `${ROOT}/writers/${snapshot.writerId}`;
+    let remaining: string[];
+    try { remaining = await storage.listFiles(directory, { includeDirectories: true, includeOther: true, limit: 1 }); } catch (error) {
+      if (isMissing(error)) continue;
+      throw error;
+    }
+    // Storage has no rmdir, so a snapshot written between this listing and the removal is lost until its writer persists again.
+    if (remaining.length === 0) { await removeIfPresent(storage, directory, true); removedWriters++; }
+  }
+  return { archivedWriters: inactive.length, archiveFiles: archives.length, removedWriters };
+}
 
 export class SavingsService implements SavingsReporterProvider {
   readonly #storage: AgentRuntimeStorage;
@@ -204,29 +381,16 @@ export class SavingsService implements SavingsReporterProvider {
   hasPendingWork(): boolean { return this.#pending > 0; }
 
   async query(query: SavingsQuery = {}): Promise<SavingsReport> {
-    const snapshots = await readSnapshots(this.#storage);
-    const own = [...this.#buckets.values()];
+    const { snapshots, diagnostics } = await readSnapshots(this.#storage, {
+      ...(query.from === undefined ? {} : { from: day(query.from) }),
+      ...(query.to === undefined ? {} : { to: day(query.to) }),
+    });
     const all = [
-      ...snapshots.filter(({ snapshot }) => snapshot.writerId !== this.#writerId).flatMap(({ snapshot }) => snapshot.buckets),
-      ...own,
+      ...snapshots.filter((snapshot) => snapshot.writerId !== this.#writerId).flatMap((snapshot) => snapshot.buckets),
+      ...this.#buckets.values(),
     ];
-    const selected = filterBuckets(all, query, this.#options.rootSessionId, this.#options.projectKey);
-    const deduped = dedupeSnapshots(selected);
-    const diagnostics = snapshots.flatMap(({ error }) => error === undefined ? [] : [error]);
     if (this.#persistenceErrors > 0) diagnostics.push(`${this.#persistenceErrors} savings writes failed`);
-    const baseline = sumCost(deduped, 'baseline');
-    const actual = sumCost(deduped, 'actual');
-    return {
-      scope: query.scope ?? (query.sessionId ? 'session' : query.projectKey ? 'project' : 'all'),
-      bucketCount: deduped.length,
-      calls: deduped.reduce((total, bucket) => total + bucket.calls, 0),
-      baselineCostUsd: baseline.value,
-      actualCostUsd: actual.value,
-      savedCostUsd: baseline.value - actual.value,
-      hasUnpricedMeasurements: baseline.unpriced || actual.unpriced,
-      buckets: deduped,
-      diagnostics,
-    };
+    return buildReport(all, query, this.#options.rootSessionId, this.#options.projectKey, diagnostics);
   }
 
   async #normalize(producerId: string, measurement: SavingsMeasurement): Promise<SavingsBucket> {
@@ -396,6 +560,23 @@ function bucketKey(bucket: SavingsBucket): string {
   return JSON.stringify([bucket.day, bucket.sessionId, bucket.projectKey, bucket.producerId, bucket.category, bucket.operation, bucket.basis, bucket.tool, bucket.techniques, bucket.baseline.model, bucket.baseline.priceSource, bucket.baseline.priceFingerprint, bucket.actual.model, bucket.actual.priceSource, bucket.actual.priceFingerprint]);
 }
 
+function buildReport(buckets: readonly SavingsBucket[], query: SavingsQuery, sessionId: string, projectKey: string, diagnostics: string[]): SavingsReport {
+  const deduped = dedupeSnapshots(filterBuckets(buckets, query, sessionId, projectKey));
+  const baseline = sumCost(deduped, 'baseline');
+  const actual = sumCost(deduped, 'actual');
+  return {
+    scope: query.scope ?? (query.sessionId ? 'session' : query.projectKey ? 'project' : 'all'),
+    bucketCount: deduped.length,
+    calls: deduped.reduce((total, bucket) => total + bucket.calls, 0),
+    baselineCostUsd: baseline.value,
+    actualCostUsd: actual.value,
+    savedCostUsd: baseline.value - actual.value,
+    hasUnpricedMeasurements: baseline.unpriced || actual.unpriced,
+    buckets: deduped,
+    diagnostics,
+  };
+}
+
 function filterBuckets(buckets: readonly SavingsBucket[], query: SavingsQuery, sessionId: string, projectKey: string): SavingsBucket[] {
   const scope = query.scope ?? (query.sessionId ? 'session' : query.projectKey ? 'project' : 'all');
   return buckets.filter((bucket) => (scope !== 'session' || bucket.sessionId === (query.sessionId ?? sessionId)) && (scope !== 'project' || bucket.projectKey === (query.projectKey ?? projectKey)) && (query.producerId === undefined || bucket.producerId === query.producerId) && (query.from === undefined || bucket.day >= query.from.toISOString().slice(0, 10)) && (query.to === undefined || bucket.day <= query.to.toISOString().slice(0, 10)));
@@ -418,44 +599,113 @@ function formatUsd(value: number): string { return `${value < 0 ? '-' : ''}$${Ma
 function isSlug(value: string, max: number): boolean { return value.length > 0 && value.length <= max && /^[a-z0-9][a-z0-9._/-]*$/u.test(value); }
 function isProducerId(value: string): boolean { return value.length > 0 && value.length <= 128 && /^[A-Za-z0-9@][A-Za-z0-9@._/-]*$/u.test(value); }
 
-async function readSnapshots(storage: AgentRuntimeStorage): Promise<Array<{ snapshot: Snapshot; error?: string }>> {
+async function readSnapshots(storage: AgentRuntimeStorage, range: DayRange = {}, signal?: AbortSignal): Promise<{ snapshots: Snapshot[]; diagnostics: string[] }> {
   let files: string[];
-  try { files = await storage.listFiles(ROOT, { recursive: true, pattern: '**/*.json', limit: MAX_SNAPSHOT_FILES + 1 }); } catch (error) {
-    if ((error as { code?: string }).code === 'ENOENT') return [];
-    return [{ snapshot: emptySnapshot(), error: `Unable to read savings storage: ${errorMessage(error)}` }];
+  try { files = await storage.listFiles(ROOT, { recursive: true, pattern: '**/*.json', limit: MAX_SNAPSHOT_FILES + 1, ...(signal ? { signal } : {}) }); } catch (error) {
+    signal?.throwIfAborted();
+    if (isMissing(error)) return { snapshots: [], diagnostics: [] };
+    return { snapshots: [], diagnostics: [`Unable to read savings storage: ${errorMessage(error)}`] };
   }
   const truncated = files.length > MAX_SNAPSHOT_FILES;
   if (truncated) files = files.slice(0, MAX_SNAPSHOT_FILES);
-  const generations = new Map<string, Array<{ path: string; sequence: number }>>();
-  for (const path of files) {
-    const match = WRITER_PATTERN.exec(path.replaceAll('\\', '/'));
-    if (!match) continue;
-    const entries = generations.get(match[1]!) ?? [];
-    entries.push({ path, sequence: Number(match[2]) });
-    generations.set(match[1]!, entries);
-  }
-  const results: Array<{ snapshot: Snapshot; error?: string }> = [];
-  for (const entries of generations.values()) {
-    entries.sort((a, b) => b.sequence - a.sequence);
-    let invalid = false;
-    for (const { path } of entries) {
+  const { writers, archives } = indexSavingsFiles(files);
+  const newest = new Map<string, Snapshot>();
+  const diagnostics: string[] = [];
+  // Snapshots are cumulative per writer, so its highest sequence, live or archived, supersedes all lower ones and an equal sequence is the same data.
+  const offer = (snapshot: Snapshot) => {
+    const current = newest.get(snapshot.writerId);
+    if (!current || snapshot.sequence > current.sequence) newest.set(snapshot.writerId, snapshot);
+  };
+  for (const generations of writers.values()) {
+    let invalid = false; let found = false;
+    for (const { path } of generations) {
+      signal?.throwIfAborted();
       try {
-        const storagePath = path.startsWith(`${ROOT}/`) ? path : `${ROOT}/${path}`;
-        const value: unknown = JSON.parse(decoder.decode(await storage.readFile(storagePath, { maxBytes: MAX_SNAPSHOT_BYTES })));
+        const value: unknown = JSON.parse(decoder.decode(await storage.readFile(path, { maxBytes: MAX_SNAPSHOT_BYTES })));
         if (!isSnapshot(value)) throw new Error('invalid snapshot');
-        results.push({ snapshot: value, ...(invalid ? { error: 'Latest savings snapshot was invalid; used a fallback generation' } : {}) });
+        offer(value); found = true;
         break;
       } catch {
         invalid = true;
       }
     }
-    if (invalid) {
-      const writerId = WRITER_PATTERN.exec(entries[0]!.path.replaceAll('\\', '/'))?.[1];
-      if (!results.some(({ snapshot }) => snapshot.writerId === writerId)) results.push({ snapshot: emptySnapshot(), error: 'All savings snapshot generations were invalid' });
-    }
+    if (invalid) diagnostics.push(found ? 'Latest savings snapshot was invalid; used a fallback generation' : 'All savings snapshot generations were invalid');
   }
-  if (truncated) results.push({ snapshot: emptySnapshot(), error: `Savings storage holds more than ${MAX_SNAPSHOT_FILES} snapshot files; totals may be incomplete` });
-  return results;
+  for (const archive of archives) {
+    if ((range.from !== undefined && archive.maxDay < range.from) || (range.to !== undefined && archive.minDay > range.to)) continue;
+    signal?.throwIfAborted();
+    const name = archive.path.slice(ROOT.length + 1);
+    let value: unknown;
+    try { value = JSON.parse(decoder.decode(await storage.readFile(archive.path, { maxBytes: MAX_ARCHIVE_BYTES }))); } catch { value = undefined; }
+    if (!isArchive(value)) { diagnostics.push(`Savings archive ${name} was invalid and was skipped`); continue; }
+    // An archive holds many writers whose directories are gone, so one bad entry must not hide the rest.
+    let skipped = 0;
+    for (const entry of value.writers) {
+      const snapshot = { ...(entry as object), version: 1 };
+      if (isSnapshot(snapshot) && snapshot.buckets.every((bucket) => bucket.day >= archive.minDay && bucket.day <= archive.maxDay)) offer(snapshot);
+      else skipped++;
+    }
+    if (skipped > 0) diagnostics.push(`Savings archive ${name} had ${skipped} invalid writer ${skipped === 1 ? 'entry' : 'entries'}, skipped`);
+  }
+  if (truncated) diagnostics.push(`Savings storage holds more than ${MAX_SNAPSHOT_FILES} snapshot files; totals may be incomplete`);
+  return { snapshots: [...newest.values()], diagnostics };
+}
+
+function indexSavingsFiles(files: readonly string[]): {
+  writers: Map<string, Array<{ path: string; sequence: number }>>;
+  archives: Array<{ path: string; minDay: string; maxDay: string }>;
+} {
+  const writers = new Map<string, Array<{ path: string; sequence: number }>>();
+  const archives: Array<{ path: string; minDay: string; maxDay: string }> = [];
+  for (const file of files) {
+    const relative = file.replaceAll('\\', '/');
+    const path = relative.startsWith(`${ROOT}/`) ? relative : `${ROOT}/${relative}`;
+    const writer = WRITER_PATTERN.exec(relative);
+    if (writer) {
+      const generations = writers.get(writer[1]!) ?? [];
+      generations.push({ path, sequence: Number(writer[2]) });
+      writers.set(writer[1]!, generations);
+      continue;
+    }
+    const archive = ARCHIVE_PATTERN.exec(relative);
+    if (archive && archive[1]! <= archive[2]!) archives.push({ path, minDay: archive[1]!, maxDay: archive[2]! });
+  }
+  for (const generations of writers.values()) generations.sort((a, b) => b.sequence - a.sequence);
+  return { writers, archives };
+}
+
+function archiveFiles(snapshots: readonly Snapshot[], createdAt: string): Array<{ path: string; bytes: Uint8Array }> {
+  const entries = snapshots.map(({ writerId, sequence, updatedAt, buckets }) => {
+    const days = buckets.map((bucket) => bucket.day).sort();
+    const json = JSON.stringify({ writerId, sequence, updatedAt, buckets });
+    return { minDay: days[0]!, maxDay: days.at(-1)!, json, size: encoder.encode(json).byteLength };
+  }).sort((a, b) => a.maxDay.localeCompare(b.maxDay) || a.minDay.localeCompare(b.minDay));
+  const head = `{"version":1,"kind":"archive","createdAt":${JSON.stringify(createdAt)},"writers":[`;
+  const files: Array<{ path: string; bytes: Uint8Array }> = [];
+  let group: typeof entries = []; let size = head.length + 2;
+  const flush = () => {
+    if (group.length === 0) return;
+    const minDay = group.reduce((min, entry) => entry.minDay < min ? entry.minDay : min, group[0]!.minDay);
+    const maxDay = group.reduce((max, entry) => entry.maxDay > max ? entry.maxDay : max, group[0]!.maxDay);
+    files.push({ path: `${ROOT}/archive/${minDay}_${maxDay}_${randomUUID()}.json`, bytes: encoder.encode(`${head}${group.map(({ json }) => json).join(',')}]}`) });
+    group = []; size = head.length + 2;
+  };
+  for (const entry of entries) {
+    if (group.length > 0 && size + entry.size + 1 > MAX_ARCHIVE_BYTES) flush();
+    group.push(entry); size += entry.size + 1;
+  }
+  flush();
+  return files;
+}
+
+async function removeIfPresent(storage: AgentRuntimeStorage, path: string, recursive = false): Promise<void> {
+  try { await storage.remove(path, { recursive }); } catch (error) { if (!isMissing(error)) throw error; }
+}
+
+function isArchive(value: unknown): value is Archive {
+  if (!value || typeof value !== 'object') return false;
+  const archive = value as Archive;
+  return archive.version === 1 && archive.kind === 'archive' && typeof archive.createdAt === 'string' && Array.isArray(archive.writers);
 }
 
 function isSnapshot(value: unknown): value is Snapshot {
@@ -492,5 +742,6 @@ function isPersistedBucket(value: unknown): value is SavingsBucket {
   } catch { return false; }
   return isSlug(bucket.day, 10) && isSlug(bucket.sessionId, 128) && isSlug(bucket.projectKey, 128);
 }
-function emptySnapshot(): Snapshot { return { version: 1, writerId: randomUUID(), sequence: 0, updatedAt: new Date(0).toISOString(), buckets: [] }; }
+function day(date: Date): string { return date.toISOString().slice(0, 10); }
+function isMissing(error: unknown): boolean { return (error as { code?: string } | undefined)?.code === 'ENOENT'; }
 function errorMessage(error: unknown): string { return error instanceof Error ? error.message : String(error); }
