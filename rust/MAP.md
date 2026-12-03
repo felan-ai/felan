@@ -85,7 +85,7 @@ The session task list holds the live state. "Kind" follows ADR-025: one core tas
 | K7a | Real provider adapters, the built-in catalog and credentials in the daemon | core crates, felan-models, adapters, felan-catalog, felan-auth | K6b, P1, P2, P3, P4 | core | done |
 | K7b | Setup and login operations, first-launch checklist, credential bindings, Claude Code | core crates | K7a, X14 | core | done |
 | K7c | Host-owned dependency list, machine-independent setup fixtures, OAuth callback pages, Claude Code comparison | core crates, felan-ext-markitdown, felan-ext-discretestack | K7b | core | done |
-| K7d | Codex WebSocket at daemon level, token refresh during a run, DiscreteStack command keys, MarkItDown install cancel | core crates, felan-models-responses, felan-ext-discretestack, felan-ext-markitdown | K7c | core | open |
+| K7d | Codex WebSocket at daemon level, token refresh during a run, DiscreteStack command keys, MarkItDown install cancel | core crates, felan-models-responses, felan-ext-discretestack, felan-ext-markitdown | K7c | core | done |
 | K8a | rtk-optimizer, web-access, codebase-memory and browser in the binary | core crates, the four extension crates | K7d, X7, X8, X9, X13 | core | open |
 | K8b | Forms for the host console and for one attachment, MCP and insights in the binary | core crates, felan-ext-mcp, felan-ext-insights | K8a, X10, X12 | core | open |
 | K8c | Memory in the binary with its scheduler service | core crates, felan-ext-memory | K8b, X15b, X15c | core | open |
@@ -98,6 +98,18 @@ The session task list holds the live state. "Kind" follows ADR-025: one core tas
 ## Not planned yet
 
 Rust clients and the Rust TUI (phase 6 of the plan), the cloud host in felan-platform (phase 7), Windows IPC, the Google, Bedrock, Vertex and Mistral adapters, distribution and cutover.
+
+## State after K7d (2026-12-03)
+
+Measured by the coordinating session on a release build of commit `0d2e1a8a`.
+
+- Session comparison on the Rust daemon: 31 of 31 with three extensions, 40 of 40 with sixteen, 2 of 2 session-title scenarios, 10 of 10 provider scenarios, 4 of 4 setup and Claude Code scenarios. tmux comparison: 31 of 31 with three extensions and 44 of 44 with eighteen. The tmux catalogs ran before the binary test for install cancellation was added. No daemon source changed after them.
+- Codex WebSocket is compared at daemon level: one connection for two prompts with a continuation, a tool call on the same connection, a new connection after the server closes one, a refused upgrade with the SSE fallback, and no connection with transport `sse`. The adapter watches a parked connection for a close.
+- One provider scenario matches only with the declared difference `transport-failure-diagnostic` (ADR-026, proposed, waiting for the user's approval).
+- A key written as `!command` runs once per process, as in Pi, for `models.json` keys, stored keys and the DiscreteStack stored key. Before this the daemon ran the command for every model request.
+- Cancelling a setup job stops a running installer command. The setup manager wraps the runtime as the TypeScript manager does. The TypeScript installer removes nothing on cancel, so the Rust one does not either.
+- A token that expires between two model requests of one prompt is refreshed once (daemon test with an injected OAuth runtime).
+- Still open in the core: seven extensions and the default host configuration (K8a to K8d), the remote connector (K9).
 
 ## State after K7c (2026-12-03)
 
