@@ -30,13 +30,15 @@ Each entry says what differs, who notices, why, and whether it is permanent.
 ## Until the port is complete
 
 ### I-004 The Rust daemon advertises fewer operations
-- **What differs.** The hello result lists only implemented operations. `crates/felan-daemon/src/commands.rs` has the list, 39 entries after K5. The TypeScript daemon advertises 53.
+- **What differs.** The hello result lists only implemented operations. `crates/felan-daemon/src/commands.rs` has the list, 50 entries after K7b. The TypeScript daemon advertises 53. The three missing ones are `session.remote`, `remote.status` and `remote.configure` (K9).
 - **Who notices.** A client that calls an operation the Rust daemon lacks gets a rejection. The TypeScript TUI shows "The daemon does not support <operation>."
 - **Tolerated by.** `advertised-operations` in the session comparison.
 
 ### I-005 Features not ported yet
 `MAP.md` lists the units that are open. The "Not ported" sections of the crate READMEs list gaps inside finished units. The ones a user can meet today:
-- The first-launch "Manage optional extensions" checklist does not appear, because the host setup operations are not implemented (K7).
+- After a browser sign-in, the callback page is plain text, not the HTML page Pi serves (K7c).
+- DiscreteStack does not resolve a stored key written as a shell command (K7c).
+- A `before_provider_headers` handler runs after the adapter has added its own headers, so it sees the credential header. No shipped extension handles the event (K7d).
 - Forms addressed to the host console or to one attachment are unsupported. Insights (open report), memory (open directory) and MCP (OAuth authorization) need them.
 - `felan-remote` does not yet coalesce text deltas, replay display text after a reconnect, or shorten oversized changes (R2).
 - `felan-catalog` lacks some `minimatch` syntax in scope patterns, live catalog discovery and the legacy Radius credential cache.
@@ -94,6 +96,9 @@ Both daemons list tools grouped by the package that registered them. This entry 
 - MCP: the OAuth authorization form is never shown as a session form. Until the daemon routes host-console forms, interactive MCP authorization is unavailable.
 - Insights: a saved report is not opened in a browser until the daemon routes host-console forms.
 - Memory: dates must be RFC 3339 or an ISO date, and `/memory open` needs host-console forms.
+
+### I-018 Sign-in runs inside the daemon process
+The TypeScript daemon runs each login in a worker process and stops the worker when the daemon exits. The Rust daemon runs a login as a task in its own process. Frames, prompts and the saved credential are the same. A login that hangs cannot block other sessions in either daemon.
 
 ## Small differences in diagnostics
 

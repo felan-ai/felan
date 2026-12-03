@@ -82,9 +82,11 @@ The session task list holds the live state. "Kind" follows ADR-025: one core tas
 | K5 | Compaction in the engine, compact operation | core crates | K4, L1, X11 | core | done |
 | K6 | Executions and subagents | core crates | K5, X3, X4 | core | done |
 | K6b | tmux scenarios for subagents and fusion, detached processes without a PTY | core crates | K6 | core | done |
-| K7a | Real provider adapters, the built-in catalog and credentials in the daemon | core crates, felan-models, adapters, felan-catalog, felan-auth | K6b, P1, P2, P3, P4 | core | open |
-| K7b | Setup and login operations, first-launch checklist, credential bindings, Claude Code | core crates | K7a, X14 | core | open |
-| K8 | Remaining extensions, default host configuration | core crates | K7b, X7, X8, X9, X10, X12, X13, X15b, X15c | core | open |
+| K7a | Real provider adapters, the built-in catalog and credentials in the daemon | core crates, felan-models, adapters, felan-catalog, felan-auth | K6b, P1, P2, P3, P4 | core | done |
+| K7b | Setup and login operations, first-launch checklist, credential bindings, Claude Code | core crates | K7a, X14 | core | done |
+| K7c | Host-owned dependency list, machine-independent setup fixtures, OAuth callback pages, Claude Code comparison | core crates, felan-ext-markitdown, felan-ext-discretestack | K7b | core | open |
+| K7d | Provider header hook before adapter dispatch, Codex WebSocket reuse at daemon level | core crates, felan-models, adapters | K7c | core | open |
+| K8 | Remaining extensions, default host configuration | core crates | K7d, X7, X8, X9, X10, X12, X13, X15b, X15c | core | open |
 | M3 | tmux catalogs A to D match with the scripted model and the default host config | coordinating session | K8 | gate | open |
 | R2 | Close the gaps in felan-remote | felan-remote | R1 | leaf | done |
 | K9 | Remote connector in the daemon | core crates | K8, R1, R2 | core | open |
@@ -93,6 +95,18 @@ The session task list holds the live state. "Kind" follows ADR-025: one core tas
 ## Not planned yet
 
 Rust clients and the Rust TUI (phase 6 of the plan), the cloud host in felan-platform (phase 7), Windows IPC, the Google, Bedrock, Vertex and Mistral adapters, distribution and cutover.
+
+## State after K7b (2026-12-03)
+
+Measured by the coordinating session on a release build of commit `049ff9cd`.
+
+- The daemon registers 19 extensions and advertises 50 of 53 operations. The three missing ones are the remote operations (K9).
+- The built-in model catalog, the Responses, Codex and Anthropic adapters, credential storage and the setup, login, dependency onboarding and subscription operations are in the daemon.
+- Session comparison on the Rust daemon: 31 of 31 with three extensions, 40 of 40 with sixteen, 2 of 2 session-title scenarios, 6 of 6 provider scenarios against loopback servers, 1 of 2 setup scenarios. The setup scenario that differs was recorded with the developer's `PATH` and is re-recorded in K7c.
+- tmux comparison: 31 of 31 with three extensions, including the first-launch checklist, and 43 of 44 with eighteen. The one failure is a fixture defect: the loopback provider closes the connection on both daemons (K7c).
+- Format and lint are clean and 357 tests pass across the core, the model crates and the registered extension crates.
+- Live check with a real `openai-codex` login in the sandbox (`tools/tui-compare/live.mjs`): a one-word reply and a `read` tool call succeeded on both daemons with equal total tokens, and the provider served the Rust request from the prompt cache the TypeScript request had filled.
+- Known defects, each with a task: the dependency list and three probe messages live in the daemon crate, OAuth callback pages are plain text (K7c), and the provider header hook runs inside the adapters instead of before dispatch (K7d).
 
 ## State after K6b (2026-12-03)
 
