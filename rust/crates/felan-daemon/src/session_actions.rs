@@ -245,22 +245,29 @@ impl Registry {
                     params["provider"].as_str().unwrap(),
                     params["id"].as_str().unwrap(),
                 );
-                let mut available = self.input.models.get_available().peekable();
-                if available.peek().is_none() {
+                let available = e
+                    .engine
+                    .context()
+                    .model_registry
+                    .ok_or_else(|| reject("unavailable"))?
+                    .get_available()
+                    .await
+                    .map_err(fail)?;
+                if available.is_empty() {
                     return Err(Error::new(
                         "authentication_required",
                         "No model is available. Log in with /login or configure a provider API key.",
                     ));
                 }
                 let model = available
+                    .into_iter()
                     .find(|m| m.provider == provider && m.id == id)
                     .ok_or_else(|| {
                         Error::new(
                             "not_found",
                             format!("Model {provider}/{id} is not available."),
                         )
-                    })?
-                    .clone();
+                    })?;
                 self.commit(cmd, sid)?;
                 e.engine.set_model(model, false).await.map_err(fail)?;
             }

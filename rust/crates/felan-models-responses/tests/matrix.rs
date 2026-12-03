@@ -1,5 +1,5 @@
 use base64::{Engine, engine::general_purpose::STANDARD};
-use felan_models::{Context, Model};
+use felan_models::{Context, Model, StopReason, StreamFn, StreamOptions};
 use felan_models_responses::{OpenAiResponses, ResponsesOptions};
 use futures::StreamExt;
 use serde_json::{Value, json};
@@ -234,6 +234,62 @@ async fn pi_matrix() {
             .await
             .unwrap_or_else(|_| panic!("{} timed out", case["name"]));
     }
+}
+
+#[tokio::test]
+async fn codex_stream_options_reach_the_http_request() {
+    let fixtures = felan_json::parse(include_str!("matrix.json")).unwrap();
+    let case = fixtures
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|case| case["name"] == "openai-codex-responses:full")
+        .unwrap();
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let mut model: Model = serde_json::from_value(case["model"].clone()).unwrap();
+    model.base_url = format!("http://{}/v1", listener.local_addr().unwrap());
+    let server = tokio::spawn(capture(
+        listener,
+        case["responses"].as_array().unwrap().clone(),
+    ));
+    let context = serde_json::from_value(case["context"].clone()).unwrap();
+    let mut options: StreamOptions = serde_json::from_value(case["options"].clone()).unwrap();
+    options.http_client = Some(reqwest::Client::builder().no_proxy().build().unwrap());
+    options.on_headers = Some(Arc::new(|mut headers, model| {
+        Box::pin(async move {
+            assert_eq!(model.api, "openai-codex-responses");
+            assert_eq!(headers["content-encoding"].as_deref(), Some("zstd"));
+            assert_eq!(
+                headers["chatgpt-account-id"].as_deref(),
+                Some("fixture-account")
+            );
+            headers.insert("originator".into(), None);
+            headers.insert("x-request-hook".into(), Some("applied".into()));
+            Ok(headers)
+        })
+    }));
+    let events = OpenAiResponses::default()
+        .stream(&model, &context, options)
+        .unwrap();
+    let result = tokio::time::timeout(Duration::from_secs(30), events.result())
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(
+        result.stop_reason,
+        StopReason::Stop,
+        "{:?}",
+        result.error_message
+    );
+    let requests = server.await.unwrap();
+    let request = &requests[0];
+    assert_eq!(request["headers"]["x-request-hook"], "applied");
+    assert!(request["headers"].get("originator").is_none());
+    let encoded = STANDARD.decode(request["body"].as_str().unwrap()).unwrap();
+    let body = zstd::stream::decode_all(encoded.as_slice()).unwrap();
+    let body = felan_json::parse(std::str::from_utf8(&body).unwrap()).unwrap();
+    assert_eq!(body["service_tier"], case["options"]["serviceTier"]);
+    assert_eq!(body["text"]["verbosity"], case["options"]["textVerbosity"]);
 }
 
 #[test]

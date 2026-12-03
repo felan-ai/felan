@@ -1,10 +1,7 @@
-use crate::{
-    arguments::Arguments,
-    history::{arr, s},
-};
+use crate::history::{arr, s};
 use felan_models::{
     AssistantMessage, AssistantMessageEvent as E, AssistantRole, ContentBlock as B, Context,
-    EventSender, Message, Model, ModelCost, StopReason as R, Usage,
+    EventSender, Message, Model, ModelCost, StopReason as R, Usage, arguments::Arguments,
 };
 use indexmap::IndexSet;
 use serde_json::{Value, json};
@@ -31,36 +28,6 @@ pub(crate) struct Response<'a> {
     tools: IndexSet<String>,
     open: HashMap<i64, Block>,
     transformations: Option<Vec<Value>>,
-}
-fn cost(u: &mut Usage, r: &ModelCost) {
-    let size = u.input + u.cache_read + u.cache_write;
-    let (i, o, read, write) = r
-        .tiers
-        .iter()
-        .flatten()
-        .filter(|t| size > t.input_tokens_above && t.input_tokens_above > -1.)
-        .reduce(|best, t| {
-            if t.input_tokens_above > best.input_tokens_above {
-                t
-            } else {
-                best
-            }
-        })
-        .map(|t| (t.input, t.output, t.cache_read, t.cache_write))
-        .unwrap_or((r.input, r.output, r.cache_read, r.cache_write));
-    let c = &mut u.cost;
-    c.input = i / 1e6 * u.input;
-    let images = if r.image_output.is_some() {
-        u.output.min(u.image_output.unwrap_or(u.output))
-    } else {
-        0.
-    };
-    c.output = (o * (u.output - images) + r.image_output.unwrap_or(0.) * images) / 1e6;
-    c.cache_read = read / 1e6 * u.cache_read;
-    let long = u.cache_write1h.unwrap_or(0.);
-    c.cache_write = (write * (u.cache_write - long) + i * 2. * long) / 1e6;
-    c.total = c.input + c.output + c.cache_read + c.cache_write;
-    c.total_from_provider = Some(false);
 }
 fn router_cost(u: &mut Usage, raw: &Value) {
     let valid = |v: &Value| v.as_f64().filter(|x| *x >= 0.0);
@@ -153,7 +120,11 @@ impl<'a> Response<'a> {
             u.reasoning = Some(n);
         }
         u.total_tokens = u.input + u.output + u.cache_read + u.cache_write;
-        cost(u, self.fallback.as_ref().unwrap_or(&self.model.cost));
+        felan_models::pricing::price_usage(
+            u,
+            self.fallback.as_ref().unwrap_or(&self.model.cost),
+            Some(-1.),
+        );
         if !initial
             && (self.model.provider == "openrouter"
                 || self.model.base_url.contains("openrouter.ai"))
@@ -372,7 +343,7 @@ impl<'a> Response<'a> {
                 ..
             } => {
                 let Some(args) = open.args else { return };
-                let (v, err) = args.finish();
+                let (v, err) = args.finish_with(crate::arguments::format_syntax_error);
                 if let Value::Object(map) = v {
                     *arguments = map;
                 }

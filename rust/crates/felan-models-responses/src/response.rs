@@ -1,11 +1,10 @@
 use crate::{
-    arguments::Arguments,
     endpoint::{AZURE, CODEX},
     history::{arr, s},
 };
 use felan_models::{
     AssistantMessage as Msg, AssistantMessageEvent as E, AssistantRole, ContentBlock as B,
-    EventSender, Model, StopReason as R, Usage,
+    EventSender, Model, StopReason as R, Usage, arguments::Arguments,
 };
 use serde_json::{Value, json};
 use std::{
@@ -43,37 +42,6 @@ fn timestamp() -> i64 {
         .duration_since(UNIX_EPOCH)
         .unwrap_or_default()
         .as_millis() as i64
-}
-pub(crate) fn cost(u: &mut Usage, m: &Model) {
-    let size = u.input + u.cache_read + u.cache_write;
-    let r = &m.cost;
-    let (i, o, read, write) = r
-        .tiers
-        .iter()
-        .flatten()
-        .filter(|t| size > t.input_tokens_above)
-        .reduce(|best, t| {
-            if t.input_tokens_above > best.input_tokens_above {
-                t
-            } else {
-                best
-            }
-        })
-        .map(|t| (t.input, t.output, t.cache_read, t.cache_write))
-        .unwrap_or((r.input, r.output, r.cache_read, r.cache_write));
-    let c = &mut u.cost;
-    c.input = i / 1e6 * u.input;
-    let images = if r.image_output.is_some() {
-        u.output.min(u.image_output.unwrap_or(u.output))
-    } else {
-        0.
-    };
-    c.output = (o * (u.output - images) + r.image_output.unwrap_or(0.) * images) / 1e6;
-    c.cache_read = read / 1e6 * u.cache_read;
-    let long = u.cache_write1h.unwrap_or(0.);
-    c.cache_write = (write * (u.cache_write - long) + i * 2. * long) / 1e6;
-    c.total = c.input + c.output + c.cache_read + c.cache_write;
-    c.total_from_provider = Some(false);
 }
 impl<'a> Response<'a> {
     pub fn new(
@@ -267,7 +235,7 @@ impl<'a> Response<'a> {
                 ..Default::default()
             };
         }
-        cost(&mut self.message.usage, self.model);
+        felan_models::pricing::price_usage(&mut self.message.usage, &self.model.cost, None);
         let codex = self.model.api == CODEX;
         let tier = r["service_tier"].as_str().or(self.tier);
         let tier =

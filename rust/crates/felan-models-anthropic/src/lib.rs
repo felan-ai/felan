@@ -141,7 +141,8 @@ impl AnthropicMessages {
                 m,
                 "supportsMessageThreads",
                 m.base_url.contains("api.anthropic.com"),
-            ) && !full.is_some_and(|f| f.disable_continuation)
+            ) && !o.disable_continuation
+                && !full.is_some_and(|f| f.disable_continuation)
         });
         let mut disable_strict = self.sessions.strict_exceeded(o.session_id.as_deref());
         let (resp, record) = loop {

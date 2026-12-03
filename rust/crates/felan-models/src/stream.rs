@@ -14,6 +14,12 @@ use tokio::sync::{mpsc, watch};
 
 pub type PayloadHook =
     Arc<dyn Fn(Value, Model) -> BoxFuture<'static, Result<Option<Value>, String>> + Send + Sync>;
+pub type ProviderHeaders = IndexMap<String, Option<String>>;
+pub type HeadersHook = Arc<
+    dyn Fn(ProviderHeaders, Model) -> BoxFuture<'static, Result<ProviderHeaders, String>>
+        + Send
+        + Sync,
+>;
 pub type ResponseHook = Arc<
     dyn Fn(u16, IndexMap<String, String>, Model) -> BoxFuture<'static, Result<(), String>>
         + Send
@@ -25,7 +31,7 @@ pub type ChunkHook =
 #[serde(default, rename_all = "camelCase")]
 pub struct StreamOptions {
     pub api_key: Option<String>,
-    pub headers: IndexMap<String, Option<String>>,
+    pub headers: ProviderHeaders,
     pub env: IndexMap<String, String>,
     pub identity: Value,
     pub session_id: Option<String>,
@@ -37,6 +43,11 @@ pub struct StreamOptions {
     pub thinking_budgets: IndexMap<String, f64>,
     pub tool_choice: Option<Value>,
     pub sampling_params: Option<JsonObject>,
+    pub transport: Option<String>,
+    pub service_tier: Option<String>,
+    pub text_verbosity: Option<String>,
+    pub metadata: Option<Value>,
+    pub disable_continuation: bool,
     pub timeout_ms: Option<u64>,
     pub max_retries: Option<u32>,
     pub max_retry_delay_ms: Option<u64>,
@@ -46,6 +57,8 @@ pub struct StreamOptions {
     pub http_client: Option<reqwest::Client>,
     #[serde(skip)]
     pub on_payload: Option<PayloadHook>,
+    #[serde(skip)]
+    pub on_headers: Option<HeadersHook>,
     #[serde(skip)]
     pub on_response: Option<ResponseHook>,
     #[serde(skip)]

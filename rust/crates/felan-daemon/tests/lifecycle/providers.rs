@@ -243,7 +243,7 @@ async fn m1_session_scope_matches_local_providers() {
     let packages = M1_EXTENSIONS.map(String::from);
     let defs = r.configuration(&packages).unwrap();
     assert_eq!(json!(defs), oracle["defs"]);
-    let model = Arc::new(r.create_model_runtime(agent).unwrap());
+    let model = r.create_model_runtime(agent).unwrap();
     let home = f.0.join("home");
     let e = r
         .resolve_environment(EnvironmentRequest {

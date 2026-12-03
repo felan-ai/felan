@@ -4,5 +4,6 @@ import k2 from './k2.mjs';
 import k3 from './k3.mjs';
 
 import k5 from './k5.mjs';
+import k7 from './k7.mjs';
 
-export default [...m1, ...k2, ...k3, ...k5];
+export default [...m1, ...k2, ...k3, ...k5, ...k7];

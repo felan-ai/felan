@@ -153,7 +153,13 @@ impl Registry {
                         {
                             return Err(reject("unavailable").into());
                         }
-                        if r.input.models.get_available().next().is_none() {
+                        if r.input
+                            .models
+                            .available_models(None)
+                            .await
+                            .map_err(crate::provider::fail)?
+                            .is_empty()
+                        {
                             return Err(Error::new("authentication_required","No model is available. Log in with /login or configure a provider API key.").into());
                         }
                         let mut creation = params.clone();

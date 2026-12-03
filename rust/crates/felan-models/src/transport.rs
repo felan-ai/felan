@@ -2,6 +2,7 @@ use crate::{
     AssistantMessageEventStream, Context, Model, StreamFn, StreamOptions,
     compat::{arr, detect, s},
     history::{normalized, resolved},
+    http::{apply_request_headers, set_request_header},
     request::{build_normalized, retention},
     response::Response,
     tools::grammar_property,
@@ -9,10 +10,7 @@ use crate::{
 use eventsource_stream::Eventsource;
 use futures::StreamExt;
 use indexmap::IndexMap;
-use reqwest::{
-    Client,
-    header::{HeaderMap, HeaderName, HeaderValue},
-};
+use reqwest::{Client, header::HeaderMap};
 use serde_json::Value;
 use std::{
     collections::HashMap,
@@ -84,18 +82,7 @@ pub(crate) fn headers(
 ) -> Result<HeaderMap, String> {
     let k = key(m, o)?;
     let mut h = HeaderMap::new();
-    let mut set = |name: &str, value: Option<&str>| -> Result<(), String> {
-        let name =
-            HeaderName::from_bytes(name.as_bytes()).map_err(|_| "Invalid request header name")?;
-        if let Some(v) = value {
-            let value = HeaderValue::from_str(v.trim())
-                .map_err(|_| format!("Invalid value for header {}", name.as_str()))?;
-            h.insert(name, value);
-        } else {
-            h.remove(name);
-        }
-        Ok(())
-    };
+    let mut set = |name: &str, value: Option<&str>| set_request_header(&mut h, name, value);
     let (os, platform) = match std::env::consts::OS {
         "macos" => ("MacOS", "darwin"),
         "windows" => ("Windows", "win32"),
@@ -370,6 +357,7 @@ async fn run(
         }
     }
     let client = client(o)?;
+    let headers = apply_request_headers(m, o, headers).await?;
     let mut attempt = 0;
     let resp = loop {
         let req = client

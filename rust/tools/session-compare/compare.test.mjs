@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import test from 'node:test';
+import { zstdDecompressSync } from 'node:zlib';
 const built = ['../../../packages/session-protocol/dist/requests.js', '../../../apps/daemon/dist/daemon/ipc.js'].every(
   (path) => existsSync(new URL(path, import.meta.url)),
 );
@@ -58,6 +59,66 @@ test('provider bytes are not normalized and the M1 tools are the only tools offe
     lines[0].body += ' ';
     const candidate = { ...ref, [key]: lines.map((r) => JSON.stringify(r) + '\n').join('') };
     assert(differences(ref, candidate).some((s) => s.startsWith(key + ':')));
+  }
+});
+test('K7 compares exact provider bytes and headers, including Codex compression and cache affinity', options, () => {
+  const key = 'provider-requests.jsonl';
+  const k7 = new URL('../../session-cases/reference-k7/', import.meta.url);
+  const paths = {
+    'anthropic-messages': ['/v1/messages?beta=true', '/v1/messages?beta=true'],
+    'codex-responses-sse': ['/v1/codex/responses', '/v1/codex/responses'],
+    'openai-responses': ['/v1/responses', '/v1/responses'],
+    'provider-shell-key': ['/v1/chat/completions'],
+    'provider-switch': ['/v1/chat/completions', '/v1/responses'],
+    'provider-unauthorized': ['/v1/chat/completions'],
+  };
+  for (const [id, expected] of Object.entries(paths)) {
+    const raw = readFileSync(new URL(`${id}/${key}`, k7), 'utf8');
+    const rows = raw.trimEnd().split('\n').map(line => JSON.parse(line));
+    assert.deepEqual(rows.map(row => row.path), expected, id);
+    for (const row of rows) {
+      assert.equal(row.method, 'POST', id);
+      assert.equal(row.headers['content-type'], 'application/json', id);
+      assert(!Object.hasOwn(row.headers, 'x-api-key'), id);
+      assert(!Object.hasOwn(row.headers, 'authorization'), id);
+      if (row.path.endsWith('/responses')) {
+        assert(row.headers['session-id'], id);
+        assert.equal(row.headers['session-id'], row.headers['x-client-request-id'], id);
+        assert.equal(JSON.parse(row.body).prompt_cache_key, row.headers['session-id'], id);
+      }
+      if (row.path === '/v1/codex/responses') {
+        assert.equal(row.headers.accept, 'text/event-stream', id);
+        assert.equal(row.headers['openai-beta'], 'responses=experimental', id);
+        assert.equal(row.headers.originator, 'pi', id);
+        assert.equal(row.headers['chatgpt-account-id'], 'fixture-account', id);
+        assert.equal(row.headers['content-encoding'], 'zstd', id);
+        assert.deepEqual(zstdDecompressSync(Buffer.from(row.bodyBase64, 'base64')), Buffer.from(row.body), id);
+      } else {
+        assert.equal(row.headers.accept, 'application/json', id);
+        assert(!Object.hasOwn(row, 'bodyBase64'), id);
+      }
+      if (row.path === '/v1/messages?beta=true') assert.equal(row.headers['anthropic-version'], '2023-06-01', id);
+    }
+    const followUp = rows[1] && JSON.parse(rows[1].body);
+    if (id === 'anthropic-messages') {
+      const call = followUp.messages.at(-2).content[0], result = followUp.messages.at(-1).content[0];
+      assert.equal(call.type, 'tool_use');
+      assert.equal(result.type, 'tool_result');
+      assert.equal(result.tool_use_id, call.id);
+      assert.equal(result.content, 'A violet bicycle.\n');
+    } else if (['openai-responses', 'codex-responses-sse'].includes(id)) {
+      const [call, result] = followUp.input.slice(-2);
+      assert.equal(call.type, 'function_call');
+      assert.equal(result.type, 'function_call_output');
+      assert.equal(result.call_id, call.call_id);
+      assert.equal(result.output, 'A violet bicycle.\n');
+    }
+    const row = rows[0], changed = [{ ...row, body: row.body + ' ' }, { ...row, headers: { ...row.headers, accept: '*/*' } }];
+    if (row.bodyBase64) changed.push({ ...row, bodyBase64: row.bodyBase64.slice(1) });
+    for (const replacement of changed) {
+      const candidate = [replacement, ...rows.slice(1)].map(r => JSON.stringify(r) + '\n').join('');
+      assert(differences({ [key]: raw }, { [key]: candidate }).some(error => error.startsWith(key + ':')), id);
+    }
   }
 });
 test('K4 uses the compiled host and keeps the packaged extension order', () => {

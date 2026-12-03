@@ -11,7 +11,7 @@ use crate::{
     supervisor::{BoundedDaemonLogs, LogStream, acquire_for_launch},
     target::LaunchArgs,
 };
-use felan_models::ModelRegistry;
+use felan_extension::providers::ModelRuntime;
 use felan_protocol::DaemonIdentity;
 use felan_store::{ControlStore, StoreOptions};
 use std::path::{Path, PathBuf};
@@ -21,7 +21,7 @@ pub struct RegistryInputs {
     pub owner: DaemonOwnership,
     pub store: Arc<Mutex<ControlStore>>,
     pub providers: Arc<LoadedProviders>,
-    pub models: Arc<ModelRegistry>,
+    pub models: Arc<dyn ModelRuntime>,
     pub config: HostConfig,
     pub logs: Arc<Mutex<BoundedDaemonLogs>>,
 }
@@ -278,7 +278,7 @@ pub async fn start_service(
         let Some(Service::Runtime(runtime)) = services.get(RUNTIME) else {
             return Err(Error::new("unavailable", "Host runtime is unavailable."));
         };
-        let models = Arc::new(session_runtime.create_model_runtime(agent)?);
+        let models = session_runtime.create_model_runtime(agent)?;
         registry = true;
         work.create_registry_and_broker(RegistryInputs {
             owner: owner.clone(),

@@ -1,0 +1,15 @@
+{
+  "name": "A local shell command supplies the provider key",
+  "model": {"shellKey":true},
+  "steps": [
+    {"send":{"op":"hello","params":{"clientVersion":"$version","protocol":1,"kind":"headless","interactionKinds":["form"],"capabilities":[],"target":"$target"}}},
+    {"send":{"op":"sessions.create","params":{"cwd":"$cwd"}},"save":{"session":"result.sessionId"}},
+    {"send":{"op":"attach","session":"$session","params":{"expected":"$identity"}},"expect":{"result.snapshot.model.provider":"m1","result.snapshot.model.id":"script"}},
+    {"send":{"op":"prompt","session":"$session","params":{"text":"Say hello."}},"save":{"run":"result.runId"}},
+    {"wait":{"change.type":"message.completed","change.message.role":"assistant","change.message.content.0.text":"Hello."}},
+    {"wait":{"change.type":"run.updated","change.run.state":"idle","change.run.id":"$run"}}
+  ],
+  "provider": [
+    {"parts":[{"text":"Hello."}]}
+  ]
+}

@@ -22,6 +22,12 @@ pub struct RequestAuth {
     #[serde(skip_serializing_if = "IndexMap::is_empty")]
     pub env: IndexMap<String, String>,
 }
+
+impl crate::EventSender {
+    pub fn fail(&self, model: &Model, error: String, aborted: bool) {
+        crate::response::Response::new(model, self).error(error, aborted);
+    }
+}
 pub struct ModelRegistry {
     agent_dir: PathBuf,
     providers: Value,

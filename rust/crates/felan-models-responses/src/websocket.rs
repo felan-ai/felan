@@ -1,5 +1,5 @@
 use crate::{ResponsesOptions, endpoint, history::continuation_items, response::Response};
-use felan_models::Model;
+use felan_models::{Model, arguments::format_syntax_error};
 use futures::{SinkExt, StreamExt};
 use reqwest::header::HeaderMap;
 use serde_json::{Value, json};
@@ -21,7 +21,7 @@ type Socket = WebSocketStream<MaybeTlsStream<TcpStream>>;
 struct Key {
     session: String,
     account: String,
-    credential_digest: [u8; 32],
+    headers_digest: [u8; 32],
     url: String,
 }
 struct Continuation {
@@ -60,6 +60,22 @@ pub(crate) struct Request<'a> {
     pub options: &'a ResponsesOptions,
     pub body: &'a Value,
     pub account: &'a str,
+}
+
+fn headers_digest(req: &Request<'_>) -> [u8; 32] {
+    if req.options.on_headers.is_none() {
+        return Sha256::digest(req.headers["authorization"].as_bytes()).into();
+    }
+    let mut headers: Vec<_> = req.headers.iter().collect();
+    headers.sort_by_key(|(name, _)| name.as_str());
+    let mut digest = Sha256::new();
+    for (name, value) in headers {
+        digest.update(name.as_str());
+        digest.update(b":");
+        digest.update(value.as_bytes());
+        digest.update(b"\n");
+    }
+    digest.finalize().into()
 }
 
 fn settings(body: &Value) -> String {
@@ -138,10 +154,7 @@ impl WebSockets {
         {
             timer.abort();
         }
-        let cached = matches!(
-            req.options.transport.as_deref(),
-            Some("auto" | "websocket-cached")
-        );
+        let cached = matches!(req.options.transport(), Some("auto" | "websocket-cached"));
         let mut conn = if let Some(conn) = guard
             .as_mut()
             .and_then(|g| g.connection.take())
@@ -215,7 +228,7 @@ impl WebSockets {
             let data = felan_json::parse(&txt).map_err(|e| {
                 Failure::Provider(format!(
                     "Invalid Codex WebSocket JSON: {}",
-                    crate::arguments::format_syntax_error(&txt, &e)
+                    format_syntax_error(&txt, &e)
                 ))
             })?;
             if let Some(hook) = &req.options.on_provider_stream_event {
@@ -312,7 +325,7 @@ impl WebSockets {
             .map(|s| Key {
                 session: s.into(),
                 account: req.account.into(),
-                credential_digest: Sha256::digest(req.headers["authorization"].as_bytes()).into(),
+                headers_digest: headers_digest(&req),
                 url: req.url.into(),
             });
         if key
@@ -351,7 +364,7 @@ impl WebSockets {
                 s.fallback.insert(k.clone());
                 s.entries.remove(&k);
             }
-            let mut details = json!({"configuredTransport":req.options.transport.as_deref().unwrap_or("auto"),"eventsEmitted":started,"phase":if started{"after_message_stream_start"}else{"before_message_stream_start"},"requestBytes":felan_json::to_string(req.body).len()});
+            let mut details = json!({"configuredTransport":req.options.transport().unwrap_or("auto"),"eventsEmitted":started,"phase":if started{"after_message_stream_start"}else{"before_message_stream_start"},"requestBytes":felan_json::to_string(req.body).len()});
             if !started {
                 details["fallbackTransport"] = "sse".into();
             }

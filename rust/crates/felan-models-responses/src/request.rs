@@ -108,9 +108,8 @@ pub(crate) fn build_request(
         .map(|s| s.chars().take(64).collect::<String>());
     let mut body = if codex {
         let verbosity = o
-            .text_verbosity
-            .as_deref()
-            .filter(|s| !simple && !s.is_empty())
+            .text_verbosity(simple)
+            .filter(|s| !s.is_empty())
             .unwrap_or("low");
         let mut b = json!({"model":m.id,"store":false,"stream":true,"input":p.input,"text":{"verbosity":verbosity},"include":["reasoning.encrypted_content"]});
         if o.cache_retention.as_deref() != Some("none")
@@ -153,11 +152,8 @@ pub(crate) fn build_request(
     if !omit && let Some(t) = o.temperature {
         body["temperature"] = t.into();
     }
-    if !azure
-        && !simple
-        && let Some(s) = &o.service_tier
-    {
-        body["service_tier"] = s.clone().into();
+    if !azure && let Some(tier) = o.service_tier(simple) {
+        body["service_tier"] = tier.into();
     }
     if !p.tools.is_empty() {
         body["tools"] = json!(p.tools);

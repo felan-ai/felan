@@ -139,31 +139,10 @@ impl Resolver {
         }
         let stored = self.store.read(id).await?;
         match stored {
-            Some(c) if c["type"] == "oauth" && OAUTH_PROVIDERS.contains(&id) => {
-                let minimum = overrides
-                    .min_oauth_validity_ms
-                    .unwrap_or_default()
-                    .max(300_000);
-                let c = if expires_soon(&c, self.runtime.now(), minimum) {
-                    let Some(c) = self
-                        .refresh_stored(id, minimum, oauth_options.clone())
-                        .await?
-                    else {
-                        return Ok(None);
-                    };
-                    if overrides.min_oauth_validity_ms.is_some()
-                        && expires_soon(&c, self.runtime.now(), minimum)
-                    {
-                        return Err(Error::msg(format!(
-                            "OAuth refresh returned a token that expires too soon for {id}"
-                        )));
-                    }
-                    c
-                } else {
-                    c
-                };
-                Ok(Some(json!({"auth":oauth_auth(id,&c)?,"source":"OAuth"})))
-            }
+            Some(c) if c["type"] == "oauth" && OAUTH_PROVIDERS.contains(&id) => Ok(self
+                .current_oauth(id, c, overrides.min_oauth_validity_ms, oauth_options)
+                .await?
+                .map(|auth| json!({"auth":auth,"source":"OAuth"}))),
             Some(c) if c["type"] == "api_key" && key_vars.is_some() => {
                 let key = match c["key"].as_str() {
                     Some(s) => config_value(s, &c["env"], ctx)?,
@@ -189,6 +168,30 @@ impl Resolver {
             Some(_) => Ok(None),
             None => Ok(key_vars.and_then(|vars| api_key(None, &Value::Null, overlay, vars, ctx))),
         }
+    }
+
+    pub async fn current_oauth(
+        &self,
+        id: &str,
+        credential: Value,
+        minimum: Option<i64>,
+        options: &Value,
+    ) -> Result<Option<Value>> {
+        let validity = minimum.unwrap_or_default().max(300_000);
+        let credential = if expires_soon(&credential, self.runtime.now(), validity) {
+            let Some(refreshed) = self.refresh_stored(id, validity, options.clone()).await? else {
+                return Ok(None);
+            };
+            if minimum.is_some() && expires_soon(&refreshed, self.runtime.now(), validity) {
+                return Err(Error::msg(format!(
+                    "OAuth refresh returned a token that expires too soon for {id}"
+                )));
+            }
+            refreshed
+        } else {
+            credential
+        };
+        oauth_auth(id, &credential).map(Some)
     }
 
     async fn refresh_stored(

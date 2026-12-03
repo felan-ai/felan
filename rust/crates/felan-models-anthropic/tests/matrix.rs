@@ -1,4 +1,4 @@
-use felan_models::{Context, Model, StreamFn, StreamOptions};
+use felan_models::{Context, Model, StopReason, StreamFn, StreamOptions};
 use felan_models_anthropic::{AnthropicMessages, AnthropicOptions};
 use futures::StreamExt;
 use serde_json::{Value, json};
@@ -236,4 +236,61 @@ async fn pi_matrix() {
         .await
         .unwrap_or_else(|_| panic!("{} timed out", case["name"]));
     }
+}
+
+#[tokio::test]
+async fn stream_options_apply_metadata_and_disable_message_threads() {
+    let fixtures = felan_json::parse(include_str!("matrix.json")).unwrap();
+    let case = fixtures
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|case| case["name"] == "thread disabled by caller")
+        .unwrap();
+    let listener = Arc::new(TcpListener::bind("127.0.0.1:0").await.unwrap());
+    let mut model: Model = serde_json::from_value(case["model"].clone()).unwrap();
+    model.base_url = format!("http://{}/proxy", listener.local_addr().unwrap());
+    let server = tokio::spawn(capture(
+        listener,
+        case["responses"].as_array().unwrap().clone(),
+    ));
+    let context = serde_json::from_value(case["context"].clone()).unwrap();
+    let mut options: StreamOptions = serde_json::from_value(case["options"].clone()).unwrap();
+    options.http_client = Some(reqwest::Client::builder().no_proxy().build().unwrap());
+    options.metadata = Some(json!({"user_id":"fixture-user", "ignored":"unused"}));
+    options.on_payload = Some(Arc::new(|mut payload, _| {
+        Box::pin(async move {
+            payload["betas"] = json!(["payload-beta"]);
+            Ok(Some(payload))
+        })
+    }));
+    options.on_headers = Some(Arc::new(|mut headers, model| {
+        Box::pin(async move {
+            assert_eq!(model.api, "anthropic-messages");
+            assert_eq!(headers["anthropic-beta"].as_deref(), Some("payload-beta"));
+            headers.insert("anthropic-beta".into(), None);
+            headers.insert("x-request-hook".into(), Some("applied".into()));
+            Ok(headers)
+        })
+    }));
+    let stream = AnthropicMessages::default()
+        .stream(&model, &context, options)
+        .unwrap();
+    let result = tokio::time::timeout(Duration::from_secs(30), stream.result())
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(
+        result.stop_reason,
+        StopReason::Stop,
+        "{:?}",
+        result.error_message
+    );
+    let requests = server.await.unwrap();
+    let request = &requests[0];
+    assert_eq!(request["headers"]["x-request-hook"], "applied");
+    assert!(request["headers"].get("anthropic-beta").is_none());
+    let body = felan_json::parse(request["body"].as_str().unwrap()).unwrap();
+    assert!(body.get("thread").is_none());
+    assert_eq!(body["metadata"], json!({"user_id":"fixture-user"}));
 }

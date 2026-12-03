@@ -110,13 +110,13 @@ pub struct Usage {
     pub cache_read: f64,
     pub cache_write: f64,
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub cache_write1h: Option<f64>,
-    #[serde(skip_serializing_if = "Option::is_none")]
     pub reasoning: Option<f64>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub image_output: Option<f64>,
     pub total_tokens: f64,
     pub cost: UsageCost,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub cache_write1h: Option<f64>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -256,6 +256,8 @@ pub struct AssistantMessage {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub response_model: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
+    pub end_turn: Option<bool>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub raw_stop_reason: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub provider_thinking_level: Option<String>,
@@ -267,8 +269,6 @@ pub struct AssistantMessage {
     pub deferred: Option<Value>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub error_message: Option<String>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub end_turn: Option<bool>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub duration_ms: Option<u64>,
 }

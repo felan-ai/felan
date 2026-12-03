@@ -21,8 +21,9 @@ use felan_agent::{Agent, AgentLoopConfig, AgentOptions, AgentState, Clock, Queue
 pub use felan_extension::hooks::{PromptOptions, StreamingBehavior};
 use felan_extension::{
     ExtensionContext, RegisteredTool, Runner, ToolExposure, format_capabilities, hooks as h,
+    providers::ModelRuntime,
 };
-use felan_models::{Model, ModelRegistry, StreamFn, clamp_thinking_level};
+use felan_models::{Model, StreamFn, clamp_thinking_level};
 use felan_runtime::AgentRuntime;
 use felan_session::Transcript;
 use futures::FutureExt;
@@ -43,7 +44,7 @@ pub type SettingsWriter = Arc<dyn Fn(&Value) -> Result<()> + Send + Sync>;
 pub struct SessionOptions {
     pub runtime: Arc<dyn AgentRuntime>,
     pub transcript: Transcript,
-    pub models: Arc<ModelRegistry>,
+    pub models: Arc<dyn ModelRuntime>,
     pub model: Option<Model>,
     pub scoped_models: Vec<ScopedModel>,
     pub thinking_level: Option<String>,
@@ -67,7 +68,7 @@ impl SessionOptions {
     pub fn new(
         runtime: Arc<dyn AgentRuntime>,
         transcript: Transcript,
-        models: Arc<ModelRegistry>,
+        models: Arc<dyn ModelRuntime>,
     ) -> Self {
         Self {
             runtime,
@@ -164,11 +165,27 @@ impl AgentSession {
         let history = o.transcript.build_session_context();
         let existing = !history.messages.is_empty();
         let models = Arc::new(o.runner.model_registry(o.models));
-        let available_models = if o.model.is_none() {
+        let patterns: Vec<_> = o.settings["enabledModels"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter_map(Value::as_str)
+            .collect();
+        let available_models = if o.model.is_none() || !patterns.is_empty() {
             models.get_available().await?
         } else {
             Vec::new()
         };
+        if o.scoped_models.is_empty() && !patterns.is_empty() {
+            o.scoped_models = felan_catalog::resolver::resolve_scope(&patterns, &available_models)
+                .scoped_models
+                .into_iter()
+                .map(|scoped| ScopedModel {
+                    model: scoped.model.clone(),
+                    thinking_level: scoped.thinking_level,
+                })
+                .collect();
+        }
         let available = |p: &str, id: &str| {
             available_models
                 .iter()
@@ -188,12 +205,23 @@ impl AgentSession {
                 fallback = Some(format!("Could not restore model {p}/{id}"));
             }
         }
+        let mut scoped_level = None;
         if model.is_none() {
-            model = o.settings["defaultProvider"]
-                .as_str()
-                .zip(o.settings["defaultModel"].as_str())
-                .and_then(|(p, id)| available(p, id))
-                .or_else(|| available_models.first().cloned());
+            if !existing && let Some(scoped) = o.scoped_models.first() {
+                model = Some(scoped.model.clone());
+                scoped_level.clone_from(&scoped.thinking_level);
+            } else {
+                model = o.settings["defaultProvider"]
+                    .as_str()
+                    .zip(o.settings["defaultModel"].as_str())
+                    .and_then(|(p, id)| available(p, id))
+                    .or_else(|| {
+                        felan_catalog::host::FELAN_DEFAULT_MODEL_PER_PROVIDER
+                            .iter()
+                            .find_map(|(p, id)| available(p, id))
+                    })
+                    .or_else(|| available_models.first().cloned());
+            }
             if let (Some(s), Some(m)) = (&mut fallback, &model) {
                 s.push_str(&format!(". Using {}/{}", m.provider, m.id));
             }
@@ -212,6 +240,7 @@ impl AgentSession {
             .thinking_level
             .as_deref()
             .or_else(|| (existing && has_level).then_some(history.thinking_level.as_str()))
+            .or(scoped_level.as_deref())
             .or_else(|| {
                 (!existing)
                     .then(|| {
@@ -258,6 +287,7 @@ impl AgentSession {
         opts.http_client = Some(felan_models::OpenAiCompletions::session_http_client()?);
         opts.reasoning = Some(level);
         opts.session_id = Some(o.transcript.session_id().into());
+        opts.transport = o.settings["transport"].as_str().map(str::to_owned);
         opts.thinking_budgets =
             serde_json::from_value(o.settings["thinkingBudgets"].clone()).unwrap_or_default();
         let retry = &o.settings["retry"]["provider"];
@@ -401,6 +431,9 @@ impl AgentSession {
     }
     pub fn state(&self) -> AgentState {
         self.agent.state()
+    }
+    pub fn scoped_models(&self) -> Vec<ScopedModel> {
+        self.scoped.lock().unwrap().clone()
     }
     pub fn is_streaming(&self) -> bool {
         *self.busy.borrow() && self.deferred.lock().unwrap().is_none()

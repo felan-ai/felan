@@ -40,6 +40,8 @@ felan-ext-session-title.workspace = true
 [target.'cfg(unix)'.dependencies]
 async-trait.workspace = true
 felan-json.workspace = true
+felan-models.workspace = true
+felan-models-responses.workspace = true
 felan-runtime.workspace = true
 futures.workspace = true
 nix = { workspace = true, features = ["fs"] }

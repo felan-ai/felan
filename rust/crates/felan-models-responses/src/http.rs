@@ -4,7 +4,7 @@ use crate::{
     response::Response,
 };
 use eventsource_stream::Eventsource;
-use felan_models::Model;
+use felan_models::{Model, arguments::format_syntax_error, http::apply_request_headers};
 use futures::StreamExt;
 use reqwest::{Client, Url, header::HeaderMap};
 use serde_json::Value;
@@ -374,6 +374,7 @@ pub(crate) async fn stream(
     } else {
         json.into_bytes()
     };
+    let headers = apply_request_headers(m, o, headers).await?;
     let r = send(m, o, url, headers, bytes).await?;
     out.start();
     let mut stream = r
@@ -394,7 +395,7 @@ pub(crate) async fn stream(
             if codex {
                 format!(
                     "Invalid Codex SSE JSON: {}",
-                    crate::arguments::format_syntax_error(&ev.data, &e)
+                    format_syntax_error(&ev.data, &e)
                 )
             } else {
                 "Error reading response: malformed server-sent event JSON.".into()

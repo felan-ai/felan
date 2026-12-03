@@ -26,6 +26,17 @@ pub(crate) fn install_provider_hooks(o: &mut StreamOptions, h: &SessionHandle) {
         .boxed()
     }));
     let handle = h.clone();
+    o.on_headers = Some(Arc::new(move |headers, _| {
+        let h = handle.clone();
+        async move {
+            let s = h.session()?;
+            let mut event = h::BeforeProviderHeaders { headers };
+            s.runner.notify(&mut event, &s.context()).await;
+            Ok(event.headers)
+        }
+        .boxed()
+    }));
+    let handle = h.clone();
     o.on_response = Some(Arc::new(move |status, headers, _| {
         let h = handle.clone();
         async move {

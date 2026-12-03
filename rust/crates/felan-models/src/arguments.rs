@@ -1,6 +1,6 @@
 use serde_json::{Value, json};
 
-fn repair(raw: &str, partial: bool) -> String {
+pub fn repair(raw: &str, partial: bool) -> String {
     let mut out = String::new();
     let mut quoted = false;
     let mut it = raw.chars().peekable();
@@ -44,7 +44,7 @@ fn repair(raw: &str, partial: bool) -> String {
     out
 }
 #[derive(Default)]
-pub(crate) struct Arguments {
+pub struct Arguments {
     raw: String,
     stack: Vec<Frame>,
     root: Option<Value>,
@@ -192,7 +192,21 @@ impl Arguments {
         }
         self.last.clone()
     }
+    pub fn replace(&mut self, text: &str) -> (Value, Option<String>) {
+        if let Some(tail) = text.strip_prefix(&self.raw) {
+            let delta = (!tail.is_empty()).then(|| tail.to_owned());
+            return (self.append(tail), delta);
+        }
+        *self = Self::default();
+        (self.append(text), None)
+    }
     pub fn finish(&self) -> (Value, Option<String>) {
+        self.finish_with(format_syntax_error)
+    }
+    pub fn finish_with(
+        &self,
+        format_error: impl FnOnce(&str, &serde_json::Error) -> String,
+    ) -> (Value, Option<String>) {
         if self.raw.trim().is_empty() {
             return (json!({}), None);
         }
@@ -200,7 +214,7 @@ impl Arguments {
         let msg = match felan_json::parse(&fixed) {
             Ok(v) if v.is_object() => return (v, None),
             Ok(_) => "Tool arguments must be a JSON object".into(),
-            Err(e) => format_syntax_error(&fixed, &e),
+            Err(e) => format_error(&fixed, &e),
         };
         (
             json!({}),
@@ -208,7 +222,7 @@ impl Arguments {
         )
     }
 }
-fn format_syntax_error(text: &str, e: &serde_json::Error) -> String {
+pub fn format_syntax_error(text: &str, e: &serde_json::Error) -> String {
     let line = e.line();
     let col = e.column();
     let prefix = text

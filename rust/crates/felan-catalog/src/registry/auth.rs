@@ -2,21 +2,21 @@ use std::borrow::Cow;
 
 use felan_models::Model;
 use indexmap::IndexMap;
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 use super::{ModelRegistry, compose::entries};
 use crate::env_api_key;
 
 type Strings = IndexMap<String, String>;
-pub type CommandResolver<'a> = dyn Fn(&str) -> Option<String> + 'a;
+pub type CommandResolver<'a> = dyn Fn(&str) -> Option<String> + Send + Sync + 'a;
 
-#[derive(Clone, Default, PartialEq, Eq, Serialize)]
+#[derive(Clone, Default, PartialEq, Eq, Deserialize, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct RequestAuth {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub api_key: Option<String>,
-    #[serde(skip_serializing_if = "IndexMap::is_empty")]
+    #[serde(default, skip_serializing_if = "IndexMap::is_empty")]
     pub headers: IndexMap<String, String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub base_url: Option<String>,

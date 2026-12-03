@@ -35,37 +35,6 @@ enum Call {
         started: bool,
     },
 }
-pub(crate) fn cost(u: &mut Usage, m: &Model) {
-    let size = u.input + u.cache_read + u.cache_write;
-    let r = &m.cost;
-    let (i, o, read, write) = r
-        .tiers
-        .iter()
-        .flatten()
-        .filter(|t| size > t.input_tokens_above)
-        .reduce(|best, t| {
-            if t.input_tokens_above > best.input_tokens_above {
-                t
-            } else {
-                best
-            }
-        })
-        .map(|t| (t.input, t.output, t.cache_read, t.cache_write))
-        .unwrap_or((r.input, r.output, r.cache_read, r.cache_write));
-    let c = &mut u.cost;
-    c.input = i / 1e6 * u.input;
-    let images = if r.image_output.is_some() {
-        u.output.min(u.image_output.unwrap_or(u.output))
-    } else {
-        0.
-    };
-    c.output = (o * (u.output - images) + r.image_output.unwrap_or(0.) * images) / 1e6;
-    c.cache_read = read / 1e6 * u.cache_read;
-    let long = u.cache_write1h.unwrap_or(0.);
-    c.cache_write = (write * (u.cache_write - long) + i * 2. * long) / 1e6;
-    c.total = c.input + c.output + c.cache_read + c.cache_write;
-    c.total_from_provider = Some(false);
-}
 fn usage(raw: &Value, m: &Model, router: bool) -> Usage {
     let read = raw["prompt_tokens_details"]["cached_tokens"]
         .as_f64()
@@ -93,7 +62,7 @@ fn usage(raw: &Value, m: &Model, router: bool) -> Usage {
         cost: UsageCost::default(),
         ..Default::default()
     };
-    cost(&mut u, m);
+    crate::pricing::price_usage(&mut u, &m.cost, None);
     if router {
         let valid = |v: &Value| v.as_f64().filter(|x| *x >= 0.0);
         let d = &raw["cost_details"];

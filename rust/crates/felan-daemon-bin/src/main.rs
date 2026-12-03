@@ -1,4 +1,6 @@
 #[cfg(unix)]
+mod codex;
+#[cfg(unix)]
 mod credentials;
 #[cfg(unix)]
 mod platform;
@@ -35,9 +37,7 @@ const EXTENSIONS: &[(&str, Factory)] = &[
     ("@felan-ai/ext-background-bash", |_| {
         Box::new(felan_ext_background_bash::BackgroundBashExtension)
     }),
-    ("@felan-ai/ext-codex", |_| {
-        Box::new(felan_ext_codex::CodexExtension)
-    }),
+    ("@felan-ai/ext-codex", |_| Box::new(codex::Codex)),
     ("@felan-ai/ext-discretestack", |credentials| {
         Box::new(
             felan_ext_discretestack::DiscreteStackExtension::with_credentials(credentials.clone()),

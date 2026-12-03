@@ -8,7 +8,8 @@ use crate::{
     lifecycle::Mode,
 };
 use async_trait::async_trait;
-use felan_models::{CancellationToken, ModelRegistry};
+use felan_extension::providers::ModelRuntime;
+use felan_models::CancellationToken;
 use felan_runtime::AgentRuntime;
 use indexmap::{IndexMap, IndexSet};
 pub use local::*;
@@ -83,7 +84,7 @@ pub struct HostServicesRequest {
     pub agent_dir: PathBuf,
     pub home_dir: PathBuf,
     pub runtime: Arc<dyn AgentRuntime>,
-    pub models: Arc<ModelRegistry>,
+    pub models: Arc<dyn ModelRuntime>,
     pub definitions: Vec<Value>,
 }
 pub struct HostServices {
@@ -95,7 +96,7 @@ pub struct HostServices {
 }
 pub trait SessionRuntimeProvider: Send + Sync {
     fn create_host_services(&self, request: HostServicesRequest) -> Result<HostServices>;
-    fn create_model_runtime(&self, agent_dir: &Path) -> Result<ModelRegistry>;
+    fn create_model_runtime(&self, agent_dir: &Path) -> Result<Arc<dyn ModelRuntime>>;
     fn resolve_environment(&self, request: EnvironmentRequest) -> Result<Arc<SessionEnvironment>>;
     fn validate_configuration(
         &self,
@@ -131,7 +132,7 @@ pub enum Service {
 }
 pub struct HostMaintenance {
     pub port: Arc<dyn ServicePort>,
-    pub models: std::sync::OnceLock<Arc<ModelRegistry>>,
+    pub models: std::sync::OnceLock<Arc<dyn ModelRuntime>>,
 }
 pub type Services = IndexMap<String, Service>;
 #[derive(Clone)]
@@ -139,7 +140,7 @@ pub struct SessionInputs {
     pub session_id: String,
     pub root_id: String,
     pub runtime: Arc<dyn AgentRuntime>,
-    pub models: Arc<ModelRegistry>,
+    pub models: Arc<dyn ModelRuntime>,
     pub session_models: Arc<std::sync::OnceLock<Arc<felan_extension::providers::SessionModels>>>,
     pub ports: IndexMap<String, Arc<dyn ServicePort>>,
     pub secrets: Option<Arc<SecretBackend>>,

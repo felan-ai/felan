@@ -44,7 +44,13 @@ async fn available(inputs: &SessionInputs, provider: Option<&str>) -> Result<Vec
     let mut models = if let Some(registry) = inputs.session_models.get() {
         registry.get_available_for(provider).await?
     } else {
-        inputs.models.get_available().cloned().collect()
+        inputs
+            .models
+            .available_models(provider)
+            .await?
+            .into_iter()
+            .cloned()
+            .collect()
     };
     models.retain(|m| {
         provider.is_none_or(|p| m.provider == p) && allowed(inputs, &m.provider, &m.id)

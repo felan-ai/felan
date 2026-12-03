@@ -65,6 +65,11 @@ fn catalog(
         active: engine.active_tools(),
         commands: commands.to_vec(),
         available_models: models.to_vec(),
+        scoped_models: engine
+            .scoped_models()
+            .iter()
+            .map(|m| json!(m.model))
+            .collect(),
         ..Default::default()
     };
     let mut order = indexmap::IndexSet::<String>::from_iter(BUILTINS.map(String::from));
@@ -348,7 +353,7 @@ impl Registry {
             thinking_level: params["thinking"].as_str().map(String::from),
         })?;
         let runtime = crate::process_runtime::ProcessRuntime::new(self, &id, comp.runtime.clone());
-        let models = Arc::new(provider.create_model_runtime(dir)?);
+        let models = provider.create_model_runtime(dir)?;
         let session_models = Arc::new(OnceLock::new());
         let (scope_id, scope) = self
             .input
@@ -447,9 +452,10 @@ impl Registry {
             opts.runner
                 .add_group("<inline:daemon-projection>")
                 .map_err(unavailable)?
-                .on::<felan_extension::hooks::BeforeProviderRequest>(move |_, _| {
+                .on::<felan_extension::hooks::BeforeProviderRequest>(move |_, ctx| {
                     let slot = first_request.swap(false,Ordering::AcqRel).then(||before_request.clone());
                     let parent = slot.as_ref().and(parent_entry.as_ref()).and_then(Weak::upgrade);
+                    let codex = ctx.model.as_ref().is_some_and(|m| m.api == "openai-codex-responses");
                     Box::pin(async move {
                         if let Some(parent) = parent {
                             parent.projection.with_state(|p,v,s|p.refresh(v,s)).map_err(|e|e.message)?;
@@ -462,6 +468,9 @@ impl Registry {
                                         .last()
                                         .is_some_and(|e| e["message"]["role"] == "user")
                                     {
+                                        if codex {
+                                            p.sync_cursor(v, s)?;
+                                        }
                                         p.refresh(v, s)?;
                                     }
                                     Ok(())

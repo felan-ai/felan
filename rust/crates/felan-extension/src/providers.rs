@@ -11,6 +11,33 @@ use indexmap::IndexMap;
 use std::sync::{Arc, Weak};
 
 #[async_trait]
+pub trait ModelRuntime: StreamFn {
+    fn models(&self) -> Box<dyn Iterator<Item = &Model> + '_>;
+    fn find(&self, provider: &str, id: &str) -> Option<&Model>;
+    async fn available_models(&self, provider: Option<&str>) -> Result<Vec<&Model>>;
+    async fn resolve_auth(&self, model: &Model, options: &StreamOptions) -> Result<RequestAuth>;
+}
+
+#[async_trait]
+impl ModelRuntime for ModelRegistry {
+    fn models(&self) -> Box<dyn Iterator<Item = &Model> + '_> {
+        Box::new(self.get_all().iter())
+    }
+    fn find(&self, provider: &str, id: &str) -> Option<&Model> {
+        self.find(provider, id)
+    }
+    async fn available_models(&self, provider: Option<&str>) -> Result<Vec<&Model>> {
+        Ok(self
+            .get_available()
+            .filter(|m| provider.is_none_or(|id| m.provider == id))
+            .collect())
+    }
+    async fn resolve_auth(&self, model: &Model, options: &StreamOptions) -> Result<RequestAuth> {
+        self.get_api_key_and_headers(model, options)
+    }
+}
+
+#[async_trait]
 pub trait ModelProvider: StreamFn {
     fn id(&self) -> &str;
     fn models(&self) -> &[Model];
@@ -100,11 +127,11 @@ impl Registration {
 }
 pub(crate) type ProviderList = IndexMap<String, (bool, Arc<dyn ModelProvider>)>;
 pub struct SessionModels {
-    host: Arc<ModelRegistry>,
+    host: Arc<dyn ModelRuntime>,
     groups: Vec<Weak<crate::registration::Group>>,
 }
 impl Runner {
-    pub fn model_registry(&self, host: Arc<ModelRegistry>) -> SessionModels {
+    pub fn model_registry(&self, host: Arc<dyn ModelRuntime>) -> SessionModels {
         SessionModels {
             host,
             groups: self.groups.iter().map(Arc::downgrade).collect(),
@@ -131,8 +158,7 @@ impl SessionModels {
         let ext = self.providers();
         let mut out: Vec<_> = self
             .host
-            .get_all()
-            .iter()
+            .models()
             .filter(|m| !ext.contains_key(&m.provider))
             .cloned()
             .collect();
@@ -155,10 +181,10 @@ impl SessionModels {
         let ext = self.providers();
         let mut out: Vec<_> = self
             .host
-            .get_available()
-            .filter(|m| {
-                provider.is_none_or(|id| id == m.provider) && !ext.contains_key(&m.provider)
-            })
+            .available_models(provider)
+            .await?
+            .into_iter()
+            .filter(|m| !ext.contains_key(&m.provider))
             .cloned()
             .collect();
         for p in ext.values() {
@@ -184,7 +210,7 @@ impl SessionModels {
         if let Some(p) = self.providers().get(id) {
             p.configured().await
         } else {
-            Ok(self.host.get_available().any(|m| m.provider == id))
+            Ok(!self.host.available_models(Some(id)).await?.is_empty())
         }
     }
     pub async fn get_provider_auth(&self, id: &str) -> Result<Option<RequestAuth>> {
@@ -203,7 +229,7 @@ impl SessionModels {
         if let Some(p) = self.providers().get(&m.provider) {
             p.resolve_auth(m, o).await
         } else {
-            self.host.get_api_key_and_headers(m, o)
+            self.host.resolve_auth(m, o).await
         }
     }
     pub async fn complete(

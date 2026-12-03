@@ -1,4 +1,5 @@
 mod extension_services;
+mod models;
 use super::*;
 use crate::host_config::{MANAGER_PACKAGE, MANAGER_VERSION};
 use felan_runtime::{Host, HostAgentRuntime, HostAgentRuntimeOptions, PathAccess};
@@ -169,9 +170,16 @@ impl SessionRuntimeProvider for LocalSessionRuntime {
         })
     }
 
-    fn create_model_runtime(&self, agent_dir: &Path) -> Result<ModelRegistry> {
+    fn create_model_runtime(&self, agent_dir: &Path) -> Result<Arc<dyn ModelRuntime>> {
         self.initialize(agent_dir)?;
-        Ok(ModelRegistry::load(agent_dir))
+        let cwd = std::env::current_dir()?;
+        let runtime = self.runtime.create_runtime(RuntimeRequest {
+            cwd,
+            agent_dir: agent_dir.into(),
+            session_storage: agent_dir.join("storage/setup"),
+            agent_storage: agent_dir.join("storage/agent"),
+        })?;
+        Ok(Arc::new(models::LocalModels::load(agent_dir, runtime)?))
     }
     fn resolve_environment(&self, r: EnvironmentRequest) -> Result<Arc<SessionEnvironment>> {
         absolute(&r.cwd)?;
@@ -475,22 +483,13 @@ impl ServicePort for LocalService {
                     .ok_or_else(|| {
                         fail("Host models are unavailable before activation or while settling.")
                     })?;
-                let mut models = Vec::new();
-                for m in catalog.get_available().filter(|m| {
-                    p["provider"].as_str().is_none_or(|id| m.provider == id)
-                        && session
-                            .and_then(|s| s.allowed_models.as_ref())
-                            .is_none_or(|a| {
-                                a.iter().any(|r| r.provider == m.provider && r.id == m.id)
-                            })
-                }) {
-                    let mut v = json!({"id":m.id,"name":m.name,"provider":m.provider,"api":m.api,"input":m.input,"cost":m.cost,"reasoning":m.reasoning,"contextWindow":m.context_window,"maxTokens":m.max_tokens});
-                    if let Some(t) = &m.thinking_level_map {
-                        v["thinkingLevelMap"] = json!(t);
-                    }
-                    models.push(v);
-                }
-                return Ok(models.into());
+                let provider = p["provider"].as_str();
+                let models = catalog.available_models(provider).await.map_err(fail)?;
+                let allowed = session.and_then(|s| s.allowed_models.as_deref());
+                let view = felan_catalog::host::ModelsView::new(allowed)
+                    .list_text(models, provider)
+                    .map_err(|e| fail(e.to_string()))?;
+                return Ok(json!(view));
             }
             _ => {}
         }

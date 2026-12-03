@@ -1,5 +1,4 @@
 //! OpenAI, Azure and Codex Responses adapters for the Felan model stream.
-mod arguments;
 mod endpoint;
 mod history;
 mod http;
@@ -9,7 +8,10 @@ mod tools;
 mod websocket;
 
 use endpoint::{AZURE, CODEX, OPENAI};
-use felan_models::{AssistantMessageEventStream, Context, Model, StreamFn, StreamOptions};
+use felan_models::{
+    AssistantMessageEventStream, Context, Model, StreamFn, StreamOptions,
+    http::apply_request_headers,
+};
 use serde::Deserialize;
 use std::ops::{Deref, DerefMut};
 use websocket::WebSockets;
@@ -46,6 +48,27 @@ impl From<StreamOptions> for ResponsesOptions {
             common,
             ..Self::default()
         }
+    }
+}
+impl ResponsesOptions {
+    fn transport(&self) -> Option<&str> {
+        self.transport
+            .as_deref()
+            .or(self.common.transport.as_deref())
+    }
+
+    fn service_tier(&self, simple: bool) -> Option<&str> {
+        self.service_tier
+            .as_deref()
+            .filter(|_| !simple)
+            .or(self.common.service_tier.as_deref())
+    }
+
+    fn text_verbosity(&self, simple: bool) -> Option<&str> {
+        self.text_verbosity
+            .as_deref()
+            .filter(|_| !simple)
+            .or(self.common.text_verbosity.as_deref())
     }
 }
 #[derive(Clone, Default)]
@@ -101,12 +124,11 @@ impl OpenAiResponses {
                 o.azure_api_version = None;
                 o.azure_deployment_name = None;
             }
-            let tier = o.service_tier.as_deref().filter(|_| !simple);
             let mut out = response::Response::new(
                 &m,
                 &sender,
                 request::configuration_effort(&m, &o, simple),
-                tier,
+                o.service_tier(simple),
             );
             let result = async {
                 if !matches!(m.api.as_str(), AZURE | OPENAI | CODEX) {
@@ -130,9 +152,10 @@ impl OpenAiResponses {
                 felan_json::order_keys(&mut body);
                 let mut ws_done = false;
                 if let Some(account) = &account
-                    && o.transport.as_deref() != Some("sse")
+                    && o.transport() != Some("sse")
                 {
                     let headers = endpoint::headers(&m, &ctx, &o, &url, key, Some(account), true)?;
+                    let headers = apply_request_headers(&m, &o, headers).await?;
                     let mut url = url.clone();
                     let scheme = match url.scheme() {
                         "https" | "wss" => "wss",

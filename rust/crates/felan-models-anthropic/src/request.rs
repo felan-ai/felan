@@ -269,7 +269,12 @@ pub(crate) fn build(
             p["thinking"] = json!({"type":"enabled","budget_tokens":a.thinking_budget_tokens.filter(|n|*n!=0. && !n.is_nan()).unwrap_or(1024.),"display":display});
         }
     }
-    if let Some(user) = a.metadata.as_ref().and_then(|v| v["user_id"].as_str()) {
+    if let Some(user) = a
+        .metadata
+        .as_ref()
+        .or(o.metadata.as_ref())
+        .and_then(|v| v["user_id"].as_str())
+    {
         p["metadata"] = json!({"user_id":user});
     }
     if let Some(choice) = &o.tool_choice {

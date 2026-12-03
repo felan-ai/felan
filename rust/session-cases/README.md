@@ -20,8 +20,9 @@ node --test rust/tools/session-compare/compare.test.mjs
 | `m1` or unset | Three extensions, 30 cases | `reference/` |
 | `k4` | Thirteen extensions, 33 cases in `scenarios/` and `scenarios-k4/` | `reference-k4/` |
 | `k4-title` | The original twelve plus session title. Both cases wait for the generated title before listing or renaming the session. | `reference-k4-title/` |
+| `k7` | The M1 host with six provider cases in `scenarios-k7/` | `reference-k7/` |
 
-Powerline and session title publish in the background. The original cases do not wait for them. The dedicated cases compare every frame, including the ones before each wait. Five TypeScript runs of `generated-title` received the title request before the agent request. The provider gives each its own scripted answer and compares the HTTP bodies in arrival order. All hosts start without provider credentials. The K4 fixtures create an empty savings directory to avoid a failed background read at shutdown.
+Powerline and session title publish in the background. The original cases do not wait for them. The dedicated cases compare every frame, including the ones before each wait. Five TypeScript runs of `generated-title` received the title request before the agent request. The provider gives each its own scripted answer and compares the HTTP bodies in arrival order. No host loads account credentials. The K4 fixtures create an empty savings directory to avoid a failed background read at shutdown.
 
 For settled TUI screens with all fifteen extensions, run `node rust/tools/tui-compare/run.mjs --host-config rust/session-cases/tui/host.k4.json`. The thirteen-extension `host.k4.json` in this directory is for frame comparisons.
 
@@ -85,6 +86,30 @@ FELAN_TEST_DAEMON=/absolute/path/to/daemon node --test --test-name-pattern='deta
 Each scenario contains `steps` and one `provider` entry per expected POST. `send` supplies `op`, `params` and an optional `session`; the driver adds `v` and a fresh UUIDv7 `id`. It waits for the correlated accepted reply. `save` binds dotted field paths from a reply or event. Strings beginning with `$` reference these bindings or the fixture's cwd, client version, wire target and current daemon identity. `wait` matches all its dotted field predicates against frames since the last send on that connection, including frames that arrived before the reply. `expect` checks dotted fields of the matched frame. `reject` requires a rejected reply with the given error code. The `on` field selects the connection. `restart: "ts"` switches to TypeScript. `restart: true` launches the selected daemon again. Completion requires an idle update for the prompted **run ID**; attach can emit an earlier idle update with no run ID.
 
 Each provider entry supplies ordered `parts`, optional `finish` and optional `usage`, or an HTTP context-length `error`. A scenario can set its scripted `model.contextWindow` and merge `model.settings` into the default fixture settings. A part carries `text` or a function `tool`, its `id` and `args`. A `delay` is in milliseconds. An `after` part waits for the driver's named `release` or a closed response. The runner opens only a loopback listener on an OS-assigned port. It installs `models.json` and `settings.json` in the isolated agent directory. `m1/script` uses `openai-completions`, the loopback `/v1` URL and a dummy local key. `host.m1.json` keeps the packaged services, including the memory scheduler service, but loads only `ext-ask-user`, `ext-tasks` and `ext-background-bash` as extensions.
+
+### Provider cases
+
+Run the K7 catalog separately. The default comparison still selects M1.
+
+```sh
+FELAN_COMPARE_HOST=k7 node rust/tools/session-compare/run.mjs compare --daemon ts
+FELAN_COMPARE_HOST=k7 node rust/tools/session-compare/run.mjs compare --daemon-cmd /absolute/path/to/daemon
+```
+
+| Case | What runs |
+| --- | --- |
+| `openai-responses` | Read `fixture.txt` and send the tool result to `/v1/responses`. |
+| `codex-responses-sse` | Read `fixture.txt` and send the tool result to `/v1/codex/responses` over SSE. The server waits for the user message before sending the tool call and for the tool result before the final answer. |
+| `anthropic-messages` | Read `fixture.txt` and send the tool result to `/v1/messages?beta=true`. |
+| `provider-switch` | Prompt with Completions, switch to OpenAI Responses, and prompt again in the same session. |
+| `provider-unauthorized` | Return HTTP 401 and check that the turn ends with an assistant error. |
+| `provider-shell-key` | Resolve `!printf local-fixture` from `models.json` and check that the fixture receives its output as the Bearer key. |
+
+K7 scenarios select the provider adapter with `model.api`. `model.extraProviders` adds loopback providers for model switches. The Responses cases attach to an empty Pi transcript with a fixed session ID so `prompt_cache_key`, `session-id` and `x-client-request-id` compare without normalization. The Codex token is an unsigned fixture value with a synthetic account ID. The server checks fixture authentication without recording authorization or API key headers.
+
+K7 adds provider-specific headers to the existing `accept` and `content-type` capture. It records protocol and routing headers when present, including Anthropic version and beta, Codex beta, originator and account ID, and the Responses affinity headers. It does not record SDK telemetry or transport headers such as `host`. For zstd requests, `bodyBase64` holds the exact compressed request bytes. `body` holds the decoded JSON text without reserializing it. The comparison checks both fields, the selected headers and the full request path without normalization.
+
+### Artifact files
 
 Each `reference/sNN/` has:
 

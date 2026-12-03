@@ -1,6 +1,5 @@
 use crate::{
     Model, StreamOptions, Usage, UsageCost,
-    response::cost,
     transport::{client, delay, headers, notify, retryable},
 };
 use reqwest::header::HeaderMap;
@@ -156,7 +155,7 @@ pub fn parse_pi_usage(raw: &Value, m: &Model) -> Option<Usage> {
             total_from_provider: c["totalFromProvider"].as_bool(),
         };
     } else {
-        cost(&mut u, m);
+        crate::pricing::price_usage(&mut u, &m.cost, None);
     }
     Some(u)
 }

@@ -1,13 +1,17 @@
 //! Pi chat messages, custom model providers and the OpenAI completions stream.
-mod arguments;
+pub mod arguments;
 mod compat;
 mod history;
+pub mod http;
 mod json_request;
+pub mod pricing;
 mod registry;
 mod request;
 mod response;
+pub mod schema;
 mod stream;
 mod tools;
+pub mod transcript;
 mod transport;
 mod types;
 

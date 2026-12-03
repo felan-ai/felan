@@ -1,0 +1,21 @@
+{
+  "name": "Switch from completions to Responses between prompts",
+  "model": {"extraProviders":{"openai":{"api":"openai-responses","models":[{"id":"fixture-responses"}]}}},
+  "legacyTranscript": "provider-cache-session",
+  "steps": [
+    {"send":{"op":"hello","params":{"clientVersion":"$version","protocol":1,"kind":"headless","interactionKinds":["form"],"capabilities":[],"target":"$target"}}},
+    {"send":{"op":"attach","session":"c0de0000-c0de-4c0d-8000-000000000001","params":{"expected":"$identity"}},"expect":{"result.snapshot.model.provider":"m1","result.snapshot.model.id":"script"}},
+    {"send":{"op":"prompt","session":"c0de0000-c0de-4c0d-8000-000000000001","params":{"text":"Say violet."}},"save":{"run":"result.runId"}},
+    {"wait":{"change.type":"message.completed","change.message.role":"assistant","change.message.content.0.text":"Violet."}},
+    {"wait":{"change.type":"run.updated","change.run.state":"idle","change.run.id":"$run"}},
+    {"send":{"op":"set_model","session":"c0de0000-c0de-4c0d-8000-000000000001","params":{"provider":"openai","id":"fixture-responses"}}},
+    {"wait":{"change.type":"model.updated","change.model.provider":"openai","change.model.id":"fixture-responses"}},
+    {"send":{"op":"prompt","session":"c0de0000-c0de-4c0d-8000-000000000001","params":{"text":"Say the same color again."}},"save":{"run":"result.runId"}},
+    {"wait":{"change.type":"message.completed","change.message.role":"assistant","change.message.content.0.text":"Violet again."},"expect":{"change.message.details.felanMessage.api":"openai-responses"}},
+    {"wait":{"change.type":"run.updated","change.run.state":"idle","change.run.id":"$run"}}
+  ],
+  "provider": [
+    {"model":"script","parts":[{"text":"Violet."}]},
+    {"model":"fixture-responses","parts":[{"text":"Violet again."}]}
+  ]
+}

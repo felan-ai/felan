@@ -32,6 +32,11 @@ impl AuthStorage {
             .with_current(|| Ok(load(&file.path)?.swap_remove(provider)))
     }
 
+    pub async fn snapshot(&self) -> Result<Map<String, Value>> {
+        let file = self.lock().await?;
+        file.lease.with_current(|| load(&file.path))
+    }
+
     pub async fn list(&self) -> Result<Vec<CredentialInfo>> {
         let file = self.lock().await?;
         file.lease.with_current(|| {
