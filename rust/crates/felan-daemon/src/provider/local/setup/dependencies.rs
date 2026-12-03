@@ -1,4 +1,4 @@
-use super::{Job, Manager, access_settings, clean, fail, text};
+use super::{Job, Manager, access_settings, cancellable::CancellableRuntime, clean, fail, text};
 use crate::{Error, Result};
 use async_trait::async_trait;
 use felan_models::CancellationToken;
@@ -53,12 +53,20 @@ impl Manager {
     }
 
     pub(super) async fn inspect(&self, dep: &SetupDependency) -> Result<Value> {
+        self.inspect_with(dep, &self.input.runtime).await
+    }
+
+    async fn inspect_with(
+        &self,
+        dep: &SetupDependency,
+        runtime: &Arc<dyn AgentRuntime>,
+    ) -> Result<Value> {
         let host = self
             .options
             .dependencies
             .as_ref()
             .ok_or_else(|| fail("Unknown dependency."))?;
-        host.check(dep.id, &self.input.runtime).await
+        host.check(dep.id, runtime).await
     }
 
     pub(super) async fn dependency(&self, dep: &SetupDependency, settings: &Value) -> Value {
@@ -87,6 +95,8 @@ impl Manager {
             .as_array()
             .ok_or_else(|| fail("Invalid dependency choices."))?;
         let lines = Mutex::new(IndexMap::<&str, String>::new());
+        let runtime = CancellableRuntime::wrap(self.input.runtime.clone(), job.signal.clone());
+        let runtime = &runtime;
         let results = futures::future::join_all(choices.iter().map(|choice| async {
             job.check()?;
             let dep = self
@@ -94,6 +104,9 @@ impl Manager {
                 .ok_or_else(|| fail("Unknown dependency."))?;
             let action = text(choice, "action")?;
             let report = |status: &str| {
+                if job.signal.is_cancelled() {
+                    return;
+                }
                 let mut lines = lines.lock().unwrap();
                 lines.insert(dep.label, format!("{}: {}", dep.label, clean(status, 8192)));
                 job.info(render(&lines));
@@ -103,7 +116,7 @@ impl Manager {
                 let result = match &self.options.dependencies {
                     Some(dependencies) => {
                         dependencies
-                            .install(dep.id, &self.input.runtime, job.signal.clone(), &report)
+                            .install(dep.id, runtime, job.signal.clone(), &report)
                             .await
                     }
                     None => Err(fail("Dependency installation is unavailable.")),
@@ -112,7 +125,7 @@ impl Manager {
                     report(&format!("failed: {}", error.message));
                     return Err(error);
                 }
-                if self.inspect(dep).await?["available"] != true {
+                if self.inspect_with(dep, runtime).await?["available"] != true {
                     report("failed: the installed dependency is unavailable.");
                     return Err(fail("Installed dependency is unavailable."));
                 }
