@@ -849,7 +849,9 @@ impl HostWorker for Worker {
             ],
             ..Default::default()
         };
-        self.messages.lock().unwrap().push(json!(user));
+        let system = json!({"role":"system","content":self.req.append_system_prompt.join("\n"),
+            "timestamp":millis(),"toolsAdded":self.req.custom_tools.iter().map(|t| t.tool.declaration()).collect::<Vec<_>>()});
+        self.messages.lock().unwrap().extend([system, json!(user)]);
         let response = self
             .model
             .stream(&self.model.model, &ctx, StreamOptions::default())?
@@ -1119,6 +1121,7 @@ async fn worker_turns_flush_and_classifier_guidance_matches_typescript() {
         coordinator.settle(SettleMode::Force).await.unwrap();
         attachment.detach().await.unwrap();
         let run_id = status.last_run_id.unwrap();
+        assert_eq!(uuid::Uuid::parse_str(&run_id).unwrap().get_version_num(), 7);
         let memory = agent_dir.join("sessions/memory");
         let mut paths = fs::read_dir(memory).unwrap();
         let path = paths.next().unwrap().unwrap().path();

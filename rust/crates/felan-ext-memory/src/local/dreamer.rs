@@ -261,13 +261,9 @@ pub(super) async fn run_dreamer(input: DreamInput<'_>) -> Result<()> {
     }).await.map_err(Error::message)?;
     let result = async {
         let thinking = worker.thinking_level().map_err(Error::message)?;
-        let mut model = json!({"provider":model.provider,"id":model.id});
-        if !thinking.is_empty() {
-            model["thinking"] = thinking.into();
-        }
         input
             .run
-            .record(json!({"phase":"model","model":model}))
+            .record_worker_model(&model.provider, &model.id, &thinking)
             .await?;
         worker
             .bind_extensions(Mode::Print)
@@ -300,6 +296,20 @@ pub(super) async fn run_dreamer(input: DreamInput<'_>) -> Result<()> {
     result.and(disposed)
 }
 
+/// A host that interrupts its workers reports the prompt with the text of an abort without a
+/// reason. The original receives an `AbortError` there, which the coordinator records as a
+/// cancelled run and not as a failed one.
+fn worker_error(message: String) -> Error {
+    if message == "This operation was aborted" {
+        Error::System {
+            code: "ABORT_ERR".into(),
+            message,
+        }
+    } else {
+        Error::message(message)
+    }
+}
+
 async fn run_worker_with_journal(
     worker: &Arc<dyn HostWorker>,
     run: &mut LocalMemoryRun,
@@ -324,7 +334,7 @@ async fn run_worker_with_journal(
             biased;
             _ = signal.cancelled() => CANCELLED,
             _ = tokio::time::sleep(Duration::from_secs(3600)) => "Memory dream exceeded its runtime limit",
-            result = &mut response => return result.map_err(Error::message).and_then(|()| check_signal(signal)),
+            result = &mut response => return result.map_err(worker_error).and_then(|()| check_signal(signal)),
         };
         let _ = tokio::join!(worker.abort(), response);
         Err(Error::message(stopped))

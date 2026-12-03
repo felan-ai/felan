@@ -318,6 +318,8 @@ try {
         const manager = options.sessionManager;
         runId = manager.getSessionId();
         runFile = manager.getSessionFile();
+        manager.appendModelChange(options.model.provider, options.model.id);
+        manager.appendThinkingLevelChange('off');
         staging = await tree(join(options.runtime.cwd, '.dreaming/input'));
         const messages = [];
         let listener;
@@ -332,6 +334,7 @@ try {
             const system = { role: 'system', content: options.appendSystemPrompt.join('\n'), timestamp: millis,
               toolsAdded: [{ name: tool.name, description: tool.description, parameters: tool.parameters }] };
             const append = message => { messages.push(message); manager.appendMessage(message); };
+            manager.appendMessage(system);
             append({ role: 'user', content: prompt, timestamp: millis });
             for (const text of ['Check notes.', 'Ready.']) {
               const sent = await streamSimple(model, { messages: [system, ...messages] }, {
@@ -488,5 +491,12 @@ try {
   }
   const text = `${JSON.stringify({ now, entries, base, materialize, runs, unsafeRuns, retention, usageEntries, usage: memoryRunUsage(usageEntries), control, model, dreams, journalCases, symlinks, scheduler }, null, 2)}\n`;
   if (process.argv.includes('--write')) await writeFile(fixture, text);
-  else if (text !== await readFile(fixture, 'utf8')) throw Error('Memory processing fixture is stale');
+  else {
+    const expected = await readFile(fixture, 'utf8');
+    if (text !== expected) {
+      let offset = 0;
+      while (text[offset] === expected[offset]) offset++;
+      throw Error(`Memory processing fixture differs at byte ${Buffer.byteLength(text.slice(0, offset))}: expected ${JSON.stringify(expected.slice(offset, offset + 160))}, got ${JSON.stringify(text.slice(offset, offset + 160))}`);
+    }
+  }
 } finally { await rm(temporary, { recursive: true, force: true }); }

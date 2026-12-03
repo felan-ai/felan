@@ -19,6 +19,7 @@ felan-json.workspace = true
 felan-models.workspace = true
 felan-protocol.workspace = true
 felan-runtime.workspace = true
+felan-session.workspace = true
 futures.workspace = true
 hex.workspace = true
 icu_collator.workspace = true

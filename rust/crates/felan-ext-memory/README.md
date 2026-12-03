@@ -33,11 +33,11 @@ The tests do not start a daemon or client. The oracle scripts under `tests/` loa
 - `LocalMemoryStore` exposes state and control records, checkpoint recording and dropping, filtered pending counts and processing snapshots, staging creation and cleanup, compare-and-swap `commit`, and attempt start, finish, cancel, reset and recovery. State and control reads return ordered JSON records. Processing snapshots return `StoredCheckpoint` values, which keep legacy fields and order when acknowledged. `BeginLocalMemoryAttempt`, `LocalMemoryAttemptIdentity`, `LocalMemoryAttemptOutcome` and `CheckpointFailure` carry the inputs for the coordinator. `state_lock` uses the TypeScript lock path and retry schedule. `LocalMemoryLease` exposes its token, owner time, verification and compromise signal.
 - `discover_local_memory_projects` takes `Arc<dyn AgentRuntime>` so it can acquire a writer lease for legacy backfill. It can discover a project without updating its metadata while another writer owns the lease.
 - `list_local_session_history` exposes the project-scoped retained-run catalog. `read_memory_history_snapshot` and `memory_transcript_pages` read retained transcripts without modifying them. `MemoryHistoryView` presents the catalog and its transcript pages.
-- The artifact, manifest and prompt functions are independent of session and worker lifetimes. `open_directory` only asks about host-audience support. It does not open a directory or send a session form.
+- The artifact, manifest and prompt functions are independent of session and worker lifetimes. `open_directory` asks through a host-audience form. After the user confirms, it runs the system opener with the directory as its only argument. It never falls back to a session audience.
 
 ## Not ported
 
-- The open-directory action requires host console forms. It never falls back to a session audience or executes an opener. Unix lock and filesystem fixtures ran on macOS only.
+- Unix lock and filesystem fixtures ran on macOS only.
 - The test map names the remaining unported scenarios. Scripted workers do not exercise a loaded daemon or a live model.
 
 ## Differences
@@ -45,6 +45,9 @@ The tests do not start a daemon or client. The oracle scripts under `tests/` loa
 - Manifest, control and history dates must be RFC 3339 or an ISO calendar date, rather than any string accepted by V8's `Date.parse`. Collation uses the compiled ICU default rather than V8's process locale. Rust JSON cannot preserve lone UTF-16 surrogates, and invalid JSON uses the Rust parser's error text where errors are not classified.
 - Relative I/O paths resolve against the runtime cwd. Lock callers supply retry durations instead of JavaScript retry option objects. Heartbeat errors use typed runtime codes and do not carry JavaScript causes. Release stops the Tokio heartbeat; a dropped handle leaves the directory for stale-lock recovery.
 - Bounded snapshots reject symlinks, non-regular files and oversized state. A read of a directory with too many bytes can reject before decoding all files. Rust rejects cycles in startup history instead of following them forever. Processing snapshots reject pending records that lack a typed checkpoint or a string `recordedAt`. A transcript page drops optional fallback fields if those fields would make one oversized message exceed the page budget.
+- Tasks of one process take turns on a lock directory: an acquisition attempt, a release and a retirement of the same path never interleave. The original lets them interleave, and two tasks that take a released lock over at the same moment can leave a fresh directory without an owner, which fails every acquirer for the stale period. The directory protocol between processes is unchanged. `tasks_of_one_process_take_a_released_lock_over_in_turn` reproduces the fault without the turns.
+- A lock heartbeat sets the modification time to the next whole millisecond, where the original uses the current one. macOS moves a directory's birth time back when its modification time is set before it, and the birth time is part of the lock identity. A beat in the millisecond the directory was created therefore compromised its own lock. That happens only when timers fire early, as under a paused test clock.
+- State, control, project metadata and commit journal reads take their snapshot again, up to five times, when the file is replaced during the read. The original reads state and control without a snapshot. A reader that overlapped an atomic replacement reported the file as malformed. `a_reader_never_fails_while_the_state_file_is_replaced` reproduces that.
 - Lease owner verification uses a bounded, no-follow 4 KiB snapshot. Stale legacy migration compares the full file metadata before replacement. Stale owner cleanup stops at the first error rather than scheduling all removals at once.
 - The worker rejects paths through symlinks even when the link points to a file inside `.memory`. The TypeScript runtime checks the lexical path and followed both an internal link and a link outside the staging directory in `processing.json`. Matching that behavior would expose files outside the worker's allowed directories.
 
@@ -212,10 +215,10 @@ All of these use `store_transactions_match_typescript`:
 
 ### `local/ui.test.ts`
 
-- uses literal argv only after host confirmation. Not ported. Host console forms are unsupported. `open_directory_requires_host_console` checks the guard, not the opener.
-- reports an opener failure. Not ported. Host console forms are unsupported. `open_directory_requires_host_console` checks the guard, not the opener.
-- keeps exit code 1 as a failure on POSIX. Not ported. Host console forms are unsupported. `open_directory_requires_host_console` checks the guard, not the opener.
-- accepts Explorer exit code 1 without treating spawn errors or termination as success. Not ported. Host console forms are unsupported. `open_directory_requires_host_console` checks the guard, not the opener.
+- uses literal argv only after host confirmation. Session scenario `memory-open` in `rust/session-cases/scenarios-k8/`: a stub opener checks its one argument on both daemons. `open_directory_requires_host_console` checks that nothing runs without a form.
+- reports an opener failure. Session scenario `memory-open-failed`.
+- keeps exit code 1 as a failure on POSIX. Session scenario `memory-open-failed`, whose stub opener exits with 1.
+- accepts Explorer exit code 1 without treating spawn errors or termination as success. No Rust test. The branch is compiled for Windows only, and this port has not been built there.
 - omits inspect when empty (filtered: %s) but retains search and refresh recovery. `memory_history_views_and_actions_match_typescript`
 - lists recent runs first and loads every run only to search. `memory_history_views_and_actions_match_typescript`
 

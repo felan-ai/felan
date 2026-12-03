@@ -5,6 +5,7 @@ use std::{
 };
 
 use felan_runtime::{AgentRuntime, Error, FileKind, FileWriteOptions, ListFilesOptions, Result};
+use felan_session::{Sources, SystemSources};
 use serde_json::{Value, json};
 use time::OffsetDateTime;
 use uuid::Uuid;
@@ -65,7 +66,9 @@ impl LocalMemoryRun {
             fs.ensure_private_directory(path, true).await?;
         }
         prune_memory_runs(runtime.as_ref(), &location, 50).await?;
-        let id = Uuid::new_v4().to_string();
+        let id = SystemSources
+            .session_id()
+            .map_err(|error| Error::message(error.to_string()))?;
         let time = timestamp(now())?;
         let filename = format!("{}_{}.jsonl", time.replace([':', '.'], "-"), id);
         let session_path = location.session_directory.join(&filename);
@@ -123,7 +126,36 @@ impl LocalMemoryRun {
         self.record_with_prefix(update, None).await
     }
 
-    async fn record_with_prefix(&mut self, update: Value, prefix: Option<Value>) -> Result<()> {
+    pub(super) async fn record_worker_model(
+        &mut self,
+        provider: &str,
+        model_id: &str,
+        thinking: &str,
+    ) -> Result<()> {
+        let model_change = self.entry(
+            json!({"type":"model_change"}),
+            json!({"provider":provider,"modelId":model_id}),
+        )?;
+        let thinking_change = self.entry(
+            json!({"type":"thinking_level_change"}),
+            json!({"thinkingLevel":thinking}),
+        )?;
+        let mut model = json!({"provider":provider,"id":model_id});
+        if !thinking.is_empty() {
+            model["thinking"] = thinking.into();
+        }
+        self.record_with_prefix(
+            json!({"phase":"model","model":model}),
+            [model_change, thinking_change],
+        )
+        .await
+    }
+
+    async fn record_with_prefix(
+        &mut self,
+        update: Value,
+        prefix: impl IntoIterator<Item = Value>,
+    ) -> Result<()> {
         if let Some(error) = &self.journal_error {
             return Err(Error::message(error));
         }
@@ -170,7 +202,7 @@ impl LocalMemoryRun {
         for mut message in messages.into_iter().skip(self.worker_messages) {
             if !matches!(
                 message["role"].as_str(),
-                Some("user" | "assistant" | "toolResult")
+                Some("system" | "user" | "assistant" | "toolResult")
             ) {
                 continue;
             }

@@ -233,9 +233,20 @@ impl ExtensionUi for Probe {
 #[tokio::test]
 async fn open_directory_requires_host_console() {
     let directory = tempfile::tempdir_in("/tmp").unwrap();
-    let result = open_directory(&felan_extension::ui::UnavailableUi, directory.path(), None).await;
-    assert_eq!(
-        result.unwrap_err(),
-        "Opening the memory directory requires host console forms, which this host does not support."
-    );
+    let runtime = HostAgentRuntime::new(
+        directory.path(),
+        HostAgentRuntimeOptions::new(
+            directory.path().join("session"),
+            directory.path().join("agent"),
+        ),
+    )
+    .unwrap();
+    open_directory(
+        &felan_extension::ui::UnavailableUi,
+        &runtime,
+        directory.path(),
+        None,
+    )
+    .await
+    .unwrap();
 }

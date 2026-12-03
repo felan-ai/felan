@@ -9,7 +9,7 @@ use felan_extension::{
     Result,
     services::SessionsHistory,
     ui::{
-        ActionContext, Audience, CancelReason, ExtensionUi, PresentOptions, RequestOptions, UiForm,
+        ActionContext, Audience, ExtensionUi, PresentOptions, RequestOptions, UiForm,
         UiRequestResult, UiStatusSeverity,
     },
 };
@@ -31,6 +31,7 @@ use crate::schema::js_trim;
 
 pub async fn open_directory(
     ui: &dyn ExtensionUi,
+    runtime: &dyn AgentRuntime,
     directory: &Path,
     signal: Option<CancellationToken>,
 ) -> Result<()> {
@@ -44,24 +45,43 @@ pub async fn open_directory(
         ]
     }))
     .map_err(|error| error.to_string())?;
-    if !ui.can_request(&form, Some(Audience::Host)) {
-        return Err("Opening the memory directory requires host console forms, which this host does not support.".into());
-    }
     let result = ui
         .request(
             form,
             RequestOptions {
-                signal,
+                signal: signal.clone(),
                 audience: Some(Audience::Host),
                 ..Default::default()
             },
         )
         .await?;
-    match result {
-        UiRequestResult::Cancelled { reason: CancelReason::Unsupported } | UiRequestResult::Answered { .. } =>
-            Err("Opening the memory directory requires host console forms, which this host does not support.".into()),
-        _ => Ok(()),
+    if !matches!(result, UiRequestResult::Answered { answer } if answer.action_id == "open") {
+        return Ok(());
     }
+    if signal.as_ref().is_some_and(CancellationToken::is_cancelled) {
+        return Err("This operation was aborted".into());
+    }
+    let command = if cfg!(target_os = "macos") {
+        "open"
+    } else if cfg!(windows) {
+        "explorer.exe"
+    } else {
+        "xdg-open"
+    };
+    let output = runtime
+        .exec(
+            command,
+            &[directory.to_string_lossy().into_owned()],
+            &Default::default(),
+        )
+        .await
+        .map_err(|error| error.to_string())?;
+    if output.code != 0
+        && !(cfg!(windows) && output.code == 1 && !output.killed && output.stderr.is_empty())
+    {
+        return Err("Memory directory could not be opened.".into());
+    }
+    Ok(())
 }
 
 pub struct MemoryHistoryView {

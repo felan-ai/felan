@@ -339,15 +339,10 @@ impl Control {
                 let signal = active
                     .map(|(_, lifetime)| lifetime)
                     .or_else(|| ctx.signal.clone());
-                match open_directory(self.ui.as_ref(), &directory, signal).await {
-                    Ok(()) if self.current(lifecycle) => {
-                        self.notify(UiStatusSeverity::Info, "Opened canonical local memory.")
-                            .await
-                    }
-                    Err(message) if self.current(lifecycle) => {
-                        self.notify(UiStatusSeverity::Warning, &message).await
-                    }
-                    _ => (),
+                open_directory(self.ui.as_ref(), self.runtime.as_ref(), &directory, signal).await?;
+                if self.current(lifecycle) {
+                    self.notify(UiStatusSeverity::Info, "Opened canonical local memory.")
+                        .await;
                 }
             }
             _ => self.usage().await,

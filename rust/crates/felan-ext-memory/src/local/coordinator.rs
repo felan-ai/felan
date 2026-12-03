@@ -579,9 +579,12 @@ impl LocalMemoryCoordinator {
             self.schedule_writer_retry(project);
             return Ok(());
         }
-        let blocked = lock(&project.details).blocked.clone();
+        // Read the blocked set when the store has the state, as the original's filter does. A run
+        // that started and finished while this read waited for the state lock has changed it.
         let accepted = store
-            .pending_accepted_updates(|checkpoint| !is_blocked(&blocked, checkpoint))
+            .pending_accepted_updates(|checkpoint| {
+                !is_blocked(&lock(&project.details).blocked, checkpoint)
+            })
             .await?;
         if accepted >= 5 {
             let at = parse_date(&control["nextRetryAt"])
@@ -601,7 +604,7 @@ impl LocalMemoryCoordinator {
                 details.state = State::Idle;
                 details.message = None;
             }
-            if pending && accepted == 0 && !blocked.is_empty() {
+            if pending && accepted == 0 && !details.blocked.is_empty() {
                 if details.state != State::Blocked || details.message.is_none() {
                     details.message = Some(INPUT_BLOCKED.into());
                 }
@@ -1084,6 +1087,9 @@ impl LocalMemoryAttachment {
     }
 
     pub async fn canonical_directory(&self, cwd: &Path) -> Result<PathBuf> {
+        // The original resolves the project on every call. That file I/O is where `/memory open`
+        // first waits, so the reply to the command is written before the host form is requested.
+        self.0.resolved.lock().await.remove(cwd);
         self.project(cwd)
             .await
             .map(|(_, store)| store.current_directory)
