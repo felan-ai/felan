@@ -553,6 +553,7 @@ impl Registry {
                 Ok(())
             })?;
             let (barrier, mut sync) = mpsc::channel::<oneshot::Sender<()>>(8);
+            let frames = Arc::new(Mutex::new(frames));
             let entry = Arc::new(Entry {
                 last_detached: crate::lifecycle::now().into(),
                 continuation_lane: Default::default(),
@@ -573,11 +574,11 @@ impl Registry {
                 scope: scope_id,
                 busy,
                 attachments: Default::default(),
+                frames: frames.clone(),
                 barrier,
             });
             let weak = Arc::downgrade(&entry);
             let registry = Arc::downgrade(self);
-            let frames = Arc::new(Mutex::new(frames));
             let events = frames.clone();
             let live = weak.clone();
             let session = id.clone();

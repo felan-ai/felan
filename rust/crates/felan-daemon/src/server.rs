@@ -371,6 +371,8 @@ mod local {
                     let e = self
                         .restore_from(sid, params["sessionDir"].as_str().map(std::path::Path::new))
                         .await?;
+                    // Nothing may await from here to the insertion of the attachment. A frame published in
+                    // between would be in neither the snapshot nor this client's stream.
                     let snapshot = e.projection.with_state(|p, v, s| {
                         let pending = s
                             .interactions()?
@@ -388,7 +390,11 @@ mod local {
                             &json!({"children":children,"processes":self.processes.views(&s.resources(s.session_metadata(sid)?["root"].as_str())?),"interactions":pending}),
                         )
                     })?;
-                    e.flush().await?;
+                    // The snapshot covers every frame queued so far, so those go to the earlier attachments only.
+                    if let Err(error) = e.publish_queued() {
+                        self.fenced.store(true, Ordering::Release);
+                        return Err(error);
+                    }
                     let id = uuid::Uuid::new_v4().to_string();
                     let replaced = client.attachments.insert(sid.into(), id.clone());
                     if let Some(old) = &replaced {

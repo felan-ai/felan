@@ -32,6 +32,7 @@ pub(crate) struct Entry {
     pub closing: AtomicBool,
     pub busy: Arc<AtomicBool>,
     pub attachments: Mutex<IndexMap<String, (Sender, Option<u64>)>>,
+    pub frames: Arc<Mutex<mpsc::UnboundedReceiver<Result<Value>>>>,
     pub barrier: mpsc::Sender<oneshot::Sender<()>>,
 }
 impl Entry {
@@ -87,6 +88,15 @@ impl Entry {
             .lock()
             .unwrap()
             .retain(|_, (out, _)| out.send(&frame).is_ok());
+    }
+    /// Sends the frames the projection has queued to the current attachments without waiting for the pump.
+    /// Stops at a queued projection error and returns it.
+    pub fn publish_queued(&self) -> Result<()> {
+        let mut frames = self.frames.lock().unwrap();
+        while let Ok(frame) = frames.try_recv() {
+            self.publish(frame?);
+        }
+        Ok(())
     }
     pub async fn flush(&self) -> Result<()> {
         let (tx, rx) = oneshot::channel();
