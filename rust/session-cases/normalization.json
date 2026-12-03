@@ -69,6 +69,8 @@
     "parentSession": "A fork or clone header records the path of the source transcript.",
     "labelTimestamp": "A tree row reports the wall-clock timestamp of its current label.",
     "deletedAt": "A deletion tombstone records when the daemon committed the deletion.",
-    "stack": "A JavaScript stack trace in a stored diagnostic names the absolute path of the checkout that recorded it. Only its presence is compared."
-  }
+    "stack": "A JavaScript stack trace in a stored diagnostic names the absolute path of the checkout that recorded it. Only its presence is compared.",
+    "markdown": "An MCP authorization link carries a random OAuth state and the PKCE challenge of a random verifier. Only these two query values in a form's markdown are replaced. Every other part of the link is compared."
+  },
+  "oauthRandomPattern": "(?<=[?&](code_challenge|state)=)[A-Za-z0-9_-]{43}(?![A-Za-z0-9_-])"
 }

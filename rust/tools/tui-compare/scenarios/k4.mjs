@@ -9,6 +9,17 @@ const turn = (prompt, answer) => [{ prompt }, until(answer), idle()];
 
 export default [
   {
+    id: 'k8-mcp',
+    tools: { rtk: '0.40.0' },
+    mcpFixture: 'tools',
+    provider: [
+      { parts: [{ tool: 'mcp', id: 'call_docs', args: { action: 'call', server: 'docs', tool: 'find_docs', args: { query: 'bicycle' } } }], finish: 'tool_calls' },
+      reply('The fixture mentions a violet bicycle.'),
+    ],
+    steps: [{ prompt: '/mcp' }, until('MCP servers'), stable(), screen('servers'), keys('Escape'), stable(),
+      ...turn('Look up bicycle in the docs.', 'The fixture mentions a violet bicycle.'), until('Called MCP tool · docs · find_docs')],
+  },
+  {
     id: 'k8-rtk-ansi',
     tools: {
       rtk: '0.40.0',

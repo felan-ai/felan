@@ -9,6 +9,7 @@ import { FELAN_VERSION } from '../../../apps/felan/dist/version.js';
 import { connectLocalIpc } from '../../../apps/daemon/dist/daemon/ipc.js';
 import { protocolTarget } from '../../../apps/daemon/dist/daemon/target.js';
 import { check, daemon, jsonClient, stop } from './isolation.mjs';
+import { followMcpAuthorization } from './mcp-fixture.mjs';
 
 function uuid7() {
   const bytes = randomBytes(16);
@@ -216,6 +217,11 @@ export async function drive(i, cmd, scenario, art, provider) {
       if (!c) {
         c = await connection(i, id, art);
         clients.set(id, c);
+      }
+      if (step.followMcpAuthorization) {
+        assert.equal(scenario.mcpFixture, 'oauth');
+        await followMcpAuthorization(fill(step.followMcpAuthorization, vars));
+        continue;
       }
       if (step.release) {
         provider.release(step.release);

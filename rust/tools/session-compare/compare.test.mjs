@@ -6,7 +6,7 @@ import { zstdDecompressSync } from 'node:zlib';
 const built = ['../../../packages/session-protocol/dist/requests.js', '../../../apps/daemon/dist/daemon/ipc.js'].every(
   (path) => existsSync(new URL(path, import.meta.url)),
 );
-const { differences, applyDeclared } = built ? await import('./normalize.mjs') : {};
+const { differences, applyDeclared, normalized } = built ? await import('./normalize.mjs') : {};
 const options = { skip: built ? false : 'The TypeScript dist is missing' };
 
 const refs = new URL('../../session-cases/reference/', import.meta.url);
@@ -127,12 +127,12 @@ test('K4 uses the compiled host and keeps the packaged extension order', () => {
   const k4 = readJson('../../session-cases/tui/host.k4.json');
   const installed = readJson('../../../apps/felan/src/host.json');
   const names = new Set(k4.extensions.map(e => e.package));
-  assert.equal(names.size, 22);
+  assert.equal(names.size, 23);
   assert.deepEqual(k4.extensions, installed.extensions.filter(e => names.has(e.package)));
   assert.deepEqual(k4.services, installed.services);
   assert.deepEqual(k4, readJson('../../crates/felan-daemon/src/provider/host.json'));
   // The k4 hosts were recorded before these extensions were registered. The k8 host has them.
-  const later = ['web-access', 'browser', 'rtk-optimizer', 'codebase-memory'];
+  const later = ['mcp', 'web-access', 'browser', 'rtk-optimizer', 'codebase-memory'];
   const hosts = { k4: ['powerline', 'session-title', ...later], 'k4-title': ['powerline', 'session-compaction', ...later], k8: ['powerline', 'session-title'] };
   for (const [host, excluded] of Object.entries(hosts)) {
     const packages = excluded.map(name => '@felan-ai/ext-' + name);
@@ -248,6 +248,15 @@ test('fixture tools replace the inherited PATH', options, async () => {
   } finally {
     await cleanup(i);
   }
+});
+test('an authorization link hides its OAuth state and PKCE challenge only', options, () => {
+  const ref = read('s01'), key = 'server-frames.jsonl';
+  const link = (state, challenge, client = 'fixture') => ({ ...ref, [key]: ref[key] + JSON.stringify({ connection: 'a', frame: { v: 1, interaction: {
+    request: { kind: 'form', form: { title: 'Authorize docs', markdown: `[Open](http://127.0.0.1:1/authorize?client_id=${client}&code_challenge=${challenge}&state=${state})` } } } } }) + '\n' });
+  const a = 'A'.repeat(43), b = 'b'.repeat(43);
+  assert.equal(normalized(link(a, b))[key], normalized(link(b, a))[key]);
+  assert.notEqual(normalized(link(a, b))[key], normalized(link(a, b, 'other'))[key]);
+  assert.notEqual(normalized(link(a, b))[key], normalized(link(a, 'short'))[key]);
 });
 test('a declared transport failure diagnostic hides the stack, the error text and the key position only', options, () => {
   const declared = JSON.parse(readFileSync(new URL('../../session-cases/declared-differences.json', import.meta.url)));

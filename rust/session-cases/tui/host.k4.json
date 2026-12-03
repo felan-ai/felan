@@ -114,6 +114,9 @@
       "package": "@felan-ai/ext-prewalk"
     },
     {
+      "package": "@felan-ai/ext-mcp"
+    },
+    {
       "package": "@felan-ai/ext-felan-api"
     },
     {

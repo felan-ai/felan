@@ -6,6 +6,7 @@ import { cases, cleanup, isolate, scenarioDirectories } from './isolation.mjs';
 import { drive } from './driver.mjs';
 import { provider } from './provider.mjs';
 import { webFixture } from './web-fixture.mjs';
+import { mcpConfig, mcpFixture } from './mcp-fixture.mjs';
 
 const jsonl = (rows) => rows.map((r) => JSON.stringify(r) + '\n').join('');
 function seedLegacyTranscript(i, name) {
@@ -44,11 +45,18 @@ export async function capture(name, cmd, host = 'm1') {
   assert(/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(name));
   const paths = scenarioDirectories(host).map(dir => join(cases, dir, name + '.json')).filter(path => existsSync(path));
   assert.equal(paths.length, 1, `Expected one ${name} scenario on ${host}`);
-  const scenario = JSON.parse(readFileSync(paths[0], 'utf8'));
+  return captureScenario(JSON.parse(readFileSync(paths[0], 'utf8')), cmd, host);
+}
+
+export async function captureScenario(scenario, cmd, host) {
   const exportFormat = scenario.captureExport === true ? 'jsonl' : scenario.captureExport;
   const i = isolate(exportFormat, host, scenario.tools), art = { client: [], server: [], provider: [] };
-  let p, web;
+  let p, web, mcp;
   try {
+    if (scenario.mcpFixture) {
+      writeFileSync(join(i.agent, 'mcp.json'), JSON.stringify(mcpConfig(scenario.mcpFixture)), { flag: 'wx' });
+      mcp = await mcpFixture(scenario.mcpFixture);
+    }
     if (scenario.webFixture) web = await webFixture(scenario.webFixture);
     if (scenario.claudeCode) seedClaudeCode(i);
     if (scenario.legacyTranscript) seedLegacyTranscript(i, scenario.legacyTranscript);
@@ -56,6 +64,7 @@ export async function capture(name, cmd, host = 'm1') {
     await drive(i, cmd, scenario, art, p);
     p.verify();
     web?.verify();
+    mcp?.verify();
     const files = {
       'client-frames.jsonl': art.client.join('\n') + '\n',
       'server-frames.jsonl': art.server.join('\n') + '\n',
@@ -99,6 +108,7 @@ export async function capture(name, cmd, host = 'm1') {
     return files;
   } finally {
     web?.close();
+    mcp?.close();
     p?.close();
     await cleanup(i);
   }

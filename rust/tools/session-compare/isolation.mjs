@@ -67,6 +67,8 @@ export function isolate(exportFormat = 'jsonl', host = 'm1', tools) {
     PI_SKIP_VERSION_CHECK: '1',
     FELAN_SKIP_VERSION_CHECK: '1',
     CI: '1',
+    // Neither daemon may reach the OS keyring or open an application from a comparison.
+    FELAN_DAEMON_FIXTURE_HOST_IO: '1',
   };
   i.target = {
     kind: 'isolated',

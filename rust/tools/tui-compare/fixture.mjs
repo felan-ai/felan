@@ -5,6 +5,7 @@ import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'nod
 import { fileURLToPath } from 'node:url';
 import { provider } from '../session-compare/provider.mjs';
 import { fixtureTools } from '../session-compare/fixture-tools.mjs';
+import { fixtureSecretStorageSource, mcpConfig } from '../session-compare/mcp-fixture.mjs';
 
 export const tool = dirname(fileURLToPath(import.meta.url));
 const repo = resolve(tool, '../../..');
@@ -81,6 +82,8 @@ export function stage() {
       process.env.HOME !== join(root, 'home') || process.env.FELAN_AGENT_DIR !== join(root, 'rt', 'agent') ||
       [root, process.env.HOME, target.directory, process.env.FELAN_AGENT_DIR].some(path => realpathSync(path) !== path)) throw Error('Refusing non-fixture target');`);
     writeFileSync(file, source);
+    const credentials = join(base, 'apps/felan/dist/providers/credential-storage.js');
+    writeFileSync(credentials, fixtureSecretStorageSource(readFileSync(credentials, 'utf8')));
     return { ...saved, profile, node: join(base, 'node'), cli: join(base, 'apps/felan/dist/cli.js') };
   } catch (e) { saved.remove(); throw e; }
 }
@@ -109,6 +112,8 @@ export async function fixture(saved, runtime, build, scenario, binary, host) {
     TMPDIR: join(root, 'tmp'), FELAN_AGENT_DIR: agent, PI_CODING_AGENT_DIR: agent, XDG_CONFIG_HOME: join(root, 'config'),
     XDG_CACHE_HOME: join(root, 'cache'), XDG_DATA_HOME: join(root, 'data'), XDG_RUNTIME_DIR: join(root, 'run'),
     PI_OFFLINE: '1', PI_SKIP_VERSION_CHECK: '1', FELAN_SKIP_VERSION_CHECK: '1',
+    // Neither daemon may reach the OS keyring or open an application from a comparison.
+    FELAN_DAEMON_FIXTURE_HOST_IO: '1',
   };
   if (runtime === 'rust') {
     env.NODE_OPTIONS = `--import=${join(build.directory, 'rust-daemon/register.mjs')}`;
@@ -143,6 +148,9 @@ esac
   }
   copyFileSync(host.file, join(agent, 'host.json'));
   writeFileSync(join(agent, 'auth.json'), '{}', { mode: 0o600 });
+  if (scenario.mcpFixture) {
+    writeFileSync(join(agent, 'mcp.json'), JSON.stringify(mcpConfig(scenario.mcpFixture)), { flag: 'wx' });
+  }
   if (scenario.legacy) seedLegacySession(agent, workspace, scenario.legacy);
   for (const [file, contents] of Object.entries(scenario.files ?? {})) {
     assert(!isAbsolute(file) && !file.split('/').includes('..') && inside(workspace, join(workspace, file)));

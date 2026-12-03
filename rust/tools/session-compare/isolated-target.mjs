@@ -2,17 +2,28 @@ import assert from 'node:assert/strict';
 import { realpathSync } from 'node:fs';
 import { registerHooks } from 'node:module';
 import { join } from 'node:path';
+import { fixtureSecretStorageSource } from './mcp-fixture.mjs';
 
 const target = new URL('../../../apps/daemon/dist/daemon/target.js', import.meta.url).href;
+const secretStorage = new URL('../../../apps/felan/dist/providers/credential-storage.js', import.meta.url).href;
+const setupOpen = new URL('../../../apps/felan/dist/providers/setup-open.js', import.meta.url).href;
+const fixtureHostIo = process.env.FELAN_DAEMON_FIXTURE_HOST_IO === '1';
 const root = join(realpathSync('/tmp'), 'felan-session-compare-m1');
 registerHooks({
   load(url, context, next) {
     const result = next(url, context);
-    if (url !== target) return result;
+    if (url !== target && !(fixtureHostIo && [secretStorage, setupOpen].includes(url))) return result;
     let source = Buffer.from(result.source).toString();
     function replace(old, updated) {
       assert.equal(source.split(old).length, 2, 'Unknown daemon target build. Refusing to start.');
       source = source.replace(old, updated);
+    }
+    if (url === secretStorage) {
+      return { ...result, source: fixtureSecretStorageSource(source) };
+    }
+    if (url === setupOpen) {
+      replace('await openTarget(runtime, url.toString(), signal);', "throw new Error('The local application could not be opened.');");
+      return { ...result, source };
     }
     replace('const home = canonicalRealpath(account.homedir);', `const home = canonicalRealpath(${JSON.stringify(join(root, 'home'))});`);
     replace('join(temp, `felan-${account.uid}-daemon-v1`)', JSON.stringify(join(root, 'coordinator')));

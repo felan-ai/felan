@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { parseArgs, promisify } from 'node:util';
 import { setTimeout as sleep } from 'node:timers/promises';
+import { mcpFixture } from '../session-compare/mcp-fixture.mjs';
 import { webFixture } from '../session-compare/web-fixture.mjs';
 import { compare, strip } from './normalize.mjs';
 import { fixture, hostConfig, reserve, roots, safe, stage, tmp } from './fixture.mjs';
@@ -169,8 +170,9 @@ async function shutdown(s, build, dir, keep) {
 async function run(scenario, pair, build, out, keep, binary, host) {
   const dir = join(out, scenario.id); mkdirSync(dir);
   const result = { id: scenario.id, pair, checkpoints: [], issues: [] }, reserved = [], sides = [];
-  let web;
+  let web, mcp;
   try {
+    if (scenario.mcpFixture) mcp = await mcpFixture(scenario.mcpFixture, pair.length);
     if (scenario.webFixture) web = await webFixture(scenario.webFixture, pair.length);
     for (const root of roots) reserved.push(reserve(root));
     for (const [index, saved] of reserved.entries()) {
@@ -200,9 +202,11 @@ async function run(scenario, pair, build, out, keep, binary, host) {
       try { s.model.verify(); } catch (e) { result.issues.push(`${s.side}: ${e.message}`); }
     }
     web?.verify();
+    mcp?.verify();
   } catch (e) { result.issues.push(e.message); }
   finally {
     web?.close();
+    mcp?.close();
     for (const s of sides) {
       try { result.issues.push(...(await shutdown(s, build, dir, keep)).map(issue => `${s.side}: ${issue}`)); }
       catch (e) { result.issues.push(e.message); }

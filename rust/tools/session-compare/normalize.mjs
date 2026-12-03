@@ -7,6 +7,7 @@ import { requestRetainUntil } from '../../../packages/session-protocol/dist/requ
 const rules = JSON.parse(readFileSync(new URL('../../session-cases/normalization.json', import.meta.url)));
 const uuid = new RegExp(rules.uuidPattern, 'g'), entry = new RegExp(rules.entryIdPattern, 'g');
 const iso = new RegExp(rules.isoPattern), filenameDate = new RegExp(rules.transcriptDatePattern);
+const oauthRandom = new RegExp(rules.oauthRandomPattern, 'g');
 const lines = (text) => text?.trimEnd().split('\n').filter(Boolean).map((line) => JSON.parse(line)) ?? [];
 function compact(text, indent, fn) {
   const value = JSON.parse(text), original = JSON.stringify(value, null, indent);
@@ -74,6 +75,7 @@ export function normalized(files) {
     if (typeof o !== 'string') return o;
     // A JavaScript stack trace names the absolute path of the checkout that recorded it.
     if (k === 'stack' && typeof parent?.message === 'string' && file.startsWith('transcripts/')) return '<stack>';
+    if (k === 'markdown' && typeof parent?.title === 'string') return o.replace(oauthRandom, (_, name) => `<${name}>`);
     if (file === 'control-store.json' && k === 'data' && typeof parent.id === 'string') {
       return compact(o, undefined, (row) => {
         const req = requests.get(row.id) ??
