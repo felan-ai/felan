@@ -1,7 +1,7 @@
 use crate::{ResponsesOptions, endpoint, history::continuation_items, response::Response};
 use felan_models::{Model, arguments::format_syntax_error};
 use futures::{SinkExt, StreamExt};
-use reqwest::header::HeaderMap;
+use reqwest::header::{ACCEPT, HeaderMap, HeaderValue};
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 use std::{
@@ -10,7 +10,11 @@ use std::{
     sync::{Arc, Mutex},
     time::{Duration, Instant, SystemTime, UNIX_EPOCH},
 };
-use tokio::{net::TcpStream, sync::Mutex as AsyncMutex, task::AbortHandle};
+use tokio::{
+    net::TcpStream,
+    sync::{Mutex as AsyncMutex, oneshot},
+    task::JoinHandle,
+};
 use tokio_tungstenite::{
     MaybeTlsStream, WebSocketStream, connect_async,
     tungstenite::{Message, client::IntoClientRequest},
@@ -34,21 +38,20 @@ struct Connection {
     created: Instant,
     continuation: Option<Continuation>,
 }
-#[derive(Default)]
-struct Entry {
-    connection: Option<Connection>,
-    expiry: Option<AbortHandle>,
+struct IdleConnection {
+    checkout: oneshot::Sender<()>,
+    task: JoinHandle<Option<Connection>>,
 }
-impl Drop for Entry {
-    fn drop(&mut self) {
-        if let Some(timer) = self.expiry.take() {
-            timer.abort();
-        }
+impl IdleConnection {
+    async fn checkout(self) -> Option<Connection> {
+        let _ = self.checkout.send(());
+        self.task.await.ok().flatten()
     }
 }
+type Entry = AsyncMutex<Option<IdleConnection>>;
 #[derive(Default)]
 struct Sessions {
-    entries: HashMap<Key, Arc<AsyncMutex<Entry>>>,
+    entries: HashMap<Key, Arc<Entry>>,
     fallback: HashSet<Key>,
 }
 #[derive(Clone, Default)]
@@ -122,6 +125,50 @@ impl WebSockets {
             .retain(|k, _| id.is_some_and(|id| id != k.session));
         s.fallback.retain(|k| id.is_some_and(|id| id != k.session));
     }
+    fn park(&self, key: Key, entry: &Arc<Entry>, mut conn: Connection) -> IdleConnection {
+        let (checkout, mut requested) = oneshot::channel();
+        let owner = Arc::downgrade(&self.0);
+        let saved = Arc::downgrade(entry);
+        let task = tokio::spawn(async move {
+            let deadline = tokio::time::sleep(Duration::from_secs(300));
+            tokio::pin!(deadline);
+            loop {
+                tokio::select! {
+                    result = &mut requested => {
+                        if result.is_ok() && conn.created.elapsed() < Duration::from_secs(45 * 60) {
+                            return Some(conn);
+                        }
+                        break;
+                    }
+                    () = &mut deadline => break,
+                    message = conn.socket.next() => match message {
+                        Some(Ok(Message::Close(_))) => {
+                            let _ = conn.socket.flush().await;
+                            break;
+                        }
+                        Some(Ok(_)) => {},
+                        Some(Err(_)) | None => break,
+                    },
+                }
+            }
+            if let (Some(owner), Some(saved)) = (owner.upgrade(), saved.upgrade())
+                && let Ok(_guard) = saved.try_lock()
+            {
+                let mut sessions = owner
+                    .lock()
+                    .unwrap_or_else(std::sync::PoisonError::into_inner);
+                if sessions
+                    .entries
+                    .get(&key)
+                    .is_some_and(|e| Arc::ptr_eq(e, &saved))
+                {
+                    sessions.entries.remove(&key);
+                }
+            }
+            None
+        });
+        IdleConnection { checkout, task }
+    }
     async fn attempt(
         &self,
         req: &Request<'_>,
@@ -137,17 +184,13 @@ impl WebSockets {
                 .clone()
         });
         let mut guard = entry.as_ref().and_then(|e| e.try_lock().ok());
-        if let Some(g) = guard.as_mut()
-            && let Some(timer) = g.expiry.take()
-        {
-            timer.abort();
-        }
         let cached = matches!(req.options.transport(), Some("auto" | "websocket-cached"));
-        let mut conn = if let Some(conn) = guard
-            .as_mut()
-            .and_then(|g| g.connection.take())
-            .filter(|c| c.created.elapsed() < Duration::from_secs(45 * 60))
-        {
+        let idle = guard.as_mut().and_then(|g| g.take());
+        let connected = match idle {
+            Some(idle) => idle.checkout().await,
+            None => None,
+        };
+        let mut conn = if let Some(conn) = connected {
             conn
         } else {
             let mut handshake = req
@@ -155,6 +198,10 @@ impl WebSockets {
                 .into_client_request()
                 .map_err(|e| Failure::Transport(e.to_string()))?;
             handshake.headers_mut().extend(req.headers.clone());
+            handshake
+                .headers_mut()
+                .entry(ACCEPT)
+                .or_insert(HeaderValue::from_static("*/*"));
             let (socket, _) = timeout(
                 Some(req.options.websocket_connect_timeout_ms.unwrap_or(15000)),
                 connect_async(handshake),
@@ -276,30 +323,7 @@ impl WebSockets {
                     response_id: id.clone(),
                 });
             }
-            g.connection = Some(conn);
-            let key = key.clone();
-            let owner = Arc::downgrade(&self.0);
-            let saved = Arc::downgrade(entry);
-            g.expiry = Some(
-                tokio::spawn(async move {
-                    tokio::time::sleep(Duration::from_secs(300)).await;
-                    if let (Some(owner), Some(saved)) = (owner.upgrade(), saved.upgrade())
-                        && let Ok(_guard) = saved.try_lock()
-                    {
-                        let mut sessions = owner
-                            .lock()
-                            .unwrap_or_else(std::sync::PoisonError::into_inner);
-                        if sessions
-                            .entries
-                            .get(&key)
-                            .is_some_and(|e| Arc::ptr_eq(e, &saved))
-                        {
-                            sessions.entries.remove(&key);
-                        }
-                    }
-                })
-                .abort_handle(),
-            );
+            *g = Some(self.park(key.clone(), entry, conn));
         }
         Ok(())
     }
@@ -352,10 +376,22 @@ impl WebSockets {
                 s.fallback.insert(k.clone());
                 s.entries.remove(&k);
             }
-            let mut details = json!({"configuredTransport":req.options.transport().unwrap_or("auto"),"eventsEmitted":started,"phase":if started{"after_message_stream_start"}else{"before_message_stream_start"},"requestBytes":felan_json::to_string(req.body).len()});
+            // Key order as Pi builds the details object.
+            let mut details = serde_json::Map::new();
+            let transport = req.options.transport().unwrap_or("auto");
+            details.insert("configuredTransport".into(), transport.into());
             if !started {
-                details["fallbackTransport"] = "sse".into();
+                details.insert("fallbackTransport".into(), "sse".into());
             }
+            let phase = if started {
+                "after_message_stream_start"
+            } else {
+                "before_message_stream_start"
+            };
+            details.insert("eventsEmitted".into(), started.into());
+            details.insert("phase".into(), phase.into());
+            let bytes = felan_json::to_string(req.body).len();
+            details.insert("requestBytes".into(), bytes.into());
             let timestamp = SystemTime::now()
                 .duration_since(UNIX_EPOCH)
                 .unwrap_or_default()

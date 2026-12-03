@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
 import { EventEmitter, once } from 'node:events';
+import { createRequire } from 'node:module';
 import { join } from 'node:path';
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, realpathSync, writeFileSync } from 'node:fs';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { zstdDecompressSync } from 'node:zlib';
 import { anthropic, responses } from './provider-streams.mjs';
@@ -23,9 +24,10 @@ const k7Headers = [
 
 export async function provider(i, scripts, records, host = 'm1', titles = [], {
   contextWindow = 128000, settings = {}, providerName = 'm1', modelId = 'script', extraModels = [],
-  api = 'openai-completions', extraProviders = {}, shellKey = false,
+  api = 'openai-completions', extraProviders = {}, shellKey = false, refuseUpgrade = false,
 } = {}) {
   let failure, next = 0, titleIndex = 0;
+  let connectionCount = 0, refusals = 0, requestCount = 0;
   const pending = scripts.slice();
   if (host === 'k4' || host === 'k4-title') mkdirSync(join(i.agent, 'storage/agent/savings/v1'), { recursive: true, mode: 0o700 });
   const model = {
@@ -52,6 +54,70 @@ export async function provider(i, scripts, records, host = 'm1', titles = [], {
       res.destroy();
     });
   });
+  const connections = new Map();
+  let ws;
+  if (Object.values(configs).some(config => config.api === 'openai-codex-responses')) {
+    const pi = new URL('../../../packages/agent-core/node_modules/@earendil-works/pi-ai/package.json', import.meta.url);
+    const { WebSocketServer } = createRequire(realpathSync(pi))('ws');
+    ws = new WebSocketServer({ noServer: true });
+    http.on('upgrade', (req, socket, head) => {
+      try {
+        assert.equal(req.url, endpoints['openai-codex-responses']);
+        assert(req.headers.authorization === `Bearer ${codexToken}`, 'Unexpected fixture authentication for WebSocket');
+        const headers = selectedHeaders(req);
+        if (refuseUpgrade) {
+          refusals++;
+          records.push({ method: req.method, path: req.url, headers, upgrade: 'refused' });
+          socket.end('HTTP/1.1 503 Service Unavailable\r\nConnection: close\r\nContent-Length: 0\r\n\r\n');
+          return;
+        }
+        ws.handleUpgrade(req, socket, head, (connection) => {
+          const ordinal = ++connectionCount;
+          records.push({ method: req.method, path: req.url, headers, connection: ordinal });
+          connections.set(ordinal, connection);
+          connection.on('close', () => connections.delete(ordinal));
+          connection.on('error', e => { failure ??= e; });
+          connection.on('message', (buffer, binary) => {
+            void serveFrame(connection, ordinal, buffer, binary).catch(e => {
+              failure ??= e;
+              connection.terminate();
+            });
+          });
+        });
+      } catch (e) {
+        failure ??= e;
+        socket.destroy();
+      }
+    });
+  }
+  function selectedHeaders(req) {
+    return Object.fromEntries(
+      ['accept', 'content-type', ...(host === 'k7' ? k7Headers : [])]
+        .filter((k) => req.headers[k]).map((k) => [k, req.headers[k]]),
+    );
+  }
+  function nextScript(model) {
+    next++;
+    const index = pending.findIndex(reply => reply.model === undefined || reply.model === model);
+    return index >= 0 ? pending.splice(index, 1)[0] : undefined;
+  }
+  async function serveFrame(connection, ordinal, buffer, binary) {
+    assert(!binary, 'Expected a WebSocket text frame');
+    const body = buffer.toString('utf8');
+    records.push({ connection: ordinal, body });
+    const number = ++requestCount;
+    const request = JSON.parse(body);
+    assert.equal(request.type, 'response.create');
+    assert.equal(apis.get(request.model), 'openai-codex-responses');
+    const script = nextScript(request.model);
+    assert.equal(script?.connection, ordinal, `Unexpected WebSocket connection for request ${next}`);
+    assert.equal(request.previous_response_id, script.previousResponse, `Unexpected continuation for request ${next}`);
+    gates.emit('request');
+    const state = { get destroyed() { return connection.readyState !== connection.OPEN; } };
+    const parts = streamParts(script.parts, connection, state);
+    await responses(state, request.model, number, parts, script.finish, script.usage, true,
+      (type, data) => connection.send(JSON.stringify({ type, ...data })));
+  }
   async function serve(req, res) {
     const chunks = [];
     for await (const chunk of req) chunks.push(chunk);
@@ -60,28 +126,21 @@ export async function provider(i, scripts, records, host = 'm1', titles = [], {
     assert(encoding === undefined || encoding === 'zstd', 'Unexpected provider request encoding');
     const body = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true })
       .decode(encoding === 'zstd' ? zstdDecompressSync(bytes) : bytes);
-    const headers = Object.fromEntries(
-      ['accept', 'content-type', ...(host === 'k7' ? k7Headers : [])]
-        .filter((k) => req.headers[k]).map((k) => [k, req.headers[k]]),
-    );
+    const headers = selectedHeaders(req);
     const request = JSON.parse(body);
     const responsesSystem = request.input?.[0]?.role === 'system' ? request.input[0].content : undefined;
     const title = ['k4', 'k4-title'].includes(host) && [request.messages?.[0]?.content, request.instructions, responsesSystem]
       .some(text => typeof text === 'string' && text.startsWith('Generate a concise navigation title for this work session.'));
     let script;
     if (title) script = { parts: [{ text: titles[titleIndex++] ?? 'Scripted session title' }] };
-    else {
-      next++;
-      const index = pending.findIndex(reply => reply.model === undefined || reply.model === request.model);
-      if (index >= 0) [script] = pending.splice(index, 1);
-    }
-    const number = records.length + 1;
+    else script = nextScript(request.model);
+    const number = ++requestCount;
     records.push({ method: req.method, path: req.url, headers, body,
       ...(encoding === 'zstd' && { bodyBase64: bytes.toString('base64') }),
     });
     gates.emit('request');
     const requestApi = apis.get(request.model) ?? api;
-    if (!script || req.method !== 'POST' || req.url !== endpoints[requestApi]) {
+    if (!script || script.connection !== undefined || req.method !== 'POST' || req.url !== endpoints[requestApi]) {
       throw Error(`Unexpected provider request ${number}: ${req.method} ${req.url} for model ${request.model}`);
     }
     if (host === 'k7') {
@@ -103,7 +162,9 @@ export async function provider(i, scripts, records, host = 'm1', titles = [], {
     const parts = streamParts(script.parts, res);
     if (requestApi === 'anthropic-messages') return anthropic(res, request.model, number, parts, script.finish, script.usage);
     if (requestApi !== 'openai-completions') {
-      return responses(res, request.model, number, parts, script.finish, script.usage, requestApi === 'openai-codex-responses');
+      await responses(res, request.model, number, parts, script.finish, script.usage, requestApi === 'openai-codex-responses');
+      if (!res.destroyed) res.end();
+      return;
     }
     function emit(delta, finish_reason = null, usage) {
       res.write(
@@ -136,28 +197,30 @@ export async function provider(i, scripts, records, host = 'm1', titles = [], {
     emit({}, script.finish ?? 'stop', script.usage ?? { prompt_tokens: 12, completion_tokens: 3, total_tokens: 15 });
     res.end('data: [DONE]\n\n');
   }
-  async function* streamParts(parts, res) {
+  async function* streamParts(parts, events, state = events) {
     for (const part of parts) {
       if (part.after && !released.has(part.after)) {
         const abort = new AbortController();
         const close = () => abort.abort();
-        res.once('close', close);
+        events.once('close', close);
         try {
           await once(gates, part.after, { signal: abort.signal });
         } catch (e) {
           if (e.name !== 'AbortError') throw e;
         } finally {
-          res.off('close', close);
+          events.off('close', close);
         }
       }
       if (part.delay) await sleep(part.delay, undefined, { ref: false });
-      if (res.destroyed) return;
+      if (state.destroyed) return;
       yield part;
     }
   }
   http.listen(0, '127.0.0.1');
   await once(http, 'listening');
   function close() {
+    for (const connection of connections.values()) connection.terminate();
+    ws?.close();
     http.close();
     http.closeAllConnections();
   }
@@ -184,9 +247,19 @@ export async function provider(i, scripts, records, host = 'm1', titles = [], {
       released.add(name);
       gates.emit(name);
     },
+    async disconnect(ordinal) {
+      const connection = connections.get(ordinal);
+      assert(connection, `No open provider connection ${ordinal}`);
+      const closed = once(connection, 'close', { signal: AbortSignal.timeout(20000) });
+      connection.close();
+      await closed;
+    },
     close,
     verify() {
       if (failure) throw failure;
+      assert.equal(refusals, refuseUpgrade ? 1 : 0, 'Unexpected number of refused upgrades');
+      assert.equal(connectionCount, Math.max(0, ...scripts.map(script => script.connection ?? 0)),
+        'Unexpected number of open provider connections');
       if (next !== scripts.length) {
         throw Error(`Expected ${scripts.length} provider requests, received ${next}`);
       }

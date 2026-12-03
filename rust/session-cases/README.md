@@ -20,7 +20,7 @@ node --test rust/tools/session-compare/compare.test.mjs
 | `m1` or unset | Three extensions, 30 cases | `reference/` |
 | `k4` | Thirteen extensions, 33 cases in `scenarios/` and `scenarios-k4/` | `reference-k4/` |
 | `k4-title` | The original twelve plus session title. Both cases wait for the generated title before listing or renaming the session. | `reference-k4-title/` |
-| `k7` | The M1 host with six provider cases in `scenarios-k7/` | `reference-k7/` |
+| `k7` | The M1 host with ten provider cases in `scenarios-k7/` | `reference-k7/` |
 | `k7b` | The M1 host with setup cases in `scenarios-k7b/` | `reference-k7b/` |
 
 Powerline and session title publish in the background. The original cases do not wait for them. The dedicated cases compare every frame, including the ones before each wait. Five TypeScript runs of `generated-title` received the title request before the agent request. The provider gives each its own scripted answer and compares the HTTP bodies in arrival order. No host loads account credentials. The K4 fixtures create an empty savings directory to avoid a failed background read at shutdown.
@@ -102,7 +102,11 @@ FELAN_COMPARE_HOST=k7 node rust/tools/session-compare/run.mjs compare --daemon-c
 | Case | What runs |
 | --- | --- |
 | `openai-responses` | Read `fixture.txt` and send the tool result to `/v1/responses`. |
-| `codex-responses-sse` | Read `fixture.txt` and send the tool result to `/v1/codex/responses` over SSE. The server waits for the user message before sending the tool call and for the tool result before the final answer. |
+| `codex-responses-sse` | Read `fixture.txt` and send the tool result to `/v1/codex/responses` over SSE without opening a WebSocket. The server waits for the user message before sending the tool call and for the tool result before the final answer. |
+| `codex-websocket-continuation` | In `auto` mode, send two prompts on one connection. The second frame names the previous response ID and sends only the new input. |
+| `codex-websocket-tool` | In `websocket` mode, send a read tool result back on the same connection. This mode sends the full context again. |
+| `codex-websocket-reconnect` | Close the socket after the first prompt and wait for the close handshake. The second prompt opens a fresh socket and sends the full context. |
+| `codex-websocket-fallback` | Reject the upgrade with HTTP 503. The daemon completes the prompt over SSE. The provider requests and client and server frames match; the transcript differs because TypeScript stores its WebSocket exception and stack. |
 | `anthropic-messages` | Read `fixture.txt` and send the tool result to `/v1/messages?beta=true`. |
 | `provider-switch` | Prompt with Completions, switch to OpenAI Responses, and prompt again in the same session. |
 | `provider-unauthorized` | Return HTTP 401 and check that the turn ends with an assistant error. |
@@ -111,6 +115,8 @@ FELAN_COMPARE_HOST=k7 node rust/tools/session-compare/run.mjs compare --daemon-c
 K7 scenarios select the provider adapter with `model.api`. `model.extraProviders` adds loopback providers for model switches. The Responses cases attach to an empty Pi transcript with a fixed session ID so `prompt_cache_key`, `session-id` and `x-client-request-id` compare without normalization. The Codex token is an unsigned fixture value with a synthetic account ID. The server checks fixture authentication without recording authorization or API key headers.
 
 K7 adds provider-specific headers to the existing `accept` and `content-type` capture. It records protocol and routing headers when present, including Anthropic version and beta, Codex beta, originator and account ID, and the Responses affinity headers. It does not record SDK telemetry or transport headers such as `host`. For zstd requests, `bodyBase64` holds the exact compressed request bytes. `body` holds the decoded JSON text without reserializing it. The comparison checks both fields, the selected headers and the full request path without normalization.
+
+A WebSocket upgrade has a `connection` number in open order, starting at 1. Each client frame records that number and its exact text in `body`. A refused upgrade has `upgrade: "refused"` instead of a connection number. The fixture checks each scripted frame's expected `connection` and `previousResponse` against what the client sent. The `disconnectProvider` step closes a connection by number and waits for the client to acknowledge the close.
 
 ### Artifact files
 

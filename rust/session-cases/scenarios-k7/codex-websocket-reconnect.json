@@ -1,0 +1,31 @@
+{
+  "name": "Codex opens a new connection after the server closes the previous one",
+  "model": {
+    "providerName": "openai-codex",
+    "modelId": "fixture-codex",
+    "api": "openai-codex-responses",
+    "settings": {
+      "transport": "auto"
+    }
+  },
+  "legacyTranscript": "provider-cache-session",
+  "steps": [
+    {"send":{"op":"hello","params":{"clientVersion":"$version","protocol":1,"kind":"headless","interactionKinds":["form"],"capabilities":[],"target":"$target"}}},
+    {"send":{"op":"attach","session":"c0de0000-c0de-4c0d-8000-000000000001","params":{"expected":"$identity"}},"expect":{"result.snapshot.model.provider":"openai-codex","result.snapshot.model.id":"fixture-codex"}},
+    {"send":{"op":"prompt","session":"c0de0000-c0de-4c0d-8000-000000000001","params":{"text":"First prompt."}},"save":{"run":"result.runId"}},
+    {"wait":{"change.type":"message.completed","change.message.role":"user","change.message.content.0.text":"First prompt."}},
+    {"release":"first"},
+    {"wait":{"change.type":"message.completed","change.message.role":"assistant","change.message.content.0.text":"First reply."},"expect":{"change.message.details.felanMessage.api":"openai-codex-responses"}},
+    {"wait":{"change.type":"run.updated","change.run.state":"idle","change.run.id":"$run"}},
+    {"disconnectProvider":1},
+    {"send":{"op":"prompt","session":"c0de0000-c0de-4c0d-8000-000000000001","params":{"text":"Second prompt."}},"save":{"run":"result.runId"}},
+    {"wait":{"change.type":"message.completed","change.message.role":"user","change.message.content.0.text":"Second prompt."}},
+    {"release":"second"},
+    {"wait":{"change.type":"message.completed","change.message.role":"assistant","change.message.content.0.text":"Second reply."},"expect":{"change.message.details.felanMessage.api":"openai-codex-responses"}},
+    {"wait":{"change.type":"run.updated","change.run.state":"idle","change.run.id":"$run"}}
+  ],
+  "provider": [
+    {"connection":1,"parts":[{"after":"first","text":"First reply."}]},
+    {"connection":2,"parts":[{"after":"second","text":"Second reply."}]}
+  ]
+}

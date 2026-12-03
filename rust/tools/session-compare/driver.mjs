@@ -152,6 +152,10 @@ export async function drive(i, cmd, scenario, art, provider) {
         await provider.waitForRequests(step.waitForRequests);
         continue;
       }
+      if (step.disconnectProvider) {
+        await provider.disconnect(step.disconnectProvider);
+        continue;
+      }
       if (step.waitForWorkspaceFile) {
         check(i);
         assert(/^[a-z0-9][a-z0-9._-]*$/i.test(step.waitForWorkspaceFile), 'Invalid workspace fixture file name');

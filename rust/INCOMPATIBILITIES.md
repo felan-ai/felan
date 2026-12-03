@@ -99,6 +99,11 @@ Both daemons list tools grouped by the package that registered them. This entry 
 ### I-018 Sign-in runs inside the daemon process
 The TypeScript daemon runs each login in a worker process and stops the worker when the daemon exits. The Rust daemon runs a login as a task in its own process. Frames, prompts and the saved credential are the same. The Rust login code uses only asynchronous I/O, so a login that waits for the browser does not stop other sessions.
 
+### I-019 A transport failure diagnostic differs in a stored message
+- **What differs.** After a Codex WebSocket connection fails and the adapter falls back to SSE, the assistant message in the transcript holds a `provider_transport_failure` diagnostic. TypeScript stores a JavaScript stack trace and the text "WebSocket error", with the `diagnostics` key before `responseId`. Rust stores no stack, its HTTP client's text, and the key after `rawStopReason`.
+- **Who notices.** Someone who compares transcript bytes or reads the diagnostic. Both daemons read each other's line, and the type and details are equal.
+- **Tolerated by.** `transport-failure-diagnostic` in `session-cases/declared-differences.json` (ADR-026, proposed).
+
 ## Small differences in diagnostics
 
 - Invalid model configuration and invalid JSON report the Rust parser's wording, not the TypeBox or V8 text. Error codes are equal.

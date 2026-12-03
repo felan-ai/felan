@@ -42,5 +42,17 @@
       "reason": "TypeScript serializes a streaming event after later provider chunks have changed the message it points at, so usage on a delta depends on network timing. Rust reports usage as of the event (ADR-022).",
       "status": "accepted (ADR-022)"
     }
+  ],
+  "transcripts": [
+    {
+      "name": "transport-failure-diagnostic",
+      "when": "an assistant message in a transcript with a provider_transport_failure diagnostic",
+      "path": [
+        "message",
+        "diagnostics"
+      ],
+      "reason": "TypeScript stores a JavaScript stack trace and the runtime's error text in the diagnostic, and adds the diagnostics key at the moment of the failure. Rust has no stack, stores its HTTP client's error text and writes the key at a fixed place among the message keys. Type, details and timestamps are compared.",
+      "status": "proposed (ADR-026), needs the user's approval"
+    }
   ]
 }

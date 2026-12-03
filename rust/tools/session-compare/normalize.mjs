@@ -72,6 +72,8 @@ export function normalized(files) {
       if (rules.elapsedFields.includes(k) && Number.isSafeInteger(o) && o >= 0) return '<elapsed-ms>';
     }
     if (typeof o !== 'string') return o;
+    // A JavaScript stack trace names the absolute path of the checkout that recorded it.
+    if (k === 'stack' && typeof parent?.message === 'string' && file.startsWith('transcripts/')) return '<stack>';
     if (file === 'control-store.json' && k === 'data' && typeof parent.id === 'string') {
       return compact(o, undefined, (row) => {
         const req = requests.get(row.id) ??
@@ -191,8 +193,36 @@ export function applyDeclared(files, declared, used = new Set()) {
     }
     return changed ? JSON.stringify(row) : line;
   }).join('\n');
-  return streamingUsage(
-    { ...files, [name]: text, ...(typeof clientText === 'string' && { [client]: clientText }) }, declared, used);
+  return transportFailureDiagnostic(streamingUsage(
+    { ...files, [name]: text, ...(typeof clientText === 'string' && { [client]: clientText }) }, declared, used), declared, used);
+}
+
+// A transport failure diagnostic in a stored assistant message. TypeScript stores a JavaScript stack
+// and the runtime's error text, and adds the diagnostics key when the failure happens. Rust has no
+// stack, reports its HTTP client's text and writes the key at a fixed place.
+function transportFailureDiagnostic(files, declared, used) {
+  if (!declared?.transcripts?.some((d) => d.name === 'transport-failure-diagnostic')) return files;
+  const out = { ...files };
+  for (const file of Object.keys(out).filter((f) => /^transcripts\/\d+\.jsonl$/.test(f))) {
+    out[file] = out[file].split('\n').map((line) => {
+      if (!line) return line;
+      let row;
+      try { row = JSON.parse(line); } catch { return line; }
+      const message = row.message;
+      const failures = message?.role === 'assistant' && Array.isArray(message.diagnostics)
+        ? message.diagnostics.filter((d) => d?.type === 'provider_transport_failure' && d.error) : [];
+      if (!failures.length || JSON.stringify(row) !== line) return line;
+      for (const d of failures) {
+        delete d.error.stack;
+        d.error.message = '<declared:transport-failure-diagnostic>';
+      }
+      const { diagnostics, ...rest } = message;
+      row.message = { ...rest, diagnostics };
+      used.add('transport-failure-diagnostic');
+      return JSON.stringify(row);
+    }).join('\n');
+  }
+  return out;
 }
 
 // TypeScript serializes a streaming event after later provider chunks have changed the message it

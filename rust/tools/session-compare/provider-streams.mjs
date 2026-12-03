@@ -2,9 +2,9 @@ function event(res, type, data = {}) {
   res.write(`event: ${type}\ndata: ${JSON.stringify({ type, ...data })}\n\n`);
 }
 
-export async function responses(res, model, number, parts, finish, usage, codex) {
+export async function responses(res, model, number, parts, finish, usage, codex, emitEvent = (type, data) => event(res, type, data)) {
   const id = `resp_fixture_${number}`, output = [];
-  const emit = (type, data) => event(res, `response.${type}`, data);
+  const emit = (type, data) => emitEvent(`response.${type}`, data);
   emit('created', { response: { id, model, status: 'in_progress', output: [] } });
   for await (const part of parts) {
     const output_index = output.length;
@@ -41,7 +41,6 @@ export async function responses(res, model, number, parts, finish, usage, codex)
       usage: usage ?? { input_tokens: 12, output_tokens: 3, total_tokens: 15 },
     },
   });
-  res.end();
 }
 
 export async function anthropic(res, model, number, parts, finish, usage) {

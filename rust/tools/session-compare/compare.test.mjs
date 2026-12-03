@@ -246,6 +246,27 @@ test('fixture tools replace the inherited PATH', options, async () => {
     await cleanup(i);
   }
 });
+test('a declared transport failure diagnostic hides the stack, the error text and the key position only', options, () => {
+  const declared = JSON.parse(readFileSync(new URL('../../session-cases/declared-differences.json', import.meta.url)));
+  const ref = read('s01'), key = 'transcripts/1.jsonl';
+  const withLine = (message) => ({ ...ref, [key]: ref[key] + JSON.stringify({ type: 'message', message }) + '\n' });
+  const base = { role: 'assistant', content: [], stopReason: 'stop' };
+  const details = { configuredTransport: 'auto', fallbackTransport: 'sse', eventsEmitted: false };
+  const failure = (error, extra = details) => [{ type: 'provider_transport_failure', error, details: extra }];
+  const stack = 'Error: WebSocket error\n    at connect (file:///Users/one/checkout/a.js:1:1)';
+  const ts = withLine({ ...base, diagnostics: failure({ name: 'Error', message: 'WebSocket error', stack }), responseId: 'r1' });
+  const rust = withLine({ ...base, responseId: 'r1', diagnostics: failure({ name: 'Error', message: 'HTTP error: 503 Service Unavailable' }) });
+  assert.equal(differences(ts, rust).length, 1);
+  const used = new Set();
+  assert.deepEqual(differences(ts, rust, declared, used), []);
+  assert(used.has('transport-failure-diagnostic'));
+  const otherDetails = withLine({ ...base, responseId: 'r1', diagnostics: failure({ name: 'Error', message: 'x' }, { ...details, eventsEmitted: true }) });
+  assert.equal(differences(ts, otherDetails, declared).length, 1);
+  // A recording made in another checkout has other paths in the stack. That needs no declaration.
+  const moved = { ...ts, [key]: ts[key].replace('/Users/one/checkout/', '/home/two/src/') };
+  assert.notEqual(moved[key], ts[key]);
+  assert.deepEqual(differences(ts, moved), []);
+});
 test('declared differences hide only the declared values', options, () => {
   const declared = JSON.parse(readFileSync(new URL('../../session-cases/declared-differences.json', import.meta.url)));
   const ref = read('s01'), key = 'server-frames.jsonl';

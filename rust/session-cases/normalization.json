@@ -68,6 +68,7 @@
     "targetId": "A Pi label entry refers to the entry identified by the label request.",
     "parentSession": "A fork or clone header records the path of the source transcript.",
     "labelTimestamp": "A tree row reports the wall-clock timestamp of its current label.",
-    "deletedAt": "A deletion tombstone records when the daemon committed the deletion."
+    "deletedAt": "A deletion tombstone records when the daemon committed the deletion.",
+    "stack": "A JavaScript stack trace in a stored diagnostic names the absolute path of the checkout that recorded it. Only its presence is compared."
   }
 }
