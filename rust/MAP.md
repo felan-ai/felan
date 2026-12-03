@@ -84,8 +84,8 @@ The session task list holds the live state. "Kind" follows ADR-025: one core tas
 | K6b | tmux scenarios for subagents and fusion, detached processes without a PTY | core crates | K6 | core | done |
 | K7a | Real provider adapters, the built-in catalog and credentials in the daemon | core crates, felan-models, adapters, felan-catalog, felan-auth | K6b, P1, P2, P3, P4 | core | done |
 | K7b | Setup and login operations, first-launch checklist, credential bindings, Claude Code | core crates | K7a, X14 | core | done |
-| K7c | Host-owned dependency list, machine-independent setup fixtures, OAuth callback pages, Claude Code comparison | core crates, felan-ext-markitdown, felan-ext-discretestack | K7b | core | open |
-| K7d | Provider header hook before adapter dispatch, Codex WebSocket reuse at daemon level | core crates, felan-models, adapters | K7c | core | open |
+| K7c | Host-owned dependency list, machine-independent setup fixtures, OAuth callback pages, Claude Code comparison | core crates, felan-ext-markitdown, felan-ext-discretestack | K7b | core | done |
+| K7d | Codex WebSocket at daemon level, token refresh during a run, DiscreteStack command keys, MarkItDown install cancel | core crates, felan-models-responses, felan-ext-discretestack, felan-ext-markitdown | K7c | core | open |
 | K8 | Remaining extensions, default host configuration | core crates | K7d, X7, X8, X9, X10, X12, X13, X15b, X15c | core | open |
 | M3 | tmux catalogs A to D match with the scripted model and the default host config | coordinating session | K8 | gate | open |
 | R2 | Close the gaps in felan-remote | felan-remote | R1 | leaf | done |
@@ -95,6 +95,17 @@ The session task list holds the live state. "Kind" follows ADR-025: one core tas
 ## Not planned yet
 
 Rust clients and the Rust TUI (phase 6 of the plan), the cloud host in felan-platform (phase 7), Windows IPC, the Google, Bedrock, Vertex and Mistral adapters, distribution and cutover.
+
+## State after K7c (2026-12-03)
+
+Measured by the coordinating session on a release build of commit `a335d1ee`.
+
+- Every comparison passes. Session comparison on the Rust daemon: 31 of 31 with three extensions, 40 of 40 with sixteen, 2 of 2 session-title scenarios, 6 of 6 provider scenarios, 4 of 4 setup and Claude Code scenarios. tmux comparison: 31 of 31 with three extensions and 44 of 44 with eighteen.
+- Format and lint are clean and 450 tests pass across the core, the model crates, the registered extension crates and the three extension crates the host probes.
+- The host binary owns the setup dependency list and calls the extension crates. Setup scenarios run with a fixture `PATH`. OAuth callback pages are Pi's HTML.
+- The provider header hook runs before adapter dispatch, as in Pi.
+- Live checks with a real `openai-codex` login in the sandbox: a prompt, a tool call and `host.subscriptions` each gave the same result on both daemons.
+- Still open in the core: Codex WebSocket scenarios at daemon level, a token refresh during a run, DiscreteStack command keys and MarkItDown install cancellation (K7d), seven extensions and the default host configuration (K8), the remote connector (K9).
 
 ## State after K7b (2026-12-03)
 

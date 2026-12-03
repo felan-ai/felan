@@ -36,9 +36,8 @@ Each entry says what differs, who notices, why, and whether it is permanent.
 
 ### I-005 Features not ported yet
 `MAP.md` lists the units that are open. The "Not ported" sections of the crate READMEs list gaps inside finished units. The ones a user can meet today:
-- After a browser sign-in, the callback page is plain text, not the HTML page Pi serves (K7c).
-- DiscreteStack does not resolve a stored key written as a shell command (K7c).
-- A `before_provider_headers` handler runs after the adapter has added its own headers, so it sees the credential header. No shipped extension handles the event (K7d).
+- DiscreteStack does not resolve a stored key written as a shell command (K7d).
+- A MarkItDown install that has started cannot be cancelled (K7d).
 - Forms addressed to the host console or to one attachment are unsupported. Insights (open report), memory (open directory) and MCP (OAuth authorization) need them.
 - `felan-remote` does not yet coalesce text deltas, replay display text after a reconnect, or shorten oversized changes (R2).
 - `felan-catalog` lacks some `minimatch` syntax in scope patterns, live catalog discovery and the legacy Radius credential cache.
