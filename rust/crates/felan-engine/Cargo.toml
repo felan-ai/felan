@@ -32,4 +32,5 @@ tokio = { workspace = true, features = ["sync", "time"] }
 yaml-rust2 = { version = "0.13", default-features = false }
 
 [dev-dependencies]
+tempfile.workspace = true
 tokio = { workspace = true, features = ["macros", "rt-multi-thread", "net", "io-util"] }

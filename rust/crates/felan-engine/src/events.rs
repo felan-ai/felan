@@ -30,15 +30,50 @@ impl AgentSession {
                 fields.shift_insert(index + 1, "timestamp".into(), timestamp);
             }
         }
-        let mut wire = json!(&event);
-        if let Some(id) = parent {
-            wire["parentToolCallId"] = id.into();
-        }
         let tool = |id: &str, name: &str| h::ToolId {
             parent_tool_call_id: parent.map(str::to_owned),
             ..tool_id(id, name)
         };
         let ctx = self.context();
+        match &mut event {
+            E::ToolExecutionUpdate {
+                tool_call_id,
+                tool_name,
+                args,
+                partial_result,
+            } => {
+                let mut hook = h::ToolExecutionUpdate {
+                    tool: tool(tool_call_id, tool_name),
+                    args: std::mem::take(args),
+                    partial_result: std::mem::take(partial_result),
+                };
+                self.runner.notify(&mut hook, &ctx).await;
+                *args = hook.args;
+                *partial_result = hook.partial_result;
+            }
+            E::ToolExecutionEnd {
+                tool_call_id,
+                tool_name,
+                result,
+                is_error,
+                duration_ms,
+            } => {
+                let mut hook = h::ToolExecutionEnd {
+                    tool: tool(tool_call_id, tool_name),
+                    result: std::mem::take(result),
+                    is_error: *is_error,
+                    duration_ms: duration_ms.map(|n| n as f64),
+                };
+                self.runner.notify(&mut hook, &ctx).await;
+                // Pi hands hooks the result by reference and the error flag by value.
+                *result = hook.result;
+            }
+            _ => {}
+        }
+        let mut wire = json!(&event);
+        if let Some(id) = parent {
+            wire["parentToolCallId"] = id.into();
+        }
         match event {
             E::AgentStart => {
                 if self.aborted.load(Ordering::Acquire) {
@@ -169,42 +204,7 @@ impl AgentSession {
                     )
                     .await
             }
-            E::ToolExecutionUpdate {
-                tool_call_id,
-                tool_name,
-                args,
-                partial_result,
-            } => {
-                self.runner
-                    .notify(
-                        &mut h::ToolExecutionUpdate {
-                            tool: tool(&tool_call_id, &tool_name),
-                            args,
-                            partial_result,
-                        },
-                        &ctx,
-                    )
-                    .await
-            }
-            E::ToolExecutionEnd {
-                tool_call_id,
-                tool_name,
-                result,
-                is_error,
-                duration_ms,
-            } => {
-                self.runner
-                    .notify(
-                        &mut h::ToolExecutionEnd {
-                            tool: tool(&tool_call_id, &tool_name),
-                            result,
-                            is_error,
-                            duration_ms: duration_ms.map(|n| n as f64),
-                        },
-                        &ctx,
-                    )
-                    .await
-            }
+            E::ToolExecutionUpdate { .. } | E::ToolExecutionEnd { .. } => {}
             E::TurnEnd { tool_results, .. } => {
                 if let Some((m, _, results, _)) = self.completed_turn(tool_results.len()) {
                     wire["message"] = m;
@@ -242,5 +242,85 @@ impl AgentSession {
         }
         self.emit(wire);
         Ok(())
+    }
+}
+
+#[cfg(all(test, unix))]
+mod tests {
+    use super::*;
+    use felan_runtime::{HostAgentRuntime, HostAgentRuntimeOptions};
+
+    #[tokio::test]
+    async fn publishes_tool_output_after_mutating_hooks() {
+        let fixture = tempfile::tempdir().unwrap();
+        let cwd = fixture.path();
+        let runtime = HostAgentRuntime::new(
+            cwd,
+            HostAgentRuntimeOptions::new(cwd.join("test-session"), cwd.join("test-agent")),
+        )
+        .unwrap();
+        let mut opts = SessionOptions::new(
+            Arc::new(runtime),
+            Transcript::in_memory(cwd).unwrap(),
+            Arc::new(felan_models::ModelRegistry::load(cwd.join("test-agent"))),
+        );
+        let group = opts.runner.add_group("test").unwrap();
+        group
+            .on::<h::ToolExecutionUpdate>(|event, _| {
+                event.partial_result.get_mut("content").unwrap()[0]["text"] =
+                    json!("Visible update");
+                async { Ok(None) }.boxed()
+            })
+            .unwrap();
+        group
+            .on::<h::ToolExecutionEnd>(|event, _| {
+                event.result.get_mut("content").unwrap()[0]["text"] = json!("Visible result");
+                async { Ok(None) }.boxed()
+            })
+            .unwrap();
+        let session = AgentSession::create(opts).await.unwrap();
+        let events = Arc::new(Mutex::new(Vec::new()));
+        let captured = events.clone();
+        session.subscribe(Arc::new(move |event| {
+            captured.lock().unwrap().push(event.clone())
+        }));
+        let result = || {
+            [("content".into(), json!([{"type":"text","text":"raw"}]))]
+                .into_iter()
+                .collect()
+        };
+        session
+            .event_from(
+                E::ToolExecutionUpdate {
+                    tool_call_id: "call".into(),
+                    tool_name: "bash".into(),
+                    args: json!({}),
+                    partial_result: result(),
+                },
+                Some("parent"),
+            )
+            .await
+            .unwrap();
+        session
+            .event_from(
+                E::ToolExecutionEnd {
+                    tool_call_id: "call".into(),
+                    tool_name: "bash".into(),
+                    result: result(),
+                    is_error: false,
+                    duration_ms: Some(5),
+                },
+                Some("parent"),
+            )
+            .await
+            .unwrap();
+        let events = events.lock().unwrap();
+        assert_eq!(
+            events[0]["partialResult"]["content"][0]["text"],
+            "Visible update"
+        );
+        assert_eq!(events[1]["result"]["content"][0]["text"], "Visible result");
+        assert_eq!(events[0]["parentToolCallId"], "parent");
+        assert_eq!(events[1]["durationMs"], 5);
     }
 }
