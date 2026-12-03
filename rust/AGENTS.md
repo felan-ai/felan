@@ -71,6 +71,8 @@ Tests that need Node helpers may call `node` on scripts inside your own scope. T
 - The insights extension counted a seeded transcript only after a client had attached to it. Listing sessions was not enough.
 - A stub executable a scenario answers through (an opener, a helper) should take about 100 ms (`sleep 0.1`), for the same reason as a stub reply.
 - The daemon starts the assistant message at the first byte of a scripted reply. The first request of a daemon is slow enough that the pending messages are flushed before it. In a session created later the reply starts within a few milliseconds and the recorded order depends on that margin. Give the first reply of such a session `"startDelay": 100`.
+- On a host with the memory extension a run's idle frame and its last flush come in either order, and the comparison accepts both (ADR-029). Do not design a scenario around that order.
+- A Rust test that pauses or advances the Tokio clock must not assume that code under test reads the same clock: file times and `OffsetDateTime::now_utc` stay on the wall clock, and timers that normally fire seconds apart fire at once.
 - Never record a scenario that lets the TypeScript daemon inspect the real Chrome. `FELAN_DAEMON_FIXTURE_HOST_IO=1` makes both daemons report that this host cannot verify Chrome (ADR-027), so a consent answered with "once" or "always" ends as unavailable. Do not unset the variable.
 
 ## Budget and result

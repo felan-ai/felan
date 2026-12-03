@@ -92,7 +92,7 @@ The session task list holds the live state. "Kind" follows ADR-025: one core tas
 | K8b3 | Insights in the binary | core crates, felan-ext-insights | K8b2, X12 | core | done |
 | K8b4 | Existing-browser authorization: consent and setup forms, Chrome discovery, connection lease, policy persistence | core crates, felan-ext-browser | K8b3 | core | done, not run against a real Chrome |
 | K8c | Memory in the binary with its scheduler service | core crates, felan-ext-memory | K8b4, X15b, X15c | core | done, rest in K8c2 |
-| K8c2 | Memory dreaming runs, restart locks and `/memory open` in the binary | core crates, felan-ext-memory | K8c | core | open |
+| K8c2 | Memory dreaming runs, restart locks and `/memory open` in the binary | core crates, felan-ext-memory | K8c | core | done |
 | K8d | The default host configuration | core crates | K8c2 | core | open |
 | M3 | tmux catalogs A to D match with the scripted model and the default host config | coordinating session | K8 | gate | open |
 | R2 | Close the gaps in felan-remote | felan-remote | R1 | leaf | done |
@@ -102,6 +102,24 @@ The session task list holds the live state. "Kind" follows ADR-025: one core tas
 ## Not planned yet
 
 Rust clients and the Rust TUI (phase 6 of the plan), the cloud host in felan-platform (phase 7), Windows IPC, the Google, Bedrock, Vertex and Mistral adapters, distribution and cutover.
+
+## State after K8c2 (2026-12-03)
+
+Measured by the coordinating session on a release build of the commit that adds the memory run scenarios.
+
+- Memory is complete in the binary. New scenarios: a dreaming run that publishes a summary and a page (`memory-dream`), the same run cancelled when the daemon stops (`memory-stop`), writer locks kept across a crash and restart (`memory-restart-lock`), and `/memory open` with a stub opener that succeeds (`memory-open`) or fails (`memory-open-failed`). The retained run manifest, the worker's journal and the canonical wiki are compared.
+- Session comparison: both daemons match every recording (31, 40, 2, 10, 4 and 33 on the six hosts), 120 in total, and TypeScript reproduced the k8 host a second time. tmux comparison: 31 of 31 and 51 of 51. Format and workspace lint are clean and 203 tests pass on felan-daemon, felan-daemon-bin, felan-ext-memory and felan-runtime.
+- Defects fixed in Rust, each found by a scenario or a test:
+  - The worker journal used a UUIDv4 session identifier and lacked the model-change, thinking-level-change and system-message entries.
+  - A drain did not interrupt host workers, so `host.stop` waited for a dreaming run that could not finish. `HostWork::interrupt` ports `HostWorkers.interrupt`, and an interrupted worker reports the abort the way the original does, which the coordinator records as cancelled.
+  - `/memory open` requested its host form before the reply to the command was written. The original resolves the project with file I/O first.
+  - Two tasks taking a released memory lock over at once could leave a fresh lock directory without an owner. Memory processing then paused. The TypeScript lock has the same race. Tasks of one process now take turns on a lock directory.
+  - A lock heartbeat in the millisecond its directory was created compromised its own lock, because macOS moves a directory's birth time back when the modification time is set before it. Only a paused test clock reaches that.
+  - A state or control read that overlapped an atomic replacement of the file reported it as malformed.
+  - The scheduler copied the set of blocked checkpoints before a store read and used it after. It now reads the set when the store has the state, as the original does.
+- felan-ext-memory's test files are stable: the processing file failed 1 or 2 of 10 runs before these fixes and passed 60 of 60 after, and the whole crate passed 6 of 6.
+- Comparison rules added, all for values that differ between two TypeScript runs: the file name, start and finish times of a retained memory run, the worker's staging directory in its system prompt, and the order of a run's idle frame and its last flush on a host with memory (ADR-029). `session-cases/README.md` describes each.
+- Still open in the core: the default host configuration (K8d), the remote connector (K9).
 
 ## State after K8c (2026-12-03)
 
