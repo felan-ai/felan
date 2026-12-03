@@ -87,7 +87,7 @@ The session task list holds the live state. "Kind" follows ADR-025: one core tas
 | K7c | Host-owned dependency list, machine-independent setup fixtures, OAuth callback pages, Claude Code comparison | core crates, felan-ext-markitdown, felan-ext-discretestack | K7b | core | done |
 | K7d | Codex WebSocket at daemon level, token refresh during a run, DiscreteStack command keys, MarkItDown install cancel | core crates, felan-models-responses, felan-ext-discretestack, felan-ext-markitdown | K7c | core | done |
 | K8a | rtk-optimizer, web-access, codebase-memory and browser in the binary | core crates, the four extension crates | K7d, X7, X8, X9, X13 | core | done |
-| K8b | Forms for the host console and for one attachment | core crates | K8a | core | open |
+| K8b | Owner and host forms, browser consent | core crates | K8a | core | done |
 | K8b2 | MCP in the binary with the OAuth callback service | core crates, felan-ext-mcp | K8b, X10 | core | open |
 | K8b3 | Insights in the binary | core crates, felan-ext-insights | K8b2, X12 | core | open |
 | K8b4 | Existing-browser authorization: consent and setup forms, Chrome discovery, connection lease, policy persistence | core crates, felan-ext-browser | K8b3 | core | open |
@@ -101,6 +101,16 @@ The session task list holds the live state. "Kind" follows ADR-025: one core tas
 ## Not planned yet
 
 Rust clients and the Rust TUI (phase 6 of the plan), the cloud host in felan-platform (phase 7), Windows IPC, the Google, Bedrock, Vertex and Mistral adapters, distribution and cutover.
+
+## State after K8b (2026-12-03)
+
+Measured by the coordinating session on a release build of commit `cef70ca4`.
+
+- Session comparison on the Rust daemon: 31, 40, 2, 10, 4 and 15 scenarios on the six hosts, all matching. tmux comparison: 31 of 31 and 48 of 48. Format and workspace lint are clean and 83 tests pass on felan-extension, felan-daemon and felan-daemon-bin.
+- The daemon routes owner and host forms. An owner form is a session interaction with `authority: "owner"`: every client on the session receives it and any of them may answer. A host form goes to local connections that can present it. No extension in the k8 host sends a host form yet, so host routing and expiry are checked by a Rust test against a recording of the TypeScript broker. MCP (K8b2) is the first real sender.
+- The browser authorization service asks for consent. Three scenarios cover deny, the only client detaching, and a second client answering after the first detached. An approval reports unavailable until K8b4.
+- The first version of this task tied an owner form to the attachment that asked, because the task description said so. The TypeScript broker does not. `rust/AGENTS.md` now says the code decides when a description disagrees with it.
+- Still open in the core: MCP (K8b2), insights (K8b3), the rest of browser authorization (K8b4), memory (K8c), the default host configuration (K8d), the remote connector (K9).
 
 ## State after K8a (2026-12-03)
 

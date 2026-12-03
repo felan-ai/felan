@@ -94,7 +94,7 @@ Both daemons list tools grouped by the package that registered them. This entry 
 - Claude Code: a late result from a discarded query cannot enter the replacement stream. Debug logs omit the full prompt.
 - Claude Code: the provider talks to the Agent SDK through a Node helper process. TypeScript runs the SDK in-process. The helper is started with `unlisted`, so it does not appear in the session's process list, the same as in TypeScript.
 - RTK optimizer: the engine publishes a streamed tool update after hooks change it, as Pi does. No comparison shows this end to end, because the foreground `bash` tool emits no partial results in either daemon. An engine test covers it.
-- Browser: `browser_authorize` declines when it would need consent, and reports unavailable under the always-allow policy. Consent forms, Chrome discovery and the connection lease are not ported yet (K8b4).
+- Browser: `browser_authorize` asks for consent and honors a denial. An approval, and the always-allow policy, report unavailable. Chrome discovery, the connection lease, the setup forms and saving always-allow are not ported yet (K8b4).
 - MCP: the OAuth authorization form is never shown as a session form. Until the daemon routes host-console forms, interactive MCP authorization is unavailable.
 - Insights: a saved report is not opened in a browser until the daemon routes host-console forms.
 - Memory: dates must be RFC 3339 or an ISO date, and `/memory open` needs host-console forms.

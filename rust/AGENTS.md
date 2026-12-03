@@ -21,6 +21,7 @@ This directory holds the Rust port of Felan. The TypeScript code in `apps/` and 
 
 ## Porting rules
 
+- The TypeScript code decides. If your task description says something the TypeScript code does not do, follow the code and report the disagreement in your result. Do not build the description's version.
 - Match the original by default. ADR-021 allows a difference only when it fixes a bug in the original, makes the Rust build faster, or removes dependence on JavaScript runtime behavior. Report every difference under an "Incompatibilities" heading in your result. Do not edit `INCOMPATIBILITIES.md` and do not widen a comparison rule to hide a difference.
 - Runtime speed matters. Do not copy large values per event or per frame when a reference or an `Arc` works, and do not add waits, polling or sleeps to reproduce JavaScript timing.
 - Expected results come from running the original. Do not write an expected value by hand, and do not edit a recorded case to make a port pass.
