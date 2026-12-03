@@ -153,6 +153,12 @@ pub struct HostMaintenance {
     pub models: std::sync::OnceLock<Arc<dyn ModelRuntime>>,
 }
 pub type Services = IndexMap<String, Service>;
+pub type SessionConfigWriter = Arc<
+    dyn Fn(&str, serde_json::Map<String, Value>) -> futures::future::BoxFuture<'static, Result<()>>
+        + Send
+        + Sync,
+>;
+
 #[derive(Clone)]
 pub struct SessionInputs {
     pub session_id: String,
@@ -163,6 +169,7 @@ pub struct SessionInputs {
     pub ports: IndexMap<String, Arc<dyn ServicePort>>,
     pub secrets: Option<Arc<SecretBackend>>,
     pub allowed_models: Option<Vec<felan_models::ModelReference>>,
+    pub update_extension_config: Option<SessionConfigWriter>,
 }
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ProviderScope {

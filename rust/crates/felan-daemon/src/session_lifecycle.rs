@@ -348,13 +348,21 @@ impl Registry {
             environment: env,
             root_id: identity.root.clone(),
             packages,
-            overrides,
+            overrides: overrides.clone(),
             model: params.get("model").cloned(),
             thinking_level: params["thinking"].as_str().map(String::from),
         })?;
         let runtime = crate::process_runtime::ProcessRuntime::new(self, &id, comp.runtime.clone());
         let models = provider.create_model_runtime(dir)?;
         let session_models = Arc::new(OnceLock::new());
+        let slot = Arc::new(OnceLock::<Weak<Entry>>::new());
+        let update_extension_config = crate::configuration::session_config_writer(
+            Arc::downgrade(self),
+            slot.clone(),
+            provider.clone(),
+            comp.packages.clone(),
+            overrides,
+        );
         let (scope_id, scope) = self
             .input
             .providers
@@ -367,10 +375,10 @@ impl Registry {
                 ports: ports(self, identity.clone(), &cwd)?,
                 secrets: None,
                 allowed_models: None,
+                update_extension_config: Some(update_extension_config),
             })
             .await?;
         let opened = async {
-            let slot = Arc::new(OnceLock::<Weak<Entry>>::new());
             let port = Arc::new(crate::broker::SessionUi {
                 registry: Arc::downgrade(self),
                 entry: slot.clone(),
@@ -378,11 +386,7 @@ impl Registry {
             });
             let ui = crate::ui_vocabulary::UiVocabulary::new(port.clone());
             let mut opts = SessionOptions::new(runtime.clone(), transcript, models.clone());
-            opts.settings = match std::fs::read_to_string(dir.join("settings.json")) {
-                Ok(s) => felan_json::parse(&s)?,
-                Err(e) if e.kind() == std::io::ErrorKind::NotFound => json!({}),
-                Err(e) => return Err(e.into()),
-            };
+            opts.settings = crate::configuration::read_engine_settings(&dir.join("settings.json"))?;
             opts.thinking_level = comp.thinking_level;
             opts.skill_paths = comp.skill_paths;
             opts.append_system_prompt = comp.append_system_prompt;

@@ -320,6 +320,7 @@ async fn m1_session_scope_matches_local_providers() {
             TestSecrets::default(),
         )))),
         allowed_models: None,
+        update_extension_config: None,
     };
     let (id, scope) = p.open_session(inputs).await.unwrap();
     assert!(p.dispose().await.is_err());

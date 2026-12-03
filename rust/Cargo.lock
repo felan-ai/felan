@@ -724,6 +724,7 @@ name = "felan-daemon-bin"
 version = "0.0.0"
 dependencies = [
  "async-trait",
+ "base64",
  "felan-auth",
  "felan-daemon",
  "felan-ext-ask-user",
@@ -757,10 +758,14 @@ dependencies = [
  "felan-models-responses",
  "felan-runtime",
  "futures",
+ "httparse",
  "nix 0.32.0",
+ "rand",
+ "regex",
  "reqwest",
  "security-framework",
  "serde_json",
+ "sha1",
  "tempfile",
  "tokio",
  "tokio-util",

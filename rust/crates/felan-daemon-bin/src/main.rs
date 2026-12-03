@@ -180,7 +180,7 @@ async fn start(
         .insert(platform::SPEC.into(), platform::IDENTITY.into());
     factories.insert(
         browser_authorization::SPEC.into(),
-        Arc::new(browser_authorization::Factory),
+        Arc::new(browser_authorization::Factory { fixture }),
     );
     manager.exports.insert(
         browser_authorization::SPEC.into(),

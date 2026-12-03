@@ -558,6 +558,9 @@ impl AgentSession {
     pub fn settings(&self) -> Value {
         self.settings.lock().unwrap().clone()
     }
+    pub fn replace_settings(&self, settings: Value) {
+        *self.settings.lock().unwrap() = settings;
+    }
     fn update_settings(&self, f: impl FnOnce(&mut Value)) -> Result<()> {
         let settings = {
             let mut s = self.settings.lock().unwrap();

@@ -119,3 +119,94 @@ impl Registry {
         Ok(())
     }
 }
+
+pub(crate) fn read_engine_settings(path: &std::path::Path) -> Result<Value> {
+    match std::fs::read_to_string(path) {
+        Ok(contents) => Ok(felan_json::parse(&contents)?),
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(json!({})),
+        Err(error) => Err(error.into()),
+    }
+}
+
+pub(crate) fn session_config_writer(
+    registry: std::sync::Weak<Registry>,
+    entry: Arc<std::sync::OnceLock<std::sync::Weak<crate::registry::Entry>>>,
+    provider: Arc<dyn crate::provider::SessionRuntimeProvider>,
+    packages: Vec<String>,
+    session_overrides: Vec<Value>,
+) -> crate::provider::SessionConfigWriter {
+    let binding = Arc::new((registry, entry, provider, packages, session_overrides));
+    Arc::new(move |package, patch| {
+        let binding = binding.clone();
+        let package = package.to_owned();
+        Box::pin(async move {
+            let (registry, entry, provider, packages, overrides) = &*binding;
+            let inactive =
+                || Error::new("unavailable", "Session configuration binding is inactive.");
+            let entry = entry
+                .get()
+                .and_then(std::sync::Weak::upgrade)
+                .ok_or_else(inactive)?;
+            let registry = registry.upgrade().ok_or_else(inactive)?;
+            let assert_current = || {
+                if entry.closing.load(std::sync::atomic::Ordering::Acquire) {
+                    return Err(inactive());
+                }
+                registry.check()
+            };
+            assert_current()?;
+            // The original checks ownership with file I/O here, so the reply to the request that
+            // let the caller continue, such as an interaction answer, is written first. That reply
+            // needs two scheduler passes: the handler finishes, then its connection writes.
+            tokio::task::yield_now().await;
+            tokio::task::yield_now().await;
+            let unavailable = || {
+                Error::new(
+                    "unavailable",
+                    "Extension configuration is unavailable for this package.",
+                )
+            };
+            if !packages.contains(&package) {
+                return Err(unavailable());
+            }
+            let definitions = provider.configuration(&[package])?;
+            let [definition] = definitions.as_slice() else {
+                return Err(unavailable());
+            };
+            let id = definition["id"].as_str().ok_or_else(unavailable)?;
+            for field in patch.keys() {
+                if overrides
+                    .iter()
+                    .any(|row| row["extensionId"] == id && row["values"].get(field).is_some())
+                {
+                    return Err(Error::new(
+                        "forbidden",
+                        "Session-overridden configuration cannot be persisted.",
+                    ));
+                }
+            }
+            if patch.is_empty() {
+                return Ok(());
+            }
+            let current = registry
+                .config_call("get", json!({"scope":"global"}))
+                .await?;
+            if current["writable"] != true {
+                return Err(Error::new(
+                    "forbidden",
+                    "Global configuration is read-only.",
+                ));
+            }
+            assert_current()?;
+            let values = json!({"scope":"global", "values":{"extensionConfig":{id:patch}}});
+            registry.config_call("prepare", values.clone()).await?;
+            assert_current()?;
+            registry.config_call("set", values).await?;
+            assert_current()?;
+            let owner = &registry.input.owner;
+            let path = owner.assert_owns_path(&owner.target().agent_dir().join("settings.json"))?;
+            entry.engine.replace_settings(read_engine_settings(&path)?);
+            Ok(())
+        })
+    })
+}

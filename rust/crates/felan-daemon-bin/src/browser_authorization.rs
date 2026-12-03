@@ -1,26 +1,46 @@
+mod chrome_devtools;
+mod connection_lease;
+mod host;
+mod presentation;
+
 use async_trait::async_trait;
 use felan_daemon::{
     Error, Result,
     provider::{
         CreateContext, Declaration, Instance, ProviderFactory, ProviderHooks, ProviderScope,
-        Service,
+        Service, SessionConfigWriter,
     },
 };
 use felan_ext_browser::attachment::{
-    BROWSER_AUTHORIZATION_SERVICE, BrowserAuthorizationService, HostOutcome, Request,
+    BROWSER_AUTHORIZATION_SERVICE, BrowserAuthorizationService, Connection, HostOutcome, Request,
 };
 use felan_extension::{
     services::ProvidedService,
-    ui::{Audience, RequestOptions, UiForm, UiRequestResult},
+    ui::{PresentationChange, UiStatusSeverity},
 };
-use felan_runtime::RuntimeKind;
+use felan_runtime::{AgentRuntime, ExecOptions, RuntimeKind};
 use serde_json::json;
-use std::{ffi::OsStr, sync::Arc};
+use std::{
+    ffi::OsStr,
+    path::{Path, PathBuf},
+    sync::Arc,
+};
+use tokio_util::sync::CancellationToken;
+
+use self::{
+    chrome_devtools::{Discovery, Preflight},
+    connection_lease::ChromeLease,
+    host::{ApprovalLease, Consent, HostIo, Outcome},
+};
 
 pub(crate) const SPEC: &str = "@felan-ai/felan/providers/browser-authorization";
 pub(crate) const IDENTITY: &str = "felan-daemon-bin/browser-authorization/v1";
 
-pub(crate) struct Factory;
+const PACKAGE: &str = "@felan-ai/ext-browser";
+
+pub(crate) struct Factory {
+    pub(crate) fixture: bool,
+}
 
 #[async_trait]
 impl ProviderFactory for Factory {
@@ -44,7 +64,10 @@ impl ProviderFactory for Factory {
         let service = ProvidedService::new(
             &BROWSER_AUTHORIZATION_SERVICE,
             Arc::new(Authorization {
-                local: session.runtime.kind() == RuntimeKind::Host,
+                runtime: session.runtime.clone(),
+                home: (!self.fixture).then(std::env::home_dir).flatten(),
+                write_config: session.update_extension_config.clone(),
+                scope: context.signal,
             }),
         );
         Ok(Instance {
@@ -65,28 +88,186 @@ impl ProviderHooks for Hooks {
 }
 
 struct Authorization {
-    local: bool,
+    runtime: Arc<dyn AgentRuntime>,
+    home: Option<PathBuf>,
+    write_config: Option<SessionConfigWriter>,
+    scope: CancellationToken,
 }
 
-fn consent_form(origin: &str, reason: &str) -> serde_json::Result<UiForm> {
-    const TITLE: &str = "Authorize existing Chrome?";
-    const MESSAGE: &str = "Chrome grants browser-wide debugging authority, including authenticated browser data and advanced browser commands. Approve the single Chrome prompt when it appears.";
-    let reason = if reason.is_empty() {
-        String::new()
-    } else {
-        format!("{reason}\n\n")
-    };
-    UiForm::from_wire(json!({
-        "title": TITLE,
-        "description": format!("{origin}\n\n{reason}{MESSAGE}"),
-        "fallback": TITLE,
-        "input": {"fields": []},
-        "actions": [
-            {"id":"once","label":"Allow once","target":"element","outcome":"submit"},
-            {"id":"always","label":"Always allow","target":"element","outcome":"submit"},
-            {"id":"deny","label":"Deny","target":"element","outcome":"cancel"}
-        ]
-    }))
+struct LocalIo<'a> {
+    authorization: &'a Authorization,
+    context: &'a felan_extension::ExtensionContext,
+}
+
+impl ApprovalLease for ChromeLease {
+    fn connected(&self) -> bool {
+        self.connected()
+    }
+
+    fn connection(&self) -> &Connection {
+        &self.connection
+    }
+}
+
+#[async_trait]
+impl HostIo for LocalIo<'_> {
+    async fn consent(
+        &self,
+        origin: &str,
+        reason: &str,
+        signal: &CancellationToken,
+    ) -> std::result::Result<Option<Consent>, ()> {
+        presentation::consent(self.context.ui.as_ref(), origin, reason, signal).await
+    }
+
+    async fn open_setup(
+        &self,
+        path: &Path,
+        signal: &CancellationToken,
+    ) -> std::result::Result<bool, ()> {
+        if !presentation::open_setup(self.context.ui.as_ref(), signal).await? {
+            return Ok(false);
+        }
+        if self.authorization.home.is_none() {
+            return Err(());
+        }
+        let path = path
+            .to_str()
+            .filter(|path| path.starts_with('/') && !path.bytes().any(|b| b.is_ascii_control()))
+            .ok_or(())?;
+        if signal.is_cancelled() || !cfg!(target_os = "macos") {
+            return Err(());
+        }
+        exec(
+            self.authorization.runtime.as_ref(),
+            "/usr/bin/open",
+            vec![
+                "-a".into(),
+                path.into(),
+                "chrome://inspect/#remote-debugging".into(),
+            ],
+            signal,
+            5000,
+            4096,
+        )
+        .await?;
+        Ok(true)
+    }
+
+    async fn ready(&self, signal: &CancellationToken) -> std::result::Result<bool, ()> {
+        presentation::ready(self.context.ui.as_ref(), signal).await
+    }
+
+    async fn inspect(&self, signal: &CancellationToken) -> std::result::Result<Preflight, ()> {
+        let runner: &chrome_devtools::RunCommand<'_> = &|command, args, signal| {
+            let runtime = self.authorization.runtime.clone();
+            let command = command.to_owned();
+            let args = args.iter().map(|arg| (*arg).into()).collect();
+            let signal = signal.clone();
+            Box::pin(
+                async move { exec(runtime.as_ref(), &command, args, &signal, 3000, 65_536).await },
+            )
+        };
+        chrome_devtools::inspect(
+            signal,
+            Discovery {
+                os: if cfg!(target_os = "macos") {
+                    "darwin"
+                } else {
+                    std::env::consts::OS
+                },
+                uid: Some(nix::unistd::getuid().as_raw()),
+                home: self
+                    .authorization
+                    .home
+                    .as_deref()
+                    .unwrap_or_else(|| Path::new("")),
+                environment_keys: &std::env::vars_os().map(|(key, _)| key).collect::<Vec<_>>(),
+                run: self.authorization.home.as_ref().map(|_| runner),
+            },
+        )
+        .await
+    }
+
+    async fn lease(
+        &self,
+        connection: Connection,
+        signal: &CancellationToken,
+    ) -> std::result::Result<Arc<dyn ApprovalLease>, ()> {
+        if self.authorization.home.is_none() {
+            return Err(());
+        }
+        let lease = connection_lease::create(connection, signal)
+            .await
+            .map_err(|_| ())?;
+        Ok(Arc::new(lease))
+    }
+
+    async fn persist(&self) -> std::result::Result<(), ()> {
+        let scope = &self.authorization.scope;
+        if scope.is_cancelled() {
+            return Err(());
+        }
+        let update = self.authorization.write_config.as_ref().ok_or(())?;
+        update(
+            PACKAGE,
+            [("authorizationPolicy".into(), json!("always-allow"))]
+                .into_iter()
+                .collect(),
+        )
+        .await
+        .map_err(|_| ())?;
+        if scope.is_cancelled() {
+            return Err(());
+        }
+        Ok(())
+    }
+
+    fn status(&self, text: Option<&str>) -> std::result::Result<(), ()> {
+        self.context
+            .set_status("browser-authorization", text)
+            .map_err(|_| ())
+    }
+
+    fn notify(&self, severity: UiStatusSeverity, text: &str) -> std::result::Result<(), ()> {
+        if let Some(ui) = &self.context.ui {
+            ui.present(PresentationChange::Notify(severity, text))
+                .map_err(|_| ())?;
+        }
+        Ok(())
+    }
+}
+
+async fn exec(
+    runtime: &dyn AgentRuntime,
+    command: &str,
+    args: Vec<String>,
+    signal: &CancellationToken,
+    timeout: u64,
+    max_output_bytes: usize,
+) -> std::result::Result<String, ()> {
+    let result = runtime
+        .exec(
+            command,
+            &args,
+            &ExecOptions {
+                signal: Some(signal.clone()),
+                timeout: Some(timeout),
+                max_output_bytes: Some(max_output_bytes),
+                ..Default::default()
+            },
+        )
+        .await
+        .map_err(|_| ())?;
+    if signal.is_cancelled() || result.killed || result.truncated == Some(true) {
+        return Err(());
+    }
+    if result.code == 0
+        || (command == "/usr/sbin/lsof" && result.code == 1 && result.stdout.is_empty())
+    {
+        return Ok(result.stdout);
+    }
+    Err(())
 }
 
 fn check_environment<K: AsRef<OsStr>>(
@@ -111,58 +292,18 @@ impl BrowserAuthorizationService for Authorization {
     }
 
     async fn authorize(&self, request: Request) -> std::result::Result<HostOutcome, String> {
-        if !self.local {
-            return Ok(HostOutcome::Unavailable);
-        }
-        if request.signal.is_cancelled() {
-            return Ok(HostOutcome::Cancelled);
-        }
-        let outcome = async {
-            if request.authorization_policy == "always-allow" {
-                return HostOutcome::Unavailable;
-            }
-            let Some(ui) = &request.context.ui else {
-                return HostOutcome::Cancelled;
-            };
-            let Ok(form) = consent_form(&request.origin, &request.reason) else {
-                return HostOutcome::Unavailable;
-            };
-            if !ui.can_request_form(&form, Audience::Owner) {
-                return HostOutcome::Cancelled;
-            }
-            // The form ends when the last client that could answer it leaves.
-            let signal = request.signal.child_token();
-            let release = ui.subscribe_clients(Arc::new({
-                let (ui, form, signal) = (ui.clone(), form.clone(), signal.clone());
-                move || {
-                    if !ui.can_request_form(&form, Audience::Owner) {
-                        signal.cancel();
-                    }
-                }
-            }));
-            let result = ui
-                .request_form(
-                    form,
-                    RequestOptions {
-                        signal: Some(signal),
-                        audience: Some(Audience::Owner),
-                        ..Default::default()
-                    },
-                )
-                .await;
-            release();
-            match result {
-                Ok(UiRequestResult::Answered { answer }) if answer.action_id != "deny" => {
-                    HostOutcome::Unavailable
-                }
-                Ok(_) => HostOutcome::Cancelled,
-                Err(_) if request.signal.is_cancelled() => HostOutcome::Cancelled,
-                Err(_) => HostOutcome::Unavailable,
-            }
-        }
-        .await;
-        let _ = request.context.set_status("browser-authorization", None);
-        Ok(outcome)
+        let local = self.runtime.kind() == RuntimeKind::Host;
+        let io = LocalIo {
+            authorization: self,
+            context: &request.context,
+        };
+        let result = host::authorize(&request, local, Some(&io)).await?;
+        // The attachment manager deliberately replaces the host's messages with public diagnostics.
+        Ok(match result {
+            Outcome::Authorized => HostOutcome::Authorized,
+            Outcome::Cancelled(_message) => HostOutcome::Cancelled,
+            Outcome::Unavailable(_message) => HostOutcome::Unavailable,
+        })
     }
 }
 
@@ -195,17 +336,31 @@ mod tests {
             })),
             ..Default::default()
         };
-        let result = Authorization { local: true }
-            .authorize(Request {
-                origin: "http://127.0.0.1".into(),
-                reason: "Check the fixture.".into(),
-                authorization_policy: "ask".into(),
-                context,
-                signal: Default::default(),
-                attach: Arc::new(|_, _| panic!("No attachment without consent")),
-            })
-            .await
-            .unwrap();
+        let temp = tempfile::tempdir().unwrap();
+        let runtime = felan_runtime::HostAgentRuntime::new(
+            temp.path(),
+            felan_runtime::HostAgentRuntimeOptions::new(
+                temp.path().join("session"),
+                temp.path().join("agent"),
+            ),
+        )
+        .unwrap();
+        let result = Authorization {
+            runtime: Arc::new(runtime),
+            home: None,
+            write_config: None,
+            scope: CancellationToken::new(),
+        }
+        .authorize(Request {
+            origin: "http://127.0.0.1".into(),
+            reason: "Check the fixture.".into(),
+            authorization_policy: "ask".into(),
+            context,
+            signal: Default::default(),
+            attach: Arc::new(|_, _| panic!("No attachment without consent")),
+        })
+        .await
+        .unwrap();
         assert!(matches!(result, HostOutcome::Cancelled));
     }
 }

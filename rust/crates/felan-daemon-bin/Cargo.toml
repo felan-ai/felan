@@ -40,6 +40,7 @@ felan-ext-session-title.workspace = true
 
 [target.'cfg(unix)'.dependencies]
 async-trait.workspace = true
+base64.workspace = true
 felan-auth.workspace = true
 felan-ext-browser.workspace = true
 felan-ext-mcp.workspace = true
@@ -52,9 +53,13 @@ felan-models.workspace = true
 felan-models-responses.workspace = true
 felan-runtime.workspace = true
 futures.workspace = true
-nix = { workspace = true, features = ["fs"] }
+httparse = "1"
+nix = { workspace = true, features = ["fs", "user"] }
+rand.workspace = true
+regex.workspace = true
 reqwest = { workspace = true, features = ["stream", "native-tls", "gzip", "deflate", "brotli"] }
 serde_json.workspace = true
+sha1 = "0.11"
 tokio = { workspace = true, features = ["io-util", "macros", "net", "process", "rt", "sync", "time"] }
 tokio-util = { workspace = true, features = ["rt"] }
 url.workspace = true

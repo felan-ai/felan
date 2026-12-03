@@ -1,3 +1,6 @@
+// ADR-027: FELAN_DAEMON_FIXTURE_HOST_IO replaces OS-level host I/O for every target the binary
+// accepts. That is safe only while this refusal holds. A change that accepts a production target
+// must make it ignore the variable and test that.
 #[test]
 fn rejects_production_before_accessing_a_runtime() {
     let root = tempfile::Builder::new()
