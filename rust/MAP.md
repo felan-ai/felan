@@ -75,13 +75,16 @@ The session task list holds the live state. "Kind" follows ADR-025: one core tas
 | X14 | claude-code through a Node helper | felan-ext-claude-code | K0 | leaf | done, gaps in X14b |
 | X15 | memory | felan-ext-memory | K0 | leaf | done |
 | X15b | memory part 2: coordinator, dreaming, runs, scheduler service | felan-ext-memory | X15 | leaf | done, gaps in X15c |
-| X15c | Close the verification gaps in the memory crate | felan-ext-memory | X15b | leaf | open |
-| X14b | Close the verification gaps in the Claude Code crate | felan-ext-claude-code | X14 | leaf | open |
+| X15c | Close the verification gaps in the memory crate | felan-ext-memory | X15b | leaf | done |
+| X14b | Close the verification gaps in the Claude Code crate | felan-ext-claude-code | X14 | leaf | done |
+| X14c | Port the last portable Claude Code cases | felan-ext-claude-code | X14b | leaf | done |
 | K4 | First extension wave in the binary | core crates | K3, X1, X2, X5, X6 | core | done |
 | K5 | Compaction in the engine, compact operation | core crates | K4, L1, X11 | core | done |
-| K6 | Executions and subagents | core crates | K5, X3, X4 | core | open |
-| K7 | Real providers, logins, setup operations | core crates, felan-models | K6, P1, P2, P3, P4, X14 | core | open |
-| K8 | Remaining extensions, default host configuration | core crates | K7, X7, X8, X9, X10, X12, X13, X15b, X15c | core | open |
+| K6 | Executions and subagents | core crates | K5, X3, X4 | core | done |
+| K6b | tmux scenarios for subagents and fusion, detached processes without a PTY | core crates | K6 | core | done |
+| K7a | Real provider adapters, the built-in catalog and credentials in the daemon | core crates, felan-models, adapters, felan-catalog, felan-auth | K6b, P1, P2, P3, P4 | core | open |
+| K7b | Setup and login operations, first-launch checklist, credential bindings, Claude Code | core crates | K7a, X14 | core | open |
+| K8 | Remaining extensions, default host configuration | core crates | K7b, X7, X8, X9, X10, X12, X13, X15b, X15c | core | open |
 | M3 | tmux catalogs A to D match with the scripted model and the default host config | coordinating session | K8 | gate | open |
 | R2 | Close the gaps in felan-remote | felan-remote | R1 | leaf | done |
 | K9 | Remote connector in the daemon | core crates | K8, R1, R2 | core | open |
@@ -90,6 +93,15 @@ The session task list holds the live state. "Kind" follows ADR-025: one core tas
 ## Not planned yet
 
 Rust clients and the Rust TUI (phase 6 of the plan), the cloud host in felan-platform (phase 7), Windows IPC, the Google, Bedrock, Vertex and Mistral adapters, distribution and cutover.
+
+## State after K6b (2026-12-03)
+
+Measured by the coordinating session on a release build of commit `be8a5c19`.
+
+- The daemon registers 18 extensions and advertises 43 operations.
+- Session comparison on the Rust daemon: 31 of 31 scenarios with three extensions, every scenario but one with the sixteen deterministic extensions (the Codex scenario needs the built-in model catalog, K7a), 2 of 2 dedicated session-title scenarios.
+- tmux comparison: 27 of 28 scenarios with three extensions and 40 of 41 with eighteen. The one difference in both is the first-launch "Manage optional extensions" checklist (K7b). The eighteen-extension catalog includes a subagent shown in the rail and the navigator, steering and cancelling one, a parent cancel while a child runs, and a fusion request through to the review view.
+- Format and lint are clean and 297 tests pass across the core and the registered extension crates.
 
 ## State after K5 (2026-12-02)
 
