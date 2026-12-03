@@ -98,7 +98,7 @@ Both daemons list tools grouped by the package that registered them. This entry 
 - Memory: dates must be RFC 3339 or an ISO date, and `/memory open` needs host-console forms.
 
 ### I-018 Sign-in runs inside the daemon process
-The TypeScript daemon runs each login in a worker process and stops the worker when the daemon exits. The Rust daemon runs a login as a task in its own process. Frames, prompts and the saved credential are the same. A login that hangs cannot block other sessions in either daemon.
+The TypeScript daemon runs each login in a worker process and stops the worker when the daemon exits. The Rust daemon runs a login as a task in its own process. Frames, prompts and the saved credential are the same. The Rust login code uses only asynchronous I/O, so a login that waits for the browser does not stop other sessions.
 
 ## Small differences in diagnostics
 
