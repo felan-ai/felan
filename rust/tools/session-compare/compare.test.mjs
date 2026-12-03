@@ -10,8 +10,8 @@ const { differences, applyDeclared, normalized } = built ? await import('./norma
 const options = { skip: built ? false : 'The TypeScript dist is missing' };
 
 const refs = new URL('../../session-cases/reference/', import.meta.url);
-function read(id) {
-  const root = new URL(id + '/', refs);
+function read(id, from = refs) {
+  const root = new URL(id + '/', from);
   return Object.fromEntries(
     readdirSync(root, { recursive: true }).filter((p) => /\.jsonl?$/.test(p)).map(
       (p) => [p, readFileSync(new URL(p, root), 'utf8')],
@@ -285,6 +285,27 @@ test('a UI action and its presentation name the element by the same token', opti
   };
   assert.equal(acted(id('a'), id('a')), acted(id('b'), id('b')));
   assert.notEqual(acted(id('a'), id('a')), acted(id('a'), id('b')));
+});
+test('a child session row and the row of its parent\'s streamed message compare in either write order', options, () => {
+  const ref = read('execution-child-tool', new URL('../../session-cases/reference-k4/', import.meta.url)), key = 'control-store.json';
+  const recorded = JSON.parse(ref[key]);
+  const child = recorded.sessions.find((row) => JSON.parse(row.data).parent);
+  const exchanged = (other) => {
+    const store = structuredClone(recorded);
+    store.sessions.find((row) => row.id === child.id).ord = other.ord;
+    store.projections.find((row) => row.id === other.id).ord = child.ord;
+    return { ...ref, [key]: JSON.stringify(store, null, 2) + '\n' };
+  };
+  const streamed = recorded.projections.find((row) => row.ord === child.ord + 1);
+  const earlier = recorded.projections.find((row) => row.ord === child.ord - 1);
+  assert.equal(JSON.parse(streamed.id)[0], JSON.parse(child.data).parent);
+  assert.match(JSON.parse(streamed.id)[1], /^message:[0-9a-f-]{36}$/);
+  assert.match(JSON.parse(earlier.id)[1], /^message:[0-9a-f]{8}$/);
+  // The projection timer fired before the tool created the child session.
+  assert.notEqual(exchanged(streamed)[key], ref[key]);
+  assert.equal(normalized(exchanged(streamed))[key], normalized(ref)[key]);
+  // A row read from the transcript is not written by that timer, so its order still counts.
+  assert.notEqual(normalized(exchanged(earlier))[key], normalized(ref)[key]);
 });
 test('a declared transport failure diagnostic hides the stack, the error text and the key position only', options, () => {
   const declared = JSON.parse(readFileSync(new URL('../../session-cases/declared-differences.json', import.meta.url)));

@@ -10,6 +10,20 @@ const iso = new RegExp(rules.isoPattern), filenameDate = new RegExp(rules.transc
 const oauthRandom = new RegExp(rules.oauthRandomPattern, 'g');
 const insightsInstant = new RegExp(rules.insightsDocument.instantPattern, 'g');
 const insightsRangeDate = new RegExp(rules.insightsDocument.rangeDatePattern, 'gm');
+const streamedMessage = new RegExp(rules.streamedMessagePattern);
+// ADR-028. A child session's row and the projection row of its parent's streamed message are written
+// by a tool call and by the 25 ms projection timer. Either can come first, in both daemons. When the
+// message row was written directly before the child's row, exchange their write numbers.
+function childSessionWriteOrder(store) {
+  const projections = new Map((store.projections ?? []).map((row) => [row.ord, row]));
+  for (const child of store.sessions ?? []) {
+    const parent = JSON.parse(child.data).parent, before = projections.get(child.ord - 1);
+    if (typeof parent !== 'string' || !before) continue;
+    const [session, key] = JSON.parse(before.id);
+    if (session === parent && streamedMessage.test(key)) [child.ord, before.ord] = [before.ord, child.ord];
+  }
+  return store;
+}
 // The dashboard is generated at the wall-clock time of the run. Session times come from the transcripts and stay.
 function insightsClock(document) {
   const range = JSON.parse(document.data.dashboard).range;
@@ -157,7 +171,9 @@ export function normalized(files) {
       result[file] = raw.split('\n').map((l) => l ? compact(l, undefined, fn) : '').join('\n');
     } else {
       const text = raw.trimEnd();
-      result[file] = compact(text, file === 'control-store.json' ? 2 : undefined, fn) + raw.slice(text.length);
+      result[file] = file === 'control-store.json'
+        ? compact(text, 2, (store) => fn(childSessionWriteOrder(store))) + raw.slice(text.length)
+        : compact(text, undefined, fn) + raw.slice(text.length);
     }
   }
   return result;
