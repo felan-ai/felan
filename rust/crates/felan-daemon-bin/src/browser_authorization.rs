@@ -9,8 +9,12 @@ use felan_daemon::{
 use felan_ext_browser::attachment::{
     BROWSER_AUTHORIZATION_SERVICE, BrowserAuthorizationService, HostOutcome, Request,
 };
-use felan_extension::services::ProvidedService;
+use felan_extension::{
+    services::ProvidedService,
+    ui::{Audience, RequestOptions, UiForm, UiRequestResult},
+};
 use felan_runtime::RuntimeKind;
+use serde_json::json;
 use std::{ffi::OsStr, sync::Arc};
 
 pub(crate) const SPEC: &str = "@felan-ai/felan/providers/browser-authorization";
@@ -64,6 +68,27 @@ struct Authorization {
     local: bool,
 }
 
+fn consent_form(origin: &str, reason: &str) -> serde_json::Result<UiForm> {
+    const TITLE: &str = "Authorize existing Chrome?";
+    const MESSAGE: &str = "Chrome grants browser-wide debugging authority, including authenticated browser data and advanced browser commands. Approve the single Chrome prompt when it appears.";
+    let reason = if reason.is_empty() {
+        String::new()
+    } else {
+        format!("{reason}\n\n")
+    };
+    UiForm::from_wire(json!({
+        "title": TITLE,
+        "description": format!("{origin}\n\n{reason}{MESSAGE}"),
+        "fallback": TITLE,
+        "input": {"fields": []},
+        "actions": [
+            {"id":"once","label":"Allow once","target":"element","outcome":"submit"},
+            {"id":"always","label":"Always allow","target":"element","outcome":"submit"},
+            {"id":"deny","label":"Deny","target":"element","outcome":"cancel"}
+        ]
+    }))
+}
+
 fn check_environment<K: AsRef<OsStr>>(
     keys: impl IntoIterator<Item = K>,
 ) -> std::result::Result<(), String> {
@@ -92,13 +117,52 @@ impl BrowserAuthorizationService for Authorization {
         if request.signal.is_cancelled() {
             return Ok(HostOutcome::Cancelled);
         }
+        let outcome = async {
+            if request.authorization_policy == "always-allow" {
+                return HostOutcome::Unavailable;
+            }
+            let Some(ui) = &request.context.ui else {
+                return HostOutcome::Cancelled;
+            };
+            let Ok(form) = consent_form(&request.origin, &request.reason) else {
+                return HostOutcome::Unavailable;
+            };
+            if !ui.can_request_form(&form, Audience::Owner) {
+                return HostOutcome::Cancelled;
+            }
+            // The form ends when the last client that could answer it leaves.
+            let signal = request.signal.child_token();
+            let release = ui.subscribe_clients(Arc::new({
+                let (ui, form, signal) = (ui.clone(), form.clone(), signal.clone());
+                move || {
+                    if !ui.can_request_form(&form, Audience::Owner) {
+                        signal.cancel();
+                    }
+                }
+            }));
+            let result = ui
+                .request_form(
+                    form,
+                    RequestOptions {
+                        signal: Some(signal),
+                        audience: Some(Audience::Owner),
+                        ..Default::default()
+                    },
+                )
+                .await;
+            release();
+            match result {
+                Ok(UiRequestResult::Answered { answer }) if answer.action_id != "deny" => {
+                    HostOutcome::Unavailable
+                }
+                Ok(_) => HostOutcome::Cancelled,
+                Err(_) if request.signal.is_cancelled() => HostOutcome::Cancelled,
+                Err(_) => HostOutcome::Unavailable,
+            }
+        }
+        .await;
         let _ = request.context.set_status("browser-authorization", None);
-        // Until the host can present consent, no policy can start Chrome discovery.
-        Ok(if request.authorization_policy == "always-allow" {
-            HostOutcome::Unavailable
-        } else {
-            HostOutcome::Cancelled
-        })
+        Ok(outcome)
     }
 }
 
