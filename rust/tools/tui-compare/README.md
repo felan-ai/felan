@@ -12,7 +12,7 @@ node rust/tools/tui-compare/run.mjs --scenario tool --keep
 
 `ts,rust` is the default. Side `a` is always the reference. Side `b` is the second daemon in `--pair`. The Rust executable defaults to `/tmp/felan-rust-target/parent/debug/felan-daemon`. To select another isolated build, set `FELAN_TUI_RUST_DAEMON` to its absolute path outside the account home.
 
-`--host-config <path>` selects the host configuration copied into both fixtures. Paths are relative to the working directory. Without it, the runner uses `rust/session-cases/host.m1.json` and the existing catalog. Selecting a file named `host.k4.json` also enables the `k4-*` scenarios and the scripted session-title response. The original scenarios remain available, although their assumptions about session names and commands may not hold with the K4 extensions. The runner refuses a host config in the account's `.felan` directory.
+`--host-config <path>` selects the host configuration copied into both fixtures. Paths are relative to the working directory. Without it, the runner uses `rust/session-cases/host.m1.json` and the existing catalog. Selecting a file named `host.k4.json` also enables the `k4-*` and `k6-*` scenarios and the scripted session-title response. Use `rust/session-cases/tui/host.k4.json` for the eighteen-extension TUI catalog. The runner refuses a host config in the account's `.felan` directory.
 
 Run one comparison at a time. Run each K4 scenario against two TypeScript daemons twice before comparing TypeScript with Rust. For example, from the worktree root:
 
@@ -57,7 +57,10 @@ The raw artifacts retain every value. The comparison changes only these values:
 | Session UUID | Each daemon allocates its own session. | Only the actual session ID read from that fixture's database. Other UUIDs are literal text. |
 | Task ID | `TaskCreate` uses three random bytes. | IDs from priority-labelled task rows, numbered by first appearance. Repeated references must agree. |
 | Process ID and timestamp | Background bash names a job `bash-<timestamp>-<random suffix>`. | Only IDs on process rows. A short ID on a completed or killed process notice must match a full ID on a process row in this or an earlier checkpoint. The two TypeScript panes showed different six-digit suffixes after stopping the PTY in `process-control`. This is the job ID, not an OS PID. |
-| Tool duration | The activity group measures elapsed wall time. | Only the duration on completed read, task-update and command group headings. A missing duration remains a difference. |
+| Tool duration | The activity group measures elapsed wall time. Two TypeScript runs reported 85 ms and 84 ms for the same subagent spawn, and 259 ms and 258 ms for the same read in the navigator. | Only completed read, task-update, command and subagent coordination group headings, including read headings inside the navigator. A missing duration remains a difference. |
+| Subagent notice ID | The daemon allocates a new execution ID on spawn. Two TypeScript runs displayed `68ecd8cc` and `807b53ca` for the same completed subagent. | Only the eight hex digits on a terminal subagent notice. Repeated notices must refer to the same subagent. |
+| Subagent duration | The navigator and rail show elapsed wall time. TypeScript captures of the same navigator checkpoint showed `0.1s` and `0.2s` across runs. | Only the duration in the navigator header and on a subagent row beside its reported cost. The cost and activity stay visible. |
+| Fusion duration | Each answer and the comparison measure model request time. Two TypeScript runs reported 50 ms and 10 ms for the first answer. | Only the duration in the review's model metrics lines. The model, tokens, cost and answer stay visible. |
 
 Versions, costs, token counts, arbitrary dates, whitespace, errors and model prose are not noise. After comparing normalized text, the runner compares the SGR sequence and its character position on each line. It does not ignore colors on matching text.
 
@@ -98,3 +101,9 @@ The `compact-branch` case selects `Summarize` in `/tree`, then reopens the tree 
 ## Process control, restart and eviction
 
 `process-control` starts a PTY, opens its output in `/processes`, sends stdin with the document action, reads it back and stops the job. `restart-slow` confirms a restart during a gated reply. `restart-question` uses a second TUI to confirm restart while the first shows the question. Both restart cases launch a new client with `--continue` after the restart notice. `idle-eviction` leaves the original session with `/new` and waits for its control row to become evicted before reopening it through `/sessions`.
+
+## Subagents and Fusion
+
+`k6-subagent-complete` spawns a worker through `Agent`, checks the rail and Alt+A navigator, then checks the parent's completion notice and the child's transcript. `k6-subagent-steer` enters a message in the navigator and checks that it reaches the child's transcript. `k6-subagent-cancel` stops the child with `x` and checks the notice in the parent. `k6-parent-cancel` presses Escape during the parent's reply. The worker stays active and delivers its result when released.
+
+`k6-fusion-review` starts `/fusion` with two configured participants, approves the three model calls and opens the review with both answers and the comparison. The scripted provider selects replies by requested model, so concurrent requests can arrive in either order. The scenario closes the review without asking for synthesis.

@@ -8,6 +8,7 @@ export async function provider(i, scripts, records, host = 'm1', titles = [], {
   contextWindow = 128000, settings = {}, providerName = 'm1', modelId = 'script', extraModels = [],
 } = {}) {
   let failure, next = 0, titleIndex = 0;
+  const pending = scripts.slice();
   if (host !== 'm1') mkdirSync(join(i.agent, 'storage/agent/savings/v1'), { recursive: true, mode: 0o700 });
   const gates = new EventEmitter(), released = new Set();
   const http = createServer((req, res) => {
@@ -24,12 +25,19 @@ export async function provider(i, scripts, records, host = 'm1', titles = [], {
     const headers = Object.fromEntries(
       ['accept', 'content-type'].filter((k) => req.headers[k]).map((k) => [k, req.headers[k]]),
     );
-    const title = ['k4', 'k4-title'].includes(host) && JSON.parse(body).messages?.[0]?.content?.startsWith?.('Generate a concise navigation title for this work session.');
-    const script = title ? { parts: [{ text: titles[titleIndex++] ?? 'Scripted session title' }] } : scripts[next++];
+    const request = JSON.parse(body);
+    const title = ['k4', 'k4-title'].includes(host) && request.messages?.[0]?.content?.startsWith?.('Generate a concise navigation title for this work session.');
+    let script;
+    if (title) script = { parts: [{ text: titles[titleIndex++] ?? 'Scripted session title' }] };
+    else {
+      next++;
+      const index = pending.findIndex(reply => reply.model === undefined || reply.model === request.model);
+      if (index >= 0) [script] = pending.splice(index, 1);
+    }
     records.push({ method: req.method, path: req.url, headers, body });
     gates.emit('request');
     if (!script || req.method !== 'POST' || req.url !== '/v1/chat/completions') {
-      throw Error(`Unexpected provider request ${records.length}: ${req.method} ${req.url}`);
+      throw Error(`Unexpected provider request ${records.length}: ${req.method} ${req.url} for model ${request.model}`);
     }
     if (script.error) {
       res.writeHead(400, { 'content-type': 'application/json' });

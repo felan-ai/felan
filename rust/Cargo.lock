@@ -739,6 +739,7 @@ dependencies = [
  "felan-ext-tasks",
  "felan-extension",
  "felan-json",
+ "felan-runtime",
  "futures",
  "nix 0.32.0",
  "reqwest",

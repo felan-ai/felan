@@ -13,6 +13,9 @@ use indexmap::IndexMap;
 use serde_json::{Value, json};
 use std::{
     collections::HashSet,
+    fs::OpenOptions,
+    io::{Read, Seek, SeekFrom},
+    os::unix::fs::{MetadataExt, OpenOptionsExt},
     path::{Path, PathBuf},
     sync::{Arc, Mutex},
 };
@@ -21,7 +24,7 @@ pub struct DetachedProcess {
     pub id: String,
     pub command: String,
     pub started_at: u64,
-    pub start_identity: String,
+    pub start_identity: Option<String>,
     pub state: &'static str,
     pub output: PathBuf,
     pub exit_code: Option<i64>,
@@ -43,6 +46,55 @@ pub(crate) struct Processes {
 }
 fn unavailable(e: impl ToString) -> Error {
     Error::new("unavailable", e.to_string())
+}
+fn read_detached_output(
+    owner: &crate::ownership::DaemonOwnership,
+    path: &Path,
+    offset: u64,
+    limit: u64,
+) -> Result<Vec<u8>> {
+    if owner.assert_owns_path(path)? != path {
+        return Err(Error::new(
+            "ownership_lost",
+            "Owned file changed its canonical destination.",
+        ));
+    }
+    let check = felan_store::guard_owned_paths(owner, &[path])?;
+    let pin = path.symlink_metadata()?;
+    let mut file = OpenOptions::new()
+        .read(true)
+        .custom_flags(nix::libc::O_NOFOLLOW | nix::libc::O_NONBLOCK)
+        .open(path)?;
+    let inspect = |file: &std::fs::File| -> Result<u64> {
+        let meta = file.metadata()?;
+        if !meta.is_file() || meta.nlink() != 1 || meta.uid() != owner.target().uid() {
+            return Err(Error::new(
+                "invalid_request",
+                "Expected an unchanged regular file with one owned link.",
+            ));
+        }
+        if (meta.dev(), meta.ino()) != (pin.dev(), pin.ino()) {
+            return Err(Error::new("ownership_lost", "File identity changed."));
+        }
+        check()?;
+        Ok(meta.len())
+    };
+    if offset > inspect(&file)? {
+        return Err(Error::new(
+            "resync_required",
+            "Output range is no longer retained.",
+        ));
+    }
+    let mut data = Vec::new();
+    file.seek(SeekFrom::Start(offset))?;
+    (&mut file).take(limit).read_to_end(&mut data)?;
+    if inspect(&file)? < offset + data.len() as u64 {
+        return Err(Error::new(
+            "resync_required",
+            "Output shrank during the read.",
+        ));
+    }
+    Ok(data)
 }
 fn resource_view(row: &Value) -> Value {
     let mut view = json!({"id":row["id"],"session":row["session"],"root":row["root"],"kind":row["kind"],"state":if row["state"]=="reconciling"{json!("interrupted")}else{row["state"].clone()},"command":row["command"].as_str().unwrap_or(""),"startedAt":row.get("startedAt").unwrap_or(&row["updatedAt"]),"controllable":false,"outputOffset":0});
@@ -148,13 +200,20 @@ impl Registry {
         if prior.as_ref().is_some_and(|r| {
             r["session"] != sid
                 || r["reference"] != json!(path)
-                || r["startIdentity"] != p.start_identity
+                || r["startIdentity"].as_str() != p.start_identity.as_deref()
         }) {
             return Err(unavailable("Background job identity changed."));
         }
         let state = p.state;
         let command = crate::projection::bounded_text(&p.command, 16384);
-        let mut row = prior.unwrap_or_else(|| json!({"id":p.id,"session":sid,"root":root,"kind":"detached","state":state,"reference":path,"startIdentity":p.start_identity,"updatedAt":now()}));
+        let mut row = prior.unwrap_or_else(|| {
+            let mut row = json!({"id":p.id,"session":sid,"root":root,"kind":"detached","state":state,"reference":path});
+            if let Some(identity) = p.start_identity {
+                row["startIdentity"] = identity.into();
+            }
+            row["updatedAt"] = now().into();
+            row
+        });
         row["state"] = state.into();
         row["command"] = command.into();
         row["startedAt"] = p.started_at.into();
@@ -193,6 +252,9 @@ impl Registry {
         row: &Value,
     ) -> Result<(Arc<dyn AgentRuntime>, PathBuf, DetachedProcess)> {
         let changed = || unavailable("Detached output identity changed.");
+        let start = row["startIdentity"]
+            .as_str()
+            .ok_or_else(|| unavailable("Detached output identity is unavailable."))?;
         let sid = row["session"].as_str().ok_or_else(changed)?;
         let runtime = self.entry(sid)?.process_runtime.clone();
         let storage = runtime.storage(StorageScope::Session);
@@ -212,13 +274,16 @@ impl Registry {
             .map_err(unavailable)?;
         let info = adapter
             .describe(storage.root(), &reference, &bytes)?
-            .filter(|p| row["id"] == p.id && row["startIdentity"] == p.start_identity)
+            .filter(|p| row["id"] == p.id && p.start_identity.as_deref() == Some(start))
             .ok_or_else(changed)?;
         Ok((runtime, reference, info))
     }
 
     async fn refresh_detached(&self, row: &Value) -> Result<bool> {
-        if row["state"] == "exited" || self.process_adapter.is_none() {
+        if row["state"] == "exited"
+            || row["startIdentity"].as_str().is_none()
+            || self.process_adapter.is_none()
+        {
             return Ok(false);
         }
         let (runtime, reference, mut p) = self.detached_info(row).await?;
@@ -274,15 +339,6 @@ impl Registry {
                 .lock()
                 .unwrap()
                 .resources(p["root"].as_str())?;
-            for row in rows.iter().filter(|r| r["kind"] == "detached") {
-                self.refresh_detached(row).await?;
-            }
-            let rows = self
-                .input
-                .store
-                .lock()
-                .unwrap()
-                .resources(p["root"].as_str())?;
             return page(self.processes.views(&rows), p);
         }
         let id = p["resourceId"].as_str().unwrap();
@@ -324,26 +380,37 @@ impl Registry {
             }
         } else {
             if row["kind"] == "detached" {
-                use std::io::{Read, Seek};
                 let (_, _, info) = self.detached_info(&row).await?;
-                let path = self.input.owner.assert_owns_path(&info.output)?;
-                if path != info.output || !path.metadata()?.is_file() {
-                    return Err(unavailable("Detached output is outside its root storage."));
+                let current = self.process_row(sid, id)?;
+                if current["reference"] != row["reference"]
+                    || current["startIdentity"] != row["startIdentity"]
+                    || current["kind"] != "detached"
+                {
+                    return Err(unavailable("Detached output identity changed."));
                 }
-                let mut file = std::fs::File::open(path)?;
-                file.seek(std::io::SeekFrom::Start(offset))?;
-                let mut data = Vec::new();
-                file.take(p["limit"].as_u64().unwrap())
-                    .read_to_end(&mut data)?;
-                self.process_row(sid, id)?;
+                let data = read_detached_output(
+                    &self.input.owner,
+                    &info.output,
+                    offset,
+                    p["limit"].as_u64().unwrap(),
+                )?;
                 result["data"] = STANDARD.encode(&data).into();
                 result["nextOffset"] = (offset + data.len() as u64).into();
-                result["state"] = if row["state"] == "exited" {
-                    row["state"].clone()
+                result["state"] = if current["state"] == "exited" {
+                    current["state"].clone()
+                } else if current["state"] == "reconciling" {
+                    "interrupted".into()
+                } else if info.state == "running" {
+                    current["state"].clone()
                 } else {
                     info.state.into()
                 };
-                if let Some(code) = info.exit_code.filter(|_| result["state"] == "exited") {
+                let exit_code = if current["state"] == "exited" {
+                    current["exitCode"].as_i64().or(info.exit_code)
+                } else {
+                    info.exit_code
+                };
+                if let Some(code) = exit_code.filter(|_| result["state"] == "exited") {
                     result["exitCode"] = code.into();
                 }
                 return Ok(result);

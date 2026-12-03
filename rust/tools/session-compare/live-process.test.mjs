@@ -46,3 +46,26 @@ test('list, read, write and stop the same live background PTY', enabled, async (
   await run(steps, [{ parts: [{ tool: 'bash', args: { command: 'printf ready; exec cat', background: true, tty: true }, id: 'call_bash' }], finish: 'tool_calls' },
     { parts: [{ text: 'Started.' }] }, { parts: [{ text: 'Stopped.' }] }]);
 });
+
+test('list, read and stop the same detached background process without a PTY', enabled, async () => {
+  const command = 'printf ready; touch output-written; exec sleep 15';
+  const id = { resourceId: '$process' };
+  const steps = [...base.steps.slice(0, 5), idle,
+    { send: processRequest('list', {}), save: { process: 'result.entries.0.id' }, expect: {
+      'result.entries.0.kind': 'detached', 'result.entries.0.state': 'running',
+      'result.entries.0.controllable': false, 'result.entries.0.command': command,
+    } },
+    { waitForWorkspaceFile: 'output-written' },
+    { send: processRequest('read', { ...id, offset: 1, limit: 3 }), expect: {
+      'result.resourceId': '$process', 'result.data': 'ZWFk', 'result.state': 'running', 'result.nextOffset': 4,
+    } },
+    { send: processRequest('read', { ...id, offset: 6, limit: 3 }), reject: 'resync_required' },
+    { send: processRequest('write', { ...id, data: 'eA==' }), reject: 'unavailable' },
+    { send: processRequest('stop', { ...id, signal: 'SIGTERM' }) },
+    { wait: { 'change.type': 'process.updated', 'change.process.id': '$process', 'change.process.state': 'exited' } },
+    { waitForRequests: 3 },
+  ];
+  const art = await run(steps, [{ parts: [{ tool: 'bash', args: { command, background: true, tty: false }, id: 'call_bash' }], finish: 'tool_calls' },
+    { parts: [{ text: 'Started.' }] }, { parts: [{ text: 'Stopped.' }] }]);
+  assert.match(JSON.stringify(JSON.parse(art.provider[2].body).messages.at(-1)), /killed/i);
+});

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { randomBytes } from 'node:crypto';
 import { EventEmitter, once } from 'node:events';
-import { readFileSync } from 'node:fs';
+import { lstatSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { setTimeout as sleep } from 'node:timers/promises';
@@ -145,6 +145,17 @@ export async function drive(i, cmd, scenario, art, provider) {
       }
       if (step.waitForRequests) {
         await provider.waitForRequests(step.waitForRequests);
+        continue;
+      }
+      if (step.waitForWorkspaceFile) {
+        check(i);
+        assert(/^[a-z0-9][a-z0-9._-]*$/i.test(step.waitForWorkspaceFile), 'Invalid workspace fixture file name');
+        const deadline = performance.now() + 10000;
+        const file = join(i.work, step.waitForWorkspaceFile);
+        while (!lstatSync(file, { throwIfNoEntry: false })?.isFile()) {
+          assert(performance.now() < deadline, `Workspace fixture did not write ${step.waitForWorkspaceFile}`);
+          await sleep(20);
+        }
         continue;
       }
       if (step.waitForMessages) {

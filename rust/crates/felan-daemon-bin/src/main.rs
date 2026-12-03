@@ -2,6 +2,8 @@
 mod credentials;
 #[cfg(unix)]
 mod platform;
+#[cfg(unix)]
+mod process_adapter;
 
 #[cfg(unix)]
 use std::sync::Arc;
@@ -131,6 +133,7 @@ async fn start(
             .find(|(name, _)| *name == package)
             .map(|(_, create)| create(&credentials))
     }))
+    .with_detached_process_adapter(Arc::new(process_adapter::LocalProcessAdapter))
     .with_message_projector(Arc::new(|entry, message| {
         use felan_ext_session_compaction::presentation;
         if entry["type"] != "compaction" {

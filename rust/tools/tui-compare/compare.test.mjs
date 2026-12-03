@@ -7,6 +7,7 @@ import { hostConfig, tmp } from './fixture.mjs';
 import { validate } from './validate.mjs';
 import catalog from './scenarios/catalog.mjs';
 import k4 from './scenarios/k4.mjs';
+import k6 from './scenarios/k6.mjs';
 
 const a = { root: '/tmp/fixture-a', port: '55555', sessionId: '01234567-aaaa-7000-8000-0123456789ab' };
 const b = { root: '/tmp/fixture-b', port: '55556', sessionId: '89abcdef-bbbb-7000-8000-0123456789ab' };
@@ -38,20 +39,41 @@ test('text takes priority over SGR; line breaks, whitespace and SGR boundaries s
   assert.equal(compare(`${color}one`, '\x1b[34mone', a, b).kind, 'sgr');
   assert(!match('x ', 'x')); assert(!match('x\n', 'x'));
 });
+test('execution notices preserve identity references, status and result', () => {
+  const notice = (id, text) => ` ✓ Subagent general completed · ${id} · ${text} · Alt+A details`;
+  const left = notice('abcdef01', 'Done.');
+  const right = notice('abcdef02', 'Done.');
+  assert(match(left, right));
+  assert(!match(left, notice('abcdef02', 'Error.')));
+  assert(!match(`${left}\n${left}`, `${right}\n${notice('abcdef03', 'Done.')}`));
+  assert(!match(`ID abcdef01\n${left}`, `ID abcdef02\n${right}`));
+  assert(!match(left, right.replace('completed', 'cancelled')));
+});
+test('measured subagent and Fusion durations do not hide activity, usage or color', () => {
+  const agent = time => `│Viewing general · m1/child · thinking… · $0.000 · ${time} · Esc returns│`;
+  assert(match(agent('0.2s'), agent('0.4s')));
+  assert(!match(agent('0.2s'), agent('0.4s').replace('thinking…', 'completed')));
+  const read = time => `│ ✓ Read 1 file · \x1b[31m${time}${' '.repeat(8 - time.length)}\x1b[0m│`;
+  assert(match(read('97ms'), read('104ms')));
+  const fusion = time => `Fusion review (1/1)\nModel: m1/script; duration: ${time} ms; input: 12; output: 3`;
+  assert(match(fusion(2), fusion(11)));
+  assert(!match(fusion(2), fusion(11).replace('output: 3', 'output: 4')));
+  assert(!match(fusion(2), fusion(11).replace(' ms', '\x1b[34m ms')));
+});
 test('the catalog validates, including bounded waits, resize and second-client resume', () => {
   assert.equal(validate(catalog), catalog);
   const steps = [{ wait: { ms: 0 } }, { wait: { text: 'Ready', timeoutMs: 2000, onTimeout: 'observe' } }, { checkpoint: 'ready' }];
   validate([{ id: 'check', steps }]);
 });
-test('host selection keeps the original catalog and enables K4 scenarios by host name', () => {
+test('host selection keeps the original catalog and enables K4 and K6 scenarios by host name', () => {
   assert.equal(hostConfig().kind, 'm1');
   const dir = mkdtempSync(join(tmp, 'felan-tui-host-test-'));
   try {
     const file = join(dir, 'host.k4.json');
     writeFileSync(file, '{"version":1}');
     assert.deepEqual(hostConfig(file), { file, kind: 'k4' });
-    assert.equal(validate([...catalog, ...k4]).length, catalog.length + 8);
-    assert(!catalog.some(scenario => scenario.id.startsWith('k4-')));
+    assert.equal(validate([...catalog, ...k4, ...k6]).length, catalog.length + 13);
+    assert(!catalog.some(scenario => /^k[46]-/.test(scenario.id)));
     writeFileSync(file, '[]');
     assert.throws(() => hostConfig(file), /Invalid host config/);
   } finally { rmSync(dir, { recursive: true }); }
