@@ -8,8 +8,8 @@ mod manager;
 mod oauth;
 
 pub use oauth::{
-    MCP_OAUTH_CALLBACK_SERVICE, McpOAuthCallbackService, OAuthCallbackReservation,
-    OAuthCallbackResult,
+    MCP_OAUTH_CALLBACK_SERVICE, McpOAuthCallbackService, OAuthCallbackError,
+    OAuthCallbackReservation, OAuthCallbackResult,
 };
 
 use async_trait::async_trait;

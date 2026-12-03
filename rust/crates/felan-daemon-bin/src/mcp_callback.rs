@@ -8,8 +8,8 @@ use felan_daemon::{
     },
 };
 use felan_ext_mcp::{
-    MCP_OAUTH_CALLBACK_SERVICE, McpOAuthCallbackService, OAuthCallbackReservation,
-    OAuthCallbackResult,
+    MCP_OAUTH_CALLBACK_SERVICE, McpOAuthCallbackService, OAuthCallbackError,
+    OAuthCallbackReservation, OAuthCallbackResult,
 };
 use felan_extension::services::ProvidedService;
 use felan_runtime::{AgentRuntime, ExecOptions, RuntimeKind};
@@ -34,7 +34,7 @@ pub(crate) const IDENTITY: &str = "felan-daemon-bin/mcp-callback/v1";
 const UNAVAILABLE: &str = "MCP callback service is unavailable.";
 const ABORTED: &str = "OAuth callback aborted";
 const DEFAULT_TIMEOUT_MS: u64 = 300_000;
-type Completion = std::result::Result<(String, Option<String>), String>;
+type Completion = std::result::Result<(String, Option<String>), OAuthCallbackError>;
 type CallbackResult<T> = std::result::Result<T, String>;
 
 pub(crate) struct Factory {
@@ -250,7 +250,7 @@ impl OAuthCallbackReservation for Reservation {
         &self.uri
     }
 
-    async fn wait(&self) -> CallbackResult<OAuthCallbackResult> {
+    async fn wait(&self) -> std::result::Result<OAuthCallbackResult, OAuthCallbackError> {
         let mut result = self.completion.clone();
         let value = result
             .wait_for(Option::is_some)
@@ -494,7 +494,10 @@ impl Endpoint {
             self.complete(
                 &mut pending,
                 &state,
-                Err(description.unwrap_or_else(|| code.into())),
+                Err(OAuthCallbackError {
+                    code: Some(code.into()),
+                    message: description.unwrap_or_else(|| code.into()),
+                }),
             );
             return (
                 "400 Bad Request",
@@ -643,13 +646,43 @@ mod tests {
         second.release();
         second.release();
         assert_eq!(
-            second.wait().await.err().as_deref(),
+            second.wait().await.err().map(|e| e.message).as_deref(),
             Some("OAuth callback cancelled")
         );
         timeout(Duration::from_secs(2), second.endpoint.closed.cancelled())
             .await
             .unwrap();
         assert!(TcpStream::connect(addr).await.is_err());
+    }
+
+    #[tokio::test]
+    async fn a_denied_callback_keeps_the_authorization_servers_error_code() {
+        let _ports = PORTS.lock().await;
+        let addr = address().await;
+        let registry = ListenerRegistry::default();
+        let denied = registry
+            .reserve(&format!("http://{addr}/callback"), FIRST)
+            .await
+            .unwrap();
+        let reply = request(
+            addr,
+            "GET",
+            &format!("/callback?state={FIRST}&error=access_denied&error_description=No%20thanks"),
+        )
+        .await;
+        assert!(reply.starts_with("HTTP/1.1 400"));
+        assert!(
+            reply.ends_with(
+                "OAuth authorization failed (access_denied). You can close this window."
+            )
+        );
+        assert_eq!(
+            denied.wait().await.err(),
+            Some(OAuthCallbackError {
+                code: Some("access_denied".into()),
+                message: "No thanks".into(),
+            })
+        );
     }
 
     #[tokio::test]
@@ -694,6 +727,7 @@ mod tests {
                 .await
                 .unwrap()
                 .err()
+                .map(|e| e.message)
                 .as_deref(),
             Some("OAuth callback timed out")
         );
@@ -708,10 +742,14 @@ mod tests {
                 .await
                 .unwrap()
                 .err()
+                .map(|e| e.message)
                 .as_deref(),
             Some(ABORTED)
         );
         hooks.dispose().await.unwrap();
-        assert_eq!(disposed.wait().await.err().as_deref(), Some(ABORTED));
+        assert_eq!(
+            disposed.wait().await.err().map(|e| e.message).as_deref(),
+            Some(ABORTED)
+        );
     }
 }

@@ -28,10 +28,31 @@ pub struct OAuthCallbackResult {
     pub issuer: Option<String>,
 }
 
+/// Why a reservation ended without an authorization code.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct OAuthCallbackError {
+    /// The `error` value of the callback, when the authorization server sent one.
+    pub code: Option<String>,
+    pub message: String,
+}
+impl From<String> for OAuthCallbackError {
+    fn from(message: String) -> Self {
+        Self {
+            code: None,
+            message,
+        }
+    }
+}
+impl From<&str> for OAuthCallbackError {
+    fn from(message: &str) -> Self {
+        message.to_owned().into()
+    }
+}
+
 #[async_trait]
 pub trait OAuthCallbackReservation: Send + Sync {
     fn redirect_uri(&self) -> &str;
-    async fn wait(&self) -> Result<OAuthCallbackResult, String>;
+    async fn wait(&self) -> Result<OAuthCallbackResult, OAuthCallbackError>;
     fn release(&self);
 }
 
@@ -406,7 +427,13 @@ impl OAuthSession {
             }
         });
         let exchange = async {
-            let result = reservation.0.wait().await?;
+            let result = match reservation.0.wait().await {
+                Ok(result) => result,
+                Err(error) if error.code.as_deref() == Some("access_denied") => {
+                    return Ok(cancelled());
+                }
+                Err(error) => return Err(error.message),
+            };
             if result.issuer.as_ref().is_some_and(|value| value != &issuer)
                 || (metadata["authorization_response_iss_parameter_supported"].as_bool()
                     == Some(true)

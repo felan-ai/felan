@@ -1135,7 +1135,7 @@ impl OAuthCallbackReservation for CallbackFixtureReservation {
     fn redirect_uri(&self) -> &str {
         FIXTURE_REDIRECT
     }
-    async fn wait(&self) -> Result<OAuthCallbackResult> {
+    async fn wait(&self) -> std::result::Result<OAuthCallbackResult, OAuthCallbackError> {
         self.finish.notified().await;
         Ok(OAuthCallbackResult {
             code: "fixture-code".into(),
