@@ -88,7 +88,7 @@ The session task list holds the live state. "Kind" follows ADR-025: one core tas
 | K7d | Codex WebSocket at daemon level, token refresh during a run, DiscreteStack command keys, MarkItDown install cancel | core crates, felan-models-responses, felan-ext-discretestack, felan-ext-markitdown | K7c | core | done |
 | K8a | rtk-optimizer, web-access, codebase-memory and browser in the binary | core crates, the four extension crates | K7d, X7, X8, X9, X13 | core | done |
 | K8b | Owner and host forms, browser consent | core crates | K8a | core | done |
-| K8b2 | MCP in the binary with the OAuth callback service | core crates, felan-ext-mcp | K8b, X10 | core | open |
+| K8b2 | MCP in the binary with the OAuth callback service | core crates, felan-ext-mcp | K8b, X10 | core | done |
 | K8b3 | Insights in the binary | core crates, felan-ext-insights | K8b2, X12 | core | open |
 | K8b4 | Existing-browser authorization: consent and setup forms, Chrome discovery, connection lease, policy persistence | core crates, felan-ext-browser | K8b3 | core | open |
 | K8c | Memory in the binary with its scheduler service | core crates, felan-ext-memory | K8b4, X15b, X15c | core | open |
@@ -101,6 +101,17 @@ The session task list holds the live state. "Kind" follows ADR-025: one core tas
 ## Not planned yet
 
 Rust clients and the Rust TUI (phase 6 of the plan), the cloud host in felan-platform (phase 7), Windows IPC, the Google, Bedrock, Vertex and Mistral adapters, distribution and cutover.
+
+## State after K8b2 (2026-12-03)
+
+Measured by the coordinating session on a release build of the commit that adds the denied-authorization scenario.
+
+- The daemon registers 24 extensions. New: MCP, with the loopback OAuth callback service and secret storage in the host binary.
+- Session comparison: TypeScript reproduces every recording (31, 40, 2, 10, 4 and 20 on the six hosts) and the Rust daemon matches all of them. tmux comparison: 31 of 31 and 49 of 49. Format and workspace lint are clean and 118 tests pass on felan-extension, felan-daemon, felan-daemon-bin and felan-ext-mcp.
+- MCP scenarios: tools listed and called, a server that cannot initialize, authorization with no eligible console, authorization through the host form to a stored token that the next request reuses, and a denial at the authorization server. The host form scenario is the first that routes a host-audience form to a client end to end.
+- Every comparison run sets `FELAN_DAEMON_FIXTURE_HOST_IO=1`: secrets stay in memory and no application is opened, in both daemons (ADR-027, proposed). The keychain code is not run by any test.
+- Found in review, not by a comparison, and fixed: a denial in the OAuth callback was reported as a failed request, because the callback contract lost the authorization server's error code. The callback contract now carries it.
+- Still open in the core: insights (K8b3), the rest of browser authorization (K8b4), memory (K8c), the default host configuration (K8d), the remote connector (K9).
 
 ## State after K8b (2026-12-03)
 
