@@ -1,5 +1,5 @@
 use crate::{
-    analytics::compute_analytics,
+    analytics::{compute_analytics, sum},
     data::{insights_text, range_days, range_label},
     date::{DAY_MS, iso, millis},
     parser::{array, entries, merge, number, slice, text},
@@ -117,7 +117,7 @@ pub(crate) fn build_dashboard(
     if let Some(notice) = &view.notice {
         result["notice"] = notice.clone();
     }
-    result["totals"] = json!({"sessions":analytics["totalSessions"],"messages":analytics["totalMessages"],"userMessages":sessions.iter().map(|s|number(&s["userMessageCount"])).sum::<f64>(),
+    result["totals"] = json!({"sessions":analytics["totalSessions"],"messages":analytics["totalMessages"],"userMessages":sum(sessions.iter().map(|s|number(&s["userMessageCount"]))),
         "tokens":analytics["totalTokens"],"cost":analytics["totalCost"],"durationMinutes":analytics["totalDuration"],"avgSessionMinutes":analytics["avgSessionDuration"],
         "avgMessagesPerSession":analytics["avgMessagesPerSession"],"multiModelSessions":analytics["modelSwitchCount"]});
     result["daily"] = analytics["dailyStats"].clone();

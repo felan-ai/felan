@@ -40,6 +40,29 @@ fn same(actual: &Value, expected: &Value, context: &str) {
 }
 
 #[test]
+fn a_range_without_sessions_prints_zero_totals() {
+    let view = crate::dashboard::View {
+        range: "30d".into(),
+        query: String::new(),
+        page: 0,
+        notice: None,
+    };
+    let dashboard = crate::dashboard::build_dashboard(
+        &[],
+        "/tmp/felan-insights.html",
+        "2026-12-03T00:00:00.000Z",
+        &view,
+    );
+    let markdown = crate::markdown::generate_dashboard_markdown(&dashboard);
+    assert!(
+        markdown.contains("- Messages: 0\n- Tokens: 0\n"),
+        "{markdown}"
+    );
+    let totals = felan_json::to_string(&dashboard["totals"]);
+    assert!(!totals.contains('-'), "{totals}");
+}
+
+#[test]
 fn recorded_cli() {
     let f = fixture();
     let now = date::millis("2025-03-15T12:00:00Z").unwrap();

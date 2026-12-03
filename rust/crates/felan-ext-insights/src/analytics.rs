@@ -38,16 +38,19 @@ fn round(value: f64) -> f64 {
     (value + 0.5).floor()
 }
 
+/// Adds from positive zero, as the original's `reduce((sum, value) => sum + value, 0)` does.
+/// `Iterator::sum` of no floats is negative zero, which the report prints as "-0".
+pub(crate) fn sum(values: impl Iterator<Item = f64>) -> f64 {
+    values.fold(0.0, |total, value| total + value)
+}
+
 pub(crate) fn compute_analytics(mut sessions: Vec<Value>, now: &str) -> Value {
     sessions.sort_by_cached_key(|s| millis(text(&s["startTime"])));
     let total = sessions.len();
-    let messages: f64 = sessions.iter().map(|s| number(&s["messageCount"])).sum();
-    let tokens: f64 = sessions
-        .iter()
-        .map(|s| number(&s["tokenUsage"]["total"]))
-        .sum();
-    let cost: f64 = sessions.iter().map(|s| number(&s["cost"]["total"])).sum();
-    let duration: f64 = sessions.iter().map(|s| number(&s["duration"])).sum();
+    let messages = sum(sessions.iter().map(|s| number(&s["messageCount"])));
+    let tokens = sum(sessions.iter().map(|s| number(&s["tokenUsage"]["total"])));
+    let cost = sum(sessions.iter().map(|s| number(&s["cost"]["total"])));
+    let duration = sum(sessions.iter().map(|s| number(&s["duration"])));
     let mut days = BTreeMap::<String, Value>::new();
     let (mut projects, mut models, mut efficiency, mut tools, mut thinking, mut stops) = (
         Records::new(),
