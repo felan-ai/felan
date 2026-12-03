@@ -89,7 +89,7 @@ The session task list holds the live state. "Kind" follows ADR-025: one core tas
 | K8a | rtk-optimizer, web-access, codebase-memory and browser in the binary | core crates, the four extension crates | K7d, X7, X8, X9, X13 | core | done |
 | K8b | Owner and host forms, browser consent | core crates | K8a | core | done |
 | K8b2 | MCP in the binary with the OAuth callback service | core crates, felan-ext-mcp | K8b, X10 | core | done |
-| K8b3 | Insights in the binary | core crates, felan-ext-insights | K8b2, X12 | core | open |
+| K8b3 | Insights in the binary | core crates, felan-ext-insights | K8b2, X12 | core | done |
 | K8b4 | Existing-browser authorization: consent and setup forms, Chrome discovery, connection lease, policy persistence | core crates, felan-ext-browser | K8b3 | core | open |
 | K8c | Memory in the binary with its scheduler service | core crates, felan-ext-memory | K8b4, X15b, X15c | core | open |
 | K8d | The default host configuration | core crates | K8c | core | open |
@@ -101,6 +101,18 @@ The session task list holds the live state. "Kind" follows ADR-025: one core tas
 ## Not planned yet
 
 Rust clients and the Rust TUI (phase 6 of the plan), the cloud host in felan-platform (phase 7), Windows IPC, the Google, Bedrock, Vertex and Mistral adapters, distribution and cutover.
+
+## State after K8b3 (2026-12-03)
+
+Measured by the coordinating session on a release build of the commit that adds the insights scenarios.
+
+- The daemon registers 25 extensions. New: insights. It needed no new host service.
+- Session comparison: the Rust daemon matches every recording (31, 40, 2, 10, 4 and 23 on the six hosts). TypeScript reproduces every recording except one run of `execution-child-tool`, the known intermittent described under "State after K8a". It passed three times alone afterwards. That is the second occurrence in about fifteen full runs, and the first on the TypeScript daemon. tmux comparison: 31 of 31 and 50 of 50. Format and workspace lint are clean and 92 tests pass on felan-daemon, felan-daemon-bin and felan-ext-insights.
+- Insights scenarios: a report saved as HTML and Markdown from two sessions, the report opened after a host form is confirmed (a stub opener checks the path it is given), and the notice shown when no client can present that form. The tmux scenario resumes a session dated 2022 and switches the dashboard to all time.
+- Found by the new scenarios and fixed: for a range without sessions the Rust dashboard printed `Messages: -0` and `Tokens: -0`. `Iterator::sum` of no floats is negative zero. The totals now add from positive zero as the original does.
+- Two comparison rules were added, both for values that differ between two TypeScript runs: the random element identifier in a `ui.action` request, and the generation time with the range bounds computed from it in an insights dashboard. `session-cases/README.md` describes both. Session times, totals, rows and the notice are compared, because the scenarios seed a transcript with fixed dates.
+- Build directories: with `CARGO_INCREMENTAL=0` and `CARGO_PROFILE_DEV_DEBUG=0` the coordinating session's target directory is 4 GB after a full pass. Without them it had grown to 63 GB, and the directories of finished tasks held another 85 GB. `rust/AGENTS.md` now sets both variables and tells a task to delete its directory when done.
+- Still open in the core: the rest of browser authorization (K8b4), memory (K8c), the default host configuration (K8d), the remote connector (K9).
 
 ## State after K8b2 (2026-12-03)
 

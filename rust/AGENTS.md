@@ -39,10 +39,13 @@ Run these from `rust/`. Use your own target directory so parallel builds do not 
 
 ```sh
 export CARGO_TARGET_DIR=/tmp/felan-rust-target/<your-task-key>
+export CARGO_INCREMENTAL=0 CARGO_PROFILE_DEV_DEBUG=0
 cargo-fmt fmt -p <crate>
 cargo-clippy clippy -p <crate> --all-targets -- -D warnings
 cargo test -p <crate>
 ```
+
+Set both variables of the second line in every cargo command. Without them one target directory grows to 60 GB (30 GB of incremental data, the rest debug information), and a command that omits them rebuilds everything a second time. Delete your target directory when your task is done.
 
 Use `cargo-fmt fmt` and `cargo-clippy clippy`, not `cargo fmt` and `cargo clippy`. The cargo subcommand form resolves to an older rustup toolchain on this machine.
 
@@ -64,6 +67,9 @@ Tests that need Node helpers may call `node` on scripts inside your own scope. T
 - A scenario's `tools` map replaces `PATH` with stub executables. A scenario without it inherits the machine's `PATH` and can find real installed tools, so every scenario of a host with tool-probing extensions needs one.
 - A session's stdio child started through `AgentRuntime::processes()` is listed as a foreground process, as in TypeScript. Set `StdioProcessOptions.unlisted` only for a helper that has no counterpart process in the TypeScript host.
 - When you register an extension that has a config definition, add its package to the host of `scenarios-k8/config-definitions.json`. That scenario compares the schema the daemon serves with TypeScript's.
+- A scenario must not put a value computed from the current time on the wire or on the screen, unless `session-cases/README.md` documents a rule for exactly that value. To show session data, seed a transcript with fixed dates: `legacyTranscripts` in a session scenario, `legacy: { transcript }` in a tmux scenario. Use a transcript that already has a `thinking_level_change` entry, such as `fixtures/insights-blue.jsonl`. Attaching to a transcript without one appends an entry dated now.
+- The insights extension counted a seeded transcript only after a client had attached to it. Listing sessions was not enough.
+- A stub executable a scenario answers through (an opener, a helper) should take about 100 ms (`sleep 0.1`), for the same reason as a stub reply.
 
 ## Budget and result
 
