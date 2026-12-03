@@ -46,6 +46,21 @@ The Rust daemon's standard error goes to `rust-daemon.stderr.log` in the fixture
 
 The runner stops each daemon with the client's own `daemon stop`, then `daemon stop --force`. If processes that name the fixture root are still alive after that, it reports them as an issue, which fails the scenario, and then signals them with SIGTERM and SIGKILL so no daemon outlives the run.
 
+## Live check with a real provider
+
+`live.mjs` sends one short prompt through a real provider on each daemon and prints one JSON line per daemon with the reply, the stop reason and the token usage. The user allowed this on 2026-12-02 (ADR-024). It costs a few thousand input tokens per run.
+
+```sh
+node rust/tools/tui-compare/live.mjs --provider openai-codex --model gpt-6-luna
+node rust/tools/tui-compare/live.mjs --provider openai-codex --model gpt-6-luna --prompt "Read the file note.txt with the read tool and reply with only its content."
+```
+
+- It reads one credential from the real `auth.json`, writes it into each fixture and never prints it. This is the only read of the account home in this directory. Everything after that runs in the same sandbox as the tmux comparison.
+- It refuses an OAuth login that expires within 90 minutes. A refresh inside the sandbox rotates the refresh token and can invalidate the real login.
+- After each run it compares the fixture's `auth.json` with what it wrote. A change means the daemon refreshed the login, the run fails, and the real login may need `/login`.
+- The sandbox cannot run `/bin/ps`, which the foreground `bash` tool needs on macOS, so a tool check uses `read` on `note.txt`.
+- Equal `total` tokens on both daemons, and a cache read on the second run, show that both sent the same prompt.
+
 ## Normalization rules
 
 The raw artifacts retain every value. The comparison changes only these values:
