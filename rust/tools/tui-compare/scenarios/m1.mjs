@@ -18,7 +18,7 @@ export default [
   scenario('ask-user', [{ prompt: 'Ask which color.' }, until('Violet'), settle(), screen('question'), keys('Enter'), until('Answer received.'), idle(), screen('answered')],
     // The question stays on screen with the footer as the last background refresh left it. A reply that
     // starts within a few milliseconds lands before or after that refresh depending on the daemon.
-    [{ ...call('ask_user', { question: 'Which color?', options: [{ title: 'Violet' }, { title: 'Blue' }], allowFreeform: false }), startDelay: 100 }, reply('Answer received.')]),
+    [{ ...call('ask_user', { question: 'Which color?', options: [{ title: 'Violet' }, { title: 'Blue' }], allowFreeform: false }), startDelay: 500 }, reply('Answer received.')]),
   scenario('cancel', [{ prompt: 'Start a slow reply.' }, until('Waiting here.'), keys('Escape'), idle(), screen('cancelled')],
     [{ parts: [{ text: 'Waiting here.' }, { text: 'Unexpected completion.', after: 'never' }] }]),
   scenario('shell', [...command('!echo hi'), screen('context'), ...command('!!echo hi'), screen('no-context')]),

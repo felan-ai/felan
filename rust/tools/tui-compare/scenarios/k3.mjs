@@ -20,7 +20,8 @@ export default [
   },
   {
     id: 'restart-question',
-    provider: [tool('ask_user', { question: 'Which color?', options: [{ title: 'Violet' }, { title: 'Blue' }], allowFreeform: false }), reply('Answer received.')],
+    // The reply waits so both daemons finish the footer's background refresh before the question opens (see `ask-user`).
+    provider: [{ ...tool('ask_user', { question: 'Which color?', options: [{ title: 'Violet' }, { title: 'Blue' }], allowFreeform: false }), startDelay: 500 }, reply('Answer received.')],
     steps: [{ prompt: 'Ask which color.' }, until('Violet'), stable(), screen('question'), { resume: 'fresh' }, ...restart, until('Violet'), keys('Enter'), until('Answer received.'), stable(), screen('answered')],
   },
   {
