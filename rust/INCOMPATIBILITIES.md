@@ -96,7 +96,6 @@ Both daemons list tools grouped by the package that registered them. This entry 
 - RTK optimizer: the engine publishes a streamed tool update after hooks change it, as Pi does. No comparison shows this end to end, because the foreground `bash` tool emits no partial results in either daemon. An engine test covers it.
 - Browser: `browser_authorize` asks for consent and honors a denial. An approval, and the always-allow policy, report unavailable. Chrome discovery, the connection lease, the setup forms and saving always-allow are not ported yet (K8b4).
 - MCP: secrets are stored in the macOS keychain under the same service and account names as TypeScript. On other systems secret storage reports unavailable, where TypeScript uses the system keyring. No test runs the keychain code (ADR-027). `mcp_servers_change` is not handled, as in the Felan TypeScript extension. When the authorization server returns an error other than `access_denied` in the callback, TypeScript reports the diagnostic category `oauth` with the error code. Rust reports `unknown`, because the sign-in path carries errors as text.
-- Insights: a saved report is not opened in a browser until the daemon routes host-console forms.
 - Memory: dates must be RFC 3339 or an ISO date, and `/memory open` needs host-console forms.
 
 ### I-018 Sign-in runs inside the daemon process
