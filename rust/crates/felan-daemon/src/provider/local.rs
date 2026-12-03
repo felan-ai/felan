@@ -72,7 +72,14 @@ pub fn local_installation_with_builtin_configs(
     let mut exports = IndexMap::new();
     let mut factories = Factories::new();
     let extensions = Arc::new(extensions.into_iter().collect());
-    let configs = Arc::new(configs);
+    // A schema recorded from the TypeScript package wins. A crate's own definition serves a
+    // package the recorded table does not have.
+    let configs = Arc::new(
+        configs
+            .into_iter()
+            .filter(|(package, _)| CONFIGS.get(package).is_none())
+            .collect::<IndexMap<_, _>>(),
+    );
     for spec in MANIFEST.as_object().unwrap().keys() {
         exports.insert(spec.clone(), format!("felan-daemon/local/v1/{spec}"));
         factories.insert(

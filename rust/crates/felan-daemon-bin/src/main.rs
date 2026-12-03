@@ -1,4 +1,6 @@
 #[cfg(unix)]
+mod browser_authorization;
+#[cfg(unix)]
 mod codex;
 #[cfg(unix)]
 mod credentials;
@@ -45,6 +47,9 @@ const EXTENSIONS: &[(&str, Factory)] = &[
     }),
     ("@felan-ai/ext-web-access", |_| {
         Box::new(felan_ext_web_access::WebAccessExtension)
+    }),
+    ("@felan-ai/ext-browser", |_| {
+        Box::new(felan_ext_browser::BrowserExtension)
     }),
     ("@felan-ai/ext-background-bash", |_| {
         Box::new(felan_ext_background_bash::BackgroundBashExtension)
@@ -138,18 +143,9 @@ async fn start(
     let configs = EXTENSIONS
         .iter()
         .filter_map(|(name, create)| {
-            matches!(
-                *name,
-                "@felan-ai/ext-rtk-optimizer"
-                    | "@felan-ai/ext-web-access"
-                    | "@felan-ai/ext-codebase-memory"
-            )
-            .then(|| {
-                create(&builtins)
-                    .config_definition()
-                    .map(|d| ((*name).into(), d))
-            })
-            .flatten()
+            create(&builtins)
+                .config_definition()
+                .map(|d| ((*name).into(), d))
         })
         .collect();
     let (mut manager, mut factories) = local_installation_with_builtin_configs(
@@ -170,6 +166,14 @@ async fn start(
     manager
         .exports
         .insert(platform::SPEC.into(), platform::IDENTITY.into());
+    factories.insert(
+        browser_authorization::SPEC.into(),
+        Arc::new(browser_authorization::Factory),
+    );
+    manager.exports.insert(
+        browser_authorization::SPEC.into(),
+        browser_authorization::IDENTITY.into(),
+    );
     manager.reported_digest =
         felan_daemon::host_config::ReportedDigest::new(args.provider_digest.clone());
     manager.reported_config_digest =
