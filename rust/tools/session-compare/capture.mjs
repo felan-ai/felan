@@ -6,6 +6,7 @@ import { cases, cleanup, isolate, scenarioDirectories } from './isolation.mjs';
 import { drive } from './driver.mjs';
 import { provider } from './provider.mjs';
 import { webFixture } from './web-fixture.mjs';
+import { memoryDirectory, seedMemory } from './memory-fixture.mjs';
 import { mcpConfig, mcpFixture } from './mcp-fixture.mjs';
 
 const jsonl = (rows) => rows.map((r) => JSON.stringify(r) + '\n').join('');
@@ -74,6 +75,7 @@ export async function captureScenario(scenario, cmd, host) {
       mcp = await mcpFixture(scenario.mcpFixture);
     }
     if (scenario.webFixture) web = await webFixture(scenario.webFixture);
+    if (scenario.memoryFixture) seedMemory(i.agent, i.work);
     if (scenario.claudeCode) seedClaudeCode(i);
     if (scenario.legacyTranscript) seedLegacyTranscript(i, scenario.legacyTranscript);
     for (const name of scenario.legacyTranscripts ?? []) seedLegacyTranscript(i, name);
@@ -123,6 +125,24 @@ export async function captureScenario(scenario, cmd, host) {
     const paths = [...new Set([...managed.filter(path => transcripts.has(path)), ...[...transcripts.keys()].sort()])];
     paths.forEach((path, index) => { files[`transcripts/${index + 1}.jsonl`] = transcripts.get(path); });
     files['transcripts/paths.json'] = JSON.stringify(paths.map((path) => relative(i.agent, path))) + '\n';
+    if (scenario.captureMemory) {
+      const decoder = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true });
+      const captureWiki = (directory, artifact) => {
+        assert.equal(realpathSync(directory), directory);
+        for (const entry of readdirSync(directory, { recursive: true, withFileTypes: true })) {
+          if (entry.isDirectory()) continue;
+          assert(entry.isFile() && entry.name.endsWith('.md'));
+          const path = join(entry.parentPath, entry.name);
+          files[`${artifact}/${relative(directory, path)}`] = decoder.decode(readFileSync(path));
+        }
+      };
+      captureWiki(join(memoryDirectory(i.agent, i.work), 'current'), 'memory/current');
+      for (const [index, path] of paths.entries()) {
+        const id = JSON.parse(transcripts.get(path).split('\n', 1)[0]).id;
+        assert(/^[a-z0-9-]+$/.test(id));
+        captureWiki(join(i.agent, 'storage/sessions', id, '.memory'), `memory/projection/${index + 1}`);
+      }
+    }
     return files;
   } finally {
     web?.close();

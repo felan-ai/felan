@@ -6,12 +6,12 @@
       "lineCount": 0
     },
     "server-frames.jsonl": {
-      "value": 21,
+      "value": 23,
       "order": 0,
       "lineCount": 0
     },
     "provider-requests.jsonl": {
-      "value": 0,
+      "value": 2,
       "order": 0,
       "lineCount": 0
     },
@@ -21,7 +21,7 @@
       "lineCount": 0
     },
     "transcripts/1.jsonl": {
-      "value": 8,
+      "value": 9,
       "order": 0,
       "lineCount": 0
     },
@@ -38,12 +38,12 @@
       "lineCount": 0
     },
     "server-frames.jsonl": {
-      "value": 21,
+      "value": 23,
       "order": 0,
       "lineCount": 0
     },
     "provider-requests.jsonl": {
-      "value": 0,
+      "value": 2,
       "order": 0,
       "lineCount": 0
     },
@@ -53,7 +53,7 @@
       "lineCount": 0
     },
     "transcripts/1.jsonl": {
-      "value": 8,
+      "value": 9,
       "order": 0,
       "lineCount": 0
     },
@@ -70,12 +70,12 @@
       "lineCount": 0
     },
     "server-frames.jsonl": {
-      "value": 19,
+      "value": 21,
       "order": 0,
       "lineCount": 0
     },
     "provider-requests.jsonl": {
-      "value": 0,
+      "value": 2,
       "order": 0,
       "lineCount": 0
     },
@@ -85,7 +85,7 @@
       "lineCount": 0
     },
     "transcripts/1.jsonl": {
-      "value": 8,
+      "value": 9,
       "order": 0,
       "lineCount": 0
     },
@@ -102,12 +102,12 @@
       "lineCount": 0
     },
     "server-frames.jsonl": {
-      "value": 19,
+      "value": 21,
       "order": 0,
       "lineCount": 0
     },
     "provider-requests.jsonl": {
-      "value": 0,
+      "value": 2,
       "order": 0,
       "lineCount": 0
     },
@@ -117,7 +117,7 @@
       "lineCount": 0
     },
     "transcripts/1.jsonl": {
-      "value": 8,
+      "value": 9,
       "order": 0,
       "lineCount": 0
     },
@@ -134,12 +134,12 @@
       "lineCount": 0
     },
     "server-frames.jsonl": {
-      "value": 21,
+      "value": 23,
       "order": 0,
       "lineCount": 0
     },
     "provider-requests.jsonl": {
-      "value": 0,
+      "value": 2,
       "order": 0,
       "lineCount": 0
     },
@@ -149,7 +149,7 @@
       "lineCount": 0
     },
     "transcripts/1.jsonl": {
-      "value": 8,
+      "value": 9,
       "order": 0,
       "lineCount": 0
     },
@@ -166,12 +166,12 @@
       "lineCount": 0
     },
     "server-frames.jsonl": {
-      "value": 21,
+      "value": 23,
       "order": 0,
       "lineCount": 0
     },
     "provider-requests.jsonl": {
-      "value": 0,
+      "value": 2,
       "order": 0,
       "lineCount": 0
     },
@@ -181,7 +181,7 @@
       "lineCount": 0
     },
     "transcripts/1.jsonl": {
-      "value": 8,
+      "value": 9,
       "order": 0,
       "lineCount": 0
     },
@@ -203,7 +203,7 @@
       "lineCount": 0
     },
     "provider-requests.jsonl": {
-      "value": 0,
+      "value": 3,
       "order": 0,
       "lineCount": 0
     },
@@ -213,7 +213,7 @@
       "lineCount": 0
     },
     "transcripts/1.jsonl": {
-      "value": 10,
+      "value": 11,
       "order": 0,
       "lineCount": 0
     },
@@ -230,12 +230,12 @@
       "lineCount": 0
     },
     "server-frames.jsonl": {
-      "value": 16,
+      "value": 17,
       "order": 0,
       "lineCount": 0
     },
     "provider-requests.jsonl": {
-      "value": 0,
+      "value": 1,
       "order": 0,
       "lineCount": 0
     },
@@ -245,7 +245,7 @@
       "lineCount": 0
     },
     "transcripts/1.jsonl": {
-      "value": 6,
+      "value": 7,
       "order": 0,
       "lineCount": 0
     },
@@ -262,12 +262,12 @@
       "lineCount": 0
     },
     "server-frames.jsonl": {
-      "value": 21,
+      "value": 22,
       "order": 0,
       "lineCount": 0
     },
     "provider-requests.jsonl": {
-      "value": 0,
+      "value": 2,
       "order": 0,
       "lineCount": 0
     },
@@ -277,7 +277,7 @@
       "lineCount": 0
     },
     "transcripts/1.jsonl": {
-      "value": 8,
+      "value": 9,
       "order": 0,
       "lineCount": 0
     },
@@ -294,12 +294,12 @@
       "lineCount": 0
     },
     "server-frames.jsonl": {
-      "value": 22,
+      "value": 23,
       "order": 0,
       "lineCount": 0
     },
     "provider-requests.jsonl": {
-      "value": 0,
+      "value": 2,
       "order": 0,
       "lineCount": 0
     },
@@ -309,7 +309,7 @@
       "lineCount": 0
     },
     "transcripts/1.jsonl": {
-      "value": 8,
+      "value": 9,
       "order": 0,
       "lineCount": 0
     },
@@ -326,12 +326,12 @@
       "lineCount": 0
     },
     "server-frames.jsonl": {
-      "value": 22,
+      "value": 23,
       "order": 0,
       "lineCount": 0
     },
     "provider-requests.jsonl": {
-      "value": 0,
+      "value": 2,
       "order": 0,
       "lineCount": 0
     },
@@ -341,7 +341,7 @@
       "lineCount": 0
     },
     "transcripts/1.jsonl": {
-      "value": 8,
+      "value": 9,
       "order": 0,
       "lineCount": 0
     },
@@ -358,12 +358,12 @@
       "lineCount": 0
     },
     "server-frames.jsonl": {
-      "value": 24,
+      "value": 26,
       "order": 0,
       "lineCount": 0
     },
     "provider-requests.jsonl": {
-      "value": 0,
+      "value": 1,
       "order": 0,
       "lineCount": 0
     },
@@ -373,7 +373,7 @@
       "lineCount": 0
     },
     "transcripts/1.jsonl": {
-      "value": 6,
+      "value": 7,
       "order": 0,
       "lineCount": 0
     },
@@ -395,7 +395,7 @@
       "lineCount": 0
     },
     "provider-requests.jsonl": {
-      "value": 0,
+      "value": 2,
       "order": 0,
       "lineCount": 0
     },
@@ -405,7 +405,7 @@
       "lineCount": 0
     },
     "transcripts/1.jsonl": {
-      "value": 8,
+      "value": 9,
       "order": 0,
       "lineCount": 0
     },
@@ -427,7 +427,7 @@
       "lineCount": 0
     },
     "provider-requests.jsonl": {
-      "value": 0,
+      "value": 2,
       "order": 0,
       "lineCount": 0
     },
@@ -437,7 +437,7 @@
       "lineCount": 0
     },
     "transcripts/1.jsonl": {
-      "value": 8,
+      "value": 9,
       "order": 0,
       "lineCount": 0
     },
@@ -459,7 +459,7 @@
       "lineCount": 0
     },
     "provider-requests.jsonl": {
-      "value": 0,
+      "value": 2,
       "order": 0,
       "lineCount": 0
     },
@@ -469,7 +469,7 @@
       "lineCount": 0
     },
     "transcripts/1.jsonl": {
-      "value": 8,
+      "value": 9,
       "order": 0,
       "lineCount": 0
     },
@@ -486,12 +486,12 @@
       "lineCount": 0
     },
     "server-frames.jsonl": {
-      "value": 27,
+      "value": 29,
       "order": 0,
       "lineCount": 0
     },
     "provider-requests.jsonl": {
-      "value": 0,
+      "value": 3,
       "order": 0,
       "lineCount": 0
     },
@@ -501,7 +501,7 @@
       "lineCount": 0
     },
     "transcripts/1.jsonl": {
-      "value": 10,
+      "value": 11,
       "order": 0,
       "lineCount": 0
     },
@@ -518,12 +518,12 @@
       "lineCount": 0
     },
     "server-frames.jsonl": {
-      "value": 22,
+      "value": 23,
       "order": 0,
       "lineCount": 0
     },
     "provider-requests.jsonl": {
-      "value": 0,
+      "value": 2,
       "order": 0,
       "lineCount": 0
     },
@@ -533,7 +533,7 @@
       "lineCount": 0
     },
     "transcripts/1.jsonl": {
-      "value": 8,
+      "value": 9,
       "order": 0,
       "lineCount": 0
     },
@@ -550,12 +550,12 @@
       "lineCount": 0
     },
     "server-frames.jsonl": {
-      "value": 20,
+      "value": 21,
       "order": 0,
       "lineCount": 0
     },
     "provider-requests.jsonl": {
-      "value": 0,
+      "value": 2,
       "order": 0,
       "lineCount": 0
     },
@@ -565,7 +565,7 @@
       "lineCount": 0
     },
     "transcripts/1.jsonl": {
-      "value": 8,
+      "value": 9,
       "order": 0,
       "lineCount": 0
     },
@@ -582,12 +582,12 @@
       "lineCount": 0
     },
     "server-frames.jsonl": {
-      "value": 29,
+      "value": 31,
       "order": 0,
       "lineCount": 0
     },
     "provider-requests.jsonl": {
-      "value": 0,
+      "value": 3,
       "order": 0,
       "lineCount": 0
     },
@@ -597,7 +597,7 @@
       "lineCount": 0
     },
     "transcripts/1.jsonl": {
-      "value": 10,
+      "value": 11,
       "order": 0,
       "lineCount": 0
     },
@@ -619,7 +619,7 @@
       "lineCount": 0
     },
     "provider-requests.jsonl": {
-      "value": 0,
+      "value": 2,
       "order": 0,
       "lineCount": 0
     },
@@ -629,7 +629,7 @@
       "lineCount": 0
     },
     "transcripts/1.jsonl": {
-      "value": 8,
+      "value": 9,
       "order": 0,
       "lineCount": 0
     },
@@ -666,12 +666,12 @@
       "lineCount": 0
     },
     "transcripts/1.jsonl": {
-      "value": 0,
+      "value": 1,
       "order": 0,
       "lineCount": 0
     },
     "transcripts/2.jsonl": {
-      "value": 1,
+      "value": 2,
       "order": 0,
       "lineCount": 0
     },
@@ -703,7 +703,7 @@
       "lineCount": 0
     },
     "transcripts/1.jsonl": {
-      "value": 0,
+      "value": 1,
       "order": 0,
       "lineCount": 0
     },
@@ -735,7 +735,7 @@
       "lineCount": 0
     },
     "transcripts/1.jsonl": {
-      "value": 0,
+      "value": 1,
       "order": 0,
       "lineCount": 0
     },
@@ -752,12 +752,12 @@
       "lineCount": 0
     },
     "server-frames.jsonl": {
-      "value": 42,
+      "value": 43,
       "order": 0,
       "lineCount": 0
     },
     "provider-requests.jsonl": {
-      "value": 0,
+      "value": 4,
       "order": 0,
       "lineCount": 0
     },
@@ -767,7 +767,7 @@
       "lineCount": 0
     },
     "transcripts/1.jsonl": {
-      "value": 12,
+      "value": 13,
       "order": 0,
       "lineCount": 0
     },
@@ -784,12 +784,12 @@
       "lineCount": 0
     },
     "server-frames.jsonl": {
-      "value": 48,
+      "value": 49,
       "order": 0,
       "lineCount": 0
     },
     "provider-requests.jsonl": {
-      "value": 0,
+      "value": 4,
       "order": 0,
       "lineCount": 0
     },
@@ -799,17 +799,133 @@
       "lineCount": 0
     },
     "transcripts/1.jsonl": {
-      "value": 8,
+      "value": 9,
       "order": 0,
       "lineCount": 0
     },
     "transcripts/2.jsonl": {
-      "value": 8,
+      "value": 9,
       "order": 0,
       "lineCount": 0
     },
     "transcripts/paths.json": {
       "value": 1,
+      "order": 0,
+      "lineCount": 0
+    }
+  },
+  "memory-projection": {
+    "client-frames.jsonl": {
+      "value": 4,
+      "order": 0,
+      "lineCount": 0
+    },
+    "server-frames.jsonl": {
+      "value": 16,
+      "order": 0,
+      "lineCount": 0
+    },
+    "provider-requests.jsonl": {
+      "value": 1,
+      "order": 0,
+      "lineCount": 0
+    },
+    "control-store.json": {
+      "value": 17,
+      "order": 0,
+      "lineCount": 0
+    },
+    "transcripts/1.jsonl": {
+      "value": 7,
+      "order": 0,
+      "lineCount": 0
+    },
+    "transcripts/paths.json": {
+      "value": 1,
+      "order": 0,
+      "lineCount": 0
+    },
+    "memory/current/index.md": {
+      "value": 0,
+      "order": 0,
+      "lineCount": 0
+    },
+    "memory/current/summary.md": {
+      "value": 0,
+      "order": 0,
+      "lineCount": 0
+    },
+    "memory/projection/1/index.md": {
+      "value": 0,
+      "order": 0,
+      "lineCount": 0
+    },
+    "memory/projection/1/summary.md": {
+      "value": 0,
+      "order": 0,
+      "lineCount": 0
+    }
+  },
+  "memory-note": {
+    "client-frames.jsonl": {
+      "value": 4,
+      "order": 0,
+      "lineCount": 0
+    },
+    "server-frames.jsonl": {
+      "value": 17,
+      "order": 0,
+      "lineCount": 0
+    },
+    "provider-requests.jsonl": {
+      "value": 1,
+      "order": 0,
+      "lineCount": 0
+    },
+    "control-store.json": {
+      "value": 17,
+      "order": 0,
+      "lineCount": 0
+    },
+    "transcripts/1.jsonl": {
+      "value": 7,
+      "order": 0,
+      "lineCount": 0
+    },
+    "transcripts/paths.json": {
+      "value": 1,
+      "order": 0,
+      "lineCount": 0
+    }
+  },
+  "memory-status": {
+    "client-frames.jsonl": {
+      "value": 3,
+      "order": 0,
+      "lineCount": 0
+    },
+    "server-frames.jsonl": {
+      "value": 6,
+      "order": 0,
+      "lineCount": 0
+    },
+    "provider-requests.jsonl": {
+      "value": 0,
+      "order": 0,
+      "lineCount": 0
+    },
+    "control-store.json": {
+      "value": 10,
+      "order": 0,
+      "lineCount": 0
+    },
+    "transcripts/1.jsonl": {
+      "value": 1,
+      "order": 0,
+      "lineCount": 0
+    },
+    "transcripts/paths.json": {
+      "value": 0,
       "order": 0,
       "lineCount": 0
     }

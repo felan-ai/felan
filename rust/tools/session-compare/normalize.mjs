@@ -10,6 +10,7 @@ const iso = new RegExp(rules.isoPattern), filenameDate = new RegExp(rules.transc
 const oauthRandom = new RegExp(rules.oauthRandomPattern, 'g');
 const insightsInstant = new RegExp(rules.insightsDocument.instantPattern, 'g');
 const insightsRangeDate = new RegExp(rules.insightsDocument.rangeDatePattern, 'gm');
+const memoryProjectionPath = new RegExp(rules.memoryProjectionPathPattern, 'g');
 const streamedMessage = new RegExp(rules.streamedMessagePattern);
 // ADR-028. A child session's row and the projection row of its parent's streamed message are written
 // by a tool call and by the 25 ms projection timer. Either can come first, in both daemons. When the
@@ -55,6 +56,22 @@ function htmlSession(raw) {
 }
 export function normalized(files) {
   const ids = new Map(), entries = new Map(), requests = new Map();
+  const projections = new Map(), providerProjections = new Map();
+  const paths = JSON.parse(files['transcripts/paths.json'] ?? '[]');
+  const escaped = value => JSON.stringify(JSON.stringify(value).slice(1, -1)).slice(1, -1);
+  for (const [index, path] of paths.entries()) {
+    const rows = lines(files[`transcripts/${index + 1}.jsonl`]);
+    const id = rows[0]?.id;
+    if (!id || !path.split('/').at(-1).match(/^\d{4}-\d{2}-\d{2}T\d{2}-\d{2}-\d{2}-\d{3}Z_/)
+      || !path.endsWith(`_${id}.jsonl`)) continue;
+    for (const row of rows) {
+      if (row.type !== 'custom_message' || row.customType !== 'felan-memory-context' || typeof row.content !== 'string') continue;
+      const rewritten = row.content.replace(memoryProjectionPath, value => value === id ? `<memory-session:${index + 1}>` : value);
+      if (rewritten === row.content) continue;
+      projections.set(row.content, rewritten);
+      providerProjections.set(escaped(row.content), escaped(rewritten));
+    }
+  }
   for (const file of Object.keys(files).filter((name) => /^(?:transcripts\/\d+|exports\/session)\.jsonl$/.test(name)).sort()) {
     for (const row of lines(files[file])) {
       if (/^[a-f0-9]{8}$/.test(row.id) && !entries.has(row.id)) entries.set(row.id, `<entry:${entries.size + 1}>`);
@@ -103,6 +120,9 @@ export function normalized(files) {
     }
     if (typeof o !== 'string') return o;
     // A JavaScript stack trace names the absolute path of the checkout that recorded it.
+    if (k === 'content' && parent?.customType === 'felan-memory-context' && file.startsWith('transcripts/')) {
+      return projections.get(o) ?? o;
+    }
     if (k === 'stack' && typeof parent?.message === 'string' && file.startsWith('transcripts/')) return '<stack>';
     if (k === 'markdown' && typeof parent?.title === 'string') return o.replace(oauthRandom, (_, name) => `<${name}>`);
     if (file === 'control-store.json' && k === 'data' && typeof parent.id === 'string') {
@@ -155,6 +175,12 @@ export function normalized(files) {
   for (const file of Object.keys(files).sort()) {
     const raw = files[file];
     if (file === 'provider-requests.jsonl') {
+      let compared = raw;
+      for (const [before, after] of providerProjections) compared = compared.replaceAll(`\\"text\\":\\"${before}\\"`, `\\"text\\":\\"${after}\\"`);
+      result[file] = compared;
+      continue;
+    }
+    if (file.startsWith('memory/') && file.endsWith('.md')) {
       result[file] = raw;
       continue;
     }

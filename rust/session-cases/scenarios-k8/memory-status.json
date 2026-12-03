@@ -1,0 +1,12 @@
+{
+  "name": "Show local memory status in the memory overview",
+  "legacyTranscripts": ["insights-blue"],
+  "tools": {},
+  "steps": [
+    {"send":{"op":"hello","params":{"clientVersion":"$version","protocol":1,"kind":"headless","interactionKinds":[],"capabilities":["ui.view","ui.action"],"target":"$target"}}},
+    {"send":{"op":"attach","session":"insights-blue","params":{"expected":"$identity"}}},
+    {"send":{"op":"command.invoke","session":"insights-blue","params":{"name":"memory","arguments":""}},"save":{"run":"result.runId"}},
+    {"wait":{"change.type":"presentation.updated","change.presentation.kind":"view","change.presentation.title":"Memory history"},"expect":{"change.presentation.fallback":"Local memory: enabled · idle · 0 pending"},"save":{"view":"change.presentation.id"}}
+  ],
+  "provider": []
+}

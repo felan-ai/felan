@@ -87,7 +87,11 @@
     {
       "parts": [
         {
-          "text": "The fixture mentions a bicycle."
+          "text": "The fixture mentions a"
+        },
+        {
+          "text": " bicycle.",
+          "delay": 100
         }
       ]
     }

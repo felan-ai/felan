@@ -100,7 +100,11 @@
     {
       "parts": [
         {
-          "text": "The fixture mentions a violet bicycle."
+          "text": "The fixture mentions a violet"
+        },
+        {
+          "text": " bicycle.",
+          "delay": 100
         }
       ]
     }

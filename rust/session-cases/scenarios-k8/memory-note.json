@@ -1,0 +1,13 @@
+{
+  "name": "Record a requested memory note and enqueue its checkpoint",
+  "tools": {},
+  "steps": [
+    {"send":{"op":"hello","params":{"clientVersion":"$version","protocol":1,"kind":"headless","interactionKinds":[],"capabilities":[],"target":"$target"}}},
+    {"send":{"op":"sessions.create","params":{"cwd":"$cwd"}},"save":{"session":"result.sessionId"}},
+    {"send":{"op":"attach","session":"$session","params":{"expected":"$identity"}}},
+    {"send":{"op":"prompt","session":"$session","params":{"text":"Remember that the blue notebook is our release checklist."}},"save":{"run":"result.runId"}},
+    {"wait":{"change.type":"run.updated","change.run.state":"idle","change.run.id":"$run"}},
+    {"wait":{"change.type":"presentation.updated","change.presentation.key":"memory","change.presentation.value.text":"Memory: 1 pending"}}
+  ],
+  "provider": [{"parts":[{"text":"Memory note (direct user request): The blue notebook is our release checklist."},{"text":" Pending future memory processing.","delay":100}]}]
+}

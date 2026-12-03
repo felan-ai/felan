@@ -3,6 +3,7 @@ import { constants, copyFileSync, cpSync, existsSync, lstatSync, mkdirSync, mkdt
 import { userInfo } from 'node:os';
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { seedMemory } from '../session-compare/memory-fixture.mjs';
 import { provider } from '../session-compare/provider.mjs';
 import { fixtureTools } from '../session-compare/fixture-tools.mjs';
 import { fixtureChromeDiscoverySource } from '../session-compare/chrome-fixture.mjs';
@@ -165,6 +166,7 @@ esac
   if (scenario.mcpFixture) {
     writeFileSync(join(agent, 'mcp.json'), JSON.stringify(mcpConfig(scenario.mcpFixture)), { flag: 'wx' });
   }
+  if (scenario.memoryFixture) seedMemory(agent, workspace);
   if (scenario.legacy) seedLegacySession(agent, workspace, scenario.legacy);
   for (const [file, contents] of Object.entries(scenario.files ?? {})) {
     assert(!isAbsolute(file) && !file.split('/').includes('..') && inside(workspace, join(workspace, file)));

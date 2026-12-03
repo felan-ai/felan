@@ -148,6 +148,11 @@ export async function provider(i, scripts, records, host = 'm1', titles = [], {
       assert(requestApi === 'anthropic-messages' ? req.headers['x-api-key'] === key : req.headers.authorization === `Bearer ${key}`,
         `Unexpected fixture authentication for request ${number}`);
     }
+    if (script.memorySummary !== undefined) {
+      assert(request.messages?.some(message => message.role === 'user' && Array.isArray(message.content) &&
+        message.content.some(part => part.type === 'text' && part.text.startsWith('<memory>\n') &&
+          part.text.includes(`\n${script.memorySummary}\n`))), 'Expected the fixture summary in memory context');
+    }
     if (script.unauthorized) {
       res.writeHead(401, { 'content-type': 'application/json' });
       res.end(JSON.stringify({ error: { message: script.unauthorized, type: 'invalid_request_error', code: 'invalid_api_key' } }));

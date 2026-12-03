@@ -115,7 +115,11 @@
     {
       "parts": [
         {
-          "text": "The fixture authorized the MCP server."
+          "text": "The fixture authorized the MCP"
+        },
+        {
+          "text": " server.",
+          "delay": 100
         }
       ]
     }

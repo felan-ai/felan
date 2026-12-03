@@ -99,7 +99,11 @@
     {
       "parts": [
         {
-          "text": "The answer is 42."
+          "text": "The answer is"
+        },
+        {
+          "text": " 42.",
+          "delay": 100
         }
       ]
     }

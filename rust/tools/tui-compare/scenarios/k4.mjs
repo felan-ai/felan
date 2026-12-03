@@ -9,6 +9,18 @@ const turn = (prompt, answer) => [{ prompt }, until(answer), idle()];
 
 export default [
   {
+    id: 'k8-memory',
+    tools: {},
+    memoryFixture: true,
+    legacy: { transcript: 'insights-blue' },
+    provider: [{ memorySummary: 'The fixture project calls its release checklist the blue notebook.',
+      startDelay: 100, parts: [{ text: 'The project calls it' }, { text: ' the blue notebook.', delay: 100 }] }],
+    steps: [{ prompt: '/resume' }, until('What color was the second bicycle?'), keys('Enter'), until('It was blue.'), stable(),
+      { prompt: '/memory' }, until('Memory history'), stable(), screen('memory-history'), keys('Escape'), stable(),
+      { resume: 'fresh' }, ...turn('What does the project call its release checklist?', 'The project calls it the blue notebook.'),
+      until('Memory: 1 pending'), stable(), screen('new-session')],
+  },
+  {
     id: 'k8-insights',
     tools: {},
     provider: [],

@@ -9,6 +9,7 @@ import { FELAN_VERSION } from '../../../apps/felan/dist/version.js';
 import { connectLocalIpc } from '../../../apps/daemon/dist/daemon/ipc.js';
 import { protocolTarget } from '../../../apps/daemon/dist/daemon/target.js';
 import { check, daemon, jsonClient, stop } from './isolation.mjs';
+import { makeMemoryDue, memoryDirectory } from './memory-fixture.mjs';
 import { followMcpAuthorization } from './mcp-fixture.mjs';
 
 function uuid7() {
@@ -200,6 +201,17 @@ export async function drive(i, cmd, scenario, art, provider) {
         } finally { db.close(); }
         continue;
       }
+      if (step.waitForMemorySummary) {
+        check(i);
+        assert(scenario.memoryFixture);
+        const summary = join(memoryDirectory(i.agent, i.work), 'current/summary.md');
+        const deadline = performance.now() + 10000;
+        while (!lstatSync(summary, { throwIfNoEntry: false })?.isFile() || readFileSync(summary, 'utf8') !== step.waitForMemorySummary) {
+          assert(performance.now() < deadline, 'Memory worker did not publish the fixture summary');
+          await sleep(20);
+        }
+        continue;
+      }
       if (step.restart) {
         assert([true, 'ts', 'crash'].includes(step.restart), 'Unknown daemon restart mode');
         for (const x of clients.values()) x.socket.destroy();
@@ -210,6 +222,11 @@ export async function drive(i, cmd, scenario, art, provider) {
           assert.equal((await d.child.done).signal, 'SIGKILL');
           d = undefined;
         } else await stop(d.child);
+        if (step.makeMemoryDue) {
+          check(i);
+          assert(scenario.memoryFixture && scenario.legacyTranscripts?.includes(step.makeMemoryDue));
+          await makeMemoryDue(i.agent, i.work, step.makeMemoryDue);
+        }
         d = await daemon(i, step.restart === 'ts' ? undefined : cmd);
         vars.identity = d.identity;
         continue;

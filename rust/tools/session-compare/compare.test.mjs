@@ -127,12 +127,12 @@ test('K4 uses the compiled host and keeps the packaged extension order', () => {
   const k4 = readJson('../../session-cases/tui/host.k4.json');
   const installed = readJson('../../../apps/felan/src/host.json');
   const names = new Set(k4.extensions.map(e => e.package));
-  assert.equal(names.size, 24);
+  assert.equal(names.size, 25);
   assert.deepEqual(k4.extensions, installed.extensions.filter(e => names.has(e.package)));
   assert.deepEqual(k4.services, installed.services);
   assert.deepEqual(k4, readJson('../../crates/felan-daemon/src/provider/host.json'));
   // The k4 hosts were recorded before these extensions were registered. The k8 host has them.
-  const later = ['mcp', 'web-access', 'browser', 'rtk-optimizer', 'codebase-memory', 'insights'];
+  const later = ['mcp', 'web-access', 'browser', 'rtk-optimizer', 'codebase-memory', 'insights', 'memory'];
   const hosts = { k4: ['powerline', 'session-title', ...later], 'k4-title': ['powerline', 'session-compaction', ...later], k8: ['powerline', 'session-title'] };
   for (const [host, excluded] of Object.entries(hosts)) {
     const packages = excluded.map(name => '@felan-ai/ext-' + name);
@@ -377,4 +377,28 @@ test('compaction and branch pointers must refer to the same recorded entries', o
     assert.notEqual(after, before);
     assert(differences(ref, { ...ref, [file]: after }).some(error => error.startsWith(file + ':')));
   }
+});
+
+test('memory projection replaces only the generated UUID in the transcript and its provider message', options, () => {
+  const first = '01a23c75-fa7e-73e4-aca7-c1454e84e574';
+  const second = '01a23c75-ff94-7467-bede-4d5b03256a51';
+  function capture(id, { text = 'Read', referenced = id, system = 'System prompt', generated = true } = {}) {
+    const path = `/fixture/agent/storage/sessions/${referenced}/.memory/pages/<area>/index.md`;
+    const content = `<memory>\n${text} ${path}\n</memory>`;
+    const message = { type: 'custom_message', customType: 'felan-memory-context', content };
+    return {
+      'transcripts/1.jsonl': JSON.stringify({ type: 'session', id }) + '\n' + JSON.stringify(message) + '\n',
+      'transcripts/paths.json': JSON.stringify([generated ? `sessions/2026-12-03T15-11-00-000Z_${id}.jsonl` : 'sessions/fixture.jsonl']) + '\n',
+      'provider-requests.jsonl': JSON.stringify({ body: JSON.stringify({ messages: [
+        { role: 'system', content: system },
+        { role: 'user', content: [{ type: 'text', text: content }] },
+      ] }) }) + '\n',
+    };
+  }
+  const ref = capture(first);
+  assert.deepEqual(differences(ref, capture(second)), []);
+  assert.equal(differences(ref, capture(second, { text: 'Write' })).length, 2);
+  assert.equal(differences(ref, capture(second, { referenced: first })).length, 2);
+  assert.equal(differences(ref, capture(second, { system: 'Other prompt' })).length, 1);
+  assert.equal(differences(capture(first, { generated: false }), capture(second, { generated: false })).length, 2);
 });

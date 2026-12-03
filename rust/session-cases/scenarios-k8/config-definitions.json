@@ -69,6 +69,13 @@
       }
     },
     {
+      "wait": {
+        "change.type": "presentation.updated",
+        "change.presentation.key": "memory",
+        "change.presentation.value.text": "Memory: 1 pending"
+      }
+    },
+    {
       "send": {
         "op": "config.get",
         "session": "$session",

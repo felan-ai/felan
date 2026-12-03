@@ -70,7 +70,11 @@
     {
       "parts": [
         {
-          "text": "No indexer is installed."
+          "text": "No indexer is"
+        },
+        {
+          "text": " installed.",
+          "delay": 100
         }
       ]
     }

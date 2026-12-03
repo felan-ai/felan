@@ -86,7 +86,11 @@
     {
       "parts": [
         {
-          "text": "The snapshot contains a violet bicycle."
+          "text": "The snapshot contains a violet"
+        },
+        {
+          "text": " bicycle.",
+          "delay": 100
         }
       ]
     }

@@ -162,6 +162,9 @@
       "package": "@felan-ai/ext-insights"
     },
     {
+      "package": "@felan-ai/ext-memory"
+    },
+    {
       "package": "@felan-ai/ext-output-style"
     },
     {

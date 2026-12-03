@@ -90,7 +90,11 @@
     {
       "parts": [
         {
-          "text": "Both batches printed."
+          "text": "Both batches"
+        },
+        {
+          "text": " printed.",
+          "delay": 100
         }
       ]
     }

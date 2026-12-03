@@ -84,7 +84,11 @@
     {
       "parts": [
         {
-          "text": "The core skill is available."
+          "text": "The core skill is"
+        },
+        {
+          "text": " available.",
+          "delay": 100
         }
       ]
     }

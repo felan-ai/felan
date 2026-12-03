@@ -81,7 +81,11 @@
     {
       "parts": [
         {
-          "text": "The fixture needs an eligible local console."
+          "text": "The fixture needs an eligible local"
+        },
+        {
+          "text": " console.",
+          "delay": 100
         }
       ]
     }

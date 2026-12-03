@@ -1,0 +1,14 @@
+{
+  "name": "Project the canonical memory wiki into a new session",
+  "memoryFixture": true,
+  "captureMemory": true,
+  "tools": {},
+  "steps": [
+    {"send":{"op":"hello","params":{"clientVersion":"$version","protocol":1,"kind":"headless","interactionKinds":[],"capabilities":[],"target":"$target"}}},
+    {"send":{"op":"sessions.create","params":{"cwd":"$cwd"}},"save":{"session":"result.sessionId"}},
+    {"send":{"op":"attach","session":"$session","params":{"expected":"$identity"}}},
+    {"send":{"op":"prompt","session":"$session","params":{"text":"What does the project call its release checklist?"}},"save":{"run":"result.runId"}},
+    {"wait":{"change.type":"run.updated","change.run.state":"idle","change.run.id":"$run"}}
+  ],
+  "provider": [{"parts":[{"text":"The project calls it"},{"text":" the blue notebook.","delay":100}]}]
+}

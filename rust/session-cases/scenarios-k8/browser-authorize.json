@@ -82,7 +82,11 @@
     {
       "parts": [
         {
-          "text": "No local console could approve access."
+          "text": "No local console could approve"
+        },
+        {
+          "text": " access.",
+          "delay": 100
         }
       ]
     }

@@ -83,7 +83,11 @@
     {
       "parts": [
         {
-          "text": "The fixture could not connect."
+          "text": "The fixture could not"
+        },
+        {
+          "text": " connect.",
+          "delay": 100
         }
       ]
     }
