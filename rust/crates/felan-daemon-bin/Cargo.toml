@@ -32,6 +32,7 @@ felan-ext-session-compaction.workspace = true
 felan-ext-markitdown.workspace = true
 felan-ext-context.workspace = true
 felan-ext-context-view.workspace = true
+felan-ext-insights.workspace = true
 felan-ext-powerline.workspace = true
 felan-ext-output-style.workspace = true
 felan-ext-prompt-history.workspace = true

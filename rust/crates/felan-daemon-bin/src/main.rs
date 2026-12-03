@@ -90,6 +90,9 @@ const EXTENSIONS: &[(&str, Factory)] = &[
     ("@felan-ai/ext-context-view", |_| {
         Box::new(felan_ext_context_view::ContextViewExtension)
     }),
+    ("@felan-ai/ext-insights", |_| {
+        Box::new(felan_ext_insights::InsightsExtension)
+    }),
     ("@felan-ai/ext-powerline", |_| {
         Box::new(felan_ext_powerline::PowerlineExtension)
     }),

@@ -737,6 +737,7 @@ dependencies = [
  "felan-ext-discretestack",
  "felan-ext-felan-api",
  "felan-ext-fusion",
+ "felan-ext-insights",
  "felan-ext-markitdown",
  "felan-ext-mcp",
  "felan-ext-model-tools",
