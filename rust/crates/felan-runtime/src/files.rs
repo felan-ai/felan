@@ -466,7 +466,7 @@ impl RuntimeFiles for HostAgentRuntime {
         let mut content = Vec::new();
         f.take(n).read_to_end(&mut content).await?;
         if info(&fs::symlink_metadata(&p).await?) != before || content.len() as u64 != n {
-            return Err(Error::message("File changed while reading"));
+            return Err(Error::message(FILE_CHANGED_WHILE_READING));
         }
         Ok(RuntimeFileSnapshot {
             truncated: before.size > max as u64,

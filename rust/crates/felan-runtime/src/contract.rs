@@ -11,6 +11,10 @@ use std::{
 };
 pub use tokio_util::sync::CancellationToken;
 
+/// The message of the error a snapshot returns when the file was replaced or written during the
+/// read. A caller that reads a file other tasks replace by rename can take the snapshot again.
+pub const FILE_CHANGED_WHILE_READING: &str = "File changed while reading";
+
 #[derive(Debug, thiserror::Error)]
 pub enum Error {
     #[error("{0}")]

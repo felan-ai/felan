@@ -1,16 +1,39 @@
 use std::{
+    collections::HashMap,
     path::{Component, Path, PathBuf},
-    sync::Arc,
+    sync::{Arc, LazyLock, Mutex, Weak},
     time::Duration,
 };
 
 use felan_runtime::{
     AgentRuntime, CancellationToken, Error, Result, RuntimeFileInfo, RuntimeFiles,
 };
-use tokio::task::JoinHandle;
+use tokio::{sync::Mutex as AsyncMutex, task::JoinHandle};
 use uuid::Uuid;
 
 pub const DEFAULT_STALE_MS: u64 = 10_000;
+
+/// Steps on one lock directory that tasks of this process must not interleave.
+///
+/// The directory protocol takes a stale directory over by renaming it aside, checking it and
+/// renaming it back when the check fails. A task that saw the stale directory can therefore move
+/// away the directory another task has just created, and put it back after that task gave up. That
+/// leaves a fresh directory without an owner, and every acquirer fails until it goes stale. A
+/// retirement that checks the owner and then sets the time has the same gap. The original has
+/// both. Processes still race as they do there. Tasks of one process take turns.
+static TURNS: LazyLock<Mutex<HashMap<PathBuf, Weak<AsyncMutex<()>>>>> =
+    LazyLock::new(Default::default);
+
+fn turn(path: &Path) -> Arc<AsyncMutex<()>> {
+    let mut turns = TURNS.lock().unwrap();
+    turns.retain(|_, turn| turn.strong_count() > 0);
+    if let Some(turn) = turns.get(path).and_then(Weak::upgrade) {
+        return turn;
+    }
+    let turn = Arc::new(AsyncMutex::new(()));
+    turns.insert(path.to_owned(), Arc::downgrade(&turn));
+    turn
+}
 
 #[derive(Clone, Debug)]
 pub struct LocalFileLockOptions {
@@ -43,6 +66,7 @@ pub struct LocalFileLock {
     stop: CancellationToken,
     compromised: CancellationToken,
     heartbeat: Option<JoinHandle<()>>,
+    turn: Arc<AsyncMutex<()>>,
 }
 
 impl LocalFileLock {
@@ -75,12 +99,14 @@ impl LocalFileLock {
             task.await
                 .map_err(|error| Error::message(error.to_string()))?;
             if !self.preserve && !self.is_compromised() {
+                let _turn = self.turn.lock().await;
                 claim_directory(files(self.runtime.as_ref())?, &self.path, &self.id, None).await?;
             }
         }
         Ok(())
     }
     pub async fn retire(&self, stale_ms: u64) -> Result<()> {
+        let _turn = self.turn.lock().await;
         if self.preserve && self.is_current().await? {
             let _ = files(self.runtime.as_ref())?
                 .touch(&self.path, now_ms() - stale_ms.max(2_000) as f64 - 1000.0)
@@ -134,8 +160,13 @@ pub async fn acquire_local_file_lock(
         .unwrap_or(stale / 2)
         .clamp(1_000, stale / 2);
     let mut retries = options.retry_delays.into_iter();
+    let turn = turn(&path);
     let initial = loop {
-        match acquire_directory(fs, &path, stale).await {
+        let attempt = {
+            let _turn = turn.lock().await;
+            acquire_directory(fs, &path, stale).await
+        };
+        match attempt {
             Ok(stat) => break stat,
             Err(error) => match retries.next() {
                 Some(delay) => tokio::time::sleep(delay).await,
@@ -163,6 +194,7 @@ pub async fn acquire_local_file_lock(
         stop,
         compromised,
         heartbeat: Some(task),
+        turn,
     })
 }
 
@@ -317,7 +349,12 @@ async fn heartbeat(state: Heartbeat) {
                     "Unable to update lock within the stale threshold",
                 ));
             }
-            let now = now_ms().floor();
+            // Use the next whole millisecond. macOS moves a directory's birth time back when its
+            // modification time is set before it, and the birth time is part of the identity
+            // checked below. The clock here counts whole milliseconds, so the current one can lie
+            // before the birth time of a directory created within it, and a beat in that
+            // millisecond would compromise its own lock.
+            let now = now_ms() + 1.0;
             let desired = if seconds {
                 (now / 1000.0).ceil() * 1000.0
             } else {

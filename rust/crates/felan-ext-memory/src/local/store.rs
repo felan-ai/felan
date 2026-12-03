@@ -7,7 +7,10 @@ use std::{
     time::Duration,
 };
 
-use felan_runtime::{AgentRuntime, Error, FileKind, FileWriteOptions, ListFilesOptions, Result};
+use felan_runtime::{
+    AgentRuntime, Error, FILE_CHANGED_WHILE_READING, FileKind, FileWriteOptions, ListFilesOptions,
+    Result,
+};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use time::{OffsetDateTime, UtcOffset};
@@ -595,8 +598,21 @@ fn from_value<T: serde::de::DeserializeOwned>(value: &Value) -> Result<T> {
     T::deserialize(value).map_err(|error| Error::message(error.to_string()))
 }
 
+/// Writers replace these files by rename while readers run. A snapshot that overlaps a rename
+/// reports the file as changed, and the next snapshot reads the complete new file. The original
+/// reads state and control without a snapshot, so it never reports a replaced file as unreadable.
 async fn read_json(runtime: &dyn AgentRuntime, path: &Path, limit: usize) -> Result<Option<Value>> {
-    match files(runtime)?.snapshot(path, limit).await {
+    const ATTEMPTS: usize = 5;
+    let mut attempt = 1;
+    let snapshot = loop {
+        match files(runtime)?.snapshot(path, limit).await {
+            Err(error) if attempt < ATTEMPTS && error.to_string() == FILE_CHANGED_WHILE_READING => {
+                attempt += 1;
+            }
+            result => break result,
+        }
+    };
+    match snapshot {
         Ok(snapshot) if !snapshot.truncated => felan_json::parse(&decode_text(&snapshot.content))
             .map(Some)
             .map_err(|error| Error::message(error.to_string())),

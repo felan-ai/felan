@@ -11,7 +11,7 @@ use felan_ext_memory::{
     contracts::SessionCheckpoint,
     local::{
         lease::acquire_local_memory_lease,
-        lock::{LocalFileLockOptions, acquire_local_file_lock},
+        lock::{LocalFileLockOptions, acquire_local_file_lock, with_local_file_lock},
         project::resolve_local_memory_project,
         store::LocalMemoryStore,
     },
@@ -289,4 +289,90 @@ async fn replaced_owner_record_fences_writer() {
         std::fs::read_to_string(record).unwrap(),
         "{\"token\":\"different\"}\n"
     );
+}
+
+/// The state lock is released by marking its directory stale, and the next holder takes the
+/// directory over. Tasks that start that takeover together must each get the lock in turn.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn tasks_of_one_process_take_a_released_lock_over_in_turn() {
+    use std::sync::atomic::{AtomicUsize, Ordering};
+    use std::time::Duration;
+
+    let directory = fixture_dir();
+    let root = directory.path();
+    let mut options = HostAgentRuntimeOptions::new(root.join("session"), root.join("agent"));
+    options.path_access = PathAccess::Host;
+    options.agent_dir = Some(root.join("agent"));
+    let runtime: Arc<dyn AgentRuntime> = Arc::new(HostAgentRuntime::new(root, options).unwrap());
+    let target = root.join("state.json");
+    let holders = Arc::new(AtomicUsize::new(0));
+    let mut tasks = Vec::new();
+    for _ in 0..6 {
+        let (runtime, target, holders) = (runtime.clone(), target.clone(), holders.clone());
+        tasks.push(tokio::spawn(async move {
+            for _ in 0..40 {
+                // The retry schedule of the memory store's state lock.
+                let options = LocalFileLockOptions {
+                    realpath: false,
+                    retry_delays: (0..20)
+                        .map(|i| Duration::from_millis((10 << i).min(100)))
+                        .collect(),
+                    ..Default::default()
+                };
+                with_local_file_lock(runtime.clone(), &target, options, async {
+                    assert_eq!(holders.fetch_add(1, Ordering::SeqCst), 0, "two holders");
+                    tokio::task::yield_now().await;
+                    holders.fetch_sub(1, Ordering::SeqCst);
+                    Ok(())
+                })
+                .await
+                .unwrap();
+            }
+        }));
+    }
+    for task in tasks {
+        task.await.unwrap();
+    }
+}
+
+/// The state file is replaced by rename on every recorded checkpoint. A reader that overlaps a
+/// replacement must get the old or the new state, never an error.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_reader_never_fails_while_the_state_file_is_replaced() {
+    let directory = fixture_dir();
+    let root = directory.path();
+    let mut options = HostAgentRuntimeOptions::new(root.join("session"), root.join("agent"));
+    options.path_access = PathAccess::Host;
+    options.agent_dir = Some(root.join("agent"));
+    let runtime: Arc<dyn AgentRuntime> = Arc::new(HostAgentRuntime::new(root, options).unwrap());
+    let project = resolve_local_memory_project(runtime.as_ref(), root).await;
+    let store = Arc::new(
+        LocalMemoryStore::new(runtime.clone(), &root.join("agent"), project, None).unwrap(),
+    );
+    store
+        .initialize(datetime!(2026-03-04 05:06:06.001 UTC))
+        .await
+        .unwrap();
+    let writer = tokio::spawn({
+        let store = store.clone();
+        async move {
+            for n in 0..300_u32 {
+                let checkpoint = SessionCheckpoint {
+                    session_id: "session".into(),
+                    session_file: "legacy-session.jsonl".into(),
+                    leaf_id: Some(format!("leaf-{n}")),
+                    transcript_digest: format!("{n:064}"),
+                };
+                store.record_checkpoint(checkpoint).await.unwrap();
+            }
+        }
+    });
+    let mut reads = 0_u32;
+    while !writer.is_finished() {
+        let state = store.status().await.unwrap();
+        assert!(state["pending"].is_object());
+        reads += 1;
+    }
+    writer.await.unwrap();
+    assert!(reads > 0);
 }
