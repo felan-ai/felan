@@ -1,0 +1,181 @@
+{
+  "frames": [
+    {
+      "v": 1,
+      "interaction": {
+        "state": "waiting",
+        "scope": {
+          "kind": "host"
+        },
+        "request": {
+          "kind": "form",
+          "form": {
+            "title": "Continue?",
+            "fallback": "Continue?",
+            "input": {
+              "fields": []
+            },
+            "actions": [
+              {
+                "id": "done",
+                "label": "Done",
+                "target": "element",
+                "outcome": "submit"
+              }
+            ]
+          }
+        },
+        "authority": "local-console"
+      }
+    },
+    {
+      "v": 1,
+      "interaction": {
+        "state": "answered",
+        "scope": {
+          "kind": "host"
+        },
+        "request": {
+          "kind": "form",
+          "form": {
+            "title": "Continue?",
+            "fallback": "Continue?",
+            "input": {
+              "fields": []
+            },
+            "actions": [
+              {
+                "id": "done",
+                "label": "Done",
+                "target": "element",
+                "outcome": "submit"
+              }
+            ]
+          }
+        },
+        "authority": "local-console",
+        "responder": "console",
+        "result": {
+          "kind": "form",
+          "actionId": "done",
+          "outcome": "submit",
+          "values": {}
+        }
+      }
+    },
+    {
+      "v": 1,
+      "interaction": {
+        "state": "waiting",
+        "scope": {
+          "kind": "host"
+        },
+        "request": {
+          "kind": "form",
+          "form": {
+            "title": "Continue?",
+            "fallback": "Continue?",
+            "input": {
+              "fields": []
+            },
+            "actions": [
+              {
+                "id": "done",
+                "label": "Done",
+                "target": "element",
+                "outcome": "submit"
+              }
+            ]
+          }
+        },
+        "authority": "local-console",
+        "timeout": 100
+      }
+    },
+    {
+      "v": 1,
+      "interaction": {
+        "state": "expired",
+        "scope": {
+          "kind": "host"
+        },
+        "request": {
+          "kind": "form",
+          "form": {
+            "title": "Continue?",
+            "fallback": "Continue?",
+            "input": {
+              "fields": []
+            },
+            "actions": [
+              {
+                "id": "done",
+                "label": "Done",
+                "target": "element",
+                "outcome": "submit"
+              }
+            ]
+          }
+        },
+        "authority": "local-console",
+        "result": {
+          "cancelled": true,
+          "reason": "timeout"
+        },
+        "timeout": 100,
+        "reachedDeadline": true
+      }
+    },
+    {
+      "v": 1,
+      "interaction": {
+        "state": "waiting",
+        "scope": {
+          "kind": "host"
+        },
+        "request": {
+          "kind": "form",
+          "form": {
+            "title": "Continue?",
+            "fallback": "Continue?",
+            "input": {
+              "fields": []
+            },
+            "actions": [
+              {
+                "id": "done",
+                "label": "Done",
+                "target": "element",
+                "outcome": "submit"
+              }
+            ]
+          }
+        },
+        "authority": "local-console"
+      }
+    }
+  ],
+  "opening": {
+    "ineligible": "forbidden",
+    "unsupported": "This interaction cannot open an external application.",
+    "resolved": "not_found"
+  },
+  "ineligible": "forbidden",
+  "answered": {
+    "state": "answered",
+    "answer": {
+      "kind": "form",
+      "actionId": "done",
+      "outcome": "submit",
+      "values": {}
+    }
+  },
+  "expired": {
+    "state": "cancelled",
+    "reason": "timeout"
+  },
+  "detached": {
+    "state": "cancelled",
+    "reason": "unsupported"
+  }
+}

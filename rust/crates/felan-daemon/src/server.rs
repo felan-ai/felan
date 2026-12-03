@@ -104,45 +104,25 @@ mod local {
             let client_id = client.id.clone();
             let signal = client.out.closed.clone();
             let kinds = client.kinds.clone();
-            let sessions: std::collections::HashSet<_> =
-                client.attachments.keys().cloned().collect();
+            let sessions = client.attachments.clone();
             Box::new(move |cmd| {
                 Box::pin(async move {
                     registry.check()?;
                     let request = &cmd.request;
                     let params = &request["params"];
                     if request["op"] == "host.open_interaction" {
-                        let rows = registry
-                            .input
-                            .store
-                            .lock()
-                            .unwrap()
-                            .interactions()
-                            .map_err(crate::Error::from)?;
-                        let item = rows
-                            .iter()
-                            .find(|row| row["id"] == params["interactionId"])
-                            .ok_or_else(|| reject("not_found"))?;
-                        let scope = &item["scope"];
-                        let eligible = if scope["kind"] == "host" {
-                            scope.get("recipient").is_none_or(|id| id == &client_id)
-                        } else {
-                            scope["session"]
-                                .as_str()
-                                .is_some_and(|id| sessions.contains(id))
-                        };
-                        if !eligible
-                            || !kinds
-                                .contains(&item["request"]["kind"].as_str().unwrap_or_default())
-                            || !matches!(item["state"].as_str(), Some("waiting" | "deferred"))
-                        {
-                            return Err(reject("forbidden").into());
+                        if signal.is_cancelled() {
+                            return Err(reject("unavailable").into());
                         }
-                        return Err(crate::Error::new(
-                            "unavailable",
-                            "This interaction cannot open an external application.",
-                        )
-                        .into());
+                        return registry
+                            .open_interaction(
+                                params["interactionId"].as_str().unwrap_or_default(),
+                                &client_id,
+                                &sessions,
+                                &kinds,
+                            )
+                            .map(|()| Outcome::ready(accepted(request, json!({}))))
+                            .map_err(Into::into);
                     }
                     let setup = registry
                         .setup()
@@ -340,11 +320,12 @@ mod local {
                         .map(|(_, e)| e.attachments.lock().unwrap().len())
                         .sum::<usize>();
                     let processes = self.processes.live_count();
+                    let (_, interactions) = self.question_counts()?;
                     let providers = usize::from(self.input.providers.busy().await);
                     let mut result = json!({"state":lc.state(),"identity":ident,"daemonVersion":DAEMON_VERSION,"protocol":1});
                     lifecycle_detail(&mut result, lc);
                     result["composition"] = json!(composition);
-                    result["active"] = json!({"sessions":sessions,"runs":runs,"work":runs+processes+providers,"attachments":attachments,"workByKind":{"sessions":runs,"processes":processes,"interactions":0,"providers":providers}});
+                    result["active"] = json!({"sessions":sessions,"runs":runs,"work":runs+processes+providers+interactions,"attachments":attachments,"workByKind":{"sessions":runs,"processes":processes,"interactions":interactions,"providers":providers}});
                     result["setupNeeds"] = json!([]);
                     Ok(accepted(&req, result))
                 }
@@ -407,9 +388,10 @@ mod local {
                     })?;
                     e.flush().await?;
                     let id = uuid::Uuid::new_v4().to_string();
-                    let mut a = e.attachments.lock().unwrap();
-                    if let Some(old) = client.attachments.insert(sid.into(), id.clone()) {
-                        a.shift_remove(&old);
+                    let replaced = client.attachments.insert(sid.into(), id.clone());
+                    if let Some(old) = &replaced {
+                        e.attachments.lock().unwrap().shift_remove(old);
+                        self.broker.detached(old);
                     }
                     let seq = if client.native {
                         client.header = e.engine.read_transcript(|t| {
@@ -419,7 +401,12 @@ mod local {
                     } else {
                         None
                     };
-                    a.insert(id.clone(), (client.out.clone(), seq));
+                    e.attachments
+                        .lock()
+                        .unwrap()
+                        .insert(id.clone(), (client.out.clone(), seq));
+                    self.broker.attached(id.clone(), client.kinds.clone());
+                    self.clients_changed(&mut self.input.store.lock().unwrap())?;
                     Ok(accepted(
                         &req,
                         json!({"attachmentId":id,"snapshot":snapshot}),
@@ -435,6 +422,7 @@ mod local {
                     if let Ok(e) = self.entry(sid) {
                         e.detach(id);
                     }
+                    self.detached(id)?;
                     client.attachments.remove(sid);
                     Ok(accepted(&req, json!({})))
                 }
@@ -509,14 +497,14 @@ mod local {
             Arc::new(Unavailable)
         }
         async fn create_registry_and_broker(&self, i: RegistryInputs) -> Result<()> {
-            self.registry
-                .set(Arc::new(Registry::new(
-                    i,
-                    self.extensions.clone(),
-                    self.projector.clone(),
-                    self.process_adapter.clone(),
-                )?))
-                .map_err(|_| reject("busy"))
+            let registry = Arc::new(Registry::new(
+                i,
+                self.extensions.clone(),
+                self.projector.clone(),
+                self.process_adapter.clone(),
+            )?);
+            registry.recover_host_questions()?;
+            self.registry.set(registry).map_err(|_| reject("busy"))
         }
         async fn bind_host_services(&self, host: HostServices) -> Result<()> {
             if let Some(subscriptions) = &host.subscriptions {
@@ -596,6 +584,19 @@ mod local {
                     if sent.is_err() {
                         break 'read;
                     }
+                    if raw["op"] == "hello"
+                        && v["outcome"] == "accepted"
+                        && self
+                            .reg()
+                            .console_connected(
+                                client.id.clone(),
+                                client.kinds.clone(),
+                                client.out.clone(),
+                            )
+                            .is_err()
+                    {
+                        break 'read;
+                    }
                     if let Some(h) = client.header.take()
                         && client.out.send(&h).is_err()
                     {
@@ -607,9 +608,17 @@ mod local {
             if let Some(setup) = self.reg().setup() {
                 setup.disconnected(&client.id);
             }
+            if let Err(error) = self.reg().console_disconnected(&client.id) {
+                self.reg().fenced.store(true, Ordering::Release);
+                eprintln!("Interaction disconnect failed: {error}");
+            }
             for (sid, id) in client.attachments {
                 if let Ok(e) = self.reg().entry(&sid) {
                     e.detach(&id);
+                }
+                if let Err(error) = self.reg().detached(&id) {
+                    self.reg().fenced.store(true, Ordering::Release);
+                    eprintln!("Interaction detach failed: {error}");
                 }
             }
         }
@@ -651,20 +660,11 @@ mod local {
                 .filter(|(_, e)| e.busy.load(Ordering::Acquire))
                 .count() as u64;
             let processes = self.reg().processes.live_count() as u64;
-            let questions = self
-                .reg()
-                .input
-                .store
-                .lock()
-                .unwrap()
-                .interactions()?
-                .iter()
-                .filter(|v| v["state"] == "waiting")
-                .count() as u64;
+            let (questions, interactions) = self.reg().question_counts()?;
             Ok(Activity {
                 runs: n,
-                work: n + processes,
-                questions,
+                work: n + processes + interactions as u64,
+                questions: questions as u64,
                 processes,
             })
         }

@@ -1,0 +1,214 @@
+use super::*;
+use crate::{
+    admission::StoreProtocol,
+    host_config::{HostConfig, HostManager},
+    ipc::{connect_local_ipc, listen_local_ipc},
+    lifecycle::RegistryInputs,
+    ownership::DaemonOwnership,
+    provider::{LoadedProviders, ProviderPlan},
+    server::output::Schedule,
+    session_services::Unavailable,
+    supervisor::BoundedDaemonLogs,
+    target::DaemonTarget,
+};
+use felan_store::StoreOptions;
+use std::os::unix::fs::PermissionsExt;
+use tokio::io::{AsyncBufReadExt, BufReader};
+
+#[test]
+fn an_attachment_presents_only_the_kinds_its_client_advertised() {
+    let broker = Broker::default();
+    broker.attached("forms".into(), vec!["form"]);
+    broker.attached("no-forms".into(), vec!["confirm"]);
+    assert!(broker.can_present("forms", "form"));
+    assert!(!broker.can_present("no-forms", "form"));
+    assert!(!broker.can_present("unknown", "form"));
+    broker.detached("forms");
+    assert!(!broker.can_present("forms", "form"));
+}
+
+async fn frame(reader: &mut (impl AsyncBufReadExt + Unpin)) -> Value {
+    let mut line = String::new();
+    assert!(
+        tokio::time::timeout(Duration::from_secs(5), reader.read_line(&mut line))
+            .await
+            .unwrap()
+            .unwrap()
+            > 0
+    );
+    felan_json::parse(&line).unwrap()
+}
+
+fn compare_frame(mut frame: Value, expected: &Value) {
+    let item = frame["interaction"].as_object_mut().unwrap();
+    let created = item.shift_remove("createdAt").unwrap().as_u64().unwrap();
+    assert!(uuid::Uuid::parse_str(item.shift_remove("id").unwrap().as_str().unwrap()).is_ok());
+    let resolved = item.shift_remove("resolvedAt").and_then(|v| v.as_u64());
+    if let Some(expires) = item.shift_remove("expiresAt").and_then(|v| v.as_u64()) {
+        item.insert("timeout".into(), json!(expires - created));
+        if let Some(resolved) = resolved {
+            item.insert("reachedDeadline".into(), json!(resolved >= expires));
+        }
+    }
+    assert_eq!(
+        felan_json::to_string(&frame),
+        felan_json::to_string(expected)
+    );
+}
+
+fn outcome(reply: Reply) -> Value {
+    match reply {
+        Reply::Answered(answer) => json!({"state":"answered","answer":answer}),
+        Reply::Cancelled(reason) => json!({"state":"cancelled","reason":reason}),
+        Reply::Deferred(id) => json!({"state":"deferred","interactionId":id}),
+    }
+}
+
+#[tokio::test]
+async fn host_forms_route_to_capable_consoles_and_expire_as_in_typescript() -> Result<()> {
+    let reference = felan_json::parse(include_str!("../../tests/broker/reference.json"))?;
+    let root = tempfile::Builder::new()
+        .prefix("felan-host-form-")
+        .permissions(std::fs::Permissions::from_mode(0o700))
+        .tempdir_in("/tmp")?;
+    let path = root.path().canonicalize()?;
+    let owner = DaemonOwnership::acquire(
+        &DaemonTarget {
+            directory: path.join("fixture"),
+            namespace_id: "host-forms".into(),
+            store_roots: None,
+        },
+        &path.join("coordinator"),
+    )?;
+    let store = Arc::new(Mutex::new(ControlStore::open(
+        Arc::new(owner.clone()),
+        Arc::new(StoreProtocol),
+        StoreOptions::default(),
+    )?));
+    let config = HostConfig::parse(&json!({"version":1,"services":[],"extensions":[]}))?;
+    let manager = HostManager {
+        package: "@test/host".into(),
+        version: "0.0.0".into(),
+        default_config: None,
+        exports: Default::default(),
+        reported_digest: Default::default(),
+        reported_config_digest: Default::default(),
+    };
+    let plan = ProviderPlan::resolve(&config, &manager, &Default::default(), &[])?;
+    let registry = Arc::new(Registry::new(
+        RegistryInputs {
+            owner: owner.clone(),
+            store: store.clone(),
+            config,
+            models: Arc::new(felan_models::ModelRegistry::load(
+                owner.target().agent_dir(),
+            )),
+            providers: Arc::new(LoadedProviders::new(plan, Arc::new(Unavailable))),
+            logs: Arc::new(Mutex::new(BoundedDaemonLogs::open(owner.clone(), 1024)?)),
+        },
+        Arc::new(|_| None),
+        None,
+        None,
+    )?);
+    let schedule = Schedule::new();
+    let (tx, mut outputs) = tokio::sync::mpsc::channel(1);
+    let listener = listen_local_ipc(owner.clone(), move |conn| {
+        let (_, writer) = tokio::io::split(conn);
+        let out = schedule.connection(writer);
+        let tx = tx.clone();
+        async move {
+            let _ = tx.send(out).await;
+        }
+    })
+    .await?;
+    let mut connection = BufReader::new(connect_local_ipc(owner.target()).await?);
+    let out = outputs.recv().await.unwrap();
+    let request = reference["frames"][0]["interaction"]["request"].clone();
+    let form = UiForm::from_wire(request["form"].clone())?;
+    let ui = Arc::new(SessionUi {
+        entry: Default::default(),
+        registry: Arc::downgrade(&registry),
+        session: String::new(),
+    });
+    assert!(!ui.can_request(&form, Audience::Host));
+    registry.console_connected("observer".into(), vec![], out.clone())?;
+    assert!(!ui.can_request(&form, Audience::Host));
+    registry.console_connected("console".into(), vec!["form"], out)?;
+    assert!(ui.can_request(&form, Audience::Host));
+    let ask = |timeout_ms, transient| {
+        let (ui, request) = (ui.clone(), request.clone());
+        tokio::spawn(async move {
+            ui.ask(
+                request,
+                VocabularyRequest {
+                    binding_id: String::new(),
+                    signal: Default::default(),
+                    audience: Audience::Host,
+                    timeout_ms,
+                    deferrable: None,
+                    transient: Some(transient),
+                },
+            )
+            .await
+        })
+    };
+
+    let answered = ask(None, false);
+    let waiting = frame(&mut connection).await;
+    let id = waiting["interaction"]["id"].as_str().unwrap().to_owned();
+    compare_frame(waiting, &reference["frames"][0]);
+    assert_eq!(registry.question_counts()?, (1, 1));
+    let sessions = HashMap::new();
+    assert_eq!(
+        registry
+            .open_interaction(&id, "observer", &sessions, &[])
+            .unwrap_err()
+            .code,
+        reference["opening"]["ineligible"]
+    );
+    let error = registry
+        .open_interaction(&id, "console", &sessions, &["form"])
+        .unwrap_err();
+    assert_eq!(error.code, "unavailable");
+    assert_eq!(error.message, reference["opening"]["unsupported"]);
+    let request = json!({"v":1,"id":"01a3185c-5000-7000-8000-000000000001","op":"interaction.answer","params":{"interactionId":id,"answer":reference["answered"]["answer"]}});
+    store
+        .lock()
+        .unwrap()
+        .admit(&request, &registry.principal(), None)?;
+    assert_eq!(
+        registry
+            .answer(&request, "observer", &[], oneshot::channel().1)
+            .await
+            .unwrap_err()
+            .code,
+        reference["ineligible"]
+    );
+    registry
+        .answer(&request, "console", &["form"], oneshot::channel().1)
+        .await?;
+    compare_frame(frame(&mut connection).await, &reference["frames"][1]);
+    assert_eq!(outcome(answered.await.unwrap()?), reference["answered"]);
+    assert_eq!(store.lock().unwrap().interactions()?.len(), 1);
+
+    let expired = ask(
+        reference["frames"][2]["interaction"]["timeout"].as_u64(),
+        true,
+    );
+    compare_frame(frame(&mut connection).await, &reference["frames"][2]);
+    compare_frame(frame(&mut connection).await, &reference["frames"][3]);
+    assert_eq!(outcome(expired.await.unwrap()?), reference["expired"]);
+    let detached = ask(None, true);
+    compare_frame(frame(&mut connection).await, &reference["frames"][4]);
+    registry.console_disconnected("console")?;
+    assert_eq!(outcome(detached.await.unwrap()?), reference["detached"]);
+    assert_eq!(registry.question_counts()?, (0, 0));
+    assert_eq!(store.lock().unwrap().interactions()?.len(), 1);
+    assert!(!ui.can_request(&form, Audience::Host));
+
+    registry.console_disconnected("observer")?;
+    drop(connection);
+    listener.close().await;
+    owner.release()?;
+    Ok(())
+}

@@ -1,4 +1,4 @@
-use crate::Result;
+use crate::{Result, automation::Release};
 use async_trait::async_trait;
 use felan_agent::CancellationToken;
 pub use felan_protocol::{
@@ -192,6 +192,18 @@ pub enum PresentationChange<'a> {
 pub trait ContextUi: Send + Sync {
     fn present(&self, change: PresentationChange<'_>) -> Result<()>;
     fn tools_expanded(&self) -> Result<bool>;
+    /// Whether a connected client may answer this form for the audience.
+    fn can_request_form(&self, _form: &UiForm, _audience: Audience) -> bool {
+        false
+    }
+    /// Calls the listener whenever the set of connected clients changes. A requester that cancels
+    /// its own signal there, because `can_request_form` turned false, ends its request at once.
+    fn subscribe_clients(&self, _listener: Arc<dyn Fn() + Send + Sync>) -> Release {
+        Box::new(|| {})
+    }
+    async fn request_form(&self, form: UiForm, options: RequestOptions) -> Result<UiRequestResult> {
+        UnavailableUi.request(form, options).await
+    }
     async fn dialog(&self, dialog: Dialog, options: RequestOptions)
     -> Result<Option<DialogAnswer>>;
     fn unsupported(&self, surface: &str) -> Result<()> {

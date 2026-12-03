@@ -1,10 +1,10 @@
 use crate::{
     broker::{Reply, SessionUi},
     registry::Entry,
-    ui_vocabulary::VocabularyRequest,
+    ui_vocabulary::{UiCallbacks, VocabularyRequest},
 };
 use async_trait::async_trait;
-use felan_extension::{Result, ui::*};
+use felan_extension::{Result, automation::Release, ui::*};
 use felan_models::CancellationToken;
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
@@ -118,6 +118,40 @@ impl ContextUi for DaemonUi {
     fn tools_expanded(&self) -> Result<bool> {
         self.entry()?;
         Ok(self.state.lock().unwrap().expanded)
+    }
+    fn can_request_form(&self, form: &UiForm, audience: Audience) -> bool {
+        !self.dialogs.is_cancelled() && self.port.can_request(form, audience)
+    }
+    fn subscribe_clients(&self, listener: Arc<dyn Fn() + Send + Sync>) -> Release {
+        match self.port.subscribe_clients(listener) {
+            Ok(release) => Box::new(release),
+            Err(_) => Box::new(|| {}),
+        }
+    }
+    async fn request_form(&self, form: UiForm, o: RequestOptions) -> Result<UiRequestResult> {
+        self.entry()?;
+        // A child of the caller's signal is cancelled in the same call as the caller's, which is
+        // when the broker looks for requests their requester gave up.
+        let signal = o.signal.unwrap_or_default().child_token();
+        if signal.is_cancelled() || self.dialogs.is_cancelled() {
+            return Ok(UiRequestResult::Cancelled {
+                reason: CancelReason::Abort,
+            });
+        }
+        let reply = self.port.request(
+            form,
+            VocabularyRequest {
+                binding_id: String::new(),
+                signal: signal.clone(),
+                audience: o.audience.unwrap_or(Audience::Session),
+                timeout_ms: o.timeout_ms,
+                deferrable: o.deferrable,
+                transient: o.transient,
+            },
+        );
+        tokio::pin!(reply);
+        tokio::select! { biased; v=&mut reply=>v, _=self.dialogs.cancelled()=> {signal.cancel();reply.await} }
+            .map_err(|e| e.message)
     }
     async fn dialog(&self, d: Dialog, o: RequestOptions) -> Result<Option<DialogAnswer>> {
         self.entry()?;
