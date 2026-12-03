@@ -29,6 +29,8 @@ struct Builtins {
 #[cfg(unix)]
 type Factory = fn(&Builtins) -> Box<dyn felan_extension::Extension>;
 #[cfg(unix)]
+const DEFAULT_HOST: &str = include_str!("../../../../apps/felan/src/host.json");
+#[cfg(unix)]
 const EXTENSIONS: &[(&str, Factory)] = &[
     ("@felan-ai/ext-ask-user", |_| {
         Box::new(felan_ext_ask_user::AskUserExtension::default())
@@ -176,6 +178,7 @@ async fn start(
         },
         configs,
     )?;
+    manager.default_config = Some(DEFAULT_HOST);
     factories.insert(
         platform::SPEC.into(),
         Arc::new(platform::PlatformFactory::from_environment(|name| {
@@ -233,6 +236,25 @@ async fn start(
         Arc::new(work),
     )
     .await
+}
+
+#[cfg(all(test, unix))]
+mod tests {
+    use super::{DEFAULT_HOST, EXTENSIONS};
+
+    #[test]
+    fn default_host_lists_the_registered_extensions_in_order() {
+        let host = felan_json::parse(DEFAULT_HOST).unwrap();
+        let packages = host["extensions"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|entry| entry["package"].as_str().unwrap());
+        assert!(packages.eq(EXTENSIONS.iter().map(|(name, _)| *name)));
+        assert_eq!(host["services"].as_array().unwrap().len(), 15);
+        assert_eq!(host["policy"]["projectTrust"], "ask");
+        assert_eq!(host["policy"]["dependencyInstalls"], "ask");
+    }
 }
 #[cfg(unix)]
 felan_daemon::daemon_main!(start);

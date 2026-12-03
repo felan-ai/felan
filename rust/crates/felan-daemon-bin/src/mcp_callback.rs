@@ -223,7 +223,16 @@ impl McpOAuthCallbackService for Callback {
 }
 
 #[derive(Default)]
-struct ListenerRegistry(AsyncMutex<HashMap<(String, u16), Arc<Endpoint>>>);
+struct ListenerRegistry {
+    endpoints: AsyncMutex<HashMap<(String, u16), Arc<Endpoint>>>,
+    #[cfg(test)]
+    listener: Mutex<Option<BoundListener>>,
+}
+
+#[cfg(not(test))]
+type BoundListener = TcpListener;
+#[cfg(test)]
+type BoundListener = Arc<TcpListener>;
 
 struct Endpoint {
     base: Url,
@@ -327,7 +336,7 @@ impl ListenerRegistry {
             return Err("OAuth redirectUri must include a valid port".into());
         }
         let key = (host.to_owned(), port);
-        let mut endpoints = self.0.lock().await;
+        let mut endpoints = self.endpoints.lock().await;
         endpoints.retain(|_, endpoint| !endpoint.closed.is_cancelled());
         if let Some(endpoint) = endpoints.get(&key) {
             if let Some(reservation) = endpoint.reserve(&url, state)? {
@@ -345,9 +354,7 @@ impl ListenerRegistry {
                 .find(|address| address.ip().is_loopback())
                 .ok_or_else(unavailable)?,
         };
-        let listener = TcpListener::bind(address)
-            .await
-            .map_err(|_| unavailable())?;
+        let listener = self.bind(address).await.map_err(|_| unavailable())?;
         let endpoint = Arc::new(Endpoint {
             base: url.clone(),
             pending: Mutex::default(),
@@ -360,6 +367,18 @@ impl ListenerRegistry {
         endpoints.insert(key, endpoint.clone());
         tokio::spawn(endpoint.serve(listener));
         Ok(reservation)
+    }
+
+    async fn bind(&self, address: SocketAddr) -> std::io::Result<BoundListener> {
+        #[cfg(test)]
+        if let Some(listener) = self.listener.lock().unwrap().take() {
+            assert_eq!(listener.local_addr()?, address);
+            return Ok(listener);
+        }
+        let listener = TcpListener::bind(address).await?;
+        #[cfg(test)]
+        let listener = Arc::new(listener);
+        Ok(listener)
     }
 }
 
@@ -401,7 +420,7 @@ impl Endpoint {
         }
     }
 
-    async fn serve(self: Arc<Self>, listener: TcpListener) {
+    async fn serve(self: Arc<Self>, listener: BoundListener) {
         let mut connections = JoinSet::new();
         loop {
             tokio::select! {
@@ -574,13 +593,22 @@ mod tests {
     const FIRST: &str = "fixture-state-aaaaaaaaaaaaaaaaaaaa";
     const SECOND: &str = "fixture-state-bbbbbbbbbbbbbbbbbbbb";
 
-    /// A test binds a port the system just reported as free. Two tests at once can be handed
-    /// the same port, so each holds this lock from the report to its end.
-    static PORTS: AsyncMutex<()> = AsyncMutex::const_new(());
-
-    async fn address() -> SocketAddr {
-        let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
-        listener.local_addr().unwrap()
+    async fn registry() -> (
+        Arc<ListenerRegistry>,
+        SocketAddr,
+        std::sync::Weak<TcpListener>,
+    ) {
+        let listener = Arc::new(TcpListener::bind("127.0.0.1:0").await.unwrap());
+        let address = listener.local_addr().unwrap();
+        let socket = Arc::downgrade(&listener);
+        (
+            Arc::new(ListenerRegistry {
+                listener: Mutex::new(Some(listener)),
+                ..Default::default()
+            }),
+            address,
+            socket,
+        )
     }
 
     async fn request(addr: SocketAddr, method: &str, path: &str) -> String {
@@ -596,9 +624,7 @@ mod tests {
 
     #[tokio::test]
     async fn matches_path_and_state_before_settling_a_shared_listener() {
-        let _ports = PORTS.lock().await;
-        let addr = address().await;
-        let registry = ListenerRegistry::default();
+        let (registry, addr, socket) = registry().await;
         let uri = format!("http://{addr}/callback");
         let first = registry.reserve(&uri, FIRST).await.unwrap();
         let second = registry
@@ -652,14 +678,12 @@ mod tests {
         timeout(Duration::from_secs(2), second.endpoint.closed.cancelled())
             .await
             .unwrap();
-        assert!(TcpStream::connect(addr).await.is_err());
+        assert!(socket.upgrade().is_none(), "Listener still bound at {addr}");
     }
 
     #[tokio::test]
     async fn a_denied_callback_keeps_the_authorization_servers_error_code() {
-        let _ports = PORTS.lock().await;
-        let addr = address().await;
-        let registry = ListenerRegistry::default();
+        let (registry, addr, _) = registry().await;
         let denied = registry
             .reserve(&format!("http://{addr}/callback"), FIRST)
             .await
@@ -687,10 +711,10 @@ mod tests {
 
     #[tokio::test]
     async fn request_cancellation_timeout_and_disposal_release_reservations() {
-        let _ports = PORTS.lock().await;
+        let (registry, addr, _) = registry().await;
         let root = tempfile::tempdir().unwrap();
         let service = Arc::new(Callback {
-            registry: Arc::default(),
+            registry,
             runtime: Arc::new(
                 felan_runtime::HostAgentRuntime::new(
                     root.path(),
@@ -707,7 +731,7 @@ mod tests {
             workers: TaskTracker::new(),
         });
         let hooks = Hooks(service.clone());
-        let uri = format!("http://{}/callback", address().await);
+        let uri = format!("http://{addr}/callback");
         let signal = CancellationToken::new();
         assert_eq!(
             service
@@ -718,6 +742,10 @@ mod tests {
             Some(UNAVAILABLE)
         );
         hooks.activate().await.unwrap();
+        let disposed = service
+            .reserve(&uri, SECOND, &CancellationToken::new(), None)
+            .await
+            .unwrap();
         let expired = service
             .reserve(&uri, FIRST, &signal, Some(1))
             .await
@@ -732,10 +760,6 @@ mod tests {
             Some("OAuth callback timed out")
         );
         let aborted = service.reserve(&uri, FIRST, &signal, None).await.unwrap();
-        let disposed = service
-            .reserve(&uri, SECOND, &CancellationToken::new(), None)
-            .await
-            .unwrap();
         signal.cancel();
         assert_eq!(
             timeout(Duration::from_secs(2), aborted.wait())
