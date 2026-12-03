@@ -168,12 +168,15 @@ async fn start(
                 .map(|d| ((*name).into(), d))
         })
         .collect();
+    let secrets = secret_storage::backend(fixture, &dir.join("agent"));
     let (mut manager, mut factories) = local_installation_with_builtin_configs(
         EXTENSIONS.iter().map(|(name, _)| (*name).to_owned()),
         Default::default(),
         LocalSetupOptions {
             dependencies: Some(Arc::new(setup_dependencies::HostDependencies)),
-            secrets: Some(secret_storage::backend(fixture)),
+            secrets: Some(Arc::new(felan_daemon::provider::SecretBackend::new(
+                secrets.clone(),
+            ))),
             ..Default::default()
         },
         configs,
@@ -218,6 +221,7 @@ async fn start(
             .find(|(name, _)| *name == package)
             .map(|(_, create)| create(&builtins))
     }))
+    .with_remote_secrets(secrets)
     .with_detached_process_adapter(Arc::new(process_adapter::LocalProcessAdapter))
     .with_message_projector(Arc::new(|entry, message| {
         use felan_ext_session_compaction::presentation;

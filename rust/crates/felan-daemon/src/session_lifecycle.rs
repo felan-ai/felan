@@ -96,7 +96,7 @@ fn catalog(
 }
 #[derive(Clone, Copy)]
 pub(crate) enum OpenTarget<'a> {
-    New,
+    New(Option<&'a str>),
     Child(&'a Value),
     Resume {
         id: &'a str,
@@ -110,8 +110,12 @@ pub(crate) enum OpenTarget<'a> {
     Import(&'a crate::admission::Command),
 }
 impl Registry {
-    pub async fn create(self: &Arc<Self>, params: &Value) -> Result<String> {
-        self.open(params, OpenTarget::New).await
+    pub(crate) async fn create_with_id(
+        self: &Arc<Self>,
+        params: &Value,
+        id: Option<&str>,
+    ) -> Result<String> {
+        self.open(params, OpenTarget::New(id)).await
     }
     pub async fn restore(self: &Arc<Self>, id: &str) -> Result<Arc<Entry>> {
         self.restore_from(id, None).await
@@ -248,7 +252,15 @@ impl Registry {
         };
         let execution = lineage.and_then(|row| row.get("execution"));
         let mut transcript = match source {
-            OpenTarget::New => Transcript::create(&cwd, &env.session_dir)?,
+            OpenTarget::New(id) => Transcript::create_with(
+                &cwd,
+                &env.session_dir,
+                felan_session::SessionOptions {
+                    id: id.map(str::to_owned),
+                    ..Default::default()
+                },
+                Box::new(felan_session::SystemSources),
+            )?,
             OpenTarget::Child(_) => Transcript::create_with(
                 &cwd,
                 &env.session_dir,
@@ -352,7 +364,12 @@ impl Registry {
             model: params.get("model").cloned(),
             thinking_level: params["thinking"].as_str().map(String::from),
         })?;
-        let runtime = crate::process_runtime::ProcessRuntime::new(self, &id, comp.runtime.clone());
+        let runtime = crate::process_runtime::ProcessRuntime::new(
+            self,
+            &id,
+            &identity.root,
+            comp.runtime.clone(),
+        );
         let models = provider.create_model_runtime(dir)?;
         let session_models = Arc::new(OnceLock::new());
         let slot = Arc::new(OnceLock::<Weak<Entry>>::new());
@@ -534,7 +551,7 @@ impl Registry {
                 if let OpenTarget::Child(child) = source {
                     fields["policy"] = child["policy"].clone();
                 }
-                if !matches!(source, OpenTarget::New) {
+                if !matches!(source, OpenTarget::New(_)) {
                     fields.as_object_mut().unwrap().shift_remove("draft");
                 }
                 row.as_object_mut().unwrap().extend(std::mem::take(fields.as_object_mut().unwrap()));
@@ -576,6 +593,7 @@ impl Registry {
                 attachments: Default::default(),
                 frames: frames.clone(),
                 barrier,
+                remote: self.remote.get().cloned(),
             });
             let weak = Arc::downgrade(&entry);
             let registry = Arc::downgrade(self);
@@ -624,6 +642,9 @@ impl Registry {
             entry.flush().await?;
             self.entries.lock().unwrap().insert(id.clone(), entry.clone());
             self.bind_execution_events(&identity, &entry);
+            if let Some(remote) = self.remote.get() {
+                remote.resident(id.clone());
+            }
             Ok(())
         }.await;
         if let Err(e) = opened {

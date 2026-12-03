@@ -34,6 +34,7 @@ pub(crate) struct Entry {
     pub attachments: Mutex<IndexMap<String, (Sender, Option<u64>)>>,
     pub frames: Arc<Mutex<mpsc::UnboundedReceiver<Result<Value>>>>,
     pub barrier: mpsc::Sender<oneshot::Sender<()>>,
+    pub remote: Option<crate::remote::Remote>,
 }
 impl Entry {
     pub async fn cancel_views(&self) -> Result<()> {
@@ -88,6 +89,9 @@ impl Entry {
             .lock()
             .unwrap()
             .retain(|_, (out, _)| out.send(&frame).is_ok());
+        if let Some(remote) = &self.remote {
+            remote.observe(frame);
+        }
     }
     /// Sends the frames the projection has queued to the current attachments without waiting for the pump.
     /// Stops at a queued projection error and returns it.
@@ -113,6 +117,8 @@ pub(crate) struct Registry {
     pub process_adapter: Option<Arc<dyn crate::processes::DetachedProcessAdapter>>,
     pub executions: crate::executions::Executions,
     pub broker: crate::broker::Broker,
+    pub remote: std::sync::OnceLock<crate::remote::Remote>,
+    pub remote_tasks: Mutex<IndexMap<String, Value>>,
     pub host: std::sync::OnceLock<crate::provider::HostServices>,
     pub input: RegistryInputs,
     pub agent_logs: Arc<crate::agent_logs::AgentLogs>,
@@ -155,6 +161,8 @@ impl Registry {
             process_adapter,
             executions: Default::default(),
             broker: Default::default(),
+            remote: Default::default(),
+            remote_tasks: Default::default(),
             host: Default::default(),
             agent_logs: crate::agent_logs::AgentLogs::new(input.owner.clone()),
             input,

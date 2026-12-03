@@ -286,6 +286,12 @@ impl<'a> RemoteOutbox<'a> {
         self.update(&id, c, Cursor::default());
         Ok(())
     }
+    pub fn pending_count(&self) -> Result<i64> {
+        self.sessions()?.into_iter().try_fold(0, |sum, id| {
+            let cursor = self.cursor(&id)?;
+            Ok(sum + cursor.last - cursor.acked)
+        })
+    }
     pub fn sessions(&self) -> Result<Vec<String>> {
         let mut ids = Vec::new();
         for (id, _) in self.db.records("outbox_cursor")? {

@@ -455,6 +455,9 @@ impl AgentSession {
             ..self.context.clone()
         }
     }
+    pub fn loaded_skills(&self) -> Vec<Value> {
+        self.base.lock().unwrap().skills.clone()
+    }
     pub fn options(&self) -> PromptOptions {
         self.run_options
             .lock()

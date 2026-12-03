@@ -362,6 +362,7 @@ impl Registry {
         client: &str,
         kinds: &[&str],
         gate: oneshot::Receiver<()>,
+        remote: bool,
     ) -> Result<()> {
         let args = &req["params"];
         let id = args["interactionId"].as_str().unwrap();
@@ -371,6 +372,10 @@ impl Registry {
             let (item, transient) = self.broker.find(&s, id)?;
             if item["scope"]["session"] != req["session"]
                 || !kinds.contains(&item["request"]["kind"].as_str().unwrap_or_default())
+                || remote
+                    && (transient
+                        || item["scope"]["kind"] != "session"
+                        || item["authority"] == "local-console")
                 || item["scope"]["kind"] == "host" && !host_allows(&item, client, kinds)
             {
                 return Err(reject("forbidden"));

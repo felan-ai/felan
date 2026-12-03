@@ -46,6 +46,8 @@ pub mod provider;
 #[cfg(unix)]
 pub mod registry;
 #[cfg(unix)]
+mod remote;
+#[cfg(unix)]
 mod run_hold;
 pub mod server;
 #[cfg(unix)]

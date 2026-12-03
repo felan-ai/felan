@@ -178,14 +178,22 @@ async fn host_forms_route_to_capable_consoles_and_expire_as_in_typescript() -> R
         .admit(&request, &registry.principal(), None)?;
     assert_eq!(
         registry
-            .answer(&request, "observer", &[], oneshot::channel().1)
+            .answer(&request, "observer", &[], oneshot::channel().1, false)
             .await
             .unwrap_err()
             .code,
         reference["ineligible"]
     );
+    assert_eq!(
+        registry
+            .answer(&request, "console", &["form"], oneshot::channel().1, true)
+            .await
+            .unwrap_err()
+            .code,
+        "forbidden"
+    );
     registry
-        .answer(&request, "console", &["form"], oneshot::channel().1)
+        .answer(&request, "console", &["form"], oneshot::channel().1, false)
         .await?;
     compare_frame(frame(&mut connection).await, &reference["frames"][1]);
     assert_eq!(outcome(answered.await.unwrap()?), reference["answered"]);

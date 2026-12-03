@@ -78,6 +78,26 @@ impl<'a> Connector<'a> {
             self.options.clock.clone(),
         )
     }
+    pub fn pairing_at(&self, api_url: &str) -> Result<HostPairing> {
+        HostPairing::new(api_url, &self.request()?, self.options.clock.clone())
+    }
+    pub fn api_origin(&self) -> Result<String> {
+        let url = url::Url::parse(&self.api_url()?).map_err(|_| offline())?;
+        Ok(url.origin().ascii_serialization())
+    }
+    pub fn host_id(&self) -> Option<String> {
+        self.platform.as_ref()?.info().ok()?["host"]["id"]
+            .as_str()
+            .map(str::to_owned)
+    }
+    pub fn set_shared(&mut self, session: &str, enabled: bool) -> Result<()> {
+        self.publisher
+            .set_explicit_sharing(session, enabled, (self.options.clock)(), true)?;
+        self.prune_text()
+    }
+    pub fn configured(&self) -> bool {
+        self.publisher.configured()
+    }
     pub fn projects(&self) -> Result<Value> {
         let s = self.publisher.store.settings()?;
         Ok(self

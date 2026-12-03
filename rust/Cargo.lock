@@ -698,6 +698,7 @@ dependencies = [
  "felan-models-anthropic",
  "felan-models-responses",
  "felan-protocol",
+ "felan-remote",
  "felan-runtime",
  "felan-session",
  "felan-store",

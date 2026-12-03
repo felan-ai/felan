@@ -17,6 +17,7 @@ default = ["tokio/signal", "nix/process"]
 [dependencies]
 base64.workspace = true
 felan-engine.workspace = true
+felan-remote.workspace = true
 
 felan-extension.workspace = true
 felan-session.workspace = true
@@ -46,7 +47,7 @@ url.workspace = true
 icu_collator.workspace = true
 
 [target.'cfg(unix)'.dependencies]
-nix = { workspace = true, features = ["fs", "socket", "user", "uio"] }
+nix = { workspace = true, features = ["fs", "socket", "user", "uio", "hostname"] }
 
 [dev-dependencies]
 tempfile.workspace = true

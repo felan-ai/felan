@@ -925,3 +925,28 @@ async fn concurrent_project_change_reregisters_latest_configuration() {
     .await
     .unwrap();
 }
+
+#[test]
+fn backfill_preserves_the_message_time_instead_of_the_publication_clock() {
+    let (_temp, owner, path) = isolated_store();
+    let db = ControlDatabase::open(owner, &path, None).unwrap();
+    let mut f = fixture();
+    let message_time = 1641179046000_i64;
+    f["snapshot"]["history"]["entries"] = json!([{
+        "id":"ab12bc34","entryId":"ab12bc34","role":"user","timestamp":message_time,
+        "content":[{"type":"text","text":"What color was the bicycle?"}]
+    }]);
+    let daemon = TestDaemon {
+        f: &f,
+        admissions: RefCell::default(),
+    };
+    let mut publisher =
+        felan_remote::publication::Publisher::new(&db, &daemon, Some("all")).unwrap();
+    let now = f["initial"].as_i64().unwrap();
+    publisher.configure(now).unwrap();
+    let entries = publisher.outbox.pending(text(&f["session"])).unwrap();
+    assert_eq!(entries[0]["change"]["type"], "message.completed");
+    assert_eq!(entries[0]["occurredAt"], message_time);
+    assert_eq!(entries[1]["change"]["type"], "model.updated");
+    assert_eq!(entries[1]["occurredAt"], now);
+}

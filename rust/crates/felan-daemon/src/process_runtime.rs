@@ -17,6 +17,7 @@ fn err(e: impl ToString) -> Error {
 pub(crate) struct ProcessRuntime {
     registry: Weak<Registry>,
     session: String,
+    root_session: String,
     raw: Arc<dyn AgentRuntime>,
     session_storage: ProcessStorage,
     logger: Option<Arc<dyn Logger>>,
@@ -26,11 +27,13 @@ impl ProcessRuntime {
     pub(crate) fn new(
         registry: &Arc<Registry>,
         session: &str,
+        root: &str,
         raw: Arc<dyn AgentRuntime>,
     ) -> Arc<Self> {
         Arc::new(Self {
             registry: Arc::downgrade(registry),
             session: session.into(),
+            root_session: root.into(),
             logger: registry.agent_logs.logger(raw.clone()),
             session_storage: ProcessStorage {
                 registry: Arc::downgrade(registry),
@@ -347,7 +350,7 @@ impl AgentRuntime for ProcessRuntime {
         self.raw.files()
     }
     fn tasks(&self) -> Option<&dyn AgentRuntimeTasks> {
-        self.raw.tasks()
+        Some(self)
     }
     fn storage(&self, scope: StorageScope) -> &dyn AgentRuntimeStorage {
         match scope {
@@ -394,6 +397,37 @@ impl AgentRuntime for ProcessRuntime {
     }
     async fn passive(&self, operation: PassiveOperation<'_>) -> Result<()> {
         self.raw.passive(operation).await
+    }
+}
+
+impl AgentRuntimeTasks for ProcessRuntime {
+    fn changed(&self, tasks: &[AgentRuntimeTask]) {
+        if let Some(inner) = self.raw.tasks() {
+            inner.changed(tasks);
+        }
+        let Ok(registry) = self.current() else { return };
+        let Some(remote) = registry.remote.get() else {
+            return;
+        };
+        let tasks = json!(tasks);
+        if registry
+            .remote_tasks
+            .lock()
+            .unwrap()
+            .insert(self.root_session.clone(), tasks.clone())
+            .as_ref()
+            == Some(&tasks)
+        {
+            return;
+        }
+        if let Ok(rows) = registry.input.store.lock().unwrap().session_metadatas() {
+            for row in rows
+                .iter()
+                .filter(|row| row["root"] == self.root_session && row.get("deletedAt").is_none())
+            {
+                remote.observe(json!({"v":1,"session":row["id"],"rev":row["revision"],"change":{"type":"tasks.updated"}}));
+            }
+        }
     }
 }
 

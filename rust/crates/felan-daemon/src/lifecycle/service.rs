@@ -30,6 +30,8 @@ pub trait DaemonWork: Send + Sync {
     fn maintenance(&self) -> Arc<dyn ServicePort>;
     async fn create_registry_and_broker(&self, input: RegistryInputs) -> Result<()>;
     async fn bind_host_services(&self, setup: HostServices) -> Result<()>;
+    async fn start_remote(&self, _admission: OrderedAdmission) {}
+    async fn stop_remote(&self) {}
     async fn connection(
         &self,
         connection: LocalConnection,
@@ -228,6 +230,8 @@ impl LifecycleHost for Resources {
         self.admission.settle().await;
         self.work.settle_commands().await?;
         self.work.dispose_sessions().await?;
+        // The connector outlives the sessions: it records their eviction in the outbox for the next start to publish.
+        self.work.stop_remote().await;
         self.providers.dispose().await?;
         if let Some(l) = self.listener.lock().await.take() {
             l.close().await;
@@ -341,6 +345,7 @@ pub async fn start_service(
         let l = lifecycle.clone();
         let w = work.clone();
         let loss = owner.subscribe();
+        work.start_remote(admission.clone()).await;
         let listen = listen_local_ipc(owner.clone(), move |c| {
             let (l, a, w) = (l.clone(), a.clone(), w.clone());
             async move { w.connection(c, l, a).await }
@@ -394,6 +399,7 @@ pub async fn start_service(
                 work.drain_setup().await?;
             }
             if registry {
+                work.stop_remote().await;
                 work.shutdown_registry(false).await?;
                 work.dispose_sessions().await?;
             }

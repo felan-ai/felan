@@ -1,21 +1,24 @@
 use async_trait::async_trait;
-use felan_daemon::{
-    Error, Result,
-    provider::{SecretBackend, SecretStorage},
-};
+use felan_daemon::{Error, Result, provider::SecretStorage};
 use std::{
     collections::HashMap,
+    path::{Path, PathBuf},
     sync::{Arc, Mutex},
 };
 use tokio_util::sync::CancellationToken;
 
-pub(crate) fn backend(fixture: bool) -> Arc<SecretBackend> {
-    let storage: Arc<dyn SecretStorage> = if fixture {
-        Arc::new(Fixture::default())
+pub(crate) fn backend(fixture: bool, agent: &Path) -> Arc<dyn SecretStorage> {
+    if fixture {
+        let remote_file = (std::env::var_os("FELAN_DAEMON_FIXTURE_REMOTE_SECRET").as_deref()
+            == Some("1".as_ref()))
+        .then(|| agent.join("fixture-remote-credential"));
+        Arc::new(Fixture {
+            values: Mutex::default(),
+            remote_file,
+        })
     } else {
         Arc::new(Native)
-    };
-    Arc::new(SecretBackend::new(storage))
+    }
 }
 
 fn unavailable() -> Error {
@@ -30,8 +33,19 @@ fn check(signal: &CancellationToken) -> Result<()> {
     }
 }
 
-#[derive(Default)]
-struct Fixture(Mutex<HashMap<(String, String), String>>);
+struct Fixture {
+    values: Mutex<HashMap<(String, String), String>>,
+    remote_file: Option<PathBuf>,
+}
+impl Fixture {
+    fn remote_file(&self, namespace: &str, key: &str) -> Option<&Path> {
+        if (namespace, key) == ("remote", "pat") {
+            self.remote_file.as_deref()
+        } else {
+            None
+        }
+    }
+}
 
 #[async_trait]
 impl SecretStorage for Fixture {
@@ -42,8 +56,15 @@ impl SecretStorage for Fixture {
         signal: CancellationToken,
     ) -> Result<Option<String>> {
         check(&signal)?;
+        if let Some(path) = self.remote_file(namespace, key) {
+            return match std::fs::read_to_string(path) {
+                Ok(value) => Ok(Some(value)),
+                Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(None),
+                Err(_) => Err(unavailable()),
+            };
+        }
         Ok(self
-            .0
+            .values
             .lock()
             .map_err(|_| unavailable())?
             .get(&(namespace.into(), key.into()))
@@ -58,7 +79,19 @@ impl SecretStorage for Fixture {
         signal: CancellationToken,
     ) -> Result<()> {
         check(&signal)?;
-        self.0
+        if let Some(path) = self.remote_file(namespace, key) {
+            use std::{io::Write, os::unix::fs::OpenOptionsExt};
+            return std::fs::OpenOptions::new()
+                .write(true)
+                .create(true)
+                .truncate(true)
+                .mode(0o600)
+                .custom_flags(nix::libc::O_NOFOLLOW)
+                .open(path)
+                .and_then(|mut file| file.write_all(value.as_bytes()))
+                .map_err(|_| unavailable());
+        }
+        self.values
             .lock()
             .map_err(|_| unavailable())?
             .insert((namespace.into(), key.into()), value);
@@ -67,7 +100,14 @@ impl SecretStorage for Fixture {
 
     async fn remove(&self, namespace: &str, key: &str, signal: CancellationToken) -> Result<()> {
         check(&signal)?;
-        self.0
+        if let Some(path) = self.remote_file(namespace, key) {
+            return match std::fs::remove_file(path) {
+                Ok(()) => Ok(()),
+                Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(()),
+                Err(_) => Err(unavailable()),
+            };
+        }
+        self.values
             .lock()
             .map_err(|_| unavailable())?
             .remove(&(namespace.into(), key.into()));

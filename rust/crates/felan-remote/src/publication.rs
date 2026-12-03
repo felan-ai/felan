@@ -95,6 +95,9 @@ impl<'a> Publisher<'a> {
             buffered: HashMap::new(),
         })
     }
+    pub fn configured(&self) -> bool {
+        self.configured
+    }
     pub fn share(&self) -> &str {
         &self.share
     }
@@ -272,11 +275,26 @@ impl<'a> Publisher<'a> {
         Ok(())
     }
     pub fn set_shared(&mut self, session: &str, enabled: bool, now: i64) -> Result<()> {
+        self.set_explicit_sharing(session, enabled, now, false)
+    }
+    pub(crate) fn set_explicit_sharing(
+        &mut self,
+        session: &str,
+        enabled: bool,
+        now: i64,
+        root_first: bool,
+    ) -> Result<()> {
         let row = self
             .row(session)?
             .ok_or_else(|| Error::new("not_found", "Session not found."))?;
         let root = field(&row, "root")?;
-        let mut record = self.record(root)?;
+        let previous = self.store.session(root)?;
+        let mut record = match previous {
+            Some(record) => record,
+            None if root_first => self.store.session(session)?.unwrap_or_else(||
+                json!({"shared":self.share=="all","origin":"local","backfilled":false,"unsharedPending":false})),
+            None => self.record(root)?,
+        };
         if record.get("terminal").is_some()
             || self
                 .store
@@ -296,6 +314,13 @@ impl<'a> Publisher<'a> {
             .filter(|row| row["root"] == root)
             .map(|row| Ok((self.shared(field(&row, "id")?, root)?, row)))
             .collect::<Result<Vec<_>>>()?;
+        if root_first {
+            let pending = !enabled
+                && (flag(&record, "unsharedPending")
+                    || flag(&record, "shared") && flag(&record, "backfilled")
+                    || self.shared(session, root)?);
+            record["unsharedPending"] = json!(pending);
+        }
         record["shared"] = json!(enabled);
         record["explicit"] = json!(true);
         self.store.set_session(root, &record)?;

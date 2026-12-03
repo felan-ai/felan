@@ -58,6 +58,9 @@ pub(crate) const OPERATIONS: &[&str] = &[
     "host.setup.open_link",
     "host.open_interaction",
     "host.subscriptions",
+    "session.remote",
+    "remote.status",
+    "remote.configure",
     "host.stop",
     "host.restart",
     "host.logs",
@@ -68,6 +71,9 @@ pub(crate) fn reject(code: &'static str) -> Error {
 }
 pub(crate) fn accepted(req: &Value, result: Value) -> Value {
     json!({"v":1,"re":req["id"],"outcome":"accepted","result":result})
+}
+pub(crate) struct RemoteRequest {
+    pub session_id: Option<String>,
 }
 impl Registry {
     async fn setup_model_ready(&self) -> bool {
@@ -164,11 +170,15 @@ impl Registry {
         kinds: Vec<&'static str>,
         signal: felan_models::CancellationToken,
         response_sent: oneshot::Receiver<()>,
+        remote: Option<RemoteRequest>,
     ) -> Handler {
         let r = self.clone();
         Box::new(move |cmd| {
             Box::pin(async move {
                 r.check()?;
+                if remote.is_some() && r.draining.load(Ordering::Acquire) {
+                    return Err(crate::admission::HandlerError::Withdrawn(reject("busy")));
+                }
                 let req = &cmd.request;
                 let session = req["session"].as_str().unwrap_or_default();
                 let params = &req["params"];
@@ -190,6 +200,24 @@ impl Registry {
                         {
                             return Err(Error::new("authentication_required","No model is available. Log in with /login or configure a provider API key.").into());
                         }
+                        let requested = remote
+                            .as_ref()
+                            .and_then(|remote| remote.session_id.as_deref());
+                        if let Some(id) = requested
+                            && r.input
+                                .store
+                                .lock()
+                                .unwrap()
+                                .find_session_metadata(id)
+                                .map_err(Error::from)?
+                                .is_some()
+                        {
+                            return Err(Error::new(
+                                "request_conflict",
+                                "Session identity is already registered.",
+                            )
+                            .into());
+                        }
                         let mut creation = params.clone();
                         if let Some(config) = params.get("config") {
                             let overrides = r.session_overrides(config, vec![]).await?;
@@ -198,7 +226,7 @@ impl Registry {
                             }
                         }
                         cmd.dispatch(|| ())?;
-                        let session_id = r.create(&creation).await?;
+                        let session_id = r.create_with_id(&creation, requested).await?;
                         json!({"sessionId":session_id})
                     }
                     Some("compact") => {
@@ -237,6 +265,13 @@ impl Registry {
                         let (text, images) = if command {
                             let name = params["name"].as_str().unwrap();
                             let commands = e.engine.commands();
+                            if remote.is_some() {
+                                return Err(Error::new(
+                                    "unavailable",
+                                    crate::session_actions::unknown_command(name, &[]),
+                                )
+                                .into());
+                            }
                             if !commands.iter().any(|c| c.invocation_name == name) {
                                 return Err(Error::new(
                                     "unavailable",
@@ -367,7 +402,8 @@ impl Registry {
                     }
                     Some("interaction.answer") => {
                         cmd.assert_dispatch()?;
-                        r.answer(req, &client, &kinds, response_sent).await?;
+                        r.answer(req, &client, &kinds, response_sent, remote.is_some())
+                            .await?;
                         json!({})
                     }
                     Some("cancel") => {
@@ -419,6 +455,13 @@ impl Registry {
                     }
                     Some("session.branch.select" | "session.entry.label") => {
                         r.change_tree(cmd, session, response_sent).await?;
+                        json!({})
+                    }
+                    Some("session.remote") => {
+                        let remote = r.remote.get().ok_or_else(|| reject("unavailable"))?;
+                        r.entry(session)?;
+                        r.commit(cmd, session)?;
+                        remote.share(session, params["shared"] == true).await?;
                         json!({})
                     }
                     Some("session.delete") => {

@@ -172,6 +172,25 @@ impl ControlDatabase {
     pub fn directory(&self) -> &Path {
         &self.directory
     }
+    pub fn open_peer(&self) -> Result<Self> {
+        self.assert_current()?;
+        let mut peer = Self {
+            owner: self.owner.clone(),
+            directory: self.directory.clone(),
+            initialization: self.initialization.clone(),
+            store_id: self.store_id.clone(),
+            db: None,
+            watch: None,
+            init_pin: Some(Pin::new(&self.initialization)?),
+            file_pin: None,
+            rebuilt: self.rebuilt,
+            poisoned: Cell::new(false),
+            fault: None,
+        };
+        peer.connect()?;
+        self.assert_current()?;
+        Ok(peer)
+    }
     pub fn rebuilt(&self) -> bool {
         self.rebuilt
     }

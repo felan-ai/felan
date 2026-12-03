@@ -38,6 +38,7 @@ mod local {
         process_adapter: Option<Arc<dyn crate::processes::DetachedProcessAdapter>>,
         registry: OnceLock<Arc<Registry>>,
         maintenance: Arc<Maintenance>,
+        remote_secrets: Option<Arc<dyn crate::provider::SecretStorage>>,
     }
     impl SessionServer {
         pub fn new(extensions: Extensions) -> Self {
@@ -50,6 +51,7 @@ mod local {
                 process_adapter: None,
                 registry: Default::default(),
                 maintenance: Arc::default(),
+                remote_secrets: None,
             }
         }
         pub fn with_message_projector(
@@ -57,6 +59,13 @@ mod local {
             projector: Arc<crate::projection::Projector>,
         ) -> Self {
             self.projector = Some(projector);
+            self
+        }
+        pub fn with_remote_secrets(
+            mut self,
+            secrets: Arc<dyn crate::provider::SecretStorage>,
+        ) -> Self {
+            self.remote_secrets = Some(secrets);
             self
         }
         fn reg(&self) -> &Arc<Registry> {
@@ -261,6 +270,9 @@ mod local {
                     .copied()
                     .filter(|op| match *op {
                         "ui.action" => client.ui_actions,
+                        "session.remote" | "remote.status" | "remote.configure" => {
+                            self.remote.get().is_some()
+                        }
                         "host.subscriptions" => self.subscriptions().is_some(),
                         op if op.starts_with("host.setup.") => self.setup().is_some(),
                         _ => true,
@@ -291,6 +303,7 @@ mod local {
                 && !matches!(
                     op,
                     "host.status"
+                        | "remote.status"
                         | "host.logs"
                         | "host.stop"
                         | "host.restart"
@@ -329,6 +342,15 @@ mod local {
                     result["composition"] = json!(composition);
                     result["active"] = json!({"sessions":sessions,"runs":runs,"work":runs+processes+providers+interactions,"attachments":attachments,"workByKind":{"sessions":runs,"processes":processes,"interactions":interactions,"providers":providers}});
                     result["setupNeeds"] = json!([]);
+                    Ok(accepted(&req, result))
+                }
+                "remote.status" | "remote.configure" => {
+                    let remote = self.remote.get().ok_or_else(|| reject("unavailable"))?;
+                    let result = if op == "remote.status" {
+                        remote.status().await?
+                    } else {
+                        remote.configure(params.clone()).await?
+                    };
                     Ok(accepted(&req, result))
                 }
                 "host.logs" => Ok(accepted(
@@ -490,6 +512,7 @@ mod local {
                                     client.kinds.clone(),
                                     client.out.closed.clone(),
                                     gate,
+                                    None,
                                 )
                             }),
                             None,
@@ -522,6 +545,26 @@ mod local {
                     .await;
             }
             self.reg().host.set(host).map_err(|_| reject("busy"))
+        }
+        async fn start_remote(&self, admission: OrderedAdmission) {
+            let Some(secrets) = &self.remote_secrets else {
+                return;
+            };
+            if let Ok(remote) =
+                crate::remote::Remote::start(self.reg(), admission, secrets.clone()).await
+            {
+                let _ = self.reg().remote.set(remote);
+            } else {
+                let _ = self.reg().input.logs.lock().unwrap().write(
+                    crate::supervisor::LogStream::Stderr,
+                    "Remote connector storage is unavailable; local sessions remain available.",
+                );
+            }
+        }
+        async fn stop_remote(&self) {
+            if let Some(remote) = self.reg().remote.get() {
+                remote.stop().await;
+            }
         }
         async fn connection(
             &self,
@@ -633,6 +676,9 @@ mod local {
         }
         fn begin_drain(&self) -> Result<()> {
             self.reg().draining.store(true, Ordering::Release);
+            if let Some(remote) = self.reg().remote.get() {
+                remote.drain(true);
+            }
             self.reg().host_workers.interrupt();
             if let Some(setup) = self.reg().setup() {
                 setup.set_draining(true);
@@ -642,6 +688,9 @@ mod local {
         fn end_drain(&self) -> Result<()> {
             self.reg().release_steps()?;
             self.reg().draining.store(false, Ordering::Release);
+            if let Some(remote) = self.reg().remote.get() {
+                remote.drain(false);
+            }
             if let Some(setup) = self.reg().setup() {
                 setup.set_draining(false);
             }
@@ -784,6 +833,7 @@ mod local {
             result
         }
         async fn ownership_lost(&self) {
+            self.stop_remote().await;
             self.reg().fenced.store(true, Ordering::Release);
             for (_, e) in self.reg().residents() {
                 e.engine.abort().await;
