@@ -5,6 +5,7 @@ import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'nod
 import { fileURLToPath } from 'node:url';
 import { provider } from '../session-compare/provider.mjs';
 import { fixtureTools } from '../session-compare/fixture-tools.mjs';
+import { fixtureChromeDiscoverySource } from '../session-compare/chrome-fixture.mjs';
 import { fixtureSecretStorageSource, mcpConfig } from '../session-compare/mcp-fixture.mjs';
 
 export const tool = dirname(fileURLToPath(import.meta.url));
@@ -84,6 +85,8 @@ export function stage() {
     writeFileSync(file, source);
     const credentials = join(base, 'apps/felan/dist/providers/credential-storage.js');
     writeFileSync(credentials, fixtureSecretStorageSource(readFileSync(credentials, 'utf8')));
+    const chrome = join(base, 'apps/felan/dist/providers/browser/chrome-devtools.js');
+    writeFileSync(chrome, fixtureChromeDiscoverySource(readFileSync(chrome, 'utf8')));
     return { ...saved, profile, node: join(base, 'node'), cli: join(base, 'apps/felan/dist/cli.js') };
   } catch (e) { saved.remove(); throw e; }
 }

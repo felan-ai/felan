@@ -158,6 +158,13 @@ export async function provider(i, scripts, records, host = 'm1', titles = [], {
       res.end(JSON.stringify({ error: { message: script.error, code: 'context_length_exceeded' } }));
       return;
     }
+    if (script.startDelay !== undefined) {
+      // The first byte makes the daemon start the assistant message. A reply that starts inside the
+      // daemon's 25 ms projection interval records an order no real provider produces.
+      assert(Number.isInteger(script.startDelay) && script.startDelay > 0 && script.startDelay <= 1000, 'Invalid start delay');
+      await sleep(script.startDelay, undefined, { ref: false });
+      if (res.destroyed) return;
+    }
     res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-cache' });
     const parts = streamParts(script.parts, res);
     if (requestApi === 'anthropic-messages') return anthropic(res, request.model, number, parts, script.finish, script.usage);
