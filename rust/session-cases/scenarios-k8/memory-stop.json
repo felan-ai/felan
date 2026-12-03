@@ -1,0 +1,107 @@
+{
+  "name": "Cancel a dreaming run when the daemon stops",
+  "legacyTranscripts": [
+    "insights-blue"
+  ],
+  "memoryFixture": true,
+  "tools": {
+    "git": {
+      "script": "exit 1"
+    }
+  },
+  "transcriptCount": 2,
+  "model": {
+    "extraModels": [
+      {
+        "id": "gpt-5.4-mini",
+        "name": "GPT 5.4 Mini"
+      }
+    ]
+  },
+  "steps": [
+    {
+      "send": {
+        "op": "hello",
+        "params": {
+          "clientVersion": "$version",
+          "protocol": 1,
+          "kind": "headless",
+          "interactionKinds": [],
+          "capabilities": [],
+          "target": "$target"
+        }
+      }
+    },
+    {
+      "send": {
+        "op": "attach",
+        "session": "insights-blue",
+        "params": {
+          "expected": "$identity"
+        }
+      }
+    },
+    {
+      "restart": true,
+      "makeMemoryDue": "insights-blue"
+    },
+    {
+      "send": {
+        "op": "hello",
+        "params": {
+          "clientVersion": "$version",
+          "protocol": 1,
+          "kind": "headless",
+          "interactionKinds": [],
+          "capabilities": [],
+          "target": "$target"
+        }
+      }
+    },
+    {
+      "waitForRequests": 2
+    },
+    {
+      "waitForMemoryJournal": "call_update_memory"
+    },
+    {
+      "waitForSetupWorker": 200
+    },
+    {
+      "control": {
+        "op": "host.stop",
+        "params": {
+          "expected": "$identity",
+          "mode": "drain"
+        }
+      }
+    },
+    {
+      "waitForStop": true
+    }
+  ],
+  "provider": [
+    {
+      "parts": [
+        {
+          "tool": "write",
+          "args": {
+            "path": ".memory/summary.md",
+            "content": "# Memory summary\n\nThe second bicycle was blue.\n"
+          },
+          "id": "call_update_memory"
+        }
+      ],
+      "finish": "tool_calls"
+    },
+    {
+      "parts": [
+        {
+          "text": "A reply the worker should not receive.",
+          "after": "never-release"
+        }
+      ]
+    }
+  ],
+  "captureMemoryRun": true
+}

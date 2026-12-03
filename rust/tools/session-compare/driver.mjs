@@ -9,7 +9,7 @@ import { FELAN_VERSION } from '../../../apps/felan/dist/version.js';
 import { connectLocalIpc } from '../../../apps/daemon/dist/daemon/ipc.js';
 import { protocolTarget } from '../../../apps/daemon/dist/daemon/target.js';
 import { check, daemon, jsonClient, stop } from './isolation.mjs';
-import { makeMemoryDue, memoryDirectory } from './memory-fixture.mjs';
+import { makeMemoryDue, memoryDirectory, memoryWriterOwner, retainedMemoryManifest } from './memory-fixture.mjs';
 import { followMcpAuthorization } from './mcp-fixture.mjs';
 
 function uuid7() {
@@ -212,12 +212,44 @@ export async function drive(i, cmd, scenario, art, provider) {
         }
         continue;
       }
+      if (step.waitForMemoryRun) {
+        check(i);
+        assert(scenario.captureMemoryRun);
+        const project = memoryDirectory(i.agent, i.work);
+        const deadline = performance.now() + 10000;
+        while (JSON.parse(retainedMemoryManifest(project) ?? 'null')?.status !== step.waitForMemoryRun) {
+          assert(performance.now() < deadline, `Memory worker did not become ${step.waitForMemoryRun}`);
+          await sleep(20);
+        }
+        continue;
+      }
+      if (step.waitForMemoryJournal) {
+        check(i);
+        assert(scenario.captureMemoryRun);
+        const project = memoryDirectory(i.agent, i.work);
+        const manifest = JSON.parse(retainedMemoryManifest(project));
+        assert(/^[0-9Ta-fZ_-]+\.jsonl$/.test(manifest.sessionFile));
+        const file = join(i.agent, 'sessions/memory', manifest.sessionFile);
+        const deadline = performance.now() + 10000;
+        for (;;) {
+          const journal = readFileSync(file, 'utf8');
+          const complete = journal.slice(0, journal.lastIndexOf('\n')).split('\n').map(JSON.parse);
+          if (complete.some(entry => entry.message?.toolCallId === step.waitForMemoryJournal)) break;
+          assert(performance.now() < deadline, 'Memory worker did not flush the tool result');
+          await sleep(20);
+        }
+        continue;
+      }
       if (step.restart) {
         assert([true, 'ts', 'crash'].includes(step.restart), 'Unknown daemon restart mode');
         for (const x of clients.values()) x.socket.destroy();
         clients.clear();
         if (step.restart === 'crash') {
           check(i);
+          if (scenario.captureMemoryLocks) {
+            art.memoryLockOwner = memoryWriterOwner(memoryDirectory(i.agent, i.work));
+            assert.equal(JSON.parse(art.memoryLockOwner).pid, d.child.pid);
+          }
           assert(d.child.kill('SIGKILL'));
           assert.equal((await d.child.done).signal, 'SIGKILL');
           d = undefined;

@@ -1,0 +1,20 @@
+{
+  "name": "Open the canonical memory directory after a host form is confirmed",
+  "legacyTranscripts": ["insights-blue"],
+  "memoryFixture": true,
+  "tools": {
+    "git": {"script": "exit 1"},
+    "open": {"script": "[ \"$#\" -eq 1 ] || exit 1\ncase \"$1\" in\n  */memory/v1/projects/*/current) sleep 0.1; printf '%s\\n' \"$1\" > memory-opened; exit 0 ;;\nesac\nexit 1"},
+    "xdg-open": {"script": "[ \"$#\" -eq 1 ] || exit 1\ncase \"$1\" in\n  */memory/v1/projects/*/current) sleep 0.1; printf '%s\\n' \"$1\" > memory-opened; exit 0 ;;\nesac\nexit 1"}
+  },
+  "steps": [
+    {"send":{"op":"hello","params":{"clientVersion":"$version","protocol":1,"kind":"headless","interactionKinds":["form"],"capabilities":[],"target":"$target"}}},
+    {"send":{"op":"attach","session":"insights-blue","params":{"expected":"$identity"}}},
+    {"send":{"op":"command.invoke","session":"insights-blue","params":{"name":"memory","arguments":"open"}},"save":{"run":"result.runId"}},
+    {"wait":{"interaction.state":"waiting","interaction.scope.kind":"host","interaction.request.form.title":"Open memory directory"},"save":{"interaction":"interaction.id"}},
+    {"send":{"op":"interaction.answer","params":{"interactionId":"$interaction","answer":{"kind":"form","actionId":"open","outcome":"submit","values":{}}}}},
+    {"wait":{"change.type":"run.updated","change.run.state":"idle","change.run.id":"$run"}},
+    {"waitForWorkspaceFile":"memory-opened"}
+  ],
+  "provider": []
+}

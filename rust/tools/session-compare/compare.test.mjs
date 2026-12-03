@@ -307,6 +307,34 @@ test('a child session row and the row of its parent\'s streamed message compare 
   // A row read from the transcript is not written by that timer, so its order still counts.
   assert.notEqual(normalized(exchanged(earlier))[key], normalized(ref)[key]);
 });
+test('with memory loaded, a run\'s idle frame and its last flush compare in either order', options, () => {
+  const key = 'server-frames.jsonl';
+  const ref = read('web-html', new URL('../../session-cases/reference-k8/', import.meta.url));
+  const rows = ref[key].trimEnd().split('\n').map((line) => JSON.parse(line));
+  const at = rows.findLastIndex((row) => row.frame.change?.type === 'run.updated' && row.frame.change.run.state === 'idle');
+  assert.deepEqual(rows.slice(at + 1, at + 3).map((row) => row.frame.change.type), ['message.completed', 'branch.updated']);
+  const text = (list) => ({ ...ref, [key]: list.map((row) => JSON.stringify(row)).join('\n') + '\n' });
+  // What the TypeScript daemon emits when the memory checkpoint outlasts the projection timer.
+  const [idle, message, branch] = structuredClone(rows.slice(at, at + 3));
+  const first = idle.frame.rev;
+  message.frame.rev = first; branch.frame.rev = first + 1; idle.frame.rev = first + 2;
+  assert.equal(branch.frame.change.history.revision, first + 2);
+  branch.frame.change.history.revision = first + 1;
+  const late = text([...rows.slice(0, at), message, branch, idle, ...rows.slice(at + 3)]);
+  assert.notEqual(late[key], ref[key]);
+  assert.deepEqual(differences(ref, late), []);
+  // The frames themselves still count.
+  const other = structuredClone(message);
+  other.frame.change.message.role = 'user';
+  assert.equal(differences(ref, text([...rows.slice(0, at), other, branch, idle, ...rows.slice(at + 3)])).length, 1);
+  // A revision that does not continue the group is not renumbered away.
+  const gap = structuredClone(idle);
+  gap.frame.rev = first + 3;
+  assert.equal(differences(ref, text([...rows.slice(0, at), message, branch, gap, ...rows.slice(at + 3)])).length, 1);
+  // Without the memory command the order of the same frames is compared.
+  const plain = (files) => ({ ...files, [key]: files[key].replaceAll('"name":"memory"', '"name":"memory-off"') });
+  assert.equal(differences(plain(ref), plain(late)).length, 1);
+});
 test('a declared transport failure diagnostic hides the stack, the error text and the key position only', options, () => {
   const declared = JSON.parse(readFileSync(new URL('../../session-cases/declared-differences.json', import.meta.url)));
   const ref = read('s01'), key = 'transcripts/1.jsonl';
@@ -401,4 +429,34 @@ test('memory projection replaces only the generated UUID in the transcript and i
   assert.equal(differences(ref, capture(second, { referenced: first })).length, 2);
   assert.equal(differences(ref, capture(second, { system: 'Other prompt' })).length, 1);
   assert.equal(differences(capture(first, { generated: false }), capture(second, { generated: false })).length, 2);
+});
+
+test('retained memory run clocks and UUIDs do not hide changes to the checkpoint or prompt', options, () => {
+  const first = ['01a23cb4-d8f9-76c1-ad22-5c951ef273de', '16:20:14.713', '16:20:14.714', '16:20:14.908'];
+  const second = ['01a23cb4-df61-771d-b95b-a7116176e35e', '16:20:16.353', '16:20:16.353', '16:20:16.546'];
+  const journal = 'transcripts/1.jsonl', manifest = 'memory/run/manifest.json';
+  const provider = 'provider-requests.jsonl', paths = 'transcripts/paths.json';
+  function run([id, created, start, finish], { leafId = 'ab12bc36', workspace = id, prompt = 'Instructions' } = {}) {
+    const iso = time => `2026-12-03T${time}Z`;
+    const sessionFile = `${iso(created).replaceAll(/[:.]/g, '-')}_${id}.jsonl`;
+    const cwd = `<cwd>\n/fixture/agent/memory/v1/projects/${'0'.repeat(64)}/runs/${workspace}/workspace\n</cwd>`;
+    const data = { kind: 'memory', version: 1, sessionId: id, sessionFile, startedAt: iso(start), finishedAt: iso(finish), checkpoints: [{ leafId }] };
+    const lines = rows => rows.map(row => JSON.stringify(row) + '\n').join('');
+    return {
+      [paths]: JSON.stringify([`sessions/memory/${sessionFile}`]) + '\n',
+      [journal]: lines([{ type: 'session', id, timestamp: iso(created) },
+        { type: 'custom', customType: 'felan-memory-run', data }, { type: 'message', message: { role: 'system', content: '', sections: { cwd } } }]),
+      [manifest]: JSON.stringify(data, null, 2) + '\n',
+      [provider]: lines([{ body: JSON.stringify({ messages: [{ role: 'system', content: `${prompt}\n\n${cwd}` }] }) }]),
+    };
+  }
+  const ref = run(first);
+  assert.deepEqual(differences(ref, run(second)), []);
+  assert.equal(differences(ref, run(second, { leafId: 'ab12bc35' })).length, 2);
+  assert.equal(differences(ref, run(second, { workspace: first[0] })).length, 2);
+  assert.equal(differences(ref, run(second, { prompt: 'Other instructions' })).length, 1);
+  const stop = ref[manifest].replace('16:20:14.908', 'fixed value');
+  assert.equal(differences(ref, { ...ref, [manifest]: stop }).length, 1);
+  const differentPath = ref[paths].replace('sessions/memory/', 'sessions/other/');
+  assert(differences(ref, { ...ref, [paths]: differentPath }).some(diff => diff.startsWith(paths)));
 });

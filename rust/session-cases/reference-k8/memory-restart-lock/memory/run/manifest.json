@@ -1,0 +1,25 @@
+{
+  "version": 1,
+  "kind": "memory",
+  "sessionId": "01a23cbb-6443-7535-b472-95787c2aa981",
+  "sessionFile": "2026-12-03T16-27-23-588Z_01a23cbb-6443-7535-b472-95787c2aa981.jsonl",
+  "projectKey": "56c8e6539170ea03d636aa00f5c7e8159cc70408b155bbff7d0d7827f85f3649",
+  "projectRoot": "/private/tmp/felan-session-compare-m1/work",
+  "startedAt": "2026-12-03T16:27:23.588Z",
+  "status": "started",
+  "phase": "model",
+  "checkpoints": [
+    {
+      "sessionId": "insights-blue",
+      "sessionFile": "/private/tmp/felan-session-compare-m1/rt/agent/sessions/--private-tmp-felan-session-compare-m1-work--/insights-blue.jsonl",
+      "leafId": "ab12bc36",
+      "transcriptDigest": "b8912751b519aedd51aaccd7d37579eaab96e55d3ae2a2fa325f4eb312665fd1"
+    }
+  ],
+  "baseFingerprint": "dfea40cea9f698e02f9871b878c78c6045d40cb1c4858e20245dc9392125c787",
+  "model": {
+    "provider": "m1",
+    "id": "gpt-5.4-mini",
+    "thinking": "off"
+  }
+}

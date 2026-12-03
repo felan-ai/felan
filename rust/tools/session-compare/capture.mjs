@@ -1,12 +1,12 @@
 import assert from 'node:assert/strict';
-import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, utimesSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, realpathSync, utimesSync, writeFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { cases, cleanup, isolate, scenarioDirectories } from './isolation.mjs';
 import { drive } from './driver.mjs';
 import { provider } from './provider.mjs';
 import { webFixture } from './web-fixture.mjs';
-import { memoryDirectory, seedMemory } from './memory-fixture.mjs';
+import { memoryDirectory, memoryWriterOwner, retainedMemoryManifest, seedMemory } from './memory-fixture.mjs';
 import { mcpConfig, mcpFixture } from './mcp-fixture.mjs';
 
 const jsonl = (rows) => rows.map((r) => JSON.stringify(r) + '\n').join('');
@@ -125,7 +125,8 @@ export async function captureScenario(scenario, cmd, host) {
     const paths = [...new Set([...managed.filter(path => transcripts.has(path)), ...[...transcripts.keys()].sort()])];
     paths.forEach((path, index) => { files[`transcripts/${index + 1}.jsonl`] = transcripts.get(path); });
     files['transcripts/paths.json'] = JSON.stringify(paths.map((path) => relative(i.agent, path))) + '\n';
-    if (scenario.captureMemory) {
+    if (scenario.captureMemory || scenario.captureMemoryRun) {
+      const project = memoryDirectory(i.agent, i.work);
       const decoder = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true });
       const captureWiki = (directory, artifact) => {
         assert.equal(realpathSync(directory), directory);
@@ -136,11 +137,31 @@ export async function captureScenario(scenario, cmd, host) {
           files[`${artifact}/${relative(directory, path)}`] = decoder.decode(readFileSync(path));
         }
       };
-      captureWiki(join(memoryDirectory(i.agent, i.work), 'current'), 'memory/current');
-      for (const [index, path] of paths.entries()) {
-        const id = JSON.parse(transcripts.get(path).split('\n', 1)[0]).id;
-        assert(/^[a-z0-9-]+$/.test(id));
-        captureWiki(join(i.agent, 'storage/sessions', id, '.memory'), `memory/projection/${index + 1}`);
+      captureWiki(join(project, 'current'), 'memory/current');
+      if (scenario.captureMemory) {
+        for (const [index, path] of paths.entries()) {
+          const id = JSON.parse(transcripts.get(path).split('\n', 1)[0]).id;
+          assert(/^[a-z0-9-]+$/.test(id));
+          captureWiki(join(i.agent, 'storage/sessions', id, '.memory'), `memory/projection/${index + 1}`);
+        }
+      }
+      if (scenario.captureMemoryRun) {
+        const manifest = retainedMemoryManifest(project);
+        assert(manifest, 'Expected a retained memory manifest');
+        const sessionFile = JSON.parse(manifest).sessionFile;
+        assert(paths.some(path => relative(i.agent, path) === `sessions/memory/${sessionFile}`),
+          'The retained manifest must name a captured memory transcript');
+        files['memory/run/manifest.json'] = manifest;
+        if (scenario.captureMemoryLocks) {
+          assert(art.memoryLockOwner, 'Expected a writer owner captured before the crash');
+          assert.equal(memoryWriterOwner(project), art.memoryLockOwner, 'Memory writer ownership changed after restart');
+          const locks = Object.fromEntries(['writer.lock', 'writer.gate.lock'].map(name => {
+            const directory = join(project, name);
+            assert(lstatSync(directory).isDirectory(), `Expected retained ${name}`);
+            return [name, readdirSync(directory).sort()];
+          }));
+          files['memory/run/locks.json'] = JSON.stringify(locks) + '\n';
+        }
       }
     }
     return files;

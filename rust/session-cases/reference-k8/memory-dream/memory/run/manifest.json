@@ -1,0 +1,35 @@
+{
+  "version": 1,
+  "kind": "memory",
+  "sessionId": "01a23cb6-9d83-7329-9f48-cbf4cd88dab6",
+  "sessionFile": "2026-12-03T16-22-10-563Z_01a23cb6-9d83-7329-9f48-cbf4cd88dab6.jsonl",
+  "projectKey": "56c8e6539170ea03d636aa00f5c7e8159cc70408b155bbff7d0d7827f85f3649",
+  "projectRoot": "/private/tmp/felan-session-compare-m1/work",
+  "startedAt": "2026-12-03T16:22:10.563Z",
+  "status": "completed",
+  "phase": "publish",
+  "checkpoints": [
+    {
+      "sessionId": "insights-blue",
+      "sessionFile": "/private/tmp/felan-session-compare-m1/rt/agent/sessions/--private-tmp-felan-session-compare-m1-work--/insights-blue.jsonl",
+      "leafId": "ab12bc36",
+      "transcriptDigest": "b8912751b519aedd51aaccd7d37579eaab96e55d3ae2a2fa325f4eb312665fd1"
+    }
+  ],
+  "baseFingerprint": "dfea40cea9f698e02f9871b878c78c6045d40cb1c4858e20245dc9392125c787",
+  "model": {
+    "provider": "m1",
+    "id": "gpt-5.4-mini",
+    "thinking": "off"
+  },
+  "usage": {
+    "input": 48,
+    "output": 12,
+    "cacheRead": 0,
+    "cacheWrite": 0,
+    "totalTokens": 60,
+    "costUsd": 0
+  },
+  "outputFingerprint": "7c1906232c19ff771dc3a568ba44890e2c8a8b3f349cf515ef7be515b0242be3",
+  "finishedAt": "2026-12-03T16:22:10.758Z"
+}

@@ -11,6 +11,8 @@ const oauthRandom = new RegExp(rules.oauthRandomPattern, 'g');
 const insightsInstant = new RegExp(rules.insightsDocument.instantPattern, 'g');
 const insightsRangeDate = new RegExp(rules.insightsDocument.rangeDatePattern, 'gm');
 const memoryProjectionPath = new RegExp(rules.memoryProjectionPathPattern, 'g');
+const memoryRunSessionFile = new RegExp(rules.memoryRunSessionFilePattern);
+const memoryRunWorkspace = new RegExp(rules.memoryRunWorkspacePattern);
 const streamedMessage = new RegExp(rules.streamedMessagePattern);
 // ADR-028. A child session's row and the projection row of its parent's streamed message are written
 // by a tool call and by the 25 ms projection timer. Either can come first, in both daemons. When the
@@ -24,6 +26,39 @@ function childSessionWriteOrder(store) {
     if (session === parent && streamedMessage.test(key)) [child.ord, before.ord] = [before.ord, child.ord];
   }
   return store;
+}
+// ADR-029. With the memory extension loaded, a run's idle frame and the projection flush that carries
+// its last messages are written by two timers, and either can come first. Put the idle frame behind
+// the flushed frames that directly follow it, and renumber the revisions of the group.
+function runEndOrder(text) {
+  const lines = text.split('\n');
+  const rows = lines.map((line) => {
+    if (!line) return undefined;
+    try {
+      const row = JSON.parse(line);
+      return JSON.stringify(row) === line ? row : undefined;
+    } catch { return undefined; }
+  });
+  const settles = rows.some((row) => row?.frame?.result?.snapshot?.catalog?.commands?.some?.((c) => c.name === rules.runEnd.command));
+  if (!settles) return text;
+  for (let i = 0; i < rows.length; i++) {
+    const idle = rows[i]?.frame;
+    if (idle?.change?.type !== 'run.updated' || idle.change.run?.state !== 'idle' || !Number.isSafeInteger(idle.rev)) continue;
+    let end = i + 1;
+    while (rows[end] && rows[end].connection === rows[i].connection && rows[end].frame.session === idle.session &&
+      rows[end].frame.rev === idle.rev + end - i && rules.runEnd.flushed.includes(rows[end].frame.change?.type)) end++;
+    const flushed = rows.slice(i + 1, end);
+    if (!flushed.length) continue;
+    for (const row of flushed) {
+      if (row.frame.change.history?.revision === row.frame.rev) row.frame.change.history.revision--;
+      row.frame.rev--;
+    }
+    idle.rev += flushed.length;
+    rows.splice(i, end - i, ...flushed, rows[i]);
+    for (let at = i; at < end; at++) lines[at] = JSON.stringify(rows[at]);
+    i = end - 1;
+  }
+  return lines.join('\n');
 }
 // The dashboard is generated at the wall-clock time of the run. Session times come from the transcripts and stay.
 function insightsClock(document) {
@@ -57,11 +92,25 @@ function htmlSession(raw) {
 export function normalized(files) {
   const ids = new Map(), entries = new Map(), requests = new Map();
   const projections = new Map(), providerProjections = new Map();
+  const memoryRuns = new Map(), memoryWorkspaces = new Map();
   const paths = JSON.parse(files['transcripts/paths.json'] ?? '[]');
   const escaped = value => JSON.stringify(JSON.stringify(value).slice(1, -1)).slice(1, -1);
   for (const [index, path] of paths.entries()) {
-    const rows = lines(files[`transcripts/${index + 1}.jsonl`]);
+    const file = `transcripts/${index + 1}.jsonl`;
+    const rows = lines(files[file]);
     const id = rows[0]?.id;
+    const memoryFile = path.match(memoryRunSessionFile);
+    if (id && memoryFile?.[2] === id && id.replace(uuid, '') === '') {
+      const workspace = new Map();
+      for (const row of rows) {
+        const cwd = row.message?.sections?.cwd;
+        if (row.message?.role !== 'system' || typeof cwd !== 'string' || cwd.match(memoryRunWorkspace)?.[1] !== id) continue;
+        const rewritten = cwd.replace(`/runs/${id}/workspace`, `/runs/<memory-session:${index + 1}>/workspace`);
+        workspace.set(cwd, rewritten);
+        memoryWorkspaces.set(cwd, rewritten);
+      }
+      memoryRuns.set(file, { id, filename: path.split('/').at(-1), date: memoryFile[1], workspace });
+    }
     if (!id || !path.split('/').at(-1).match(/^\d{4}-\d{2}-\d{2}T\d{2}-\d{2}-\d{2}-\d{3}Z_/)
       || !path.endsWith(`_${id}.jsonl`)) continue;
     for (const row of rows) {
@@ -107,6 +156,9 @@ export function normalized(files) {
       if (o.hint?.id === rules.insightsDocument.hint && typeof o.markdown === 'string' && typeof o.data?.dashboard === 'string') {
         o = insightsClock(o);
       }
+      const run = memoryRuns.get(file);
+      const workspace = o.role === 'system' ? run?.workspace.get(o.sections?.cwd) : undefined;
+      if (workspace) o = { ...o, sections: { ...o.sections, cwd: workspace } };
       return Object.fromEntries(Object.entries(o).map(([field, v]) => [field, visit(v, field, o, file)]));
     }
     if (typeof o === 'number') {
@@ -119,6 +171,13 @@ export function normalized(files) {
       if (rules.elapsedFields.includes(k) && Number.isSafeInteger(o) && o >= 0) return '<elapsed-ms>';
     }
     if (typeof o !== 'string') return o;
+    const run = file === 'memory/run/manifest.json'
+      ? [...memoryRuns.values()].find(run => run.id === parent?.sessionId)
+      : memoryRuns.get(file);
+    if (run && parent?.kind === 'memory' && parent.sessionId === run.id && parent.sessionFile === run.filename) {
+      if (k === 'sessionFile') return o.replace(run.date, '<file-time>').replace(uuid, identifier);
+      if (rules.memoryRunTimes.includes(k) && iso.test(o)) return '<iso-time>';
+    }
     // A JavaScript stack trace names the absolute path of the checkout that recorded it.
     if (k === 'content' && parent?.customType === 'felan-memory-context' && file.startsWith('transcripts/')) {
       return projections.get(o) ?? o;
@@ -169,6 +228,9 @@ export function normalized(files) {
       return o;
     }
     if (k === 'piPath' || k === 'parentSession' || pathList) o = o.replace(filenameDate, '<file-time>');
+    if (pathList && [...memoryRuns.values()].some(run => o === `sessions/memory/${run.filename}`)) {
+      o = o.replace(memoryRunSessionFile, 'sessions/memory/<file-time>_$2.jsonl');
+    }
     return o.replace(uuid, identifier)
       .replace(entry, (id) => entries.get(id) ?? id);
   }
@@ -177,6 +239,21 @@ export function normalized(files) {
     if (file === 'provider-requests.jsonl') {
       let compared = raw;
       for (const [before, after] of providerProjections) compared = compared.replaceAll(`\\"text\\":\\"${before}\\"`, `\\"text\\":\\"${after}\\"`);
+      if (memoryWorkspaces.size) {
+        const encode = value => JSON.stringify(`"messages":[${JSON.stringify(value)}`).slice(1, -1);
+        compared = compared.split('\n').map(line => {
+          if (!line) return line;
+          const { body } = JSON.parse(line);
+          const head = JSON.parse(body).messages?.[0];
+          if (head?.role !== 'system' || typeof head.content !== 'string') return line;
+          for (const [before, after] of memoryWorkspaces) {
+            if (head.content.endsWith(before)) {
+              return line.replace(encode(head), encode({ ...head, content: head.content.slice(0, -before.length) + after }));
+            }
+          }
+          return line;
+        }).join('\n');
+      }
       result[file] = compared;
       continue;
     }
@@ -194,12 +271,13 @@ export function normalized(files) {
           [field, visit(v, field === 'leafId' ? 'branch' : field, value, file)]));
       });
     } else if (file.endsWith('.jsonl')) {
-      result[file] = raw.split('\n').map((l) => l ? compact(l, undefined, fn) : '').join('\n');
+      const text = file === 'server-frames.jsonl' ? runEndOrder(raw) : raw;
+      result[file] = text.split('\n').map((l) => l ? compact(l, undefined, fn) : '').join('\n');
     } else {
       const text = raw.trimEnd();
       result[file] = file === 'control-store.json'
         ? compact(text, 2, (store) => fn(childSessionWriteOrder(store))) + raw.slice(text.length)
-        : compact(text, undefined, fn) + raw.slice(text.length);
+        : compact(text, file === 'memory/run/manifest.json' ? 2 : undefined, fn) + raw.slice(text.length);
     }
   }
   return result;

@@ -1,0 +1,124 @@
+{
+  "name": "Publish project memory pages from a pending checkpoint after startup",
+  "legacyTranscripts": [
+    "insights-blue"
+  ],
+  "memoryFixture": true,
+  "tools": {
+    "git": {
+      "script": "exit 1"
+    }
+  },
+  "transcriptCount": 2,
+  "model": {
+    "extraModels": [
+      {
+        "id": "gpt-5.4-mini",
+        "name": "GPT 5.4 Mini"
+      }
+    ]
+  },
+  "steps": [
+    {
+      "send": {
+        "op": "hello",
+        "params": {
+          "clientVersion": "$version",
+          "protocol": 1,
+          "kind": "headless",
+          "interactionKinds": [],
+          "capabilities": [],
+          "target": "$target"
+        }
+      }
+    },
+    {
+      "send": {
+        "op": "attach",
+        "session": "insights-blue",
+        "params": {
+          "expected": "$identity"
+        }
+      }
+    },
+    {
+      "restart": true,
+      "makeMemoryDue": "insights-blue"
+    },
+    {
+      "send": {
+        "op": "hello",
+        "params": {
+          "clientVersion": "$version",
+          "protocol": 1,
+          "kind": "headless",
+          "interactionKinds": [],
+          "capabilities": [],
+          "target": "$target"
+        }
+      }
+    },
+    {
+      "waitForRequests": 4
+    },
+    {
+      "waitForMemorySummary": "# Memory summary\n\nThe second bicycle was blue.\n"
+    },
+    {
+      "waitForMemoryRun": "completed"
+    }
+  ],
+  "provider": [
+    {
+      "parts": [
+        {
+          "tool": "write",
+          "args": {
+            "path": ".memory/summary.md",
+            "content": "# Memory summary\n\nThe second bicycle was blue.\n"
+          },
+          "id": "call_update_memory"
+        }
+      ],
+      "finish": "tool_calls"
+    },
+    {
+      "parts": [
+        {
+          "tool": "write",
+          "args": {
+            "path": ".memory/pages/project/bicycle.md",
+            "content": "# Bicycle color\n\nThe second bicycle was blue.\n\n## Sources\n\n- session:insights-blue\n"
+          },
+          "id": "call_page"
+        }
+      ],
+      "finish": "tool_calls"
+    },
+    {
+      "parts": [
+        {
+          "tool": "write",
+          "args": {
+            "path": ".memory/index.md",
+            "content": "# Memory index\n\n## How to use this memory\n\nUse the summary for orientation.\n\n## Memory map\n\n- [Bicycle color](.memory/pages/project/bicycle.md)\n"
+          },
+          "id": "call_index"
+        }
+      ],
+      "finish": "tool_calls"
+    },
+    {
+      "parts": [
+        {
+          "text": "The summary records"
+        },
+        {
+          "text": " the bicycle color.",
+          "delay": 100
+        }
+      ]
+    }
+  ],
+  "captureMemoryRun": true
+}
