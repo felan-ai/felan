@@ -69,6 +69,7 @@ test('the catalog validates, including bounded waits, resize and second-client r
 });
 test('host selection keeps the original catalog and enables K4 and K6 scenarios by host name', () => {
   assert.equal(hostConfig().kind, 'm1');
+  assert.equal(hostConfig(new URL('../../../apps/felan/src/host.json', import.meta.url).pathname).kind, 'packaged');
   const dir = mkdtempSync(join(tmp, 'felan-tui-host-test-'));
   try {
     const file = join(dir, 'host.k4.json');

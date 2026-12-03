@@ -21,7 +21,8 @@ export function hostConfig(path = resolve(tool, '../../session-cases/host.m1.jso
   assert(!inside(join(home, '.felan'), file), 'Refusing account agent directory');
   const config = JSON.parse(readFileSync(file, 'utf8'));
   assert(config && typeof config === 'object' && !Array.isArray(config), 'Invalid host config');
-  return { file, kind: basename(file) === 'host.k4.json' ? 'k4' : 'm1' };
+  const packaged = join(repo, 'apps/felan/src/host.json');
+  return { file, kind: file === packaged ? 'packaged' : basename(file) === 'host.k4.json' ? 'k4' : 'm1' };
 }
 export function safe(value) {
   assert(!value.includes(home) && !value.includes(`/felan-${process.getuid()}-daemon-v1`), 'Refusing account path');
@@ -135,16 +136,20 @@ export async function fixture(saved, runtime, build, scenario, binary, host) {
     assert(isAbsolute(safe(binary)), 'Rust daemon path must be absolute');
     env.FELAN_TUI_RUST_DAEMON = safe(realpathSync(binary));
   }
-  if (scenario.tools !== undefined) {
-    assert(!scenario.fakeMarkitdown);
+  if (scenario.tools !== undefined || host.kind === 'packaged') {
     const bin = join(root, 'fake-bin');
-    fixtureTools(bin, scenario.tools);
+    fixtureTools(bin, {
+      ...(host.kind === 'packaged' ? { git: { script: 'exit 128' } } : {}),
+      ...scenario.tools,
+    });
     env.PATH = `${bin}:${env.PATH}`;
   }
   if (scenario.fakeMarkitdown) {
     const bin = join(root, 'fake-bin');
-    mkdirSync(bin, { mode: 0o700 });
-    env.PATH = `${bin}:${env.PATH}`;
+    if (!existsSync(bin)) {
+      mkdirSync(bin, { mode: 0o700 });
+      env.PATH = `${bin}:${env.PATH}`;
+    }
     writeFileSync(join(bin, 'python3'), `#!/bin/sh
 case "$*" in
   --version) echo 'Python 3.12.0' ;;

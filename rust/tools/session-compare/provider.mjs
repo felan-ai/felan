@@ -29,7 +29,8 @@ export async function provider(i, scripts, records, host = 'm1', titles = [], {
   let failure, next = 0, titleIndex = 0;
   let connectionCount = 0, refusals = 0, requestCount = 0;
   const pending = scripts.slice();
-  if (host === 'k4' || host === 'k4-title') mkdirSync(join(i.agent, 'storage/agent/savings/v1'), { recursive: true, mode: 0o700 });
+  const hasTitle = ['k4', 'k4-title', 'packaged'].includes(host);
+  if (hasTitle) mkdirSync(join(i.agent, 'storage/agent/savings/v1'), { recursive: true, mode: 0o700 });
   const model = {
     id: modelId,
     name: 'Script',
@@ -129,7 +130,7 @@ export async function provider(i, scripts, records, host = 'm1', titles = [], {
     const headers = selectedHeaders(req);
     const request = JSON.parse(body);
     const responsesSystem = request.input?.[0]?.role === 'system' ? request.input[0].content : undefined;
-    const title = ['k4', 'k4-title'].includes(host) && [request.messages?.[0]?.content, request.instructions, responsesSystem]
+    const title = hasTitle && [request.messages?.[0]?.content, request.instructions, responsesSystem]
       .some(text => typeof text === 'string' && text.startsWith('Generate a concise navigation title for this work session.'));
     let script;
     if (title) script = { parts: [{ text: titles[titleIndex++] ?? 'Scripted session title' }] };

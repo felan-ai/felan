@@ -17,7 +17,8 @@
         "result",
         "operations"
       ],
-      "reason": "The Rust daemon advertises only the operations it implements. The TypeScript daemon advertises 53.",
+      "omitOperations": ["session.remote", "remote.status", "remote.configure"],
+      "reason": "The Rust daemon does not yet implement session.remote, remote.status or remote.configure.",
       "status": "accepted (ADR-021)"
     },
     {

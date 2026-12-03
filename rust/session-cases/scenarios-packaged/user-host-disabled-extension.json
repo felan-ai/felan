@@ -1,0 +1,15 @@
+{
+  "name": "Disable tasks from settings without editing the user host",
+  "tools": {},
+  "userHost": true,
+  "model": {"settings":{"builtinExtensions":{"tasks":false}}},
+  "steps": [
+    {"send":{"op":"hello","params":{"clientVersion":"$version","protocol":1,"kind":"headless","interactionKinds":["form"],"capabilities":[],"target":"$target"}}},
+    {"send":{"op":"sessions.create","params":{"cwd":"$cwd"}},"save":{"session":"result.sessionId"}},
+    {"waitForSessionSetup":150},
+    {"send":{"op":"attach","session":"$session","params":{"expected":"$identity"}}},
+    {"send":{"op":"config.get","session":"$session","params":{"scope":"global"}},"expect":{"result.values.builtinExtensions.tasks":false}},
+    {"send":{"op":"config.get","session":"$session","params":{"scope":"session"}}}
+  ],
+  "provider": []
+}

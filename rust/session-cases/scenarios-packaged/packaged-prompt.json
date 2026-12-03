@@ -1,0 +1,113 @@
+{
+  "name": "Run a prompt with a tool call on the packaged host configuration, with the powerline footer switched off",
+  "tools": {},
+  "model": {
+    "settings": {
+      "builtinExtensions": {
+        "powerline": false
+      }
+    }
+  },
+  "steps": [
+    {
+      "send": {
+        "op": "hello",
+        "params": {
+          "clientVersion": "$version",
+          "protocol": 1,
+          "kind": "headless",
+          "interactionKinds": [
+            "form"
+          ],
+          "capabilities": [],
+          "target": "$target"
+        }
+      }
+    },
+    {
+      "send": {
+        "op": "host.status",
+        "params": {}
+      }
+    },
+    {
+      "send": {
+        "op": "sessions.create",
+        "params": {
+          "cwd": "$cwd"
+        }
+      },
+      "save": {
+        "session": "result.sessionId"
+      }
+    },
+    {
+      "waitForSessionSetup": 150
+    },
+    {
+      "send": {
+        "op": "attach",
+        "session": "$session",
+        "params": {
+          "expected": "$identity"
+        }
+      }
+    },
+    {
+      "send": {
+        "op": "prompt",
+        "session": "$session",
+        "params": {
+          "text": "Read fixture.txt."
+        }
+      },
+      "save": {
+        "run": "result.runId"
+      }
+    },
+    {
+      "wait": {
+        "change.type": "message.completed",
+        "change.message.role": "tool",
+        "change.message.content.0.id": "call_read"
+      },
+      "expect": {
+        "change.message.content.0.isError": false,
+        "change.message.content.0.text": "A violet bicycle.\n"
+      }
+    },
+    {
+      "wait": {
+        "change.type": "run.updated",
+        "change.run.state": "idle",
+        "change.run.id": "$run"
+      }
+    }
+  ],
+  "provider": [
+    {
+      "parts": [
+        {
+          "tool": "read",
+          "args": {
+            "path": "fixture.txt"
+          },
+          "id": "call_read",
+          "delay": 100
+        }
+      ],
+      "finish": "tool_calls"
+    },
+    {
+      "parts": [
+        {
+          "text": "The fixture describes"
+        },
+        {
+          "text": " a violet bicycle.",
+          "delay": 100
+        }
+      ]
+    }
+  ]
+}

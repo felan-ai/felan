@@ -122,14 +122,14 @@ test('K7 compares exact provider bytes and headers, including Codex compression 
     }
   }
 });
-test('K4 uses the compiled host and keeps the packaged extension order', () => {
+test('K4 fixtures keep the packaged service and extension order', () => {
   const readJson = p => JSON.parse(readFileSync(new URL(p, import.meta.url), 'utf8'));
   const k4 = readJson('../../session-cases/tui/host.k4.json');
   const installed = readJson('../../../apps/felan/src/host.json');
-  const names = new Set(k4.extensions.map(e => e.package));
-  assert.equal(names.size, 25);
-  assert.deepEqual(k4.extensions, installed.extensions.filter(e => names.has(e.package)));
+  assert.equal(installed.extensions.length, 26);
+  assert.deepEqual(k4.extensions, installed.extensions.filter(e => e.package !== '@felan-ai/ext-claude-code'));
   assert.deepEqual(k4.services, installed.services);
+  assert.deepEqual(k4.policy, installed.policy);
   assert.deepEqual(k4, readJson('../../crates/felan-daemon/src/provider/host.json'));
   // The k4 hosts were recorded before these extensions were registered. The k8 host has them.
   const later = ['mcp', 'web-access', 'browser', 'rtk-optimizer', 'codebase-memory', 'insights', 'memory'];
@@ -361,13 +361,22 @@ test('declared differences hide only the declared values', options, () => {
   const ref = read('s01'), key = 'server-frames.jsonl';
   const rows = ref[key].trim().split('\n').map((l) => JSON.parse(l));
   const hello = rows.find((r) => Array.isArray(r.frame.result?.operations));
-  hello.frame.result.operations = ['hello'];
+  const remote = new Set(declared.serverFrames.find(d => d.name === 'advertised-operations').omitOperations);
+  hello.frame.result.operations = hello.frame.result.operations.filter(op => !remote.has(op));
   hello.frame.result.composition.providerDigest = '0'.repeat(64);
   const candidate = { ...ref, [key]: rows.map((r) => JSON.stringify(r) + '\n').join('') };
   assert(differences(ref, candidate).some((s) => s.startsWith(key + ':')));
   const used = new Set();
   assert.deepEqual(differences(ref, candidate, declared, used), []);
   assert.deepEqual([...used].sort(), ['advertised-operations', 'provider-digest']);
+  hello.frame.result.operations.splice(1, 0, 'not-advertised-by-typescript');
+  const extra = { ...ref, [key]: rows.map((r) => JSON.stringify(r) + '\n').join('') };
+  assert(differences(ref, extra, declared).some((s) => s.startsWith(key + ':')));
+  hello.frame.result.operations.splice(1, 1);
+  hello.frame.result.operations.reverse();
+  const outOfOrder = { ...ref, [key]: rows.map((r) => JSON.stringify(r) + '\n').join('') };
+  assert(differences(ref, outOfOrder, declared).some((s) => s.startsWith(key + ':')));
+  hello.frame.result.operations.reverse();
   hello.frame.result.daemonVersion = '9.9.9';
   const other = { ...ref, [key]: rows.map((r) => JSON.stringify(r) + '\n').join('') };
   assert(differences(ref, other, declared).some((s) => s.startsWith(key + ':')));

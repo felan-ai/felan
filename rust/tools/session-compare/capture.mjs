@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { copyFileSync, existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, realpathSync, utimesSync, writeFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
-import { cases, cleanup, isolate, scenarioDirectories } from './isolation.mjs';
+import { cases, cleanup, daemon, isolate, scenarioDirectories } from './isolation.mjs';
 import { drive } from './driver.mjs';
 import { provider } from './provider.mjs';
 import { webFixture } from './web-fixture.mjs';
@@ -70,6 +70,23 @@ export async function captureScenario(scenario, cmd, host) {
   const i = isolate(exportFormat, host, scenario.tools), art = { client: [], server: [], provider: [] };
   let p, web, mcp;
   try {
+    i.userHost = scenario.userHost;
+    if (scenario.changeHost) {
+      assert(i.userHost && scenario.tools, 'User host cases require an isolated tool fixture');
+      const config = JSON.parse(readFileSync(i.host, 'utf8'));
+      const { removeService, wrongMajor } = scenario.changeHost;
+      assert(Boolean(removeService) !== Boolean(wrongMajor), 'Change exactly one service');
+      const index = config.services.findIndex(({ id }) => id === (removeService ?? wrongMajor));
+      assert(index >= 0, 'Unknown service in the host fixture');
+      if (removeService) config.services.splice(index, 1);
+      else config.services[index].major++;
+      writeFileSync(i.host, JSON.stringify(config));
+    }
+    if (scenario.startupFailure) {
+      assert(i.userHost && !scenario.steps?.length && !scenario.provider?.length);
+      const failure = await daemon(i, cmd, { startupFailure: true });
+      return { 'startup-failure.json': JSON.stringify(failure, null, 2) + '\n' };
+    }
     if (scenario.mcpFixture) {
       writeFileSync(join(i.agent, 'mcp.json'), JSON.stringify(mcpConfig(scenario.mcpFixture)), { flag: 'wx' });
       mcp = await mcpFixture(scenario.mcpFixture);

@@ -1,0 +1,6 @@
+{
+  "code": 1,
+  "signal": null,
+  "stderr": "Felan daemon could not start. Inspect its private runtime diagnostics.\n",
+  "diagnostics": "Error: Required daemon service felan.runtime@1 has no configured provider.\n"
+}

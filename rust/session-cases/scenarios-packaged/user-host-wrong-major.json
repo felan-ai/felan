@@ -1,0 +1,7 @@
+{
+  "name": "Reject a user host with the wrong runtime major",
+  "tools": {},
+  "userHost": true,
+  "changeHost": {"wrongMajor":"felan.session-runtime"},
+  "startupFailure": true
+}

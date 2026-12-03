@@ -287,6 +287,7 @@ export function normalized(files) {
 export function applyDeclared(files, declared, used = new Set()) {
   const name = 'server-frames.jsonl', client = 'client-frames.jsonl';
   if (!declared?.serverFrames?.length || typeof files[name] !== 'string') return files;
+  const omitOperations = new Set(declared.serverFrames.find(d => d.name === 'advertised-operations')?.omitOperations);
   // The real TypeScript client asks for host.status right after hello when the daemon's provider
   // digest differs from its own. Drop exactly those requests and their replies.
   const probes = new Set(), previous = new Map();
@@ -319,9 +320,12 @@ export function applyDeclared(files, declared, used = new Set()) {
     if (!result) return line;
     let changed = false;
     if (Array.isArray(result.operations) && result.identity) {
-      result.operations = '<declared:advertised-operations>';
-      used.add('advertised-operations');
-      changed = true;
+      const operations = result.operations.filter(op => !omitOperations.has(op));
+      if (operations.length !== result.operations.length) {
+        result.operations = operations;
+        used.add('advertised-operations');
+        changed = true;
+      }
     }
     if (typeof result.composition?.providerDigest === 'string') {
       result.composition.providerDigest = '<declared:provider-digest>';

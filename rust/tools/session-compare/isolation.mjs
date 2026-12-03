@@ -2,7 +2,7 @@ import './isolated-target.mjs';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { chmodSync, copyFileSync, lstatSync, mkdirSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, copyFileSync, existsSync, lstatSync, mkdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { setTimeout as sleep } from 'node:timers/promises';
@@ -30,7 +30,7 @@ process.on('exit', () => {
 for (const [signal, code] of [['SIGINT', 130], ['SIGTERM', 143]]) process.once(signal, () => process.exit(code));
 
 export function scenarioDirectories(host) {
-  assert(['m1', 'k4', 'k4-title', 'k7', 'k7b', 'k8'].includes(host), 'Unknown comparison host');
+  assert(['m1', 'k4', 'k4-title', 'k7', 'k7b', 'k8', 'packaged'].includes(host), 'Unknown comparison host');
   if (host === 'm1') return ['scenarios', 'scenarios-native-compaction'];
   return host === 'k4' ? ['scenarios', 'scenarios-k4'] : [`scenarios-${host}`];
 }
@@ -80,7 +80,10 @@ export function isolate(exportFormat = 'jsonl', host = 'm1', tools) {
   check(i);
   i.host = join(agent, 'host.json');
   scenarioDirectories(host);
-  copyFileSync(join(cases, `host.${['k7','k7b'].includes(host) ? 'm1' : host}.json`), i.host);
+  const config = host === 'packaged'
+    ? new URL('../../../apps/felan/src/host.json', import.meta.url)
+    : join(cases, `host.${['k7','k7b'].includes(host) ? 'm1' : host}.json`);
+  copyFileSync(config, i.host);
   chmodSync(i.host, 0o600);
   writeFileSync(join(work, 'fixture.txt'), 'A violet bicycle.\n');
   return i;
@@ -145,19 +148,27 @@ async function expectedComposition(target, host) {
   const { resolveClientHostComposition } = await import(pathToFileURL(join(dist, 'daemon-entrypoint.js')).href);
   return resolveClientHostComposition(target, host);
 }
-export async function daemon(i, cmd) {
+export async function daemon(i, cmd, { startupFailure = false } = {}) {
   const composition = cmd && await expectedComposition(i.target, i.host);
   const c = child(i, cmd ?? process.execPath, [
     ...(cmd ? [] : [join(dist, 'daemon-host.js')]),
     JSON.stringify(i.target),
-    '--host-config',
-    i.host,
+    ...(i.userHost ? [] : ['--host-config', i.host]),
     ...(cmd ? ['--provider-digest', composition.providerDigest, '--config-digest', composition.configDigest] : []),
   ], ['ignore', 'ignore', 'pipe', 'pipe']);
   const deadline = performance.now() + 10_000;
   const channel = c.stdio[3];
   channel.on('error', () => {});
   try {
+    if (startupFailure) {
+      const { code, signal } = await Promise.race([c.done, sleep(10_000, undefined, { ref: false })]);
+      assert.equal(code, 1, `Expected startup failure: ${c.stderrText}`);
+      assert(!existsSync(i.resolved.endpoint), 'A rejected host must not open the daemon socket');
+      return {
+        code, signal, stderr: c.stderrText,
+        diagnostics: readFileSync(join(i.directory, 'runtime', 'stderr.log'), 'utf8'),
+      };
+    }
     const r = await Promise.race([
       readControlFrame(channel, 10000),
       c.done.then((s) => {

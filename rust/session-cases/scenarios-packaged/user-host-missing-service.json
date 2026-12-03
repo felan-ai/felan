@@ -1,0 +1,7 @@
+{
+  "name": "Reject a user host without the runtime service",
+  "tools": {},
+  "userHost": true,
+  "changeHost": {"removeService":"felan.runtime"},
+  "startupFailure": true
+}

@@ -222,11 +222,12 @@ async function run(scenario, pair, build, out, keep, binary, host) {
   return result;
 }
 async function main() {
-  const { values } = parseArgs({ options: { pair: { type: 'string', default: 'ts,rust' }, scenario: { type: 'string' }, keep: { type: 'boolean' }, 'host-config': { type: 'string' } } });
+  const { values } = parseArgs({ options: { pair: { type: 'string', default: 'ts,rust' }, scenario: { type: 'string', multiple: true }, keep: { type: 'boolean' }, 'host-config': { type: 'string' } } });
   assert(['ts,ts', 'ts,rust'].includes(values.pair), 'Expected --pair ts,ts or ts,rust');
   const host = hostConfig(values['host-config']);
-  const selected = validate(host.kind === 'k4' ? [...catalog, ...k4, ...k6] : catalog).filter(c => !values.scenario || c.id === values.scenario);
-  assert(selected.length, 'Unknown scenario');
+  const available = validate(host.kind === 'm1' ? catalog : [...catalog, ...k4, ...k6]);
+  const selected = values.scenario ? available.filter(c => values.scenario.includes(c.id)) : available;
+  for (const id of values.scenario ?? []) assert(selected.some(c => c.id === id), `Unknown scenario: ${id}`);
   for (const root of roots) assert(!lstatSync(root, { throwIfNoEntry: false }), `Refusing existing ${root}`);
   process.umask(0o077);
   const binary = process.env.FELAN_TUI_RUST_DAEMON ?? '/tmp/felan-rust-target/parent/debug/felan-daemon';

@@ -12,7 +12,7 @@ node rust/tools/tui-compare/run.mjs --scenario tool --keep
 
 `ts,rust` is the default. Side `a` is always the reference. Side `b` is the second daemon in `--pair`. The Rust executable defaults to `/tmp/felan-rust-target/parent/debug/felan-daemon`. To select another isolated build, set `FELAN_TUI_RUST_DAEMON` to its absolute path outside the account home.
 
-`--host-config <path>` selects the host configuration copied into both fixtures. Paths are relative to the working directory. Without it, the runner uses `rust/session-cases/host.m1.json` and the existing catalog. Selecting a file named `host.k4.json` also enables the `k4-*` and `k6-*` scenarios and the scripted session-title response. Use `rust/session-cases/tui/host.k4.json` for the eighteen-extension TUI catalog. The runner refuses a host config in the account's `.felan` directory.
+`--host-config <path>` selects the host configuration copied into both fixtures. Paths are relative to the working directory. Without it, the runner uses `rust/session-cases/host.m1.json` and the original catalog. Both `rust/session-cases/tui/host.k4.json` and `apps/felan/src/host.json` enable the full catalog and scripted session titles. The runner refuses a host config in the account's `.felan` directory.
 
 Run one comparison at a time. Run each K4 scenario against two TypeScript daemons twice before comparing TypeScript with Rust. For example, from the worktree root:
 

@@ -127,6 +127,11 @@ export async function drive(i, cmd, scenario, art, provider) {
         clients.delete(id);
         continue;
       }
+      if (step.waitForSessionSetup) {
+        assert(Number.isInteger(step.waitForSessionSetup) && step.waitForSessionSetup > 0 && step.waitForSessionSetup <= 5000);
+        await sleep(step.waitForSessionSetup);
+        continue;
+      }
       if (step.waitForSetupWorker) {
         assert(Number.isInteger(step.waitForSetupWorker) && step.waitForSetupWorker > 0 && step.waitForSetupWorker <= 5000);
         await sleep(step.waitForSetupWorker);

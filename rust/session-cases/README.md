@@ -23,6 +23,7 @@ node --test rust/tools/session-compare/compare.test.mjs
 | `k7` | The M1 host with ten provider cases in `scenarios-k7/` | `reference-k7/` |
 | `k7b` | The M1 host with setup cases in `scenarios-k7b/` | `reference-k7b/` |
 | `k8` | The K4 host plus RTK, web access, Codebase Memory, browser and MCP, with their cases in `scenarios-k8/`. `config-definitions` reads the configuration schemas these extensions contribute. | `reference-k8/` |
+| `packaged` | `packaged-catalog` uses `apps/felan/src/host.json` unchanged and captures the tools, slash commands, config and host status. `packaged-prompt` runs a prompt with a tool call on it and compares the provider requests byte for byte, with the powerline footer switched off by a user setting, because the number and moment of its intermediate redraws depend on I/O timing. The user host cases exercise agent-directory lookup, missing or incompatible required services, and disabled tasks. | `reference-packaged/` |
 
 Powerline and session title publish in the background. The original cases do not wait for them. The dedicated cases compare every frame, including the ones before each wait. Five TypeScript runs of `generated-title` received the title request before the agent request. The provider gives each its own scripted answer and compares the HTTP bodies in arrival order. No host loads account credentials. The K4 fixtures create an empty savings directory to avoid a failed background read at shutdown.
 
