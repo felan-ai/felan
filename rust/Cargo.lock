@@ -705,6 +705,7 @@ dependencies = [
  "felan-json",
  "felan-protocol",
  "felan-runtime",
+ "felan-tui",
  "icu_collator",
  "indexmap",
  "nix 0.32.0",
@@ -1447,6 +1448,27 @@ dependencies = [
 ]
 
 [[package]]
+name = "felan-models-bedrock"
+version = "0.0.0"
+dependencies = [
+ "base64",
+ "felan-json",
+ "felan-models",
+ "futures",
+ "hex",
+ "indexmap",
+ "rand",
+ "reqwest",
+ "ring",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "time",
+ "tokio",
+ "url",
+]
+
+[[package]]
 name = "felan-models-google"
 version = "0.0.0"
 dependencies = [
@@ -1463,6 +1485,22 @@ dependencies = [
  "serde",
  "serde_json",
  "tempfile",
+ "tokio",
+ "url",
+]
+
+[[package]]
+name = "felan-models-mistral"
+version = "0.0.0"
+dependencies = [
+ "felan-json",
+ "felan-models",
+ "futures",
+ "hyper",
+ "indexmap",
+ "reqwest",
+ "serde",
+ "serde_json",
  "tokio",
  "url",
 ]
@@ -1605,6 +1643,48 @@ dependencies = [
 ]
 
 [[package]]
+name = "felan-tui"
+version = "0.0.0"
+dependencies = [
+ "felan-client",
+ "felan-json",
+ "felan-protocol",
+ "felan-tui-agents",
+ "felan-tui-core",
+ "felan-tui-dialogs",
+ "felan-tui-editor",
+ "felan-tui-forms",
+ "felan-tui-input",
+ "felan-tui-panels",
+ "felan-tui-screen",
+ "felan-tui-view",
+ "felan-tui-widgets",
+ "indexmap",
+ "nix 0.32.0",
+ "serde_json",
+ "tempfile",
+ "tokio",
+ "tokio-util",
+ "url",
+]
+
+[[package]]
+name = "felan-tui-agents"
+version = "0.0.0"
+dependencies = [
+ "felan-json",
+ "felan-protocol",
+ "felan-tui-core",
+ "felan-tui-editor",
+ "felan-tui-input",
+ "felan-tui-screen",
+ "felan-tui-view",
+ "serde",
+ "serde_json",
+ "time",
+]
+
+[[package]]
 name = "felan-tui-core"
 version = "0.0.0"
 dependencies = [
@@ -1621,6 +1701,24 @@ dependencies = [
 ]
 
 [[package]]
+name = "felan-tui-dialogs"
+version = "0.0.0"
+dependencies = [
+ "felan-client",
+ "felan-json",
+ "felan-protocol",
+ "felan-tui-core",
+ "felan-tui-editor",
+ "felan-tui-input",
+ "felan-tui-screen",
+ "felan-tui-view",
+ "felan-tui-widgets",
+ "icu_collator",
+ "serde_json",
+ "time",
+]
+
+[[package]]
 name = "felan-tui-editor"
 version = "0.0.0"
 dependencies = [
@@ -1631,6 +1729,26 @@ dependencies = [
  "futures",
  "icu_collator",
  "regex",
+ "serde_json",
+ "tokio",
+ "tokio-util",
+]
+
+[[package]]
+name = "felan-tui-forms"
+version = "0.0.0"
+dependencies = [
+ "felan-client",
+ "felan-ext-ask-user",
+ "felan-json",
+ "felan-tui-core",
+ "felan-tui-editor",
+ "felan-tui-input",
+ "felan-tui-markdown",
+ "felan-tui-screen",
+ "felan-tui-view",
+ "felan-tui-widgets",
+ "serde",
  "serde_json",
  "tokio",
  "tokio-util",
@@ -1654,6 +1772,26 @@ dependencies = [
  "felan-tui-core",
  "regex",
  "serde_json",
+]
+
+[[package]]
+name = "felan-tui-panels"
+version = "0.0.0"
+dependencies = [
+ "felan-client",
+ "felan-ext-background-bash",
+ "felan-ext-prompt-history",
+ "felan-ext-tasks",
+ "felan-json",
+ "felan-tui-core",
+ "felan-tui-editor",
+ "felan-tui-input",
+ "felan-tui-markdown",
+ "felan-tui-view",
+ "regex",
+ "serde",
+ "serde_json",
+ "time",
 ]
 
 [[package]]
