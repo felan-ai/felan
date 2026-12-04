@@ -343,8 +343,7 @@ mod local {
                     result["active"] = json!({"sessions":sessions,"runs":runs,"work":runs+processes+providers+interactions,"attachments":attachments,"workByKind":{"sessions":runs,"processes":processes,"interactions":interactions,"providers":providers}});
                     let mut needs = Vec::new();
                     let ready = self
-                        .input
-                        .models
+                        .host_models()
                         .available_models(None)
                         .await
                         .is_ok_and(|models| !models.is_empty())
@@ -580,7 +579,24 @@ mod local {
                     .activate_host(host.request.runtime.clone())
                     .await;
             }
-            self.reg().host.set(host).map_err(|_| reject("busy"))
+            let registry = self.reg();
+            if let Some(setup) = &host.setup {
+                let weak = Arc::downgrade(registry);
+                setup.bind_model_availability(Arc::new(move |signal| {
+                    let weak = weak.clone();
+                    Box::pin(async move {
+                        let registry = weak.upgrade().ok_or_else(|| reject("unavailable"))?;
+                        registry.refresh_model_availability(signal).await
+                    })
+                }));
+                let _ = registry
+                    .input
+                    .providers
+                    .maintenance
+                    .model_setup
+                    .set(setup.clone());
+            }
+            registry.host.set(host).map_err(|_| reject("busy"))
         }
         async fn start_remote(&self, admission: OrderedAdmission) {
             let Some(secrets) = &self.remote_secrets else {

@@ -1,3 +1,5 @@
+pub(super) mod discovery;
+
 use super::{ImageModels, LocalNativeModelProvider, Result, fail};
 use async_trait::async_trait;
 use felan_auth::{
@@ -45,7 +47,7 @@ struct Models {
     catalog: ModelRegistry,
     native: Option<NativeProvider>,
     storage: Arc<AuthStorage>,
-    oauth: Resolver,
+    oauth: Arc<Resolver>,
     runtime: Arc<dyn AgentRuntime>,
     responses: OpenAiResponses,
     anthropic: AnthropicMessages,
@@ -72,6 +74,7 @@ impl Drop for Models {
     }
 }
 
+#[derive(Clone)]
 struct NativeProvider {
     provider: Arc<dyn ModelProvider>,
     definition: Value,
@@ -154,7 +157,7 @@ impl LocalModels {
                     api_key_env: native.api_key_env,
                 }
             }),
-            oauth: Resolver::new(storage.clone(), http),
+            oauth: Arc::new(Resolver::new(storage.clone(), http)),
             storage,
             runtime,
             responses: OpenAiResponses::default(),
@@ -190,6 +193,17 @@ impl Models {
         input: RequestAuthInput<'_>,
         signal: &felan_models::CancellationToken,
     ) -> std::result::Result<Option<CatalogAuth>, String> {
+        self.catalog_auth_for(&self.catalog, model, input, signal)
+            .await
+    }
+
+    async fn catalog_auth_for(
+        &self,
+        catalog: &ModelRegistry,
+        model: &Model,
+        input: RequestAuthInput<'_>,
+        signal: &CancellationToken,
+    ) -> std::result::Result<Option<CatalogAuth>, String> {
         let input = RequestAuthInput {
             adc_exists: model.provider == "google-vertex" && vertex_adc_exists(input),
             ..input
@@ -208,7 +222,7 @@ impl Models {
                         None
                     }
                 };
-                let resolved = self.catalog.resolve_auth(
+                let resolved = catalog.resolve_auth(
                     model,
                     RequestAuthInput {
                         command: Some(&lookup),
@@ -1277,6 +1291,12 @@ impl LocalModels {
             .native_provider(id)
             .map(|p| &p.definition)
             .or_else(|| self.0.catalog.provider(id))
+    }
+
+    pub(super) fn login_key_name(&self, id: &str) -> &str {
+        self.provider_definition(id)
+            .and_then(|p| p["auth"]["apiKey"]["name"].as_str())
+            .unwrap_or("API key")
     }
 
     pub(super) fn provider_label(&self, id: &str) -> String {

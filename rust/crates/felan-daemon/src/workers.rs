@@ -24,8 +24,7 @@ impl Maintenance {
         let _ = self.binding.set(MaintenanceBinding {
             registry: Arc::downgrade(registry),
             agent_dir: registry.input.owner.target().agent_dir().into(),
-            models: felan_extension::Runner::default()
-                .model_registry(registry.input.models.clone()),
+            models: felan_extension::Runner::default().model_registry(registry.host_models()),
         });
     }
     fn bound(&self) -> &MaintenanceBinding {
@@ -263,7 +262,7 @@ async fn open(
     if allowed.is_some_and(|allowed| !allowed.contains(&options.model)) {
         return Err("Worker model is outside the current scope.".into());
     }
-    let models = registry.input.models.clone();
+    let models = registry.host_models();
     let model = models
         .available_models(Some(&options.model.provider))
         .await?

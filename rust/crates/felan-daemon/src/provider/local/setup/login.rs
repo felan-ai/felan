@@ -21,6 +21,7 @@ const CALLBACK_IO_TIMEOUT: Duration = Duration::from_secs(5);
 pub(super) async fn login(
     input: &HostServicesRequest,
     provider: &str,
+    key_name: &str,
     method: &str,
     job: &Arc<Job>,
     runtime: Option<Arc<dyn OAuthRuntime>>,
@@ -33,7 +34,7 @@ pub(super) async fn login(
         remaining: 128,
     };
     let credential = match method {
-        "api_key" => api_key(provider, &mut interaction).await?,
+        "api_key" => api_key(provider, key_name, &mut interaction).await?,
         "oauth" => {
             let (flow, options) = oauth_options(input, provider, job).await?;
             let runtime = match runtime {
@@ -79,7 +80,11 @@ fn failed() -> Error {
     Error::new("unavailable", "Provider sign-in failed.")
 }
 
-async fn api_key(provider: &str, interaction: &mut Interaction<'_>) -> Result<Value> {
+async fn api_key(
+    provider: &str,
+    key_name: &str,
+    interaction: &mut Interaction<'_>,
+) -> Result<Value> {
     let ask = |message| json!({"type":"secret", "message":message});
     let text = |message| json!({"type":"text", "message":message});
     let mut credential = json!({"type":"api_key"});
@@ -166,11 +171,7 @@ async fn api_key(provider: &str, interaction: &mut Interaction<'_>) -> Result<Va
             let message = if provider == "discretestack" {
                 "Enter your DiscreteStack API key".into()
             } else {
-                let name = felan_catalog::builtin_catalog()
-                    .provider(provider)
-                    .and_then(|p| p["auth"]["apiKey"]["name"].as_str())
-                    .unwrap_or("API key");
-                format!("Enter {name}")
+                format!("Enter {key_name}")
             };
             credential["key"] = interaction
                 .ask(&json!({"type":"secret", "message":message}))

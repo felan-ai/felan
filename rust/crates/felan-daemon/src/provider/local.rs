@@ -641,8 +641,8 @@ impl ServicePort for LocalService {
             "felan.models@1" | "felan.host.models@1" if op == "getAvailable" => {
                 let session = self.session.as_ref();
                 let catalog = session
-                    .map(|s| &s.models)
-                    .or_else(|| self.maintenance.as_ref()?.models.get())
+                    .map(|s| s.models.clone())
+                    .or_else(|| self.maintenance.as_ref()?.model_runtime())
                     .ok_or_else(|| {
                         fail("Host models are unavailable before activation or while settling.")
                     })?;

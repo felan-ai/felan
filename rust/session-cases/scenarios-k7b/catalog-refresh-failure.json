@@ -1,0 +1,162 @@
+{
+  "name": "catalog-refresh-failure",
+  "tools": {},
+  "transcriptCount": 2,
+  "model": {
+    "catalogDiscovery": {
+      "stored": [
+        {
+          "id": "cached",
+          "name": "Cached catalog model",
+          "input": [
+            "text"
+          ],
+          "reasoning": false,
+          "contextWindow": 128000,
+          "maxTokens": 4096,
+          "cost": {
+            "input": 0,
+            "output": 0,
+            "cacheRead": 0,
+            "cacheWrite": 0
+          }
+        }
+      ],
+      "offline": false,
+      "replies": [
+        {
+          "path": "/v1/config",
+          "key": "synthetic-radius-catalog-key",
+          "status": 403,
+          "body": {
+            "error": "Denied by fixture"
+          }
+        }
+      ]
+    }
+  },
+  "steps": [
+    {
+      "send": {
+        "op": "hello",
+        "params": {
+          "clientVersion": "$version",
+          "protocol": 1,
+          "kind": "headless",
+          "interactionKinds": [
+            "form"
+          ],
+          "capabilities": [],
+          "target": "$target"
+        }
+      }
+    },
+    {
+      "send": {
+        "op": "sessions.create",
+        "params": {
+          "cwd": "$cwd"
+        }
+      },
+      "save": {
+        "old": "result.sessionId"
+      }
+    },
+    {
+      "send": {
+        "op": "attach",
+        "params": {
+          "expected": "$identity"
+        },
+        "session": "$old"
+      },
+      "expect": {
+        "result.snapshot.catalog.models.0.id": "script"
+      }
+    },
+    {
+      "send": {
+        "op": "host.setup.start",
+        "params": {
+          "kind": "login",
+          "provider": "catalog-radius",
+          "method": "api_key"
+        }
+      },
+      "save": {
+        "job": "result.id"
+      }
+    },
+    {
+      "waitForSetupWorker": 500
+    },
+    {
+      "send": {
+        "op": "host.setup.read",
+        "params": {
+          "jobId": "$job"
+        }
+      },
+      "expect": {
+        "result.state": "waiting",
+        "result.prompt.message": "Enter Radius API key"
+      },
+      "save": {
+        "prompt": "result.prompt.id"
+      }
+    },
+    {
+      "send": {
+        "op": "host.setup.answer",
+        "params": {
+          "jobId": "$job",
+          "promptId": "$prompt",
+          "text": "synthetic-radius-catalog-key"
+        }
+      }
+    },
+    {
+      "waitForSetupWorker": 1500
+    },
+    {
+      "send": {
+        "op": "host.setup.read",
+        "params": {
+          "jobId": "$job"
+        }
+      },
+      "expect": {
+        "result.state": "completed",
+        "result.message": "Authentication saved. Model availability could not be refreshed; open a new session to retry."
+      }
+    },
+    {
+      "send": {
+        "op": "sessions.create",
+        "params": {
+          "cwd": "$cwd",
+          "model": {
+            "provider": "catalog-radius",
+            "id": "cached"
+          }
+        }
+      },
+      "save": {
+        "new": "result.sessionId"
+      }
+    },
+    {
+      "send": {
+        "op": "attach",
+        "params": {
+          "expected": "$identity"
+        },
+        "session": "$new"
+      },
+      "expect": {
+        "result.snapshot.catalog.models.0.id": "cached"
+      }
+    }
+  ],
+  "provider": []
+}

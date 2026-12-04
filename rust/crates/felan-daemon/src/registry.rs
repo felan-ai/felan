@@ -91,6 +91,8 @@ pub(crate) struct Entry {
     pub runtime: Arc<dyn felan_runtime::AgentRuntime>,
     pub shells: tokio::sync::watch::Sender<IndexMap<String, felan_models::CancellationToken>>,
     pub projection: LiveProjection,
+    pub model_registry: Arc<felan_extension::providers::SessionModels>,
+    pub catalog_models: Arc<tokio::sync::watch::Sender<Arc<Vec<Value>>>>,
     pub scope: uuid::Uuid,
     pub run_done: tokio::sync::watch::Sender<bool>,
     pub held: AtomicBool,
@@ -270,6 +272,53 @@ impl Registry {
             Ok(())
         }
     }
+    pub fn host_models(&self) -> Arc<dyn felan_extension::providers::ModelRuntime> {
+        self.input
+            .providers
+            .maintenance
+            .model_runtime()
+            .unwrap_or_else(|| self.input.models.clone())
+    }
+
+    pub async fn refresh_model_availability(
+        &self,
+        signal: felan_models::CancellationToken,
+    ) -> Result<()> {
+        self.check()?;
+        let residents = self.residents();
+        let work = residents
+            .iter()
+            .filter(|(_, entry)| !entry.closing.load(Ordering::Acquire))
+            .map(|(_, entry)| async {
+                let models = entry
+                    .model_registry
+                    .get_available()
+                    .await
+                    .map_err(crate::provider::fail)?;
+                if signal.is_cancelled() || entry.closing.load(Ordering::Acquire) {
+                    return Ok(());
+                }
+                self.check()?;
+                let models: Vec<_> = models.iter().map(|model| json!(model)).collect();
+                if entry.catalog_models.send_if_modified(|previous| {
+                    if **previous == models {
+                        return false;
+                    }
+                    *previous = Arc::new(models);
+                    true
+                }) {
+                    entry
+                        .projection
+                        .with_state(|p, view, store| p.refresh(view, store))?;
+                    if !entry.closing.load(Ordering::Acquire) {
+                        entry.flush().await?;
+                    }
+                }
+                Ok(())
+            });
+        futures::future::join_all(work).await.into_iter().collect()
+    }
+
     pub fn residents(&self) -> Vec<(String, Arc<Entry>)> {
         self.entries
             .lock()

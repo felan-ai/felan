@@ -3,8 +3,10 @@ mod dependencies;
 mod login;
 
 use super::{
-    HostServicesRequest, LocalSetupOptions, ServicePort, configuration::access_settings, fail,
-    models::LocalModels,
+    HostServicesRequest, LocalSetupOptions, ServicePort,
+    configuration::access_settings,
+    fail,
+    models::{LocalModels, discovery::Discovery},
 };
 use crate::{Result, commands::reject};
 use async_trait::async_trait;
@@ -13,7 +15,7 @@ use felan_models::CancellationToken;
 use felan_runtime::{AgentRuntime, ExecOptions};
 use indexmap::{IndexMap, IndexSet};
 use serde_json::{Value, json};
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, OnceLock};
 use tokio::sync::{oneshot, watch};
 use uuid::Uuid;
 
@@ -23,7 +25,8 @@ pub use dependencies::{SetupDependencies, SetupDependency};
 pub(super) struct Setup(Arc<Manager>);
 struct Manager {
     input: Arc<HostServicesRequest>,
-    models: LocalModels,
+    models: Discovery,
+    refresh_availability: OnceLock<crate::provider::RefreshModelAvailability>,
     options: LocalSetupOptions,
     jobs: Mutex<Jobs>,
 }
@@ -220,9 +223,11 @@ impl Setup {
         models: LocalModels,
         options: LocalSetupOptions,
     ) -> Self {
+        let models = Discovery::new(models, &input.agent_dir);
         Self(Arc::new(Manager {
             input,
             models,
+            refresh_availability: Default::default(),
             options,
             jobs: Mutex::default(),
         }))
@@ -269,6 +274,7 @@ impl Setup {
             && !self
                 .0
                 .models
+                .current()
                 .can_login(text(request, "provider")?, text(request, "method")?)
         {
             return Err(reject("unavailable"));
@@ -340,16 +346,21 @@ impl Manager {
         self.input.owner.assert_current()?;
         match text(request, "kind")? {
             "login" => {
+                let id = text(request, "provider")?;
+                let models = self.models.current();
                 login::login(
                     &self.input,
-                    text(request, "provider")?,
+                    id,
+                    models.login_key_name(id),
                     text(request, "method")?,
                     job,
                     self.options.oauth_runtime.clone(),
                 )
                 .await?;
+                let result = self.refresh_models(id, job).await;
                 job.check()?;
-                Ok("Authentication saved.".into())
+                self.input.owner.assert_current()?;
+                Ok(if result.is_ok() { "Authentication saved." } else { "Authentication saved. Model availability could not be refreshed; open a new session to retry." }.into())
             }
             "logout" => {
                 let id = text(request, "provider")?;
@@ -366,21 +377,46 @@ impl Manager {
                 job.check()?;
                 self.input.owner.assert_current()?;
                 storage.delete(id).await.map_err(|e| fail(e.to_string()))?;
-                let label = self.models.provider_label(id);
-                if old["type"] == "oauth" {
-                    Ok(format!("Logged out of {label}"))
+                let label = self.models.current().provider_label(id);
+                let mut message = if old["type"] == "oauth" {
+                    format!("Logged out of {label}")
                 } else {
-                    Ok(format!(
+                    format!(
                         "Removed stored API key for {label}. Environment variables and models.json config are unchanged."
-                    ))
+                    )
+                };
+                if self.refresh_models(id, job).await.is_err() {
+                    message.push_str(
+                        " Model availability could not be refreshed; open a new session to retry.",
+                    );
                 }
+                self.input.owner.assert_current()?;
+                Ok(message)
             }
             _ => self.install(job, &request["choices"]).await,
         }
     }
+    async fn refresh_models(&self, provider: &str, job: &Job) -> Result<()> {
+        self.models
+            .refresh(&self.input, provider, &job.signal)
+            .await?;
+        if let Some(refresh) = self.refresh_availability.get() {
+            tokio::select! {
+                biased;
+                _ = job.signal.cancelled() => job.check(),
+                result = refresh(job.signal.clone()) => result,
+            }?;
+        }
+        Ok(())
+    }
+
     async fn catalog(&self) -> Result<Value> {
         let settings = access_settings(&self.input, None::<fn(&mut Value) -> Result<()>>).await?;
-        let (providers, credentials) = self.models.setup_catalog(&self.input.agent_dir).await?;
+        let (providers, credentials) = self
+            .models
+            .current()
+            .setup_catalog(&self.input.agent_dir)
+            .await?;
         let dependencies = futures::future::join_all(
             self.dependency_list()
                 .iter()
@@ -394,6 +430,12 @@ impl Manager {
 
 #[async_trait]
 impl ServicePort for Setup {
+    fn bind_model_availability(&self, refresh: crate::provider::RefreshModelAvailability) {
+        let _ = self.0.refresh_availability.set(refresh);
+    }
+    fn refreshed_model_runtime(&self) -> Option<Arc<dyn felan_extension::providers::ModelRuntime>> {
+        Some(self.0.models.current())
+    }
     fn disconnected(&self, client: &str) {
         for job in self
             .0

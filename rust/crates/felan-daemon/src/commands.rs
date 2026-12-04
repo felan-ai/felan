@@ -187,9 +187,8 @@ impl Registry {
                         if params.get("extensions").is_some() {
                             return Err(reject("unavailable").into());
                         }
-                        let available = r
-                            .input
-                            .models
+                        let models = r.host_models();
+                        let available = models
                             .available_models(None)
                             .await
                             .map_err(crate::provider::fail)?;

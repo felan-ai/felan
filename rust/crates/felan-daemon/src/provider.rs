@@ -140,8 +140,15 @@ pub trait SessionRuntimeProvider: Send + Sync {
     fn configuration(&self, packages: &[String]) -> Result<Vec<Value>>;
     async fn prepare(&self, request: SessionCompositionRequest) -> Result<SessionComposition>;
 }
+pub type RefreshModelAvailability =
+    Arc<dyn Fn(CancellationToken) -> futures::future::BoxFuture<'static, Result<()>> + Send + Sync>;
+
 #[async_trait]
 pub trait ServicePort: Send + Sync {
+    fn bind_model_availability(&self, _refresh: RefreshModelAvailability) {}
+    fn refreshed_model_runtime(&self) -> Option<Arc<dyn ModelRuntime>> {
+        None
+    }
     fn disconnected(&self, _client: &str) {}
     async fn activate_host(&self, _runtime: Arc<dyn AgentRuntime>) {}
     fn session_extension(&self) -> Option<Arc<dyn felan_extension::Extension>> {
@@ -184,6 +191,15 @@ pub enum Service {
 pub struct HostMaintenance {
     pub port: Arc<dyn ServicePort>,
     pub models: std::sync::OnceLock<Arc<dyn ModelRuntime>>,
+    pub(crate) model_setup: std::sync::OnceLock<Arc<dyn ServicePort>>,
+}
+impl HostMaintenance {
+    pub(crate) fn model_runtime(&self) -> Option<Arc<dyn ModelRuntime>> {
+        self.model_setup
+            .get()
+            .and_then(|setup| setup.refreshed_model_runtime())
+            .or_else(|| self.models.get().cloned())
+    }
 }
 pub type Services = IndexMap<String, Service>;
 pub type SessionConfigWriter = Arc<
@@ -622,6 +638,7 @@ impl LoadedProviders {
         let maintenance = Arc::new(HostMaintenance {
             port: maintenance,
             models: Default::default(),
+            model_setup: Default::default(),
         });
         let scope = ManagedScope::new(IndexMap::from([(
             MAINTENANCE.into(),
