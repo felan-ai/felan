@@ -102,6 +102,7 @@ struct RunState {
 }
 struct Inner {
     state: AgentState,
+    streaming_snapshot: Option<Arc<felan_models::AssistantMessageSnapshot>>,
     config: AgentLoopConfig,
     steering: Queue,
     follow_up: Queue,
@@ -134,6 +135,7 @@ impl Drop for RunGuard {
         let mut i = self.0.inner();
         i.state.is_streaming = false;
         i.state.streaming_message = None;
+        i.streaming_snapshot = None;
         i.state.pending_tool_calls.clear();
         if let Some(run) = i.active.take() {
             run.idle.send_replace(true);
@@ -171,6 +173,7 @@ impl Agent {
         };
         Ok(Self(Arc::new(Mutex::new(Inner {
             state,
+            streaming_snapshot: None,
             config: options.config,
             steering: Queue::new(options.steering_mode),
             follow_up: Queue::new(options.follow_up_mode),
@@ -188,7 +191,14 @@ impl Agent {
         self.inner().config.tool_execution
     }
     pub fn state(&self) -> AgentState {
-        self.inner().state.clone()
+        let (mut state, snapshot) = {
+            let inner = self.inner();
+            (inner.state.clone(), inner.streaming_snapshot.clone())
+        };
+        if let Some(snapshot) = snapshot {
+            state.streaming_message = Some(json!(snapshot));
+        }
+        state
     }
     pub fn selection(&self) -> (Model, String) {
         let inner = self.inner();
@@ -296,6 +306,7 @@ impl Agent {
             .into_iter()
             .collect();
         i.state.streaming_message = None;
+        i.streaming_snapshot = None;
         i.state.error_message = None;
         i.state.pending_tool_calls.clear();
         i.steering.messages.clear();
@@ -361,6 +372,7 @@ impl Agent {
             });
             i.state.is_streaming = true;
             i.state.streaming_message = None;
+            i.streaming_snapshot = None;
             i.state.error_message = None;
             let mut config = i.config.clone();
             config.model = i.state.model.clone();
@@ -406,13 +418,17 @@ impl Agent {
             let mut i = self.inner();
             let s = &mut i.state;
             match &event {
-                AgentEvent::MessageStart { message }
-                | AgentEvent::MessageUpdate { message, .. } => {
-                    s.streaming_message = Some(message.clone())
+                AgentEvent::MessageStart { message } => {
+                    s.streaming_message = Some(message.clone());
+                    i.streaming_snapshot = None;
+                }
+                AgentEvent::MessageUpdate { message, .. } => {
+                    i.streaming_snapshot = Some(message.clone());
                 }
                 AgentEvent::MessageEnd { message } => {
                     s.streaming_message = None;
                     s.context.messages.push(message.clone());
+                    i.streaming_snapshot = None;
                 }
                 AgentEvent::ToolExecutionStart { tool_call_id, .. } => {
                     s.pending_tool_calls.insert(tool_call_id.clone());
@@ -426,7 +442,10 @@ impl Agent {
                         s.error_message = Some(error.into());
                     }
                 }
-                AgentEvent::AgentEnd { .. } => s.streaming_message = None,
+                AgentEvent::AgentEnd { .. } => {
+                    s.streaming_message = None;
+                    i.streaming_snapshot = None;
+                }
                 _ => {}
             }
             i.active

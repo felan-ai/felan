@@ -147,6 +147,19 @@ impl Runner {
             self.call(&g, &*f, e, ctx).await;
         }
     }
+    pub async fn notify_lazy<E: Hook<Reply = (), Ctx = ExtensionContext>>(
+        &self,
+        build: impl FnOnce() -> (E, ExtensionContext),
+    ) {
+        let handlers = self.snapshot::<E>();
+        if handlers.is_empty() {
+            return;
+        }
+        let (mut event, context) = build();
+        for (group, handler) in handlers {
+            self.call(&group, &*handler, &mut event, &context).await;
+        }
+    }
     pub async fn session_before<E: Hook<Ctx = ExtensionContext>>(
         &self,
         e: &mut E,

@@ -3,7 +3,7 @@ use crate::{
     history::{arr, s},
 };
 use felan_models::{
-    AssistantMessage as Msg, AssistantMessageEvent as E, AssistantRole, ContentBlock as B,
+    AssistantMessageEvent as E, AssistantMessageSnapshot as Msg, AssistantRole, ContentBlock as B,
     EventSender, Model, StopReason as R, Usage, arguments::Arguments,
 };
 use serde_json::{Value, json};
@@ -96,7 +96,7 @@ impl<'a> Response<'a> {
         let mut input = None;
         let block = match kind {
             "reasoning" => B::Thinking {
-                thinking: String::new(),
+                thinking: Default::default(),
                 thinking_signature: None,
                 redacted: None,
             },
@@ -105,7 +105,7 @@ impl<'a> Response<'a> {
                     self.message.stop_reason = R::Stop;
                 }
                 B::Text {
-                    text: String::new(),
+                    text: Default::default(),
                     text_signature: None,
                 }
             }
@@ -423,7 +423,8 @@ impl<'a> Response<'a> {
                             &b["refusal"]
                         })
                     })
-                    .collect();
+                    .collect::<String>()
+                    .into();
                 let mut sig = json!({"v":1});
                 if let Some(v) = item.get("id") {
                     sig["id"] = v.clone();
@@ -434,7 +435,7 @@ impl<'a> Response<'a> {
                 *text_signature = Some(felan_json::to_string(&sig));
                 E::TextEnd {
                     content_index: i,
-                    content: text.clone(),
+                    content: text.to_string(),
                     partial: self.message.clone(),
                 }
             }
@@ -453,7 +454,7 @@ impl<'a> Response<'a> {
                         .collect::<Vec<_>>()
                         .join("\n\n");
                     if !t.is_empty() {
-                        *thinking = t;
+                        *thinking = t.into();
                         break;
                     }
                 }
@@ -461,7 +462,7 @@ impl<'a> Response<'a> {
                 self.reasoning.insert(s(&item["id"]).into(), i);
                 E::ThinkingEnd {
                     content_index: i,
-                    content: thinking.clone(),
+                    content: thinking.to_string(),
                     partial: self.message.clone(),
                 }
             }
@@ -565,7 +566,7 @@ impl<'a> Response<'a> {
                 self.unfinished.remove(&i);
                 E::ToolcallEnd {
                     content_index: i,
-                    tool_call: self.message.content[i].clone(),
+                    tool_call: self.message.content[i].clone().convert_text(),
                     partial: self.message.clone(),
                 }
             }
@@ -602,7 +603,7 @@ impl<'a> Response<'a> {
         self.message.duration_ms = Some(self.started.elapsed().as_millis() as u64);
         self.sender.push(E::Done {
             reason: self.message.stop_reason,
-            message: self.message.clone(),
+            message: self.message.clone().convert_text(),
         });
         Ok(())
     }
@@ -620,7 +621,7 @@ impl<'a> Response<'a> {
         self.message.duration_ms = Some(self.started.elapsed().as_millis() as u64);
         self.sender.push(E::Error {
             reason: self.message.stop_reason,
-            error: self.message.clone(),
+            error: self.message.clone().convert_text(),
         });
     }
 }

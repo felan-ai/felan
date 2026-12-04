@@ -18,6 +18,6 @@ felan-models.workspace = true
 futures.workspace = true
 indexmap.workspace = true
 jsonschema.workspace = true
-serde.workspace = true
+serde = { workspace = true, features = ["rc"] }
 serde_json.workspace = true
 tokio = { workspace = true, features = ["macros", "rt", "sync", "time"] }

@@ -83,13 +83,16 @@ async fn response(
             | E::ToolcallDelta { partial, .. }
             | E::ToolcallEnd { partial, .. } => {
                 if let Some(i) = index {
-                    let m = json!(partial);
-                    context.messages[i] = m.clone();
-                    emit(AgentEvent::MessageUpdate {
+                    let message = Arc::new(partial.clone());
+                    if let Err(error) = emit(AgentEvent::MessageUpdate {
                         assistant_message_event: Box::new(e),
-                        message: m,
+                        message: message.clone(),
                     })
-                    .await?;
+                    .await
+                    {
+                        context.messages[i] = json!(message);
+                        return Err(error);
+                    }
                 }
             }
         }

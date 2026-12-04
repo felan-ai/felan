@@ -10,8 +10,8 @@ mod sse;
 mod tools;
 
 use felan_models::{
-    AssistantMessage, AssistantMessageEventStream, Context, Model, StopReason, StreamFn,
-    StreamOptions,
+    AssistantMessageEventStream, AssistantMessageSnapshot as AssistantMessage, Context, Model,
+    StopReason, StreamFn, StreamOptions,
 };
 use http::{Failure, Transport};
 use response::Response;
@@ -204,7 +204,7 @@ impl AnthropicMessages {
                 StopReason::Pending | StopReason::Error | StopReason::Aborted
             )
         {
-            let reply = request::reply(m, &out.message, oauth)?;
+            let reply = request::reply(m, &out.message.clone().convert_text(), oauth)?;
             self.sessions.record(m, id, &params, reply_id, &reply);
         }
         Ok(())

@@ -1,5 +1,5 @@
 use crate::{
-    AssistantMessage as Msg, AssistantMessageEvent as E, AssistantRole, ContentBlock as B,
+    AssistantMessageEvent as E, AssistantMessageSnapshot as Msg, AssistantRole, ContentBlock as B,
     EventSender, Model, StopReason as R, Usage, UsageCost,
     arguments::Arguments,
     compat::{arr, s, valid_detail},
@@ -137,7 +137,7 @@ impl<'a> Response<'a> {
         }
         let i = self.output.content.len();
         self.output.content.push(B::Thinking {
-            thinking: String::new(),
+            thinking: Default::default(),
             thinking_signature: Some(signature.into()),
             redacted: None,
         });
@@ -276,7 +276,7 @@ impl<'a> Response<'a> {
             } else {
                 let i = self.output.content.len();
                 self.output.content.push(B::Text {
-                    text: String::new(),
+                    text: Default::default(),
                     text_signature: None,
                 });
                 self.text = Some(i);
@@ -415,11 +415,11 @@ impl<'a> Response<'a> {
             let e = match &self.output.content[i] {
                 B::Text { text, .. } => E::TextEnd {
                     content_index: i,
-                    content: text.clone(),
+                    content: text.to_string(),
                     partial: self.output.clone(),
                 },
                 B::Thinking { thinking, .. } => {
-                    let content = thinking.clone();
+                    let content = thinking.to_string();
                     self.apply_signature();
                     E::ThinkingEnd {
                         content_index: i,
@@ -459,7 +459,7 @@ impl<'a> Response<'a> {
                     }
                     E::ToolcallEnd {
                         content_index: i,
-                        tool_call: self.output.content[i].clone(),
+                        tool_call: self.output.content[i].clone().convert_text(),
                         partial: self.output.clone(),
                     }
                 }
@@ -497,7 +497,7 @@ impl<'a> Response<'a> {
             )
             && !self.output.content.iter().any(|b| {
                 matches!(b, B::ToolCall { .. })
-                    || matches!(b,B::Text{text,..}if !text.trim().is_empty())
+                    || matches!(b,B::Text{text,..}if text.with_str(|s| !s.trim().is_empty()))
             })
         {
             return Err(format!(
@@ -517,7 +517,7 @@ impl<'a> Response<'a> {
         self.time();
         self.sender.push(E::Done {
             reason: self.output.stop_reason,
-            message: self.output.clone(),
+            message: self.output.clone().convert_text(),
         });
         Ok(())
     }
@@ -532,7 +532,38 @@ impl<'a> Response<'a> {
         self.output.error_message = Some(e);
         self.sender.push(E::Error {
             reason: self.output.stop_reason,
-            error: self.output.clone(),
+            error: self.output.clone().convert_text(),
         })
+    }
+}
+
+#[cfg(test)]
+mod snapshot_tests {
+    use super::*;
+
+    #[test]
+    fn a_retained_delta_only_serializes_its_own_text_and_usage() {
+        let mut live = felan_json::parse(r#"{"role":"assistant","content":[{"type":"text","text":"a😀"}],"api":"openai-completions","provider":"openai","model":"test","usage":{"input":1,"output":2,"cacheRead":0,"cacheWrite":0,"totalTokens":3,"cost":{"input":0,"output":0,"cacheRead":0,"cacheWrite":0,"total":0}},"stopReason":"pending","timestamp":1}"#)
+            .and_then(serde_json::from_value::<Msg>).unwrap();
+        let event = E::TextDelta {
+            content_index: 0,
+            delta: "a😀".into(),
+            partial: live.clone(),
+        };
+        let before = json!(&event);
+        let B::Text { text, .. } = &mut live.content[0] else {
+            panic!("expected text block")
+        };
+        text.push_str(" later");
+        live.usage.output += 8.;
+        let E::TextDelta { partial, .. } = &event else {
+            unreachable!()
+        };
+        assert_eq!(json!(&event), before);
+        assert_eq!(before["partial"]["content"][0]["text"], "a😀");
+        assert_eq!(before["partial"]["usage"]["output"], 2.);
+        let final_message: crate::AssistantMessage = live.convert_text();
+        assert_eq!(json!(&final_message)["content"][0]["text"], "a😀 later");
+        assert_eq!(json!(partial)["content"][0]["text"], "a😀");
     }
 }

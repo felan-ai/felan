@@ -151,8 +151,7 @@ impl SessionUi {
                 // clients attached to the session.
                 Audience::Session | Audience::Owner => r.entry(&self.session).is_ok_and(|e| {
                     e.attachments
-                        .lock()
-                        .unwrap()
+                        .clients()
                         .keys()
                         .any(|id| r.broker.can_present(id, kind))
                 }),
@@ -555,7 +554,7 @@ impl UiCallbacks for SessionUi {
         entry
             .projection
             .with_state(|p, v, s| p.set_ui_element(s, &value, v.idle))?;
-        if !entry.attachments.lock().unwrap().is_empty() {
+        if !entry.attachments.clients().is_empty() {
             entry.flush().await?;
         }
         Ok(())

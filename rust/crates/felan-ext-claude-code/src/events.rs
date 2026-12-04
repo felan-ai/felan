@@ -198,7 +198,7 @@ impl Turn {
     pub(crate) fn start(&mut self, out: &EventSender) {
         if !self.started {
             out.push(Event::Start {
-                partial: self.msg.clone(),
+                partial: self.msg.clone().convert_text(),
             });
             self.started = true;
         }
@@ -246,7 +246,7 @@ impl Turn {
         self.start(out);
         let i = self.msg.content.len();
         self.msg.content.push(b);
-        let p = self.msg.clone();
+        let p = self.msg.clone().convert_text();
         out.push(match self.msg.content[i] {
             Block::Text { .. } => Event::TextStart {
                 content_index: i,
@@ -263,7 +263,7 @@ impl Turn {
         });
     }
     fn end(&self, i: usize, out: &EventSender) {
-        let p = self.msg.clone();
+        let p = self.msg.clone().convert_text();
         out.push(match &self.msg.content[i] {
             Block::Text { text, .. } => Event::TextEnd {
                 content_index: i,
@@ -289,7 +289,7 @@ impl Turn {
         self.emit_full(i, out);
     }
     fn emit_full(&self, i: usize, out: &EventSender) {
-        let p = self.msg.clone();
+        let p = self.msg.clone().convert_text();
         out.push(match self.msg.content[i] {
             Block::Text { .. } => Event::TextStart {
                 content_index: i,
@@ -308,13 +308,13 @@ impl Turn {
             Block::Text { text, .. } => out.push(Event::TextDelta {
                 content_index: i,
                 delta: text.clone(),
-                partial: self.msg.clone(),
+                partial: self.msg.clone().convert_text(),
             }),
             Block::Thinking { thinking, .. } if !thinking.is_empty() => {
                 out.push(Event::ThinkingDelta {
                     content_index: i,
                     delta: thinking.clone(),
-                    partial: self.msg.clone(),
+                    partial: self.msg.clone().convert_text(),
                 })
             }
             _ => {}
@@ -522,7 +522,7 @@ impl Turn {
                                 out.push(Event::TextDelta {
                                     content_index: i,
                                     delta: delta.into(),
-                                    partial: self.msg.clone(),
+                                    partial: self.msg.clone().convert_text(),
                                 });
                             }
                             (Block::Thinking { thinking, .. }, "thinking_delta") => {
@@ -531,7 +531,7 @@ impl Turn {
                                 out.push(Event::ThinkingDelta {
                                     content_index: i,
                                     delta: delta.into(),
-                                    partial: self.msg.clone(),
+                                    partial: self.msg.clone().convert_text(),
                                 });
                             }
                             (
@@ -551,7 +551,7 @@ impl Turn {
                                 out.push(Event::ToolcallDelta {
                                     content_index: i,
                                     delta: delta.into(),
-                                    partial: self.msg.clone(),
+                                    partial: self.msg.clone().convert_text(),
                                 });
                             }
                             _ => {}

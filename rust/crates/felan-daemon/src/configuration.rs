@@ -109,7 +109,7 @@ impl Registry {
         if e.busy.load(std::sync::atomic::Ordering::Acquire) {
             e.publish(json!({"v":1,"session":sid,"rev":stored["revision"],"change":{"type":"run.updated","run":stored["run"]}}));
         } else {
-            let clients = std::mem::take(&mut *e.attachments.lock().unwrap());
+            let clients = e.attachments.take();
             self.close(sid, false).await?;
             for (out, _) in clients.values() {
                 out.closed.cancel();

@@ -314,8 +314,12 @@ impl WebSockets {
             if cached && let Some(id) = &out.message.response_id {
                 let mut input = req.body["input"].as_array().cloned().unwrap_or_default();
                 input.extend(
-                    continuation_items(req.model, &out.message, &out.grammar)
-                        .map_err(Failure::Provider)?,
+                    continuation_items(
+                        req.model,
+                        &out.message.clone().convert_text(),
+                        &out.grammar,
+                    )
+                    .map_err(Failure::Provider)?,
                 );
                 conn.continuation = Some(Continuation {
                     settings: settings(req.body),

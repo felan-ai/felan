@@ -1,7 +1,8 @@
 use crate::history::{arr, s};
 use felan_models::{
-    AssistantMessage, AssistantMessageEvent as E, AssistantRole, ContentBlock as B, Context,
-    EventSender, Message, Model, ModelCost, StopReason as R, Usage, arguments::Arguments,
+    AssistantMessageEvent as E, AssistantMessageSnapshot as AssistantMessage, AssistantRole,
+    ContentBlock as B, Context, EventSender, Message, Model, ModelCost, StopReason as R, Usage,
+    arguments::Arguments,
 };
 use indexmap::IndexSet;
 use serde_json::{Value, json};
@@ -329,12 +330,12 @@ impl<'a> Response<'a> {
         let event = match &mut self.message.content[i] {
             B::Text { text, .. } => E::TextEnd {
                 content_index: i,
-                content: text.clone(),
+                content: text.to_string(),
                 partial: self.message.clone(),
             },
             B::Thinking { thinking, .. } => E::ThinkingEnd {
                 content_index: i,
-                content: thinking.clone(),
+                content: thinking.to_string(),
                 partial: self.message.clone(),
             },
             B::ToolCall {
@@ -350,7 +351,7 @@ impl<'a> Response<'a> {
                 *arguments_error = err;
                 E::ToolcallEnd {
                     content_index: i,
-                    tool_call: self.message.content[i].clone(),
+                    tool_call: self.message.content[i].clone().convert_text(),
                     partial: self.message.clone(),
                 }
             }
@@ -381,7 +382,7 @@ impl<'a> Response<'a> {
             m.stop_reason = if aborted { R::Aborted } else { R::Error };
             self.sender.push(E::Error {
                 reason: m.stop_reason,
-                error: self.message,
+                error: self.message.convert_text(),
             });
         } else {
             if let Some(ts) = self.transformations.filter(|ts| !ts.is_empty()) {
@@ -401,7 +402,7 @@ impl<'a> Response<'a> {
             }
             self.sender.push(E::Done {
                 reason: m.stop_reason,
-                message: self.message,
+                message: self.message.convert_text(),
             });
         }
     }
