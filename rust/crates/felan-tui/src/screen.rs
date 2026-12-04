@@ -1,0 +1,809 @@
+use std::{
+    cell::{Cell, RefCell},
+    rc::Rc,
+};
+
+use felan_client::{
+    ConnectionStatus,
+    reducer::SessionStatus,
+    ui::{status_text, ui_text},
+};
+use felan_protocol::Execution;
+use felan_tui_agents::{AGENT_NAVIGATOR_SHORTCUT, AgentRailEditor, AgentRailEditorOptions};
+use felan_tui_core::{Component, Container, Lines, component_handle, erase_component, lines};
+use felan_tui_dialogs::dialogs::{ThemeSource, TuiDialogs};
+use felan_tui_editor::{
+    CombinedAutocompleteProvider, Editor, EditorComponent, EditorOptions, EditorTheme,
+    RealAutocompleteIo,
+};
+use felan_tui_forms::ask_user_tool_presentation;
+use felan_tui_input::{SharedKeybindings, is_key_release, matches_key};
+use felan_tui_panels::{
+    powerline::{Config, Display, PowerlineFooter},
+    processes::completion_presentation,
+};
+use felan_tui_screen::{InputAction, SharedTui, WheelScrollLines};
+use felan_tui_view::{
+    client::powerline_presenter::{is_powerline_presentation, powerline_inputs, process_status},
+    renderers::tools::terminal_tool_presentation,
+    startup_header::{StartupQuiet, startup_header},
+    subagents::{
+        agent_transcript::AgentTranscript,
+        transcript_components::TranscriptStyle,
+        types::{MermaidMode, NoteLevel, TranscriptSettings},
+    },
+    theme::{ThemeColor, client_markdown_theme, client_select_list_theme},
+    tool_activity::LocalToolDisplayMode,
+    transcript::{TranscriptProjector, transcript_note_text},
+};
+use felan_tui_widgets::{
+    ScrollFollow, ScrollView, ScrollViewOptions, ScrollViewScrollbar, StackEntry,
+    StackEntryOptions, StackOptions, Text, TruncatedText, VStack,
+};
+use serde_json::Value;
+use tokio::sync::{Notify, mpsc};
+
+use crate::{
+    commands::tui_commands,
+    controller::{TuiSessionController, connection_text, is_idle, now_ms, rows, string},
+    interactions::LocalDialogs,
+};
+
+pub enum Input {
+    Submit(String, bool),
+    Interrupt,
+    Exit,
+    Clear,
+    FollowUp,
+    Dequeue,
+    Expanded,
+    Agent(String),
+}
+
+pub struct DaemonTuiScreen {
+    pub controller: Rc<TuiSessionController>,
+    pub dialogs: LocalDialogs,
+    pub editor: Rc<RefCell<AgentRailEditor>>,
+    pub scroll: Rc<RefCell<ScrollView>>,
+    root: Rc<RefCell<VStack>>,
+    header: Rc<RefCell<Text>>,
+    notices: Rc<RefCell<Container>>,
+    queue: Rc<RefCell<Container>>,
+    activity: Rc<RefCell<Text>>,
+    transcript: Rc<RefCell<AgentTranscript>>,
+    projector: RefCell<TranscriptProjector>,
+    transcript_key: RefCell<Option<TranscriptKey>>,
+    footer: Rc<RefCell<PowerlineFooter>>,
+    has_footer: Rc<Cell<bool>>,
+    footer_input: RefCell<(Vec<Value>, Value)>,
+    footer_revision: Cell<u64>,
+    commands: RefCell<Option<(String, Value)>>,
+    thinking: Rc<RefCell<String>>,
+    progress_active: Cell<bool>,
+    startup: Cell<bool>,
+    input_enabled: Rc<Cell<bool>>,
+    draft_cwd: String,
+}
+
+#[derive(PartialEq, Eq)]
+struct TranscriptKey {
+    session: String,
+    revision: u64,
+    streams: Vec<(String, u64, usize)>,
+    generation: u64,
+}
+
+impl DaemonTuiScreen {
+    pub fn new(
+        controller: Rc<TuiSessionController>,
+        tui: SharedTui,
+        theme: ThemeSource,
+        keys: SharedKeybindings,
+        version: Rc<str>,
+        cwd: String,
+        hyperlinks: bool,
+    ) -> (Self, mpsc::UnboundedReceiver<Input>) {
+        let wake = Rc::new(Notify::new());
+        let (send, receive) = mpsc::unbounded_channel();
+        let host = tui.borrow().host();
+        let thinking = Rc::new(RefCell::new("off".to_owned()));
+        let bash = Rc::new(Cell::new(false));
+        let mut editor = Editor::new(
+            host.clone(),
+            EditorTheme {
+                border_color: Rc::new({
+                    let (thinking, theme, bash) = (thinking.clone(), theme.clone(), bash.clone());
+                    move |text| {
+                        (theme)().fg(
+                            if bash.get() {
+                                ThemeColor::BashMode
+                            } else {
+                                ThemeColor::thinking_border(&thinking.borrow())
+                            },
+                            text,
+                        )
+                    }
+                }),
+                select_list: client_select_list_theme({
+                    let theme = theme.clone();
+                    move || theme()
+                }),
+            },
+            EditorOptions {
+                padding_x: 1,
+                autocomplete_max_visible: Some(5),
+            },
+        );
+        editor.set_on_change(Some(Box::new(move |text| {
+            bash.set(text.trim_start().starts_with('!'))
+        })));
+        editor.set_on_submit(Some(Box::new({
+            let send = send.clone();
+            move |text| {
+                let _ = send.send(Input::Submit(text.into(), false));
+            }
+        })));
+        let editor = component_handle(AgentRailEditor::new(
+            editor,
+            AgentRailEditorOptions {
+                host: host.clone(),
+                clock: Rc::new(|| now_ms() as i64),
+                theme: theme.clone(),
+                keybindings: keys.clone(),
+                open_agent: Rc::new({
+                    let send = send.clone();
+                    move |id| {
+                        let _ = send.send(Input::Agent(id.into()));
+                    }
+                }),
+                render_rail_in_editor: false,
+            },
+        ));
+        let transcript = component_handle(AgentTranscript::new(
+            TranscriptStyle {
+                theme: theme.clone(),
+                markdown: Rc::new(client_markdown_theme({
+                    let theme = theme.clone();
+                    move || theme()
+                })),
+                padding: 1,
+                mermaid: MermaidMode::Streaming,
+                transform_mermaid: None,
+            },
+            keys.clone(),
+            cfg!(target_os = "macos"),
+            Rc::new(move || host.request_render()),
+            Rc::new(|name| {
+                ask_user_tool_presentation(name).or_else(|| terminal_tool_presentation(name))
+            }),
+        ));
+        transcript
+            .borrow_mut()
+            .set_message_presentation(Some(completion_presentation()));
+        let header = component_handle(Text::new("", 1, 1, None));
+        let notices = component_handle(Container::default());
+        let content = component_handle(Container::default());
+        content.borrow_mut().add_child(erase_component(&header));
+        content.borrow_mut().add_child(erase_component(&transcript));
+        content.borrow_mut().add_child(erase_component(&notices));
+        let scroll = component_handle(ScrollView::new(
+            erase_component(&content),
+            ScrollViewOptions {
+                follow: ScrollFollow::End,
+                primary: true,
+                scrollbar: ScrollViewScrollbar::Auto,
+                ..Default::default()
+            },
+        ));
+        let queue = component_handle(Container::default());
+        let activity = component_handle(Text::new("", 1, 0, None));
+        let inline = component_handle(Container::default());
+        let footer = component_handle(PowerlineFooter::default());
+        let has_footer = Rc::new(Cell::new(false));
+        let rail = component_handle(Rail(editor.clone()));
+        let inline_active = Rc::new(Cell::new(false));
+        let editor_visible = StackEntryOptions {
+            shrink: Some(0),
+            visible: Some(Rc::new({
+                let active = inline_active.clone();
+                move |_| !active.get()
+            })),
+            ..Default::default()
+        };
+        let fixed = StackEntryOptions {
+            shrink: Some(0),
+            ..Default::default()
+        };
+        let root = component_handle(VStack::new(
+            vec![
+                StackEntry::new(
+                    scroll.clone(),
+                    StackEntryOptions {
+                        basis: Some(0),
+                        grow: Some(1),
+                        min_size: Some(0),
+                        ..Default::default()
+                    },
+                ),
+                StackEntry::new(erase_component(&queue), editor_visible.clone()),
+                StackEntry::new(erase_component(&activity), editor_visible.clone()),
+                StackEntry::new(erase_component(&editor), editor_visible),
+                StackEntry::new(
+                    erase_component(&inline),
+                    StackEntryOptions {
+                        shrink: Some(1),
+                        min_size: Some(1),
+                        visible: Some(Rc::new({
+                            let active = inline_active.clone();
+                            move |_| active.get()
+                        })),
+                        ..Default::default()
+                    },
+                ),
+                StackEntry::new(
+                    erase_component(&footer),
+                    StackEntryOptions {
+                        visible: Some(Rc::new({
+                            let has_footer = has_footer.clone();
+                            move |_| has_footer.get()
+                        })),
+                        ..fixed.clone()
+                    },
+                ),
+                StackEntry::new(erase_component(&rail), fixed),
+            ],
+            StackOptions::default(),
+        ));
+        let mut dialogs = TuiDialogs::new(theme.clone());
+        let input_enabled = Rc::new(Cell::new(true));
+        let listener_inline = inline_active.clone();
+        dialogs.set_inline(
+            Box::new({
+                let editor = editor.clone();
+                move |tui, component| {
+                    inline_active.set(true);
+                    inline.borrow_mut().add_child(component.clone());
+                    tui.set_focus(Some(component.clone()));
+                    tui.request_render();
+                    let (inline, inline_active, editor) =
+                        (inline.clone(), inline_active.clone(), editor.clone());
+                    Ok(Box::new(move |tui| {
+                        inline.borrow_mut().remove_child(&component);
+                        inline_active.set(false);
+                        tui.set_focus(Some(erase_component(&editor)));
+                        tui.request_render();
+                        Ok(())
+                    }))
+                }
+            }),
+            None,
+        );
+        {
+            let mut tui = tui.borrow_mut();
+            tui.set_layout_root(Some(root.clone().into()));
+            tui.set_focus(Some(erase_component(&editor)));
+            let input_editor = editor.clone();
+            let input_keys = keys.clone();
+            let input_transcript = transcript.clone();
+            let input_wake = wake.clone();
+            let enabled = input_enabled.clone();
+            tui.add_input_listener(move |data| {
+                input_wake.notify_one();
+                if !enabled.get() || listener_inline.get() || is_key_release(data.as_bytes()) {
+                    return InputAction::Keep;
+                }
+                let binding = |action| {
+                    input_keys
+                        .read()
+                        .unwrap_or_else(std::sync::PoisonError::into_inner)
+                        .matches(data.as_bytes(), action)
+                };
+                let command = if binding("app.interrupt") {
+                    Some(Input::Interrupt)
+                } else if binding("app.clear") {
+                    Some(Input::Clear)
+                } else if binding("app.exit") && input_editor.borrow().editor().text().is_empty() {
+                    Some(Input::Exit)
+                } else if binding("app.tools.inspect") {
+                    Some(Input::Submit("/tools".into(), true))
+                } else if matches_key(data.as_bytes(), AGENT_NAVIGATOR_SHORTCUT) {
+                    Some(Input::Agent(String::new()))
+                } else if binding("app.message.followUp") {
+                    Some(Input::FollowUp)
+                } else if binding("app.message.dequeue") {
+                    Some(Input::Dequeue)
+                } else if binding("app.tools.expand") || binding("app.thinking.toggle") {
+                    input_transcript.borrow_mut().handle_input(data);
+                    Some(Input::Expanded)
+                } else {
+                    None
+                };
+                if let Some(command) = command {
+                    let interrupt =
+                        matches!(command, Input::Interrupt | Input::Clear | Input::Exit);
+                    let _ = send.send(command);
+                    if interrupt {
+                        InputAction::Keep
+                    } else {
+                        InputAction::Consume
+                    }
+                } else {
+                    InputAction::Keep
+                }
+            });
+        }
+        let dialogs = LocalDialogs {
+            tui,
+            dialogs: Rc::new(RefCell::new(dialogs)),
+            theme,
+            keys,
+            version,
+            hyperlinks,
+            wake,
+        };
+        (
+            Self {
+                controller,
+                dialogs,
+                editor,
+                scroll,
+                root,
+                header,
+                notices,
+                queue,
+                activity,
+                transcript,
+                projector: RefCell::default(),
+                transcript_key: RefCell::default(),
+                footer,
+                has_footer,
+                footer_input: RefCell::default(),
+                footer_revision: Cell::default(),
+                commands: RefCell::default(),
+                thinking,
+                progress_active: Cell::default(),
+                startup: Cell::new(true),
+                input_enabled,
+                draft_cwd: cwd,
+            },
+            receive,
+        )
+    }
+
+    pub(crate) fn refresh_input_focus(&self) {
+        self.input_enabled
+            .set(self.focus_is_editor() && !self.dialogs.tui.borrow().has_overlay());
+    }
+
+    pub fn focus_is_editor(&self) -> bool {
+        self.dialogs
+            .tui
+            .borrow()
+            .focused_component()
+            .is_some_and(|component| Rc::ptr_eq(component, &erase_component(&self.editor)))
+    }
+
+    pub fn draft(&self) -> String {
+        self.editor.borrow().editor().expanded_text()
+    }
+    pub fn tools_expanded(&self) -> bool {
+        self.transcript.borrow().tools_expanded()
+    }
+    pub fn set_draft(&self, text: &str) {
+        self.editor.borrow_mut().editor_mut().set_text(text);
+        self.dialogs.tui.borrow().request_render();
+    }
+    pub fn set_startup_complete(&self) {
+        self.startup.set(false);
+    }
+    pub fn set_executions(&self, records: &[Rc<Execution>]) {
+        self.editor.borrow_mut().set_records(records);
+        self.dialogs.tui.borrow().request_render();
+    }
+
+    pub fn apply_preferences(&self, values: &Value) -> Result<(), String> {
+        let mut tui = self.dialogs.tui.borrow_mut();
+        tui.set_show_hardware_cursor(values["hardwareCursor"] == true)
+            .map_err(|error| error.to_string())?;
+        tui.set_clear_on_shrink(values["clearOnShrink"] == true);
+        tui.set_copy_on_select(values["fullscreenCopyOnSelect"] == true);
+        tui.set_wheel_scroll_lines(
+            values["fullscreenWheelScrollLines"]
+                .as_u64()
+                .map_or(WheelScrollLines::Auto, |lines| {
+                    WheelScrollLines::Fixed(lines as f64)
+                }),
+        );
+        self.scroll
+            .borrow_mut()
+            .set_scrollbar(match values["fullscreenScrollbar"].as_str() {
+                Some("always") => ScrollViewScrollbar::Always,
+                Some("hidden") => ScrollViewScrollbar::Hidden,
+                _ => ScrollViewScrollbar::Auto,
+            });
+        let mut editor = self.editor.borrow_mut();
+        editor
+            .editor_mut()
+            .set_padding_x(values["editorPadding"].as_u64().unwrap_or(1) as usize);
+        editor.editor_mut().set_autocomplete_max_visible(
+            values["autocompleteMaxVisible"].as_u64().unwrap_or(5) as usize,
+        );
+        drop(editor);
+        self.transcript_key.take();
+        self.footer_input.take();
+        self.root.borrow_mut().invalidate();
+        tui.request_forced_render();
+        Ok(())
+    }
+
+    pub fn update(&self, values: &Value) {
+        self.controller.refresh();
+        let theme = (self.dialogs.theme)();
+        let expanded = self.transcript.borrow().tools_expanded();
+        let quiet = match &values["quietStartup"] {
+            Value::Bool(true) => StartupQuiet::All,
+            Value::String(value) if value == "header" => StartupQuiet::Header,
+            _ => StartupQuiet::Off,
+        };
+        self.header.borrow_mut().set_text(startup_header(
+            &theme,
+            &self
+                .dialogs
+                .keys
+                .read()
+                .unwrap_or_else(std::sync::PoisonError::into_inner),
+            &self.dialogs.version,
+            expanded,
+            quiet,
+        ));
+        let connection = self.controller.client.status();
+        let connection_error = self.controller.client.connection_error();
+        let connecting = self.controller.client.reconnection().is_some()
+            || connection == ConnectionStatus::Connecting;
+        let unavailable = connection_text(&self.controller.client);
+        let mut queue = self.queue.borrow_mut();
+        queue.clear();
+        let mut notices = self.notices.borrow_mut();
+        notices.clear();
+        let mut working = String::new();
+        let mut running = false;
+        let mut notice = |message: &str, color| {
+            notices.add_child(component_handle(Text::new(
+                theme.fg(color, &ui_text(message)),
+                1,
+                1,
+                None,
+            )))
+        };
+        self.controller.with_attachment(|attachment| {
+            let snapshot = attachment.and_then(|a| a.state.snapshot.as_ref());
+            let reconnecting = connection_error.is_none()
+                && (connecting
+                    || (connection == ConnectionStatus::Ready
+                        && attachment.is_some_and(|a| {
+                            matches!(
+                                a.state.status,
+                                SessionStatus::Disconnected | SessionStatus::Recovering
+                            )
+                        })));
+            if let Some(error) = &connection_error {
+                notice(&error.message, ThemeColor::Warning);
+            } else if attachment.is_some_and(|a| a.state.status == SessionStatus::Blocked) {
+                notice(
+                    "Session recovery did not complete. Use /reconnect to retry.",
+                    ThemeColor::Warning,
+                );
+            } else if !reconnecting && connection != ConnectionStatus::Ready && !self.startup.get()
+            {
+                notice(
+                    unavailable
+                        .as_deref()
+                        .unwrap_or("Daemon connection is unavailable."),
+                    ThemeColor::Warning,
+                );
+            } else if snapshot.is_none() && !reconnecting && !self.startup.get() {
+                notice(
+                    "No session attached. Use /new or /sessions.",
+                    ThemeColor::Warning,
+                );
+            }
+            if reconnecting {
+                working = "Reconnecting…".into();
+            }
+            let Some(snapshot) = snapshot else {
+                self.has_footer.set(false);
+                self.controller.with_transcript(|_, notes, _| {
+                    for entry in notes {
+                        notice(
+                            &transcript_note_text(&entry.text, entry.level),
+                            match entry.level {
+                                NoteLevel::Info => ThemeColor::Muted,
+                                NoteLevel::Warning => ThemeColor::Warning,
+                                NoteLevel::Error => ThemeColor::Error,
+                            },
+                        );
+                    }
+                });
+                self.update_commands(None);
+                return;
+            };
+            if snapshot["policy"]["effective"] == "acp-strict" {
+                notice("Approvals required.", ThemeColor::Muted);
+            }
+            let pending = rows(&snapshot["queue"]);
+            for item in pending {
+                let prompt = &item["prompt"];
+                let mut parts = vec![string(&prompt["text"])];
+                parts.extend(rows(&prompt["attachments"]).iter().map(|part| {
+                    match part["type"].as_str() {
+                        Some("text") => string(&part["text"]),
+                        Some("image") => "[image]",
+                        _ => part["name"]
+                            .as_str()
+                            .unwrap_or_else(|| string(&part["uri"])),
+                    }
+                }));
+                let label = parts
+                    .join(" ")
+                    .split_whitespace()
+                    .collect::<Vec<_>>()
+                    .join(" ");
+                queue.add_child(component_handle(TruncatedText::new(
+                    theme.fg(
+                        ThemeColor::Dim,
+                        &ui_text(&format!(
+                            "{}: {label}",
+                            if item["kind"] == "steer" {
+                                "Steering"
+                            } else {
+                                "Follow-up"
+                            }
+                        )),
+                    ),
+                    1,
+                    0,
+                )));
+            }
+            if !pending.is_empty() {
+                let keys = self
+                    .dialogs
+                    .keys
+                    .read()
+                    .unwrap_or_else(std::sync::PoisonError::into_inner);
+                let key = label_keys(keys.get_keys("app.message.dequeue"));
+                if !key.is_empty() {
+                    queue.add_child(component_handle(TruncatedText::new(
+                        theme.fg(
+                            ThemeColor::Dim,
+                            &format!("↳ {key} to edit all queued messages"),
+                        ),
+                        1,
+                        0,
+                    )));
+                }
+            }
+            let presentation = rows(&snapshot["presentation"]);
+            let has_powerline = presentation.iter().any(is_powerline_presentation);
+            if !has_powerline && let Some(processes) = process_status(rows(&snapshot["processes"]))
+            {
+                notice(&processes, ThemeColor::Muted);
+            }
+            for item in presentation {
+                if item["kind"] == "status" && item["id"] != "working" && !has_powerline {
+                    notice(&status_text(item), ThemeColor::Muted);
+                } else if item["kind"] == "progress" {
+                    let fraction = item["fraction"]
+                        .as_f64()
+                        .map_or_else(String::new, |fraction| {
+                            format!(" ({}%)", (fraction * 100.0).round())
+                        });
+                    notice(
+                        &format!(
+                            "{}: {}{fraction}",
+                            string(&item["label"]),
+                            string(&item["state"])
+                        ),
+                        ThemeColor::Muted,
+                    );
+                }
+            }
+            if snapshot["run"]["state"] == "waiting" {
+                notice("Waiting for UI", ThemeColor::Muted);
+            }
+            running = !is_idle(snapshot);
+            if !reconnecting
+                && matches!(
+                    snapshot["run"]["state"].as_str(),
+                    Some("running" | "cancelling")
+                )
+            {
+                working = presentation
+                    .iter()
+                    .find(|item| item["kind"] == "status" && item["id"] == "working")
+                    .map_or_else(|| "Working".into(), status_text);
+            }
+            let thinking = string(&snapshot["thinking"]);
+            if self.thinking.borrow().as_str() != thinking {
+                self.thinking.replace(thinking.into());
+            }
+            self.update_commands(Some(snapshot));
+            self.update_transcript(snapshot, values);
+            self.update_footer(snapshot, values);
+        });
+        self.activity.borrow_mut().set_text(if working.is_empty() {
+            working
+        } else {
+            theme.fg(ThemeColor::Accent, &format!("⠐◉ {working}"))
+        });
+        let terminal_progress = values["terminalProgress"] == true && running;
+        let mut tui = self.dialogs.tui.borrow_mut();
+        if self.progress_active.replace(terminal_progress) != terminal_progress {
+            let _ = tui.terminal_mut().set_progress(terminal_progress);
+        }
+        tui.request_render();
+    }
+
+    fn update_transcript(&self, snapshot: &Value, values: &Value) {
+        let mut previous = self.transcript_key.borrow_mut();
+        let session = string(&snapshot["session"]);
+        let revision = snapshot["revision"].as_u64().unwrap_or_default();
+        let generation = self.controller.generation();
+        let streams = rows(&snapshot["activeStreams"]);
+        let stream_length = |stream: &Value| stream["text"].as_str().map_or(0, str::len);
+        let stream_offset = |stream: &Value| stream["offset"].as_u64().unwrap_or_default();
+        if previous.as_ref().is_some_and(|old| {
+            old.session == session
+                && old.revision == revision
+                && old.generation == generation
+                && old.streams.len() == streams.len()
+                && old
+                    .streams
+                    .iter()
+                    .zip(streams)
+                    .all(|((id, offset, len), stream)| {
+                        *id == stream["id"]
+                            && *offset == stream_offset(stream)
+                            && *len == stream_length(stream)
+                    })
+        }) {
+            return;
+        }
+        if previous.as_ref().is_none_or(|old| old.session != session) {
+            self.projector.borrow_mut().clear();
+        }
+        let projection = self.controller.with_transcript(|history, notes, echoes| {
+            self.projector.borrow_mut().project(
+                snapshot,
+                history,
+                transcript_settings(values),
+                notes,
+                echoes,
+            )
+        });
+        self.transcript
+            .borrow_mut()
+            .show_projection(Rc::new(projection), now_ms());
+        *previous = Some(TranscriptKey {
+            session: session.into(),
+            revision,
+            generation,
+            streams: streams
+                .iter()
+                .map(|stream| {
+                    (
+                        string(&stream["id"]).into(),
+                        stream_offset(stream),
+                        stream_length(stream),
+                    )
+                })
+                .collect(),
+        });
+    }
+
+    fn update_footer(&self, snapshot: &Value, values: &Value) {
+        let presentation = rows(&snapshot["presentation"]);
+        let footer = presentation.iter().filter(|item| {
+            is_powerline_presentation(item) || item["kind"] == "status" && item["id"] != "working"
+        });
+        let mut previous = self.footer_input.borrow_mut();
+        if footer.clone().eq(previous.0.iter()) && previous.1 == snapshot["processes"] {
+            return;
+        }
+        let inputs = powerline_inputs(
+            presentation,
+            rows(&snapshot["processes"]),
+            &self.dialogs.version,
+        );
+        if let Ok(inputs) = inputs {
+            let settings = &values["presentation"]["powerline"];
+            let config = serde_json::from_value::<Display>(settings.clone())
+                .ok()
+                .and_then(|display| Config::new(display, &settings["lines"]).ok())
+                .unwrap_or_default();
+            let revision = self.footer_revision.get().wrapping_add(1);
+            self.footer_revision.set(revision);
+            self.has_footer.set(inputs.is_some());
+            self.footer.borrow_mut().update(
+                revision,
+                &config,
+                inputs.as_ref(),
+                (self.dialogs.theme)(),
+                now_ms() as i64,
+                lines(std::iter::empty::<String>()),
+            );
+        }
+        *previous = (footer.cloned().collect(), snapshot["processes"].clone());
+    }
+
+    fn update_commands(&self, snapshot: Option<&Value>) {
+        let commands = snapshot.map_or(&Value::Null, |s| &s["catalog"]["commands"]);
+        let cwd = snapshot
+            .and_then(|s| s["cwd"].as_str())
+            .unwrap_or(&self.draft_cwd);
+        let mut previous = self.commands.borrow_mut();
+        if previous
+            .as_ref()
+            .is_some_and(|(directory, old)| directory == cwd && old == commands)
+        {
+            return;
+        }
+        self.editor
+            .borrow_mut()
+            .editor_mut()
+            .set_autocomplete_provider(Some(Rc::new(CombinedAutocompleteProvider::new(
+                tui_commands(rows(commands)),
+                cwd,
+                std::env::var("HOME").unwrap_or_default(),
+                None,
+                Rc::new(RealAutocompleteIo),
+            ))));
+        *previous = Some((cwd.into(), commands.clone()));
+    }
+}
+
+pub(crate) fn label_keys(keys: &[String]) -> String {
+    keys.iter()
+        .map(|key| {
+            key.split('+')
+                .map(|word| {
+                    let mut chars = word.chars();
+                    chars
+                        .next()
+                        .into_iter()
+                        .flat_map(char::to_uppercase)
+                        .chain(chars)
+                        .collect::<String>()
+                })
+                .collect::<Vec<_>>()
+                .join("+")
+        })
+        .collect::<Vec<_>>()
+        .join("/")
+}
+
+pub(crate) fn transcript_settings(values: &Value) -> TranscriptSettings {
+    TranscriptSettings {
+        hide_thinking: values["hideThinking"] == true,
+        show_images: values["showImages"] != false,
+        image_width_cells: values["imageWidthCells"].as_u64().unwrap_or(60) as usize,
+        output_pad: values["outputPad"].as_u64().unwrap_or(1) as usize,
+        tool_mode: if values["toolDisplay"] == "full" {
+            LocalToolDisplayMode::Full
+        } else {
+            LocalToolDisplayMode::Grouped
+        },
+        mermaid: Some(match values["mermaid"].as_str() {
+            Some("off") => MermaidMode::Off,
+            Some("final") => MermaidMode::Final,
+            _ => MermaidMode::Streaming,
+        }),
+    }
+}
+
+struct Rail(Rc<RefCell<AgentRailEditor>>);
+impl Component for Rail {
+    fn render(&mut self, width: usize) -> Lines {
+        self.0.borrow_mut().render_rail(width)
+    }
+    fn invalidate(&mut self) {}
+}

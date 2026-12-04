@@ -1,0 +1,34 @@
+# Felan terminal application
+
+`felan-tui` connects the terminal widgets and client to an isolated daemon. `run_daemon_terminal` takes a `SessionClient` and `TerminalOptions`. It owns the terminal and closes the client when it exits. `felan-cli` resolves the target and launch command before running it.
+
+## Record
+
+Run this from the worktree root with Node 22.23.4 and the existing TypeScript build. The recorder reads and writes temporary settings. It does not open a terminal, start a daemon or contact a service.
+
+```sh
+(
+  scratch=$(mktemp -d /tmp/felan-v2-record.XXXXXX) || exit 1
+  trap 'rm -rf "$scratch"' EXIT
+  mkdir -m 700 "$scratch/home" "$scratch/agent" "$scratch/tmp"
+  env -i PATH="$PATH" HOME="$scratch/home" FELAN_AGENT_DIR="$scratch/agent" \
+    PI_CODING_AGENT_DIR="$scratch/agent" TMPDIR="$scratch/tmp" PI_OFFLINE=1 \
+    FELAN_SKIP_VERSION_CHECK=1 node rust/crates/felan-tui/cases/record.mjs
+)
+```
+
+Pass an output path to record without replacing `cases/application.json`. The Rust tests replay the settings and remote command text cases without Node. Do not edit the recording to fix a mismatch.
+
+## Check
+
+Run these from `rust/`:
+
+```sh
+export CARGO_TARGET_DIR=/tmp/felan-rust-target/v2 CARGO_INCREMENTAL=0 CARGO_PROFILE_DEV_DEBUG=0
+cargo-fmt fmt -p felan-tui -p felan-cli --check
+cargo-clippy clippy -p felan-tui -p felan-cli --all-targets -- -D warnings
+/opt/homebrew/bin/cargo test -p felan-tui -p felan-cli
+/opt/homebrew/bin/cargo build --release -p felan-cli
+```
+
+For the end-to-end check, follow [the tmux comparison README](../../tools/tui-compare/README.md). Check for an active comparison and the fixed fixture directories before each run. Set `FELAN_TUI_RUST_CLIENT` to the release `felan` and `FELAN_TUI_RUST_DAEMON` to an isolated release daemon. Run with `--clients ts,rust`. Use `--pair ts,ts` to test the Rust client with the TypeScript daemon and `--pair ts,rust` to test with the Rust daemon. Each run captures the original TypeScript screen again.

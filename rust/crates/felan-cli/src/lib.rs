@@ -35,9 +35,11 @@ pub async fn run_cli(args: &[String]) -> u8 {
     }
 }
 
-pub async fn run_tui(_options: TuiOptions) -> Result<u8, String> {
-    Err("The TUI is not available in this build.".into())
+pub async fn run_tui(options: TuiOptions) -> Result<u8, String> {
+    tui::run(options).await
 }
+
+mod tui;
 
 pub async fn run_acp(options: AcpOptions) -> Result<u8, String> {
     Err(if options.login {

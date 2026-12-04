@@ -1,0 +1,36 @@
+[package]
+name = "felan-tui"
+description = "Felan terminal application."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+felan-client = { path = "../felan-client" }
+felan-json.workspace = true
+felan-protocol.workspace = true
+felan-tui-agents = { path = "../felan-tui-agents" }
+felan-tui-core = { path = "../felan-tui-core" }
+felan-tui-dialogs = { path = "../felan-tui-dialogs" }
+felan-tui-editor = { path = "../felan-tui-editor" }
+felan-tui-forms = { path = "../felan-tui-forms" }
+felan-tui-input = { path = "../felan-tui-input" }
+felan-tui-panels = { path = "../felan-tui-panels" }
+felan-tui-screen = { path = "../felan-tui-screen" }
+felan-tui-view = { path = "../felan-tui-view" }
+felan-tui-widgets = { path = "../felan-tui-widgets" }
+indexmap.workspace = true
+serde_json.workspace = true
+tempfile.workspace = true
+tokio = { workspace = true, features = ["fs", "io-util", "net", "process", "rt", "signal", "sync", "time"] }
+tokio-util.workspace = true
+url.workspace = true
+
+[target.'cfg(unix)'.dependencies]
+nix = { workspace = true, features = ["fs", "user"] }

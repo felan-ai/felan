@@ -17,6 +17,7 @@ felan-daemon-bin = { path = "../felan-daemon-bin" }
 felan-json.workspace = true
 felan-protocol.workspace = true
 felan-runtime.workspace = true
+felan-tui = { path = "../felan-tui" }
 icu_collator.workspace = true
 indexmap.workspace = true
 regex.workspace = true
