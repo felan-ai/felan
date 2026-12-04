@@ -69,27 +69,25 @@ Each comparison tool uses one fixed `/tmp` directory. Never run two runs of the 
 
 ## State
 
-Kept current by the coordinating session. Last written on 2026-12-04 at 14:55, after the restart. If this section is stale, `git log`, `git status` and the session task list say what happened since.
+Kept current by the coordinating session. Last written on 2026-12-04 at 16:15, after the restart. If this section is stale, `git log`, `git status` and the session task list say what happened since.
 
-Done and committed on `feat/rust-port` since the restart:
-- Daemon: PF1 and PF2 merged and gated. K11 `acp-strict`. K10 Google, Vertex, Bedrock, Mistral. K12 Radius, the classifier, built-in image models. K13 gaps under the model list. L1a Linux test failures. The Rust daemon matches 165 session recordings on nine hosts (34, 51, 2, 15, 4, 36, 11, 7, and 5 on `k12` with `FELAN_COMPARE_ONLY`, see `session-cases/k12/README.md`). The tmux catalogs with the TypeScript clients passed 31, 51 and 77 on the daemon with PF2 and before K12 and K13.
-- Clients: the six TUI application crates, `felan-tui` in four rounds, `run_tui` and `run_acp` in `felan-cli`. Checked by the coordinating session at `67e493a9` with the Rust client: command-line comparison 156 of 156 on the TypeScript daemon, ACP 52 of 52 on both daemons, default tmux catalog 31 of 31 on both daemons. Reported by the unit only: k4 catalog 51 of 51 on the Rust daemon and 49 of 51 in a full run on the TypeScript daemon, packaged catalog 71 of 77 on the TypeScript daemon.
-- Adapters as crates: Bedrock, Mistral, Radius, classifiers and OpenRouter images.
-- Tools and notes: `tools/linux-check`, `tools/windows-check` with `WORKLIST.md`, `rust/packaging`, `tools/perf-compare/after-pf2` (the current comparison of the two daemons).
+Gates closed: M1 to M4 (the daemon under the TypeScript clients) and M5 (the Rust clients, `MAP.md`, "State after M5"). The Rust `felan` binary matches the original in 156 command-line cases, 52 ACP exchanges and 159 tmux scenarios on both daemons, and the Rust daemon matches 165 session recordings on nine hosts.
+
+Done and committed on `feat/rust-port` since the restart: PF1 and PF2 (daemon performance), K10 to K13 (adapters, classifier, images, catalog gaps), K11 (`acp-strict`), the whole TUI (six application crates and `felan-tui`), ACP in the binary, L0 and L1a (Linux), W0 (Windows work list), E1 (packaging), B3 (`tools/client-perf`). The two performance comparisons are `tools/perf-compare/after-pf2/report.md` (daemons) and `tools/client-perf/first-run/report.md` (clients).
 
 Running when this was written, none of it verified or committed:
-- V2 fifth round: the six open packaged scenarios (`m3-exit-keys`, `m3-login-nav`, `m3-savings`, `m3-history-scopes`, `m3-themes`, `m3-fusion-models`), then the packaged catalog on both daemons. Instructions in the start message, built on `handoff/prompts/V2-round2.md`. It writes its tables into the notes of T-415CE9 and is the only user of the tmux comparison while it runs.
-- B3 (`B3.md`): `tools/client-perf`, the performance comparison of the two clients.
-- L1b (`L1b.md`): the session comparison on Linux and under load. It changes `tools/session-compare` and records fifteen scenarios again.
+- PF4 (`PF4.md`): the Rust TUI used 19 percent of a core when idle and drew on every frame of a fast stream. It owns the six application crates, the render scheduling of `felan-tui-screen` and `felan-cli/src/tui.rs`, and it uses both `tools/client-perf` and the tmux comparison. It was told not to attach a debugger to anything: an `lldb` call of its own raised a password dialog on the user's screen (developer mode is disabled on this machine). `sample` on a process the task started is fine.
+- The coordinating session's check of L1b's changes to `tools/session-compare` (uncommitted in the worktree: normalization across platforms, `tools/linux-check`): all nine hosts on both daemons. Log `/tmp/ra-out/l1b-gate.log`, commands in `/tmp/ra-out/l1b-gate.sh`.
 After a restart treat their files as unfinished: read the task result if there is one, run the unit's gate, and restart the unit with its prompt if the gate fails.
 
 Next, in this order:
-1. Verify and commit each running unit as it ends. For L1b run every host on both daemons yourself before committing: it changes what the gate proves.
-2. When V2 reports the three catalogs passing: the M5 gate, all run by the coordinating session with one `felan` binary built from the head. Command-line comparison on both daemons, ACP on both daemons, and the three tmux catalogs with `--clients ts,rust` on both pairs, each catalog once in full. Then close V2 (T-415CE9), V3 (T-18DCFE) and M5 (T-63F730).
-3. After L1b: K14 (call the live catalog discovery from the daemon, no prompt yet). It also uses the session comparison, so it does not run beside L1b.
-4. Measure the release profile that packaging proposes (thin LTO, one codegen unit) with `tools/perf-compare`, both daemons back to back, before putting it into `rust/Cargo.toml`. Packaging measured only startup. Do it when no tmux or client-perf run is active.
-5. Give the user the two comparisons (`tools/perf-compare/after-pf2/report.md` and the report of B3) and the open decisions: the two measurement points for whether to continue, ADR-017, I-026, the package name, the TLS library on Linux, the eight license texts.
-6. Held for the user: PF3 (sessions on several threads), W1 (Windows), the cloud units, F1 (the real store), publishing. PF3 is held by the coordinating session's own judgement: it is the riskiest unit, and its gain is for many concurrent sessions, which is the cloud case the user put on hold.
+1. L1b: commit the normalization if both daemons match all 165 on macOS. Its second half is not done and needs a new unit: fifteen scenarios race the 25 ms flush, and the first one looked at (`k7/codex-responses-sse`) cannot be fixed in the scenario, because the Rust daemon sends `branch.updated` before the provider has sent a byte and the TypeScript daemon after. That is a difference of the daemons that the macOS recordings do not show. Find out which daemon is right in which order before touching a scenario. Also not read: the result of L1b's last Linux container run, and a TypeScript-side difference in `k9/remote-prompt` (boundaries of platform batches).
+2. PF4: verify with a full `tools/client-perf` run and the default tmux catalog on both daemons, then rerun the M5 commands if it changed scheduling in `felan-tui-screen`.
+3. K14 (call the live catalog discovery from the daemon, no prompt yet). It uses the session comparison.
+4. Measure the release profile that packaging proposes (thin LTO, one codegen unit) with `tools/perf-compare` and `tools/client-perf`, back to back, before putting it into `rust/Cargo.toml`.
+5. M7, the final verification and report, needs only what is above. Its input list is `packaging/install-assets.md`.
+6. Give the user the two comparisons and the open decisions: whether to continue past this point (the user asked when to measure), ADR-017, I-026, the package name, the TLS library on Linux, the eight license texts.
+7. Held for the user: PF3 (sessions on several threads), W1 (Windows), the cloud units, F1 (the real store), publishing. PF3 is held by the coordinating session's own judgement: it is the riskiest unit, and its gain is for many concurrent sessions, which is the cloud case the user put on hold.
 
 tmux catalogs, exact commands (the k4 one needs the file under `tui/`, the session host file of the same name fails eight scenarios on both sides):
 
@@ -107,6 +105,7 @@ Open, with the reason:
 - Under load the TypeScript daemon itself fails `unauthenticated-catalog` and sometimes `prewalk-idle` on the k4 host (two frames around the 25 ms flush in the other order). Rerun on a quiet machine before reading it as a change.
 - I-026: Shift+Enter in Apple Terminal needs a native helper and therefore one more approved `unsafe` exception. The user has not decided.
 - ADR-017 lists three declared differences of the session comparison that still need the user's approval.
+- Developer mode is disabled on this machine (`DevToolsSecurity -status`). A tool that attaches to another process (`lldb -p`, and `sample` on a binary with the hardened runtime such as Node) raises a password dialog on the user's screen. Tell every unit that profiles: `sample` on a process it started from a binary built here, nothing else.
 - The permission hook of this session rejects any shell command whose text contains the words for pushing with git, even inside a prompt file. Write such text with the file tools.
 
 Session task ids of the last stage: U1 T-280A12, U2 T-A9ED87, U3 T-D6FFC4, U4 T-541460, U5 T-482212, U6 T-4844B2, U7 T-9B6792, C1 T-9264F4, C2 T-FBFF3B, C3 T-A29B36, T2 T-76E211, T3 T-B69471, T4 T-220058, V1 T-3338F0, V1b T-738053, V1c T-0A80BB, V2a T-4B3CF4, V2b T-328C7B, V2 T-415CE9, V3 T-18DCFE, M5 T-63F730, P5 T-6E9805, P6 T-39597A, P7 T-35941D, K10 T-1AFD1B, K11 T-2EE88A, L0 T-5710D7, W0 T-E76E5A, W1 T-EBEF90, D0 T-1579C9, D1 T-8E8CEE, M6 T-19B266, E1 T-14F90E, F1 T-8CC881, M7 T-27DDED, B1 T-FA35B5, B2 T-52C989, PF1 T-D2335A, PF2 T-E90DB0, PF3 T-248063, fixes T-F02964. `MAP.md` is the record that counts.
