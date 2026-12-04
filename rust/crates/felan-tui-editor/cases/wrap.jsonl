@@ -1,0 +1,20 @@
+{"text":"one two three    four five six","width":20,"output":[{"text":"one two three    ","startIndex":0,"endIndex":17},{"text":"four five six","startIndex":17,"endIndex":30}]}
+{"text":"one two three    four five six","width":40,"output":[{"text":"one two three    four five six","startIndex":0,"endIndex":30}]}
+{"text":"one two three    four five six","width":80,"output":[{"text":"one two three    four five six","startIndex":0,"endIndex":30}]}
+{"text":"one two three    four five six","width":120,"output":[{"text":"one two three    four five six","startIndex":0,"endIndex":30}]}
+{"text":"汉字测试、中文㍿汉字测试、中文㍿汉字测试、中文㍿汉字测试、中文㍿汉字测试、中文㍿汉字测试、中文㍿汉字测试、中文㍿","width":20,"output":[{"text":"汉字测试、中文㍿汉字","startIndex":0,"endIndex":10},{"text":"测试、中文㍿汉字测试","startIndex":10,"endIndex":20},{"text":"、中文㍿汉字测试、中","startIndex":20,"endIndex":30},{"text":"文㍿汉字测试、中文㍿","startIndex":30,"endIndex":40},{"text":"汉字测试、中文㍿汉字","startIndex":40,"endIndex":50},{"text":"测试、中文㍿","startIndex":50,"endIndex":56}]}
+{"text":"汉字测试、中文㍿汉字测试、中文㍿汉字测试、中文㍿汉字测试、中文㍿汉字测试、中文㍿汉字测试、中文㍿汉字测试、中文㍿","width":40,"output":[{"text":"汉字测试、中文㍿汉字测试、中文㍿汉字测试","startIndex":0,"endIndex":20},{"text":"、中文㍿汉字测试、中文㍿汉字测试、中文㍿","startIndex":20,"endIndex":40},{"text":"汉字测试、中文㍿汉字测试、中文㍿","startIndex":40,"endIndex":56}]}
+{"text":"汉字测试、中文㍿汉字测试、中文㍿汉字测试、中文㍿汉字测试、中文㍿汉字测试、中文㍿汉字测试、中文㍿汉字测试、中文㍿","width":80,"output":[{"text":"汉字测试、中文㍿汉字测试、中文㍿汉字测试、中文㍿汉字测试、中文㍿汉字测试、中文㍿","startIndex":0,"endIndex":40},{"text":"汉字测试、中文㍿汉字测试、中文㍿","startIndex":40,"endIndex":56}]}
+{"text":"汉字测试、中文㍿汉字测试、中文㍿汉字测试、中文㍿汉字测试、中文㍿汉字测试、中文㍿汉字测试、中文㍿汉字测试、中文㍿","width":120,"output":[{"text":"汉字测试、中文㍿汉字测试、中文㍿汉字测试、中文㍿汉字测试、中文㍿汉字测试、中文㍿汉字测试、中文㍿汉字测试、中文㍿","startIndex":0,"endIndex":56}]}
+{"text":"some 👩‍💻 emoji before á end","width":20,"output":[{"text":"some 👩‍💻 emoji ","startIndex":0,"endIndex":17},{"text":"before á end","startIndex":17,"endIndex":30}]}
+{"text":"some 👩‍💻 emoji before á end","width":40,"output":[{"text":"some 👩‍💻 emoji before á end","startIndex":0,"endIndex":30}]}
+{"text":"some 👩‍💻 emoji before á end","width":80,"output":[{"text":"some 👩‍💻 emoji before á end","startIndex":0,"endIndex":30}]}
+{"text":"some 👩‍💻 emoji before á end","width":120,"output":[{"text":"some 👩‍💻 emoji before á end","startIndex":0,"endIndex":30}]}
+{"text":"unbrokenunbrokenunbrokenunbrokenunbrokenunbrokenunbrokenunbrokenunbrokenunbroken","width":20,"output":[{"text":"unbrokenunbrokenunbr","startIndex":0,"endIndex":20},{"text":"okenunbrokenunbroken","startIndex":20,"endIndex":40},{"text":"unbrokenunbrokenunbr","startIndex":40,"endIndex":60},{"text":"okenunbrokenunbroken","startIndex":60,"endIndex":80}]}
+{"text":"unbrokenunbrokenunbrokenunbrokenunbrokenunbrokenunbrokenunbrokenunbrokenunbroken","width":40,"output":[{"text":"unbrokenunbrokenunbrokenunbrokenunbroken","startIndex":0,"endIndex":40},{"text":"unbrokenunbrokenunbrokenunbrokenunbroken","startIndex":40,"endIndex":80}]}
+{"text":"unbrokenunbrokenunbrokenunbrokenunbrokenunbrokenunbrokenunbrokenunbrokenunbroken","width":80,"output":[{"text":"unbrokenunbrokenunbrokenunbrokenunbrokenunbrokenunbrokenunbrokenunbrokenunbroken","startIndex":0,"endIndex":80}]}
+{"text":"unbrokenunbrokenunbrokenunbrokenunbrokenunbrokenunbrokenunbrokenunbrokenunbroken","width":120,"output":[{"text":"unbrokenunbrokenunbrokenunbrokenunbrokenunbrokenunbrokenunbrokenunbrokenunbroken","startIndex":0,"endIndex":80}]}
+{"text":"","width":20,"output":[{"text":"","startIndex":0,"endIndex":0}]}
+{"text":"","width":40,"output":[{"text":"","startIndex":0,"endIndex":0}]}
+{"text":"","width":80,"output":[{"text":"","startIndex":0,"endIndex":0}]}
+{"text":"","width":120,"output":[{"text":"","startIndex":0,"endIndex":0}]}

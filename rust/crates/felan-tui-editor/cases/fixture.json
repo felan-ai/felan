@@ -1,0 +1,13 @@
+{
+  "directories": {
+    ".": [["src",true],["docs",true],["space dir",true],[".git",true],["home",true],["README.md",false],["main.ts",false],["notes.txt",false]],
+    "src": [["nested",true],["shared file.ts",false],["main.ts",false],["map.ts",false]],
+    "src/nested": [["main.txt",false]],
+    "docs": [["guide.md",false]],
+    "space dir": [["some file.txt",false]],
+    ".git": [["ignored.txt",false]],
+    "home": [["notes",true],["book.txt",false]],
+    "home/notes": [["shared file.md",false]]
+  },
+  "commands": [["help","Show help",null],["history","Recent prompts",null],["skill:merge","Merge branches",null],["skill:hello","Say hi",null],["theme","Choose theme","<name>"],["clear",null,null],["quit",null,null]]
+}

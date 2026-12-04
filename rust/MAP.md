@@ -109,10 +109,10 @@ Started on 2026-12-04 (ADR-031). The streams run at the same time. "core" and "l
 | U1 | Text measuring, wrapping, colors, fuzzy match, word navigation, terminal images, component contract and container | felan-tui-core |  | leaf | done |
 | U2 | Key parsing, input buffer, keybindings, kill ring, undo stack | felan-tui-input |  | leaf | done |
 | U3 | Markdown and LaTeX rendering | felan-tui-markdown | U1 | leaf | done |
-| U4 | Editor, single-line input, autocomplete, settings list | felan-tui-editor | U1, U2, U5 | leaf | open |
+| U4 | Editor, single-line input, autocomplete, settings list | felan-tui-editor | U1, U2, U5 | leaf | done |
 | U5 | Text, box, stacks, layout, scroll view, select list, loader, image | felan-tui-widgets | U1, U2 | leaf | done |
 | U6 | TUI runtime, terminal, main screen | felan-tui-screen | U1, U2 | leaf | done |
-| U7 | Alternate screen, search, wheel scroll | felan-tui-screen | U6, U4, U5 | leaf | open |
+| U7 | Alternate screen, search, wheel scroll. Felan's TUI runs in this mode (`apps/felan/src/tui/run.ts`). | felan-tui-screen | U6, U4, U5 | leaf | open |
 | C1 | Session client: transport, client, reducer, daemon launch | felan-client |  | leaf | done |
 | T2 | Command-line and headless comparison, cases recorded from TypeScript | rust/tools/cli-compare |  | leaf | done |
 | T3 | ACP comparison, exchanges recorded from TypeScript | rust/tools/acp-compare |  | leaf | done |

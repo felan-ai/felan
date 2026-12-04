@@ -635,11 +635,16 @@ dependencies = [
  "felan-client",
  "felan-json",
  "felan-protocol",
+ "futures",
  "indexmap",
+ "regex",
  "serde",
  "serde_json",
+ "sha2",
  "thiserror 2.0.21",
  "tokio",
+ "tokio-util",
+ "url",
  "uuid",
 ]
 
