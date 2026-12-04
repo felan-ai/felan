@@ -152,6 +152,8 @@ Started on 2026-12-04 (ADR-031). The streams run at the same time. "core" and "l
 | PF1 | Streaming path: merge queued deltas as the original does, encode a frame once, no copy of the partial reply per delta, no file checks per event | second worktree, core crates and adapters | B1, B2 | core | done, merged as `e2106ce0` |
 | PF2 | Request and session path: shared history, Prewalk copies, attach budget, JSON writer, large-session reload, session create | second worktree, core crates | PF1 | core | open |
 | PF3 | Sessions on several threads with explicit per-session ordering | second worktree, core crates | PF2 | core | open |
+| B3 | Performance comparison of the two clients | rust/tools/client-perf | V2 | leaf | done, first run archived; it found the Rust TUI using 19 percent of a core when idle and drawing six times the bytes during a fast stream (PF4) |
+| PF4 | Client performance: no work when idle, and renders coalesced as the original does | felan-tui, felan-tui-screen | B3 | leaf | open |
 | B2 | Audit of decisions that pay performance for compatibility, for the user's review | rust/research/compat-vs-performance.md, rust/tools/perf-audit |  | leaf | done, decisions with the user |
 | M7 | Final verification on the unified binary and the report | coordinating session | M5, E1 | gate | open |
 
