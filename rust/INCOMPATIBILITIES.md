@@ -34,11 +34,13 @@ Until K9 the hello result lacked `session.remote`, `remote.status` and `remote.c
 
 ### I-005 Features not ported yet
 `MAP.md` lists the units that are open. The "Not ported" sections of the crate READMEs list gaps inside finished units. The ones a user can meet today:
-- DiscreteStack does not resolve a stored key written as a shell command (K7d).
-- A MarkItDown install that has started cannot be cancelled (K7d).
-- Forms addressed to the host console or to one attachment are unsupported. Insights (open report), memory (open directory) and MCP (OAuth authorization) need them.
+- There is no Rust client. The command line, the headless client, ACP and the TUI are the TypeScript ones (units U1 to V3).
+- A model whose API is `google-generative-ai`, `google-vertex`, `bedrock-converse-stream` or `mistral-conversations` fails with "No API provider registered for api" (units P5 to K10). The same holds for the other catalog APIs without an adapter, which P7 surveys.
+- The Rust daemon has no cloud providers, so it cannot run as the cloud host (units D0 and D1).
 - `felan-catalog` lacks some `minimatch` syntax in scope patterns, live catalog discovery and the legacy Radius credential cache.
-- Windows is unverified everywhere, including the credential file lock.
+- Existing-browser authorization has not been run against a real Chrome.
+- Windows is unverified everywhere, including the credential file lock (units W0 and W1).
+- Linux has not been built or run yet (unit L0).
 
 ## Deliberate differences in finished crates
 
