@@ -137,7 +137,8 @@ Started on 2026-12-04 (ADR-031). The streams run at the same time. "core" and "l
 | P9 | The three classifier APIs and OpenRouter images | felan-models-classifiers |  | leaf | done, 299 recorded cases match with all 157 catalog models of these APIs; the runtime's classifier interface cannot carry image inputs |
 | K12 | Radius, classifiers and built-in image models in the daemon | core crates | P8, P9 | core | open |
 | L0 | Linux build, tests and session comparison in a container | rust/tools/linux-check |  | leaf | done, findings in `tools/linux-check/RESULTS.md`; the follow-up is L1 |
-| L1 | Linux follow-up: PTY output for a missing working directory, tests and session recordings that hold macOS values, fixtures that race the 25 ms flush, TLS library on Linux | core crates, session-compare | L0, K11 | core | open |
+| L1a | The Linux test failures: PTY output for a missing working directory, a replay that held the macOS user agent, three races in the TypeScript oracles of the memory tests | felan-runtime, tests of felan-models-google and felan-ext-memory | L0 | core | done, the unit ran the four crates in the Linux container with no failure |
+| L1b | Session comparison across platforms (recorded macOS paths, UID and namespace), fixtures that race the 25 ms flush, and the TLS library on Linux | rust/tools/session-compare, session-cases, packaging | L0 | core | open |
 | W0 | Windows type check in a container and the list of what does not compile | rust/tools/windows-check | L0 | leaf | done, 58 of 62 crates compile for Windows; `tools/windows-check/WORKLIST.md` splits W1 into seven follow-ups |
 | W1 | Named pipe IPC, ACL checks, ConPTY, store lock on Windows | core crates, felan-runtime, felan-store, felan-client | W0, K10, C1 | core | open |
 | D0 | Research note and task list for the cloud host | rust/research/cloud-host.md |  | leaf | on hold |

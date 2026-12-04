@@ -41,7 +41,7 @@ Until K9 the hello result lacked `session.remote`, `remote.status` and `remote.c
 - `felan-catalog` lacks some `minimatch` syntax in scope patterns, live catalog discovery and the legacy Radius credential cache.
 - Existing-browser authorization has not been run against a real Chrome.
 - Windows does not work. 58 of 62 crates compile for it, and the four that do not are the daemon, the memory provider, the daemon binary and the `felan` binary: there is no Windows host runtime, no named pipe transport and no console driver. Nothing has run on Windows itself. Under Wine 179 unit tests pass and four differ in a path separator. `tools/windows-check/WORKLIST.md` has the work list (unit W1).
-- Linux builds and runs in a container, and 757 of 761 tests pass there. A shell started in a missing working directory prints nothing where the original prints the `chdir` error. The Linux binary needs libssl3 at run time. `tools/linux-check/RESULTS.md` has the rest (unit L1).
+- Linux builds and runs in a container, and 757 of 761 tests pass there. The four failures were fixed afterwards and the four crates pass in the container (unit L1a). The Linux binary needs libssl3 at run time, and the session recordings hold macOS values, so the session comparison does not run across platforms yet. `tools/linux-check/RESULTS.md` has the rest (unit L1b).
 
 ## Deliberate differences in finished crates
 
