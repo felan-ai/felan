@@ -8,7 +8,21 @@ pub use unix::*;
 #[macro_export]
 macro_rules! daemon_main {
     ($start:path) => {
+        $crate::daemon_entry!($start);
         fn main() -> std::process::ExitCode {
+            daemon_entry(std::env::args().skip(1).collect())
+        }
+    };
+}
+
+/// Defines `daemon_entry`, the daemon's process entry point for a binary that has other
+/// commands. Call it first in `main`, before any runtime or descriptor exists, with the
+/// daemon's own arguments.
+#[cfg(unix)]
+#[macro_export]
+macro_rules! daemon_entry {
+    ($start:path) => {
+        pub fn daemon_entry(args: Vec<String>) -> std::process::ExitCode {
             use std::os::fd::{FromRawFd, IntoRawFd, OwnedFd};
             // Only detached launch calls this once, at process entry before the runtime or any other descriptor opens.
             fn adopt_launch_socket() -> $crate::Result<std::os::unix::net::UnixStream> {
@@ -27,10 +41,8 @@ macro_rules! daemon_main {
                 }
                 Ok(fd.into())
             }
-            fn run() -> $crate::Result<bool> {
-                let args = $crate::target::LaunchArgs::parse(
-                    &std::env::args().skip(1).collect::<Vec<_>>(),
-                )?;
+            let run = move || -> $crate::Result<bool> {
+                let args = $crate::target::LaunchArgs::parse(&args)?;
                 let channel = if args.foreground {
                     None
                 } else {
@@ -40,7 +52,7 @@ macro_rules! daemon_main {
                     let service = $start(args).await?;
                     $crate::supervisor::run_process(service, channel).await
                 })
-            }
+            };
             match run() {
                 Ok(true) => std::process::ExitCode::SUCCESS,
                 Ok(false) => std::process::ExitCode::FAILURE,
