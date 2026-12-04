@@ -10,7 +10,7 @@ node rust/tools/tui-compare/run.mjs --pair ts,rust
 node rust/tools/tui-compare/run.mjs --scenario tool --keep
 ```
 
-`ts,rust` is the default. Side `a` is always the reference. Side `b` is the second daemon in `--pair`. The Rust executable defaults to `/tmp/felan-rust-target/parent/debug/felan-daemon`. To select another isolated build, set `FELAN_TUI_RUST_DAEMON` to its absolute path outside the account home.
+`ts,rust` is the default. Side `a` is always the reference. Side `b` is the second daemon in `--pair`. The Rust executable defaults to `/tmp/felan-rust-target/parent/debug/felan-daemon`. To select another isolated build, set `FELAN_TUI_RUST_DAEMON` to its absolute path outside the account home. With `--clients ts,rust`, the value `self` sets no daemon command at all: the Rust client then starts the daemon from its own executable with `--internal-daemon`, as an installed build does.
 
 `--clients` defaults to `ts,ts`. Use `--clients ts,rust` and set `FELAN_TUI_RUST_CLIENT` to an absolute path to the client executable. With `--pair ts,ts`, the Rust client uses the TypeScript daemon. With `--pair ts,rust`, it uses the Rust daemon. Side `a` always runs the TypeScript client and daemon and records the reference screens each time.
 

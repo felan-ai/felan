@@ -47,6 +47,13 @@ test('Rust client launch receives one executable per daemon without a Node loade
   }
 });
 
+test('a Rust client that starts its own daemon gets no daemon command', () => {
+  const build = { rustClient: '/tmp/build/client/felan', tsDaemon: '/tmp/build/client/ts-daemon.mjs' };
+  assert.deepEqual(clientLaunch(build, 'rust', 'self', 'rust'), { argv: [build.rustClient], env: {} });
+  assert.throws(() => clientLaunch(build, 'rust', 'self', 'ts'), /Only the Rust client/);
+  assert.equal(clientLaunch(build, 'ts', 'self', 'rust').env.FELAN_DAEMON_COMMAND, build.tsDaemon);
+});
+
 test('only the fixture path, selected session, provider port and measured tool duration change', () => {
   const frame = side => `${side.root}/rt ${side.sessionId} http://127.0.0.1:${side.port}/v1`;
   assert(match(frame(a), frame(b)));

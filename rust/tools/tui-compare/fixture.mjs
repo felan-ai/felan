@@ -80,6 +80,11 @@ export function rustClientPath(clients, path) {
   return file;
 }
 export function clientLaunch(build, runtime, binary, client = 'ts') {
+  // An installed Rust client starts the daemon from its own executable. `self` leaves that launch path alone.
+  if (runtime === 'rust' && binary === 'self') {
+    assert.equal(client, 'rust', 'Only the Rust client can start its own daemon');
+    return { argv: [build.rustClient], env: {} };
+  }
   let daemon;
   if (runtime === 'rust') {
     assert(isAbsolute(safe(binary)), 'Rust daemon path must be absolute');
