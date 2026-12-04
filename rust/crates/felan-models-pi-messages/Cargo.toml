@@ -1,0 +1,27 @@
+[package]
+name = "felan-models-pi-messages"
+description = "Pi messages chat adapter for the Radius gateway."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+felan-json.workspace = true
+felan-models.workspace = true
+futures.workspace = true
+hyper = { version = "1", features = ["http1"] }
+indexmap.workspace = true
+reqwest = { workspace = true, features = ["stream", "native-tls", "gzip", "deflate", "brotli"] }
+serde.workspace = true
+serde_json.workspace = true
+tokio = { workspace = true, features = ["rt", "macros"] }
+url.workspace = true
+
+[dev-dependencies]
+tokio = { workspace = true, features = ["net", "io-util", "time"] }
