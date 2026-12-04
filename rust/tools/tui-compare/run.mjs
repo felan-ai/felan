@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { execFile } from 'node:child_process';
-import { appendFileSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { appendFileSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync, openSync, readSync, closeSync } from 'node:fs';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { parseArgs, promisify } from 'node:util';
@@ -35,9 +35,20 @@ async function launch(s, resume = false) {
   await mux(s, 'set-option', '-t', name, 'status', 'off');
   await mux(s, 'set-window-option', '-t', name, 'remain-on-exit', 'on');
 }
+function walMode(file) {
+  let fd;
+  try {
+    fd = openSync(file, 'r');
+    const header = Buffer.alloc(20);
+    return readSync(fd, header, 0, 20, 0) === 20 && header[18] === 2 && header[19] === 2;
+  } catch { return false; } finally { if (fd !== undefined) closeSync(fd); }
+}
 function hasSession(s) {
   const file = join(s.agent, 'daemon-control/control.sqlite');
-  if (!existsSync(file)) return false;
+  // Both daemons switch a new store to WAL with no busy timeout. A reader that opens the file before
+  // that takes a shared lock and makes the daemon fail to start. Bytes 18 and 19 of the header are 2
+  // once the file is in WAL mode, and reading them takes no SQLite lock.
+  if (!existsSync(file) || !walMode(file)) return false;
   let db;
   try {
     db = new DatabaseSync(file, { readOnly: true });
