@@ -23,6 +23,22 @@ Each startup entry is the median of nine isolated invocations. macOS `hello` use
 
 Use `lto = "thin"`, `codegen-units = 1`, `strip = "symbols"`, and `panic = "unwind"` for the first candidate release. Thin produced smaller binaries than baseline, with similar measured startup. Fat saved more space but did not improve launch to `hello` in this run. Keep unwind because Rust currently catches panics in logging and task subscribers, `rust/crates/felan-runtime/src/logger.rs:136` and `rust/crates/felan-ext-tasks/src/store.rs:183,280`. Repeat the session throughput workload before claiming a runtime gain or switching to fat LTO. This directory does not change the workspace release profile.
 
+### Throughput of the thin profile
+
+Measured later by the coordinating session, on 2026-12-04 at `622d8e88`: the daemon built with the default release profile and with thin LTO, one codegen unit and stripped symbols, both through `rust/tools/perf-compare`, ten trials per workload, one run after the other. The load average was 13 falling to 4 during the default run and 4 to 6 during the thin run. The daemon binary is 73.7 MB by default and 44.6 MB thin, and a build from an empty target directory took 71 and 110 seconds.
+
+| Workload, median | Packaged host, default | Packaged host, thin | Three-extension host, default | Three-extension host, thin |
+| --- | ---: | ---: | ---: | ---: |
+| Long stream, daemon CPU | 0.190 s | 0.175 s | 0.170 s | 0.170 s |
+| 16 concurrent streams, daemon CPU | 1.030 s | 1.005 s | 0.345 s | 0.315 s |
+| Attach with a 300-turn history | 72.9 ms | 80.0 ms | 36.9 ms | 38.0 ms |
+| Fork of a large session | 70.1 ms | 77.1 ms | 33.8 ms | 39.2 ms |
+| Reload of a large session | 67.0 ms | 72.8 ms | 33.8 ms | 35.8 ms |
+| Manual compaction | 7.2 ms | 8.1 ms | 4.0 ms | 4.2 ms |
+| Session create | 191.0 ms | 196.9 ms | 23.1 ms | 23.8 ms |
+
+The thin profile is not faster. Streaming CPU is equal within the spread. The large-session workloads are 3 to 16 percent slower in the medians, although the thin run had the quieter machine, and their spreads are wide (the p95 of the thin attach is 276 ms against 85 ms). One pair of runs does not settle whether that is the profile or noise. What the profile buys is size: 39 percent less. The recommendation above was made from startup time alone. With run time first and size second, keep the default profile until a repeated measurement shows that thin costs nothing, and measure `codegen-units = 1` and LTO apart when that is done.
+
 ## Linked libraries and OS minimums
 
 | Target | Minimum identified | Dynamic libraries |
