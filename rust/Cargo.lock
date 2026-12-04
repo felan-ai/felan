@@ -637,15 +637,14 @@ dependencies = [
  "felan-protocol",
  "futures",
  "indexmap",
+ "nix 0.32.0",
  "regex",
- "serde",
  "serde_json",
  "sha2",
  "thiserror 2.0.21",
  "tokio",
  "tokio-util",
  "url",
- "uuid",
 ]
 
 [[package]]
@@ -1665,9 +1664,12 @@ dependencies = [
  "base64",
  "felan-json",
  "felan-tui-core",
+ "felan-tui-editor",
  "felan-tui-input",
+ "felan-tui-widgets",
  "hex",
  "indexmap",
+ "regex",
  "rustix",
  "serde_json",
  "sha2",
@@ -1678,14 +1680,21 @@ dependencies = [
 name = "felan-tui-view"
 version = "0.0.0"
 dependencies = [
+ "felan-client",
+ "felan-ext-session-title",
  "felan-json",
+ "felan-protocol",
  "felan-tui-core",
  "felan-tui-input",
  "felan-tui-markdown",
  "felan-tui-widgets",
+ "icu_collator",
+ "icu_segmenter",
+ "indexmap",
  "regex",
  "serde",
  "serde_json",
+ "time",
 ]
 
 [[package]]

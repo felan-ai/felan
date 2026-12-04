@@ -1,0 +1,29 @@
+[package]
+name = "felan-tui-view"
+description = "Presentation components and themes for the Felan TUI."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+felan-client = { path = "../felan-client" }
+felan-ext-session-title.workspace = true
+felan-json.workspace = true
+felan-protocol.workspace = true
+felan-tui-core = { path = "../felan-tui-core" }
+felan-tui-input = { path = "../felan-tui-input" }
+felan-tui-markdown = { path = "../felan-tui-markdown" }
+felan-tui-widgets = { path = "../felan-tui-widgets" }
+icu_collator.workspace = true
+icu_segmenter = "=2.4.0"
+indexmap.workspace = true
+regex.workspace = true
+time = { workspace = true, features = ["parsing"] }
+serde = { workspace = true, features = ["rc"] }
+serde_json.workspace = true

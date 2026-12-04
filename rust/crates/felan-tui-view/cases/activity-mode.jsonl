@@ -1,0 +1,9 @@
+{"settings":{},"result":"grouped"}
+{"settings":{"felanTui":{}},"result":"grouped"}
+{"settings":{"felanTui":{"toolDisplay":"grouped"}},"result":"grouped"}
+{"settings":{"felanTui":{"toolDisplay":"full"}},"result":"full"}
+{"settings":{"felanTui":{"toolDisplay":"other"}},"error":"felanTui.toolDisplay must be \"grouped\" or \"full\""}
+{"settings":{"felanTui":null},"error":"felanTui must be an object"}
+{"settings":{"felanTui":{"toolDisplay":null}},"error":"felanTui.toolDisplay must be \"grouped\" or \"full\""}
+{"settings":[],"error":"Settings must be an object"}
+{"settings":null,"error":"Settings must be an object"}

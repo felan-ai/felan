@@ -1,0 +1,10 @@
+{"name":"document/shell.execution/1.0.0","hint":{"id":"shell.execution","version":"1.0.0"}}
+{"name":"form/ask-user.wizard/2","hint":{"id":"ask-user.wizard","version":"2"}}
+{"name":"view/felan.tasks/1","hint":{"id":"felan.tasks","version":"1"}}
+{"name":"document/felan.context-report/1","hint":{"id":"felan.context-report","version":"1"}}
+{"name":"view/felan.prompt-history/1","hint":{"id":"felan.prompt-history","version":"1"}}
+{"name":"document/felan.insights-report/2","hint":{"id":"felan.insights-report","version":"2"}}
+{"name":"view/felan.memory-history/1","hint":{"id":"felan.memory-history","version":"1"}}
+{"name":"view/felan.powerline/3.0.0","hint":{"id":"felan.powerline","version":"3.0.0"}}
+{"name":"status/felan.powerline/3.0.0","hint":{"id":"felan.powerline","version":"3.0.0"}}
+{"name":"document/felan.savings-dashboard/1","hint":{"id":"felan.savings-dashboard","version":"1"}}
