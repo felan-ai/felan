@@ -14,7 +14,7 @@ Written on 2026-12-04 for a session that continues the port. It points to files 
 ## Where the port stands
 
 - The Rust `felan` binary holds the command line, the headless client, the TUI, ACP and the daemon. It matches the original in every comparison on macOS, on both daemons and when it starts its own daemon. `MAP.md`, "State after M7", has the numbers.
-- The last stage has 58 units. 49 are done, V5 is running, and the other eight are on hold or with the user: PF3, W1, D0, D1, M6, F1, L1d and K15.
+- The last stage has 62 units. 51 are done, K17 and V6 are running, K18 follows, and the other eight are on hold or with the user: PF3, W1, D0, D1, M6, F1, L1d and K15.
 - Two worktrees exist. `/Users/milkoslavov/workspace/felan-ai/felan-rust` on `feat/rust-port` is the main one. `/Users/milkoslavov/workspace/felan-ai/felan-rust-perf` on `perf/rust-daemon` held the performance units and is merged. It has no `node_modules`.
 
 ## How the session runs subagents
@@ -49,17 +49,19 @@ Each comparison tool uses one fixed `/tmp` directory. Never run two runs of the 
 
 ## State
 
-Kept current by the coordinating session. Last written on 2026-12-04 at 23:00. If this section is stale, `git log`, `git status` and the session task list say what happened since.
+Kept current by the coordinating session. Last written on 2026-12-05 at 01:15. If this section is stale, `git log`, `git status` and the session task list say what happened since.
 
 Gate M7 is closed on `a2be8234`. The commits after it changed a test harness, tools and documents only, so the binaries built from the head are the ones M7 verified.
 
-After the gate the coordinating session read `packaging/install-assets.md` against `INCOMPATIBILITIES.md` and found three features of the original that the Rust build lacks and no comparison covers: Mermaid diagrams in the TUI (on by default), the `codemode` tool and the llama.cpp provider (both off until set). They are in I-005 and in the map as V4, K15 and P10.
+After the gate it turned out that the comparisons do not see what a default scripted session does not use. Fixed since: Mermaid diagrams (V4), the llama.cpp provider (P10, K16) and hyperlinks (V5). An audit of every switch of the original (A2) then found a list of settings, preferences and host keys that the Rust build accepts and does not act on. I-005 has the list. The `codemode` tool (K15) waits for the user's choice of a JavaScript engine.
 
 llama.cpp runs in the daemon since `7edfa514` (K16), with six scenarios on a tenth session host, `k16`. Both daemons match 174 recordings.
 
 Running when this was written, as a subagent, nothing of it committed:
-- V5 (T-01AABA): the hyperlink capability in every Markdown view. It owns `felan-tui-view`, `felan-tui-panels`, `felan-tui-forms` and `felan-tui`. Gate it with format, lint and tests of the four crates and then the three tmux catalogs once (32, 52 and 78 scenarios since the Mermaid unit, V4, `6c8a17c7`).
-Treat any uncommitted file in those four crates as unfinished work of that unit. To build a `felan` binary while a unit has the daemon crates in an unfinished state, archive the head into a scratch directory and copy the finished unit's files over it, as `tools/client-perf/README.md` describes.
+- K17 (T-B01AC6): the daemon loads the agent directory's `.env` by replacing its own process image at entry, without `unsafe`, and applies the network settings. It owns the daemon crates and one place in a model adapter crate. Gate it with all session recordings on both daemons, 174 before it.
+- V6 (T-DF540D): the TUI mounts the Prewalk plan review and tool result images and applies preferences as the original does. It owns `felan-tui` and adds hooks to the view crates. Gate it with format, lint and tests of the changed crates and then the three tmux catalogs once (32, 52 and 78 scenarios before it).
+K18 comes after K17, because both change the daemon crates: `MAP.md` lists what it covers, and its prompt is not written yet.
+Treat any uncommitted file as unfinished work of the unit that owns it. To build a `felan` binary while a unit has the daemon crates in an unfinished state, archive the head into a scratch directory and copy the finished unit's files over it, as `tools/client-perf/README.md` describes.
 
 Waiting for the user:
 1. Whether to continue past this point. The measurements: `tools/perf-compare/m7/report.md` (daemons), `tools/client-perf/m7/report.md` (clients and the whole product), and `research/compat-vs-performance.md`, section "State on 2026-12-04", for what was traded and what is left.
