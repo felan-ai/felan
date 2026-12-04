@@ -129,7 +129,7 @@ Started on 2026-12-04 (ADR-031). The streams run at the same time. "core" and "l
 | V3 | TUI and ACP in the binary, tmux scenarios with the Rust client | felan-cli, client crates | V2, C2, C3, T4 | core | open |
 | M5 | Command-line cases, ACP exchanges and tmux catalogs match with the Rust clients | coordinating session | V3 | gate | open |
 | P5 | Google Generative AI and Vertex adapters | felan-models-google |  | leaf | done |
-| P6 | Bedrock Converse adapter | felan-models-bedrock |  | leaf | open |
+| P6 | Bedrock Converse adapter | felan-models-bedrock |  | leaf | done, 318 recorded cases match; bearer token, static keys and shared profiles, no SSO or metadata credentials |
 | P7 | Mistral adapter, and a survey of the catalog APIs without an adapter | felan-models-mistral |  | leaf | open |
 | K10 | The new adapters in the daemon | core crates | P5, P6, P7 | core | open |
 | L0 | Linux build, tests and session comparison in a container | rust/tools/linux-check |  | leaf | open |
