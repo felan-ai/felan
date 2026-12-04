@@ -126,9 +126,9 @@ Started on 2026-12-04 (ADR-031). The streams run at the same time. "core" and "l
 | V1c | Powerline, insights, savings, tasks, plan review, prompt history and process views | felan-tui-panels | U4, U5, V1 | leaf | done, 250 recorded cases with 2,072 frames match |
 | V2a | Dialogs, keybindings, command help, theme picker, settings menu, setup UI, session and tree navigators | felan-tui-dialogs | V1, U4, U6 | leaf | done, 474 of 480 recorded runs match; six differ at one step with a lone surrogate (I-006) |
 | V2b | Agent navigator | felan-tui-agents | V1, U4, U6 | leaf | done, 16 of 18 scripts match; one waits for the forms renderer in V2, one for a fix in felan-tui-view |
-| V2 | TUI application: controller, screen, commands, interactions, preferences, setup, remote | felan-tui, `run_tui` in felan-cli | V1, V1b, V1c, V2a, V2b, U4, U6, U7, C1 | leaf | four rounds committed, the fifth is running. Checked by the coordinating session at `67e493a9` with the Rust client: default tmux catalog 31 of 31 on both daemons, command-line comparison 156 of 156, ACP 52 of 52 on both daemons. Reported by the unit: k4 catalog 51 of 51 on the Rust daemon, packaged catalog 71 of 77 on the TypeScript daemon |
+| V2 | TUI application: controller, screen, commands, interactions, preferences, setup, remote | felan-tui, `run_tui` in felan-cli | V1, V1b, V1c, V2a, V2b, U4, U6, U7, C1 | leaf | done in five rounds, see M5 |
 | V3 | TUI and ACP in the binary, tmux scenarios with the Rust client | felan-cli, client crates | V2, C2, C3, T4 | core | done as part of V2 and by the coordinating session: `run_tui` and `run_acp` call the crates, and the four `tui-*` command-line cases match. The tmux scenarios are counted under V2 |
-| M5 | Command-line cases, ACP exchanges and tmux catalogs match with the Rust clients | coordinating session | V3 | gate | open |
+| M5 | Command-line cases, ACP exchanges and tmux catalogs match with the Rust clients | coordinating session | V3 | gate | closed on 2026-12-04 at `a13f0dc9`, see "State after M5" |
 | P5 | Google Generative AI and Vertex adapters | felan-models-google |  | leaf | done |
 | P6 | Bedrock Converse adapter | felan-models-bedrock |  | leaf | done, 318 recorded cases match; bearer token, static keys and shared profiles, no SSO or metadata credentials |
 | P7 | Mistral adapter, and a survey of the catalog APIs without an adapter | felan-models-mistral |  | leaf | done, 208 recorded cases match; the survey is `crates/felan-models-mistral/SURVEY.md` |
@@ -160,6 +160,18 @@ Started on 2026-12-04 (ADR-031). The streams run at the same time. "core" and "l
 Not part of this stage: publishing, pushing, a deployed preview environment, and any run on Windows (ADR-031).
 
 On 2026-12-04 the user said not to touch felan-platform yet. The cloud stream (D0, D1, M6) is on hold, and the research note that was queued was cancelled before it started. The same day the user asked for performance comparisons and for a review of every decision that trades run time for compatibility. B1 and B2 produce both. A decision the user takes from that review becomes a new unit.
+
+## State after M5 (2026-12-04)
+
+Measured by the coordinating session with one `felan` binary and one daemon built from `a13f0dc9`, each command run alone, at a load average of 4 to 8. Both binaries link system libraries only.
+
+- Command-line comparison with the Rust client: 156 of 156 on the TypeScript daemon. On the Rust daemon 151 of 152. The other, `tui-extension-local`, starts a session with a JavaScript extension, which a native daemon does not load (I-002): the TypeScript client fails it against the Rust daemon in the same way, and the tool now prints it as skipped for that pair. Five more cases are skipped for the pair by design.
+- ACP comparison with the `felan` binary: 52 of 52 on each daemon (ADR-036).
+- tmux comparison with the Rust client (`--clients ts,rust`), each catalog once in full without a rerun: 31 of 31, 51 of 51 and 77 of 77 on the TypeScript daemon, and the same on the Rust daemon. 318 scenario runs.
+- The Rust daemon matches 165 session recordings on nine hosts (measured at `bf714268`, the last change of the daemon).
+- One failure on the way was the comparison's own: its readiness check opened a new control store before the daemon had switched it to WAL (`6c203815`).
+- Not equal by measurement, although the screens are: the Rust client used 19 percent of a core when idle and drew six times the bytes during a fast stream (`tools/client-perf/first-run`, unit PF4).
+- Not part of this gate: remote pairing against a real platform, a restart by re-execution outside the comparison's fixture, and anything on Linux or Windows.
 
 ## State after M3 (2026-12-04)
 

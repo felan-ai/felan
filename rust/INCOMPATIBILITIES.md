@@ -34,7 +34,7 @@ Until K9 the hello result lacked `session.remote`, `remote.status` and `remote.c
 
 ### I-005 Features not ported yet
 `MAP.md` lists the units that are open. The "Not ported" sections of the crate READMEs list gaps inside finished units. The ones a user can meet today:
-- The Rust `felan` binary has the command line, the headless client and a first version of the TUI. The TUI is not yet equal to the original: its tmux scenarios are open (units V2 and V3). ACP is the separate `felan-acp` executable until V3.
+- The Rust `felan` binary has the command line, the headless client, the TUI and ACP. With it as the client all three tmux catalogs, the command-line cases and the ACP exchanges match on both daemons (gate M5 in `MAP.md`). Until unit PF4 is in, the TUI uses about a fifth of a core while idle. `felan update` cannot check for or install a release yet (`packaging/update.md`).
 - Models of Google Generative AI, Vertex, Bedrock and Mistral run, with these limits: no OAuth login for Gemini or Mistral, Vertex takes a Google Cloud key or file-based application default credentials but no metadata or federated credentials, and Bedrock takes a bearer token, static keys or a static profile but no SSO, web identity, `credential_process` or instance credentials and no HTTP/2-only endpoint. None was run against a real account.
 - Radius chat models, the `classify` tool and the built-in OpenRouter image models work, with these limits: the classifier takes text and questions but no image attachments, and none was run against a real account. The Radius classifier and image APIs are not ported.
 - The Rust daemon has no cloud providers, so it cannot run as the cloud host (units D0 and D1).
