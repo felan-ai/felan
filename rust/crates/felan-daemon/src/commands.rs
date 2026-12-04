@@ -184,10 +184,7 @@ impl Registry {
                 let params = &req["params"];
                 let result = match req["op"].as_str() {
                     Some("sessions.create") => {
-                        if ["requirePolicy", "extensions"]
-                            .iter()
-                            .any(|k| params.get(k).is_some())
-                        {
+                        if params.get("extensions").is_some() {
                             return Err(reject("unavailable").into());
                         }
                         let available = r

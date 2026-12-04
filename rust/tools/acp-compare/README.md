@@ -18,6 +18,21 @@ With a TypeScript daemon, the loader taps the incoming daemon socket. With a Rus
 
 `record` runs each case twice with the TypeScript client and daemon. It writes the reference for that case only if all artifacts agree. Each reference directory contains the ordered editor and agent JSON-RPC messages, stderr, exit code and signal, outgoing daemon frames and provider requests. Terminal login uses a separate output transcript and input JSONL file instead of the JSON-RPC exchange. The runner prints every normalization rule. It does not reorder messages or drop frames. A mismatch names the case and the first differing line and column of each artifact. Do not edit the references by hand.
 
+## The Rust daemon
+
+Build `felan-daemon-bin` and `felan-acp` in release mode. Pass the resulting `felan-daemon` and `felan-acp` executables to `compare`. Build the ACP client from the same checkout so it sends the current isolated target format.
+
+The daemon's `acp-strict` cases live in `rust/session-cases/scenarios-k4/`. They cover attach and detach, approval answers, abort without an eligible client, an exempt tool, a subagent, and import, clone, reload and restart. To record a new policy case or check the existing cases, run one command at a time from the repository root:
+
+```sh
+node rust/session-cases/record-acp-strict.mjs acp-strict-new-case
+cases=$(printf '%s\n' rust/session-cases/scenarios-k4/acp-strict-*.json | sed 's@.*/@@;s/\.json$//' | paste -sd, -)
+FELAN_COMPARE_HOST=k4 FELAN_COMPARE_ONLY="$cases" node rust/tools/session-compare/run.mjs compare --daemon ts
+FELAN_COMPARE_HOST=k4 FELAN_COMPARE_ONLY="$cases" node rust/tools/session-compare/run.mjs compare --daemon-cmd /absolute/path/to/felan-daemon
+```
+
+The recorder runs each new case twice against the TypeScript daemon and refuses to replace an existing reference. Before recording or comparing, check that neither the session comparison nor the policy recorder is running. They share the same private `/tmp` directory.
+
 ## Scenario format
 
 The cases live in `rust/acp-cases/scenarios/catalog.mjs`. Each case lists the steps in the order the editor runs them.

@@ -39,11 +39,17 @@ struct Prepared<'a> {
     args: Value,
 }
 impl<'a> Batch<'a> {
-    fn context<'b>(&'b self, call: &'b AgentToolCall, args: &'b Value) -> ToolCallContext<'b> {
+    fn context<'b>(
+        &'b self,
+        call: &'b AgentToolCall,
+        args: &'b Value,
+        implementation: &'b dyn AgentTool,
+    ) -> ToolCallContext<'b> {
         ToolCallContext {
             parent_tool_call_id: self.parent,
             assistant_message: self.assistant,
             tool_call: call,
+            implementation,
             args,
             context: self.context,
         }
@@ -69,7 +75,7 @@ impl<'a> Batch<'a> {
         let before = self
             .config
             .hooks
-            .before_tool_call(&self.context(call, &args), self.signal)
+            .before_tool_call(&self.context(call, &args, tool), self.signal)
             .await
             .map_err(failure)?;
         if self.signal.is_cancelled() {
@@ -137,7 +143,12 @@ impl<'a> Batch<'a> {
         match self
             .config
             .hooks
-            .after_tool_call(&self.context(call, &args), &result, is_error, self.signal)
+            .after_tool_call(
+                &self.context(call, &args, prepared.tool),
+                &result,
+                is_error,
+                self.signal,
+            )
             .await
         {
             Ok(Some(patch)) => {

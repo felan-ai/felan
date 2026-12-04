@@ -102,6 +102,9 @@ pub struct AgentToolCall {
 #[async_trait]
 pub trait AgentTool: Send + Sync {
     fn declaration(&self) -> &Tool;
+    fn implementation_ptr(&self) -> *const () {
+        std::ptr::from_ref(self).cast()
+    }
     fn label(&self) -> &str {
         &self.declaration().name
     }
@@ -136,6 +139,7 @@ pub struct ToolCallContext<'a> {
     pub parent_tool_call_id: Option<&'a str>,
     pub assistant_message: &'a AgentMessage,
     pub tool_call: &'a AgentToolCall,
+    pub implementation: &'a dyn AgentTool,
     pub args: &'a Value,
     pub context: &'a AgentContext,
 }

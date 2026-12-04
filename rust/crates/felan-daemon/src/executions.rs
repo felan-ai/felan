@@ -361,7 +361,7 @@ impl Registry {
             ));
         }
         let request = records::request(&input);
-        let child = json!({"root":root["id"],"parent":parent,"policy":root["policy"],"execution":{"request":request,"createdAt":stamp(),"deliveryId":Uuid::new_v4().to_string(),"completionPending":false}});
+        let child = json!({"root":root["id"],"parent":parent,"execution":{"request":request,"createdAt":stamp(),"deliveryId":Uuid::new_v4().to_string(),"completionPending":false}});
         let path = Path::new(text(&root["piPath"]));
         let mut params = json!({"cwd":root["cwd"],"sessionDir":path.parent()});
         if let Some(config) = root["profile"].get("extensionConfigOverrides") {
@@ -776,18 +776,22 @@ impl Registry {
             }
             children
         };
-        self.cancel_session_questions(id)?;
+        // A cancelled question must not resume the parent while child runs are still closing.
+        let questions = self.cancel_session_questions(id)?;
+        let cancelled = self
+            .cancel_execution_tree(
+                id,
+                "cancelled",
+                "host_shutdown",
+                "Daemon execution host stopped",
+                true,
+            )
+            .await;
         if let Ok(entry) = self.entry(id) {
             entry.engine.request_close();
         }
-        self.cancel_execution_tree(
-            id,
-            "cancelled",
-            "host_shutdown",
-            "Daemon execution host stopped",
-            true,
-        )
-        .await?;
+        self.release_cancelled_questions(questions);
+        cancelled?;
         for row in descendants.iter().rev() {
             let sid = text(&row["id"]);
             if self.entry(sid).is_ok() {

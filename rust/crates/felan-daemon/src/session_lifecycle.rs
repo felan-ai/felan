@@ -107,6 +107,7 @@ pub(crate) enum OpenTarget<'a> {
         registered: bool,
     },
     Copy {
+        session: &'a str,
         path: &'a Path,
         before: Option<&'a str>,
     },
@@ -121,12 +122,13 @@ impl Registry {
         self.open(params, OpenTarget::New(id)).await
     }
     pub async fn restore(self: &Arc<Self>, id: &str) -> Result<Arc<Entry>> {
-        self.restore_from(id, None).await
+        self.restore_from(id, None, false).await
     }
     pub(crate) async fn restore_from(
         self: &Arc<Self>,
         id: &str,
         directory: Option<&Path>,
+        require_strict: bool,
     ) -> Result<Arc<Entry>> {
         let _opening = self.opening.lock().await;
         if let Ok(e) = self.entry(id) {
@@ -152,7 +154,11 @@ impl Registry {
             .input
             .owner
             .assert_owns_path(Path::new(row["piPath"].as_str().unwrap()))?;
-        let params = json!({"cwd":row["cwd"],"sessionDir":path.parent(),"profile":row["profile"]});
+        let mut params =
+            json!({"cwd":row["cwd"],"sessionDir":path.parent(),"profile":row["profile"]});
+        if !registered && require_strict {
+            params["requirePolicy"] = json!("acp-strict");
+        }
         self.open(
             &params,
             OpenTarget::Resume {
@@ -292,9 +298,6 @@ impl Registry {
                 t
             }
             OpenTarget::Import(cmd) => {
-                if params.get("requirePolicy").is_some() {
-                    return Err(crate::commands::reject("unavailable"));
-                }
                 let bytes = crate::session_files::prepare_import(
                     owner,
                     Path::new(params["path"].as_str().unwrap()),
@@ -302,7 +305,9 @@ impl Registry {
                 cmd.dispatch(|| ())?;
                 crate::session_files::import(owner, &env.session_dir, &cwd, &bytes)?
             }
-            OpenTarget::Copy { path, before: None } => Transcript::fork_from(
+            OpenTarget::Copy {
+                path, before: None, ..
+            } => Transcript::fork_from(
                 path,
                 &cwd,
                 &env.session_dir,
@@ -312,6 +317,7 @@ impl Registry {
             OpenTarget::Copy {
                 path,
                 before: Some(entry),
+                ..
             } => {
                 let mut t = Transcript::open(path)?;
                 let parent = t
@@ -408,6 +414,17 @@ impl Registry {
             });
             let ui = crate::ui_vocabulary::UiVocabulary::new(port.clone());
             let mut opts = SessionOptions::new(runtime.clone(), transcript, models.clone());
+            let approval_port = port.clone();
+            opts.tool_approval = Some(felan_engine::ToolApproval {
+                approval_exempt_tools: comp.approval_exempt_tools,
+                trusted_inline_paths: comp.trusted_inline_paths,
+                request: Arc::new(move |call, args, signal| {
+                    let port = approval_port.clone();
+                    Box::pin(async move {
+                        port.approve_tool(&call.id, &call.name, args, signal).await
+                    })
+                }),
+            });
             opts.settings = crate::configuration::read_engine_settings(&dir.join("settings.json"))?;
             opts.thinking_level = comp.thinking_level;
             opts.skill_paths = comp.skill_paths;
@@ -559,16 +576,20 @@ impl Registry {
                     row["parent"] = child["parent"].clone();
                     row["execution"] = child["execution"].clone();
                 }
+                let _policy = self.policy_lane.lock().unwrap();
+                let mut s = self.input.store.lock().unwrap();
+                let policy = match source {
+                    OpenTarget::Child(_) => s.session_metadata(&identity.root)?["policy"].clone(),
+                    OpenTarget::Copy { session, .. } => s.session_metadata(session)?["policy"].clone(),
+                    _ => json!({"effective":crate::execution_policy::initial_mode(params),"generation":0}),
+                };
                 let mut fields = json!({
                     "cwd":cwd,"piPath":path,"title":view.title,
                     "state":"open","residency":"warm","run":{"state":"idle"},"draft":true,
-                    "policy":{"effective":params["requirePolicy"].as_str().unwrap_or("host-default"),"generation":0},
+                    "policy":policy,
                     "branch":branch,"observedTip":view.entries.last().map_or_else(||json!(id),|r|r["id"].clone()),
                     "model":view.model,"thinking":view.thinking
                 });
-                if let OpenTarget::Child(child) = source {
-                    fields["policy"] = child["policy"].clone();
-                }
                 if !matches!(source, OpenTarget::New(_)) {
                     fields.as_object_mut().unwrap().shift_remove("draft");
                 }
@@ -579,7 +600,7 @@ impl Registry {
                 if let Some(text) = params["instructions"].as_str() {
                     row["profile"]["instructions"] = json!(text);
                 }
-                self.input.store.lock().unwrap().create_session(row)?;
+                s.create_session(row)?;
             }
             let (projection, frames) =
                 LiveProjection::bind(&id, engine.clone(), self.input.store.clone(), reader)?;

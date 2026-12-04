@@ -22,6 +22,8 @@ pub mod client {
 #[cfg(unix)]
 mod eviction;
 #[cfg(unix)]
+mod execution_policy;
+#[cfg(unix)]
 mod executions;
 pub mod host_config;
 #[cfg(unix)]

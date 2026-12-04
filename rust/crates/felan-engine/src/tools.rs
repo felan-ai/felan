@@ -3,7 +3,7 @@ use felan_agent::{AgentTool, AgentToolResult, CancellationToken, ToolUpdate};
 use felan_extension::{RegisteredTool, Runner, ToolMetadata};
 use felan_models::{Model, Tool};
 use felan_runtime::{AgentRuntime, ExecOptions, ShellOptions};
-use indexmap::IndexMap;
+use indexmap::{IndexMap, IndexSet};
 use serde_json::{Value, json};
 use std::sync::Arc;
 
@@ -83,7 +83,16 @@ pub fn registry(
     runner: &Runner,
     custom: &[RegisteredTool],
 ) -> IndexMap<String, RegisteredTool> {
+    registry_with_runtime(rt, model, runner, custom).0
+}
+pub(crate) fn registry_with_runtime(
+    rt: Arc<dyn AgentRuntime>,
+    model: Model,
+    runner: &Runner,
+    custom: &[RegisteredTool],
+) -> (IndexMap<String, RegisteredTool>, IndexSet<String>) {
     let mut map = runner.tools();
+    let mut runtime = IndexSet::new();
     let bash = felan_json::parse(include_str!("bash.json")).expect("generated bash definition");
     let shell: Arc<dyn AgentTool> = Arc::new(Shell {
         rt: rt.clone(),
@@ -110,16 +119,21 @@ pub fn registry(
                 ..Default::default()
             }
         };
-        map.entry(name).or_insert(RegisteredTool {
-            source: "<inline:@felan-ai/agent-core/runtime-tools>".into(),
-            tool: t,
-            metadata: meta,
+        map.entry(name.clone()).or_insert_with(|| {
+            runtime.insert(name);
+            RegisteredTool {
+                source: "<inline:@felan-ai/agent-core/runtime-tools>".into(),
+                tool: t,
+                metadata: meta,
+            }
         });
     }
     for t in custom {
-        map.insert(t.tool.declaration().name.clone(), t.clone());
+        let name = &t.tool.declaration().name;
+        runtime.shift_remove(name);
+        map.insert(name.clone(), t.clone());
     }
-    map
+    (map, runtime)
 }
 
 pub(crate) struct DeclaredTool {
@@ -130,6 +144,9 @@ pub(crate) struct DeclaredTool {
 impl AgentTool for DeclaredTool {
     fn declaration(&self) -> &Tool {
         &self.definition
+    }
+    fn implementation_ptr(&self) -> *const () {
+        self.inner.implementation_ptr()
     }
     fn label(&self) -> &str {
         self.inner.label()

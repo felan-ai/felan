@@ -50,6 +50,7 @@ impl Registry {
         self.open(
             &json!({"cwd":row["cwd"],"sessionDir":path.parent(),"profile":row["profile"]}),
             OpenTarget::Copy {
+                session: id,
                 path: &path,
                 before: before.as_deref(),
             },

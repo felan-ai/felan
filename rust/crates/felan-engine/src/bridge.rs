@@ -240,9 +240,14 @@ impl AgentHooks for SessionHandle {
     async fn before_tool_call(
         &self,
         call: &ToolCallContext<'_>,
-        _: &CancellationToken,
+        signal: &CancellationToken,
     ) -> Result<BeforeToolCallResult> {
         let s = self.session()?;
+        if let Some(approval) = &s.tool_approval
+            && !approval.approve(call, signal, &s.registry).await?
+        {
+            return Err("Tool execution was not approved.".into());
+        }
         if !s.runner.has_handlers::<h::ToolCall>() {
             return Ok(Default::default());
         }

@@ -3,6 +3,8 @@ mod actions;
 mod bridge;
 mod compaction;
 mod events;
+mod tool_approval;
+pub use tool_approval::ToolApproval;
 mod navigation;
 mod nested;
 pub mod prompt;
@@ -71,6 +73,7 @@ pub struct SessionOptions {
     pub skill_paths: Vec<std::path::PathBuf>,
     pub skill_scopes: IndexMap<std::path::PathBuf, resources::LocalSkillScope>,
     pub custom_tools: Vec<RegisteredTool>,
+    pub tool_approval: Option<ToolApproval>,
     pub append_system_prompt: Vec<String>,
     pub child_instructions: Option<String>,
     pub initial_name: Option<String>,
@@ -101,6 +104,7 @@ impl SessionOptions {
             skill_paths: vec![],
             skill_scopes: IndexMap::new(),
             custom_tools: vec![],
+            tool_approval: None,
             append_system_prompt: vec![],
             child_instructions: None,
             initial_name: None,
@@ -141,6 +145,7 @@ pub struct AgentSession {
     project: Option<Value>,
     custom_tools: Vec<RegisteredTool>,
     registry: Mutex<IndexMap<String, RegisteredTool>>,
+    tool_approval: Option<tool_approval::ToolApprovals>,
     nested: nested::NestedCalls,
     finalized: Mutex<Vec<(Value, String)>>,
     edited: AtomicBool,
@@ -329,7 +334,11 @@ impl AgentSession {
         options.steering_mode = mode("steeringMode");
         options.follow_up_mode = mode("followUpMode");
         let agent = Agent::new(options)?;
-        let registry = tools::registry(o.runtime.clone(), model, &o.runner, &o.custom_tools);
+        let (registry, runtime_tools) =
+            tools::registry_with_runtime(o.runtime.clone(), model, &o.runner, &o.custom_tools);
+        let tool_approval = o.tool_approval.map(|config| {
+            tool_approval::ToolApprovals::new(config, &registry, &runtime_tools, &o.custom_tools)
+        });
         let names = transcript_tools(&o.transcript, defaults(&registry));
         let addendum = format_capabilities(o.runner.capabilities())
             .into_iter()
@@ -374,6 +383,7 @@ impl AgentSession {
             project,
             custom_tools: o.custom_tools,
             registry: Mutex::new(registry),
+            tool_approval,
             nested: Default::default(),
             finalized: Default::default(),
             edited: false.into(),
@@ -633,7 +643,7 @@ impl AgentSession {
             .collect();
     }
     pub fn refresh_tools(&self) {
-        let fresh = tools::registry(
+        let (fresh, runtime) = tools::registry_with_runtime(
             self.rt.clone(),
             self.state().model,
             &self.runner,
@@ -647,6 +657,9 @@ impl AgentSession {
                     .into_iter()
                     .filter(|n| !map.contains_key(n)),
             );
+            if let Some(approval) = &self.tool_approval {
+                approval.refresh_runtime(&fresh, &runtime);
+            }
             *map = fresh;
         }
         self.apply_tools(&active);

@@ -23,13 +23,21 @@ use tokio::sync::oneshot;
 #[derive(Default)]
 pub(crate) struct Broker {
     waiters: Mutex<HashMap<String, Waiter>>,
-    attachments: Mutex<HashMap<String, Vec<&'static str>>>,
+    attachments: Mutex<HashMap<String, SessionAttachment>>,
     consoles: Mutex<IndexMap<String, Console>>,
     transient: Mutex<IndexMap<String, Arc<Value>>>,
     listeners: Mutex<IndexMap<u64, ClientListener>>,
     next_listener: AtomicU64,
 }
 pub(crate) type ClientListener = Arc<dyn Fn() + Send + Sync>;
+struct SessionAttachment {
+    kinds: Vec<&'static str>,
+    acp: Option<AcpAttachment>,
+}
+pub(crate) struct AcpAttachment {
+    pub root: String,
+    pub session: String,
+}
 struct Console {
     kinds: Vec<&'static str>,
     out: Sender,
@@ -64,12 +72,29 @@ impl Broker {
             .collect())
     }
 
-    pub(crate) fn attached(&self, id: String, kinds: Vec<&'static str>) {
-        self.attachments.lock().unwrap().insert(id, kinds);
+    pub(crate) fn attached(
+        &self,
+        id: String,
+        kinds: Vec<&'static str>,
+        acp: Option<AcpAttachment>,
+    ) {
+        self.attachments
+            .lock()
+            .unwrap()
+            .insert(id, SessionAttachment { kinds, acp });
     }
 
-    pub(crate) fn detached(&self, id: &str) {
-        self.attachments.lock().unwrap().remove(id);
+    pub(crate) fn detached(&self, id: &str) -> Option<AcpAttachment> {
+        self.attachments.lock().unwrap().remove(id)?.acp
+    }
+
+    fn has_resident_acp(&self, root: &str, resident: impl Fn(&str) -> bool) -> bool {
+        self.attachments.lock().unwrap().values().any(|client| {
+            client
+                .acp
+                .as_ref()
+                .is_some_and(|acp| acp.root == root && resident(&acp.session))
+        })
     }
 
     fn can_present(&self, attachment: &str, kind: &str) -> bool {
@@ -77,7 +102,7 @@ impl Broker {
             .lock()
             .unwrap()
             .get(attachment)
-            .is_some_and(|kinds| kinds.contains(&kind))
+            .is_some_and(|client| client.kinds.contains(&kind))
     }
 
     fn finish(&self, id: &str, reply: Reply) {
@@ -331,7 +356,17 @@ impl Registry {
     }
 
     pub(crate) fn detached(&self, attachment: &str) -> Result<()> {
-        self.broker.detached(attachment);
+        let _policy = self.policy_lane.lock().unwrap();
+        if let Some(acp) = self.broker.detached(attachment)
+            && !self.stopping.load(Ordering::Acquire)
+            && !self.fenced.load(Ordering::Acquire)
+            && self.entry(&acp.session).is_ok()
+            && !self
+                .broker
+                .has_resident_acp(&acp.root, |id| self.entry(id).is_ok())
+        {
+            self.set_tree_policy(&acp.root, "host-default")?;
+        }
         self.clients_changed(&mut self.input.store.lock().unwrap())
     }
 
@@ -474,20 +509,31 @@ impl Registry {
             .map(|_| ())
             .map_err(|e| crate::Error::new("unavailable", e))
     }
-    pub(crate) fn cancel_session_questions(&self, session: &str) -> Result<()> {
+    pub(crate) fn cancel_session_questions(&self, session: &str) -> Result<Vec<String>> {
         let mut s = self.input.store.lock().unwrap();
-        let rows = s.interactions()?;
-        for item in rows.iter().filter(|item| {
-            item["scope"]["session"] == session
-                && matches!(item["state"].as_str(), Some("waiting" | "deferred"))
-        }) {
+        let mut cancelled = Vec::new();
+        for item in s
+            .interactions()?
+            .iter()
+            .filter(|item| item["scope"]["session"] == session && pending(item))
+        {
             let id = item["id"]
                 .as_str()
                 .ok_or_else(|| reject("invalid_request"))?;
-            self.cancel_question(&mut s, id, CancelReason::Abort)?;
+            let commit = s.cancel_interaction(id, CancelReason::Abort.as_str())?;
+            self.interaction(&commit)?;
+            cancelled.push(id.to_owned());
         }
-        Ok(())
+        Ok(cancelled)
     }
+
+    pub(crate) fn release_cancelled_questions(&self, cancelled: Vec<String>) {
+        for id in cancelled {
+            self.broker
+                .finish(&id, Reply::Cancelled(CancelReason::Abort));
+        }
+    }
+
     pub(crate) fn drain_questions(&self) -> Result<()> {
         let mut s = self.input.store.lock().unwrap();
         self.clients_changed(&mut s)?;
@@ -602,6 +648,52 @@ async fn expiry(deadline: Option<u64>) {
 }
 
 impl SessionUi {
+    pub(crate) async fn approve_tool(
+        &self,
+        id: &str,
+        name: &str,
+        args: &Value,
+        signal: &felan_models::CancellationToken,
+    ) -> std::result::Result<bool, String> {
+        let registry = self.registry().map_err(|error| error.message)?;
+        if registry
+            .input
+            .store
+            .lock()
+            .unwrap()
+            .session_metadata(&self.session)
+            .map_err(|error| error.to_string())?["policy"]["effective"]
+            != "acp-strict"
+        {
+            return Ok(true);
+        }
+        let id = crate::projection::tool_id(&json!(id));
+        let name = json!(name);
+        let name = crate::projection::tool_name(&name);
+        let args = felan_json::to_string(args);
+        let summary = format!("{name}\n{}", crate::projection::bounded_text(&args, 24_000));
+        let request = json!({"kind":"tool_approval","toolCallId":id,"toolName":name,"summary":summary,"options":[
+            {"id":"allow-once","title":"Allow once"},{"id":"reject-once","title":"Reject"}
+        ]});
+        let outcome = self
+            .ask(
+                request,
+                VocabularyRequest {
+                    binding_id: String::new(),
+                    signal: signal.clone(),
+                    audience: Audience::Session,
+                    timeout_ms: None,
+                    deferrable: None,
+                    transient: None,
+                },
+            )
+            .await
+            .map_err(|error| error.message)?;
+        Ok(
+            matches!(outcome, Reply::Answered(answer) if answer["kind"] == "tool_approval" && answer["optionId"] == "allow-once"),
+        )
+    }
+
     pub(crate) async fn ask(&self, request: Value, o: VocabularyRequest) -> Result<Reply> {
         let r = self.registry()?;
         r.check()?;

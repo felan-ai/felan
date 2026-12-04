@@ -1,0 +1,19 @@
+{
+  "name": "Tighten a session on ACP attach and relax it on the last ACP detach",
+  "steps": [
+    {"send":{"op":"hello","params":{"clientVersion":"$version","protocol":1,"kind":"headless","interactionKinds":["tool_approval"],"capabilities":[],"target":"$target"}}},
+    {"send":{"op":"sessions.create","params":{"cwd":"$cwd"}},"save":{"session":"result.sessionId"}},
+    {"send":{"op":"attach","session":"$session","params":{"expected":"$identity"}},"expect":{"result.snapshot.policy.effective":"host-default","result.snapshot.policy.generation":0}},
+    {"send":{"op":"hello","params":{"clientVersion":"$version","protocol":1,"kind":"acp","interactionKinds":["tool_approval"],"capabilities":[],"target":"$target"}},"on":"editor"},
+    {"send":{"op":"attach","session":"$session","params":{"expected":"$identity","requirePolicy":"acp-strict"}},"on":"editor","save":{"editor":"result.attachmentId"},"expect":{"result.snapshot.policy.effective":"acp-strict","result.snapshot.policy.generation":1}},
+    {"wait":{"change.type":"policy.updated","change.policy.effective":"acp-strict","change.policy.generation":1}},
+    {"send":{"op":"hello","params":{"clientVersion":"$version","protocol":1,"kind":"acp","interactionKinds":["tool_approval"],"capabilities":[],"target":"$target"}},"on":"second"},
+    {"send":{"op":"attach","session":"$session","params":{"expected":"$identity","requirePolicy":"acp-strict"}},"on":"second","save":{"second":"result.attachmentId"},"expect":{"result.snapshot.policy.effective":"acp-strict","result.snapshot.policy.generation":1}},
+    {"send":{"op":"detach","session":"$session","params":{"attachmentId":"$editor"}},"on":"editor"},
+    {"send":{"op":"attach","session":"$session","params":{"expected":"$identity"}},"expect":{"result.snapshot.policy.effective":"acp-strict","result.snapshot.policy.generation":1}},
+    {"send":{"op":"detach","session":"$session","params":{"attachmentId":"$second"}},"on":"second"},
+    {"wait":{"change.type":"policy.updated","change.policy.effective":"host-default","change.policy.generation":2}},
+    {"send":{"op":"attach","session":"$session","params":{"expected":"$identity"}},"expect":{"result.snapshot.policy.effective":"host-default","result.snapshot.policy.generation":2}}
+  ],
+  "provider": []
+}

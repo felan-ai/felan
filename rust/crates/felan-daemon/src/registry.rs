@@ -197,7 +197,9 @@ pub(crate) struct Registry {
     pub projector: Option<Arc<crate::projection::Projector>>,
     pub entries: Mutex<IndexMap<String, Arc<Entry>>>,
     pub opening: tokio::sync::Mutex<()>,
+    pub policy_lane: Mutex<()>,
     pub draining: AtomicBool,
+    pub stopping: AtomicBool,
     pub fenced: AtomicBool,
     #[cfg(unix)]
     pub host_workers: crate::workers::HostWork,
@@ -228,6 +230,7 @@ impl Registry {
             .into(),
             recovery: Mutex::new(recovery),
             opening: Default::default(),
+            policy_lane: Default::default(),
             processes: Default::default(),
             process_adapter,
             executions: Default::default(),
@@ -241,6 +244,7 @@ impl Registry {
             projector,
             entries: Default::default(),
             draining: false.into(),
+            stopping: false.into(),
             fenced: false.into(),
             #[cfg(unix)]
             host_workers: Default::default(),

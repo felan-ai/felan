@@ -1,0 +1,25 @@
+{
+  "name": "A child execution inherits the root policy",
+  "transcriptCount": 2,
+  "steps": [
+    {"send":{"op":"hello","params":{"clientVersion":"$version","protocol":1,"kind":"headless","interactionKinds":["tool_approval","form"],"capabilities":[],"target":"$target"}}},
+    {"send":{"op":"sessions.create","params":{"cwd":"$cwd","requirePolicy":"acp-strict"}},"save":{"session":"result.sessionId"}},
+    {"send":{"op":"attach","session":"$session","params":{"expected":"$identity"}},"expect":{"result.snapshot.policy.effective":"acp-strict","result.snapshot.policy.generation":0}},
+    {"send":{"op":"prompt","session":"$session","params":{"text":"Start a child to report the fixture color."}},"save":{"run":"result.runId"}},
+    {"wait":{"change.type":"interaction.requested","change.interaction.request.kind":"tool_approval","change.interaction.request.toolName":"Agent"},"save":{"interaction":"change.interaction.id"}},
+    {"send":{"op":"interaction.answer","session":"$session","params":{"interactionId":"$interaction","answer":{"kind":"tool_approval","optionId":"allow-once"}}}},
+    {"wait":{"change.type":"interaction.resolved","change.interaction.id":"$interaction","change.interaction.state":"answered"}},
+    {"wait":{"change.type":"interaction.requested","change.interaction.request.kind":"form"}},
+    {"wait":{"change.type":"tool.updated","change.tool.name":"ask_user","change.tool.output":"Waiting for user input..."}},
+    {"waitForRequests":2},
+    {"send":{"op":"executions.list","session":"$session","params":{}},"save":{"child":"result.items.0.id"}},
+    {"send":{"op":"hello","params":{"clientVersion":"$version","protocol":1,"kind":"headless","interactionKinds":["tool_approval","form"],"capabilities":[],"target":"$target"}},"on":"child"},
+    {"send":{"op":"attach","session":"$child","params":{"expected":"$identity"}},"on":"child","expect":{"result.snapshot.policy.effective":"acp-strict","result.snapshot.policy.generation":0}},
+    {"disconnect":true,"on":"child"},
+    {"send":{"op":"close","session":"$session","params":{}}}
+  ],
+  "provider": [
+    {"startDelay":100,"parts":[{"tool":"Agent","args":{"prompt":"Report violet.","description":"Report a color","subagent_type":"general"},"id":"call_agent"},{"tool":"ask_user","args":{"question":"Which color?"},"id":"call_ask_user"}],"finish":"tool_calls"},
+    {"startDelay":100,"parts":[{"text":"Violet.","after":"held-until-close"}]}
+  ]
+}

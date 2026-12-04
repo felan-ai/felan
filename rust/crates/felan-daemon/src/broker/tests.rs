@@ -18,13 +18,31 @@ use tokio::io::{AsyncBufReadExt, BufReader};
 #[test]
 fn an_attachment_presents_only_the_kinds_its_client_advertised() {
     let broker = Broker::default();
-    broker.attached("forms".into(), vec!["form"]);
-    broker.attached("no-forms".into(), vec!["confirm"]);
+    broker.attached("forms".into(), vec!["form"], None);
+    broker.attached("no-forms".into(), vec!["confirm"], None);
     assert!(broker.can_present("forms", "form"));
     assert!(!broker.can_present("no-forms", "form"));
     assert!(!broker.can_present("unknown", "form"));
     broker.detached("forms");
     assert!(!broker.can_present("forms", "form"));
+}
+
+#[test]
+fn acp_attachments_only_hold_the_policy_for_their_resident_tree() {
+    let broker = Broker::default();
+    broker.attached(
+        "editor".into(),
+        vec!["tool_approval"],
+        Some(AcpAttachment {
+            root: "root".into(),
+            session: "child".into(),
+        }),
+    );
+    assert!(broker.has_resident_acp("root", |session| session == "child"));
+    assert!(!broker.has_resident_acp("root", |session| session == "root"));
+    assert!(!broker.has_resident_acp("other", |_| true));
+    broker.detached("editor");
+    assert!(!broker.has_resident_acp("root", |_| true));
 }
 
 async fn frame(reader: &mut (impl AsyncBufReadExt + Unpin)) -> Value {

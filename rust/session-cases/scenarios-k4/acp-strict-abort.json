@@ -1,0 +1,17 @@
+{
+  "name": "Abort a strict run while an approval has no eligible client",
+  "steps": [
+    {"send":{"op":"hello","params":{"clientVersion":"$version","protocol":1,"kind":"headless","interactionKinds":[],"capabilities":[],"target":"$target"}}},
+    {"send":{"op":"sessions.create","params":{"cwd":"$cwd","requirePolicy":"acp-strict"}},"save":{"session":"result.sessionId"}},
+    {"send":{"op":"attach","session":"$session","params":{"expected":"$identity"}},"expect":{"result.snapshot.policy.effective":"acp-strict","result.snapshot.policy.generation":0}},
+    {"send":{"op":"prompt","session":"$session","params":{"text":"Print violet."}},"save":{"run":"result.runId"}},
+    {"wait":{"change.type":"interaction.requested","change.interaction.request.kind":"tool_approval","change.interaction.request.toolName":"bash"},"save":{"interaction":"change.interaction.id"}},
+    {"send":{"op":"interaction.answer","session":"$session","params":{"interactionId":"$interaction","answer":{"kind":"tool_approval","optionId":"allow-once"}}},"reject":"forbidden"},
+    {"send":{"op":"cancel","session":"$session","params":{"runId":"$run"}}},
+    {"wait":{"change.type":"interaction.resolved","change.interaction.id":"$interaction","change.interaction.state":"cancelled","change.interaction.result.reason":"abort"}},
+    {"wait":{"change.type":"run.updated","change.run.state":"idle","change.run.id":"$run"}}
+  ],
+  "provider": [
+    {"startDelay":100,"parts":[{"tool":"bash","args":{"command":"printf violet"},"id":"call_bash"}],"finish":"tool_calls"}
+  ]
+}

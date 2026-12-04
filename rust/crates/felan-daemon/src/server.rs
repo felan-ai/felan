@@ -407,12 +407,25 @@ mod local {
                 }
                 "attach" => {
                     check(&params["expected"])?;
-                    if params.get("requirePolicy").is_some() {
+                    let require_strict = params["requirePolicy"] == "acp-strict";
+                    let e = self
+                        .restore_from(
+                            sid,
+                            params["sessionDir"].as_str().map(std::path::Path::new),
+                            require_strict,
+                        )
+                        .await?;
+                    let _policy = self.policy_lane.lock().unwrap();
+                    if client.out.closed.is_cancelled() {
                         return Err(reject("unavailable"));
                     }
-                    let e = self
-                        .restore_from(sid, params["sessionDir"].as_str().map(std::path::Path::new))
-                        .await?;
+                    let root = self.input.store.lock().unwrap().session_metadata(sid)?["root"]
+                        .as_str()
+                        .ok_or_else(|| reject("invalid_request"))?
+                        .to_owned();
+                    if require_strict {
+                        self.set_tree_policy(&root, "acp-strict")?;
+                    }
                     // Nothing may await from here to the insertion of the attachment. A frame published in
                     // between would be in neither the snapshot nor this client's stream.
                     let snapshot = e.projection.with_state(|p, v, s| {
@@ -452,7 +465,13 @@ mod local {
                     };
                     e.attachments
                         .attach(id.clone(), client.out.clone(), seq, replaced.as_deref());
-                    self.broker.attached(id.clone(), client.kinds.clone());
+                    let acp = (client.kind.as_deref() == Some("acp")).then(|| {
+                        crate::broker::AcpAttachment {
+                            root,
+                            session: sid.into(),
+                        }
+                    });
+                    self.broker.attached(id.clone(), client.kinds.clone(), acp);
                     self.clients_changed(&mut self.input.store.lock().unwrap())?;
                     Ok(accepted(
                         &req,
@@ -705,6 +724,7 @@ mod local {
         fn end_drain(&self) -> Result<()> {
             self.reg().release_steps()?;
             self.reg().draining.store(false, Ordering::Release);
+            self.reg().stopping.store(false, Ordering::Release);
             if let Some(remote) = self.reg().remote.get() {
                 remote.drain(false);
             }
@@ -773,6 +793,7 @@ mod local {
             if self.fenced() {
                 return Err(reject("unavailable"));
             }
+            self.reg().stopping.store(true, Ordering::Release);
             for (_, e) in self.reg().residents() {
                 if e.held.load(Ordering::Acquire) {
                     e.engine.abort().await;
