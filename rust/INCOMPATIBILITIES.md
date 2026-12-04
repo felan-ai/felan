@@ -34,14 +34,15 @@ Until K9 the hello result lacked `session.remote`, `remote.status` and `remote.c
 
 ### I-005 Features not ported yet
 `MAP.md` lists the units that are open. The "Not ported" sections of the crate READMEs list gaps inside finished units. The ones a user can meet today:
-- There is no Rust client. The command line, the headless client, ACP and the TUI are the TypeScript ones (units U1 to V3).
-- A model whose API is `google-generative-ai`, `google-vertex`, `bedrock-converse-stream` or `mistral-conversations` fails with "No API provider registered for api" (units P5 to K10). The same holds for the other catalog APIs without an adapter, which P7 surveys.
+- The Rust `felan` binary has the command line, the headless client and a first version of the TUI. The TUI is not yet equal to the original: its tmux scenarios are open (units V2 and V3). ACP is the separate `felan-acp` executable until V3.
+- A model whose API is `google-generative-ai`, `google-vertex`, `bedrock-converse-stream` or `mistral-conversations` fails with "No API provider registered for api". The adapters exist as crates and are not wired into the daemon yet (unit K10).
+- A Radius chat model (`pi-messages`) can be selected and then fails the same way. The `classify` tool is never offered, because no classifier is wired (`typesafe-system-one`, `cloudflare-workers-ai-system-one`, `openai-decisions`), and the built-in OpenRouter image models are not offered to `generate_images`. `crates/felan-models-mistral/SURVEY.md` has the details.
 - The Rust daemon has no cloud providers, so it cannot run as the cloud host (units D0 and D1).
-- The Rust daemon rejects `requirePolicy: "acp-strict"` on `sessions.create` and `attach`, so an ACP client cannot open a session on it (unit K11). The Rust ACP server passes all 52 recorded exchanges with the TypeScript daemon.
+- With the Rust daemon the Rust ACP server passes 51 of 52 recorded exchanges. `login-cancel-api-key` lacks the last `host.setup.read` (unit A1).
 - `felan-catalog` lacks some `minimatch` syntax in scope patterns, live catalog discovery and the legacy Radius credential cache.
 - Existing-browser authorization has not been run against a real Chrome.
 - Windows is unverified everywhere, including the credential file lock (units W0 and W1).
-- Linux has not been built or run yet (unit L0).
+- Linux builds and runs in a container, and 757 of 761 tests pass there. A shell started in a missing working directory prints nothing where the original prints the `chdir` error. The Linux binary needs libssl3 at run time. `tools/linux-check/RESULTS.md` has the rest (unit L1).
 
 ## Deliberate differences in finished crates
 
