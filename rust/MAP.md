@@ -135,7 +135,10 @@ Started on 2026-12-04 (ADR-031). The streams run at the same time. "core" and "l
 | M6 | A cloud session runs on the Rust daemon against a loopback platform | coordinating session | D1, L0 | gate | on hold |
 | E1 | Release builds, npm platform packages, release workflow, install paths | packaging files | C2, L0 | leaf | open |
 | F1 | Opt-in to the Rust daemon on the real store | TypeScript launcher, felan-daemon | M5, E1 | core | open, needs the user's confirmation |
-| B1 | Performance comparison of the two daemons | rust/tools/perf-compare |  | leaf | open |
+| B1 | Performance comparison of the two daemons | rust/tools/perf-compare |  | leaf | done, quiet rerun pending |
+| PF1 | Streaming path: merge queued deltas as the original does, encode a frame once, no copy of the partial reply per delta, no file checks per event | second worktree, core crates and adapters | B1, B2 | core | open |
+| PF2 | Request and session path: shared history, Prewalk copies, attach budget, JSON writer, large-session reload, session create | second worktree, core crates | PF1 | core | open |
+| PF3 | Sessions on several threads with explicit per-session ordering | second worktree, core crates | PF2 | core | open |
 | B2 | Audit of decisions that pay performance for compatibility, for the user's review | rust/research/compat-vs-performance.md, rust/tools/perf-audit |  | leaf | done, decisions with the user |
 | M7 | Final verification on the unified binary and the report | coordinating session | M5, E1 | gate | open |
 
