@@ -1523,6 +1523,26 @@ dependencies = [
 ]
 
 [[package]]
+name = "felan-models-llama"
+version = "0.0.0"
+dependencies = [
+ "async-trait",
+ "felan-json",
+ "felan-models",
+ "futures",
+ "hyper",
+ "icu_collator",
+ "indexmap",
+ "regex",
+ "reqwest",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "tokio",
+ "url",
+]
+
+[[package]]
 name = "felan-models-mistral"
 version = "0.0.0"
 dependencies = [
