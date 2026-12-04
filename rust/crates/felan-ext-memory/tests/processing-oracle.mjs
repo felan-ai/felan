@@ -382,8 +382,15 @@ try {
         const notifications = [];
         let report;
         const reported = new Promise(resolve => { report = resolve; });
+        const queued = Promise.withResolvers();
+        const control = { ...attachment, async runNow(cwd) {
+          queued.resolve();
+          // Let the first run read its final status before the second starts another attempt.
+          await active;
+          return attachment.runNow(cwd);
+        } };
         const ctx = { cwd: projectRoot, sessionManager: { getSessionId: () => 'a' } };
-        createMemoryControlExtension({ agentDir, coordinator: attachment, presentation: {} })({
+        createMemoryControlExtension({ agentDir, coordinator: control, presentation: {} })({
           registerCommand(_name, definition) { command = definition.handler; }, on(name, handler) { hooks[name] = handler; },
           ui: { async status() {}, async removeStatus() {}, async notify(event) {
             notifications.push(event);
@@ -393,6 +400,7 @@ try {
         await hooks.session_start({}, ctx);
         try {
           await command('run', ctx);
+          await queued.promise;
           await command('disable', ctx);
           const current = await attachment.status(projectRoot);
           activeControl = { before: [...notifications], state: current.state, pending: current.pendingCheckpoints };

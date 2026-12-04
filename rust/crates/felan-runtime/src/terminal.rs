@@ -72,22 +72,46 @@ fn retain_slave(master: &dyn portable_pty::MasterPty) -> Result<File> {
     }
     Ok(file)
 }
-fn executable(shell: &str, cwd: &Path, env: &Environment) -> Option<PathBuf> {
-    let executable =
-        |p: &Path| p.is_file() && nix::unistd::access(p, nix::unistd::AccessFlags::X_OK).is_ok();
+fn executable(shell: &str, cwd: &Path, env: &Environment) -> std::result::Result<PathBuf, Errno> {
+    let executable = |path: PathBuf| {
+        if !path.metadata().map_err(|error| io_errno(&error))?.is_file() {
+            return Err(Errno::EACCES);
+        }
+        nix::unistd::access(&path, nix::unistd::AccessFlags::X_OK)?;
+        Ok(path)
+    };
     if shell.contains('/') {
-        let p = cwd.join(shell);
-        return executable(&p).then_some(p);
+        return executable(cwd.join(shell));
     }
     let path = env
         .get("PATH")
         .map(OsString::from)
         .or_else(|| std::env::var_os("PATH"))
         .unwrap_or_else(|| OsString::from("/usr/bin:/bin"));
-    std::env::split_paths(&path)
-        .map(|p| cwd.join(p).join(shell))
-        .find(|p| executable(p))
+    let mut errno = Errno::ENOENT;
+    for candidate in std::env::split_paths(&path).map(|p| cwd.join(p).join(shell)) {
+        match executable(candidate) {
+            Ok(program) => return Ok(program),
+            Err(error) if errno != Errno::EACCES => errno = error,
+            Err(_) => (),
+        }
+    }
+    Err(errno)
 }
+fn io_errno(error: &io::Error) -> Errno {
+    error.raw_os_error().map_or(Errno::EIO, Errno::from_raw)
+}
+fn failed_start(operation: &str, errno: Errno) -> Arc<dyn AgentRuntimeProcess> {
+    let handle = Arc::new(Handle::new(None, None, false));
+    // The Linux node-pty child prints startup errors. The macOS helper exits silently.
+    if cfg!(target_os = "linux") {
+        let output = format!("{operation} failed.: {}\r\n", errno.desc());
+        handle.output.append(output.as_bytes());
+    }
+    handle.output.complete(1);
+    handle
+}
+
 pub(crate) async fn start(
     sh: &str,
     args: &[String],
@@ -112,10 +136,14 @@ pub(crate) async fn start(
         .and_then(|fd| fd.as_file())
         .map_err(other)?;
     let io = Arc::new(TerminalIo(Async::new(file)?));
-    let Some(program) = executable(sh, cwd, env).filter(|_| cwd.is_dir()) else {
-        let handle = Arc::new(Handle::new(None, None, false));
-        handle.output.complete(1);
-        return Ok(handle);
+    match cwd.metadata() {
+        Ok(metadata) if metadata.is_dir() => (),
+        Ok(_) => return Ok(failed_start("chdir(2)", Errno::ENOTDIR)),
+        Err(error) => return Ok(failed_start("chdir(2)", io_errno(&error))),
+    }
+    let program = match executable(sh, cwd, env) {
+        Ok(program) => program,
+        Err(errno) => return Ok(failed_start("execvp(3)", errno)),
     };
     // portable-pty falls back to HOME when cwd disappears. Use cwd as its fallback
     // and restore the caller's HOME before env replaces itself with the shell.

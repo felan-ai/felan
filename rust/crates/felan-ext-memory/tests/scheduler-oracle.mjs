@@ -365,8 +365,10 @@ try {
       await rename(`${f.cwd}-moved`, f.cwd);
       f.tick();
       if (count === 5) await f.success(store);
-      else await wait('available project root', async () => (await f.status()).state === 'idle');
-      const recovered = await f.status();
+      const recovered = await wait('idle after project root recovery', async () => {
+        const status = await f.status();
+        return status.state === 'idle' ? status : undefined;
+      });
       await provider.settle('drain');
       return { blocked, before, recovered, workers: f.calls.workers, store: await f.inspect(store) };
     });
@@ -431,5 +433,13 @@ try {
   });
   const text = `${JSON.stringify({ model, entries, summary, cases: results }, null, 2)}\n`;
   if (process.argv.includes('--write')) await writeFile(fixture, text);
-  else if (text !== await readFile(fixture, 'utf8')) throw Error('Memory scheduler fixture is stale');
+  else {
+    const expected = await readFile(fixture, 'utf8');
+    if (expected !== text) {
+      let offset = 0;
+      while (expected[offset] === text[offset]) offset++;
+      const line = expected.slice(0, offset).split('\n').length;
+      throw new Error(`Memory scheduler fixture differs at line ${line}: expected ${JSON.stringify(expected.slice(offset, offset + 160))}, got ${JSON.stringify(text.slice(offset, offset + 160))}`);
+    }
+  }
 } finally { await rm(temporary, { recursive: true, force: true }); }

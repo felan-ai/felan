@@ -70,6 +70,26 @@ struct Capture {
 
 type Captures = Arc<Mutex<Capture>>;
 
+fn expect_running_platform(expected: &mut Value) {
+    let platform = match std::env::consts::OS {
+        "macos" => "darwin",
+        "windows" => "win32",
+        other => other,
+    };
+    for request in expected["requests"].as_array_mut().unwrap() {
+        let Some(user_agent) = request["headers"].get_mut("user-agent") else {
+            continue;
+        };
+        if let Some((product, rest)) = user_agent
+            .as_str()
+            .and_then(|value| value.split_once(" (darwin; "))
+            .filter(|(product, _)| product.starts_with("pi/"))
+        {
+            *user_agent = json!(format!("{product} ({platform}; {rest}"));
+        }
+    }
+}
+
 #[tokio::test]
 async fn replay() {
     let cases = include_str!("../matrix.jsonl")
@@ -283,6 +303,7 @@ async fn replay() {
         actual["responseHooks"] = json!(hooks);
         actual["chunks"] = json!(c);
         let actual = felan_json::parse(&felan_json::to_string(&actual)).unwrap();
+        expect_running_platform(&mut case.expected);
         if actual != case.expected {
             failures.push(format!(
                 "{}: {}",

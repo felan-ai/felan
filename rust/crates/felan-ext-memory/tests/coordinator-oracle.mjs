@@ -29,7 +29,8 @@ try {
   const until = async check => {
     const deadline = performance.now() + 10_000;
     for (;;) {
-      if (await check()) return;
+      const observed = await check();
+      if (observed) return observed;
       if (performance.now() > deadline) throw new Error('Coordinator milestone not reached');
       await delay(10);
     }
@@ -432,12 +433,19 @@ try {
     const lease = await acquireLocalMemoryLease({ runtime: f.runtime }, join(path, '..'));
     try {
       for (let i = 1; i <= 5; i++) await f.record(a, 'a', i);
-      await until(async () => (await a.status(f.cwd)).message?.includes('owns the memory writer'));
-      cases.writerContention = await f.state(a);
+      const contention = await until(async () => {
+        const status = await a.status(f.cwd);
+        return status.state === 'blocked' && status.message?.includes('owns the memory writer') ? status : undefined;
+      });
+      cases.writerContention = summarize(contention);
     } finally { await lease.release(); }
     (await f.worker(0)).stop('success');
-    await until(async () => (await f.disk(a))[0].length === 0);
-    return { workers: f.workerInfo(), disk: await f.disk(a) };
+    const disk = await until(async () => {
+      const observed = await f.disk(a);
+      const [pending, , , , outcome] = observed;
+      return pending.length === 0 && outcome === 'success' ? observed : undefined;
+    });
+    return { workers: f.workerInfo(), disk };
   }, { writerRetryMs: 100 });
 
   const items = ['bad', 'child', 'fresh', 'root'].map(id => ({ id,
@@ -503,5 +511,13 @@ try {
   const fixture = new URL('./coordinator.json', import.meta.url);
   const recorded = `${JSON.stringify(out, null, 2)}\n`;
   if (process.argv.includes('--write')) await writeFile(fixture, recorded);
-  else if (await readFile(fixture, 'utf8') !== recorded) throw new Error('Coordinator recording changed');
+  else {
+    const expected = await readFile(fixture, 'utf8');
+    if (expected !== recorded) {
+      let offset = 0;
+      while (expected[offset] === recorded[offset]) offset++;
+      const line = expected.slice(0, offset).split('\n').length;
+      throw new Error(`Coordinator recording differs at line ${line}: expected ${JSON.stringify(expected.slice(offset, offset + 160))}, got ${JSON.stringify(recorded.slice(offset, offset + 160))}`);
+    }
+  }
 } finally { await rm(scratch, { recursive: true, force: true }); }
