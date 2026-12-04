@@ -48,6 +48,43 @@ test('matches a generated TaskCreate ID in the exchange and the provider body', 
   assert.equal(normalized(args)['provider-requests.jsonl'], '{"body":"Created <id:1>: Bake a pie. Created T-B2C3D4: An unrelated task"}\n');
 });
 
+const setupFrame = (id, op, params, connection = 'cli2') =>
+  JSON.stringify({ connection, frame: { v: 1, id: `<id:${id}>`, op: `host.setup.${op}`, params } }) + '\n';
+const job = { jobId: '<id:2>' };
+const setupRead = (id, params = job, connection) => setupFrame(id, 'read', params, connection);
+const terminalCapture = frames => ({ 'terminal.stdout': '', 'daemon-frames.jsonl': frames });
+
+test('joins repeated terminal setup reads on either side of an action and adjusts later generated IDs', () => {
+  const start = setupFrame(1, 'start', { kind: 'login', provider: 'example', method: 'api_key' });
+  for (const op of ['answer', 'cancel']) {
+    const action = id => setupFrame(id, op, op === 'answer' ? { ...job, promptId: `<id:${id + 1}>`, text: 'synthetic' } : job);
+    const one = terminalCapture(start + setupRead(3) + action(4) + setupRead(6));
+    const many = terminalCapture(start + setupRead(3) + setupRead(4) + action(5) + setupRead(7) + setupRead(8));
+    assert.deepEqual(differences(one, many), []);
+    assert.deepEqual(differences(many, one), []);
+  }
+});
+
+test('keeps setup read boundaries, frame shape, and IDs used by other frames', () => {
+  const cancel = setupFrame(4, 'cancel', job);
+  const expected = terminalCapture(setupRead(3) + cancel + setupRead(5));
+  for (const frames of [
+    setupRead(3) + cancel,
+    cancel + setupRead(3) + setupRead(5),
+    setupRead(3) + setupRead(6, { jobId: '<id:1>' }) + cancel + setupRead(5),
+    setupRead(3) + setupRead(6, job, 'cli3') + cancel + setupRead(5),
+    setupRead(3) + setupRead(6, { ...job, extra: true }) + cancel + setupRead(5),
+    setupRead(3) + setupRead(3) + cancel + setupRead(5),
+    setupRead(3) + setupRead(4) + cancel + setupRead(5),
+  ]) {
+    assert.equal(differences(expected, terminalCapture(frames)).length, 1, frames);
+  }
+  assert.equal(differences(
+    { 'daemon-frames.jsonl': setupRead(3) },
+    { 'daemon-frames.jsonl': setupRead(3) + setupRead(4) },
+  ).length, 1);
+});
+
 test('reports the first difference per file with one-based Unicode columns', () => {
   assert.deepEqual(differences(
     { a: 'one\n🚲 blue\nother\n', b: 'same\n', c: '' },

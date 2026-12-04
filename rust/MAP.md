@@ -118,9 +118,9 @@ Started on 2026-12-04 (ADR-031). The streams run at the same time. "core" and "l
 | T3 | ACP comparison, exchanges recorded from TypeScript | rust/tools/acp-compare |  | leaf | done |
 | T4 | Client side in the tmux comparison | rust/tools/tui-compare |  | leaf | done |
 | C2 | The `felan` binary: command line, headless, update, savings, daemon commands | felan-cli | C1, T2 | leaf | done, the four TUI start cases and the real update wait for V3 and E1 |
-| C3 | ACP server | felan-acp | C1, T3 | leaf | done, 52 of 52 with the TypeScript daemon on a quiet machine, 51 of 52 with the Rust daemon; the two login cases depend on a 500 ms poll (A1) |
+| C3 | ACP server | felan-acp | C1, T3 | leaf | done, 52 of 52 with both daemons |
 | K11 | The `acp-strict` policy in the Rust daemon: strict admission on `sessions.create` and policy tightening on `attach` | core crates | C3, PF1 | core | done, eight policy scenarios match on both daemons |
-| A1 | ACP login with the Rust daemon: `login-cancel-api-key` lacks the last `host.setup.read`, and under load the 500 ms job poll lands before the answer or the cancel in two login cases | felan-acp, felan-daemon setup jobs, rust/tools/acp-compare | K11 | core | open |
+| A1 | ACP login with the Rust daemon: `login-cancel-api-key` lacks the last `host.setup.read`, and under load the 500 ms job poll lands before the answer or the cancel in two login cases | felan-acp, felan-daemon setup jobs, rust/tools/acp-compare | K11 | core | done, the comparison joins a run of setup job polls (ADR-036); no code changed |
 | V1 | Theme, tool activity, transcript components, presenters and the small renderers | felan-tui-view | U3, U5 | leaf | done, the ask-user tool block and the panels wait for V1b and V1c |
 | V1b | The ask-user form and the generic form UI | felan-tui-forms | U4, U5, V1 | leaf | done, 70 key scripts and the 24 tool block renders match |
 | V1c | Powerline, insights, savings, tasks, plan review, prompt history and process views | felan-tui-panels | U4, U5, V1 | leaf | done, 250 recorded cases with 2,072 frames match |

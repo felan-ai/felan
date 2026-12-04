@@ -16,7 +16,9 @@ The executable receives `acp --daemon-runtime <runtime-directory>`, or `acp logi
 
 With a TypeScript daemon, the loader taps the incoming daemon socket. With a Rust daemon, the native tap from `cli-compare` records incoming frames, including readiness probes. Both taps number connections by their first observed frame. The runner fails if the daemon starts but no frames are captured.
 
-`record` runs each case twice with the TypeScript client and daemon. It writes the reference for that case only if all artifacts agree. Each reference directory contains the ordered editor and agent JSON-RPC messages, stderr, exit code and signal, outgoing daemon frames and provider requests. Terminal login uses a separate output transcript and input JSONL file instead of the JSON-RPC exchange. The runner prints every normalization rule. It does not reorder messages or drop frames. A mismatch names the case and the first differing line and column of each artifact. Do not edit the references by hand.
+`record` runs each case twice with the TypeScript client and daemon. It writes the first capture for that case only if both captures agree under the printed normalization rules. Each reference directory contains the ordered editor and agent JSON-RPC messages, stderr, exit code and signal, outgoing daemon frames and provider requests. Terminal login uses a separate output transcript and input JSONL file instead of the JSON-RPC exchange. A mismatch names the case and the first differing line and column in each compared artifact. Do not edit the references by hand.
+
+The `setup-read-runs` rule applies only to terminal login comparisons. The TypeScript client polls while it waits for input or work and reads again after cancellation. The number of polls can change when scheduling or cleanup takes longer. The comparison joins consecutive `host.setup.read` requests for the same connection and job if their only difference is the generated request ID. It keeps at least one read in each run, so a missing read after an answer or cancellation still fails. It compares all other frames in order and leaves the recorded poll counts intact.
 
 ## The Rust daemon
 
