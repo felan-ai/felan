@@ -95,14 +95,34 @@ The session task list holds the live state. "Kind" follows ADR-025: one core tas
 | K8c2 | Memory dreaming runs, restart locks and `/memory open` in the binary | core crates, felan-ext-memory | K8c | core | done |
 | K8d | The default host configuration | core crates | K8c2 | core | done, tmux on the packaged host in K8e |
 | K8e | The tmux catalog passes reliably on the packaged host | core crates, felan-ext-powerline | K8d | core | done |
-| M3 | tmux catalogs A to D match with the scripted model and the default host config | coordinating session | K8 | gate | open |
+| M3 | tmux catalogs A to D match with the scripted model and the default host config | coordinating session | K8 | gate | done |
 | R2 | Close the gaps in felan-remote | felan-remote | R1 | leaf | done |
-| K9 | Remote connector in the daemon | core crates, felan-remote, felan-store | K8d, R1, R2 | core | done, remote skill commands with M3 |
-| M4 | Live run with real credentials and paid prompts, allowed by the user on 2026-12-02 | coordinating session | K8 | gate | open |
+| K9 | Remote connector in the daemon | core crates, felan-remote, felan-store | K8d, R1, R2 | core | done |
+| M4 | Live run with real credentials and paid prompts, allowed by the user on 2026-12-02 | coordinating session | K8 | gate | open: openai-codex passes, DiscreteStack as the only credential is refused |
 
 ## Not planned yet
 
 Rust clients and the Rust TUI (phase 6 of the plan), the cloud host in felan-platform (phase 7), Windows IPC, the Google, Bedrock, Vertex and Mistral adapters, distribution and cutover.
+
+## State after M3 (2026-12-04)
+
+Measured by the coordinating session on a release build of the commit that fixes the Prewalk context hook.
+
+- The old tmux catalogs `scripts/tui-parity/scenarios/A.mjs` to `D.mjs` hold 41 scenarios. `rust/tools/tui-compare/README.md` maps each to the checkpoints that cover it. 26 scripted scenarios in `scenarios/m3.mjs` were added for the packaged host, which now runs 77.
+- The new scenarios found three gaps in the Rust daemon, all fixed: `/savings` was listed but rejected; a workspace skill under `.agents/skills` was not discovered; `command.invoke` did not run skill commands, locally or through the platform. Eleven session scenarios cover them, including the savings report as text for a client that cannot show documents.
+- Not compared: the trust prompt for project Pi extensions. The Rust daemon never loads JavaScript extensions (I-002).
+- The live check for M4 found a fourth defect that no scripted scenario showed. The TypeScript Prewalk hook returns deep copies of the conversation on every request. Pi's extension runner sees new message objects and replays the system prompt sections and tool declarations into one leading system message. The Rust hook returned the handles it was given, so the Rust runner skipped the replay. A model that accepts system messages mid-conversation (the built-in Codex models) then got the hidden memory message first and the system prompt after it as "Updated system prompt section" notices. The scripted completions model merges system messages itself, which hid it. The hook now returns new messages. `codex-startup-memory` on the k8 host records the request.
+- Verification, each command run alone: format on every crate and workspace lint are clean. 149 tests pass on felan-daemon, felan-daemon-bin, felan-engine, felan-remote, felan-store, felan-ext-prewalk and felan-extension. The Rust daemon matches 142 of 142 session recordings on eight hosts (34, 43, 2, 10, 4, 34, 8, 7). tmux: 31 of 31 on the three-extension host, 51 of 51 on the k4 host, and 77 of 77 in each of three consecutive full runs on the packaged host.
+
+## M4 so far (2026-12-04)
+
+Live checks with `tools/tui-compare/live.mjs` on the packaged host, each daemon in the sandbox with a copy of the stored credential. Prompts are one line.
+
+- `openai-codex`, model `gpt-6-luna`: a one-word reply and a `read` tool call succeed on both daemons. `host.subscriptions` returns the same structure on both. In one pair of runs both daemons reported the same token counts for both requests (8,255 and 234 input tokens).
+- Request bodies were compared without a provider: a loopback recorder stands in for the built-in provider with a synthetic token. Both daemons send byte-identical first and follow-up requests apart from generated identifiers.
+- Open observation: on the tool call check the follow-up request of the Rust daemon was served from the provider's prompt cache in 4 of 6 runs, and the TypeScript daemon's in 4 of 4. The two misses were the first two runs of the build. The recorded requests are identical, including the WebSocket continuation on the k8 host, so the misses are not attributed.
+- `xai`: the stored login is expired. Not run.
+- `discretestack`, model `discretestack-compact`: the TypeScript daemon replies. The Rust daemon refuses `sessions.create` with "No model is available". The TypeScript host registers DiscreteStack as a native provider in the host model runtime, and the Rust host knows it only through the session extension. A task is fixing this.
 
 ## State after K9 (2026-12-04)
 
