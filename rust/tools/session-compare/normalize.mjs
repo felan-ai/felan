@@ -109,7 +109,32 @@ function htmlSession(raw) {
     data: new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(bytes),
   };
 }
+// A host registers with the platform under the machine's host name, which changes with the network
+// the machine is on. Only the registration and pairing bodies carry it.
+function hostName(text) {
+  return text.split('\n').map((line) => {
+    if (!line) return line;
+    let row;
+    try { row = JSON.parse(line); } catch { return line; }
+    if (JSON.stringify(row) !== line) return line;
+    let changed = false;
+    const visit = (value) => {
+      if (!value || typeof value !== 'object') return;
+      if (typeof value.name === 'string' && ('daemonVersion' in value || 'installId' in value)) {
+        value.name = '<host-name>';
+        changed = true;
+      }
+      for (const child of Object.values(value)) visit(child);
+    };
+    visit(row.body);
+    return changed ? JSON.stringify(row) : line;
+  }).join('\n');
+}
+
 export function normalized(files) {
+  if (typeof files['platform-http.jsonl'] === 'string') {
+    files = { ...files, 'platform-http.jsonl': hostName(files['platform-http.jsonl']) };
+  }
   const ids = new Map(), entries = new Map(), requests = new Map();
   const projections = new Map(), providerProjections = new Map();
   const memoryRuns = new Map(), memoryWorkspaces = new Map();
