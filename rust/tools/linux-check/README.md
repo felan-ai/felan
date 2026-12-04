@@ -25,7 +25,7 @@ Run one invocation at a time. The script keeps the build image `felan-linux-chec
 
 ## Recordings and counts
 
-This tool does not write recordings. See [the session comparison README](../../session-cases/README.md) for recording commands. `compare` includes all nine hosts and runs only the five recorded cases on `k12`. It prints counts and the first difference in each unequal artifact, or the operation that failed, for each host and daemon.
+This tool does not write recordings. See [the session comparison README](../../session-cases/README.md) for recording commands. `compare` includes all ten hosts and runs only the five recorded cases on `k12`. It prints counts and the first difference in each unequal artifact, or the operation that failed, for each host and daemon.
 
 By default `compare` and `all` require committed references. To check a worktree before committing its recordings, run:
 
