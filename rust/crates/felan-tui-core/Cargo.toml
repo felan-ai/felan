@@ -1,0 +1,26 @@
+[package]
+name = "felan-tui-core"
+description = "Shared components and line rendering utilities for the Felan TUI."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+base64.workspace = true
+felan-json.workspace = true
+icu_segmenter = "=2.4.0"
+indexmap.workspace = true
+libm = "=0.2.16"
+rand.workspace = true
+regex.workspace = true
+unicode-segmentation = "=1.13.3"
+url.workspace = true
+
+[dev-dependencies]
+serde_json.workspace = true

@@ -106,7 +106,7 @@ Started on 2026-12-04 (ADR-031). The streams run at the same time. "core" and "l
 
 | Key | Unit | Scope | Needs | Kind | State |
 | --- | --- | --- | --- | --- | --- |
-| U1 | Text measuring, wrapping, colors, fuzzy match, word navigation, terminal images, component contract and container | felan-tui-core |  | leaf | open |
+| U1 | Text measuring, wrapping, colors, fuzzy match, word navigation, terminal images, component contract and container | felan-tui-core |  | leaf | done |
 | U2 | Key parsing, input buffer, keybindings, kill ring, undo stack | felan-tui-input |  | leaf | done |
 | U3 | Markdown and LaTeX rendering | felan-tui-markdown | U1 | leaf | open |
 | U4 | Editor, single-line input, autocomplete, settings list | felan-tui-editor | U1, U2, U5 | leaf | open |

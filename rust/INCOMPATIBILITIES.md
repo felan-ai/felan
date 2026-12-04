@@ -117,6 +117,15 @@ Both daemons refuse to start, with exit code 1 and no socket. TypeScript reports
 ### I-022 Frames after the reply to a stop request depend on how long shutdown takes
 Both daemons publish a session's last changes (run idle, a removed status, eviction) while they shut down, and close the client's connection soon after. Whether those frames reach a client that is still attached depends on how much the daemon has to dispose. The TypeScript recordings contain them on the k4 host and not on the three-extension host, and the Rust daemon matches both. A client must read the state from its next attach snapshot. A Rust connector that never had a credential, a recorded session or a request is not waited for at shutdown, so that it does not change this timing.
 
+### I-023 Word boundaries in dictionary-segmented scripts (`felan-tui-core`)
+Moving or deleting by word in the editor asks a word segmenter where words end. Node uses ICU 78.3. The Rust build uses ICU4X, whose dictionaries for Thai, Lao, Burmese, Khmer, Chinese and Japanese cut some words elsewhere. Of 20,207 recorded word movements 813 differ, all but two in text of those scripts or Hangul. The two others are emoji joined with a zero-width joiner next to an escape sequence. Latin text never differs. Text width, grapheme boundaries, wrapping and slicing match the original in every recorded case, and all 1,112,064 Unicode scalar widths match.
+
+### I-024 Last digits of Oklab color values (`felan-tui-core`)
+`rgbToOklab`, `rgbToOkhsl` and the functions built on them differ from V8 in the last digits of 26 recorded results. Rounded RGB channels and the ANSI color codes written to the terminal match.
+
+### I-025 Lone surrogates and control bytes in terminal text (`felan-tui-core`, `felan-tui-input`)
+A Rust string cannot hold a lone UTF-16 surrogate, so the input parser emits one event per Unicode scalar where JavaScript emits one per UTF-16 unit, and a printable key that decodes to a lone surrogate is dropped. An OSC 8 link whose URL contains BEL is rejected instead of ending the sequence early.
+
 ## Small differences in diagnostics
 
 - Invalid model configuration and invalid JSON report the Rust parser's wording, not the TypeBox or V8 text. Error codes are equal.

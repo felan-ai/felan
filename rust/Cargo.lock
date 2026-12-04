@@ -691,7 +691,9 @@ dependencies = [
  "sha2",
  "tempfile",
  "thiserror 2.0.21",
+ "time",
  "tokio",
+ "tokio-util",
  "uuid",
 ]
 
@@ -1548,6 +1550,7 @@ dependencies = [
  "felan-json",
  "icu_segmenter",
  "indexmap",
+ "libm",
  "rand",
  "regex",
  "serde_json",
