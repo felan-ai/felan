@@ -136,7 +136,7 @@ Started on 2026-12-04 (ADR-031). The streams run at the same time. "core" and "l
 | E1 | Release builds, npm platform packages, release workflow, install paths | packaging files | C2, L0 | leaf | open |
 | F1 | Opt-in to the Rust daemon on the real store | TypeScript launcher, felan-daemon | M5, E1 | core | open, needs the user's confirmation |
 | B1 | Performance comparison of the two daemons | rust/tools/perf-compare |  | leaf | open |
-| B2 | Audit of decisions that pay performance for compatibility, for the user's review | rust/research/compat-vs-performance.md, rust/tools/perf-audit |  | leaf | open |
+| B2 | Audit of decisions that pay performance for compatibility, for the user's review | rust/research/compat-vs-performance.md, rust/tools/perf-audit |  | leaf | done, decisions with the user |
 | M7 | Final verification on the unified binary and the report | coordinating session | M5, E1 | gate | open |
 
 Not part of this stage: publishing, pushing, a deployed preview environment, and any run on Windows (ADR-031).

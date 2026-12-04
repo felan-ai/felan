@@ -1,0 +1,30 @@
+{
+  "node": "v22.23.4",
+  "cases": [
+    {
+      "name": "50-token",
+      "bytes": 608,
+      "sha256": "33b441abf0c81e05cd5ba8265987dd5acc0eb0c026f7679ed605146e6209d1e0"
+    },
+    {
+      "name": "2000-token",
+      "bytes": 10361,
+      "sha256": "6406440df98f954a2287116135b46789a22ac81dfaf28c82c12e01d29f61ab8e"
+    },
+    {
+      "name": "20000-token",
+      "bytes": 100363,
+      "sha256": "f6e1593da3aa94c3bc8ad31692a2b394c4bfec98196aea1823271c69baaee145"
+    },
+    {
+      "name": "500-turn",
+      "bytes": 1326411,
+      "sha256": "2ade2396afd48493a914e826064b8261568e9cd8371170ee4a58821fc9485492"
+    },
+    {
+      "name": "json-edges",
+      "bytes": 49,
+      "sha256": "b8829af96de531ce9b987e005ba06d7ed8ad0c81a4232fd97a06b09f930908e2"
+    }
+  ]
+}
