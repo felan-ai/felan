@@ -133,7 +133,7 @@ Started on 2026-12-04 (ADR-031). The streams run at the same time. "core" and "l
 | P6 | Bedrock Converse adapter | felan-models-bedrock |  | leaf | done, 318 recorded cases match; bearer token, static keys and shared profiles, no SSO or metadata credentials |
 | P7 | Mistral adapter, and a survey of the catalog APIs without an adapter | felan-models-mistral |  | leaf | done, 208 recorded cases match; the survey is `crates/felan-models-mistral/SURVEY.md` |
 | K10 | The new adapters in the daemon | core crates | P5, P6, P7 | core | done, five scenarios match on both daemons, one with a declared difference (ADR-035); tmux catalogs to rerun when the tool is free |
-| P8 | Radius chat adapter (`pi-messages`) | felan-models-pi-messages |  | leaf | open |
+| P8 | Radius chat adapter (`pi-messages`) | felan-models-pi-messages |  | leaf | done, all 336 recorded requests match and 301 of 343 cases byte for byte; 38 error cases differ only in the place of `errorMessage` |
 | P9 | The three classifier APIs and OpenRouter images | felan-models-classifiers |  | leaf | open |
 | K12 | Radius, classifiers and built-in image models in the daemon | core crates | P8, P9 | core | open |
 | L0 | Linux build, tests and session comparison in a container | rust/tools/linux-check |  | leaf | done, findings in `tools/linux-check/RESULTS.md`; the follow-up is L1 |
