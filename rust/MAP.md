@@ -159,6 +159,9 @@ Started on 2026-12-04 (ADR-031). The streams run at the same time. "core" and "l
 | PF4 | Client performance: no work when idle, and renders coalesced as the original does | felan-tui, felan-tui-screen | B3 | leaf | done, `2163d79f`; the tmux catalogs pass with it, and the full client run of M7 completes 440 of 440 workloads with no measurable idle CPU |
 | B2 | Audit of decisions that pay performance for compatibility, for the user's review | rust/research/compat-vs-performance.md, rust/tools/perf-audit |  | leaf | done, decisions with the user |
 | M7 | Final verification on the unified binary and the report | coordinating session | M5, E1 | gate | done, see "State after M7" |
+| V4 | Mermaid diagrams in the TUI: `lovely-mermaid` 0.3.3 and Pi's Markdown transformer, wired into the three places that build a transcript style | felan-tui-mermaid, felan-tui | V3 | leaf | open |
+| P10 | llama.cpp provider: the client of a local `llama-server`, its model list and the Hugging Face lookups, and a note on what the daemon and the TUI need | felan-models-llama | | leaf | open |
+| K15 | The `codemode` tool. Needs a JavaScript engine in the binary: QuickJS compiled in, a Rust engine, or the optional Node helper | core crates | | core | with the user |
 
 Not part of this stage: publishing, pushing, a deployed preview environment, and any run on Windows (ADR-031).
 
@@ -179,6 +182,7 @@ Measured by the coordinating session on `a2be8234`, each command run alone at a 
 - Performance of the clients (`tools/client-perf/m7`): 440 of 440 workloads complete and all 200 measured Rust outcomes match. The Rust client on the Rust daemon against the TypeScript client on the TypeScript daemon: ready after a cold start in 156 against 999 ms, a 300-turn history open in 184 against 1,134 ms, 76 against 346 MiB for client and daemon together, no measurable CPU while idle against 0.135 s in 30 s.
 - Faults of the tools that the gate found, all fixed: the client benchmark blocked the daemon it waited for (`9114f26f`), a live process test passed only on the slower daemon, and the session comparison left a tool command running after an interrupted run (`eecf5357`).
 - Not part of this gate: remote pairing against a real platform, any real provider account, a real Chrome, Windows, and the cloud host.
+- Found after the gate, by reading `packaging/install-assets.md` against `INCOMPATIBILITIES.md`: three features of the original that the Rust build lacks and that no comparison covers, because none appears in a default scripted session. Mermaid diagrams in the TUI (on by default in the original), the `codemode` tool and the llama.cpp provider (both off until set). Units V4, K15 and P10, and I-005.
 
 ## State after M5 (2026-12-04)
 
