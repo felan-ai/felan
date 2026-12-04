@@ -7,7 +7,7 @@ Written on 2026-12-04 for a session that continues the port after a restart. It 
 - 2026-12-04: continue with the remaining work and run it in parallel (ADR-031).
 - Do not touch felan-platform yet. The cloud units D0, D1 and M6 are on hold. Nothing was read or written there.
 - The user wants performance comparisons and maximum performance, accepts less than full compatibility where it pays, and left the choices to the coordinating session ("use your best judgement"). ADR-034 has the plan: PF1, PF2, PF3.
-- Pause after the running subagents finish. The user wants to restart. Start nothing new until the user says so.
+- 2026-12-04, after the restart: "please resume the work". The pause is over.
 - Subagents run on `openai-codex/gpt-6.2-sol`.
 
 ## Where the port stands
@@ -15,17 +15,17 @@ Written on 2026-12-04 for a session that continues the port after a restart. It 
 - The Rust daemon replaces the TypeScript daemon under the TypeScript clients. Gates M1 to M4 are closed.
 - The last stage has 37 units. `MAP.md` marks each as done, open or on hold.
 - Two worktrees exist. `/Users/milkoslavov/workspace/felan-ai/felan-rust` on `feat/rust-port` is the main one. `/Users/milkoslavov/workspace/felan-ai/felan-rust-perf` on `perf/rust-daemon` holds the performance units (ADR-034). The coordinating session verifies a performance unit there, commits it there and merges the branch into `feat/rust-port`. Nothing is pushed.
-- The section "State at the pause" at the end of this file says what was committed and what was left uncommitted.
+- The section "State" at the end of this file says what is committed, what is running and what comes next.
 
 ## How the session runs subagents
 
 - The session admits four running subagents and two queued ones. A call that starts a seventh blocks until a place is free, so start at most as many as there are free places.
-- Each unit prompt is the preamble in `handoff/prompts/_common.md` followed by the unit's own text. `handoff/prompts/` keeps the full prompts of the units that were running or not started at the pause: C3, V1 and U7 (running), L0, P6, P7 and W0 (not started). The prompt of PF1 is described by ADR-034.
+- Each unit prompt is the preamble in `handoff/prompts/_common.md` followed by the unit's own text. `handoff/prompts/` keeps the full prompt of every unit that is running or not started. The prompt of PF1 is described by ADR-034.
 - A subagent does not commit. The coordinating session runs format, lint and tests for the crate itself, reads the listed differences, commits, and marks the unit in `MAP.md`.
 
 ## What to start next, in this order
 
-1. Whatever the pause left unfinished (see the last section).
+1. Whatever was running when the session stopped (see the last section).
 2. L0, the Linux check. Then W0, the Windows type check, which reuses its container setup. E1 (packaging) needs L0.
 3. V1b (ask-user form) and V1c (panels) as soon as V1 is committed. Their prompts are not written yet. `MAP.md` lists their files. Then V2, the TUI application, which also needs U7. Split V2 if it is too large: it covers about 4,600 lines of `apps/felan/src/tui` plus `subagents/agent-navigator.ts`.
 4. V3 wires the TUI and ACP into `felan-cli` (`run_tui` and `run_acp` are stubs there) and closes the tmux catalogs with the Rust client: `node rust/tools/tui-compare/run.mjs --clients ts,rust` with `FELAN_TUI_RUST_CLIENT`.
@@ -67,24 +67,37 @@ Each comparison tool uses one fixed `/tmp` directory. Never run two runs of the 
 - Felan's TUI runs in the alternate screen (`apps/felan/src/tui/run.ts`), so U7 is on the critical path, not an extra.
 - `apps/felan/src/tui` is 10,499 lines with its renderer subdirectories.
 
-## State at the pause
+## State
 
-Written on 2026-12-04 after the last running subagent finished. Nothing is running and nothing is queued. Both worktrees are clean.
+Kept current by the coordinating session. Last written on 2026-12-04 at 11:40, after the restart. If this section is stale, `git log`, `git status` and the session task list say what happened since.
 
-Done in the last stage, verified by the coordinating session and committed on `feat/rust-port`: U1 to U7 (the whole pi-tui library in six crates), C1 (`felan-client`), C2 (`felan-cli`, the `felan` binary), C3 (`felan-acp`), V1 (`felan-tui-view`), T2, T3 and T4 (the three client comparison tools), P5 (Google and Vertex), B1 (performance comparison) and B2 (compatibility audit).
+Done and committed on `feat/rust-port` since the restart:
+- PF1 is merged (`e2106ce0`) and closed. Gate on the merged tree: lint, 164 tests on the ten changed crates, the session recordings on eight hosts, tmux 31 of 31, 51 of 51 and 77 of 77. The longer wall time of the long stream is the fixture's timers (see `tools/perf-compare/README.md`).
+- V1b `felan-tui-forms`, V1c `felan-tui-panels`, V2a `felan-tui-dialogs` and V2b `felan-tui-agents`. V2 was split: V2a and V2b are new units, and V2 is the application crate `felan-tui` plus `run_tui` in `felan-cli`.
+- One fix in `felan-tui-view` that V1c reported, and I-028 with the differences of these crates.
 
-Committed but not merged: PF1 as `117a95f1` on `perf/rust-daemon` in `felan-rust-perf`. Checked: format, workspace lint, 162 tests, and all 147 session recordings with its release binary. Before merging it into `feat/rust-port`:
-1. Rerun `node rust/tools/perf-compare/run.mjs` on a quiet machine with a daemon built from `feat/rust-port` and one built from `perf/rust-daemon`, and compare. The subagent measured lower daemon CPU on all ten stream workloads but a longer wall time for the 20,000-delta reply (about 335 ms to 395 ms) under changing load. Find the cause if the quiet run confirms it.
-2. Run the three daemon tests that need `node_modules` (`recorded_sequences` in two test files, `typescript_history_cases`). They cannot run in the second worktree. Merge into a scratch branch of the main worktree and run them there.
-3. Run the tmux catalogs.
-4. After the merge, adapt nothing: no adapter crate was written against the old event types. P6 and P7 are written after the merge.
+Running when this was written, none of it verified or committed: K11 (changes `felan-daemon`, `felan-engine`, `felan-agent` and adds `acp-strict-*` scenarios under `session-cases`), L0 (`tools/linux-check`), P6 (`crates/felan-models-bedrock`), V2 (`crates/felan-tui`, `felan-cli`). Queued: P7. After a restart treat their files as unfinished: read the task result if there is one, run the unit's gate, and restart the unit with its prompt if the gate fails.
+
+Next, in this order:
+1. Verify and commit each running unit as it ends. For K11 also run the ACP comparison against the Rust daemon (expect 52 of 52), the session comparison on all hosts and the three tmux catalogs, and update I-005.
+2. After L0: W0 and E1 (prompts exist). After P6 and P7: K10. After K11: PF2 in the second worktree (prompt exists). Before PF2 starts, move `perf/rust-daemon` to the head of `feat/rust-port` (`git -C ../felan-rust-perf merge --ff-only feat/rust-port`).
+3. After V2: read its per-scenario report. V3 wires ACP into `felan-cli`, closes the tmux catalogs with the Rust client and the four `tui-*` command-line cases. Its prompt is not written. Expect V2 to need a second round.
+4. T-F02964 collects fixes that application units need in committed TUI crates.
+
+tmux catalogs, exact commands (the k4 one needs the file under `tui/`, the session host file of the same name fails eight scenarios on both sides):
+
+```sh
+export FELAN_TUI_RUST_DAEMON=$R/felan-daemon
+node rust/tools/tui-compare/run.mjs --pair ts,rust
+node rust/tools/tui-compare/run.mjs --host-config rust/session-cases/tui/host.k4.json --pair ts,rust
+node rust/tools/tui-compare/run.mjs --host-config apps/felan/src/host.json --pair ts,rust
+```
 
 Open, with the reason:
-- K11: the Rust daemon rejects `requirePolicy: "acp-strict"`, so the Rust ACP server matches 52 of 52 exchanges with the TypeScript daemon and 17 of 52 with the Rust daemon. Start it after PF1 is merged, because both change `felan-daemon`.
-- V1b and V1c have no prompt yet. V1 left the `ask_user` tool block (24 of 1,044 recorded transcript renders) to V1b, and the panel integration of powerline, insights, savings, tasks, plan review, process views and prompt history to V1c. Fusion and memory have render components, and their interactive parts belong to V2.
-- The four `tui-*` cases of the command-line comparison fail until V3 wires the TUI into `felan-cli`.
-- L0, W0, P6, P7 were not started. Their prompts are in `handoff/prompts/`. L0 and P7 were queued and cancelled for the pause.
-- D0, D1 and M6 are on hold by the user's instruction.
+- The four `tui-*` cases of the command-line comparison fail until the TUI is wired into `felan-cli` (V2) and closed (V3).
+- D0, D1 and M6 are on hold by the user's instruction. felan-platform holds uncommitted work of the user under `apps/web`. Leave it alone.
 - I-026: Shift+Enter in Apple Terminal needs a native helper and therefore one more approved `unsafe` exception. The user has not decided.
+- ADR-017 lists three declared differences of the session comparison that still need the user's approval.
+- The permission hook of this session rejects any shell command whose text contains the words for pushing with git, even inside a prompt file. Write such text with the file tools.
 
-Session task ids of the last stage, in case the task list survives the restart: U1 T-280A12, U2 T-A9ED87, U3 T-D6FFC4, U4 T-541460, U5 T-482212, U6 T-4844B2, U7 T-9B6792, C1 T-9264F4, C2 T-FBFF3B, C3 T-A29B36, T2 T-76E211, T3 T-B69471, T4 T-220058, V1 T-3338F0, V1b T-738053, V1c T-0A80BB, V2 T-415CE9, V3 T-18DCFE, M5 T-63F730, P5 T-6E9805, P6 T-39597A, P7 T-35941D, K10 T-1AFD1B, K11 T-2EE88A, L0 T-5710D7, W0 T-E76E5A, W1 T-EBEF90, D0 T-1579C9, D1 T-8E8CEE, M6 T-19B266, E1 T-14F90E, F1 T-8CC881, M7 T-27DDED, B1 T-FA35B5, B2 T-52C989, PF1 T-D2335A, PF2 T-E90DB0, PF3 T-248063. `MAP.md` is the record that counts.
+Session task ids of the last stage: U1 T-280A12, U2 T-A9ED87, U3 T-D6FFC4, U4 T-541460, U5 T-482212, U6 T-4844B2, U7 T-9B6792, C1 T-9264F4, C2 T-FBFF3B, C3 T-A29B36, T2 T-76E211, T3 T-B69471, T4 T-220058, V1 T-3338F0, V1b T-738053, V1c T-0A80BB, V2a T-4B3CF4, V2b T-328C7B, V2 T-415CE9, V3 T-18DCFE, M5 T-63F730, P5 T-6E9805, P6 T-39597A, P7 T-35941D, K10 T-1AFD1B, K11 T-2EE88A, L0 T-5710D7, W0 T-E76E5A, W1 T-EBEF90, D0 T-1579C9, D1 T-8E8CEE, M6 T-19B266, E1 T-14F90E, F1 T-8CC881, M7 T-27DDED, B1 T-FA35B5, B2 T-52C989, PF1 T-D2335A, PF2 T-E90DB0, PF3 T-248063, fixes T-F02964. `MAP.md` is the record that counts.
