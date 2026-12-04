@@ -1,0 +1,226 @@
+{
+  "seed": [
+    {
+      "type": "image",
+      "id": "black-forest-labs/flux-3-image",
+      "name": "Black Forest Labs: FLUX 3 Image",
+      "api": "openrouter-images",
+      "provider": "openrouter",
+      "baseUrl": "https://openrouter.ai/api/v1",
+      "input": [
+        "text",
+        "image"
+      ],
+      "output": [
+        "image"
+      ],
+      "cost": {
+        "input": 0,
+        "output": 0,
+        "cacheRead": 0,
+        "cacheWrite": 0,
+        "imageOutput": 9.820359
+      },
+      "inputLimits": {
+        "images": {
+          "resize": {
+            "maxWidth": 2000,
+            "maxHeight": 2000,
+            "maxBytes": 4718592,
+            "jpegQuality": 80
+          }
+        }
+      }
+    },
+    {
+      "type": "image",
+      "id": "other-image",
+      "name": "Black Forest Labs: FLUX 3 Image",
+      "api": "openrouter-images",
+      "provider": "unrelated",
+      "baseUrl": "https://openrouter.ai/api/v1",
+      "input": [
+        "text",
+        "image"
+      ],
+      "output": [
+        "image"
+      ],
+      "cost": {
+        "input": 0,
+        "output": 0,
+        "cacheRead": 0,
+        "cacheWrite": 0,
+        "imageOutput": 9.820359
+      },
+      "inputLimits": {
+        "images": {
+          "resize": {
+            "maxWidth": 2000,
+            "maxHeight": 2000,
+            "maxBytes": 4718592,
+            "jpegQuality": 80
+          }
+        }
+      }
+    }
+  ],
+  "cases": [
+    {
+      "kind": "baseline",
+      "configured": true,
+      "images": [],
+      "all": [
+        {
+          "provider": "openrouter",
+          "id": "black-forest-labs/flux-3-image"
+        },
+        {
+          "provider": "unrelated",
+          "id": "other-image"
+        }
+      ],
+      "filtered": [
+        {
+          "provider": "openrouter",
+          "id": "black-forest-labs/flux-3-image"
+        }
+      ]
+    },
+    {
+      "kind": "config",
+      "configured": true,
+      "images": [],
+      "all": [
+        {
+          "provider": "unrelated",
+          "id": "other-image"
+        }
+      ],
+      "filtered": []
+    },
+    {
+      "kind": "native",
+      "configured": true,
+      "images": [],
+      "all": [
+        {
+          "provider": "unrelated",
+          "id": "other-image"
+        }
+      ],
+      "filtered": []
+    },
+    {
+      "kind": "native",
+      "configured": false,
+      "images": [],
+      "all": [
+        {
+          "provider": "unrelated",
+          "id": "other-image"
+        }
+      ],
+      "filtered": []
+    },
+    {
+      "kind": "native",
+      "configured": true,
+      "images": [
+        {
+          "type": "image",
+          "id": "fixture-image",
+          "name": "Black Forest Labs: FLUX 3 Image",
+          "api": "openrouter-images",
+          "provider": "openrouter",
+          "baseUrl": "https://openrouter.ai/api/v1",
+          "input": [
+            "text",
+            "image"
+          ],
+          "output": [
+            "image"
+          ],
+          "cost": {
+            "input": 0,
+            "output": 0,
+            "cacheRead": 0,
+            "cacheWrite": 0,
+            "imageOutput": 9.820359
+          },
+          "inputLimits": {
+            "images": {
+              "resize": {
+                "maxWidth": 2000,
+                "maxHeight": 2000,
+                "maxBytes": 4718592,
+                "jpegQuality": 80
+              }
+            }
+          }
+        }
+      ],
+      "all": [
+        {
+          "provider": "openrouter",
+          "id": "fixture-image"
+        },
+        {
+          "provider": "unrelated",
+          "id": "other-image"
+        }
+      ],
+      "filtered": [
+        {
+          "provider": "openrouter",
+          "id": "fixture-image"
+        }
+      ]
+    },
+    {
+      "kind": "native",
+      "configured": false,
+      "images": [
+        {
+          "type": "image",
+          "id": "fixture-image",
+          "name": "Black Forest Labs: FLUX 3 Image",
+          "api": "openrouter-images",
+          "provider": "openrouter",
+          "baseUrl": "https://openrouter.ai/api/v1",
+          "input": [
+            "text",
+            "image"
+          ],
+          "output": [
+            "image"
+          ],
+          "cost": {
+            "input": 0,
+            "output": 0,
+            "cacheRead": 0,
+            "cacheWrite": 0,
+            "imageOutput": 9.820359
+          },
+          "inputLimits": {
+            "images": {
+              "resize": {
+                "maxWidth": 2000,
+                "maxHeight": 2000,
+                "maxBytes": 4718592,
+                "jpegQuality": 80
+              }
+            }
+          }
+        }
+      ],
+      "all": [
+        {
+          "provider": "unrelated",
+          "id": "other-image"
+        }
+      ],
+      "filtered": []
+    }
+  ]
+}

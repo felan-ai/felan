@@ -1,3 +1,6 @@
+#[cfg(all(test, unix))]
+mod image_provider;
+
 use super::LocalService;
 use crate::provider::{ServicePort, SessionInputs};
 use async_trait::async_trait;
@@ -196,20 +199,29 @@ async fn available_images(
     provider: Option<&str>,
     signal: &CancellationToken,
 ) -> Result<Vec<(ImageModelInfo, ImageSource)>> {
-    let ext = match inputs.session_models.get() {
-        Some(registry) => registry.get_available_images().await?,
-        None => Vec::new(),
+    let mut ext = match inputs.session_models.get() {
+        Some(registry) => registry.extension_images(provider).await?,
+        None => Default::default(),
     };
     let builtin = match &inputs.image_models {
-        Some(models) => models.available_images(provider, signal).await?,
-        None => Vec::new(),
+        Some(models) if !provider.is_some_and(|id| ext.contains_key(id)) => {
+            models.available_images(provider, signal).await?
+        }
+        _ => Vec::new(),
     };
-    let mut models = builtin
-        .into_iter()
-        .filter(|model| !ext.iter().any(|other| other.provider == model.provider))
-        .map(|model| (model, ImageSource::Catalog))
-        .collect::<Vec<_>>();
-    models.extend(ext.into_iter().map(|model| (model, ImageSource::Extension)));
+    let mut models = Vec::new();
+    for model in builtin {
+        if let Some(replacement) = ext.get_mut(&model.provider) {
+            models.extend(replacement.drain(..).map(|m| (m, ImageSource::Extension)));
+        } else {
+            models.push((model, ImageSource::Catalog));
+        }
+    }
+    models.extend(
+        ext.into_values()
+            .flatten()
+            .map(|m| (m, ImageSource::Extension)),
+    );
     models.retain(|(m, _)| {
         provider.is_none_or(|p| p == m.provider) && allowed(inputs, &m.provider, &m.id)
     });

@@ -69,19 +69,42 @@ impl FileModelsStore {
     }
 
     pub fn write(&self, provider: &str, entry: Value) -> io::Result<()> {
-        self.update(|cache| cache.write(provider, entry))
+        self.update(|cache| {
+            cache.write(provider, entry);
+            true
+        })
     }
 
     pub fn delete(&self, provider: &str) -> io::Result<()> {
         self.update(|cache| {
             cache.delete(provider);
+            true
         })
     }
 
-    fn update(&self, change: impl FnOnce(&mut ModelsCache)) -> io::Result<()> {
+    /// Imports offline entries without replacing a catalog saved by another writer.
+    pub fn write_missing(&self, entries: Map<String, Value>) -> io::Result<()> {
+        if entries.is_empty() {
+            return Ok(());
+        }
+        self.update(|cache| {
+            let mut changed = false;
+            for (provider, entry) in entries {
+                if cache.get(&provider).is_none() {
+                    cache.write(provider, entry);
+                    changed = true;
+                }
+            }
+            changed
+        })
+    }
+
+    fn update(&self, change: impl FnOnce(&mut ModelsCache) -> bool) -> io::Result<()> {
         let (path, lock) = self.lock()?;
         let mut cache = load(&path)?;
-        change(&mut cache);
+        if !change(&mut cache) {
+            return lock.check();
+        }
         let text = cache.into_json();
         lock.check()?;
         write_options()

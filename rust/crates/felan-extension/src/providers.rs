@@ -198,10 +198,28 @@ impl SessionModels {
         Ok(out)
     }
     pub async fn get_available_images(&self) -> Result<Vec<ImageModelInfo>> {
-        let mut out = vec![];
-        for p in self.providers().values() {
-            if !p.image_models().is_empty() && p.configured().await? {
-                out.extend_from_slice(p.image_models());
+        Ok(self
+            .extension_images(None)
+            .await?
+            .into_values()
+            .flatten()
+            .collect())
+    }
+
+    /// Includes every replaced provider, even if it is unconfigured or offers no images.
+    pub async fn extension_images(
+        &self,
+        provider: Option<&str>,
+    ) -> Result<IndexMap<String, Vec<ImageModelInfo>>> {
+        let mut out = IndexMap::new();
+        for (id, p) in self.providers() {
+            if provider.is_none_or(|provider| provider == id) {
+                let images = if !p.image_models().is_empty() && p.configured().await? {
+                    p.image_models().to_vec()
+                } else {
+                    Vec::new()
+                };
+                out.insert(id, images);
             }
         }
         Ok(out)

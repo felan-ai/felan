@@ -1,0 +1,60 @@
+{
+  "provider": "radius-alias",
+  "now": 1800000000000,
+  "credential": {
+    "type": "oauth",
+    "access": "synthetic-expired",
+    "refresh": "synthetic-refresh",
+    "expires": 1799999999999
+  },
+  "config": {
+    "providers": {
+      "radius-alias": {
+        "name": "Alias",
+        "oauth": "radius",
+        "baseUrl": "{origin}/gateway/v1",
+        "models": [
+          {
+            "id": "m",
+            "api": "pi-messages",
+            "contextWindow": 12,
+            "maxTokens": 10
+          }
+        ]
+      }
+    }
+  },
+  "reply": {
+    "access_token": "synthetic-access-new",
+    "refresh_token": "synthetic-refresh-new",
+    "expires_in": 610,
+    "scope": "gateway offline_access"
+  },
+  "requests": [
+    {
+      "method": "POST",
+      "path": "/v1/oauth/token",
+      "body": "grant_type=refresh_token&client_id=pi-gateway&refresh_token=synthetic-refresh"
+    }
+  ],
+  "configured": true,
+  "auth": {
+    "auth": {
+      "apiKey": "synthetic-access-new"
+    },
+    "source": "OAuth"
+  },
+  "stored": {
+    "type": "oauth",
+    "access": "synthetic-access-new",
+    "refresh": "synthetic-refresh-new",
+    "expires": 1800000550000,
+    "scope": "gateway offline_access"
+  },
+  "canonical": {
+    "type": "oauth",
+    "access": "synthetic-expired",
+    "refresh": "other-synthetic-refresh",
+    "expires": 1799999999999
+  }
+}

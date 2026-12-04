@@ -1,6 +1,8 @@
 //! Built-in provider and model catalog and model reference resolution.
 
 mod catalog;
+pub mod discovery;
+
 mod environment;
 pub mod host;
 pub mod registry;

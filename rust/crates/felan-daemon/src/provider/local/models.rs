@@ -122,14 +122,28 @@ impl LocalModels {
         native: Option<&LocalNativeModelProvider>,
         adapters: Adapters,
     ) -> Self {
-        let store = agent_dir.join("models-store.json");
-        let cache = store
-            .exists()
-            .then(|| FileModelsStore::new(store).load().ok())
-            .flatten();
+        let store_path = agent_dir.join("models-store.json");
+        let store = FileModelsStore::new(&store_path);
+        let cache = store_path.exists().then(|| store.load().ok()).flatten();
         let storage = Arc::new(AuthStorage::new(agent_dir.join("auth.json")));
+        let models_path = agent_dir.join("models.json");
+        let legacy = storage.legacy_radius_configs().unwrap_or_default();
+        let catalog = if legacy.is_empty() {
+            ModelRegistry::load_with_store(models_path, cache.as_ref())
+        } else {
+            let (catalog, imports) = ModelRegistry::load_with_legacy_radius(
+                models_path,
+                cache.as_ref(),
+                &legacy,
+                http.now().try_into().unwrap_or_default(),
+            );
+            if !imports.is_empty() && local_models_store_path(agent_dir, &store_path) {
+                let _ = store.write_missing(imports);
+            }
+            catalog
+        };
         Self(Arc::new(Models {
-            catalog: ModelRegistry::load_with_store(agent_dir.join("models.json"), cache.as_ref()),
+            catalog,
             native: native.map(|native| {
                 let provider = (native.create)(runtime.clone());
                 let definition = serde_json::json!({"id": provider.id(), "name": native.name,
@@ -148,6 +162,20 @@ impl LocalModels {
             adapters,
             bedrock_sessions: Mutex::default(),
         }))
+    }
+}
+
+fn local_models_store_path(agent_dir: &Path, path: &Path) -> bool {
+    match path.symlink_metadata() {
+        Ok(metadata) if metadata.is_file() => {
+            let Ok(root) = agent_dir.canonicalize() else {
+                return false;
+            };
+            path.canonicalize()
+                .is_ok_and(|path| path.parent() == Some(&root))
+        }
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => agent_dir.is_dir(),
+        _ => false,
     }
 }
 
@@ -224,6 +252,28 @@ impl Models {
         }
     }
 
+    fn stored_oauth_auth(&self, id: &str, credential: &Value) -> Option<CatalogAuth> {
+        let (implementation, _) = self.catalog.oauth_route(id)?;
+        serde_json::from_value(oauth_auth(implementation, credential).ok()?).ok()
+    }
+
+    async fn current_oauth(
+        &self,
+        id: &str,
+        credential: Value,
+    ) -> felan_auth::Result<Option<Value>> {
+        let Some((implementation, gateway)) = self.catalog.oauth_route(id) else {
+            return Ok(None);
+        };
+        let options = gateway.map_or(
+            Value::Null,
+            |gateway| serde_json::json!({"gateway": gateway}),
+        );
+        self.oauth
+            .current_oauth(id, implementation, credential, None, &options)
+            .await
+    }
+
     async fn request_auth(
         &self,
         model: &Model,
@@ -247,8 +297,7 @@ impl Models {
                     && explicit.is_none()
                     && methods.is_some_and(|auth| auth.get("oauth").is_some()) =>
             {
-                self.oauth
-                    .current_oauth(provider, c.clone(), None, &Value::Null)
+                self.current_oauth(provider, c.clone())
                     .await
                     .map_err(|e| e.to_string())?
                     .map(serde_json::from_value)
@@ -477,8 +526,7 @@ impl Models {
             let oauth = credential
                 .as_ref()
                 .filter(|c| c["type"] == "oauth")
-                .and_then(|c| oauth_auth(id, c).ok())
-                .and_then(|auth| serde_json::from_value(auth).ok());
+                .and_then(|c| self.stored_oauth_auth(id, c));
             let input = RequestAuthInput {
                 env: Some(&env),
                 credential: credential.as_ref(),
@@ -654,8 +702,7 @@ impl ModelRuntime for LocalModels {
             } else {
                 let oauth = credential
                     .filter(|c| c["type"] == "oauth")
-                    .and_then(|c| oauth_auth(id, c).ok())
-                    .and_then(|auth| serde_json::from_value(auth).ok());
+                    .and_then(|c| self.0.stored_oauth_auth(id, c));
                 let available = self
                     .0
                     .catalog_auth(
@@ -728,6 +775,9 @@ impl StreamFn for LocalModels {
         Ok(stream)
     }
 }
+
+#[cfg(all(test, unix))]
+mod radius_alias;
 
 #[cfg(all(test, unix))]
 mod typed_tests;
@@ -1318,9 +1368,7 @@ impl LocalModels {
                     self.cloud_has_auth(id, Some(credential), &env).await
                 } else {
                     match credential["type"].as_str() {
-                        Some("oauth") => {
-                            auth.get("oauth").is_some() && oauth_auth(id, credential).is_ok()
-                        }
+                        Some("oauth") => self.0.stored_oauth_auth(id, credential).is_some(),
                         Some("api_key") => {
                             auth.get("apiKey").is_some()
                                 && credential["key"]
@@ -1455,12 +1503,7 @@ impl felan_auth::host::subscription::ModelRuntime for LocalModels {
         else {
             return Ok(None);
         };
-        let Some(auth) = self
-            .0
-            .oauth
-            .current_oauth(provider, credential, None, &Value::Null)
-            .await?
-        else {
+        let Some(auth) = self.0.current_oauth(provider, credential).await? else {
             return Ok(None);
         };
         let headers = if let Some(model) = model.and_then(|id| self.0.catalog.find(provider, id)) {

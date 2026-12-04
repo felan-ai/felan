@@ -1,6 +1,6 @@
 # Felan auth
 
-`AuthStorage::new(path)` takes an explicit `auth.json` path. It does not look up a home directory. `read` returns the raw credential. `list` returns only provider IDs and credential types. `modify` holds the same directory lock as Pi while it awaits the callback, then writes the merged object with Pi's indentation and no trailing newline. Returning `None` leaves the file alone. Use `delete` for logout.
+`AuthStorage::new(path)` takes an explicit `auth.json` path. It does not look up a home directory. `read` returns the raw credential. `list` returns only provider IDs and credential types. `modify` holds the same directory lock as Pi while it awaits the callback, then writes the merged object with Pi's indentation and no trailing newline. Returning `None` leaves the file alone. Use `delete` for logout. `legacy_radius_configs` reads only the old `gatewayConfig` objects from OAuth entries. It does not create or rewrite `auth.json`.
 
 ## OAuth providers
 
@@ -24,7 +24,7 @@ Start `LoginSession` inside a Tokio runtime. Call `advance(None)` for its first 
 
 Login options are host-owned JSON. `openai` requires the installation's stable UUID in `deviceId`. Both OpenAI flows accept `agentName`. Radius accepts `gateway` and `name`. For Kimi, pass host overrides in `env.KIMI_CODE_OAUTH_HOST` or `env.KIMI_OAUTH_HOST`. An empty options object uses Pi's defaults where the flow does not require an installation ID.
 
-`Resolver::resolve` takes the provider's ordered API-key variable names, or `None` for an OAuth-only provider. Explicit keys take precedence over stored credentials. Stored key templates support `$VAR`, `${VAR}`, `$$` and `$!`. A stored OAuth credential never falls back to an ambient key after refresh fails. The resolver rechecks expiration under the file lock. Once a refresh starts, dropping the caller does not discard the rotated token. The refresh itself has a 15-second deadline. `refresh` alone returns the new credential without storing it.
+`Resolver::resolve` takes the provider's ordered API-key variable names, or `None` for an OAuth-only provider. Explicit keys take precedence over stored credentials. Stored key templates support `$VAR`, `${VAR}`, `$$` and `$!`. A stored OAuth credential never falls back to an ambient key after refresh fails. The resolver rechecks expiration under the file lock. Once a refresh starts, dropping the caller does not discard the rotated token. The refresh itself has a 15-second deadline. `refresh` alone returns the new credential without storing it. `Resolver::current_oauth` takes the credential storage key and OAuth implementation ID separately. For a Radius alias, use the alias as the storage key, `radius` as the implementation, and pass the gateway in the OAuth options.
 
 `host` contains the keychain entry interface, namespace and version checks for secrets, and subscription usage lookup and caching. Share one `SecretBackend` per storage backend and one `UsageCache` per host. `HttpRuntime` can send both OAuth and usage requests.
 
@@ -32,7 +32,7 @@ Login options are host-owned JSON. `openai` requires the installation's stable U
 
 Run `tests/regenerate.sh` with Node 22.23.4 and the built Pi 1.7.0 dependencies. It runs the original login and refresh implementations with fixture credentials. It sends HTTP through loopback, preserves the provider URL and headers, and saves each response and Pi's `auth.json` bytes. The recording fixes the clock and the bytes used for PKCE and state. OpenRouter still binds an ephemeral port. The Rust test uses the recorded port rather than rewriting the URL.
 
-`cargo test -p felan-auth` replays 50 OAuth cases, including 27 failures, 78 provider requests and 11 API-key cases. Replay checks every request method, URL, header and body, Pi prompts and notifications, errors, derived request auth and stored bytes. The lock test starts a Node writer with isolated home and agent directories. Both writers take turns holding the lock while the other waits and compare the final bytes with a Pi-only file. The Node-dependent test prints a skip reason if Node or the built reference is missing. Fixture replay does not require Node.
+`cargo test -p felan-auth` replays 50 OAuth cases, including 27 failures, 78 provider requests and 11 API-key cases. Replay checks every request method, URL, header and body, Pi prompts and notifications, errors, derived request auth and stored bytes. The lock test starts a Node writer with isolated home and agent directories. Both writers take turns holding the lock while the other waits and compare the final bytes with a Pi-only file. The Node-dependent test prints a skip reason if Node or the built reference is missing. Fixture replay does not require Node. `tests/legacy_radius.rs` checks the same `auth.json` bytes before and after the legacy catalog read. The catalog crate records those cases with `tests/legacy-radius.mjs`.
 
 ## Limits and differences
 

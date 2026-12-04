@@ -32,6 +32,20 @@ impl AuthStorage {
             .with_current(|| Ok(load(&file.path)?.swap_remove(provider)))
     }
 
+    /// Reads only the legacy gateway configurations, without opening the store for writes.
+    pub fn legacy_radius_configs(&self) -> Result<Map<String, Value>> {
+        Ok(load(&self.path)?
+            .into_iter()
+            .filter_map(|(id, mut credential)| {
+                if credential["type"] != "oauth" {
+                    return None;
+                }
+                let config = credential.as_object_mut()?.shift_remove("gatewayConfig")?;
+                config.is_object().then_some((id, config))
+            })
+            .collect())
+    }
+
     pub async fn snapshot(&self) -> Result<Map<String, Value>> {
         let file = self.lock().await?;
         file.lease.with_current(|| load(&file.path))

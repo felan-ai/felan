@@ -24,7 +24,7 @@ await inReferenceEnvironment(async () => {
       }
     }
   }
-  for (const patterns of [['*'], ['**'],['team/*:high','shared:low'], ['team/**/x*'], ['team/{moon*,nova?}'], ['m[!xz]on*'], ['[abc'], ['#comment*'], ['!team/*'], ['bracket[1m]:max'], ['none','shared','moon:nope'], ['*:bad'], ['**/.model'], ['team/deep/**','team/us/d*'], ['*(moon|old)*'], ['*:*','nova:high'], ['Öm*'], ['?1'], ['*:high','*:minimal']]) {
+  for (const patterns of [['*'], ['**'],['team/*:high','shared:low'], ['team/**/x*'], ['team/{moon*,nova?}'], ['m[!xz]on*'], ['[abc'], ['#comment*'], ['!team/*'], ['bracket[1m]:max'], ['none','shared','moon:nope'], ['*:bad'], ['**/.model'], ['team/deep/**','team/us/d*'], ['*(moon|old)*'], ['*:*','nova:high'], ['Öm*'], ['?1'], ['*:high','*:minimal'], ['team/moon-{20260827..20260828}*'], ['team/!(moon*|shared)*:high'], ['team/us/[[:alpha:]]*'], ['team/{moon*,deep/**}'], ['team/**/../*'], ['team/{moon*,nova?}/']]) {
     cases.push({kind:'scope',patterns,expected:resolveModelScopeFromModels(patterns,models)});
   }
   for(const usable of [[],['relay'],['openai','anthropic'],['team','anthropic']]) for(const patterns of [[], ['shared:low'],['n1']]) for(const isContinuing of [false,true]) {

@@ -181,7 +181,7 @@ impl Resolver {
         let stored = self.store.read(id).await?;
         match stored {
             Some(c) if c["type"] == "oauth" && OAUTH_PROVIDERS.contains(&id) => Ok(self
-                .current_oauth(id, c, overrides.min_oauth_validity_ms, oauth_options)
+                .current_oauth(id, id, c, overrides.min_oauth_validity_ms, oauth_options)
                 .await?
                 .map(|auth| json!({"auth":auth,"source":"OAuth"}))),
             Some(c) if c["type"] == "api_key" && key_vars.is_some() => {
@@ -211,16 +211,21 @@ impl Resolver {
         }
     }
 
+    /// Uses `id` for storage and diagnostics, and `implementation` for the provider's OAuth flow.
     pub async fn current_oauth(
         &self,
         id: &str,
+        implementation: &str,
         credential: Value,
         minimum: Option<i64>,
         options: &Value,
     ) -> Result<Option<Value>> {
         let validity = minimum.unwrap_or_default().max(300_000);
         let credential = if expires_soon(&credential, self.runtime.now(), validity) {
-            let Some(refreshed) = self.refresh_stored(id, validity, options.clone()).await? else {
+            let Some(refreshed) = self
+                .refresh_stored(id, implementation, validity, options.clone())
+                .await?
+            else {
                 return Ok(None);
             };
             if minimum.is_some() && expires_soon(&refreshed, self.runtime.now(), validity) {
@@ -232,18 +237,20 @@ impl Resolver {
         } else {
             credential
         };
-        oauth_auth(id, &credential).map(Some)
+        oauth_auth(implementation, &credential).map(Some)
     }
 
     async fn refresh_stored(
         &self,
         id: &str,
+        implementation: &str,
         minimum: i64,
         options: Value,
     ) -> Result<Option<Value>> {
         let store = self.store.clone();
         let runtime = self.runtime.clone();
         let id = id.to_owned();
+        let implementation = implementation.to_owned();
         let (reply, rx) = oneshot::channel();
         // A provider may rotate its refresh token before the caller notices cancellation.
         tokio::spawn(async move {
@@ -261,7 +268,7 @@ impl Resolver {
                     }
                     let refreshed = tokio::time::timeout(
                         Duration::from_secs(15),
-                        refresh(&id, &current, &options, &*runtime),
+                        refresh(&implementation, &current, &options, &*runtime),
                     )
                     .await
                     .map_err(|_| Error::msg(format!("OAuth refresh failed for {id}: timed out")))?
