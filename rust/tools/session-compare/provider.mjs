@@ -6,6 +6,7 @@ import { join } from 'node:path';
 import { mkdirSync, realpathSync, writeFileSync } from 'node:fs';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { zstdDecompressSync } from 'node:zlib';
+import { llamaFixture } from './llama-fixture.mjs';
 import { anthropic, bedrock, google, mistral, responses } from './provider-streams.mjs';
 
 const endpoints = {
@@ -40,8 +41,9 @@ const k7Headers = [
 export async function provider(i, scripts, records, host = 'm1', titles = [], {
   contextWindow = 128000, settings = {}, providerName = 'm1', modelId = 'script', extraModels = [],
   api = 'openai-completions', extraProviders = {}, shellKey = false, refuseUpgrade = false, compat,
-  reasoning = false, fixtureAuth, catalogDiscovery,
+  reasoning = false, fixtureAuth, catalogDiscovery, llama,
 } = {}) {
+  const router = llama && llamaFixture(i, llama, records);
   let failure, next = 0, titleIndex = 0;
   let connectionCount = 0, refusals = 0, requestCount = 0;
   const pending = scripts.slice();
@@ -142,6 +144,7 @@ export async function provider(i, scripts, records, host = 'm1', titles = [], {
       (type, data) => connection.send(JSON.stringify({ type, ...data })));
   }
   async function serve(req, res) {
+    if (router && await router.serve(req, res)) return;
     if (catalogDiscovery && req.method === 'GET') {
       const path = new URL(req.url, 'http://127.0.0.1').pathname;
       assert(path === '/v1/config' || path === '/v1/models/user' || path === '/v1/key'
@@ -181,6 +184,7 @@ export async function provider(i, scripts, records, host = 'm1', titles = [], {
     if (!script || script.connection !== undefined || req.method !== 'POST' || req.url !== (typeof route === 'function' ? route(requestModel) : route)) {
       throw Error(`Unexpected provider request ${number}: ${req.method} ${req.url} for model ${requestModel}`);
     }
+    if (router && requestModel !== modelId) router.checkInference(req);
     if (host === 'k7' || host === 'k12') {
       const key = requestApi === 'openai-codex-responses' ? codexToken : 'local-fixture';
       const valid = googleApi(requestApi) ? req.headers['x-goog-api-key'] === key
@@ -317,7 +321,7 @@ export async function provider(i, scripts, records, host = 'm1', titles = [], {
       yield part;
     }
   }
-  http.listen(0, '127.0.0.1');
+  http.listen(router?.port ?? 0, '127.0.0.1');
   await once(http, 'listening');
   function close() {
     for (const connection of connections.values()) connection.terminate();
@@ -356,6 +360,7 @@ export async function provider(i, scripts, records, host = 'm1', titles = [], {
         writeFileSync(join(i.agent, 'models-store.json'), JSON.stringify({ [alias]: { models: cached, checkedAt: 1 } }), { mode: 0o600, flag: 'wx' });
       }
     }
+    if (router) router.seed(credentials);
     if (Object.keys(credentials).length) {
       writeFileSync(join(i.agent, 'auth.json'), JSON.stringify(credentials), { mode: 0o600, flag: 'wx' });
     }
@@ -385,6 +390,7 @@ export async function provider(i, scripts, records, host = 'm1', titles = [], {
     close,
     verify() {
       if (failure) throw failure;
+      router?.verify();
       assert.equal(catalogReplies.length, 0, 'Unused catalog replies');
       assert.equal(refusals, refuseUpgrade ? 1 : 0, 'Unexpected number of refused upgrades');
       assert.equal(connectionCount, Math.max(0, ...scripts.map(script => script.connection ?? 0)),

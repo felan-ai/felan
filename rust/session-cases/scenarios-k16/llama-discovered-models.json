@@ -1,0 +1,223 @@
+{
+  "name": "llama-discovered-models",
+  "tools": {},
+  "model": {
+    "settings": {
+      "piExtensions": {
+        "llamaCpp": true
+      }
+    },
+    "llama": {
+      "replies": [
+        {
+          "path": "/models",
+          "body": {
+            "data": [
+              {
+                "id": "loaded",
+                "source": "preset",
+                "status": {
+                  "value": "loaded"
+                },
+                "meta": {
+                  "n_ctx": 8192
+                }
+              },
+              {
+                "id": "unloaded",
+                "source": "preset",
+                "status": {
+                  "value": "unloaded"
+                },
+                "meta": {
+                  "n_ctx": 8192
+                }
+              },
+              {
+                "id": "sleeping",
+                "source": "preset",
+                "status": {
+                  "value": "sleeping"
+                },
+                "meta": {
+                  "n_ctx": 8192
+                }
+              }
+            ]
+          },
+          "status": 200
+        },
+        {
+          "path": "/models",
+          "body": {
+            "data": [
+              {
+                "id": "loaded",
+                "source": "preset",
+                "status": {
+                  "value": "loaded"
+                },
+                "meta": {
+                  "n_ctx": 8192
+                }
+              },
+              {
+                "id": "unloaded",
+                "source": "preset",
+                "status": {
+                  "value": "unloaded"
+                },
+                "meta": {
+                  "n_ctx": 8192
+                }
+              },
+              {
+                "id": "sleeping",
+                "source": "preset",
+                "status": {
+                  "value": "sleeping"
+                },
+                "meta": {
+                  "n_ctx": 8192
+                }
+              }
+            ]
+          },
+          "status": 200
+        },
+        {
+          "path": "/props",
+          "body": {
+            "models_autoload": true
+          },
+          "status": 200
+        },
+        {
+          "path": "/props?model=loaded&autoload=false",
+          "body": {},
+          "status": 200
+        }
+      ]
+    }
+  },
+  "steps": [
+    {
+      "send": {
+        "op": "hello",
+        "params": {
+          "clientVersion": "$version",
+          "protocol": 1,
+          "kind": "tui",
+          "interactionKinds": [
+            "form",
+            "select",
+            "confirm",
+            "input"
+          ],
+          "capabilities": [],
+          "target": "$target"
+        }
+      }
+    },
+    {
+      "send": {
+        "op": "sessions.create",
+        "params": {
+          "cwd": "$cwd"
+        }
+      },
+      "save": {
+        "session": "result.sessionId"
+      }
+    },
+    {
+      "send": {
+        "op": "attach",
+        "params": {
+          "expected": "$identity"
+        },
+        "session": "$session"
+      }
+    },
+    {
+      "send": {
+        "op": "command.invoke",
+        "params": {
+          "name": "llama",
+          "arguments": ""
+        },
+        "session": "$session"
+      },
+      "save": {
+        "run": "result.runId"
+      }
+    },
+    {
+      "wait": {
+        "change.type": "interaction.requested",
+        "change.interaction.request.title": "llama.cpp \u00b7 http://127.0.0.1:39180"
+      },
+      "save": {
+        "list": "change.interaction.id"
+      }
+    },
+    {
+      "send": {
+        "op": "interaction.answer",
+        "session": "$session",
+        "params": {
+          "interactionId": "$list",
+          "answer": {
+            "kind": "select",
+            "choices": [
+              "4"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "wait": {
+        "change.type": "run.updated",
+        "change.run.state": "idle",
+        "change.run.id": "$run"
+      }
+    },
+    {
+      "wait": {
+        "change.type": "catalog.updated",
+        "change.catalog.models.0.id": "loaded",
+        "change.catalog.models.1.id": "unloaded",
+        "change.catalog.models.2.id": "sleeping"
+      }
+    },
+    {
+      "send": {
+        "op": "sessions.create",
+        "params": {
+          "cwd": "$cwd"
+        }
+      },
+      "save": {
+        "fresh": "result.sessionId"
+      }
+    },
+    {
+      "send": {
+        "op": "attach",
+        "session": "$fresh",
+        "params": {
+          "expected": "$identity"
+        }
+      },
+      "expect": {
+        "result.snapshot.catalog.models.0.id": "loaded",
+        "result.snapshot.catalog.models.1.id": "unloaded",
+        "result.snapshot.catalog.models.2.id": "sleeping",
+        "result.snapshot.catalog.models.3.id": "script"
+      }
+    }
+  ],
+  "provider": [],
+  "transcriptCount": 2
+}

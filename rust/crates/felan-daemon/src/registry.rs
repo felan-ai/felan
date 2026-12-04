@@ -78,6 +78,12 @@ impl Attachments {
     }
 }
 
+#[derive(Default)]
+pub(crate) struct LlamaUi {
+    pub command_running: AtomicBool,
+    pub answer_ack: Mutex<Option<oneshot::Receiver<()>>>,
+}
+
 pub(crate) struct Entry {
     pub last_detached: std::sync::atomic::AtomicU64,
     pub continuation_lane: tokio::sync::Mutex<()>,
@@ -93,6 +99,7 @@ pub(crate) struct Entry {
     pub projection: LiveProjection,
     pub model_registry: Arc<felan_extension::providers::SessionModels>,
     pub catalog_models: Arc<tokio::sync::watch::Sender<Arc<Vec<Value>>>>,
+    pub llama: Option<LlamaUi>,
     pub scope: uuid::Uuid,
     pub run_done: tokio::sync::watch::Sender<bool>,
     pub held: AtomicBool,
@@ -105,6 +112,32 @@ pub(crate) struct Entry {
     pub remote: Option<crate::remote::Remote>,
 }
 impl Entry {
+    pub(crate) async fn llama_catalog(&self) -> Result<Vec<Value>> {
+        let mut models = self
+            .model_registry
+            .get_available()
+            .await
+            .map_err(crate::provider::fail)?;
+        crate::provider::local::llama::order_models(&mut models);
+        Ok(models.iter().map(|model| json!(model)).collect())
+    }
+
+    pub(crate) fn stage_llama_catalog(
+        &self,
+        projection: &mut crate::projection::SessionProjection,
+        models: Vec<Value>,
+    ) {
+        if self.catalog_models.send_if_modified(|previous| {
+            if **previous == models {
+                return false;
+            }
+            *previous = Arc::new(models);
+            true
+        }) {
+            projection.schedule();
+        }
+    }
+
     pub async fn cancel_views(&self) -> Result<()> {
         let mut seen = std::collections::HashSet::new();
         let signal = felan_models::CancellationToken::new();

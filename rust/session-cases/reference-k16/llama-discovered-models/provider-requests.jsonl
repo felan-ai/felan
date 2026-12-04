@@ -1,0 +1,4 @@
+{"method":"GET","path":"/models","headers":{"accept":"*/*"},"body":""}
+{"method":"GET","path":"/models","headers":{"accept":"*/*"},"body":""}
+{"method":"GET","path":"/props","headers":{"accept":"*/*"},"body":""}
+{"method":"GET","path":"/props?model=loaded&autoload=false","headers":{"accept":"*/*"},"body":""}

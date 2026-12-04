@@ -174,6 +174,17 @@ async fn start(
         Default::default(),
         LocalSetupOptions {
             dependencies: Some(Arc::new(setup_dependencies::HostDependencies)),
+            llama_http: Some(|| {
+                let mut builder = reqwest::Client::builder();
+                if std::env::var_os("FELAN_DAEMON_FIXTURE_HOST_IO").is_some_and(|s| s == "1") {
+                    builder = builder
+                        .no_proxy()
+                        .redirect(reqwest::redirect::Policy::none());
+                }
+                builder
+                    .build()
+                    .map_err(|error| Error::new("unavailable", error.to_string()))
+            }),
             native_model_provider: Some(credentials::discretestack_host_provider(
                 builtins.credentials.clone(),
             )),

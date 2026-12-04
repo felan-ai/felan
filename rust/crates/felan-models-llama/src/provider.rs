@@ -167,7 +167,7 @@ pub struct Publication {
 pub async fn refresh_models(
     transport: &dyn Transport,
     context: RefreshContext<'_>,
-    mut publish: impl AsyncFnMut(Publication) -> bool,
+    mut publish: impl FnMut(Publication) -> bool,
 ) -> Result<()> {
     let signal = context.signal;
     let mut cached = HashMap::new();
@@ -181,9 +181,7 @@ pub async fn refresh_models(
         if !publish(Publication {
             catalog: restored,
             checked_at: None,
-        })
-        .await
-        {
+        }) {
             return Ok(());
         }
     }
@@ -247,8 +245,7 @@ pub async fn refresh_models(
         publish(Publication {
             catalog: Catalog { chat, classifiers },
             checked_at: Some((context.now_ms)()),
-        })
-        .await;
+        });
     }
     Ok(())
 }

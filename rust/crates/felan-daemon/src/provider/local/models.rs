@@ -46,6 +46,7 @@ pub(super) struct LocalModels(Arc<Models>);
 struct Models {
     catalog: ModelRegistry,
     native: Option<NativeProvider>,
+    llama: bool,
     storage: Arc<AuthStorage>,
     oauth: Arc<Resolver>,
     runtime: Arc<dyn AgentRuntime>,
@@ -90,6 +91,28 @@ impl LocalModels {
     ) -> Result<Self> {
         let http = Arc::new(HttpRuntime::new().map_err(|e| fail(e.to_string()))?);
         Ok(Self::with_oauth(agent_dir, runtime, http, native, adapters))
+    }
+
+    pub(super) fn enable_llama(&mut self, agent_dir: &Path) -> Result<()> {
+        let models =
+            Arc::get_mut(&mut self.0).ok_or_else(|| fail("Model runtime is already in use."))?;
+        let path = agent_dir.join("models-store.json");
+        let stored = local_models_store_path(agent_dir, &path)
+            .then(|| {
+                FileModelsStore::new(path)
+                    .read(super::llama::ID)
+                    .ok()
+                    .flatten()
+            })
+            .flatten();
+        let restored = discovery::restore_llama(stored.as_ref());
+        models.catalog.insert_session_provider(
+            super::llama::ID,
+            serde_json::json!({"id":super::llama::ID,"name":"llama.cpp", "auth":{"apiKey":{"name":"llama.cpp server"}}}),
+            restored.chat.into_iter().chain(restored.classifiers).collect(),
+        ).map_err(fail)?;
+        models.llama = true;
+        Ok(())
     }
 
     pub(super) async fn classifier(
@@ -147,6 +170,7 @@ impl LocalModels {
         };
         Self(Arc::new(Models {
             catalog,
+            llama: false,
             native: native.map(|native| {
                 let provider = (native.create)(runtime.clone());
                 let definition = serde_json::json!({"id": provider.id(), "name": native.name,
@@ -204,6 +228,10 @@ impl Models {
         input: RequestAuthInput<'_>,
         signal: &CancellationToken,
     ) -> std::result::Result<Option<CatalogAuth>, String> {
+        if self.llama && model.provider == super::llama::ID {
+            return super::llama::resolve_auth(input.credential, input.env)
+                .map(|auth| auth.map(|auth| auth.request));
+        }
         let input = RequestAuthInput {
             adc_exists: model.provider == "google-vertex" && vertex_adc_exists(input),
             ..input
@@ -667,7 +695,7 @@ fn env_setting<'a>(env: Option<&'a IndexMap<String, String>>, key: &str) -> Opti
         .filter(|s| !s.trim().is_empty())
 }
 
-fn environment() -> IndexMap<String, String> {
+pub(super) fn environment() -> IndexMap<String, String> {
     std::env::vars_os()
         .filter_map(|(k, v)| Some((k.into_string().ok()?, v.into_string().ok()?)))
         .collect()

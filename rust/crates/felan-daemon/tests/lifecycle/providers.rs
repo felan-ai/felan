@@ -258,6 +258,7 @@ async fn m1_session_scope_matches_local_providers() {
         .prepare(SessionCompositionRequest {
             environment: e,
             root_id: "a b/+id".into(),
+            parent_id: None,
             packages: packages.into(),
             overrides: oracle["overrides"].as_array().unwrap().clone(),
             model: None,

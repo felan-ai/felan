@@ -1,0 +1,92 @@
+{
+  "name": "llama-no-router",
+  "tools": {},
+  "model": {
+    "settings": {
+      "piExtensions": {
+        "llamaCpp": true
+      }
+    }
+  },
+  "steps": [
+    {
+      "send": {
+        "op": "hello",
+        "params": {
+          "clientVersion": "$version",
+          "protocol": 1,
+          "kind": "tui",
+          "interactionKinds": [
+            "form"
+          ],
+          "capabilities": [],
+          "target": "$target"
+        }
+      }
+    },
+    {
+      "send": {
+        "op": "sessions.create",
+        "params": {
+          "cwd": "$cwd"
+        }
+      },
+      "save": {
+        "session": "result.sessionId"
+      }
+    },
+    {
+      "send": {
+        "op": "attach",
+        "params": {
+          "expected": "$identity"
+        },
+        "session": "$session"
+      }
+    },
+    {
+      "send": {
+        "op": "host.setup.catalog",
+        "params": {}
+      }
+    },
+    {
+      "send": {
+        "op": "host.setup.start",
+        "params": {
+          "kind": "login",
+          "provider": "llama.cpp",
+          "method": "api_key"
+        }
+      },
+      "reject": "unavailable"
+    },
+    {
+      "send": {
+        "op": "command.invoke",
+        "params": {
+          "name": "llama",
+          "arguments": ""
+        },
+        "session": "$session"
+      },
+      "save": {
+        "run": "result.runId"
+      }
+    },
+    {
+      "wait": {
+        "change.type": "presentation.updated",
+        "change.presentation.text": "Configure llama.cpp with /login llama.cpp"
+      }
+    },
+    {
+      "wait": {
+        "change.type": "run.updated",
+        "change.run.state": "idle",
+        "change.run.id": "$run"
+      }
+    }
+  ],
+  "provider": []
+}

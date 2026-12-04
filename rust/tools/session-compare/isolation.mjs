@@ -44,7 +44,7 @@ process.on('exit', () => {
 for (const [signal, code] of [['SIGINT', 130], ['SIGTERM', 143]]) process.once(signal, () => process.exit(code));
 
 export function scenarioDirectories(host) {
-  assert(['m1', 'k4', 'k4-title', 'k7', 'k7b', 'k8', 'k9', 'k12', 'packaged'].includes(host), 'Unknown comparison host');
+  assert(['m1', 'k4', 'k4-title', 'k7', 'k7b', 'k8', 'k9', 'k12', 'k16', 'packaged'].includes(host), 'Unknown comparison host');
   if (host === 'm1') return ['scenarios', 'scenarios-native-compaction'];
   return host === 'k4' ? ['scenarios', 'scenarios-k4'] : [`scenarios-${host}`];
 }
@@ -96,7 +96,7 @@ export function isolate(exportFormat = 'jsonl', host = 'm1', tools) {
   scenarioDirectories(host);
   const config = host === 'packaged'
     ? new URL('../../../apps/felan/src/host.json', import.meta.url)
-    : join(cases, `host.${['k7','k7b','k9'].includes(host) ? 'm1' : host}.json`);
+    : join(cases, `host.${['k7','k7b','k9','k16'].includes(host) ? 'm1' : host}.json`);
   copyFileSync(config, i.host);
   chmodSync(i.host, 0o600);
   writeFileSync(join(work, 'fixture.txt'), 'A violet bicycle.\n');

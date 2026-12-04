@@ -371,6 +371,7 @@ impl Registry {
             .prepare(SessionCompositionRequest {
                 environment: env,
                 root_id: identity.root.clone(),
+                parent_id: identity.parent.clone(),
                 packages,
                 overrides: overrides.clone(),
                 model: params.get("model").cloned(),
@@ -463,6 +464,12 @@ impl Registry {
             });
             let services=felan_extension::services::Services::default();
             scope.lock().await.bind_extension_services(&services)?;
+            let llama_enabled = comp.llama.is_some();
+            let llama_source = llama_enabled.then(crate::provider::local::llama::command_source);
+            if let Some(router) = comp.llama {
+                let ext = crate::provider::local::llama::LlamaExtension::new(router, slot.clone(), Arc::new(owner.clone()));
+                opts.runner.load(&ext, &[], opts.actions.binding(runtime.clone())).await.map_err(unavailable)?;
+            }
             for package in &comp.packages {
                 let ext = (self.extensions)(package)
                     .ok_or_else(|| unavailable(format!("Extension {package} is unavailable.")))?;
@@ -508,10 +515,12 @@ impl Registry {
                 binding.services = services.clone();
                 opts.runner.load(&ext, &[], binding).await.map_err(unavailable)?;
             }
-            let commands=opts.runner.commands().into_iter().map(|c|json!({"name":c.invocation_name,"description":c.command.description,"sourceInfo":{"path":format!("<inline:{}>",c.source),"scope":"temporary"}})).collect::<Vec<_>>();
+            let commands=opts.runner.commands().into_iter().map(|c|json!({"name":c.invocation_name,"description":c.command.description,"sourceInfo":{"path":if llama_enabled && c.source == crate::provider::local::llama::ID { llama_source.clone().unwrap_or_default() } else { format!("<inline:{}>",c.source) },"scope":"temporary"}})).collect::<Vec<_>>();
             let registry=Arc::new(opts.runner.model_registry(models));
             opts.model=comp.model.as_ref().and_then(|v|registry.find(v["provider"].as_str()?,v["id"].as_str()?));
-            let models=registry.get_available().await.map_err(unavailable)?.iter().map(|m|json!(m)).collect::<Vec<_>>();
+            let mut available = registry.get_available().await.map_err(unavailable)?;
+            if llama_enabled { crate::provider::local::llama::order_models(&mut available); }
+            let models=available.iter().map(|m|json!(m)).collect::<Vec<_>>();
             session_models.set(registry.clone()).map_err(|_|unavailable("Duplicate session model binding."))?;
             let catalog_models = Arc::new(tokio::sync::watch::channel(Arc::new(models)).0);
             let before_request = slot.clone();
@@ -638,6 +647,7 @@ impl Registry {
                 projection,
                 model_registry: registry,
                 catalog_models,
+                llama: llama_enabled.then(Default::default),
                 scope: scope_id,
                 busy,
                 attachments: Default::default(),

@@ -6,7 +6,7 @@ cache=felan-linux-check-cargo
 cache_path=/tmp/felan-rust-target/l0
 smoke_image=felan-linux-check:amd64-smoke
 cross_target=x86_64-unknown-linux-gnu
-hosts=(m1 k4 k4-title k7 k7b k8 k9 packaged k12)
+hosts=(m1 k4 k4-title k7 k7b k8 k9 packaged k12 k16)
 k12_cases=k12-classifier-error,k12-classifier-offered,k12-classifier-unavailable,k12-image-list,k12-image-offered
 
 snapshot() {

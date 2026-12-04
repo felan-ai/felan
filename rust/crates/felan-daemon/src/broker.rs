@@ -401,6 +401,7 @@ impl Registry {
         let args = &req["params"];
         let id = args["interactionId"].as_str().unwrap();
         let answer = &args["answer"];
+        let mut gate = Some(gate);
         let (commit, continuation) = {
             let mut s = self.input.store.lock().unwrap();
             let (item, transient) = self.broker.find(&s, id)?;
@@ -438,6 +439,19 @@ impl Registry {
             } else {
                 Reply::Answered(answer.clone())
             };
+            if continuation.is_none()
+                && matches!(
+                    item["request"]["kind"].as_str(),
+                    Some("select" | "confirm" | "input")
+                )
+                && let Ok(entry) = self.entry(req["session"].as_str().unwrap_or_default())
+                && let Some(ui) = &entry.llama
+                && ui
+                    .command_running
+                    .load(std::sync::atomic::Ordering::Acquire)
+            {
+                *ui.answer_ack.lock().unwrap() = gate.take();
+            }
             self.broker.finish(id, result);
             (commit, continuation)
         };
@@ -451,7 +465,7 @@ impl Registry {
         {
             entry.flush().await?;
         }
-        if let Some(cid) = continuation {
+        if let (Some(cid), Some(gate)) = (continuation, gate) {
             let r = self.clone();
             let item = commit.value;
             let (started, dispatched) = oneshot::channel();

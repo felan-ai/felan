@@ -380,3 +380,52 @@ async fn builtin_openrouter_image_dispatch_replays_the_typed_response() {
         felan_json::to_string(&case["final"]["usage"])
     );
 }
+
+#[tokio::test]
+async fn llama_native_classifier_uses_router_auth_with_no_chat_entry() {
+    let case = recorded(TYPED, "catalog:typesafe/jev-latest:classifier");
+    let dir = tempfile::tempdir_in("/tmp").unwrap();
+    let (listener, origin) = listen().await;
+    configure(
+        dir.path(),
+        "llama.cpp",
+        json!({"baseUrl":format!("{origin}/v1")}),
+        json!({
+            "llama.cpp":{"type":"api_key", "key":"fixture-key", "env":{"LLAMA_BASE_URL":origin}}
+        }),
+    );
+    let cached = felan_models_llama::Catalog::from_list(&[json!({"id":"fixture-decision", "status":{"value":"sleeping"}, "architecture":{"input_modalities":["text"],"output_modalities":["decisions"]}})], &origin, false).unwrap();
+    FileModelsStore::new(dir.path().join("models-store.json"))
+        .write(
+            "llama.cpp",
+            json!({"models":cached.all().collect::<Vec<_>>(),"checkedAt":1}),
+        )
+        .unwrap();
+    let mut models =
+        LocalModels::load(dir.path(), runtime(dir.path()), None, Default::default()).unwrap();
+    models.enable_llama(dir.path()).unwrap();
+    assert!(models.find("llama.cpp", "fixture-decision").is_none());
+    let (classifier, warnings) = models.classifier("llama.cpp/fixture-decision").await;
+    assert!(warnings.is_empty());
+    let classifier = classifier.unwrap();
+    let questions: ClassifierQuestions =
+        serde_json::from_value(case["context"]["questions"].clone()).unwrap();
+    let ((_, request), output) = timeout(Duration::from_secs(5), async {
+        tokio::join!(
+            answer(listener, &case, "/v1/systemone", "fixture-key"),
+            classifier.classify(&case["context"]["state"], &questions, None)
+        )
+    })
+    .await
+    .unwrap();
+    assert_eq!(request["model"], "fixture-decision");
+    let output = output.unwrap();
+    assert_eq!(
+        serde_json::to_value(output.answers).unwrap(),
+        case["final"]["answers"]
+    );
+    assert_eq!(
+        output.metadata.unwrap().provider.as_deref(),
+        Some("llama.cpp")
+    );
+}

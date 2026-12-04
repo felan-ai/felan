@@ -1,5 +1,6 @@
 mod configuration;
-mod local;
+pub(crate) mod local;
+pub use local::llama::Router as LocalLlamaRouter;
 mod secrets;
 pub(crate) mod usage;
 use crate::{
@@ -72,6 +73,7 @@ pub struct SessionEnvironment {
 pub struct SessionCompositionRequest {
     pub environment: Arc<SessionEnvironment>,
     pub root_id: String,
+    pub parent_id: Option<String>,
     pub packages: Vec<String>,
     pub overrides: Vec<Value>,
     pub model: Option<Value>,
@@ -99,6 +101,7 @@ pub struct SessionComposition {
     pub runtime: Arc<dyn AgentRuntime>,
     pub model_runtime: Option<Arc<dyn ModelRuntime>>,
     pub image_models: Option<Arc<dyn ImageModels>>,
+    pub llama: Option<LocalLlamaRouter>,
     pub packages: Vec<String>,
     pub trusted_inline_paths: Vec<String>,
     pub approval_exempt_tools: Vec<String>,

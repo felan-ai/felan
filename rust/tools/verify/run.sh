@@ -57,7 +57,7 @@ if has session; then
   for side in rust ts; do
     echo "== session recordings, $side daemon $(date +%T) load $(load)"
     total=0
-    for h in m1 k4 k4-title k7 k7b k8 packaged k9 k12; do
+    for h in m1 k4 k4-title k7 k7b k8 packaged k9 k12 k16; do
       wait_gone "session-compare/run.mjs" 240
       if [ $side = rust ]; then a="--daemon-cmd $D"; else a="--daemon ts"; fi
       if [ $h = m1 ]; then node rust/tools/session-compare/run.mjs compare $a > $O/session-$side-$h.log 2>&1

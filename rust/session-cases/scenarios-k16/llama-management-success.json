@@ -1,0 +1,403 @@
+{
+  "name": "llama-management-success",
+  "tools": {},
+  "model": {
+    "settings": {
+      "piExtensions": {
+        "llamaCpp": true
+      }
+    },
+    "llama": {
+      "replies": [
+        {
+          "path": "/models",
+          "body": {
+            "data": [
+              {
+                "id": "loaded",
+                "source": "preset",
+                "status": {
+                  "value": "loaded"
+                },
+                "meta": {
+                  "n_ctx": 8192
+                }
+              },
+              {
+                "id": "unloaded",
+                "source": "preset",
+                "status": {
+                  "value": "unloaded"
+                },
+                "meta": {
+                  "n_ctx": 8192
+                }
+              },
+              {
+                "id": "sleeping",
+                "source": "preset",
+                "status": {
+                  "value": "sleeping"
+                },
+                "meta": {
+                  "n_ctx": 8192
+                }
+              }
+            ]
+          },
+          "status": 200
+        },
+        {
+          "path": "/models",
+          "body": {
+            "data": [
+              {
+                "id": "loaded",
+                "source": "preset",
+                "status": {
+                  "value": "loaded"
+                },
+                "meta": {
+                  "n_ctx": 8192
+                }
+              },
+              {
+                "id": "unloaded",
+                "source": "preset",
+                "status": {
+                  "value": "unloaded"
+                },
+                "meta": {
+                  "n_ctx": 8192
+                }
+              },
+              {
+                "id": "sleeping",
+                "source": "preset",
+                "status": {
+                  "value": "sleeping"
+                },
+                "meta": {
+                  "n_ctx": 8192
+                }
+              }
+            ]
+          },
+          "status": 200
+        },
+        {
+          "path": "/props",
+          "body": {
+            "models_autoload": true
+          },
+          "status": 200
+        },
+        {
+          "path": "/props?model=loaded&autoload=false",
+          "body": {},
+          "status": 200
+        },
+        {
+          "method": "POST",
+          "path": "/models/unload",
+          "request": {
+            "model": "loaded"
+          },
+          "status": 200,
+          "body": {}
+        },
+        {
+          "path": "/models",
+          "body": {
+            "data": [
+              {
+                "id": "unloaded",
+                "source": "preset",
+                "status": {
+                  "value": "unloaded"
+                },
+                "meta": {
+                  "n_ctx": 8192
+                }
+              },
+              {
+                "id": "sleeping",
+                "source": "preset",
+                "status": {
+                  "value": "sleeping"
+                },
+                "meta": {
+                  "n_ctx": 8192
+                }
+              }
+            ]
+          },
+          "status": 200
+        },
+        {
+          "path": "/models",
+          "body": {
+            "data": [
+              {
+                "id": "unloaded",
+                "source": "preset",
+                "status": {
+                  "value": "unloaded"
+                },
+                "meta": {
+                  "n_ctx": 8192
+                }
+              },
+              {
+                "id": "sleeping",
+                "source": "preset",
+                "status": {
+                  "value": "sleeping"
+                },
+                "meta": {
+                  "n_ctx": 8192
+                }
+              }
+            ]
+          },
+          "status": 200
+        },
+        {
+          "path": "/models",
+          "body": {
+            "data": [
+              {
+                "id": "unloaded",
+                "source": "preset",
+                "status": {
+                  "value": "unloaded"
+                },
+                "meta": {
+                  "n_ctx": 8192
+                }
+              },
+              {
+                "id": "sleeping",
+                "source": "preset",
+                "status": {
+                  "value": "sleeping"
+                },
+                "meta": {
+                  "n_ctx": 8192
+                }
+              }
+            ]
+          },
+          "status": 200
+        },
+        {
+          "path": "/props",
+          "body": {
+            "models_autoload": true
+          },
+          "status": 200
+        },
+        {
+          "path": "/models",
+          "body": {
+            "data": [
+              {
+                "id": "unloaded",
+                "source": "preset",
+                "status": {
+                  "value": "unloaded"
+                },
+                "meta": {
+                  "n_ctx": 8192
+                }
+              },
+              {
+                "id": "sleeping",
+                "source": "preset",
+                "status": {
+                  "value": "sleeping"
+                },
+                "meta": {
+                  "n_ctx": 8192
+                }
+              }
+            ]
+          },
+          "status": 200
+        },
+        {
+          "path": "/models",
+          "body": {
+            "data": [
+              {
+                "id": "unloaded",
+                "source": "preset",
+                "status": {
+                  "value": "unloaded"
+                },
+                "meta": {
+                  "n_ctx": 8192
+                }
+              },
+              {
+                "id": "sleeping",
+                "source": "preset",
+                "status": {
+                  "value": "sleeping"
+                },
+                "meta": {
+                  "n_ctx": 8192
+                }
+              }
+            ]
+          },
+          "status": 200
+        },
+        {
+          "path": "/props",
+          "body": {
+            "models_autoload": true
+          },
+          "status": 200
+        }
+      ]
+    }
+  },
+  "steps": [
+    {
+      "send": {
+        "op": "hello",
+        "params": {
+          "clientVersion": "$version",
+          "protocol": 1,
+          "kind": "tui",
+          "interactionKinds": [
+            "form",
+            "select",
+            "confirm",
+            "input"
+          ],
+          "capabilities": [],
+          "target": "$target"
+        }
+      }
+    },
+    {
+      "send": {
+        "op": "sessions.create",
+        "params": {
+          "cwd": "$cwd"
+        }
+      },
+      "save": {
+        "session": "result.sessionId"
+      }
+    },
+    {
+      "send": {
+        "op": "attach",
+        "params": {
+          "expected": "$identity"
+        },
+        "session": "$session"
+      }
+    },
+    {
+      "send": {
+        "op": "command.invoke",
+        "params": {
+          "name": "llama",
+          "arguments": ""
+        },
+        "session": "$session"
+      },
+      "save": {
+        "run": "result.runId"
+      }
+    },
+    {
+      "wait": {
+        "change.type": "interaction.requested",
+        "change.interaction.request.title": "llama.cpp \u00b7 http://127.0.0.1:39180"
+      },
+      "save": {
+        "list": "change.interaction.id"
+      }
+    },
+    {
+      "send": {
+        "op": "interaction.answer",
+        "params": {
+          "interactionId": "$list",
+          "answer": {
+            "kind": "select",
+            "choices": [
+              "0"
+            ]
+          }
+        },
+        "session": "$session"
+      }
+    },
+    {
+      "wait": {
+        "change.type": "interaction.requested",
+        "change.interaction.request.title": "Unload model?"
+      },
+      "save": {
+        "confirm": "change.interaction.id"
+      }
+    },
+    {
+      "send": {
+        "op": "interaction.answer",
+        "params": {
+          "interactionId": "$confirm",
+          "answer": {
+            "kind": "confirm",
+            "confirmed": true
+          }
+        },
+        "session": "$session"
+      }
+    },
+    {
+      "wait": {
+        "change.type": "presentation.updated",
+        "change.presentation.text": "Unloaded loaded"
+      }
+    },
+    {
+      "wait": {
+        "change.type": "interaction.requested",
+        "change.interaction.request.title": "llama.cpp \u00b7 http://127.0.0.1:39180"
+      },
+      "save": {
+        "second": "change.interaction.id"
+      }
+    },
+    {
+      "send": {
+        "op": "interaction.answer",
+        "params": {
+          "interactionId": "$second",
+          "answer": {
+            "kind": "select",
+            "choices": [
+              "3"
+            ]
+          }
+        },
+        "session": "$session"
+      }
+    },
+    {
+      "wait": {
+        "change.type": "run.updated",
+        "change.run.state": "idle",
+        "change.run.id": "$run"
+      }
+    }
+  ],
+  "provider": []
+}

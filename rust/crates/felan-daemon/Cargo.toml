@@ -30,6 +30,7 @@ felan-models-bedrock.workspace = true
 felan-models-mistral.workspace = true
 felan-models-pi-messages.workspace = true
 felan-models-classifiers.workspace = true
+felan-models-llama = { path = "../felan-models-llama" }
 felan-catalog.workspace = true
 felan-auth.workspace = true
 async-trait.workspace = true

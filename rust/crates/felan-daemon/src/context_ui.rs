@@ -10,7 +10,7 @@ use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 use std::sync::{Arc, LazyLock, Mutex, OnceLock, Weak};
 
-fn plain(text: &str) -> String {
+pub(crate) fn plain(text: &str) -> String {
     static CONTROL: LazyLock<regex::Regex> = LazyLock::new(|| {
         regex::Regex::new(r"(?:\x1b\]|\x{9d})[^\x07\x1b]*(?:\x07|\x1b\\)|(?:\x1b\[|\x{9b})[0-?]*[ -/]*[@-~]|\x1b[ -/]*[0-~]|[\x00-\x08\x0b\x0c\x0e-\x1f\x7f-\x{9f}]").unwrap()
     });

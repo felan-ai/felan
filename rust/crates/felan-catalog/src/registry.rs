@@ -176,6 +176,39 @@ impl ModelRegistry {
         registry
     }
 
+    pub fn insert_session_provider(
+        &mut self,
+        id: &str,
+        definition: Value,
+        models: Vec<Value>,
+    ) -> Result<(), String> {
+        if self.providers.shift_remove(id).is_some() {
+            let start = self.models.iter().position(|model| model.provider == id);
+            if let Some(start) = start {
+                let size = self.models[start..]
+                    .iter()
+                    .take_while(|model| model.provider == id)
+                    .count();
+                self.models.drain(start..start + size);
+                for provider in self.providers.values_mut() {
+                    for index in provider.chat.values_mut().filter(|index| **index > start) {
+                        *index -= size;
+                    }
+                }
+            }
+        }
+        self.insert(
+            id,
+            Provider {
+                definition: Cow::Owned(definition),
+                models: Cow::Owned(models),
+                ambient_auth_provider: None,
+                composed: false,
+                chat: IndexMap::new(),
+            },
+        )
+    }
+
     fn insert(&mut self, id: &str, mut provider: Provider) -> Result<(), String> {
         let mut models = Vec::new();
         for raw in provider

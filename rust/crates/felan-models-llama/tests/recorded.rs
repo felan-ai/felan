@@ -255,7 +255,7 @@ async fn call(
                 signal,
                 now_ms: || 1760000000456,
             };
-            refresh_models(transport, context, async |publication| {
+            refresh_models(transport, context, |publication| {
                 let mut value = json!({"catalog": publication.catalog});
                 if let Some(checked_at) = publication.checked_at {
                     value["persist"] = json!({"models": publication.catalog.all().collect::<Vec<_>>(), "checkedAt": checked_at});

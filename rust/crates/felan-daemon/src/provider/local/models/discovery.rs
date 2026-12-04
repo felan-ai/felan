@@ -14,6 +14,16 @@ use std::{
     time::{SystemTime, UNIX_EPOCH},
 };
 
+pub(in crate::provider::local) fn restore_llama(
+    stored: Option<&Value>,
+) -> felan_models_llama::Catalog {
+    stored
+        .and_then(|entry| entry["models"].as_array())
+        .map_or_else(Default::default, |models| {
+            felan_models_llama::Catalog::restore(models)
+        })
+}
+
 const DEFAULT_RADIUS_GATEWAY: &str = "https://radius.pi.dev";
 
 pub(in crate::provider::local) struct Discovery {
@@ -246,6 +256,7 @@ impl LocalModels {
         let models = &self.0;
         Self(Arc::new(Models {
             catalog,
+            llama: models.llama,
             native: models.native.clone(),
             storage: models.storage.clone(),
             oauth: models.oauth.clone(),
@@ -347,3 +358,93 @@ fn pi_user_agent() -> String {
 
 #[cfg(all(test, unix))]
 mod tests;
+
+pub(in crate::provider::local) async fn refresh_llama(
+    agent_dir: &Path,
+    owner: &Arc<dyn felan_store::Ownership>,
+    http: &dyn felan_models_llama::Transport,
+    credential: Option<&Value>,
+    token: &CancellationToken,
+    mut publish: impl FnMut(felan_models_llama::Catalog) -> std::result::Result<(), String>,
+) -> std::result::Result<(), String> {
+    use felan_models_llama::{LLAMA_PROVIDER_ID, RefreshContext, refresh_models};
+    let path = agent_dir.join("models-store.json");
+    owner
+        .assert_owns_path(&path)
+        .map_err(|error| error.to_string())?;
+    if !super::local_models_store_path(agent_dir, &path) {
+        return Err("Invalid models store path.".into());
+    }
+    let store = FileModelsStore::new(&path);
+    let stored = store
+        .read(LLAMA_PROVIDER_ID)
+        .map_err(|error| error.to_string())?;
+    let mut current = None;
+    let mut publication_error = None;
+    refresh_models(
+        http,
+        RefreshContext {
+            stored_models: stored
+                .as_ref()
+                .and_then(|entry| entry["models"].as_array())
+                .map(Vec::as_slice),
+            allow_network: true,
+            credential,
+            signal: token,
+            now_ms: || {
+                SystemTime::now()
+                    .duration_since(UNIX_EPOCH)
+                    .unwrap_or_default()
+                    .as_millis() as u64
+            },
+        },
+        |publication| {
+            if token.is_cancelled() {
+                return false;
+            }
+            if let Some(checked_at) = publication.checked_at {
+                current = Some((checked_at, publication.catalog));
+                true
+            } else {
+                publication_error = publish(publication.catalog).err();
+                publication_error.is_none()
+            }
+        },
+    )
+    .await
+    .map_err(|error| error.to_string())?;
+    if let Some(error) = publication_error {
+        return Err(error);
+    }
+    if token.is_cancelled() {
+        return Err("Model refresh cancelled.".into());
+    }
+    let Some((checked_at, catalog)) = current else {
+        return Ok(());
+    };
+    let entry = json!({"models":catalog.all().collect::<Vec<_>>(),"checkedAt":checked_at});
+    let write = {
+        let owner = owner.clone();
+        let agent_dir = agent_dir.to_owned();
+        let token = token.clone();
+        tokio::task::spawn_blocking(move || {
+            let check = felan_store::guard_owned_paths(owner.as_ref(), &[&path])?;
+            check()?;
+            if token.is_cancelled() || !super::local_models_store_path(&agent_dir, &path) {
+                return Err(fail("Model refresh publication rejected."));
+            }
+            FileModelsStore::new(path).write(LLAMA_PROVIDER_ID, entry)?;
+            check()?;
+            Ok::<_, crate::Error>(())
+        })
+    };
+    write
+        .await
+        .map_err(|error| error.to_string())?
+        .map_err(|error| error.message)?;
+    if token.is_cancelled() {
+        return Err("Model refresh cancelled.".into());
+    }
+    owner.assert_current().map_err(|error| error.to_string())?;
+    publish(catalog)
+}

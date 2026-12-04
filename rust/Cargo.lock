@@ -775,6 +775,7 @@ dependencies = [
  "felan-models-bedrock",
  "felan-models-classifiers",
  "felan-models-google",
+ "felan-models-llama",
  "felan-models-mistral",
  "felan-models-pi-messages",
  "felan-models-responses",

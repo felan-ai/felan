@@ -144,6 +144,9 @@ impl Registry {
         Ok((id, true))
     }
     pub(crate) fn finish_run(&self, e: &Entry, id: &str) {
+        self.finish_run_with_catalog(e, id, None);
+    }
+    fn finish_run_with_catalog(&self, e: &Entry, id: &str, updated_catalog: Option<Vec<Value>>) {
         if e.held.load(Ordering::Acquire) {
             e.run_done.send_replace(true);
             return;
@@ -155,7 +158,11 @@ impl Registry {
                 if !e.cancelling.load(Ordering::Acquire) {
                     p.settle_run(s, v, Some(id))?;
                 }
-                p.refresh(v, s)
+                p.refresh(v, s)?;
+                if let Some(models) = updated_catalog {
+                    e.stage_llama_catalog(p, models);
+                }
+                Ok(())
             })
             .is_err()
         {
@@ -400,6 +407,10 @@ impl Registry {
                         let (id, started) =
                             r.start_run(cmd, &e, session, &origin, extension).await?;
                         let run_id = id.clone();
+                        let llama = command && params["name"] == "llama" && e.llama.is_some();
+                        if llama && let Some(ui) = &e.llama {
+                            ui.command_running.store(true, Ordering::Release);
+                        }
                         let engine = e.engine.clone();
                         let mut effect = Box::pin(async move {
                             engine
@@ -415,7 +426,7 @@ impl Registry {
                                 .await
                         });
                         let mut outcome = None;
-                        if extension {
+                        if extension && !llama {
                             if let std::task::Poll::Ready(result) = futures::poll!(effect.as_mut())
                             {
                                 outcome = Some(result);
@@ -433,11 +444,37 @@ impl Registry {
                                 Some(result) => result,
                                 None => effect.await,
                             };
+                            let updated_catalog = if llama && let Some(ui) = &e.llama {
+                                ui.command_running.store(false, Ordering::Release);
+                                // The final dialog can publish a status removal before its answer reply.
+                                // The command itself settles only after that reply is queued.
+                                let ack = ui.answer_ack.lock().unwrap().take();
+                                if let Some(ack) = ack {
+                                    let _ = ack.await;
+                                }
+                                match e.llama_catalog().await {
+                                    Ok(catalog) => Some(catalog),
+                                    Err(error) => {
+                                        eprintln!(
+                                            "Model catalog refresh failed: {}",
+                                            crate::admission::diagnostic_message(&error.message)
+                                        );
+                                        None
+                                    }
+                                }
+                            } else {
+                                None
+                            };
                             if started {
                                 if extension && let Err(error) = e.flush().await {
                                     eprintln!("Command presentation failed: {error}");
                                 }
-                                r.finish_run(&e, &run_id);
+                                r.finish_run_with_catalog(&e, &run_id, updated_catalog);
+                            } else if let Some(models) = updated_catalog {
+                                let _ = e.projection.with_state(|p, _, _| {
+                                    e.stage_llama_catalog(p, models);
+                                    Ok(())
+                                });
                             }
                             if let Err(message) = outcome {
                                 eprintln!(

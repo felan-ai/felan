@@ -1,0 +1,9 @@
+{"method":"GET","path":"/models","headers":{"accept":"*/*"},"body":""}
+{"method":"GET","path":"/models","headers":{"accept":"*/*"},"body":""}
+{"method":"GET","path":"/props","headers":{"accept":"*/*"},"body":""}
+{"method":"GET","path":"/props?model=loaded&autoload=false","headers":{"accept":"*/*"},"body":""}
+{"method":"POST","path":"/models/unload","headers":{"accept":"*/*","content-type":"application/json"},"body":"{\"model\":\"loaded\"}"}
+{"method":"GET","path":"/models","headers":{"accept":"*/*"},"body":""}
+{"method":"GET","path":"/models","headers":{"accept":"*/*"},"body":""}
+{"method":"GET","path":"/props","headers":{"accept":"*/*"},"body":""}
+{"method":"GET","path":"/props?model=loaded&autoload=false","headers":{"accept":"*/*"},"body":""}

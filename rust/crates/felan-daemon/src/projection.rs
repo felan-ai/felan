@@ -253,7 +253,7 @@ impl SessionProjection {
     pub fn refresh_deadline(&self) -> Option<Instant> {
         self.deadline
     }
-    fn schedule(&mut self) {
+    pub(crate) fn schedule(&mut self) {
         self.deadline
             .get_or_insert_with(|| Instant::now() + self.coalesce);
     }

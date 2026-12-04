@@ -1,0 +1,145 @@
+{
+  "name": "llama-refresh-failure",
+  "tools": {},
+  "model": {
+    "settings": {
+      "piExtensions": {
+        "llamaCpp": true
+      }
+    },
+    "llama": {
+      "replies": [
+        {
+          "path": "/models",
+          "body": {
+            "data": [
+              {
+                "id": "loaded",
+                "source": "preset",
+                "status": {
+                  "value": "loaded"
+                },
+                "meta": {
+                  "n_ctx": 8192
+                }
+              },
+              {
+                "id": "unloaded",
+                "source": "preset",
+                "status": {
+                  "value": "unloaded"
+                },
+                "meta": {
+                  "n_ctx": 8192
+                }
+              },
+              {
+                "id": "sleeping",
+                "source": "preset",
+                "status": {
+                  "value": "sleeping"
+                },
+                "meta": {
+                  "n_ctx": 8192
+                }
+              }
+            ]
+          },
+          "status": 200
+        },
+        {
+          "path": "/models",
+          "body": {
+            "error": {
+              "message": "Fixture refused refresh"
+            }
+          },
+          "status": 503
+        }
+      ]
+    }
+  },
+  "steps": [
+    {
+      "send": {
+        "op": "hello",
+        "params": {
+          "clientVersion": "$version",
+          "protocol": 1,
+          "kind": "tui",
+          "interactionKinds": [
+            "form",
+            "select"
+          ],
+          "capabilities": [],
+          "target": "$target"
+        }
+      }
+    },
+    {
+      "send": {
+        "op": "sessions.create",
+        "params": {
+          "cwd": "$cwd"
+        }
+      },
+      "save": {
+        "session": "result.sessionId"
+      }
+    },
+    {
+      "send": {
+        "op": "attach",
+        "params": {
+          "expected": "$identity"
+        },
+        "session": "$session"
+      }
+    },
+    {
+      "send": {
+        "op": "command.invoke",
+        "params": {
+          "name": "llama",
+          "arguments": ""
+        },
+        "session": "$session"
+      },
+      "save": {
+        "run": "result.runId"
+      }
+    },
+    {
+      "wait": {
+        "change.type": "interaction.requested",
+        "change.interaction.request.title": "http://127.0.0.1:39180\nFixture refused refresh"
+      },
+      "save": {
+        "retry": "change.interaction.id"
+      }
+    },
+    {
+      "send": {
+        "op": "interaction.answer",
+        "params": {
+          "interactionId": "$retry",
+          "answer": {
+            "kind": "select",
+            "choices": [
+              "1"
+            ]
+          }
+        },
+        "session": "$session"
+      }
+    },
+    {
+      "wait": {
+        "change.type": "run.updated",
+        "change.run.state": "idle",
+        "change.run.id": "$run"
+      }
+    }
+  ],
+  "provider": []
+}

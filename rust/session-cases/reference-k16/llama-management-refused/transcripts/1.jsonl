@@ -1,0 +1,3 @@
+{"type":"session","version":3,"id":"01a242d5-ff75-703c-b1a2-4fde00454ee8","timestamp":"2026-12-04T20:54:10.549Z","cwd":"/private/tmp/felan-session-compare-m1/work"}
+{"type":"model_change","id":"c87e6b10","parentId":null,"timestamp":"2026-12-04T20:54:10.579Z","provider":"m1","modelId":"script"}
+{"type":"thinking_level_change","id":"88aea4e6","parentId":"c87e6b10","timestamp":"2026-12-04T20:54:10.579Z","thinkingLevel":"off"}

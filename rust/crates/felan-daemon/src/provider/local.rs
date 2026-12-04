@@ -1,5 +1,6 @@
 mod extension_services;
 mod lifetime;
+pub(crate) mod llama;
 mod models;
 mod setup;
 mod subscriptions;
@@ -48,6 +49,7 @@ pub struct LocalSetupOptions {
     pub dependencies: Option<Arc<dyn SetupDependencies>>,
     pub native_model_provider: Option<LocalNativeModelProvider>,
     pub oauth_runtime: Option<Arc<dyn felan_auth::OAuthRuntime>>,
+    pub llama_http: Option<fn() -> Result<reqwest::Client>>,
     pub secrets: Option<Arc<SecretBackend>>,
 }
 pub fn local_installation(
@@ -466,7 +468,19 @@ impl SessionRuntimeProvider for LocalSessionRuntime {
         let storage = env.session_storage_base.join(segment);
         mkdir_private(&storage)?;
         mkdir_private(&env.agent_storage_root)?;
-        let models = Arc::new(self.load_models(&env.agent_dir, false)?);
+        let mut models = self.load_models(&env.agent_dir, false)?;
+        let llama = if r.parent_id.is_none() && settings["piExtensions"]["llamaCpp"] == true {
+            models.enable_llama(&env.agent_dir)?;
+            Some(llama::Router::new(
+                env.agent_dir.clone(),
+                env.home_dir.clone(),
+                self.setup.llama_http,
+                models.clone(),
+            ))
+        } else {
+            None
+        };
+        let models = Arc::new(models);
         let classifier = if self.runtime.accepts_local_classifier() {
             let configured = models::classifier_setting(&settings)?;
             let (classifier, warnings) = models.classifier(&configured).await;
@@ -494,6 +508,7 @@ impl SessionRuntimeProvider for LocalSessionRuntime {
             runtime,
             model_runtime: Some(models.clone()),
             image_models: Some(models),
+            llama,
             packages,
             trusted_inline_paths: paths,
             approval_exempt_tools: self.exempt.clone(),

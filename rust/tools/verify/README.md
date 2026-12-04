@@ -14,7 +14,7 @@ A full run takes about two hours. Start it on a clean worktree and a quiet machi
 | `perf` | `tools/perf-compare` and `tools/client-perf`, first, while the machine is quiet. Results under each tool's `results/verify` |
 | `static` | Format, lint with warnings denied and tests for the workspace |
 | `tools` | The tests of every comparison tool, and the three live process tests on both daemons |
-| `session` | All session recordings on nine hosts, on the Rust daemon and on the TypeScript daemon |
+| `session` | All session recordings on ten hosts, on the Rust daemon and on the TypeScript daemon |
 | `cli`, `acp` | The command-line cases and the ACP exchanges with the Rust client on both daemons |
 | `tmux` | The three tmux catalogs with the Rust client on the TypeScript daemon, and again with the Rust client starting the daemon from its own executable |
 | `package` | Build, library check, pack and offline install of the package for this machine |

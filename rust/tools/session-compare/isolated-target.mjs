@@ -37,3 +37,14 @@ registerHooks({
     return { ...result, source };
   },
 });
+
+if (process.env.FELAN_DAEMON_FIXTURE_LLAMA) {
+  const origin = process.env.FELAN_DAEMON_FIXTURE_LLAMA;
+  assert.equal(origin, 'http://127.0.0.1:39180');
+  const fetch = globalThis.fetch;
+  globalThis.fetch = (input, options) => {
+    const url = new URL(input instanceof Request ? input.url : input);
+    assert.equal(url.origin, origin, 'Refusing a non-fixture router request');
+    return fetch(input, { ...options, redirect: 'error' });
+  };
+}
