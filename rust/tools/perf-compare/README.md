@@ -23,6 +23,8 @@ The command writes `report.json`, `report.md`, and four gzip-compressed Apple sa
 
 The [initial numbers](first-run/report.md) were collected while other builds ran. [The JSON](first-run/report.json) records the TypeScript outcomes, raw trials, and profiling summaries used in that table.
 
+The [numbers after the two performance units](after-pf2/report.md) are from 2026-12-04, commit `94fe35db`, at a load average of about 6. Of 74 time, CPU and memory metrics on the two hosts the Rust daemon is better on 69, within 3 percent on 2 and worse on 3: `sessions.list` takes 0.34 ms against 0.26 ms on the packaged host and 0.32 against 0.30 ms on the three-extension host, and the wall time of the long stream on the three-extension host is 4.8 percent longer, which is the fixture's pauses (see below).
+
 ```sh
 node --test rust/tools/perf-compare/perf-compare.test.mjs
 node rust/tools/perf-compare/compare.mjs path/to/before/report.json path/to/after/report.json
