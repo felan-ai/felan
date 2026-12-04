@@ -140,7 +140,7 @@ Started on 2026-12-04 (ADR-031). The streams run at the same time. "core" and "l
 | D0 | Research note and task list for the cloud host | rust/research/cloud-host.md |  | leaf | on hold |
 | D1 | Cloud providers and the cloud daemon binary. Split after D0. | felan-platform worktree | D0 | leaf | on hold |
 | M6 | A cloud session runs on the Rust daemon against a loopback platform | coordinating session | D1, L0 | gate | on hold |
-| E1 | Release builds, npm platform packages, release workflow, install paths | packaging files | C2, L0 | leaf | open |
+| E1 | Release builds, npm platform packages, release workflow, install paths | rust/packaging | C2, L0 | leaf | done, four targets build, pack and install offline; open decisions and gaps in `packaging/README.md`, `RESULTS.md`, `install-assets.md` and `update.md` |
 | F1 | Opt-in to the Rust daemon on the real store | TypeScript launcher, felan-daemon | M5, E1 | core | open, needs the user's confirmation |
 | B1 | Performance comparison of the two daemons | rust/tools/perf-compare |  | leaf | done |
 | PF1 | Streaming path: merge queued deltas as the original does, encode a frame once, no copy of the partial reply per delta, no file checks per event | second worktree, core crates and adapters | B1, B2 | core | done, merged as `e2106ce0` |
