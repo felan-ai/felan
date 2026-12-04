@@ -1,0 +1,738 @@
+[
+  {
+    "name": "prewalk-target-model",
+    "extensionId": "prewalk",
+    "field": "targetModel",
+    "type": "string",
+    "description": "Implementation model tier or exact model",
+    "presentation": false
+  },
+  {
+    "name": "prewalk-target-thinking",
+    "extensionId": "prewalk",
+    "field": "targetThinking",
+    "type": "string",
+    "values": [
+      "off",
+      "low",
+      "medium",
+      "high",
+      "xhigh",
+      "max"
+    ],
+    "description": "Implementation thinking level",
+    "presentation": false
+  },
+  {
+    "name": "prewalk-restore-planner",
+    "extensionId": "prewalk",
+    "field": "restorePlanner",
+    "type": "boolean",
+    "description": "Restore the planner after implementation",
+    "presentation": false
+  },
+  {
+    "name": "prewalk-entry-approval",
+    "extensionId": "prewalk",
+    "field": "entryApproval",
+    "type": "string",
+    "values": [
+      "ask",
+      "allow",
+      "deny"
+    ],
+    "description": "Approval policy for model-entered Prewalk",
+    "presentation": false
+  },
+  {
+    "name": "prewalk-plan-review",
+    "extensionId": "prewalk",
+    "field": "planReview",
+    "type": "string",
+    "values": [
+      "inherit",
+      "ask",
+      "skip"
+    ],
+    "description": "Plan review policy; inherit asks when entry approval asks",
+    "presentation": false
+  },
+  {
+    "name": "fusion-participants",
+    "extensionId": "fusion",
+    "field": "participants",
+    "type": "json",
+    "description": "Distinct authenticated provider/model references; choose at least two before running /fusion.",
+    "presentation": false
+  },
+  {
+    "name": "fusion-fusion-model",
+    "extensionId": "fusion",
+    "field": "fusionModel",
+    "type": "string",
+    "description": "Authenticated provider/model reference for comparisons and synthesis, or inherit the current model.",
+    "presentation": false
+  },
+  {
+    "name": "fusion-concurrency",
+    "extensionId": "fusion",
+    "field": "concurrency",
+    "type": "number",
+    "description": "Maximum simultaneous participant requests (1–8).",
+    "presentation": false
+  },
+  {
+    "name": "fusion-timeout-seconds",
+    "extensionId": "fusion",
+    "field": "timeoutSeconds",
+    "type": "number",
+    "description": "Maximum seconds for each model request (10–600).",
+    "presentation": false
+  },
+  {
+    "name": "fusion-max-output-chars",
+    "extensionId": "fusion",
+    "field": "maxOutputChars",
+    "type": "number",
+    "description": "Maximum visible characters retained per model answer (1000–50000).",
+    "presentation": false
+  },
+  {
+    "name": "fusion-thinking",
+    "extensionId": "fusion",
+    "field": "thinking",
+    "type": "string",
+    "values": [
+      "off",
+      "minimal",
+      "low",
+      "medium",
+      "high",
+      "xhigh",
+      "max"
+    ],
+    "description": "Thinking level used for participant, comparison, and fusion requests.",
+    "presentation": false
+  },
+  {
+    "name": "web-access-provider",
+    "extensionId": "webAccess",
+    "field": "provider",
+    "type": "json",
+    "description": "Default web search provider",
+    "presentation": false
+  },
+  {
+    "name": "web-access-search-provider",
+    "extensionId": "webAccess",
+    "field": "searchProvider",
+    "type": "json",
+    "description": "Legacy provider alias",
+    "presentation": false
+  },
+  {
+    "name": "web-access-openai-search-model",
+    "extensionId": "webAccess",
+    "field": "openaiSearchModel",
+    "type": "string",
+    "description": "OpenAI web search model",
+    "presentation": false
+  },
+  {
+    "name": "web-access-searxng-base-url",
+    "extensionId": "webAccess",
+    "field": "searxngBaseUrl",
+    "type": "string",
+    "description": "SearXNG base URL",
+    "presentation": false
+  },
+  {
+    "name": "web-access-pdf",
+    "extensionId": "webAccess",
+    "field": "pdf",
+    "type": "json",
+    "description": "PDF extraction limits",
+    "presentation": false
+  },
+  {
+    "name": "web-access-fetch-content",
+    "extensionId": "webAccess",
+    "field": "fetchContent",
+    "type": "json",
+    "description": "Fetch domain policy",
+    "presentation": false
+  },
+  {
+    "name": "web-access-ssrf",
+    "extensionId": "webAccess",
+    "field": "ssrf",
+    "type": "json",
+    "description": "SSRF allow ranges",
+    "presentation": false
+  },
+  {
+    "name": "browser-authorization-policy",
+    "extensionId": "browser",
+    "field": "authorizationPolicy",
+    "type": "string",
+    "values": [
+      "ask",
+      "always-allow"
+    ],
+    "description": "Whether Felan asks before reusing an existing Chrome session",
+    "presentation": false
+  },
+  {
+    "name": "background-bash-foreground-timeout-seconds",
+    "extensionId": "backgroundBash",
+    "field": "foregroundTimeoutSeconds",
+    "type": "number",
+    "description": "Seconds before a foreground Bash command is promoted to the background",
+    "presentation": false
+  },
+  {
+    "name": "codex-fast",
+    "extensionId": "codex",
+    "field": "fast",
+    "type": "boolean",
+    "description": "Legacy fast mode; use priority instead",
+    "presentation": false
+  },
+  {
+    "name": "codex-priority",
+    "extensionId": "codex",
+    "field": "priority",
+    "type": "string",
+    "values": [
+      "normal",
+      "fast",
+      "ultrafast"
+    ],
+    "description": "Service priority; overrides fast when set. Unsupported ultrafast models use fast.",
+    "presentation": false
+  },
+  {
+    "name": "codex-verbosity",
+    "extensionId": "codex",
+    "field": "verbosity",
+    "type": "string",
+    "values": [
+      "low",
+      "medium",
+      "high"
+    ],
+    "description": "Codex response verbosity",
+    "presentation": false
+  },
+  {
+    "name": "codex-force-cached-web-sockets",
+    "extensionId": "codex",
+    "field": "forceCachedWebSockets",
+    "type": "boolean",
+    "description": "Prefer cached WebSocket transport",
+    "presentation": false
+  },
+  {
+    "name": "codex-post-agent-run-compaction",
+    "extensionId": "codex",
+    "field": "postAgentRunCompaction",
+    "type": "boolean",
+    "description": "Defer GPT threshold compaction until the agent run settles",
+    "presentation": false
+  },
+  {
+    "name": "codex-image-generation",
+    "extensionId": "codex",
+    "field": "imageGeneration",
+    "type": "boolean",
+    "description": "Offer Codex subscription image models (openai-codex login) to generate_images",
+    "presentation": false
+  },
+  {
+    "name": "claude-code-plan",
+    "extensionId": "claude-code",
+    "field": "plan",
+    "type": "string",
+    "values": [
+      "pro",
+      "max"
+    ],
+    "description": "Claude plan used to determine long-context model availability",
+    "presentation": false
+  },
+  {
+    "name": "claude-code-long-context-extra-usage",
+    "extensionId": "claude-code",
+    "field": "longContextExtraUsage",
+    "type": "boolean",
+    "description": "Enable long-context models that may be billed through Claude Extra Usage",
+    "presentation": false
+  },
+  {
+    "name": "claude-code-force-two-hundred-k",
+    "extensionId": "claude-code",
+    "field": "forceTwoHundredK",
+    "type": "json",
+    "description": "Model IDs to limit to 200K context, without the provider prefix or [1m] suffix",
+    "presentation": false
+  },
+  {
+    "name": "claude-code-strict-mcp-config",
+    "extensionId": "claude-code",
+    "field": "strictMcpConfig",
+    "type": "boolean",
+    "description": "Block local Claude Code MCP configurations; use only Felan tools",
+    "presentation": false
+  },
+  {
+    "name": "claude-code-auto-memory-enabled",
+    "extensionId": "claude-code",
+    "field": "autoMemoryEnabled",
+    "type": "boolean",
+    "description": "Enable Claude Code auto-memory in addition to Felan memory",
+    "presentation": false
+  },
+  {
+    "name": "claude-code-path-to-claude-code-executable",
+    "extensionId": "claude-code",
+    "field": "pathToClaudeCodeExecutable",
+    "type": "string",
+    "description": "Absolute path to a Claude Code executable instead of the SDK-bundled binary",
+    "presentation": false
+  },
+  {
+    "name": "claude-code-inherit-anthropic-environment",
+    "extensionId": "claude-code",
+    "field": "inheritAnthropicEnvironment",
+    "type": "boolean",
+    "description": "Inherit exported ANTHROPIC_API_KEY, ANTHROPIC_AUTH_TOKEN and ANTHROPIC_BASE_URL; otherwise remove them from Claude Code’s environment to use the Claude plan login",
+    "presentation": false
+  },
+  {
+    "name": "session-compaction-method",
+    "extensionId": "sessionCompaction",
+    "field": "method",
+    "type": "string",
+    "values": [
+      "summary",
+      "classifier"
+    ],
+    "description": "Summary generates a verified checkpoint; classifier selectively retains the prepared transcript when available",
+    "presentation": false
+  },
+  {
+    "name": "session-compaction-model",
+    "extensionId": "sessionCompaction",
+    "field": "model",
+    "type": "string",
+    "values": [
+      "inherit",
+      "xhigh",
+      "high",
+      "medium",
+      "low"
+    ],
+    "description": "Model tier for verified summaries; inherit uses the active session model",
+    "presentation": false
+  },
+  {
+    "name": "session-compaction-compact-before-cache-expiry",
+    "extensionId": "sessionCompaction",
+    "field": "compactBeforeCacheExpiry",
+    "type": "boolean",
+    "description": "When idle, compact shortly before a known prompt-cache lifetime expires",
+    "presentation": false
+  },
+  {
+    "name": "session-compaction-min-context-tokens",
+    "extensionId": "sessionCompaction",
+    "field": "minContextTokens",
+    "type": "number",
+    "description": "Smallest context (tokens) worth compacting before cache expiry",
+    "presentation": false
+  },
+  {
+    "name": "rtk-optimizer-enabled",
+    "extensionId": "rtkOptimizer",
+    "field": "enabled",
+    "type": "boolean",
+    "description": "Enable RTK command rewriting and compaction",
+    "presentation": false
+  },
+  {
+    "name": "rtk-optimizer-mode",
+    "extensionId": "rtkOptimizer",
+    "field": "mode",
+    "type": "string",
+    "values": [
+      "rewrite",
+      "suggest"
+    ],
+    "description": "Rewrite commands or only suggest rewrites",
+    "presentation": false
+  },
+  {
+    "name": "rtk-optimizer-guard-when-rtk-missing",
+    "extensionId": "rtkOptimizer",
+    "field": "guardWhenRtkMissing",
+    "type": "boolean",
+    "description": "Bypass RTK when the executable is unavailable",
+    "presentation": false
+  },
+  {
+    "name": "rtk-optimizer-show-rewrite-notifications",
+    "extensionId": "rtkOptimizer",
+    "field": "showRewriteNotifications",
+    "type": "boolean",
+    "description": "Show rewrite notifications",
+    "presentation": false
+  },
+  {
+    "name": "rtk-optimizer-compaction-enabled",
+    "extensionId": "rtkOptimizer",
+    "field": "compactionEnabled",
+    "type": "boolean",
+    "description": "Enable output compaction",
+    "presentation": false
+  },
+  {
+    "name": "rtk-optimizer-strip-ansi",
+    "extensionId": "rtkOptimizer",
+    "field": "stripAnsi",
+    "type": "boolean",
+    "description": "Strip ANSI sequences from command output",
+    "presentation": false
+  },
+  {
+    "name": "rtk-optimizer-read-compaction",
+    "extensionId": "rtkOptimizer",
+    "field": "readCompaction",
+    "type": "boolean",
+    "description": "Enable lossy read compaction",
+    "presentation": false
+  },
+  {
+    "name": "rtk-optimizer-truncate",
+    "extensionId": "rtkOptimizer",
+    "field": "truncate",
+    "type": "boolean",
+    "description": "Enable hard output truncation",
+    "presentation": false
+  },
+  {
+    "name": "rtk-optimizer-truncate-max-chars",
+    "extensionId": "rtkOptimizer",
+    "field": "truncateMaxChars",
+    "type": "number",
+    "description": "Maximum characters after truncation",
+    "presentation": false
+  },
+  {
+    "name": "rtk-optimizer-source-code-filtering-enabled",
+    "extensionId": "rtkOptimizer",
+    "field": "sourceCodeFilteringEnabled",
+    "type": "boolean",
+    "description": "Enable source-code filtering",
+    "presentation": false
+  },
+  {
+    "name": "rtk-optimizer-preserve-exact-skill-reads",
+    "extensionId": "rtkOptimizer",
+    "field": "preserveExactSkillReads",
+    "type": "boolean",
+    "description": "Preserve exact skill reads",
+    "presentation": false
+  },
+  {
+    "name": "rtk-optimizer-source-filtering",
+    "extensionId": "rtkOptimizer",
+    "field": "sourceFiltering",
+    "type": "string",
+    "values": [
+      "none",
+      "minimal",
+      "aggressive"
+    ],
+    "description": "Source-code filtering level",
+    "presentation": false
+  },
+  {
+    "name": "rtk-optimizer-smart-truncate",
+    "extensionId": "rtkOptimizer",
+    "field": "smartTruncate",
+    "type": "boolean",
+    "description": "Enable smart truncation",
+    "presentation": false
+  },
+  {
+    "name": "rtk-optimizer-smart-truncate-max-lines",
+    "extensionId": "rtkOptimizer",
+    "field": "smartTruncateMaxLines",
+    "type": "number",
+    "description": "Maximum lines for smart truncation",
+    "presentation": false
+  },
+  {
+    "name": "rtk-optimizer-aggregate-test-output",
+    "extensionId": "rtkOptimizer",
+    "field": "aggregateTestOutput",
+    "type": "boolean",
+    "description": "Aggregate test output",
+    "presentation": false
+  },
+  {
+    "name": "rtk-optimizer-filter-build-output",
+    "extensionId": "rtkOptimizer",
+    "field": "filterBuildOutput",
+    "type": "boolean",
+    "description": "Filter build output",
+    "presentation": false
+  },
+  {
+    "name": "rtk-optimizer-compact-git-output",
+    "extensionId": "rtkOptimizer",
+    "field": "compactGitOutput",
+    "type": "boolean",
+    "description": "Compact Git output",
+    "presentation": false
+  },
+  {
+    "name": "rtk-optimizer-aggregate-linter-output",
+    "extensionId": "rtkOptimizer",
+    "field": "aggregateLinterOutput",
+    "type": "boolean",
+    "description": "Aggregate linter output",
+    "presentation": false
+  },
+  {
+    "name": "rtk-optimizer-group-search-output",
+    "extensionId": "rtkOptimizer",
+    "field": "groupSearchOutput",
+    "type": "boolean",
+    "description": "Group search output",
+    "presentation": false
+  },
+  {
+    "name": "rtk-optimizer-track-savings",
+    "extensionId": "rtkOptimizer",
+    "field": "trackSavings",
+    "type": "boolean",
+    "description": "Track output savings",
+    "presentation": false
+  },
+  {
+    "name": "codebase-memory-mode",
+    "extensionId": "codebaseMemory",
+    "field": "mode",
+    "type": "string",
+    "values": [
+      "curated",
+      "direct",
+      "proxy"
+    ],
+    "description": "Model-facing Codebase Memory tool surface",
+    "presentation": false
+  },
+  {
+    "name": "codebase-memory-auto-index-path",
+    "extensionId": "codebaseMemory",
+    "field": "autoIndexPath",
+    "type": "string",
+    "description": "Absolute directory to index at session startup; empty uses the Git root or runtime cwd",
+    "presentation": false
+  },
+  {
+    "name": "codebase-memory-max-cache-bytes",
+    "extensionId": "codebaseMemory",
+    "field": "maxCacheBytes",
+    "type": "number",
+    "description": "Maximum bytes retained by the Codebase Memory LRU cache; 0 uses the runtime default",
+    "presentation": false
+  },
+  {
+    "name": "powerline-show-working-tree",
+    "extensionId": "powerline",
+    "field": "showWorkingTree",
+    "type": "boolean",
+    "description": "Collect Git working-tree changes",
+    "presentation": false
+  },
+  {
+    "name": "powerline-show-stash-count",
+    "extensionId": "powerline",
+    "field": "showStashCount",
+    "type": "boolean",
+    "description": "Collect Git stash count",
+    "presentation": false
+  },
+  {
+    "name": "powerline-period-days",
+    "extensionId": "powerline",
+    "field": "periodDays",
+    "type": "number",
+    "description": "Savings query period in days",
+    "presentation": false
+  },
+  {
+    "name": "powerline-max-windows",
+    "extensionId": "powerline",
+    "field": "maxWindows",
+    "type": "number",
+    "description": "Maximum subscription usage windows",
+    "presentation": false
+  },
+  {
+    "name": "output-style",
+    "extensionId": "outputStyle",
+    "field": "style",
+    "type": "string",
+    "values": [
+      "concise",
+      "explanatory",
+      "custom"
+    ],
+    "description": "Response detail and explanation style",
+    "presentation": false
+  },
+  {
+    "name": "output-style-instructions",
+    "extensionId": "outputStyle",
+    "field": "instructions",
+    "type": "string",
+    "description": "Custom system-prompt instructions used when output style is custom",
+    "presentation": false
+  },
+  {
+    "name": "output-style-instructions-file",
+    "extensionId": "outputStyle",
+    "field": "instructionsFile",
+    "type": "string",
+    "description": "Path to custom system-prompt instructions used when output style is custom",
+    "presentation": false
+  },
+  {
+    "name": "ask-user-display-mode",
+    "extensionId": "askUser",
+    "field": "displayMode",
+    "type": "string",
+    "values": [
+      "overlay",
+      "inline"
+    ],
+    "description": "Render questions inline or in a centered overlay",
+    "presentation": true
+  },
+  {
+    "name": "ask-user-single-select-layout",
+    "extensionId": "askUser",
+    "field": "singleSelectLayout",
+    "type": "string",
+    "values": [
+      "auto",
+      "list"
+    ],
+    "description": "Use a wide-terminal preview automatically or always show a list",
+    "presentation": true
+  },
+  {
+    "name": "ask-user-overlay-toggle-key",
+    "extensionId": "askUser",
+    "field": "overlayToggleKey",
+    "type": "string",
+    "description": "Shortcut for hiding or reopening an overlay; use off to disable",
+    "presentation": true
+  },
+  {
+    "name": "ask-user-comment-toggle-key",
+    "extensionId": "askUser",
+    "field": "commentToggleKey",
+    "type": "string",
+    "description": "Shortcut for toggling optional extra context; use off to disable",
+    "presentation": true
+  },
+  {
+    "name": "tasks-display-mode",
+    "extensionId": "tasks",
+    "field": "displayMode",
+    "type": "string",
+    "values": [
+      "inline",
+      "overlay"
+    ],
+    "description": "Render session tasks inline or in a centered overlay",
+    "presentation": true
+  },
+  {
+    "name": "prompt-history-display-mode",
+    "extensionId": "promptHistory",
+    "field": "displayMode",
+    "type": "string",
+    "values": [
+      "inline",
+      "overlay"
+    ],
+    "description": "Render prompt history inline or in a centered overlay",
+    "presentation": true
+  },
+  {
+    "name": "context-view-display-mode",
+    "extensionId": "contextView",
+    "field": "displayMode",
+    "type": "string",
+    "values": [
+      "inline",
+      "overlay"
+    ],
+    "description": "Render context usage inline or in a centered overlay",
+    "presentation": true
+  },
+  {
+    "name": "powerline-style",
+    "extensionId": "powerline",
+    "field": "style",
+    "type": "string",
+    "values": [
+      "minimal",
+      "powerline",
+      "capsule"
+    ],
+    "description": "Powerline footer style",
+    "presentation": true
+  },
+  {
+    "name": "powerline-charset",
+    "extensionId": "powerline",
+    "field": "charset",
+    "type": "string",
+    "values": [
+      "text",
+      "unicode"
+    ],
+    "description": "Powerline footer charset",
+    "presentation": true
+  },
+  {
+    "name": "powerline-auto-wrap",
+    "extensionId": "powerline",
+    "field": "autoWrap",
+    "type": "boolean",
+    "description": "Wrap long powerline segments",
+    "presentation": true
+  },
+  {
+    "name": "powerline-padding",
+    "extensionId": "powerline",
+    "field": "padding",
+    "type": "number",
+    "description": "Horizontal segment padding",
+    "presentation": true
+  },
+  {
+    "name": "powerline-lines",
+    "extensionId": "powerline",
+    "field": "lines",
+    "type": "json",
+    "description": "Ordered powerline lines and segments",
+    "presentation": true
+  }
+]

@@ -1,0 +1,155 @@
+{
+  "models": [
+    {
+      "provider": "m1",
+      "id": "script",
+      "label": "Script"
+    },
+    {
+      "provider": "m1",
+      "id": "alternate-20251101",
+      "label": "Alternate old"
+    },
+    {
+      "provider": "m1",
+      "id": "alternate",
+      "label": "Alternate"
+    },
+    {
+      "provider": "m1",
+      "id": "real:max",
+      "label": "Exact suffix"
+    },
+    {
+      "provider": "violet",
+      "id": "script",
+      "label": "Script duplicate"
+    },
+    {
+      "provider": "violet",
+      "id": "тест",
+      "label": "Български"
+    }
+  ],
+  "cases": [
+    {
+      "options": {
+        "model": "SCRIPT"
+      },
+      "error": "Model \"SCRIPT\" is ambiguous across providers: m1/script, violet/script. Use --provider or provider/model."
+    },
+    {
+      "options": {
+        "model": "M1/SCRIPT"
+      },
+      "result": {
+        "model": {
+          "provider": "m1",
+          "id": "script",
+          "label": "Script"
+        }
+      }
+    },
+    {
+      "options": {
+        "provider": "m1",
+        "model": "Script"
+      },
+      "result": {
+        "model": {
+          "provider": "m1",
+          "id": "script",
+          "label": "Script"
+        }
+      }
+    },
+    {
+      "options": {
+        "provider": "M1",
+        "model": "m1/scr:low:max"
+      },
+      "result": {
+        "model": {
+          "provider": "m1",
+          "id": "script",
+          "label": "Script"
+        },
+        "thinking": "max"
+      }
+    },
+    {
+      "options": {
+        "model": "alt"
+      },
+      "result": {
+        "model": {
+          "provider": "m1",
+          "id": "alternate",
+          "label": "Alternate"
+        }
+      }
+    },
+    {
+      "options": {
+        "model": "ALTernate old"
+      },
+      "result": {
+        "model": {
+          "provider": "m1",
+          "id": "alternate-20251101",
+          "label": "Alternate old"
+        }
+      }
+    },
+    {
+      "options": {
+        "model": "real:max"
+      },
+      "result": {
+        "model": {
+          "provider": "m1",
+          "id": "real:max",
+          "label": "Exact suffix"
+        }
+      }
+    },
+    {
+      "options": {
+        "model": "missing"
+      },
+      "error": "Model \"missing\" not found"
+    },
+    {
+      "options": {
+        "provider": "missing",
+        "model": "script"
+      },
+      "error": "Unknown provider \"missing\". Use --list-models to see available providers/models."
+    },
+    {
+      "options": {
+        "model": "script:invalid"
+      },
+      "error": "Model \"script:invalid\" not found"
+    },
+    {
+      "options": {
+        "model": "БЪЛГАРСКИ"
+      },
+      "result": {
+        "model": {
+          "provider": "violet",
+          "id": "тест",
+          "label": "Български"
+        }
+      }
+    },
+    {
+      "options": {
+        "model": "script"
+      },
+      "empty": true,
+      "error": "No models available. Check your installation or add models to models.json."
+    }
+  ]
+}

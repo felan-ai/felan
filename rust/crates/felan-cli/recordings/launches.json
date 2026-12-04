@@ -1,0 +1,151 @@
+[
+  {
+    "args": [
+      "--mode",
+      "text",
+      "--provider",
+      "m1",
+      "--model",
+      "script:low",
+      "--thinking",
+      "max",
+      "--continue",
+      "first",
+      "--",
+      "--help"
+    ],
+    "exit": 0,
+    "kind": "headless",
+    "options": {
+      "mode": "text",
+      "initialMessage": "first --help",
+      "provider": "m1",
+      "model": "script:low",
+      "thinkingLevel": "max",
+      "continueRecent": true
+    }
+  },
+  {
+    "args": [
+      "--mode",
+      "json",
+      "--session",
+      "one",
+      "--session-dir",
+      "other",
+      "--no-prewalk-restore-planner",
+      ""
+    ],
+    "exit": 0,
+    "kind": "headless",
+    "options": {
+      "mode": "json",
+      "initialMessage": "",
+      "continueRecent": false,
+      "sessionId": "one",
+      "sessionDir": "other",
+      "config": {
+        "extensionConfig": {
+          "prewalk": {
+            "restorePlanner": false
+          }
+        }
+      }
+    }
+  },
+  {
+    "args": [
+      "--daemon-runtime",
+      "/tmp/isolated/runtime",
+      "--resume",
+      "-e",
+      "/tmp/isolated/local.mjs",
+      "--verbose",
+      "--tasks-display-mode=inline",
+      "--",
+      "raw"
+    ],
+    "exit": 0,
+    "kind": "tui",
+    "options": {
+      "continueRecent": false,
+      "verbose": true,
+      "restartArgs": [
+        "--daemon-runtime",
+        "/tmp/isolated/runtime",
+        "-e",
+        "/tmp/isolated/local.mjs",
+        "--verbose",
+        "--tasks-display-mode=inline"
+      ],
+      "presentation": {
+        "tasks": {
+          "displayMode": "inline"
+        }
+      },
+      "resume": true,
+      "daemonRuntime": "/tmp/isolated/runtime",
+      "initialMessage": "raw",
+      "extensionPaths": [
+        "/tmp/isolated/local.mjs"
+      ]
+    }
+  },
+  {
+    "args": [
+      "--session",
+      "chosen",
+      "--session-dir",
+      "/tmp/isolated/sessions",
+      "--powerline-padding",
+      "2",
+      "--prewalk-restore-planner=false"
+    ],
+    "exit": 0,
+    "kind": "tui",
+    "options": {
+      "continueRecent": false,
+      "verbose": false,
+      "restartArgs": [
+        "--powerline-padding",
+        "2",
+        "--prewalk-restore-planner=false"
+      ],
+      "presentation": {
+        "powerline": {
+          "padding": 2
+        }
+      },
+      "sessionId": "chosen",
+      "sessionDir": "/tmp/isolated/sessions",
+      "config": {
+        "extensionConfig": {
+          "prewalk": {
+            "restorePlanner": false
+          }
+        }
+      }
+    }
+  },
+  {
+    "args": [
+      "acp",
+      "--daemon-runtime",
+      "/tmp/isolated/runtime"
+    ],
+    "exit": 0,
+    "kind": "acp",
+    "options": {
+      "daemonRuntime": "/tmp/isolated/runtime"
+    }
+  },
+  {
+    "args": [
+      "acp",
+      "login"
+    ],
+    "exit": 0,
+    "kind": "login",
+    "options": {}
+  }
+]

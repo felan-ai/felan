@@ -1675,6 +1675,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "felan-tui-view"
+version = "0.0.0"
+dependencies = [
+ "felan-json",
+ "felan-tui-core",
+ "felan-tui-input",
+ "felan-tui-markdown",
+ "felan-tui-widgets",
+ "regex",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "felan-tui-widgets"
 version = "0.0.0"
 dependencies = [

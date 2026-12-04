@@ -10,7 +10,7 @@ import { provider } from '../session-compare/provider.mjs';
 import { attached, originalCases } from './catalog.mjs';
 import { cli, fixture, repo, reserve, root, sandbox, start, targetFor, tsDaemon } from './isolation.mjs';
 import { buildTap, readTap } from './native-tap.mjs';
-import { differences, normalize, rules } from './normalize.mjs';
+import { declareStreamingUsage, differences, normalize, rules } from './normalize.mjs';
 
 const reference = fileURLToPath(new URL('../../cli-cases', import.meta.url));
 const scenarios = fileURLToPath(new URL('../../session-cases', import.meta.url));
@@ -216,6 +216,17 @@ function readReference(name, scenario) {
   return Object.fromEntries(seen.map(file => [file, readFileSync(join(directory, file), 'utf8')]));
 }
 
+// A case is skipped only when it cannot say anything about the pair under test. Every skip is printed.
+function skipReason(name, scenario, client, daemon) {
+  if (daemon && (scenario.blocked || scenario.mismatch)) {
+    return 'It needs a daemon state that the fixture can only inject into the TypeScript daemon.';
+  }
+  if (client && name === 'config-resumed-session') {
+    return 'It records a defect of the TypeScript client, which exits with code 13 before it sends the prompt (I-027).';
+  }
+  return undefined;
+}
+
 async function main() {
   assert.equal(process.versions.node.split('.')[0], '22', 'Use Node 22');
   assert.equal(process.platform, 'darwin', 'The CLI comparison requires the macOS filesystem and network sandbox');
@@ -243,16 +254,24 @@ async function main() {
   console.log('Normalization rules:');
   for (const [name, reason] of Object.entries(rules)) console.log(`  ${name}: ${reason}`);
   const recordings = new Map();
-  let matching = 0;
+  const declared = new Set();
+  let matching = 0, skipped = 0;
   try {
     if (daemon) buildTap(root);
     for (const [name, scenario, original] of selected) {
+      const reason = skipReason(name, scenario, client, daemon);
+      if (reason) {
+        console.log(`${name}: skipped. ${reason}`);
+        skipped++;
+        continue;
+      }
       try {
         const actual = await runCase(scenario, client, daemon);
         const input = original ? {} : { 'input.json': inputText(scenario) };
         const expected = mode === 'record' ? (original ?? actual) : (original ?? readReference(name, scenario));
         const withInput = mode === 'compare' ? { ...actual, ...input } : actual;
-        const observed = differences(expected, withInput);
+        const observed = daemon ? differences(declareStreamingUsage(expected, declared), declareStreamingUsage(withInput, declared))
+          : differences(expected, withInput);
         if (mode === 'record') observed.push(...differences(actual, await runCase(scenario, client, daemon)));
         if (observed.length) {
           console.error(`${name}: ${mode === 'record' ? 'recording did not reproduce' : 'mismatch'}`);
@@ -273,8 +292,10 @@ async function main() {
         for (const [file, content] of Object.entries(artifacts)) writeFileSync(join(directory, file), content);
       }
     }
-    console.log(`${matching}/${selected.length} cases matched${mode === 'record' && matching === selected.length ? `; ${recordings.size} attached cases recorded` : ''}.`);
-    return Number(matching !== selected.length);
+    if (declared.has('streaming-usage')) console.log('declared difference applied: streaming-usage: usage on a streamed delta in JSON mode output (ADR-022, I-001).');
+    const run = selected.length - skipped;
+    console.log(`${matching}/${run} cases matched${skipped ? `, ${skipped} skipped` : ''}${mode === 'record' && matching === run ? `; ${recordings.size} attached cases recorded` : ''}.`);
+    return Number(matching !== run);
   } finally {
     process.off('SIGINT', stop); process.off('SIGTERM', stop);
     release();

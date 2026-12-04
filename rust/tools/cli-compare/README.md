@@ -20,6 +20,14 @@ The default daemon is TypeScript. `--client ts --daemon-cmd /absolute/path/to/fe
 
 The runner prints the allowed normalization rules on every run. It replaces only fixture paths, allocated ports, generated identifiers, and clock readings. The elapsed fields in native JSON are the difference between two monotonic clock readings in Pi. The normalizer applies their existing session comparison rule only to native assistant and tool result events. It does not change run revisions, command output order, model usage, provider arguments, error text, or terminal drawing. Record with TypeScript. Do not edit the references to make a candidate pass.
 
+## Skipped cases and the declared difference
+
+The runner prints every case it skips and the reason, and counts matches against the cases it ran.
+
+- With a native daemon it skips the four cases that need an injected daemon state (`daemon-build-mismatch-text`, `daemon-build-mismatch-json`, `daemon-blocked-status`, `daemon-blocked-stop`). The fixture injects those states into the TypeScript daemon through its module loader.
+- With a client executable it skips `config-resumed-session`. The recording shows a defect of the TypeScript client: it exits with code 13 and an unsettled-await warning after `config.set` and never sends the prompt. `rust/INCOMPATIBILITIES.md` lists it as I-027.
+- With a native daemon it applies the declared difference `streaming-usage` to JSON mode output on both sides, as the session comparison does (ADR-022, I-001), and prints that it did.
+
 ## Isolation and launch
 
 The runner reserves `/tmp/felan-cli-compare` by creating a private directory. It refuses to run if that path already exists. Every trial gets its own HOME, agent directory, working directory, and explicit `--daemon-runtime` when the command can contact a daemon. The sandbox only allows the current fixture Unix socket and the one TCP port of its loopback provider. It denies writes outside the fixture and access to the actual Felan state and coordinator. It does not copy installed credentials. The TypeScript fixture runs the original built client and daemon with a Node loader that redirects the account coordinator, rejects non-fixture targets, and records the isolated daemon's incoming frames. It does not modify the built files. The loader suppresses real Chrome discovery, OS credential storage and application opening.

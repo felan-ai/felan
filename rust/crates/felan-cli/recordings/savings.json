@@ -1,0 +1,69 @@
+{
+  "files": {
+    "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa/1.json": "{\"version\":1,\"writerId\":\"aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa\",\"sequence\":1,\"updatedAt\":\"2022-01-03T00:00:00Z\",\"buckets\":[{\"day\":\"2022-01-03\",\"projectKey\":\"fixture-proj\",\"sessionId\":\"fixture-session\",\"producerId\":\"fixture\",\"category\":\"other\",\"basis\":{\"kind\":\"estimated-baseline\",\"method\":\"fixture\"},\"calls\":1,\"baseline\":{\"priceSource\":\"producer-reported\",\"costUsd\":0.125},\"actual\":{\"priceSource\":\"producer-reported\",\"costUsd\":0}},{\"day\":\"2022-01-04\",\"projectKey\":\"other\",\"sessionId\":\"other\",\"producerId\":\"fixture\",\"category\":\"other\",\"basis\":{\"kind\":\"estimated-baseline\",\"method\":\"fixture\"},\"calls\":1,\"baseline\":{\"priceSource\":\"unavailable\",\"tokens\":{\"input\":5}},\"actual\":{\"priceSource\":\"producer-reported\",\"costUsd\":0}}]}",
+    "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa/2.json": "{",
+    "bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb/1.json": "{\"version\":1,\"writerId\":\"bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb\",\"sequence\":1,\"updatedAt\":\"2022-01-03T00:00:00Z\",\"buckets\":[{\"day\":\"2022-01-03\",\"projectKey\":\"fixture-proj\",\"sessionId\":\"fixture-session\",\"producerId\":\"fixture\",\"category\":\"other\",\"basis\":{\"kind\":\"estimated-baseline\",\"method\":\"fixture\"},\"calls\":1,\"baseline\":{\"priceSource\":\"producer-reported\",\"costUsd\":0.125},\"actual\":{\"priceSource\":\"producer-reported\",\"costUsd\":0}}]}",
+    "cccccccc-cccc-cccc-cccc-cccccccccccc/1.json": "{}"
+  },
+  "cases": [
+    {
+      "format": "text",
+      "query": {
+        "scope": "all"
+      },
+      "stdout": [
+        "Felan Code estimated savings — all\nEstimated API-equivalent cost avoided: $0.25\nMeasured optimization decisions: 3\nSome measurements have unavailable pricing and are excluded from the USD total.\n\nCategory  Extension  Decisions  Savings\n--------  ---------  ---------  -------\nOther     fixture            3    $0.25\nWarning: Latest savings snapshot was invalid; used a fallback generation\nWarning: All savings snapshot generations were invalid"
+      ]
+    },
+    {
+      "format": "json",
+      "query": {
+        "scope": "all"
+      },
+      "stdout": [
+        "{\"scope\":\"all\",\"bucketCount\":2,\"calls\":3,\"baselineCostUsd\":0.25,\"actualCostUsd\":0,\"savedCostUsd\":0.25,\"hasUnpricedMeasurements\":true,\"buckets\":[{\"day\":\"2022-01-03\",\"projectKey\":\"fixture-proj\",\"sessionId\":\"fixture-session\",\"producerId\":\"fixture\",\"category\":\"other\",\"basis\":{\"kind\":\"estimated-baseline\",\"method\":\"fixture\"},\"calls\":2,\"baseline\":{\"costUsd\":0.25,\"priceSource\":\"producer-reported\"},\"actual\":{\"costUsd\":0,\"priceSource\":\"producer-reported\"}},{\"day\":\"2022-01-04\",\"projectKey\":\"other\",\"sessionId\":\"other\",\"producerId\":\"fixture\",\"category\":\"other\",\"basis\":{\"kind\":\"estimated-baseline\",\"method\":\"fixture\"},\"calls\":1,\"baseline\":{\"priceSource\":\"unavailable\",\"tokens\":{\"input\":5}},\"actual\":{\"priceSource\":\"producer-reported\",\"costUsd\":0}}],\"diagnostics\":[\"Latest savings snapshot was invalid; used a fallback generation\",\"All savings snapshot generations were invalid\"]}"
+      ]
+    },
+    {
+      "format": "text",
+      "query": {
+        "scope": "project",
+        "projectKey": "fixture-proj"
+      },
+      "stdout": [
+        "Felan Code estimated savings — project\nEstimated API-equivalent cost avoided: $0.25\nMeasured optimization decisions: 2\n\nCategory  Extension  Decisions  Savings\n--------  ---------  ---------  -------\nOther     fixture            2    $0.25\nWarning: Latest savings snapshot was invalid; used a fallback generation\nWarning: All savings snapshot generations were invalid"
+      ]
+    },
+    {
+      "format": "json",
+      "query": {
+        "scope": "session",
+        "sessionId": "fixture-session"
+      },
+      "stdout": [
+        "{\"scope\":\"session\",\"bucketCount\":1,\"calls\":2,\"baselineCostUsd\":0.25,\"actualCostUsd\":0,\"savedCostUsd\":0.25,\"hasUnpricedMeasurements\":false,\"buckets\":[{\"day\":\"2022-01-03\",\"projectKey\":\"fixture-proj\",\"sessionId\":\"fixture-session\",\"producerId\":\"fixture\",\"category\":\"other\",\"basis\":{\"kind\":\"estimated-baseline\",\"method\":\"fixture\"},\"calls\":2,\"baseline\":{\"costUsd\":0.25,\"priceSource\":\"producer-reported\"},\"actual\":{\"costUsd\":0,\"priceSource\":\"producer-reported\"}}],\"diagnostics\":[\"Latest savings snapshot was invalid; used a fallback generation\",\"All savings snapshot generations were invalid\"]}"
+      ]
+    },
+    {
+      "format": "json",
+      "query": {
+        "scope": "session",
+        "sessionId": "missing"
+      },
+      "stdout": [
+        "{\"scope\":\"session\",\"bucketCount\":0,\"calls\":0,\"baselineCostUsd\":0,\"actualCostUsd\":0,\"savedCostUsd\":0,\"hasUnpricedMeasurements\":false,\"buckets\":[],\"diagnostics\":[\"Latest savings snapshot was invalid; used a fallback generation\",\"All savings snapshot generations were invalid\"]}"
+      ]
+    },
+    {
+      "format": "text",
+      "query": {
+        "scope": "all",
+        "from": "2022-01-04",
+        "to": "2022-01-04"
+      },
+      "stdout": [
+        "Felan Code estimated savings — all\nEstimated API-equivalent cost avoided: $0.00\nMeasured optimization decisions: 1\nSome measurements have unavailable pricing and are excluded from the USD total.\n\nCategory  Extension  Decisions  Savings\n--------  ---------  ---------  -------\nOther     fixture            1    $0.00\nWarning: Latest savings snapshot was invalid; used a fallback generation\nWarning: All savings snapshot generations were invalid"
+      ]
+    }
+  ]
+}

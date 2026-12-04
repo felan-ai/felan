@@ -1,0 +1,38 @@
+[package]
+name = "felan-cli"
+description = "Felan command-line client and local daemon."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+felan-client = { path = "../felan-client" }
+felan-daemon-bin = { path = "../felan-daemon-bin" }
+felan-json.workspace = true
+felan-protocol.workspace = true
+felan-runtime.workspace = true
+icu_collator.workspace = true
+indexmap.workspace = true
+regex.workspace = true
+serde.workspace = true
+url.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
+time = { workspace = true, features = ["formatting", "parsing", "macros"] }
+tokio = { workspace = true, features = ["io-std", "io-util", "macros", "process", "rt", "signal", "sync", "time"] }
+
+[[bin]]
+name = "felan"
+path = "src/main.rs"
+
+[target.'cfg(unix)'.dependencies]
+nix = { workspace = true, features = ["fs", "signal", "user"] }
+
+[dev-dependencies]
+tempfile.workspace = true

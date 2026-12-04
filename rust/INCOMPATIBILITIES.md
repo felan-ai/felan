@@ -129,6 +129,9 @@ A Rust string cannot hold a lone UTF-16 surrogate, so the input parser emits one
 ### I-026 The TUI runtime without the native helper (`felan-tui-screen`)
 pi-tui loads a compiled helper to read the state of the modifier keys. With it, Shift+Enter inserts a line break in Apple Terminal, which does not report that key combination. The Rust runtime has no such helper, because it needs foreign function calls and `unsafe` is denied. Shift+Enter in Apple Terminal therefore acts as Enter. Terminals that report modifiers (Kitty protocol, modifyOtherKeys) are not affected. Renders are scheduled when requested and not held to Node's 16 ms throttle, the runtime installs no handler for suspend or process exit and leaves both to the application, and unread input is discarded when the terminal mode is restored.
 
+### I-027 A headless prompt that resumes a session with a session option runs (`felan-cli`)
+`felan --mode text --session <id> --<extension-option>=<value> "<prompt>"` in the TypeScript client sends `config.set`, then exits with code 13 and Node's "unsettled top-level await" warning. It never sends the prompt. The Rust client sets the option and runs the prompt. The command-line comparison skips the recorded case `config-resumed-session` for a client executable and says so.
+
 ## Small differences in diagnostics
 
 - Invalid model configuration and invalid JSON report the Rust parser's wording, not the TypeBox or V8 text. Error codes are equal.

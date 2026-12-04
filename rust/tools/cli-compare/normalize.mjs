@@ -59,6 +59,26 @@ export function normalize(text, artifact, context) {
   return text;
 }
 
+// Usage on a streamed delta depends on network timing in the TypeScript daemon. The Rust daemon
+// reports the usage known at the event (ADR-022, declared as streaming-usage for the session comparison).
+export function declareStreamingUsage(artifacts, used) {
+  const out = { ...artifacts };
+  for (const name of Object.keys(out)) {
+    if (!/(^|-)stdout$/.test(name)) continue;
+    out[name] = out[name].split('\n').map(line => {
+      if (!line.startsWith('{')) return line;
+      let event;
+      try { event = JSON.parse(line); } catch { return line; }
+      if (JSON.stringify(event) !== line || event?.type !== 'message_update' || event.usage === undefined
+        || !/_(?:delta|start)$/.test(event.assistantMessageEvent?.type ?? '')) return line;
+      event.usage = '<declared:streaming-usage>';
+      used.add('streaming-usage');
+      return JSON.stringify(event);
+    }).join('\n');
+  }
+  return out;
+}
+
 export function differences(expected, actual) {
   const result = [];
   for (const name of new Set([...Object.keys(expected), ...Object.keys(actual)])) {
