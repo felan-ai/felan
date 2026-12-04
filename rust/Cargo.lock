@@ -678,6 +678,25 @@ dependencies = [
 ]
 
 [[package]]
+name = "felan-cli"
+version = "0.0.0"
+dependencies = [
+ "felan-client",
+ "felan-daemon-bin",
+ "felan-json",
+ "felan-protocol",
+ "icu_collator",
+ "nix 0.32.0",
+ "regex",
+ "serde",
+ "serde_json",
+ "sha2",
+ "time",
+ "tokio",
+ "url",
+]
+
+[[package]]
 name = "felan-client"
 version = "0.0.0"
 dependencies = [
@@ -1580,6 +1599,22 @@ dependencies = [
 ]
 
 [[package]]
+name = "felan-tui-editor"
+version = "0.0.0"
+dependencies = [
+ "felan-json",
+ "felan-tui-core",
+ "felan-tui-input",
+ "felan-tui-widgets",
+ "futures",
+ "icu_collator",
+ "regex",
+ "serde_json",
+ "tokio",
+ "tokio-util",
+]
+
+[[package]]
 name = "felan-tui-input"
 version = "0.0.0"
 dependencies = [
@@ -1589,16 +1624,30 @@ dependencies = [
 ]
 
 [[package]]
+name = "felan-tui-markdown"
+version = "0.0.0"
+dependencies = [
+ "fancy-regex",
+ "felan-json",
+ "felan-tui-core",
+ "regex",
+ "serde_json",
+]
+
+[[package]]
 name = "felan-tui-screen"
 version = "0.0.0"
 dependencies = [
+ "async-io",
  "base64",
  "felan-json",
  "felan-tui-core",
  "felan-tui-input",
+ "hex",
  "indexmap",
- "nix 0.32.0",
+ "rustix",
  "serde_json",
+ "sha2",
  "tokio",
 ]
 
