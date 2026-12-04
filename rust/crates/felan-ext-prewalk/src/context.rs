@@ -21,6 +21,13 @@ fn key(m: &Value) -> Option<Value> {
         ])
     })
 }
+/// A kept message is returned as a new message, never as the handle it came in with. The extension
+/// runner compares handles, and a changed list makes it replay the system prompt sections and tool
+/// declarations into one leading system message. The TypeScript hook returns deep copies on every
+/// request, so every request with Prewalk loaded gets that leading message.
+fn copy(message: &Value) -> ContextMessage {
+    ContextMessage::from(message.clone())
+}
 pub(crate) fn build(messages: &ContextMessages, s: &mut State) -> ContextMessages {
     let mut success = HashSet::new();
     let (mut entry, mut completion) = (None, None);
@@ -61,14 +68,14 @@ pub(crate) fn build(messages: &ContextMessages, s: &mut State) -> ContextMessage
                 && let Some(t) = v["customType"].as_str()
             {
                 if t == prompt("COMPLETION_MESSAGE_TYPE") {
-                    return (completion == Some(i)).then(|| m.clone());
+                    return (completion == Some(i)).then(|| copy(v));
                 }
                 if t.starts_with(prompt("CONTROL_MESSAGE_PREFIX")) {
                     return (entry == Some(i)
                         || (s.phase == Phase::Planning
                             && t == prompt("CONTINUATION_MESSAGE_TYPE")
                             && v["content"] == prompt("CONTINUATION_INSTRUCTION")))
-                    .then(|| m.clone());
+                    .then(|| copy(v));
                 }
             }
             if v["role"] == "toolResult"
@@ -93,7 +100,7 @@ pub(crate) fn build(messages: &ContextMessages, s: &mut State) -> ContextMessage
                     .retain(|p| !is_call(p));
                 return Some(ContextMessage::from(stripped));
             }
-            Some(m.clone())
+            Some(copy(v))
         });
         out.extend(kept)
     }

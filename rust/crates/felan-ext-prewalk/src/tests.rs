@@ -33,6 +33,23 @@ fn arming_tools() {
     }
 }
 #[test]
+fn context_returns_new_messages_so_the_runner_replays_the_system_prompt() {
+    let source: felan_extension::hooks::ContextMessages = [
+        json!({"role":"custom","customType":"felan-memory-context","content":"memory","timestamp":1}),
+        json!({"role":"user","content":"Hello","timestamp":2}),
+    ]
+    .into_iter()
+    .map(felan_extension::hooks::ContextMessage::from)
+    .collect();
+    let returned = context::build(&source, &mut State::default());
+    assert_eq!(returned.len(), source.len());
+    for (kept, original) in returned.iter().zip(&source) {
+        eq(&kept.snapshot(), &original.snapshot());
+        kept.edit(|v| v["edited"] = json!(true));
+        assert!(original.snapshot().get("edited").is_none());
+    }
+}
+#[test]
 fn turn_reduction() {
     for c in fixture(include_str!("../tests/reductions.json")) {
         let o = &c["options"];
