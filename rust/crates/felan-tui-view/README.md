@@ -19,6 +19,27 @@ done
 
 The theme recorder also copies the bundled theme JSON and extracts the rule table from Pi's system theme. Both activity and transcript recorders read the server frames under `rust/session-cases/reference*` through the TypeScript reducer. Activity replay checks the original state after each input. A frame without an activity change refers to the previous state. Render recordings cover widths 40, 80 and 120, both Felan themes and both Pi terminal color modes. The Rust tests read the fixtures without Node. Change a recorder to add a case; do not edit the recorded output by hand.
 
+## Record Markdown links
+
+The link recorders run the original components against a stub terminal. They set Pi's hyperlink capability for each frame and invalidate the original component before reading its lines. The Rust replay changes the capability on the mounted component's handle without an explicit invalidate. Fusion uses bare URL and email autolinks because the presentation protocol rejects angle-bracket autolinks and explicit `mailto:` destinations in documents.
+
+From `rust/`, with Node.js 22.23.4 and the existing TypeScript build:
+
+```sh
+(
+  scratch=$(mktemp -d /tmp/felan-links.XXXXXX) || exit 1
+  trap 'rmdir "$scratch/agent" "$scratch/home" "$scratch"' EXIT
+  mkdir "$scratch/home" "$scratch/agent" || exit 1
+  for crate in view panels forms; do
+    env -i PATH="$PATH" HOME="$scratch/home" FELAN_AGENT_DIR="$scratch/agent" \
+      PI_CODING_AGENT_DIR="$scratch/agent" TMPDIR="$scratch" FORCE_COLOR=1 \
+      LANG=en_US.UTF-8 node "crates/felan-tui-$crate/cases/record-hyperlinks.mjs" || exit 1
+  done
+)
+```
+
+Each recorder writes only its crate's `cases/hyperlinks.jsonl`. Pass an output path to compare a fresh recording without replacing the checked-in file. The ordinary crate tests replay the cases.
+
 ## Check
 
 ```sh

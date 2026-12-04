@@ -3,7 +3,11 @@ use std::{
     sync::{Arc, RwLock},
 };
 
-use felan_tui_core::{Component, colors::TerminalColorMode};
+use felan_tui_core::{
+    Component,
+    colors::TerminalColorMode,
+    terminal_image::{TerminalCapabilities, TerminalImagesHandle},
+};
 use felan_tui_input::{
     KeybindingDefinition, KeybindingValue, KeybindingsManager, SharedKeybindings,
 };
@@ -14,7 +18,11 @@ use felan_tui_view::{
     },
     compaction_presentation::{CompactionLayout, TranscriptCompaction},
     completion_text::{inline_text, message_text, summary_lines},
-    renderers::{context_view::ContextDocument, tools::*},
+    renderers::{
+        context_view::ContextDocument,
+        fusion::{FusionView, fusion_source},
+        tools::*,
+    },
     shell_execution::{ShellExecution, ShellExecutionMessage, shell_execution_message},
     startup_header::{StartupQuiet, startup_header},
     subagents::{
@@ -168,7 +176,6 @@ fn replay_value(
             compare(json!({"data": data, "processes": processes}), expected)
         }
         "fusion-view" | "fusion-document" => {
-            use felan_tui_view::renderers::fusion::{FusionView, fusion_source};
             let element = fusion_source(&input["element"], kind == "fusion-view")?;
             let mut component = FusionView::new(element, theme(text(&input["mode"]), text(&input["theme"])), Rc::new(|| 24), None);
             for (width, expected) in [40, 80, 120].into_iter().zip(array(expected)) { render(&mut component, width, expected)?; }
@@ -482,4 +489,77 @@ fn transcript_recordings_match() {
             .collect::<Vec<_>>()
             .join("\n")
     );
+}
+
+#[test]
+fn markdown_link_recordings_match() {
+    let mut cases = 0;
+    let mut frames = 0;
+    for line in include_str!("../cases/hyperlinks.jsonl").lines() {
+        let case = felan_json::parse(line).unwrap();
+        let images = TerminalImagesHandle::default();
+        let theme = theme("256color", "felan-dark");
+        let mut assistant;
+        let mut fusion;
+        if case["element"].is_object() {
+            let rows = case["rows"].as_u64().unwrap() as usize;
+            fusion = Some(
+                FusionView::new(
+                    fusion_source(&case["element"], false).unwrap(),
+                    theme,
+                    Rc::new(move || rows),
+                    None,
+                )
+                .with_terminal_images(images.clone()),
+            );
+            assistant = None;
+        } else {
+            let style = TranscriptStyle {
+                theme: Rc::new({
+                    let theme = theme.clone();
+                    move || theme.clone()
+                }),
+                markdown: Rc::new(client_markdown_theme(move || theme.clone())),
+                padding: 1,
+                mermaid: MermaidMode::Off,
+                transform_mermaid: None,
+            };
+            assistant = Some(
+                TranscriptAssistant::new(
+                    Rc::new(case["message"].clone()),
+                    false,
+                    case["streaming"] == true,
+                    style,
+                )
+                .with_terminal_images(Some(images.clone())),
+            );
+            fusion = None;
+        }
+        for (index, step) in array(&case["steps"]).iter().enumerate() {
+            if index != 0 {
+                images.borrow_mut().set_capabilities(TerminalCapabilities {
+                    hyperlinks: step["hyperlinks"] == true,
+                    ..Default::default()
+                });
+            }
+            let component: &mut dyn Component = if let Some(assistant) = &mut assistant {
+                if let Some(message) = step.get("update") {
+                    assistant.update_content(Rc::new(message.clone()), true);
+                }
+                assistant
+            } else {
+                fusion.as_mut().unwrap()
+            };
+            for (width, frame) in array(&case["widths"]).iter().zip(array(&step["frames"])) {
+                let width = width.as_u64().unwrap() as usize;
+                render(component, width, frame).unwrap_or_else(|error| {
+                    panic!("{} step {index}, width {width}: {error}", case["name"])
+                });
+                frames += 1;
+            }
+        }
+        cases += 1;
+    }
+    assert_eq!(cases, 3);
+    eprintln!("{cases} Markdown link cases matched in {frames} frames.");
 }

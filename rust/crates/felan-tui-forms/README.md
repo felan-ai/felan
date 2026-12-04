@@ -19,6 +19,8 @@ The script uses the original `TuiDialogs`, `createPresentationUi` and pi-tui mai
 
 The Rust replay compares raw custom component lines, including ANSI and cursor markers. For `select`, `input` and `editor`, the original key script drives the TypeScript dialogs and records each dialog call, its result and the original dialog lines in `hostRenders`. Rust verifies the calls and feeds those results into the driver. This crate does not compare the lines of the dialog components owned by the application. The transcript test reads the existing `execution-steer/final` recording directly. Edit the script to cover a new case rather than editing the recordings by hand.
 
+The form replay also reads `cases/hyperlinks.jsonl`. To record it, follow [Record Markdown links](../felan-tui-view/README.md#record-markdown-links) and run `crates/felan-tui-forms/cases/record-hyperlinks.mjs`. Mount the form with the current `TerminalImagesHandle` in `FormEnvironment.terminal_images`.
+
 ## Check
 
 Run these from `rust/`. The tests do not need Node.

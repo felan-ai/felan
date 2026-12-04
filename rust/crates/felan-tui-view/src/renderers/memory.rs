@@ -1,6 +1,9 @@
+use felan_tui_core::terminal_image::TerminalImagesHandle;
+
 use felan_client::ui::ui_text;
 use serde_json::{Value, json};
 
+use crate::markdown_view::MarkdownView;
 use crate::transcript::{items, string};
 
 use super::panel_actions::element_action;
@@ -79,7 +82,7 @@ pub fn memory_action(
 pub struct MemoryHistory {
     element: std::rc::Rc<Value>,
     theme: std::rc::Rc<crate::theme::Theme>,
-    body: Option<felan_tui_markdown::Markdown>,
+    body: Option<MarkdownView>,
     transcript: Option<crate::subagents::agent_transcript::AgentTranscript>,
     visible_rows: std::rc::Rc<dyn Fn() -> usize>,
     selected: usize,
@@ -130,7 +133,7 @@ impl MemoryHistory {
                 underline: plain,
                 ..Default::default()
             };
-            Markdown::new(
+            MarkdownView::new(Markdown::new(
                 ui_text(&felan_client::ui::decode_ui_markdown(
                     string(&element["markdown"]),
                     false,
@@ -140,7 +143,7 @@ impl MemoryHistory {
                 Rc::new(markdown),
                 None,
                 Default::default(),
-            )
+            ))
         });
         Ok(Self {
             element,
@@ -151,6 +154,13 @@ impl MemoryHistory {
             selected,
             offset,
         })
+    }
+
+    pub fn with_terminal_images(mut self, images: TerminalImagesHandle) -> Self {
+        if let Some(body) = &mut self.body {
+            body.set_terminal_images(Some(images));
+        }
+        self
     }
 
     pub fn set_transcript(

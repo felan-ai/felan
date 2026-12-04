@@ -198,6 +198,7 @@ pub(crate) async fn open(
             overlay_options: Some(Box::new(navigator_overlay_options)),
             ..Default::default()
         };
+        let images = tui.terminal_images();
         let style = TranscriptStyle {
             theme: local.theme.clone(),
             markdown: Rc::new(client_markdown_theme({
@@ -206,7 +207,7 @@ pub(crate) async fn open(
             })),
             padding: 1,
             mermaid: MermaidMode::Streaming,
-            transform_mermaid: Some(crate::mermaid::mermaid_transform(tui.terminal_images())),
+            transform_mermaid: Some(crate::mermaid::mermaid_transform(images.clone())),
         };
         let view = AgentNavigatorOptions {
             host: tui.host(),
@@ -217,7 +218,8 @@ pub(crate) async fn open(
             tool_presentation: Rc::new(|name| {
                 ask_user_tool_presentation(name).or_else(|| terminal_tool_presentation(name))
             }),
-            setup_transcript: Some(Rc::new(|transcript| {
+            setup_transcript: Some(Rc::new(move |transcript| {
+                transcript.set_terminal_images(images.clone());
                 transcript.set_message_presentation(Some(completion_presentation()))
             })),
             on_event: Rc::new(move |event| {

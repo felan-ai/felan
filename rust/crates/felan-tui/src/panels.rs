@@ -141,6 +141,7 @@ pub(crate) async fn present_active(
     let session = active.session.as_str();
     let hint = source["hint"]["id"].as_str().unwrap_or_default();
     let theme = (local.theme)();
+    let images = local.tui.borrow().terminal_images();
     let action = match hint {
         "felan.context-report" => {
             let positions = &context.panel_state.context;
@@ -169,7 +170,7 @@ pub(crate) async fn present_active(
                             move |action| finish(Some(action)),
                             offset,
                         )
-                        .map(component_handle)
+                        .map(|view| component_handle(view.with_terminal_images(images)))
                         .map_err(io::Error::other)?;
                         panel.replace(Some(view.clone()));
                         Ok(erase_component(&view))
@@ -197,7 +198,8 @@ pub(crate) async fn present_active(
                     });
                     dialogs.custom(tui, false, None, fullscreen(), done, |finish| {
                         erase_component(&component_handle(FusionPanel {
-                            view: FusionView::new(element, theme, rows, None),
+                            view: FusionView::new(element, theme, rows, None)
+                                .with_terminal_images(images),
                             host,
                             finish,
                         }))
@@ -266,7 +268,7 @@ pub(crate) async fn present_active(
                                     Default::default(),
                                     action,
                                 )
-                                .map(|p| erase_component(&component_handle(p)))
+                                .map(|panel| erase_component(&component_handle(panel)))
                                 .map_err(io::Error::other)
                             } else {
                                 let panel = ProcessesPanel::from_element(
@@ -318,7 +320,11 @@ pub(crate) async fn present_active(
                     let host = tui.host();
                     dialogs.try_custom(tui, false, None, fullscreen(), done, |finish| {
                         SavingsPanel::new(source, None, theme, host, finish)
-                            .map(|p| erase_component(&component_handle(p)))
+                            .map(|panel| {
+                                erase_component(&component_handle(
+                                    panel.with_terminal_images(images),
+                                ))
+                            })
                             .map_err(io::Error::other)
                     })
                 })
@@ -339,7 +345,7 @@ pub(crate) async fn present_active(
                             host,
                             Rc::new(move |event| finish(Some(event))),
                         )
-                        .map(component_handle)
+                        .map(|view| component_handle(view.with_terminal_images(images)))
                         .map_err(io::Error::other)?;
                         panel.replace(Some(view.clone()));
                         Ok(erase_component(&view))
@@ -558,7 +564,8 @@ async fn present_memory(
                 });
                 let mut view =
                     MemoryHistory::new(source.clone(), theme, rows, selected.as_deref(), offset)
-                        .map_err(io::Error::other)?;
+                        .map_err(io::Error::other)?
+                        .with_terminal_images(images.clone());
                 if let Some(run) = memory_transcript(&source["hint"]["data"]) {
                     let theme = local.theme.clone();
                     let style = TranscriptStyle {
@@ -581,7 +588,8 @@ async fn present_memory(
                             ask_user_tool_presentation(name)
                                 .or_else(|| terminal_tool_presentation(name))
                         }),
-                    );
+                    )
+                    .with_terminal_images(images);
                     let messages = run
                         .messages
                         .iter()

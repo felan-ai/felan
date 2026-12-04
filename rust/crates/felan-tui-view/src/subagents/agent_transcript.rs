@@ -6,6 +6,7 @@ use std::{
 
 use felan_tui_core::{
     Component, ComponentHandle, Container, Lines, MouseEvent, MouseResponse, component_handle,
+    terminal_image::TerminalImagesHandle,
 };
 use felan_tui_input::SharedKeybindings;
 use felan_tui_markdown::{DefaultTextStyle, Markdown, MarkdownOptions};
@@ -25,6 +26,7 @@ use super::{
 use crate::{
     compaction_presentation::{CompactionLayout, TranscriptCompaction},
     completion_text::message_text,
+    markdown_view::MarkdownView,
     shell_execution::{ShellExecution, ShellExecutionMessage},
     theme::{Theme, ThemeBg, ThemeColor, key_text},
     tool_activity::{LocalToolDisplayMode, ProjectedToolState, SnapshotLive, ToolActivityState},
@@ -68,6 +70,7 @@ pub struct AgentTranscript {
     tool_presentation: ToolPresentation,
     message_presentation: Option<MessagePresentation>,
     images: Option<Rc<ImageContext>>,
+    terminal_images: Option<TerminalImagesHandle>,
     projection: Option<Rc<AgentViewTranscript>>,
     projected_pending: HashSet<String>,
     expanded: bool,
@@ -105,6 +108,7 @@ impl AgentTranscript {
             tool_presentation,
             message_presentation: None,
             images: None,
+            terminal_images: None,
             projection: None,
             projected_pending: HashSet::new(),
             expanded: false,
@@ -119,6 +123,15 @@ impl AgentTranscript {
             streamed: None,
             completion: Vec::new(),
         }
+    }
+
+    pub fn with_terminal_images(mut self, images: TerminalImagesHandle) -> Self {
+        self.set_terminal_images(images);
+        self
+    }
+
+    pub fn set_terminal_images(&mut self, images: TerminalImagesHandle) {
+        self.terminal_images = Some(images);
     }
 
     pub fn set_images(&mut self, images: Option<Rc<ImageContext>>) {
@@ -310,12 +323,15 @@ impl AgentTranscript {
                 && streaming["role"] == "assistant"
             {
                 let stream = self.streamed.get_or_insert_with(|| {
-                    component_handle(TranscriptAssistant::new(
-                        streaming.clone(),
-                        self.hide_thinking,
-                        true,
-                        self.style.clone(),
-                    ))
+                    component_handle(
+                        TranscriptAssistant::new(
+                            streaming.clone(),
+                            self.hide_thinking,
+                            true,
+                            self.style.clone(),
+                        )
+                        .with_terminal_images(self.terminal_images.clone()),
+                    )
                 });
                 stream.borrow_mut().update_content(streaming.clone(), true);
                 self.container.add_child(stream.clone());
@@ -324,16 +340,23 @@ impl AgentTranscript {
                 for part in parts {
                     self.spacer();
                     let component: ComponentHandle = match part {
-                        StreamContent::Text { text } => component_handle(Markdown::new(
-                            text,
-                            self.style.padding,
-                            0,
-                            self.style.markdown.clone(),
-                            None,
-                            self.style.assistant_markdown((self.style.theme)(), true),
-                        )),
+                        StreamContent::Text { text } => component_handle(
+                            MarkdownView::new(Markdown::new(
+                                text,
+                                self.style.padding,
+                                0,
+                                self.style.markdown.clone(),
+                                None,
+                                self.style.assistant_markdown((self.style.theme)(), true),
+                            ))
+                            .with_terminal_images(self.terminal_images.clone()),
+                        ),
                         StreamContent::Thinking { thinking } => {
-                            self.style.thinking(thinking, self.hide_thinking)
+                            self.style.thinking_with_terminal_images(
+                                thinking,
+                                self.hide_thinking,
+                                self.terminal_images.clone(),
+                            )
                         }
                     };
                     self.container.add_child(component);
@@ -428,14 +451,17 @@ impl AgentTranscript {
             .iter()
             .filter(|fallback| fallback.before == index)
         {
-            self.container.add_child(component_handle(Markdown::new(
-                &fallback.text,
-                self.style.padding,
-                0,
-                self.style.markdown.clone(),
-                None,
-                Default::default(),
-            )));
+            self.container.add_child(component_handle(
+                MarkdownView::new(Markdown::new(
+                    &fallback.text,
+                    self.style.padding,
+                    0,
+                    self.style.markdown.clone(),
+                    None,
+                    Default::default(),
+                ))
+                .with_terminal_images(self.terminal_images.clone()),
+            ));
         }
     }
 
@@ -489,12 +515,15 @@ impl AgentTranscript {
                     existing.borrow_mut().update_content(message.clone(), false);
                     None
                 } else {
-                    Some(component_handle(TranscriptAssistant::new(
-                        message.clone(),
-                        self.hide_thinking,
-                        false,
-                        self.style.clone(),
-                    )))
+                    Some(component_handle(
+                        TranscriptAssistant::new(
+                            message.clone(),
+                            self.hide_thinking,
+                            false,
+                            self.style.clone(),
+                        )
+                        .with_terminal_images(self.terminal_images.clone()),
+                    ))
                 };
                 if let Some(component) = component {
                     self.container.add_child(component.clone());
@@ -520,7 +549,8 @@ impl AgentTranscript {
                         self.style.markdown.clone(),
                         self.hint(),
                         self.style.padding,
-                    );
+                    )
+                    .with_terminal_images(self.terminal_images.clone());
                     component.set_expanded(self.expanded);
                     let component = component_handle(component);
                     self.expandable
@@ -584,7 +614,8 @@ impl AgentTranscript {
         }
         if let Some(skill) = parse_skill_block(text) {
             let mut component =
-                TranscriptSkillInvocation::new(&skill, self.style.clone(), self.hint());
+                TranscriptSkillInvocation::new(&skill, self.style.clone(), self.hint())
+                    .with_terminal_images(self.terminal_images.clone());
             component.set_expanded(self.expanded);
             let component = component_handle(component);
             self.spacer();
@@ -605,18 +636,21 @@ impl AgentTranscript {
             bg_color: Some(Rc::new(move |text| bg().bg(ThemeBg::UserMessageBg, text))),
             ..Default::default()
         };
-        self.container.add_child(component_handle(Markdown::new(
-            text,
-            self.style.padding,
-            1,
-            self.style.markdown.clone(),
-            Some(default),
-            MarkdownOptions {
-                preserve_ordered_list_markers: true,
-                preserve_backslash_escapes: true,
-                ..Default::default()
-            },
-        )));
+        self.container.add_child(component_handle(
+            MarkdownView::new(Markdown::new(
+                text,
+                self.style.padding,
+                1,
+                self.style.markdown.clone(),
+                Some(default),
+                MarkdownOptions {
+                    preserve_ordered_list_markers: true,
+                    preserve_backslash_escapes: true,
+                    ..Default::default()
+                },
+            ))
+            .with_terminal_images(self.terminal_images.clone()),
+        ));
     }
 }
 

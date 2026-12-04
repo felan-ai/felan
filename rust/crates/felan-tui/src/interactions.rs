@@ -46,7 +46,6 @@ pub struct LocalDialogs {
     pub theme: ThemeSource,
     pub keys: SharedKeybindings,
     pub version: Rc<str>,
-    pub hyperlinks: bool,
     pub wake: Rc<Notify>,
 }
 
@@ -140,7 +139,7 @@ impl LocalDialogs {
             theme: (self.theme)(),
             keys: self.keys.clone(),
             version: self.version.clone(),
-            hyperlinks: self.hyperlinks,
+            terminal_images: self.tui.borrow().terminal_images(),
         })?;
         let toggle = mounted.toggle.take();
         let listener = Rc::new(Cell::new(None));

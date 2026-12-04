@@ -3,11 +3,13 @@ use std::{cell::RefCell, rc::Rc};
 use felan_tui_core::{
     CURSOR_MARKER, Component, Focusable, Lines, MouseEvent, MouseEventType, MouseResponse,
     MouseResult, TuiHostHandle, lines,
+    terminal_image::TerminalImagesHandle,
     utils::{strip_terminal_sequences, truncate_to_width, visible_width},
 };
 use felan_tui_editor::{Editor, EditorComponent, EditorOptions, EditorTheme};
 use felan_tui_input::SharedKeybindings;
 use felan_tui_markdown::{Markdown, MarkdownOptions};
+use felan_tui_view::markdown_view::MarkdownView;
 use felan_tui_view::theme::{
     Theme, ThemeColor::*, client_markdown_theme, client_select_list_theme,
 };
@@ -40,7 +42,7 @@ pub struct PlanReview {
     keys: SharedKeybindings,
     done: Rc<dyn Fn(Option<PlanResult>)>,
     validate: Option<Validate>,
-    markdown: Markdown,
+    markdown: MarkdownView,
     editor: Editor,
     submission: Rc<RefCell<Option<String>>>,
     layout: Option<EditorLayout>,
@@ -65,7 +67,7 @@ impl PlanReview {
         validate: Option<Validate>,
     ) -> Self {
         let t = theme.clone();
-        let markdown = Markdown::new(
+        let markdown = MarkdownView::new(Markdown::new(
             sanitize_plan(plan),
             0,
             0,
@@ -75,7 +77,7 @@ impl PlanReview {
                 preserve_ordered_list_markers: true,
                 ..Default::default()
             },
-        );
+        ));
         let t = theme.clone();
         let t2 = theme.clone();
         let mut editor = Editor::new(
@@ -113,6 +115,11 @@ impl PlanReview {
             closed: false,
             error: None,
         }
+    }
+
+    pub fn with_terminal_images(mut self, images: TerminalImagesHandle) -> Self {
+        self.markdown.set_terminal_images(Some(images));
+        self
     }
 
     pub fn dispose(&mut self) {

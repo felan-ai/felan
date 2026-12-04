@@ -105,7 +105,6 @@ impl DaemonTuiScreen {
         keys: SharedKeybindings,
         version: Rc<str>,
         cwd: String,
-        hyperlinks: bool,
     ) -> (Self, mpsc::UnboundedReceiver<Input>) {
         let wake = Rc::new(Notify::new());
         let (send, receive) = mpsc::unbounded_channel();
@@ -163,26 +162,28 @@ impl DaemonTuiScreen {
                 render_rail_in_editor: false,
             },
         ));
-        let transcript = component_handle(AgentTranscript::new(
-            TranscriptStyle {
-                theme: theme.clone(),
-                markdown: Rc::new(client_markdown_theme({
-                    let theme = theme.clone();
-                    move || theme()
-                })),
-                padding: 1,
-                mermaid: MermaidMode::Streaming,
-                transform_mermaid: Some(crate::mermaid::mermaid_transform(
-                    tui.borrow().terminal_images(),
-                )),
-            },
-            keys.clone(),
-            cfg!(target_os = "macos"),
-            Rc::new(move || host.request_render()),
-            Rc::new(|name| {
-                ask_user_tool_presentation(name).or_else(|| terminal_tool_presentation(name))
-            }),
-        ));
+        let images = tui.borrow().terminal_images();
+        let transcript = component_handle(
+            AgentTranscript::new(
+                TranscriptStyle {
+                    theme: theme.clone(),
+                    markdown: Rc::new(client_markdown_theme({
+                        let theme = theme.clone();
+                        move || theme()
+                    })),
+                    padding: 1,
+                    mermaid: MermaidMode::Streaming,
+                    transform_mermaid: Some(crate::mermaid::mermaid_transform(images.clone())),
+                },
+                keys.clone(),
+                cfg!(target_os = "macos"),
+                Rc::new(move || host.request_render()),
+                Rc::new(|name| {
+                    ask_user_tool_presentation(name).or_else(|| terminal_tool_presentation(name))
+                }),
+            )
+            .with_terminal_images(images),
+        );
         transcript
             .borrow_mut()
             .set_message_presentation(Some(completion_presentation()));
@@ -346,7 +347,6 @@ impl DaemonTuiScreen {
             theme,
             keys,
             version,
-            hyperlinks,
             wake,
         };
         (

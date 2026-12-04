@@ -19,6 +19,8 @@ Run this from the worktree root with Node 22.23.4 and the existing TypeScript bu
 
 Pass an output path to record without replacing `cases/application.json`. The Rust tests replay the settings and remote command text cases without Node. Do not edit the recording to fix a mismatch.
 
+To record `cases/capabilities.jsonl`, use the same isolated Node environment and run `rust/crates/felan-tui/cases/record-capabilities.mjs`. The script runs Pi's detector with fixture terminal variables and a stub tmux result. It never runs tmux. Pass an output path to keep the checked-in file unchanged. Run `cargo test -p felan-tui terminal_startup_capabilities_match_pi` from `rust/` to replay the cases without Node.
+
 ## Check
 
 Run these from `rust/`:

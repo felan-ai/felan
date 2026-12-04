@@ -5,10 +5,11 @@ use std::rc::Rc;
 use felan_client::ui::decode_ui_markdown;
 use felan_tui_core::{
     Component, Lines, MouseEvent, MouseEventType, MouseResponse, MouseResult, TuiHostHandle, lines,
-    utils::truncate_to_width,
+    terminal_image::TerminalImagesHandle, utils::truncate_to_width,
 };
 use felan_tui_markdown::{Markdown, MarkdownOptions};
 use felan_tui_view::{
+    markdown_view::MarkdownView,
     renderers::panel_actions::{element_action, panel_source},
     theme::{Theme, ThemeColor::*, client_markdown_theme},
 };
@@ -62,7 +63,7 @@ pub struct SavingsPanel {
     theme: Rc<Theme>,
     host: TuiHostHandle,
     done: Rc<dyn Fn(Option<Value>)>,
-    markdown: Markdown,
+    markdown: MarkdownView,
     cache: Option<(BodyKey, Lines)>,
     closed: bool,
     maximum: usize,
@@ -104,14 +105,14 @@ impl SavingsPanel {
             state.detail = None;
         }
         let t = theme.clone();
-        let markdown = Markdown::new(
+        let markdown = MarkdownView::new(Markdown::new(
             clean(&decode_ui_markdown(text(&source["markdown"]), false)),
             1,
             0,
             Rc::new(client_markdown_theme(move || t.clone())),
             None,
             MarkdownOptions::default(),
-        );
+        ));
         Ok(Self {
             source,
             dashboard,
@@ -124,6 +125,11 @@ impl SavingsPanel {
             closed: false,
             maximum: 0,
         })
+    }
+
+    pub fn with_terminal_images(mut self, images: TerminalImagesHandle) -> Self {
+        self.markdown.set_terminal_images(Some(images));
+        self
     }
 
     pub fn state(&self) -> &SavingsState {

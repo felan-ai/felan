@@ -6,7 +6,8 @@ use felan_client::{
 };
 use felan_tui_core::{Component, Lines, lines};
 use felan_tui_input::matches_key;
-use felan_tui_markdown::{Markdown, MarkdownOptions, MarkdownTheme, Style};
+use felan_tui_markdown::{Markdown, MarkdownTheme, Style};
+use felan_tui_view::markdown_view::MarkdownView;
 use felan_tui_view::theme::ThemeColor;
 use felan_tui_widgets::Text;
 use serde_json::{Map, Value};
@@ -27,7 +28,7 @@ pub fn create_generic_tui_driver<H: FormHost>(ui: &H) -> GenericTuiDriver<'_, H>
 const READ_HINT: &str = "↑/↓ scroll · PgUp/PgDn page · Enter continue · Esc dismiss";
 
 pub(crate) struct ReadText {
-    component: Markdown,
+    component: MarkdownView,
     hint: Text,
     offset: isize,
     env: FormEnvironment,
@@ -62,17 +63,15 @@ impl ReadText {
             underline: plain,
             ..Default::default()
         });
-        let component = Markdown::new(
+        let component = MarkdownView::new(Markdown::new(
             ui_text(message),
             1,
             0,
             theme,
             None,
-            MarkdownOptions {
-                hyperlinks: env.hyperlinks,
-                ..Default::default()
-            },
-        );
+            Default::default(),
+        ))
+        .with_terminal_images(Some(env.terminal_images.clone()));
         Self {
             component,
             hint: Text::new(READ_HINT, 1, 0, None),

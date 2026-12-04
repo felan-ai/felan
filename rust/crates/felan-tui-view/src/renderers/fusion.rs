@@ -4,6 +4,7 @@ use felan_client::ui::decode_ui_markdown;
 use felan_protocol::wire::parse_ui_presentation;
 use felan_tui_core::{
     Component, Lines, lines,
+    terminal_image::TerminalImagesHandle,
     utils::{truncate_to_width, wrap_text_with_ansi},
 };
 use felan_tui_markdown::{Markdown, MarkdownOptions};
@@ -12,6 +13,7 @@ use serde_json::Value;
 
 use super::panel_actions::checked_action;
 use crate::{
+    markdown_view::MarkdownView,
     theme::{Theme, ThemeColor, client_markdown_theme},
     transcript::{items, string},
 };
@@ -39,7 +41,7 @@ pub struct FusionView {
     element: Value,
     theme: Rc<Theme>,
     rows: Rc<dyn Fn() -> usize>,
-    body: Option<Markdown>,
+    body: Option<MarkdownView>,
     pub selected_item: usize,
     pub selected_action: usize,
     pub scroll: usize,
@@ -57,7 +59,7 @@ impl FusionView {
     ) -> Self {
         let assistant_theme = theme.clone();
         let body = (element["kind"] == "document").then(|| {
-            Markdown::new(
+            MarkdownView::new(Markdown::new(
                 clean_text(&decode_ui_markdown(string(&element["markdown"]), false)),
                 0,
                 0,
@@ -67,7 +69,7 @@ impl FusionView {
                     preserve_ordered_list_markers: true,
                     ..Default::default()
                 },
-            )
+            ))
         });
         let (selected_item, selected_action, scroll) =
             if let Some((item, action, scroll)) = navigation {
@@ -101,6 +103,13 @@ impl FusionView {
             maximum_scroll: 0,
             error: None,
         }
+    }
+
+    pub fn with_terminal_images(mut self, images: TerminalImagesHandle) -> Self {
+        if let Some(body) = &mut self.body {
+            body.set_terminal_images(Some(images));
+        }
+        self
     }
 
     pub fn element(&self) -> &Value {

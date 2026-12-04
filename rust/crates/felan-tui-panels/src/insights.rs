@@ -5,10 +5,11 @@ use std::{collections::HashMap, rc::Rc};
 use felan_client::ui::decode_ui_markdown;
 use felan_tui_core::{
     Component, Lines, MouseEvent, MouseEventType, MouseResponse, MouseResult, TuiHostHandle, lines,
-    utils::truncate_to_width,
+    terminal_image::TerminalImagesHandle, utils::truncate_to_width,
 };
 use felan_tui_markdown::{Markdown, MarkdownOptions, MarkdownTheme};
 use felan_tui_view::{
+    markdown_view::MarkdownView,
     renderers::panel_actions::{element_action, panel_source},
     theme::{Theme, ThemeColor, ThemeColor::*, client_markdown_theme},
 };
@@ -66,7 +67,7 @@ pub struct InsightsPanel {
     theme: Rc<Theme>,
     host: TuiHostHandle,
     done: Rc<dyn Fn(InsightsOutcome)>,
-    markdown: Markdown,
+    markdown: MarkdownView,
     cache: HashMap<BodyKey, Lines>,
     closed: bool,
     maximum: usize,
@@ -86,14 +87,14 @@ impl InsightsPanel {
             return Err("Expected an insights document.".into());
         }
         let dashboard = data::dashboard(&source["data"]);
-        let markdown = Markdown::new(
+        let markdown = MarkdownView::new(Markdown::new(
             clean(&decode_ui_markdown(text(&source["markdown"]), false)),
             1,
             0,
             Rc::new(markdown_theme(&theme)),
             None,
             MarkdownOptions::default(),
-        );
+        ));
         Ok(Self {
             source,
             dashboard,
@@ -107,6 +108,11 @@ impl InsightsPanel {
             maximum: 0,
             format_start: Rc::new(start_label_utc),
         })
+    }
+
+    pub fn with_terminal_images(mut self, images: TerminalImagesHandle) -> Self {
+        self.markdown.set_terminal_images(Some(images));
+        self
     }
 
     pub fn set_start_formatter(&mut self, format_start: FormatStart) {

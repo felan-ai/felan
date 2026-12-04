@@ -15,7 +15,7 @@ use felan_client::{
     wait_for_daemon_stop,
 };
 use felan_protocol::{ControlResponseOutcome, DaemonIdentity, HostMode, Operation};
-use felan_tui_core::{colors::TerminalColorMode, terminal_colors::TerminalColors};
+use felan_tui_core::{terminal_colors::TerminalColors, terminal_image::get_terminal_color_mode};
 use felan_tui_dialogs::{
     dialogs::{DialogId, DialogTimer, ThemeSource},
     keybindings::{create_client_keybindings, parse_client_keybindings},
@@ -90,13 +90,8 @@ async fn run(
             .update(None, json!({"presentation":presentation}))
             .await?;
     }
-    let mode = if std::env::var("COLORTERM")
-        .is_ok_and(|value| matches!(value.as_str(), "truecolor" | "24bit"))
-    {
-        TerminalColorMode::TrueColor
-    } else {
-        TerminalColorMode::Ansi256
-    };
+    let capabilities = crate::terminal_capabilities::terminal_capabilities().await;
+    let mode = get_terminal_color_mode(capabilities);
     let appearance = Rc::new(Cell::new(ClientThemes::appearance_hint(
         &std::env::var("COLORFGBG").unwrap_or_default(),
     )));
@@ -147,11 +142,13 @@ async fn run(
     let tui = Rc::new(RefCell::new(Tui::new_alternate(
         terminal,
         TuiOptions::default(),
-        AltScreenOptions::default(),
+        AltScreenOptions {
+            capabilities: Some(capabilities),
+            ..Default::default()
+        },
     )));
     let input = UnixInput::open().map_err(|error| error.to_string())?;
     let controller = TuiSessionController::new(client);
-    let hyperlinks = std::env::var("PI_HYPERLINKS").as_deref() != Ok("0");
     let (screen, inputs) = DaemonTuiScreen::new(
         controller.clone(),
         tui.clone(),
@@ -159,7 +156,6 @@ async fn run(
         keys,
         options.version.into(),
         options.session.cwd.clone(),
-        hyperlinks,
     );
     let screen = Rc::new(screen);
     let (form_sender, forms) = mpsc::unbounded_channel();

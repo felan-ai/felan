@@ -7,7 +7,9 @@ use std::{
 
 use felan_tui_core::{
     Component, ComponentHandle, Container, Lines, MouseButton, MouseEvent, MouseEventType,
-    MouseResponse, MouseResult, component_handle, lines, utils::strip_terminal_sequences,
+    MouseResponse, MouseResult, component_handle, lines,
+    terminal_image::{ImageProtocol, TerminalImagesHandle},
+    utils::strip_terminal_sequences,
 };
 use felan_tui_markdown::{
     DefaultTextStyle, Markdown, MarkdownOptions, MarkdownTheme, MarkdownTransform,
@@ -21,6 +23,7 @@ use serde_json::Value;
 
 use super::types::MermaidMode;
 use crate::{
+    markdown_view::MarkdownView,
     text::trim,
     theme::{Theme, ThemeBg, ThemeColor},
     thinking_groups::thinking_transform,
@@ -60,6 +63,15 @@ impl TranscriptStyle {
     }
 
     pub fn thinking(&self, text: &str, hidden: bool) -> ComponentHandle {
+        self.thinking_with_terminal_images(text, hidden, None)
+    }
+
+    pub(crate) fn thinking_with_terminal_images(
+        &self,
+        text: &str,
+        hidden: bool,
+        images: Option<TerminalImagesHandle>,
+    ) -> ComponentHandle {
         let theme = (self.theme)();
         if hidden {
             return component_handle(Text::new(
@@ -77,24 +89,27 @@ impl TranscriptStyle {
             italic: true,
             ..Default::default()
         };
-        component_handle(Markdown::new(
-            text,
-            self.padding,
-            0,
-            self.markdown.clone(),
-            Some(default),
-            MarkdownOptions {
-                transform: Some(thinking_transform()),
-                ..Default::default()
-            },
-        ))
+        component_handle(
+            MarkdownView::new(Markdown::new(
+                text,
+                self.padding,
+                0,
+                self.markdown.clone(),
+                Some(default),
+                MarkdownOptions {
+                    transform: Some(thinking_transform()),
+                    ..Default::default()
+                },
+            ))
+            .with_terminal_images(images),
+        )
     }
 }
 
 struct TextPart {
     text: String,
     component: ComponentHandle,
-    streaming: Option<Rc<RefCell<StreamingMarkdown>>>,
+    streaming: Option<Rc<RefCell<MarkdownView<StreamingMarkdown>>>>,
 }
 
 struct ThinkingPart {
@@ -107,6 +122,7 @@ pub struct TranscriptAssistant {
     content: Container,
     message: Rc<Value>,
     style: TranscriptStyle,
+    images: Option<TerminalImagesHandle>,
     rendered_theme: Option<Rc<Theme>>,
     default_hidden: bool,
     hidden: HashMap<usize, bool>,
@@ -122,6 +138,7 @@ impl TranscriptAssistant {
             content: Container::default(),
             message,
             style,
+            images: None,
             rendered_theme: None,
             default_hidden: hidden,
             hidden: HashMap::new(),
@@ -130,6 +147,11 @@ impl TranscriptAssistant {
             text_parts: Vec::new(),
             thinking_parts: Vec::new(),
         }
+    }
+
+    pub fn with_terminal_images(mut self, images: Option<TerminalImagesHandle>) -> Self {
+        self.images = images;
+        self
     }
 
     pub fn update_content(&mut self, message: Rc<Value>, streaming: bool) {
@@ -192,23 +214,29 @@ impl TranscriptAssistant {
                 } else {
                     let options = self.style.assistant_markdown(theme.clone(), self.streaming);
                     let (component, streaming): (ComponentHandle, _) = if self.streaming {
-                        let streaming = component_handle(StreamingMarkdown::new(
-                            text,
-                            self.style.padding,
-                            self.style.markdown.clone(),
-                            options,
-                        ));
+                        let streaming = component_handle(
+                            MarkdownView::streaming(StreamingMarkdown::new(
+                                text,
+                                self.style.padding,
+                                self.style.markdown.clone(),
+                                options,
+                            ))
+                            .with_terminal_images(self.images.clone()),
+                        );
                         (streaming.clone(), Some(streaming))
                     } else {
                         (
-                            component_handle(Markdown::new(
-                                text,
-                                self.style.padding,
-                                0,
-                                self.style.markdown.clone(),
-                                None,
-                                options,
-                            )),
+                            component_handle(
+                                MarkdownView::new(Markdown::new(
+                                    text,
+                                    self.style.padding,
+                                    0,
+                                    self.style.markdown.clone(),
+                                    None,
+                                    options,
+                                ))
+                                .with_terminal_images(self.images.clone()),
+                            ),
                             None,
                         )
                     };
@@ -247,7 +275,11 @@ impl TranscriptAssistant {
                     let entry = previous.unwrap_or_else(|| {
                         let clicked = self.clicked.clone();
                         let component = component_handle(MouseRegion::new(
-                            self.style.thinking(&text, hidden),
+                            self.style.thinking_with_terminal_images(
+                                &text,
+                                hidden,
+                                self.images.clone(),
+                            ),
                             std::boxed::Box::new(move |event| {
                                 if event.kind != MouseEventType::Click
                                     || event.button != MouseButton::Left
@@ -359,6 +391,7 @@ pub struct TranscriptSkillInvocation {
     hint: Rc<dyn Fn() -> String>,
     expanded: bool,
     rendered: Option<(Rc<Theme>, Box)>,
+    images: Option<TerminalImagesHandle>,
 }
 
 impl TranscriptSkillInvocation {
@@ -374,8 +407,14 @@ impl TranscriptSkillInvocation {
             hint,
             expanded: false,
             rendered: None,
+            images: None,
         }
     }
+    pub fn with_terminal_images(mut self, images: Option<TerminalImagesHandle>) -> Self {
+        self.images = images;
+        self
+    }
+
     pub fn set_expanded(&mut self, expanded: bool) {
         if expanded != self.expanded {
             self.expanded = expanded;
@@ -403,14 +442,17 @@ impl Component for TranscriptSkillInvocation {
                     })),
                     ..Default::default()
                 };
-                display.add_child(component_handle(Markdown::new(
-                    format!("**{}**\n\n{}", self.name, self.content),
-                    0,
-                    0,
-                    self.style.markdown.clone(),
-                    Some(default),
-                    Default::default(),
-                )));
+                display.add_child(component_handle(
+                    MarkdownView::new(Markdown::new(
+                        format!("**{}**\n\n{}", self.name, self.content),
+                        0,
+                        0,
+                        self.style.markdown.clone(),
+                        Some(default),
+                        Default::default(),
+                    ))
+                    .with_terminal_images(self.images.clone()),
+                ));
             } else {
                 let hint = format!(" ({} to expand)", (self.hint)());
                 display.add_child(component_handle(Text::new(
@@ -482,6 +524,7 @@ pub struct AgentToolPresentation {
 
 struct ToolDraw {
     call_revision: u64,
+    image_protocol: Option<ImageProtocol>,
     theme: Rc<Theme>,
     body: ComponentHandle,
 }
@@ -499,7 +542,7 @@ pub struct TranscriptTool {
     images: Option<Rc<ImageContext>>,
     grouped: Option<ToolActivityGroupComponent>,
     individual: Option<ToolDraw>,
-    grouped_images: Option<(u64, Container)>,
+    grouped_images: Option<(u64, ImageProtocol, Container)>,
     lines: Option<(usize, Lines, Lines, Lines)>,
 }
 
@@ -561,6 +604,7 @@ impl TranscriptTool {
         call: &ToolActivityCall,
         theme: &Rc<Theme>,
         cwd: &str,
+        render_images: bool,
     ) -> ComponentHandle {
         let context = ToolRenderContext {
             cwd,
@@ -599,7 +643,7 @@ impl TranscriptTool {
                     for part in &result.content {
                         match part["type"].as_str() {
                             Some("text") => output.push(string(&part["text"]).into()),
-                            Some("image") if self.images.is_none() => output.push(format!(
+                            Some("image") if !render_images => output.push(format!(
                                 "[Image: {}]",
                                 part["mimeType"].as_str().unwrap_or("unknown")
                             )),
@@ -651,7 +695,9 @@ impl TranscriptTool {
             display.add_child(component_handle(Spacer::new(1)));
             display.add_child(component_handle(body));
         }
-        display.children.extend(self.image_children(call));
+        if render_images {
+            display.children.extend(self.image_children(call));
+        }
         component_handle(display)
     }
     fn image_children(&self, call: &ToolActivityCall) -> Vec<ComponentHandle> {
@@ -694,28 +740,31 @@ impl Component for TranscriptTool {
         let Some(call) = state.call(&self.id) else {
             return Lines::default();
         };
+        let image_protocol = self
+            .images
+            .as_ref()
+            .and_then(|images| images.terminal_images.borrow().capabilities()?.images);
         if state.mode() == LocalToolDisplayMode::Grouped && !is_renderer_preserved(&call.name) {
             let anchor = state
                 .placement(&self.id)
                 .is_some_and(|placement| placement.anchor);
-            let image_lines = if self.images.is_some() {
-                if self
-                    .grouped_images
-                    .as_ref()
-                    .is_none_or(|(rev, _)| *rev != call.revision())
-                {
-                    let mut content = Container::default();
-                    content.children = self.image_children(call);
-                    self.grouped_images = Some((call.revision(), content));
-                }
-                self.grouped_images
-                    .as_mut()
-                    .expect("grouped image component")
-                    .1
-                    .render(width)
-            } else {
-                Lines::default()
-            };
+            let image_lines =
+                if let Some(protocol) = image_protocol {
+                    if self.grouped_images.as_ref().is_none_or(|(rev, cached, _)| {
+                        *rev != call.revision() || *cached != protocol
+                    }) {
+                        let mut content = Container::default();
+                        content.children = self.image_children(call);
+                        self.grouped_images = Some((call.revision(), protocol, content));
+                    }
+                    self.grouped_images
+                        .as_mut()
+                        .expect("grouped image component")
+                        .2
+                        .render(width)
+                } else {
+                    Lines::default()
+                };
             if !anchor {
                 return image_lines;
             }
@@ -751,11 +800,14 @@ impl Component for TranscriptTool {
             return result;
         }
         if self.individual.as_ref().is_none_or(|draw| {
-            draw.call_revision != call.revision() || !Rc::ptr_eq(&draw.theme, &theme)
+            draw.call_revision != call.revision()
+                || draw.image_protocol != image_protocol
+                || !Rc::ptr_eq(&draw.theme, &theme)
         }) {
             self.individual = Some(ToolDraw {
                 call_revision: call.revision(),
-                body: self.build_individual(call, &theme, state.cwd()),
+                body: self.build_individual(call, &theme, state.cwd(), image_protocol.is_some()),
+                image_protocol,
                 theme,
             });
         }
@@ -769,7 +821,7 @@ impl Component for TranscriptTool {
     }
     fn invalidate(&mut self) {
         self.individual = None;
-        if let Some((_, images)) = &mut self.grouped_images {
+        if let Some((_, _, images)) = &mut self.grouped_images {
             images.invalidate();
         }
         if let Some(group) = &mut self.grouped {

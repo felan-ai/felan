@@ -3,6 +3,7 @@ use std::rc::Rc;
 use felan_client::ui::decode_ui_markdown;
 use felan_tui_core::{
     Component, Lines, lines,
+    terminal_image::TerminalImagesHandle,
     utils::{strip_terminal_sequences, truncate_to_width},
 };
 use felan_tui_input::matches_key;
@@ -10,12 +11,13 @@ use felan_tui_markdown::{Markdown, MarkdownTheme, Style};
 use serde_json::{Value, json};
 
 use crate::{
+    markdown_view::MarkdownView,
     theme::{Theme, ThemeColor, client_markdown_theme},
     transcript::{items, string},
 };
 
 pub struct ContextDocument {
-    body: Markdown,
+    body: MarkdownView,
     heading: String,
     rows: Rc<dyn Fn() -> usize>,
     close: Box<dyn FnMut(Value)>,
@@ -63,14 +65,14 @@ impl ContextDocument {
             list_bullet: color(Accent),
             ..client_markdown_theme(move || theme_source.clone())
         };
-        let body = Markdown::new(
+        let body = MarkdownView::new(Markdown::new(
             safe(&decode_ui_markdown(string(&element["markdown"]), false)),
             1,
             0,
             Rc::new(markdown),
             None,
             Default::default(),
-        );
+        ));
         let heading = theme.fg(Accent, &theme.bold(&safe(string(&element["title"]))));
         Ok(Self {
             body,
@@ -81,6 +83,11 @@ impl ContextDocument {
             request,
             offset,
         })
+    }
+
+    pub fn with_terminal_images(mut self, images: TerminalImagesHandle) -> Self {
+        self.body.set_terminal_images(Some(images));
+        self
     }
 
     pub fn offset(&self) -> usize {

@@ -16,6 +16,7 @@ use felan_client::{
 };
 use felan_tui_core::{
     Component, MouseButton, MouseEvent, MouseEventType, colors::TerminalColorMode,
+    terminal_image::TerminalCapabilities,
 };
 use felan_tui_forms::*;
 use felan_tui_input::{
@@ -140,12 +141,13 @@ impl RecordingHost {
             rows,
         };
         let mut tui = Tui::new(terminal, Default::default());
+        let images = tui.terminal_images();
         let env = FormEnvironment {
             tui: tui.host(),
             theme: theme(text(&self.spec["theme"]), TerminalColorMode::Ansi256),
             keys: get_keybindings(),
             version: text(&self.spec["version"]).into(),
-            hyperlinks: false,
+            terminal_images: images.clone(),
         };
         let MountedDialog {
             component,
@@ -183,6 +185,12 @@ impl RecordingHost {
                         answer = Some((&mut pending).await);
                     }
                     Some(key) if key == "abort" => signal.cancel(),
+                    Some(key) if let Some(hyperlinks) = key["hyperlinks"].as_bool() => {
+                        images.borrow_mut().set_capabilities(TerminalCapabilities {
+                            hyperlinks,
+                            ..Default::default()
+                        });
+                    }
                     Some(key) if key.is_object() => {
                         let position = array(&key["click"]);
                         let (x, y) = (
@@ -421,7 +429,10 @@ async fn forms_match_original() {
     let mut cases = 0;
     let mut checkpoints = 0;
     let mut dialog_calls = 0;
-    for line in include_str!("../cases/forms.jsonl").lines() {
+    for line in include_str!("../cases/forms.jsonl")
+        .lines()
+        .chain(include_str!("../cases/hyperlinks.jsonl").lines())
+    {
         let spec = felan_json::parse(line).unwrap();
         let name = text(&spec["name"]).to_owned();
         if std::env::var("FELAN_FORMS_CASE").is_ok_and(|prefix| !name.starts_with(&prefix)) {

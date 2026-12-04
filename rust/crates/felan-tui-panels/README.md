@@ -16,6 +16,8 @@ cargo-clippy clippy -p felan-tui-panels --all-targets -- -D warnings
 
 The tests do not need Node. To print the case and frame counts for each panel, add `-- --nocapture` to `cargo test`.
 
+The plan review test reads `cases/hyperlinks.jsonl`. To record it, follow [Record Markdown links](../felan-tui-view/README.md#record-markdown-links) and run `crates/felan-tui-panels/cases/record-hyperlinks.mjs`. Pass the current `TerminalImagesHandle` to `PlanReview::with_terminal_images` when mounting the view.
+
 ## Record the TypeScript output
 
 Use Node.js 22.23.4 and the existing `apps/felan/dist`. The recorder reads the session references and calls the built panel classes with a terminal stub. It does not start a client or a daemon. The clock and locale are fixed. From `rust/`:

@@ -1,0 +1,11 @@
+{"name":"unknown","env":{"TERM":"xterm-256color"},"expected":{"caps":{"images":null,"trueColor":false,"hyperlinks":false},"probes":0,"colorMode":"256color"}}
+{"name":"true-color-hint","env":{"COLORTERM":"24BIT"},"expected":{"caps":{"images":null,"trueColor":true,"hyperlinks":false},"probes":0,"colorMode":"truecolor"}}
+{"name":"direct-term","env":{"TERM":"xterm-direct"},"expected":{"caps":{"images":null,"trueColor":true,"hyperlinks":false},"probes":0,"colorMode":"truecolor"}}
+{"name":"ghostty-no-colorterm","env":{"TERM_PROGRAM":"ghostty"},"expected":{"caps":{"images":"kitty","trueColor":true,"hyperlinks":true},"probes":0,"colorMode":"truecolor"}}
+{"name":"vscode-no-colorterm","env":{"TERM_PROGRAM":"vscode"},"expected":{"caps":{"images":null,"trueColor":true,"hyperlinks":true},"probes":0,"colorMode":"truecolor"}}
+{"name":"iterm2","env":{"TERM_PROGRAM":"iTerm.app"},"expected":{"caps":{"images":"iterm2","trueColor":true,"hyperlinks":true},"probes":0,"colorMode":"truecolor"}}
+{"name":"overrides-off","env":{"TERM_PROGRAM":"kitty","PI_HYPERLINKS":"0","PI_TRUE_COLOR":"0","PI_IMAGE_PROTOCOL":"none"},"expected":{"caps":{"images":null,"trueColor":false,"hyperlinks":false},"probes":0,"colorMode":"256color"}}
+{"name":"overrides-on","env":{"PI_HYPERLINKS":"1","PI_TRUE_COLOR":"1","PI_IMAGE_PROTOCOL":"kitty"},"expected":{"caps":{"images":"kitty","trueColor":true,"hyperlinks":true},"probes":0,"colorMode":"truecolor"}}
+{"name":"tmux-forwards","env":{"TMUX":"fixture"},"forwards":true,"expected":{"caps":{"images":null,"trueColor":false,"hyperlinks":true},"probes":1,"colorMode":"256color"}}
+{"name":"tmux-strips","env":{"TERM":"tmux-256color","COLORTERM":"truecolor"},"forwards":false,"expected":{"caps":{"images":null,"trueColor":true,"hyperlinks":false},"probes":1,"colorMode":"truecolor"}}
+{"name":"tmux-override","env":{"TMUX":"fixture","PI_HYPERLINKS":"1"},"forwards":false,"expected":{"caps":{"images":null,"trueColor":false,"hyperlinks":true},"probes":0,"colorMode":"256color"}}

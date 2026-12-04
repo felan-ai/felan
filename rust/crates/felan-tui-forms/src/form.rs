@@ -3,6 +3,7 @@ use std::{cell::RefCell, rc::Rc, sync::Arc, time::Duration};
 use felan_ext_ask_user::{AskUserQuestion, AskUserRequest, MAX_ASK_USER_QUESTIONS};
 use felan_tui_core::{
     Component, Focusable, Lines, MouseEvent, MouseResponse, TuiHostHandle, lines,
+    terminal_image::TerminalImagesHandle,
     utils::{truncate_to_width, wrap_text_with_ansi},
 };
 use felan_tui_editor::{Editor, EditorComponent, EditorTheme};
@@ -167,7 +168,7 @@ pub struct FormEnvironment {
     pub theme: Rc<Theme>,
     pub keys: SharedKeybindings,
     pub version: Rc<str>,
-    pub hyperlinks: bool,
+    pub terminal_images: TerminalImagesHandle,
 }
 
 type Progress = Box<dyn FnMut(&[QuestionAnswer])>;

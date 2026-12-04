@@ -4,6 +4,7 @@ pub mod tool_activity;
 pub mod client;
 pub mod compaction_presentation;
 pub mod completion_text;
+pub mod markdown_view;
 pub mod presenters;
 pub mod renderers;
 pub mod shell_execution;

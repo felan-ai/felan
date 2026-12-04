@@ -2,7 +2,7 @@ use std::{fmt, rc::Rc};
 
 use felan_tui_core::{
     Component, Container, Lines, MouseButton, MouseEvent, MouseEventType, MouseResponse,
-    MouseResult, component_handle,
+    MouseResult, component_handle, terminal_image::TerminalImagesHandle,
 };
 use felan_tui_markdown::{Markdown, MarkdownTheme};
 use felan_tui_widgets::{Box, Spacer, Text};
@@ -10,6 +10,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 use crate::{
+    markdown_view::MarkdownView,
     theme::{Theme, ThemeBg, ThemeColor},
     tool_activity::timestamp,
 };
@@ -123,6 +124,7 @@ pub struct TranscriptCompaction {
     pad: usize,
     expanded: bool,
     rendered: Option<(Rc<Theme>, std::boxed::Box<dyn Component>)>,
+    images: Option<TerminalImagesHandle>,
 }
 
 impl TranscriptCompaction {
@@ -145,7 +147,13 @@ impl TranscriptCompaction {
             pad: padding,
             expanded: false,
             rendered: None,
+            images: None,
         }
+    }
+
+    pub fn with_terminal_images(mut self, images: Option<TerminalImagesHandle>) -> Self {
+        self.images = images;
+        self
     }
 
     pub fn set_expanded(&mut self, expanded: bool) {
@@ -200,14 +208,17 @@ impl TranscriptCompaction {
             }
             let summary = self.message["summary"].as_str().unwrap_or_default();
             let markdown = format!("**Compacted from {grouped} tokens**\n\n{summary}");
-            content.add_child(component_handle(Markdown::new(
-                markdown,
-                pad,
-                0,
-                self.markdown.clone(),
-                None,
-                Default::default(),
-            )));
+            content.add_child(component_handle(
+                MarkdownView::new(Markdown::new(
+                    markdown,
+                    pad,
+                    0,
+                    self.markdown.clone(),
+                    None,
+                    Default::default(),
+                ))
+                .with_terminal_images(self.images.clone()),
+            ));
         }
         match self.layout {
             CompactionLayout::Inline => std::boxed::Box::new(content),

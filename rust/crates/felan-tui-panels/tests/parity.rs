@@ -4,7 +4,9 @@ use felan_ext_prompt_history::PromptHistoryItem;
 use felan_ext_tasks::parse_task_state;
 use felan_tui_core::{
     Component, Focusable, MouseButton, MouseEvent, MouseEventType, TuiHost,
-    colors::TerminalColorMode, lines,
+    colors::TerminalColorMode,
+    lines,
+    terminal_image::{TerminalCapabilities, TerminalImagesHandle},
 };
 use felan_tui_input::get_keybindings;
 use felan_tui_panels::{
@@ -458,4 +460,55 @@ fn prompt_rejects_stale_search_updates() {
     assert!(picker.update_search(requests[1].generation, SearchState::default()));
     picker.dispose();
     assert!(!picker.update_search(requests[1].generation, SearchState::default()));
+}
+
+#[test]
+fn plan_review_link_recording_matches() {
+    let case = felan_json::parse(include_str!("../cases/hyperlinks.jsonl")).unwrap();
+    let theme = bundled_client_themes(ThemeOptions {
+        mode: TerminalColorMode::Ansi256,
+        attributes: true,
+    })
+    .unwrap()
+    .remove("felan-dark")
+    .unwrap();
+    let images = TerminalImagesHandle::default();
+    let mut panel = PlanReview::new(
+        Rc::new(Host(number(&case["rows"]))),
+        theme,
+        get_keybindings(),
+        text(&case["markdown"]),
+        Rc::new(|_| {}),
+        None,
+    )
+    .with_terminal_images(images.clone());
+    panel.set_focused(true);
+    let mut frames = 0;
+    for (index, step) in array(&case["steps"]).iter().enumerate() {
+        if index != 0 {
+            images.borrow_mut().set_capabilities(TerminalCapabilities {
+                hyperlinks: step["hyperlinks"] == true,
+                ..Default::default()
+            });
+        }
+        let actual = panel.render(number(&case["width"]));
+        let expected = array(&step["frame"]);
+        assert_eq!(
+            actual.len(),
+            expected.len(),
+            "{} step {index}",
+            case["name"]
+        );
+        for (row, (actual, expected)) in actual.iter().zip(expected).enumerate() {
+            assert_eq!(
+                actual.as_ref(),
+                text(expected),
+                "{} step {index} row {row}",
+                case["name"]
+            );
+        }
+        frames += 1;
+    }
+    assert_eq!(frames, 3);
+    eprintln!("1 plan review link case matched in {frames} frames.");
 }
