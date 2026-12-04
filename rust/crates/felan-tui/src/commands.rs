@@ -14,7 +14,6 @@ use felan_tui_dialogs::{
     session_navigator::{
         SessionAction, SessionListing, SessionNavigatorOptions, SessionSelection, pick_session,
     },
-    settings_menu::SettingsEntry,
     tree_navigator::{TreeNavigatorOptions, TreeSelection, TreeViewState, pick_tree_entry},
 };
 use felan_tui_editor::{AutocompleteItem, SlashCommand};
@@ -1087,116 +1086,6 @@ impl CommandContext {
             }
             _ => Err(error("Usage: /daemon status|logs|stop|restart [force]")),
         }
-    }
-
-    async fn settings(&self) -> Result<()> {
-        let values = self.preferences.borrow().values().clone();
-        let entries = [
-            ("theme", "Theme", vec![]),
-            ("hideThinking", "Hide thinking", vec!["false", "true"]),
-            ("showImages", "Show images", vec!["true", "false"]),
-            ("editorPadding", "Editor padding", vec!["0", "1", "2", "3"]),
-            ("toolDisplay", "Tool display", vec!["grouped", "full"]),
-            (
-                "quietStartup",
-                "Quiet startup",
-                vec!["false", "header", "true"],
-            ),
-            (
-                "fullscreenScrollbar",
-                "Fullscreen scrollbar",
-                vec!["auto", "always", "hidden"],
-            ),
-            (
-                "fullscreenCopyOnSelect",
-                "Copy on select",
-                vec!["true", "false"],
-            ),
-        ]
-        .into_iter()
-        .map(|(id, label, options)| {
-            let preview = (id == "theme").then(|| {
-                let (screen, themes, preferences) = (
-                    self.screen.clone(),
-                    self.themes.clone(),
-                    self.preferences.clone(),
-                );
-                Rc::new(move |value: Option<&str>| {
-                    let _ = themes.borrow_mut().preview(value.map(str::to_owned));
-                    let values = preferences.borrow();
-                    let _ = screen.apply_preferences(values.values());
-                    screen.update(values.values());
-                }) as felan_tui_dialogs::theme_picker::ThemePreview
-            });
-            let (screen, themes, preferences, root) = (
-                self.screen.clone(),
-                self.themes.clone(),
-                self.preferences.clone(),
-                self.config_root.clone(),
-            );
-            let change = Rc::new(
-                move |value: String, saved: felan_tui_dialogs::settings_menu::SettingsSaved| {
-                    let (screen, themes, preferences, root) = (
-                        screen.clone(),
-                        themes.clone(),
-                        preferences.clone(),
-                        root.clone(),
-                    );
-                    tokio::task::spawn_local(async move {
-                        let result = async {
-                            let parsed = if id == "theme" {
-                                themes.borrow().validate(&value)?;
-                                json!(value)
-                            } else {
-                                felan_json::parse(&value).unwrap_or_else(|_| json!(value))
-                            };
-                            let old = preferences.borrow().clone();
-                            let next = old.update(root, json!({id:parsed})).await?;
-                            if id == "theme" {
-                                themes.borrow_mut().set_saved(value.clone())?;
-                            }
-                            screen.apply_preferences(next.values())?;
-                            screen.update(next.values());
-                            preferences.replace(next);
-                            Ok(Some(value))
-                        }
-                        .await;
-                        saved(result);
-                    });
-                },
-            );
-            let options = if id == "theme" {
-                self.themes
-                    .borrow()
-                    .names()
-                    .into_iter()
-                    .map(str::to_owned)
-                    .collect()
-            } else {
-                options.into_iter().map(str::to_owned).collect()
-            };
-            SettingsEntry {
-                id: id.into(),
-                label: label.into(),
-                description: "Display only · saved defaults and this client; execution unchanged."
-                    .into(),
-                current_value: values[id]
-                    .as_str()
-                    .map_or_else(|| values[id].to_string(), str::to_owned),
-                values: options,
-                preview,
-                change: Some(change),
-                ..Default::default()
-            }
-        })
-        .collect();
-        let appearance = self.appearance.clone();
-        self.dialogs()
-            .run(&self.signal, |dialogs, tui, done| {
-                dialogs.settings(tui, entries, Rc::new(move || appearance.get()), done)
-            })
-            .await?;
-        Ok(())
     }
 }
 

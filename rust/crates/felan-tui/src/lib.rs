@@ -8,6 +8,7 @@ pub mod remote;
 #[cfg(unix)]
 mod run;
 pub mod screen;
+mod settings;
 pub mod setup;
 #[cfg(unix)]
 pub use run::{TerminalExit, TerminalOptions, run_daemon_terminal};
