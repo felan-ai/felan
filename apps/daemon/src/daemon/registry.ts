@@ -25,7 +25,7 @@ import type { createUiVocabulary } from './ui-vocabulary.js';
 import { shutdownStep } from './shutdown-error.js';
 import { HostWorkers } from './host-workers.js';
 import { assertStagedWorker } from './worker.js';
-import { syncOwnedDirectory } from './persistence.js';
+import { syncOwnedDirectory, withSessionDirectory } from './persistence.js';
 import { installStepHold, RUN_CONTINUED_MESSAGE_TYPE, RUN_CONTINUED_TEXT, type ContinueRecord, type ParkedStep } from './run-hold.js';
 
 /** @internal */
@@ -1420,21 +1420,25 @@ export class SessionRegistry {
         const header = manager.getHeader();
         if (!header || header.id !== binding.sessionId) throw new Error('Missing Pi session header.');
         this.assertAdmission();
-        if (!existsSync(this.options.owner.assertOwnsPath(path))) {
-          const rows = [header, ...manager.getEntries()];
-          if (manager.getEntries().some(row => row.type === 'message' && ['user', 'assistant'].includes(row.message.role))) throw new Error('Conversation transcript was not persisted.');
-          const bytes = rows.map(row => JSON.stringify(row)).join('\n') + '\n';
-          const fd = openSync(this.options.owner.assertOwnsPath(path), constants.O_WRONLY | constants.O_CREAT | constants.O_EXCL | constants.O_NOFOLLOW, 0o600);
-          try {
-            if (process.platform === 'win32') assertOwnedFile(path, fstatSync(fd, { bigint: true }), this.options.owner.target.principal);
-            this.options.owner.assertCurrent(); writeFileSync(fd, bytes); syncDescriptor(fd);
-          } finally { closeSync(fd); }
-          syncOwnedDirectory(this.options.owner, dirname(path));
-        }
-        if (claim && claim !== path) this.pathClaims.delete(claim);
-        claim = path; this.pathClaims.add(path);
-        // Reload the same manager so Pi appends to the header instead of creating it again on the first message.
-        manager.setSessionFile(this.options.owner.assertOwnsPath(path));
+        const directory = dirname(path);
+        // Pi creates the directory with its first write, but the daemon persists the header earlier.
+        withSessionDirectory(this.options.owner, directory, () => {
+          if (!existsSync(this.options.owner.assertOwnsPath(path))) {
+            const rows = [header, ...manager.getEntries()];
+            if (manager.getEntries().some(row => row.type === 'message' && ['user', 'assistant'].includes(row.message.role))) throw new Error('Conversation transcript was not persisted.');
+            const bytes = rows.map(row => JSON.stringify(row)).join('\n') + '\n';
+            const fd = openSync(this.options.owner.assertOwnsPath(path), constants.O_WRONLY | constants.O_CREAT | constants.O_EXCL | constants.O_NOFOLLOW, 0o600);
+            try {
+              if (process.platform === 'win32') assertOwnedFile(path, fstatSync(fd, { bigint: true }), this.options.owner.target.principal);
+              this.options.owner.assertCurrent(); writeFileSync(fd, bytes); syncDescriptor(fd);
+            } finally { closeSync(fd); }
+            syncOwnedDirectory(this.options.owner, directory);
+          }
+          if (claim && claim !== path) this.pathClaims.delete(claim);
+          claim = path; this.pathClaims.add(path);
+          // Reload the same manager so Pi appends to the header instead of creating it again on the first message.
+          manager.setSessionFile(this.options.owner.assertOwnsPath(path));
+        });
       }
       const actualPath = manager.getSessionFile();
       if (!actualPath || manager.getSessionId() !== binding.sessionId || manager.getCwd() !== resources.cwd) throw new Error('Lifecycle returned inconsistent session identity.');
