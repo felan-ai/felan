@@ -69,4 +69,22 @@ Each comparison tool uses one fixed `/tmp` directory. Never run two runs of the 
 
 ## State at the pause
 
-To be completed when the running subagents have finished.
+Written on 2026-12-04 after the last running subagent finished. Nothing is running and nothing is queued. Both worktrees are clean.
+
+Done in the last stage, verified by the coordinating session and committed on `feat/rust-port`: U1 to U7 (the whole pi-tui library in six crates), C1 (`felan-client`), C2 (`felan-cli`, the `felan` binary), C3 (`felan-acp`), V1 (`felan-tui-view`), T2, T3 and T4 (the three client comparison tools), P5 (Google and Vertex), B1 (performance comparison) and B2 (compatibility audit).
+
+Committed but not merged: PF1 as `117a95f1` on `perf/rust-daemon` in `felan-rust-perf`. Checked: format, workspace lint, 162 tests, and all 147 session recordings with its release binary. Before merging it into `feat/rust-port`:
+1. Rerun `node rust/tools/perf-compare/run.mjs` on a quiet machine with a daemon built from `feat/rust-port` and one built from `perf/rust-daemon`, and compare. The subagent measured lower daemon CPU on all ten stream workloads but a longer wall time for the 20,000-delta reply (about 335 ms to 395 ms) under changing load. Find the cause if the quiet run confirms it.
+2. Run the three daemon tests that need `node_modules` (`recorded_sequences` in two test files, `typescript_history_cases`). They cannot run in the second worktree. Merge into a scratch branch of the main worktree and run them there.
+3. Run the tmux catalogs.
+4. After the merge, adapt nothing: no adapter crate was written against the old event types. P6 and P7 are written after the merge.
+
+Open, with the reason:
+- K11: the Rust daemon rejects `requirePolicy: "acp-strict"`, so the Rust ACP server matches 52 of 52 exchanges with the TypeScript daemon and 17 of 52 with the Rust daemon. Start it after PF1 is merged, because both change `felan-daemon`.
+- V1b and V1c have no prompt yet. V1 left the `ask_user` tool block (24 of 1,044 recorded transcript renders) to V1b, and the panel integration of powerline, insights, savings, tasks, plan review, process views and prompt history to V1c. Fusion and memory have render components, and their interactive parts belong to V2.
+- The four `tui-*` cases of the command-line comparison fail until V3 wires the TUI into `felan-cli`.
+- L0, W0, P6, P7 were not started. Their prompts are in `handoff/prompts/`. L0 and P7 were queued and cancelled for the pause.
+- D0, D1 and M6 are on hold by the user's instruction.
+- I-026: Shift+Enter in Apple Terminal needs a native helper and therefore one more approved `unsafe` exception. The user has not decided.
+
+Session task ids of the last stage, in case the task list survives the restart: U1 T-280A12, U2 T-A9ED87, U3 T-D6FFC4, U4 T-541460, U5 T-482212, U6 T-4844B2, U7 T-9B6792, C1 T-9264F4, C2 T-FBFF3B, C3 T-A29B36, T2 T-76E211, T3 T-B69471, T4 T-220058, V1 T-3338F0, V1b T-738053, V1c T-0A80BB, V2 T-415CE9, V3 T-18DCFE, M5 T-63F730, P5 T-6E9805, P6 T-39597A, P7 T-35941D, K10 T-1AFD1B, K11 T-2EE88A, L0 T-5710D7, W0 T-E76E5A, W1 T-EBEF90, D0 T-1579C9, D1 T-8E8CEE, M6 T-19B266, E1 T-14F90E, F1 T-8CC881, M7 T-27DDED, B1 T-FA35B5, B2 T-52C989, PF1 T-D2335A, PF2 T-E90DB0, PF3 T-248063. `MAP.md` is the record that counts.
