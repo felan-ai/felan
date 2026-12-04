@@ -700,6 +700,7 @@ dependencies = [
 name = "felan-cli"
 version = "0.0.0"
 dependencies = [
+ "felan-acp",
  "felan-client",
  "felan-daemon-bin",
  "felan-json",
@@ -716,6 +717,7 @@ dependencies = [
  "tempfile",
  "time",
  "tokio",
+ "tokio-util",
  "url",
 ]
 
@@ -767,6 +769,11 @@ dependencies = [
  "felan-json",
  "felan-models",
  "felan-models-anthropic",
+ "felan-models-bedrock",
+ "felan-models-classifiers",
+ "felan-models-google",
+ "felan-models-mistral",
+ "felan-models-pi-messages",
  "felan-models-responses",
  "felan-protocol",
  "felan-remote",
@@ -1469,6 +1476,27 @@ dependencies = [
 ]
 
 [[package]]
+name = "felan-models-classifiers"
+version = "0.0.0"
+dependencies = [
+ "async-trait",
+ "felan-catalog",
+ "felan-extension",
+ "felan-json",
+ "felan-models",
+ "felan-runtime",
+ "futures",
+ "httpdate",
+ "indexmap",
+ "rand",
+ "reqwest",
+ "serde",
+ "serde_json",
+ "tokio",
+ "url",
+]
+
+[[package]]
 name = "felan-models-google"
 version = "0.0.0"
 dependencies = [
@@ -1491,6 +1519,22 @@ dependencies = [
 
 [[package]]
 name = "felan-models-mistral"
+version = "0.0.0"
+dependencies = [
+ "felan-json",
+ "felan-models",
+ "futures",
+ "hyper",
+ "indexmap",
+ "reqwest",
+ "serde",
+ "serde_json",
+ "tokio",
+ "url",
+]
+
+[[package]]
+name = "felan-models-pi-messages"
 version = "0.0.0"
 dependencies = [
  "felan-json",
