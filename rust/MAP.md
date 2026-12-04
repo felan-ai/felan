@@ -125,7 +125,7 @@ Started on 2026-12-04 (ADR-031). The streams run at the same time. "core" and "l
 | V1c | Powerline, insights, savings, tasks, plan review, prompt history and process views | felan-tui-panels | U4, U5, V1 | leaf | done, 250 recorded cases with 2,072 frames match |
 | V2a | Dialogs, keybindings, command help, theme picker, settings menu, setup UI, session and tree navigators | felan-tui-dialogs | V1, U4, U6 | leaf | done, 474 of 480 recorded runs match; six differ at one step with a lone surrogate (I-006) |
 | V2b | Agent navigator | felan-tui-agents | V1, U4, U6 | leaf | done, 16 of 18 scripts match; one waits for the forms renderer in V2, one for a fix in felan-tui-view |
-| V2 | TUI application: controller, screen, commands, interactions, preferences, setup, remote | felan-tui | V1, V1b, V1c, V2a, V2b, U4, U6, U7, C1 | leaf | open |
+| V2 | TUI application: controller, screen, commands, interactions, preferences, setup, remote | felan-tui, `run_tui` in felan-cli | V1, V1b, V1c, V2a, V2b, U4, U6, U7, C1 | leaf | first round committed: `felan` starts the TUI and the first-launch screen matches; the tmux scenarios are open |
 | V3 | TUI and ACP in the binary, tmux scenarios with the Rust client | felan-cli, client crates | V2, C2, C3, T4 | core | open |
 | M5 | Command-line cases, ACP exchanges and tmux catalogs match with the Rust clients | coordinating session | V3 | gate | open |
 | P5 | Google Generative AI and Vertex adapters | felan-models-google |  | leaf | done |
