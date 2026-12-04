@@ -89,7 +89,7 @@ export async function makeFixtureProvider(fixture, host, config, profile) {
       usage: { prompt_tokens: 12, completion_tokens: completionTokens, total_tokens: 12 + completionTokens },
     });
   };
-  function stream(model, deltas, sessions = 1) {
+  function stream(model, deltas, sessions = 1, pause = 1) {
     let inFlight = 0, peak = 0, arrived = 0;
     Object.defineProperty(overlaps, model, { get: () => peak });
     for (let run = 0; run < sessions; run++) {
@@ -97,7 +97,7 @@ export async function makeFixtureProvider(fixture, host, config, profile) {
       reply(
         model,
         Array.from({ length: deltas }, (_, index) => ({
-          ...(index && index % 64 === 0 ? { delay: 1 } : {}),
+          ...(pause && index && index % 64 === 0 ? { delay: pause } : {}),
           get after() {
             if (index !== 0 || sessions === 1) return undefined;
             if (!waiting) {
@@ -136,6 +136,7 @@ export async function makeFixtureProvider(fixture, host, config, profile) {
       );
     }
     stream('fanout', config.deltas);
+    stream('burst', config.deltas, 1, 0);
     reply(
       'tools',
       Array.from({ length: config.tools }, (_, n) => ({ tool: 'read', args: { path: 'fixture.txt' }, id: `perf-read-${n}` })),
@@ -361,6 +362,7 @@ export const caseNames = [
   'attach.after-three-turns',
   'stream.long',
   'stream.fanout',
+  'stream.burst',
   'tools.many',
   ...counts.map((n) => `stream.concurrent-${n}`),
   'attach.short',
@@ -450,7 +452,7 @@ export async function exercise(context, record) {
       fresh.close();
     }
   });
-  for (const label of ['long', 'fanout', ...counts.map((n) => `concurrent-${n}`)]) {
+  for (const label of ['long', 'fanout', 'burst', ...counts.map((n) => `concurrent-${n}`)]) {
     await record(`stream.${label}`, async () => {
       const result = await streamWorkload(context, label);
       return {
