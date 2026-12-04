@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { accessSync, constants, copyFileSync, cpSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, readlinkSync, realpathSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
+import { accessSync, closeSync, constants, copyFileSync, cpSync, existsSync, lstatSync, mkdirSync, mkdtempSync, openSync, readdirSync, readFileSync, readlinkSync, readSync, realpathSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
 import { userInfo } from 'node:os';
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -12,6 +12,18 @@ import { fixtureSecretStorageSource, mcpConfig } from '../session-compare/mcp-fi
 export const tool = dirname(fileURLToPath(import.meta.url));
 const repo = resolve(tool, '../../..');
 export const tmp = realpathSync('/tmp');
+
+// Both daemons switch a new store to WAL with no busy timeout. A reader that opens the file with SQLite
+// before that takes a shared lock, and the daemon then stays blocked instead of starting. Bytes 18 and 19
+// of the header are 2 once the file is in WAL mode, and reading them takes no SQLite lock.
+export function walMode(file) {
+  let fd;
+  try {
+    fd = openSync(file, 'r');
+    const header = Buffer.alloc(20);
+    return readSync(fd, header, 0, 20, 0) === 20 && header[18] === 2 && header[19] === 2;
+  } catch { return false; } finally { if (fd !== undefined) closeSync(fd); }
+}
 const home = userInfo().homedir;
 export const roots = ['a', 'b'].map(suffix => join(tmp, `felan-tui-compare-${suffix}`));
 export function hostConfig(path = resolve(tool, '../../session-cases/host.m1.json')) {

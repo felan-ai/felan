@@ -8,6 +8,9 @@ import { Screen } from './screen.mjs';
 
 const helper = fileURLToPath(new URL('./pty.py', import.meta.url));
 export const ms = ns => ns / 1e6;
+// The helper passes on the raw wait status of the client: a signal in the low seven bits, else the exit code in the next byte.
+export const clientExit = status => typeof status !== 'number' ? 'Client was not reaped'
+  : status & 0x7f ? `Client ended by signal ${status & 0x7f}` : `Client exited with status ${status >> 8}`;
 
 export class Terminal extends EventEmitter {
   constructor(side, args, signal) {
@@ -33,7 +36,7 @@ export class Terminal extends EventEmitter {
       try { this.message(JSON.parse(line)); } catch (error) { this.fail(error); }
     });
     child.once('close', (code, sig) => {
-      if (!this.closing) this.fail(Error(`PTY exited (${code ?? sig}): ${this.stderr.trim()}`));
+      if (!this.closing) this.fail(Error(`${clientExit(this.exit)}, PTY helper exited (${code ?? sig}): ${this.stderr.trim()}`));
     });
     child.stdin.write(JSON.stringify({ argv, env: side.env, cwd: side.workspace, width, height }) + '\n');
   }

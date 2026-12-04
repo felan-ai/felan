@@ -9,7 +9,7 @@ import { setTimeout as delay } from 'node:timers/promises';
 import { FELAN_VERSION } from '../../../apps/felan/dist/version.js';
 import { JsonLineDecoder } from '../../../packages/session-protocol/dist/index.js';
 import { bounded } from '../perf-compare/isolation.mjs';
-import { fixture, hostConfig, roots, safe, stage, tmp } from '../tui-compare/fixture.mjs';
+import { fixture, hostConfig, roots, safe, stage, tmp, walMode } from '../tui-compare/fixture.mjs';
 
 function replace(file, before, after) {
   const source = readFileSync(file, 'utf8');
@@ -116,7 +116,7 @@ export async function control(side) {
 
 export function session(side) {
   const file = join(side.agent, 'daemon-control/control.sqlite');
-  if (!existsSync(file)) return;
+  if (!existsSync(file) || !walMode(file)) return;
   let db;
   try {
     db = new DatabaseSync(file, { readOnly: true });

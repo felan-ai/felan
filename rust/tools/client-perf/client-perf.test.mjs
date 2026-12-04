@@ -3,6 +3,7 @@ import test from 'node:test';
 import { statistics } from '../perf-compare/report.mjs';
 import { compareOutcome, results } from './report.mjs';
 import { difference, Screen } from './screen.mjs';
+import { clientExit } from './terminal.mjs';
 
 const write = (screen, text) => screen.feed(Buffer.from(text));
 
@@ -60,6 +61,13 @@ test('summaries drop warm-ups, differences and failures without losing their dia
   assert.equal(actual.failures.length, 1);
   assert.deepEqual(actual.summary.find(row => row.client === 'rust'), { daemon: 'ts', client: 'rust', case: 'stream',
     name: 'wall', unit: 'ms', n: 2, min: 20, median: 21, p95: 22, max: 22, spread: 2 });
+});
+
+test('a client that ends early is reported with its own status, not the helper\'s', () => {
+  assert.equal(clientExit(1 << 8), 'Client exited with status 1');
+  assert.equal(clientExit(0), 'Client exited with status 0');
+  assert.equal(clientExit(15), 'Client ended by signal 15');
+  assert.equal(clientExit(undefined), 'Client was not reaped');
 });
 
 test('even-sample median, nearest-rank p95 and full spread', () => {
