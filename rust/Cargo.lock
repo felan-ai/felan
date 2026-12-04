@@ -629,6 +629,21 @@ dependencies = [
 ]
 
 [[package]]
+name = "felan-acp"
+version = "0.0.0"
+dependencies = [
+ "felan-client",
+ "felan-json",
+ "felan-protocol",
+ "indexmap",
+ "serde",
+ "serde_json",
+ "thiserror 2.0.21",
+ "tokio",
+ "uuid",
+]
+
+[[package]]
 name = "felan-agent"
 version = "0.0.0"
 dependencies = [
@@ -685,12 +700,15 @@ dependencies = [
  "felan-daemon-bin",
  "felan-json",
  "felan-protocol",
+ "felan-runtime",
  "icu_collator",
+ "indexmap",
  "nix 0.32.0",
  "regex",
  "serde",
  "serde_json",
  "sha2",
+ "tempfile",
  "time",
  "tokio",
  "url",

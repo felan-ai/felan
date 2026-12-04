@@ -108,7 +108,7 @@ Started on 2026-12-04 (ADR-031). The streams run at the same time. "core" and "l
 | --- | --- | --- | --- | --- | --- |
 | U1 | Text measuring, wrapping, colors, fuzzy match, word navigation, terminal images, component contract and container | felan-tui-core |  | leaf | done |
 | U2 | Key parsing, input buffer, keybindings, kill ring, undo stack | felan-tui-input |  | leaf | done |
-| U3 | Markdown and LaTeX rendering | felan-tui-markdown | U1 | leaf | open |
+| U3 | Markdown and LaTeX rendering | felan-tui-markdown | U1 | leaf | done |
 | U4 | Editor, single-line input, autocomplete, settings list | felan-tui-editor | U1, U2, U5 | leaf | open |
 | U5 | Text, box, stacks, layout, scroll view, select list, loader, image | felan-tui-widgets | U1, U2 | leaf | done |
 | U6 | TUI runtime, terminal, main screen | felan-tui-screen | U1, U2 | leaf | done |
@@ -119,8 +119,9 @@ Started on 2026-12-04 (ADR-031). The streams run at the same time. "core" and "l
 | T4 | Client side in the tmux comparison | rust/tools/tui-compare |  | leaf | open |
 | C2 | The `felan` binary: command line, headless, update, savings, daemon commands | felan-cli | C1, T2 | leaf | open |
 | C3 | ACP server | felan-acp | C1, T3 | leaf | open |
-| V1 | Theme, tool activity, renderers, transcript | felan-tui-view | U3, U5 | leaf | open |
-| V2 | TUI application: controller, screen, commands, dialogs, navigators, setup | felan-tui | V1, U4, U6, U7, C1 | leaf | open |
+| V1 | Theme, tool activity, transcript components, presenters and the small renderers | felan-tui-view | U3, U5 | leaf | open |
+| V1b | The ask-user form and the generic form UI | felan-tui-forms | U4, U5, V1 | leaf | open |
+| V2 | TUI application: controller, screen, commands, dialogs, navigators, setup | felan-tui | V1, V1b, U4, U6, U7, C1 | leaf | open |
 | V3 | TUI and ACP in the binary, tmux scenarios with the Rust client | felan-cli, client crates | V2, C2, C3, T4 | core | open |
 | M5 | Command-line cases, ACP exchanges and tmux catalogs match with the Rust clients | coordinating session | V3 | gate | open |
 | P5 | Google Generative AI and Vertex adapters | felan-models-google |  | leaf | done |
