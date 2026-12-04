@@ -42,7 +42,7 @@ Until K9 the hello result lacked `session.remote`, `remote.status` and `remote.c
 - A model scope pattern whose brace range expands to more than 1,024 alternatives is rejected. `minimatch` expands it. 151 of 26,123 recorded pattern and model pairs differ for that reason and no other.
 - Existing-browser authorization has not been run against a real Chrome.
 - Windows does not work. 58 of 62 crates compile for it, and the four that do not are the daemon, the memory provider, the daemon binary and the `felan` binary: there is no Windows host runtime, no named pipe transport and no console driver. Nothing has run on Windows itself. Under Wine 179 unit tests pass and four differ in a path separator. `tools/windows-check/WORKLIST.md` has the work list (unit W1).
-- Linux builds and runs in a container, and 757 of 761 tests pass there. The four failures were fixed afterwards and the four crates pass in the container (unit L1a). The Linux binary needs libssl3 at run time. The session comparison now runs across platforms: in the container the Rust daemon matches 152 of 165 macOS recordings, the TypeScript daemon 153, and the two agree with each other on 161 (unit L1e has the rest).
+- Linux builds and runs in a container, and 757 of 761 tests pass there. The four failures were fixed afterwards and the four crates pass in the container (unit L1a). The Linux binary needs libssl3 at run time. The session comparison runs across platforms: in the container the two daemons agree with each other on all 168 scenarios, and each matches 166 of the macOS recordings. The other two hold a context token count that depends on the length of the temporary path (`tools/linux-check/RESULTS.md`).
 
 ## Deliberate differences in finished crates
 
