@@ -1,0 +1,32 @@
+[package]
+name = "felan-models-classifiers"
+description = "System One, OpenAI Decisions and OpenRouter image adapters."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+async-trait.workspace = true
+felan-catalog.workspace = true
+felan-extension.workspace = true
+felan-json.workspace = true
+felan-models.workspace = true
+felan-runtime.workspace = true
+futures.workspace = true
+httpdate = "1"
+indexmap.workspace = true
+rand.workspace = true
+reqwest = { workspace = true, features = ["native-tls", "gzip", "deflate", "brotli"] }
+serde.workspace = true
+serde_json.workspace = true
+tokio = { workspace = true, features = ["macros", "time"] }
+url.workspace = true
+
+[dev-dependencies]
+tokio = { workspace = true, features = ["rt", "net", "io-util"] }
