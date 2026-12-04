@@ -200,15 +200,22 @@ async fn run(
         .dialogs
         .borrow_mut()
         .dispose(&mut tui.borrow_mut());
-    let session = controller.with_snapshot(|s| {
-        s.filter(|s| {
-            rows(&s["history"]["entries"]).iter().any(|entry| {
-                matches!(entry["role"].as_str(), Some("user" | "assistant"))
-                    || entry["customType"] == "bashExecution"
+    let restarting = matches!(&result, Ok(DriveExit::Application(Ok(Some(_)))));
+    let session = if restarting {
+        controller
+            .session_id()
+            .or_else(|| context.options.session_id.clone())
+    } else {
+        controller.with_snapshot(|s| {
+            s.filter(|s| {
+                rows(&s["history"]["entries"]).iter().any(|entry| {
+                    matches!(entry["role"].as_str(), Some("user" | "assistant"))
+                        || entry["customType"] == "bashExecution"
+                })
             })
+            .map(|s| string(&s["session"]).to_owned())
         })
-        .map(|s| string(&s["session"]).to_owned())
-    });
+    };
     let cwd = controller.with_snapshot(|s| {
         s.and_then(|s| s["cwd"].as_str())
             .unwrap_or(&context.options.cwd)

@@ -82,6 +82,9 @@ impl TuiSessionController {
     pub fn session_id(&self) -> Option<String> {
         self.selected.borrow().clone()
     }
+    pub(crate) fn has_session(&self) -> bool {
+        self.selected.borrow().is_some()
+    }
     pub fn session_entry(&self) -> SessionEntry {
         self.entry.get()
     }
@@ -409,7 +412,7 @@ impl TuiSessionController {
         let Some((session, idle)) = self.with_attachment(|attachment| {
             let attachment = attachment.filter(|a| a.state.status == SessionStatus::Live)?;
             let snapshot = attachment.state.snapshot.as_ref()?;
-            Some((attachment.id.clone(), is_idle(snapshot)))
+            Some((attachment.state.session.clone(), is_idle(snapshot)))
         }) else {
             self.set_notice("Session is not ready. The input remains in the editor.");
             return Ok(false);

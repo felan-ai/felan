@@ -178,6 +178,7 @@ Each `reference/sNN/` has:
 - `composition.providerDigest`, and the extra `host.status` request the real TypeScript client sends after hello when that digest differs from its own (ADR-017). The value gets a token on both sides and the request is dropped with its reply.
 - Usage on a streaming delta event (ADR-022).
 - The stack, error text and key position of a stored transport failure diagnostic (ADR-026).
+- The place of the `diagnostics` key in a stored message with a Bedrock response failure (ADR-035).
 - The boundaries between a session's publish requests to the platform (ADR-030). Consecutive `publish_session_events` requests for one session are joined into one with all their events and the last session row.
 
 `compare --daemon-cmd` applies them before comparing, so differences after them stay visible, and prints every declared difference it applied. `record` and `compare --daemon ts` never read the file. Adding an entry needs a new ADR and the user's approval.

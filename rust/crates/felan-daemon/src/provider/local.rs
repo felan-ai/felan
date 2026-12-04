@@ -145,6 +145,7 @@ impl RuntimeProvider for LocalRuntime {
 struct LocalSessionRuntime {
     setup: LocalSetupOptions,
     models: std::sync::OnceLock<models::LocalModels>,
+    adapters: models::Adapters,
     host_ports: IndexMap<String, Arc<dyn ServicePort>>,
     initialized: std::sync::OnceLock<PathBuf>,
     environments: Mutex<Vec<std::sync::Weak<SessionEnvironment>>>,
@@ -209,7 +210,7 @@ impl LocalSessionRuntime {
         } else {
             None
         };
-        models::LocalModels::load(agent_dir, runtime, provider)
+        models::LocalModels::load(agent_dir, runtime, provider, self.adapters.clone())
     }
     fn initialize(&self, dir: &Path) -> Result<()> {
         if self.initialized.get_or_init(|| dir.to_owned()) != dir {
@@ -697,6 +698,7 @@ impl ProviderFactory for LocalFactory {
                         host_ports: self.host_ports.clone(),
                         setup: self.setup.clone(),
                         models: Default::default(),
+                        adapters: Default::default(),
                         initialized: Default::default(),
                         environments: Default::default(),
                         runtime: runtime.clone(),

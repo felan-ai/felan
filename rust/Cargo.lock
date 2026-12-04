@@ -700,6 +700,7 @@ dependencies = [
 name = "felan-cli"
 version = "0.0.0"
 dependencies = [
+ "felan-acp",
  "felan-client",
  "felan-daemon-bin",
  "felan-json",
@@ -716,6 +717,7 @@ dependencies = [
  "tempfile",
  "time",
  "tokio",
+ "tokio-util",
  "url",
 ]
 
@@ -767,6 +769,9 @@ dependencies = [
  "felan-json",
  "felan-models",
  "felan-models-anthropic",
+ "felan-models-bedrock",
+ "felan-models-google",
+ "felan-models-mistral",
  "felan-models-responses",
  "felan-protocol",
  "felan-remote",

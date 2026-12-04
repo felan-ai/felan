@@ -35,13 +35,12 @@ Until K9 the hello result lacked `session.remote`, `remote.status` and `remote.c
 ### I-005 Features not ported yet
 `MAP.md` lists the units that are open. The "Not ported" sections of the crate READMEs list gaps inside finished units. The ones a user can meet today:
 - The Rust `felan` binary has the command line, the headless client and a first version of the TUI. The TUI is not yet equal to the original: its tmux scenarios are open (units V2 and V3). ACP is the separate `felan-acp` executable until V3.
-- A model whose API is `google-generative-ai`, `google-vertex`, `bedrock-converse-stream` or `mistral-conversations` fails with "No API provider registered for api". The adapters exist as crates and are not wired into the daemon yet (unit K10).
+- Models of Google Generative AI, Vertex, Bedrock and Mistral run, with these limits: no OAuth login for Gemini or Mistral, Vertex takes a Google Cloud key or file-based application default credentials but no metadata or federated credentials, and Bedrock takes a bearer token, static keys or a static profile but no SSO, web identity, `credential_process` or instance credentials and no HTTP/2-only endpoint. None was run against a real account.
 - A Radius chat model (`pi-messages`) can be selected and then fails the same way. The `classify` tool is never offered, because no classifier is wired (`typesafe-system-one`, `cloudflare-workers-ai-system-one`, `openai-decisions`), and the built-in OpenRouter image models are not offered to `generate_images`. `crates/felan-models-mistral/SURVEY.md` has the details.
 - The Rust daemon has no cloud providers, so it cannot run as the cloud host (units D0 and D1).
-- With the Rust daemon the Rust ACP server passes 51 of 52 recorded exchanges. `login-cancel-api-key` lacks the last `host.setup.read` (unit A1).
 - `felan-catalog` lacks some `minimatch` syntax in scope patterns, live catalog discovery and the legacy Radius credential cache.
 - Existing-browser authorization has not been run against a real Chrome.
-- Windows is unverified everywhere, including the credential file lock (units W0 and W1).
+- Windows does not work. 58 of 62 crates compile for it, and the four that do not are the daemon, the memory provider, the daemon binary and the `felan` binary: there is no Windows host runtime, no named pipe transport and no console driver. Nothing has run on Windows itself. Under Wine 179 unit tests pass and four differ in a path separator. `tools/windows-check/WORKLIST.md` has the work list (unit W1).
 - Linux builds and runs in a container, and 757 of 761 tests pass there. A shell started in a missing working directory prints nothing where the original prints the `chdir` error. The Linux binary needs libssl3 at run time. `tools/linux-check/RESULTS.md` has the rest (unit L1).
 
 ## Deliberate differences in finished crates
@@ -101,12 +100,13 @@ Both daemons list tools grouped by the package that registered them. This entry 
 - Savings dashboard: token totals that exceed the safe integer range saturate in Rust. TypeScript rejects such a value. No recorded case reaches the limit.
 
 ### I-018 Sign-in runs inside the daemon process
-The TypeScript daemon runs each login in a worker process and stops the worker when the daemon exits. The Rust daemon runs a login as a task in its own process. Frames, prompts and the saved credential are the same. The Rust login code uses only asynchronous I/O, so a login that waits for the browser does not stop other sessions.
+The TypeScript daemon runs each login in a worker process and stops the worker when the daemon exits. The Rust daemon runs a login as a task in its own process. Frames, prompts and the saved credential are the same. The Rust login code uses only asynchronous I/O, so a login that waits for the browser does not stop other sessions. One state differs: after a login is cancelled the TypeScript daemon reports `cancelling` until its worker has exited and then `cancelled`. The Rust daemon has no worker to wait for and reports `cancelled` at once, so a client that polls reads the job one time fewer. The ACP comparison compares a run of polls as one request (ADR-036).
 
 ### I-019 A transport failure diagnostic differs in a stored message
 - **What differs.** After a Codex WebSocket connection fails and the adapter falls back to SSE, the assistant message in the transcript holds a `provider_transport_failure` diagnostic. TypeScript stores a JavaScript stack trace and the text "WebSocket error", with the `diagnostics` key before `responseId`. Rust stores no stack, its HTTP client's text, and the key after `rawStopReason`.
 - **Who notices.** Someone who compares transcript bytes or reads the diagnostic. Both daemons read each other's line, and the type and details are equal.
-- **Tolerated by.** `transport-failure-diagnostic` in `session-cases/declared-differences.json` (ADR-026, proposed).
+- **Tolerated by.** `transport-failure-diagnostic` in `session-cases/declared-differences.json` (ADR-026).
+- **The same for Bedrock.** After Bedrock rejects a request the stored message holds a `bedrock_response_failure` diagnostic. TypeScript writes the `diagnostics` key after `errorMessage`, Rust before it. The diagnostic and the error text are equal. Tolerated by `response-failure-diagnostic-position` (ADR-035).
 
 ### I-020 A host configuration that names an unknown extension fails with a different message
 Both daemons refuse to start, with exit code 1 and no socket. TypeScript reports the module loader's error: `Cannot find package '@felan-ai/ext-fixture-not-installed' imported from <path>/apps/felan/dist/providers/extensions.js`. Rust has no module loader. Its extensions are compiled in, and it reports `Extension @felan-ai/ext-fixture-not-installed is not compiled into this host.` A missing service, a wrong service major and an extension disabled through `builtinExtensions` give the same result on both, and scenarios on the packaged host compare them.

@@ -75,7 +75,7 @@ pub struct DaemonTuiScreen {
     transcript_key: RefCell<Option<TranscriptKey>>,
     footer: Rc<RefCell<PowerlineFooter>>,
     has_footer: Rc<Cell<bool>>,
-    footer_input: RefCell<(Vec<Value>, Value)>,
+    footer_input: RefCell<Option<(Vec<Value>, Value)>>,
     footer_revision: Cell<u64>,
     commands: RefCell<Option<(String, Value)>>,
     thinking: Rc<RefCell<String>>,
@@ -475,6 +475,7 @@ impl DaemonTuiScreen {
                 None,
             )))
         };
+        self.has_footer.set(self.controller.has_session());
         self.controller.with_attachment(|attachment| {
             let snapshot = attachment.and_then(|a| a.state.snapshot.as_ref());
             let reconnecting = connection_error.is_none()
@@ -511,7 +512,9 @@ impl DaemonTuiScreen {
                 working = "Reconnecting…".into();
             }
             let Some(snapshot) = snapshot else {
-                self.has_footer.set(false);
+                if self.footer_input.take().is_some() {
+                    *self.footer.borrow_mut() = PowerlineFooter::default();
+                }
                 self.controller.with_transcript(|_, notes, _| {
                     for entry in notes {
                         notice(
@@ -706,7 +709,9 @@ impl DaemonTuiScreen {
             is_powerline_presentation(item) || item["kind"] == "status" && item["id"] != "working"
         });
         let mut previous = self.footer_input.borrow_mut();
-        if footer.clone().eq(previous.0.iter()) && previous.1 == snapshot["processes"] {
+        if previous.as_ref().is_some_and(|(items, processes)| {
+            footer.clone().eq(items.iter()) && *processes == snapshot["processes"]
+        }) {
             return;
         }
         let inputs = powerline_inputs(
@@ -722,7 +727,6 @@ impl DaemonTuiScreen {
                 .unwrap_or_default();
             let revision = self.footer_revision.get().wrapping_add(1);
             self.footer_revision.set(revision);
-            self.has_footer.set(inputs.is_some());
             self.footer.borrow_mut().update(
                 revision,
                 &config,
@@ -731,8 +735,10 @@ impl DaemonTuiScreen {
                 now_ms() as i64,
                 lines(std::iter::empty::<String>()),
             );
+        } else {
+            *self.footer.borrow_mut() = PowerlineFooter::default();
         }
-        *previous = (footer.cloned().collect(), snapshot["processes"].clone());
+        *previous = Some((footer.cloned().collect(), snapshot["processes"].clone()));
     }
 
     fn update_commands(&self, snapshot: Option<&Value>) {

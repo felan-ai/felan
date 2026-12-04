@@ -1,0 +1,150 @@
+{
+  "name": "bedrock-converse-stream streams thinking, a read tool call, its result and an error",
+  "legacyTranscript": "provider-cache-session",
+  "model": {
+    "providerName": "amazon-bedrock",
+    "api": "bedrock-converse-stream",
+    "modelId": "anthropic.claude-sonnet-4-6",
+    "reasoning": true,
+    "settings": {
+      "defaultThinkingLevel": "low"
+    },
+    "fixtureAuth": "stored"
+  },
+  "steps": [
+    {
+      "send": {
+        "op": "hello",
+        "params": {
+          "clientVersion": "$version",
+          "protocol": 1,
+          "kind": "headless",
+          "interactionKinds": [
+            "form"
+          ],
+          "capabilities": [],
+          "target": "$target"
+        }
+      }
+    },
+    {
+      "send": {
+        "op": "attach",
+        "session": "c0de0000-c0de-4c0d-8000-000000000001",
+        "params": {
+          "expected": "$identity"
+        }
+      },
+      "expect": {
+        "result.snapshot.model.provider": "amazon-bedrock",
+        "result.snapshot.model.id": "anthropic.claude-sonnet-4-6"
+      }
+    },
+    {
+      "send": {
+        "op": "prompt",
+        "session": "c0de0000-c0de-4c0d-8000-000000000001",
+        "params": {
+          "text": "Read fixture.txt."
+        }
+      },
+      "save": {
+        "run": "result.runId"
+      }
+    },
+    {
+      "wait": {
+        "change.type": "message.completed",
+        "change.message.role": "tool",
+        "change.message.content.0.text": "A violet bicycle.\n"
+      },
+      "expect": {
+        "change.message.content.0.isError": false
+      }
+    },
+    {
+      "wait": {
+        "change.type": "message.completed",
+        "change.message.role": "assistant",
+        "change.message.content.0.text": "A violet bicycle."
+      },
+      "expect": {
+        "change.message.details.felanMessage.api": "bedrock-converse-stream",
+        "change.message.details.felanMessage.usage.totalTokens": 15
+      }
+    },
+    {
+      "wait": {
+        "change.type": "run.updated",
+        "change.run.state": "idle",
+        "change.run.id": "$run"
+      }
+    },
+    {
+      "send": {
+        "op": "prompt",
+        "session": "c0de0000-c0de-4c0d-8000-000000000001",
+        "params": {
+          "text": "The fixture will reject this request."
+        }
+      },
+      "save": {
+        "run": "result.runId"
+      }
+    },
+    {
+      "wait": {
+        "change.type": "message.completed",
+        "change.message.role": "assistant",
+        "change.message.details.felanMessage.stopReason": "error"
+      }
+    },
+    {
+      "wait": {
+        "change.type": "run.updated",
+        "change.run.state": "idle",
+        "change.run.id": "$run"
+      }
+    }
+  ],
+  "provider": [
+    {
+      "startDelay": 100,
+      "parts": [
+        {
+          "thinking": "Read the file first."
+        },
+        {
+          "tool": "read",
+          "args": {
+            "path": "fixture.txt"
+          },
+          "id": "fixture01"
+        }
+      ],
+      "finish": "tool_use"
+    },
+    {
+      "startDelay": 100,
+      "parts": [
+        {
+          "text": "A violet "
+        },
+        {
+          "text": "bicycle.",
+          "delay": 40
+        }
+      ]
+    },
+    {
+      "providerError": {
+        "body": {
+          "message": "Fixture rejected the request."
+        },
+        "headers": {
+          "x-amzn-errortype": "ValidationException"
+        }
+      }
+    }
+  ]
+}

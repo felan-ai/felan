@@ -118,9 +118,9 @@ Started on 2026-12-04 (ADR-031). The streams run at the same time. "core" and "l
 | T3 | ACP comparison, exchanges recorded from TypeScript | rust/tools/acp-compare |  | leaf | done |
 | T4 | Client side in the tmux comparison | rust/tools/tui-compare |  | leaf | done |
 | C2 | The `felan` binary: command line, headless, update, savings, daemon commands | felan-cli | C1, T2 | leaf | done, the four TUI start cases and the real update wait for V3 and E1 |
-| C3 | ACP server | felan-acp | C1, T3 | leaf | done, 52 of 52 with the TypeScript daemon on a quiet machine, 51 of 52 with the Rust daemon; the two login cases depend on a 500 ms poll (A1) |
+| C3 | ACP server | felan-acp | C1, T3 | leaf | done, 52 of 52 with both daemons |
 | K11 | The `acp-strict` policy in the Rust daemon: strict admission on `sessions.create` and policy tightening on `attach` | core crates | C3, PF1 | core | done, eight policy scenarios match on both daemons |
-| A1 | ACP login with the Rust daemon: `login-cancel-api-key` lacks the last `host.setup.read`, and under load the 500 ms job poll lands before the answer or the cancel in two login cases | felan-acp, felan-daemon setup jobs, rust/tools/acp-compare | K11 | core | open |
+| A1 | ACP login with the Rust daemon: `login-cancel-api-key` lacks the last `host.setup.read`, and under load the 500 ms job poll lands before the answer or the cancel in two login cases | felan-acp, felan-daemon setup jobs, rust/tools/acp-compare | K11 | core | done, the comparison joins a run of setup job polls (ADR-036); no code changed |
 | V1 | Theme, tool activity, transcript components, presenters and the small renderers | felan-tui-view | U3, U5 | leaf | done, the ask-user tool block and the panels wait for V1b and V1c |
 | V1b | The ask-user form and the generic form UI | felan-tui-forms | U4, U5, V1 | leaf | done, 70 key scripts and the 24 tool block renders match |
 | V1c | Powerline, insights, savings, tasks, plan review, prompt history and process views | felan-tui-panels | U4, U5, V1 | leaf | done, 250 recorded cases with 2,072 frames match |
@@ -132,15 +132,18 @@ Started on 2026-12-04 (ADR-031). The streams run at the same time. "core" and "l
 | P5 | Google Generative AI and Vertex adapters | felan-models-google |  | leaf | done |
 | P6 | Bedrock Converse adapter | felan-models-bedrock |  | leaf | done, 318 recorded cases match; bearer token, static keys and shared profiles, no SSO or metadata credentials |
 | P7 | Mistral adapter, and a survey of the catalog APIs without an adapter | felan-models-mistral |  | leaf | done, 208 recorded cases match; the survey is `crates/felan-models-mistral/SURVEY.md` |
-| K10 | The new adapters in the daemon | core crates | P5, P6, P7 | core | open |
+| K10 | The new adapters in the daemon | core crates | P5, P6, P7 | core | done, five scenarios match on both daemons, one with a declared difference (ADR-035); tmux catalogs to rerun when the tool is free |
+| P8 | Radius chat adapter (`pi-messages`) | felan-models-pi-messages |  | leaf | open |
+| P9 | The three classifier APIs and OpenRouter images | felan-models-classifiers |  | leaf | open |
+| K12 | Radius, classifiers and built-in image models in the daemon | core crates | P8, P9 | core | open |
 | L0 | Linux build, tests and session comparison in a container | rust/tools/linux-check |  | leaf | done, findings in `tools/linux-check/RESULTS.md`; the follow-up is L1 |
 | L1 | Linux follow-up: PTY output for a missing working directory, tests and session recordings that hold macOS values, fixtures that race the 25 ms flush, TLS library on Linux | core crates, session-compare | L0, K11 | core | open |
-| W0 | Windows type check in a container and the list of what does not compile | rust/tools/windows-check | L0 | leaf | open |
+| W0 | Windows type check in a container and the list of what does not compile | rust/tools/windows-check | L0 | leaf | done, 58 of 62 crates compile for Windows; `tools/windows-check/WORKLIST.md` splits W1 into seven follow-ups |
 | W1 | Named pipe IPC, ACL checks, ConPTY, store lock on Windows | core crates, felan-runtime, felan-store, felan-client | W0, K10, C1 | core | open |
 | D0 | Research note and task list for the cloud host | rust/research/cloud-host.md |  | leaf | on hold |
 | D1 | Cloud providers and the cloud daemon binary. Split after D0. | felan-platform worktree | D0 | leaf | on hold |
 | M6 | A cloud session runs on the Rust daemon against a loopback platform | coordinating session | D1, L0 | gate | on hold |
-| E1 | Release builds, npm platform packages, release workflow, install paths | packaging files | C2, L0 | leaf | open |
+| E1 | Release builds, npm platform packages, release workflow, install paths | rust/packaging | C2, L0 | leaf | done, four targets build, pack and install offline; open decisions and gaps in `packaging/README.md`, `RESULTS.md`, `install-assets.md` and `update.md` |
 | F1 | Opt-in to the Rust daemon on the real store | TypeScript launcher, felan-daemon | M5, E1 | core | open, needs the user's confirmation |
 | B1 | Performance comparison of the two daemons | rust/tools/perf-compare |  | leaf | done |
 | PF1 | Streaming path: merge queued deltas as the original does, encode a frame once, no copy of the partial reply per delta, no file checks per event | second worktree, core crates and adapters | B1, B2 | core | done, merged as `e2106ce0` |

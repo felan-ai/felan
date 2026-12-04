@@ -1,3 +1,4 @@
+mod acp;
 mod application;
 mod cli;
 mod config;
@@ -42,12 +43,7 @@ pub async fn run_tui(options: TuiOptions) -> Result<u8, String> {
 mod tui;
 
 pub async fn run_acp(options: AcpOptions) -> Result<u8, String> {
-    Err(if options.login {
-        "ACP login is not available in this build."
-    } else {
-        "ACP serving is not available in this build."
-    }
-    .into())
+    acp::run(options).await
 }
 
 #[cfg(test)]

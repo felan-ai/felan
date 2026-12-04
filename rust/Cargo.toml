@@ -32,6 +32,9 @@ felan-ext-tasks = { path = "crates/felan-ext-tasks" }
 felan-daemon = { path = "crates/felan-daemon" }
 felan-models-responses = { path = "crates/felan-models-responses" }
 felan-models-anthropic = { path = "crates/felan-models-anthropic" }
+felan-models-google = { path = "crates/felan-models-google" }
+felan-models-bedrock = { path = "crates/felan-models-bedrock" }
+felan-models-mistral = { path = "crates/felan-models-mistral" }
 felan-auth = { path = "crates/felan-auth" }
 felan-catalog = { path = "crates/felan-catalog" }
 felan-compaction = { path = "crates/felan-compaction" }

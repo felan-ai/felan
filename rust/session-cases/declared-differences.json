@@ -51,6 +51,16 @@
       ],
       "reason": "TypeScript stores a JavaScript stack trace and the runtime's error text in the diagnostic, and adds the diagnostics key at the moment of the failure. Rust has no stack, stores its HTTP client's error text and writes the key at a fixed place among the message keys. Type, details and timestamps are compared.",
       "status": "accepted (ADR-026)"
+    },
+    {
+      "name": "response-failure-diagnostic-position",
+      "when": "an assistant message in a transcript with a bedrock_response_failure diagnostic",
+      "path": [
+        "message",
+        "diagnostics"
+      ],
+      "reason": "TypeScript sets errorMessage and then adds the diagnostics key, so the key follows errorMessage. Rust writes the key at a fixed place among the message keys, before errorMessage. The diagnostic itself, the error message and every other key are compared.",
+      "status": "accepted (ADR-035)"
     }
   ]
 }

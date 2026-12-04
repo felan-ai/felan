@@ -1,0 +1,93 @@
+name: Release native Felan packages
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: npm version to pack
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-native-felan-packages
+  cancel-in-progress: false
+
+jobs:
+  platform:
+    if: github.ref == 'refs/heads/main'
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { target: aarch64-apple-darwin, runner: macos-15 }
+          - { target: x86_64-apple-darwin, runner: macos-15-intel }
+          - { target: aarch64-unknown-linux-gnu, runner: ubuntu-24.04-arm }
+          - { target: x86_64-unknown-linux-gnu, runner: ubuntu-24.04-arm }
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22.23.4
+      - if: runner.os == 'macOS'
+        env:
+          TARGET: ${{ matrix.target }}
+        run: rustup toolchain install 1.100.1 --no-self-update --profile minimal --target "$TARGET"
+      - name: Build, check dependencies, and prove the npm install
+        env:
+          TARGET: ${{ matrix.target }}
+          VERSION: ${{ inputs.version }}
+        run: |
+          set -euo pipefail
+          out=$(mktemp -d /tmp/felan-artifacts.XXXXXXXX)
+          echo "FELAN_ARTIFACTS=$out" >> "$GITHUB_ENV"
+          if [[ $RUNNER_OS == macOS ]]; then export RUSTUP_TOOLCHAIN=1.100.1; fi
+          rust/packaging/build.sh "$GITHUB_SHA" "$TARGET" thin "$out"
+          binary="$out/$TARGET/thin/felan"
+          rust/packaging/links.sh "$TARGET" "$binary"
+          platform=$(rust/packaging/pack.mjs "$VERSION" "$out" "$TARGET" "$binary")
+          main=$(rust/packaging/pack.mjs "$VERSION" "$out" main)
+          rust/packaging/install.sh "$TARGET" "$main" "$platform"
+          echo "FELAN_PLATFORM_TARBALL=$platform" >> "$GITHUB_ENV"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.target }}
+          path: ${{ env.FELAN_PLATFORM_TARBALL }}
+          if-no-files-found: error
+
+  publish:
+    if: github.event_name == 'release'
+    needs: platform
+    runs-on: ubuntu-latest
+    environment: npm
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22.23.4
+      - uses: actions/download-artifact@v4
+        with:
+          path: ${{ runner.temp }}/platform-packages
+          merge-multiple: true
+      - run: npm install --global npm@11.19.0
+      - name: Publish platform packages before the main package
+        env:
+          VERSION: ${{ inputs.version }}
+        run: |
+          set -euo pipefail
+          out=$(mktemp -d /tmp/felan-publish.XXXXXXXX)
+          trap 'rm -rf -- "$out"' EXIT
+          main=$(rust/packaging/pack.mjs "$VERSION" "$out" main)
+          platforms=("$RUNNER_TEMP"/platform-packages/*.tgz)
+          [[ ${#platforms[@]} == 4 ]]
+          tag=latest
+          if [[ "$VERSION" == *-* ]]; then tag=next; fi
+          for file in "${platforms[@]}" "$main"; do
+            npm publish "$file" --access public --tag "$tag" --provenance
+          done

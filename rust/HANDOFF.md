@@ -69,20 +69,27 @@ Each comparison tool uses one fixed `/tmp` directory. Never run two runs of the 
 
 ## State
 
-Kept current by the coordinating session. Last written on 2026-12-04 at 11:40, after the restart. If this section is stale, `git log`, `git status` and the session task list say what happened since.
+Kept current by the coordinating session. Last written on 2026-12-04 at 12:50, after the restart. If this section is stale, `git log`, `git status` and the session task list say what happened since.
 
 Done and committed on `feat/rust-port` since the restart:
-- PF1 is merged (`e2106ce0`) and closed. Gate on the merged tree: lint, 164 tests on the ten changed crates, the session recordings on eight hosts, tmux 31 of 31, 51 of 51 and 77 of 77. The longer wall time of the long stream is the fixture's timers (see `tools/perf-compare/README.md`).
-- V1b `felan-tui-forms`, V1c `felan-tui-panels`, V2a `felan-tui-dialogs` and V2b `felan-tui-agents`. V2 was split: V2a and V2b are new units, and V2 is the application crate `felan-tui` plus `run_tui` in `felan-cli`.
-- One fix in `felan-tui-view` that V1c reported, and I-028 with the differences of these crates.
+- PF1 merged (`e2106ce0`). K11, the `acp-strict` policy (`e04b257f`). K10, the Google, Vertex, Bedrock and Mistral adapters in the daemon (`b2dcff0f`, with ADR-035). The Rust daemon matches 160 session recordings on eight hosts (34, 51, 2, 15, 4, 36, 11, 7).
+- The TUI crates: `felan-tui-forms`, `-panels`, `-dialogs`, `-agents`, and `felan-tui` with `run_tui` in `felan-cli`, two rounds (`f335dd3b`, `30512acb`). With the Rust client on the TypeScript daemon 26 of the 31 default tmux scenarios matched in single runs.
+- P6 `felan-models-bedrock`, P7 `felan-models-mistral` with `SURVEY.md`.
+- L0 `tools/linux-check`, W0 `tools/windows-check` with `WORKLIST.md`, E1 `rust/packaging`.
 
-Running when this was written, none of it verified or committed: K11 (changes `felan-daemon`, `felan-engine`, `felan-agent` and adds `acp-strict-*` scenarios under `session-cases`), L0 (`tools/linux-check`), P6 (`crates/felan-models-bedrock`), V2 (`crates/felan-tui`, `felan-cli`). Queued: P7. After a restart treat their files as unfinished: read the task result if there is one, run the unit's gate, and restart the unit with its prompt if the gate fails.
+Running when this was written, none of it verified or committed:
+- V2 third round: the remaining default scenarios, the Rust daemon pair, then the k4 and packaged catalogs. Its instructions were given in the start message and build on `handoff/prompts/V2-round2.md`. It owns the six application crates and the TUI start in `felan-cli`, and it is the only user of the tmux comparison while it runs.
+- A1 (`A1.md`): ACP login. Changes `felan-acp`, the daemon's setup jobs and `tools/acp-compare`.
+- P8 (`P8.md`, `crates/felan-models-pi-messages`) and P9 (`P9.md`, `crates/felan-models-classifiers`).
+- PF2 ended with five optimizations uncommitted in the second worktree (`felan-rust-perf`, branch `perf/rust-daemon` at `f7edce6d`). Its after-benchmark was still running. Not gated, not committed, not merged.
+After a restart treat their files as unfinished: read the task result if there is one, run the unit's gate, and restart the unit with its prompt if the gate fails.
 
 Next, in this order:
-1. Verify and commit each running unit as it ends. For K11 also run the ACP comparison against the Rust daemon (expect 52 of 52), the session comparison on all hosts and the three tmux catalogs, and update I-005.
-2. After L0: W0 and E1 (prompts exist). After P6 and P7: K10. After K11: PF2 in the second worktree (prompt exists). Before PF2 starts, move `perf/rust-daemon` to the head of `feat/rust-port` (`git -C ../felan-rust-perf merge --ff-only feat/rust-port`).
-3. After V2: read its per-scenario report. V3 wires ACP into `felan-cli`, closes the tmux catalogs with the Rust client and the four `tui-*` command-line cases. Its prompt is not written. Expect V2 to need a second round.
-4. T-F02964 collects fixes that application units need in committed TUI crates.
+1. Gate PF2 in the second worktree: format, workspace lint, workspace tests (three daemon tests need node_modules and fail there), then commit it on `perf/rust-daemon`, merge `feat/rust-port` into that branch, build a release daemon and run the session comparison on eight hosts from the main worktree. Read `tools/perf-compare/results/pf2-before` and `pf2-after`. Merge into `feat/rust-port` when A1 has been committed, because both change `felan-daemon`, and then run the tests of the changed crates in the main worktree.
+2. When the tmux comparison is free (between two rounds of V2): the three catalogs with the TypeScript clients and the current release daemon. That closes K10 and PF2. Commands below.
+3. V2 goes on in rounds until the three catalogs pass with the Rust client on both daemons. Each round starts from the scenario table the last one wrote into the result or notes of T-415CE9. V3 then wires ACP into `felan-cli` and closes the four `tui-*` command-line cases.
+4. After P8 and P9: K12 wires them into the daemon. After A1 and PF2: L1 (Linux follow-up), PF3, then W1 from the work list.
+5. T-F02964 collects fixes that application units need in committed TUI crates.
 
 tmux catalogs, exact commands (the k4 one needs the file under `tui/`, the session host file of the same name fails eight scenarios on both sides):
 
@@ -96,6 +103,8 @@ node rust/tools/tui-compare/run.mjs --host-config apps/felan/src/host.json --pai
 Open, with the reason:
 - The four `tui-*` cases of the command-line comparison fail until the TUI is wired into `felan-cli` (V2) and closed (V3).
 - D0, D1 and M6 are on hold by the user's instruction. felan-platform holds uncommitted work of the user under `apps/web`. Leave it alone.
+- On 2026-12-04 the user asked when to measure whether the port is worth continuing. The coordinating session proposed two points: the daemon alone now, with a real-session measurement, and the whole product when the Rust TUI passes the tmux catalogs, before Windows, the cloud host and cutover. The user has not decided whether units are held until then.
+- Under load the TypeScript daemon itself fails `unauthenticated-catalog` and sometimes `prewalk-idle` on the k4 host (two frames around the 25 ms flush in the other order). Rerun on a quiet machine before reading it as a change.
 - I-026: Shift+Enter in Apple Terminal needs a native helper and therefore one more approved `unsafe` exception. The user has not decided.
 - ADR-017 lists three declared differences of the session comparison that still need the user's approval.
 - The permission hook of this session rejects any shell command whose text contains the words for pushing with git, even inside a prompt file. Write such text with the file tools.

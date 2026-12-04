@@ -81,6 +81,7 @@ fn failed() -> Error {
 
 async fn api_key(provider: &str, interaction: &mut Interaction<'_>) -> Result<Value> {
     let ask = |message| json!({"type":"secret", "message":message});
+    let text = |message| json!({"type":"text", "message":message});
     let mut credential = json!({"type":"api_key"});
     match provider {
         "cloudflare-workers-ai" | "cloudflare-ai-gateway" => {
@@ -112,13 +113,15 @@ async fn api_key(provider: &str, interaction: &mut Interaction<'_>) -> Result<Va
                     {"label":"AWS credential provider chain", "url":"https://docs.aws.amazon.com/sdkref/latest/guide/standardized-credentials.html"}
                 ]}))?;
                 if method == "aws-profile" {
-                    credential["env"] = json!({"AWS_PROFILE":interaction.ask(&ask("Enter AWS profile name")).await?});
-                } else {
+                    credential["env"] = json!({"AWS_PROFILE":interaction.ask(&text("Enter AWS profile name")).await?});
+                } else if method == "credential-chain" {
                     interaction
-                        .ask(&ask(
+                        .ask(&text(
                             "Configure AWS credentials, then press Enter to continue",
                         ))
                         .await?;
+                } else {
+                    return Err(failed());
                 }
             }
         }
@@ -134,6 +137,9 @@ async fn api_key(provider: &str, interaction: &mut Interaction<'_>) -> Result<Va
                     .await?
                     .into();
             } else {
+                if method != "adc" && method != "service-account" {
+                    return Err(failed());
+                }
                 let message = if method == "adc" {
                     "Run `gcloud auth application-default login`, then provide the project and location."
                 } else {
@@ -143,12 +149,12 @@ async fn api_key(provider: &str, interaction: &mut Interaction<'_>) -> Result<Va
                     {"label":"Application Default Credentials", "url":"https://cloud.google.com/docs/authentication/provide-credentials-adc"}
                 ]}))?;
                 credential["env"] = json!({
-                    "GOOGLE_CLOUD_PROJECT":interaction.ask(&ask("Enter Google Cloud project ID")).await?,
-                    "GOOGLE_CLOUD_LOCATION":interaction.ask(&ask("Enter Google Cloud location")).await?
+                    "GOOGLE_CLOUD_PROJECT":interaction.ask(&text("Enter Google Cloud project ID")).await?,
+                    "GOOGLE_CLOUD_LOCATION":interaction.ask(&text("Enter Google Cloud location")).await?
                 });
                 if method == "service-account" {
                     let path = interaction
-                        .ask(&ask("Enter service account credentials file path"))
+                        .ask(&text("Enter service account credentials file path"))
                         .await?;
                     if !path.is_empty() {
                         credential["env"]["GOOGLE_APPLICATION_CREDENTIALS"] = path.into();
