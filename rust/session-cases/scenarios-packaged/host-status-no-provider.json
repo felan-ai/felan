@@ -1,0 +1,37 @@
+{
+  "name": "Report that a model provider must be configured when none is available",
+  "tools": {},
+  "fixtureCredential": "discretestack",
+  "settings": {
+    "builtinExtensions": {
+      "discretestack": false
+    }
+  },
+  "transcriptCount": 0,
+  "steps": [
+    {
+      "send": {
+        "op": "hello",
+        "params": {
+          "clientVersion": "$version",
+          "protocol": 1,
+          "kind": "headless",
+          "interactionKinds": [
+            "form"
+          ],
+          "capabilities": [],
+          "target": "$target"
+        }
+      }
+    },
+    {
+      "send": {
+        "op": "host.status",
+        "params": {}
+      },
+      "expect": {
+        "result.setupNeeds.0.code": "provider"
+      }
+    }
+  ]
+}

@@ -1,0 +1,55 @@
+{
+  "continuations": [],
+  "held_runs": [],
+  "interactions": [],
+  "meta": [
+    {
+      "key": "format",
+      "value": "1"
+    },
+    {
+      "key": "storeId",
+      "value": "cac12591-9bf1-43b1-85f7-880a78a8bb4e"
+    },
+    {
+      "key": "namespace",
+      "value": "cli-8dfa3cf7124bf122b374e87a131209d4"
+    },
+    {
+      "key": "agentDir",
+      "value": "/private/tmp/felan-session-compare-m1/rt/agent"
+    },
+    {
+      "key": "clock",
+      "value": "1796348842062"
+    }
+  ],
+  "projections": [],
+  "remote_outbox": [],
+  "remote_records": [
+    {
+      "kind": "settings",
+      "id": "settings",
+      "data": "{\"version\":1,\"settings\":{\"installId\":\"e5af5dc1-d332-4e0a-8daf-e3ae27df4ec8\",\"share\":\"on-request\",\"projects\":[]}}"
+    }
+  ],
+  "requests": [
+    {
+      "id": "01a23ebc-1045-7570-b877-2b214f94f232",
+      "ord": 1,
+      "data": "{\"id\":\"01a23ebc-1045-7570-b877-2b214f94f232\",\"principal\":\"local:501:cli-8dfa3cf7124bf122b374e87a131209d4\",\"op\":\"host.setup.start\",\"admittedAt\":1796348842054,\"retainUntil\":1796953642054,\"identity\":{\"sha256\":\"f8441acb717b3bdb3edf6beab2c18105f4806971ea2fa0a43189bef07d53fb3d\",\"bytes\":97},\"phase\":\"terminal\",\"response\":{\"v\":1,\"re\":\"01a23ebc-1045-7570-b877-2b214f94f232\",\"outcome\":\"rejected\",\"error\":{\"code\":\"unavailable\",\"message\":\"Operation unavailable or rejected.\",\"retryable\":false}}}"
+    },
+    {
+      "id": "01a23ebc-1048-78b3-868a-ef10bbcf24f2",
+      "ord": 2,
+      "data": "{\"id\":\"01a23ebc-1048-78b3-868a-ef10bbcf24f2\",\"principal\":\"local:501:cli-8dfa3cf7124bf122b374e87a131209d4\",\"op\":\"sessions.create\",\"admittedAt\":1796348842057,\"retainUntil\":1796953642057,\"identity\":{\"sha256\":\"c4c04e21a9d496edaf07608eee25009e7bb1c0b2b90953376cf51cb48fa6897a\",\"bytes\":86},\"phase\":\"terminal\",\"response\":{\"v\":1,\"re\":\"01a23ebc-1048-78b3-868a-ef10bbcf24f2\",\"outcome\":\"rejected\",\"error\":{\"code\":\"authentication_required\",\"message\":\"No model is available. Log in with /login or configure a provider API key.\",\"retryable\":false}}}"
+    },
+    {
+      "id": "01a23ebc-104d-7f36-8510-a7d59908083e",
+      "ord": 3,
+      "data": "{\"id\":\"01a23ebc-104d-7f36-8510-a7d59908083e\",\"principal\":\"local:501:cli-8dfa3cf7124bf122b374e87a131209d4\",\"op\":\"host.stop\",\"admittedAt\":1796348842061,\"retainUntil\":1796953642061,\"identity\":{\"sha256\":\"124d6ea89b4e72206e9269ba9ba88e9b90f0ee322a135bffeb1fccea0ec96bf3\",\"bytes\":277},\"phase\":\"terminal\",\"response\":{\"v\":1,\"re\":\"01a23ebc-104d-7f36-8510-a7d59908083e\",\"outcome\":\"accepted\",\"result\":{\"state\":\"draining\"}}}"
+    }
+  ],
+  "resources": [],
+  "sessions": []
+}

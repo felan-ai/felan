@@ -59,6 +59,21 @@ function seedClaudeCode(i) {
   config.extensions.push({ package: '@felan-ai/ext-claude-code' });
   writeFileSync(i.host, JSON.stringify(config));
 }
+function seedCredential(i, scenario) {
+  assert.equal(scenario.fixtureCredential, 'discretestack');
+  assert(!scenario.provider?.length && !scenario.model);
+  const operations = ['hello', 'host.status', 'host.setup.catalog', 'host.subscriptions',
+    'host.setup.start', 'sessions.create', 'attach', 'config.get', 'set_model'];
+  for (const step of scenario.steps) {
+    assert(Object.keys(step).every(key => ['send', 'save', 'expect', 'reject'].includes(key)) && operations.includes(step.send?.op),
+      'Credential-only fixtures cannot run prompts or other model requests');
+    if (step.send.op === 'host.setup.start') assert(step.reject, 'Credential-only fixtures cannot start login');
+  }
+  writeFileSync(join(i.agent, 'auth.json'), JSON.stringify({
+    discretestack: { type: 'api_key', key: 'synthetic-discretestack-key', env: { DISCRETESTACK_KEY_TYPE: 'provider' } },
+  }), { mode: 0o600, flag: 'wx' });
+  writeFileSync(join(i.agent, 'settings.json'), JSON.stringify(scenario.settings ?? {}), { mode: 0o600, flag: 'wx' });
+}
 export async function capture(name, cmd, host = 'm1') {
   assert(/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(name));
   const paths = scenarioDirectories(host).map(dir => join(cases, dir, name + '.json')).filter(path => existsSync(path));
@@ -114,9 +129,10 @@ export async function captureScenario(scenario, cmd, host) {
       i.env.FELAN_API_URL = platform.origin;
       if (scenario.platformFixture.holdFirstPublication) i.env.FELAN_DAEMON_FIXTURE_REMOTE_SECRET = '1';
     }
-    p = await provider(i, scenario.provider, art.provider, host, [], scenario.model);
+    if (scenario.fixtureCredential !== undefined) seedCredential(i, scenario);
+    else p = await provider(i, scenario.provider, art.provider, host, [], scenario.model);
     await drive(i, cmd, scenario, art, p, platform);
-    p.verify();
+    p?.verify();
     web?.verify();
     mcp?.verify();
     const files = {
