@@ -69,25 +69,27 @@ Each comparison tool uses one fixed `/tmp` directory. Never run two runs of the 
 
 ## State
 
-Kept current by the coordinating session. Last written on 2026-12-04 at 13:55, after the restart. If this section is stale, `git log`, `git status` and the session task list say what happened since.
+Kept current by the coordinating session. Last written on 2026-12-04 at 14:55, after the restart. If this section is stale, `git log`, `git status` and the session task list say what happened since.
 
 Done and committed on `feat/rust-port` since the restart:
-- Daemon: PF1 (`e2106ce0`) and PF2 (`94fe35db`) merged. K11 `acp-strict`. K10 Google, Vertex, Bedrock and Mistral. K12 Radius, the classifier and the built-in image models. L1a the Linux test failures. The Rust daemon matches 165 session recordings on nine hosts (34, 51, 2, 15, 4, 36, 11, 7, and 5 on `k12` with `FELAN_COMPARE_ONLY`, see `session-cases/k12/README.md`). The tmux catalogs with the TypeScript clients passed 31, 51 and 77 on the daemon before K12 and with PF2.
-- Clients: the six TUI application crates, `felan-tui` in three rounds, `run_tui` and `run_acp` in `felan-cli`. The `felan` binary serves ACP: 52 of 52 against both daemons (ADR-036 joins poll runs).
-- Adapters as crates: Bedrock, Mistral, Radius (`felan-models-pi-messages`), classifiers and OpenRouter images (`felan-models-classifiers`).
-- Tools and notes: `tools/linux-check`, `tools/windows-check` with `WORKLIST.md`, `rust/packaging`.
+- Daemon: PF1 and PF2 merged and gated. K11 `acp-strict`. K10 Google, Vertex, Bedrock, Mistral. K12 Radius, the classifier, built-in image models. K13 gaps under the model list. L1a Linux test failures. The Rust daemon matches 165 session recordings on nine hosts (34, 51, 2, 15, 4, 36, 11, 7, and 5 on `k12` with `FELAN_COMPARE_ONLY`, see `session-cases/k12/README.md`). The tmux catalogs with the TypeScript clients passed 31, 51 and 77 on the daemon with PF2 and before K12 and K13.
+- Clients: the six TUI application crates, `felan-tui` in four rounds, `run_tui` and `run_acp` in `felan-cli`. Checked by the coordinating session at `67e493a9` with the Rust client: command-line comparison 156 of 156 on the TypeScript daemon, ACP 52 of 52 on both daemons, default tmux catalog 31 of 31 on both daemons. Reported by the unit only: k4 catalog 51 of 51 on the Rust daemon and 49 of 51 in a full run on the TypeScript daemon, packaged catalog 71 of 77 on the TypeScript daemon.
+- Adapters as crates: Bedrock, Mistral, Radius, classifiers and OpenRouter images.
+- Tools and notes: `tools/linux-check`, `tools/windows-check` with `WORKLIST.md`, `rust/packaging`, `tools/perf-compare/after-pf2` (the current comparison of the two daemons).
 
-Running when this was written:
-- V2 fourth round: the k4 and packaged tmux catalogs with the Rust client. Its instructions were given in the start message and build on `handoff/prompts/V2-round2.md`. It owns the six application crates and the TUI start in `felan-cli`, and it is the only user of the tmux comparison while it runs. It writes its scenario table into the notes of T-415CE9.
-- The coordinating session's gate of the PF2 merge on the port branch: lint and tests of the nine changed crates (with the three tests that need node_modules), 165 session recordings, the command-line comparison and the ACP comparison with the `felan` binary. Log `/tmp/ra-out/pf2-merge-gate.log`. If it was cut off, run it again: `/tmp/ra-out/pf2-merge-gate.sh` holds the commands, and the "Check the state" section above has the same ones.
+Running when this was written, none of it verified or committed:
+- V2 fifth round: the six open packaged scenarios (`m3-exit-keys`, `m3-login-nav`, `m3-savings`, `m3-history-scopes`, `m3-themes`, `m3-fusion-models`), then the packaged catalog on both daemons. Instructions in the start message, built on `handoff/prompts/V2-round2.md`. It writes its tables into the notes of T-415CE9 and is the only user of the tmux comparison while it runs.
+- B3 (`B3.md`): `tools/client-perf`, the performance comparison of the two clients.
+- L1b (`L1b.md`): the session comparison on Linux and under load. It changes `tools/session-compare` and records fifteen scenarios again.
+After a restart treat their files as unfinished: read the task result if there is one, run the unit's gate, and restart the unit with its prompt if the gate fails.
 
 Next, in this order:
-1. Read the gate. Close PF2 (T-E90DB0) or fix what it shows.
-2. V2 goes on in rounds until the three catalogs pass with the Rust client on both daemons. Then M5: command-line cases, ACP and tmux with the Rust clients, all run by the coordinating session. The third round's claim that all 31 default scenarios match has not been rerun by the coordinating session, and four of them matched only in a targeted rerun.
-3. Small core units, one at a time in the main worktree: fixes that K12 asked for in `felan-extension` and `felan-auth` and the gaps of `felan-catalog` in I-005 (no prompt yet), and L1b (session comparison across platforms, no prompt yet).
-4. Measure the release profile that packaging proposes (thin LTO, one codegen unit) with `tools/perf-compare` before putting it into `rust/Cargo.toml`. Packaging measured only startup.
-5. Held for the user: PF3 (sessions on several threads), W1 (Windows), the cloud units, F1 (the real store), publishing. PF3 is held by the coordinating session's own judgement: it is the riskiest unit, and its gain is for many concurrent sessions, which is the cloud case the user put on hold.
-6. T-F02964 collects fixes that application units need in committed TUI crates.
+1. Verify and commit each running unit as it ends. For L1b run every host on both daemons yourself before committing: it changes what the gate proves.
+2. When V2 reports the three catalogs passing: the M5 gate, all run by the coordinating session with one `felan` binary built from the head. Command-line comparison on both daemons, ACP on both daemons, and the three tmux catalogs with `--clients ts,rust` on both pairs, each catalog once in full. Then close V2 (T-415CE9), V3 (T-18DCFE) and M5 (T-63F730).
+3. After L1b: K14 (call the live catalog discovery from the daemon, no prompt yet). It also uses the session comparison, so it does not run beside L1b.
+4. Measure the release profile that packaging proposes (thin LTO, one codegen unit) with `tools/perf-compare`, both daemons back to back, before putting it into `rust/Cargo.toml`. Packaging measured only startup. Do it when no tmux or client-perf run is active.
+5. Give the user the two comparisons (`tools/perf-compare/after-pf2/report.md` and the report of B3) and the open decisions: the two measurement points for whether to continue, ADR-017, I-026, the package name, the TLS library on Linux, the eight license texts.
+6. Held for the user: PF3 (sessions on several threads), W1 (Windows), the cloud units, F1 (the real store), publishing. PF3 is held by the coordinating session's own judgement: it is the riskiest unit, and its gain is for many concurrent sessions, which is the cloud case the user put on hold.
 
 tmux catalogs, exact commands (the k4 one needs the file under `tui/`, the session host file of the same name fails eight scenarios on both sides):
 
