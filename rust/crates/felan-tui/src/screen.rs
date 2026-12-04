@@ -172,7 +172,9 @@ impl DaemonTuiScreen {
                 })),
                 padding: 1,
                 mermaid: MermaidMode::Streaming,
-                transform_mermaid: None,
+                transform_mermaid: Some(crate::mermaid::mermaid_transform(
+                    tui.borrow().terminal_images(),
+                )),
             },
             keys.clone(),
             cfg!(target_os = "macos"),

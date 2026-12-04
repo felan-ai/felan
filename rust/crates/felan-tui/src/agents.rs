@@ -206,7 +206,7 @@ pub(crate) async fn open(
             })),
             padding: 1,
             mermaid: MermaidMode::Streaming,
-            transform_mermaid: None,
+            transform_mermaid: Some(crate::mermaid::mermaid_transform(tui.terminal_images())),
         };
         let view = AgentNavigatorOptions {
             host: tui.host(),

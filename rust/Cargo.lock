@@ -1724,6 +1724,7 @@ dependencies = [
  "felan-tui-editor",
  "felan-tui-forms",
  "felan-tui-input",
+ "felan-tui-mermaid",
  "felan-tui-panels",
  "felan-tui-screen",
  "felan-tui-view",
@@ -1840,6 +1841,19 @@ dependencies = [
  "felan-json",
  "felan-tui-core",
  "regex",
+ "serde_json",
+]
+
+[[package]]
+name = "felan-tui-mermaid"
+version = "0.0.0"
+dependencies = [
+ "felan-json",
+ "felan-tui-core",
+ "felan-tui-markdown",
+ "indexmap",
+ "regex",
+ "serde",
  "serde_json",
 ]
 

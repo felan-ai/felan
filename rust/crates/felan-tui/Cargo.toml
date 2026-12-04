@@ -23,6 +23,7 @@ felan-tui-forms = { path = "../felan-tui-forms" }
 felan-tui-input = { path = "../felan-tui-input" }
 felan-tui-panels = { path = "../felan-tui-panels" }
 felan-tui-screen = { path = "../felan-tui-screen" }
+felan-tui-mermaid = { path = "../felan-tui-mermaid" }
 felan-tui-view = { path = "../felan-tui-view" }
 felan-tui-widgets = { path = "../felan-tui-widgets" }
 indexmap.workspace = true

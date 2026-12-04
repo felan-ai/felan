@@ -14,4 +14,5 @@ pub mod setup;
 pub use run::{TerminalExit, TerminalOptions, run_daemon_terminal};
 #[cfg(unix)]
 mod agents;
+mod mermaid;
 mod panels;

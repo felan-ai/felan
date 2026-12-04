@@ -237,6 +237,11 @@ impl TerminalImages {
         })
     }
 
+    /// The capabilities in use, once they were detected or set.
+    pub fn capabilities(&self) -> Option<TerminalCapabilities> {
+        self.capabilities
+    }
+
     pub fn reset_capabilities_cache(&mut self) {
         self.capabilities = None;
     }

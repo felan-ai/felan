@@ -9,8 +9,9 @@ import k7b, { dependencyNavigation } from './k7b.mjs';
 import k4 from './k4.mjs';
 import k6 from './k6.mjs';
 import m3 from './m3.mjs';
+import mermaid from './mermaid.mjs';
 
-const original = [...m1, ...k2, ...k3, ...k5, ...k7, ...k7b];
+const original = [...m1, ...k2, ...k3, ...k5, ...k7, ...k7b, ...mermaid];
 export default original;
 
 export function scenariosForHost(kind) {

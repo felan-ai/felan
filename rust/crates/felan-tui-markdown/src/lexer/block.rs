@@ -54,7 +54,10 @@ impl Lexer {
                 }
                 continue;
             }
-            if source.starts_with("    ")
+            // The renderer expands tabs before it lexes. A caller of the plain lexer does not, and there
+            // a tab after at most three spaces indents a code block too.
+            let indent = source.len() - source.trim_start_matches(' ').len();
+            if (indent >= 4 || source.as_bytes().get(indent) == Some(&b'\t'))
                 && let Some(c) = BLOCK_CODE.captures(source)
             {
                 let raw = trim_trailing_blank_lines(c.at(0));

@@ -548,6 +548,7 @@ async fn present_memory(
     let choice = local
         .run(signal, |dialogs, tui, done| {
             let host = tui.host();
+            let images = tui.terminal_images();
             let options = full_overlay(OverlayAnchor::Center);
             dialogs.try_custom(tui, false, None, options, done, |finish| {
                 let theme = (local.theme)();
@@ -565,7 +566,7 @@ async fn present_memory(
                         markdown: Rc::new(client_markdown_theme(move || theme())),
                         padding: 1,
                         mermaid: MermaidMode::Streaming,
-                        transform_mermaid: None,
+                        transform_mermaid: Some(crate::mermaid::mermaid_transform(images.clone())),
                     };
                     let request = Rc::new({
                         let host = host.clone();
