@@ -1191,5 +1191,101 @@
       "order": 0,
       "lineCount": 0
     }
+  },
+  "codex-startup-memory-tool": {
+    "client-frames.jsonl": {
+      "value": 3,
+      "order": 0,
+      "lineCount": 0
+    },
+    "server-frames.jsonl": {
+      "value": 16,
+      "order": 0,
+      "lineCount": 0
+    },
+    "provider-requests.jsonl": {
+      "value": 0,
+      "order": 0,
+      "lineCount": 0
+    },
+    "control-store.json": {
+      "value": 18,
+      "order": 0,
+      "lineCount": 0
+    },
+    "transcripts/1.jsonl": {
+      "value": 8,
+      "order": 0,
+      "lineCount": 0
+    },
+    "transcripts/paths.json": {
+      "value": 0,
+      "order": 0,
+      "lineCount": 0
+    }
+  },
+  "codex-startup-memory-websocket": {
+    "client-frames.jsonl": {
+      "value": 3,
+      "order": 0,
+      "lineCount": 0
+    },
+    "server-frames.jsonl": {
+      "value": 16,
+      "order": 0,
+      "lineCount": 0
+    },
+    "provider-requests.jsonl": {
+      "value": 0,
+      "order": 0,
+      "lineCount": 0
+    },
+    "control-store.json": {
+      "value": 18,
+      "order": 0,
+      "lineCount": 0
+    },
+    "transcripts/1.jsonl": {
+      "value": 8,
+      "order": 0,
+      "lineCount": 0
+    },
+    "transcripts/paths.json": {
+      "value": 0,
+      "order": 0,
+      "lineCount": 0
+    }
+  },
+  "codex-startup-memory-continuation": {
+    "client-frames.jsonl": {
+      "value": 3,
+      "order": 0,
+      "lineCount": 0
+    },
+    "server-frames.jsonl": {
+      "value": 16,
+      "order": 0,
+      "lineCount": 0
+    },
+    "provider-requests.jsonl": {
+      "value": 0,
+      "order": 0,
+      "lineCount": 0
+    },
+    "control-store.json": {
+      "value": 18,
+      "order": 0,
+      "lineCount": 0
+    },
+    "transcripts/1.jsonl": {
+      "value": 8,
+      "order": 0,
+      "lineCount": 0
+    },
+    "transcripts/paths.json": {
+      "value": 0,
+      "order": 0,
+      "lineCount": 0
+    }
   }
 }

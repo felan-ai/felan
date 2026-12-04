@@ -1,0 +1,113 @@
+{
+  "name": "Continue a Codex WebSocket conversation after a tool call when hidden memory was sent at session start",
+  "tools": {},
+  "memoryFixture": true,
+  "legacyTranscript": "provider-cache-session",
+  "model": {
+    "providerName": "openai-codex",
+    "modelId": "fixture-codex",
+    "api": "openai-codex-responses",
+    "compat": {
+      "supportsMidConvoSystemMessages": true,
+      "supportsAdditionalTools": true
+    },
+    "settings": {
+      "transport": "auto",
+      "builtinExtensions": {
+        "powerline": false
+      }
+    }
+  },
+  "steps": [
+    {
+      "send": {
+        "op": "hello",
+        "params": {
+          "clientVersion": "$version",
+          "protocol": 1,
+          "kind": "headless",
+          "interactionKinds": [],
+          "capabilities": [],
+          "target": "$target"
+        }
+      }
+    },
+    {
+      "send": {
+        "op": "attach",
+        "session": "c0de0000-c0de-4c0d-8000-000000000001",
+        "params": {
+          "expected": "$identity"
+        }
+      }
+    },
+    {
+      "send": {
+        "op": "prompt",
+        "session": "c0de0000-c0de-4c0d-8000-000000000001",
+        "params": {
+          "text": "Read fixture.txt."
+        }
+      },
+      "save": {
+        "run": "result.runId"
+      }
+    },
+    {
+      "wait": {
+        "change.type": "message.completed",
+        "change.message.role": "user",
+        "change.message.content.0.text": "Read fixture.txt."
+      }
+    },
+    {
+      "release": "tool"
+    },
+    {
+      "wait": {
+        "change.type": "message.completed",
+        "change.message.role": "tool",
+        "change.message.content.0.text": "A violet bicycle.\n"
+      },
+      "expect": {
+        "change.message.content.0.isError": false
+      }
+    },
+    {
+      "release": "answer"
+    },
+    {
+      "wait": {
+        "change.type": "run.updated",
+        "change.run.state": "idle",
+        "change.run.id": "$run"
+      }
+    }
+  ],
+  "provider": [
+    {
+      "connection": 1,
+      "parts": [
+        {
+          "after": "tool",
+          "tool": "read",
+          "args": {
+            "path": "fixture.txt"
+          },
+          "id": "call_fixture_read"
+        }
+      ],
+      "finish": "tool_calls"
+    },
+    {
+      "connection": 1,
+      "previousResponse": "resp_fixture_1",
+      "parts": [
+        {
+          "after": "answer",
+          "text": "A violet bicycle."
+        }
+      ]
+    }
+  ]
+}
