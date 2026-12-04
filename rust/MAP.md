@@ -121,7 +121,8 @@ Started on 2026-12-04 (ADR-031). The streams run at the same time. "core" and "l
 | C3 | ACP server | felan-acp | C1, T3 | leaf | open |
 | V1 | Theme, tool activity, transcript components, presenters and the small renderers | felan-tui-view | U3, U5 | leaf | open |
 | V1b | The ask-user form and the generic form UI | felan-tui-forms | U4, U5, V1 | leaf | open |
-| V2 | TUI application: controller, screen, commands, dialogs, navigators, setup | felan-tui | V1, V1b, U4, U6, U7, C1 | leaf | open |
+| V1c | Powerline, insights, savings, tasks, plan review, prompt history and process views | felan-tui-panels | U4, U5, V1 | leaf | open |
+| V2 | TUI application: controller, screen, commands, dialogs, navigators, setup | felan-tui | V1, V1b, V1c, U4, U6, U7, C1 | leaf | open |
 | V3 | TUI and ACP in the binary, tmux scenarios with the Rust client | felan-cli, client crates | V2, C2, C3, T4 | core | open |
 | M5 | Command-line cases, ACP exchanges and tmux catalogs match with the Rust clients | coordinating session | V3 | gate | open |
 | P5 | Google Generative AI and Vertex adapters | felan-models-google |  | leaf | done |
