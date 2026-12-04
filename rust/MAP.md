@@ -106,12 +106,13 @@ Started on 2026-12-04 (ADR-031). The streams run at the same time. "core" and "l
 
 | Key | Unit | Scope | Needs | Kind | State |
 | --- | --- | --- | --- | --- | --- |
-| U1 | Text measuring, wrapping, colors, fuzzy match, component trait | felan-tui-core |  | leaf | open |
-| U2 | Key parsing, input buffer, keybindings, kill ring, undo, word navigation | felan-tui-input |  | leaf | open |
+| U1 | Text measuring, wrapping, colors, fuzzy match, word navigation, terminal images, component contract and container | felan-tui-core |  | leaf | open |
+| U2 | Key parsing, input buffer, keybindings, kill ring, undo stack | felan-tui-input |  | leaf | open |
 | U3 | Markdown and LaTeX rendering | felan-tui-markdown | U1 | leaf | open |
-| U4 | Editor, single-line input, autocomplete | felan-tui-editor | U1, U2 | leaf | open |
-| U5 | Text, box, stacks, lists, loader, images, scroll view, layout | felan-tui-widgets | U1, U2 | leaf | open |
-| U6 | TUI runtime, terminal, main and alternate screen | felan-tui-screen | U1, U2 | leaf | open |
+| U4 | Editor, single-line input, autocomplete, settings list | felan-tui-editor | U1, U2, U5 | leaf | open |
+| U5 | Text, box, stacks, layout, scroll view, select list, loader, image | felan-tui-widgets | U1, U2 | leaf | open |
+| U6 | TUI runtime, terminal, main screen | felan-tui-screen | U1, U2 | leaf | open |
+| U7 | Alternate screen, search, wheel scroll | felan-tui-screen | U6, U4, U5 | leaf | open |
 | C1 | Session client: transport, client, reducer, daemon launch | felan-client |  | leaf | open |
 | T2 | Command-line and headless comparison, cases recorded from TypeScript | rust/tools/cli-compare |  | leaf | open |
 | T3 | ACP comparison, exchanges recorded from TypeScript | rust/tools/acp-compare |  | leaf | open |
@@ -119,7 +120,7 @@ Started on 2026-12-04 (ADR-031). The streams run at the same time. "core" and "l
 | C2 | The `felan` binary: command line, headless, update, savings, daemon commands | felan-cli | C1, T2 | leaf | open |
 | C3 | ACP server | felan-acp | C1, T3 | leaf | open |
 | V1 | Theme, tool activity, renderers, transcript | felan-tui-view | U3, U5 | leaf | open |
-| V2 | TUI application: controller, screen, commands, dialogs, navigators, setup | felan-tui | V1, U4, U6, C1 | leaf | open |
+| V2 | TUI application: controller, screen, commands, dialogs, navigators, setup | felan-tui | V1, U4, U6, U7, C1 | leaf | open |
 | V3 | TUI and ACP in the binary, tmux scenarios with the Rust client | felan-cli, client crates | V2, C2, C3, T4 | core | open |
 | M5 | Command-line cases, ACP exchanges and tmux catalogs match with the Rust clients | coordinating session | V3 | gate | open |
 | P5 | Google Generative AI and Vertex adapters | felan-models-google |  | leaf | open |
