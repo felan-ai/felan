@@ -35,6 +35,10 @@ pub type ToolPresentation = Rc<dyn Fn(&str) -> Option<AgentToolPresentation>>;
 pub type MessagePresentation =
     Rc<dyn Fn(&Value, bool, &TranscriptStyle) -> Option<ComponentHandle>>;
 
+// Only these two kinds of custom message have a place in the transcript. Any
+// other kind must not leave the blank line that precedes a rendered message.
+const BACKGROUND_BASH_COMPLETION_MESSAGE_TYPE: &str = "felan-background-bash-completion";
+
 enum Expandable {
     Tool(Rc<RefCell<TranscriptTool>>),
     Skill(Rc<RefCell<TranscriptSkillInvocation>>),
@@ -463,7 +467,8 @@ impl AgentTranscript {
             Some("custom") if message["display"] == true => {
                 let fallback = message_text(&message["content"]);
                 if message["customType"] == SESSION_EXECUTION_COMPLETION_MESSAGE_TYPE
-                    || self.message_presentation.is_some()
+                    || (message["customType"] == BACKGROUND_BASH_COMPLETION_MESSAGE_TYPE
+                        && self.message_presentation.is_some())
                 {
                     self.spacer();
                     let rendered = component_handle(RenderedMessage {
