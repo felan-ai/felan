@@ -207,6 +207,14 @@ pub trait AgentHooks: Send + Sync {
             .map(|m| serde_json::from_value(m).map_err(|e| e.to_string()))
             .collect()
     }
+    async fn model_messages(
+        &self,
+        messages: &[AgentMessage],
+        signal: &CancellationToken,
+    ) -> Result<Vec<Message>, String> {
+        let messages = self.transform_context(messages.to_vec(), signal).await?;
+        self.convert_to_llm(messages).await
+    }
     async fn get_api_key(&self, _provider: &str) -> Result<Option<String>, String> {
         Ok(None)
     }

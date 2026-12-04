@@ -183,24 +183,39 @@ pub fn project_context_entry(e: &SessionEntry, edit: Option<&SessionEntry>) -> V
     messages
 }
 
-pub(crate) fn project_path(path: &[&SessionEntry]) -> SessionProjection {
-    let mut thinking_level = String::from("off");
+fn selection(path: &[&SessionEntry]) -> (String, Option<Value>) {
+    let mut thinking_level = None;
     let mut model = None;
-    for &e in path {
-        let (src, key) = match text(e, "type") {
-            "thinking_level_change" => {
-                thinking_level = text(e, "thinkingLevel").into();
-                continue;
+    for &e in path.iter().rev() {
+        match text(e, "type") {
+            "thinking_level_change" if thinking_level.is_none() => {
+                thinking_level = Some(text(e, "thinkingLevel").into());
             }
-            "model_change" => (e, "modelId"),
-            "message" if e["message"]["role"] == "assistant" => (&e["message"], "model"),
-            _ => continue,
-        };
-        let mut m = json!({});
-        copy_field(&mut m, "provider", src, "provider");
-        copy_field(&mut m, "modelId", src, key);
-        model = Some(m);
+            "model_change" | "message" if model.is_none() => {
+                let (src, key) = if e["type"] == "model_change" {
+                    (e, "modelId")
+                } else if e["message"]["role"] == "assistant" {
+                    (&e["message"], "model")
+                } else {
+                    continue;
+                };
+                let mut m = json!({});
+                copy_field(&mut m, "provider", src, "provider");
+                copy_field(&mut m, "modelId", src, key);
+                model = Some(m);
+            }
+            _ => {}
+        }
+        if thinking_level.is_some() && model.is_some() {
+            break;
+        }
     }
+    (thinking_level.unwrap_or_else(|| "off".into()), model)
+}
+
+fn context_messages<'a>(
+    path: &[&'a SessionEntry],
+) -> impl Iterator<Item = (&'a SessionEntry, Vec<Value>)> + use<'a> {
     let context = context_path(path);
     let edits: HashMap<_, _> = context
         .iter()
@@ -208,16 +223,34 @@ pub(crate) fn project_path(path: &[&SessionEntry]) -> SessionProjection {
         .filter(|e| e["type"] == "context_edit")
         .map(|e| (text(e, "targetId"), e))
         .collect();
-    let entries: Vec<_> = context
-        .into_iter()
-        .enumerate()
-        .map(|(i, e)| ProjectedSessionEntry {
+    context.into_iter().enumerate().map(move |(i, e)| {
+        let messages = if i > 0 && e["type"] == "compaction" {
+            Vec::new()
+        } else {
+            project_context_entry(e, edits.get(text(e, "id")).copied())
+        };
+        (e, messages)
+    })
+}
+
+pub(crate) fn project_context(path: &[&SessionEntry]) -> SessionContext {
+    let (thinking_level, model) = selection(path);
+    let messages = context_messages(path)
+        .flat_map(|(_, messages)| messages)
+        .collect();
+    SessionContext {
+        messages,
+        thinking_level,
+        model,
+    }
+}
+
+pub(crate) fn project_path(path: &[&SessionEntry]) -> SessionProjection {
+    let (thinking_level, model) = selection(path);
+    let entries: Vec<_> = context_messages(path)
+        .map(|(e, messages)| ProjectedSessionEntry {
             source_entry: e.clone(),
-            messages: if i > 0 && e["type"] == "compaction" {
-                Vec::new()
-            } else {
-                project_context_entry(e, edits.get(text(e, "id")).copied())
-            },
+            messages,
         })
         .collect();
     let messages = entries
@@ -236,7 +269,7 @@ pub fn build_session_projection(entries: &[SessionEntry], leaf: Leaf<'_>) -> Ses
     project_path(&path(entries, leaf))
 }
 pub fn build_session_context(entries: &[SessionEntry], leaf: Leaf<'_>) -> SessionContext {
-    build_session_projection(entries, leaf).into()
+    project_context(&path(entries, leaf))
 }
 
 pub(crate) fn content_text(content: &Value, separator: &str) -> Option<String> {

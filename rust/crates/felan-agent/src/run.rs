@@ -36,12 +36,11 @@ async fn response(
     signal: &CancellationToken,
     emit: &EventSink,
 ) -> Result<Value, String> {
-    let transformed = config
-        .hooks
-        .transform_context(context.messages.clone(), signal)
-        .await?;
     let llm = Context {
-        messages: config.hooks.convert_to_llm(transformed).await?,
+        messages: config
+            .hooks
+            .model_messages(&context.messages, signal)
+            .await?,
         ..Default::default()
     };
     let mut options = config.options.clone();

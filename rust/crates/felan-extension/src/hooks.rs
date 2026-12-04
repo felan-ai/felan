@@ -312,18 +312,27 @@ event!(
 );
 /// Cloning a handle preserves the message's identity, including in-place edits.
 #[derive(Clone, Debug)]
-pub struct ContextMessage(Arc<std::sync::Mutex<AgentMessage>>);
+pub struct ContextMessage(Arc<std::sync::Mutex<Arc<AgentMessage>>>);
 impl From<AgentMessage> for ContextMessage {
     fn from(value: AgentMessage) -> Self {
-        Self(Arc::new(std::sync::Mutex::new(value)))
+        Self(Arc::new(std::sync::Mutex::new(Arc::new(value))))
     }
 }
 impl ContextMessage {
     pub fn snapshot(&self) -> AgentMessage {
-        self.0.lock().unwrap().clone()
+        self.read(AgentMessage::clone)
+    }
+    pub fn read<T>(&self, read: impl FnOnce(&AgentMessage) -> T) -> T {
+        read(&self.0.lock().unwrap())
+    }
+    /// A new identity with the same bytes. An edit through either handle leaves the other unchanged.
+    pub fn detached(&self) -> Self {
+        Self(Arc::new(std::sync::Mutex::new(
+            self.0.lock().unwrap().clone(),
+        )))
     }
     pub fn edit<T>(&self, edit: impl FnOnce(&mut AgentMessage) -> T) -> T {
-        edit(&mut self.0.lock().unwrap())
+        edit(Arc::make_mut(&mut self.0.lock().unwrap()))
     }
     pub(crate) fn is_system(&self) -> bool {
         self.0.lock().unwrap()["role"] == "system"
@@ -332,12 +341,29 @@ impl ContextMessage {
         Arc::ptr_eq(&self.0, &other.0)
     }
     pub(crate) fn into_message(self) -> AgentMessage {
-        match Arc::try_unwrap(self.0) {
+        let value = match Arc::try_unwrap(self.0) {
             Ok(v) => v.into_inner().unwrap(),
             Err(a) => a.lock().unwrap().clone(),
-        }
+        };
+        Arc::unwrap_or_clone(value)
     }
 }
+#[cfg(test)]
+#[test]
+fn detached_context_message_preserves_edits_only_on_the_retained_handle() {
+    use serde_json::json;
+
+    let original = ContextMessage::from(json!({"role":"user","content":"original"}));
+    let retained = original.clone();
+    let replacement = original.detached();
+    assert!(original.same(&retained));
+    assert!(!original.same(&replacement));
+    retained.edit(|m| m["content"] = json!("retained edit"));
+    replacement.edit(|m| m["content"] = json!("replacement edit"));
+    assert_eq!(original.snapshot()["content"], "retained edit");
+    assert_eq!(replacement.into_message()["content"], "replacement edit");
+}
+
 pub type ContextMessages = Vec<ContextMessage>;
 event!(
     Context,

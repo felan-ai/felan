@@ -18,6 +18,11 @@ fn matches_javascript_for_every_fixture() {
             case["pretty"].as_str().expect("pretty"),
             "pretty form of {source}"
         );
+        assert_eq!(
+            felan_json::encoded_len(&value),
+            case["compact"].as_str().expect("compact").len(),
+            "UTF-8 length of {source}"
+        );
         checked += 1;
     }
     assert_eq!(checked, 37);

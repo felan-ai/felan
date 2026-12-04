@@ -200,6 +200,17 @@ impl Agent {
         }
         state
     }
+    pub fn read_messages<T>(&self, read: impl FnOnce(&[AgentMessage]) -> T) -> T {
+        read(&self.inner().state.context.messages)
+    }
+    pub fn request_config(&self) -> (Model, String, Vec<Arc<dyn AgentTool>>) {
+        let inner = self.inner();
+        (
+            inner.state.model.clone(),
+            inner.state.thinking_level.clone(),
+            inner.state.context.tools.clone(),
+        )
+    }
     pub fn selection(&self) -> (Model, String) {
         let inner = self.inner();
         (

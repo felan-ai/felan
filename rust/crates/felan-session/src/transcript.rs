@@ -11,6 +11,7 @@ use std::{
     fs::{self, File, OpenOptions},
     io::{self, BufWriter, Write},
     path::{Path, PathBuf},
+    sync::Arc,
 };
 
 #[derive(Default)]
@@ -114,7 +115,8 @@ pub struct Transcript {
     file: Option<PathBuf>,
     persist: bool,
     flushed: bool,
-    file_entries: Vec<FileEntry>,
+    file_entries: Vec<Arc<FileEntry>>,
+    entries: Arc<Vec<Arc<SessionEntry>>>,
     by_id: IndexMap<String, usize>,
     labels: IndexMap<String, (String, Option<String>)>,
     leaf: Option<String>,
@@ -142,6 +144,7 @@ impl Transcript {
             persist,
             flushed: false,
             file_entries: vec![],
+            entries: Arc::default(),
             by_id: IndexMap::new(),
             labels: IndexMap::new(),
             leaf: None,
@@ -250,7 +253,8 @@ impl Transcript {
     pub fn new_session(&mut self, options: SessionOptions) -> io::Result<Option<&Path>> {
         let h = self.make_header(options)?;
         self.file = self.persist.then(|| lexical(&self.dir.join(file_name(&h))));
-        self.file_entries = vec![h];
+        self.file_entries = vec![Arc::new(h)];
+        self.entries = Arc::default();
         self.by_id.clear();
         self.labels.clear();
         self.leaf = None;
@@ -260,13 +264,13 @@ impl Transcript {
     fn load(&mut self, mut entries: Vec<FileEntry>, options: SessionOptions) -> io::Result<()> {
         if entries.iter().any(|e| e["type"] == "session") {
             let changed = migrate_session_entries(&mut entries, self.sources.as_mut());
-            self.file_entries = entries;
+            self.file_entries = entries.into_iter().map(Arc::new).collect();
             if changed {
                 self.rewrite_file()?;
             }
         } else {
             self.new_session(options)?;
-            self.file_entries.extend(entries);
+            self.file_entries.extend(entries.into_iter().map(Arc::new));
         }
         self.reindex();
         Ok(())
@@ -275,12 +279,14 @@ impl Transcript {
         self.by_id.clear();
         self.labels.clear();
         self.leaf = None;
+        let mut entries = Vec::with_capacity(self.file_entries.len().saturating_sub(1));
         for (i, e) in self
             .file_entries
             .iter()
             .enumerate()
             .filter(|(_, e)| e["type"] != "session")
         {
+            entries.push(e.clone());
             let id = text(e, "id");
             self.by_id.insert(id.into(), i);
             self.leaf = Some(id.into());
@@ -288,6 +294,7 @@ impl Transcript {
                 Self::apply_label(&mut self.labels, e);
             }
         }
+        self.entries = Arc::new(entries);
     }
     fn apply_label(labels: &mut IndexMap<String, (String, Option<String>)>, e: &Value) {
         let target = text(e, "targetId");
@@ -342,13 +349,16 @@ impl Transcript {
     pub(crate) fn append_entry(&mut self, mut e: Value) -> io::Result<String> {
         felan_json::order_keys(&mut e);
         let id = text(&e, "id").to_owned();
-        self.file_entries.push(e);
+        self.file_entries.push(Arc::new(e));
         if let Err(err) = self.persist_last() {
             self.file_entries.pop();
             return Err(err);
         }
         let i = self.file_entries.len() - 1;
         let e = &self.file_entries[i];
+        if e["type"] != "session" {
+            Arc::make_mut(&mut self.entries).push(e.clone());
+        }
         self.by_id.insert(id.clone(), i);
         self.leaf = Some(id.clone());
         if e["type"] == "label" {
@@ -384,19 +394,25 @@ impl Transcript {
         self.header().map(|h| text(h, "id")).unwrap_or("")
     }
     pub fn header(&self) -> Option<&Value> {
-        self.file_entries.iter().find(|e| e["type"] == "session")
+        self.file_entries
+            .iter()
+            .map(Arc::as_ref)
+            .find(|e| e["type"] == "session")
     }
-    pub fn file_entries(&self) -> &[FileEntry] {
+    pub fn file_entries(&self) -> &[Arc<FileEntry>] {
         &self.file_entries
     }
     pub fn entries(&self) -> impl DoubleEndedIterator<Item = &SessionEntry> {
-        self.file_entries.iter().filter(|e| e["type"] != "session")
+        self.entries.iter().map(Arc::as_ref)
+    }
+    pub fn shared_entries(&self) -> Arc<Vec<Arc<SessionEntry>>> {
+        self.entries.clone()
     }
     pub fn entry_count(&self) -> usize {
         self.by_id.len()
     }
     pub fn entry(&self, id: &str) -> Option<&SessionEntry> {
-        self.by_id.get(id).map(|i| &self.file_entries[*i])
+        self.by_id.get(id).map(|i| self.file_entries[*i].as_ref())
     }
     pub fn leaf_id(&self) -> Option<&str> {
         self.leaf.as_deref()
@@ -407,7 +423,7 @@ impl Transcript {
     pub fn children(&self, parent_id: &str) -> Vec<&SessionEntry> {
         self.by_id
             .values()
-            .map(|i| &self.file_entries[*i])
+            .map(|i| self.file_entries[*i].as_ref())
             .filter(|e| e["parentId"] == parent_id)
             .collect()
     }
@@ -434,7 +450,7 @@ impl Transcript {
         project_path(&self.get_branch(None))
     }
     pub fn build_session_context(&self) -> SessionContext {
-        self.build_session_projection().into()
+        crate::context::project_context(&self.get_branch(None))
     }
     pub(crate) fn require_entry(&self, id: &str) -> io::Result<&SessionEntry> {
         self.entry(id)
@@ -484,7 +500,7 @@ impl Transcript {
             let entry = &self.file_entries[i];
             let label = self.labels.get(text(entry, "id"));
             nodes[i] = Some(SessionTreeNode {
-                entry: entry.clone(),
+                entry: entry.as_ref().clone(),
                 children: children[i]
                     .iter()
                     .filter_map(|&j| nodes[j].take())
@@ -510,16 +526,21 @@ impl Transcript {
             for label in pending.drain(..) {
                 replacements.insert(label, id);
             }
-            let mut e = e.clone();
-            e["parentId"] = parent;
+            let replacement = (e["type"] == "compaction" && e["firstKeptEntryId"] != id)
+                .then(|| replacements.get(text(e, "firstKeptEntryId")))
+                .flatten();
+            let entry = if e.get("parentId") == Some(&parent) && replacement.is_none() {
+                self.file_entries[self.by_id[id]].clone()
+            } else {
+                let mut e = e.clone();
+                e["parentId"] = parent;
+                if let Some(target) = replacement {
+                    e["firstKeptEntryId"] = json!(target);
+                }
+                Arc::new(e)
+            };
             parent = json!(id);
-            if e["type"] == "compaction"
-                && e["firstKeptEntryId"] != id
-                && let Some(target) = replacements.get(text(&e, "firstKeptEntryId"))
-            {
-                e["firstKeptEntryId"] = json!(target);
-            }
-            kept.push(e);
+            kept.push(entry);
         }
         let header = self.make_header(SessionOptions {
             id: None,
@@ -544,13 +565,13 @@ impl Transcript {
             }
             e["targetId"] = json!(target);
             e["label"] = json!(label);
-            kept.push(e);
+            kept.push(Arc::new(e));
             parent = json!(id);
         }
         self.file = self
             .persist
             .then(|| lexical(&self.dir.join(file_name(&header))));
-        self.file_entries = vec![header];
+        self.file_entries = vec![Arc::new(header)];
         self.file_entries.extend(kept);
         self.reindex();
         self.flushed = false;
@@ -594,8 +615,12 @@ impl Transcript {
             },
             sources,
         )?;
-        m.file_entries
-            .extend(entries.into_iter().filter(|e| e["type"] != "session"));
+        m.file_entries.extend(
+            entries
+                .into_iter()
+                .filter(|e| e["type"] != "session")
+                .map(Arc::new),
+        );
         m.write_to(BufWriter::new(File::create_new(
             m.file.as_ref().expect("persisted session has a path"),
         )?))?;
@@ -609,6 +634,23 @@ impl Transcript {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn shared_entries_keep_their_contents_across_appends() -> io::Result<()> {
+        let scratch = tempfile::tempdir()?;
+        let mut transcript = Transcript::in_memory(scratch.path())?;
+        let first = transcript.append_thinking_level_change("off")?;
+        let before = transcript.shared_entries();
+        let second = transcript.append_thinking_level_change("low")?;
+        let after = transcript.shared_entries();
+        assert_eq!(before.len(), 1);
+        assert_eq!(after.len(), 2);
+        assert_eq!(before[0]["id"], first);
+        assert_eq!(after[1]["parentId"], first);
+        assert_eq!(after[1]["id"], second);
+        assert!(Arc::ptr_eq(&before[0], &after[0]));
+        Ok(())
+    }
 
     #[test]
     fn replay_cross_project_fork_bytes() {

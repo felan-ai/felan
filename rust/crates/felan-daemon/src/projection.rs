@@ -22,7 +22,7 @@ use sha2::{Digest, Sha256};
 pub use snapshot::{bound_snapshot, encode_history_cursor};
 use std::{
     collections::{HashMap, HashSet, VecDeque},
-    sync::Arc,
+    sync::{Arc, Weak},
     time::{Duration, Instant},
 };
 fn s(v: &Value) -> &str {
@@ -32,7 +32,7 @@ fn arr(v: &Value) -> &[Value] {
     v.as_array().map(Vec::as_slice).unwrap_or_default()
 }
 fn size(v: &Value) -> usize {
-    to_string(v).len()
+    felan_json::encoded_len(v)
 }
 fn digest(v: &Value) -> String {
     hex::encode(Sha256::digest(to_string(v)))
@@ -46,13 +46,13 @@ fn invalid(m: &str) -> Error {
 
 #[derive(Clone)]
 pub struct SessionView {
-    pub entries: Vec<Value>,
+    pub entries: Arc<Vec<Arc<Value>>>,
     pub leaf: Option<String>,
     pub transcript_id: Option<String>,
     pub title: String,
     pub model: Value,
     pub thinking: Value,
-    pub catalog: Value,
+    pub catalog: Arc<Value>,
     pub idle: bool,
     pub can_settle: bool,
     pub pending_count: usize,
@@ -61,13 +61,13 @@ pub struct SessionView {
 impl Default for SessionView {
     fn default() -> Self {
         Self {
-            entries: vec![],
+            entries: Arc::default(),
             leaf: None,
             transcript_id: None,
             title: String::new(),
             model: Value::Null,
             thinking: Value::Null,
-            catalog: json!({"tools":[],"commands":[],"models":[]}),
+            catalog: Arc::new(json!({"tools":[],"commands":[],"models":[]})),
             idle: true,
             can_settle: true,
             pending_count: 0,
@@ -78,24 +78,24 @@ impl Default for SessionView {
 impl SessionView {
     pub fn read_transcript(&mut self, t: &felan_session::Transcript) {
         self.transcript_id = Some(t.session_id().into());
-        self.entries = t.entries().cloned().collect();
+        self.entries = t.shared_entries();
         self.leaf = t.leaf_id().map(String::from);
         self.title = t.session_name().unwrap_or_default().into()
     }
     fn branch<'a>(&'a self, session: &'a str) -> &'a str {
         self.leaf.as_deref().unwrap_or(session)
     }
-    fn branch_entries(&self) -> Vec<&Value> {
+    fn branch_entries(&self) -> Vec<&Arc<Value>> {
         let by_id: HashMap<_, _> = self.entries.iter().map(|e| (s(&e["id"]), e)).collect();
         let mut branch = vec![];
         let mut leaf = self.leaf.as_deref();
         let mut seen = HashSet::new();
-        while let Some(e) = leaf.and_then(|id| by_id.get(id)) {
+        while let Some(e) = leaf.and_then(|id| by_id.get(id).copied()) {
             if !seen.insert(s(&e["id"])) {
                 break;
             }
             if visible(e) {
-                branch.push(*e)
+                branch.push(e)
             }
             leaf = e["parentId"].as_str()
         }
@@ -151,7 +151,7 @@ struct Stream {
     high: Option<u16>,
 }
 struct Cached {
-    source_digest: String,
+    source: Weak<Value>,
     origin: Option<Value>,
     id: String,
     message: Value,
@@ -454,14 +454,14 @@ impl SessionProjection {
         self.ids.insert(eid.into(), id.clone());
         id
     }
-    fn message(&mut self, e: &Value) -> (Value, usize) {
+    fn message(&mut self, e: &Arc<Value>) -> (Value, usize) {
         let eid = s(&e["id"]);
         let id = self.message_id(e);
         let origin = self.origins.get(eid);
         let cacheable = self.assistant.as_ref() != Some(&id);
-        let source_digest = cacheable.then(|| digest(e));
+        let source = cacheable.then(|| Arc::downgrade(e));
         if let Some(c) = self.cache.shift_remove(eid) {
-            if Some(&c.source_digest) == source_digest.as_ref()
+            if source.as_ref().is_some_and(|s| s.ptr_eq(&c.source))
                 && c.origin.as_ref() == origin
                 && c.id == id
             {
@@ -482,11 +482,11 @@ impl SessionProjection {
             m
         };
         let bytes = size(&m);
-        if let Some(source_digest) = source_digest {
+        if let Some(source) = source {
             self.cache.insert(
                 eid.into(),
                 Cached {
-                    source_digest,
+                    source,
                     origin: origin.cloned(),
                     id,
                     message: m.clone(),

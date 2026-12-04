@@ -173,7 +173,7 @@ impl AgentSession {
         if !self.selected.load(Ordering::Acquire) {
             return Err("No model selected.".into());
         }
-        let model = self.state().model;
+        let (model, _) = self.agent.selection();
         if !self.models.has_configured_auth(&model.provider).await? {
             return Err(format!("No API key found for {}.", model.provider));
         }
@@ -206,6 +206,10 @@ impl AgentSession {
             json!({"type":"queue_update","steering":p.steering,"followUp":p.follow_up})
         };
         self.emit(event);
+    }
+    pub fn queue_len(&self) -> usize {
+        let p = self.pending.lock().unwrap();
+        p.steering.len() + p.follow_up.len()
     }
     pub fn queues(&self) -> (Vec<String>, Vec<String>) {
         let p = self.pending.lock().unwrap();
@@ -357,11 +361,10 @@ impl AgentSession {
         self.apply_tools(&opts.selected_tools);
         opts.selected_tools = self.active_tools();
         opts.hidden_tools = self.base.lock().unwrap().hidden_tools.clone();
-        let update = prompt::patch(
-            &opts,
-            &self.state().context.messages,
-            self.clock.timestamp(),
-        )?;
+        let now = self.clock.timestamp();
+        let update = self
+            .agent
+            .read_messages(|messages| prompt::patch(&opts, messages, now))?;
         let mut messages: Vec<_> = update.into_iter().collect();
         messages.push(match trigger {
             h::Trigger::User { prompt, images } => self.user(&prompt, images.as_deref()),
@@ -371,17 +374,16 @@ impl AgentSession {
         messages.extend(returned.into_iter().map(|m| self.custom(m)));
         *self.run_options.lock().unwrap() = Some(opts);
         self.flush_custom()?;
-        let state = self.state();
+        let (model, thinking) = self.agent.selection();
         {
             let mut t = self.transcript.lock().unwrap();
             if let Some(level) = t.get_branch(None).into_iter().rev().find_map(|e| {
                 (e["type"] == "thinking_level_change")
                     .then(|| e["thinkingLevel"].as_str())
                     .flatten()
-            }) && clamp_thinking_level(&state.model, level) != state.thinking_level
+            }) && clamp_thinking_level(&model, level) != thinking
             {
-                t.append_thinking_level_change(&state.thinking_level)
-                    .map_err(err)?;
+                t.append_thinking_level_change(&thinking).map_err(err)?;
             }
         }
         let result = async {

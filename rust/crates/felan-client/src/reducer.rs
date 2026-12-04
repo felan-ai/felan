@@ -1,3 +1,7 @@
+mod size;
+
+use std::borrow::Borrow;
+
 use felan_protocol::{limits, wire};
 use serde::Serialize;
 use serde_json::{Value, json};
@@ -288,17 +292,13 @@ impl SessionState {
         };
         let mut size = self.snapshot_bytes + byte_len(change.unwrap_or(&update));
         if size > limits::PAGE_BYTES {
-            let mut candidate = snapshot.clone();
-            apply_live(&mut candidate, update.clone(), stream_action);
-            size = byte_len(&candidate);
+            size = size::after_update(snapshot, &update, stream_action);
             if size > limits::PAGE_BYTES {
                 self.buffer(update, Some(RecoveryCause::StateSizeLimit));
                 return Ok(());
             }
-            *snapshot = candidate;
-        } else {
-            apply_live(snapshot, update, stream_action);
         }
+        apply_live(snapshot, update, stream_action);
         self.snapshot_bytes = size;
         Ok(())
     }
@@ -325,7 +325,7 @@ pub(crate) fn items(v: &Value) -> &[Value] {
     v.as_array().map_or(&[], Vec::as_slice)
 }
 pub(crate) fn byte_len(v: &Value) -> usize {
-    felan_json::to_string(v).len()
+    felan_json::encoded_len(v)
 }
 
 fn list(v: &mut Value) -> &mut Vec<Value> {
@@ -333,32 +333,39 @@ fn list(v: &mut Value) -> &mut Vec<Value> {
         .expect("The protocol supplies a snapshot list.")
 }
 
-fn upsert(list: &mut Vec<Value>, value: Value, key: &str) {
-    if let Some(previous) = list.iter_mut().find(|item| item[key] == value[key]) {
-        *previous = value;
+fn upsert<T: Borrow<Value>>(list: &mut Vec<T>, value: T, key: &str) {
+    if let Some(index) = list
+        .iter()
+        .position(|item| item.borrow()[key] == value.borrow()[key])
+    {
+        list[index] = value;
     } else {
         list.push(value);
     }
+}
+
+fn completion_marker(stream: &Value, reason: &str) -> Value {
+    json!({
+        "message": stream["message"], "id": stream["id"], "kind": stream["kind"], "reason": reason
+    })
 }
 
 fn completion_only(snapshot: &mut Value, stream: &Value, reason: &str) {
     list(&mut snapshot["activeStreams"]).retain(|item| item["id"] != stream["id"]);
     upsert(
         list(&mut snapshot["completionOnlyStreams"]),
-        json!({
-            "message": stream["message"], "id": stream["id"], "kind": stream["kind"], "reason": reason
-        }),
+        completion_marker(stream, reason),
         "id",
     );
 }
 
-fn trim(snapshot: &mut Value, key: &str) {
-    let rows = list(&mut snapshot[key]);
+fn trim<T: Borrow<Value>>(rows: &mut Vec<T>, key: &str) {
     let mut excess = rows.len().saturating_sub(limits::PAGE_ENTRIES);
     if excess == 0 {
         return;
     }
     rows.retain(|row| {
+        let row = row.borrow();
         let active = if key == "children" {
             matches!(
                 row["run"]["state"].as_str(),
@@ -375,6 +382,24 @@ fn trim(snapshot: &mut Value, key: &str) {
         }
     });
     rows.drain(..excess);
+}
+
+fn replacement_fields(kind: &str) -> &'static [(&'static str, &'static str)] {
+    match kind {
+        "run.updated" => &[("run", "run")],
+        "queue.updated" => &[("queue", "queue")],
+        "metadata.updated" => &[
+            ("title", "title"),
+            ("state", "state"),
+            ("residency", "residency"),
+        ],
+        "model.updated" => &[("model", "model"), ("thinking", "thinking")],
+        "branch.updated" => &[("branch", "branch")],
+        "policy.updated" => &[("policy", "policy")],
+        "executions.changed" => &[("executionsGeneration", "generation")],
+        "catalog.updated" => &[("catalog", "catalog")],
+        _ => &[],
+    }
 }
 
 fn apply_live(snapshot: &mut Value, mut update: Value, stream_action: Option<StreamAction>) {
@@ -414,6 +439,10 @@ fn apply_live(snapshot: &mut Value, mut update: Value, stream_action: Option<Str
     let mut change = update["change"].take();
     snapshot["revision"] = revision.clone();
     snapshot["history"]["revision"] = revision.clone();
+    let fields = replacement_fields(string(&change["type"]));
+    for &(field, key) in fields {
+        snapshot[field] = change[key].take();
+    }
     match string(&change["type"]) {
         "message.completed" => {
             let message = change["message"].take();
@@ -425,8 +454,6 @@ fn apply_live(snapshot: &mut Value, mut update: Value, stream_action: Option<Str
             entries.drain(..entries.len().saturating_sub(limits::PAGE_ENTRIES));
         }
         "tool.updated" => upsert(list(&mut snapshot["tools"]), change["tool"].take(), "id"),
-        "run.updated" => snapshot["run"] = change["run"].take(),
-        "queue.updated" => snapshot["queue"] = change["queue"].take(),
         "interaction.requested" => upsert(
             list(&mut snapshot["interactions"]),
             change["interaction"].take(),
@@ -435,25 +462,12 @@ fn apply_live(snapshot: &mut Value, mut update: Value, stream_action: Option<Str
         "interaction.resolved" => {
             list(&mut snapshot["interactions"]).retain(|i| i["id"] != change["interaction"]["id"])
         }
-        "metadata.updated" => {
-            for key in ["title", "state", "residency"] {
-                snapshot[key] = change[key].take();
-            }
-        }
-        "model.updated" => {
-            for key in ["model", "thinking"] {
-                snapshot[key] = change[key].take();
-            }
-        }
         "branch.updated" => {
-            snapshot["branch"] = change["branch"].take();
             snapshot["history"] = change["history"].take();
             snapshot["history"]["revision"] = revision;
             list(&mut snapshot["activeStreams"]).clear();
             list(&mut snapshot["completionOnlyStreams"]).clear();
         }
-        "policy.updated" => snapshot["policy"] = change["policy"].take(),
-        "executions.changed" => snapshot["executionsGeneration"] = change["generation"].take(),
         "child.updated" => upsert(
             list(&mut snapshot["children"]),
             change["child"].take(),
@@ -473,7 +487,6 @@ fn apply_live(snapshot: &mut Value, mut update: Value, stream_action: Option<Str
         "presentation.removed" => {
             list(&mut snapshot["presentation"]).retain(|p| p["id"] != change["id"])
         }
-        "catalog.updated" => snapshot["catalog"] = change["catalog"].take(),
         "stream.completion_only" => completion_only(
             snapshot,
             &change["stream"],
@@ -482,6 +495,6 @@ fn apply_live(snapshot: &mut Value, mut update: Value, stream_action: Option<Str
         _ => {}
     }
     for key in ["tools", "processes", "children"] {
-        trim(snapshot, key);
+        trim(list(&mut snapshot[key]), key);
     }
 }

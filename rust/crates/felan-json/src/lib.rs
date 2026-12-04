@@ -64,6 +64,20 @@ pub fn to_string(value: &Value) -> String {
     out
 }
 
+/// The UTF-8 byte length of `JSON.stringify(value)`, without allocating the output.
+pub fn encoded_len(value: &Value) -> usize {
+    let mut out = ByteCount(0);
+    write_value(&mut out, value, None, 0);
+    out.0
+}
+
+/// The UTF-8 byte length of a string literal, including quotes and escapes.
+pub fn encoded_string_len(text: &str) -> usize {
+    let mut out = ByteCount(0);
+    write_literal(&mut out, text);
+    out.0
+}
+
 /// Equivalent of `JSON.stringify(value, null, 2)`.
 pub fn to_string_pretty(value: &Value) -> String {
     let mut out = String::new();
@@ -79,88 +93,150 @@ pub fn serialize<T: Serialize>(value: &T) -> serde_json::Result<String> {
 /// Equivalent of JavaScript `String(number)` for a finite number. Returns `"null"` otherwise,
 /// which is what `JSON.stringify` writes for `NaN` and the infinities.
 pub fn number_to_string(number: f64) -> String {
+    formatted_number(&mut ryu_js::Buffer::new(), number).to_owned()
+}
+
+fn formatted_number(buffer: &mut ryu_js::Buffer, number: f64) -> &str {
     if number.is_finite() {
-        ryu_js::Buffer::new().format_finite(number).to_owned()
+        buffer.format_finite(number)
     } else {
-        "null".to_owned()
+        "null"
     }
 }
 
-fn write_value(out: &mut String, value: &Value, indent: Option<usize>, depth: usize) {
+trait Output {
+    fn ascii(&mut self, byte: u8);
+    fn text(&mut self, text: &str);
+}
+impl Output for String {
+    fn ascii(&mut self, byte: u8) {
+        self.push(char::from(byte));
+    }
+    fn text(&mut self, text: &str) {
+        self.push_str(text);
+    }
+}
+struct ByteCount(usize);
+impl Output for ByteCount {
+    fn ascii(&mut self, _: u8) {
+        self.0 += 1;
+    }
+    fn text(&mut self, text: &str) {
+        self.0 += text.len();
+    }
+}
+
+fn write_value(out: &mut impl Output, value: &Value, indent: Option<usize>, depth: usize) {
     match value {
-        Value::Null => out.push_str("null"),
-        Value::Bool(true) => out.push_str("true"),
-        Value::Bool(false) => out.push_str("false"),
+        Value::Null => out.text("null"),
+        Value::Bool(true) => out.text("true"),
+        Value::Bool(false) => out.text("false"),
         // JavaScript holds every number as a double, so integers beyond 2^53 round here too.
         Value::Number(number) => match number.as_f64() {
-            Some(float) => out.push_str(&number_to_string(float)),
-            None => out.push_str("null"),
+            Some(float) => out.text(formatted_number(&mut ryu_js::Buffer::new(), float)),
+            None => out.text("null"),
         },
-        Value::String(text) => write_string(out, text),
+        Value::String(text) => write_literal(out, text),
         Value::Array(items) => {
             if items.is_empty() {
-                out.push_str("[]");
+                out.text("[]");
                 return;
             }
-            out.push('[');
+            out.ascii(b'[');
             for (position, item) in items.iter().enumerate() {
                 if position > 0 {
-                    out.push(',');
+                    out.ascii(b',');
                 }
                 write_break(out, indent, depth + 1);
                 write_value(out, item, indent, depth + 1);
             }
             write_break(out, indent, depth);
-            out.push(']');
+            out.ascii(b']');
         }
         Value::Object(map) => {
             if map.is_empty() {
-                out.push_str("{}");
+                out.text("{}");
                 return;
             }
-            out.push('{');
+            out.ascii(b'{');
             for (position, (key, item)) in map.iter().enumerate() {
                 if position > 0 {
-                    out.push(',');
+                    out.ascii(b',');
                 }
                 write_break(out, indent, depth + 1);
-                write_string(out, key);
-                out.push(':');
+                write_literal(out, key);
+                out.ascii(b':');
                 if indent.is_some() {
-                    out.push(' ');
+                    out.ascii(b' ');
                 }
                 write_value(out, item, indent, depth + 1);
             }
             write_break(out, indent, depth);
-            out.push('}');
+            out.ascii(b'}');
         }
     }
 }
 
-fn write_break(out: &mut String, indent: Option<usize>, depth: usize) {
+fn write_break(out: &mut impl Output, indent: Option<usize>, depth: usize) {
     if let Some(width) = indent {
-        out.push('\n');
-        out.extend(std::iter::repeat_n(' ', width * depth));
+        out.ascii(b'\n');
+        for _ in 0..width * depth {
+            out.ascii(b' ');
+        }
     }
 }
 
 /// Writes a JSON string literal with the escapes `JSON.stringify` uses.
 pub fn write_string(out: &mut String, text: &str) {
-    out.push('"');
-    for character in text.chars() {
-        match character {
-            '"' => out.push_str("\\\""),
-            '\\' => out.push_str("\\\\"),
-            '\u{08}' => out.push_str("\\b"),
-            '\u{0c}' => out.push_str("\\f"),
-            '\n' => out.push_str("\\n"),
-            '\r' => out.push_str("\\r"),
-            '\t' => out.push_str("\\t"),
-            control if (control as u32) < 0x20 => {
-                out.push_str(&format!("\\u{:04x}", control as u32));
+    write_literal(out, text);
+}
+
+fn write_literal(out: &mut impl Output, text: &str) {
+    const HIGH: u64 = u64::from_ne_bytes([0x80; 8]);
+    const ONES: u64 = u64::from_ne_bytes([1; 8]);
+    const CONTROLS: u64 = u64::from_ne_bytes([0x20; 8]);
+    const QUOTES: u64 = u64::from_ne_bytes([b'"'; 8]);
+    const SLASHES: u64 = u64::from_ne_bytes([b'\\'; 8]);
+    const HEX: &[u8; 16] = b"0123456789abcdef";
+    let contains_zero = |word: u64| word.wrapping_sub(ONES) & !word & HIGH != 0;
+
+    out.ascii(b'"');
+    let mut start = 0;
+    let mut scan = |offset, bytes: &[u8]| {
+        for (index, &byte) in bytes.iter().enumerate() {
+            let escape = match byte {
+                b'"' => "\\\"",
+                b'\\' => "\\\\",
+                8 => "\\b",
+                12 => "\\f",
+                b'\n' => "\\n",
+                b'\r' => "\\r",
+                b'\t' => "\\t",
+                0..=0x1f => "\\u00",
+                _ => continue,
+            };
+            let at = offset + index;
+            out.text(&text[start..at]);
+            out.text(escape);
+            if escape.len() == 4 {
+                out.ascii(HEX[usize::from(byte >> 4)]);
+                out.ascii(HEX[usize::from(byte & 0x0f)]);
             }
-            other => out.push(other),
+            start = at + 1;
+        }
+    };
+    let (words, tail) = text.as_bytes().as_chunks::<8>();
+    for (index, bytes) in words.iter().enumerate() {
+        let word = u64::from_ne_bytes(*bytes);
+        // Only ASCII can need escaping, so a match never splits a UTF-8 character.
+        if word.wrapping_sub(CONTROLS) & !word & HIGH != 0
+            || contains_zero(word ^ QUOTES)
+            || contains_zero(word ^ SLASHES)
+        {
+            scan(index * 8, bytes);
         }
     }
-    out.push('"');
+    scan(words.len() * 8, tail);
+    out.text(&text[start..]);
+    out.ascii(b'"');
 }

@@ -384,9 +384,16 @@ impl Runner {
         }
         changed.then_some(e.message)
     }
+    pub fn has_context_handlers(&self) -> bool {
+        self.has_handlers::<Context>() || self.has_handlers::<ContextWithSystem>()
+    }
     pub async fn context(&self, messages: Vec<Value>, ctx: &ExtensionContext) -> Vec<Value> {
+        let handlers = self.snapshot::<Context>();
+        if handlers.is_empty() && !self.has_handlers::<ContextWithSystem>() {
+            return messages;
+        }
         let mut current: ContextMessages = messages.into_iter().map(ContextMessage::from).collect();
-        for (g, f) in self.snapshot::<Context>() {
+        for (g, f) in handlers {
             let visible: Vec<_> = current.iter().filter(|m| !m.is_system()).cloned().collect();
             let mut e = Context {
                 messages: visible.clone(),
@@ -474,42 +481,45 @@ fn current_system_message(messages: &ContextMessages) -> Option<Value> {
     let mut timestamp = None;
     let mut tools = IndexMap::new();
     let mut sections = serde_json::Map::new();
-    for m in messages
-        .iter()
-        .filter(|m| m.is_system())
-        .map(ContextMessage::snapshot)
-    {
-        timestamp = timestamp.or_else(|| m.get("timestamp").cloned());
-        let text = m["content"].as_str().map(str::to_owned).unwrap_or_else(|| {
-            m["content"]
-                .as_array()
-                .into_iter()
-                .flatten()
-                .filter(|b| b["type"] == "text")
-                .filter_map(|b| b["text"].as_str())
-                .collect::<Vec<_>>()
-                .join("\n")
+    for handle in messages {
+        handle.read(|m| {
+            if m["role"] != "system" {
+                return;
+            }
+            if timestamp.is_none() {
+                timestamp = m.get("timestamp").cloned();
+            }
+            let text = m["content"].as_str().map(str::to_owned).unwrap_or_else(|| {
+                m["content"]
+                    .as_array()
+                    .into_iter()
+                    .flatten()
+                    .filter(|b| b["type"] == "text")
+                    .filter_map(|b| b["text"].as_str())
+                    .collect::<Vec<_>>()
+                    .join("\n")
+            });
+            if !text.is_empty() {
+                content.push(text);
+            }
+            for (k, v) in m["sections"].as_object().into_iter().flatten() {
+                if v.is_null() {
+                    sections.shift_remove(k);
+                } else {
+                    sections.insert(k.clone(), v.clone());
+                }
+            }
+            for t in m["toolsRemoved"].as_array().into_iter().flatten() {
+                if let Some(name) = t["name"].as_str() {
+                    tools.shift_remove(name);
+                }
+            }
+            for t in m["toolsAdded"].as_array().into_iter().flatten() {
+                if let Some(name) = t["name"].as_str() {
+                    tools.insert(name.to_string(), t.clone());
+                }
+            }
         });
-        if !text.is_empty() {
-            content.push(text);
-        }
-        for (k, v) in m["sections"].as_object().into_iter().flatten() {
-            if v.is_null() {
-                sections.shift_remove(k);
-            } else {
-                sections.insert(k.clone(), v.clone());
-            }
-        }
-        for t in m["toolsRemoved"].as_array().into_iter().flatten() {
-            if let Some(name) = t["name"].as_str() {
-                tools.shift_remove(name);
-            }
-        }
-        for t in m["toolsAdded"].as_array().into_iter().flatten() {
-            if let Some(name) = t["name"].as_str() {
-                tools.insert(name.to_string(), t.clone());
-            }
-        }
     }
     if timestamp.is_none() && tools.is_empty() {
         return None;

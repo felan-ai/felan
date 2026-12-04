@@ -2,8 +2,9 @@ use felan_extension::hooks::PromptOptions;
 use felan_models::Message;
 use felan_runtime::AgentRuntime;
 use indexmap::IndexMap;
+use serde::Deserialize;
 use serde_json::{Value, json};
-use std::path::Path;
+use std::{borrow::Cow, path::Path};
 
 pub const PREAMBLE: &str = include_str!("preamble.txt");
 pub const PROJECT_INSTRUCTIONS: &str = "felan-project-instructions";
@@ -227,7 +228,10 @@ pub(crate) async fn expand(rt: &dyn AgentRuntime, skills: &[Value], text: &str) 
     }
     text.into()
 }
-pub(crate) fn convert(messages: Vec<Value>, block_images: bool) -> Result<Vec<Message>, String> {
+pub(crate) fn convert<'a>(
+    messages: impl IntoIterator<Item = Cow<'a, Value>>,
+    block_images: bool,
+) -> Result<Vec<Message>, String> {
     let mut out = vec![];
     for mut m in messages {
         let text = match m["role"].as_str() {
@@ -237,7 +241,7 @@ pub(crate) fn convert(messages: Vec<Value>, block_images: bool) -> Result<Vec<Me
                 } else {
                     m["content"].clone()
                 };
-                m = json!({"role":"user","content":content,"timestamp":m["timestamp"]});
+                m = Cow::Owned(json!({"role":"user","content":content,"timestamp":m["timestamp"]}));
                 None
             }
             Some("branchSummary" | "compactionSummary") => Some(format!(
@@ -288,12 +292,16 @@ pub(crate) fn convert(messages: Vec<Value>, block_images: bool) -> Result<Vec<Me
             _ => continue,
         };
         if let Some(text) = text {
-            m = json!({"role":"user","content":[{"type":"text","text":text}],"timestamp":m["timestamp"]});
+            m = Cow::Owned(
+                json!({"role":"user","content":[{"type":"text","text":text}],"timestamp":m["timestamp"]}),
+            );
         }
         if block_images
             && matches!(m["role"].as_str(), Some("user" | "toolResult"))
-            && let Some(a) = m["content"].as_array_mut()
-            && a.iter().any(|b| b["type"] == "image")
+            && m["content"]
+                .as_array()
+                .is_some_and(|a| a.iter().any(|b| b["type"] == "image"))
+            && let Some(a) = m.to_mut()["content"].as_array_mut()
         {
             let placeholder = json!({"type":"text","text":"Image reading is disabled."});
             for b in a.iter_mut() {
@@ -303,7 +311,11 @@ pub(crate) fn convert(messages: Vec<Value>, block_images: bool) -> Result<Vec<Me
             }
             a.dedup_by(|a, b| *a == placeholder && *b == placeholder);
         }
-        out.push(serde_json::from_value(m).map_err(|e| e.to_string())?);
+        let message = match m {
+            Cow::Borrowed(value) => Message::deserialize(value),
+            Cow::Owned(value) => serde_json::from_value(value),
+        };
+        out.push(message.map_err(|e| e.to_string())?);
     }
     Ok(out)
 }

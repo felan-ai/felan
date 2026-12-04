@@ -6,6 +6,7 @@ use felan_agent::{
 };
 use felan_models::{Message, StreamOptions};
 use futures::FutureExt;
+use std::borrow::Cow;
 
 pub(crate) fn install_provider_hooks(o: &mut StreamOptions, h: &SessionHandle) {
     let handle = h.clone();
@@ -154,9 +155,27 @@ impl AgentHooks for SessionHandle {
     }
     async fn convert_to_llm(&self, messages: Vec<Value>) -> Result<Vec<Message>> {
         prompt::convert(
-            messages,
+            messages.into_iter().map(Cow::Owned),
             self.session()?.settings.lock().unwrap()["images"]["blockImages"] == true,
         )
+    }
+    async fn model_messages(
+        &self,
+        messages: &[Value],
+        signal: &CancellationToken,
+    ) -> Result<Vec<Message>> {
+        let session = self.session()?;
+        let options = session.options();
+        if !session.runner.has_context_handlers()
+            && session.project.is_none()
+            && options.hidden_tools.is_empty()
+            && options.force_system_prompt.is_none()
+        {
+            let block_images = session.settings.lock().unwrap()["images"]["blockImages"] == true;
+            return prompt::convert(messages.iter().map(Cow::Borrowed), block_images);
+        }
+        let messages = self.transform_context(messages.to_vec(), signal).await?;
+        self.convert_to_llm(messages).await
     }
     async fn prepare_request(
         &self,
@@ -188,18 +207,15 @@ impl AgentHooks for SessionHandle {
         opts.selected_tools = s.active_tools();
         s.apply_tools(&opts.selected_tools);
         opts.hidden_tools = s.base.lock().unwrap().hidden_tools.clone();
-        let state = s.state();
+        let (model, thinking_level, tools) = s.agent.request_config();
         let messages = s.read_transcript(|t| t.build_session_context().messages);
         let patch = prompt::patch(&opts, &messages, s.clock.timestamp())?;
         *s.run_options.lock().unwrap() = Some(opts);
         Ok(TurnUpdate {
             request: RequestUpdate {
-                context: Some(AgentContext {
-                    messages,
-                    tools: state.context.tools,
-                }),
-                model: Some(state.model),
-                thinking_level: Some(state.thinking_level),
+                context: Some(AgentContext { messages, tools }),
+                model: Some(model),
+                thinking_level: Some(thinking_level),
             },
             messages: patch.into_iter().collect(),
         })
@@ -376,7 +392,7 @@ impl AgentSession {
                 preview.build_session_projection()
             }
         };
-        let msgs = prompt::convert(projection.messages.clone(), false)?;
+        let msgs = prompt::convert(projection.messages.iter().map(Cow::Borrowed), false)?;
         let mut pending = self.agent.peek_queued_messages();
         let custom = &self.pending.lock().unwrap().custom;
         pending.extend(custom.clone());
