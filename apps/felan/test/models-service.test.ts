@@ -791,7 +791,7 @@ function fixture() {
     thinkingLevelMap: { low: 'low', high: 'high' },
   }, { auth: { token: secret }, compat: { supportsMidConvoEffort: true, secret } });
   const image: ImageModel<ImageApi> = Object.assign({
-    id: 'image', name: 'Fixture image', provider: 'fixture', api: 'openrouter-images', type: 'image' as const,
+    id: 'image', name: 'Fixture image', provider: 'fixture', api: 'openrouter-chat-images', type: 'image' as const,
     baseUrl: `https://provider.invalid/${secret}`, headers: { authorization: secret },
     input: ['text' as const], output: ['image' as const], cost: { ...cost },
   }, { auth: { token: secret } });

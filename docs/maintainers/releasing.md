@@ -78,10 +78,8 @@ published by a partially successful attempt. Releases require no Git tag.
 The services migration targets
 `@felan-ai/session-protocol` 0.1.0 (its first release), `@felan-ai/daemon` 0.1.0, `@felan-ai/agent-core` 0.13.0 and
 `@felan-ai/felan` 0.30.0. These are incompatible `0.x` minor transitions, not
-patches to the prior profile/presenter APIs. For the current Pi 1.7.0 release,
-extensions use the Core 0.17 compatible-minor peer range and their coordinated
-next-minor versions; Prewalk uses the Tasks 0.13 peer range. Programmatic callers
-must review the configured-service and generic-UI contracts rather than carry forward old
+patches to the prior profile/presenter APIs. Programmatic callers must review
+the configured-service and generic-UI contracts rather than carry forward old
 application host factories.
 
 If the daemon or protocol package has not yet been bootstrapped on npm, it
@@ -95,6 +93,12 @@ have all passed and the independent review has closed.
 Keep the full Pi runtime family pinned in Agent Core's published dependencies.
 Workspace-only overrides do not constrain npm consumers; inspect the actual
 packed lock for mixed Pi versions before release.
+
+Agent Core 0.18 adopts Pi 1.8's session storage behavior. Callers that use
+`SessionManager.open(path)` and want subsequent sessions in the opened file's
+directory must pass that directory explicitly as `sessionDir`. Felan's daemon
+already passes its own session directory. Extensions use the Core 0.18
+compatible-minor peer range.
 
 ## Bootstrap a new npm package
 

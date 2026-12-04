@@ -41,7 +41,7 @@ fallback.
 > The local host uses the current user's filesystem and process permissions. It
 > is not a sandbox.
 
-Felan Code uses Pi 1.7.0 for its agent, provider, and TUI runtime. Pi's model
+Felan Code uses Pi 1.8.0 for its agent, provider, and TUI runtime. Pi's model
 catalog and terminal color detection are available through that runtime.
 Pi-native MCP, codemode, and tool search are not automatically loaded in Felan:
 MCP remains the explicit OAuth-only HTTP gateway described in
@@ -50,6 +50,14 @@ Pi's native stdio servers, bearer tokens, custom headers, and direct MCP tools
 are not supported by Felan's built-in gateway.
 
 ## Requirements and quick start
+
+### OpenRouter image API migration
+
+If you explicitly configured `openrouter-images` for a model that generates
+images through OpenRouter's `/chat/completions` endpoint, change the API ID to
+`openrouter-chat-images`. In Pi 1.8.0, `openrouter-images` selects the separate
+`/images` endpoint. Pi migrates its saved OpenRouter model catalog on load;
+Felan does not rewrite user configuration.
 
 ### Azure provider migration
 

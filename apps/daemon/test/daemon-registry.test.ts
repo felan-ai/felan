@@ -1,4 +1,5 @@
-import { readFile } from 'node:fs/promises';
+import { chmod, mkdir, readFile, stat } from 'node:fs/promises';
+import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { AgentRuntimeTask, ExtensionAPI } from '@felan-ai/agent-core';
 import type { KnownSessionChange, SessionEvent } from '@felan-ai/session-protocol';
@@ -14,6 +15,28 @@ function hasChangeType<T extends KnownSessionChange['type']>(change: SessionEven
 }
 
 describe.skipIf(!supported)('daemon session registry', () => {
+  it('creates the owned session directory and persists the header before the first turn', async () => {
+    const f = await fixture();
+    const directory = join(f.owner.target.agentDir, 'sessions');
+    await expect(stat(directory)).rejects.toMatchObject({ code: 'ENOENT' });
+
+    const binding = await f.registry.create({ cwd: f.cwd, target: { kind: 'new' } });
+    const { piPath } = f.store.session(binding.sessionId);
+    expect(await readFile(piPath, 'utf8')).toBe(`${JSON.stringify(binding.runtime.session.sessionManager.getHeader())}\n`);
+    if (process.platform !== 'win32') expect((await stat(directory)).mode & 0o777).toBe(0o700);
+  });
+
+  it.skipIf(process.platform === 'win32')('does not create a session directory below a writable ancestor', async () => {
+    const f = await fixture();
+    const shared = join(f.owner.target.agentDir, 'shared');
+    await mkdir(shared);
+    await chmod(shared, 0o777);
+    const directory = join(shared, 'nested', 'sessions');
+
+    await expect(f.registry.create({ cwd: f.cwd, sessionDir: directory, target: { kind: 'new' } })).rejects.toMatchObject({ code: 'unsafe_path' });
+    await expect(stat(join(shared, 'nested'))).rejects.toMatchObject({ code: 'ENOENT' });
+  });
+
   it('keeps full task records and clones their blockers in the root snapshot', async () => {
     const f = await fixture();
     const open = vi.mocked(f.profile.openSession).getMockImplementation()!;
