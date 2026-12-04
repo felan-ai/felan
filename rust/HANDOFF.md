@@ -69,28 +69,26 @@ Each comparison tool uses one fixed `/tmp` directory. Never run two runs of the 
 
 ## State
 
-Kept current by the coordinating session. Last written on 2026-12-04 at 12:00, after the restart. If this section is stale, `git log`, `git status` and the session task list say what happened since.
+Kept current by the coordinating session. Last written on 2026-12-04 at 12:50, after the restart. If this section is stale, `git log`, `git status` and the session task list say what happened since.
 
 Done and committed on `feat/rust-port` since the restart:
-- PF1 is merged (`e2106ce0`) and closed. The longer wall time of the long stream is the fixture's timers (see `tools/perf-compare/README.md`).
-- V1b `felan-tui-forms`, V1c `felan-tui-panels`, V2a `felan-tui-dialogs`, V2b `felan-tui-agents`, and the first round of V2: the crate `felan-tui` and `run_tui` in `felan-cli` (`f335dd3b`). `felan` starts the TUI. In the tmux comparison the first-launch screen equals the original and the ready screen differs by one row.
-- K11, the `acp-strict` policy (`e04b257f`): 155 session recordings on eight hosts, tmux 31, 51 and 77, ACP 51 of 52 with the Rust daemon.
-- P6 `felan-models-bedrock` and P7 `felan-models-mistral` with `SURVEY.md`.
-- L0 `tools/linux-check` with `RESULTS.md`.
-- I-028, and I-005 brought up to date.
+- PF1 merged (`e2106ce0`). K11, the `acp-strict` policy (`e04b257f`). K10, the Google, Vertex, Bedrock and Mistral adapters in the daemon (`b2dcff0f`, with ADR-035). The Rust daemon matches 160 session recordings on eight hosts (34, 51, 2, 15, 4, 36, 11, 7).
+- The TUI crates: `felan-tui-forms`, `-panels`, `-dialogs`, `-agents`, and `felan-tui` with `run_tui` in `felan-cli`, two rounds (`f335dd3b`, `30512acb`). With the Rust client on the TypeScript daemon 26 of the 31 default tmux scenarios matched in single runs.
+- P6 `felan-models-bedrock`, P7 `felan-models-mistral` with `SURVEY.md`.
+- L0 `tools/linux-check`, W0 `tools/windows-check` with `WORKLIST.md`, E1 `rust/packaging`.
 
 Running when this was written, none of it verified or committed:
-- V2 second round (prompt `V2-round2.md`): makes the tmux scenarios pass with the Rust client. Owns the six application crates and the TUI start in `felan-cli`. It is the only user of the tmux comparison while it runs.
-- K10 (`K10.md`): the Google, Bedrock and Mistral adapters in the daemon. Changes `felan-daemon`, `rust/Cargo.toml`, the session-compare provider fixture and adds session scenarios.
-- PF2 (`PF2.md`) in the second worktree, which was moved to `f7edce6d` first.
-- W0 (`tools/windows-check`) and E1 (`rust/packaging`).
+- V2 third round: the remaining default scenarios, the Rust daemon pair, then the k4 and packaged catalogs. Its instructions were given in the start message and build on `handoff/prompts/V2-round2.md`. It owns the six application crates and the TUI start in `felan-cli`, and it is the only user of the tmux comparison while it runs.
+- A1 (`A1.md`): ACP login. Changes `felan-acp`, the daemon's setup jobs and `tools/acp-compare`.
+- P8 (`P8.md`, `crates/felan-models-pi-messages`) and P9 (`P9.md`, `crates/felan-models-classifiers`).
+- PF2 ended with five optimizations uncommitted in the second worktree (`felan-rust-perf`, branch `perf/rust-daemon` at `f7edce6d`). Its after-benchmark was still running. Not gated, not committed, not merged.
 After a restart treat their files as unfinished: read the task result if there is one, run the unit's gate, and restart the unit with its prompt if the gate fails.
 
 Next, in this order:
-1. Verify and commit each running unit as it ends. K10 and PF2 both change `felan-daemon`: commit K10 first, then merge `feat/rust-port` into `perf/rust-daemon` before judging PF2, and gate PF2 on the merged tree as PF1 was gated (lint, tests of the changed crates in the main worktree, session comparison on eight hosts, three tmux catalogs).
-2. V2 will need further rounds. Each starts from the scenario table the last one left in the task result of T-415CE9. V3 then wires ACP into `felan-cli` and closes the four `tui-*` command-line cases.
-3. Open core units, one at a time in the main worktree after K10: A1 (ACP login polls), L1 (Linux follow-up). Then PF3, W1.
-4. `crates/felan-models-mistral/SURVEY.md` lists catalog APIs that still have no adapter or no wiring (Radius `pi-messages`, the three classifier APIs, OpenRouter images). No unit exists for them yet.
+1. Gate PF2 in the second worktree: format, workspace lint, workspace tests (three daemon tests need node_modules and fail there), then commit it on `perf/rust-daemon`, merge `feat/rust-port` into that branch, build a release daemon and run the session comparison on eight hosts from the main worktree. Read `tools/perf-compare/results/pf2-before` and `pf2-after`. Merge into `feat/rust-port` when A1 has been committed, because both change `felan-daemon`, and then run the tests of the changed crates in the main worktree.
+2. When the tmux comparison is free (between two rounds of V2): the three catalogs with the TypeScript clients and the current release daemon. That closes K10 and PF2. Commands below.
+3. V2 goes on in rounds until the three catalogs pass with the Rust client on both daemons. Each round starts from the scenario table the last one wrote into the result or notes of T-415CE9. V3 then wires ACP into `felan-cli` and closes the four `tui-*` command-line cases.
+4. After P8 and P9: K12 wires them into the daemon. After A1 and PF2: L1 (Linux follow-up), PF3, then W1 from the work list.
 5. T-F02964 collects fixes that application units need in committed TUI crates.
 
 tmux catalogs, exact commands (the k4 one needs the file under `tui/`, the session host file of the same name fails eight scenarios on both sides):
