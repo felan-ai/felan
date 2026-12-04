@@ -4,10 +4,12 @@ use std::{
     io::{self, IsTerminal, Read, Write},
     os::unix::ffi::OsStrExt,
     pin::Pin,
+    sync::Arc,
     task::{Context, Poll, ready},
     time::{Duration, Instant},
 };
 
+use async_io::{Async, ReadableOwned};
 use felan_tui_input::{
     BRACKETED_PASTE_END, BRACKETED_PASTE_START, InputEvent, StdinBuffer, StdinBufferOptions,
     set_kitty_protocol_active,
@@ -32,20 +34,29 @@ const PROGRESS_CLEAR: &str = "\x1b]9;4;0\x07";
 const PROGRESS_INTERVAL: Duration = Duration::from_secs(1);
 const NEGOTIATION_TIMEOUT: Duration = Duration::from_millis(150);
 
-pub struct UnixInput(async_io::Async<File>);
+pub struct UnixInput {
+    terminal: Arc<Async<File>>,
+    readable: Option<ReadableOwned<File>>,
+}
 
 impl UnixInput {
     pub fn open() -> io::Result<Self> {
         // Open a new file description so nonblocking mode doesn't change the shell's stdin.
         let path = termios::ttyname(io::stdin(), Vec::new())?;
-        let terminal = File::open(OsStr::from_bytes(path.to_bytes()))?;
-        Ok(Self(async_io::Async::new(terminal)?))
+        Self::new(File::open(OsStr::from_bytes(path.to_bytes()))?)
+    }
+
+    fn new(terminal: File) -> io::Result<Self> {
+        Ok(Self {
+            terminal: Arc::new(Async::new(terminal)?),
+            readable: None,
+        })
     }
 }
 
 impl AsyncRead for UnixInput {
     fn poll_read(
-        self: Pin<&mut Self>,
+        mut self: Pin<&mut Self>,
         cx: &mut Context<'_>,
         output: &mut ReadBuf<'_>,
     ) -> Poll<io::Result<()>> {
@@ -53,14 +64,21 @@ impl AsyncRead for UnixInput {
             return Poll::Ready(Ok(()));
         }
         loop {
-            match self.0.get_ref().read(output.initialize_unfilled()) {
-                Err(error) if error.kind() == io::ErrorKind::WouldBlock => (),
+            if let Some(readable) = &mut self.readable {
+                let result = ready!(Pin::new(readable).poll(cx));
+                self.readable = None;
+                result?;
+            }
+            match self.terminal.get_ref().read(output.initialize_unfilled()) {
+                Err(error) if error.kind() == io::ErrorKind::WouldBlock => {
+                    // poll_readable wakes the previous waker when clone and original vtables differ.
+                    self.readable = Some(self.terminal.clone().readable_owned());
+                }
                 result => {
                     output.advance(result?);
                     return Poll::Ready(Ok(()));
                 }
             }
-            ready!(self.0.poll_readable(cx))?;
         }
     }
 }
@@ -526,4 +544,50 @@ fn dimensions(output: &io::Stdout) -> (usize, usize) {
         dimension(size.map(|size| size.ws_col), "COLUMNS", 80),
         dimension(size.map(|size| size.ws_row), "LINES", 24),
     )
+}
+
+#[cfg(test)]
+mod tests {
+    use std::{
+        os::{fd::OwnedFd, unix::net::UnixStream},
+        sync::atomic::{AtomicUsize, Ordering},
+        task::{Wake, Waker},
+    };
+
+    use super::*;
+
+    #[test]
+    fn empty_input_does_not_wake_a_previous_read_poll() {
+        #[derive(Default)]
+        struct WakeCount(AtomicUsize);
+        impl Wake for WakeCount {
+            fn wake(self: Arc<Self>) {
+                self.0.fetch_add(1, Ordering::Relaxed);
+            }
+        }
+
+        let (reader, mut writer) = UnixStream::pair().unwrap();
+        let mut input = UnixInput::new(File::from(OwnedFd::from(reader))).unwrap();
+        let first = Arc::<WakeCount>::default();
+        let mut bytes = [0];
+        let mut output = ReadBuf::new(&mut bytes);
+        for waker in [Waker::from(first.clone()), Waker::noop().clone()] {
+            assert!(
+                Pin::new(&mut input)
+                    .poll_read(&mut Context::from_waker(&waker), &mut output)
+                    .is_pending()
+            );
+        }
+        assert_eq!(first.0.load(Ordering::Relaxed), 0);
+
+        writer.write_all(b"q").unwrap();
+        crate::run_local(async {
+            tokio::time::timeout(Duration::from_secs(5), input.read_exact(&mut bytes))
+                .await
+                .unwrap()
+                .unwrap();
+        })
+        .unwrap();
+        assert_eq!(bytes, *b"q");
+    }
 }

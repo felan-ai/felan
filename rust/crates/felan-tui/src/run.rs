@@ -24,7 +24,7 @@ use felan_tui_editor::EditorComponent;
 use felan_tui_input::set_keybindings;
 use felan_tui_screen::{
     AltScreenOptions, DriveExit, ProcessTerminal, ProgramStatus, Terminal, Tui, TuiOptions,
-    UnixInput, drive_unix,
+    UnixInput, drive_unix_with_prepare,
 };
 use felan_tui_view::{
     subagents::types::NoteLevel,
@@ -184,17 +184,28 @@ async fn run(
     }
     screen.apply_preferences(context.preferences.borrow().values())?;
     screen.update(context.preferences.borrow().values());
-    match drive_unix(tui, input, async {
-        let relaunch = event_loop(
-            context.clone(),
-            inputs,
-            forms,
-            options.initial_message,
-            options.verbose,
-        )
-        .await;
-        finish(&context, relaunch).await
-    })
+    let view_dirty = Cell::new(false);
+    match drive_unix_with_prepare(
+        tui,
+        input,
+        || {
+            if view_dirty.replace(false) {
+                screen.update_view(context.preferences.borrow().values());
+            }
+        },
+        async {
+            let relaunch = event_loop(
+                context.clone(),
+                inputs,
+                forms,
+                options.initial_message,
+                options.verbose,
+                &view_dirty,
+            )
+            .await;
+            finish(&context, relaunch).await
+        },
+    )
     .await
     {
         Ok(DriveExit::Application(result)) => result,
@@ -266,6 +277,7 @@ async fn event_loop(
     mut forms: mpsc::UnboundedReceiver<crate::interactions::FormRequest>,
     initial_message: Option<String>,
     verbose: bool,
+    view_dirty: &Cell<bool>,
 ) -> std::result::Result<Option<DaemonIdentity>, String> {
     let mut int = signal(SignalKind::interrupt()).map_err(|err| err.to_string())?;
     let mut term = signal(SignalKind::terminate()).map_err(|err| err.to_string())?;
@@ -479,25 +491,31 @@ async fn event_loop(
         }
         let values = context.preferences.borrow();
         if redraw {
-            screen.update(values.values());
-        }
-        let current_title = controller.with_snapshot(|s| {
-            s.map(|s| (string(&s["title"]).to_owned(), string(&s["cwd"]).to_owned()))
-        });
-        if current_title != title {
-            if let Some((title, cwd)) = &current_title {
-                let folder = std::path::Path::new(cwd)
-                    .file_name()
-                    .and_then(|s| s.to_str())
-                    .unwrap_or(cwd);
-                let text = if title.is_empty() {
-                    format!("Felan · {folder}")
-                } else {
-                    format!("Felan - {title} · {folder}")
-                };
-                let _ = local.tui.borrow_mut().terminal_mut().set_title(&text);
+            controller.refresh();
+            if !view_dirty.replace(true) {
+                local.tui.borrow().request_render();
             }
-            title = current_title;
+            controller.with_snapshot(|snapshot| {
+                let current = snapshot.map(|s| (string(&s["title"]), string(&s["cwd"])));
+                let previous = title
+                    .as_ref()
+                    .map(|(name, cwd): &(String, String)| (name.as_str(), cwd.as_str()));
+                if current != previous {
+                    if let Some((name, cwd)) = current {
+                        let folder = std::path::Path::new(cwd)
+                            .file_name()
+                            .and_then(|s| s.to_str())
+                            .unwrap_or(cwd);
+                        let text = if name.is_empty() {
+                            format!("Felan · {folder}")
+                        } else {
+                            format!("Felan - {name} · {folder}")
+                        };
+                        let _ = local.tui.borrow_mut().terminal_mut().set_title(&text);
+                    }
+                    title = current.map(|(name, cwd)| (name.to_owned(), cwd.to_owned()));
+                }
+            });
         }
         if let Some(herdr) = &herdr {
             controller.with_snapshot(|s| {

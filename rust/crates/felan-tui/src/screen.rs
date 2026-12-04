@@ -464,6 +464,11 @@ impl DaemonTuiScreen {
 
     pub fn update(&self, values: &Value) {
         self.controller.refresh();
+        self.update_view(values);
+        self.dialogs.tui.borrow().request_render();
+    }
+
+    pub(crate) fn update_view(&self, values: &Value) {
         let theme = (self.dialogs.theme)();
         let expanded = self.transcript.borrow().tools_expanded();
         let quiet = match &values["quietStartup"] {
@@ -671,13 +676,23 @@ impl DaemonTuiScreen {
         } else {
             ThemeColor::thinking_border(&self.thinking.borrow())
         };
-        self.activity.borrow_mut().update(working, theme, border);
-        let terminal_progress = values["terminalProgress"] == true && running;
-        let mut tui = self.dialogs.tui.borrow_mut();
-        if self.progress_active.replace(terminal_progress) != terminal_progress {
-            let _ = tui.terminal_mut().set_progress(terminal_progress);
+        {
+            let mut activity = self.activity.borrow_mut();
+            let deadline = activity.deadline;
+            activity.update(working, theme, border);
+            if activity.deadline != deadline {
+                self.dialogs.wake.notify_one();
+            }
         }
-        tui.request_render();
+        let terminal_progress = values["terminalProgress"] == true && running;
+        if self.progress_active.replace(terminal_progress) != terminal_progress {
+            let _ = self
+                .dialogs
+                .tui
+                .borrow_mut()
+                .terminal_mut()
+                .set_progress(terminal_progress);
+        }
     }
 
     fn update_transcript(&self, snapshot: &Value, values: &Value) {

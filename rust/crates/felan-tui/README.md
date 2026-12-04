@@ -32,3 +32,5 @@ cargo-clippy clippy -p felan-tui -p felan-cli --all-targets -- -D warnings
 ```
 
 For the end-to-end check, follow [the tmux comparison README](../../tools/tui-compare/README.md). Check for an active comparison and the fixed fixture directories before each run. Set `FELAN_TUI_RUST_CLIENT` to the release `felan` and `FELAN_TUI_RUST_DAEMON` to an isolated release daemon. Run with `--clients ts,rust`. Use `--pair ts,ts` to test the Rust client with the TypeScript daemon and `--pair ts,rust` to test with the Rust daemon. Each run captures the original TypeScript screen again.
+
+For idle CPU, terminal writes during a stream, and the startup and tool workloads, follow [the client performance README](../../tools/client-perf/README.md). Check the process list before starting either comparison. Run them one at a time.

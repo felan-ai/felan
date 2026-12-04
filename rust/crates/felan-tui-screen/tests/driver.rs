@@ -1,8 +1,10 @@
 use std::{
     cell::{Cell, RefCell},
-    future::pending,
+    future::{pending, poll_fn},
     io,
+    pin::{Pin, pin},
     rc::Rc,
+    task::Poll,
     time::Duration,
 };
 
@@ -11,7 +13,7 @@ use felan_tui_screen::{DriveExit, SharedTui, Terminal, Tui, TuiOptions, drive, r
 use tokio::{
     io::{AsyncWriteExt, duplex},
     sync::oneshot,
-    time::timeout,
+    time::{Instant, advance, pause, timeout},
 };
 
 struct FakeTerminal(Rc<Cell<bool>>);
@@ -129,6 +131,73 @@ fn dropping_driver_releases_terminal_while_tui_is_retained() {
         drop(driver);
         assert!(!raw.get());
         assert!(!remaining.borrow().is_running());
+    })
+    .unwrap();
+}
+
+#[test]
+fn driver_merges_pending_frames_and_input_can_preempt_the_timer() {
+    struct Frames(Rc<RefCell<Vec<Instant>>>);
+    impl Component for Frames {
+        fn render(&mut self, _: usize) -> Lines {
+            self.0.borrow_mut().push(Instant::now());
+            lines(["frame"])
+        }
+
+        fn handles_input(&self) -> bool {
+            true
+        }
+    }
+
+    async fn poll_driver<F: Future>(mut driver: Pin<&mut F>) {
+        poll_fn(|cx| {
+            assert!(driver.as_mut().poll(cx).is_pending());
+            Poll::Ready(())
+        })
+        .await;
+    }
+
+    run_local(async {
+        pause();
+        let started = Instant::now();
+        let frames = Rc::new(RefCell::new(Vec::new()));
+        let mut tui = Tui::new(FakeTerminal(Rc::default()), TuiOptions::default());
+        let component = component_handle(Frames(frames.clone()));
+        tui.add_child(component.clone());
+        tui.set_focus(Some(component));
+        let tui = Rc::new(RefCell::new(tui));
+        let (reader, mut writer) = duplex(8);
+        let mut driver = pin!(drive(tui.clone(), reader, pending::<()>()));
+        let ms = Duration::from_millis;
+
+        poll_driver(driver.as_mut()).await;
+        assert_eq!(&*frames.borrow(), &[started]);
+        for _ in 0..15 {
+            tui.borrow().request_render();
+            advance(ms(1)).await;
+            poll_driver(driver.as_mut()).await;
+        }
+        assert_eq!(&*frames.borrow(), &[started]);
+
+        advance(ms(3)).await;
+        poll_driver(driver.as_mut()).await;
+        assert_eq!(&*frames.borrow(), &[started, started + ms(18)]);
+        tui.borrow().request_render();
+        advance(ms(1)).await;
+        poll_driver(driver.as_mut()).await;
+        writer.write_all(b"q").await.unwrap();
+        poll_driver(driver.as_mut()).await;
+        assert_eq!(
+            &*frames.borrow(),
+            &[started, started + ms(18), started + ms(19)]
+        );
+
+        advance(ms(100)).await;
+        poll_driver(driver.as_mut()).await;
+        assert_eq!(frames.borrow().len(), 3);
+        tui.borrow().request_render();
+        poll_driver(driver.as_mut()).await;
+        assert_eq!(frames.borrow().last(), Some(&(started + ms(119))));
     })
     .unwrap();
 }

@@ -195,6 +195,7 @@ pub struct Tui {
     on_suspend: Option<Box<dyn FnMut()>>,
     stopped: bool,
     owns_terminal: bool,
+    last_render_at: Option<Instant>,
     schedule: Rc<RenderSchedule>,
 }
 
@@ -225,6 +226,7 @@ impl Tui {
             on_suspend: None,
             stopped: false,
             owns_terminal: false,
+            last_render_at: None,
             schedule,
         }
     }
@@ -392,6 +394,13 @@ impl Tui {
         !self.stopped && self.schedule.pending.get() != RenderRequest::None
     }
 
+    pub(crate) fn render_deadline(&self, spacing: Duration) -> Option<Instant> {
+        if self.render_requested() && self.schedule.pending.get() != RenderRequest::Immediate {
+            return self.last_render_at.map(|at| at + spacing);
+        }
+        None
+    }
+
     pub fn flush_render(&mut self) -> io::Result<bool> {
         self.flush_render_at(Instant::now())
     }
@@ -414,6 +423,7 @@ impl Tui {
         }
         let request = self.schedule.pending.take();
         if !self.stopped {
+            self.last_render_at = Some(now);
             if self.alternate.is_some() {
                 self.draw_alternate(allow_reuse && !force && request == RenderRequest::View, now)?;
             } else {

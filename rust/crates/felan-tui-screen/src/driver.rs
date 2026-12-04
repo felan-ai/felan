@@ -3,15 +3,18 @@ use std::{
     future::{Future, pending},
     io,
     rc::Rc,
+    time::Duration,
 };
 
 use tokio::{
     io::{AsyncRead, AsyncReadExt},
     task::LocalSet,
-    time::{Instant, sleep_until},
+    time::{Instant, Sleep, sleep_until},
 };
 
 use crate::Tui;
+
+const RENDER_INTERVAL: Duration = Duration::from_millis(16);
 
 pub type SharedTui = Rc<RefCell<Tui>>;
 
@@ -26,13 +29,27 @@ where
     R: AsyncRead + Unpin,
     F: Future<Output = T>,
 {
-    drive_with_resize(tui, input, pending(), application).await
+    drive_with_resize(tui, input, pending(), || (), application).await
 }
 
 #[cfg(unix)]
 pub async fn drive_unix<R, F, T>(
     tui: SharedTui,
     input: R,
+    application: F,
+) -> io::Result<DriveExit<T>>
+where
+    R: AsyncRead + Unpin,
+    F: Future<Output = T>,
+{
+    drive_unix_with_prepare(tui, input, || (), application).await
+}
+
+#[cfg(unix)]
+pub async fn drive_unix_with_prepare<R, F, T>(
+    tui: SharedTui,
+    input: R,
+    prepare_render: impl FnMut(),
     application: F,
 ) -> io::Result<DriveExit<T>>
 where
@@ -46,6 +63,7 @@ where
         tui,
         input,
         std::future::poll_fn(|cx| resize.poll_recv(cx)),
+        prepare_render,
         application,
     )
     .await
@@ -89,6 +107,7 @@ async fn drive_with_resize<R, S, F, T>(
     tui: SharedTui,
     mut input: R,
     resize: S,
+    mut prepare_render: impl FnMut(),
     application: F,
 ) -> io::Result<DriveExit<T>>
 where
@@ -106,29 +125,46 @@ where
     };
     let mut buffer = [0; 8192];
     let mut resize_ended = false;
-    tokio::pin!(application, resize);
+    let mut timer_deadline = None;
+    let render_timer = None::<Sleep>;
+    tokio::pin!(application, resize, render_timer);
     let result = loop {
-        let (running, terminal_deadline, color_deadline, viewport_deadline) = {
+        let (
+            running,
+            terminal_deadline,
+            color_deadline,
+            viewport_deadline,
+            render_pending,
+            deadline,
+        ) = {
             let tui = tui.borrow();
             (
                 tui.is_running(),
                 tui.terminal().next_deadline(),
                 tui.next_color_query_deadline(),
                 tui.next_viewport_deadline(),
+                tui.render_requested(),
+                tui.render_deadline(RENDER_INTERVAL).map(Instant::from_std),
             )
         };
-        let render_pending = tui.borrow().render_requested();
+        let deadline = deadline.filter(|at| *at > Instant::now());
+        if deadline != timer_deadline {
+            render_timer.as_mut().set(deadline.map(sleep_until));
+            timer_deadline = deadline;
+        }
         tokio::select! {
             result = &mut application => break DriveExit::Application(result),
             read = input.read(&mut buffer), if running => {
-                let mut tui = tui.borrow_mut();
                 let count = read?;
                 if count == 0 {
-                    tui.end_input()?;
-                    tui.flush_render()?;
+                    tui.borrow_mut().end_input()?;
+                    if tui.borrow().render_requested() {
+                        prepare_render();
+                        tui.borrow_mut().flush_render_at(Instant::now().into_std())?;
+                    }
                     break DriveExit::EndOfInput;
                 }
-                tui.feed_input(&buffer[..count])?;
+                tui.borrow_mut().feed_input(&buffer[..count])?;
             }
             signal = &mut resize, if !resize_ended => {
                 if signal.is_some() {
@@ -146,7 +182,16 @@ where
             _ = wait_until(viewport_deadline.filter(|_| running).map(Instant::from_std)) => {
                 tui.borrow_mut().service_viewport_timeout(Instant::now().into_std());
             }
-            _ = async {}, if render_pending => { tui.borrow_mut().flush_render()?; }
+            _ = async {
+                if let Some(timer) = render_timer.as_mut().as_pin_mut() {
+                    timer.await;
+                }
+            }, if render_pending => {
+                if tui.borrow().render_requested() {
+                    prepare_render();
+                    tui.borrow_mut().flush_render_at(Instant::now().into_std())?;
+                }
+            }
             _ = schedule.wake.notified() => ()
         }
     };

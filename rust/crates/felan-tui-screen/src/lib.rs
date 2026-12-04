@@ -12,9 +12,9 @@ mod tui;
 mod wheel_scroll;
 
 pub use color_query::LateColorReply;
-#[cfg(unix)]
-pub use driver::drive_unix;
 pub use driver::{DriveExit, SharedTui, drive, run_local};
+#[cfg(unix)]
+pub use driver::{drive_unix, drive_unix_with_prepare};
 pub use main_screen::{MainScreen, MainScreenOptions, MainScreenState};
 pub use overlay::{
     OverlayAnchor, OverlayBounds, OverlayMargin, OverlayOptions, SizeValue, composite_tui_line,
