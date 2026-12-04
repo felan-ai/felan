@@ -169,6 +169,11 @@ impl MemoryHistory {
     pub fn selection(&self) -> Option<&str> {
         self.element["items"].as_array()?.get(self.selected)?["id"].as_str()
     }
+    pub fn handle_transcript_input(&mut self, data: &str) -> bool {
+        self.transcript
+            .as_mut()
+            .is_some_and(|transcript| transcript.handle_shortcut(data))
+    }
     pub fn offset(&self) -> usize {
         self.offset
     }

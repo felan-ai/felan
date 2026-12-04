@@ -144,6 +144,7 @@ pub struct CommandContext {
     pub themes: Rc<RefCell<ClientThemes>>,
     pub appearance: Rc<Cell<Appearance>>,
     pub config_root: Option<PathBuf>,
+    pub(crate) panel_state: crate::panels::PanelState,
 }
 
 impl CommandContext {

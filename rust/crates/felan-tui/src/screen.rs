@@ -306,6 +306,8 @@ impl DaemonTuiScreen {
                     Some(Input::Exit)
                 } else if binding("app.tools.inspect") {
                     Some(Input::Submit("/tools".into(), true))
+                } else if binding("app.history.search") {
+                    Some(Input::Submit("/prompt-history".into(), true))
                 } else if matches_key(data.as_bytes(), AGENT_NAVIGATOR_SHORTCUT) {
                     Some(Input::Agent(String::new()))
                 } else if binding("app.message.followUp") {

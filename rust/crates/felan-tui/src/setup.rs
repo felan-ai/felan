@@ -1,12 +1,13 @@
-use std::{cell::Cell, rc::Rc};
+use std::{cell::Cell, collections::HashSet, rc::Rc, time::Duration};
 
 use felan_client::Error;
-use felan_protocol::{Operation, SetupJob, SetupJobState, SetupPrompt};
+use felan_protocol::{Operation, SetupJob, SetupJobKind, SetupJobState, SetupPrompt};
 use felan_tui_dialogs::{
     dialogs::DialogOptions,
     setup_ui::{DependencyInstallOption, LoginOptions, ProviderOptions, TerminalSetupUi},
 };
 use serde_json::{Value, json};
+use tokio::time::{Instant, sleep, sleep_until};
 use tokio_util::sync::CancellationToken;
 
 use crate::{
@@ -21,6 +22,24 @@ pub struct TerminalSetup {
     ui: TerminalSetupUi,
     busy: Cell<bool>,
     signal: CancellationToken,
+}
+
+enum SetupAction {
+    Answer(String),
+    Link(usize),
+}
+
+enum SetupEvent {
+    Action(Result<Option<SetupAction>>),
+    Updated(Result<SetupJob>),
+    TimedOut,
+}
+
+fn prompt_id(prompt: &SetupPrompt) -> &str {
+    match prompt {
+        SetupPrompt::Input(prompt) => &prompt.id,
+        SetupPrompt::Select(prompt) => &prompt.id,
+    }
 }
 
 impl TerminalSetup {
@@ -204,13 +223,19 @@ impl TerminalSetup {
             .controller
             .perform(Operation::HostSetupStart, params, None)
             .await?;
-        let mut job: SetupJob = serde_json::from_value(reply["result"].clone())?;
-        let mut opened = Vec::new();
-        loop {
+        let job = serde_json::from_value(reply["result"].clone())?;
+        self.monitor(job, &label).await
+    }
+
+    async fn monitor(&self, mut job: SetupJob, label: &str) -> Result<bool> {
+        let deadline = Instant::now() + Duration::from_secs(10 * 60);
+        let mut opened = HashSet::new();
+        let mut answered = None::<String>;
+        while !self.signal.is_cancelled() {
             match job.state {
                 SetupJobState::Completed | SetupJobState::Cancelled | SetupJobState::Failed => {
-                    let message = match action {
-                        "login" => format!(
+                    let message = match job.kind {
+                        SetupJobKind::Login => format!(
                             "{} {label}. {}",
                             match job.state {
                                 SetupJobState::Completed => "Logged in to",
@@ -219,10 +244,10 @@ impl TerminalSetup {
                             },
                             job.message
                         ),
-                        "dependencies" => {
+                        SetupJobKind::Dependencies => {
                             format!("Dependency setup {}.\n{}", job.state.as_str(), job.message)
                         }
-                        _ => job.message,
+                        SetupJobKind::Logout => job.message,
                     };
                     self.controller.set_notice(message);
                     return Ok(job.state == SetupJobState::Completed);
@@ -230,98 +255,225 @@ impl TerminalSetup {
                 _ => (),
             }
             for link in job.links.as_deref().unwrap_or_default() {
-                if link.auto_open.is_some() && !opened.contains(&link.url) {
-                    opened.push(link.url.clone());
+                if job.kind == SetupJobKind::Login
+                    && link.auto_open.is_some()
+                    && opened.insert(link.url.clone())
+                {
                     let _ = open_in_browser(&link.url).await;
                 }
             }
-            if let Some(prompt) = &job.prompt {
-                let answer = if action == "login" {
-                    self.dialogs
-                        .run(&self.signal, |dialogs, tui, done| {
-                            self.ui.login(
-                                dialogs,
-                                tui,
-                                LoginOptions {
-                                    job: &job,
-                                    provider: &label,
-                                    aborted: false,
-                                },
-                                done,
-                            )
-                        })
-                        .await?
-                } else {
-                    match prompt {
-                        SetupPrompt::Input(prompt) => {
-                            self.dialogs
-                                .input(
-                                    &prompt.message,
-                                    "",
-                                    DialogOptions {
-                                        secret: prompt.secret,
-                                        placeholder: prompt.placeholder.clone(),
-                                        ..Default::default()
-                                    },
-                                    &self.signal,
-                                )
-                                .await?
-                        }
-                        SetupPrompt::Select(prompt) => {
-                            let choices = prompt
-                                .choices
-                                .iter()
-                                .map(|row| choice(&row.id, &row.label, row.description.as_deref()))
-                                .collect::<Vec<_>>();
-                            self.dialogs
-                                .select(
-                                    &prompt.message,
-                                    &choices,
-                                    DialogOptions::default(),
-                                    &self.signal,
-                                )
-                                .await?
-                        }
+
+            let prompt = job
+                .prompt
+                .as_ref()
+                .filter(|prompt| Some(prompt_id(prompt)) != answered.as_deref());
+            let event = {
+                let signal = self.signal.child_token();
+                let view = self.present_job(&job, prompt, label, &signal);
+                tokio::pin!(view);
+                tokio::select! {
+                    action = &mut view => SetupEvent::Action(action),
+                    update = self.read_job_change(&job) => {
+                        signal.cancel();
+                        let _ = view.await;
+                        SetupEvent::Updated(update)
                     }
-                };
-                let Some(answer) = answer else {
-                    self.controller
-                        .perform(Operation::HostSetupCancel, json!({"jobId":job.id}), None)
-                        .await?;
-                    self.controller.set_notice("Setup cancellation requested.");
-                    return Ok(false);
-                };
-                if answer.len() > 64 * 1024 {
-                    self.controller
-                        .set_notice("Setup response is too long. Enter at most 64 KiB.");
+                    () = sleep_until(deadline) => {
+                        signal.cancel();
+                        let _ = view.await;
+                        SetupEvent::TimedOut
+                    }
+                }
+            };
+            if self.signal.is_cancelled() {
+                return Ok(false);
+            }
+            let action = match event {
+                SetupEvent::Action(action) => action?,
+                SetupEvent::Updated(update) => {
+                    job = update?;
                     continue;
                 }
-                let prompt_id = match prompt {
-                    SetupPrompt::Input(prompt) => &prompt.id,
-                    SetupPrompt::Select(prompt) => &prompt.id,
-                };
-                self.controller
-                    .perform(
-                        Operation::HostSetupAnswer,
-                        json!({"jobId":job.id,"promptId":prompt_id,"text":answer}),
-                        None,
-                    )
-                    .await?;
+                SetupEvent::TimedOut => {
+                    self.cancel_job(&job).await;
+                    self.controller.set_notice("Setup cancelled or timed out.");
+                    return Ok(false);
+                }
+            };
+            match action {
+                None => {
+                    self.controller.set_notice("Setup cancellation requested.");
+                    self.cancel_job(&job).await;
+                    return Ok(false);
+                }
+                Some(SetupAction::Link(index)) => {
+                    self.controller
+                        .request(
+                            Operation::HostSetupOpenLink,
+                            json!({"jobId":job.id,"index":index}),
+                            None,
+                        )
+                        .await?;
+                }
+                Some(SetupAction::Answer(text)) => {
+                    let Some(prompt) = prompt else { continue };
+                    if text.len() > 64 * 1024 {
+                        self.controller
+                            .set_notice("Setup response is too long. Enter at most 64 KiB.");
+                        continue;
+                    }
+                    let id = prompt_id(prompt);
+                    self.controller
+                        .request(
+                            Operation::HostSetupAnswer,
+                            json!({"jobId":job.id,"promptId":id,"text":text}),
+                            None,
+                        )
+                        .await?;
+                    answered = Some(id.into());
+                }
             }
+        }
+        Ok(false)
+    }
+
+    async fn read_job_change(&self, job: &SetupJob) -> Result<SetupJob> {
+        // The daemon exposes job changes through reads, not notifications.
+        loop {
+            sleep(Duration::from_millis(500)).await;
             let response = self
                 .controller
-                .perform(Operation::HostSetupRead, json!({"jobId":job.id}), None)
+                .request(Operation::HostSetupRead, json!({"jobId":job.id}), None)
                 .await?;
             let updated: SetupJob = serde_json::from_value(response["result"].clone())?;
             if updated.id != job.id || updated.kind != job.kind {
                 return Err(Error::new("invalid_request", "Setup job identity changed."));
             }
-            if updated == job {
-                self.controller.set_notice(updated.message);
-                return Ok(false);
+            if updated.state != job.state
+                || updated.prompt != job.prompt
+                || updated.links != job.links
+                || (job.prompt.is_none() && updated.message != job.message)
+            {
+                return Ok(updated);
             }
-            job = updated;
         }
+    }
+
+    async fn cancel_job(&self, job: &SetupJob) {
+        if !matches!(
+            tokio::time::timeout(
+                Duration::from_millis(1500),
+                self.controller
+                    .request(Operation::HostSetupCancel, json!({"jobId":job.id}), None,)
+            )
+            .await,
+            Ok(Ok(_))
+        ) {
+            self.controller.set_notice("Setup cancellation could not be confirmed. The daemon will also cancel it when this client disconnects.");
+        }
+    }
+
+    async fn present_job(
+        &self,
+        job: &SetupJob,
+        prompt: Option<&SetupPrompt>,
+        label: &str,
+        signal: &CancellationToken,
+    ) -> Result<Option<SetupAction>> {
+        if job.kind == SetupJobKind::Login {
+            let mut shown = job.clone();
+            if prompt.is_none() {
+                shown.prompt = None;
+            }
+            let value = self
+                .dialogs
+                .run(signal, |dialogs, tui, done| {
+                    self.ui.login(
+                        dialogs,
+                        tui,
+                        LoginOptions {
+                            job: &shown,
+                            provider: label,
+                            aborted: false,
+                        },
+                        done,
+                    )
+                })
+                .await?;
+            return Ok(prompt.and(value).map(SetupAction::Answer));
+        }
+        if job.state == SetupJobState::Waiting
+            && let Some(prompt) = prompt
+        {
+            let value = match prompt {
+                SetupPrompt::Input(prompt) => {
+                    self.dialogs
+                        .input(
+                            &prompt.message,
+                            "",
+                            DialogOptions {
+                                secret: prompt.secret,
+                                placeholder: prompt.placeholder.clone(),
+                                ..Default::default()
+                            },
+                            signal,
+                        )
+                        .await?
+                }
+                SetupPrompt::Select(prompt) => {
+                    let choices = prompt
+                        .choices
+                        .iter()
+                        .map(|row| choice(&row.id, &row.label, row.description.as_deref()))
+                        .collect::<Vec<_>>();
+                    self.dialogs
+                        .select(&prompt.message, &choices, DialogOptions::default(), signal)
+                        .await?
+                }
+            };
+            return Ok(value.map(SetupAction::Answer));
+        }
+        let can_open = self.controller.client.capabilities().is_some_and(|hello| {
+            hello
+                .operations
+                .iter()
+                .any(|op| op == "host.setup.open_link")
+        });
+        let mut shown = job.clone();
+        if !can_open {
+            shown.links = None;
+        }
+        let progress = self
+            .dialogs
+            .run(signal, |dialogs, tui, done| {
+                self.ui
+                    .progress(dialogs, tui, &shown, false, done)
+                    .map(|view| view.id)
+            })
+            .await?;
+        if progress.is_none() {
+            return Ok(None);
+        }
+        let choices = shown
+            .links
+            .as_deref()
+            .unwrap_or_default()
+            .iter()
+            .enumerate()
+            .map(|(index, link)| choice(&index.to_string(), &link.label, Some(&link.url)))
+            .collect::<Vec<_>>();
+        let index = self
+            .dialogs
+            .select(
+                "Open a setup link through the daemon",
+                &choices,
+                DialogOptions::default(),
+                signal,
+            )
+            .await?;
+        Ok(index
+            .and_then(|index| index.parse::<usize>().ok())
+            .map(SetupAction::Link))
     }
 
     async fn choose_login(

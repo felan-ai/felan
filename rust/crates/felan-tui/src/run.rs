@@ -172,6 +172,7 @@ async fn run(
         themes,
         appearance,
         config_root: options.config_root,
+        panel_state: Default::default(),
     });
     if !options.initial_draft.is_empty() {
         screen.set_draft(&options.initial_draft);
@@ -244,7 +245,7 @@ enum Event {
     Colors(Box<TerminalColors>),
     Appearance(Appearance),
     AgentsClosed,
-    Executions((String, u64), Result<Vec<felan_protocol::Execution>>),
+    Executions((String, String), Result<Vec<felan_protocol::Execution>>),
 }
 
 async fn event_loop(
@@ -288,8 +289,8 @@ async fn event_loop(
     let mut submission = false;
     let mut startup_running = true;
     let mut title = None;
-    let mut open_element = None::<(String, String, CancellationToken)>;
-    let mut seen_elements = BTreeMap::<(String, String), Value>::new();
+    let mut open_element = None::<Rc<crate::panels::ActiveElement>>;
+    let mut seen_elements = BTreeMap::<(String, String), Option<u64>>::new();
     let executions = crate::agents::ExecutionRecords::default();
     let mut executions_key = None;
     let mut agents_open = false;
@@ -361,7 +362,11 @@ async fn event_loop(
                         }
                     }
                     Event::Interaction(handled)=>interactions.finish(handled),
-                    Event::Element=>{open_element=None;},
+                    Event::Element=>{
+                        if let Some(active)=open_element.take() && !active.signal.is_cancelled() {
+                            seen_elements.insert((active.session.clone(),active.id.clone()),active.revision());
+                        }
+                    },
                     Event::AgentsClosed=>{agents_open=false;},
                     Event::Executions(key,result)=>{
                         if executions_key.as_ref()==Some(&key) && let Ok(records)=result {
@@ -476,14 +481,21 @@ async fn event_loop(
                 }
             });
         }
-        let catalog = controller.with_snapshot(|snapshot| {
-            snapshot.and_then(|snapshot| {
-                snapshot["executionsGeneration"]
-                    .as_u64()
-                    .map(|generation| (string(&snapshot["session"]).to_owned(), generation))
+        let update_catalog = controller.with_snapshot(|snapshot| {
+            let current = snapshot.and_then(|snapshot| {
+                Some((
+                    string(&snapshot["session"]),
+                    snapshot["executionsGeneration"].as_str()?,
+                ))
+            });
+            let previous = executions_key
+                .as_ref()
+                .map(|(session, generation)| (session.as_str(), generation.as_str()));
+            (current != previous).then(|| {
+                current.map(|(session, generation)| (session.to_owned(), generation.to_owned()))
             })
         });
-        if catalog != executions_key {
+        if let Some(catalog) = update_catalog {
             if catalog.as_ref().map(|(session, _)| session)
                 != executions_key.as_ref().map(|(session, _)| session)
             {
@@ -504,8 +516,8 @@ async fn event_loop(
         let blocked =
             startup_running || context.setup.busy() || local.dialogs.borrow().secret_input_active();
         if let Some((item, signal)) = interactions.reconcile(&latest_prompts, blocked) {
-            if let Some((_, _, element)) = &open_element {
-                element.cancel();
+            if let Some(element) = &open_element {
+                element.signal.cancel();
             }
             let context = context.clone();
             let events = events.clone();
@@ -530,36 +542,47 @@ async fn event_loop(
                 let _ = events.send(Event::Interaction(!signal.is_cancelled()));
             });
         }
-        if let Some((session, id, signal)) = &open_element {
-            if controller.session_id().as_deref() != Some(session)
-                || !controller.with_snapshot(|s| {
-                    s.is_some_and(|s| {
-                        rows(&s["presentation"])
-                            .iter()
-                            .any(|item| item["id"] == *id)
-                    })
-                })
-            {
-                signal.cancel();
+        if let Some(active) = &open_element {
+            if redraw {
+                active.reconcile(controller, || local.tui.borrow_mut().request_render());
             }
         } else if !blocked && latest_prompts.is_empty() {
-            let candidate=controller.with_snapshot(|s|{
-                let s=s?;
-                let session=string(&s["session"]);
-                seen_elements.retain(|(owner,id),_|owner==session && rows(&s["presentation"]).iter().any(|item|item["id"]==*id));
-                let item=rows(&s["presentation"]).iter().filter(|item| matches!(item["kind"].as_str(),Some("view"|"document")) && !rows(&item["actions"]).is_empty() && !felan_tui_view::client::powerline_presenter::is_powerline_presentation(item)).find(|item|!seen_elements.iter().any(|((owner,id),previous)|owner==session && *id==item["id"] && *previous==**item))?;
-                Some((session.to_owned(),string(&item["id"]).to_owned(),item.clone()))
+            let candidate = controller.with_snapshot(|snapshot| {
+                let snapshot = snapshot?;
+                let session = string(&snapshot["session"]);
+                let items = rows(&snapshot["presentation"]);
+                seen_elements.retain(|(owner, id), _| {
+                    owner == session && items.iter().any(|item| item["id"] == *id)
+                });
+                let item = items.iter().find(|item| {
+                    matches!(item["kind"].as_str(), Some("view" | "document"))
+                        && !rows(&item["actions"]).is_empty()
+                        && !felan_tui_view::client::powerline_presenter::is_powerline_presentation(
+                            item,
+                        )
+                        && !seen_elements.iter().any(|((_, id), revision)| {
+                            *id == item["id"] && *revision == item["revision"].as_u64()
+                        })
+                })?;
+                Some((
+                    session.to_owned(),
+                    string(&item["id"]).to_owned(),
+                    item.clone(),
+                ))
             });
             if let Some((session, id, item)) = candidate {
-                seen_elements.insert((session.clone(), id.clone()), item.clone());
-                let signal = context.signal.child_token();
-                open_element = Some((session.clone(), id, signal.clone()));
+                let active = Rc::new(crate::panels::ActiveElement::new(
+                    session,
+                    id,
+                    item,
+                    context.signal.child_token(),
+                ));
+                open_element = Some(active.clone());
                 let context = context.clone();
                 let events = events.clone();
                 tokio::task::spawn_local(async move {
-                    if let Err(error) =
-                        crate::panels::present(&context, &item, &signal, &session).await
-                        && !signal.is_cancelled()
+                    if let Err(error) = crate::panels::present_active(&context, &active).await
+                        && !active.signal.is_cancelled()
                     {
                         context.screen.controller.set_notice(error.message);
                     }

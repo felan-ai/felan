@@ -621,17 +621,8 @@ impl AgentTranscript {
     }
 }
 
-impl Component for AgentTranscript {
-    fn render(&mut self, width: usize) -> Lines {
-        self.container.render(width)
-    }
-    fn invalidate(&mut self) {
-        self.container.invalidate();
-    }
-    fn handles_input(&self) -> bool {
-        true
-    }
-    fn handle_input(&mut self, data: &str) {
+impl AgentTranscript {
+    pub fn handle_shortcut(&mut self, data: &str) -> bool {
         let (expand, thinking) = {
             let keys = self.keys.read().unwrap_or_else(|error| error.into_inner());
             (
@@ -644,6 +635,22 @@ impl Component for AgentTranscript {
         } else if thinking {
             self.set_thinking_hidden(!self.hide_thinking);
         }
+        expand || thinking
+    }
+}
+
+impl Component for AgentTranscript {
+    fn render(&mut self, width: usize) -> Lines {
+        self.container.render(width)
+    }
+    fn invalidate(&mut self) {
+        self.container.invalidate();
+    }
+    fn handles_input(&self) -> bool {
+        true
+    }
+    fn handle_input(&mut self, data: &str) {
+        self.handle_shortcut(data);
     }
     fn handle_mouse(&mut self, event: MouseEvent) -> Option<MouseResponse> {
         self.container.handle_mouse(event)

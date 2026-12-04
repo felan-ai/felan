@@ -20,7 +20,7 @@ use tokio::sync::mpsc;
 
 use crate::{
     commands::CommandContext,
-    controller::{Result, now_ms, rows},
+    controller::{Result, now_ms, rows, string},
     screen::transcript_settings,
 };
 
@@ -182,8 +182,9 @@ pub(crate) async fn open(
                     &[],
                     &[],
                 );
-                view.borrow_mut()
-                    .set_transcript(id, Some(Rc::new(projection)), None);
+                let mut view = view.borrow_mut();
+                view.set_activity(id, Some(child_activity(snapshot)));
+                view.set_transcript(id, Some(Rc::new(projection)), None);
                 child.projected = Some((revision, offsets));
             });
         }
@@ -196,6 +197,41 @@ pub(crate) async fn open(
         navigator.borrow_mut().dispose();
     }
     Ok(())
+}
+
+fn child_activity(snapshot: &Value) -> Rc<str> {
+    let mut running = rows(&snapshot["tools"])
+        .iter()
+        .filter(|tool| tool["state"] == "running")
+        .map(|tool| string(&tool["name"]));
+    if let Some(first) = running.next() {
+        let names = std::iter::once(first)
+            .chain(running)
+            .collect::<Vec<_>>()
+            .join(", ");
+        return Rc::from(format!("using {names}…"));
+    }
+    let mut line = String::new();
+    for text in rows(&snapshot["activeStreams"])
+        .iter()
+        .filter(|stream| stream["kind"] == "assistant")
+        .map(|stream| string(&stream["text"]))
+    {
+        for (index, fragment) in text.split('\n').enumerate() {
+            if index != 0 {
+                if !line.trim().is_empty() {
+                    return Rc::from(line);
+                }
+                line.clear();
+            }
+            line.push_str(fragment);
+        }
+    }
+    if line.trim().is_empty() {
+        Rc::from("thinking…")
+    } else {
+        Rc::from(line)
+    }
 }
 
 struct Child {
