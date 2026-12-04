@@ -98,16 +98,17 @@ export class DaemonTuiScreen {
       else this.trackSubmission(this.submit(text));
     };
     this.removeInput = tui.addInputListener(data => {
-      if (tui.hasOverlay() || this.inlineActive) return undefined;
+      // A terminal can deliver a release long after its press, such as when a multiplexer releases held keys on focus loss.
+      if (tui.hasOverlay() || this.inlineActive || isKeyRelease(data)) return undefined;
       for (const [key, command] of [['app.agents.open', '/agents'], ['app.history.search', '/prompt-history'], ['app.tools.inspect', '/tools']] as const) {
         if (this.keys.matches(data, key)) { this.action(command); return { consume: true }; }
       }
       if (this.keys.matches(data, 'app.exit') && !this.editor.getText()) { options.exit(); return { consume: true }; }
-      if (this.keys.matches(data, 'app.message.dequeue') && !isKeyRelease(data) && !this.editor.isRailFocused() && !this.editor.isShowingAutocomplete()
+      if (this.keys.matches(data, 'app.message.dequeue') && !this.editor.isRailFocused() && !this.editor.isShowingAutocomplete()
         && controller.client.capabilities?.operations.includes('queue.clear')) {
         void this.restoreQueuedMessages(); return { consume: true };
       }
-      if (this.keys.matches(data, 'app.interrupt') && !isKeyRelease(data) && !this.editor.isRailFocused() && !this.editor.isShowingAutocomplete() && controller.snapshot && !['idle', 'interrupted'].includes(controller.snapshot.run.state)) {
+      if (this.keys.matches(data, 'app.interrupt') && !this.editor.isRailFocused() && !this.editor.isShowingAutocomplete() && controller.snapshot && !['idle', 'interrupted'].includes(controller.snapshot.run.state)) {
         void this.interrupt().catch(error => controller.setNotice(errorText(error))); return { consume: true };
       }
       if (this.keys.matches(data, 'app.clear')) {

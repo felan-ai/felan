@@ -1,5 +1,5 @@
 import { afterEach, expect, it, vi } from 'vitest';
-import { setKeybindings, stripTerminalSequences, TuiAltScreen, type ProgramStatus, type Terminal } from '@earendil-works/pi-tui';
+import { setKeybindings, setKittyProtocolActive, stripTerminalSequences, TuiAltScreen, type ProgramStatus, type Terminal } from '@earendil-works/pi-tui';
 import type { Message, SessionSnapshot, UiView } from '@felan-ai/session-protocol';
 import { createClientPowerlineFooter, isPowerlinePresentation } from '../src/client/powerline-presenter.js';
 import type { SessionClient } from '../src/client/client.js';
@@ -267,6 +267,17 @@ it('clears submitted commands and prompts immediately and retains history after 
   expect(f.preferences).toHaveBeenCalledOnce();
   expect(f.controller.submit).toHaveBeenCalledWith('ordinary prompt');
   f.terminal.input('\x03'); f.terminal.input('\x03'); expect(f.exit).toHaveBeenCalledOnce();
+});
+
+it('ignores key releases for app shortcuts so a late ctrl+c release keeps the draft', () => {
+  setKittyProtocolActive(true); cleanups.push(async () => { setKittyProtocolActive(false); });
+  const f = fixture();
+  f.terminal.input('draft prompt');
+  f.terminal.input('\x1b[99;5:3u');
+  expect(f.screen.editor.getText()).toBe('draft prompt');
+  f.terminal.input('\x1b[99;5u');
+  expect(f.screen.editor.getText()).toBe('');
+  expect(f.exit).not.toHaveBeenCalled();
 });
 
 it('shows a static UI wait instead of an active-work spinner and clears it on idle', () => {
