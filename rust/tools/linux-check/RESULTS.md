@@ -62,3 +62,53 @@ The extra failing test was `felan-ext-memory`'s `recorded_coordinator_cases_matc
 The final targeted diagnostics copied checkout `d79fc8ca26c970f8628fdb26e57cea44992df011` with regular-file digest `c81516ba30ee7745de481642df1c2e30d39285993730679732b2aebfac44dc43` and lockfile digest `6fe9170573d195041b68abf3af62fe9fec4de9746516338e34b0865b5e82c69a`. This included ongoing Bedrock, Mistral, TUI, CLI and strict policy changes. The two `felan-tools` tests and all 34 session and TUI comparison helper tests passed in Linux. On the host, two of those helper tests reported `EEXIST` because another session owned the fixed `/private/tmp/felan-session-compare-m1` directory. Docker isolated that path without touching the other run.
 
 The final `all` invocation has not run on one snapshot. The final script refuses `all` and `compare` while the eight new K4 reference directories remain uncommitted. Run `all` after those references land. The four steps did run across the snapshots listed above. The first combined run ran the first three steps; an edit to the executing shell script interrupted it before the fourth. The standalone command completed the cross-build and smoke test.
+
+## Session comparison after the fixture ordering fixes
+
+The initial Linux arm64 run copied clean commit `3217cab20a1fb657e00b8ae92ce3b8e735fe19ce`. Rust matched 155 of 168 macOS recordings and TypeScript matched 157. The Linux daemons matched each other on 165. All 168 cases captured on both daemons.
+
+The final Linux arm64 run copied commit `3f739d6a6c6dd2cf95a55f29bbf3358d66bc3e16` with the uncommitted fixture, comparison tool and recorder output changes. The copied regular-file digest was `b08735956750500f4deaf1e0d939b8daba71a14e7158101da48affd77cf0a8f4`. The run used `FELAN_LINUX_CHECK_DIRTY_REFERENCES=1 rust/tools/linux-check/run.sh compare`. All recordings came from TypeScript on macOS.
+
+| Host | Recordings | Rust vs macOS | TypeScript vs macOS | Linux pair matched |
+| --- | ---: | ---: | ---: | ---: |
+| `m1` | 34 | 34 | 34 | 34 |
+| `k4` | 51 | 51 | 51 | 51 |
+| `k4-title` | 2 | 2 | 2 | 2 |
+| `k7` | 15 | 15 | 15 | 15 |
+| `k7b` | 7 | 7 | 7 | 7 |
+| `k8` | 36 | 36 | 36 | 36 |
+| `k9` | 7 | 7 | 7 | 7 |
+| `packaged` | 11 | 9 | 9 | 11 |
+| `k12` | 5 | 5 | 5 | 5 |
+| Total | 168 | 166 | 166 | 168 |
+
+Both macOS daemons matched 168 of 168 recordings. Each of the 10 refreshed cases matched five times in a row on each macOS daemon during release CLI builds. No Rust runtime code changed.
+
+Both daemons batch projection changes for 25 ms. TypeScript publishes the message completions, tool updates and cursor in `apps/daemon/src/daemon/projection.ts:252-271` and schedules the flush at line 417. Rust sets the same interval at `rust/crates/felan-daemon/src/projection.rs:233`, batches tool events at lines 626-656 and publishes tool updates and the cursor at lines 878-912. The following differences depended on when the scenario took its next step relative to that flush.
+
+| Case | Initial first difference in `server-frames.jsonl` | Cause and change |
+| --- | --- | --- |
+| `m1/s03`, `k4/s03` | `13:83` in Rust on both hosts. In TypeScript `m1` the first difference was `14:83`. | The fast Bash tool and the next reply could advance the branch before the assistant tool call or the running tool frame. The shell waits for the fixture's marker, and the provider waits for the projected tool result before the next reply. |
+| `k4/acp-strict-child` | `14:35` in the Linux pair. | The fixture answered the broker before or after the pending assistant frame. It now waits for the assistant tool call before approving the child. |
+| `k4/acp-strict-allow` | `16:83` on both daemons against macOS. | The approved shell could complete before the running tool frame flushed. The fixture waits for that frame before approving, then waits for the result before releasing the next reply. |
+| `k4/progressive-context` | `12:83` on both daemons against macOS. | The quick seed shell and following read let the branch advance before the earlier message flush. The fixture gates shell exit on the running tool frame and releases each reply after the previous result. |
+| `k8/mcp-oauth` | `13:35` in the Linux pair. | The host form raced the assistant and tool frames. TypeScript runs discovery before presenting the form at `packages/ext-mcp/src/oauth-host.ts:194-202`. Rust discovers at `rust/crates/felan-ext-mcp/src/oauth.rs:334` and presents at line 419. The loopback server holds its discovery reply until the running tool frame arrives. |
+| `m1/s08`, `k4/s08` | `24:1` on both daemons against macOS. | The last branch publication could arrive after the fixture stopped reading. The next replies wait for the projected tool results and the fixture waits for the final branch. |
+| `m1/compact-overflow`, `k12/k12-image-list` | `44:1` and `17:1`, respectively, on both daemons against macOS. | The fixture closed its connection on either side of the final branch publication. It now waits for the final assistant's branch. The driver closes its capture sockets at `rust/tools/session-compare/driver.mjs:338-341`. |
+
+`k8/browser-authorize-always` matched between the Linux daemons at baseline. Against macOS, `server-frames.jsonl:20:197` first differed at the Chrome ownership warning. Both implementations check the platform before the fixture's command availability. See `apps/felan/src/providers/browser/chrome-devtools.ts:38-49` and `rust/crates/felan-daemon-bin/src/browser_authorization/chrome_devtools.rs:43-55`. The comparison replaces only the exact warning text for the recorded platform. The test verifies that the macOS warning in a Linux capture still differs from the Linux warning.
+
+The memory status gate in `k8/browser-authorize-always` matched in both Linux runs, as did `k7/provider-switch`, `m1/shell`, and the three `k7b/catalog-refresh-*` cases. The earlier provider-switch difference did not recur, so its cause remains unconfirmed. For the earlier shell timestamp difference, both implementations sample the millisecond clock before and after creating the process. See `apps/daemon/src/daemon/processes.ts:511,517` and `rust/crates/felan-daemon/src/shell.rs:183,204`. The two reads can land in the same millisecond. Neither implementation reuses the first reading. There is no new clock read, delay or comparison rule for that case.
+
+### Remaining differences against macOS
+
+The final Linux comparison returned exit 1 for the following two cases. Both Linux daemons returned 1871 context tokens and 1.46171875 percent, while macOS recorded 1883 and 1.47109375 percent. Each recorded transcript has one projected memory context message with six occurrences of `/private/tmp`. Substituting `/tmp` removes 48 UTF-16 code units. Dividing the two lengths by four and rounding up gives the exact two reported counts. TypeScript Powerline gets the count at `packages/ext-powerline/src/runtime.ts:93` and writes it at line 117. Rust estimates it in `rust/crates/felan-engine/src/session_access.rs:144-235`. The comparator leaves both counts and percentages exact.
+
+| Case | First difference on both Linux daemons |
+| --- | --- |
+| `packaged/packaged-catalog` | `server-frames.jsonl:4:32640`, Powerline context usage. |
+| `packaged/user-host-disabled-extension` | `server-frames.jsonl:3:28356`, Powerline context usage. |
+
+All 35 session comparison tool tests passed with TypeScript selected for the live tests. The 13 TUI comparison helper tests passed without running tmux. A separate Rust run of the three live-process tests passed two. `list, read, write and stop the same live background PTY` expected `cmVhZHk=` and got an empty read. Its list request checks that the process is registered, not that the child has produced output. The immediate read at `rust/crates/felan-daemon/src/processes.rs:358-368` does not wait for output. TypeScript also reads without a wait at `apps/daemon/src/daemon/processes.ts:290-291`. The test uses neither the recording driver setup in `capture.mjs` nor the comparator. This is separate from the 168 recorded cases.
+
+The coordinating session ran that test afterwards: the Rust daemon failed it 6 times out of 6 and the TypeScript daemon passed 3 of 3, because only the TypeScript daemon is slow enough for the shell to print first. The test now makes the command touch a file and waits for it before the read, as the test for the detached process does. With that the three live tests pass on both daemons. `cleanup` in `rust/tools/session-compare/isolation.mjs` now also ends a tool command that still waits under the fixture: an interrupted run of `s03` had left its shell looping on a release file for half an hour.

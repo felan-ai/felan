@@ -224,6 +224,11 @@
     }
   },
   "s03": {
+    "fixture.json": {
+      "value": 0,
+      "order": 0,
+      "lineCount": 0
+    },
     "client-frames.jsonl": {
       "value": 5,
       "order": 0,
@@ -384,13 +389,18 @@
     }
   },
   "s08": {
+    "fixture.json": {
+      "value": 0,
+      "order": 0,
+      "lineCount": 0
+    },
     "client-frames.jsonl": {
       "value": 5,
       "order": 0,
       "lineCount": 0
     },
     "server-frames.jsonl": {
-      "value": 23,
+      "value": 24,
       "order": 0,
       "lineCount": 0
     },
@@ -926,13 +936,18 @@
     }
   },
   "compact-overflow": {
+    "fixture.json": {
+      "value": 0,
+      "order": 0,
+      "lineCount": 0
+    },
     "client-frames.jsonl": {
       "value": 6,
       "order": 0,
       "lineCount": 0
     },
     "server-frames.jsonl": {
-      "value": 43,
+      "value": 44,
       "order": 0,
       "lineCount": 0
     },

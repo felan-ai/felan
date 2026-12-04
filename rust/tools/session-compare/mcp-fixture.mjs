@@ -59,7 +59,7 @@ export async function followMcpAuthorization(markdown, kind) {
   assert.equal(await completed.text(), 'OAuth authentication completed. You can close this window.');
 }
 
-export async function mcpFixture(kind, runs = 1) {
+export async function mcpFixture(kind, runs = 1, waitForDiscovery) {
   assert(['tools', 'failed', 'oauth', 'oauth-denied', 'no-console'].includes(kind), 'Unknown MCP fixture');
   const requests = [], errors = [];
   let challenge, exchanged = false;
@@ -73,6 +73,8 @@ export async function mcpFixture(kind, runs = 1) {
           case '/.well-known/oauth-protected-resource/mcp':
             return json(res, { resource: `${mcpOrigin}/mcp`, authorization_servers: [mcpOrigin] });
           case '/.well-known/oauth-authorization-server':
+            if (waitForDiscovery) await waitForDiscovery(res);
+            if (res.destroyed) return;
             return json(res, { issuer: mcpOrigin, authorization_endpoint: `${mcpOrigin}/authorize`, token_endpoint: `${mcpOrigin}/token`, response_types_supported: ['code'], code_challenge_methods_supported: ['S256'] });
           case '/authorize': {
             assert.equal(url.searchParams.get('redirect_uri'), redirectUri);

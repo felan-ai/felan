@@ -5,13 +5,22 @@
     {"send": {"op": "sessions.create", "params": {"cwd": "$cwd"}}, "save": {"session": "result.sessionId"}},
     {"send": {"op": "attach", "session": "$session", "params": {"expected": "$identity"}}},
     {"send": {"op": "prompt", "session": "$session", "params": {"text": "Create a nested fixture and read it."}}, "save": {"run": "result.runId"}},
+    {"wait": {"change.type": "message.completed", "change.message.role": "user"}},
+    {"release": "seed"},
+    {"wait": {"change.type": "tool.updated", "change.tool.id": "call_seed", "change.tool.state": "running"}},
+    {"releaseWorkspaceFile": "seed-release"},
+    {"wait": {"change.type": "message.completed", "change.message.role": "tool", "change.message.content.0.id": "call_seed"}},
+    {"release": "read"},
     {"wait": {"change.type": "presentation.updated", "change.presentation.kind": "status", "change.presentation.key": "progressive-context"}, "expect": {"change.presentation.value.kind": "text", "change.presentation.value.text": "1 nested context file"}},
     {"wait": {"change.type": "message.completed", "change.message.role": "tool", "change.message.content.0.id": "call_nested_read"}, "expect": {"change.message.content.0.isError": false, "change.message.content.0.text": "Nested fixture.\n"}},
+    {"release": "answer"},
+    {"wait": {"change.type": "message.completed", "change.message.role": "assistant", "change.message.content.0.text": "The nested fixture was read."}, "save": {"assistant": "change.message.entryId"}},
+    {"wait": {"change.type": "branch.updated", "change.branch": "$assistant"}},
     {"wait": {"change.type": "run.updated", "change.run.state": "idle", "change.run.id": "$run"}}
   ],
   "provider": [
-    {"parts": [{"tool": "bash", "args": {"command": "mkdir -p nested && printf 'Use violet for this fixture.\\n' > nested/AGENTS.md && printf 'Nested fixture.\\n' > nested/example.txt"}, "id": "call_seed"}], "finish": "tool_calls"},
-    {"parts": [{"tool": "read", "args": {"path": "nested/example.txt"}, "id": "call_nested_read"}], "finish": "tool_calls"},
-    {"parts": [{"text": "The nested fixture was read."}]}
+    {"startAfter": "seed", "parts": [{"tool": "bash", "args": {"command": "mkdir -p nested && printf 'Use violet for this fixture.\\n' > nested/AGENTS.md && printf 'Nested fixture.\\n' > nested/example.txt && until [ -f seed-release ]; do /bin/sleep 0.01; done"}, "id": "call_seed"}], "finish": "tool_calls"},
+    {"startAfter": "read", "parts": [{"tool": "read", "args": {"path": "nested/example.txt"}, "id": "call_nested_read"}], "finish": "tool_calls"},
+    {"startAfter": "answer", "parts": [{"text": "The nested fixture was read."}]}
   ]
 }

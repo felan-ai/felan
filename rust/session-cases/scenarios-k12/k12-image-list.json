@@ -60,6 +60,15 @@
         "change.type": "message.completed",
         "change.message.role": "assistant",
         "change.message.content.0.text": "Hello."
+      },
+      "save": {
+        "assistant": "change.message.entryId"
+      }
+    },
+    {
+      "wait": {
+        "change.type": "branch.updated",
+        "change.branch": "$assistant"
       }
     },
     {

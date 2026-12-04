@@ -134,7 +134,7 @@ function hostName(text) {
 }
 
 function fixtureRules(files) {
-  const { root, uid, composition, portableComposition } = files['fixture.json'] === undefined
+  const { root, uid, platform = 'darwin', composition, portableComposition } = files['fixture.json'] === undefined
     ? rules.legacyFixture : JSON.parse(files['fixture.json']);
   assert(/^\/(?:[A-Za-z0-9._-]+\/)*felan-session-compare-m1$/.test(root) && Number.isSafeInteger(uid) && uid >= 0,
     'Invalid session comparison fixture metadata');
@@ -152,7 +152,11 @@ function fixtureRules(files) {
       .replaceAll(`${projectPath}/`, `${agent}memory/v1/projects/<project-key>/`);
     return pathList && path.startsWith(slug) ? `sessions/<cwd-dir>/${path.slice(slug.length)}` : path;
   };
-  return { root, namespace, principal, project, rewritePath, composition, portableComposition };
+  const chromeUnavailable = {
+    darwin: 'This host cannot verify ownership of local Chrome.',
+    linux: 'Existing-Chrome ownership verification is currently available only on macOS.',
+  }[platform];
+  return { root, namespace, principal, project, rewritePath, composition, portableComposition, chromeUnavailable };
 }
 
 function portableJsonPaths(text, { root, rewritePath }) {
@@ -297,6 +301,10 @@ export function normalized(files) {
       if (rules.elapsedFields.includes(k) && Number.isSafeInteger(o) && o >= 0) return '<elapsed-ms>';
     }
     if (typeof o !== 'string') return o;
+    if (file === 'server-frames.jsonl' && k === 'text' && parent?.id === 'notification:warning' &&
+      parent.kind === 'notification' && parent.level === 'warning' && o === fixture.chromeUnavailable) {
+      return '<fixture-chrome-unavailable>';
+    }
     const run = file === 'memory/run/manifest.json'
       ? [...memoryRuns.values()].find(run => run.id === parent?.sessionId)
       : memoryRuns.get(file);

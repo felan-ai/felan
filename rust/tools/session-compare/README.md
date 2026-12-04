@@ -12,7 +12,7 @@ Use `--refresh` only after a scenario changes. The recorder writes the first Typ
 
 Use `startAfter` on a scripted provider reply to hold the HTTP headers or the first WebSocket event until a scenario's `release` step. A part's `after` holds only that part. To put the reply after a projection flush, wait for the preceding user message or tool result to complete before releasing the reply.
 
-A scenario with `webStartAfter` uses the same named release to hold the web fixture response. A scenario can use `releaseWorkspaceFile` to create a named marker in its isolated working directory after it observes a foreground process or tool frame. A scripted shell command can wait for that marker before exiting.
+A scenario with `webStartAfter` uses the same named release to hold the web fixture response. `mcpDiscoveryAfter` holds the OAuth server metadata response until the scenario releases it. A scenario can use `releaseWorkspaceFile` to create a named marker in its isolated working directory after it observes a foreground process or tool frame. A scripted shell command can wait for that marker before exiting.
 
 ```sh
 node rust/tools/session-compare/run.mjs compare --daemon ts
@@ -23,6 +23,8 @@ node --test rust/tools/session-compare/*.test.mjs
 Omit `FELAN_COMPARE_ONLY` for a full host run, except on [`k12`](../../session-cases/k12/README.md). See the [scenario catalog](../../session-cases/README.md) for hosts, artifact formats and the previously declared differences. The [Linux check](../linux-check/README.md) runs all nine hosts in a separate container.
 
 `fixture.json` records the runner's canonical temporary root and UID independently of the daemon output. Recordings without that file predate it and use the macOS root and UID listed in `normalization.json`. The comparator derives the namespace from the fixture's `rt` path and checks each capture against its own fixture values. A foreign path, principal or derived key still counts as a difference.
+
+The comparator checks the Chrome ownership warning against the capture platform before replacing it with a token. macOS reports that the fixture cannot verify Chrome; Linux reports that ownership verification requires macOS. Recordings without a platform field came from macOS. This rule applies only to warning notification text in server frames. A Linux daemon that emits the macOS warning still differs from its Linux peer.
 
 The comparator replaces the exact fixture path prefix in frames, transcripts, store rows, platform requests, provider bodies and tool output. It keeps the rest of the path, except for the encoded legacy session directory name and the memory project hash derived from the fixture cwd. It replaces that hash only in `projectKey` and the matching fixture project directory. Compressed provider requests must contain the exact default zstd encoding of their original body before the corresponding fixture path can be normalized. The rest of the provider body, all headers and frame order remain subject to the same checks.
 

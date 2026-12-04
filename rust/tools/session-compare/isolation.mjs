@@ -1,6 +1,6 @@
 import './isolated-target.mjs';
 import assert from 'node:assert/strict';
-import { spawn } from 'node:child_process';
+import { execFileSync, spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { chmodSync, copyFileSync, existsSync, lstatSync, mkdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -22,9 +22,22 @@ function killGroup(child) {
     if (e.code !== 'ESRCH') throw e;
   }
 }
+// The daemon runs a tool's command in a process group of its own, so the command outlives the daemon's group.
+// One that waits for a scenario's release file would loop until the machine restarts. Its command line names
+// a script under the fixture root.
+function killStrays(root) {
+  let rows;
+  try { rows = execFileSync('ps', ['-axww', '-o', 'pid=,command='], { encoding: 'utf8' }); } catch { return; }
+  for (const row of rows.split('\n')) {
+    const [, pid, command] = row.match(/^\s*(\d+)\s+(.*)$/) ?? [];
+    if (!pid || Number(pid) === process.pid || !command.includes(`${root}/`)) continue;
+    try { process.kill(Number(pid), 'SIGKILL'); } catch (e) { if (e.code !== 'ESRCH') throw e; }
+  }
+}
 process.on('exit', () => {
   for (const i of active) {
     for (const c of i.children) killGroup(c);
+    killStrays(i.root);
     if (lstatSync(i.root).ino === i.ino) rmSync(i.root, { recursive: true, force: true });
   }
 });
@@ -209,6 +222,7 @@ export async function cleanup(i) {
     killGroup(c);
     await c.done.catch(() => {});
   }
+  killStrays(i.root);
   assert.equal(lstatSync(i.root).ino, i.ino);
   rmSync(i.root, { recursive: true, force: true });
   active.delete(i);

@@ -60,6 +60,51 @@
     },
     {
       "wait": {
+        "change.type": "message.completed",
+        "change.message.role": "user"
+      }
+    },
+    {
+      "release": "bash"
+    },
+    {
+      "wait": {
+        "change.type": "tool.updated",
+        "change.tool.id": "call_bash",
+        "change.tool.state": "running"
+      }
+    },
+    {
+      "releaseWorkspaceFile": "bash-release"
+    },
+    {
+      "wait": {
+        "change.type": "message.completed",
+        "change.message.role": "tool",
+        "change.message.content.0.id": "call_bash"
+      }
+    },
+    {
+      "release": "answer"
+    },
+    {
+      "wait": {
+        "change.type": "message.completed",
+        "change.message.role": "assistant",
+        "change.message.content.0.text": "violet"
+      },
+      "save": {
+        "assistant": "change.message.entryId"
+      }
+    },
+    {
+      "wait": {
+        "change.type": "branch.updated",
+        "change.branch": "$assistant"
+      }
+    },
+    {
+      "wait": {
         "change.type": "run.updated",
         "change.run.state": "idle",
         "change.run.id": "$run"
@@ -68,11 +113,12 @@
   ],
   "provider": [
     {
+      "startAfter": "bash",
       "parts": [
         {
           "tool": "bash",
           "args": {
-            "command": "printf violet"
+            "command": "printf violet; until [ -f bash-release ]; do /bin/sleep 0.01; done"
           },
           "id": "call_bash"
         }
@@ -80,6 +126,7 @@
       "finish": "tool_calls"
     },
     {
+      "startAfter": "answer",
       "parts": [
         {
           "text": "violet"

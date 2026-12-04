@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import test from 'node:test';
 import { constants, zstdCompressSync, zstdDecompressSync } from 'node:zlib';
@@ -106,6 +106,26 @@ test('fixture paths, cwd directory and project key compare across machines witho
     ['memory/run/manifest.json', { key: digest(`${macFixture}/work`) }],
     ['memory/run/manifest.json', { projectPath: digest(`${macFixture}/work`) }],
   ]) assert(differences(mac, portableArtifacts(linuxFixture, 1000, change)).some(d => d.startsWith(`${file}:`)));
+});
+
+test('Chrome ownership warnings only compare equal for the capture platform and warning field', options, () => {
+  const macText = 'This host cannot verify ownership of local Chrome.';
+  const linuxText = 'Existing-Chrome ownership verification is currently available only on macOS.';
+  const warning = (root, uid, platform, text, fields = {}) => ({
+    'fixture.json': jsonLine({ root, uid, platform }),
+    'server-frames.jsonl': jsonLine({ frame: { change: { type: 'presentation.updated', presentation: {
+      id: 'notification:warning', kind: 'notification', level: 'warning', text, ...fields,
+    } } } }),
+  });
+  const mac = warning(macFixture, 501, undefined, macText);
+  const linux = warning(linuxFixture, 1000, 'linux', linuxText);
+  assert.deepEqual(differences(mac, linux), []);
+  for (const candidate of [
+    warning(linuxFixture, 1000, 'linux', macText),
+    warning(linuxFixture, 1000, 'linux', `${linuxText} Retry later.`),
+    warning(linuxFixture, 1000, 'linux', linuxText, { level: 'info' }),
+    warning(linuxFixture, 1000, 'linux', linuxText, { id: 'other' }),
+  ]) assert.equal(differences(linux, candidate).length, 1);
 });
 
 test('only the fixture principal and path-derived namespace get identity tokens', options, () => {
@@ -388,6 +408,21 @@ test('fixture tools replace the inherited PATH', options, async () => {
   } finally {
     await cleanup(i);
   }
+});
+test('cleanup ends a detached command that still waits under the fixture', options, async () => {
+  const { isolate, cleanup } = await import('./isolation.mjs');
+  const i = isolate();
+  let ended;
+  try {
+    const script = `${i.work}/wait.sh`;
+    writeFileSync(script, 'until [ -f never-released ]; do /bin/sleep 0.05; done\n');
+    const child = spawn('/bin/sh', [script], { cwd: i.work, detached: true, stdio: 'ignore' });
+    ended = new Promise(resolve => child.once('exit', (code, signal) => resolve(signal)));
+    await new Promise(resolve => child.once('spawn', resolve));
+  } finally {
+    await cleanup(i);
+  }
+  assert.equal(await ended, 'SIGKILL');
 });
 test('an authorization link hides its OAuth state and PKCE challenge only', options, () => {
   const ref = read('s01'), key = 'server-frames.jsonl';

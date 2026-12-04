@@ -10,6 +10,8 @@
     {"send": {"op": "prompt", "session": "$session", "params": {"text": "Check the landmark one more time and tell me where to stop when I meet the bicycle group at the end of the blue road."}}, "save": {"run": "result.runId"}},
     {"wait": {"change.type": "presentation.updated", "change.presentation.id": "compaction:progress"}},
     {"release": "summary"},
+    {"wait": {"change.type": "message.completed", "change.message.role": "assistant", "change.message.content.0.text": "The landmark is the red bridge."}, "save": {"assistant": "change.message.entryId"}},
+    {"wait": {"change.type": "branch.updated", "change.branch": "$assistant"}},
     {"wait": {"change.type": "run.updated", "change.run.state": "idle", "change.run.id": "$run"}}
   ],
   "provider": [

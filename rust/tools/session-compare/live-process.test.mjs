@@ -38,12 +38,14 @@ test('list, read, write and stop the same live background PTY', enabled, async (
   const id = { resourceId: '$process' };
   const steps = [...base.steps.slice(0, 5), idle,
     { send: processRequest('list', {}), save: { process: 'result.entries.0.id' }, expect: { 'result.entries.0.kind': 'pty', 'result.entries.0.controllable': true } },
+    // A read returns what has arrived. Without this gate the Rust daemon answers before the shell has printed.
+    { waitForWorkspaceFile: 'output-written' },
     { send: processRequest('read', { ...id, offset: 0, limit: 5 }), expect: { 'result.data': Buffer.from('ready').toString('base64') } },
     { send: processRequest('write', { ...id, data: Buffer.from('violet\n').toString('base64') }), expect: { 'result.writtenBytes': 7 } },
     { send: processRequest('stop', { ...id, signal: 'SIGTERM' }) },
     { wait: { text: 'Stopped.' } },
   ];
-  await run(steps, [{ parts: [{ tool: 'bash', args: { command: 'printf ready; exec cat', background: true, tty: true }, id: 'call_bash' }], finish: 'tool_calls' },
+  await run(steps, [{ parts: [{ tool: 'bash', args: { command: 'printf ready; touch output-written; exec cat', background: true, tty: true }, id: 'call_bash' }], finish: 'tool_calls' },
     { parts: [{ text: 'Started.' }] }, { parts: [{ text: 'Stopped.' }] }]);
 });
 

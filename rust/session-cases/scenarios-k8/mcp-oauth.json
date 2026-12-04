@@ -60,6 +60,25 @@
     },
     {
       "wait": {
+        "change.type": "message.completed",
+        "change.message.role": "user"
+      }
+    },
+    {
+      "release": "authenticate"
+    },
+    {
+      "wait": {
+        "change.type": "tool.updated",
+        "change.tool.id": "call_mcp_authenticate",
+        "change.tool.state": "running"
+      }
+    },
+    {
+      "release": "discover"
+    },
+    {
+      "wait": {
         "interaction.state": "waiting",
         "interaction.scope.kind": "host",
         "interaction.request.form.title": "Authorize docs"
@@ -79,6 +98,42 @@
     },
     {
       "wait": {
+        "change.type": "message.completed",
+        "change.message.role": "tool",
+        "change.message.content.0.id": "call_mcp_authenticate"
+      }
+    },
+    {
+      "release": "list"
+    },
+    {
+      "wait": {
+        "change.type": "message.completed",
+        "change.message.role": "tool",
+        "change.message.content.0.id": "call_mcp_list"
+      }
+    },
+    {
+      "release": "answer"
+    },
+    {
+      "wait": {
+        "change.type": "message.completed",
+        "change.message.role": "assistant",
+        "change.message.content.0.text": "The fixture authorized the MCP server."
+      },
+      "save": {
+        "assistant": "change.message.entryId"
+      }
+    },
+    {
+      "wait": {
+        "change.type": "branch.updated",
+        "change.branch": "$assistant"
+      }
+    },
+    {
+      "wait": {
         "change.type": "run.updated",
         "change.run.state": "idle",
         "change.run.id": "$run"
@@ -87,6 +142,7 @@
   ],
   "provider": [
     {
+      "startAfter": "authenticate",
       "parts": [
         {
           "tool": "mcp",
@@ -100,6 +156,7 @@
       "finish": "tool_calls"
     },
     {
+      "startAfter": "list",
       "parts": [
         {
           "tool": "mcp",
@@ -113,6 +170,7 @@
       "finish": "tool_calls"
     },
     {
+      "startAfter": "answer",
       "parts": [
         {
           "text": "The fixture authorized the MCP"
@@ -125,5 +183,6 @@
     }
   ],
   "tools": {},
-  "mcpFixture": "oauth"
+  "mcpFixture": "oauth",
+  "mcpDiscoveryAfter": "discover"
 }

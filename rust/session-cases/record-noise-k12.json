@@ -128,13 +128,18 @@
     }
   },
   "k12-image-list": {
+    "fixture.json": {
+      "value": 0,
+      "order": 0,
+      "lineCount": 0
+    },
     "client-frames.jsonl": {
       "value": 3,
       "order": 0,
       "lineCount": 0
     },
     "server-frames.jsonl": {
-      "value": 15,
+      "value": 16,
       "order": 0,
       "lineCount": 0
     },

@@ -26,7 +26,7 @@ function providerUrl(specifier) {
 }
 
 export async function fixtureMetadata(i, startupFailure) {
-  const fixture = { root: i.root, uid: process.getuid() };
+  const fixture = { root: i.root, uid: process.getuid(), platform: process.platform };
   if (startupFailure) return fixture;
   const config = await loadHostConfig({ agentDir: i.agent, explicitPath: i.host });
   async function digests(base) {

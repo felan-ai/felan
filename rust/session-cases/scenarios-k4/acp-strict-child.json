@@ -6,7 +6,10 @@
     {"send":{"op":"sessions.create","params":{"cwd":"$cwd","requirePolicy":"acp-strict"}},"save":{"session":"result.sessionId"}},
     {"send":{"op":"attach","session":"$session","params":{"expected":"$identity"}},"expect":{"result.snapshot.policy.effective":"acp-strict","result.snapshot.policy.generation":0}},
     {"send":{"op":"prompt","session":"$session","params":{"text":"Start a child to report the fixture color."}},"save":{"run":"result.runId"}},
+    {"wait":{"change.type":"message.completed","change.message.role":"user"}},
+    {"release":"tool-call"},
     {"wait":{"change.type":"interaction.requested","change.interaction.request.kind":"tool_approval","change.interaction.request.toolName":"Agent"},"save":{"interaction":"change.interaction.id"}},
+    {"wait":{"change.type":"message.completed","change.message.role":"assistant","change.message.content.0.name":"Agent"}},
     {"send":{"op":"interaction.answer","session":"$session","params":{"interactionId":"$interaction","answer":{"kind":"tool_approval","optionId":"allow-once"}}}},
     {"wait":{"change.type":"interaction.resolved","change.interaction.id":"$interaction","change.interaction.state":"answered"}},
     {"wait":{"change.type":"interaction.requested","change.interaction.request.kind":"form"}},
@@ -19,7 +22,7 @@
     {"send":{"op":"close","session":"$session","params":{}}}
   ],
   "provider": [
-    {"startDelay":100,"parts":[{"tool":"Agent","args":{"prompt":"Report violet.","description":"Report a color","subagent_type":"general"},"id":"call_agent"},{"tool":"ask_user","args":{"question":"Which color?"},"id":"call_ask_user"}],"finish":"tool_calls"},
+    {"startAfter":"tool-call","parts":[{"tool":"Agent","args":{"prompt":"Report violet.","description":"Report a color","subagent_type":"general"},"id":"call_agent"},{"tool":"ask_user","args":{"question":"Which color?"},"id":"call_ask_user"}],"finish":"tool_calls"},
     {"startDelay":100,"parts":[{"text":"Violet.","after":"held-until-close"}]}
   ]
 }

@@ -119,10 +119,6 @@ export async function captureScenario(scenario, cmd, host, includeFixture = fals
       const failure = await daemon(i, cmd, { startupFailure: true });
       return { 'startup-failure.json': JSON.stringify(failure, null, 2) + '\n', ...await metadata() };
     }
-    if (scenario.mcpFixture) {
-      writeFileSync(join(i.agent, 'mcp.json'), JSON.stringify(mcpConfig(scenario.mcpFixture)), { flag: 'wx' });
-      mcp = await mcpFixture(scenario.mcpFixture);
-    }
     if (scenario.memoryFixture) seedMemory(i.agent, i.work);
     if (scenario.claudeCode) seedClaudeCode(i);
     if (scenario.legacyTranscript) seedLegacyTranscript(i, scenario.legacyTranscript);
@@ -134,6 +130,12 @@ export async function captureScenario(scenario, cmd, host, includeFixture = fals
     }
     if (scenario.fixtureCredential !== undefined) seedCredential(i, scenario);
     else p = await provider(i, scenario.provider, art.provider, host, [], scenario.model);
+    if (scenario.mcpFixture) {
+      const { mcpDiscoveryAfter } = scenario;
+      if (mcpDiscoveryAfter) assert(p && scenario.mcpFixture === 'oauth', 'The MCP discovery release requires an OAuth fixture and a scripted provider');
+      writeFileSync(join(i.agent, 'mcp.json'), JSON.stringify(mcpConfig(scenario.mcpFixture)), { flag: 'wx' });
+      mcp = await mcpFixture(scenario.mcpFixture, 1, mcpDiscoveryAfter && (res => p.waitForRelease(mcpDiscoveryAfter, res)));
+    }
     if (scenario.webFixture) {
       const { webStartAfter } = scenario;
       if (webStartAfter) assert(p, 'The web fixture release requires a scripted provider');
