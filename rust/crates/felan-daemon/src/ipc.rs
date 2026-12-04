@@ -122,6 +122,15 @@ pub struct LocalConnection {
     stream: UnixStream,
     peers: Peers,
 }
+#[cfg(test)]
+impl LocalConnection {
+    pub(crate) fn for_test(stream: UnixStream) -> Self {
+        Self {
+            stream,
+            peers: Default::default(),
+        }
+    }
+}
 impl AsFd for LocalConnection {
     fn as_fd(&self) -> BorrowedFd<'_> {
         self.stream.as_fd()

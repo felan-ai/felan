@@ -1,3 +1,5 @@
+use crate::AssistantMessageSnapshot;
+
 use indexmap::IndexMap;
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
@@ -142,14 +144,14 @@ pub enum InputContent {
     rename_all = "camelCase",
     rename_all_fields = "camelCase"
 )]
-pub enum ContentBlock {
+pub enum ContentBlock<T = String> {
     Text {
-        text: String,
+        text: T,
         #[serde(skip_serializing_if = "Option::is_none")]
         text_signature: Option<String>,
     },
     Thinking {
-        thinking: String,
+        thinking: T,
         #[serde(skip_serializing_if = "Option::is_none")]
         thinking_signature: Option<String>,
         #[serde(skip_serializing_if = "Option::is_none")]
@@ -242,9 +244,9 @@ pub struct ToolResultMessage {
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
-pub struct AssistantMessage {
+pub struct AssistantMessage<T = String> {
     pub role: AssistantRole,
-    pub content: Vec<ContentBlock>,
+    pub content: Vec<ContentBlock<T>>,
     pub api: String,
     pub provider: String,
     pub model: String,
@@ -289,49 +291,49 @@ pub enum Message {
 )]
 pub enum AssistantMessageEvent {
     Start {
-        partial: AssistantMessage,
+        partial: AssistantMessageSnapshot,
     },
     TextStart {
         content_index: usize,
-        partial: AssistantMessage,
+        partial: AssistantMessageSnapshot,
     },
     TextDelta {
         content_index: usize,
         delta: String,
-        partial: AssistantMessage,
+        partial: AssistantMessageSnapshot,
     },
     TextEnd {
         content_index: usize,
         content: String,
-        partial: AssistantMessage,
+        partial: AssistantMessageSnapshot,
     },
     ThinkingStart {
         content_index: usize,
-        partial: AssistantMessage,
+        partial: AssistantMessageSnapshot,
     },
     ThinkingDelta {
         content_index: usize,
         delta: String,
-        partial: AssistantMessage,
+        partial: AssistantMessageSnapshot,
     },
     ThinkingEnd {
         content_index: usize,
         content: String,
-        partial: AssistantMessage,
+        partial: AssistantMessageSnapshot,
     },
     ToolcallStart {
         content_index: usize,
-        partial: AssistantMessage,
+        partial: AssistantMessageSnapshot,
     },
     ToolcallDelta {
         content_index: usize,
         delta: String,
-        partial: AssistantMessage,
+        partial: AssistantMessageSnapshot,
     },
     ToolcallEnd {
         content_index: usize,
         tool_call: ContentBlock,
-        partial: AssistantMessage,
+        partial: AssistantMessageSnapshot,
     },
     Done {
         reason: StopReason,

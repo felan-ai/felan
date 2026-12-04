@@ -1,6 +1,7 @@
 use async_trait::async_trait;
 use felan_models::{
-    AssistantMessageEvent, CancellationToken, Message, Model, StreamFn, StreamOptions, Tool,
+    AssistantMessageEvent, AssistantMessageSnapshot, CancellationToken, Message, Model, StreamFn,
+    StreamOptions, Tool,
 };
 use futures::future::BoxFuture;
 use serde::{Deserialize, Serialize};
@@ -33,7 +34,7 @@ pub enum AgentEvent {
     },
     MessageUpdate {
         assistant_message_event: Box<AssistantMessageEvent>,
-        message: AgentMessage,
+        message: Arc<AssistantMessageSnapshot>,
     },
     MessageEnd {
         message: AgentMessage,

@@ -332,7 +332,7 @@ mod local {
                         .count();
                     let attachments = residents
                         .iter()
-                        .map(|(_, e)| e.attachments.lock().unwrap().len())
+                        .map(|(_, e)| e.attachments.clients().len())
                         .sum::<usize>();
                     let processes = self.processes.live_count();
                     let (_, interactions) = self.question_counts()?;
@@ -440,7 +440,6 @@ mod local {
                     let id = uuid::Uuid::new_v4().to_string();
                     let replaced = client.attachments.insert(sid.into(), id.clone());
                     if let Some(old) = &replaced {
-                        e.attachments.lock().unwrap().shift_remove(old);
                         self.broker.detached(old);
                     }
                     let seq = if client.native {
@@ -452,9 +451,7 @@ mod local {
                         None
                     };
                     e.attachments
-                        .lock()
-                        .unwrap()
-                        .insert(id.clone(), (client.out.clone(), seq));
+                        .attach(id.clone(), client.out.clone(), seq, replaced.as_deref());
                     self.broker.attached(id.clone(), client.kinds.clone());
                     self.clients_changed(&mut self.input.store.lock().unwrap())?;
                     Ok(accepted(

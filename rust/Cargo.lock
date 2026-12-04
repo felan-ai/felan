@@ -1589,20 +1589,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "felan-tui-screen"
-version = "0.0.0"
-dependencies = [
- "base64",
- "felan-json",
- "felan-tui-core",
- "felan-tui-input",
- "indexmap",
- "nix 0.32.0",
- "serde_json",
- "tokio",
-]
-
-[[package]]
 name = "felan-tui-widgets"
 version = "0.0.0"
 dependencies = [

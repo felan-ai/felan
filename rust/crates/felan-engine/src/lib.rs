@@ -39,6 +39,20 @@ use tokio::sync::watch;
 
 type Result<T> = std::result::Result<T, String>;
 pub type Listener = Arc<dyn Fn(&Value) + Send + Sync>;
+pub enum SessionEvent<'a> {
+    Json(&'a Value),
+    MessageUpdate {
+        message: &'a felan_models::AssistantMessageSnapshot,
+        event: &'a felan_models::AssistantMessageEvent,
+    },
+}
+
+#[derive(Clone)]
+enum Observer {
+    Json(Listener),
+    Event(Arc<dyn Fn(SessionEvent<'_>) + Send + Sync>),
+}
+
 pub type PreviewSources = Arc<dyn Fn() -> Box<dyn felan_session::Sources> + Send + Sync>;
 pub type SettingsWriter = Arc<dyn Fn(&Value) -> Result<()> + Send + Sync>;
 pub struct SessionOptions {
@@ -130,7 +144,7 @@ pub struct AgentSession {
     nested: nested::NestedCalls,
     finalized: Mutex<Vec<(Value, String)>>,
     edited: AtomicBool,
-    listeners: Mutex<IndexMap<u64, Listener>>,
+    listeners: Mutex<IndexMap<u64, Observer>>,
     serial: AtomicU64,
     pending: Mutex<Pending>,
     busy: watch::Sender<bool>,
@@ -515,6 +529,12 @@ impl AgentSession {
             .unwrap_or_else(|| self.base.lock().unwrap().clone())
     }
     pub fn subscribe(&self, listener: Listener) -> u64 {
+        self.observe(Observer::Json(listener))
+    }
+    pub fn subscribe_events(&self, listener: Arc<dyn Fn(SessionEvent<'_>) + Send + Sync>) -> u64 {
+        self.observe(Observer::Event(listener))
+    }
+    fn observe(&self, listener: Observer) -> u64 {
         let id = self.serial.fetch_add(1, Ordering::Relaxed);
         self.listeners.lock().unwrap().insert(id, listener);
         id
@@ -522,7 +542,7 @@ impl AgentSession {
     pub fn unsubscribe(&self, id: u64) {
         self.listeners.lock().unwrap().shift_remove(&id);
     }
-    fn emit(&self, v: Value) {
+    fn for_each_observer(&self, mut emit: impl FnMut(Observer)) {
         let mut id = 0;
         loop {
             let next = self
@@ -534,8 +554,32 @@ impl AgentSession {
                 .map(|(k, f)| (*k, f.clone()));
             let Some((k, f)) = next else { break };
             id = k;
-            f(&v);
+            emit(f);
         }
+    }
+    fn emit(&self, v: Value) {
+        self.for_each_observer(|observer| match observer {
+            Observer::Json(f) => f(&v),
+            Observer::Event(f) => f(SessionEvent::Json(&v)),
+        });
+    }
+    fn emit_update(
+        &self,
+        message: &felan_models::AssistantMessageSnapshot,
+        event: &felan_models::AssistantMessageEvent,
+        parent: Option<&str>,
+    ) {
+        let mut json = None;
+        self.for_each_observer(|observer| match observer {
+            Observer::Json(f) => f(json.get_or_insert_with(|| {
+                let mut wire = json!({"type":"message_update","assistantMessageEvent":event,"message":message});
+                if let Some(id) = parent {
+                    wire["parentToolCallId"] = id.into();
+                }
+                wire
+            })),
+            Observer::Event(f) => f(SessionEvent::MessageUpdate { message, event }),
+        });
     }
     pub fn run_hold_refusals(&self) -> Vec<String> {
         self.runner.run_hold_refusals()

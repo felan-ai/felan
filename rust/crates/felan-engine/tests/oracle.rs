@@ -57,7 +57,7 @@ impl StreamFn for Timed {
         let (tx, rx) = AssistantMessageEventStream::channel();
         tokio::spawn(async move {
             while let Some(mut e) = actual.next().await {
-                let msg = match &mut e {
+                let (timestamp, duration) = match &mut e {
                     E::Start { partial }
                     | E::TextStart { partial, .. }
                     | E::TextDelta { partial, .. }
@@ -67,13 +67,15 @@ impl StreamFn for Timed {
                     | E::ThinkingEnd { partial, .. }
                     | E::ToolcallStart { partial, .. }
                     | E::ToolcallDelta { partial, .. }
-                    | E::ToolcallEnd { partial, .. } => partial,
-                    E::Done { message, .. } => message,
-                    E::Error { error, .. } => error,
+                    | E::ToolcallEnd { partial, .. } => {
+                        (&mut partial.timestamp, &mut partial.duration_ms)
+                    }
+                    E::Done { message, .. } => (&mut message.timestamp, &mut message.duration_ms),
+                    E::Error { error, .. } => (&mut error.timestamp, &mut error.duration_ms),
                 };
-                msg.timestamp = STAMP;
-                if msg.duration_ms.is_some() {
-                    msg.duration_ms = Some(0);
+                *timestamp = STAMP;
+                if duration.is_some() {
+                    *duration = Some(0);
                 }
                 tx.push(e);
             }

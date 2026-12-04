@@ -618,30 +618,34 @@ impl Registry {
             let events = frames.clone();
             let live = weak.clone();
             let session = id.clone();
-            engine.subscribe(Arc::new(move |event| {
-                let Some(e) = live.upgrade() else { return };
-                if !e
-                    .attachments
-                    .lock()
-                    .unwrap()
-                    .values()
-                    .any(|(_, seq)| seq.is_some())
-                {
+            let native = entry.attachments.native_flag();
+            engine.subscribe_events(Arc::new(move |event| {
+                if !native.load(std::sync::atomic::Ordering::Acquire) {
                     return;
                 }
+                let Some(e) = live.upgrade() else { return };
                 while let Ok(Ok(frame)) = events.lock().unwrap().try_recv() {
                     e.publish(frame);
                 }
                 let data = crate::server::native::event(event);
-                e.attachments.lock().unwrap().retain(|_, (out, seq)| {
+                let mut encoded = indexmap::IndexMap::new();
+                e.attachments.retain(|(out, seq)| {
                     let Some(n) = seq else { return true };
                     let Ok(data) = &data else {
                         out.closed.cancel();
                         return false;
                     };
-                    let frame = crate::server::native::frame(&session, *n, data);
+                    let frame = encoded.entry(*n).or_insert_with(|| {
+                        crate::server::output::Frame::new(&crate::server::native::frame(&session, *n, data))
+                    });
                     *n += 1;
-                    out.send(&frame).is_ok()
+                    match frame {
+                        Ok(frame) => out.send_frame(frame).is_ok(),
+                        Err(_) => {
+                            out.closed.cancel();
+                            false
+                        }
+                    }
                 });
             }));
             tokio::spawn(async move {

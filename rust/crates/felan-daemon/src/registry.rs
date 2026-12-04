@@ -12,6 +12,72 @@ use tokio::sync::{mpsc, oneshot};
 pub type Extensions = Arc<dyn Fn(&str) -> Option<Box<dyn Extension>> + Send + Sync>;
 pub(crate) type Sender = Arc<crate::server::output::Output>;
 
+type AttachmentMap = IndexMap<String, (Sender, Option<u64>)>;
+
+#[derive(Default)]
+pub(crate) struct Attachments {
+    clients: Mutex<AttachmentMap>,
+    native: Arc<AtomicBool>,
+}
+impl Attachments {
+    pub(crate) fn clients(&self) -> impl std::ops::Deref<Target = AttachmentMap> + '_ {
+        self.clients.lock().unwrap()
+    }
+    pub(crate) fn native_flag(&self) -> Arc<AtomicBool> {
+        self.native.clone()
+    }
+    pub(crate) fn attach(&self, id: String, out: Sender, seq: Option<u64>, replaced: Option<&str>) {
+        let mut clients = self.clients.lock().unwrap();
+        if let Some(old) = replaced {
+            clients.shift_remove(old);
+        }
+        clients.insert(id, (out, seq));
+        self.update_native(&clients);
+    }
+    fn detach(&self, id: &str) -> bool {
+        let mut clients = self.clients.lock().unwrap();
+        let Some((_, seq)) = clients.shift_remove(id) else {
+            return false;
+        };
+        if seq.is_some() {
+            self.update_native(&clients);
+        }
+        clients.is_empty()
+    }
+    pub(crate) fn take(&self) -> AttachmentMap {
+        let mut clients = self.clients.lock().unwrap();
+        let taken = std::mem::take(&mut *clients);
+        self.native.store(false, Ordering::Release);
+        taken
+    }
+    pub(crate) fn replace(&self, new: AttachmentMap) {
+        let mut clients = self.clients.lock().unwrap();
+        *clients = new;
+        self.update_native(&clients);
+    }
+    fn update_native(&self, clients: &AttachmentMap) {
+        self.native.store(
+            clients.values().any(|(_, seq)| seq.is_some()),
+            Ordering::Release,
+        );
+    }
+    pub(crate) fn retain(&self, mut keep: impl FnMut(&mut (Sender, Option<u64>)) -> bool) {
+        let mut clients = self.clients.lock().unwrap();
+        let mut removed_native = false;
+        clients.retain(|_, client| {
+            if keep(client) {
+                true
+            } else {
+                removed_native |= client.1.is_some();
+                false
+            }
+        });
+        if removed_native {
+            self.update_native(&clients);
+        }
+    }
+}
+
 pub(crate) struct Entry {
     pub last_detached: std::sync::atomic::AtomicU64,
     pub continuation_lane: tokio::sync::Mutex<()>,
@@ -31,7 +97,7 @@ pub(crate) struct Entry {
     pub cancelling: AtomicBool,
     pub closing: AtomicBool,
     pub busy: Arc<AtomicBool>,
-    pub attachments: Mutex<IndexMap<String, (Sender, Option<u64>)>>,
+    pub attachments: Attachments,
     pub frames: Arc<Mutex<mpsc::UnboundedReceiver<Result<Value>>>>,
     pub barrier: mpsc::Sender<oneshot::Sender<()>>,
     pub remote: Option<crate::remote::Remote>,
@@ -78,17 +144,22 @@ impl Entry {
         let _ = self.shells.subscribe().wait_for(|s| s.is_empty()).await;
     }
     pub fn detach(&self, id: &str) {
-        let mut a = self.attachments.lock().unwrap();
-        if a.shift_remove(id).is_some() && a.is_empty() {
+        if self.attachments.detach(id) {
             self.last_detached
                 .store(crate::lifecycle::now(), Ordering::Release);
         }
     }
     pub fn publish(&self, frame: Value) {
-        self.attachments
-            .lock()
-            .unwrap()
-            .retain(|_, (out, _)| out.send(&frame).is_ok());
+        let mut encoded = None;
+        self.attachments.retain(|(out, _)| {
+            match encoded.get_or_insert_with(|| crate::server::output::Frame::new(&frame)) {
+                Ok(encoded) => out.send_frame(encoded).is_ok(),
+                Err(_) => {
+                    out.closed.cancel();
+                    false
+                }
+            }
+        });
         if let Some(remote) = &self.remote {
             remote.observe(frame);
         }

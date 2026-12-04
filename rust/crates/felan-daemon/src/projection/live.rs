@@ -1,5 +1,5 @@
 use super::*;
-use felan_engine::AgentSession;
+use felan_engine::{AgentSession, SessionEvent};
 use std::sync::Mutex;
 use tokio::{
     sync::{mpsc, watch},
@@ -37,19 +37,14 @@ struct Bound {
 impl Bound {
     fn apply<T>(&self, f: impl FnOnce(&mut SessionProjection) -> Result<T>) -> Result<T> {
         let mut state = self.state.lock().unwrap();
+        let before = state.deadline;
         let r = f(&mut state);
-        for frame in state.take_frames() {
+        for frame in state.frames.drain(..) {
             let _ = self.out.send(Ok(frame));
         }
-        let next = state.deadline;
-        self.timer.send_if_modified(|old| {
-            if *old == next {
-                false
-            } else {
-                *old = next;
-                true
-            }
-        });
+        if state.deadline != before {
+            self.timer.send_replace(state.deadline);
+        }
         r
     }
     fn event(&self, event: &Value) -> Result<()> {
@@ -97,11 +92,16 @@ impl LiveProjection {
             state: Mutex::new(p),
         });
         let weak = Arc::downgrade(&bound);
-        let subscription = engine.subscribe(Arc::new(move |event| {
-            if let Some(b) = weak.upgrade()
-                && let Err(e) = b.event(event)
-            {
-                let _ = b.out.send(Err(e));
+        let subscription = engine.subscribe_events(Arc::new(move |event| {
+            let Some(b) = weak.upgrade() else { return };
+            let result = match event {
+                SessionEvent::Json(event) => b.event(event),
+                SessionEvent::MessageUpdate { message, event } => {
+                    b.apply(|p| p.receive_update(message, event, &mut b.store.lock().unwrap()))
+                }
+            };
+            if let Err(error) = result {
+                let _ = b.out.send(Err(error));
             }
         }));
         let weak = Arc::downgrade(&bound);

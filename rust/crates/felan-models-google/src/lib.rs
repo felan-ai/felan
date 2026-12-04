@@ -7,8 +7,9 @@ mod request;
 mod response;
 
 use felan_models::{
-    AssistantMessage, AssistantMessageEvent, AssistantMessageEventStream, Context, EventSender,
-    Model, StopReason, StreamFn, StreamOptions, Usage,
+    AssistantMessageEvent, AssistantMessageEventStream,
+    AssistantMessageSnapshot as AssistantMessage, Context, EventSender, Model, StopReason,
+    StreamFn, StreamOptions, Usage,
 };
 use serde::Deserialize;
 use std::time::{Instant, SystemTime, UNIX_EPOCH};
@@ -188,12 +189,12 @@ fn finish(
         output.error_message = Some(message);
         sender.push(AssistantMessageEvent::Error {
             reason: output.stop_reason,
-            error: output,
+            error: output.convert_text(),
         });
     } else {
         sender.push(AssistantMessageEvent::Done {
             reason: output.stop_reason,
-            message: output,
+            message: output.convert_text(),
         });
     }
 }

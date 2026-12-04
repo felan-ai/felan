@@ -30,6 +30,25 @@ impl AgentSession {
                 fields.shift_insert(index + 1, "timestamp".into(), timestamp);
             }
         }
+        if let E::MessageUpdate {
+            message,
+            assistant_message_event,
+        } = event
+        {
+            self.runner
+                .notify_lazy(|| {
+                    (
+                        h::MessageUpdate {
+                            message: json!(&message),
+                            assistant_message_event: (*assistant_message_event).clone(),
+                        },
+                        self.context(),
+                    )
+                })
+                .await;
+            self.emit_update(&message, &assistant_message_event, parent);
+            return Ok(());
+        }
         let tool = |id: &str, name: &str| h::ToolId {
             parent_tool_call_id: parent.map(str::to_owned),
             ..tool_id(id, name)
@@ -129,20 +148,7 @@ impl AgentSession {
                     .notify(&mut h::MessageStart { message }, &ctx)
                     .await;
             }
-            E::MessageUpdate {
-                message,
-                assistant_message_event,
-            } => {
-                self.runner
-                    .notify(
-                        &mut h::MessageUpdate {
-                            message,
-                            assistant_message_event: *assistant_message_event,
-                        },
-                        &ctx,
-                    )
-                    .await
-            }
+            E::MessageUpdate { .. } => unreachable!(),
             E::MessageEnd { mut message } => {
                 if let Some(mut m) = self
                     .runner

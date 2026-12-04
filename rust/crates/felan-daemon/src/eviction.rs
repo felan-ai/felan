@@ -19,7 +19,7 @@ impl Registry {
                 break;
             }
             if at.saturating_sub(e.last_detached.load(Ordering::Acquire)) < 60_000
-                || !e.attachments.lock().unwrap().is_empty()
+                || !e.attachments.clients().is_empty()
                 || e.busy.load(Ordering::Acquire)
             {
                 continue;

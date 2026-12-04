@@ -404,8 +404,7 @@ impl Registry {
             entry.flush().await.map_err(unavailable)?;
             let outputs = entry
                 .attachments
-                .lock()
-                .unwrap()
+                .clients()
                 .values()
                 .map(|(out, _)| out.clone())
                 .collect::<Vec<_>>();
@@ -830,7 +829,10 @@ impl Registry {
     pub(crate) fn bind_execution_events(self: &Arc<Self>, identity: &SessionRef, entry: &Entry) {
         let registry = Arc::downgrade(self);
         let identity = identity.clone();
-        entry.engine.subscribe(Arc::new(move |event| {
+        entry.engine.subscribe_events(Arc::new(move |event| {
+            let felan_engine::SessionEvent::Json(event) = event else {
+                return;
+            };
             let turn = event["type"] == "turn_end";
             let settled = event["type"] == "agent_settled";
             let completion =

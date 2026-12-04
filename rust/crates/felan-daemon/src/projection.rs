@@ -602,7 +602,7 @@ impl SessionProjection {
                     }
                     let d = &event["assistantMessageEvent"];
                     if matches!(s(&d["type"]), "text_delta" | "thinking_delta") {
-                        self.delta_utf16(
+                        self.delta_utf8(
                             store,
                             d["contentIndex"].as_u64().unwrap_or_default() as usize,
                             if d["type"] == "text_delta" {
@@ -610,7 +610,7 @@ impl SessionProjection {
                             } else {
                                 "thinking"
                             },
-                            s(&d["delta"]).encode_utf16(),
+                            s(&d["delta"]),
                         )?;
                     }
                 }
@@ -661,12 +661,75 @@ impl SessionProjection {
         self.schedule();
         Ok(())
     }
+    fn receive_update(
+        &mut self,
+        message: &felan_models::AssistantMessageSnapshot,
+        event: &felan_models::AssistantMessageEvent,
+        store: &mut ControlStore,
+    ) -> Result<()> {
+        use felan_models::AssistantMessageEvent as E;
+        if self.disposed {
+            return Ok(());
+        }
+        if let Some(id) = &self.assistant {
+            if self.active_display.is_none()
+                && let Some(d) = display(&json!(message)).filter(|v| v["kind"] == "assistant")
+            {
+                self.active_display = Some(json!({"message":id,"display":d}));
+                self.display_dirty = true;
+            }
+            let text = match event {
+                E::TextDelta {
+                    content_index,
+                    delta,
+                    ..
+                } => Some((*content_index, "assistant", delta)),
+                E::ThinkingDelta {
+                    content_index,
+                    delta,
+                    ..
+                } => Some((*content_index, "thinking", delta)),
+                _ => None,
+            };
+            if let Some((index, kind, delta)) = text {
+                self.delta_utf8(store, index, kind, delta)?;
+            }
+        }
+        self.schedule();
+        Ok(())
+    }
     pub fn delta_utf16(
         &mut self,
         store: &mut ControlStore,
         index: usize,
         kind: &str,
         units: impl IntoIterator<Item = u16>,
+    ) -> Result<()> {
+        self.delta(store, index, kind, |high| {
+            let mut units: Vec<_> = high.take().into_iter().chain(units).collect();
+            if units.last().is_some_and(|u| (0xd800..=0xdbff).contains(u)) {
+                *high = units.pop();
+            }
+            String::from_utf16(&units).ok().map(std::borrow::Cow::Owned)
+        })
+    }
+    fn delta_utf8(
+        &mut self,
+        store: &mut ControlStore,
+        index: usize,
+        kind: &str,
+        text: &str,
+    ) -> Result<()> {
+        self.delta(store, index, kind, |high| {
+            (high.is_none() || text.is_empty()).then_some(std::borrow::Cow::Borrowed(text))
+        })
+    }
+    fn delta<'a>(
+        &mut self,
+        store: &mut ControlStore,
+        index: usize,
+        kind: &str,
+        decode: impl FnOnce(&mut Option<u16>) -> Option<std::borrow::Cow<'a, str>>,
     ) -> Result<()> {
         let Some(message) = self.assistant.clone() else {
             return Ok(());
@@ -688,21 +751,18 @@ impl SessionProjection {
             offset: 0,
             high: None,
         });
-        let mut units: Vec<_> = st.high.take().into_iter().chain(units).collect();
-        if units.last().is_some_and(|u| (0xd800..=0xdbff).contains(u)) {
-            st.high = units.pop()
-        }
-        let decoded = String::from_utf16(&units);
-        let reason = match decoded {
-            Err(_) => "lost",
-            Ok(t)
+        let reason = match decode(&mut st.high) {
+            None => "lost",
+            Some(t)
                 if st.text.len() + t.len() <= limits::ACTIVE_STREAM_BYTES
                     && self.stream_bytes + t.len() <= limits::ACTIVE_STREAMS_BYTES =>
             {
                 let offset = st.offset;
                 st.offset += t.chars().count();
-                st.kind = kind.into();
-                st.text.push_str(&t);
+                if st.kind != kind {
+                    st.kind = kind.into();
+                }
+                st.text.push_str(t.as_ref());
                 self.stream_bytes += t.len();
                 if !t.is_empty() {
                     self.frames.push(json!({"v":1,"session":self.id,"stream":{"id":id,"message":message,"kind":kind,"offset":offset},"text":t}));

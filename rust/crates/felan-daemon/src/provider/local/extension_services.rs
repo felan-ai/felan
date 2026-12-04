@@ -64,7 +64,7 @@ fn check_signal(s: Option<&CancellationToken>) -> Result<()> {
         Ok(())
     }
 }
-fn redact(m: &mut AssistantMessage) {
+fn redact<T>(m: &mut AssistantMessage<T>) {
     m.diagnostics = None;
     m.error_message = match m.stop_reason {
         StopReason::Error => Some("Model request failed.".into()),
@@ -133,8 +133,6 @@ async fn model_events(
                 _ => (),
             }
             let m = match &mut e {
-                Event::Done { message, .. } => message,
-                Event::Error { error, .. } => error,
                 Event::Start { partial }
                 | Event::TextStart { partial, .. }
                 | Event::TextDelta { partial, .. }
@@ -145,6 +143,7 @@ async fn model_events(
                 | Event::ToolcallStart { partial, .. }
                 | Event::ToolcallDelta { partial, .. }
                 | Event::ToolcallEnd { partial, .. } => partial,
+                Event::Done { .. } | Event::Error { .. } => continue,
             };
             redact(m);
             if let Some(tx) = tx {

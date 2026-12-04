@@ -88,7 +88,7 @@ impl Registry {
             let entry = e.clone();
             tokio::spawn(async move {
                 let _ = response.await;
-                for (out, _) in entry.attachments.lock().unwrap().values() {
+                for (out, _) in entry.attachments.clients().values() {
                     out.closed.cancel();
                 }
             });
@@ -121,12 +121,12 @@ impl Registry {
         if let Some(e) = &entry {
             self.commit(cmd, id)?;
             self.close(id, false).await?;
-            let clients = std::mem::take(&mut *e.attachments.lock().unwrap());
+            let clients = e.attachments.take();
             let new = self.restore(id).await?;
             for (out, _) in clients.values() {
                 out.closed.cancel();
             }
-            *new.attachments.lock().unwrap() = clients;
+            new.attachments.replace(clients);
         } else {
             cmd.dispatch(|| ())?;
             self.restore(id).await?;

@@ -1,7 +1,7 @@
 use crate::{VERTEX, http::syntax_error, now_ms, request::fields};
 use felan_models::{
-    AssistantMessage, AssistantMessageEvent as Event, ContentBlock, EventSender, Model, StopReason,
-    StreamOptions, Usage, pricing::price_usage,
+    AssistantMessageEvent as Event, AssistantMessageSnapshot as AssistantMessage, ContentBlock,
+    EventSender, Model, StopReason, StreamOptions, Usage, pricing::price_usage,
 };
 use futures::StreamExt;
 use reqwest::Response;
@@ -287,11 +287,11 @@ impl Reply<'_> {
             self.current = Some(kind);
             self.output.content.push(match kind {
                 Kind::Text => ContentBlock::Text {
-                    text: String::new(),
+                    text: Default::default(),
                     text_signature: None,
                 },
                 Kind::Thinking => ContentBlock::Thinking {
-                    thinking: String::new(),
+                    thinking: Default::default(),
                     thinking_signature: None,
                     redacted: None,
                 },
@@ -357,12 +357,12 @@ impl Reply<'_> {
         match &self.output.content[content_index] {
             ContentBlock::Text { text, .. } => self.sender.push(Event::TextEnd {
                 content_index,
-                content: text.clone(),
+                content: text.to_string(),
                 partial: self.output.clone(),
             }),
             ContentBlock::Thinking { thinking, .. } => self.sender.push(Event::ThinkingEnd {
                 content_index,
-                content: thinking.clone(),
+                content: thinking.to_string(),
                 partial: self.output.clone(),
             }),
             _ => {}
@@ -431,7 +431,7 @@ impl Reply<'_> {
         });
         self.sender.push(Event::ToolcallEnd {
             content_index,
-            tool_call,
+            tool_call: tool_call.convert_text(),
             partial: self.output.clone(),
         });
         Ok(())
