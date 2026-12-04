@@ -1406,6 +1406,24 @@ dependencies = [
 ]
 
 [[package]]
+name = "felan-models-google"
+version = "0.0.0"
+dependencies = [
+ "base64",
+ "felan-json",
+ "felan-models",
+ "futures",
+ "indexmap",
+ "regex",
+ "reqwest",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "tokio",
+ "url",
+]
+
+[[package]]
 name = "felan-models-responses"
 version = "0.0.0"
 dependencies = [
@@ -1564,6 +1582,16 @@ version = "0.0.0"
 dependencies = [
  "felan-json",
  "indexmap",
+ "serde_json",
+]
+
+[[package]]
+name = "felan-tui-widgets"
+version = "0.0.0"
+dependencies = [
+ "felan-json",
+ "felan-tui-core",
+ "felan-tui-input",
  "serde_json",
 ]
 
@@ -3022,6 +3050,8 @@ dependencies = [
  "percent-encoding",
  "pin-project-lite",
  "rustls-pki-types",
+ "serde",
+ "serde_urlencoded",
  "sync_wrapper",
  "tokio",
  "tokio-native-tls",
@@ -3102,6 +3132,12 @@ name = "rustversion"
 version = "1.0.23"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "cf54715a573b99ac80df0bc206da022bcd442c974952c7b9720069370852e21f"
+
+[[package]]
+name = "ryu"
+version = "1.0.23"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "9774ba4a74de5f7b1c1451ed6cd5285a32eddb5cccb8cc655a4e50009e06477f"
 
 [[package]]
 name = "ryu-js"
@@ -3222,6 +3258,18 @@ dependencies = [
  "serde",
  "serde_core",
  "zmij",
+]
+
+[[package]]
+name = "serde_urlencoded"
+version = "0.7.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "d3491c14715ca2294c4d6a88f15e84739788c1d030eed8c110436aafdaa2f3fd"
+dependencies = [
+ "form_urlencoded",
+ "itoa",
+ "ryu",
+ "serde",
 ]
 
 [[package]]

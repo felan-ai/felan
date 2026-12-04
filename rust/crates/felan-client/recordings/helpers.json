@@ -1,0 +1,1330 @@
+[
+  {
+    "name": "uiText",
+    "value": "a\u001b[31mred\u001b[0m\n\t\r",
+    "args": null,
+    "expected": "ared\n\t"
+  },
+  {
+    "name": "decodeUiMarkdown",
+    "value": "a\\* &amp; &QUOT; &#x1F600; &#99999999999; &#xD800;",
+    "args": false,
+    "expected": "a\\* & \" 😀 &#99999999999; &#xD800;"
+  },
+  {
+    "name": "decodeUiMarkdown",
+    "value": "a\\* &amp; &QUOT; &#x1F600; &#99999999999; &#xD800;",
+    "args": true,
+    "expected": "a* & \" 😀 &#99999999999; &#xD800;"
+  },
+  {
+    "name": "presentationText",
+    "value": {
+      "id": "status",
+      "kind": "status",
+      "key": "memory",
+      "value": {
+        "kind": "text",
+        "text": "Ready"
+      },
+      "fallback": "Status"
+    },
+    "args": null,
+    "expected": "Ready"
+  },
+  {
+    "name": "presentationText",
+    "value": {
+      "id": "status",
+      "kind": "status",
+      "key": "context",
+      "value": {
+        "kind": "percent",
+        "value": 25
+      },
+      "fallback": "Status"
+    },
+    "args": null,
+    "expected": "context: 25%"
+  },
+  {
+    "name": "presentationText",
+    "value": {
+      "id": "status",
+      "kind": "status",
+      "key": "cost",
+      "value": {
+        "kind": "money",
+        "value": 1.25,
+        "currency": "USD"
+      },
+      "fallback": "Status"
+    },
+    "args": null,
+    "expected": "cost: 1\\.25 USD"
+  },
+  {
+    "name": "presentationText",
+    "value": {
+      "id": "progress",
+      "kind": "progress",
+      "revision": 1,
+      "label": "Import",
+      "state": "running",
+      "fraction": 0.505,
+      "fallback": "Importing",
+      "actions": []
+    },
+    "args": null,
+    "expected": "Import: running (51%)"
+  },
+  {
+    "name": "presentationText",
+    "value": {
+      "id": "view",
+      "kind": "view",
+      "revision": 7,
+      "title": "Tasks",
+      "fallback": "Task list",
+      "fields": [
+        {
+          "id": "name",
+          "label": "Name",
+          "valueKind": "text"
+        }
+      ],
+      "items": [
+        {
+          "id": "one",
+          "values": {
+            "name": "First"
+          },
+          "fallback": "First"
+        }
+      ],
+      "query": {
+        "actionId": "query",
+        "values": {
+          "answer": "Current query"
+        }
+      },
+      "paging": {
+        "nextActionId": "next"
+      },
+      "actions": [
+        {
+          "id": "query",
+          "label": "Search",
+          "target": "element",
+          "outcome": "submit",
+          "input": {
+            "fields": [
+              {
+                "id": "answer",
+                "kind": "string",
+                "label": "Answer",
+                "required": true,
+                "maxLength": 30
+              }
+            ],
+            "defaults": {
+              "answer": "Draft"
+            }
+          }
+        },
+        {
+          "id": "open",
+          "label": "Open",
+          "target": "item",
+          "outcome": "submit"
+        },
+        {
+          "id": "next",
+          "label": "Next page",
+          "target": "element",
+          "outcome": "submit"
+        }
+      ]
+    },
+    "args": null,
+    "expected": "Tasks\n\n### one\nName: First"
+  },
+  {
+    "name": "presentationText",
+    "value": {
+      "id": "document",
+      "kind": "document",
+      "revision": 1,
+      "title": "Report",
+      "markdown": "Full report",
+      "fallback": "Report",
+      "actions": [
+        {
+          "id": "close",
+          "label": "Close",
+          "target": "element",
+          "outcome": "cancel"
+        }
+      ]
+    },
+    "args": null,
+    "expected": "Report\n\nFull report"
+  },
+  {
+    "name": "presentationText",
+    "value": {
+      "id": "document",
+      "kind": "document",
+      "revision": 1,
+      "title": "Report",
+      "markdown": "<script>bad</script>",
+      "fallback": "Report",
+      "actions": [
+        {
+          "id": "close",
+          "label": "Close",
+          "target": "element",
+          "outcome": "cancel"
+        }
+      ]
+    },
+    "args": null,
+    "error": "UI documents cannot contain raw HTML."
+  },
+  {
+    "name": "form",
+    "value": {
+      "title": "Question",
+      "markdown": "Full **context**",
+      "fallback": "Answer or cancel",
+      "input": {
+        "fields": [
+          {
+            "id": "answer",
+            "kind": "string",
+            "label": "Answer",
+            "required": true,
+            "maxLength": 30
+          }
+        ],
+        "defaults": {
+          "answer": "Draft"
+        }
+      },
+      "actions": [
+        {
+          "id": "send",
+          "label": "Send",
+          "target": "element",
+          "outcome": "submit"
+        },
+        {
+          "id": "cancel",
+          "label": "Cancel",
+          "target": "element",
+          "outcome": "cancel"
+        }
+      ]
+    },
+    "args": {
+      "selection": "send",
+      "fields": {
+        "answer": "Exact answer"
+      },
+      "interactive": true
+    },
+    "calls": [
+      [
+        "choose",
+        "Question\n\nFull **context**\n\nAnswer or cancel",
+        [
+          {
+            "id": "send",
+            "label": "Send"
+          },
+          {
+            "id": "cancel",
+            "label": "Cancel"
+          }
+        ]
+      ],
+      [
+        "fields",
+        "Question",
+        {
+          "fields": [
+            {
+              "id": "answer",
+              "kind": "string",
+              "label": "Answer",
+              "required": true,
+              "maxLength": 30
+            }
+          ],
+          "defaults": {
+            "answer": "Draft"
+          }
+        }
+      ]
+    ],
+    "expected": {
+      "kind": "form",
+      "actionId": "send",
+      "outcome": "submit",
+      "values": {
+        "answer": "Exact answer"
+      }
+    }
+  },
+  {
+    "name": "form",
+    "value": {
+      "title": "Question",
+      "markdown": "Full **context**",
+      "fallback": "Answer or cancel",
+      "input": {
+        "fields": [
+          {
+            "id": "answer",
+            "kind": "string",
+            "label": "Answer",
+            "required": true,
+            "maxLength": 30
+          }
+        ],
+        "defaults": {
+          "answer": "Draft"
+        }
+      },
+      "actions": [
+        {
+          "id": "send",
+          "label": "Send",
+          "target": "element",
+          "outcome": "submit"
+        },
+        {
+          "id": "cancel",
+          "label": "Cancel",
+          "target": "element",
+          "outcome": "cancel"
+        }
+      ]
+    },
+    "args": {
+      "selection": "cancel",
+      "fields": null,
+      "interactive": true
+    },
+    "calls": [
+      [
+        "choose",
+        "Question\n\nFull **context**\n\nAnswer or cancel",
+        [
+          {
+            "id": "send",
+            "label": "Send"
+          },
+          {
+            "id": "cancel",
+            "label": "Cancel"
+          }
+        ]
+      ]
+    ],
+    "expected": {
+      "kind": "form",
+      "actionId": "cancel",
+      "outcome": "cancel",
+      "values": {}
+    }
+  },
+  {
+    "name": "form",
+    "value": {
+      "title": "Question",
+      "markdown": "Full **context**",
+      "fallback": "Answer or cancel",
+      "input": {
+        "fields": [
+          {
+            "id": "answer",
+            "kind": "string",
+            "label": "Answer",
+            "required": true,
+            "maxLength": 30
+          }
+        ],
+        "defaults": {
+          "answer": "Draft"
+        }
+      },
+      "actions": [
+        {
+          "id": "send",
+          "label": "Send",
+          "target": "element",
+          "outcome": "submit"
+        },
+        {
+          "id": "cancel",
+          "label": "Cancel",
+          "target": "element",
+          "outcome": "cancel"
+        }
+      ]
+    },
+    "args": {
+      "selection": "send",
+      "fields": {},
+      "interactive": true
+    },
+    "calls": [
+      [
+        "choose",
+        "Question\n\nFull **context**\n\nAnswer or cancel",
+        [
+          {
+            "id": "send",
+            "label": "Send"
+          },
+          {
+            "id": "cancel",
+            "label": "Cancel"
+          }
+        ]
+      ],
+      [
+        "fields",
+        "Question",
+        {
+          "fields": [
+            {
+              "id": "answer",
+              "kind": "string",
+              "label": "Answer",
+              "required": true,
+              "maxLength": 30
+            }
+          ],
+          "defaults": {
+            "answer": "Draft"
+          }
+        }
+      ]
+    ],
+    "error": "UI field answer is required."
+  },
+  {
+    "name": "form",
+    "value": {
+      "title": "Question",
+      "markdown": "Full **context**",
+      "fallback": "Answer or cancel",
+      "input": {
+        "fields": [
+          {
+            "id": "answer",
+            "kind": "string",
+            "label": "Answer",
+            "required": true,
+            "maxLength": 30
+          }
+        ],
+        "defaults": {
+          "answer": "Draft"
+        }
+      },
+      "actions": [
+        {
+          "id": "send",
+          "label": "Send",
+          "target": "element",
+          "outcome": "submit"
+        },
+        {
+          "id": "cancel",
+          "label": "Cancel",
+          "target": "element",
+          "outcome": "cancel"
+        }
+      ]
+    },
+    "args": {
+      "selection": "nonexistent",
+      "fields": null,
+      "interactive": true
+    },
+    "calls": [
+      [
+        "choose",
+        "Question\n\nFull **context**\n\nAnswer or cancel",
+        [
+          {
+            "id": "send",
+            "label": "Send"
+          },
+          {
+            "id": "cancel",
+            "label": "Cancel"
+          }
+        ]
+      ]
+    ],
+    "error": "Unknown form action."
+  },
+  {
+    "name": "form",
+    "value": {
+      "title": "Question",
+      "markdown": "Full **context**",
+      "fallback": "Answer or cancel",
+      "input": {
+        "fields": [
+          {
+            "id": "answer",
+            "kind": "string",
+            "label": "Answer",
+            "required": true,
+            "maxLength": 30
+          }
+        ],
+        "defaults": {
+          "answer": "Draft"
+        }
+      },
+      "actions": [
+        {
+          "id": "send",
+          "label": "Send",
+          "target": "element",
+          "outcome": "submit"
+        },
+        {
+          "id": "cancel",
+          "label": "Cancel",
+          "target": "element",
+          "outcome": "cancel"
+        }
+      ]
+    },
+    "args": {
+      "selection": "send",
+      "fields": {},
+      "interactive": true,
+      "aborted": true
+    },
+    "calls": [],
+    "expected": null
+  },
+  {
+    "name": "element",
+    "value": {
+      "id": "view",
+      "kind": "view",
+      "revision": 7,
+      "title": "Tasks",
+      "fallback": "Task list",
+      "fields": [
+        {
+          "id": "name",
+          "label": "Name",
+          "valueKind": "text"
+        }
+      ],
+      "items": [
+        {
+          "id": "one",
+          "values": {
+            "name": "First"
+          },
+          "fallback": "First"
+        }
+      ],
+      "query": {
+        "actionId": "query",
+        "values": {
+          "answer": "Current query"
+        }
+      },
+      "paging": {
+        "nextActionId": "next"
+      },
+      "actions": [
+        {
+          "id": "query",
+          "label": "Search",
+          "target": "element",
+          "outcome": "submit",
+          "input": {
+            "fields": [
+              {
+                "id": "answer",
+                "kind": "string",
+                "label": "Answer",
+                "required": true,
+                "maxLength": 30
+              }
+            ],
+            "defaults": {
+              "answer": "Draft"
+            }
+          }
+        },
+        {
+          "id": "open",
+          "label": "Open",
+          "target": "item",
+          "outcome": "submit"
+        },
+        {
+          "id": "next",
+          "label": "Next page",
+          "target": "element",
+          "outcome": "submit"
+        }
+      ]
+    },
+    "args": {
+      "selection": "0",
+      "fields": {
+        "answer": "Exact answer"
+      },
+      "interactive": true
+    },
+    "calls": [
+      [
+        "choose",
+        "Tasks\n\n### one\nName: First",
+        [
+          {
+            "id": "0",
+            "label": "Search"
+          },
+          {
+            "id": "1",
+            "label": "Open — one"
+          },
+          {
+            "id": "2",
+            "label": "Next page"
+          }
+        ]
+      ],
+      [
+        "fields",
+        "Search",
+        {
+          "fields": [
+            {
+              "id": "answer",
+              "kind": "string",
+              "label": "Answer",
+              "required": true,
+              "maxLength": 30
+            }
+          ],
+          "defaults": {
+            "answer": "Current query"
+          }
+        }
+      ]
+    ],
+    "expected": {
+      "elementId": "view",
+      "revision": 7,
+      "actionId": "query",
+      "outcome": "submit",
+      "values": {
+        "answer": "Exact answer"
+      }
+    }
+  },
+  {
+    "name": "element",
+    "value": {
+      "id": "view",
+      "kind": "view",
+      "revision": 7,
+      "title": "Tasks",
+      "fallback": "Task list",
+      "fields": [
+        {
+          "id": "name",
+          "label": "Name",
+          "valueKind": "text"
+        }
+      ],
+      "items": [
+        {
+          "id": "one",
+          "values": {
+            "name": "First"
+          },
+          "fallback": "First"
+        }
+      ],
+      "query": {
+        "actionId": "query",
+        "values": {
+          "answer": "Current query"
+        }
+      },
+      "paging": {
+        "nextActionId": "next"
+      },
+      "actions": [
+        {
+          "id": "query",
+          "label": "Search",
+          "target": "element",
+          "outcome": "submit",
+          "input": {
+            "fields": [
+              {
+                "id": "answer",
+                "kind": "string",
+                "label": "Answer",
+                "required": true,
+                "maxLength": 30
+              }
+            ],
+            "defaults": {
+              "answer": "Draft"
+            }
+          }
+        },
+        {
+          "id": "open",
+          "label": "Open",
+          "target": "item",
+          "outcome": "submit"
+        },
+        {
+          "id": "next",
+          "label": "Next page",
+          "target": "element",
+          "outcome": "submit"
+        }
+      ]
+    },
+    "args": {
+      "selection": "1",
+      "fields": {},
+      "interactive": true
+    },
+    "calls": [
+      [
+        "choose",
+        "Tasks\n\n### one\nName: First",
+        [
+          {
+            "id": "0",
+            "label": "Search"
+          },
+          {
+            "id": "1",
+            "label": "Open — one"
+          },
+          {
+            "id": "2",
+            "label": "Next page"
+          }
+        ]
+      ],
+      [
+        "fields",
+        "Open — one",
+        {
+          "fields": []
+        }
+      ]
+    ],
+    "expected": {
+      "elementId": "view",
+      "revision": 7,
+      "actionId": "open",
+      "outcome": "submit",
+      "values": {},
+      "itemId": "one"
+    }
+  },
+  {
+    "name": "element",
+    "value": {
+      "id": "view",
+      "kind": "view",
+      "revision": 7,
+      "title": "Tasks",
+      "fallback": "Task list",
+      "fields": [
+        {
+          "id": "name",
+          "label": "Name",
+          "valueKind": "text"
+        }
+      ],
+      "items": [
+        {
+          "id": "one",
+          "values": {
+            "name": "First"
+          },
+          "fallback": "First"
+        }
+      ],
+      "query": {
+        "actionId": "query",
+        "values": {
+          "answer": "Current query"
+        }
+      },
+      "paging": {
+        "nextActionId": "next"
+      },
+      "actions": [
+        {
+          "id": "query",
+          "label": "Search",
+          "target": "element",
+          "outcome": "submit",
+          "input": {
+            "fields": [
+              {
+                "id": "answer",
+                "kind": "string",
+                "label": "Answer",
+                "required": true,
+                "maxLength": 30
+              }
+            ],
+            "defaults": {
+              "answer": "Draft"
+            }
+          }
+        },
+        {
+          "id": "open",
+          "label": "Open",
+          "target": "item",
+          "outcome": "submit"
+        },
+        {
+          "id": "next",
+          "label": "Next page",
+          "target": "element",
+          "outcome": "submit"
+        }
+      ]
+    },
+    "args": {
+      "selection": "2",
+      "fields": {},
+      "interactive": true
+    },
+    "calls": [
+      [
+        "choose",
+        "Tasks\n\n### one\nName: First",
+        [
+          {
+            "id": "0",
+            "label": "Search"
+          },
+          {
+            "id": "1",
+            "label": "Open — one"
+          },
+          {
+            "id": "2",
+            "label": "Next page"
+          }
+        ]
+      ],
+      [
+        "fields",
+        "Next page",
+        {
+          "fields": []
+        }
+      ]
+    ],
+    "expected": {
+      "elementId": "view",
+      "revision": 7,
+      "actionId": "next",
+      "outcome": "submit",
+      "values": {}
+    }
+  },
+  {
+    "name": "element",
+    "value": {
+      "id": "document",
+      "kind": "document",
+      "revision": 1,
+      "title": "Report",
+      "markdown": "Full report",
+      "fallback": "Report",
+      "actions": [
+        {
+          "id": "close",
+          "label": "Close",
+          "target": "element",
+          "outcome": "cancel"
+        }
+      ]
+    },
+    "args": {
+      "selection": null,
+      "fields": null,
+      "interactive": false
+    },
+    "calls": [
+      [
+        "display",
+        "Report\n\nFull report\n\nControls unavailable: generic UI actions were not negotiated."
+      ]
+    ],
+    "expected": null
+  },
+  {
+    "name": "nativeMessage",
+    "value": {
+      "id": "95d66c13",
+      "entryId": "95d66c13",
+      "parentEntryId": "87bc16dc",
+      "role": "system",
+      "timestamp": 1796265505954,
+      "content": [
+        {
+          "type": "text",
+          "text": ""
+        }
+      ],
+      "origin": {
+        "kind": "headless",
+        "attachment": "7c7351b5-99e8-43bd-b9b4-1c326876f588"
+      }
+    },
+    "args": null,
+    "expected": null
+  },
+  {
+    "name": "nativeMessage",
+    "value": {
+      "id": "69086b5f",
+      "entryId": "69086b5f",
+      "parentEntryId": "95d66c13",
+      "role": "user",
+      "timestamp": 1796265505954,
+      "content": [
+        {
+          "type": "text",
+          "text": "Read fixture.txt."
+        }
+      ],
+      "origin": {
+        "kind": "headless",
+        "attachment": "7c7351b5-99e8-43bd-b9b4-1c326876f588"
+      }
+    },
+    "args": null,
+    "expected": {
+      "role": "user",
+      "timestamp": 1796265505954,
+      "content": [
+        {
+          "type": "text",
+          "text": "Read fixture.txt."
+        }
+      ]
+    }
+  },
+  {
+    "name": "nativeMessage",
+    "value": {
+      "id": "d6b5c517-2c37-4795-90a8-223adc27e5b3",
+      "entryId": "139869c2",
+      "parentEntryId": "69086b5f",
+      "role": "assistant",
+      "timestamp": 1796265506005,
+      "content": [
+        {
+          "type": "tool_call",
+          "id": "call_fixture_read|fc_1_0",
+          "name": "read",
+          "arguments": {
+            "path": "fixture.txt"
+          }
+        }
+      ],
+      "origin": {
+        "kind": "headless",
+        "attachment": "7c7351b5-99e8-43bd-b9b4-1c326876f588"
+      },
+      "details": {
+        "felanMessage": {
+          "kind": "assistant",
+          "timestamp": 1796265505987,
+          "api": "openai-responses",
+          "provider": "openai",
+          "model": "fixture-responses",
+          "stopReason": "toolUse",
+          "usage": {
+            "input": 12,
+            "output": 3,
+            "cacheRead": 0,
+            "cacheWrite": 0,
+            "totalTokens": 15,
+            "cost": {
+              "input": 0,
+              "output": 0,
+              "cacheRead": 0,
+              "cacheWrite": 0,
+              "total": 0
+            }
+          }
+        }
+      }
+    },
+    "args": null,
+    "expected": {
+      "role": "assistant",
+      "timestamp": 1796265505987,
+      "api": "openai-responses",
+      "provider": "openai",
+      "model": "fixture-responses",
+      "stopReason": "toolUse",
+      "usage": {
+        "input": 12,
+        "output": 3,
+        "cacheRead": 0,
+        "cacheWrite": 0,
+        "totalTokens": 15,
+        "cost": {
+          "input": 0,
+          "output": 0,
+          "cacheRead": 0,
+          "cacheWrite": 0,
+          "total": 0
+        }
+      },
+      "content": [
+        {
+          "type": "toolCall",
+          "id": "call_fixture_read|fc_1_0",
+          "name": "read",
+          "arguments": {
+            "path": "fixture.txt"
+          }
+        }
+      ]
+    }
+  },
+  {
+    "name": "nativeMessage",
+    "value": {
+      "id": "bf649ca6",
+      "entryId": "bf649ca6",
+      "parentEntryId": "139869c2",
+      "role": "tool",
+      "timestamp": 1796265506008,
+      "content": [
+        {
+          "type": "tool_result",
+          "id": "call_fixture_read|fc_1_0",
+          "text": "A violet bicycle.\n",
+          "isError": false
+        }
+      ],
+      "origin": {
+        "kind": "headless",
+        "attachment": "7c7351b5-99e8-43bd-b9b4-1c326876f588"
+      },
+      "details": {
+        "felanMessage": {
+          "kind": "tool",
+          "name": "read",
+          "timestamp": 1796265506008
+        }
+      }
+    },
+    "args": null,
+    "expected": {
+      "role": "toolResult",
+      "toolCallId": "call_fixture_read|fc_1_0",
+      "toolName": "read",
+      "timestamp": 1796265506008,
+      "content": [
+        {
+          "type": "text",
+          "text": "A violet bicycle.\n"
+        }
+      ],
+      "isError": false
+    }
+  },
+  {
+    "name": "nativeMessage",
+    "value": {
+      "id": "641d736d-9c13-43f7-abaa-f7e52a68446a",
+      "entryId": "ba6dd78c",
+      "parentEntryId": "bf649ca6",
+      "role": "assistant",
+      "timestamp": 1796265506014,
+      "content": [
+        {
+          "type": "text",
+          "text": "A violet bicycle."
+        }
+      ],
+      "origin": {
+        "kind": "headless",
+        "attachment": "7c7351b5-99e8-43bd-b9b4-1c326876f588"
+      },
+      "details": {
+        "felanMessage": {
+          "kind": "assistant",
+          "timestamp": 1796265506010,
+          "api": "openai-responses",
+          "provider": "openai",
+          "model": "fixture-responses",
+          "stopReason": "stop",
+          "usage": {
+            "input": 12,
+            "output": 3,
+            "cacheRead": 0,
+            "cacheWrite": 0,
+            "totalTokens": 15,
+            "cost": {
+              "input": 0,
+              "output": 0,
+              "cacheRead": 0,
+              "cacheWrite": 0,
+              "total": 0
+            }
+          }
+        }
+      }
+    },
+    "args": null,
+    "expected": {
+      "role": "assistant",
+      "timestamp": 1796265506010,
+      "api": "openai-responses",
+      "provider": "openai",
+      "model": "fixture-responses",
+      "stopReason": "stop",
+      "usage": {
+        "input": 12,
+        "output": 3,
+        "cacheRead": 0,
+        "cacheWrite": 0,
+        "totalTokens": 15,
+        "cost": {
+          "input": 0,
+          "output": 0,
+          "cacheRead": 0,
+          "cacheWrite": 0,
+          "total": 0
+        }
+      },
+      "content": [
+        {
+          "type": "text",
+          "text": "A violet bicycle."
+        }
+      ]
+    }
+  },
+  {
+    "name": "nativeMessage",
+    "value": {
+      "role": "custom",
+      "customType": "felan-execution-completion",
+      "details": {
+        "sample": true
+      },
+      "timestamp": 1,
+      "content": [
+        {
+          "type": "text",
+          "text": "fixture"
+        }
+      ]
+    },
+    "args": null,
+    "expected": {
+      "role": "custom",
+      "customType": "felan-execution-completion",
+      "timestamp": 1,
+      "display": true,
+      "details": {
+        "sample": true
+      },
+      "content": [
+        {
+          "type": "text",
+          "text": "fixture"
+        }
+      ]
+    }
+  },
+  {
+    "name": "nativeMessage",
+    "value": {
+      "role": "custom",
+      "customType": "felan-background-bash-completion",
+      "details": {
+        "sample": true
+      },
+      "timestamp": 1,
+      "content": [
+        {
+          "type": "text",
+          "text": "fixture"
+        }
+      ]
+    },
+    "args": null,
+    "expected": {
+      "role": "custom",
+      "customType": "felan-background-bash-completion",
+      "timestamp": 1,
+      "display": true,
+      "details": {
+        "sample": true
+      },
+      "content": [
+        {
+          "type": "text",
+          "text": "fixture"
+        }
+      ]
+    }
+  },
+  {
+    "name": "nativeMessage",
+    "value": {
+      "role": "custom",
+      "customType": "bashExecution",
+      "details": {
+        "command": "echo fixture",
+        "exitCode": null,
+        "cancelled": false,
+        "truncated": false,
+        "excludeFromContext": true
+      },
+      "timestamp": 1,
+      "content": [
+        {
+          "type": "text",
+          "text": "fixture"
+        }
+      ]
+    },
+    "args": null,
+    "expected": {
+      "role": "bashExecution",
+      "timestamp": 1,
+      "command": "echo fixture",
+      "output": "fixture",
+      "cancelled": false,
+      "truncated": false,
+      "excludeFromContext": true
+    }
+  },
+  {
+    "name": "streamingContent",
+    "value": {
+      "activeStreams": [
+        {
+          "message": "message",
+          "id": "message:10",
+          "kind": "assistant",
+          "text": "reply",
+          "offset": 5
+        },
+        {
+          "message": "message",
+          "id": "message:2",
+          "kind": "thinking",
+          "text": "thought",
+          "offset": 7
+        },
+        {
+          "message": "completed",
+          "id": "completed:0",
+          "kind": "assistant",
+          "text": "old",
+          "offset": 3
+        }
+      ],
+      "history": {
+        "entries": [
+          {
+            "id": "completed"
+          }
+        ]
+      }
+    },
+    "args": null,
+    "expected": [
+      {
+        "type": "thinking",
+        "thinking": "thought"
+      },
+      {
+        "type": "text",
+        "text": "reply"
+      }
+    ]
+  },
+  {
+    "name": "diagnosticText",
+    "value": "line\n\u001b[34m blue",
+    "args": null,
+    "expected": "line  [34m blue"
+  },
+  {
+    "name": "describeBlocked",
+    "value": {
+      "kind": "recovery_limit",
+      "cause": "stream_gap"
+    },
+    "args": null,
+    "expected": "resynchronized 3 times in a row; last cause: a gap in streamed text"
+  },
+  {
+    "name": "describeBlocked",
+    "value": {
+      "kind": "attach_failed",
+      "outcome": "indeterminate",
+      "code": "unavailable",
+      "message": "No reply"
+    },
+    "args": null,
+    "expected": "re-attach got no answer: unavailable: No reply"
+  },
+  {
+    "name": "formatHostBlocked",
+    "value": {
+      "recoverable": true,
+      "since": 1,
+      "message": "Still settling",
+      "session": "1234567890"
+    },
+    "args": null,
+    "expected": "Daemon shutdown failed (session 12345678): Still settling. Use felan daemon restart --force --daemon-runtime '/tmp/a b'\\''s' to retry cleanup."
+  },
+  {
+    "name": "formatBuildMismatch",
+    "value": {
+      "daemonVersion": "1.0.0",
+      "expectedDaemonVersion": "2.0.0"
+    },
+    "args": null,
+    "expected": "Daemon 1.0.0 is running; this installation expects 2.0.0. Restart when idle."
+  }
+]

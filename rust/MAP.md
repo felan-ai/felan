@@ -113,7 +113,7 @@ Started on 2026-12-04 (ADR-031). The streams run at the same time. "core" and "l
 | U5 | Text, box, stacks, layout, scroll view, select list, loader, image | felan-tui-widgets | U1, U2 | leaf | open |
 | U6 | TUI runtime, terminal, main screen | felan-tui-screen | U1, U2 | leaf | open |
 | U7 | Alternate screen, search, wheel scroll | felan-tui-screen | U6, U4, U5 | leaf | open |
-| C1 | Session client: transport, client, reducer, daemon launch | felan-client |  | leaf | open |
+| C1 | Session client: transport, client, reducer, daemon launch | felan-client |  | leaf | done |
 | T2 | Command-line and headless comparison, cases recorded from TypeScript | rust/tools/cli-compare |  | leaf | open |
 | T3 | ACP comparison, exchanges recorded from TypeScript | rust/tools/acp-compare |  | leaf | open |
 | T4 | Client side in the tmux comparison | rust/tools/tui-compare |  | leaf | open |
@@ -130,14 +130,18 @@ Started on 2026-12-04 (ADR-031). The streams run at the same time. "core" and "l
 | L0 | Linux build, tests and session comparison in a container | rust/tools/linux-check |  | leaf | open |
 | W0 | Windows type check in a container and the list of what does not compile | rust/tools/windows-check | L0 | leaf | open |
 | W1 | Named pipe IPC, ACL checks, ConPTY, store lock on Windows | core crates, felan-runtime, felan-store, felan-client | W0, K10, C1 | core | open |
-| D0 | Research note and task list for the cloud host | rust/research/cloud-host.md |  | leaf | open |
-| D1 | Cloud providers and the cloud daemon binary. Split after D0. | felan-platform worktree | D0 | leaf | open |
-| M6 | A cloud session runs on the Rust daemon against a loopback platform | coordinating session | D1, L0 | gate | open |
+| D0 | Research note and task list for the cloud host | rust/research/cloud-host.md |  | leaf | on hold |
+| D1 | Cloud providers and the cloud daemon binary. Split after D0. | felan-platform worktree | D0 | leaf | on hold |
+| M6 | A cloud session runs on the Rust daemon against a loopback platform | coordinating session | D1, L0 | gate | on hold |
 | E1 | Release builds, npm platform packages, release workflow, install paths | packaging files | C2, L0 | leaf | open |
 | F1 | Opt-in to the Rust daemon on the real store | TypeScript launcher, felan-daemon | M5, E1 | core | open, needs the user's confirmation |
-| M7 | Final verification on the unified binary and the report | coordinating session | M5, M6, E1 | gate | open |
+| B1 | Performance comparison of the two daemons | rust/tools/perf-compare |  | leaf | open |
+| B2 | Audit of decisions that pay performance for compatibility, for the user's review | rust/research/compat-vs-performance.md, rust/tools/perf-audit |  | leaf | open |
+| M7 | Final verification on the unified binary and the report | coordinating session | M5, E1 | gate | open |
 
 Not part of this stage: publishing, pushing, a deployed preview environment, and any run on Windows (ADR-031).
+
+On 2026-12-04 the user said not to touch felan-platform yet. The cloud stream (D0, D1, M6) is on hold, and the research note that was queued was cancelled before it started. The same day the user asked for performance comparisons and for a review of every decision that trades run time for compatibility. B1 and B2 produce both. A decision the user takes from that review becomes a new unit.
 
 ## State after M3 (2026-12-04)
 
