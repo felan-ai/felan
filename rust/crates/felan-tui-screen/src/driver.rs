@@ -108,12 +108,13 @@ where
     let mut resize_ended = false;
     tokio::pin!(application, resize);
     let result = loop {
-        let (running, terminal_deadline, color_deadline) = {
+        let (running, terminal_deadline, color_deadline, viewport_deadline) = {
             let tui = tui.borrow();
             (
                 tui.is_running(),
                 tui.terminal().next_deadline(),
                 tui.next_color_query_deadline(),
+                tui.next_viewport_deadline(),
             )
         };
         let render_pending = tui.borrow().render_requested();
@@ -141,6 +142,9 @@ where
             }
             _ = wait_until(color_deadline.map(Instant::from_std)) => {
                 tui.borrow_mut().expire_color_queries(Instant::now().into_std());
+            }
+            _ = wait_until(viewport_deadline.filter(|_| running).map(Instant::from_std)) => {
+                tui.borrow_mut().service_viewport_timeout(Instant::now().into_std());
             }
             _ = async {}, if render_pending => { tui.borrow_mut().flush_render()?; }
             _ = schedule.wake.notified() => ()

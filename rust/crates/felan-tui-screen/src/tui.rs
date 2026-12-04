@@ -1,3 +1,8 @@
+mod alternate;
+
+pub use alternate::AltScreenOptions;
+use alternate::Alternate;
+
 use std::{
     cell::Cell,
     io,
@@ -170,6 +175,7 @@ struct OverlayFrame {
 pub struct Tui {
     terminal: Box<dyn Terminal>,
     main: MainScreen,
+    alternate: Option<Alternate>,
     options: TuiOptions,
     root: Container,
     images: TerminalImagesHandle,
@@ -199,6 +205,7 @@ impl Tui {
         Self {
             terminal: Box::new(terminal),
             main: MainScreen::default(),
+            alternate: None,
             options,
             root: Container::default(),
             images: Rc::new(Default::default()),
@@ -252,19 +259,35 @@ impl Tui {
     }
 
     pub fn add_child(&mut self, component: ComponentHandle) {
+        if let Some(alt) = &self.alternate {
+            alt.document.borrow_mut().add_child(component.clone());
+        }
         self.root.add_child(component);
     }
 
     pub fn remove_child(&mut self, component: &ComponentHandle) {
+        if let Some(alt) = &self.alternate {
+            alt.document.borrow_mut().remove_child(component);
+        }
         self.root.remove_child(component);
     }
 
     pub fn clear(&mut self) {
+        if let Some(alt) = &self.alternate {
+            alt.document.borrow_mut().clear();
+        }
         self.root.clear();
     }
 
     pub fn invalidate(&mut self) {
-        self.root.invalidate();
+        match self
+            .alternate
+            .as_mut()
+            .and_then(|alt| alt.layout_root.as_ref())
+        {
+            Some(root) => root.component().borrow_mut().invalidate(),
+            None => self.root.invalidate(),
+        }
         for entry in &self.overlays {
             entry.component.borrow_mut().invalidate();
         }
@@ -297,13 +320,18 @@ impl Tui {
     pub fn start(&mut self) -> io::Result<()> {
         self.stopped = false;
         self.owns_terminal = true;
+        self.enter_alternate()?;
         self.terminal.start()?;
         self.schedule.rows.set(self.terminal.rows());
         self.terminal.hide_cursor()?;
         if self.color_notifications {
             self.terminal.write("\x1b[?2031h")?;
         }
-        if self.options.images_supported {
+        if self
+            .alternate
+            .as_ref()
+            .map_or(self.options.images_supported, |alt| alt.query_cell_size())
+        {
             self.terminal.write("\x1b[16t")?;
         }
         self.request_render();
@@ -318,14 +346,18 @@ impl Tui {
         } else {
             Ok(())
         };
-        let screen = self
-            .main
-            .before_terminal_stop(&mut *self.terminal, preserve_screen);
+        let screen = if self.alternate.is_some() {
+            self.before_alternate_stop()
+        } else {
+            self.main
+                .before_terminal_stop(&mut *self.terminal, preserve_screen)
+        };
         let cursor = self.terminal.show_cursor();
         let terminal = self.terminal.stop();
+        let leave = self.leave_alternate(preserve_screen);
         self.owns_terminal = false;
         self.schedule.wake.notify_one();
-        color.and(screen).and(cursor).and(terminal)
+        color.and(screen).and(cursor).and(terminal).and(leave)
     }
 
     pub fn resize(&mut self) -> io::Result<()> {
@@ -352,7 +384,7 @@ impl Tui {
     }
 
     pub fn request_forced_render(&mut self) {
-        self.main.reset_render_state();
+        self.reset_render_state();
         self.request_immediate_render();
     }
 
@@ -361,20 +393,32 @@ impl Tui {
     }
 
     pub fn flush_render(&mut self) -> io::Result<bool> {
+        self.flush_render_at(Instant::now())
+    }
+
+    pub fn flush_render_at(&mut self, now: Instant) -> io::Result<bool> {
         if !self.render_requested() {
             return Ok(false);
         }
-        self.render_now(false)?;
+        self.render_now_at(false, now, true)?;
         Ok(true)
     }
 
     pub fn render_now(&mut self, force: bool) -> io::Result<()> {
+        self.render_now_at(force, Instant::now(), false)
+    }
+
+    fn render_now_at(&mut self, force: bool, now: Instant, allow_reuse: bool) -> io::Result<()> {
         if force {
-            self.main.reset_render_state();
+            self.reset_render_state();
         }
-        self.schedule.pending.take();
+        let request = self.schedule.pending.take();
         if !self.stopped {
-            self.draw()?;
+            if self.alternate.is_some() {
+                self.draw_alternate(allow_reuse && !force && request == RenderRequest::View, now)?;
+            } else {
+                self.draw()?;
+            }
         }
         Ok(())
     }
@@ -501,34 +545,42 @@ impl Tui {
 
     pub fn feed_input(&mut self, bytes: &[u8]) -> io::Result<()> {
         for event in self.terminal.feed_input(bytes)? {
-            self.handle_terminal_input(&event);
+            self.handle_terminal_input_at(&event, Instant::now())?;
         }
         Ok(())
     }
 
     pub fn end_input(&mut self) -> io::Result<()> {
         for event in self.terminal.end_input()? {
-            self.handle_terminal_input(&event);
+            self.handle_terminal_input_at(&event, Instant::now())?;
         }
         Ok(())
     }
 
     pub fn service_terminal_timeout(&mut self, now: Instant) -> io::Result<()> {
         for event in self.terminal.service_timeout(now)? {
-            self.handle_terminal_input(&event);
+            self.handle_terminal_input_at(&event, Instant::now())?;
         }
         Ok(())
     }
 
     pub fn handle_terminal_input(&mut self, data: &str) {
+        let _ = self.handle_terminal_input_at(data, Instant::now());
+    }
+
+    pub fn handle_terminal_input_at(&mut self, data: &str, now: Instant) -> io::Result<()> {
         if self.color_queries.consume(data) {
-            return;
+            return Ok(());
         }
         if let Some(scheme) = parse_terminal_color_scheme_report(data) {
             for listener in self.scheme_listeners.values_mut() {
                 listener(scheme);
             }
-            return;
+            return Ok(());
+        }
+        if self.handle_viewport_input(data, now)? {
+            self.update_viewport_timers(now);
+            return Ok(());
         }
         let mut current = std::borrow::Cow::Borrowed(data);
         if !self.input_listeners.is_empty() {
@@ -536,21 +588,21 @@ impl Tui {
                 match listener(&current) {
                     InputAction::Keep => (),
                     InputAction::Replace(next) => current = std::borrow::Cow::Owned(next),
-                    InputAction::Consume => return,
+                    InputAction::Consume => return Ok(()),
                 }
             }
             if current.is_empty() {
-                return;
+                return Ok(());
             }
         }
         if self.consume_cell_size_response(&current) {
-            return;
+            return Ok(());
         }
         if matches_key(current.as_bytes(), "shift+ctrl+d")
             && let Some(debug) = &mut self.on_debug
         {
             debug();
-            return;
+            return Ok(());
         }
         self.restore_keyboard_focus();
         if let Some(component) = &self.focused {
@@ -562,6 +614,10 @@ impl Tui {
                 self.request_immediate_render();
             }
         }
+        if self.is_search_focused() {
+            self.update_search_query();
+        }
+        Ok(())
     }
 
     fn consume_cell_size_response(&mut self, data: &str) -> bool {
@@ -780,6 +836,15 @@ impl Tui {
     }
 
     fn is_component_mounted(&self, component: &ComponentHandle) -> bool {
+        if let Some(root) = self
+            .alternate
+            .as_ref()
+            .and_then(|alt| alt.layout_root.as_ref())
+        {
+            return Alternate::layout_contains(root, &|child| {
+                self.contains_component(child, component)
+            });
+        }
         self.children()
             .iter()
             .any(|child| self.contains_component(child, component))
@@ -1000,6 +1065,10 @@ impl Tui {
             })
             .collect();
         if !self.options.images_supported
+            && !self
+                .alternate
+                .as_ref()
+                .is_some_and(Alternate::query_cell_size)
             && let Some((old_base, width, height, output)) = &self.overlay_frame.pixels
             && *width == columns
             && *height == rows
@@ -1083,7 +1152,14 @@ impl TuiHost for Tui {
 
 impl Component for Tui {
     fn render(&mut self, width: usize) -> Lines {
-        self.root.render(width)
+        match self
+            .alternate
+            .as_ref()
+            .and_then(|alt| alt.layout_root.as_ref())
+        {
+            Some(root) => root.component().borrow_mut().render(width),
+            None => self.root.render(width),
+        }
     }
 
     fn invalidate(&mut self) {

@@ -1,6 +1,6 @@
 [package]
 name = "felan-tui-screen"
-description = "Terminal runtime and main-screen renderer for the Felan TUI."
+description = "Terminal runtime and screen renderers for the Felan TUI."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -13,9 +13,13 @@ workspace = true
 
 [dependencies]
 base64.workspace = true
+felan-tui-editor = { path = "../felan-tui-editor" }
+felan-tui-widgets = { path = "../felan-tui-widgets" }
 felan-tui-core = { path = "../felan-tui-core" }
 felan-tui-input = { path = "../felan-tui-input" }
 indexmap.workspace = true
+regex.workspace = true
+
 sha2.workspace = true
 hex.workspace = true
 tokio = { workspace = true, features = ["io-util", "macros", "net", "rt", "signal", "sync", "time"] }

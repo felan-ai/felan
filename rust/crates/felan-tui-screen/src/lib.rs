@@ -1,4 +1,4 @@
-//! Main-screen terminal rendering and input dispatch.
+//! Terminal screen rendering and input dispatch.
 
 mod color_query;
 mod driver;
@@ -9,6 +9,7 @@ pub mod program_resume;
 pub mod program_status;
 mod terminal;
 mod tui;
+mod wheel_scroll;
 
 pub use color_query::LateColorReply;
 #[cfg(unix)]
@@ -25,3 +26,6 @@ pub use terminal::{ProcessTerminal, UnixInput};
 pub use tui::{
     InputAction, ListenerId, OverlayHandle, OverlayMouseHit, OverlayUnfocus, Tui, TuiOptions,
 };
+
+pub use tui::AltScreenOptions;
+pub use wheel_scroll::{WheelScrollAccelerator, WheelScrollLines};

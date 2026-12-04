@@ -112,7 +112,7 @@ Started on 2026-12-04 (ADR-031). The streams run at the same time. "core" and "l
 | U4 | Editor, single-line input, autocomplete, settings list | felan-tui-editor | U1, U2, U5 | leaf | done |
 | U5 | Text, box, stacks, layout, scroll view, select list, loader, image | felan-tui-widgets | U1, U2 | leaf | done |
 | U6 | TUI runtime, terminal, main screen | felan-tui-screen | U1, U2 | leaf | done |
-| U7 | Alternate screen, search, wheel scroll. Felan's TUI runs in this mode (`apps/felan/src/tui/run.ts`). | felan-tui-screen | U6, U4, U5 | leaf | open |
+| U7 | Alternate screen, search, wheel scroll. Felan's TUI runs in this mode (`apps/felan/src/tui/run.ts`). | felan-tui-screen | U6, U4, U5 | leaf | done |
 | C1 | Session client: transport, client, reducer, daemon launch | felan-client |  | leaf | done |
 | T2 | Command-line and headless comparison, cases recorded from TypeScript | rust/tools/cli-compare |  | leaf | done |
 | T3 | ACP comparison, exchanges recorded from TypeScript | rust/tools/acp-compare |  | leaf | done |

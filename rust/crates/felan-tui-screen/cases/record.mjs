@@ -1,5 +1,6 @@
 import { writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
+import { recordAlternate } from './record-alternate.mjs';
 
 if (process.versions.node !== '22.23.4') throw new Error('Use Node.js 22.23.4');
 
@@ -225,8 +226,11 @@ const protocol = [
     }),
 ];
 
-const recordings = cases.map(record);
 const writeRows = (file, rows) => writeFileSync(fileURLToPath(new URL(file, import.meta.url)), rows.map((row) => JSON.stringify(row)).join('\n') + '\n');
-writeRows('screen.jsonl', recordings);
-writeRows('protocol.jsonl', protocol);
-console.log(`${recordings.length} screen cases, ${recordings.reduce((n, item) => n + item.steps.length, 0)} steps, ${recordings.reduce((n, item) => n + item.expected.reduce((sum, [writes]) => sum + writes.length, 0), 0)} writes, ${protocol.length} protocol cases`);
+if (!process.argv.includes('--alternate-only')) {
+    const recordings = cases.map(record);
+    writeRows('screen.jsonl', recordings);
+    writeRows('protocol.jsonl', protocol);
+    console.log(`${recordings.length} screen cases, ${recordings.reduce((n, item) => n + item.steps.length, 0)} steps, ${recordings.reduce((n, item) => n + item.expected.reduce((sum, [writes]) => sum + writes.length, 0), 0)} writes, ${protocol.length} protocol cases`);
+}
+await recordAlternate(dist, writeRows);

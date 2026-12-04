@@ -1,0 +1,4 @@
+{"name":"accelerated","lines":"auto","accelerate":true,"steps":[[-1,0],[-1,3],[-1,23],[-1,49],[-1,82],[1,102],[1,122],[1,400]],"expected":[1,1,5,4,3,1,5,1]}
+{"name":"terminal-accelerated","lines":"auto","accelerate":false,"steps":[[-1,0],[-1,23],[-1,49],[1,69]],"expected":[1,1,1,1]}
+{"name":"fixed-floor","lines":2.8,"accelerate":true,"steps":[[-1,0],[-1,23],[1,49]],"expected":[2,2,2]}
+{"name":"fixed-minimum","lines":0,"accelerate":true,"steps":[[-1,0],[1,23]],"expected":[1,1]}

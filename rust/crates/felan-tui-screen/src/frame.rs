@@ -3,7 +3,7 @@ use std::rc::Rc;
 use felan_tui_core::{
     CURSOR_MARKER, FAKE_CURSOR_END, FAKE_CURSOR_START, Lines,
     terminal_image::is_image_line,
-    utils::{normalize_terminal_output, visible_width},
+    utils::{normalize_terminal_output, slice_by_column, visible_width},
 };
 
 use crate::overlay::SEGMENT_RESET;
@@ -11,7 +11,7 @@ use crate::overlay::SEGMENT_RESET;
 #[derive(Default)]
 pub(crate) struct FrameCache {
     base: LineTransform<bool>,
-    output: LineTransform<Option<usize>>,
+    output: LineTransform<(Option<usize>, Option<usize>)>,
     cursor: Option<(Lines, usize, Option<Cursor>)>,
 }
 
@@ -77,6 +77,15 @@ impl FrameCache {
     }
 
     pub fn finish(&mut self, raw: Lines, height: usize) -> (Lines, Option<Cursor>) {
+        self.finish_width(raw, height, None)
+    }
+
+    pub fn finish_width(
+        &mut self,
+        raw: Lines,
+        height: usize,
+        width: Option<usize>,
+    ) -> (Lines, Option<Cursor>) {
         let cache_hit = self
             .cursor
             .as_ref()
@@ -99,26 +108,29 @@ impl FrameCache {
         let image_cursor_row = cursor
             .map(|(row, _)| row)
             .filter(|row| is_image_line(&raw[*row]));
-        let output = self.output.apply(raw, image_cursor_row, |index, line| {
-            if is_image_line(line) {
-                return if Some(index) == image_cursor_row {
-                    Rc::from(line.replace(CURSOR_MARKER, ""))
+        let output = self
+            .output
+            .apply(raw, (image_cursor_row, width), |index, line| {
+                if is_image_line(line) {
+                    return if Some(index) == image_cursor_row {
+                        Rc::from(line.replace(CURSOR_MARKER, ""))
+                    } else {
+                        line.clone()
+                    };
+                }
+                let stripped;
+                let text = if line.contains(CURSOR_MARKER) {
+                    stripped = line.replace(CURSOR_MARKER, "");
+                    &stripped
                 } else {
-                    line.clone()
+                    line.as_ref()
                 };
-            }
-            let stripped;
-            let text = if line.contains(CURSOR_MARKER) {
-                stripped = line.replace(CURSOR_MARKER, "");
-                &stripped
-            } else {
-                line.as_ref()
-            };
-            Rc::from(format!(
-                "{}{SEGMENT_RESET}",
-                normalize_terminal_output(text)
-            ))
-        });
+                let line = format!("{}{SEGMENT_RESET}", normalize_terminal_output(text));
+                if let Some(width) = width.filter(|width| visible_width(&line) > *width) {
+                    return Rc::from(slice_by_column(&line, 0, width, true));
+                }
+                Rc::from(line)
+            });
         (output, cursor)
     }
 }
