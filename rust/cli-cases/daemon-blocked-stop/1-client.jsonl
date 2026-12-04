@@ -1,0 +1,1 @@
+{"connection":1,"frame":{"control":1,"id":"<uuid4:1>","op":"host.status","params":{"expected":{"namespaceId":"<namespace>","instanceId":"<uuid4:2>","agentDir":"<fixture>/rt/agent","rootSet":["<fixture>/rt"]}}}}

@@ -1,0 +1,11 @@
+{"connection":1,"frame":{"control":1,"id":"<uuid4:1>","op":"host.status","params":{"expected":{"namespaceId":"<namespace>","instanceId":"<uuid4:2>","agentDir":"<fixture>/rt/agent","rootSet":["<fixture>/rt"]}}}}
+{"connection":2,"frame":{"v":1,"id":"<uuid4:3>","op":"hello","params":{"clientVersion":"0.41.1","protocol":1,"kind":"headless","interactionKinds":["select","confirm","input","editor","tool_approval","dependency","form"],"capabilities":[],"target":{"kind":"isolated","runtimeDir":"<fixture>/rt/runtime","fixtureRoot":"<fixture>/rt"}}}}
+{"connection":2,"frame":{"v":1,"id":"<uuid7:4>","op":"sessions.create","params":{"cwd":"<fixture>/work","thinking":"max"}}}
+{"connection":2,"frame":{"v":1,"id":"<uuid7:5>","op":"attach","params":{"expected":{"namespaceId":"<namespace>","instanceId":"<uuid4:2>","agentDir":"<fixture>/rt/agent","rootSet":["<fixture>/rt"]}},"session":"<uuid7:6>"}}
+{"connection":2,"frame":{"v":1,"id":"<uuid7:7>","op":"set_thinking","params":{"thinking":"max"},"session":"<uuid7:6>"}}
+{"connection":2,"frame":{"v":1,"id":"<uuid7:8>","op":"detach","params":{"attachmentId":"<uuid4:9>"},"session":"<uuid7:6>"}}
+{"connection":3,"frame":{"v":1,"id":"<uuid4:10>","op":"hello","params":{"clientVersion":"0.41.1","protocol":1,"kind":"headless","interactionKinds":["select","confirm","input","editor","tool_approval","dependency","form"],"capabilities":["native.events"],"target":{"kind":"isolated","runtimeDir":"<fixture>/rt/runtime","fixtureRoot":"<fixture>/rt"}}}}
+{"connection":3,"frame":{"v":1,"id":"<uuid7:11>","op":"attach","params":{"expected":{"namespaceId":"<namespace>","instanceId":"<uuid4:2>","agentDir":"<fixture>/rt/agent","rootSet":["<fixture>/rt"]}},"session":"<uuid7:6>"}}
+{"connection":3,"frame":{"v":1,"id":"<uuid7:12>","op":"prompt","params":{"text":"Say hello."},"session":"<uuid7:6>"}}
+{"connection":3,"frame":{"v":1,"id":"<uuid4:13>","op":"host.status","params":{}}}
+{"connection":3,"frame":{"v":1,"id":"<uuid7:14>","op":"detach","params":{"attachmentId":"<uuid4:15>"},"session":"<uuid7:6>"}}

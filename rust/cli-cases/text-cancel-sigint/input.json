@@ -1,0 +1,45 @@
+{
+  "steps": [
+    {
+      "args": [
+        "--daemon-runtime",
+        "@runtime@",
+        "--mode",
+        "text",
+        "Wait for cancellation."
+      ],
+      "signal": "SIGINT"
+    }
+  ],
+  "provider": [
+    {
+      "startDelay": 100,
+      "parts": [
+        {
+          "after": "never",
+          "text": "Not delivered."
+        }
+      ]
+    }
+  ],
+  "environment": {
+    "HOME": "@fixture@/home",
+    "FELAN_AGENT_DIR": "@runtime@/agent",
+    "PI_CODING_AGENT_DIR": "@runtime@/agent",
+    "TMPDIR": "@fixture@/tmp",
+    "XDG_CONFIG_HOME": "@fixture@/config",
+    "XDG_CACHE_HOME": "@fixture@/cache",
+    "XDG_DATA_HOME": "@fixture@/data",
+    "XDG_RUNTIME_DIR": "@fixture@/run",
+    "PATH": "@fixture@/bin:/usr/bin:/bin",
+    "SHELL": "/bin/sh",
+    "TZ": "UTC",
+    "LANG": "en_US.UTF-8",
+    "TERM": "xterm-256color",
+    "PI_OFFLINE": "1",
+    "PI_SKIP_VERSION_CHECK": "1",
+    "FELAN_SKIP_VERSION_CHECK": "1",
+    "FELAN_DAEMON_FIXTURE_HOST_IO": "1",
+    "FELAN_DAEMON_COMMAND": "@fixture@/bin/fixture-daemon"
+  }
+}

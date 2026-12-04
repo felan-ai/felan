@@ -1,0 +1,1 @@
+Model "script" is ambiguous across providers: m1/script, violet/script. Use --provider or provider/model.

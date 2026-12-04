@@ -1,0 +1,8 @@
+{"connection":1,"frame":{"control":1,"id":"<uuid4:1>","op":"host.status","params":{"expected":{"namespaceId":"<namespace>","instanceId":"<uuid4:2>","agentDir":"<fixture>/rt/agent","rootSet":["<fixture>/rt"]}}}}
+{"connection":2,"frame":{"v":1,"id":"<uuid4:3>","op":"hello","params":{"clientVersion":"0.41.1","protocol":1,"kind":"tui","interactionKinds":[],"capabilities":[],"target":{"kind":"isolated","runtimeDir":"<fixture>/rt/runtime","fixtureRoot":"<fixture>/rt"}}}}
+{"connection":2,"frame":{"v":1,"id":"<uuid4:4>","op":"host.status","params":{}}}
+{"connection":3,"frame":{"control":1,"id":"<uuid7:5>","op":"host.restart","params":{"expected":{"namespaceId":"<namespace>","instanceId":"<uuid4:2>","agentDir":"<fixture>/rt/agent","rootSet":["<fixture>/rt"]},"mode":"drain"}}}
+{"connection":4,"frame":{"control":1,"id":"<uuid4:6>","op":"host.status","params":{"expected":{"namespaceId":"<namespace>","instanceId":"<uuid4:7>","agentDir":"<fixture>/rt/agent","rootSet":["<fixture>/rt"]}}}}
+{"connection":5,"frame":{"v":1,"id":"<uuid4:8>","op":"hello","params":{"clientVersion":"0.41.1","protocol":1,"kind":"tui","interactionKinds":[],"capabilities":[],"target":{"kind":"isolated","runtimeDir":"<fixture>/rt/runtime","fixtureRoot":"<fixture>/rt"}}}}
+{"connection":5,"frame":{"v":1,"id":"<uuid4:9>","op":"host.status","params":{}}}
+{"connection":5,"frame":{"v":1,"id":"<uuid4:10>","op":"host.status","params":{}}}

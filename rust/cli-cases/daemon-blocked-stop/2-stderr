@@ -1,0 +1,1 @@
+Daemon shutdown failed at settlement: Error: Fixture shutdown could not settle. Cleanup cannot be retried safely; force-terminate the daemon process (pid <pid>) with `kill -9 <pid>`, then start Felan again.

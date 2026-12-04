@@ -1,0 +1,6 @@
+Warning: Detected unsettled top-level await at file://<checkout>/apps/felan/dist/cli.js:3
+process.exitCode = await runCli(process.argv.slice(2));
+                   ^
+
+
+

@@ -1,0 +1,7 @@
+{"connection":1,"frame":{"v":1,"id":"<uuid4:1>","op":"hello","params":{"clientVersion":"0.41.1","protocol":1,"kind":"tui","interactionKinds":["select","confirm","input","editor","form","tool_approval","dependency"],"capabilities":["ui.document","ui.view","ui.progress","ui.status","ui.action"],"target":{"kind":"isolated","runtimeDir":"<fixture>/rt/runtime","fixtureRoot":"<fixture>/rt"}}}}
+{"connection":1,"frame":{"v":1,"id":"<uuid4:2>","op":"host.status","params":{}}}
+{"connection":1,"frame":{"v":1,"id":"<uuid4:3>","op":"host.setup.catalog","params":{}}}
+{"connection":1,"frame":{"v":1,"id":"<uuid7:4>","op":"sessions.create","params":{"cwd":"<fixture>/work"}}}
+{"connection":1,"frame":{"v":1,"id":"<uuid7:5>","op":"attach","params":{"expected":{"namespaceId":"<namespace>","instanceId":"<uuid4:6>","agentDir":"<fixture>/rt/agent","rootSet":["<fixture>/rt"]}},"session":"<uuid7:7>"}}
+{"connection":1,"frame":{"v":1,"id":"<uuid4:8>","op":"executions.list","params":{"limit":100},"session":"<uuid7:7>"}}
+{"connection":1,"frame":{"v":1,"id":"<uuid7:9>","op":"detach","params":{"attachmentId":"<uuid4:10>"},"session":"<uuid7:7>"}}

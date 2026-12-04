@@ -1,0 +1,1 @@
+Usage: felan daemon [status|start|foreground|stop|restart|logs] [--daemon-runtime <dir>] [--host-config <path>] [--force] [--json]
