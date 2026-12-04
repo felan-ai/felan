@@ -1,0 +1,32 @@
+[package]
+name = "felan-models-bedrock"
+description = "Amazon Bedrock Converse model adapter."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+base64.workspace = true
+felan-json.workspace = true
+felan-models.workspace = true
+hex.workspace = true
+indexmap.workspace = true
+rand.workspace = true
+reqwest = { workspace = true, features = ["stream", "native-tls"] }
+ring = "0.17"
+serde.workspace = true
+serde_json.workspace = true
+time = { workspace = true, features = ["formatting", "macros", "parsing"] }
+tokio = { workspace = true, features = ["fs", "rt", "macros", "time"] }
+url.workspace = true
+
+[dev-dependencies]
+futures.workspace = true
+tempfile.workspace = true
+tokio = { workspace = true, features = ["net", "io-util"] }
