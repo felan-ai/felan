@@ -262,54 +262,132 @@ impl Registry {
                     Some("prompt" | "command.invoke") => {
                         let e = r.entry(session)?;
                         let command = req["op"] == "command.invoke";
+                        let mut extension = false;
                         let (text, images) = if command {
                             let name = params["name"].as_str().unwrap();
-                            let commands = e.engine.commands();
-                            if remote.is_some() {
-                                return Err(Error::new(
-                                    "unavailable",
-                                    crate::session_actions::unknown_command(name, &[]),
-                                )
-                                .into());
-                            }
-                            if !commands.iter().any(|c| c.invocation_name == name) {
-                                return Err(Error::new(
-                                    "unavailable",
-                                    crate::session_actions::unknown_command(name, &commands),
-                                )
-                                .into());
-                            }
-                            if params["attachments"]
-                                .as_array()
-                                .is_some_and(|a| !a.is_empty())
-                                || params.get("delivery").is_some()
-                            {
-                                return Err(Error::new(
-                                    "invalid_request",
-                                    "Extension commands do not accept attachments or delivery.",
-                                )
-                                .into());
-                            }
+                            let skill = e.projection.with_state(|_, view, _| {
+                                let commands = view.catalog["commands"]
+                                    .as_array()
+                                    .into_iter()
+                                    .flatten()
+                                    .filter(|item| remote.is_none() || item["kind"] == "skill");
+                                commands
+                                    .clone()
+                                    .find(|item| item["name"] == name)
+                                    .map(|item| item["kind"] == "skill")
+                                    .ok_or_else(|| {
+                                        Error::new(
+                                            "unavailable",
+                                            crate::session_actions::unknown_command(
+                                                name,
+                                                commands.filter_map(|item| item["name"].as_str()),
+                                            ),
+                                        )
+                                    })
+                            })?;
                             let args = params["arguments"].as_str().unwrap();
-                            (
-                                if args.is_empty() {
-                                    format!("/{name}")
-                                } else {
-                                    format!("/{name} {args}")
-                                },
-                                None,
-                            )
+                            if skill {
+                                let skill_name = name.strip_prefix("skill:").unwrap_or(name);
+                                let text = e.engine.expand_skill_command(skill_name, args).await;
+                                cmd.assert_dispatch()?;
+                                let text = text.ok_or_else(|| {
+                                    Error::new(
+                                        "unavailable",
+                                        format!(
+                                            "Skill {} could not be read.",
+                                            felan_json::to_string(&json!(skill_name))
+                                        ),
+                                    )
+                                })?;
+                                let mut prompt = json!({"text":text});
+                                if let Some(attachments) = params.get("attachments") {
+                                    prompt["attachments"] = attachments.clone();
+                                }
+                                if let Some(delivery) = params["delivery"].as_str() {
+                                    let remote_idle_follow_up = delivery == "follow_up"
+                                        && remote.is_some()
+                                        && e.engine.is_idle()
+                                        && !e
+                                            .projection
+                                            .with_state(|p, _, _| Ok(p.holds_compaction_input()))?;
+                                    if !remote_idle_follow_up {
+                                        let result = r
+                                            .queue_session_input(
+                                                cmd, &e, session, delivery, &prompt, &origin,
+                                            )
+                                            .await?;
+                                        let result = match result.get("itemId") {
+                                            Some(id) => json!({"status":"queued","itemId":id}),
+                                            None => json!({"status":"completed"}),
+                                        };
+                                        return Ok(Outcome::ready(accepted(req, result)));
+                                    }
+                                    let context = e.engine.context();
+                                    let model = context.model.ok_or_else(|| {
+                                        Error::new(
+                                            "authentication_required",
+                                            "No model is selected. Choose one with /model.",
+                                        )
+                                    })?;
+                                    let registry = context
+                                        .model_registry
+                                        .ok_or_else(|| reject("unavailable"))?;
+                                    if !registry
+                                        .get_available()
+                                        .await
+                                        .map_err(crate::provider::fail)?
+                                        .iter()
+                                        .any(|candidate| {
+                                            candidate.provider == model.provider
+                                                && candidate.id == model.id
+                                        })
+                                    {
+                                        return Err(Error::new("authentication_required", format!("Model {}/{} is not available. Log in with /login or choose another model.", model.provider, model.id)).into());
+                                    }
+                                    cmd.assert_dispatch()?;
+                                }
+                                let mut p = prompt_input(&prompt);
+                                (
+                                    p["text"].as_str().unwrap().to_owned(),
+                                    Some(
+                                        serde_json::from_value(p["images"].take())
+                                            .map_err(Error::from)?,
+                                    ),
+                                )
+                            } else {
+                                if params["attachments"]
+                                    .as_array()
+                                    .is_some_and(|a| !a.is_empty())
+                                    || params.get("delivery").is_some()
+                                {
+                                    return Err(Error::new(
+                                        "invalid_request",
+                                        "Extension commands do not accept attachments or delivery.",
+                                    )
+                                    .into());
+                                }
+                                extension = true;
+                                (
+                                    if args.is_empty() {
+                                        format!("/{name}")
+                                    } else {
+                                        format!("/{name} {args}")
+                                    },
+                                    None,
+                                )
+                            }
                         } else {
-                            let p = prompt_input(params);
+                            let mut p = prompt_input(params);
                             (
                                 p["text"].as_str().unwrap().to_owned(),
                                 Some(
-                                    serde_json::from_value(p["images"].clone())
+                                    serde_json::from_value(p["images"].take())
                                         .map_err(Error::from)?,
                                 ),
                             )
                         };
-                        let (id, started) = r.start_run(cmd, &e, session, &origin, command).await?;
+                        let (id, started) =
+                            r.start_run(cmd, &e, session, &origin, extension).await?;
                         let run_id = id.clone();
                         let engine = e.engine.clone();
                         let mut effect = Box::pin(async move {
@@ -319,14 +397,14 @@ impl Registry {
                                     PromptInput {
                                         source: Some(InputSource::Rpc),
                                         images,
-                                        expand: Some(command),
+                                        expand: Some(extension),
                                         ..Default::default()
                                     },
                                 )
                                 .await
                         });
                         let mut outcome = None;
-                        if command {
+                        if extension {
                             if let std::task::Poll::Ready(result) = futures::poll!(effect.as_mut())
                             {
                                 outcome = Some(result);
@@ -345,7 +423,7 @@ impl Registry {
                                 None => effect.await,
                             };
                             if started {
-                                if command && let Err(error) = e.flush().await {
+                                if extension && let Err(error) = e.flush().await {
                                     eprintln!("Command presentation failed: {error}");
                                 }
                                 r.finish_run(&e, &run_id);

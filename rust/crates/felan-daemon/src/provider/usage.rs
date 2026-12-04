@@ -91,9 +91,105 @@ pub(super) async fn query(
     if from > to {
         return Err(bad());
     }
+    let report = report(runtime, signal, |bucket| {
+        let day = bucket["day"].as_str().unwrap_or_default();
+        first.as_str() <= day && day <= last.as_str()
+    })
+    .await?;
+    let (baseline, actual, has_unpriced) = report.totals();
+    Ok(json!({"savedCostUsd":baseline-actual,"hasUnpricedMeasurements":has_unpriced}))
+}
+
+pub(crate) struct Report {
+    pub buckets: Vec<Value>,
+    pub diagnostics: Vec<String>,
+}
+impl Report {
+    pub(crate) fn totals(&self) -> (f64, f64, bool) {
+        let mut baseline = 0.;
+        let mut actual = 0.;
+        let mut unpriced = false;
+        for b in &self.buckets {
+            for (side, total) in [("baseline", &mut baseline), ("actual", &mut actual)] {
+                if let Some(cost) = b[side]["costUsd"].as_f64() {
+                    *total += cost;
+                } else {
+                    unpriced = true;
+                }
+            }
+        }
+        (baseline, actual, unpriced)
+    }
+}
+
+fn key(bucket: &Value) -> String {
+    let mut fields = Vec::with_capacity(15);
+    for name in [
+        "day",
+        "sessionId",
+        "projectKey",
+        "producerId",
+        "category",
+        "operation",
+        "basis",
+        "tool",
+        "techniques",
+    ] {
+        fields.push(&bucket[name]);
+    }
+    for side in ["baseline", "actual"] {
+        for name in ["model", "priceSource", "priceFingerprint"] {
+            fields.push(&bucket[side][name]);
+        }
+    }
+    felan_json::to_string(&json!(fields))
+}
+
+fn merge(left: &mut Value, right: &Value) {
+    left["calls"] = json!(
+        left["calls"].as_u64().unwrap_or_default() + right["calls"].as_u64().unwrap_or_default()
+    );
+    for side in ["baseline", "actual"] {
+        if let Some(outcome) = left[side].as_object_mut() {
+            if let Some(total) = outcome
+                .get("costUsd")
+                .and_then(Value::as_f64)
+                .zip(right[side]["costUsd"].as_f64())
+                .map(|(a, b)| a + b)
+            {
+                outcome.insert("costUsd".into(), json!(total));
+            } else {
+                outcome.shift_remove("costUsd");
+            }
+            match (
+                outcome.get_mut("tokens").and_then(Value::as_object_mut),
+                right[side]["tokens"].as_object(),
+            ) {
+                (Some(left), Some(right)) => {
+                    for (token, value) in left {
+                        *value = value
+                            .as_u64()
+                            .zip(right.get(token).and_then(Value::as_u64))
+                            .map_or(Value::Null, |(a, b)| json!(a.saturating_add(b)));
+                    }
+                }
+                _ => {
+                    outcome.shift_remove("tokens");
+                }
+            }
+        }
+    }
+}
+
+pub(crate) async fn report(
+    runtime: &dyn AgentRuntime,
+    signal: CancellationToken,
+    select: impl Fn(&Value) -> bool,
+) -> Result<Report> {
     let st = runtime.storage(StorageScope::Agent);
     let root = Path::new("savings/v1");
-    let files = st
+    let mut diagnostics = Vec::new();
+    let files = match st
         .list_files(
             root,
             &ListFilesOptions {
@@ -105,7 +201,14 @@ pub(super) async fn query(
             },
         )
         .await
-        .unwrap_or_default();
+    {
+        Ok(files) => files,
+        Err(felan_runtime::Error::System { code, .. }) if code == "ENOENT" => Vec::new(),
+        Err(error) => {
+            diagnostics.push(format!("Unable to read savings storage: {error}"));
+            Vec::new()
+        }
+    };
     static WRITER: LazyLock<Regex> = LazyLock::new(|| {
         Regex::new(r"^(?:savings/v1/)?writers/([a-f0-9-]{36})/([0-9]+)\.json$").unwrap()
     });
@@ -123,14 +226,16 @@ pub(super) async fn query(
             },
         ));
     }
-    let mut totals: IndexMap<String, [Option<f64>; 2]> = IndexMap::new();
-    for files in writers.values_mut() {
+    let mut buckets = IndexMap::new();
+    for (writer_id, files) in &mut writers {
         files.sort_by(|(a, _), (b, _)| b.total_cmp(a));
+        let mut invalid = false;
+        let mut got_writer = false;
         for (_, file) in files {
             if signal.is_cancelled() {
                 return Err(fail("Operation cancelled."));
             }
-            let Ok(bytes) = st
+            let snapshot = st
                 .read_file(
                     file,
                     &FileReadOptions {
@@ -138,55 +243,43 @@ pub(super) async fn query(
                     },
                 )
                 .await
-            else {
-                continue;
-            };
-            let Some(v) = std::str::from_utf8(&bytes)
                 .ok()
-                .and_then(|s| felan_json::parse(s).ok())
-                .filter(valid)
-            else {
+                .and_then(|bytes| felan_json::parse(&String::from_utf8_lossy(&bytes)).ok())
+                .filter(valid);
+            let Some(mut snapshot) = snapshot else {
+                invalid = true;
                 continue;
             };
-            for b in v["buckets"].as_array().unwrap() {
-                let day = b["day"].as_str().unwrap();
-                if day < first.as_str() || day > last.as_str() {
-                    continue;
-                }
-                let mut key = vec![];
-                for k in [
-                    "day",
-                    "sessionId",
-                    "projectKey",
-                    "producerId",
-                    "category",
-                    "operation",
-                    "basis",
-                    "tool",
-                    "techniques",
-                ] {
-                    key.push(&b[k]);
-                }
-                for side in ["baseline", "actual"] {
-                    for k in ["model", "priceSource", "priceFingerprint"] {
-                        key.push(&b[side][k]);
+            got_writer = snapshot["writerId"] == *writer_id;
+            if invalid {
+                diagnostics
+                    .push("Latest savings snapshot was invalid; used a fallback generation".into());
+            }
+            if let Value::Array(values) = snapshot["buckets"].take() {
+                for bucket in values.into_iter().filter(&select) {
+                    match buckets.entry(key(&bucket)) {
+                        indexmap::map::Entry::Occupied(mut entry) => {
+                            merge(entry.get_mut(), &bucket)
+                        }
+                        indexmap::map::Entry::Vacant(entry) => {
+                            entry.insert(bucket);
+                        }
                     }
-                }
-                let pair = totals
-                    .entry(felan_json::to_string(&json!(key)))
-                    .or_insert([Some(0.), Some(0.)]);
-                for (i, side) in ["baseline", "actual"].iter().enumerate() {
-                    pair[i] = pair[i]
-                        .zip(b[*side]["costUsd"].as_f64())
-                        .map(|(a, b)| a + b);
                 }
             }
             break;
         }
+        if invalid && !got_writer {
+            diagnostics.push("All savings snapshot generations were invalid".into());
+        }
     }
-    let baseline: f64 = totals.values().filter_map(|t| t[0]).sum();
-    let actual: f64 = totals.values().filter_map(|t| t[1]).sum();
-    Ok(
-        json!({"savedCostUsd":baseline-actual,"hasUnpricedMeasurements":totals.values().flatten().any(Option::is_none)}),
-    )
+    if files.len() > 10000 {
+        diagnostics.push(
+            "Savings storage holds more than 10000 snapshot files; totals may be incomplete".into(),
+        );
+    }
+    Ok(Report {
+        buckets: buckets.into_values().collect(),
+        diagnostics,
+    })
 }

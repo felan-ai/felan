@@ -38,6 +38,7 @@ fn catalog(
     commands: &[Value],
     models: &[Value],
     sources: &indexmap::IndexMap<String, String>,
+    disable_skill_commands: bool,
 ) -> Result<Value> {
     let mut active = indexmap::IndexMap::new();
     for t in engine.state().context.tools {
@@ -62,6 +63,8 @@ fn catalog(
         felan_json::parse(include_str!("session_lifecycle/powershell.json"))?,
     );
     let mut inputs = CatalogInputs {
+        skills: engine.loaded_skills(),
+        disable_skill_commands,
         active: engine.active_tools(),
         commands: commands.to_vec(),
         available_models: models.to_vec(),
@@ -195,7 +198,7 @@ impl Registry {
         let env = provider.resolve_environment(EnvironmentRequest {
             cwd: cwd.clone(),
             agent_dir: dir.into(),
-            home_dir: target.directory().into(),
+            home_dir: std::env::home_dir().unwrap_or_else(|| target.directory().into()),
             session_dir: params["sessionDir"].as_str().map(Into::into),
         })?;
         for path in &env.writable_roots {
@@ -356,6 +359,8 @@ impl Registry {
             felan_store::sync_owned_directory(owner, path.parent().unwrap())?;
             transcript.set_session_file(&path)?;
         }
+        let user_skill_dir = env.home_dir.join(".agents/skills");
+        let project_skill_dir = env.cwd.join(".agents/skills");
         let comp = provider.prepare(SessionCompositionRequest {
             environment: env,
             root_id: identity.root.clone(),
@@ -406,6 +411,12 @@ impl Registry {
             opts.settings = crate::configuration::read_engine_settings(&dir.join("settings.json"))?;
             opts.thinking_level = comp.thinking_level;
             opts.skill_paths = comp.skill_paths;
+            use felan_engine::resources::LocalSkillScope;
+            opts.skill_scopes = indexmap::IndexMap::from([
+                (user_skill_dir, LocalSkillScope::User),
+                (project_skill_dir, LocalSkillScope::Project),
+            ]);
+            let disable_skill_commands = opts.settings["enableSkillCommands"] == false;
             opts.append_system_prompt = comp.append_system_prompt;
             if let Some(s) = params["instructions"].as_str().or(params["profile"]["instructions"].as_str()) {
                 opts.append_system_prompt.push(s.into());
@@ -459,7 +470,6 @@ impl Registry {
                 .into_iter()
                 .map(|(n, t)| (n, t.source))
                 .collect();
-            let mut commands=opts.runner.commands().into_iter().map(|c|json!({"name":c.invocation_name,"description":c.command.description,"sourceInfo":{"path":format!("<inline:{}>",c.source),"scope":"temporary"}})).collect::<Vec<_>>();
             if self
                 .input
                 .config
@@ -467,8 +477,15 @@ impl Registry {
                 .iter()
                 .any(|r| r["use"] == "@felan-ai/felan/providers/savings")
             {
-                commands.push(json!({"name":"savings","description":"Show estimated API-equivalent savings by session, extension, project and period","sourceInfo":{"path":"<inline:@felan-ai/felan/savings>","scope":"temporary"}}));
+                let root = self.entry(&identity.root).ok();
+                let project = root.as_ref().map_or(cwd.as_path(), |entry| entry.runtime.cwd());
+                let ext = crate::savings_command::SavingsExtension::new(identity.root.clone(), project);
+                let mut binding = opts.actions.binding(runtime.clone());
+                binding.ui = ui.create_extension_ui(crate::savings_command::NAME)?;
+                binding.services = services.clone();
+                opts.runner.load(&ext, &[], binding).await.map_err(unavailable)?;
             }
+            let commands=opts.runner.commands().into_iter().map(|c|json!({"name":c.invocation_name,"description":c.command.description,"sourceInfo":{"path":format!("<inline:{}>",c.source),"scope":"temporary"}})).collect::<Vec<_>>();
             let registry=Arc::new(opts.runner.model_registry(models));
             opts.model=comp.model.as_ref().and_then(|v|registry.find(v["provider"].as_str()?,v["id"].as_str()?));
             let models=registry.get_available().await.map_err(unavailable)?.iter().map(|m|json!(m)).collect::<Vec<_>>();
@@ -516,14 +533,15 @@ impl Registry {
             actions.registering.store(false, Ordering::Release);
             let busy = Arc::new(AtomicBool::new(false));
             let running = busy.clone();
-            let cache = Mutex::new(None::<(Vec<String>, Value)>);
+            let cache = Mutex::new(None::<(Vec<String>, u64, Value)>);
             let reader: ViewReader = Arc::new(move |e| {
                 let names = e.active_tools();
+                let generation = e.skill_generation();
                 let mut cache = cache.lock().unwrap();
-                if cache.as_ref().is_none_or(|(n, _)| n != &names) {
-                    *cache = Some((names, catalog(e, &commands, &models, &sources)?));
+                if cache.as_ref().is_none_or(|(n, g, _)| n != &names || *g != generation) {
+                    *cache = Some((names, generation, catalog(e, &commands, &models, &sources, disable_skill_commands)?));
                 }
-                let mut v = SessionView::from_engine(e, cache.as_ref().unwrap().1.clone());
+                let mut v = SessionView::from_engine(e, cache.as_ref().unwrap().2.clone());
                 v.can_settle = !running.load(Ordering::Acquire);
                 Ok(v)
             });

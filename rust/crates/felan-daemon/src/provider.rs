@@ -1,7 +1,7 @@
 mod configuration;
 mod local;
 mod secrets;
-mod usage;
+pub(crate) mod usage;
 use crate::{
     Error, Result,
     host_config::{HostComposition, HostConfig, HostManager},

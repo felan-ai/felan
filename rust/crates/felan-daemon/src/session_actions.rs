@@ -11,16 +11,16 @@ use futures::{StreamExt, stream::FuturesUnordered};
 use serde_json::{Value, json};
 use std::sync::{Mutex, atomic::Ordering};
 
-pub(crate) fn unknown_command(name: &str, commands: &[felan_extension::ResolvedCommand]) -> String {
+pub(crate) fn unknown_command<'a>(name: &str, commands: impl Iterator<Item = &'a str>) -> String {
     let query: Vec<_> = name.to_lowercase().chars().collect();
-    let max = if name.trim_start_matches("skill:").chars().count() > 3 {
+    let max = if name.strip_prefix("skill:").unwrap_or(name).chars().count() > 3 {
         2
     } else {
         1
     };
     let mut matches = Vec::new();
-    for c in commands {
-        let candidate: Vec<_> = c.invocation_name.to_lowercase().chars().collect();
+    for command in commands {
+        let candidate: Vec<_> = command.to_lowercase().chars().collect();
         if query.len().abs_diff(candidate.len()) > max {
             continue;
         }
@@ -38,10 +38,13 @@ pub(crate) fn unknown_command(name: &str, commands: &[felan_extension::ResolvedC
         }
         let distance = row[candidate.len()];
         if distance <= max {
-            matches.push((distance, &c.invocation_name));
+            matches.push((distance, command));
         }
     }
-    matches.sort();
+    matches.sort_by(|(a, x), (b, y)| {
+        a.cmp(b)
+            .then_with(|| x.encode_utf16().cmp(y.encode_utf16()))
+    });
     let label = |s: &str| {
         format!(
             "/{}",
@@ -150,6 +153,71 @@ impl Registry {
         }
         result
     }
+    pub(crate) async fn queue_session_input(
+        &self,
+        cmd: &Command,
+        e: &Entry,
+        sid: &str,
+        op: &str,
+        params: &Value,
+        origin: &Value,
+    ) -> Result<Value> {
+        let req = &cmd.request;
+        let native = e.engine.queues();
+        let held = e.projection.with_state(|p, _, _| {
+            if p.holds_compaction_input() {
+                return p
+                    .prepare_compaction_input(
+                        op,
+                        params,
+                        origin,
+                        req["id"].as_str().unwrap(),
+                        &json!({"steering":native.0,"followUp":native.1}),
+                    )
+                    .map(Some);
+            }
+            if !p.can_observe_queue() {
+                return Err(reject("unavailable"));
+            }
+            Ok(None)
+        })?;
+        if let Some(item) = held {
+            self.commit(cmd, sid)?;
+            let id = e
+                .projection
+                .with_state(|p, v, s| p.enqueue_prepared(item, v, s))?;
+            e.flush().await?;
+            return Ok(json!({"itemId":id}));
+        }
+        let prompt = prompt_input(params);
+        let input = PromptInput {
+            source: Some(InputSource::Rpc),
+            images: Some(serde_json::from_value(prompt["images"].clone())?),
+            streaming_behavior: Some(delivery_kind(op)),
+            expand: (req["op"] == "command.invoke").then_some(false),
+        };
+        self.commit(cmd, sid)?;
+        let id = Mutex::new(None);
+        let status = e
+            .engine
+            .queue_input(prompt["text"].as_str().unwrap(), input, &|m| {
+                *id.lock().unwrap() = e
+                    .projection
+                    .with_state(|p, _, _| Ok(p.observe_enqueue(m, op, Some(origin))))
+                    .map_err(|e| e.message)?;
+                Ok(())
+            })
+            .await
+            .map_err(|message| Error::new("unavailable", message))?;
+        let result = if status == Submission::Handled {
+            json!({"status":"handled"})
+        } else {
+            json!({"itemId":id.into_inner().unwrap().ok_or_else(||reject("indeterminate"))?})
+        };
+        e.projection.with_state(|p, v, s| p.refresh(v, s))?;
+        e.flush().await?;
+        Ok(result)
+    }
     pub(crate) async fn session_action(
         &self,
         cmd: &Command,
@@ -164,57 +232,9 @@ impl Registry {
         let mut result = json!({});
         match op {
             "steer" | "follow_up" => {
-                let native = e.engine.queues();
-                let held = e.projection.with_state(|p, _, _| {
-                    if p.holds_compaction_input() {
-                        return p
-                            .prepare_compaction_input(
-                                op,
-                                params,
-                                origin,
-                                req["id"].as_str().unwrap(),
-                                &json!({"steering":native.0,"followUp":native.1}),
-                            )
-                            .map(Some);
-                    }
-                    if !p.can_observe_queue() {
-                        return Err(reject("unavailable"));
-                    }
-                    Ok(None)
-                })?;
-                if let Some(item) = held {
-                    self.commit(cmd, sid)?;
-                    let id = e
-                        .projection
-                        .with_state(|p, v, s| p.enqueue_prepared(item, v, s))?;
-                    e.flush().await?;
-                    return Ok(json!({"itemId":id}));
-                }
-                let prompt = prompt_input(params);
-                let input = PromptInput {
-                    source: Some(InputSource::Rpc),
-                    images: Some(serde_json::from_value(prompt["images"].clone())?),
-                    streaming_behavior: Some(delivery_kind(op)),
-                    ..Default::default()
-                };
-                self.commit(cmd, sid)?;
-                let id = Mutex::new(None);
-                let status = e
-                    .engine
-                    .queue_input(prompt["text"].as_str().unwrap(), input, &|m| {
-                        *id.lock().unwrap() = e
-                            .projection
-                            .with_state(|p, _, _| Ok(p.observe_enqueue(m, op, Some(origin))))
-                            .map_err(|e| e.message)?;
-                        Ok(())
-                    })
-                    .await
-                    .map_err(fail)?;
-                result = if status == Submission::Handled {
-                    json!({"status":"handled"})
-                } else {
-                    json!({"itemId":id.into_inner().unwrap().ok_or_else(||reject("indeterminate"))?})
-                };
+                return self
+                    .queue_session_input(cmd, &e, sid, op, params, origin)
+                    .await;
             }
             "queue.clear" => {
                 let (steering, follow) = e.engine.queues();

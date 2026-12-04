@@ -49,6 +49,10 @@ pub mod registry;
 mod remote;
 #[cfg(unix)]
 mod run_hold;
+#[cfg(unix)]
+mod savings_command;
+#[cfg(unix)]
+mod savings_dashboard;
 pub mod server;
 #[cfg(unix)]
 mod session_actions;

@@ -55,6 +55,7 @@ pub struct SessionOptions {
     pub context: ExtensionContext,
     pub skills: Option<Vec<Value>>,
     pub skill_paths: Vec<std::path::PathBuf>,
+    pub skill_scopes: IndexMap<std::path::PathBuf, resources::LocalSkillScope>,
     pub custom_tools: Vec<RegisteredTool>,
     pub append_system_prompt: Vec<String>,
     pub child_instructions: Option<String>,
@@ -84,6 +85,7 @@ impl SessionOptions {
             context: Default::default(),
             skills: None,
             skill_paths: vec![],
+            skill_scopes: IndexMap::new(),
             custom_tools: vec![],
             append_system_prompt: vec![],
             child_instructions: None,
@@ -149,7 +151,9 @@ pub struct AgentSession {
     pub diagnostics: Mutex<Vec<Value>>,
     start: Mutex<Option<h::SessionStart>>,
     skill_paths: Vec<std::path::PathBuf>,
+    skill_scopes: IndexMap<std::path::PathBuf, resources::LocalSkillScope>,
     explicit_skills: bool,
+    skill_generation: AtomicU64,
     selected: AtomicBool,
     pub selection: Selection,
     scoped: Mutex<Vec<ScopedModel>>,
@@ -322,7 +326,8 @@ impl AgentSession {
             )
             .collect::<Vec<_>>()
             .join("\n\n");
-        let resources = resources::load_skills(&*o.runtime, &o.skill_paths).await;
+        let resources =
+            resources::load_scoped_skills(&*o.runtime, &o.skill_paths, &o.skill_scopes).await;
         let explicit_skills = o.skills.is_some();
         let base = PromptOptions {
             cwd: o.runtime.cwd().to_string_lossy().into(),
@@ -380,7 +385,9 @@ impl AgentSession {
             diagnostics: Mutex::new(resources.diagnostics),
             start: Mutex::new(Some(o.start)),
             skill_paths: o.skill_paths,
+            skill_scopes: o.skill_scopes,
             explicit_skills,
+            skill_generation: 0.into(),
             selected: selected.into(),
             selection: handle.selection.clone(),
             scoped: Mutex::new(o.scoped_models),
@@ -420,8 +427,10 @@ impl AgentSession {
                 let p = std::path::Path::new(&r.extension_path);
                 all.push(p.parent().unwrap_or(self.rt.cwd()).join(r.path));
             }
-            let resources = resources::load_skills(&*self.rt, &all).await;
+            let resources =
+                resources::load_scoped_skills(&*self.rt, &all, &self.skill_scopes).await;
             self.base.lock().unwrap().skills = resources.skills;
+            self.skill_generation.fetch_add(1, Ordering::Release);
             self.diagnostics
                 .lock()
                 .unwrap()
@@ -454,6 +463,46 @@ impl AgentSession {
             get_system_prompt: Some(Arc::new(move || prompt::render(&opts))),
             ..self.context.clone()
         }
+    }
+    pub async fn expand_skill_command(&self, name: &str, args: &str) -> Option<String> {
+        let skill = self
+            .base
+            .lock()
+            .unwrap()
+            .skills
+            .iter()
+            .find(|s| s["name"] == name)
+            .cloned()?;
+        let path = skill["filePath"].as_str()?;
+        let dir = skill["baseDir"].as_str()?;
+        let limit = 256 * 1024;
+        let bytes = self
+            .rt
+            .read_file(
+                std::path::Path::new(path),
+                &felan_runtime::FileReadOptions {
+                    max_bytes: Some(limit + 1),
+                },
+            )
+            .await
+            .ok()?;
+        if bytes.len() > limit {
+            return None;
+        }
+        let (_, body) = resources::frontmatter(std::str::from_utf8(&bytes).ok()?).ok()?;
+        let mut text = format!(
+            "<skill name=\"{name}\" location=\"{path}\">\nReferences are relative to {dir}.\n\n{}\n</skill>",
+            prompt::trim(&body)
+        );
+        let args = prompt::trim(args);
+        if !args.is_empty() {
+            text.push_str("\n\n");
+            text.push_str(args);
+        }
+        Some(text)
+    }
+    pub fn skill_generation(&self) -> u64 {
+        self.skill_generation.load(Ordering::Acquire)
     }
     pub fn loaded_skills(&self) -> Vec<Value> {
         self.base.lock().unwrap().skills.clone()

@@ -1,6 +1,7 @@
 use crate::prompt::trim;
 use felan_runtime::{AgentRuntime, ListFilesOptions};
 use ignore::gitignore::GitignoreBuilder;
+use indexmap::IndexMap;
 use serde_json::{Value, json};
 use std::{
     collections::HashSet,
@@ -36,12 +37,31 @@ pub struct Resources {
     pub skills: Vec<Value>,
     pub diagnostics: Vec<Value>,
 }
+#[derive(Clone, Copy)]
+pub enum LocalSkillScope {
+    Project,
+    User,
+}
+impl LocalSkillScope {
+    fn name(self) -> &'static str {
+        match self {
+            Self::Project => "project",
+            Self::User => "user",
+        }
+    }
+}
 impl Resources {
     fn warn(&mut self, path: &Path, msg: &str) {
         self.diagnostics
             .push(json!({"type":"warning","message":msg,"path":path}));
     }
-    async fn file(&mut self, rt: &dyn AgentRuntime, path: &Path, known: &mut HashSet<PathBuf>) {
+    async fn file(
+        &mut self,
+        rt: &dyn AgentRuntime,
+        path: &Path,
+        known: &mut HashSet<PathBuf>,
+        scope: &str,
+    ) {
         let key = if let Some(files) = rt.files() {
             files
                 .canonical_path(path)
@@ -113,10 +133,18 @@ impl Resources {
             return;
         }
         known.insert(key);
-        self.skills.push(json!({"name":name,"description":desc,"filePath":path,"baseDir":dir,"sourceInfo":{"path":path,"source":"local","scope":"temporary","origin":"top-level","baseDir":dir},"disableModelInvocation":yaml["disable-model-invocation"].as_bool()==Some(true)}));
+        self.skills.push(json!({"name":name,"description":desc,"filePath":path,"baseDir":dir,"sourceInfo":{"path":path,"source":"local","scope":scope,"origin":"top-level","baseDir":dir},"disableModelInvocation":yaml["disable-model-invocation"].as_bool()==Some(true)}));
     }
 }
 pub async fn load_skills(rt: &dyn AgentRuntime, paths: &[PathBuf]) -> Resources {
+    load_scoped_skills(rt, paths, &IndexMap::new()).await
+}
+
+pub(crate) async fn load_scoped_skills(
+    rt: &dyn AgentRuntime,
+    paths: &[PathBuf],
+    scopes: &IndexMap<PathBuf, LocalSkillScope>,
+) -> Resources {
     let mut result = Resources::default();
     let mut known = HashSet::new();
     let opt = ListFilesOptions {
@@ -124,82 +152,139 @@ pub async fn load_skills(rt: &dyn AgentRuntime, paths: &[PathBuf]) -> Resources 
         include_other: true,
         ..Default::default()
     };
-    for p in paths {
-        let p = rt.cwd().join(p);
-        let Ok(list) = rt.list_files(&p, &opt).await else {
-            if p.extension().is_some_and(|s| s == "md") {
-                result.file(rt, &p, &mut known).await;
-            } else {
-                result.warn(&p, "skill path does not exist");
-            }
-            continue;
+    for path in paths {
+        let root = rt.cwd().join(path);
+        let scope = scopes.get(&root).map_or("temporary", |s| s.name());
+        let mut scan = SkillDirectory {
+            rt,
+            root: &root,
+            scope,
+            rules: GitignoreBuilder::new(&root),
+            ancestors: HashSet::new(),
+            known: &mut known,
+            result: &mut result,
+            options: &opt,
         };
-        let mut dirs = vec![(p.clone(), list, true)];
-        let mut rules = GitignoreBuilder::new(&p);
-        let mut visited = HashSet::new();
-        while let Some((dir, list, root)) = dirs.pop() {
-            let real = if let Some(files) = rt.files() {
-                files
-                    .canonical_path(&dir)
-                    .await
-                    .unwrap_or_else(|_| dir.clone())
-            } else {
-                dir.clone()
-            };
-            if !visited.insert(real) {
-                continue;
-            }
-            let relative = dir.strip_prefix(&p).unwrap_or(&dir);
-            for filename in [".gitignore", ".ignore", ".fdignore"] {
-                if let Ok(bytes) = rt.read_file(&dir.join(filename), &Default::default()).await {
-                    for line in String::from_utf8_lossy(&bytes)
-                        .lines()
-                        .filter(|l| !trim(l).is_empty() && !trim(l).starts_with('#'))
-                    {
-                        let (prefix, pat) = line.strip_prefix('!').map_or(("", line), |s| ("!", s));
-                        let pat = pat.strip_prefix('/').unwrap_or(pat);
-                        let pat = if relative.as_os_str().is_empty() {
-                            pat.to_string()
-                        } else {
-                            format!("{}/{pat}", relative.display())
-                        };
-                        let _ = rules.add_line(None, &format!("{prefix}{pat}"));
-                    }
-                }
-            }
-            let Ok(ig) = rules.build() else {
-                continue;
-            };
-            let file = dir.join("SKILL.md");
-            if list.iter().any(|e| e == Path::new("SKILL.md"))
-                && !ig.matched(&file, false).is_ignore()
-            {
-                result.file(rt, &file, &mut known).await;
-                continue;
-            }
-            let mut work = vec![];
-            for entry in list {
-                let name = entry.to_string_lossy();
-                if name.starts_with('.') || name == "node_modules" {
-                    continue;
-                }
-                let child = dir.join(&entry);
-                match rt.list_files(&child, &opt).await {
-                    Ok(list) if !ig.matched(&child, true).is_ignore() => {
-                        work.push((child, list, false))
-                    }
-                    Err(_)
-                        if root
-                            && entry.extension().is_some_and(|s| s == "md")
-                            && !ig.matched(&child, false).is_ignore() =>
-                    {
-                        result.file(rt, &child, &mut known).await
-                    }
-                    _ => (),
-                }
-            }
-            dirs.extend(work.into_iter().rev());
+        match rt.list_files(&root, &opt).await {
+            Ok(entries) => scan.visit(root.clone(), entries, true).await,
+            Err(_) if markdown(&root) => result.file(rt, &root, &mut known, scope).await,
+            Err(_) => result.warn(&root, "skill path does not exist"),
         }
     }
     result
+}
+
+fn markdown(path: &Path) -> bool {
+    path.file_name()
+        .is_some_and(|s| s.as_encoded_bytes().ends_with(b".md"))
+}
+
+async fn is_file(rt: &dyn AgentRuntime, path: &Path) -> bool {
+    use felan_runtime::FileKind;
+    let Some(files) = rt.files() else {
+        return rt.list_files(path, &Default::default()).await.is_err();
+    };
+    match files.inspect(path).await.map(|info| info.kind) {
+        Ok(FileKind::File) => true,
+        Ok(FileKind::Symlink) => match files.canonical_path(path).await {
+            Ok(path) => files
+                .inspect(&path)
+                .await
+                .is_ok_and(|info| info.kind == FileKind::File),
+            Err(_) => false,
+        },
+        _ => false,
+    }
+}
+
+struct SkillDirectory<'a> {
+    rt: &'a dyn AgentRuntime,
+    root: &'a Path,
+    scope: &'a str,
+    rules: GitignoreBuilder,
+    ancestors: HashSet<PathBuf>,
+    known: &'a mut HashSet<PathBuf>,
+    result: &'a mut Resources,
+    options: &'a ListFilesOptions,
+}
+impl SkillDirectory<'_> {
+    async fn visit(&mut self, dir: PathBuf, entries: Vec<PathBuf>, root: bool) {
+        let real = if let Some(files) = self.rt.files() {
+            files
+                .canonical_path(&dir)
+                .await
+                .unwrap_or_else(|_| dir.clone())
+        } else {
+            dir.clone()
+        };
+        if !self.ancestors.insert(real.clone()) {
+            return;
+        }
+        self.read_entries(&dir, entries, root).await;
+        self.ancestors.remove(&real);
+    }
+
+    async fn read_entries(&mut self, dir: &Path, entries: Vec<PathBuf>, root: bool) {
+        let relative = dir.strip_prefix(self.root).unwrap_or(dir);
+        for filename in [".gitignore", ".ignore", ".fdignore"] {
+            if let Ok(bytes) = self
+                .rt
+                .read_file(&dir.join(filename), &Default::default())
+                .await
+            {
+                for line in String::from_utf8_lossy(&bytes)
+                    .lines()
+                    .filter(|l| !trim(l).is_empty() && !trim(l).starts_with('#'))
+                {
+                    let (prefix, pat) = line.strip_prefix('!').map_or(
+                        ("", line.strip_prefix("\\!").map_or(line, |_| &line[1..])),
+                        |s| ("!", s),
+                    );
+                    let pat = pat.strip_prefix('/').unwrap_or(pat);
+                    let pat = if relative.as_os_str().is_empty() {
+                        pat.to_string()
+                    } else {
+                        format!("{}/{pat}", relative.display())
+                    };
+                    let _ = self.rules.add_line(None, &format!("{prefix}{pat}"));
+                }
+            }
+        }
+        let Ok(ig) = self.rules.build() else {
+            return;
+        };
+        let file = dir.join("SKILL.md");
+        if entries.iter().any(|e| e == Path::new("SKILL.md"))
+            && !ig.matched(&file, false).is_ignore()
+            && is_file(self.rt, &file).await
+        {
+            self.result
+                .file(self.rt, &file, self.known, self.scope)
+                .await;
+            return;
+        }
+        for entry in entries {
+            let name = entry.to_string_lossy();
+            if name.starts_with('.') || name == "node_modules" {
+                continue;
+            }
+            let child = dir.join(&entry);
+            match self.rt.list_files(&child, self.options).await {
+                Ok(entries) if !ig.matched(&child, true).is_ignore() => {
+                    Box::pin(self.visit(child, entries, false)).await;
+                }
+                Err(_)
+                    if root
+                        && markdown(&entry)
+                        && !ig.matched(&child, false).is_ignore()
+                        && is_file(self.rt, &child).await =>
+                {
+                    self.result
+                        .file(self.rt, &child, self.known, self.scope)
+                        .await;
+                }
+                _ => (),
+            }
+        }
+    }
 }
