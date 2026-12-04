@@ -1,0 +1,28 @@
+[package]
+name = "felan-tui-dialogs"
+description = "Dialogs, settings and navigators for the Felan TUI."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+felan-tui-core = { path = "../felan-tui-core" }
+felan-tui-editor = { path = "../felan-tui-editor" }
+felan-tui-input = { path = "../felan-tui-input" }
+felan-tui-screen = { path = "../felan-tui-screen" }
+felan-tui-view = { path = "../felan-tui-view" }
+felan-tui-widgets = { path = "../felan-tui-widgets" }
+felan-json.workspace = true
+serde_json.workspace = true
+felan-client = { path = "../felan-client" }
+icu_collator.workspace = true
+felan-protocol.workspace = true
+
+[dev-dependencies]
+time.workspace = true
