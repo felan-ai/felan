@@ -75,17 +75,18 @@ Gates closed: M1 to M4 (the daemon under the TypeScript clients) and M5 (the Rus
 
 Done and committed on `feat/rust-port` since the restart: PF1 and PF2 (daemon performance), K10 to K14 (adapters, classifier, images, catalog gaps, catalog refresh), K11 (`acp-strict`), the whole TUI, ACP in the binary, L0, L1a, L1b and L1c (Linux check, test failures, comparison across machines, frame order), W0 (Windows work list), E1 (packaging), B3 (`tools/client-perf`), and the first round of PF4 (`2163d79f`: the idle client sleeps, renders are coalesced). With PF4's binary the coordinating session reran the three tmux catalogs on both daemons: 31, 51 and 77 on each. The two performance comparisons are `tools/perf-compare/after-pf2/report.md` (daemons) and `tools/client-perf/first-run/report.md` (clients, before PF4).
 
-Running when this was written:
-- PF4 second round: in a full client-perf run after the first round the Rust client exited with status 0 in the middle of a workload twice in about 440 observations. The round reproduces it in a soak loop with the new and the old binary, finds the exit path and fixes it. It owns the six application crates, the scheduling of `felan-tui-screen` and `felan-cli/src/tui.rs`. Nothing of it is committed. It must not attach a debugger to anything.
-- The coordinating session's measurement of the release profile packaging proposes: a daemon built with thin LTO, one codegen unit and stripped symbols against the default release build, both through `tools/perf-compare` back to back. Script `/tmp/ra-out/lto.sh`, log `/tmp/ra-out/lto.log`, results under `tools/perf-compare/results/profile-default` and `profile-thin`.
+Paused on 2026-12-04 at 18:40 at the user's request, to compact the session. Nothing is running: no subagent, no background job. The worktrees are clean.
+
+PF4 is closed. Its second round changed no code. The two "exits" were not the TUI quitting: the benchmark's readiness probe opened the new control store before the daemon had switched it to WAL, so the daemon did not start and the client ended with status 1 (the tool printed its pty helper's status 0). It reproduced with the old Rust client and with the TypeScript client too. This is the fault fixed in the tmux comparison by `6c203815`, and `tools/client-perf` still has it.
+
+The release profile was measured (`packaging/RESULTS.md`, "Throughput of the thin profile"): thin LTO is 39 percent smaller and not faster, so the default profile stays.
 
 Next, in this order:
-1. PF4: when the second round ends, check format, lint and tests, run its soak yourself if it left a script, then a full `tools/client-perf` run (it must end without a failed workload) and the three tmux catalogs on both daemons. Archive the client-perf report as the current one beside `first-run`.
-2. The release profile: if thin LTO is not slower anywhere, put it into `rust/Cargo.toml` as a profile of its own for release builds (keep the default profile for the gates, a thin LTO build takes about six minutes) and point `packaging` at it.
-3. M7, the final verification and the report. Its input list is `packaging/install-assets.md`. Rerun every gate once on one head: workspace format, lint and tests, 168 session recordings on both daemons, command-line, ACP and tmux with the Rust client on both daemons, the Linux check, and both performance comparisons.
-4. Give the user the comparisons and the open decisions: whether to continue past this point (the user asked when to measure, and the answer was the daemon now and the whole product when the Rust TUI passes the tmux catalogs, which it does), ADR-017, I-026, the package name, the TLS library on Linux (L1d), the eight license texts.
-5. Open and not started: L1e (four cases and a Chrome warning on Linux).
-6. Held for the user: PF3 (sessions on several threads), W1 (Windows), the cloud units, F1 (the real store), publishing. PF3 is held by the coordinating session's own judgement: it is the riskiest unit, and its gain is for many concurrent sessions, which is the cloud case the user put on hold.
+1. `tools/client-perf`: give its readiness probe the WAL header check of `tools/tui-compare/run.mjs` (`walMode`), and report the client's exit status apart from the helper's. Then one full run, which must end without a failed workload, archived beside `first-run` as the numbers after PF4.
+2. M7, the final verification and the report. Its input list is `packaging/install-assets.md`. Rerun every gate once on one head: workspace format, lint and tests, 168 session recordings on both daemons, command-line, ACP and tmux with the Rust client on both daemons, the Linux check, and both performance comparisons.
+3. Give the user the comparisons and the open decisions: whether to continue past this point (the user asked when to measure: the daemon now, and the whole product when the Rust TUI passes the tmux catalogs, which it does), ADR-017, I-026, the package name, the TLS library on Linux (L1d), the release profile, the eight license texts.
+4. Open and not started: L1e (four cases and a Chrome warning on Linux).
+5. Held for the user: PF3 (sessions on several threads), W1 (Windows), the cloud units, F1 (the real store), publishing.
 
 tmux catalogs, exact commands (the k4 one needs the file under `tui/`, the session host file of the same name fails eight scenarios on both sides):
 
