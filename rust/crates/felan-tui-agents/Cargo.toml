@@ -1,0 +1,26 @@
+[package]
+name = "felan-tui-agents"
+description = "Agent navigator and active agent rail for the Felan TUI."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+felan-json.workspace = true
+felan-protocol.workspace = true
+felan-tui-core = { path = "../felan-tui-core" }
+felan-tui-editor = { path = "../felan-tui-editor" }
+felan-tui-input = { path = "../felan-tui-input" }
+felan-tui-screen = { path = "../felan-tui-screen" }
+felan-tui-view = { path = "../felan-tui-view" }
+time = { workspace = true, features = ["parsing"] }
+
+[dev-dependencies]
+serde = { workspace = true, features = ["rc"] }
+serde_json.workspace = true
