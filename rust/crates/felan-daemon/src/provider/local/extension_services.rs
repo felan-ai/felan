@@ -185,6 +185,38 @@ async fn model_events(
         }
     }
 }
+#[derive(Clone, Copy)]
+enum ImageSource {
+    Extension,
+    Catalog,
+}
+
+async fn available_images(
+    inputs: &SessionInputs,
+    provider: Option<&str>,
+    signal: &CancellationToken,
+) -> Result<Vec<(ImageModelInfo, ImageSource)>> {
+    let ext = match inputs.session_models.get() {
+        Some(registry) => registry.get_available_images().await?,
+        None => Vec::new(),
+    };
+    let builtin = match &inputs.image_models {
+        Some(models) => models.available_images(provider, signal).await?,
+        None => Vec::new(),
+    };
+    let mut models = builtin
+        .into_iter()
+        .filter(|model| !ext.iter().any(|other| other.provider == model.provider))
+        .map(|model| (model, ImageSource::Catalog))
+        .collect::<Vec<_>>();
+    models.extend(ext.into_iter().map(|model| (model, ImageSource::Extension)));
+    models.retain(|(m, _)| {
+        provider.is_none_or(|p| p == m.provider) && allowed(inputs, &m.provider, &m.id)
+    });
+    check_signal(Some(signal))?;
+    Ok(models)
+}
+
 #[async_trait]
 impl ModelsService for LocalService {
     async fn subscription_usage(
@@ -281,15 +313,13 @@ impl ModelsService for LocalService {
     ) -> Result<Vec<ImageModelInfo>> {
         check_signal(signal)?;
         let inputs = self.session.as_ref().ok_or("Model scope is unavailable.")?;
-        let Some(registry) = inputs.session_models.get() else {
-            return Ok(vec![]);
+        let signal = signal.cloned().unwrap_or_default();
+        let models = tokio::select! {
+            biased;
+            _ = signal.cancelled() => return Err("Model request aborted.".into()),
+            models = available_images(inputs, provider, &signal) => models?,
         };
-        let mut models = registry.get_available_images().await?;
-        models.retain(|m| {
-            provider.is_none_or(|p| p == m.provider) && allowed(inputs, &m.provider, &m.id)
-        });
-        check_signal(signal)?;
-        Ok(models)
+        Ok(models.into_iter().map(|(model, _)| model).collect())
     }
     async fn generate_images(
         &self,
@@ -298,23 +328,42 @@ impl ModelsService for LocalService {
         signal: Option<&CancellationToken>,
     ) -> Result<AssistantImages> {
         let _guard = self.gate.enter().map_err(|e| e.message)?;
-        if !self
-            .get_available_images(Some(&model.provider), signal)
-            .await?
-            .iter()
-            .any(|m| m.id == model.id)
-        {
-            return Err("Requested image model is unavailable in this session.".into());
-        }
-        let registry = self
-            .session
-            .as_ref()
-            .and_then(|s| s.session_models.get())
-            .ok_or("Model scope is unavailable.")?;
+        let inputs = self.session.as_ref().ok_or("Model scope is unavailable.")?;
         let stop = self.gate.signal.child_token();
         let _cancel = stop.clone().drop_guard();
         let caller = signal.cloned().unwrap_or_default();
-        let mut result = tokio::select! {biased; _=caller.cancelled()=>return Err("Model request aborted.".into()), _=stop.cancelled()=>return Err("Model request aborted.".into()), r=registry.generate_images(&model.provider,&model.id,ctx,stop.clone())=>r.map_err(|_|"Image generation failed.")?};
+        let generate = async {
+            let (_, source) = available_images(inputs, Some(&model.provider), &stop)
+                .await?
+                .into_iter()
+                .find(|(available, _)| available.id == model.id)
+                .ok_or("Requested image model is unavailable in this session.")?;
+            let result = match source {
+                ImageSource::Extension => {
+                    inputs
+                        .session_models
+                        .get()
+                        .ok_or("Model scope is unavailable.")?
+                        .generate_images(&model.provider, &model.id, ctx, stop.clone())
+                        .await
+                }
+                ImageSource::Catalog => {
+                    inputs
+                        .image_models
+                        .as_ref()
+                        .ok_or("Model scope is unavailable.")?
+                        .generate_images(model, ctx, &stop)
+                        .await
+                }
+            };
+            result.map_err(|_| "Image generation failed.".to_owned())
+        };
+        let mut result = tokio::select! {
+            biased;
+            _ = caller.cancelled() => return Err("Model request aborted.".into()),
+            _ = stop.cancelled() => return Err("Model request aborted.".into()),
+            result = generate => result?,
+        };
         result.error_message = match result.stop_reason {
             ImagesStopReason::Stop => None,
             ImagesStopReason::Error => Some("Image generation failed.".into()),

@@ -1,4 +1,4 @@
-use super::{LocalNativeModelProvider, Result, fail};
+use super::{ImageModels, LocalNativeModelProvider, Result, fail};
 use async_trait::async_trait;
 use felan_auth::{
     HttpRuntime, OAuthRuntime,
@@ -10,23 +10,32 @@ use felan_catalog::{
     host::FileModelsStore,
     registry::{ModelRegistry, RequestAuth as CatalogAuth, RequestAuthInput},
 };
-use felan_extension::providers::{ModelProvider, ModelRuntime};
+use felan_extension::{
+    providers::{ModelProvider, ModelRuntime},
+    services::{AssistantImages, ImageModelInfo, ImagesContext},
+};
 use felan_models::{
-    AssistantMessageEventStream, Context, EventSender, Model, OpenAiCompletions, RequestAuth,
-    StreamFn, StreamOptions,
+    AssistantMessageEventStream, CancellationToken, Context, EventSender, Model, ModelReference,
+    OpenAiCompletions, ProviderHeaders, RequestAuth, StreamFn, StreamOptions,
 };
 use felan_models_anthropic::AnthropicMessages;
 use felan_models_bedrock::Bedrock;
+use felan_models_classifiers::{
+    ClassifierRequestResolver, ModelsClient, ProviderModel, RequestOptions, RuntimeClassifier,
+    available_classifiers, available_image_models, select_classifier,
+};
 use felan_models_google::{GENERATIVE_AI, GoogleModels, VERTEX};
 use felan_models_mistral::MistralConversations;
+use felan_models_pi_messages::PiMessages;
 use felan_models_responses::OpenAiResponses;
-use felan_runtime::{AgentRuntime, ExecOptions};
+use felan_runtime::{AgentRuntime, Classifier, ExecOptions};
 use futures::StreamExt;
 use indexmap::{IndexMap, IndexSet};
+use serde::Deserialize;
 use serde_json::Value;
 use std::{
     path::Path,
-    sync::{Arc, Mutex},
+    sync::{Arc, Mutex, OnceLock},
 };
 
 #[derive(Clone)]
@@ -48,6 +57,7 @@ struct Models {
 pub(super) struct Adapters {
     google: GoogleModels,
     bedrock: Bedrock,
+    typed: Arc<OnceLock<std::result::Result<ModelsClient, String>>>,
 }
 
 impl Drop for Models {
@@ -77,6 +87,32 @@ impl LocalModels {
     ) -> Result<Self> {
         let http = Arc::new(HttpRuntime::new().map_err(|e| fail(e.to_string()))?);
         Ok(Self::with_oauth(agent_dir, runtime, http, native, adapters))
+    }
+
+    pub(super) async fn classifier(
+        &self,
+        configured: &str,
+    ) -> (Option<Arc<dyn Classifier>>, Vec<&'static str>) {
+        let discovered = async {
+            let authenticated = self
+                .0
+                .authenticated_providers("classifier", None, &CancellationToken::new())
+                .await?;
+            let models = available_classifiers(&self.0.catalog, &authenticated);
+            let selection = select_classifier(&models, configured);
+            let classifier: Option<Arc<dyn Classifier>> = if let Some(model) = selection.model {
+                Some(Arc::new(RuntimeClassifier::new(
+                    self.0.typed_client()?.clone(),
+                    model.clone(),
+                    Arc::new(self.clone()),
+                )))
+            } else {
+                None
+            };
+            Ok::<_, String>((classifier, selection.warnings))
+        }
+        .await;
+        discovered.unwrap_or_else(|_| (None, vec!["Classifier model discovery failed; classifier features will use their normal fallbacks."]))
     }
 
     fn with_oauth(
@@ -154,7 +190,7 @@ impl Models {
                 (resolved, needed.into_inner().unwrap())
             };
             let Some(command) = next else {
-                return resolved;
+                return resolved.map(|auth| cloudflare_classifier_auth(model, auth, input));
             };
             if let Some(remembered) = remembered_command(&command) {
                 results.insert(command, remembered);
@@ -285,16 +321,7 @@ impl Models {
         {
             headers.insert("x-opencode-session".into(), Some(sid.clone()));
         }
-        for (key, value) in options.headers {
-            headers.retain(|name, _| !name.eq_ignore_ascii_case(&key));
-            headers.insert(key, value);
-        }
-        options.headers = headers;
-        // Pi runs the extension header hook here (`Models.applyAuth`), so a handler sees the
-        // credential and caller headers but not the ones an adapter adds, such as Authorization.
-        if let Some(hook) = options.on_headers.take() {
-            options.headers = hook(options.headers, model.clone()).await?;
-        }
+        options.headers = apply_headers(model, headers, &mut options).await?;
         let adapter: &dyn StreamFn = match model.api.as_str() {
             "openai-completions" => &OpenAiCompletions,
             "openai-responses" | "azure-openai-responses" | "openai-codex-responses" => {
@@ -309,6 +336,7 @@ impl Models {
                 &self.adapters.bedrock
             }
             "mistral-conversations" => &MistralConversations,
+            "pi-messages" => &PiMessages,
             api => return Err(format!("No API provider registered for api: {api}")),
         };
         let mut stream = adapter.stream(model, ctx, options)?;
@@ -316,6 +344,239 @@ impl Models {
             sender.push(event);
         }
         Ok(())
+    }
+}
+
+async fn apply_headers(
+    model: &Model,
+    mut headers: ProviderHeaders,
+    options: &mut StreamOptions,
+) -> std::result::Result<ProviderHeaders, String> {
+    for (key, value) in std::mem::take(&mut options.headers) {
+        headers.retain(|name, _| !name.eq_ignore_ascii_case(&key));
+        headers.insert(key, value);
+    }
+    // The extension hook sees credential and caller headers before the adapter adds its own.
+    if let Some(hook) = options.on_headers.take() {
+        headers = hook(headers, model.clone()).await?;
+    }
+    Ok(headers)
+}
+
+fn cloudflare_classifier_auth(
+    model: &Model,
+    auth: Option<CatalogAuth>,
+    input: RequestAuthInput<'_>,
+) -> Option<CatalogAuth> {
+    let mut auth = auth?;
+    if model.api != "cloudflare-workers-ai-system-one" {
+        return Some(auth);
+    }
+    let env = auth.env.get_or_insert_with(Default::default);
+    for name in ["CLOUDFLARE_ACCOUNT_ID", "CLOUDFLARE_GATEWAY_ID"] {
+        let value = input
+            .request_env
+            .and_then(|env| env.get(name).map(String::as_str))
+            .or_else(|| input.credential.and_then(|c| c["env"][name].as_str()))
+            .or_else(|| env_setting(input.env, name));
+        match value.filter(|v| !v.is_empty()) {
+            Some(value) => {
+                env.insert(name.into(), value.into());
+            }
+            None if name == "CLOUDFLARE_ACCOUNT_ID" => return None,
+            None => {
+                env.shift_remove(name);
+            }
+        }
+    }
+    Some(auth)
+}
+
+pub(super) fn classifier_setting(settings: &Value) -> Result<String> {
+    let Some(group) = settings.get("felanClassifier") else {
+        return Ok("auto".into());
+    };
+    if !group.is_object() {
+        return Err(fail("felanClassifier must be an object"));
+    }
+    let Some(value) = group.get("model") else {
+        return Ok("auto".into());
+    };
+    let value = value
+        .as_str()
+        .filter(|value| {
+            value.len() <= felan_protocol::limits::ID_BYTES
+                && !value.bytes().any(|b| b.is_ascii_control())
+        })
+        .map(felan_engine::prompt::trim);
+    if value == Some("auto") {
+        return Ok("auto".into());
+    }
+    value
+        .and_then(felan_engine::tiers::parse_reference)
+        .map(|r| format!("{}/{}", r.provider, r.id))
+        .ok_or_else(|| fail("felanClassifier.model must be \"auto\" or an exact provider/model-id"))
+}
+
+fn auth_model(model: &ProviderModel) -> Model {
+    Model {
+        provider: model.provider.clone(),
+        id: model.id.clone(),
+        name: model.name.clone(),
+        api: model.api.clone(),
+        base_url: model.base_url.clone(),
+        headers: (!model.headers.is_empty()).then(|| model.headers.clone()),
+        r#type: Some(model.kind.clone()),
+        context_window: model.context_window.unwrap_or_default(),
+        input: model.input.clone(),
+        cost: model.cost.clone(),
+        reasoning: false,
+        thinking_level_map: None,
+        max_tokens: 0.,
+        input_limits: None,
+        prompt_cache: None,
+        sampling_params: None,
+        sampling_params_by_thinking_level: None,
+        compat: None,
+    }
+}
+
+impl Models {
+    fn typed_client(&self) -> std::result::Result<&ModelsClient, String> {
+        self.adapters
+            .typed
+            .get_or_init(|| ModelsClient::new().map_err(|e| e.to_string()))
+            .as_ref()
+            .map_err(ToString::to_string)
+    }
+
+    async fn authenticated_providers(
+        &self,
+        kind: &str,
+        provider: Option<&str>,
+        signal: &CancellationToken,
+    ) -> std::result::Result<IndexMap<String, Value>, String> {
+        let mut credentials = self.storage.snapshot().await.map_err(|e| e.to_string())?;
+        let env = environment();
+        let mut authenticated = IndexMap::new();
+        for id in self
+            .catalog
+            .providers()
+            .filter(|id| provider.is_none_or(|p| p == *id))
+        {
+            let Some(model) = self
+                .catalog
+                .provider_models(id)
+                .iter()
+                .filter(|model| model["type"] == kind)
+                .find_map(|model| ProviderModel::deserialize(model).ok())
+            else {
+                continue;
+            };
+            let credential = credentials.shift_remove(id);
+            let oauth = credential
+                .as_ref()
+                .filter(|c| c["type"] == "oauth")
+                .and_then(|c| oauth_auth(id, c).ok())
+                .and_then(|auth| serde_json::from_value(auth).ok());
+            let input = RequestAuthInput {
+                env: Some(&env),
+                credential: credential.as_ref(),
+                oauth_auth: oauth.as_ref(),
+                ..Default::default()
+            };
+            if self
+                .catalog_auth(&auth_model(&model), input, signal)
+                .await
+                .is_ok_and(|auth| auth.is_some())
+            {
+                authenticated.insert(id.into(), credential.unwrap_or_default());
+            }
+        }
+        Ok(authenticated)
+    }
+
+    async fn typed_request(
+        &self,
+        model: &ProviderModel,
+        mut options: StreamOptions,
+    ) -> std::result::Result<RequestOptions, String> {
+        let mut subject = auth_model(model);
+        let mut request = RequestOptions::from(self.request_auth(&subject, &options).await?);
+        if let Some(base_url) = &request.base_url {
+            subject.base_url.clone_from(base_url);
+        }
+        request.headers = apply_headers(&subject, request.headers, &mut options).await?;
+        request.env.extend(options.env);
+        request.identity = options.identity;
+        Ok(request)
+    }
+}
+
+#[async_trait]
+impl ClassifierRequestResolver for LocalModels {
+    async fn resolve(
+        &self,
+        model: &ProviderModel,
+        signal: Option<&CancellationToken>,
+    ) -> std::result::Result<RequestOptions, String> {
+        self.0
+            .typed_request(
+                model,
+                StreamOptions {
+                    signal: signal.cloned().unwrap_or_default(),
+                    ..Default::default()
+                },
+            )
+            .await
+    }
+}
+
+#[async_trait]
+impl ImageModels for LocalModels {
+    async fn available_images(
+        &self,
+        provider: Option<&str>,
+        signal: &CancellationToken,
+    ) -> felan_extension::Result<Vec<ImageModelInfo>> {
+        let authenticated = self
+            .0
+            .authenticated_providers("image", provider, signal)
+            .await?;
+        Ok(available_image_models(&self.0.catalog, &authenticated)
+            .iter()
+            .map(ProviderModel::image_info)
+            .collect())
+    }
+
+    async fn generate_images(
+        &self,
+        reference: &ModelReference,
+        context: ImagesContext,
+        signal: &CancellationToken,
+    ) -> felan_extension::Result<AssistantImages> {
+        let model = self
+            .0
+            .catalog
+            .find_of_type("image", &reference.provider, &reference.id)
+            .and_then(|raw| ProviderModel::deserialize(raw).ok())
+            .filter(|model| model.api == "openrouter-images")
+            .ok_or("Requested image model is unavailable in this session.")?;
+        let options = self
+            .0
+            .typed_request(
+                &model,
+                StreamOptions {
+                    signal: signal.clone(),
+                    ..Default::default()
+                },
+            )
+            .await?;
+        Ok(self
+            .0
+            .typed_client()?
+            .generate_images(&model, &context, &options, Some(signal))
+            .await)
     }
 }
 
@@ -467,6 +728,9 @@ impl StreamFn for LocalModels {
         Ok(stream)
     }
 }
+
+#[cfg(all(test, unix))]
+mod typed_tests;
 
 #[cfg(all(test, unix))]
 mod tests {

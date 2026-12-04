@@ -263,6 +263,7 @@ async fn m1_session_scope_matches_local_providers() {
             model: None,
             thinking_level: None,
         })
+        .await
         .unwrap();
     assert_eq!(prepared.extension_configs, oracle["config"]);
     assert_eq!(
@@ -312,6 +313,7 @@ async fn m1_session_scope_matches_local_providers() {
         runtime: prepared.runtime,
         models: model,
         session_models: Default::default(),
+        image_models: prepared.image_models,
         ports: ["felan.sessions@1", "felan.browser.authorization@1"]
             .into_iter()
             .map(|k| (k.into(), FixtureHost::default().maintenance()))

@@ -367,21 +367,26 @@ impl Registry {
         }
         let user_skill_dir = env.home_dir.join(".agents/skills");
         let project_skill_dir = env.cwd.join(".agents/skills");
-        let comp = provider.prepare(SessionCompositionRequest {
-            environment: env,
-            root_id: identity.root.clone(),
-            packages,
-            overrides: overrides.clone(),
-            model: params.get("model").cloned(),
-            thinking_level: params["thinking"].as_str().map(String::from),
-        })?;
+        let comp = provider
+            .prepare(SessionCompositionRequest {
+                environment: env,
+                root_id: identity.root.clone(),
+                packages,
+                overrides: overrides.clone(),
+                model: params.get("model").cloned(),
+                thinking_level: params["thinking"].as_str().map(String::from),
+            })
+            .await?;
         let runtime = crate::process_runtime::ProcessRuntime::new(
             self,
             &id,
             &identity.root,
             comp.runtime.clone(),
         );
-        let models = provider.create_model_runtime(dir)?;
+        let models = match comp.model_runtime {
+            Some(models) => models,
+            None => provider.create_model_runtime(dir)?,
+        };
         let session_models = Arc::new(OnceLock::new());
         let slot = Arc::new(OnceLock::<Weak<Entry>>::new());
         let update_extension_config = crate::configuration::session_config_writer(
@@ -400,6 +405,7 @@ impl Registry {
                 runtime: runtime.clone(),
                 models: models.clone(),
                 session_models: session_models.clone(),
+                image_models: comp.image_models,
                 ports: ports(self, identity.clone(), &cwd)?,
                 secrets: None,
                 allowed_models: None,

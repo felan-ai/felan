@@ -17,12 +17,17 @@ const endpoints = {
   'google-vertex': model => `/v1/publishers/google/models/${encodeURIComponent(model)}:streamGenerateContent?alt=sse`,
   'bedrock-converse-stream': model => `/model/${encodeURIComponent(model)}/converse-stream`,
   'mistral-conversations': '/v1/chat/completions',
+  'pi-messages': '/v1/messages',
+  'typesafe-system-one': '/v1/systemone',
+  'openai-decisions': '/v1/decisions',
+  'openrouter-images': '/v1/chat/completions',
 };
 const binaryApi = 'bedrock-converse-stream';
 const googleApi = api => api === 'google-generative-ai' || api === 'google-vertex';
 const syntheticEnvKey = {
   'google-generative-ai': 'GEMINI_API_KEY', 'google-vertex': 'GOOGLE_CLOUD_API_KEY',
   'bedrock-converse-stream': 'AWS_BEARER_TOKEN_BEDROCK', 'mistral-conversations': 'MISTRAL_API_KEY',
+  'pi-messages': 'RADIUS_API_KEY',
 };
 const codexToken = ['e30', Buffer.from(JSON.stringify({
   'https://api.openai.com/auth': { chatgpt_account_id: 'fixture-account' },
@@ -155,17 +160,22 @@ export async function provider(i, scripts, records, host = 'm1', titles = [], {
       ...(encoding === 'zstd' && { bodyBase64: bytes.toString('base64') }),
     });
     gates.emit('request');
-    const requestApi = apis.get(requestModel) ?? api;
+    const requestApi = apis.get(requestModel) ?? (script?.fixtureApi || api);
     const route = endpoints[requestApi];
     if (!script || script.connection !== undefined || req.method !== 'POST' || req.url !== (typeof route === 'function' ? route(requestModel) : route)) {
       throw Error(`Unexpected provider request ${number}: ${req.method} ${req.url} for model ${requestModel}`);
     }
-    if (host === 'k7') {
+    if (host === 'k7' || host === 'k12') {
       const key = requestApi === 'openai-codex-responses' ? codexToken : 'local-fixture';
       const valid = googleApi(requestApi) ? req.headers['x-goog-api-key'] === key
         : requestApi === 'anthropic-messages' ? req.headers['x-api-key'] === key : req.headers.authorization === `Bearer ${key}`;
       assert(valid,
         `Unexpected fixture authentication for request ${number}`);
+    }
+    if (script.offeredTools || script.absentTools) {
+      const names = new Set((request.tools ?? []).map(tool => tool.function?.name ?? tool.name));
+      for (const name of script.offeredTools ?? []) assert(names.has(name), `Expected tool ${name}`);
+      for (const name of script.absentTools ?? []) assert(!names.has(name), `Unexpected tool ${name}`);
     }
     if (script.memorySummary !== undefined) {
       assert(request.messages?.some(message => message.role === 'user' && Array.isArray(message.content) &&
@@ -194,12 +204,40 @@ export async function provider(i, scripts, records, host = 'm1', titles = [], {
       await sleep(script.startDelay, undefined, { ref: false });
       if (res.destroyed) return;
     }
+    if (['typesafe-system-one', 'openai-decisions', 'openrouter-images'].includes(requestApi)) {
+      res.writeHead(200, { 'content-type': 'application/json' });
+      res.end(JSON.stringify(script.fixtureResponse));
+      return;
+    }
     const parts = streamParts(script.parts, res);
     if (requestApi === binaryApi) {
       res.writeHead(200, { 'content-type': 'application/vnd.amazon.eventstream', 'x-amzn-requestid': `bedrock_fixture_${number}` });
       return bedrock(res, parts, script.finish, script.usage);
     }
     res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-cache' });
+    if (requestApi === 'pi-messages') {
+      const emit = value => res.write(`data: ${JSON.stringify(value)}\n\n`);
+      emit({ type: 'start' });
+      let index = 0;
+      for await (const part of parts) {
+        if (part.tool) {
+          const toolCall = { type: 'toolCall', id: part.id, name: part.tool, arguments: part.args };
+          emit({ type: 'toolcall_start', contentIndex: index, id: part.id, toolName: part.tool });
+          emit({ type: 'toolcall_delta', contentIndex: index, delta: JSON.stringify(part.args) });
+          emit({ type: 'toolcall_end', contentIndex: index, toolCall });
+        } else {
+          emit({ type: 'text_start', contentIndex: index });
+          emit({ type: 'text_delta', contentIndex: index, delta: part.text });
+          emit({ type: 'text_end', contentIndex: index, content: part.text });
+        }
+        index++;
+      }
+      if (!res.destroyed) {
+        emit({ type: 'done', reason: script.finish === 'tool_calls' ? 'toolUse' : 'stop', usage: { input: 12, output: 3, cacheRead: 0, cacheWrite: 0, totalTokens: 15, cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 } } });
+        res.end();
+      }
+      return;
+    }
     if (googleApi(requestApi)) return google(res, requestModel, number, parts, script.finish, script.usage);
     if (requestApi === 'mistral-conversations') return mistral(res, requestModel, number, parts, script.finish, script.usage);
     if (requestApi === 'anthropic-messages') return anthropic(res, request.model, number, parts, script.finish, script.usage);

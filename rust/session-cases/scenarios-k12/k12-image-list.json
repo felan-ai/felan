@@ -1,0 +1,99 @@
+{
+  "legacyTranscript": "provider-cache-session",
+  "name": "List configured image models.",
+  "model": {
+    "extraProviders": {
+      "openrouter": {
+        "api": "openrouter-images",
+        "models": []
+      }
+    }
+  },
+  "steps": [
+    {
+      "send": {
+        "op": "hello",
+        "params": {
+          "clientVersion": "$version",
+          "protocol": 1,
+          "kind": "headless",
+          "interactionKinds": [
+            "form"
+          ],
+          "capabilities": [],
+          "target": "$target"
+        }
+      }
+    },
+    {
+      "send": {
+        "op": "attach",
+        "session": "c0de0000-c0de-4c0d-8000-000000000001",
+        "params": {
+          "expected": "$identity"
+        }
+      }
+    },
+    {
+      "send": {
+        "op": "prompt",
+        "session": "c0de0000-c0de-4c0d-8000-000000000001",
+        "params": {
+          "text": "List configured image models."
+        }
+      },
+      "save": {
+        "run": "result.runId"
+      }
+    },
+    {
+      "wait": {
+        "change.type": "message.completed",
+        "change.message.role": "tool"
+      },
+      "expect": {
+        "change.message.content.0.isError": false
+      }
+    },
+    {
+      "wait": {
+        "change.type": "message.completed",
+        "change.message.role": "assistant",
+        "change.message.content.0.text": "Hello."
+      }
+    },
+    {
+      "wait": {
+        "change.type": "run.updated",
+        "change.run.state": "idle",
+        "change.run.id": "$run"
+      }
+    }
+  ],
+  "provider": [
+    {
+      "startDelay": 100,
+      "offeredTools": [
+        "generate_images"
+      ],
+      "parts": [
+        {
+          "tool": "generate_images",
+          "id": "fixture01",
+          "args": {
+            "action": "list"
+          }
+        }
+      ],
+      "finish": "tool_calls"
+    },
+    {
+      "startDelay": 100,
+      "parts": [
+        {
+          "text": "Hello."
+        }
+      ]
+    }
+  ]
+}

@@ -122,9 +122,20 @@ pub fn local_installation_with_builtin_configs(
 struct LocalRuntime;
 impl RuntimeProvider for LocalRuntime {
     fn create_runtime(&self, r: RuntimeRequest) -> Result<Arc<dyn AgentRuntime>> {
+        self.create_session_runtime(r, None)
+    }
+    fn accepts_local_classifier(&self) -> bool {
+        true
+    }
+    fn create_session_runtime(
+        &self,
+        r: RuntimeRequest,
+        classifier: Option<Arc<dyn Classifier>>,
+    ) -> Result<Arc<dyn AgentRuntime>> {
         let mut o = HostAgentRuntimeOptions::new(r.session_storage, r.agent_storage);
         o.agent_dir = Some(r.agent_dir);
         o.path_access = PathAccess::Host;
+        o.classifier = classifier;
         o.host = Some(Host {
             name: "Felan".into(),
             version: MANAGER_VERSION.into(),
@@ -236,6 +247,7 @@ impl LocalSessionRuntime {
         Ok(())
     }
 }
+#[async_trait]
 impl SessionRuntimeProvider for LocalSessionRuntime {
     fn create_host_services(&self, input: HostServicesRequest) -> Result<HostServices> {
         input.owner.assert_current()?;
@@ -393,7 +405,7 @@ impl SessionRuntimeProvider for LocalSessionRuntime {
         )?;
         Ok(())
     }
-    fn prepare(&self, r: SessionCompositionRequest) -> Result<SessionComposition> {
+    async fn prepare(&self, r: SessionCompositionRequest) -> Result<SessionComposition> {
         let env = r.environment;
         self.check_environment(&env)?;
         let settings = settings(&env.agent_dir);
@@ -454,16 +466,34 @@ impl SessionRuntimeProvider for LocalSessionRuntime {
         let storage = env.session_storage_base.join(segment);
         mkdir_private(&storage)?;
         mkdir_private(&env.agent_storage_root)?;
-        let runtime = self.runtime.create_runtime(RuntimeRequest {
-            cwd: env.cwd.clone(),
-            agent_dir: env.agent_dir.clone(),
-            session_storage: storage,
-            agent_storage: env.agent_storage_root.clone(),
-        })?;
+        let models = Arc::new(self.load_models(&env.agent_dir, false)?);
+        let classifier = if self.runtime.accepts_local_classifier() {
+            let configured = models::classifier_setting(&settings)?;
+            let (classifier, warnings) = models.classifier(&configured).await;
+            diagnostics.extend(
+                warnings
+                    .into_iter()
+                    .map(|message| json!({"type":"warning", "message":message})),
+            );
+            classifier
+        } else {
+            None
+        };
+        let runtime = self.runtime.create_session_runtime(
+            RuntimeRequest {
+                cwd: env.cwd.clone(),
+                agent_dir: env.agent_dir.clone(),
+                session_storage: storage,
+                agent_storage: env.agent_storage_root.clone(),
+            },
+            classifier,
+        )?;
         let mut paths = vec!["<inline:@felan-ai/agent-core/runtime-tools>".into()];
         paths.extend(packages.iter().map(|p| format!("<inline:{p}>")));
         Ok(SessionComposition {
             runtime,
+            model_runtime: Some(models.clone()),
+            image_models: Some(models),
             packages,
             trusted_inline_paths: paths,
             approval_exempt_tools: self.exempt.clone(),

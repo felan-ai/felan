@@ -35,6 +35,8 @@ felan-models-anthropic = { path = "crates/felan-models-anthropic" }
 felan-models-google = { path = "crates/felan-models-google" }
 felan-models-bedrock = { path = "crates/felan-models-bedrock" }
 felan-models-mistral = { path = "crates/felan-models-mistral" }
+felan-models-pi-messages = { path = "crates/felan-models-pi-messages" }
+felan-models-classifiers = { path = "crates/felan-models-classifiers" }
 felan-auth = { path = "crates/felan-auth" }
 felan-catalog = { path = "crates/felan-catalog" }
 felan-compaction = { path = "crates/felan-compaction" }

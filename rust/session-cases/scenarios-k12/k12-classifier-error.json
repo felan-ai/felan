@@ -1,0 +1,121 @@
+{
+  "legacyTranscript": "provider-cache-session",
+  "name": "Classify the color.",
+  "model": {
+    "extraProviders": {
+      "typesafe": {
+        "api": "typesafe-system-one",
+        "models": []
+      }
+    }
+  },
+  "steps": [
+    {
+      "send": {
+        "op": "hello",
+        "params": {
+          "clientVersion": "$version",
+          "protocol": 1,
+          "kind": "headless",
+          "interactionKinds": [
+            "form"
+          ],
+          "capabilities": [],
+          "target": "$target"
+        }
+      }
+    },
+    {
+      "send": {
+        "op": "attach",
+        "session": "c0de0000-c0de-4c0d-8000-000000000001",
+        "params": {
+          "expected": "$identity"
+        }
+      }
+    },
+    {
+      "send": {
+        "op": "prompt",
+        "session": "c0de0000-c0de-4c0d-8000-000000000001",
+        "params": {
+          "text": "Classify the color."
+        }
+      },
+      "save": {
+        "run": "result.runId"
+      }
+    },
+    {
+      "wait": {
+        "change.type": "message.completed",
+        "change.message.role": "tool",
+        "change.message.content.0.text": "Classification failed. Check the configured classifier and request."
+      },
+      "expect": {
+        "change.message.content.0.isError": true
+      }
+    },
+    {
+      "wait": {
+        "change.type": "message.completed",
+        "change.message.role": "assistant",
+        "change.message.content.0.text": "Hello."
+      }
+    },
+    {
+      "wait": {
+        "change.type": "run.updated",
+        "change.run.state": "idle",
+        "change.run.id": "$run"
+      }
+    }
+  ],
+  "provider": [
+    {
+      "startDelay": 100,
+      "offeredTools": [
+        "classify"
+      ],
+      "parts": [
+        {
+          "tool": "classify",
+          "id": "fixture01",
+          "args": {
+            "state": {
+              "color": "violet"
+            },
+            "questions": {
+              "verdict": {
+                "type": "bool",
+                "instructions": "Is the color violet?",
+                "criteria": {
+                  "true": "Yes",
+                  "false": "No"
+                }
+              }
+            }
+          }
+        }
+      ],
+      "finish": "tool_calls"
+    },
+    {
+      "model": "jev-latest",
+      "fixtureApi": "typesafe-system-one",
+      "startDelay": 100,
+      "fixtureResponse": {
+        "id": "invalid-classifier-result",
+        "answers": {}
+      }
+    },
+    {
+      "startDelay": 100,
+      "parts": [
+        {
+          "text": "Hello."
+        }
+      ]
+    }
+  ]
+}

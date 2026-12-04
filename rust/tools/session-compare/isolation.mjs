@@ -30,7 +30,7 @@ process.on('exit', () => {
 for (const [signal, code] of [['SIGINT', 130], ['SIGTERM', 143]]) process.once(signal, () => process.exit(code));
 
 export function scenarioDirectories(host) {
-  assert(['m1', 'k4', 'k4-title', 'k7', 'k7b', 'k8', 'k9', 'packaged'].includes(host), 'Unknown comparison host');
+  assert(['m1', 'k4', 'k4-title', 'k7', 'k7b', 'k8', 'k9', 'k12', 'packaged'].includes(host), 'Unknown comparison host');
   if (host === 'm1') return ['scenarios', 'scenarios-native-compaction'];
   return host === 'k4' ? ['scenarios', 'scenarios-k4'] : [`scenarios-${host}`];
 }

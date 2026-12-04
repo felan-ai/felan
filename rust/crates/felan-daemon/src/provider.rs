@@ -8,9 +8,12 @@ use crate::{
     lifecycle::Mode,
 };
 use async_trait::async_trait;
-use felan_extension::providers::ModelRuntime;
-use felan_models::CancellationToken;
-use felan_runtime::AgentRuntime;
+use felan_extension::{
+    providers::ModelRuntime,
+    services::{AssistantImages, ImageModelInfo, ImagesContext},
+};
+use felan_models::{CancellationToken, ModelReference};
+use felan_runtime::{AgentRuntime, Classifier};
 use indexmap::{IndexMap, IndexSet};
 pub use local::*;
 pub use secrets::{SecretBackend, SecretStorage};
@@ -35,6 +38,16 @@ pub struct RuntimeRequest {
 }
 pub trait RuntimeProvider: Send + Sync {
     fn create_runtime(&self, request: RuntimeRequest) -> Result<Arc<dyn AgentRuntime>>;
+    fn accepts_local_classifier(&self) -> bool {
+        false
+    }
+    fn create_session_runtime(
+        &self,
+        request: RuntimeRequest,
+        _classifier: Option<Arc<dyn Classifier>>,
+    ) -> Result<Arc<dyn AgentRuntime>> {
+        self.create_runtime(request)
+    }
 }
 #[derive(Clone, Debug)]
 pub struct EnvironmentRequest {
@@ -64,12 +77,28 @@ pub struct SessionCompositionRequest {
     pub model: Option<Value>,
     pub thinking_level: Option<String>,
 }
+#[async_trait]
+pub trait ImageModels: Send + Sync {
+    async fn available_images(
+        &self,
+        provider: Option<&str>,
+        signal: &CancellationToken,
+    ) -> felan_extension::Result<Vec<ImageModelInfo>>;
+    async fn generate_images(
+        &self,
+        reference: &ModelReference,
+        context: ImagesContext,
+        signal: &CancellationToken,
+    ) -> felan_extension::Result<AssistantImages>;
+}
 pub struct SessionComposition {
     pub skill_paths: Vec<PathBuf>,
     pub append_system_prompt: Vec<String>,
     pub dynamic_thinking: bool,
     pub extension_configs: Value,
     pub runtime: Arc<dyn AgentRuntime>,
+    pub model_runtime: Option<Arc<dyn ModelRuntime>>,
+    pub image_models: Option<Arc<dyn ImageModels>>,
     pub packages: Vec<String>,
     pub trusted_inline_paths: Vec<String>,
     pub approval_exempt_tools: Vec<String>,
@@ -94,6 +123,7 @@ pub struct HostServices {
     pub subscriptions: Option<Arc<dyn ServicePort>>,
     pub prepare_root: Option<Arc<dyn ServicePort>>,
 }
+#[async_trait]
 pub trait SessionRuntimeProvider: Send + Sync {
     fn create_host_services(&self, request: HostServicesRequest) -> Result<HostServices>;
     fn create_model_runtime(&self, agent_dir: &Path) -> Result<Arc<dyn ModelRuntime>>;
@@ -108,7 +138,7 @@ pub trait SessionRuntimeProvider: Send + Sync {
         overrides: &[Value],
     ) -> Result<()>;
     fn configuration(&self, packages: &[String]) -> Result<Vec<Value>>;
-    fn prepare(&self, request: SessionCompositionRequest) -> Result<SessionComposition>;
+    async fn prepare(&self, request: SessionCompositionRequest) -> Result<SessionComposition>;
 }
 #[async_trait]
 pub trait ServicePort: Send + Sync {
@@ -169,6 +199,7 @@ pub struct SessionInputs {
     pub runtime: Arc<dyn AgentRuntime>,
     pub models: Arc<dyn ModelRuntime>,
     pub session_models: Arc<std::sync::OnceLock<Arc<felan_extension::providers::SessionModels>>>,
+    pub image_models: Option<Arc<dyn ImageModels>>,
     pub ports: IndexMap<String, Arc<dyn ServicePort>>,
     pub secrets: Option<Arc<SecretBackend>>,
     pub allowed_models: Option<Vec<felan_models::ModelReference>>,
