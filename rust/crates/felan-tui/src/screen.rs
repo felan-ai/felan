@@ -1,6 +1,7 @@
 use std::{
     cell::{Cell, RefCell},
     rc::Rc,
+    time::Duration,
 };
 
 use felan_client::{
@@ -32,7 +33,7 @@ use felan_tui_view::{
         transcript_components::TranscriptStyle,
         types::{MermaidMode, NoteLevel, TranscriptSettings},
     },
-    theme::{ThemeColor, client_markdown_theme, client_select_list_theme},
+    theme::{Theme, ThemeColor, client_markdown_theme, client_select_list_theme},
     tool_activity::LocalToolDisplayMode,
     transcript::{TranscriptProjector, transcript_note_text},
 };
@@ -41,7 +42,10 @@ use felan_tui_widgets::{
     StackEntryOptions, StackOptions, Text, TruncatedText, VStack,
 };
 use serde_json::Value;
-use tokio::sync::{Notify, mpsc};
+use tokio::{
+    sync::{Notify, mpsc},
+    time::Instant,
+};
 
 use crate::{
     commands::tui_commands,
@@ -69,7 +73,7 @@ pub struct DaemonTuiScreen {
     header: Rc<RefCell<Text>>,
     notices: Rc<RefCell<Container>>,
     queue: Rc<RefCell<Container>>,
-    activity: Rc<RefCell<Text>>,
+    activity: Rc<RefCell<WorkingIndicator>>,
     transcript: Rc<RefCell<AgentTranscript>>,
     projector: RefCell<TranscriptProjector>,
     transcript_key: RefCell<Option<TranscriptKey>>,
@@ -196,7 +200,7 @@ impl DaemonTuiScreen {
             },
         ));
         let queue = component_handle(Container::default());
-        let activity = component_handle(Text::new("", 1, 0, None));
+        let activity = component_handle(WorkingIndicator::default());
         let inline = component_handle(Container::default());
         let footer = component_handle(PowerlineFooter::default());
         let has_footer = Rc::new(Cell::new(false));
@@ -438,6 +442,26 @@ impl DaemonTuiScreen {
         Ok(())
     }
 
+    pub(crate) fn activity_deadline(&self) -> Option<Instant> {
+        self.activity.borrow().deadline
+    }
+
+    pub(crate) fn clear_footer(&self) {
+        *self.footer.borrow_mut() = PowerlineFooter::default();
+    }
+
+    pub(crate) fn advance_activity(&self) {
+        let mut activity = self.activity.borrow_mut();
+        if let Some(deadline) = activity.deadline {
+            let elapsed = (Instant::now() - deadline).as_millis() / WORKING_INTERVAL.as_millis();
+            let steps = u32::try_from(elapsed + 1).unwrap_or(1);
+            activity.frame = (activity.frame + steps as usize) % WORKING_FRAMES.len();
+            activity.deadline = Some(deadline + WORKING_INTERVAL * steps);
+            activity.invalidate();
+            self.dialogs.tui.borrow().request_render();
+        }
+    }
+
     pub fn update(&self, values: &Value) {
         self.controller.refresh();
         let theme = (self.dialogs.theme)();
@@ -635,11 +659,19 @@ impl DaemonTuiScreen {
             self.update_transcript(snapshot, values);
             self.update_footer(snapshot, values);
         });
-        self.activity.borrow_mut().set_text(if working.is_empty() {
-            working
+        let border = if self
+            .editor
+            .borrow()
+            .editor()
+            .text()
+            .trim_start()
+            .starts_with('!')
+        {
+            ThemeColor::BashMode
         } else {
-            theme.fg(ThemeColor::Accent, &format!("⠐◉ {working}"))
-        });
+            ThemeColor::thinking_border(&self.thinking.borrow())
+        };
+        self.activity.borrow_mut().update(working, theme, border);
         let terminal_progress = values["terminalProgress"] == true && running;
         let mut tui = self.dialogs.tui.borrow_mut();
         if self.progress_active.replace(terminal_progress) != terminal_progress {
@@ -805,6 +837,66 @@ pub(crate) fn transcript_settings(values: &Value) -> TranscriptSettings {
             Some("final") => MermaidMode::Final,
             _ => MermaidMode::Streaming,
         }),
+    }
+}
+
+const WORKING_FRAMES: [&str; 6] = ["⠐◉ ", "⠈◉ ", " ◉⠁", " ◉⠂", " ◉⠄", "⠠◉ "];
+const WORKING_INTERVAL: Duration = Duration::from_millis(120);
+
+#[derive(Default)]
+struct WorkingIndicator {
+    message: String,
+    palette: Option<(Rc<Theme>, ThemeColor)>,
+    frame: usize,
+    deadline: Option<Instant>,
+    cached: Option<(usize, Lines)>,
+}
+
+impl WorkingIndicator {
+    fn update(&mut self, message: String, theme: Rc<Theme>, border: ThemeColor) {
+        let new_theme = self
+            .palette
+            .as_ref()
+            .is_none_or(|(old, _)| !Rc::ptr_eq(old, &theme));
+        let color_changed =
+            new_theme || self.palette.as_ref().is_some_and(|(_, old)| *old != border);
+        if message.is_empty() {
+            self.deadline = None;
+        } else if self.deadline.is_none() || new_theme {
+            self.frame = 0;
+            self.deadline = Some(Instant::now() + WORKING_INTERVAL);
+        }
+        if color_changed || self.message != message {
+            self.message = message;
+            self.palette = Some((theme, border));
+            self.invalidate();
+        }
+    }
+}
+
+impl Component for WorkingIndicator {
+    fn render(&mut self, width: usize) -> Lines {
+        if self.message.is_empty() || self.palette.is_none() {
+            return Lines::default();
+        }
+        if let Some((cached_width, output)) = &self.cached
+            && *cached_width == width
+        {
+            return output.clone();
+        }
+        let Some((theme, border)) = &self.palette else {
+            return Lines::default();
+        };
+        let spinner = theme.fg(ThemeColor::Accent, WORKING_FRAMES[self.frame]);
+        let message = theme.fg(*border, &self.message);
+        let body = Text::new(format!("{spinner} {message}"), 1, 0, None).render(width);
+        let output = lines(std::iter::once(Rc::<str>::from("")).chain(body.iter().cloned()));
+        self.cached = Some((width, output.clone()));
+        output
+    }
+
+    fn invalidate(&mut self) {
+        self.cached = None;
     }
 }
 

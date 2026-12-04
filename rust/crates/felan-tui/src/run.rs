@@ -41,7 +41,9 @@ use tokio_util::sync::CancellationToken;
 
 use crate::{
     commands::{CommandContext, DaemonAction, Outcome},
-    controller::{Result, TuiSessionController, TuiSessionOptions, is_idle, rows, string},
+    controller::{
+        Result, SessionEntry, TuiSessionController, TuiSessionOptions, is_idle, rows, string,
+    },
     interactions::{
         TerminalFormHost, TerminalInteractions, handle_form_request,
         pending as pending_interactions, present_interaction,
@@ -182,41 +184,39 @@ async fn run(
     }
     screen.apply_preferences(context.preferences.borrow().values())?;
     screen.update(context.preferences.borrow().values());
-    let result = drive_unix(
-        tui.clone(),
-        input,
-        event_loop(
+    match drive_unix(tui, input, async {
+        let relaunch = event_loop(
             context.clone(),
             inputs,
             forms,
             options.initial_message,
             options.verbose,
-        ),
-    )
-    .await;
-    signal.cancel();
+        )
+        .await;
+        finish(&context, relaunch).await
+    })
+    .await
+    {
+        Ok(DriveExit::Application(result)) => result,
+        Ok(DriveExit::EndOfInput) => finish(&context, Ok(None)).await,
+        Err(error) => finish(&context, Err(error.to_string())).await,
+    }
+}
+
+async fn finish(
+    context: &CommandContext,
+    relaunch: std::result::Result<Option<DaemonIdentity>, String>,
+) -> std::result::Result<TerminalExit, String> {
+    let screen = &context.screen;
+    let controller = &screen.controller;
+    context.signal.cancel();
     context.setup.dispose();
     screen
         .dialogs
         .dialogs
         .borrow_mut()
-        .dispose(&mut tui.borrow_mut());
-    let restarting = matches!(&result, Ok(DriveExit::Application(Ok(Some(_)))));
-    let session = if restarting {
-        controller
-            .session_id()
-            .or_else(|| context.options.session_id.clone())
-    } else {
-        controller.with_snapshot(|s| {
-            s.filter(|s| {
-                rows(&s["history"]["entries"]).iter().any(|entry| {
-                    matches!(entry["role"].as_str(), Some("user" | "assistant"))
-                        || entry["customType"] == "bashExecution"
-                })
-            })
-            .map(|s| string(&s["session"]).to_owned())
-        })
-    };
+        .dispose(&mut screen.dialogs.tui.borrow_mut());
+    let restarting = matches!(&relaunch, Ok(Some(_)));
     let cwd = controller.with_snapshot(|s| {
         s.and_then(|s| s["cwd"].as_str())
             .unwrap_or(&context.options.cwd)
@@ -224,15 +224,27 @@ async fn run(
     });
     let draft = screen.draft();
     controller.dispose().await;
-    let relaunch = match result.map_err(|error| error.to_string())? {
-        DriveExit::Application(result) => result?,
-        DriveExit::EndOfInput => None,
+    screen.clear_footer();
+    let session = if restarting {
+        controller
+            .session_id()
+            .or_else(|| context.options.session_id.clone())
+    } else {
+        let resumable = controller.with_snapshot(|s| {
+            s.map_or(controller.session_entry() != SessionEntry::New, |s| {
+                rows(&s["history"]["entries"]).iter().any(|entry| {
+                    matches!(entry["role"].as_str(), Some("user" | "assistant"))
+                        || entry["customType"] == "bashExecution"
+                })
+            })
+        });
+        resumable.then(|| controller.session_id()).flatten()
     };
     Ok(TerminalExit {
         session,
         draft,
         cwd,
-        relaunch,
+        relaunch: relaunch?,
     })
 }
 
@@ -336,6 +348,7 @@ async fn event_loop(
             });
         }
         let dialogue_deadline = timers.values().min().copied();
+        let activity_deadline = screen.activity_deadline();
         let mut redraw = false;
         tokio::select! {
             biased;
@@ -350,6 +363,7 @@ async fn event_loop(
             ()=wait_for(autocomplete_timer.map(|(_,when)|when))=>{
                 if let Some((revision,_))=autocomplete_timer.take(){screen.editor.borrow_mut().editor_mut().fire_autocomplete_timer(revision);}
             }
+            ()=wait_for(activity_deadline)=>screen.advance_activity(),
             Some(form)=forms.recv()=>handle_form_request(local.clone(),controller.clone(),form),
             Some(event)=incoming.recv()=>{
                 match event {

@@ -17,8 +17,8 @@ use super::{
         SESSION_EXECUTION_COMPLETION_MESSAGE_TYPE, SubagentCompletionComponent, completion_notices,
     },
     transcript_components::{
-        AgentToolPresentation, TranscriptAssistant, TranscriptSkillInvocation, TranscriptStyle,
-        TranscriptTool, parse_skill_block,
+        AgentToolPresentation, ThemeSource, TranscriptAssistant, TranscriptSkillInvocation,
+        TranscriptStyle, TranscriptTool, parse_skill_block,
     },
     types::{AgentViewTranscript, NoteLevel, StreamContent},
 };
@@ -26,7 +26,7 @@ use crate::{
     compaction_presentation::{CompactionLayout, TranscriptCompaction},
     completion_text::message_text,
     shell_execution::{ShellExecution, ShellExecutionMessage},
-    theme::{ThemeBg, ThemeColor, key_text},
+    theme::{Theme, ThemeBg, ThemeColor, key_text},
     tool_activity::{LocalToolDisplayMode, ProjectedToolState, SnapshotLive, ToolActivityState},
     transcript::{items, string, transcript_note_text},
 };
@@ -409,7 +409,6 @@ impl AgentTranscript {
     }
 
     fn annotations(&mut self, projection: &AgentViewTranscript, index: usize) {
-        let theme = (self.style.theme)();
         for note in projection.notes.iter().filter(|note| note.before == index) {
             self.spacer();
             let color = match note.level {
@@ -417,12 +416,12 @@ impl AgentTranscript {
                 NoteLevel::Warning => ThemeColor::Warning,
                 NoteLevel::Error => ThemeColor::Error,
             };
-            self.container.add_child(component_handle(Text::new(
-                theme.fg(color, &transcript_note_text(&note.text, note.level)),
-                1,
-                0,
-                None,
-            )));
+            self.container.add_child(component_handle(TranscriptNote {
+                theme: self.style.theme.clone(),
+                color,
+                text: transcript_note_text(&note.text, note.level),
+                styled: None,
+            }));
         }
         for fallback in projection
             .fallbacks
@@ -657,7 +656,35 @@ impl Component for AgentTranscript {
     }
 }
 
-type RenderedComponent = (Rc<crate::theme::Theme>, Option<ComponentHandle>);
+struct TranscriptNote {
+    theme: ThemeSource,
+    color: ThemeColor,
+    text: String,
+    styled: Option<(Rc<Theme>, Text)>,
+}
+
+impl Component for TranscriptNote {
+    fn render(&mut self, width: usize) -> Lines {
+        let theme = (self.theme)();
+        if self
+            .styled
+            .as_ref()
+            .is_none_or(|(current, _)| !Rc::ptr_eq(current, &theme))
+        {
+            let text = Text::new(theme.fg(self.color, &self.text), 1, 0, None);
+            self.styled = Some((theme, text));
+        }
+        self.styled
+            .as_mut()
+            .map_or_else(Lines::default, |(_, text)| text.render(width))
+    }
+
+    fn invalidate(&mut self) {
+        self.styled = None;
+    }
+}
+
+type RenderedComponent = (Rc<Theme>, Option<ComponentHandle>);
 struct RenderedMessage {
     message: Rc<Value>,
     fallback: String,
