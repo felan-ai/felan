@@ -6,6 +6,7 @@ import type { DatabaseSync, StatementSync } from 'node:sqlite';
 import type { DaemonOwnership } from './ownership.js';
 import { durableWrites, syncDescriptor } from './durability.js';
 import { assertOwnedFile, DaemonSecurityError, isWritableByOthers } from './native-ownership.js';
+import { withNewWindowsSessionDirectory } from './native-windows.js';
 import { assertPathIdentity, pathIdentity, pathInside, pinPathAncestry, pinPathChain, storeDirectory, type PathIdentity } from './target.js';
 import { ControlStoreError } from './control-state.js';
 
@@ -62,9 +63,13 @@ export function prepareControlDirectory(owner: DaemonOwnership, directory: strin
   return actual;
 }
 
-export function prepareSessionDirectory(owner: DaemonOwnership, directory: string): void {
+export function withSessionDirectory(owner: DaemonOwnership, directory: string, write: () => void): void {
   const path = owner.assertOwnsPath(directory);
-  if (existsSync(path)) return;
+  if (existsSync(path)) { write(); return; }
+  if (process.platform === 'win32') {
+    withNewWindowsSessionDirectory(path, owner.target.principal, guardOwnedPaths(owner, [directory]), write);
+    return;
+  }
   let parent = dirname(path);
   while (!existsSync(parent)) parent = dirname(parent);
   const pins = pinPathChain(parent, owner.target.principal);
@@ -73,6 +78,7 @@ export function prepareSessionDirectory(owner: DaemonOwnership, directory: strin
   }
   for (const pin of pins) assertPathIdentity(pin);
   prepareControlDirectory(owner, path);
+  write();
 }
 
 /** Session projections are stored as their own rows, keyed by `[session, key]`. */
