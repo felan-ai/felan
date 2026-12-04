@@ -76,7 +76,7 @@ pub(crate) struct RemoteRequest {
     pub session_id: Option<String>,
 }
 impl Registry {
-    async fn setup_model_ready(&self) -> bool {
+    pub(crate) async fn setup_model_ready(&self) -> bool {
         if !self
             .input
             .config
@@ -190,15 +190,30 @@ impl Registry {
                         {
                             return Err(reject("unavailable").into());
                         }
-                        if r.input
+                        let available = r
+                            .input
                             .models
                             .available_models(None)
                             .await
-                            .map_err(crate::provider::fail)?
-                            .is_empty()
-                            && !r.setup_model_ready().await
+                            .map_err(crate::provider::fail)?;
+                        let model = params.get("model");
+                        if available.is_empty() && (model.is_some() || !r.setup_model_ready().await)
                         {
                             return Err(Error::new("authentication_required","No model is available. Log in with /login or configure a provider API key.").into());
+                        }
+                        if let Some(model) = model {
+                            let provider = model["provider"].as_str().unwrap_or_default();
+                            let id = model["id"].as_str().unwrap_or_default();
+                            if !available
+                                .iter()
+                                .any(|m| m.provider == provider && m.id == id)
+                            {
+                                return Err(Error::new(
+                                    "not_found",
+                                    format!("Model {provider}/{id} is not available."),
+                                )
+                                .into());
+                            }
                         }
                         let requested = remote
                             .as_ref()

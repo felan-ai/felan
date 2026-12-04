@@ -97,6 +97,9 @@ pub struct HostServices {
 pub trait SessionRuntimeProvider: Send + Sync {
     fn create_host_services(&self, request: HostServicesRequest) -> Result<HostServices>;
     fn create_model_runtime(&self, agent_dir: &Path) -> Result<Arc<dyn ModelRuntime>>;
+    fn create_host_model_runtime(&self, agent_dir: &Path) -> Result<Arc<dyn ModelRuntime>> {
+        self.create_model_runtime(agent_dir)
+    }
     fn resolve_environment(&self, request: EnvironmentRequest) -> Result<Arc<SessionEnvironment>>;
     fn validate_configuration(
         &self,

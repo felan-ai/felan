@@ -341,7 +341,27 @@ mod local {
                     lifecycle_detail(&mut result, lc);
                     result["composition"] = json!(composition);
                     result["active"] = json!({"sessions":sessions,"runs":runs,"work":runs+processes+providers+interactions,"attachments":attachments,"workByKind":{"sessions":runs,"processes":processes,"interactions":interactions,"providers":providers}});
-                    result["setupNeeds"] = json!([]);
+                    let mut needs = Vec::new();
+                    let ready = self
+                        .input
+                        .models
+                        .available_models(None)
+                        .await
+                        .is_ok_and(|models| !models.is_empty())
+                        || self.setup_model_ready().await;
+                    if !ready {
+                        needs.push(json!({"code":"provider","message":"Configure a local model provider. A Felan account is not required."}));
+                    }
+                    if let Some(remote) = self.remote.get()
+                        && let Ok(status) = remote.status().await
+                        && status["state"] == "stopped"
+                    {
+                        let message = status["message"]
+                            .as_str()
+                            .unwrap_or("Publishing stopped. Run /remote login to retry.");
+                        needs.push(json!({"code":"remote","message":message}));
+                    }
+                    result["setupNeeds"] = json!(needs);
                     Ok(accepted(&req, result))
                 }
                 "remote.status" | "remote.configure" => {

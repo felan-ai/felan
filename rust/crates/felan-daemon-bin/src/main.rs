@@ -174,6 +174,9 @@ async fn start(
         Default::default(),
         LocalSetupOptions {
             dependencies: Some(Arc::new(setup_dependencies::HostDependencies)),
+            native_model_provider: Some(credentials::discretestack_host_provider(
+                builtins.credentials.clone(),
+            )),
             secrets: Some(Arc::new(felan_daemon::provider::SecretBackend::new(
                 secrets.clone(),
             ))),

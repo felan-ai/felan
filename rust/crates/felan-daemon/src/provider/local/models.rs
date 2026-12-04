@@ -1,4 +1,4 @@
-use super::{Result, fail};
+use super::{LocalNativeModelProvider, Result, fail};
 use async_trait::async_trait;
 use felan_auth::{
     HttpRuntime, OAuthRuntime,
@@ -10,7 +10,7 @@ use felan_catalog::{
     host::FileModelsStore,
     registry::{ModelRegistry, RequestAuth as CatalogAuth, RequestAuthInput},
 };
-use felan_extension::providers::ModelRuntime;
+use felan_extension::providers::{ModelProvider, ModelRuntime};
 use felan_models::{
     AssistantMessageEventStream, Context, EventSender, Model, OpenAiCompletions, RequestAuth,
     StreamFn, StreamOptions,
@@ -31,6 +31,7 @@ pub(super) struct LocalModels(Arc<Models>);
 
 struct Models {
     catalog: ModelRegistry,
+    native: Option<NativeProvider>,
     storage: Arc<AuthStorage>,
     oauth: Resolver,
     runtime: Arc<dyn AgentRuntime>,
@@ -38,16 +39,27 @@ struct Models {
     anthropic: AnthropicMessages,
 }
 
+struct NativeProvider {
+    provider: Arc<dyn ModelProvider>,
+    definition: Value,
+    api_key_env: &'static str,
+}
+
 impl LocalModels {
-    pub(super) fn load(agent_dir: &Path, runtime: Arc<dyn AgentRuntime>) -> Result<Self> {
+    pub(super) fn load(
+        agent_dir: &Path,
+        runtime: Arc<dyn AgentRuntime>,
+        native: Option<&LocalNativeModelProvider>,
+    ) -> Result<Self> {
         let http = Arc::new(HttpRuntime::new().map_err(|e| fail(e.to_string()))?);
-        Ok(Self::with_oauth(agent_dir, runtime, http))
+        Ok(Self::with_oauth(agent_dir, runtime, http, native))
     }
 
     fn with_oauth(
         agent_dir: &Path,
         runtime: Arc<dyn AgentRuntime>,
         http: Arc<dyn OAuthRuntime>,
+        native: Option<&LocalNativeModelProvider>,
     ) -> Self {
         let store = agent_dir.join("models-store.json");
         let cache = store
@@ -57,6 +69,16 @@ impl LocalModels {
         let storage = Arc::new(AuthStorage::new(agent_dir.join("auth.json")));
         Self(Arc::new(Models {
             catalog: ModelRegistry::load_with_store(agent_dir.join("models.json"), cache.as_ref()),
+            native: native.map(|native| {
+                let provider = (native.create)(runtime.clone());
+                let definition = serde_json::json!({"id": provider.id(), "name": native.name,
+                    "auth": {"apiKey": {"name": native.api_key_name}}});
+                NativeProvider {
+                    provider,
+                    definition,
+                    api_key_env: native.api_key_env,
+                }
+            }),
             oauth: Resolver::new(storage.clone(), http),
             storage,
             runtime,
@@ -67,6 +89,10 @@ impl LocalModels {
 }
 
 impl Models {
+    fn native_provider(&self, id: &str) -> Option<&NativeProvider> {
+        self.native.as_ref().filter(|p| p.provider.id() == id)
+    }
+
     async fn catalog_auth(
         &self,
         model: &Model,
@@ -241,11 +267,21 @@ fn environment() -> IndexMap<String, String> {
 #[async_trait]
 impl ModelRuntime for LocalModels {
     fn models(&self) -> Box<dyn Iterator<Item = &Model> + '_> {
-        Box::new(self.0.catalog.get_all())
+        Box::new(
+            self.0
+                .catalog
+                .get_all()
+                .filter(|m| self.0.native_provider(&m.provider).is_none())
+                .chain(self.0.native.iter().flat_map(|p| p.provider.models())),
+        )
     }
 
     fn find(&self, provider: &str, id: &str) -> Option<&Model> {
-        self.0.catalog.find(provider, id)
+        if let Some(native) = self.0.native_provider(provider) {
+            native.provider.models().iter().find(|m| m.id == id)
+        } else {
+            self.0.catalog.find(provider, id)
+        }
     }
 
     async fn available_models(
@@ -262,6 +298,7 @@ impl ModelRuntime for LocalModels {
             .catalog
             .get_all()
             .filter(|m| provider.is_none_or(|id| id == m.provider))
+            .filter(|m| self.0.native_provider(&m.provider).is_none())
         {
             let id = model.provider.as_str();
             let credential = credentials.get(id);
@@ -295,6 +332,12 @@ impl ModelRuntime for LocalModels {
                 models.push(model);
             }
         }
+        if let Some(native) = &self.0.native
+            && provider.is_none_or(|id| native.provider.id() == id)
+            && native.provider.configured().await?
+        {
+            models.extend(native.provider.models());
+        }
         Ok(models)
     }
 
@@ -303,6 +346,9 @@ impl ModelRuntime for LocalModels {
         model: &Model,
         options: &StreamOptions,
     ) -> std::result::Result<RequestAuth, String> {
+        if let Some(native) = self.0.native_provider(&model.provider) {
+            return native.provider.resolve_auth(model, options).await;
+        }
         let auth = self.0.request_auth(model, options).await?;
         Ok(RequestAuth {
             api_key: auth.api_key,
@@ -319,6 +365,9 @@ impl StreamFn for LocalModels {
         ctx: &Context,
         options: StreamOptions,
     ) -> std::result::Result<AssistantMessageEventStream, String> {
+        if let Some(native) = self.0.native_provider(&model.provider) {
+            return native.provider.stream(model, ctx, options);
+        }
         let (sender, stream) = AssistantMessageEventStream::channel();
         let local = self.0.clone();
         let mut model = model.clone();
@@ -340,6 +389,121 @@ mod tests {
     use felan_runtime::{HostAgentRuntime, HostAgentRuntimeOptions};
     use serde_json::json;
     use std::sync::atomic::{AtomicI64, AtomicU32, Ordering};
+
+    struct NativeFixture {
+        models: Vec<Model>,
+        configured: std::sync::atomic::AtomicBool,
+    }
+
+    impl StreamFn for NativeFixture {
+        fn stream(
+            &self,
+            _: &Model,
+            _: &Context,
+            _: StreamOptions,
+        ) -> felan_extension::Result<AssistantMessageEventStream> {
+            Err("No network in this test".into())
+        }
+    }
+
+    #[async_trait]
+    impl ModelProvider for NativeFixture {
+        fn id(&self) -> &str {
+            "native-fixture"
+        }
+        fn models(&self) -> &[Model] {
+            &self.models
+        }
+        async fn configured(&self) -> felan_extension::Result<bool> {
+            Ok(self.configured.load(Ordering::Relaxed))
+        }
+        async fn resolve_auth(
+            &self,
+            _: &Model,
+            _: &StreamOptions,
+        ) -> felan_extension::Result<RequestAuth> {
+            Ok(RequestAuth {
+                api_key: Some("fixture-key".into()),
+                ..Default::default()
+            })
+        }
+    }
+
+    #[tokio::test]
+    async fn native_model_discovery_and_setup_use_the_registered_provider() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path();
+        let runtime = Arc::new(
+            HostAgentRuntime::new(path, HostAgentRuntimeOptions::new(path, path)).unwrap(),
+        );
+        let mut model = Model {
+            provider: "native-fixture".into(),
+            id: "max".into(),
+            ..felan_catalog::builtin_catalog()
+                .find("anthropic", "claude-opus-5")
+                .unwrap()
+                .clone()
+        };
+        let max = model.clone();
+        model.id = "compact".into();
+        let provider = Arc::new(NativeFixture {
+            models: vec![max, model],
+            configured: false.into(),
+        });
+        let registered = LocalNativeModelProvider {
+            setting: "native-fixture",
+            name: "Fixture models",
+            api_key_name: "Fixture API key",
+            api_key_env: "FELAN_TEST_FIXTURE_KEY",
+            create: Arc::new({
+                let p = provider.clone();
+                move |_| p.clone()
+            }),
+        };
+        let host = LocalModels::load(path, runtime.clone(), Some(&registered)).unwrap();
+        let session = LocalModels::load(path, runtime, None).unwrap();
+        let model = host.find("native-fixture", "max").unwrap();
+        assert_eq!(
+            host.models()
+                .filter(|m| m.provider == "native-fixture")
+                .count(),
+            2
+        );
+        assert!(session.find("native-fixture", "max").is_none());
+        assert!(
+            host.available_models(Some("native-fixture"))
+                .await
+                .unwrap()
+                .is_empty()
+        );
+        let (providers, _) = host.setup_catalog(path).await.unwrap();
+        assert_eq!(
+            providers
+                .iter()
+                .find(|p| p["id"] == "native-fixture")
+                .unwrap()["configured"],
+            false
+        );
+        provider.configured.store(true, Ordering::Relaxed);
+        let available = host.available_models(Some("native-fixture")).await.unwrap();
+        assert_eq!(available, provider.models.iter().collect::<Vec<_>>());
+        assert_eq!(
+            host.resolve_auth(model, &Default::default())
+                .await
+                .unwrap()
+                .api_key
+                .as_deref(),
+            Some("fixture-key")
+        );
+        let (providers, _) = host.setup_catalog(path).await.unwrap();
+        let entry = providers
+            .iter()
+            .find(|p| p["id"] == "native-fixture")
+            .unwrap();
+        assert_eq!(entry["status"]["source"], "FELAN_TEST_FIXTURE_KEY");
+        assert!(host.can_login("native-fixture", "api_key"));
+        assert!(!session.can_login("native-fixture", "api_key"));
+    }
 
     struct TokenService {
         now: AtomicI64,
@@ -421,7 +585,7 @@ mod tests {
             now: AtomicI64::new(1_000),
             refreshes: AtomicU32::new(0),
         });
-        let models = LocalModels::with_oauth(path, Arc::new(runtime), tokens.clone());
+        let models = LocalModels::with_oauth(path, Arc::new(runtime), tokens.clone(), None);
         models.0.storage.modify("anthropic", |_| async {
             Ok(Some(json!({"type":"oauth","expires":900,"access":"expired","refresh":"fixture-refresh-0"})))
         }).await.unwrap();
@@ -475,7 +639,7 @@ mod tests {
         std::fs::write(path.join("models.json"), config.to_string()).unwrap();
         let runtime =
             HostAgentRuntime::new(path, HostAgentRuntimeOptions::new(path, path)).unwrap();
-        let models = LocalModels::load(path, Arc::new(runtime)).unwrap();
+        let models = LocalModels::load(path, Arc::new(runtime), None).unwrap();
         let model = models.find("fixture", "script").unwrap();
         let options = StreamOptions::default();
         for _ in 0..2 {
@@ -526,7 +690,7 @@ mod tests {
         });
         let runtime =
             HostAgentRuntime::new(path, HostAgentRuntimeOptions::new(path, path)).unwrap();
-        let models = LocalModels::load(path, Arc::new(runtime)).unwrap();
+        let models = LocalModels::load(path, Arc::new(runtime), None).unwrap();
         let model = models.find("fixture", "script").unwrap();
         let seen = Arc::new(Mutex::new(None));
         let captured = seen.clone();
@@ -575,7 +739,7 @@ mod tests {
             now: AtomicI64::new(1_000),
             refreshes: AtomicU32::new(0),
         });
-        let models = LocalModels::with_oauth(path, Arc::new(runtime), tokens.clone());
+        let models = LocalModels::with_oauth(path, Arc::new(runtime), tokens.clone(), None);
         models.0.storage.modify("anthropic", |_| async {
             Ok(Some(json!({"type":"oauth","expires":900,"access":"expired","refresh":"fixture-refresh-0"})))
         }).await.unwrap();
@@ -603,13 +767,10 @@ mod tests {
 
 impl LocalModels {
     fn provider_definition(&self, id: &str) -> Option<&Value> {
-        static DISCRETE_STACK: std::sync::LazyLock<Value> = std::sync::LazyLock::new(
-            || serde_json::json!({"id":"discretestack","name":"DiscreteStack","auth":{"apiKey":{"name":"DiscreteStack API key"}}}),
-        );
         self.0
-            .catalog
-            .provider(id)
-            .or_else(|| (id == "discretestack").then_some(&DISCRETE_STACK))
+            .native_provider(id)
+            .map(|p| &p.definition)
+            .or_else(|| self.0.catalog.provider(id))
     }
 
     pub(super) fn provider_label(&self, id: &str) -> String {
@@ -647,7 +808,7 @@ impl LocalModels {
             .0
             .catalog
             .providers()
-            .chain(std::iter::once("discretestack"))
+            .chain(self.0.native.iter().map(|p| p.provider.id()))
             .collect::<indexmap::IndexSet<_>>()
         {
             let Some(provider) = self.provider_definition(id) else {
@@ -664,7 +825,16 @@ impl LocalModels {
             if methods.is_empty() {
                 continue;
             }
-            let source = if let Some(credential) = stored.get(id) {
+            let source = if let Some(native) = self.0.native_provider(id) {
+                native.provider.configured().await.map_err(fail)?.then(|| {
+                    if stored.contains_key(id) {
+                        "stored"
+                    } else {
+                        native.api_key_env
+                    }
+                    .to_owned()
+                })
+            } else if let Some(credential) = stored.get(id) {
                 let usable = match credential["type"].as_str() {
                     Some("oauth") => {
                         auth.get("oauth").is_some() && oauth_auth(id, credential).is_ok()
@@ -690,10 +860,6 @@ impl LocalModels {
                         .all(|n| env.contains_key(*n))
                         .then(|| names.join(", "))
                 }
-            } else if id == "discretestack" {
-                env.get("DISCRETESTACK_API_KEY")
-                    .filter(|key| !key.is_empty())
-                    .map(|_| "DISCRETESTACK_API_KEY".into())
             } else {
                 felan_catalog::find_env_keys(id, &env)
                     .next()

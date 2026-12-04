@@ -282,7 +282,7 @@ pub async fn start_service(
         let Some(Service::Runtime(runtime)) = services.get(RUNTIME) else {
             return Err(Error::new("unavailable", "Host runtime is unavailable."));
         };
-        let models = session_runtime.create_model_runtime(agent)?;
+        let models = session_runtime.create_host_model_runtime(agent)?;
         registry = true;
         work.create_registry_and_broker(RegistryInputs {
             owner: owner.clone(),

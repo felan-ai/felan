@@ -5,7 +5,7 @@ mod setup;
 mod subscriptions;
 use super::*;
 use crate::host_config::{MANAGER_PACKAGE, MANAGER_VERSION};
-use felan_extension::config::ConfigDefinition;
+use felan_extension::{config::ConfigDefinition, providers::ModelProvider};
 use felan_runtime::{Host, HostAgentRuntime, HostAgentRuntimeOptions, PathAccess};
 pub use setup::{SetupDependencies, SetupDependency};
 use std::{
@@ -31,9 +31,22 @@ struct LocalFactory {
     host_ports: IndexMap<String, Arc<dyn ServicePort>>,
     configs: Arc<IndexMap<String, ConfigDefinition>>,
 }
+pub type LocalNativeModelProviderFactory =
+    dyn Fn(Arc<dyn AgentRuntime>) -> Arc<dyn ModelProvider> + Send + Sync;
+
+#[derive(Clone)]
+pub struct LocalNativeModelProvider {
+    pub setting: &'static str,
+    pub name: &'static str,
+    pub api_key_name: &'static str,
+    pub api_key_env: &'static str,
+    pub create: Arc<LocalNativeModelProviderFactory>,
+}
+
 #[derive(Clone, Default)]
 pub struct LocalSetupOptions {
     pub dependencies: Option<Arc<dyn SetupDependencies>>,
+    pub native_model_provider: Option<LocalNativeModelProvider>,
     pub oauth_runtime: Option<Arc<dyn felan_auth::OAuthRuntime>>,
     pub secrets: Option<Arc<SecretBackend>>,
 }
@@ -179,6 +192,25 @@ pub(crate) fn mkdir_private(path: &Path) -> Result<()> {
     Ok(())
 }
 impl LocalSessionRuntime {
+    fn load_models(&self, agent_dir: &Path, host: bool) -> Result<models::LocalModels> {
+        self.initialize(agent_dir)?;
+        let cwd = std::env::current_dir()?;
+        let runtime = self.runtime.create_runtime(RuntimeRequest {
+            cwd,
+            agent_dir: agent_dir.into(),
+            session_storage: agent_dir.join("storage/setup"),
+            agent_storage: agent_dir.join("storage/agent"),
+        })?;
+        let provider = if host {
+            self.setup
+                .native_model_provider
+                .as_ref()
+                .filter(|p| settings(agent_dir)["builtinExtensions"][p.setting] != false)
+        } else {
+            None
+        };
+        models::LocalModels::load(agent_dir, runtime, provider)
+    }
     fn initialize(&self, dir: &Path) -> Result<()> {
         if self.initialized.get_or_init(|| dir.to_owned()) != dir {
             return Err(fail(
@@ -244,15 +276,11 @@ impl SessionRuntimeProvider for LocalSessionRuntime {
     }
 
     fn create_model_runtime(&self, agent_dir: &Path) -> Result<Arc<dyn ModelRuntime>> {
-        self.initialize(agent_dir)?;
-        let cwd = std::env::current_dir()?;
-        let runtime = self.runtime.create_runtime(RuntimeRequest {
-            cwd,
-            agent_dir: agent_dir.into(),
-            session_storage: agent_dir.join("storage/setup"),
-            agent_storage: agent_dir.join("storage/agent"),
-        })?;
-        let models = models::LocalModels::load(agent_dir, runtime)?;
+        Ok(Arc::new(self.load_models(agent_dir, false)?))
+    }
+
+    fn create_host_model_runtime(&self, agent_dir: &Path) -> Result<Arc<dyn ModelRuntime>> {
+        let models = self.load_models(agent_dir, true)?;
         let _ = self.models.set(models.clone());
         Ok(Arc::new(models))
     }

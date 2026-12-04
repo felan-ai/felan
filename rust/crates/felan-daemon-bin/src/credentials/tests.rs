@@ -120,3 +120,29 @@ async fn a_failing_stored_command_key_leaves_the_key_empty() {
     };
     assert!(key.is_empty());
 }
+
+#[tokio::test]
+async fn host_provider_uses_extension_models_and_stored_credentials() {
+    use felan_ext_discretestack::data::DISCRETESTACK_MODELS;
+    use felan_runtime::{HostAgentRuntime, HostAgentRuntimeOptions};
+
+    let root = fixture();
+    let path = root.path();
+    let credentials = Arc::new(StoredCredentials::open(path).unwrap());
+    let native = discretestack_host_provider(credentials);
+    let runtime = HostAgentRuntime::new(path, HostAgentRuntimeOptions::new(path, path)).unwrap();
+    let provider = (native.create)(Arc::new(runtime));
+    assert_eq!(provider.models(), &*DISCRETESTACK_MODELS);
+    fs::write(
+        path.join("auth.json"),
+        r#"{"discretestack":{"type":"api_key","key":"fixture-key","env":{"DISCRETESTACK_KEY_TYPE":"provider"}}}"#,
+    )
+    .unwrap();
+    assert!(provider.configured().await.unwrap());
+    let auth = provider
+        .resolve_auth(&provider.models()[0], &Default::default())
+        .await
+        .unwrap();
+    assert_eq!(auth.api_key.as_deref(), Some("fixture-key"));
+    assert_eq!(auth.env["DISCRETESTACK_KEY_TYPE"], "provider");
+}

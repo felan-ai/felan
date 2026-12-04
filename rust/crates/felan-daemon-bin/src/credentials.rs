@@ -1,6 +1,10 @@
 use async_trait::async_trait;
 use felan_auth::resolve::{ProcessContext, config_value, remember_command, remembered_command};
-use felan_ext_discretestack::{Credential, CredentialLookup, data::DISCRETESTACK_PROVIDER_ID};
+use felan_daemon::provider::LocalNativeModelProvider;
+use felan_ext_discretestack::{
+    Credential, CredentialLookup, LOGIN_NAME, create_discrete_stack_provider,
+    data::{DISCRETESTACK_API_KEY_ENV, DISCRETESTACK_PROVIDER_ID, DISCRETESTACK_PROVIDER_NAME},
+};
 use felan_extension::Result;
 use nix::{
     errno::Errno,
@@ -26,6 +30,23 @@ const READ_FAILED: &str = "Stored provider credentials could not be read.";
 const INVALID: &str = "Stored provider credentials are invalid.";
 
 pub(crate) struct StoredCredentials(Arc<File>);
+
+pub(crate) fn discretestack_host_provider(
+    credentials: Arc<StoredCredentials>,
+) -> LocalNativeModelProvider {
+    LocalNativeModelProvider {
+        setting: DISCRETESTACK_PROVIDER_ID,
+        name: DISCRETESTACK_PROVIDER_NAME,
+        api_key_name: LOGIN_NAME,
+        api_key_env: DISCRETESTACK_API_KEY_ENV,
+        create: Arc::new(move |runtime| {
+            Arc::new(create_discrete_stack_provider(
+                runtime,
+                Some(credentials.clone()),
+            ))
+        }),
+    }
+}
 
 impl StoredCredentials {
     pub(crate) fn open(agent_dir: &Path) -> io::Result<Self> {
