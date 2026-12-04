@@ -1,7 +1,13 @@
-use std::{cell::RefCell, rc::Rc};
+use std::{
+    cell::RefCell,
+    collections::HashMap,
+    rc::{Rc, Weak},
+};
 
-use felan_client::{AttachOptions, Error, SessionClient, agent_host::ClientAgentHost};
-use felan_protocol::Execution;
+use felan_client::{
+    AttachOptions, Error, SessionClient, agent_host::ClientAgentHost, reducer::SessionStatus,
+};
+use felan_protocol::{Execution, ExecutionState};
 use felan_tui_agents::{
     AgentControl, AgentNavigator, AgentNavigatorOptions, NavigatorEvent, navigator_overlay_options,
 };
@@ -16,15 +22,140 @@ use felan_tui_view::{
     transcript::TranscriptProjector,
 };
 use serde_json::Value;
-use tokio::sync::mpsc;
+use tokio::sync::{Mutex, mpsc, oneshot};
+use tokio_util::sync::{CancellationToken, DropGuard};
 
 use crate::{
     commands::CommandContext,
     controller::{Result, now_ms, rows, string},
-    screen::transcript_settings,
+    screen::{DaemonTuiScreen, transcript_settings},
 };
 
 pub(crate) type ExecutionRecords = Rc<RefCell<Vec<Rc<Execution>>>>;
+
+pub(crate) struct ChildAttachments {
+    client: SessionClient,
+    sessions: RefCell<HashMap<String, Weak<Mutex<AttachmentUse>>>>,
+}
+
+#[derive(Default)]
+struct AttachmentUse {
+    users: usize,
+    owned: Option<String>,
+}
+
+impl ChildAttachments {
+    pub(crate) fn new(client: SessionClient) -> Self {
+        Self {
+            client,
+            sessions: RefCell::default(),
+        }
+    }
+
+    async fn acquire(&self, session: &str) -> Result<oneshot::Sender<()>> {
+        let users = {
+            let mut sessions = self.sessions.borrow_mut();
+            sessions.retain(|_, entry| entry.strong_count() != 0);
+            if let Some(entry) = sessions.get(session).and_then(Weak::upgrade) {
+                entry
+            } else {
+                let entry = Rc::new(Mutex::new(AttachmentUse::default()));
+                sessions.insert(session.to_owned(), Rc::downgrade(&entry));
+                entry
+            }
+        };
+        {
+            let mut entry = users.lock().await;
+            if !self
+                .client
+                .with_attachment(session, |value| value.is_some())
+            {
+                let reply = self
+                    .client
+                    .attach(session, AttachOptions::default())
+                    .await?;
+                if reply["outcome"] != "accepted" {
+                    let _ = self.client.detach(session).await;
+                    return Err(Error::new(
+                        "unavailable",
+                        reply["error"]["message"]
+                            .as_str()
+                            .unwrap_or("Could not attach to this agent."),
+                    ));
+                }
+                entry.owned = self.client.with_attachment(session, |value| {
+                    value.map(|attachment| attachment.id.clone())
+                });
+            }
+            entry.users += 1;
+        }
+        let (release, released) = oneshot::channel();
+        let (client, session) = (self.client.clone(), session.to_owned());
+        tokio::task::spawn_local(async move {
+            let _ = released.await;
+            let mut entry = users.lock().await;
+            entry.users -= 1;
+            if entry.users == 0
+                && let Some(id) = entry.owned.take()
+                && client.with_attachment(&session, |value| value.is_some_and(|a| a.id == id))
+            {
+                let _ = client.detach(session).await;
+            }
+        });
+        Ok(release)
+    }
+}
+
+#[derive(Default)]
+pub(crate) struct RailAttachments(HashMap<String, DropGuard>);
+
+impl RailAttachments {
+    pub(crate) fn reconcile(&mut self, records: &[Rc<Execution>], children: &Rc<ChildAttachments>) {
+        let desired = records
+            .iter()
+            .filter(|row| matches!(row.state, ExecutionState::Running | ExecutionState::Queued))
+            .filter_map(|row| row.session.as_ref().map(|session| session.id.as_str()));
+        self.0
+            .retain(|id, _| desired.clone().any(|session| session == id));
+        for id in desired {
+            if !self.0.contains_key(id) {
+                let signal = CancellationToken::new();
+                self.0.insert(id.to_owned(), signal.clone().drop_guard());
+                let (children, id) = (children.clone(), id.to_owned());
+                tokio::task::spawn_local(async move {
+                    if !signal.is_cancelled()
+                        && let Ok(_attachment) = children.acquire(&id).await
+                    {
+                        signal.cancelled().await;
+                    }
+                });
+            }
+        }
+    }
+}
+
+pub(crate) fn refresh_rail(screen: &DaemonTuiScreen, records: &[Rc<Execution>]) {
+    let mut rail = screen.editor.borrow_mut();
+    for row in records
+        .iter()
+        .filter(|row| row.state == ExecutionState::Running)
+    {
+        let activity = row.session.as_ref().and_then(|session| {
+            screen
+                .controller
+                .client
+                .with_attachment(&session.id, |attachment| {
+                    let state = &attachment?.state;
+                    if state.status == SessionStatus::Live {
+                        state.snapshot.as_ref().map(child_activity)
+                    } else {
+                        None
+                    }
+                })
+        });
+        rail.set_activity(&row.id, activity);
+    }
+}
 
 pub(crate) fn update_records(records: &ExecutionRecords, updated: Vec<Execution>) {
     let mut records = records.borrow_mut();
@@ -44,6 +175,7 @@ pub(crate) fn update_records(records: &ExecutionRecords, updated: Vec<Execution>
 pub(crate) async fn open(
     context: &CommandContext,
     records: ExecutionRecords,
+    children: Rc<ChildAttachments>,
     requested: &str,
 ) -> Result<()> {
     let controller = &context.screen.controller;
@@ -113,12 +245,12 @@ pub(crate) async fn open(
                 match event {
                     NavigatorEvent::Close=>{if let Some(finish)=dialog_finish.borrow().as_ref(){finish(Some(()));local.wake.notify_one();}},
                     NavigatorEvent::Select(id)=>{
-                        if let Some((_,child))=selected.take(){child.detach(&client).await;}
+                        selected.take();
                         if let Some(id)=id {
                             let session=records.borrow().iter().find(|row|row.id==id).and_then(|row|row.session.as_ref().map(|session|session.id.clone()));
                             if let Some(session)=session {
                                 view.borrow_mut().set_transcript(&id,None,Some("Loading transcript…"));
-                                match Child::load(&client,&host,session).await {
+                                match Child::load(&children,&host,session).await {
                                     Ok(child)=>selected=Some((id,child)),
                                     Err(error)=>view.borrow_mut().set_transcript(&id,None,Some(&error.message)),
                                 }
@@ -189,9 +321,7 @@ pub(crate) async fn open(
             });
         }
     }
-    if let Some((_, child)) = selected.take() {
-        child.detach(&client).await;
-    }
+    drop(selected);
     drop(closed);
     if let Some(navigator) = navigator.into_inner() {
         navigator.borrow_mut().dispose();
@@ -236,25 +366,18 @@ fn child_activity(snapshot: &Value) -> Rc<str> {
 
 struct Child {
     session: String,
+    _attachment: oneshot::Sender<()>,
     history: Vec<Value>,
     projector: TranscriptProjector,
     projected: Option<(u64, u64)>,
 }
 impl Child {
     async fn load(
-        client: &SessionClient,
+        children: &ChildAttachments,
         host: &ClientAgentHost<'_>,
         session: String,
     ) -> Result<Self> {
-        let response = client.attach(&session, AttachOptions::default()).await?;
-        if response["outcome"] != "accepted" {
-            return Err(Error::new(
-                "unavailable",
-                response["error"]["message"]
-                    .as_str()
-                    .unwrap_or("Could not attach to this agent."),
-            ));
-        }
+        let attachment = children.acquire(&session).await?;
         let history = if let Ok(Some(history)) = host.load_history(&session).await {
             history
                 .into_iter()
@@ -265,12 +388,10 @@ impl Child {
         };
         Ok(Self {
             session,
+            _attachment: attachment,
             history,
             projector: TranscriptProjector::default(),
             projected: None,
         })
-    }
-    async fn detach(self, client: &SessionClient) {
-        let _ = client.detach(self.session).await;
     }
 }

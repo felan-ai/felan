@@ -482,14 +482,7 @@ impl TerminalSetup {
         requested: &str,
     ) -> Result<Option<(String, String, String)>> {
         let providers = rows(&catalog["providers"]);
-        let exact = providers
-            .iter()
-            .filter(|row| {
-                [string(&row["id"]), string(&row["label"])]
-                    .iter()
-                    .any(|name| name.eq_ignore_ascii_case(requested))
-            })
-            .collect::<Vec<_>>();
+        let requested = requested.trim();
         let mut options = Vec::new();
         for provider in providers {
             for method in rows(&provider["methods"]) {
@@ -499,95 +492,174 @@ impl TerminalSetup {
             }
         }
         options.sort_by_key(|(_, _, _, label)| label.to_lowercase());
-        let mut method = None;
-        if requested.is_empty() || exact.len() == 1 {
-            if let [provider] = exact.as_slice()
-                && rows(&provider["methods"]).len() == 1
-            {
-                let method = string(&provider["methods"][0]);
-                return Ok(Some((
-                    string(&provider["id"]).into(),
-                    method.into(),
-                    string(&provider["label"]).into(),
-                )));
+        let exact: Vec<_> = options
+            .iter()
+            .filter(|(_, provider, _, label)| {
+                !requested.is_empty()
+                    && [string(&provider["id"]), *label]
+                        .iter()
+                        .any(|name| name.eq_ignore_ascii_case(requested))
+            })
+            .collect();
+        let selection = |(_, provider, method, label): &(String, &Value, &str, &str)| {
+            (
+                string(&provider["id"]).into(),
+                (*method).into(),
+                (*label).into(),
+            )
+        };
+        if let [only] = exact.as_slice() {
+            return Ok(Some(selection(only)));
+        }
+        let specific = exact
+            .first()
+            .filter(|option| exact.iter().all(|other| other.1["id"] == option.1["id"]));
+        let radius = options
+            .iter()
+            .find(|(_, provider, kind, _)| provider["id"] == "radius" && *kind == "oauth");
+        let search = !requested.is_empty() && specific.is_none();
+        while !self.signal.is_cancelled() {
+            let mut method = None;
+            if !search {
+                let mut choices = Vec::new();
+                if specific.is_none() || exact.iter().any(|option| option.2 == "oauth") {
+                    let label = specific
+                        .and_then(|option| option.1["oauthLabel"].as_str())
+                        .unwrap_or("Sign in with an account");
+                    choices.push(choice("oauth", label, None));
+                }
+                if specific.is_none() || exact.iter().any(|option| option.2 == "api_key") {
+                    choices.push(choice("api_key", "Sign in with an API key", None));
+                }
+                if specific.is_none()
+                    && let Some((_, provider, kind, label)) = radius
+                {
+                    choices.push(choice(
+                        "radius",
+                        &format!("Sign in with {label}{}", provider_status(provider, kind)),
+                        None,
+                    ));
+                }
+                let title = specific.map_or_else(
+                    || "Select authentication method:".into(),
+                    |option| format!("Select authentication method for {}:", option.3),
+                );
+                method = self
+                    .dialogs
+                    .select(&title, &choices, DialogOptions::default(), &self.signal)
+                    .await?;
+                let Some(kind) = method.as_deref() else {
+                    return Ok(None);
+                };
+                if kind == "radius" {
+                    return Ok(radius.map(selection));
+                }
+                if specific.is_some() {
+                    return Ok(exact
+                        .iter()
+                        .find(|option| option.2 == kind)
+                        .map(|option| selection(option)));
+                }
             }
-            let choices = [
-                choice("oauth", "Sign in with an account", None),
-                choice("api_key", "Sign in with an API key", None),
-            ];
-            method = self
+            let options: Vec<_> = options
+                .iter()
+                .filter(|option| method.as_deref().is_none_or(|kind| option.2 == kind))
+                .collect();
+            if options.is_empty() {
+                self.controller.set_notice(match method.as_deref() {
+                    Some("oauth") => "No account providers available.",
+                    Some("api_key") => "No API key providers available.",
+                    _ => "No login providers available.",
+                });
+                return Ok(None);
+            }
+            let show_types = options.iter().any(|option| option.2 != options[0].2);
+            let choices: Vec<_> = options
+                .iter()
+                .map(|(value, provider, kind, label)| {
+                    let desc = format!(
+                        "{} {kind} {}",
+                        string(&provider["id"]),
+                        string(&provider["apiKeyName"])
+                    );
+                    let kind_label = if show_types {
+                        format!(" [{}]", auth_type(kind, provider["subscription"] == true))
+                    } else {
+                        String::new()
+                    };
+                    choice(
+                        value,
+                        &format!("{label}{kind_label}{}", provider_status(provider, kind)),
+                        Some(&desc),
+                    )
+                })
+                .collect();
+            let selected = self
                 .dialogs
-                .select(
-                    "Select authentication method:",
-                    &choices,
-                    DialogOptions::default(),
-                    &self.signal,
-                )
+                .run(&self.signal, |dialogs, tui, done| {
+                    self.ui.providers(
+                        dialogs,
+                        tui,
+                        ProviderOptions {
+                            title: "Select provider to configure:",
+                            choices: &choices,
+                            initial_search: if search { requested } else { "" },
+                            aborted: false,
+                        },
+                        done,
+                    )
+                })
                 .await?;
-            if method.is_none() {
+            if let Some(selected) = selected {
+                return Ok(options
+                    .into_iter()
+                    .find(|option| option.0 == selected)
+                    .map(selection));
+            }
+            if search {
                 return Ok(None);
             }
         }
-        let options: Vec<_> = options
-            .into_iter()
-            .filter(|(_, provider, kind, _)| {
-                method.as_deref().is_none_or(|method| method == *kind)
-                    && (exact.is_empty() || exact.contains(provider))
-            })
-            .collect();
-        let choices = options
-            .iter()
-            .map(|(value, provider, kind, label)| {
-                let desc = format!(
-                    "{} {kind} {}",
-                    string(&provider["id"]),
-                    string(&provider["apiKeyName"])
-                );
-                let label = format!(
-                    "{label}{}",
-                    if provider["configured"] == true {
-                        " ✓ configured"
-                    } else {
-                        ""
-                    }
-                );
-                choice(value, &label, Some(&desc))
-            })
-            .collect::<Vec<_>>();
-        let selected = self
-            .dialogs
-            .run(&self.signal, |dialogs, tui, done| {
-                self.ui.providers(
-                    dialogs,
-                    tui,
-                    ProviderOptions {
-                        title: "Select provider to configure:",
-                        choices: &choices,
-                        initial_search: if exact.is_empty() { requested } else { "" },
-                        aborted: false,
-                    },
-                    done,
-                )
-            })
-            .await?;
-        Ok(selected.and_then(|selected| {
-            options
-                .into_iter()
-                .find(|(value, _, _, _)| *value == selected)
-                .map(|(_, provider, method, label)| {
-                    (string(&provider["id"]).into(), method.into(), label.into())
-                })
-        }))
+        Ok(None)
     }
 }
 
 fn provider_type(row: &Value) -> &str {
-    if row["type"] == "api_key" {
+    auth_type(string(&row["type"]), row["subscription"] == true)
+}
+
+fn auth_type(kind: &str, subscription: bool) -> &str {
+    if kind == "api_key" {
         "API key"
-    } else if row["subscription"] == true {
+    } else if subscription {
         "subscription"
     } else {
         "account"
+    }
+}
+
+fn provider_status(provider: &Value, kind: &str) -> String {
+    let status = &provider["status"];
+    if status.is_null() {
+        return " • not configured".into();
+    }
+    if status["type"] != kind {
+        return format!(
+            " • {} configured",
+            auth_type(string(&status["type"]), provider["subscription"] == true)
+        );
+    }
+    let source = string(&status["source"]);
+    if matches!(source, "" | "OAuth" | "stored credential") {
+        " ✓ configured".into()
+    } else if source.split(", ").all(|name| {
+        let mut bytes = name.bytes();
+        bytes.next().is_some_and(|c| c.is_ascii_uppercase())
+            && bytes.all(|c| c.is_ascii_uppercase() || c.is_ascii_digit() || c == b'_')
+    }) {
+        format!(" ✓ env: {source}")
+    } else {
+        format!(" ✓ {source}")
     }
 }
 fn dependency_action(dep: &Value) -> &str {

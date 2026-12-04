@@ -6,7 +6,7 @@ use std::{
 };
 
 use felan_client::{DaemonRecovery, Error, format_host_blocked};
-use felan_protocol::{Operation, SessionSummary, TreePage};
+use felan_protocol::{Operation, SessionSummary, TreePage, limits};
 use felan_tui_core::{component_handle, erase_component};
 use felan_tui_dialogs::{
     command_help::{self, CommandHelp},
@@ -388,7 +388,7 @@ impl CommandContext {
                 let mut cursor=None;
                 let mut seen=HashSet::new();
                 loop {
-                    let page=tokio::select!{biased;()=pages.cancelled()=>return,result=source.session_page(None,cursor.as_deref(),100)=>result};
+                    let page=tokio::select!{biased;()=pages.cancelled()=>return,result=source.session_page(None,cursor.as_deref(),limits::PAGE_ENTRIES as u64)=>result};
                     if !picker.is_open() {return;}
                     match page.and_then(|(rows,cursor)|Ok((decode_sessions(rows)?,cursor))) {
                         Ok((rows,next))=>{

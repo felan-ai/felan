@@ -292,6 +292,10 @@ async fn event_loop(
     let mut open_element = None::<Rc<crate::panels::ActiveElement>>;
     let mut seen_elements = BTreeMap::<(String, String), Option<u64>>::new();
     let executions = crate::agents::ExecutionRecords::default();
+    let children = Rc::new(crate::agents::ChildAttachments::new(
+        controller.client.clone(),
+    ));
+    let mut rail_attachments = crate::agents::RailAttachments::default();
     let mut executions_key = None;
     let mut agents_open = false;
     let mut latest_prompts = Vec::new();
@@ -372,6 +376,8 @@ async fn event_loop(
                         if executions_key.as_ref()==Some(&key) && let Ok(records)=result {
                             crate::agents::update_records(&executions,records);
                             screen.set_executions(&executions.borrow());
+                            rail_attachments.reconcile(&executions.borrow(), &children);
+                            crate::agents::refresh_rail(screen, &executions.borrow());
                         }
                     },
                     Event::Submitted(text,preserve,result)=>{
@@ -382,8 +388,9 @@ async fn event_loop(
                             Ok(Outcome::Agents(id)) if !agents_open=>{
                                 agents_open=true;
                                 let (context,events,records)=(context.clone(),events.clone(),executions.clone());
+                                let children=children.clone();
                                 tokio::task::spawn_local(async move{
-                                    if let Err(error)=crate::agents::open(&context,records,&id).await {context.screen.controller.set_notice(error.message);}
+                                    if let Err(error)=crate::agents::open(&context,records,children,&id).await {context.screen.controller.set_notice(error.message);}
                                     let _=events.send(Event::AgentsClosed);
                                 });
                             }
@@ -447,7 +454,11 @@ async fn event_loop(
                     _=>(),
                 }
             }
-            Ok(())=updates.changed()=>{latest_prompts=pending_interactions(controller);redraw=true;}
+            Ok(())=updates.changed()=>{
+                latest_prompts=pending_interactions(controller);
+                crate::agents::refresh_rail(screen, &executions.borrow());
+                redraw=true;
+            }
             Ok(())=local_changes.changed()=>{latest_prompts=pending_interactions(controller);redraw=true;}
             ()=local.wake.notified()=>(),
             ()=poll_fn(|cx|{let _=screen.editor.borrow_mut().editor_mut().poll_autocomplete(cx);Poll::Pending})=>(),
@@ -481,11 +492,17 @@ async fn event_loop(
                 }
             });
         }
-        let update_catalog = controller.with_snapshot(|snapshot| {
-            let current = snapshot.and_then(|snapshot| {
+        let update_catalog = controller.with_attachment(|attachment| {
+            if attachment
+                .is_some_and(|a| a.state.status != felan_client::reducer::SessionStatus::Live)
+            {
+                return None;
+            }
+            let current = attachment.and_then(|attachment| {
+                let snapshot = attachment.state.snapshot.as_ref()?;
                 Some((
                     string(&snapshot["session"]),
-                    snapshot["executionsGeneration"].as_str()?,
+                    string(&snapshot["executionsGeneration"]),
                 ))
             });
             let previous = executions_key
@@ -501,6 +518,7 @@ async fn event_loop(
             {
                 executions.borrow_mut().clear();
                 screen.set_executions(&[]);
+                rail_attachments.reconcile(&[], &children);
             }
             executions_key = catalog.clone();
             if let Some(key) = catalog {

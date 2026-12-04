@@ -488,9 +488,12 @@ impl CommandContext {
             );
             Rc::new(move |value: Option<&str>| {
                 let _ = themes.borrow_mut().preview(value.map(str::to_owned));
-                let values = preferences.borrow();
-                let _ = screen.apply_preferences(values.values());
-                screen.update(values.values());
+                let (screen, preferences) = (screen.clone(), preferences.clone());
+                tokio::task::spawn_local(async move {
+                    let values = preferences.borrow();
+                    let _ = screen.apply_preferences(values.values());
+                    screen.update(values.values());
+                });
             }) as ThemePreview
         });
         let current = group.map_or(&values[id], |group| &values["presentation"][group][id]);

@@ -51,6 +51,14 @@ impl AgentRailEditor {
         self.records.len()
     }
 
+    pub fn set_activity(&mut self, id: &str, activity: Option<Rc<str>>) {
+        if let Some(row) = self.records.iter_mut().find(|row| row.id() == id)
+            && row.set_activity(activity)
+        {
+            self.options.host.request_render();
+        }
+    }
+
     pub fn set_records(&mut self, records: &[Rc<Execution>]) {
         let active = || {
             records

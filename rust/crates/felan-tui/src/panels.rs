@@ -185,10 +185,10 @@ pub(crate) async fn present_active(
         }
         "felan.prompt-history" => present_history(context, source, signal).await?,
         "felan.memory-history" => present_memory(context, initial.clone(), signal).await?,
-        "fusion.review" => {
-            let element = fusion_source(source, false)
+        "fusion.review" | "fusion.model-picker" => {
+            let element = fusion_source(source, hint == "fusion.model-picker")
                 .map_err(|message| Error::new("invalid_request", message))?;
-            local
+            let action = local
                 .run(signal, |dialogs, tui, done| {
                     let host = tui.host();
                     let rows = Rc::new({
@@ -196,14 +196,28 @@ pub(crate) async fn present_active(
                         move || host.terminal_rows()
                     });
                     dialogs.custom(tui, false, None, fullscreen(), done, |finish| {
-                        erase_component(&component_handle(FusionReview {
+                        erase_component(&component_handle(FusionPanel {
                             view: FusionView::new(element, theme, rows, None),
                             host,
                             finish,
                         }))
                     })
                 })
+                .await?;
+            if let Some(action) = &action
+                && let Some(id) = action["inputAction"].as_str()
+            {
+                present_ui_element(
+                    source,
+                    &create_generic_tui_driver(&context.form_host),
+                    signal,
+                    true,
+                    Some((id, None)),
+                )
                 .await?
+            } else {
+                action
+            }
         }
         "felan.tasks" | "felan.processes" => {
             let overlay = hint == "felan.tasks"
@@ -302,7 +316,7 @@ pub(crate) async fn present_active(
             local
                 .run(signal, |dialogs, tui, done| {
                     let host = tui.host();
-                    dialogs.try_custom(tui, false, None, CustomOptions::default(), done, |finish| {
+                    dialogs.try_custom(tui, false, None, fullscreen(), done, |finish| {
                         SavingsPanel::new(source, None, theme, host, finish)
                             .map(|p| erase_component(&component_handle(p)))
                             .map_err(io::Error::other)
@@ -416,13 +430,13 @@ fn panel_options(overlay: bool, width: f64, min_width: usize) -> CustomOptions {
     }
 }
 
-struct FusionReview {
+struct FusionPanel {
     view: FusionView,
     host: TuiHostHandle,
     finish: DialogFinish<Value>,
 }
 
-impl Component for FusionReview {
+impl Component for FusionPanel {
     fn render(&mut self, width: usize) -> Lines {
         self.view.render(width)
     }
@@ -450,7 +464,9 @@ impl Component for FusionReview {
     }
     fn handle_input(&mut self, data: &str) {
         let is = |key| matches_key(data.as_bytes(), key);
-        let actions = rows(&self.view.element()["actions"]);
+        let element = self.view.element();
+        let actions = rows(&element["actions"]);
+        let picker = element["kind"] == "view";
         let selected = if is("escape") {
             let cancel = actions
                 .iter()
@@ -462,17 +478,42 @@ impl Component for FusionReview {
             cancel
         } else if is("return") || is("enter") {
             actions.get(self.view.selected_action)
+        } else if picker {
+            let id = if is("left") {
+                element["paging"]["previousActionId"].as_str()
+            } else if is("right") {
+                element["paging"]["nextActionId"].as_str()
+            } else if data == "/" {
+                element["query"]["actionId"].as_str()
+            } else if is("ctrl+s") {
+                Some("save")
+            } else if is("ctrl+l") {
+                Some("clear")
+            } else {
+                None
+            };
+            id.and_then(|id| actions.iter().find(|action| action["id"] == id))
         } else {
             None
         };
         if let Some(selected) = selected {
             if let Some(id) = selected["id"].as_str() {
+                if !rows(&selected["input"]["fields"]).is_empty() {
+                    (self.finish)(Some(json!({"inputAction": id})));
+                    return;
+                }
                 match self.view.action(id, json!({})) {
                     Ok(Some(action)) => (self.finish)(Some(action)),
                     Ok(None) => (),
                     Err(error) => self.view.error = Some(error),
                 }
             }
+        } else if picker && (is("up") || is("down")) {
+            self.view.selected_item = self
+                .view
+                .selected_item
+                .saturating_add_signed(if is("up") { -1 } else { 1 })
+                .min(rows(&element["items"]).len().saturating_sub(1));
         } else if is("up") {
             self.view.selected_action = self.view.selected_action.saturating_sub(1);
         } else if is("down") {
@@ -771,8 +812,15 @@ async fn present_history(
             if action == "close" {
                 pages.borrow_mut().close(source);
             }
-            checked_action(source, &action, item.as_deref(), json!({}))
-                .map_err(|message| Error::new("invalid_request", message))
+            let result = checked_action(source, &action, item.as_deref(), json!({}))
+                .map_err(|message| Error::new("invalid_request", message))?;
+            if action == "detail"
+                && result.is_some()
+                && let Some(item) = &item
+            {
+                pages.borrow_mut().detail_requested(item);
+            }
+            Ok(result)
         }
         Some(HistoryChoice::Search(values)) => checked_action(source, "search", None, values)
             .map_err(|message| Error::new("invalid_request", message)),
