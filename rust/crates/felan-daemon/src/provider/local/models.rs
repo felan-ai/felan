@@ -16,10 +16,13 @@ use felan_models::{
     StreamFn, StreamOptions,
 };
 use felan_models_anthropic::AnthropicMessages;
+use felan_models_bedrock::Bedrock;
+use felan_models_google::{GENERATIVE_AI, GoogleModels, VERTEX};
+use felan_models_mistral::MistralConversations;
 use felan_models_responses::OpenAiResponses;
 use felan_runtime::{AgentRuntime, ExecOptions};
 use futures::StreamExt;
-use indexmap::IndexMap;
+use indexmap::{IndexMap, IndexSet};
 use serde_json::Value;
 use std::{
     path::Path,
@@ -37,6 +40,26 @@ struct Models {
     runtime: Arc<dyn AgentRuntime>,
     responses: OpenAiResponses,
     anthropic: AnthropicMessages,
+    adapters: Adapters,
+    bedrock_sessions: Mutex<IndexSet<String>>,
+}
+
+#[derive(Clone, Default)]
+pub(super) struct Adapters {
+    google: GoogleModels,
+    bedrock: Bedrock,
+}
+
+impl Drop for Models {
+    fn drop(&mut self) {
+        let sessions = self
+            .bedrock_sessions
+            .get_mut()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        for id in sessions.iter() {
+            self.adapters.bedrock.clear_session(Some(id));
+        }
+    }
 }
 
 struct NativeProvider {
@@ -50,9 +73,10 @@ impl LocalModels {
         agent_dir: &Path,
         runtime: Arc<dyn AgentRuntime>,
         native: Option<&LocalNativeModelProvider>,
+        adapters: Adapters,
     ) -> Result<Self> {
         let http = Arc::new(HttpRuntime::new().map_err(|e| fail(e.to_string()))?);
-        Ok(Self::with_oauth(agent_dir, runtime, http, native))
+        Ok(Self::with_oauth(agent_dir, runtime, http, native, adapters))
     }
 
     fn with_oauth(
@@ -60,6 +84,7 @@ impl LocalModels {
         runtime: Arc<dyn AgentRuntime>,
         http: Arc<dyn OAuthRuntime>,
         native: Option<&LocalNativeModelProvider>,
+        adapters: Adapters,
     ) -> Self {
         let store = agent_dir.join("models-store.json");
         let cache = store
@@ -84,6 +109,8 @@ impl LocalModels {
             runtime,
             responses: OpenAiResponses::default(),
             anthropic: AnthropicMessages::default(),
+            adapters,
+            bedrock_sessions: Mutex::default(),
         }))
     }
 }
@@ -99,6 +126,10 @@ impl Models {
         input: RequestAuthInput<'_>,
         signal: &felan_models::CancellationToken,
     ) -> std::result::Result<Option<CatalogAuth>, String> {
+        let input = RequestAuthInput {
+            adc_exists: model.provider == "google-vertex" && vertex_adc_exists(input),
+            ..input
+        };
         let mut results = IndexMap::<String, Option<String>>::new();
         loop {
             let (resolved, next) = {
@@ -169,20 +200,25 @@ impl Models {
             .read(provider)
             .await
             .map_err(|e| e.to_string())?;
-        let explicit = options.api_key.as_deref().filter(|_| {
-            self.catalog
-                .provider(provider)
-                .is_some_and(|p| p["auth"].get("apiKey").is_some())
-        });
+        let methods = self.catalog.provider(provider).and_then(|p| p.get("auth"));
+        let explicit = options
+            .api_key
+            .as_deref()
+            .filter(|_| methods.is_some_and(|auth| auth.get("apiKey").is_some()));
         let oauth = match &credential {
-            Some(c) if c["type"] == "oauth" && explicit.is_none() => self
-                .oauth
-                .current_oauth(provider, c.clone(), None, &Value::Null)
-                .await
-                .map_err(|e| e.to_string())?
-                .map(serde_json::from_value)
-                .transpose()
-                .map_err(|e| e.to_string())?,
+            Some(c)
+                if c["type"] == "oauth"
+                    && explicit.is_none()
+                    && methods.is_some_and(|auth| auth.get("oauth").is_some()) =>
+            {
+                self.oauth
+                    .current_oauth(provider, c.clone(), None, &Value::Null)
+                    .await
+                    .map_err(|e| e.to_string())?
+                    .map(serde_json::from_value)
+                    .transpose()
+                    .map_err(|e| e.to_string())?
+            }
             _ => None,
         };
         let input = RequestAuthInput {
@@ -193,10 +229,27 @@ impl Models {
             request_env: (!options.env.is_empty()).then_some(&options.env),
             ..Default::default()
         };
-        self.catalog_auth(model, input, &options.signal)
+        let mut auth = self
+            .catalog_auth(model, input, &options.signal)
             .await
             .map_err(|_| format!("API key auth failed for provider {provider}"))?
-            .ok_or_else(|| format!("Provider is not configured: {provider}"))
+            .ok_or_else(|| format!("Provider is not configured: {provider}"))?;
+        if model.api == "bedrock-converse-stream"
+            && auth.api_key.as_deref() == Some("<authenticated>")
+        {
+            auth.api_key = None;
+        }
+        if matches!(model.api.as_str(), VERTEX | "bedrock-converse-stream")
+            && let Some(env) = &mut auth.env
+        {
+            env.extend(
+                options
+                    .env
+                    .iter()
+                    .map(|(key, value)| (key.clone(), value.clone())),
+            );
+        }
+        Ok(auth)
     }
 
     async fn forward(
@@ -248,6 +301,14 @@ impl Models {
                 &self.responses
             }
             "anthropic-messages" => &self.anthropic,
+            GENERATIVE_AI | VERTEX => &self.adapters.google,
+            "bedrock-converse-stream" => {
+                if let Some(id) = &options.session_id {
+                    self.bedrock_sessions.lock().unwrap().insert(id.clone());
+                }
+                &self.adapters.bedrock
+            }
+            "mistral-conversations" => &MistralConversations,
             api => return Err(format!("No API provider registered for api: {api}")),
         };
         let mut stream = adapter.stream(model, ctx, options)?;
@@ -256,6 +317,31 @@ impl Models {
         }
         Ok(())
     }
+}
+
+fn vertex_adc_exists(input: RequestAuthInput<'_>) -> bool {
+    let name = "GOOGLE_APPLICATION_CREDENTIALS";
+    let selected = input
+        .credential
+        .filter(|c| c["type"] == "api_key")
+        .and_then(|c| c["env"][name].as_str())
+        .or_else(|| env_setting(input.request_env, name))
+        .or_else(|| env_setting(input.env, name))
+        .unwrap_or("~/.config/gcloud/application_default_credentials.json");
+    if let Some(suffix) = selected.strip_prefix("~/") {
+        let home = env_setting(
+            input.env,
+            if cfg!(windows) { "USERPROFILE" } else { "HOME" },
+        );
+        return home.is_some_and(|dir| Path::new(dir).join(suffix).is_file());
+    }
+    Path::new(selected).is_file()
+}
+
+fn env_setting<'a>(env: Option<&'a IndexMap<String, String>>, key: &str) -> Option<&'a str> {
+    env?.get(key)
+        .map(String::as_str)
+        .filter(|s| !s.trim().is_empty())
 }
 
 fn environment() -> IndexMap<String, String> {
@@ -460,8 +546,9 @@ mod tests {
                 move |_| p.clone()
             }),
         };
-        let host = LocalModels::load(path, runtime.clone(), Some(&registered)).unwrap();
-        let session = LocalModels::load(path, runtime, None).unwrap();
+        let host = LocalModels::load(path, runtime.clone(), Some(&registered), Default::default())
+            .unwrap();
+        let session = LocalModels::load(path, runtime, None, Default::default()).unwrap();
         let model = host.find("native-fixture", "max").unwrap();
         assert_eq!(
             host.models()
@@ -503,6 +590,99 @@ mod tests {
         assert_eq!(entry["status"]["source"], "FELAN_TEST_FIXTURE_KEY");
         assert!(host.can_login("native-fixture", "api_key"));
         assert!(!session.can_login("native-fixture", "api_key"));
+    }
+
+    #[tokio::test]
+    async fn vertex_adc_discovery_requires_a_file_project_and_location() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path();
+        let adc = path.join("adc.json");
+        let runtime = Arc::new(
+            HostAgentRuntime::new(path, HostAgentRuntimeOptions::new(path, path)).unwrap(),
+        );
+        let models = LocalModels::load(path, runtime, None, Default::default()).unwrap();
+        let provider = "google-vertex";
+        let mut credential = json!({"type":"api_key", "env":{
+            "GOOGLE_APPLICATION_CREDENTIALS": adc,
+            "GOOGLE_CLOUD_PROJECT":"fixture-project"
+        }});
+        let env = IndexMap::new();
+        assert!(
+            !models
+                .cloud_has_auth(provider, Some(&credential), &env)
+                .await
+        );
+        std::fs::write(&adc, "{}").unwrap();
+        assert!(
+            !models
+                .cloud_has_auth(provider, Some(&credential), &env)
+                .await
+        );
+        credential["env"]["GOOGLE_CLOUD_LOCATION"] = json!("global");
+        assert!(
+            models
+                .cloud_has_auth(provider, Some(&credential), &env)
+                .await
+        );
+        std::fs::write(
+            path.join("auth.json"),
+            felan_json::to_string(&json!({provider:credential})),
+        )
+        .unwrap();
+        let available = models.available_models(Some(provider)).await.unwrap();
+        let options = StreamOptions {
+            env: IndexMap::from([("GOOGLE_CLOUD_LOCATION".into(), "us-central1".into())]),
+            ..Default::default()
+        };
+        let auth = models.resolve_auth(available[0], &options).await.unwrap();
+        assert!(auth.api_key.is_none());
+        assert_eq!(auth.env["GOOGLE_CLOUD_PROJECT"], "fixture-project");
+        assert_eq!(auth.env["GOOGLE_CLOUD_LOCATION"], "us-central1");
+        assert_eq!(Path::new(&auth.env["GOOGLE_APPLICATION_CREDENTIALS"]), adc);
+        let (providers, _) = models.setup_catalog(path).await.unwrap();
+        let status = &providers.iter().find(|row| row["id"] == provider).unwrap()["status"];
+        assert_eq!(status, &json!({"type":"api_key", "source":"stored"}));
+    }
+
+    #[tokio::test]
+    async fn bedrock_preserves_the_scoped_profile_without_sending_the_auth_sentinel() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path();
+        let runtime = Arc::new(
+            HostAgentRuntime::new(path, HostAgentRuntimeOptions::new(path, path)).unwrap(),
+        );
+        let models = LocalModels::load(path, runtime, None, Default::default()).unwrap();
+        let provider = "amazon-bedrock";
+        let credential = json!({"type":"api_key", "env":{
+            "AWS_PROFILE":"fixture-profile", "AWS_REGION":"us-east-1"
+        }});
+        std::fs::write(
+            path.join("auth.json"),
+            felan_json::to_string(&json!({provider:credential})),
+        )
+        .unwrap();
+        let available = models.available_models(Some(provider)).await.unwrap();
+        let model = available[0];
+        let mut options = StreamOptions {
+            env: IndexMap::from([("AWS_REGION".into(), "us-west-2".into())]),
+            ..Default::default()
+        };
+        let auth = models.resolve_auth(model, &options).await.unwrap();
+        assert!(auth.api_key.is_none());
+        assert_eq!(auth.env["AWS_PROFILE"], "fixture-profile");
+        assert_eq!(auth.env["AWS_REGION"], "us-west-2");
+        options.api_key = Some("<authenticated>".into());
+        assert!(
+            models
+                .resolve_auth(model, &options)
+                .await
+                .unwrap()
+                .api_key
+                .is_none()
+        );
+        let (providers, _) = models.setup_catalog(path).await.unwrap();
+        let status = &providers.iter().find(|row| row["id"] == provider).unwrap()["status"];
+        assert_eq!(status, &json!({"type":"api_key", "source":"stored"}));
     }
 
     struct TokenService {
@@ -585,7 +765,13 @@ mod tests {
             now: AtomicI64::new(1_000),
             refreshes: AtomicU32::new(0),
         });
-        let models = LocalModels::with_oauth(path, Arc::new(runtime), tokens.clone(), None);
+        let models = LocalModels::with_oauth(
+            path,
+            Arc::new(runtime),
+            tokens.clone(),
+            None,
+            Default::default(),
+        );
         models.0.storage.modify("anthropic", |_| async {
             Ok(Some(json!({"type":"oauth","expires":900,"access":"expired","refresh":"fixture-refresh-0"})))
         }).await.unwrap();
@@ -639,7 +825,7 @@ mod tests {
         std::fs::write(path.join("models.json"), config.to_string()).unwrap();
         let runtime =
             HostAgentRuntime::new(path, HostAgentRuntimeOptions::new(path, path)).unwrap();
-        let models = LocalModels::load(path, Arc::new(runtime), None).unwrap();
+        let models = LocalModels::load(path, Arc::new(runtime), None, Default::default()).unwrap();
         let model = models.find("fixture", "script").unwrap();
         let options = StreamOptions::default();
         for _ in 0..2 {
@@ -690,7 +876,7 @@ mod tests {
         });
         let runtime =
             HostAgentRuntime::new(path, HostAgentRuntimeOptions::new(path, path)).unwrap();
-        let models = LocalModels::load(path, Arc::new(runtime), None).unwrap();
+        let models = LocalModels::load(path, Arc::new(runtime), None, Default::default()).unwrap();
         let model = models.find("fixture", "script").unwrap();
         let seen = Arc::new(Mutex::new(None));
         let captured = seen.clone();
@@ -739,7 +925,13 @@ mod tests {
             now: AtomicI64::new(1_000),
             refreshes: AtomicU32::new(0),
         });
-        let models = LocalModels::with_oauth(path, Arc::new(runtime), tokens.clone(), None);
+        let models = LocalModels::with_oauth(
+            path,
+            Arc::new(runtime),
+            tokens.clone(),
+            None,
+            Default::default(),
+        );
         models.0.storage.modify("anthropic", |_| async {
             Ok(Some(json!({"type":"oauth","expires":900,"access":"expired","refresh":"fixture-refresh-0"})))
         }).await.unwrap();
@@ -790,6 +982,29 @@ impl LocalModels {
         })
     }
 
+    async fn cloud_has_auth(
+        &self,
+        id: &str,
+        credential: Option<&Value>,
+        env: &IndexMap<String, String>,
+    ) -> bool {
+        let Some(model) = self.0.catalog.get_all().find(|m| m.provider == id) else {
+            return false;
+        };
+        self.0
+            .catalog_auth(
+                model,
+                RequestAuthInput {
+                    credential,
+                    env: Some(env),
+                    ..Default::default()
+                },
+                &felan_models::CancellationToken::new(),
+            )
+            .await
+            .is_ok_and(|auth| auth.is_some())
+    }
+
     pub(super) async fn setup_catalog(&self, agent_dir: &Path) -> Result<(Vec<Value>, Vec<Value>)> {
         use serde_json::json;
         let stored = self
@@ -835,17 +1050,21 @@ impl LocalModels {
                     .to_owned()
                 })
             } else if let Some(credential) = stored.get(id) {
-                let usable = match credential["type"].as_str() {
-                    Some("oauth") => {
-                        auth.get("oauth").is_some() && oauth_auth(id, credential).is_ok()
+                let usable = if matches!(id, "google-vertex" | "amazon-bedrock") {
+                    self.cloud_has_auth(id, Some(credential), &env).await
+                } else {
+                    match credential["type"].as_str() {
+                        Some("oauth") => {
+                            auth.get("oauth").is_some() && oauth_auth(id, credential).is_ok()
+                        }
+                        Some("api_key") => {
+                            auth.get("apiKey").is_some()
+                                && credential["key"]
+                                    .as_str()
+                                    .is_some_and(|key| !key.is_empty())
+                        }
+                        _ => false,
                     }
-                    Some("api_key") => {
-                        auth.get("apiKey").is_some()
-                            && credential["key"]
-                                .as_str()
-                                .is_some_and(|key| !key.is_empty())
-                    }
-                    _ => false,
                 };
                 usable.then_some("stored".into())
             } else if let Some(key) = config["providers"][id]["apiKey"].as_str() {
@@ -859,6 +1078,12 @@ impl LocalModels {
                         .iter()
                         .all(|n| env.contains_key(*n))
                         .then(|| names.join(", "))
+                }
+            } else if matches!(id, "google-vertex" | "amazon-bedrock") {
+                if self.cloud_has_auth(id, None, &env).await {
+                    cloud_env_source(id, &env).map(str::to_owned)
+                } else {
+                    None
                 }
             } else {
                 felan_catalog::find_env_keys(id, &env)
@@ -899,6 +1124,27 @@ impl LocalModels {
             });
         }
         Ok((providers, credentials))
+    }
+}
+
+fn cloud_env_source(id: &str, env: &IndexMap<String, String>) -> Option<&'static str> {
+    let has = |name| env_setting(Some(env), name).is_some();
+    match id {
+        "google-vertex" if has("GOOGLE_CLOUD_API_KEY") => Some("GOOGLE_CLOUD_API_KEY"),
+        "google-vertex" => Some("gcloud application default credentials"),
+        "amazon-bedrock" if has("AWS_BEARER_TOKEN_BEDROCK") => Some("AWS_BEARER_TOKEN_BEDROCK"),
+        "amazon-bedrock" if has("AWS_PROFILE") => Some("AWS_PROFILE"),
+        "amazon-bedrock" if has("AWS_ACCESS_KEY_ID") && has("AWS_SECRET_ACCESS_KEY") => {
+            Some("AWS access keys")
+        }
+        "amazon-bedrock"
+            if has("AWS_CONTAINER_CREDENTIALS_RELATIVE_URI")
+                || has("AWS_CONTAINER_CREDENTIALS_FULL_URI") =>
+        {
+            Some("ECS task role")
+        }
+        "amazon-bedrock" if has("AWS_WEB_IDENTITY_TOKEN_FILE") => Some("web identity token"),
+        _ => None,
     }
 }
 

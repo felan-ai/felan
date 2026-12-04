@@ -356,6 +356,27 @@ test('a declared transport failure diagnostic hides the stack, the error text an
   assert.notEqual(moved[key], ts[key]);
   assert.deepEqual(differences(ts, moved), []);
 });
+test('the declared place of a Bedrock failure diagnostic leaves the diagnostic and the error text compared', options, () => {
+  const declared = JSON.parse(readFileSync(new URL('../../session-cases/declared-differences.json', import.meta.url)));
+  const ref = read('s01'), key = 'transcripts/1.jsonl';
+  const withLine = (message) => ({ ...ref, [key]: ref[key] + JSON.stringify({ type: 'message', message }) + '\n' });
+  const base = { role: 'assistant', content: [], stopReason: 'error' };
+  const failure = (status) => [{ type: 'bedrock_response_failure', details: { status, errorCode: 'ValidationException' } }];
+  const ts = withLine({ ...base, errorMessage: 'Validation error: x', diagnostics: failure(400), durationMs: 1 });
+  const rust = withLine({ ...base, diagnostics: failure(400), errorMessage: 'Validation error: x', durationMs: 1 });
+  assert.equal(differences(ts, rust).length, 1);
+  const used = new Set();
+  assert.deepEqual(differences(ts, rust, declared, used), []);
+  assert(used.has('response-failure-diagnostic-position'));
+  const otherStatus = withLine({ ...base, diagnostics: failure(500), errorMessage: 'Validation error: x', durationMs: 1 });
+  assert.equal(differences(ts, otherStatus, declared).length, 1);
+  const otherText = withLine({ ...base, diagnostics: failure(400), errorMessage: 'Validation error: y', durationMs: 1 });
+  assert.equal(differences(ts, otherText, declared).length, 1);
+  // Another kind of diagnostic keeps its place in the comparison.
+  const other = (first) => withLine(first
+    ? { ...base, diagnostics: [{ type: 'other' }], errorMessage: 'e' } : { ...base, errorMessage: 'e', diagnostics: [{ type: 'other' }] });
+  assert.equal(differences(other(false), other(true), declared).length, 1);
+});
 test('declared publication batches join the requests of one session and keep every event', options, () => {
   const declared = JSON.parse(readFileSync(new URL('../../session-cases/declared-differences.json', import.meta.url)));
   const ref = read('s01'), key = 'platform-http.jsonl', path = '/rest/v1/rpc/publish_session_events';

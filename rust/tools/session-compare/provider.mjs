@@ -6,13 +6,23 @@ import { join } from 'node:path';
 import { mkdirSync, realpathSync, writeFileSync } from 'node:fs';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { zstdDecompressSync } from 'node:zlib';
-import { anthropic, responses } from './provider-streams.mjs';
+import { anthropic, bedrock, google, mistral, responses } from './provider-streams.mjs';
 
 const endpoints = {
   'openai-completions': '/v1/chat/completions',
   'openai-responses': '/v1/responses',
   'openai-codex-responses': '/v1/codex/responses',
   'anthropic-messages': '/v1/messages?beta=true',
+  'google-generative-ai': model => `/v1/models/${encodeURIComponent(model)}:streamGenerateContent?alt=sse`,
+  'google-vertex': model => `/v1/publishers/google/models/${encodeURIComponent(model)}:streamGenerateContent?alt=sse`,
+  'bedrock-converse-stream': model => `/model/${encodeURIComponent(model)}/converse-stream`,
+  'mistral-conversations': '/v1/chat/completions',
+};
+const binaryApi = 'bedrock-converse-stream';
+const googleApi = api => api === 'google-generative-ai' || api === 'google-vertex';
+const syntheticEnvKey = {
+  'google-generative-ai': 'GEMINI_API_KEY', 'google-vertex': 'GOOGLE_CLOUD_API_KEY',
+  'bedrock-converse-stream': 'AWS_BEARER_TOKEN_BEDROCK', 'mistral-conversations': 'MISTRAL_API_KEY',
 };
 const codexToken = ['e30', Buffer.from(JSON.stringify({
   'https://api.openai.com/auth': { chatgpt_account_id: 'fixture-account' },
@@ -25,6 +35,7 @@ const k7Headers = [
 export async function provider(i, scripts, records, host = 'm1', titles = [], {
   contextWindow = 128000, settings = {}, providerName = 'm1', modelId = 'script', extraModels = [],
   api = 'openai-completions', extraProviders = {}, shellKey = false, refuseUpgrade = false, compat,
+  reasoning = false, fixtureAuth,
 } = {}) {
   let failure, next = 0, titleIndex = 0;
   let connectionCount = 0, refusals = 0, requestCount = 0;
@@ -34,7 +45,7 @@ export async function provider(i, scripts, records, host = 'm1', titles = [], {
   const model = {
     id: modelId,
     name: 'Script',
-    reasoning: false,
+    reasoning,
     input: ['text'],
     contextWindow,
     maxTokens: 4096,
@@ -42,13 +53,15 @@ export async function provider(i, scripts, records, host = 'm1', titles = [], {
     ...(compat === undefined ? {} : { compat }),
   };
   const configs = {
-    [providerName]: { api, shellKey, models: [model, ...extraModels.map((extra) => ({ ...model, ...extra }))] },
+    [providerName]: { api, shellKey, fixtureAuth, models: [model, ...extraModels.map((extra) => ({ ...model, ...extra }))] },
     ...Object.fromEntries(Object.entries(extraProviders).map(([name, config]) => [name, {
-      api: config.api, shellKey: config.shellKey, models: config.models.map((extra) => ({ ...model, ...extra })),
+      api: config.api, shellKey: config.shellKey, fixtureAuth: config.fixtureAuth, models: config.models.map((extra) => ({ ...model, ...extra })),
     }])),
   };
   for (const config of Object.values(configs)) assert(Object.hasOwn(endpoints, config.api), 'Unsupported fixture API');
   const apis = new Map(Object.values(configs).flatMap(config => config.models.map(m => [m.id, config.api])));
+  const pathModels = new Map([...apis].flatMap(([model, api]) =>
+    typeof endpoints[api] === 'function' ? [[endpoints[api](model), model]] : []));
   const gates = new EventEmitter(), released = new Set();
   const http = createServer((req, res) => {
     void serve(req, res).catch((e) => {
@@ -133,27 +146,36 @@ export async function provider(i, scripts, records, host = 'm1', titles = [], {
     const responsesSystem = request.input?.[0]?.role === 'system' ? request.input[0].content : undefined;
     const title = hasTitle && [request.messages?.[0]?.content, request.instructions, responsesSystem]
       .some(text => typeof text === 'string' && text.startsWith('Generate a concise navigation title for this work session.'));
+    const requestModel = pathModels.get(req.url) ?? request.model;
     let script;
     if (title) script = { parts: [{ text: titles[titleIndex++] ?? 'Scripted session title' }] };
-    else script = nextScript(request.model);
+    else script = nextScript(requestModel);
     const number = ++requestCount;
     records.push({ method: req.method, path: req.url, headers, body,
       ...(encoding === 'zstd' && { bodyBase64: bytes.toString('base64') }),
     });
     gates.emit('request');
-    const requestApi = apis.get(request.model) ?? api;
-    if (!script || script.connection !== undefined || req.method !== 'POST' || req.url !== endpoints[requestApi]) {
-      throw Error(`Unexpected provider request ${number}: ${req.method} ${req.url} for model ${request.model}`);
+    const requestApi = apis.get(requestModel) ?? api;
+    const route = endpoints[requestApi];
+    if (!script || script.connection !== undefined || req.method !== 'POST' || req.url !== (typeof route === 'function' ? route(requestModel) : route)) {
+      throw Error(`Unexpected provider request ${number}: ${req.method} ${req.url} for model ${requestModel}`);
     }
     if (host === 'k7') {
       const key = requestApi === 'openai-codex-responses' ? codexToken : 'local-fixture';
-      assert(requestApi === 'anthropic-messages' ? req.headers['x-api-key'] === key : req.headers.authorization === `Bearer ${key}`,
+      const valid = googleApi(requestApi) ? req.headers['x-goog-api-key'] === key
+        : requestApi === 'anthropic-messages' ? req.headers['x-api-key'] === key : req.headers.authorization === `Bearer ${key}`;
+      assert(valid,
         `Unexpected fixture authentication for request ${number}`);
     }
     if (script.memorySummary !== undefined) {
       assert(request.messages?.some(message => message.role === 'user' && Array.isArray(message.content) &&
         message.content.some(part => part.type === 'text' && part.text.startsWith('<memory>\n') &&
           part.text.includes(`\n${script.memorySummary}\n`))), 'Expected the fixture summary in memory context');
+    }
+    if (script.providerError) {
+      res.writeHead(400, { 'content-type': 'application/json', ...script.providerError.headers });
+      res.end(JSON.stringify(script.providerError.body));
+      return;
     }
     if (script.unauthorized) {
       res.writeHead(401, { 'content-type': 'application/json' });
@@ -172,8 +194,14 @@ export async function provider(i, scripts, records, host = 'm1', titles = [], {
       await sleep(script.startDelay, undefined, { ref: false });
       if (res.destroyed) return;
     }
-    res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-cache' });
     const parts = streamParts(script.parts, res);
+    if (requestApi === binaryApi) {
+      res.writeHead(200, { 'content-type': 'application/vnd.amazon.eventstream', 'x-amzn-requestid': `bedrock_fixture_${number}` });
+      return bedrock(res, parts, script.finish, script.usage);
+    }
+    res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-cache' });
+    if (googleApi(requestApi)) return google(res, requestModel, number, parts, script.finish, script.usage);
+    if (requestApi === 'mistral-conversations') return mistral(res, requestModel, number, parts, script.finish, script.usage);
     if (requestApi === 'anthropic-messages') return anthropic(res, request.model, number, parts, script.finish, script.usage);
     if (requestApi !== 'openai-completions') {
       await responses(res, request.model, number, parts, script.finish, script.usage, requestApi === 'openai-codex-responses');
@@ -240,12 +268,25 @@ export async function provider(i, scripts, records, host = 'm1', titles = [], {
   }
   try {
     const origin = `http://127.0.0.1:${http.address().port}`;
-    const providers = Object.fromEntries(Object.entries(configs).map(([name, config]) => [name, {
-      baseUrl: config.api === 'anthropic-messages' ? origin : `${origin}/v1`,
-      api: config.api,
-      apiKey: config.api === 'openai-codex-responses' ? codexToken : config.shellKey ? '!printf local-fixture' : 'local-fixture',
-      models: config.models,
-    }]));
+    const credentials = {};
+    const providers = Object.fromEntries(Object.entries(configs).map(([name, config]) => {
+      const { api, fixtureAuth } = config;
+      const newApi = Object.hasOwn(syntheticEnvKey, api);
+      if (fixtureAuth !== undefined) assert(newApi && ['env', 'stored', 'missing'].includes(fixtureAuth));
+      if (fixtureAuth === 'env') i.env[syntheticEnvKey[api]] = 'local-fixture';
+      if (fixtureAuth === 'stored') credentials[name] = { type: 'api_key', key: 'local-fixture' };
+      if (api === binaryApi) i.env.AWS_BEDROCK_FORCE_HTTP1 = '1';
+      return [name, {
+        baseUrl: ['anthropic-messages', binaryApi, 'mistral-conversations'].includes(api) ? origin : `${origin}/v1`,
+        api,
+        ...(fixtureAuth === undefined && { apiKey: api === 'openai-codex-responses' ? codexToken : config.shellKey ? '!printf local-fixture' : 'local-fixture' }),
+        ...(api === binaryApi && { headers: { accept: 'application/vnd.amazon.eventstream' } }),
+        models: config.models,
+      }];
+    }));
+    if (Object.keys(credentials).length) {
+      writeFileSync(join(i.agent, 'auth.json'), JSON.stringify(credentials), { mode: 0o600, flag: 'wx' });
+    }
     writeFileSync(join(i.agent, 'models.json'), JSON.stringify({ providers }));
     writeFileSync(join(i.agent, 'settings.json'), JSON.stringify({ defaultProvider: providerName, defaultModel: modelId, ...settings }));
   } catch (e) {

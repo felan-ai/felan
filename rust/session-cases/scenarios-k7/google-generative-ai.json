@@ -1,0 +1,151 @@
+{
+  "name": "google-generative-ai streams thinking, a read tool call, its result and an error",
+  "legacyTranscript": "provider-cache-session",
+  "model": {
+    "providerName": "google",
+    "api": "google-generative-ai",
+    "modelId": "gemini-2.5-flash",
+    "reasoning": true,
+    "settings": {
+      "defaultThinkingLevel": "low"
+    },
+    "fixtureAuth": "env"
+  },
+  "steps": [
+    {
+      "send": {
+        "op": "hello",
+        "params": {
+          "clientVersion": "$version",
+          "protocol": 1,
+          "kind": "headless",
+          "interactionKinds": [
+            "form"
+          ],
+          "capabilities": [],
+          "target": "$target"
+        }
+      }
+    },
+    {
+      "send": {
+        "op": "attach",
+        "session": "c0de0000-c0de-4c0d-8000-000000000001",
+        "params": {
+          "expected": "$identity"
+        }
+      },
+      "expect": {
+        "result.snapshot.model.provider": "google",
+        "result.snapshot.model.id": "gemini-2.5-flash"
+      }
+    },
+    {
+      "send": {
+        "op": "prompt",
+        "session": "c0de0000-c0de-4c0d-8000-000000000001",
+        "params": {
+          "text": "Read fixture.txt."
+        }
+      },
+      "save": {
+        "run": "result.runId"
+      }
+    },
+    {
+      "wait": {
+        "change.type": "message.completed",
+        "change.message.role": "tool",
+        "change.message.content.0.text": "A violet bicycle.\n"
+      },
+      "expect": {
+        "change.message.content.0.isError": false
+      }
+    },
+    {
+      "wait": {
+        "change.type": "message.completed",
+        "change.message.role": "assistant",
+        "change.message.content.0.text": "A violet bicycle."
+      },
+      "expect": {
+        "change.message.details.felanMessage.api": "google-generative-ai",
+        "change.message.details.felanMessage.usage.totalTokens": 15
+      }
+    },
+    {
+      "wait": {
+        "change.type": "run.updated",
+        "change.run.state": "idle",
+        "change.run.id": "$run"
+      }
+    },
+    {
+      "send": {
+        "op": "prompt",
+        "session": "c0de0000-c0de-4c0d-8000-000000000001",
+        "params": {
+          "text": "The fixture will reject this request."
+        }
+      },
+      "save": {
+        "run": "result.runId"
+      }
+    },
+    {
+      "wait": {
+        "change.type": "message.completed",
+        "change.message.role": "assistant",
+        "change.message.details.felanMessage.stopReason": "error"
+      }
+    },
+    {
+      "wait": {
+        "change.type": "run.updated",
+        "change.run.state": "idle",
+        "change.run.id": "$run"
+      }
+    }
+  ],
+  "provider": [
+    {
+      "startDelay": 100,
+      "parts": [
+        {
+          "thinking": "Read the file first."
+        },
+        {
+          "tool": "read",
+          "args": {
+            "path": "fixture.txt"
+          },
+          "id": "fixture01"
+        }
+      ],
+      "finish": "STOP"
+    },
+    {
+      "startDelay": 100,
+      "parts": [
+        {
+          "text": "A violet "
+        },
+        {
+          "text": "bicycle.",
+          "delay": 40
+        }
+      ]
+    },
+    {
+      "providerError": {
+        "body": {
+          "error": {
+            "code": 400,
+            "message": "Fixture rejected the request.",
+            "status": "INVALID_ARGUMENT"
+          }
+        }
+      }
+    }
+  ]
+}

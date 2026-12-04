@@ -374,8 +374,8 @@ export function applyDeclared(files, declared, used = new Set()) {
     }
     return changed ? JSON.stringify(row) : line;
   }).join('\n');
-  return publicationBatches(transportFailureDiagnostic(streamingUsage(
-    { ...files, [name]: text, ...(typeof clientText === 'string' && { [client]: clientText }) }, declared, used), declared, used), declared, used);
+  return publicationBatches(responseFailureDiagnostic(transportFailureDiagnostic(streamingUsage(
+    { ...files, [name]: text, ...(typeof clientText === 'string' && { [client]: clientText }) }, declared, used), declared, used), declared, used), declared, used);
 }
 
 // TypeScript cuts a session's changes into publish requests by a 0 ms timer and by what arrives while a
@@ -423,6 +423,30 @@ function transportFailureDiagnostic(files, declared, used) {
       const { diagnostics, ...rest } = message;
       row.message = { ...rest, diagnostics };
       used.add('transport-failure-diagnostic');
+      return JSON.stringify(row);
+    }).join('\n');
+  }
+  return out;
+}
+
+// A Bedrock response failure in a stored assistant message. TypeScript sets errorMessage and then
+// adds the diagnostics key, so the key follows errorMessage. Rust writes the key at a fixed place
+// before it. Only the place of the key is left out of the comparison.
+function responseFailureDiagnostic(files, declared, used) {
+  if (!declared?.transcripts?.some((d) => d.name === 'response-failure-diagnostic-position')) return files;
+  const out = { ...files };
+  for (const file of Object.keys(out).filter((f) => /^transcripts\/\d+\.jsonl$/.test(f))) {
+    out[file] = out[file].split('\n').map((line) => {
+      if (!line) return line;
+      let row;
+      try { row = JSON.parse(line); } catch { return line; }
+      const message = row.message;
+      if (message?.role !== 'assistant' || !Array.isArray(message.diagnostics)
+        || !message.diagnostics.some((d) => d?.type === 'bedrock_response_failure')
+        || JSON.stringify(row) !== line) return line;
+      const { diagnostics, ...rest } = message;
+      row.message = { ...rest, diagnostics };
+      used.add('response-failure-diagnostic-position');
       return JSON.stringify(row);
     }).join('\n');
   }
