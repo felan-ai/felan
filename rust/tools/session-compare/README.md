@@ -10,6 +10,10 @@ FELAN_COMPARE_HOST=k7 FELAN_COMPARE_ONLY=codex-responses-sse \
 
 Use `--refresh` only after a scenario changes. The recorder writes the first TypeScript capture only if a second TypeScript run matches it. Never edit a recording by hand.
 
+Use `startAfter` on a scripted provider reply to hold the HTTP headers or the first WebSocket event until a scenario's `release` step. A part's `after` holds only that part. To put the reply after a projection flush, wait for the preceding user message or tool result to complete before releasing the reply.
+
+A scenario with `webStartAfter` uses the same named release to hold the web fixture response. A scenario can use `releaseWorkspaceFile` to create a named marker in its isolated working directory after it observes a foreground process or tool frame. A scripted shell command can wait for that marker before exiting.
+
 ```sh
 node rust/tools/session-compare/run.mjs compare --daemon ts
 node rust/tools/session-compare/run.mjs compare --daemon-cmd /absolute/path/to/release/felan-daemon

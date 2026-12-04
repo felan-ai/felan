@@ -87,9 +87,9 @@
   "provider": [
     {
       "connection": 1,
+      "startAfter": "tool",
       "parts": [
         {
-          "after": "tool",
           "tool": "read",
           "args": {
             "path": "fixture.txt"
@@ -102,9 +102,9 @@
     {
       "connection": 1,
       "previousResponse": "resp_fixture_1",
+      "startAfter": "answer",
       "parts": [
         {
-          "after": "answer",
           "text": "A violet bicycle."
         }
       ]

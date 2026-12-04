@@ -32,6 +32,11 @@
     }
   },
   "codex-responses-sse": {
+    "fixture.json": {
+      "value": 0,
+      "order": 0,
+      "lineCount": 0
+    },
     "client-frames.jsonl": {
       "value": 3,
       "order": 0,
@@ -192,6 +197,11 @@
     }
   },
   "codex-websocket-continuation": {
+    "fixture.json": {
+      "value": 0,
+      "order": 0,
+      "lineCount": 0
+    },
     "client-frames.jsonl": {
       "value": 4,
       "order": 0,
@@ -224,6 +234,11 @@
     }
   },
   "codex-websocket-fallback": {
+    "fixture.json": {
+      "value": 0,
+      "order": 0,
+      "lineCount": 0
+    },
     "client-frames.jsonl": {
       "value": 3,
       "order": 0,
@@ -256,6 +271,11 @@
     }
   },
   "codex-websocket-reconnect": {
+    "fixture.json": {
+      "value": 0,
+      "order": 0,
+      "lineCount": 0
+    },
     "client-frames.jsonl": {
       "value": 4,
       "order": 0,
@@ -288,6 +308,11 @@
     }
   },
   "codex-websocket-tool": {
+    "fixture.json": {
+      "value": 0,
+      "order": 0,
+      "lineCount": 0
+    },
     "client-frames.jsonl": {
       "value": 3,
       "order": 0,

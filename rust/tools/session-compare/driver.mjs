@@ -302,6 +302,12 @@ export async function drive(i, cmd, scenario, art, provider, platform) {
         provider.release(step.release);
         continue;
       }
+      if (step.releaseWorkspaceFile) {
+        check(i);
+        assert.match(step.releaseWorkspaceFile, /^[a-z0-9][a-z0-9-]*$/);
+        writeFileSync(join(i.work, step.releaseWorkspaceFile), '', { flag: 'wx', mode: 0o600 });
+        continue;
+      }
       if (step.releaseClaudeSdk) {
         assert(scenario.claudeCode === true);
         check(i);

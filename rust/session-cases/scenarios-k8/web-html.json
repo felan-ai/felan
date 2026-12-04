@@ -60,6 +60,35 @@
     },
     {
       "wait": {
+        "change.type": "message.completed",
+        "change.message.role": "user"
+      }
+    },
+    {
+      "release": "tool"
+    },
+    {
+      "wait": {
+        "change.type": "tool.updated",
+        "change.tool.id": "call_web",
+        "change.tool.state": "running"
+      }
+    },
+    {
+      "release": "web"
+    },
+    {
+      "wait": {
+        "change.type": "message.completed",
+        "change.message.role": "tool",
+        "change.message.content.0.id": "call_web"
+      }
+    },
+    {
+      "release": "answer"
+    },
+    {
+      "wait": {
         "change.type": "run.updated",
         "change.run.state": "idle",
         "change.run.id": "$run"
@@ -68,6 +97,7 @@
   ],
   "provider": [
     {
+      "startAfter": "tool",
       "parts": [
         {
           "tool": "fetch_content",
@@ -86,6 +116,7 @@
       "finish": "tool_calls"
     },
     {
+      "startAfter": "answer",
       "parts": [
         {
           "text": "The fixture mentions a"
@@ -111,5 +142,6 @@
         }
       }
     }
-  }
+  },
+  "webStartAfter": "web"
 }

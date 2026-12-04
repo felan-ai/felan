@@ -19,22 +19,32 @@ const routes = {
   },
 };
 
-export async function webFixture(kind, runs = 1) {
+export async function webFixture(kind, runs = 1, beforeResponse) {
   assert(Object.hasOwn(routes, kind), 'Unknown web fixture');
   const expected = routes[kind], visits = [];
-  const server = createServer(async (req, res) => {
+  let failure;
+  const server = createServer((req, res) => {
+    void serve(req, res).catch(error => {
+      failure ??= error;
+      res.destroy();
+    });
+  });
+  async function serve(req, res) {
     visits.push([req.method, req.url]);
     const response = Object.hasOwn(expected, req.url) && expected[req.url];
     if (!response || req.method !== 'GET') return res.writeHead(404).end();
     if (kind === 'search') await sleep(100);
+    if (beforeResponse) await beforeResponse(res);
+    if (res.destroyed) return;
     const [type, body] = response;
     res.writeHead(200, { 'content-type': type }).end(body);
-  });
+  }
   const origin = new URL(webOrigin);
   server.listen(Number(origin.port), origin.hostname);
   await once(server, 'listening');
   return {
     verify() {
+      if (failure) throw failure;
       assert.deepEqual(visits.sort(), Object.keys(expected).flatMap(path => Array.from({ length: runs }, () => ['GET', path])).sort());
     },
     close() {

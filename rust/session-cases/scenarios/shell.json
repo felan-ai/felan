@@ -60,6 +60,15 @@
     },
     {
       "wait": {
+        "change.type": "message.completed",
+        "change.message.role": "user"
+      }
+    },
+    {
+      "release": "greeting"
+    },
+    {
+      "wait": {
         "change.type": "run.updated",
         "change.run.state": "idle",
         "change.run.id": "$run"
@@ -70,12 +79,33 @@
         "op": "shell.execute",
         "session": "$session",
         "params": {
-          "command": "printf violet",
+          "command": "printf violet; until [ -f shell-release ]; do /bin/sleep 0.01; done",
           "includeInContext": true
         }
       },
       "save": {
-        "run": "result.runId"
+        "run": "result.runId",
+        "process": "result.resourceId"
+      }
+    },
+    {
+      "wait": {
+        "change.type": "process.updated",
+        "change.process.id": "$process",
+        "change.process.state": "running",
+        "change.process.outputOffset": 6
+      }
+    },
+    {
+      "releaseWorkspaceFile": "shell-release"
+    },
+    {
+      "wait": {
+        "change.type": "process.updated",
+        "change.process.id": "$process",
+        "change.process.state": "exited",
+        "change.process.outputOffset": 6,
+        "change.process.exitCode": 0
       }
     },
     {
@@ -95,6 +125,7 @@
   ],
   "provider": [
     {
+      "startAfter": "greeting",
       "parts": [
         {
           "text": "Hello"

@@ -40,11 +40,12 @@ const k7Headers = [
 export async function provider(i, scripts, records, host = 'm1', titles = [], {
   contextWindow = 128000, settings = {}, providerName = 'm1', modelId = 'script', extraModels = [],
   api = 'openai-completions', extraProviders = {}, shellKey = false, refuseUpgrade = false, compat,
-  reasoning = false, fixtureAuth,
+  reasoning = false, fixtureAuth, catalogDiscovery,
 } = {}) {
   let failure, next = 0, titleIndex = 0;
   let connectionCount = 0, refusals = 0, requestCount = 0;
   const pending = scripts.slice();
+  const catalogReplies = catalogDiscovery?.replies.slice() ?? [];
   const hasTitle = ['k4', 'k4-title', 'packaged'].includes(host);
   if (hasTitle) mkdirSync(join(i.agent, 'storage/agent/savings/v1'), { recursive: true, mode: 0o700 });
   const model = {
@@ -134,11 +135,26 @@ export async function provider(i, scripts, records, host = 'm1', titles = [], {
     assert.equal(request.previous_response_id, script.previousResponse, `Unexpected continuation for request ${next}`);
     gates.emit('request');
     const state = { get destroyed() { return connection.readyState !== connection.OPEN; } };
+    if (script.startAfter !== undefined) await waitForRelease(script.startAfter, connection, state);
+    if (state.destroyed) return;
     const parts = streamParts(script.parts, connection, state);
     await responses(state, request.model, number, parts, script.finish, script.usage, true,
       (type, data) => connection.send(JSON.stringify({ type, ...data })));
   }
   async function serve(req, res) {
+    if (catalogDiscovery && req.method === 'GET') {
+      const path = new URL(req.url, 'http://127.0.0.1').pathname;
+      assert(path === '/v1/config' || path === '/v1/models/user' || path === '/v1/key'
+        || path.startsWith('/api/models/providers/'), 'Unexpected catalog endpoint');
+      const reply = catalogReplies.shift();
+      assert.equal(req.url, reply?.path, 'Unexpected catalog request');
+      assert(req.headers.authorization === (reply.key ? `Bearer ${reply.key}` : undefined), 'Unexpected catalog authentication');
+      records.push({ method: req.method, path: req.url, headers: selectedHeaders(req), body: '' });
+      const { radiusModels, body, status = 200, headers } = reply;
+      res.writeHead(status, { 'content-type': 'application/json', ...headers });
+      res.end(JSON.stringify(radiusModels ? { baseUrl: 'http://127.0.0.1/v1', models: radiusModels } : body));
+      return;
+    }
     const chunks = [];
     for await (const chunk of req) chunks.push(chunk);
     const bytes = Buffer.concat(chunks);
@@ -182,6 +198,8 @@ export async function provider(i, scripts, records, host = 'm1', titles = [], {
         message.content.some(part => part.type === 'text' && part.text.startsWith('<memory>\n') &&
           part.text.includes(`\n${script.memorySummary}\n`))), 'Expected the fixture summary in memory context');
     }
+    if (script.startAfter !== undefined) await waitForRelease(script.startAfter, res);
+    if (res.destroyed) return;
     if (script.providerError) {
       res.writeHead(400, { 'content-type': 'application/json', ...script.providerError.headers });
       res.end(JSON.stringify(script.providerError.body));
@@ -277,20 +295,23 @@ export async function provider(i, scripts, records, host = 'm1', titles = [], {
     emit({}, script.finish ?? 'stop', script.usage ?? { prompt_tokens: 12, completion_tokens: 3, total_tokens: 15 });
     res.end('data: [DONE]\n\n');
   }
+  async function waitForRelease(name, events, state = events) {
+    assert(typeof name === 'string' && name.length > 0 && name !== 'request', 'Invalid provider release name');
+    if (released.has(name) || state.destroyed) return;
+    const abort = new AbortController();
+    const close = () => abort.abort();
+    events.once('close', close);
+    try {
+      await once(gates, name, { signal: abort.signal });
+    } catch (e) {
+      if (e.name !== 'AbortError') throw e;
+    } finally {
+      events.off('close', close);
+    }
+  }
   async function* streamParts(parts, events, state = events) {
     for (const part of parts) {
-      if (part.after && !released.has(part.after)) {
-        const abort = new AbortController();
-        const close = () => abort.abort();
-        events.once('close', close);
-        try {
-          await once(gates, part.after, { signal: abort.signal });
-        } catch (e) {
-          if (e.name !== 'AbortError') throw e;
-        } finally {
-          events.off('close', close);
-        }
-      }
+      if (part.after) await waitForRelease(part.after, events, state);
       if (part.delay) await sleep(part.delay, undefined, { ref: false });
       if (state.destroyed) return;
       yield part;
@@ -322,6 +343,19 @@ export async function provider(i, scripts, records, host = 'm1', titles = [], {
         models: config.models,
       }];
     }));
+    if (catalogDiscovery) {
+      const alias = 'catalog-radius';
+      assert(!Object.hasOwn(providers, alias), 'Radius catalog fixture owns its provider alias');
+      providers[alias] = { oauth: 'radius', baseUrl: `${origin}/v1` };
+      if (catalogDiscovery.offline) i.env.PI_OFFLINE = '';
+      else delete i.env.PI_OFFLINE;
+      if (catalogDiscovery.stored) {
+        const cached = catalogDiscovery.stored.map(row => ({
+          ...row, type: 'chat', provider: alias, api: 'pi-messages', baseUrl: 'http://127.0.0.1/v1',
+        }));
+        writeFileSync(join(i.agent, 'models-store.json'), JSON.stringify({ [alias]: { models: cached, checkedAt: 1 } }), { mode: 0o600, flag: 'wx' });
+      }
+    }
     if (Object.keys(credentials).length) {
       writeFileSync(join(i.agent, 'auth.json'), JSON.stringify(credentials), { mode: 0o600, flag: 'wx' });
     }
@@ -332,6 +366,7 @@ export async function provider(i, scripts, records, host = 'm1', titles = [], {
     throw e;
   }
   return {
+    waitForRelease,
     async waitForRequests(count) {
       const signal = AbortSignal.timeout(20000);
       while (next < count) await once(gates, 'request', { signal });
@@ -350,6 +385,7 @@ export async function provider(i, scripts, records, host = 'm1', titles = [], {
     close,
     verify() {
       if (failure) throw failure;
+      assert.equal(catalogReplies.length, 0, 'Unused catalog replies');
       assert.equal(refusals, refuseUpgrade ? 1 : 0, 'Unexpected number of refused upgrades');
       assert.equal(connectionCount, Math.max(0, ...scripts.map(script => script.connection ?? 0)),
         'Unexpected number of open provider connections');

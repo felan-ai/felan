@@ -793,6 +793,11 @@
     }
   },
   "shell": {
+    "fixture.json": {
+      "value": 0,
+      "order": 0,
+      "lineCount": 0
+    },
     "client-frames.jsonl": {
       "value": 7,
       "order": 0,
@@ -857,6 +862,11 @@
     }
   },
   "prewalk-idle": {
+    "fixture.json": {
+      "value": 0,
+      "order": 0,
+      "lineCount": 0
+    },
     "client-frames.jsonl": {
       "value": 4,
       "order": 0,
@@ -921,13 +931,18 @@
     }
   },
   "unauthenticated-catalog": {
+    "fixture.json": {
+      "value": 0,
+      "order": 0,
+      "lineCount": 0
+    },
     "client-frames.jsonl": {
       "value": 5,
       "order": 0,
       "lineCount": 0
     },
     "server-frames.jsonl": {
-      "value": 23,
+      "value": 28,
       "order": 0,
       "lineCount": 0
     },

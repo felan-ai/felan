@@ -60,11 +60,33 @@
     },
     {
       "wait": {
+        "change.type": "message.completed",
+        "change.message.role": "user"
+      }
+    },
+    {
+      "release": "tool"
+    },
+    {
+      "wait": {
+        "change.type": "tool.updated",
+        "change.tool.id": "call_rtk",
+        "change.tool.state": "running"
+      }
+    },
+    {
+      "releaseWorkspaceFile": "rtk-release"
+    },
+    {
+      "wait": {
         "change.type": "tool.updated",
         "change.tool.id": "call_rtk",
         "change.tool.state": "completed",
         "change.tool.output": "Exit: 0\n\nCrimson batch, jade batch"
       }
+    },
+    {
+      "release": "answer"
     },
     {
       "wait": {
@@ -76,11 +98,12 @@
   ],
   "provider": [
     {
+      "startAfter": "tool",
       "parts": [
         {
           "tool": "bash",
           "args": {
-            "command": "printf '\\033[31mCrimson batch\\033[0m, \\033[32mjade batch\\033[0m'"
+            "command": "printf '\\033[31mCrimson batch\\033[0m, \\033[32mjade batch\\033[0m'; until [ -f rtk-release ]; do /bin/sleep 0.01; done"
           },
           "id": "call_rtk"
         }
@@ -88,6 +111,7 @@
       "finish": "tool_calls"
     },
     {
+      "startAfter": "answer",
       "parts": [
         {
           "text": "Both batches"

@@ -512,7 +512,8 @@ impl Registry {
             let registry=Arc::new(opts.runner.model_registry(models));
             opts.model=comp.model.as_ref().and_then(|v|registry.find(v["provider"].as_str()?,v["id"].as_str()?));
             let models=registry.get_available().await.map_err(unavailable)?.iter().map(|m|json!(m)).collect::<Vec<_>>();
-            session_models.set(registry).map_err(|_|unavailable("Duplicate session model binding."))?;
+            session_models.set(registry.clone()).map_err(|_|unavailable("Duplicate session model binding."))?;
+            let catalog_models = Arc::new(tokio::sync::watch::channel(Arc::new(models)).0);
             let before_request = slot.clone();
             let parent_entry = identity.parent.as_deref().and_then(|id| self.entry(id).ok()).map(|e| Arc::downgrade(&e));
             let first_request = AtomicBool::new(true);
@@ -523,11 +524,13 @@ impl Registry {
                     let slot = first_request.swap(false,Ordering::AcqRel).then(||before_request.clone());
                     let parent = slot.as_ref().and(parent_entry.as_ref()).and_then(Weak::upgrade);
                     let codex = ctx.model.as_ref().is_some_and(|m| m.api == "openai-codex-responses");
+                    // Codex projects at assistant start or the normal flush, not at request dispatch.
+                    let entry = slot.filter(|_| !codex).and_then(|s|s.get().and_then(Weak::upgrade));
                     Box::pin(async move {
                         if let Some(parent) = parent {
                             parent.projection.with_state(|p,v,s|p.refresh(v,s)).map_err(|e|e.message)?;
                         }
-                        if let Some(entry) = slot.as_ref().and_then(|s|s.get()).and_then(Weak::upgrade) {
+                        if let Some(entry) = entry {
                             entry
                                 .projection
                                 .with_state(|p, v, s| {
@@ -535,9 +538,6 @@ impl Registry {
                                         .last()
                                         .is_some_and(|e| e["message"]["role"] == "user")
                                     {
-                                        if codex {
-                                            p.sync_cursor(v, s)?;
-                                        }
                                         p.refresh(v, s)?;
                                     }
                                     Ok(())
@@ -556,15 +556,18 @@ impl Registry {
             actions.registering.store(false, Ordering::Release);
             let busy = Arc::new(AtomicBool::new(false));
             let running = busy.clone();
-            let cache = Mutex::new(None::<(Vec<String>, u64, Arc<Value>)>);
+            let cache = Mutex::new(None::<(Vec<String>, u64, Arc<Vec<Value>>, Arc<Value>)>);
+            let live_models = catalog_models.clone();
             let reader: ViewReader = Arc::new(move |e| {
                 let names = e.active_tools();
                 let generation = e.skill_generation();
                 let mut cache = cache.lock().unwrap();
-                if cache.as_ref().is_none_or(|(n, g, _)| n != &names || *g != generation) {
-                    *cache = Some((names, generation, Arc::new(catalog(e, &commands, &models, &sources, disable_skill_commands)?)));
+                let models = live_models.borrow();
+                if cache.as_ref().is_none_or(|(n, g, m, _)| n != &names || *g != generation || !Arc::ptr_eq(m, &models)) {
+                    let value = catalog(e, &commands, &models, &sources, disable_skill_commands)?;
+                    *cache = Some((names, generation, models.clone(), Arc::new(value)));
                 }
-                let mut v = SessionView::from_engine(e, cache.as_ref().unwrap().2.clone());
+                let mut v = SessionView::from_engine(e, cache.as_ref().unwrap().3.clone());
                 v.can_settle = !running.load(Ordering::Acquire);
                 Ok(v)
             });
@@ -633,6 +636,8 @@ impl Registry {
                 engine: engine.clone(),
                 actions,
                 projection,
+                model_registry: registry,
+                catalog_models,
                 scope: scope_id,
                 busy,
                 attachments: Default::default(),

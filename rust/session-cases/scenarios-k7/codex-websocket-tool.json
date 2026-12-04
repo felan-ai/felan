@@ -21,7 +21,7 @@
     {"wait":{"change.type":"run.updated","change.run.state":"idle","change.run.id":"$run"}}
   ],
   "provider": [
-    {"connection":1,"parts":[{"after":"tool","tool":"read","args":{"path":"fixture.txt"},"id":"call_fixture_read"}],"finish":"tool_calls"},
-    {"connection":1,"parts":[{"after":"answer","text":"A violet bicycle."}]}
+    {"connection":1,"startAfter":"tool","parts":[{"tool":"read","args":{"path":"fixture.txt"},"id":"call_fixture_read"}],"finish":"tool_calls"},
+    {"connection":1,"startAfter":"answer","parts":[{"text":"A violet bicycle."}]}
   ]
 }

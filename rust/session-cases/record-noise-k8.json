@@ -1,5 +1,10 @@
 {
   "rtk-streaming": {
+    "fixture.json": {
+      "value": 0,
+      "order": 0,
+      "lineCount": 0
+    },
     "client-frames.jsonl": {
       "value": 5,
       "order": 0,
@@ -32,6 +37,11 @@
     }
   },
   "rtk-absent": {
+    "fixture.json": {
+      "value": 0,
+      "order": 0,
+      "lineCount": 0
+    },
     "client-frames.jsonl": {
       "value": 5,
       "order": 0,
@@ -64,13 +74,18 @@
     }
   },
   "web-html": {
+    "fixture.json": {
+      "value": 0,
+      "order": 0,
+      "lineCount": 0
+    },
     "client-frames.jsonl": {
       "value": 5,
       "order": 0,
       "lineCount": 0
     },
     "server-frames.jsonl": {
-      "value": 21,
+      "value": 23,
       "order": 0,
       "lineCount": 0
     },
@@ -96,13 +111,18 @@
     }
   },
   "web-llms": {
+    "fixture.json": {
+      "value": 0,
+      "order": 0,
+      "lineCount": 0
+    },
     "client-frames.jsonl": {
       "value": 5,
       "order": 0,
       "lineCount": 0
     },
     "server-frames.jsonl": {
-      "value": 21,
+      "value": 23,
       "order": 0,
       "lineCount": 0
     },
@@ -128,6 +148,11 @@
     }
   },
   "web-pdf": {
+    "fixture.json": {
+      "value": 0,
+      "order": 0,
+      "lineCount": 0
+    },
     "client-frames.jsonl": {
       "value": 5,
       "order": 0,
@@ -778,13 +803,18 @@
     }
   },
   "browser-authorize-always": {
+    "fixture.json": {
+      "value": 0,
+      "order": 0,
+      "lineCount": 0
+    },
     "client-frames.jsonl": {
       "value": 10,
       "order": 0,
       "lineCount": 0
     },
     "server-frames.jsonl": {
-      "value": 49,
+      "value": 51,
       "order": 0,
       "lineCount": 0
     },
@@ -1257,6 +1287,11 @@
     }
   },
   "codex-startup-memory-continuation": {
+    "fixture.json": {
+      "value": 0,
+      "order": 0,
+      "lineCount": 0
+    },
     "client-frames.jsonl": {
       "value": 3,
       "order": 0,

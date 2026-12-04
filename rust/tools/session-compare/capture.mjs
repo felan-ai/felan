@@ -123,7 +123,6 @@ export async function captureScenario(scenario, cmd, host, includeFixture = fals
       writeFileSync(join(i.agent, 'mcp.json'), JSON.stringify(mcpConfig(scenario.mcpFixture)), { flag: 'wx' });
       mcp = await mcpFixture(scenario.mcpFixture);
     }
-    if (scenario.webFixture) web = await webFixture(scenario.webFixture);
     if (scenario.memoryFixture) seedMemory(i.agent, i.work);
     if (scenario.claudeCode) seedClaudeCode(i);
     if (scenario.legacyTranscript) seedLegacyTranscript(i, scenario.legacyTranscript);
@@ -135,6 +134,11 @@ export async function captureScenario(scenario, cmd, host, includeFixture = fals
     }
     if (scenario.fixtureCredential !== undefined) seedCredential(i, scenario);
     else p = await provider(i, scenario.provider, art.provider, host, [], scenario.model);
+    if (scenario.webFixture) {
+      const { webStartAfter } = scenario;
+      if (webStartAfter) assert(p, 'The web fixture release requires a scripted provider');
+      web = await webFixture(scenario.webFixture, 1, webStartAfter && (res => p.waitForRelease(webStartAfter, res)));
+    }
     const fixture = await metadata();
     await drive(i, cmd, scenario, art, p, platform);
     p?.verify();

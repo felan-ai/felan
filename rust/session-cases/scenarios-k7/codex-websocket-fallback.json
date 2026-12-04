@@ -20,6 +20,6 @@
     {"wait":{"change.type":"run.updated","change.run.state":"idle","change.run.id":"$run"}}
   ],
   "provider": [
-    {"parts":[{"after":"hello","text":"Hello."}]}
+    {"startAfter":"hello","parts":[{"text":"Hello."}]}
   ]
 }

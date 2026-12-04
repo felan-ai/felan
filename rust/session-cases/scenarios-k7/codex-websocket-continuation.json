@@ -24,7 +24,7 @@
     {"wait":{"change.type":"run.updated","change.run.state":"idle","change.run.id":"$run"}}
   ],
   "provider": [
-    {"connection":1,"parts":[{"after":"first","text":"First reply."}]},
-    {"connection":1,"previousResponse":"resp_fixture_1","parts":[{"after":"second","text":"Second reply."}]}
+    {"connection":1,"startAfter":"first","parts":[{"text":"First reply."}]},
+    {"connection":1,"previousResponse":"resp_fixture_1","startAfter":"second","parts":[{"text":"Second reply."}]}
   ]
 }

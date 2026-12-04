@@ -60,11 +60,27 @@
     },
     {
       "wait": {
+        "change.type": "message.completed",
+        "change.message.role": "user"
+      }
+    },
+    {
+      "release": "tool"
+    },
+    {
+      "wait": {
         "change.type": "interaction.requested",
         "change.interaction.authority": "owner"
       },
       "save": {
         "interaction": "change.interaction.id"
+      }
+    },
+    {
+      "wait": {
+        "change.type": "tool.updated",
+        "change.tool.id": "call_browser",
+        "change.tool.state": "running"
       }
     },
     {
@@ -90,9 +106,27 @@
     },
     {
       "wait": {
+        "change.type": "message.completed",
+        "change.message.role": "tool",
+        "change.message.content.0.id": "call_browser"
+      }
+    },
+    {
+      "release": "answer"
+    },
+    {
+      "wait": {
         "change.type": "run.updated",
         "change.run.state": "idle",
         "change.run.id": "$run"
+      }
+    },
+    {
+      "wait": {
+        "session": "$session",
+        "change.type": "presentation.updated",
+        "change.presentation.key": "memory",
+        "change.presentation.fallback": "Memory: 1 pending"
       }
     },
     {
@@ -138,6 +172,25 @@
     },
     {
       "wait": {
+        "change.type": "message.completed",
+        "change.message.role": "user"
+      }
+    },
+    {
+      "release": "later-tool"
+    },
+    {
+      "wait": {
+        "change.type": "message.completed",
+        "change.message.role": "tool",
+        "change.message.content.0.id": "call_browser_again"
+      }
+    },
+    {
+      "release": "later-answer"
+    },
+    {
+      "wait": {
         "change.type": "run.updated",
         "change.run.state": "idle",
         "change.run.id": "$run2"
@@ -146,6 +199,7 @@
   ],
   "provider": [
     {
+      "startAfter": "tool",
       "parts": [
         {
           "tool": "browser_authorize",
@@ -154,22 +208,21 @@
             "origin": "http://127.0.0.1:41081",
             "reason": "Read the loopback fixture in the existing browser."
           },
-          "id": "call_browser",
-          "delay": 100
+          "id": "call_browser"
         }
       ],
       "finish": "tool_calls"
     },
     {
+      "startAfter": "answer",
       "parts": [
         {
-          "text": "This host cannot verify Chrome.",
-          "delay": 100
+          "text": "This host cannot verify Chrome."
         }
       ]
     },
     {
-      "startDelay": 100,
+      "startAfter": "later-tool",
       "parts": [
         {
           "tool": "browser_authorize",
@@ -178,17 +231,16 @@
             "origin": "http://127.0.0.1:41081",
             "reason": "Read the loopback fixture in the existing browser."
           },
-          "id": "call_browser_again",
-          "delay": 100
+          "id": "call_browser_again"
         }
       ],
       "finish": "tool_calls"
     },
     {
+      "startAfter": "later-answer",
       "parts": [
         {
-          "text": "This host still cannot verify Chrome.",
-          "delay": 100
+          "text": "This host still cannot verify Chrome."
         }
       ]
     }
