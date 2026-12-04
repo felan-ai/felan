@@ -4,11 +4,11 @@ The plan and the claims. `rust-anything map --write` generates `PORT_MAP.md` wit
 
 ## Goal
 
-A standalone Rust Felan that behaves like the TypeScript original, reached in stages. Milestone M1 was reached on 2026-12-02. The user then told the coordinating session to continue and to decide the open questions itself (ADR-021). The current stage makes the Rust daemon a full replacement for the TypeScript daemon under the TypeScript clients. Each milestone ends with a tmux comparison (ADR-024).
+A standalone Rust Felan that behaves like the TypeScript original, reached in stages. Milestone M1 was reached on 2026-12-02. The user then told the coordinating session to continue and to decide the open questions itself (ADR-021). The stage that made the Rust daemon a full replacement for the TypeScript daemon under the TypeScript clients closed with M4 on 2026-12-04. The last stage covers the clients, the cloud host, the platforms, the remaining adapters and packaging (ADR-031). Each milestone ends with a tmux comparison (ADR-024).
 
 ## Decisions
 
-See `DECISIONS.md`: ADR-001 engine, ADR-002 protocol contract, ADR-003 cloud providers, ADR-004 JavaScript-only features, ADR-005 equivalence bar, ADR-006 formats, ADR-007 swap boundary, ADR-008 isolation, ADR-009 layout, ADR-010 dependencies, ADR-011 adapters, ADR-012 toolchain, ADR-013 changes on main, ADR-014 slice scope, ADR-015 crates and parallel work, ADR-016 coordinator isolation, ADR-017 declared differences, ADR-018 crates and unsafe, ADR-019 readiness descriptor, ADR-020 event batching (superseded), ADR-021 compatibility rule, ADR-022 streaming snapshots, ADR-023 composition identity, ADR-024 tmux gate, ADR-025 core and leaf tasks.
+See `DECISIONS.md`: ADR-001 engine, ADR-002 protocol contract, ADR-003 cloud providers, ADR-004 JavaScript-only features, ADR-005 equivalence bar, ADR-006 formats, ADR-007 swap boundary, ADR-008 isolation, ADR-009 layout, ADR-010 dependencies, ADR-011 adapters, ADR-012 toolchain, ADR-013 changes on main, ADR-014 slice scope, ADR-015 crates and parallel work, ADR-016 coordinator isolation, ADR-017 declared differences, ADR-018 crates and unsafe, ADR-019 readiness descriptor, ADR-020 event batching (superseded), ADR-021 compatibility rule, ADR-022 streaming snapshots, ADR-023 composition identity, ADR-024 tmux gate, ADR-025 core and leaf tasks, ADR-026 to ADR-030 comparison rules and the fixture host, ADR-031 parallel streams of the last stage, ADR-032 TUI renderer, ADR-033 one binary.
 
 ## Units up to M1
 
@@ -100,9 +100,43 @@ The session task list holds the live state. "Kind" follows ADR-025: one core tas
 | K9 | Remote connector in the daemon | core crates, felan-remote, felan-store | K8d, R1, R2 | core | done |
 | M4 | Live run with real credentials and paid prompts, allowed by the user on 2026-12-02 | coordinating session | K8 | gate | done for openai-codex and discretestack |
 
-## Not planned yet
+## Units of the last stage
 
-Rust clients and the Rust TUI (phase 6 of the plan), the cloud host in felan-platform (phase 7), Windows IPC, the Google, Bedrock, Vertex and Mistral adapters, distribution and cutover.
+Started on 2026-12-04 (ADR-031). The streams run at the same time. "core" and "leaf" follow ADR-025. The session task list holds the live state.
+
+| Key | Unit | Scope | Needs | Kind | State |
+| --- | --- | --- | --- | --- | --- |
+| U1 | Text measuring, wrapping, colors, fuzzy match, component trait | felan-tui-core |  | leaf | open |
+| U2 | Key parsing, input buffer, keybindings, kill ring, undo, word navigation | felan-tui-input |  | leaf | open |
+| U3 | Markdown and LaTeX rendering | felan-tui-markdown | U1 | leaf | open |
+| U4 | Editor, single-line input, autocomplete | felan-tui-editor | U1, U2 | leaf | open |
+| U5 | Text, box, stacks, lists, loader, images, scroll view, layout | felan-tui-widgets | U1, U2 | leaf | open |
+| U6 | TUI runtime, terminal, main and alternate screen | felan-tui-screen | U1, U2 | leaf | open |
+| C1 | Session client: transport, client, reducer, daemon launch | felan-client |  | leaf | open |
+| T2 | Command-line and headless comparison, cases recorded from TypeScript | rust/tools/cli-compare |  | leaf | open |
+| T3 | ACP comparison, exchanges recorded from TypeScript | rust/tools/acp-compare |  | leaf | open |
+| T4 | Client side in the tmux comparison | rust/tools/tui-compare |  | leaf | open |
+| C2 | The `felan` binary: command line, headless, update, savings, daemon commands | felan-cli | C1, T2 | leaf | open |
+| C3 | ACP server | felan-acp | C1, T3 | leaf | open |
+| V1 | Theme, tool activity, renderers, transcript | felan-tui-view | U3, U5 | leaf | open |
+| V2 | TUI application: controller, screen, commands, dialogs, navigators, setup | felan-tui | V1, U4, U6, C1 | leaf | open |
+| V3 | TUI and ACP in the binary, tmux scenarios with the Rust client | felan-cli, client crates | V2, C2, C3, T4 | core | open |
+| M5 | Command-line cases, ACP exchanges and tmux catalogs match with the Rust clients | coordinating session | V3 | gate | open |
+| P5 | Google Generative AI and Vertex adapters | felan-models-google |  | leaf | open |
+| P6 | Bedrock Converse adapter | felan-models-bedrock |  | leaf | open |
+| P7 | Mistral adapter, and a survey of the catalog APIs without an adapter | felan-models-mistral |  | leaf | open |
+| K10 | The new adapters in the daemon | core crates | P5, P6, P7 | core | open |
+| L0 | Linux build, tests and session comparison in a container | rust/tools/linux-check |  | leaf | open |
+| W0 | Windows type check in a container and the list of what does not compile | rust/tools/windows-check | L0 | leaf | open |
+| W1 | Named pipe IPC, ACL checks, ConPTY, store lock on Windows | core crates, felan-runtime, felan-store, felan-client | W0, K10, C1 | core | open |
+| D0 | Research note and task list for the cloud host | rust/research/cloud-host.md |  | leaf | open |
+| D1 | Cloud providers and the cloud daemon binary. Split after D0. | felan-platform worktree | D0 | leaf | open |
+| M6 | A cloud session runs on the Rust daemon against a loopback platform | coordinating session | D1, L0 | gate | open |
+| E1 | Release builds, npm platform packages, release workflow, install paths | packaging files | C2, L0 | leaf | open |
+| F1 | Opt-in to the Rust daemon on the real store | TypeScript launcher, felan-daemon | M5, E1 | core | open, needs the user's confirmation |
+| M7 | Final verification on the unified binary and the report | coordinating session | M5, M6, E1 | gate | open |
+
+Not part of this stage: publishing, pushing, a deployed preview environment, and any run on Windows (ADR-031).
 
 ## State after M3 (2026-12-04)
 
