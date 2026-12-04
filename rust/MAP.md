@@ -132,7 +132,7 @@ Started on 2026-12-04 (ADR-031). The streams run at the same time. "core" and "l
 | P5 | Google Generative AI and Vertex adapters | felan-models-google |  | leaf | done |
 | P6 | Bedrock Converse adapter | felan-models-bedrock |  | leaf | done, 318 recorded cases match; bearer token, static keys and shared profiles, no SSO or metadata credentials |
 | P7 | Mistral adapter, and a survey of the catalog APIs without an adapter | felan-models-mistral |  | leaf | done, 208 recorded cases match; the survey is `crates/felan-models-mistral/SURVEY.md` |
-| K10 | The new adapters in the daemon | core crates | P5, P6, P7 | core | open |
+| K10 | The new adapters in the daemon | core crates | P5, P6, P7 | core | done, five scenarios match on both daemons, one with a declared difference (ADR-035); tmux catalogs to rerun when the tool is free |
 | L0 | Linux build, tests and session comparison in a container | rust/tools/linux-check |  | leaf | done, findings in `tools/linux-check/RESULTS.md`; the follow-up is L1 |
 | L1 | Linux follow-up: PTY output for a missing working directory, tests and session recordings that hold macOS values, fixtures that race the 25 ms flush, TLS library on Linux | core crates, session-compare | L0, K11 | core | open |
 | W0 | Windows type check in a container and the list of what does not compile | rust/tools/windows-check | L0 | leaf | done, 58 of 62 crates compile for Windows; `tools/windows-check/WORKLIST.md` splits W1 into seven follow-ups |
