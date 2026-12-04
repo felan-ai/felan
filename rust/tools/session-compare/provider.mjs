@@ -24,7 +24,7 @@ const k7Headers = [
 
 export async function provider(i, scripts, records, host = 'm1', titles = [], {
   contextWindow = 128000, settings = {}, providerName = 'm1', modelId = 'script', extraModels = [],
-  api = 'openai-completions', extraProviders = {}, shellKey = false, refuseUpgrade = false,
+  api = 'openai-completions', extraProviders = {}, shellKey = false, refuseUpgrade = false, compat,
 } = {}) {
   let failure, next = 0, titleIndex = 0;
   let connectionCount = 0, refusals = 0, requestCount = 0;
@@ -39,6 +39,7 @@ export async function provider(i, scripts, records, host = 'm1', titles = [], {
     contextWindow,
     maxTokens: 4096,
     cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 },
+    ...(compat === undefined ? {} : { compat }),
   };
   const configs = {
     [providerName]: { api, shellKey, models: [model, ...extraModels.map((extra) => ({ ...model, ...extra }))] },

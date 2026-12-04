@@ -1,0 +1,24 @@
+{
+  "name": "Send the leading system prompt before the hidden startup memory on Codex",
+  "tools": {},
+  "memoryFixture": true,
+  "legacyTranscript": "provider-cache-session",
+  "model": {
+    "providerName": "openai-codex",
+    "modelId": "fixture-codex",
+    "api": "openai-codex-responses",
+    "compat": {"supportsMidConvoSystemMessages":true,"supportsAdditionalTools":true},
+    "settings": {"transport":"sse","builtinExtensions":{"powerline":false}}
+  },
+  "steps": [
+    {"send":{"op":"hello","params":{"clientVersion":"$version","protocol":1,"kind":"headless","interactionKinds":[],"capabilities":[],"target":"$target"}}},
+    {"send":{"op":"attach","session":"c0de0000-c0de-4c0d-8000-000000000001","params":{"expected":"$identity"}}},
+    {"send":{"op":"prompt","session":"c0de0000-c0de-4c0d-8000-000000000001","params":{"text":"What does the project call its release checklist?"}},"save":{"run":"result.runId"}},
+    {"wait":{"change.type":"message.completed","change.message.role":"user","change.message.content.0.text":"What does the project call its release checklist?"}},
+    {"release":"answer"},
+    {"wait":{"change.type":"run.updated","change.run.state":"idle","change.run.id":"$run"}}
+  ],
+  "provider": [
+    {"parts":[{"after":"answer","text":"The project calls it the blue notebook."}]}
+  ]
+}
