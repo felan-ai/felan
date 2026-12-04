@@ -12,6 +12,7 @@ publish.workspace = true
 workspace = true
 
 [dependencies]
+felan-acp = { path = "../felan-acp" }
 felan-client = { path = "../felan-client" }
 felan-daemon-bin = { path = "../felan-daemon-bin" }
 felan-json.workspace = true
@@ -27,6 +28,7 @@ serde_json.workspace = true
 sha2.workspace = true
 time = { workspace = true, features = ["formatting", "parsing", "macros"] }
 tokio = { workspace = true, features = ["io-std", "io-util", "macros", "process", "rt", "signal", "sync", "time"] }
+tokio-util.workspace = true
 
 [[bin]]
 name = "felan"
