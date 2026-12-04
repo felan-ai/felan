@@ -40,9 +40,9 @@ fn title_update_preserves_live_text_until_message_end() -> Result<()> {
     store.create_session(json!({"id":id,"root":id,"cwd":"/project","piPath":owner.target().directory().join("session.jsonl"),"state":"open","residency":"warm","run":{"state":"idle"},"policy":{"effective":"host-default","generation":0},"title":""}))?;
     let mut view = SessionView {
         leaf: Some("entry-a".into()),
-        entries: vec![
-            json!({"type":"thinking_level_change","id":"entry-a","parentId":null,"thinkingLevel":"off"}),
-        ],
+        entries: std::sync::Arc::new(vec![
+            json!({"type":"thinking_level_change","id":"entry-a","parentId":null,"thinkingLevel":"off"}).into(),
+        ]),
         ..Default::default()
     };
     let mut projection = SessionProjection::new(id, &view, &mut store)?;
@@ -61,8 +61,9 @@ fn title_update_preserves_live_text_until_message_end() -> Result<()> {
     );
 
     view.leaf = Some("entry-b".into());
-    view.entries.push(
-        json!({"type":"session_info","id":"entry-b","parentId":"entry-a","name":"New title"}),
+    std::sync::Arc::make_mut(&mut view.entries).push(
+        json!({"type":"session_info","id":"entry-b","parentId":"entry-a","name":"New title"})
+            .into(),
     );
     view.title = "New title".into();
     projection.refresh(&view, &mut store)?;
@@ -129,7 +130,14 @@ fn recorded_sequences() -> Result<()> {
         let mut view = SessionView {
             model: json!({"provider":"m1","id":"script"}),
             thinking: json!("off"),
-            entries: c["initial"].as_array().unwrap().clone(),
+            entries: c["initial"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .cloned()
+                .map(Into::into)
+                .collect::<Vec<_>>()
+                .into(),
             ..Default::default()
         };
         view.leaf = view
@@ -145,7 +153,7 @@ fn recorded_sequences() -> Result<()> {
             let x = &step[1];
             match step[0].as_str().unwrap() {
                 "append" => {
-                    view.entries.push(x.clone());
+                    std::sync::Arc::make_mut(&mut view.entries).push(x.clone().into());
                     view.leaf = Some(x["id"].as_str().unwrap().into());
                 }
                 "event" => {
@@ -232,8 +240,8 @@ fn recorded_sequences() -> Result<()> {
                         scoped_models: a("scoped_models"),
                         disable_skill_commands: x["disable_skill_commands"] == true,
                     };
-                    view.catalog = input.catalog(|_| step[2] == true)?;
-                    products.extend([view.catalog.clone(), json!(input.loaded_skills())]);
+                    view.catalog = input.catalog(|_| step[2] == true)?.into();
+                    products.extend([view.catalog.as_ref().clone(), json!(input.loaded_skills())]);
                 }
                 "projector" => {
                     let mode = x.clone();
@@ -412,7 +420,9 @@ fn recorded_transcripts_and_history_pages() -> Result<()> {
                             .unwrap(),
                     )
                     .cloned()
-                    .collect();
+                    .map(Into::into)
+                    .collect::<Vec<_>>()
+                    .into();
                 p.refresh(&view, &mut store)?;
                 assert_eq!(
                     felan_json::to_string(&p.history(

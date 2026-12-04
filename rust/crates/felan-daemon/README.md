@@ -29,6 +29,12 @@ env -i PATH="$PATH" HOME="$R/home" TMPDIR="$R/tmp" FELAN_AGENT_DIR="$R/rt/agent"
 
 [TypeScript test map](tests/REFERENCE.md)
 
+## Request and session performance
+
+Build a release daemon in a separate target directory. Run `rust/tools/perf-compare/run.mjs --rust <binary>` with Node 22 from the worktree that has the TypeScript build. Save the before and after reports and pass their JSON paths to `rust/tools/perf-compare/compare.mjs`. The reports include the sample spread. Use daemon CPU and frame count for a single stream because its fixture timers affect wall time.
+
+The comparison procedure in `rust/session-cases/README.md` explains how to record cases from TypeScript. To check a candidate without changing the saved recordings, run `node rust/tools/session-compare/run.mjs compare --daemon-cmd <binary>` for the default host and repeat with `FELAN_COMPARE_HOST` set to `k4`, `k4-title`, `k7`, `k7b`, `k8`, `packaged` and `k9`. The session comparison uses fixed temporary directories. Wait for any other run of that tool first.
+
 ## Session files
 
 `session.export` writes the active branch for JSONL and the full tree for HTML. HTML exports use Pi 1.7.0's standalone viewer with its system, dark and light styles. `node rust/crates/felan-daemon/tests/export-template.mjs` regenerates the embedded viewer from the pinned Pi installation. Its licenses are in `src/session_files/html/NOTICE`. An unknown theme uses the system colors. The native exporter does not run JavaScript extension renderers for custom tool blocks.

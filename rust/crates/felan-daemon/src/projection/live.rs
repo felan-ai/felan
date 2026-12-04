@@ -7,18 +7,16 @@ use tokio::{
 };
 
 impl SessionView {
-    pub fn from_engine(engine: &AgentSession, catalog: Value) -> Self {
-        let context = engine.context();
-        let (steering, follow) = engine.queues();
+    pub fn from_engine(engine: &AgentSession, catalog: Arc<Value>) -> Self {
+        let (model, thinking) = engine.model_selection();
         let mut view = Self {
             catalog,
-            model: context
-                .model
+            model: model
                 .map(|m| json!({"provider":m.provider,"id":m.id}))
                 .unwrap_or_default(),
-            thinking: json!(context.thinking_level),
+            thinking: json!(thinking),
             idle: engine.is_idle(),
-            pending_count: steering.len() + follow.len(),
+            pending_count: engine.queue_len(),
             ..Default::default()
         };
         engine.read_transcript(|t| view.read_transcript(t));

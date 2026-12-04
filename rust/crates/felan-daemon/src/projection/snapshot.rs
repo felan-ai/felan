@@ -99,7 +99,7 @@ impl SessionProjection {
         }
         v["queue"] = self.queue.published.clone();
         v["policy"] = m["policy"].clone();
-        v["catalog"] = view.catalog.clone();
+        v["catalog"] = view.catalog.as_ref().clone();
         if let Some(extra) = extras.as_object() {
             for (k, val) in extra {
                 v[k] = val.clone()
@@ -138,7 +138,7 @@ pub fn bound_snapshot(mut v: Value, budget: usize) -> Result<Value> {
         t["truncated"] = json!(true);
         used = used - before + size(t);
         let prefix = message::encoded_prefix(s(&output), budget.saturating_sub(used));
-        used += size(&json!(prefix)) - 2;
+        used += felan_json::encoded_string_len(prefix) - 2;
         t["output"] = json!(prefix);
     }
     if used > budget && !arr(&v["history"]["entries"]).is_empty() {
@@ -152,9 +152,12 @@ pub fn bound_snapshot(mut v: Value, budget: usize) -> Result<Value> {
             Some(t) => cursor(t, &session, rev, &branch).ok_or_else(err)?,
         };
         let outside = used - size(h);
-        let a = std::mem::replace(&mut h["entries"], json!([]));
-        let mut entries: VecDeque<_> = arr(&a).iter().cloned().collect();
+        let a = std::mem::replace(&mut h["entries"], Value::Array(Vec::new()));
         let mut entry_bytes = size(&a) - 2;
+        let Value::Array(entries) = a else {
+            unreachable!("The history entries were checked above.");
+        };
+        let mut entries = VecDeque::from(entries);
         let mut end = start;
         while used > budget
             && let Some(e) = entries.pop_front()
@@ -167,7 +170,7 @@ pub fn bound_snapshot(mut v: Value, budget: usize) -> Result<Value> {
             h["cursor"] = json!(encode_history_cursor(&session, rev, &branch, end));
             used = outside + size(h) + entry_bytes;
         }
-        h["entries"] = json!(entries);
+        h["entries"] = Value::Array(entries.into());
     }
     if used > budget {
         let tools = v["tools"]

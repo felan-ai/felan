@@ -21,18 +21,15 @@ fn key(m: &Value) -> Option<Value> {
         ])
     })
 }
-/// A kept message is returned as a new message, never as the handle it came in with. The extension
-/// runner compares handles, and a changed list makes it replay the system prompt sections and tool
-/// declarations into one leading system message. The TypeScript hook returns deep copies on every
-/// request, so every request with Prewalk loaded gets that leading message.
-fn copy(message: &Value) -> ContextMessage {
-    ContextMessage::from(message.clone())
+enum Kept {
+    Unchanged,
+    Stripped(Value),
 }
 pub(crate) fn build(messages: &ContextMessages, s: &mut State) -> ContextMessages {
     let mut success = HashSet::new();
     let (mut entry, mut completion) = (None, None);
     for (i, m) in messages.iter().enumerate() {
-        m.edit(|v| {
+        m.read(|v| {
             if v["role"] == "toolResult"
                 && v["toolName"] == "enter_prewalk"
                 && v["isError"] != true
@@ -63,19 +60,19 @@ pub(crate) fn build(messages: &ContextMessages, s: &mut State) -> ContextMessage
     };
     let mut out = Vec::with_capacity(messages.len() + 1);
     for (i, m) in messages.iter().enumerate() {
-        let kept = m.edit(|v| {
+        let kept = m.read(|v| {
             if v["role"] == "custom"
                 && let Some(t) = v["customType"].as_str()
             {
                 if t == prompt("COMPLETION_MESSAGE_TYPE") {
-                    return (completion == Some(i)).then(|| copy(v));
+                    return (completion == Some(i)).then_some(Kept::Unchanged);
                 }
                 if t.starts_with(prompt("CONTROL_MESSAGE_PREFIX")) {
                     return (entry == Some(i)
                         || (s.phase == Phase::Planning
                             && t == prompt("CONTINUATION_MESSAGE_TYPE")
                             && v["content"] == prompt("CONTINUATION_INSTRUCTION")))
-                    .then(|| copy(v));
+                    .then_some(Kept::Unchanged);
                 }
             }
             if v["role"] == "toolResult"
@@ -98,11 +95,15 @@ pub(crate) fn build(messages: &ContextMessages, s: &mut State) -> ContextMessage
                     .as_array_mut()
                     .unwrap()
                     .retain(|p| !is_call(p));
-                return Some(ContextMessage::from(stripped));
+                return Some(Kept::Stripped(stripped));
             }
-            Some(copy(v))
+            Some(Kept::Unchanged)
         });
-        out.extend(kept)
+        // Prewalk returns new objects, which tells the runner to fold the system messages.
+        out.extend(kept.map(|kept| match kept {
+            Kept::Unchanged => m.detached(),
+            Kept::Stripped(value) => ContextMessage::from(value),
+        }));
     }
     let (kind, text, depth) = match s.phase {
         Phase::Planning if s.run.review_approved => (
@@ -137,7 +138,7 @@ pub(crate) fn build(messages: &ContextMessages, s: &mut State) -> ContextMessage
         .and_then(|a| match &a.key {
             Some(k) => out
                 .iter()
-                .position(|m| m.edit(|v| key(v).as_ref() == Some(k)))
+                .position(|m| m.read(|v| key(v).as_ref() == Some(k)))
                 .map(|i| i + 1),
             None => (a.index <= out.len()).then_some(a.index),
         })
@@ -145,7 +146,7 @@ pub(crate) fn build(messages: &ContextMessages, s: &mut State) -> ContextMessage
             let i = out.len();
             s.anchor = Some(Anchor {
                 phase: s.phase,
-                key: out.last().and_then(|m| m.edit(|v| key(v))),
+                key: out.last().and_then(|m| m.read(key)),
                 index: i,
                 time: std::time::SystemTime::now()
                     .duration_since(std::time::UNIX_EPOCH)

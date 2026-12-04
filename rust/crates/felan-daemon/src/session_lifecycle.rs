@@ -550,13 +550,13 @@ impl Registry {
             actions.registering.store(false, Ordering::Release);
             let busy = Arc::new(AtomicBool::new(false));
             let running = busy.clone();
-            let cache = Mutex::new(None::<(Vec<String>, u64, Value)>);
+            let cache = Mutex::new(None::<(Vec<String>, u64, Arc<Value>)>);
             let reader: ViewReader = Arc::new(move |e| {
                 let names = e.active_tools();
                 let generation = e.skill_generation();
                 let mut cache = cache.lock().unwrap();
                 if cache.as_ref().is_none_or(|(n, g, _)| n != &names || *g != generation) {
-                    *cache = Some((names, generation, catalog(e, &commands, &models, &sources, disable_skill_commands)?));
+                    *cache = Some((names, generation, Arc::new(catalog(e, &commands, &models, &sources, disable_skill_commands)?)));
                 }
                 let mut v = SessionView::from_engine(e, cache.as_ref().unwrap().2.clone());
                 v.can_settle = !running.load(Ordering::Acquire);

@@ -477,12 +477,19 @@ impl AgentSession {
     pub fn read_transcript<T>(&self, f: impl FnOnce(&Transcript) -> T) -> T {
         f(&self.transcript.lock().unwrap())
     }
-    pub fn context(&self) -> ExtensionContext {
+    pub fn model_selection(&self) -> (Option<Model>, String) {
         let (model, thinking) = self.agent.selection();
+        (
+            self.selected.load(Ordering::Acquire).then_some(model),
+            thinking,
+        )
+    }
+    pub fn context(&self) -> ExtensionContext {
+        let (model, thinking) = self.model_selection();
         let opts = self.options();
         ExtensionContext {
             signal: self.agent.signal(),
-            model: self.selected.load(Ordering::Acquire).then_some(model),
+            model,
             thinking_level: Some(thinking),
             get_system_prompt: Some(Arc::new(move || prompt::render(&opts))),
             ..self.context.clone()
