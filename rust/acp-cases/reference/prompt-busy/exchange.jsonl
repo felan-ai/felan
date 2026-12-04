@@ -1,0 +1,13 @@
+{"side":"editor","message":{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":1,"clientCapabilities":{}}}}
+{"side":"agent","message":{"jsonrpc":"2.0","id":1,"result":{"protocolVersion":1,"agentCapabilities":{"loadSession":true,"sessionCapabilities":{"close":{}}},"agentInfo":{"name":"felan","title":"Felan Code","version":"0.41.1"}}}}
+{"side":"editor","message":{"jsonrpc":"2.0","id":2,"method":"session/new","params":{"cwd":"<root>/work","mcpServers":[]}}}
+{"side":"agent","message":{"jsonrpc":"2.0","id":2,"result":{"sessionId":"<id:6>"}}}
+{"side":"editor","message":{"jsonrpc":"2.0","id":3,"method":"session/prompt","params":{"sessionId":"<id:6>","prompt":[{"type":"text","text":"Hold the first turn."}]}}}
+{"side":"agent","message":{"jsonrpc":"2.0","method":"session/update","params":{"sessionId":"<id:6>","update":{"sessionUpdate":"user_message_chunk","content":{"type":"text","text":"Hold the first turn."}}}}}
+{"side":"agent","message":{"jsonrpc":"2.0","method":"session/update","params":{"sessionId":"<id:6>","update":{"sessionUpdate":"agent_message_chunk","content":{"type":"text","text":"Starting."}}}}}
+{"side":"editor","message":{"jsonrpc":"2.0","id":4,"method":"session/prompt","params":{"sessionId":"<id:6>","prompt":[{"type":"text","text":"A concurrent prompt."}]}}}
+{"side":"agent","message":{"jsonrpc":"2.0","id":4,"error":{"code":-32600,"message":"Invalid request: Only one prompt may run per session","data":{"sessionId":"<id:6>"}}}}
+{"side":"editor","message":{"jsonrpc":"2.0","method":"session/cancel","params":{"sessionId":"<id:6>"}}}
+{"side":"agent","message":{"jsonrpc":"2.0","id":3,"result":{"stopReason":"cancelled"}}}
+{"side":"editor","message":{"jsonrpc":"2.0","id":9,"method":"session/close","params":{"sessionId":"<id:6>"}}}
+{"side":"agent","message":{"jsonrpc":"2.0","id":9,"result":{}}}

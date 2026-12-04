@@ -1,0 +1,15 @@
+{"side":"editor","message":{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":1,"clientCapabilities":{}}}}
+{"side":"agent","message":{"jsonrpc":"2.0","id":1,"result":{"protocolVersion":1,"agentCapabilities":{"loadSession":true,"sessionCapabilities":{"close":{}}},"agentInfo":{"name":"felan","title":"Felan Code","version":"0.41.1"}}}}
+{"side":"editor","message":{"jsonrpc":"2.0","id":2,"method":"session/new","params":{"cwd":"<root>/work","mcpServers":[]}}}
+{"side":"agent","message":{"jsonrpc":"2.0","id":2,"result":{"sessionId":"<id:6>"}}}
+{"side":"editor","message":{"jsonrpc":"2.0","id":3,"method":"session/prompt","params":{"sessionId":"<id:6>","prompt":[{"type":"text","text":"Write the fixture."}]}}}
+{"side":"agent","message":{"jsonrpc":"2.0","method":"session/update","params":{"sessionId":"<id:6>","update":{"sessionUpdate":"user_message_chunk","content":{"type":"text","text":"Write the fixture."}}}}}
+{"side":"agent","message":{"jsonrpc":"2.0","id":0,"method":"session/request_permission","params":{"sessionId":"<id:6>","toolCall":{"toolCallId":"tool_fixture","title":"write","kind":"other","status":"pending","content":[{"type":"content","content":{"type":"text","text":"write\n{\"path\":\"fixture.txt\",\"content\":\"A blue bicycle.\\n\"}"}}]},"options":[{"optionId":"allow-once","name":"Allow once","kind":"allow_once"},{"optionId":"reject-once","name":"Reject","kind":"reject_once"}]}}}
+{"side":"editor","message":{"jsonrpc":"2.0","id":0,"result":{"outcome":{"outcome":"cancelled"}}}}
+{"side":"agent","message":{"jsonrpc":"2.0","method":"session/update","params":{"sessionId":"<id:6>","update":{"sessionUpdate":"tool_call","toolCallId":"tool_fixture","title":"Edit <root>/work/fixture.txt","kind":"edit","locations":[{"path":"<root>/work/fixture.txt"}],"rawInput":{"path":"fixture.txt","content":"A blue bicycle.\n"},"status":"pending"}}}}
+{"side":"agent","message":{"jsonrpc":"2.0","method":"session/update","params":{"sessionId":"<id:6>","update":{"sessionUpdate":"tool_call_update","toolCallId":"tool_fixture","status":"failed","content":[{"type":"content","content":{"type":"text","text":"Tool execution was not approved."}}]}}}}
+{"side":"agent","message":{"jsonrpc":"2.0","method":"session/update","params":{"sessionId":"<id:6>","update":{"sessionUpdate":"tool_call_update","toolCallId":"tool_fixture","title":"Edit <root>/work/fixture.txt","kind":"edit","locations":[{"path":"<root>/work/fixture.txt"}],"rawInput":{"path":"fixture.txt","content":"A blue bicycle.\n"},"status":"failed","content":[{"type":"content","content":{"type":"text","text":"Tool execution was not approved."}}]}}}}
+{"side":"agent","message":{"jsonrpc":"2.0","method":"session/update","params":{"sessionId":"<id:6>","update":{"sessionUpdate":"agent_message_chunk","content":{"type":"text","text":"Not written."}}}}}
+{"side":"agent","message":{"jsonrpc":"2.0","id":3,"result":{"stopReason":"end_turn"}}}
+{"side":"editor","message":{"jsonrpc":"2.0","id":9,"method":"session/close","params":{"sessionId":"<id:6>"}}}
+{"side":"agent","message":{"jsonrpc":"2.0","id":9,"result":{}}}

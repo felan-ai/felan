@@ -1,0 +1,8 @@
+{"side":"editor","message":{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":1,"clientCapabilities":{}}}}
+{"side":"agent","message":{"jsonrpc":"2.0","id":1,"result":{"protocolVersion":1,"agentCapabilities":{"loadSession":true,"sessionCapabilities":{"close":{}}},"agentInfo":{"name":"felan","title":"Felan Code","version":"0.41.1"}}}}
+{"side":"editor","message":{"jsonrpc":"2.0","id":2,"method":"session/new","params":{"cwd":"<root>/work","mcpServers":[]}}}
+{"side":"agent","message":{"jsonrpc":"2.0","id":2,"result":{"sessionId":"<id:6>"}}}
+{"side":"editor","message":{"jsonrpc":"2.0","id":3,"method":"session/set_config_option","params":{"sessionId":"<id:6>","configId":"model","value":"m1/script"}}}
+{"side":"agent","message":{"jsonrpc":"2.0","id":3,"error":{"code":-32601,"message":"\"Method not found\": session/set_config_option","data":{"method":"session/set_config_option"}}}}
+{"side":"editor","message":{"jsonrpc":"2.0","id":9,"method":"session/close","params":{"sessionId":"<id:6>"}}}
+{"side":"agent","message":{"jsonrpc":"2.0","id":9,"result":{}}}

@@ -1,0 +1,104 @@
+Select authentication method:
+  1. Sign in with an account
+  2. Sign in with an API key
+  3. Sign in with Radius • not configured
+Selection (Enter to cancel): Select provider to configure:
+  1. Amazon Bedrock • not configured — amazon-bedrock api_key AWS credentials or bearer [REDACTED_TOKEN]
+  2. Ant Ling • not configured — ant-ling api_key Ant Ling API key
+  3. Anthropic • not configured — anthropic api_key Anthropic API key
+  4. Azure • not configured — azure api_key Azure OpenAI API key
+  5. Baseten • not configured — baseten api_key Baseten API key
+  6. Cerebras • not configured — cerebras api_key Cerebras API key
+  7. Cloudflare AI Gateway • not configured — cloudflare-ai-gateway api_key Cloudflare API key
+  8. Cloudflare Workers AI • not configured — cloudflare-workers-ai api_key Cloudflare API key
+  9. DeepSeek • not configured — deepseek api_key DeepSeek API key
+  10. DiscreteStack • not configured — discretestack api_key DiscreteStack API key
+  11. Fireworks • not configured — fireworks api_key Fireworks API key
+  12. GitHub Copilot • not configured — github-copilot api_key GitHub Copilot token
+  13. Google • not configured — google api_key Gemini API key
+  14. Google Vertex AI • not configured — google-vertex api_key Google Cloud credentials
+  15. Groq • not configured — groq api_key Groq API key
+  16. Hugging Face • not configured — huggingface api_key Hugging Face token
+  17. Kimi For Coding • not configured — kimi-coding api_key Kimi API key
+  18. m1 ✓ models_json_key — m1 api_key API key
+  19. Meta • not configured — meta api_key Meta Model API key
+  20. MiniMax • not configured — minimax api_key MiniMax API key
+  21. MiniMax CN • not configured — minimax-cn api_key MiniMax CN API key
+  22. Mistral • not configured — mistral api_key Mistral API key
+  23. Moonshot AI • not configured — moonshotai api_key Moonshot AI API key
+  24. Moonshot AI CN • not configured — moonshotai-cn api_key Moonshot AI API key
+  25. NVIDIA • not configured — nvidia api_key NVIDIA API key
+  26. OpenAI • not configured — openai api_key OpenAI API key
+  27. OpenCode Go • not configured — opencode-go api_key OpenCode API key
+  28. OpenCode Zen • not configured — opencode api_key OpenCode API key
+  29. OpenRouter • not configured — openrouter api_key OpenRouter API key
+  30. Qwen Token Plan Individual • not configured — qwen-token-plan-individual api_key Qwen Token Plan Individual API key
+  31. Qwen Token Plan Individual CN • not configured — qwen-token-plan-individual-cn api_key Qwen Token Plan Individual CN API key
+  32. Qwen Token Plan Team • not configured — qwen-token-plan api_key Qwen Token Plan Team API key
+  33. Qwen Token Plan Team CN • not configured — qwen-token-plan-cn api_key Qwen Token Plan Team CN API key
+  34. Radius • not configured — radius api_key Radius API key
+  35. Together • not configured — together api_key Together API key
+  36. TypeSafe • not configured — typesafe api_key TypeSafe API key
+  37. Vercel AI Gateway • not configured — vercel-ai-gateway api_key Vercel AI Gateway API key
+  38. xAI • not configured — xai api_key xAI API key
+  39. Xiaomi • not configured — xiaomi api_key Xiaomi API key
+  40. Xiaomi Token Plan AMS • not configured — xiaomi-token-plan-ams api_key Xiaomi Token Plan AMS API key
+  41. Xiaomi Token Plan CN • not configured — xiaomi-token-plan-cn api_key Xiaomi Token Plan CN API key
+  42. Xiaomi Token Plan SGP • not configured — xiaomi-token-plan-sgp api_key Xiaomi Token Plan SGP API key
+  43. Z.AI • not configured — zai api_key Z.AI API key
+  44. Z.AI Coding CN • not configured — zai-coding-cn api_key Z.AI Coding CN API key
+Selection (Enter to cancel): Login to DiscreteStack
+Starting provider sign-in…
+Login to DiscreteStack
+Starting provider sign-in…
+Enter your DiscreteStack API key: 
+Select provider to configure:
+  1. Amazon Bedrock • not configured — amazon-bedrock api_key AWS credentials or bearer [REDACTED_TOKEN]
+  2. Ant Ling • not configured — ant-ling api_key Ant Ling API key
+  3. Anthropic • not configured — anthropic api_key Anthropic API key
+  4. Azure • not configured — azure api_key Azure OpenAI API key
+  5. Baseten • not configured — baseten api_key Baseten API key
+  6. Cerebras • not configured — cerebras api_key Cerebras API key
+  7. Cloudflare AI Gateway • not configured — cloudflare-ai-gateway api_key Cloudflare API key
+  8. Cloudflare Workers AI • not configured — cloudflare-workers-ai api_key Cloudflare API key
+  9. DeepSeek • not configured — deepseek api_key DeepSeek API key
+  10. DiscreteStack • not configured — discretestack api_key DiscreteStack API key
+  11. Fireworks • not configured — fireworks api_key Fireworks API key
+  12. GitHub Copilot • not configured — github-copilot api_key GitHub Copilot token
+  13. Google • not configured — google api_key Gemini API key
+  14. Google Vertex AI • not configured — google-vertex api_key Google Cloud credentials
+  15. Groq • not configured — groq api_key Groq API key
+  16. Hugging Face • not configured — huggingface api_key Hugging Face token
+  17. Kimi For Coding • not configured — kimi-coding api_key Kimi API key
+  18. m1 ✓ models_json_key — m1 api_key API key
+  19. Meta • not configured — meta api_key Meta Model API key
+  20. MiniMax • not configured — minimax api_key MiniMax API key
+  21. MiniMax CN • not configured — minimax-cn api_key MiniMax CN API key
+  22. Mistral • not configured — mistral api_key Mistral API key
+  23. Moonshot AI • not configured — moonshotai api_key Moonshot AI API key
+  24. Moonshot AI CN • not configured — moonshotai-cn api_key Moonshot AI API key
+  25. NVIDIA • not configured — nvidia api_key NVIDIA API key
+  26. OpenAI • not configured — openai api_key OpenAI API key
+  27. OpenCode Go • not configured — opencode-go api_key OpenCode API key
+  28. OpenCode Zen • not configured — opencode api_key OpenCode API key
+  29. OpenRouter • not configured — openrouter api_key OpenRouter API key
+  30. Qwen Token Plan Individual • not configured — qwen-token-plan-individual api_key Qwen Token Plan Individual API key
+  31. Qwen Token Plan Individual CN • not configured — qwen-token-plan-individual-cn api_key Qwen Token Plan Individual CN API key
+  32. Qwen Token Plan Team • not configured — qwen-token-plan api_key Qwen Token Plan Team API key
+  33. Qwen Token Plan Team CN • not configured — qwen-token-plan-cn api_key Qwen Token Plan Team CN API key
+  34. Radius • not configured — radius api_key Radius API key
+  35. Together • not configured — together api_key Together API key
+  36. TypeSafe • not configured — typesafe api_key TypeSafe API key
+  37. Vercel AI Gateway • not configured — vercel-ai-gateway api_key Vercel AI Gateway API key
+  38. xAI • not configured — xai api_key xAI API key
+  39. Xiaomi • not configured — xiaomi api_key Xiaomi API key
+  40. Xiaomi Token Plan AMS • not configured — xiaomi-token-plan-ams api_key Xiaomi Token Plan AMS API key
+  41. Xiaomi Token Plan CN • not configured — xiaomi-token-plan-cn api_key Xiaomi Token Plan CN API key
+  42. Xiaomi Token Plan SGP • not configured — xiaomi-token-plan-sgp api_key Xiaomi Token Plan SGP API key
+  43. Z.AI • not configured — zai api_key Z.AI API key
+  44. Z.AI Coding CN • not configured — zai-coding-cn api_key Z.AI Coding CN API key
+Selection (Enter to cancel): Select authentication method:
+  1. Sign in with an account
+  2. Sign in with an API key
+  3. Sign in with Radius • not configured
+Selection (Enter to cancel): Authentication cancelled.

@@ -1,0 +1,2 @@
+{"side":"editor","message":{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"invalid"}}}
+{"side":"agent","message":{"jsonrpc":"2.0","id":1,"error":{"code":-32602,"message":"Invalid params","data":{"_errors":[],"protocolVersion":{"_errors":["Invalid input: expected number, received string"]}}}}}

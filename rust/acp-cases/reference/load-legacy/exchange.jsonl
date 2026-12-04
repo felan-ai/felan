@@ -1,0 +1,8 @@
+{"side":"editor","message":{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":1,"clientCapabilities":{}}}}
+{"side":"agent","message":{"jsonrpc":"2.0","id":1,"result":{"protocolVersion":1,"agentCapabilities":{"loadSession":true,"sessionCapabilities":{"close":{}}},"agentInfo":{"name":"felan","title":"Felan Code","version":"0.41.1"}}}}
+{"side":"editor","message":{"jsonrpc":"2.0","id":2,"method":"session/load","params":{"cwd":"<root>/work","mcpServers":[],"sessionId":"insights-blue"}}}
+{"side":"agent","message":{"jsonrpc":"2.0","method":"session/update","params":{"sessionId":"insights-blue","update":{"sessionUpdate":"user_message_chunk","content":{"type":"text","text":"What color was the second bicycle?"}}}}}
+{"side":"agent","message":{"jsonrpc":"2.0","method":"session/update","params":{"sessionId":"insights-blue","update":{"sessionUpdate":"agent_message_chunk","content":{"type":"text","text":"It was blue."}}}}}
+{"side":"agent","message":{"jsonrpc":"2.0","id":2,"result":{}}}
+{"side":"editor","message":{"jsonrpc":"2.0","id":9,"method":"session/close","params":{"sessionId":"insights-blue"}}}
+{"side":"agent","message":{"jsonrpc":"2.0","id":9,"result":{}}}

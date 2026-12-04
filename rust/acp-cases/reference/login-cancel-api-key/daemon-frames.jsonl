@@ -1,0 +1,9 @@
+{"connection":"cli1","frame":{"control":1,"id":"<id:1>","op":"host.status","params":{"expected":{"namespaceId":"cli-3b914681e60c6f6eafb1697af1cf8034","instanceId":"<id:2>","agentDir":"<root>/rt/agent","rootSet":["<root>/rt"]}}}}
+{"connection":"cli2","frame":{"v":1,"id":"<id:3>","op":"hello","params":{"clientVersion":"0.41.1","protocol":1,"kind":"tui","interactionKinds":[],"capabilities":[],"target":{"kind":"isolated","runtimeDir":"<root>/rt/runtime","fixtureRoot":"<root>/rt"}}}}
+{"connection":"cli2","frame":{"v":1,"id":"<id:4>","op":"host.setup.catalog","params":{}}}
+{"connection":"cli2","frame":{"v":1,"id":"<id:5>","op":"host.setup.start","params":{"kind":"login","provider":"discretestack","method":"api_key"}}}
+{"connection":"cli2","frame":{"v":1,"id":"<id:6>","op":"host.setup.read","params":{"jobId":"<id:7>"}}}
+{"connection":"cli2","frame":{"v":1,"id":"<id:8>","op":"host.setup.read","params":{"jobId":"<id:7>"}}}
+{"connection":"cli2","frame":{"v":1,"id":"<id:9>","op":"host.setup.cancel","params":{"jobId":"<id:7>"}}}
+{"connection":"cli2","frame":{"v":1,"id":"<id:10>","op":"host.setup.read","params":{"jobId":"<id:7>"}}}
+{"connection":"cli2","frame":{"v":1,"id":"<id:11>","op":"host.setup.read","params":{"jobId":"<id:7>"}}}

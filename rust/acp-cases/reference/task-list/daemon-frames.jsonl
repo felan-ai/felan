@@ -1,0 +1,7 @@
+{"connection":"cli1","frame":{"control":1,"id":"<id:1>","op":"host.status","params":{"expected":{"namespaceId":"cli-3b914681e60c6f6eafb1697af1cf8034","instanceId":"<id:2>","agentDir":"<root>/rt/agent","rootSet":["<root>/rt"]}}}}
+{"connection":"cli2","frame":{"v":1,"id":"<id:3>","op":"hello","params":{"clientVersion":"0.41.1","protocol":1,"kind":"acp","interactionKinds":["tool_approval"],"capabilities":["ui.document","ui.view","ui.progress","ui.status"],"target":{"kind":"isolated","runtimeDir":"<root>/rt/runtime","fixtureRoot":"<root>/rt"}}}}
+{"connection":"cli2","frame":{"v":1,"id":"<id:4>","op":"sessions.create","params":{"cwd":"<root>/work","requirePolicy":"acp-strict"}}}
+{"connection":"cli2","frame":{"v":1,"id":"<id:5>","op":"attach","params":{"expected":{"namespaceId":"cli-3b914681e60c6f6eafb1697af1cf8034","instanceId":"<id:2>","agentDir":"<root>/rt/agent","rootSet":["<root>/rt"]},"requirePolicy":"acp-strict"},"session":"<id:6>"}}
+{"connection":"cli2","frame":{"v":1,"id":"<id:7>","op":"prompt","params":{"text":"List tasks."},"session":"<id:6>"}}
+{"connection":"cli2","frame":{"v":1,"id":"<id:8>","op":"session.history","params":{"revision":18,"branch":"<id:11>","limit":256},"session":"<id:6>"}}
+{"connection":"cli2","frame":{"v":1,"id":"<id:9>","op":"detach","params":{"attachmentId":"<id:10>"},"session":"<id:6>"}}

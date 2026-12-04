@@ -1,0 +1,6 @@
+{"side":"editor","message":{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":1,"clientCapabilities":{}}}}
+{"side":"agent","message":{"jsonrpc":"2.0","id":1,"result":{"protocolVersion":1,"agentCapabilities":{"loadSession":true,"sessionCapabilities":{"close":{}}},"agentInfo":{"name":"felan","title":"Felan Code","version":"0.41.1"}}}}
+{"side":"editor","message":{"jsonrpc":"2.0","id":2,"method":"session/new","params":{"cwd":"<root>/work","mcpServers":[{"name":"unused","command":"/usr/bin/false","args":[],"env":[]}]}}}
+{"side":"agent","message":{"jsonrpc":"2.0","id":2,"result":{"sessionId":"<id:6>"}}}
+{"side":"editor","message":{"jsonrpc":"2.0","id":9,"method":"session/close","params":{"sessionId":"<id:6>"}}}
+{"side":"agent","message":{"jsonrpc":"2.0","id":9,"result":{}}}
