@@ -14,7 +14,7 @@ Written on 2026-12-04 for a session that continues the port. It points to files 
 ## Where the port stands
 
 - The Rust `felan` binary holds the command line, the headless client, the TUI, ACP and the daemon. It matches the original in every comparison on macOS, on both daemons and when it starts its own daemon. `MAP.md`, "State after M7", has the numbers.
-- The last stage has 53 units. 46 are done. The other seven are on hold or with the user: PF3, W1, D0, D1, M6, F1 and L1d.
+- The last stage has 56 units. 46 are done, V4 and P10 are running, and the other eight are on hold or with the user: PF3, W1, D0, D1, M6, F1, L1d and K15.
 - Two worktrees exist. `/Users/milkoslavov/workspace/felan-ai/felan-rust` on `feat/rust-port` is the main one. `/Users/milkoslavov/workspace/felan-ai/felan-rust-perf` on `perf/rust-daemon` held the performance units and is merged. It has no `node_modules`.
 
 ## How the session runs subagents
@@ -49,13 +49,20 @@ Each comparison tool uses one fixed `/tmp` directory. Never run two runs of the 
 
 ## State
 
-Kept current by the coordinating session. Last written on 2026-12-04 at 22:30. If this section is stale, `git log`, `git status` and the session task list say what happened since.
+Kept current by the coordinating session. Last written on 2026-12-04 at 23:00. If this section is stale, `git log`, `git status` and the session task list say what happened since.
 
-Nothing is running: no subagent, no background job. The worktrees are clean. Gate M7 is closed on `a2be8234`. Two commits after it changed a test harness and tools only (`ed5b2345`, `7b0cf099`), and one added `tools/verify`. The binaries built from the head are the ones M7 verified.
+Gate M7 is closed on `a2be8234`. The commits after it changed a test harness, tools and documents only, so the binaries built from the head are the ones M7 verified.
+
+After the gate the coordinating session read `packaging/install-assets.md` against `INCOMPATIBILITIES.md` and found three features of the original that the Rust build lacks and no comparison covers: Mermaid diagrams in the TUI (on by default), the `codemode` tool and the llama.cpp provider (both off until set). They are in I-005 and in the map as V4, K15 and P10.
+
+Running when this was written, as subagents, nothing of them committed:
+- V4 (T-5734E1): the new crate `felan-tui-mermaid`, the three `transform_mermaid` places in `felan-tui`, and one tmux scenario. Gate it with format, lint and tests of both crates, the new scenario, and then the three tmux catalogs once, because it changes what the TUI draws.
+- P10 (T-9DF5B2): the new crate `felan-models-llama` and a note in its README on what the daemon and the TUI need. The wiring is a core unit that is not written yet.
+Treat any uncommitted file of these two as unfinished work of theirs.
 
 Waiting for the user:
 1. Whether to continue past this point. The measurements: `tools/perf-compare/m7/report.md` (daemons), `tools/client-perf/m7/report.md` (clients and the whole product), and `research/compat-vs-performance.md`, section "State on 2026-12-04", for what was traded and what is left.
-2. Decisions: Shift+Enter in Apple Terminal (I-026, needs one more approved `unsafe` exception), the npm package name (`packaging/README.md`), the TLS library of the Linux binary (L1d, `packaging/RESULTS.md`), the release profile (thin LTO is 39 percent smaller and not faster, same file), and the eight license texts the package still lacks.
+2. Decisions: the `codemode` tool needs a JavaScript engine in the binary (K15: QuickJS compiled in, a Rust engine, or the optional Node helper that Claude Code already uses), Shift+Enter in Apple Terminal (I-026, needs one more approved `unsafe` exception), the npm package name (`packaging/README.md`), the TLS library of the Linux binary (L1d, `packaging/RESULTS.md`), the release profile (thin LTO is 39 percent smaller and not faster, same file), and the eight license texts the package still lacks.
 3. Units on hold: PF3 (sessions on several threads, held by the coordinating session because its gain is for many concurrent sessions, which is the cloud case), W1 (Windows, work list in `tools/windows-check/WORKLIST.md`), D0, D1 and M6 (cloud host), F1 (the opt-in on the real store, needs the user's confirmation before any use against `~/.felan`), and publishing.
 
 Known gaps that no unit covers yet (`INCOMPATIBILITIES.md`, I-005, has the full list): `felan update` cannot check for or install a release, no provider was run against a real account, existing-browser authorization was not run against a real Chrome, and user Pi extensions written in JavaScript are not loaded (I-002, permanent).
