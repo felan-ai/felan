@@ -14,7 +14,7 @@ Written on 2026-12-04 for a session that continues the port. It points to files 
 ## Where the port stands
 
 - The Rust `felan` binary holds the command line, the headless client, the TUI, ACP and the daemon. It matches the original in every comparison on macOS, on both daemons and when it starts its own daemon. `MAP.md`, "State after M7", has the numbers.
-- The last stage has 56 units. 46 are done, V4 and P10 are running, and the other eight are on hold or with the user: PF3, W1, D0, D1, M6, F1, L1d and K15.
+- The last stage has 57 units. 47 are done, V4 and K16 are running, and the other eight are on hold or with the user: PF3, W1, D0, D1, M6, F1, L1d and K15.
 - Two worktrees exist. `/Users/milkoslavov/workspace/felan-ai/felan-rust` on `feat/rust-port` is the main one. `/Users/milkoslavov/workspace/felan-ai/felan-rust-perf` on `perf/rust-daemon` held the performance units and is merged. It has no `node_modules`.
 
 ## How the session runs subagents
@@ -57,8 +57,8 @@ After the gate the coordinating session read `packaging/install-assets.md` again
 
 Running when this was written, as subagents, nothing of them committed:
 - V4 (T-5734E1): the new crate `felan-tui-mermaid`, the three `transform_mermaid` places in `felan-tui`, and one tmux scenario. Gate it with format, lint and tests of both crates, the new scenario, and then the three tmux catalogs once, because it changes what the TUI draws.
-- P10 (T-9DF5B2): the new crate `felan-models-llama` and a note in its README on what the daemon and the TUI need. The wiring is a core unit that is not written yet.
-Treat any uncommitted file of these two as unfinished work of theirs.
+- K16 (T-08F7B8): llama.cpp in the daemon. It builds on `felan-models-llama` (P10, committed as `5f724c4b`) and owns the daemon crates, `felan-catalog`, `felan-models-llama`, `felan-models-classifiers`, additions to the session comparison fixtures and new scenarios. Gate it with all session recordings on both daemons.
+Treat any uncommitted file of these two as unfinished work of theirs. `rust/Cargo.lock` holds the entry of the Mermaid crate uncommitted: commit it with V4.
 
 Waiting for the user:
 1. Whether to continue past this point. The measurements: `tools/perf-compare/m7/report.md` (daemons), `tools/client-perf/m7/report.md` (clients and the whole product), and `research/compat-vs-performance.md`, section "State on 2026-12-04", for what was traded and what is left.

@@ -160,7 +160,8 @@ Started on 2026-12-04 (ADR-031). The streams run at the same time. "core" and "l
 | B2 | Audit of decisions that pay performance for compatibility, for the user's review | rust/research/compat-vs-performance.md, rust/tools/perf-audit |  | leaf | done, decisions with the user |
 | M7 | Final verification on the unified binary and the report | coordinating session | M5, E1 | gate | done, see "State after M7" |
 | V4 | Mermaid diagrams in the TUI: `lovely-mermaid` 0.3.3 and Pi's Markdown transformer, wired into the three places that build a transcript style | felan-tui-mermaid, felan-tui | V3 | leaf | open |
-| P10 | llama.cpp provider: the client of a local `llama-server`, its model list and the Hugging Face lookups, and a note on what the daemon and the TUI need | felan-models-llama | | leaf | open |
+| P10 | llama.cpp provider: the client of a local `llama-server`, its model list and the Hugging Face lookups, and a note on what the daemon and the TUI need | felan-models-llama | | leaf | done, `5f724c4b`, 89 recorded cases with 81 requests match; not wired in |
+| K16 | llama.cpp in the daemon behind `piExtensions.llamaCpp`: the gate for root sessions, login, discovery through the catalog, chat through the completions adapter, the management command | core crates, felan-catalog, felan-models-llama, felan-models-classifiers | P10 | core | open |
 | K15 | The `codemode` tool. Needs a JavaScript engine in the binary: QuickJS compiled in, a Rust engine, or the optional Node helper | core crates | | core | with the user |
 
 Not part of this stage: publishing, pushing, a deployed preview environment, and any run on Windows (ADR-031).
