@@ -687,13 +687,16 @@ version = "0.0.0"
 dependencies = [
  "felan-json",
  "felan-models",
+ "httpdate",
  "icu_collator",
  "indexmap",
  "jsonschema",
  "regex",
+ "reqwest",
  "serde",
  "serde_json",
  "tempfile",
+ "tokio",
 ]
 
 [[package]]
@@ -788,6 +791,7 @@ dependencies = [
  "nix 0.32.0",
  "rand",
  "regex",
+ "reqwest",
  "serde",
  "serde_json",
  "sha2",
