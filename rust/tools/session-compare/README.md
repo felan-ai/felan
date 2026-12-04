@@ -1,0 +1,27 @@
+# Session comparison runner
+
+Run these commands from the worktree root with Node 22.23.4 and the existing TypeScript build. Check `ps` for `session-compare/run.mjs` and the `k10` and `k12` recorders before each run. Wait if one is active. The runner creates a private fixture directory exclusively and never adopts another run's directory.
+
+```sh
+ps -Ao pid,comm,args | grep -E '[s]ession-compare/run\.mjs|[s]ession-cases/(k10|k12)/record\.mjs'
+FELAN_COMPARE_HOST=k7 FELAN_COMPARE_ONLY=codex-responses-sse \
+  node rust/tools/session-compare/run.mjs record --daemon ts --refresh
+```
+
+Use `--refresh` only after a scenario changes. The recorder writes the first TypeScript capture only if a second TypeScript run matches it. Never edit a recording by hand.
+
+```sh
+node rust/tools/session-compare/run.mjs compare --daemon ts
+node rust/tools/session-compare/run.mjs compare --daemon-cmd /absolute/path/to/release/felan-daemon
+node --test rust/tools/session-compare/*.test.mjs
+```
+
+Omit `FELAN_COMPARE_ONLY` for a full host run, except on [`k12`](../../session-cases/k12/README.md). See the [scenario catalog](../../session-cases/README.md) for hosts, artifact formats and the previously declared differences. The [Linux check](../linux-check/README.md) runs all nine hosts in a separate container.
+
+`fixture.json` records the runner's canonical temporary root and UID independently of the daemon output. Recordings without that file predate it and use the macOS root and UID listed in `normalization.json`. The comparator derives the namespace from the fixture's `rt` path and checks each capture against its own fixture values. A foreign path, principal or derived key still counts as a difference.
+
+The comparator replaces the exact fixture path prefix in frames, transcripts, store rows, platform requests, provider bodies and tool output. It keeps the rest of the path, except for the encoded legacy session directory name and the memory project hash derived from the fixture cwd. It replaces that hash only in `projectKey` and the matching fixture project directory. Compressed provider requests must contain the exact default zstd encoding of their original body before the corresponding fixture path can be normalized. The rest of the provider body, all headers and frame order remain subject to the same checks.
+
+Composition digests cover absolute provider module URLs. The runner computes the expected digests from the fixture's host config and installed module URLs. If a reported digest matches, the comparator uses the digest computed with only the checkout prefix replaced. It reconstructs the legacy digest with the recording checkout path from `normalization.json`. Neither configuration changes nor unexpected digests get a token.
+
+The comparator checks request digest and byte length against the canonical request before comparing the byte length with fixture paths replaced. For the Codex fallback diagnostic it checks the byte length against the captured fallback POST. It also checks native compaction's `tokensBefore` against the original transcript branch and recalculates the number with fixture paths replaced. Provider usage and every unverified count stay unchanged.

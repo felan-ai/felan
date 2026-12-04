@@ -4,6 +4,7 @@ import { dirname, join, relative } from 'node:path';
 import { capture } from './capture.mjs';
 import { cases, scenarioDirectories } from './isolation.mjs';
 import { differences } from './normalize.mjs';
+import { legacyFixtureMetadata } from './fixture-metadata.mjs';
 
 const [mode, flag, arg, ...extra] = process.argv.slice(2);
 const refresh = mode === 'record' && extra.length === 1 && extra[0] === '--refresh';
@@ -48,7 +49,7 @@ const keep = mode === 'compare' ? process.env.FELAN_COMPARE_KEEP : undefined;
 for (const id of scenarios) {
   if (only && !only.has(id)) continue;
   try {
-    const actual = await capture(id, cmd, host);
+    const actual = await capture(id, cmd, host, true);
     if (keep) {
       for (const [name, text] of Object.entries(actual)) {
         const path = join(keep, id, name);
@@ -57,7 +58,8 @@ for (const id of scenarios) {
       }
     }
     if (mode === 'record') {
-      const second = await capture(id, cmd, host), diff = differences(actual, second);
+      const second = await capture(id, cmd, host, true);
+      const diff = differences(actual, second);
       if (diff.length) throw Error('Unclassified difference between TypeScript runs:\n' + diff.join('\n'));
       if (refresh || !existsSync(join(root, id))) {
         noise[id] = classify(actual, second);
@@ -65,7 +67,9 @@ for (const id of scenarios) {
       }
     }
     if (!pending.has(id)) {
-      const diff = differences(readReference(id), actual, declared, declaredUsed);
+      const expected = readReference(id);
+      expected['fixture.json'] ??= JSON.stringify(legacyFixtureMetadata(JSON.parse(actual['fixture.json']))) + '\n';
+      const diff = differences(expected, actual, declared, declaredUsed);
       if (diff.length) throw Error('\n' + diff.join('\n'));
     }
     console.log(`${id} ${mode === 'record' ? 'verified twice' : 'matched'}`);

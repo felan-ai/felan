@@ -1,8 +1,10 @@
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
+import { zstdCompressSync } from 'node:zlib';
 import { canonicalRequestPayload } from '../../../packages/session-protocol/dist/requests.js';
 import { requestRetainUntil } from '../../../packages/session-protocol/dist/request-id.js';
+import { compactionEstimates, fallbackRequestSizes } from './derived-fixture-values.mjs';
 
 const rules = JSON.parse(readFileSync(new URL('../../session-cases/normalization.json', import.meta.url)));
 const uuid = new RegExp(rules.uuidPattern, 'g'), entry = new RegExp(rules.entryIdPattern, 'g');
@@ -131,11 +133,66 @@ function hostName(text) {
   }).join('\n');
 }
 
+function fixtureRules(files) {
+  const { root, uid, composition, portableComposition } = files['fixture.json'] === undefined
+    ? rules.legacyFixture : JSON.parse(files['fixture.json']);
+  assert(/^\/(?:[A-Za-z0-9._-]+\/)*felan-session-compare-m1$/.test(root) && Number.isSafeInteger(uid) && uid >= 0,
+    'Invalid session comparison fixture metadata');
+  const sha256 = value => createHash('sha256').update(value).digest('hex');
+  const cwd = `${root}/work`, namespace = `cli-${sha256(`${root}/rt`).slice(0, 32)}`;
+  const principal = `local:${uid}:${namespace}`, project = sha256(cwd);
+  const escape = value => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const rootPath = new RegExp(`(?<![\\w.%~/\\\\-])${escape(root)}(?=$|[/\\s"'<>)\\]}:,;])`, 'g');
+  const slug = `sessions/--${cwd.slice(1).replaceAll('/', '-')}--/`;
+  const agent = '<fixture-root>/rt/agent/';
+  const projectPath = `${agent}memory/v1/projects/${project}`;
+  const rewritePath = (value, pathList = false) => {
+    const path = value.replace(rootPath, '<fixture-root>')
+      .replaceAll(agent + slug, `${agent}sessions/<cwd-dir>/`)
+      .replaceAll(`${projectPath}/`, `${agent}memory/v1/projects/<project-key>/`);
+    return pathList && path.startsWith(slug) ? `sessions/<cwd-dir>/${path.slice(slug.length)}` : path;
+  };
+  return { root, namespace, principal, project, rewritePath, composition, portableComposition };
+}
+
+function portableJsonPaths(text, { root, rewritePath }) {
+  if (!text.includes(root)) return text;
+  return text.replace(/("(?:\\.|[^"\\])*")(\s*:)?/g, (match, token, keySeparator) => {
+    if (keySeparator || !token.includes(root)) return match;
+    const value = JSON.parse(token);
+    if (JSON.stringify(value) !== token) return match;
+    const path = rewritePath(value);
+    return path === value ? match : JSON.stringify(path);
+  });
+}
+
+function portableProvider(text, original, fixture) {
+  const originals = original.split('\n');
+  return text.split('\n').map((line, index) => {
+    if (!line.includes(fixture.root)) return line;
+    const row = JSON.parse(line);
+    if (JSON.stringify(row) !== line || typeof row.body !== 'string') return line;
+    const body = portableJsonPaths(row.body, fixture);
+    if (row.body === body) return line;
+    if (row.bodyBase64 !== undefined) {
+      // Check the exact compressed bytes before rewriting their fixture-dependent plaintext.
+      const before = JSON.parse(originals[index]);
+      if (row.bodyBase64 === zstdCompressSync(Buffer.from(before.body)).toString('base64')) row.bodyBase64 = '<verified-zstd>';
+    }
+    row.body = body;
+    return JSON.stringify(row);
+  }).join('\n');
+}
+
 export function normalized(files) {
+  const fixture = fixtureRules(files);
   if (typeof files['platform-http.jsonl'] === 'string') {
     files = { ...files, 'platform-http.jsonl': hostName(files['platform-http.jsonl']) };
   }
   const ids = new Map(), entries = new Map(), requests = new Map();
+  const fixtureJson = raw => portableJsonPaths(raw, fixture);
+  const fallbackSizes = fallbackRequestSizes(lines(files['provider-requests.jsonl']), fixtureJson);
+  const estimates = new Map();
   const projections = new Map(), providerProjections = new Map();
   const memoryRuns = new Map(), memoryWorkspaces = new Map();
   const paths = JSON.parse(files['transcripts/paths.json'] ?? '[]');
@@ -167,8 +224,14 @@ export function normalized(files) {
     }
   }
   for (const file of Object.keys(files).filter((name) => /^(?:transcripts\/\d+|exports\/session)\.jsonl$/.test(name)).sort()) {
-    for (const row of lines(files[file])) {
+    const rows = lines(files[file]);
+    for (const row of rows) {
       if (/^[a-f0-9]{8}$/.test(row.id) && !entries.has(row.id)) entries.set(row.id, `<entry:${entries.size + 1}>`);
+    }
+    for (const [id, estimate] of compactionEstimates(rows, fixtureJson)) {
+      const previous = estimates.get(id);
+      estimates.set(id, estimates.has(id) && (previous?.raw !== estimate.raw || previous?.portable !== estimate.portable)
+        ? undefined : estimate);
     }
   }
   for (const { frame } of lines(files['client-frames.jsonl'])) requests.set(frame.id, frame.control ? { v: 1, id: frame.id, op: frame.op, params: frame.params } : frame);
@@ -204,12 +267,27 @@ export function normalized(files) {
       if (o.hint?.id === rules.savingsDocument.hint && typeof o.data?.dashboard === 'string') {
         o = savingsClock(o);
       }
+      if (o.type === 'provider_transport_failure' && o.details?.phase === 'before_message_stream_start' &&
+        o.details?.fallbackTransport === 'sse') {
+        const raw = o.details.requestBytes, portable = fallbackSizes.get(raw);
+        if (portable !== undefined && raw !== portable) o = { ...o, details: { ...o.details, requestBytes: `<fixture-payload-bytes:${portable}>` } };
+      }
+      if (o.customType === 'felan.compaction.v1' && o.details?.method === 'Native') {
+        const estimate = estimates.get(o.entryId);
+        if (estimate && estimate.raw === o.details.tokensBefore) {
+          o = { ...o, details: { ...o.details, tokensBefore: `<fixture-estimate:${estimate.portable}>` } };
+        }
+      }
       const run = memoryRuns.get(file);
       const workspace = o.role === 'system' ? run?.workspace.get(o.sections?.cwd) : undefined;
       if (workspace) o = { ...o, sections: { ...o.sections, cwd: workspace } };
       return Object.fromEntries(Object.entries(o).map(([field, v]) => [field, visit(v, field, o, file)]));
     }
     if (typeof o === 'number') {
+      if (k === 'tokensBefore' && parent?.type === 'compaction') {
+        const estimate = estimates.get(parent.id);
+        if (estimate && estimate.raw === o) return `<fixture-estimate:${estimate.portable}>`;
+      }
       if (rules.numberedEpochFields.includes(k) && Number.isSafeInteger(o) && /^\d{13}$/.test(o)) {
         if (!starts.has(o)) starts.set(o, `<${k}:${starts.size + 1}>`);
         return starts.get(o);
@@ -228,22 +306,30 @@ export function normalized(files) {
     }
     // A JavaScript stack trace names the absolute path of the checkout that recorded it.
     if (k === 'content' && parent?.customType === 'felan-memory-context' && file.startsWith('transcripts/')) {
-      return projections.get(o) ?? o;
+      return fixture.rewritePath(projections.get(o) ?? o);
     }
     if (k === 'stack' && typeof parent?.message === 'string' && file.startsWith('transcripts/')) return '<stack>';
-    if (k === 'markdown' && typeof parent?.title === 'string') return o.replace(oauthRandom, (_, name) => `<${name}>`);
+    if (k === 'markdown' && typeof parent?.title === 'string') o = o.replace(oauthRandom, (_, name) => `<${name}>`);
     if (file === 'control-store.json' && k === 'data' &&
       (typeof parent.id === 'string' || typeof parent.session === 'string' && Number.isSafeInteger(parent.seq))) {
       return compact(o, undefined, (row) => {
         if (rules.requestDigest === 'verify-canonical-sha256' && row.op && row.identity) {
-          const valid = req => createHash('sha256').update(canonicalRequestPayload(req)).digest('hex') === row.identity.sha256;
+          const valid = payload => createHash('sha256').update(payload).digest('hex') === row.identity.sha256;
           const req = requests.get(row.id);
           const stop = !req && row.op === 'host.stop';
-          const generation = stop ? generations.findIndex(expected => valid({
-            v: 1, id: row.id, op: row.op, params: { expected, mode: 'drain' },
-          })) : -1;
+          let payload = req ? canonicalRequestPayload(req) : undefined;
+          const generation = stop ? generations.findIndex(expected => {
+            payload = canonicalRequestPayload({ v: 1, id: row.id, op: row.op, params: { expected, mode: 'drain' } });
+            return valid(payload);
+          }) : -1;
           if (generation !== -1) generations.splice(0, generation + 1);
-          if (req && valid(req) || generation !== -1) row.identity.sha256 = '<verified-request-digest>';
+          if (req && valid(payload) || generation !== -1) {
+            row.identity.sha256 = '<verified-request-digest>';
+            if (row.identity.bytes === Buffer.byteLength(payload)) {
+              const portable = fixtureJson(payload);
+              if (portable !== payload) row.identity.bytes = `<fixture-payload-bytes:${Buffer.byteLength(portable)}>`;
+            }
+          }
           if ((req || stop) && row.retainUntil !== requestRetainUntil(row.id, row.admittedAt)) {
             row.retainUntil = `invalid retention: ${row.retainUntil - row.admittedAt}`;
           }
@@ -254,6 +340,14 @@ export function normalized(files) {
     if (file === 'control-store.json' && k === 'value' && parent.key === rules.sqliteClockKey && /^\d{13}$/.test(o)) {
       return '<epoch-ms>';
     }
+    if ((k === 'namespaceId' || file === 'control-store.json' && k === 'value' && parent.key === 'namespace') &&
+      o === fixture.namespace) return '<fixture-namespace>';
+    if (k === 'principal' && o === fixture.principal) return '<fixture-principal>';
+    if (k === 'projectKey' && o === fixture.project) return '<project-key>';
+    if ((k === 'providerDigest' || k === 'configDigest') && parent?.managerPackage === '@felan-ai/felan' &&
+      o === fixture.composition?.[k]) return `<portable-composition:${fixture.portableComposition[k]}>`;
+    const pathList = file === 'transcripts/paths.json';
+    o = fixture.rewritePath(o, pathList);
     if (k === rules.isoField && iso.test(o)) return '<iso-time>';
     if (['createdAt', 'startedAt', 'completedAt'].includes(k) && iso.test(o) && (parent?.deliveryId || executionIds.has(parent?.id) || executionIds.has(parent?.agentId))) return '<iso-time>';
     if ((k === 'generation' && parent?.type === 'executions.changed' || k === 'executionsGeneration') && /^[0-9a-f]{64}$/.test(o)) {
@@ -272,7 +366,6 @@ export function normalized(files) {
         k === 'fromId' && parent?.type === 'branch_summary') {
       return entries.get(o) ?? o;
     }
-    const pathList = file === 'transcripts/paths.json';
     if (!rules.idFields.includes(k) && !pathList && !(k === 'value' && parent?.key === rules.sqliteStoreIdKey)) {
       return o;
     }
@@ -284,6 +377,7 @@ export function normalized(files) {
       .replace(entry, (id) => entries.get(id) ?? id);
   }
   for (const file of Object.keys(files).sort()) {
+    if (file === 'fixture.json') continue;
     const raw = files[file];
     if (file === 'provider-requests.jsonl') {
       let compared = raw;
@@ -303,7 +397,7 @@ export function normalized(files) {
           return line;
         }).join('\n');
       }
-      result[file] = compared;
+      result[file] = portableProvider(compared, raw, fixture);
       continue;
     }
     if (file.startsWith('memory/') && file.endsWith('.md')) {

@@ -9,6 +9,7 @@ import { webFixture } from './web-fixture.mjs';
 import { memoryDirectory, memoryWriterOwner, retainedMemoryManifest, seedMemory } from './memory-fixture.mjs';
 import { mcpConfig, mcpFixture } from './mcp-fixture.mjs';
 import { platformFixture } from './platform-fixture.mjs';
+import { fixtureMetadata } from './fixture-metadata.mjs';
 
 const jsonl = (rows) => rows.map((r) => JSON.stringify(r) + '\n').join('');
 function seedLegacyTranscript(i, name) {
@@ -74,14 +75,14 @@ function seedCredential(i, scenario) {
   }), { mode: 0o600, flag: 'wx' });
   writeFileSync(join(i.agent, 'settings.json'), JSON.stringify(scenario.settings ?? {}), { mode: 0o600, flag: 'wx' });
 }
-export async function capture(name, cmd, host = 'm1') {
+export async function capture(name, cmd, host = 'm1', includeFixture = false) {
   assert(/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(name));
   const paths = scenarioDirectories(host).map(dir => join(cases, dir, name + '.json')).filter(path => existsSync(path));
   assert.equal(paths.length, 1, `Expected one ${name} scenario on ${host}`);
-  return captureScenario(JSON.parse(readFileSync(paths[0], 'utf8')), cmd, host);
+  return captureScenario(JSON.parse(readFileSync(paths[0], 'utf8')), cmd, host, includeFixture);
 }
 
-export async function captureScenario(scenario, cmd, host) {
+export async function captureScenario(scenario, cmd, host, includeFixture = false) {
   const exportFormat = scenario.captureExport === true ? 'jsonl' : scenario.captureExport;
   const i = isolate(exportFormat, host, scenario.tools), art = { client: [], server: [], provider: [] };
   let p, web, mcp, platform;
@@ -110,10 +111,13 @@ export async function captureScenario(scenario, cmd, host) {
       mkdirSync(directory, { recursive: true, mode: 0o700 });
       writeFileSync(join(directory, `${snapshot.sequence}.json`), JSON.stringify(snapshot), { mode: 0o600, flag: 'wx' });
     }
+    const metadata = async () => includeFixture
+      ? { 'fixture.json': JSON.stringify(await fixtureMetadata(i, scenario.startupFailure)) + '\n' }
+      : {};
     if (scenario.startupFailure) {
       assert(i.userHost && !scenario.steps?.length && !scenario.provider?.length);
       const failure = await daemon(i, cmd, { startupFailure: true });
-      return { 'startup-failure.json': JSON.stringify(failure, null, 2) + '\n' };
+      return { 'startup-failure.json': JSON.stringify(failure, null, 2) + '\n', ...await metadata() };
     }
     if (scenario.mcpFixture) {
       writeFileSync(join(i.agent, 'mcp.json'), JSON.stringify(mcpConfig(scenario.mcpFixture)), { flag: 'wx' });
@@ -131,11 +135,13 @@ export async function captureScenario(scenario, cmd, host) {
     }
     if (scenario.fixtureCredential !== undefined) seedCredential(i, scenario);
     else p = await provider(i, scenario.provider, art.provider, host, [], scenario.model);
+    const fixture = await metadata();
     await drive(i, cmd, scenario, art, p, platform);
     p?.verify();
     web?.verify();
     mcp?.verify();
     const files = {
+      ...fixture,
       'client-frames.jsonl': art.client.join('\n') + '\n',
       'server-frames.jsonl': art.server.join('\n') + '\n',
       'provider-requests.jsonl': jsonl(art.provider),

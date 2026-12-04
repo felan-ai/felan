@@ -6,7 +6,8 @@ cache=felan-linux-check-cargo
 cache_path=/tmp/felan-rust-target/l0
 smoke_image=felan-linux-check:amd64-smoke
 cross_target=x86_64-unknown-linux-gnu
-hosts=(m1 k4 k4-title k7 k7b k8 k9 packaged)
+hosts=(m1 k4 k4-title k7 k7b k8 k9 packaged k12)
+k12_cases=k12-classifier-error,k12-classifier-offered,k12-classifier-unavailable,k12-image-list,k12-image-offered
 
 snapshot() {
     while IFS= read -r -d '' path; do
@@ -115,7 +116,7 @@ JS
 }
 
 compare_sessions() {
-    local rust_ready=$1 kind host ref recorded log status=0
+    local rust_ready=$1 kind host ref recorded log active only status=0
     local -a args
     cd /work
     for kind in rust ts; do
@@ -135,7 +136,15 @@ compare_sessions() {
             if [[ $host != m1 ]]; then ref="$ref-$host"; fi
             recorded=$(find "$ref" -mindepth 1 -maxdepth 1 -type d | wc -l)
             log="$run_dir/compare-$kind-$host.log"
+            only=
+            if [[ $host == k12 ]]; then only=$k12_cases; fi
+            active=$(ps -Ao pid,comm,args | awk '$2 ~ /(^|\/)node$/ && /session-compare\/run\.mjs|session-cases\/(k10|k12)\/record\.mjs/')
+            if [[ -n $active ]]; then
+                printf 'Another session comparison is running:\n%s\n' "$active" >&2
+                return 1
+            fi
             FELAN_COMPARE_HOST="$host" FELAN_COMPARE_KEEP="$run_dir/captures/$kind/$host" \
+                FELAN_COMPARE_ONLY="$only" \
                 node rust/tools/session-compare/run.mjs compare "${args[@]}" 2>&1 | tee "$log" || status=1
             awk -v kind="$kind" -v host="$host" -v recorded="$recorded" '
                 /^[a-z0-9-]+ matched$/ { matched++ }
@@ -249,8 +258,11 @@ tool=$(cd -- "$(dirname -- "$0")" && pwd -P)
 cd -- "$tool/../../.."
 if [[ $mode == all || $mode == compare ]]; then
     if [[ -n $(git status --porcelain --untracked-files=all -- ':(glob)rust/session-cases/reference*/**') ]]; then
-        echo 'Session comparison requires unchanged, committed reference directories.' >&2
-        exit 1
+        if [[ ${FELAN_LINUX_CHECK_DIRTY_REFERENCES:-} != 1 ]]; then
+            echo 'Session comparison requires committed references unless FELAN_LINUX_CHECK_DIRTY_REFERENCES=1.' >&2
+            exit 1
+        fi
+        echo 'Comparing against references from the worktree, including uncommitted changes.'
     fi
 fi
 docker build --platform linux/arm64 --tag "$image" "$tool"

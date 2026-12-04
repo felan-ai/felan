@@ -1,8 +1,10 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import test from 'node:test';
-import { zstdDecompressSync } from 'node:zlib';
+import { constants, zstdCompressSync, zstdDecompressSync } from 'node:zlib';
 const built = ['../../../packages/session-protocol/dist/requests.js', '../../../apps/daemon/dist/daemon/ipc.js'].every(
   (path) => existsSync(new URL(path, import.meta.url)),
 );
@@ -18,7 +20,7 @@ function read(id, from = refs) {
     ),
   );
 }
-test('provider bytes are not normalized and the M1 tools are the only tools offered', options, () => {
+test('provider byte changes still count and the M1 tools are the only tools offered', options, () => {
   const tools = new Set([
     'read',
     'bash',
@@ -61,6 +63,144 @@ test('provider bytes are not normalized and the M1 tools are the only tools offe
     const candidate = { ...ref, [key]: lines.map((r) => JSON.stringify(r) + '\n').join('') };
     assert(differences(ref, candidate).some((s) => s.startsWith(key + ':')));
   }
+});
+const macFixture = '/private/tmp/felan-session-compare-m1', linuxFixture = '/tmp/felan-session-compare-m1';
+const digest = value => createHash('sha256').update(value).digest('hex');
+const namespace = root => `cli-${digest(`${root}/rt`).slice(0, 32)}`;
+const jsonLine = row => JSON.stringify(row) + '\n';
+function portableArtifacts(root, uid, change = {}) {
+  const cwd = `${root}/work`, key = digest(cwd), ns = namespace(root);
+  const slug = `--${cwd.slice(1).replaceAll('/', '-')}--`;
+  const toolResult = `Wrote ${root}/work/report.md\nKeep this file.`;
+  const body = JSON.stringify({ messages: [{ role: 'tool', content: change.provider ?? toolResult }] });
+  return {
+    'fixture.json': jsonLine({ root, uid }),
+    'client-frames.jsonl': jsonLine({ frame: { op: 'sessions.create', params: { cwd: change.cwd ?? cwd } } }),
+    'server-frames.jsonl': jsonLine({ frame: { result: {
+      principal: change.principal ?? `local:${uid}:${ns}`, identity: { namespaceId: change.namespace ?? ns }, exitCode: change.exitCode ?? 501,
+    } } }),
+    'provider-requests.jsonl': jsonLine({ headers: { 'content-encoding': 'zstd' }, body,
+      bodyBase64: change.compressed ?? zstdCompressSync(Buffer.from(body)).toString('base64') }),
+    'transcripts/1.jsonl': jsonLine({ message: { content: change.transcript ?? toolResult } }),
+    'transcripts/paths.json': jsonLine([`sessions/${change.slug ?? slug}/fixture.jsonl`]),
+    'control-store.json': JSON.stringify({ meta: [{ key: 'namespace', value: change.storeNamespace ?? ns }], sessions: [{ id: 's',
+      data: JSON.stringify({ cwd, piPath: `${root}/rt/agent/sessions/${slug}/fixture.jsonl` }) }] }, null, 2) + '\n',
+    'platform-http.jsonl': jsonLine({ body: { p_events: [{ text: change.platform ?? toolResult }] } }),
+    'memory/run/manifest.json': JSON.stringify({ projectKey: change.key ?? key, projectRoot: cwd,
+      path: `${root}/rt/agent/memory/v1/projects/${change.projectPath ?? key}/current` }, null, 2) + '\n',
+  };
+}
+test('fixture paths, cwd directory and project key compare across machines without masking other values', options, () => {
+  const mac = portableArtifacts(macFixture, 501), linux = portableArtifacts(linuxFixture, 1000);
+  const recording = { ...mac };
+  delete recording['fixture.json'];
+  assert.deepEqual(differences(recording, linux), []);
+  assert.deepEqual(differences(linux, mac), []);
+  for (const [file, change] of [
+    ['client-frames.jsonl', { cwd: `${linuxFixture}-other/work` }],
+    ['client-frames.jsonl', { cwd: `/elsewhere${linuxFixture}/work` }],
+    ['client-frames.jsonl', { cwd: `${macFixture}/work` }],
+    ['transcripts/paths.json', { slug: '--other-work--' }],
+    ['transcripts/1.jsonl', { transcript: `Wrote ${linuxFixture}/work/other.md\nKeep this file.` }],
+    ['platform-http.jsonl', { platform: `Wrote ${linuxFixture}/work/other.md\nKeep this file.` }],
+    ['memory/run/manifest.json', { key: digest(`${macFixture}/work`) }],
+    ['memory/run/manifest.json', { projectPath: digest(`${macFixture}/work`) }],
+  ]) assert(differences(mac, portableArtifacts(linuxFixture, 1000, change)).some(d => d.startsWith(`${file}:`)));
+});
+
+test('only the fixture principal and path-derived namespace get identity tokens', options, () => {
+  const mac = portableArtifacts(macFixture, 501);
+  assert.deepEqual(differences(mac, portableArtifacts(linuxFixture, 1000)), []);
+  for (const [file, change] of [
+    ['server-frames.jsonl', { principal: `local:501:${namespace(linuxFixture)}` }],
+    ['server-frames.jsonl', { principal: `local:1000:${namespace(macFixture)}` }],
+    ['server-frames.jsonl', { namespace: namespace(macFixture) }],
+    ['server-frames.jsonl', { exitCode: 1000 }],
+    ['control-store.json', { storeNamespace: namespace(macFixture) }],
+  ]) assert(differences(mac, portableArtifacts(linuxFixture, 1000, change)).some(d => d.startsWith(`${file}:`)));
+});
+
+test('portable provider paths preserve the suffix, spelling of other bytes and compressed payload verification', options, () => {
+  const mac = portableArtifacts(macFixture, 501), linux = portableArtifacts(linuxFixture, 1000);
+  const provider = 'provider-requests.jsonl';
+  assert.deepEqual(differences(mac, linux), []);
+  for (const change of [{ provider: `Wrote ${linuxFixture}/work/other.md\nKeep this file.` }, { compressed: 'not-the-request' }]) {
+    assert(differences(mac, portableArtifacts(linuxFixture, 1000, change)).some(d => d.startsWith(`${provider}:`)));
+  }
+  const row = JSON.parse(linux[provider]);
+  const checksummed = zstdCompressSync(Buffer.from(row.body), { params: { [constants.ZSTD_c_checksumFlag]: 1 } });
+  assert.equal(zstdDecompressSync(checksummed).toString('utf8'), row.body);
+  assert(differences(mac, portableArtifacts(linuxFixture, 1000, { compressed: checksummed.toString('base64') }))
+    .some(d => d.startsWith(`${provider}:`)));
+  row.body += ' ';
+  row.bodyBase64 = zstdCompressSync(Buffer.from(row.body)).toString('base64');
+  assert(differences(mac, { ...linux, [provider]: jsonLine(row) }).some(d => d.startsWith(`${provider}:`)));
+});
+
+test('fixture-dependent request sizes are checked against the exact canonical request', options, async () => {
+  const { canonicalRequestPayload } = await import('../../../packages/session-protocol/dist/requests.js');
+  const request = root => ({ v: 1, id: '01a23827-7c85-74dd-9890-a9562a76e247', op: 'sessions.create', params: { cwd: `${root}/work` } });
+  function artifacts(root, uid, corrupt = false) {
+    const frame = request(root), payload = canonicalRequestPayload(frame);
+    const data = { id: frame.id, op: frame.op, admittedAt: 1800000000000, retainUntil: 1800000000000,
+      identity: { sha256: digest(payload), bytes: Buffer.byteLength(payload) + Number(corrupt) } };
+    return {
+      'fixture.json': jsonLine({ root, uid }), 'client-frames.jsonl': jsonLine({ frame }),
+      'control-store.json': JSON.stringify({ requests: [{ id: frame.id, data: JSON.stringify(data) }] }, null, 2) + '\n',
+    };
+  }
+  const mac = artifacts(macFixture, 501);
+  assert.deepEqual(differences(mac, artifacts(linuxFixture, 1000)), []);
+  assert.equal(differences(mac, artifacts(linuxFixture, 1000, true)).length, 1);
+});
+
+test('composition digests keep the host config after verifying the checkout-dependent values', options, async () => {
+  const { fixtureMetadata, legacyFixtureMetadata } = await import('./fixture-metadata.mjs');
+  const key = 'server-frames.jsonl';
+  const host = name => fileURLToPath(new URL(`../../session-cases/host.${name}.json`, import.meta.url));
+  const metadata = await fixtureMetadata({ root: linuxFixture, host: host('m1') });
+  const legacy = legacyFixtureMetadata(metadata);
+  const wrap = (fixture, composition) => ({ 'fixture.json': jsonLine(fixture),
+    [key]: jsonLine({ frame: { result: { composition: { managerPackage: '@felan-ai/felan', ...composition } } } }) });
+  const mac = wrap(legacy, legacy.composition), linux = wrap(metadata, metadata.composition);
+  assert.deepEqual(differences(mac, linux), []);
+  for (const field of ['providerDigest', 'configDigest']) {
+    assert.equal(differences(mac, wrap(metadata, { ...metadata.composition, [field]: '0'.repeat(64) })).length, 1);
+  }
+  const otherHost = await fixtureMetadata({ root: linuxFixture, host: host('k4') });
+  assert.equal(differences(mac, wrap(otherHost, otherHost.composition)).length, 1);
+});
+
+test('only the verified Codex fallback request size follows the portable provider body', options, () => {
+  const path = '/v1/codex/responses';
+  function artifacts(root, uid, corrupt = false) {
+    const body = JSON.stringify({ instructions: `Work in ${root}/work.` });
+    return { 'fixture.json': jsonLine({ root, uid }),
+      'provider-requests.jsonl': jsonLine({ path, upgrade: 'refused' }) + jsonLine({ path, method: 'POST', body }),
+      'transcripts/1.jsonl': jsonLine({ message: { diagnostics: [{ type: 'provider_transport_failure', details: {
+        phase: 'before_message_stream_start', fallbackTransport: 'sse', requestBytes: Buffer.byteLength(body) + Number(corrupt),
+      } }] } }),
+    };
+  }
+  assert.deepEqual(differences(artifacts(macFixture, 501), artifacts(linuxFixture, 1000)), []);
+  assert.equal(differences(artifacts(macFixture, 501), artifacts(linuxFixture, 1000, true)).length, 1);
+});
+
+test('a native compaction estimate stays checked against the transcript and its projected frame', options, () => {
+  function artifacts(root, uid, badTranscript = false, badFrame = false) {
+    const cwd = `<cwd>\n${root}/work\n</cwd>`, tokens = Math.ceil(cwd.length / 4);
+    const system = { id: 'aaaaaaaa', type: 'message', parentId: null, message: { role: 'system', content: '', sections: { cwd }, timestamp: 0 } };
+    const compaction = { id: 'bbbbbbbb', type: 'compaction', parentId: system.id, firstKeptEntryId: system.id, summary: 'Test',
+      tokensBefore: tokens + Number(badTranscript) };
+    return { 'fixture.json': jsonLine({ root, uid }), 'transcripts/1.jsonl': jsonLine(system) + jsonLine(compaction),
+      'server-frames.jsonl': jsonLine({ frame: { change: { message: { id: compaction.id, entryId: compaction.id,
+        customType: 'felan.compaction.v1', details: { method: 'Native', tokensBefore: tokens + Number(badFrame) } } } } }),
+    };
+  }
+  const mac = artifacts(macFixture, 501);
+  assert.deepEqual(differences(mac, artifacts(linuxFixture, 1000)), []);
+  assert(differences(mac, artifacts(linuxFixture, 1000, true)).some(d => d.startsWith('transcripts/1.jsonl:')));
+  assert.equal(differences(mac, artifacts(linuxFixture, 1000, false, true)).length, 1);
 });
 test('K7 compares exact provider bytes and headers, including Codex compression and cache affinity', options, () => {
   const key = 'provider-requests.jsonl';

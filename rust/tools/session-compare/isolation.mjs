@@ -11,6 +11,7 @@ import { probeDaemon, readControlFrame } from '../../../apps/daemon/dist/daemon/
 import { fixtureScripts, fixtureTools } from './fixture-tools.mjs';
 
 export const cases = fileURLToPath(new URL('../../session-cases/', import.meta.url));
+const fixtureRoot = () => join(realpathSync('/tmp'), 'felan-session-compare-m1');
 const dist = fileURLToPath(new URL('../../../apps/felan/dist/', import.meta.url));
 const active = new Set();
 function killGroup(child) {
@@ -39,7 +40,7 @@ export function isolate(exportFormat = 'jsonl', host = 'm1', tools) {
   assert(['darwin', 'linux'].includes(process.platform), 'M1 uses POSIX local IPC');
   assert(['jsonl', 'html'].includes(exportFormat), 'Unknown export format');
   const scripts = tools === undefined ? undefined : fixtureScripts(tools);
-  const root = join(realpathSync('/tmp'), 'felan-session-compare-m1');
+  const root = fixtureRoot();
   mkdirSync(root, { mode: 0o700 });
   const directory = join(root, 'rt'), agent = join(directory, 'agent'), work = join(root, 'work');
   const i = { root, directory, work, agent, hostName: host, exportPath: join(work, `session.${exportFormat}`), ino: lstatSync(root).ino, children: new Set() };
@@ -96,7 +97,7 @@ export function skillFixturePath(i, scope, name) {
 }
 export function check(i) {
   assert(
-    active.has(i) && i.root === join(realpathSync('/tmp'), 'felan-session-compare-m1') &&
+    active.has(i) && i.root === fixtureRoot() &&
       lstatSync(i.root).ino === i.ino,
   );
   assert.equal(i.target.kind, 'isolated');

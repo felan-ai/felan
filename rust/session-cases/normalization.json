@@ -1,4 +1,6 @@
 {
+  "legacyFixture": { "root": "/private/tmp/felan-session-compare-m1", "uid": 501 },
+  "legacyCheckout": "/Users/milkoslavov/workspace/felan-ai/felan-rust",
   "uuidPattern": "(?<![a-f0-9])[0-9a-f]{8}-[0-9a-f]{4}-([47])[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}(?![a-f0-9])",
   "entryIdPattern": "\\b[0-9a-f]{8}\\b",
   "idFields": [
@@ -63,6 +65,16 @@
     "startedAt"
   ],
   "fieldReasons": {
+    "fixtureRoot": "Replace the runner's exact absolute fixture root. Keep the path below it and all paths outside it.",
+    "fixturePrincipal": "Replace the local principal only if its UID and isolated namespace both match the runner's fixture.",
+    "fixtureNamespace": "Replace the namespace in identities and SQLite meta only if it matches the hash of the fixture runtime directory.",
+    "fixtureCwdDirectory": "Replace the legacy transcript directory derived from the exact fixture cwd in transcript paths and their relative path list.",
+    "fixtureProjectKey": "Replace the hash of the fixture cwd in projectKey and the corresponding fixture memory project paths.",
+    "fixtureZstd": "Verify the exact compressed request bytes against the original provider body before comparing the body with its fixture path replaced.",
+    "fixtureRequestBytes": "Check the stored size of the original request against its exact canonical payload. Then compare its size with the fixture paths replaced.",
+    "fixtureComposition": "Check each composition digest against the fixture's host config and resolved providers. Replace only the checkout prefix in the inputs to the portable digest.",
+    "fixtureCodexFallbackBytes": "Check the Codex transport diagnostic against the captured fallback POST's raw body length before comparing the body length with fixture paths replaced.",
+    "fixtureCompactionEstimate": "Verify a native compaction estimate against the original transcript branch before recomputing it with fixture paths replaced. The transcript and its projected message must report the same estimated count.",
     "sha256": "Verify a retained request digest against its request. For an internal host.stop after a crash, verify against the matching hello identity and skip generations that did not stop gracefully.",
     "itemId": "The daemon allocates a fresh UUID for each queued input. Responses and queue changes must refer to the same item.",
     "resourceId": "A foreground shell resource embeds its request UUID. The resource row, presentation and response must agree.",
@@ -82,7 +94,7 @@
     "savingsDashboard.ranges.to": "Savings ranges end on the UTC generation date. Compare the day offset from that date.",
     "savingsDashboard.ranges.trend.points.period": "Only daily trend dates roll each day. Compare their offsets from the generation date. Monthly trend dates and amounts stay unchanged.",
     "savingsDashboard.sessions.lastDay": "With no measured extensions, the current session uses today's UTC date. Compare that one date by offset from generation. Keep every measured lastDay unchanged.",
-    "memoryProjectionSessionId": "The hidden felan-memory-context message references the newly allocated session UUID in its projection path. Only that UUID in a path to the transcript's own .memory projection is replaced. Fixture paths, system prompts, tools and all other request bytes are compared.",
+    "memoryProjectionSessionId": "The hidden felan-memory-context message references the newly allocated session UUID in its projection path. Only that UUID in a path to the transcript's own .memory projection is replaced.",
     "memoryRunSessionFile": "The retained memory journal filename contains its creation time and generated session UUID. Replace them only on the captured journal's path and in its metadata's own sessionFile reference.",
     "memoryRunTimes": "The retained run records wall-clock startedAt and finishedAt in its memory markers and manifest. Only the exact ISO times in those metadata fields are replaced.",
     "memoryRunWorkspaceId": "The memory worker's system prompt includes its staging cwd, which contains the generated UUID of its own retained session. Only that UUID in the journal's system cwd section and the copy at the end of the provider's leading system message is replaced.",

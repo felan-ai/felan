@@ -25,8 +25,16 @@ Run one invocation at a time. The script keeps the build image `felan-linux-chec
 
 ## Recordings and counts
 
-This tool does not write recordings. See [the session comparison README](../../session-cases/README.md) for recording commands. `compare` reads the committed references and refuses to start if a reference directory has worktree changes. It prints counts and the first difference in each unequal artifact, or the operation that failed, for each host and daemon.
+This tool does not write recordings. See [the session comparison README](../../session-cases/README.md) for recording commands. `compare` includes all nine hosts and runs only the five recorded cases on `k12`. It prints counts and the first difference in each unequal artifact, or the operation that failed, for each host and daemon.
 
-The `Linux pair` counts compare the Rust and TypeScript captures from the same run with the existing comparison rules. These counts help separate shared differences against the macOS recordings from Rust-only differences. A missing capture means at least one daemon failed before saving its artifacts. The pair comparison does not change the result of either comparison against the committed macOS references. A failed check exits nonzero and does not prevent independent checks from running.
+By default `compare` and `all` require committed references. To check a worktree before committing its recordings, run:
+
+```sh
+FELAN_LINUX_CHECK_DIRTY_REFERENCES=1 rust/tools/linux-check/run.sh compare
+```
+
+The opt-in copies the current reference files into the snapshot through the same read-only mount. No container writes to the worktree.
+
+The `Linux pair` counts compare the Rust and TypeScript captures from the same run with the existing comparison rules. These counts help separate shared differences against the recordings from Rust-only differences. A missing capture means at least one daemon failed before saving its artifacts. The pair comparison does not change the result of either comparison against the references. A failed check exits nonzero and does not prevent independent checks from running.
 
 See [Linux verification results](RESULTS.md) for the first run's counts and failures.
