@@ -21,7 +21,7 @@ const rpc = '/rest/v1/rpc/';
 export async function platformFixture(options) {
   const { WebSocketServer } = await import('../../../node_modules/.pnpm/ws@8.21.1/node_modules/ws/wrapper.mjs');
   const requests = [], frames = [], events = new EventEmitter();
-  let failure, nextSocket = 0, hostSocket, command;
+  let failure, nextSocket = 0, hostSocket, command, expectedOutcome = 'accepted';
   const cursors = new Map();
   const commandId = '01a00000-0000-7000-8000-000000000001';
   function fail(error) {
@@ -76,7 +76,7 @@ export async function platformFixture(options) {
         case `${rpc}complete_session_command`:
           assert.equal(body.p_id, commandId);
           assert.equal(body.p_outcome.re, commandId);
-          assert.equal(body.p_outcome.outcome, 'accepted', JSON.stringify(body.p_outcome));
+          assert.equal(body.p_outcome.outcome, expectedOutcome, JSON.stringify(body.p_outcome));
           reply = null;
           break;
         default:
@@ -112,6 +112,13 @@ export async function platformFixture(options) {
   });
   server.listen(Number(new URL(origin).port), '127.0.0.1');
   await once(server, 'listening');
+  function deliver(session, op, params, outcome) {
+    assert(hostSocket?.readyState === 1 && !command);
+    expectedOutcome = outcome;
+    const now = Date.now();
+    command = { id: commandId, host_id: host.id, session_id: session, requester_user_id: host.userId, op, params, state: 'claimed', created_at: now, claimed_at: now, expires_at: now + 600000 };
+    hostSocket.send(JSON.stringify([null, null, `realtime:host:${host.id}`, 'broadcast', { type: 'broadcast', event: 'command', payload: { id: commandId, op } }]));
+  }
   return {
     origin, hostId: host.id, requests, frames,
     // `seq` waits for a publish request that carries the event with that sequence number, however the daemon cut its requests.
@@ -131,10 +138,11 @@ export async function platformFixture(options) {
       }
     },
     prompt({ session, text }) {
-      assert(hostSocket?.readyState === 1 && !command);
-      const now = Date.now();
-      command = { id: commandId, host_id: host.id, session_id: session, requester_user_id: host.userId, op: 'prompt', params: { text }, state: 'claimed', created_at: now, claimed_at: now, expires_at: now + 600000 };
-      hostSocket.send(JSON.stringify([null, null, `realtime:host:${host.id}`, 'broadcast', { type: 'broadcast', event: 'command', payload: { id: commandId, op: 'prompt' } }]));
+      deliver(session, 'prompt', { text }, 'accepted');
+    },
+    invoke({ session, name, arguments: args, attachments, delivery, outcome = 'accepted' }) {
+      const params = { name, arguments: args, ...(attachments && { attachments }), ...(delivery && { delivery }) };
+      deliver(session, 'command.invoke', params, outcome);
     },
     verify() { if (failure) throw failure; },
     async close() {

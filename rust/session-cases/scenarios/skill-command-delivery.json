@@ -1,0 +1,119 @@
+{
+  "name": "Queue an expanded workspace skill as a follow-up to a streaming turn",
+  "skills": [
+    {
+      "scope": "project",
+      "name": "fixture-note",
+      "content": "---\ndisable-model-invocation: true\ndescription: A workspace skill for a scratch note.\n---\nUse the fixture note only when asked.\n"
+    }
+  ],
+  "provider": [
+    {
+      "startDelay": 100,
+      "parts": [
+        {
+          "text": "First reply"
+        },
+        {
+          "text": ".",
+          "after": "skill-queued"
+        }
+      ]
+    },
+    {
+      "startDelay": 100,
+      "parts": [
+        {
+          "text": "Follow-up note complete."
+        }
+      ]
+    }
+  ],
+  "steps": [
+    {
+      "send": {
+        "op": "hello",
+        "params": {
+          "clientVersion": "$version",
+          "protocol": 1,
+          "kind": "headless",
+          "interactionKinds": [
+            "form"
+          ],
+          "capabilities": [],
+          "target": "$target"
+        }
+      }
+    },
+    {
+      "send": {
+        "op": "sessions.create",
+        "params": {
+          "cwd": "$cwd"
+        }
+      },
+      "save": {
+        "session": "result.sessionId"
+      }
+    },
+    {
+      "send": {
+        "op": "attach",
+        "params": {
+          "expected": "$identity"
+        },
+        "session": "$session"
+      }
+    },
+    {
+      "send": {
+        "op": "prompt",
+        "session": "$session",
+        "params": {
+          "text": "Start the first reply."
+        }
+      },
+      "save": {
+        "run": "result.runId"
+      }
+    },
+    {
+      "wait": {
+        "text": "First reply"
+      }
+    },
+    {
+      "send": {
+        "op": "command.invoke",
+        "session": "$session",
+        "params": {
+          "name": "skill:fixture-note",
+          "arguments": "for the next turn",
+          "attachments": [
+            {
+              "type": "text",
+              "text": "The next note is violet."
+            }
+          ],
+          "delivery": "follow_up"
+        }
+      },
+      "expect": {
+        "result.status": "queued"
+      },
+      "save": {
+        "queued": "result.itemId"
+      }
+    },
+    {
+      "release": "skill-queued"
+    },
+    {
+      "wait": {
+        "change.type": "run.updated",
+        "change.run.state": "idle",
+        "change.run.id": "$run"
+      }
+    }
+  ]
+}

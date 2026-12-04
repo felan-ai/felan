@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import { copyFileSync, existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, realpathSync, utimesSync, writeFileSync } from 'node:fs';
-import { join, relative } from 'node:path';
+import { dirname, join, relative } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
-import { cases, cleanup, daemon, isolate, scenarioDirectories } from './isolation.mjs';
+import { cases, cleanup, daemon, isolate, scenarioDirectories, skillFixturePath } from './isolation.mjs';
 import { drive } from './driver.mjs';
 import { provider } from './provider.mjs';
 import { webFixture } from './web-fixture.mjs';
@@ -72,6 +72,11 @@ export async function captureScenario(scenario, cmd, host) {
   let p, web, mcp, platform;
   try {
     i.userHost = scenario.userHost;
+    for (const { scope, name, content } of scenario.skills ?? []) {
+      const path = skillFixturePath(i, scope, name);
+      mkdirSync(dirname(path), { recursive: true, mode: 0o700 });
+      writeFileSync(path, content, { mode: 0o600, flag: 'wx' });
+    }
     if (scenario.changeHost) {
       assert(i.userHost && scenario.tools, 'User host cases require an isolated tool fixture');
       const config = JSON.parse(readFileSync(i.host, 'utf8'));
@@ -82,6 +87,13 @@ export async function captureScenario(scenario, cmd, host) {
       if (removeService) config.services.splice(index, 1);
       else config.services[index].major++;
       writeFileSync(i.host, JSON.stringify(config));
+    }
+    for (const snapshot of scenario.savingsSnapshots ?? []) {
+      assert.match(snapshot.writerId, /^[a-f0-9-]{36}$/);
+      assert(Number.isSafeInteger(snapshot.sequence) && snapshot.sequence >= 1);
+      const directory = join(i.agent, 'storage', 'agent', 'savings', 'v1', 'writers', snapshot.writerId);
+      mkdirSync(directory, { recursive: true, mode: 0o700 });
+      writeFileSync(join(directory, `${snapshot.sequence}.json`), JSON.stringify(snapshot), { mode: 0o600, flag: 'wx' });
     }
     if (scenario.startupFailure) {
       assert(i.userHost && !scenario.steps?.length && !scenario.provider?.length);

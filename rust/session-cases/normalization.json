@@ -77,6 +77,11 @@
     "markdown": "An MCP authorization link carries a random OAuth state and the PKCE challenge of a random verifier. Only these two query values in a form's markdown are replaced. Every other part of the link is compared.",
     "elementId": "A UI action names its element by the random identifier the daemon gave the presentation. The action and the presentation must agree.",
     "dashboard": "An insights dashboard records when the report was generated and the bounds of its range, which are computed from that time. Only generatedAt, range.from and range.to in the encoded dashboard and the dates in the range line of its markdown are replaced. Totals, rows, the notice and every session time are compared.",
+    "savingsDashboard.generatedAt": "The savings document records the wall clock in its encoded dashboard. Its generatedAt instant is replaced.",
+    "savingsDashboard.ranges.from": "Savings range starts advance at UTC midnight. Compare each start as an exact day offset from the generation date.",
+    "savingsDashboard.ranges.to": "Savings ranges end on the UTC generation date. Compare the day offset from that date.",
+    "savingsDashboard.ranges.trend.points.period": "Only daily trend dates roll each day. Compare their offsets from the generation date. Monthly trend dates and amounts stay unchanged.",
+    "savingsDashboard.sessions.lastDay": "With no measured extensions, the current session uses today's UTC date. Compare that one date by offset from generation. Keep every measured lastDay unchanged.",
     "memoryProjectionSessionId": "The hidden felan-memory-context message references the newly allocated session UUID in its projection path. Only that UUID in a path to the transcript's own .memory projection is replaced. Fixture paths, system prompts, tools and all other request bytes are compared.",
     "memoryRunSessionFile": "The retained memory journal filename contains its creation time and generated session UUID. Replace them only on the captured journal's path and in its metadata's own sessionFile reference.",
     "memoryRunTimes": "The retained run records wall-clock startedAt and finishedAt in its memory markers and manifest. Only the exact ISO times in those metadata fields are replaced.",
@@ -96,6 +101,11 @@
     "hint": "felan.insights-report",
     "instantPattern": "(?<=\"(generatedAt|from|to)\":\")\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z(?=\")",
     "rangeDatePattern": "(?<=^Range: [^\\n]*)\\b\\d{4}-\\d{2}-\\d{2}\\b(?=[^\\n]*\\)$)"
+  },
+  "savingsDocument": {
+    "hint": "felan.savings-dashboard",
+    "dayPattern": "^\\d{4}-\\d{2}-\\d{2}$",
+    "instantPattern": "(?<=^\\{\"generatedAt\":\")\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z(?=\")"
   },
   "streamedMessagePattern": "^message:[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
   "runEnd": {

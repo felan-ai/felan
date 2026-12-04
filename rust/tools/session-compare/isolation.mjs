@@ -88,6 +88,12 @@ export function isolate(exportFormat = 'jsonl', host = 'm1', tools) {
   writeFileSync(join(work, 'fixture.txt'), 'A violet bicycle.\n');
   return i;
 }
+export function skillFixturePath(i, scope, name) {
+  check(i);
+  assert(['project', 'user'].includes(scope));
+  assert.match(name, /^[a-z0-9][a-z0-9-]*$/);
+  return join(scope === 'project' ? i.work : i.env.HOME, '.agents', 'skills', name, 'SKILL.md');
+}
 export function check(i) {
   assert(
     active.has(i) && i.root === join(realpathSync('/tmp'), 'felan-session-compare-m1') &&

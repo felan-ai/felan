@@ -203,7 +203,11 @@ export default [
     files: {
       '.agents/skills/fixture-note/SKILL.md': '---\nname: fixture-note\ndescription: A workspace skill for a scratch note.\n---\nUse the note only when asked.\n',
     },
-    steps: [{ text: '/skill:fixture-note' }, until('A workspace skill for a scratch note'), ...capture('workspace-skill')],
+    provider: [reply('The scratch note is ready.')],
+    steps: [
+      { text: '/skill:fixture-note' }, until('A workspace skill for a scratch note'), ...capture('workspace-skill'),
+      { text: ' about the violet pad' }, keys('Enter'), until('The scratch note is ready.'), idle, screen('skill-transcript'),
+    ],
   },
   {
     id: 'm3-context-lifecycle',

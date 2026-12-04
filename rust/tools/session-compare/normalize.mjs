@@ -8,6 +8,8 @@ const rules = JSON.parse(readFileSync(new URL('../../session-cases/normalization
 const uuid = new RegExp(rules.uuidPattern, 'g'), entry = new RegExp(rules.entryIdPattern, 'g');
 const iso = new RegExp(rules.isoPattern), filenameDate = new RegExp(rules.transcriptDatePattern);
 const oauthRandom = new RegExp(rules.oauthRandomPattern, 'g');
+const savingsInstant = new RegExp(rules.savingsDocument.instantPattern);
+const savingsDay = new RegExp(rules.savingsDocument.dayPattern);
 const insightsInstant = new RegExp(rules.insightsDocument.instantPattern, 'g');
 const insightsRangeDate = new RegExp(rules.insightsDocument.rangeDatePattern, 'gm');
 const memoryProjectionPath = new RegExp(rules.memoryProjectionPathPattern, 'g');
@@ -69,6 +71,24 @@ function insightsClock(document) {
     markdown: document.markdown.replace(insightsRangeDate, '<date>'),
     data: { ...document.data, dashboard: document.data.dashboard.replace(insightsInstant, (_, name) => `<${name}>`) },
   };
+}
+function savingsClock(document) {
+  const encoded = document.data.dashboard;
+  const dashboard = JSON.parse(encoded);
+  if (JSON.stringify(dashboard) !== encoded || !iso.test(dashboard.generatedAt)) return document;
+  const today = dashboard.generatedAt.slice(0, 10);
+  const dayOffset = day => savingsDay.test(day)
+    ? `<day:${(Date.parse(day) - Date.parse(today)) / 86400000}>` : day;
+  for (const range of dashboard.ranges) {
+    range.to = dayOffset(range.to);
+    if (range.from !== undefined) range.from = dayOffset(range.from);
+    if (range.trend.granularity === 'day') {
+      for (const point of range.trend.points) point.period = dayOffset(point.period);
+    }
+  }
+  const current = dashboard.sessions[dashboard.currentSession];
+  if (current && !current.extensions.length) current.lastDay = dayOffset(current.lastDay);
+  return { ...document, data: { ...document.data, dashboard: JSON.stringify(dashboard).replace(savingsInstant, '<generatedAt>') } };
 }
 const lines = (text) => text?.trimEnd().split('\n').filter(Boolean).map((line) => JSON.parse(line)) ?? [];
 function compact(text, indent, fn) {
@@ -155,6 +175,9 @@ export function normalized(files) {
     if (o !== null && typeof o === 'object') {
       if (o.hint?.id === rules.insightsDocument.hint && typeof o.markdown === 'string' && typeof o.data?.dashboard === 'string') {
         o = insightsClock(o);
+      }
+      if (o.hint?.id === rules.savingsDocument.hint && typeof o.data?.dashboard === 'string') {
+        o = savingsClock(o);
       }
       const run = memoryRuns.get(file);
       const workspace = o.role === 'system' ? run?.workspace.get(o.sections?.cwd) : undefined;

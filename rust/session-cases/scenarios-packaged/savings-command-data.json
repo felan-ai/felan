@@ -1,0 +1,193 @@
+{
+  "name": "Show priced and unpriced savings and refresh the packaged dashboard",
+  "legacyTranscript": "insights-blue",
+  "tools": {},
+  "model": {
+    "settings": {
+      "builtinExtensions": {
+        "powerline": false
+      }
+    }
+  },
+  "provider": [],
+  "steps": [
+    {
+      "send": {
+        "op": "hello",
+        "params": {
+          "clientVersion": "$version",
+          "protocol": 1,
+          "kind": "tui",
+          "interactionKinds": [
+            "form"
+          ],
+          "capabilities": [
+            "ui.document",
+            "ui.action"
+          ],
+          "target": "$target"
+        }
+      }
+    },
+    {
+      "send": {
+        "op": "attach",
+        "params": {
+          "expected": "$identity"
+        },
+        "session": "insights-blue"
+      }
+    },
+    {
+      "send": {
+        "op": "command.invoke",
+        "params": {
+          "name": "savings",
+          "arguments": "all details"
+        },
+        "session": "insights-blue"
+      },
+      "save": {
+        "run": "result.runId"
+      }
+    },
+    {
+      "wait": {
+        "change.type": "presentation.updated",
+        "change.presentation.kind": "document",
+        "change.presentation.hint.id": "felan.savings-dashboard"
+      },
+      "save": {
+        "view": "change.presentation.id",
+        "viewRevision": "change.presentation.revision"
+      }
+    },
+    {
+      "wait": {
+        "change.type": "run.updated",
+        "change.run.state": "idle",
+        "change.run.id": "$run"
+      }
+    },
+    {
+      "send": {
+        "op": "ui.action",
+        "params": {
+          "elementId": "$view",
+          "revision": "$viewRevision",
+          "actionId": "refresh",
+          "outcome": "submit",
+          "values": {}
+        },
+        "session": "insights-blue"
+      }
+    },
+    {
+      "wait": {
+        "change.type": "presentation.updated",
+        "change.presentation.id": "$view",
+        "change.presentation.revision": 2
+      },
+      "save": {
+        "viewRevision": "change.presentation.revision"
+      }
+    },
+    {
+      "send": {
+        "op": "ui.action",
+        "params": {
+          "elementId": "$view",
+          "revision": "$viewRevision",
+          "actionId": "close",
+          "outcome": "cancel",
+          "values": {}
+        },
+        "session": "insights-blue"
+      }
+    },
+    {
+      "wait": {
+        "change.type": "presentation.removed",
+        "change.id": "$view"
+      }
+    }
+  ],
+  "savingsSnapshots": [
+    {
+      "version": 1,
+      "writerId": "f1000000-0000-4000-8000-000000000001",
+      "sequence": 1,
+      "updatedAt": "2026-07-01T00:00:00.000Z",
+      "buckets": [
+        {
+          "day": "2026-07-01",
+          "sessionId": "insights-blue",
+          "projectKey": "fixture-project",
+          "producerId": "@felan-ai/ext-markitdown",
+          "category": "output-optimization",
+          "operation": "read",
+          "basis": {
+            "kind": "observed-comparison",
+            "method": "fixture-report"
+          },
+          "calls": 2,
+          "baseline": {
+            "costUsd": 0.275,
+            "tokens": {
+              "input": 1500,
+              "output": 100,
+              "cacheRead": 0,
+              "cacheWrite": 0,
+              "cacheWrite1h": 0
+            },
+            "priceSource": "producer-reported"
+          },
+          "actual": {
+            "costUsd": 0.025,
+            "tokens": {
+              "input": 250,
+              "output": 100,
+              "cacheRead": 0,
+              "cacheWrite": 0,
+              "cacheWrite1h": 0
+            },
+            "priceSource": "producer-reported"
+          }
+        },
+        {
+          "day": "2026-07-01",
+          "sessionId": "insights-blue",
+          "projectKey": "fixture-project",
+          "producerId": "@felan-ai/ext-rtk-optimizer",
+          "category": "output-optimization",
+          "operation": "exec",
+          "basis": {
+            "kind": "observed-comparison",
+            "method": "fixture-report"
+          },
+          "calls": 1,
+          "baseline": {
+            "tokens": {
+              "input": 90,
+              "output": 35,
+              "cacheRead": 0,
+              "cacheWrite": 0,
+              "cacheWrite1h": 0
+            },
+            "priceSource": "unavailable"
+          },
+          "actual": {
+            "tokens": {
+              "input": 30,
+              "output": 35,
+              "cacheRead": 0,
+              "cacheWrite": 0,
+              "cacheWrite1h": 0
+            },
+            "priceSource": "unavailable"
+          }
+        }
+      ]
+    }
+  ]
+}

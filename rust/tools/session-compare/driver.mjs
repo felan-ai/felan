@@ -1,14 +1,14 @@
 import assert from 'node:assert/strict';
 import { randomBytes } from 'node:crypto';
 import { EventEmitter, once } from 'node:events';
-import { lstatSync, readFileSync, writeFileSync } from 'node:fs';
+import { lstatSync, readFileSync, unlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { FELAN_VERSION } from '../../../apps/felan/dist/version.js';
 import { connectLocalIpc } from '../../../apps/daemon/dist/daemon/ipc.js';
 import { protocolTarget } from '../../../apps/daemon/dist/daemon/target.js';
-import { check, daemon, jsonClient, stop } from './isolation.mjs';
+import { check, daemon, jsonClient, skillFixturePath, stop } from './isolation.mjs';
 import { makeMemoryDue, memoryDirectory, memoryWriterOwner, retainedMemoryManifest } from './memory-fixture.mjs';
 import { followMcpAuthorization } from './mcp-fixture.mjs';
 
@@ -154,6 +154,16 @@ export async function drive(i, cmd, scenario, art, provider, platform) {
             await sleep(250);
           }
         } finally { db.close(); }
+        continue;
+      }
+      if (step.removeSkill) {
+        const { scope, name } = step.removeSkill;
+        unlinkSync(skillFixturePath(i, scope, name));
+        continue;
+      }
+      if (step.remoteCommand) {
+        assert(platform);
+        platform.invoke(fill(step.remoteCommand, vars));
         continue;
       }
       if (step.remotePrompt) {

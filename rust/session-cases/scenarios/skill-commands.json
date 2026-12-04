@@ -1,0 +1,47 @@
+{
+  "name": "List and invoke workspace and user skills with arguments and a text attachment",
+  "skills": [
+    {
+      "scope": "project",
+      "name": "fixture-note",
+      "content": "---\ndisable-model-invocation: true\ndescription: A workspace skill for a scratch note.\n---\nUse the fixture note only when asked.\n"
+    },
+    {
+      "scope": "user",
+      "name": "user-note",
+      "content": "---\nname: user-note\ndescription: A user skill for a color note.\n---\nUse the color note only when asked.\n"
+    },
+    {
+      "scope": "user",
+      "name": "fixture-note",
+      "content": "---\nname: fixture-note\ndescription: A lower-priority user skill.\n---\nUse the fixture note only when asked.\n"
+    }
+  ],
+  "provider": [
+    {
+      "startDelay": 100,
+      "parts": [
+        {
+          "text": "Violet note read."
+        }
+      ]
+    },
+    {
+      "startDelay": 100,
+      "parts": [
+        {
+          "text": "Scratch note read."
+        }
+      ]
+    }
+  ],
+  "steps": [
+    {"send":{"op":"hello","params":{"clientVersion":"$version","protocol":1,"kind":"headless","interactionKinds":["form"],"capabilities":[],"target":"$target"}}},
+    {"send":{"op":"sessions.create","params":{"cwd":"$cwd"}},"save":{"session":"result.sessionId"}},
+    {"send":{"op":"attach","params":{"expected":"$identity"},"session":"$session"}},
+    {"send":{"op":"command.invoke","params":{"name":"skill:user-note","arguments":"  about violet  ","attachments":[{"type":"text","text":"Use this attached note."}]},"session":"$session"},"save":{"run":"result.runId"},"expect":{"result.status":"started"}},
+    {"wait":{"change.type":"run.updated","change.run.state":"idle","change.run.id":"$run"}},
+    {"send":{"op":"command.invoke","params":{"name":"skill:fixture-note","arguments":"  about the scratch pad  "},"session":"$session"},"save":{"run":"result.runId"},"expect":{"result.status":"started"}},
+    {"wait":{"change.type":"run.updated","change.run.state":"idle","change.run.id":"$run"}}
+  ]
+}

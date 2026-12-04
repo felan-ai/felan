@@ -1,0 +1,22 @@
+{
+  "name": "Open and close the savings dashboard on the packaged host",
+  "legacyTranscript": "insights-blue",
+  "tools": {},
+  "model": {
+    "settings": {
+      "builtinExtensions": {
+        "powerline": false
+      }
+    }
+  },
+  "provider": [],
+  "steps": [
+    {"send":{"op":"hello","params":{"clientVersion":"$version","protocol":1,"kind":"tui","interactionKinds":["form"],"capabilities":["ui.document","ui.action"],"target":"$target"}}},
+    {"send":{"op":"attach","params":{"expected":"$identity"},"session":"insights-blue"}},
+    {"send":{"op":"command.invoke","params":{"name":"savings","arguments":""},"session":"insights-blue"},"save":{"run":"result.runId"}},
+    {"wait":{"change.type":"presentation.updated","change.presentation.kind":"document","change.presentation.hint.id":"felan.savings-dashboard"},"save":{"view":"change.presentation.id","viewRevision":"change.presentation.revision"}},
+    {"send":{"op":"ui.action","params":{"elementId":"$view","revision":"$viewRevision","actionId":"close","outcome":"cancel","values":{}},"session":"insights-blue"}},
+    {"wait":{"change.type":"presentation.removed","change.id":"$view"}},
+    {"wait":{"change.type":"run.updated","change.run.state":"idle","change.run.id":"$run"}}
+  ]
+}

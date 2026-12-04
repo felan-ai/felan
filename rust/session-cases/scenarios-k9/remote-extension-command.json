@@ -1,0 +1,24 @@
+{
+  "name": "Reject an extension command claimed through the loopback platform",
+  "platformFixture": true,
+  "legacyTranscript": "remote-session",
+  "skills": [
+    {
+      "scope": "project",
+      "name": "fixture-note",
+      "content": "---\ndisable-model-invocation: true\ndescription: A workspace skill for a scratch note.\n---\nUse the fixture note only when asked.\n"
+    }
+  ],
+  "provider": [],
+  "steps": [
+    {"send":{"op":"hello","params":{"clientVersion":"$version","protocol":1,"kind":"headless","interactionKinds":["form"],"capabilities":[],"target":"$target"}}},
+    {"send":{"op":"remote.configure","params":{"action":"login","apiUrl":"$platform.origin"}}},
+    {"waitForPlatform":{"event":"phx_join"}},
+    {"waitForPlatform":{"path":"/rest/v1/rpc/claim_session_commands","count":2}},
+    {"send":{"op":"attach","params":{"expected":"$identity"},"session":"c0de0000-c0de-4c0d-8000-000000000009"}},
+    {"send":{"op":"session.remote","params":{"shared":true},"session":"c0de0000-c0de-4c0d-8000-000000000009"}},
+    {"waitForPlatform":{"path":"/rest/v1/rpc/publish_session_events"}},
+    {"remoteCommand":{"session":"c0de0000-c0de-4c0d-8000-000000000009","name":"tasks","arguments":"about the shared fixture","outcome":"rejected"}},
+    {"waitForPlatform":{"path":"/rest/v1/rpc/complete_session_command"}}
+  ]
+}

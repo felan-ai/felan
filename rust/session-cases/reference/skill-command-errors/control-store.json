@@ -1,0 +1,66 @@
+{
+  "continuations": [],
+  "held_runs": [],
+  "interactions": [],
+  "meta": [
+    {
+      "key": "format",
+      "value": "1"
+    },
+    {
+      "key": "storeId",
+      "value": "5e44c2d1-9b73-42e4-a776-a59906dce527"
+    },
+    {
+      "key": "namespace",
+      "value": "cli-8dfa3cf7124bf122b374e87a131209d4"
+    },
+    {
+      "key": "agentDir",
+      "value": "/private/tmp/felan-session-compare-m1/rt/agent"
+    },
+    {
+      "key": "clock",
+      "value": "1796341195932"
+    }
+  ],
+  "projections": [],
+  "remote_outbox": [],
+  "remote_records": [
+    {
+      "kind": "settings",
+      "id": "settings",
+      "data": "{\"version\":1,\"settings\":{\"installId\":\"ce0c3677-00ce-4ed1-8659-b996fd2ceeee\",\"share\":\"on-request\",\"projects\":[]}}"
+    }
+  ],
+  "requests": [
+    {
+      "id": "01a23e47-6447-726c-b067-1b072ebb2226",
+      "ord": 1,
+      "data": "{\"id\":\"01a23e47-6447-726c-b067-1b072ebb2226\",\"principal\":\"local:501:cli-8dfa3cf7124bf122b374e87a131209d4\",\"op\":\"sessions.create\",\"admittedAt\":1796341195849,\"retainUntil\":1796945995849,\"identity\":{\"sha256\":\"c4c04e21a9d496edaf07608eee25009e7bb1c0b2b90953376cf51cb48fa6897a\",\"bytes\":86},\"phase\":\"terminal\",\"response\":{\"v\":1,\"re\":\"01a23e47-6447-726c-b067-1b072ebb2226\",\"outcome\":\"accepted\",\"result\":{\"sessionId\":\"01a23e47-6450-7000-a989-ed5cd8d61dbc\"}}}"
+    },
+    {
+      "id": "01a23e47-6491-736c-a95f-91badf4693b4",
+      "ord": 3,
+      "data": "{\"id\":\"01a23e47-6491-736c-a95f-91badf4693b4\",\"principal\":\"local:501:cli-8dfa3cf7124bf122b374e87a131209d4\",\"session\":\"01a23e47-6450-7000-a989-ed5cd8d61dbc\",\"op\":\"command.invoke\",\"admittedAt\":1796341195922,\"retainUntil\":1796945995922,\"identity\":{\"sha256\":\"3e2a424883e0ab35e053ffa330b67d9bd7a809a2c510d64334e8b30d230e8a58\",\"bytes\":125},\"phase\":\"terminal\",\"response\":{\"v\":1,\"re\":\"01a23e47-6491-736c-a95f-91badf4693b4\",\"outcome\":\"rejected\",\"error\":{\"code\":\"unavailable\",\"message\":\"Unknown or unavailable command: /skill:fixture-not. Did you mean /skill:fixture-note?\",\"retryable\":false}}}"
+    },
+    {
+      "id": "01a23e47-6494-7619-9c21-cfa4d9a061ec",
+      "ord": 4,
+      "data": "{\"id\":\"01a23e47-6494-7619-9c21-cfa4d9a061ec\",\"principal\":\"local:501:cli-8dfa3cf7124bf122b374e87a131209d4\",\"session\":\"01a23e47-6450-7000-a989-ed5cd8d61dbc\",\"op\":\"command.invoke\",\"admittedAt\":1796341195925,\"retainUntil\":1796945995925,\"identity\":{\"sha256\":\"573be1c5dab061677d531da1528f1565de0f0c505245540a2ebbe3d9bd9e4aae\",\"bytes\":126},\"phase\":\"terminal\",\"response\":{\"v\":1,\"re\":\"01a23e47-6494-7619-9c21-cfa4d9a061ec\",\"outcome\":\"rejected\",\"error\":{\"code\":\"unavailable\",\"message\":\"Skill \\\"fixture-note\\\" could not be read.\",\"retryable\":false}}}"
+    },
+    {
+      "id": "01a23e47-6497-755a-bf1e-ab665919ea00",
+      "ord": 5,
+      "data": "{\"id\":\"01a23e47-6497-755a-bf1e-ab665919ea00\",\"principal\":\"local:501:cli-8dfa3cf7124bf122b374e87a131209d4\",\"op\":\"host.stop\",\"admittedAt\":1796341195928,\"retainUntil\":1796945995928,\"identity\":{\"sha256\":\"01a684b1f9ee2e463c506c03b91a1e6ec653124b858ccd08b7fc3233d1128221\",\"bytes\":277},\"phase\":\"terminal\",\"response\":{\"v\":1,\"re\":\"01a23e47-6497-755a-bf1e-ab665919ea00\",\"outcome\":\"accepted\",\"result\":{\"state\":\"draining\"}}}"
+    }
+  ],
+  "resources": [],
+  "sessions": [
+    {
+      "id": "01a23e47-6450-7000-a989-ed5cd8d61dbc",
+      "ord": 2,
+      "data": "{\"id\":\"01a23e47-6450-7000-a989-ed5cd8d61dbc\",\"root\":\"01a23e47-6450-7000-a989-ed5cd8d61dbc\",\"cwd\":\"/private/tmp/felan-session-compare-m1/work\",\"piPath\":\"/private/tmp/felan-session-compare-m1/rt/agent/sessions/2026-12-03T23-39-55-857Z_01a23e47-6450-7000-a989-ed5cd8d61dbc.jsonl\",\"title\":\"\",\"state\":\"open\",\"residency\":\"evicted\",\"run\":{\"state\":\"idle\"},\"draft\":true,\"policy\":{\"effective\":\"host-default\",\"generation\":0},\"branch\":\"d4610769\",\"observedTip\":\"d4610769\",\"model\":{\"provider\":\"m1\",\"id\":\"script\"},\"thinking\":\"off\",\"revision\":4097,\"updatedAt\":1796341195932,\"activityAt\":1796341195878}"
+    }
+  ]
+}

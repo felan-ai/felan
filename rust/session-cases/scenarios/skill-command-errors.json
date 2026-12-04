@@ -1,0 +1,19 @@
+{
+  "name": "Suggest a matching skill and reject a loaded skill after its file is removed",
+  "skills": [
+    {
+      "scope": "project",
+      "name": "fixture-note",
+      "content": "---\ndisable-model-invocation: true\ndescription: A workspace skill for a scratch note.\n---\nUse the fixture note only when asked.\n"
+    }
+  ],
+  "provider": [],
+  "steps": [
+    {"send":{"op":"hello","params":{"clientVersion":"$version","protocol":1,"kind":"headless","interactionKinds":["form"],"capabilities":[],"target":"$target"}}},
+    {"send":{"op":"sessions.create","params":{"cwd":"$cwd"}},"save":{"session":"result.sessionId"}},
+    {"send":{"op":"attach","params":{"expected":"$identity"},"session":"$session"}},
+    {"send":{"op":"command.invoke","params":{"name":"skill:fixture-not","arguments":""},"session":"$session"},"reject":"unavailable","expect":{"error.message":"Unknown or unavailable command: /skill:fixture-not. Did you mean /skill:fixture-note?"}},
+    {"removeSkill":{"scope":"project","name":"fixture-note"}},
+    {"send":{"op":"command.invoke","params":{"name":"skill:fixture-note","arguments":""},"session":"$session"},"reject":"unavailable","expect":{"error.message":"Skill \"fixture-note\" could not be read."}}
+  ]
+}
