@@ -145,7 +145,7 @@ Started on 2026-12-04 (ADR-031). The streams run at the same time. "core" and "l
 | L1e | What is left on Linux: races in ten scenarios that both daemons share, gated on events and recorded again, and a rule for the Chrome warning of the recording platform | session-cases, rust/tools/session-compare | L1c | core | done, no daemon change. In the Linux container the two daemons agree on 168 of 168 and each matches 166 of the macOS recordings; the other two hold a context token count that depends on the length of the temporary path |
 | L1d | The TLS library of the Linux binary (system OpenSSL 3 or rustls), a decision for the user with the measurements in `packaging/RESULTS.md` | packaging | E1 | leaf | with the user |
 | W0 | Windows type check in a container and the list of what does not compile | rust/tools/windows-check | L0 | leaf | done, 58 of 62 crates compile for Windows; `tools/windows-check/WORKLIST.md` splits W1 into seven follow-ups |
-| W1 | Named pipe IPC, ACL checks, ConPTY, store lock on Windows | core crates, felan-runtime, felan-store, felan-client | W0, K10, C1 | core | open |
+| W1 | Named pipe IPC, ACL checks, ConPTY, store lock on Windows | core crates, felan-runtime, felan-store, felan-client | W0, K10, C1 | core | open, held for the user |
 | D0 | Research note and task list for the cloud host | rust/research/cloud-host.md |  | leaf | on hold |
 | D1 | Cloud providers and the cloud daemon binary. Split after D0. | felan-platform worktree | D0 | leaf | on hold |
 | M6 | A cloud session runs on the Rust daemon against a loopback platform | coordinating session | D1, L0 | gate | on hold |
@@ -153,16 +153,32 @@ Started on 2026-12-04 (ADR-031). The streams run at the same time. "core" and "l
 | F1 | Opt-in to the Rust daemon on the real store | TypeScript launcher, felan-daemon | M5, E1 | core | open, needs the user's confirmation |
 | B1 | Performance comparison of the two daemons | rust/tools/perf-compare |  | leaf | done |
 | PF1 | Streaming path: merge queued deltas as the original does, encode a frame once, no copy of the partial reply per delta, no file checks per event | second worktree, core crates and adapters | B1, B2 | core | done, merged as `e2106ce0` |
-| PF2 | Request and session path: shared history, Prewalk copies, attach budget, JSON writer, large-session reload, session create | second worktree, core crates | PF1 | core | open |
-| PF3 | Sessions on several threads with explicit per-session ordering | second worktree, core crates | PF2 | core | open |
+| PF2 | Request and session path: shared history, Prewalk copies, attach budget, JSON writer, large-session reload, session create | second worktree, core crates | PF1 | core | done, merged as `94fe35db`; session create was profiled and left as it is |
+| PF3 | Sessions on several threads with explicit per-session ordering | second worktree, core crates | PF2 | core | open, held by the coordinating session: its gain is for many concurrent sessions, which is the cloud case |
 | B3 | Performance comparison of the two clients | rust/tools/client-perf | V2 | leaf | done, first run archived; it found the Rust TUI using 19 percent of a core when idle and drawing six times the bytes during a fast stream (PF4) |
-| PF4 | Client performance: no work when idle, and renders coalesced as the original does | felan-tui, felan-tui-screen | B3 | leaf | done, `2163d79f`; the tmux catalogs pass with it, a full client-perf run after it is still owed |
+| PF4 | Client performance: no work when idle, and renders coalesced as the original does | felan-tui, felan-tui-screen | B3 | leaf | done, `2163d79f`; the tmux catalogs pass with it, and the full client run of M7 completes 440 of 440 workloads with no measurable idle CPU |
 | B2 | Audit of decisions that pay performance for compatibility, for the user's review | rust/research/compat-vs-performance.md, rust/tools/perf-audit |  | leaf | done, decisions with the user |
-| M7 | Final verification on the unified binary and the report | coordinating session | M5, E1 | gate | open |
+| M7 | Final verification on the unified binary and the report | coordinating session | M5, E1 | gate | done, see "State after M7" |
 
 Not part of this stage: publishing, pushing, a deployed preview environment, and any run on Windows (ADR-031).
 
 On 2026-12-04 the user said not to touch felan-platform yet. The cloud stream (D0, D1, M6) is on hold, and the research note that was queued was cancelled before it started. The same day the user asked for performance comparisons and for a review of every decision that trades run time for compatibility. B1 and B2 produce both. A decision the user takes from that review becomes a new unit.
+
+## State after M7 (2026-12-04)
+
+Measured by the coordinating session on `a2be8234`, each command run alone at a load average of 2 to 5, with one `felan` binary and one `felan-daemon` built from that commit. Both link system libraries only. The workspace has 64 crates and about 247,000 lines in `src`.
+
+- Format and lint are clean on the workspace. 797 tests pass, none fails, 3 are ignored.
+- Session recordings: the Rust daemon matches 168 of 168 on nine hosts, and so does the TypeScript daemon. The three live process tests of the comparison pass on both.
+- Command-line comparison with the Rust client: 156 of 156 on the TypeScript daemon, 151 of 151 on the Rust daemon with six skipped by design.
+- ACP comparison with the `felan` binary: 52 of 52 on each daemon.
+- tmux comparison with the Rust client, each catalog once in full without a rerun: 31, 51 and 77 on the TypeScript daemon. The same three with `FELAN_TUI_RUST_DAEMON=self`, where the client starts the daemon from its own executable with `--internal-daemon` as an installed build does: 31, 51 and 77. No test and no comparison had run that launch path before.
+- The package for this machine (`packaging`, target `aarch64-apple-darwin`, default release profile) builds from the commit, links system libraries only, installs offline and matches the three recorded cases. Its archive is 33.5 MB.
+- Linux container (`tools/linux-check/run.sh all`): the two daemons agree on 168 of 168 scenarios and each matches 166 of the macOS recordings (the other two hold a token count that depends on the length of the temporary path). The amd64 build starts and refuses the production target. 797 tests pass and one fails. That test completes a scripted login, and it passed on macOS only because the daemon's catalog refresh reached the public catalog host. Its harness is offline since `ed5b2345`, and with internet blocked the test passes on macOS.
+- Performance of the daemons (`tools/perf-compare/m7`, quiet machine): the Rust daemon is better on 67 of 76 time, CPU and memory metrics, within 3 percent on 3 and worse on 6. Five of the six are the wall time of a single paced stream, which the README there explains, and one is `sessions.list` at 0.264 against 0.247 ms. On the packaged host: start to hello 56 against 617 ms, attach with a 300-turn history 57 against 96 ms, 16 concurrent streams 1.54 against 2.90 s, 20,000 deltas without pauses 192 against 437 ms, daemon CPU for the paced long reply 0.225 against 0.52 s, peak memory 214 against 392 MiB.
+- Performance of the clients (`tools/client-perf/m7`): 440 of 440 workloads complete and all 200 measured Rust outcomes match. The Rust client on the Rust daemon against the TypeScript client on the TypeScript daemon: ready after a cold start in 156 against 999 ms, a 300-turn history open in 184 against 1,134 ms, 76 against 346 MiB for client and daemon together, no measurable CPU while idle against 0.135 s in 30 s.
+- Faults of the tools that the gate found, all fixed: the client benchmark blocked the daemon it waited for (`9114f26f`), a live process test passed only on the slower daemon, and the session comparison left a tool command running after an interrupted run (`eecf5357`).
+- Not part of this gate: remote pairing against a real platform, any real provider account, a real Chrome, Windows, and the cloud host.
 
 ## State after M5 (2026-12-04)
 

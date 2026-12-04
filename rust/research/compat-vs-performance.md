@@ -2,6 +2,35 @@
 
 Keep the original bytes and behavior where a cheaper implementation can produce them. Start with the work we repeat for every provider chunk and every projection refresh. Do not trade away crash recovery for the historical SQLite speedup. It describes a configuration the current code no longer uses.
 
+## State on 2026-12-04, after the performance units
+
+The table in the next section is the audit as it was written before any performance work. This section says what was done since and what the port still pays for compatibility. The numbers are from `tools/perf-audit` run on `7b0cf099` and from the final verification in `tools/perf-compare/m7` and `tools/client-perf/m7`, medians on the packaged host unless said otherwise.
+
+| Item of the audit | State | What it costs now |
+| --- | --- | --- |
+| Partial assistant snapshots | Done (PF1). Events carry a retained snapshot, and the growing text is not rebuilt for each delta. | Daemon CPU for a 20,000-delta reply is 0.18 to 0.23 s, against 0.52 s in TypeScript. |
+| JavaScript JSON and repeated encoding | Done (PF1, PF2). A frame is encoded once for all clients, and the writer copies runs of bytes that need no escape. The bytes are the same. | Nothing. A 100 KB message encodes in 7.9 µs, down from 153 µs, against 24 µs for plain `serde_json`. A 250-byte message takes 0.7 µs against 0.4 µs. |
+| History and prompt copies | Done (PF2). Transcript entries are shared, and context hooks copy no message bytes. | Attach with a 300-turn history takes 57 ms against 96 ms in TypeScript, a fork 55 against 90 ms, a reload 49 against 70 ms. |
+| Client reducer and terminal work | Done (PF2, PF4). | The idle client uses no measurable CPU. A 20,000-delta reply costs the Rust client on the Rust daemon 0.085 s, against 0.10 s for the TypeScript pair. |
+| Text units | Stream offsets are counted on UTF-8 (PF1). | Not on the path of a delta any more. |
+| Comparison-only work | Done (PF1). The native event path and the hook payload are skipped when nothing consumes them. | Nothing. |
+| Session concurrency | Not done (PF3, held). One thread runs every session. | 16 concurrent streams of 1,600 deltas take 1.54 s, against 2.90 s in TypeScript. More threads would lower that. A single session gains nothing. |
+| SQLite commit and row work | Not changed. | 17 µs for a commit with the current durability. It does not bound any measured workload. |
+| Projection flush schedule | Kept at 25 ms, as in the original. | Up to 25 ms before a completed message, a tool update or a branch change reaches a client. Text deltas do not wait for it: a delta is on the wire 0.14 ms after the provider sent it. |
+| Helper startup | Kept. | Process launches when browser authorization, the user's shell or Claude Code is used. Not measured for each feature. |
+| Protocol v1 and Pi JSONL | Kept. | An attach sends the bounded snapshot again, 224 KB for the 300-turn history. A reload parses the transcript file. |
+
+What the port still pays for compatibility, in the order of what a user could notice:
+
+1. Session create takes 185 ms on the packaged host (238 ms in TypeScript) and 17 ms on the host with three extensions. The difference is the work the packaged extensions do when a session starts. PF2 profiled it and found nothing to defer without changing the frames a client sees at attach. Starting that work after the session is usable would make a new session ready sooner and change the content and order of its first frames. It is the largest cost left and the one most worth a decision.
+2. The 25 ms flush window. Flushing at once would show completed messages and tool updates up to 25 ms earlier and would change the order of frames in the recordings, so the comparisons would need new rules. A person does not see 25 ms. Recommendation: keep it.
+3. One thread for all sessions (PF3). It matters for a host that runs many sessions at once, which is the cloud host.
+4. Protocol v1 and JSONL. A resume that sends only what changed needs a protocol capability that the TypeScript clients and the platform do not have.
+
+One thing the measurements showed that is not a cost of compatibility: the Rust daemon sends about 1,800 frames for a 20,000-delta reply where the TypeScript daemon sends 2 to 200. Both merge a delta into a frame that still waits in a client's queue, and the slower daemon has more frames waiting. A merge window of a few milliseconds would cut the frames and the client's work and delay each token by that much. A real provider sends far fewer deltas per second, so it would change nothing there. Recommendation: leave it.
+
+The wall time of one paced stream in the daemon comparison is longer for the Rust daemon on a quiet machine and shorter on a busy one. `tools/perf-compare/README.md` explains why that number does not measure the daemon.
+
 ## Decision table
 
 The audit covers the daemon and finished client pieces in the last-stage map. Paths starting with `crates/`, `contract/` or `tools/` are relative to `rust/`. Paths starting with `apps/`, `packages/` or `perf/` are relative to the repository root. It does not infer a hot path for unfinished client, platform or adapter work. The order within each group is the expected payoff on the workloads affected. The figures are indicative CPU measurements unless the row says otherwise. A large saving on a rare path does not necessarily matter to an interactive prompt.

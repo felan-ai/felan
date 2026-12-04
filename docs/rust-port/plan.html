@@ -134,7 +134,7 @@
     <p class="eyebrow">Felan · design proposal · 2 December 2026</p>
     <h1>Porting Felan from TypeScript to Rust</h1>
     <p class="subtitle">What has to change in the architecture, how the local and cloud hosts keep working, and the order of work.</p>
-    <p class="status">Milestone M1 reached on 2 December 2026. Work is stopped for the checkpoint decision. See section 15.</p>
+    <p class="status">Gate M7 closed on 4 December 2026. The Rust <code>felan</code> binary matches the original in every comparison on macOS. Work is stopped for the decision on how to continue. See section 16.</p>
   </header>
 
   <h2 id="summary">1. Summary</h2>
@@ -657,6 +657,38 @@
     <li>One subagent added a crate with a few hundred downloads to avoid a small <code>unsafe</code> block. It was replaced, and ADR-018 now forbids that.</li>
     <li>rust-anything carried 7 of 13 functions in the three units tried, and its gate missed one real difference. It fits pure functions and command-line cases. The session comparison runner did the work for everything stateful.</li>
     <li>The first commit of the implementation was at 06:40 and M1 was reached at about 12:00 local time, with four subagents at a time.</li>
+  </ul>
+  <h2 id="m7">16. Result of the last stage</h2>
+  <p>The port now has one <code>felan</code> binary with the command line, the headless client, the TUI, ACP and the daemon. The numbers below come from one run of <code>rust/tools/verify/run.sh</code> by the coordinating session on commit <code>a2be8234</code>, not from subagent reports. <code>rust/MAP.md</code>, "State after M7", has the full list.</p>
+  <table>
+    <thead><tr><th>Check</th><th>Result</th></tr></thead>
+    <tbody>
+      <tr><td>Rust workspace</td><td>64 crates, about 247,000 lines in <code>src</code>. Format clean, lint clean with warnings denied, 797 tests passing.</td></tr>
+      <tr><td>Session recordings</td><td>168 of 168 on nine hosts, on the Rust daemon and on the TypeScript daemon.</td></tr>
+      <tr><td>Command line and ACP with the Rust client</td><td>156 of 156 command-line cases on the TypeScript daemon and 151 of 151 on the Rust daemon, with six skipped by design. 52 of 52 ACP exchanges on each daemon.</td></tr>
+      <tr><td>Terminal application</td><td>All 159 tmux scenarios match with the Rust client on the TypeScript daemon, and again with the Rust client starting the daemon from its own executable, as an installed build does.</td></tr>
+      <tr><td>Package</td><td>The package for macOS on Apple Silicon builds from the commit, links system libraries only, installs offline and matches the recorded cases.</td></tr>
+      <tr><td>Linux</td><td>In a container the two daemons agree on 168 of 168 scenarios. 797 tests pass and one failed, a test that needed the network and is fixed.</td></tr>
+      <tr><td>Speed and memory of the whole product</td><td>The Rust client on the Rust daemon is ready 156 ms after a cold start, against 999 ms for the TypeScript pair. A 300-turn history opens in 184 ms against 1,134 ms. Client and daemon together use 76 MiB against 346 MiB. The idle client uses no measurable CPU.</td></tr>
+      <tr><td>Speed and memory of the daemon</td><td>Better on 67 of 76 time, CPU and memory metrics, within 3 percent on 3. 16 concurrent streams take 1.54 s against 2.90 s, and a reply of 20,000 deltas sent without pauses 192 ms against 437 ms. The six worse ones are explained in <code>rust/tools/perf-compare/README.md</code>.</td></tr>
+      <tr><td>Install size</td><td>One binary of 85 MiB, against 283 MiB for Node and the TypeScript packages.</td></tr>
+      <tr><td>TypeScript sources</td><td>Unchanged. The diff against <code>main</code> under <code>apps/</code> and <code>packages/</code> is empty.</td></tr>
+    </tbody>
+  </table>
+  <h3>What needs a decision</h3>
+  <ul>
+    <li>Whether to continue. What is left for a release: Windows, the cloud host, the update command, runs against real provider accounts and a real Chrome, and the cutover on the real store.</li>
+    <li>Shift+Enter in Apple Terminal needs a native helper and one more approved <code>unsafe</code> exception (I-026).</li>
+    <li>The name of the npm package, the TLS library of the Linux binary, and the release profile: thin LTO makes the binary 39 percent smaller and not faster.</li>
+    <li>Eight dependencies have no standalone license text in the package yet.</li>
+    <li>Session create on the packaged host takes 185 ms because of work the extensions do at session start. Deferring it changes the first frames a client sees (<code>rust/research/compat-vs-performance.md</code>).</li>
+  </ul>
+  <h3>What the last stage showed</h3>
+  <ul>
+    <li>Comparing against recordings of the original kept finding real defects late: a projection flush that only the Rust daemon had, a client that used a fifth of a core while idle, and an installed launch path that no test had run.</li>
+    <li>The comparison tools had defects of their own. A readiness probe that opened a new store too early blocked the daemon it waited for, in two tools. Sixteen and then ten scenarios depended on which side of a 25 ms window an event fell, on either daemon.</li>
+    <li>A subagent's numbers were wrong often enough to matter: one before and after comparison was taken at different machine loads and overstated a gain of 10 to 20 percent as 45 percent.</li>
+    <li>User extensions written in JavaScript are the one feature the Rust build cannot have (I-002).</li>
   </ul>
   <p><code>rust/MAP.md</code> has the unit table and open questions. <code>rust/HANDOFF.md</code> has the commands to check the state and the list of what is not done.</p>
 </main>
