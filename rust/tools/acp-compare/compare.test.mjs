@@ -13,7 +13,7 @@ const target = { kind: 'isolated', directory: paths.rt, storeRoots: [paths.rt] }
 const posixMac = { skip: process.platform !== 'darwin' && 'Requires the macOS sandbox' };
 
 function fixture(fn) {
-  const instance = reserve({}, 'ts', 'ts');
+  const instance = reserve({}, 'ts');
   try { return fn(instance); } finally { instance.dispose(); }
 }
 
@@ -62,7 +62,7 @@ test('reports the first difference per file with one-based Unicode columns', () 
 
 test('reserves a fresh private root and refuses to reuse it', posixMac, () => {
   fixture(({ env, sandbox }) => {
-    assert.throws(() => reserve({}, 'ts', 'ts'), { code: 'EEXIST' });
+    assert.throws(() => reserve({}, 'ts'), { code: 'EEXIST' });
     assert.equal(lstatSync(root).mode & 0o777, 0o700);
     assert.equal(env.FELAN_DAEMON_COMMAND, paths.daemonShim);
     assert.equal(env.HOME, paths.home);

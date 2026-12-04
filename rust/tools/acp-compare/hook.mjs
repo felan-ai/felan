@@ -40,11 +40,6 @@ registerHooks({
       replace('if (closed) {\n            socket.destroy();\n            return;\n        }\n        try {', 'tap(socket, "incoming");\n        if (closed) {\n            socket.destroy();\n            return;\n        }\n        try {');
       source = `import { tap } from ${JSON.stringify(capture)};\n${source}`;
     }
-    if (url === ipc && role === 'tap-client') {
-      replace('const socket = await connectUnix(target.endpoint, target.uid);',
-        'const socket = await connectUnix(target.endpoint, target.uid);\n  tap(socket, "outgoing");');
-      source = `import { tap } from ${JSON.stringify(capture)};\n${source}`;
-    }
     if (url === secretStorage) source = fixtureSecretStorageSource(source);
     if (url === chrome) source = fixtureChromeDiscoverySource(source);
     if (url === open) replace('await openTarget(runtime, url.toString(), signal);', "throw new Error('The local application could not be opened.');");

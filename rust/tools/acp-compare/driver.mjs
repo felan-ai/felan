@@ -8,6 +8,7 @@ import { StringDecoder } from 'node:string_decoder';
 import { fileURLToPath } from 'node:url';
 import { cli, paths, reserve } from './isolation.mjs';
 import { thoughtProxy } from './thoughts.mjs';
+import { readTap } from '../cli-compare/native-tap.mjs';
 import { provider } from '../session-compare/provider.mjs';
 
 const timeout = () => AbortSignal.timeout(15_000);
@@ -165,7 +166,7 @@ function drive(scenario, child, model, artifacts, abort) {
 }
 
 export async function capture(scenario, client, daemon, abort) {
-  const { env, sandbox, dispose } = reserve(scenario, client, daemon);
+  const { env, sandbox, dispose } = reserve(scenario, daemon);
   const artifacts = {}, requests = [], owners = new Set();
   const startedAt = Date.now();
   let launched = false, model, proxy, childRun, error, io, closed, port;
@@ -222,11 +223,14 @@ export async function capture(scenario, client, daemon, abort) {
       throw Error(`Daemon did not exit. Retained fixture at ${paths.rt}.`, { cause });
     }
     try {
-      artifacts['daemon-frames.jsonl'] = missing(paths.frames);
+      const connections = new Map();
+      artifacts['daemon-frames.jsonl'] = daemon === 'ts' ? missing(paths.frames) : readTap(paths.wire)
+        .replace(/^\{"connection":"([0-9]+:[0-9]+)"/gm, (_, id) => {
+          if (!connections.has(id)) connections.set(id, `cli${connections.size + 1}`);
+          return `{"connection":"${connections.get(id)}"`;
+        });
       artifacts['provider-requests.jsonl'] = jsonl(requests);
-      if (launched && !artifacts['daemon-frames.jsonl'] && client !== 'ts' && daemon !== 'ts') {
-        failed(Error('No daemon frames. The Rust client must write FELAN_ACP_COMPARE_FRAMES when paired with a Rust daemon.'));
-      } else if (launched && !artifacts['daemon-frames.jsonl']) {
+      if (launched && !artifacts['daemon-frames.jsonl']) {
         failed(Error('The daemon started but no client frames were captured.'));
       }
       const log = missing(paths.log);

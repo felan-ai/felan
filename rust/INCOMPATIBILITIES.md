@@ -37,6 +37,7 @@ Until K9 the hello result lacked `session.remote`, `remote.status` and `remote.c
 - There is no Rust client. The command line, the headless client, ACP and the TUI are the TypeScript ones (units U1 to V3).
 - A model whose API is `google-generative-ai`, `google-vertex`, `bedrock-converse-stream` or `mistral-conversations` fails with "No API provider registered for api" (units P5 to K10). The same holds for the other catalog APIs without an adapter, which P7 surveys.
 - The Rust daemon has no cloud providers, so it cannot run as the cloud host (units D0 and D1).
+- The Rust daemon rejects `requirePolicy: "acp-strict"` on `sessions.create` and `attach`, so an ACP client cannot open a session on it (unit K11). The Rust ACP server passes all 52 recorded exchanges with the TypeScript daemon.
 - `felan-catalog` lacks some `minimatch` syntax in scope patterns, live catalog discovery and the legacy Radius credential cache.
 - Existing-browser authorization has not been run against a real Chrome.
 - Windows is unverified everywhere, including the credential file lock (units W0 and W1).

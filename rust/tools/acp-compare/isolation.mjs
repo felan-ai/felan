@@ -3,6 +3,7 @@ import { copyFileSync, lstatSync, mkdirSync, readFileSync, realpathSync, rmSync,
 import { userInfo } from 'node:os';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { buildTap } from '../cli-compare/native-tap.mjs';
 import { hostConfig } from '../tui-compare/fixture.mjs';
 
 const tmp = realpathSync('/tmp');
@@ -13,7 +14,7 @@ export const daemonHost = join(repo, 'apps/felan/dist/daemon-host.js');
 export const paths = Object.freeze({
   home: join(root, 'home'), work: join(root, 'work'), tmp: join(root, 'tmp'), rt: join(root, 'rt'),
   agent: join(root, 'rt/agent'), supervisor: join(root, 'supervisor.sock'),
-  frames: join(root, 'daemon-frames.jsonl'), endpoint: join(root, 'rt/runtime/ipc.sock'),
+  frames: join(root, 'daemon-frames.jsonl'), wire: join(root, 'wire.bin'), endpoint: join(root, 'rt/runtime/ipc.sock'),
   daemonShim: join(root, 'bin/daemon'), profile: join(root, 'isolated.sb'), log: join(root, 'launch.stderr'),
 });
 const hook = new URL('./hook.mjs', import.meta.url);
@@ -52,7 +53,7 @@ export function trustedExecutable(input) {
   return path;
 }
 
-export function reserve(scenario, client, daemon) {
+export function reserve(scenario, daemon) {
   assert.equal(process.versions.node.split('.')[0], '22', 'Use Node 22');
   assert.equal(process.platform, 'darwin', 'The ACP comparison requires the macOS filesystem and network sandbox');
   mkdirSync(root, { mode: 0o700 });
@@ -69,9 +70,9 @@ export function reserve(scenario, client, daemon) {
       PI_OFFLINE: '1', PI_SKIP_VERSION_CHECK: '1', FELAN_SKIP_VERSION_CHECK: '1', CI: '1',
       FELAN_DAEMON_FIXTURE_HOST_IO: '1', NODE_OPTIONS: `--import=${hook.href}`,
       FELAN_DAEMON_COMMAND: paths.daemonShim, FELAN_ACP_DAEMON: daemon,
-      FELAN_ACP_COMPARE_ROLE: client === 'ts' && daemon !== 'ts' ? 'tap-client' : 'client',
+      FELAN_ACP_COMPARE_ROLE: 'client',
     };
-    if (client !== 'ts' && daemon !== 'ts') env.FELAN_ACP_COMPARE_FRAMES = paths.frames;
+    if (daemon !== 'ts') env.FELAN_ACP_DAEMON_TAP = buildTap(root);
     for (const [key, name] of [['CONFIG_HOME', 'config'], ['CACHE_HOME', 'cache'], ['DATA_HOME', 'data'], ['RUNTIME_DIR', 'run']]) {
       env[`XDG_${key}`] = join(root, name);
     }

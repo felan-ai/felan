@@ -1,0 +1,762 @@
+{
+  "initialize-default": [
+    {
+      "side": "editor",
+      "message": {
+        "jsonrpc": "2.0",
+        "id": 1,
+        "method": "initialize",
+        "params": {
+          "protocolVersion": 1,
+          "clientCapabilities": {}
+        }
+      }
+    },
+    {
+      "side": "agent",
+      "message": {
+        "jsonrpc": "2.0",
+        "id": 1,
+        "result": {
+          "protocolVersion": 1,
+          "agentCapabilities": {
+            "loadSession": true,
+            "sessionCapabilities": {
+              "close": {}
+            }
+          },
+          "agentInfo": {
+            "name": "felan",
+            "title": "Felan Code",
+            "version": "0.41.1"
+          }
+        }
+      }
+    }
+  ],
+  "initialize-newer-version": [
+    {
+      "side": "editor",
+      "message": {
+        "jsonrpc": "2.0",
+        "id": 1,
+        "method": "initialize",
+        "params": {
+          "protocolVersion": 99,
+          "clientCapabilities": {}
+        }
+      }
+    },
+    {
+      "side": "agent",
+      "message": {
+        "jsonrpc": "2.0",
+        "id": 1,
+        "result": {
+          "protocolVersion": 1,
+          "agentCapabilities": {
+            "loadSession": true,
+            "sessionCapabilities": {
+              "close": {}
+            }
+          },
+          "agentInfo": {
+            "name": "felan",
+            "title": "Felan Code",
+            "version": "0.41.1"
+          }
+        }
+      }
+    }
+  ],
+  "initialize-terminal-auth": [
+    {
+      "side": "editor",
+      "message": {
+        "jsonrpc": "2.0",
+        "id": 1,
+        "method": "initialize",
+        "params": {
+          "protocolVersion": 1,
+          "clientCapabilities": {
+            "auth": {
+              "terminal": true
+            }
+          }
+        }
+      }
+    },
+    {
+      "side": "agent",
+      "message": {
+        "jsonrpc": "2.0",
+        "id": 1,
+        "result": {
+          "protocolVersion": 1,
+          "agentCapabilities": {
+            "loadSession": true,
+            "sessionCapabilities": {
+              "close": {}
+            }
+          },
+          "authMethods": [
+            {
+              "id": "felan-terminal-login",
+              "name": "Log in to Felan Code",
+              "description": "Configure a model provider for Felan Code in an interactive terminal.",
+              "type": "terminal",
+              "args": [
+                "login"
+              ]
+            }
+          ],
+          "agentInfo": {
+            "name": "felan",
+            "title": "Felan Code",
+            "version": "0.41.1"
+          }
+        }
+      }
+    }
+  ],
+  "initialize-legacy-terminal-auth": [
+    {
+      "side": "editor",
+      "message": {
+        "jsonrpc": "2.0",
+        "id": 1,
+        "method": "initialize",
+        "params": {
+          "protocolVersion": 1,
+          "clientCapabilities": {
+            "_meta": {
+              "terminal-auth": true
+            }
+          }
+        }
+      }
+    },
+    {
+      "side": "agent",
+      "message": {
+        "jsonrpc": "2.0",
+        "id": 1,
+        "result": {
+          "protocolVersion": 1,
+          "agentCapabilities": {
+            "loadSession": true,
+            "sessionCapabilities": {
+              "close": {}
+            }
+          },
+          "authMethods": [
+            {
+              "id": "felan-terminal-login",
+              "name": "Log in to Felan Code",
+              "description": "Configure a model provider for Felan Code in an interactive terminal.",
+              "type": "terminal",
+              "args": [
+                "login"
+              ]
+            }
+          ],
+          "agentInfo": {
+            "name": "felan",
+            "title": "Felan Code",
+            "version": "0.41.1"
+          }
+        }
+      }
+    }
+  ],
+  "initialize-file-terminal-form": [
+    {
+      "side": "editor",
+      "message": {
+        "jsonrpc": "2.0",
+        "id": 1,
+        "method": "initialize",
+        "params": {
+          "protocolVersion": 1,
+          "clientCapabilities": {
+            "fs": {
+              "readTextFile": true,
+              "writeTextFile": true
+            },
+            "terminal": true,
+            "elicitation": {
+              "form": {}
+            }
+          }
+        }
+      }
+    },
+    {
+      "side": "agent",
+      "message": {
+        "jsonrpc": "2.0",
+        "id": 1,
+        "result": {
+          "protocolVersion": 1,
+          "agentCapabilities": {
+            "loadSession": true,
+            "sessionCapabilities": {
+              "close": {}
+            }
+          },
+          "agentInfo": {
+            "name": "felan",
+            "title": "Felan Code",
+            "version": "0.41.1"
+          }
+        }
+      }
+    }
+  ],
+  "unknown-method": [
+    {
+      "side": "editor",
+      "message": {
+        "jsonrpc": "2.0",
+        "id": 1,
+        "method": "initialize",
+        "params": {
+          "protocolVersion": 1,
+          "clientCapabilities": {}
+        }
+      }
+    },
+    {
+      "side": "agent",
+      "message": {
+        "jsonrpc": "2.0",
+        "id": 1,
+        "result": {
+          "protocolVersion": 1,
+          "agentCapabilities": {
+            "loadSession": true,
+            "sessionCapabilities": {
+              "close": {}
+            }
+          },
+          "agentInfo": {
+            "name": "felan",
+            "title": "Felan Code",
+            "version": "0.41.1"
+          }
+        }
+      }
+    },
+    {
+      "side": "editor",
+      "message": {
+        "jsonrpc": "2.0",
+        "id": 2,
+        "method": "missing/method",
+        "params": {}
+      }
+    },
+    {
+      "side": "agent",
+      "message": {
+        "jsonrpc": "2.0",
+        "id": 2,
+        "error": {
+          "code": -32601,
+          "message": "\"Method not found\": missing/method",
+          "data": {
+            "method": "missing/method"
+          }
+        }
+      }
+    }
+  ],
+  "invalid-initialize": [
+    {
+      "side": "editor",
+      "message": {
+        "jsonrpc": "2.0",
+        "id": 1,
+        "method": "initialize",
+        "params": {
+          "protocolVersion": "invalid"
+        }
+      }
+    },
+    {
+      "side": "agent",
+      "message": {
+        "jsonrpc": "2.0",
+        "id": 1,
+        "error": {
+          "code": -32602,
+          "message": "Invalid params",
+          "data": {
+            "_errors": [],
+            "protocolVersion": {
+              "_errors": [
+                "Invalid input: expected number, received string"
+              ]
+            }
+          }
+        }
+      }
+    }
+  ],
+  "authenticate-unsupported": [
+    {
+      "side": "editor",
+      "message": {
+        "jsonrpc": "2.0",
+        "id": 1,
+        "method": "initialize",
+        "params": {
+          "protocolVersion": 1,
+          "clientCapabilities": {
+            "auth": {
+              "terminal": true
+            }
+          }
+        }
+      }
+    },
+    {
+      "side": "agent",
+      "message": {
+        "jsonrpc": "2.0",
+        "id": 1,
+        "result": {
+          "protocolVersion": 1,
+          "agentCapabilities": {
+            "loadSession": true,
+            "sessionCapabilities": {
+              "close": {}
+            }
+          },
+          "authMethods": [
+            {
+              "id": "felan-terminal-login",
+              "name": "Log in to Felan Code",
+              "description": "Configure a model provider for Felan Code in an interactive terminal.",
+              "type": "terminal",
+              "args": [
+                "login"
+              ]
+            }
+          ],
+          "agentInfo": {
+            "name": "felan",
+            "title": "Felan Code",
+            "version": "0.41.1"
+          }
+        }
+      }
+    },
+    {
+      "side": "editor",
+      "message": {
+        "jsonrpc": "2.0",
+        "id": 2,
+        "method": "authenticate",
+        "params": {
+          "methodId": "felan-terminal-login"
+        }
+      }
+    },
+    {
+      "side": "agent",
+      "message": {
+        "jsonrpc": "2.0",
+        "id": 2,
+        "error": {
+          "code": -32601,
+          "message": "\"Method not found\": authenticate",
+          "data": {
+            "method": "authenticate"
+          }
+        }
+      }
+    }
+  ],
+  "new-bad-cwd": [
+    {
+      "side": "editor",
+      "message": {
+        "jsonrpc": "2.0",
+        "id": 1,
+        "method": "initialize",
+        "params": {
+          "protocolVersion": 1,
+          "clientCapabilities": {}
+        }
+      }
+    },
+    {
+      "side": "agent",
+      "message": {
+        "jsonrpc": "2.0",
+        "id": 1,
+        "result": {
+          "protocolVersion": 1,
+          "agentCapabilities": {
+            "loadSession": true,
+            "sessionCapabilities": {
+              "close": {}
+            }
+          },
+          "agentInfo": {
+            "name": "felan",
+            "title": "Felan Code",
+            "version": "0.41.1"
+          }
+        }
+      }
+    },
+    {
+      "side": "editor",
+      "message": {
+        "jsonrpc": "2.0",
+        "id": 2,
+        "method": "session/new",
+        "params": {
+          "cwd": "relative",
+          "mcpServers": []
+        }
+      }
+    },
+    {
+      "side": "agent",
+      "message": {
+        "jsonrpc": "2.0",
+        "id": 2,
+        "error": {
+          "code": -32602,
+          "message": "Invalid params: cwd must be an absolute path",
+          "data": {
+            "cwd": "relative"
+          }
+        }
+      }
+    }
+  ],
+  "new-missing-mcp-servers": [
+    {
+      "side": "editor",
+      "message": {
+        "jsonrpc": "2.0",
+        "id": 1,
+        "method": "initialize",
+        "params": {
+          "protocolVersion": 1,
+          "clientCapabilities": {}
+        }
+      }
+    },
+    {
+      "side": "agent",
+      "message": {
+        "jsonrpc": "2.0",
+        "id": 1,
+        "result": {
+          "protocolVersion": 1,
+          "agentCapabilities": {
+            "loadSession": true,
+            "sessionCapabilities": {
+              "close": {}
+            }
+          },
+          "agentInfo": {
+            "name": "felan",
+            "title": "Felan Code",
+            "version": "0.41.1"
+          }
+        }
+      }
+    },
+    {
+      "side": "editor",
+      "message": {
+        "jsonrpc": "2.0",
+        "id": 2,
+        "method": "session/new",
+        "params": {
+          "cwd": "<root>/work"
+        }
+      }
+    },
+    {
+      "side": "agent",
+      "message": {
+        "jsonrpc": "2.0",
+        "id": 2,
+        "error": {
+          "code": -32602,
+          "message": "Invalid params",
+          "data": {
+            "_errors": [],
+            "mcpServers": {
+              "_errors": [
+                "Required value is missing"
+              ]
+            }
+          }
+        }
+      }
+    }
+  ],
+  "new-additional-directories": [
+    {
+      "side": "editor",
+      "message": {
+        "jsonrpc": "2.0",
+        "id": 1,
+        "method": "initialize",
+        "params": {
+          "protocolVersion": 1,
+          "clientCapabilities": {}
+        }
+      }
+    },
+    {
+      "side": "agent",
+      "message": {
+        "jsonrpc": "2.0",
+        "id": 1,
+        "result": {
+          "protocolVersion": 1,
+          "agentCapabilities": {
+            "loadSession": true,
+            "sessionCapabilities": {
+              "close": {}
+            }
+          },
+          "agentInfo": {
+            "name": "felan",
+            "title": "Felan Code",
+            "version": "0.41.1"
+          }
+        }
+      }
+    },
+    {
+      "side": "editor",
+      "message": {
+        "jsonrpc": "2.0",
+        "id": 2,
+        "method": "session/new",
+        "params": {
+          "cwd": "<root>/work",
+          "mcpServers": [],
+          "additionalDirectories": [
+            "<root>/home"
+          ]
+        }
+      }
+    },
+    {
+      "side": "agent",
+      "message": {
+        "jsonrpc": "2.0",
+        "id": 2,
+        "error": {
+          "code": -32602,
+          "message": "Invalid params: Additional directories are not supported"
+        }
+      }
+    }
+  ],
+  "close-unknown-session": [
+    {
+      "side": "editor",
+      "message": {
+        "jsonrpc": "2.0",
+        "id": 1,
+        "method": "initialize",
+        "params": {
+          "protocolVersion": 1,
+          "clientCapabilities": {}
+        }
+      }
+    },
+    {
+      "side": "agent",
+      "message": {
+        "jsonrpc": "2.0",
+        "id": 1,
+        "result": {
+          "protocolVersion": 1,
+          "agentCapabilities": {
+            "loadSession": true,
+            "sessionCapabilities": {
+              "close": {}
+            }
+          },
+          "agentInfo": {
+            "name": "felan",
+            "title": "Felan Code",
+            "version": "0.41.1"
+          }
+        }
+      }
+    },
+    {
+      "side": "editor",
+      "message": {
+        "jsonrpc": "2.0",
+        "id": 2,
+        "method": "session/close",
+        "params": {
+          "sessionId": "missing"
+        }
+      }
+    },
+    {
+      "side": "agent",
+      "message": {
+        "jsonrpc": "2.0",
+        "id": 2,
+        "error": {
+          "code": -32002,
+          "message": "Resource not found: missing",
+          "data": {
+            "uri": "missing"
+          }
+        }
+      }
+    }
+  ],
+  "prompt-unknown-session": [
+    {
+      "side": "editor",
+      "message": {
+        "jsonrpc": "2.0",
+        "id": 1,
+        "method": "initialize",
+        "params": {
+          "protocolVersion": 1,
+          "clientCapabilities": {}
+        }
+      }
+    },
+    {
+      "side": "agent",
+      "message": {
+        "jsonrpc": "2.0",
+        "id": 1,
+        "result": {
+          "protocolVersion": 1,
+          "agentCapabilities": {
+            "loadSession": true,
+            "sessionCapabilities": {
+              "close": {}
+            }
+          },
+          "agentInfo": {
+            "name": "felan",
+            "title": "Felan Code",
+            "version": "0.41.1"
+          }
+        }
+      }
+    },
+    {
+      "side": "editor",
+      "message": {
+        "jsonrpc": "2.0",
+        "id": 2,
+        "method": "session/prompt",
+        "params": {
+          "sessionId": "missing",
+          "prompt": [
+            {
+              "type": "text",
+              "text": "Hello"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "side": "agent",
+      "message": {
+        "jsonrpc": "2.0",
+        "id": 2,
+        "error": {
+          "code": -32002,
+          "message": "Resource not found: missing",
+          "data": {
+            "uri": "missing"
+          }
+        }
+      }
+    }
+  ],
+  "cancel-unknown-session": [
+    {
+      "side": "editor",
+      "message": {
+        "jsonrpc": "2.0",
+        "id": 1,
+        "method": "initialize",
+        "params": {
+          "protocolVersion": 1,
+          "clientCapabilities": {}
+        }
+      }
+    },
+    {
+      "side": "agent",
+      "message": {
+        "jsonrpc": "2.0",
+        "id": 1,
+        "result": {
+          "protocolVersion": 1,
+          "agentCapabilities": {
+            "loadSession": true,
+            "sessionCapabilities": {
+              "close": {}
+            }
+          },
+          "agentInfo": {
+            "name": "felan",
+            "title": "Felan Code",
+            "version": "0.41.1"
+          }
+        }
+      }
+    },
+    {
+      "side": "editor",
+      "message": {
+        "jsonrpc": "2.0",
+        "method": "session/cancel",
+        "params": {
+          "sessionId": "missing"
+        }
+      }
+    },
+    {
+      "side": "editor",
+      "message": {
+        "jsonrpc": "2.0",
+        "id": 2,
+        "method": "missing/method",
+        "params": {}
+      }
+    },
+    {
+      "side": "agent",
+      "message": {
+        "jsonrpc": "2.0",
+        "id": 2,
+        "error": {
+          "code": -32601,
+          "message": "\"Method not found\": missing/method",
+          "data": {
+            "method": "missing/method"
+          }
+        }
+      }
+    }
+  ]
+}

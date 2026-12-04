@@ -178,7 +178,14 @@ pub(crate) mod unix {
                 }
                 Ok(_) => {}
                 Err(e) if e.kind() == io::ErrorKind::NotFound => {
-                    return Ok(at.join(parts.as_path()));
+                    // Joining an empty remainder would append a separator, and the daemon
+                    // compares the runtime directory as text.
+                    let rest = parts.as_path();
+                    return Ok(if rest.as_os_str().is_empty() {
+                        at
+                    } else {
+                        at.join(rest)
+                    });
                 }
                 Err(e) => return Err(e.into()),
             }
@@ -391,5 +398,21 @@ pub(crate) mod unix {
             uid,
             pins,
         })
+    }
+
+    #[cfg(test)]
+    mod tests {
+        use super::canonical;
+
+        #[test]
+        fn a_missing_last_component_gets_no_trailing_separator() {
+            let fixture = tempfile::tempdir_in("/tmp").unwrap();
+            let fixture = fixture.path().canonicalize().unwrap();
+            let runtime = canonical(&fixture, &fixture.join("runtime"), 0).unwrap();
+            assert_eq!(runtime, fixture.join("runtime"));
+            assert!(!runtime.as_os_str().to_string_lossy().ends_with('/'));
+            let nested = canonical(&fixture, &fixture.join("missing/child"), 0).unwrap();
+            assert_eq!(nested, fixture.join("missing/child"));
+        }
     }
 }

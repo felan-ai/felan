@@ -118,7 +118,8 @@ Started on 2026-12-04 (ADR-031). The streams run at the same time. "core" and "l
 | T3 | ACP comparison, exchanges recorded from TypeScript | rust/tools/acp-compare |  | leaf | done |
 | T4 | Client side in the tmux comparison | rust/tools/tui-compare |  | leaf | done |
 | C2 | The `felan` binary: command line, headless, update, savings, daemon commands | felan-cli | C1, T2 | leaf | done, the four TUI start cases and the real update wait for V3 and E1 |
-| C3 | ACP server | felan-acp | C1, T3 | leaf | open |
+| C3 | ACP server | felan-acp | C1, T3 | leaf | done, 52 of 52 with the TypeScript daemon, 17 of 52 with the Rust daemon until K11 |
+| K11 | The `acp-strict` policy in the Rust daemon: strict admission on `sessions.create` and policy tightening on `attach` | core crates | C3, PF1 | core | open |
 | V1 | Theme, tool activity, transcript components, presenters and the small renderers | felan-tui-view | U3, U5 | leaf | open |
 | V1b | The ask-user form and the generic form UI | felan-tui-forms | U4, U5, V1 | leaf | open |
 | V1c | Powerline, insights, savings, tasks, plan review, prompt history and process views | felan-tui-panels | U4, U5, V1 | leaf | open |
