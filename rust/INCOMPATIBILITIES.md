@@ -133,7 +133,7 @@ pi-tui loads a compiled helper to read the state of the modifier keys. With it, 
 ### I-027 A headless prompt that resumes a session with a session option runs (`felan-cli`)
 `felan --mode text --session <id> --<extension-option>=<value> "<prompt>"` in the TypeScript client sends `config.set`, then exits with code 13 and Node's "unsettled top-level await" warning. It never sends the prompt. The Rust client sets the option and runs the prompt. The command-line comparison skips the recorded case `config-resumed-session` for a client executable and says so.
 
-### I-028 Smaller differences in the terminal application crates (`felan-tui-view`, `felan-tui-forms`, `felan-tui-agents`, `felan-tui-dialogs`)
+### I-028 Smaller differences in the terminal application crates (`felan-tui-view`, `felan-tui-forms`, `felan-tui-agents`, `felan-tui-dialogs`, `felan-tui-panels`)
 - The original keys a reply's component by timestamp, provider and model. A streamed reply with the key of a completed one overwrites it on screen. Rust shows both. Real replies have distinct millisecond timestamps, so this needs a synthetic collision, and matching it would cost a lookup on every streamed delta. The recorded script `scroll-and-follow-shared-timestamp` of `felan-tui-agents` shows it.
 - The agent navigator polls for changes and reads the clock itself in the original. The Rust navigator takes explicit updates and the caller's clock.
 - Dates in agent rows are parsed as RFC 3339. JavaScript's looser date formats are not accepted.
@@ -142,7 +142,10 @@ pi-tui loads a compiled helper to read the state of the modifier keys. With it, 
 - The generic form driver rejects a number that is not finite.
 - The command help shows a binding to the `+` key. The original throws on it.
 - The tree navigator stops walking ancestors after as many steps as there are entries, so a cycle of parents cannot hang it.
-- A cut inside a surrogate pair shows U+FFFD (I-006): one wrap position in the single-select layout and one search step in the tree navigator.
+- A cut inside a surrogate pair shows U+FFFD (I-006): one wrap position in the single-select layout, one search step in the tree navigator, and the text limits of powerline segments.
+- The reset time of a subscription in the powerline is parsed as an RFC 3339 or ISO date. Other inputs that JavaScript's `Date` accepts are not.
+- The insights panel formats dates in UTC unless the application passes a formatter, and the prompt history picker takes its date formatter from the application. The original reads the host locale and time zone in both places.
+- The prompt history picker returns the delay before a search to the application, which runs the timer. The original runs its own timer.
 
 ## Small differences in diagnostics
 
