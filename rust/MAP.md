@@ -116,7 +116,7 @@ Started on 2026-12-04 (ADR-031). The streams run at the same time. "core" and "l
 | C1 | Session client: transport, client, reducer, daemon launch | felan-client |  | leaf | done |
 | T2 | Command-line and headless comparison, cases recorded from TypeScript | rust/tools/cli-compare |  | leaf | done |
 | T3 | ACP comparison, exchanges recorded from TypeScript | rust/tools/acp-compare |  | leaf | done |
-| T4 | Client side in the tmux comparison | rust/tools/tui-compare |  | leaf | open |
+| T4 | Client side in the tmux comparison | rust/tools/tui-compare |  | leaf | done |
 | C2 | The `felan` binary: command line, headless, update, savings, daemon commands | felan-cli | C1, T2 | leaf | done, the four TUI start cases and the real update wait for V3 and E1 |
 | C3 | ACP server | felan-acp | C1, T3 | leaf | open |
 | V1 | Theme, tool activity, transcript components, presenters and the small renderers | felan-tui-view | U3, U5 | leaf | open |

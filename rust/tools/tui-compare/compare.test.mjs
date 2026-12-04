@@ -1,9 +1,10 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { compare, normalize } from './normalize.mjs';
-import { hostConfig, tmp } from './fixture.mjs';
+import { clientLaunch, hostConfig, rustClientPath, tmp } from './fixture.mjs';
 import { validate } from './validate.mjs';
 import catalog, { scenariosForHost } from './scenarios/catalog.mjs';
 import k4 from './scenarios/k4.mjs';
@@ -13,6 +14,38 @@ import m3 from './scenarios/m3.mjs';
 const a = { root: '/tmp/fixture-a', port: '55555', sessionId: '01234567-aaaa-7000-8000-0123456789ab' };
 const b = { root: '/tmp/fixture-b', port: '55556', sessionId: '89abcdef-bbbb-7000-8000-0123456789ab' };
 const match = (left, right) => compare(left, right, a, b).match;
+
+test('only side b can select Rust and its client executable must be explicit', () => {
+  assert.equal(rustClientPath('ts,ts', 'unused'), undefined);
+  for (const clients of ['rust,ts', 'rust,rust', 'ts', 'ts,js', 'ts,ts,ts']) {
+    assert.throws(() => rustClientPath(clients), /Expected --clients ts,ts or ts,rust/);
+  }
+  for (const path of [undefined, './felan']) {
+    assert.throws(() => rustClientPath('ts,rust', path), /Set FELAN_TUI_RUST_CLIENT to an absolute executable path/);
+  }
+  assert.throws(() => rustClientPath('ts,rust', tmp), /Not a client executable/);
+  const standIn = fileURLToPath(new URL('./client/stand-in.sh', import.meta.url));
+  assert.equal(rustClientPath('ts,rust', standIn), realpathSync(standIn));
+});
+
+test('TypeScript client launch keeps the existing daemon loader rules', () => {
+  const build = { directory: '/tmp/build', node: '/tmp/build/node', cli: '/tmp/build/cli.js' };
+  assert.deepEqual(clientLaunch(build, 'ts'), { argv: [build.node, build.cli], env: {} });
+  assert.deepEqual(clientLaunch(build, 'rust', '/bin/sh'), {
+    argv: [build.node, build.cli], env: {
+      NODE_OPTIONS: '--import=/tmp/build/rust-daemon/register.mjs', FELAN_TUI_RUST_DAEMON: realpathSync('/bin/sh'),
+    },
+  });
+});
+
+test('Rust client launch receives one executable per daemon without a Node loader', () => {
+  const build = { rustClient: '/tmp/build/client/felan', tsDaemon: '/tmp/build/client/ts-daemon.mjs' };
+  for (const [daemon, command] of [['ts', build.tsDaemon], ['rust', realpathSync('/bin/sh')]]) {
+    assert.deepEqual(clientLaunch(build, daemon, '/bin/sh', 'rust'), {
+      argv: [build.rustClient], env: { FELAN_DAEMON_COMMAND: command },
+    });
+  }
+});
 
 test('only the fixture path, selected session, provider port and measured tool duration change', () => {
   const frame = side => `${side.root}/rt ${side.sessionId} http://127.0.0.1:${side.port}/v1`;

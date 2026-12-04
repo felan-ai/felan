@@ -8,7 +8,7 @@ import { setTimeout as sleep } from 'node:timers/promises';
 import { mcpFixture } from '../session-compare/mcp-fixture.mjs';
 import { webFixture } from '../session-compare/web-fixture.mjs';
 import { compare, strip } from './normalize.mjs';
-import { fixture, hostConfig, reserve, roots, safe, stage, tmp } from './fixture.mjs';
+import { fixture, hostConfig, reserve, roots, rustClientPath, safe, stage, tmp } from './fixture.mjs';
 import { validate } from './validate.mjs';
 import { scenariosForHost } from './scenarios/catalog.mjs';
 
@@ -26,12 +26,12 @@ async function cmd(bin, args, side, timeout = 8000) {
 const mux = (s, ...args) => cmd(tmux, ['-S', join(s.root, 'tmux.sock'), '-f', '/dev/null', ...args], s);
 const capture = s => mux(s, 'capture-pane', '-p', '-e', '-t', s.pane);
 const send = (s, ...keys) => mux(s, 'send-keys', '-t', s.pane, '--', ...keys);
-async function launch(s, build, resume = false) {
+async function launch(s, resume = false) {
   const name = `client${s.clientNumber = (s.clientNumber ?? 0) + 1}`;
   const args = resume === 'picker' ? ['--resume'] : resume && resume !== 'fresh' ? ['--continue'] : [];
   s.pane = `${name}:0.0`;
   await mux(s, 'new-session', '-d', '-x', '120', '-y', '40', '-s', name, '-c', s.workspace, '--', '/usr/bin/env', '-i',
-    ...Object.entries(s.env).map(([k, v]) => `${k}=${v}`), build.node, build.cli, '--daemon-runtime', s.rt, ...args);
+    ...Object.entries(s.env).map(([k, v]) => `${k}=${v}`), ...s.client, '--daemon-runtime', s.rt, ...args);
   await mux(s, 'set-option', '-t', name, 'status', 'off');
   await mux(s, 'set-window-option', '-t', name, 'remain-on-exit', 'on');
 }
@@ -59,11 +59,12 @@ function note(s, screen) {
   appendFileSync(join(s.artifacts, `timeline.${s.side}.txt`),
     `${Math.round(performance.now() - s.started)} ms\n${screen.trimEnd().split('\n').slice(-4).join('\n')}\n\n`);
 }
-const daemonStatus = async (s, build) => JSON.parse(await cmd(build.node, [build.cli, 'daemon', 'status', '--json', '--daemon-runtime', s.rt], s));
+const daemonCommand = (s, args, timeout) => cmd(s.client[0], [...s.client.slice(1), 'daemon', ...args, '--daemon-runtime', s.rt], s, timeout);
+const daemonStatus = async s => JSON.parse(await daemonCommand(s, ['status', '--json']));
 // The daemon stores the session row before the client has attached to it. Input sent in between reaches a client
 // without a session: its command list has no extension commands and a prompt is not submitted. A first client also
 // waits until the daemon reports no active work, because session creation counts as work in `/daemon status`.
-async function ready(s, build, attachedBefore) {
+async function ready(s, attachedBefore) {
   const end = performance.now() + 12000;
   let status;
   do {
@@ -75,7 +76,7 @@ async function ready(s, build, attachedBefore) {
       s.firstLaunch ??= frame;
       await send(s, 'Escape');
     } else if (screen.includes('Felan Code') && hasSession(s)) {
-      status = await daemonStatus(s, build);
+      status = await daemonStatus(s);
       if (attachedBefore === undefined ? status.attachments > 0 && status.activeTasks === 0 : status.attachments > attachedBefore) {
         await wait(s, { settle: true, timeoutMs: 3000 });
         s.firstLaunch ??= await capture(s);
@@ -109,7 +110,7 @@ async function wait(s, condition) {
   s.waits.push(condition);
   writeFileSync(join(s.artifacts, `wait-${s.waits.length}.${s.side}.txt`), strip(await capture(s)));
 }
-async function step(s, action, build) {
+async function step(s, action) {
   if (s.startFailed) return;
   if ('text' in action || 'prompt' in action) {
     await mux(s, 'send-keys', '-t', s.pane, '-l', '--', action.text ?? action.prompt);
@@ -120,9 +121,9 @@ async function step(s, action, build) {
   else if (action.wait) await wait(s, action.wait);
   else if (action.resume) {
     s.resuming = true;
-    const attachedBefore = action.resume === 'fresh' ? (await daemonStatus(s, build)).attachments : undefined;
-    await launch(s, build, action.resume);
-    if (action.resume === 'fresh') await ready(s, build, attachedBefore);
+    const attachedBefore = action.resume === 'fresh' ? (await daemonStatus(s)).attachments : undefined;
+    await launch(s, action.resume);
+    if (action.resume === 'fresh') await ready(s, attachedBefore);
   }
   else if (action.waitForEviction) {
     const db = new DatabaseSync(join(s.agent, 'daemon-control/control.sqlite'), { readOnly: true });
@@ -143,7 +144,7 @@ async function processes(s) {
   const list = await cmd('/bin/ps', ['-axww', '-o', 'pid=,command='], s);
   return list.split('\n').filter(line => line.includes(s.root)).map(line => Number(/^\s*(\d+)/.exec(line)[1]));
 }
-async function shutdown(s, build, dir, keep) {
+async function shutdown(s, dir, keep) {
   const failures = [];
   s.model.close();
   if (existsSync(join(s.root, 'tmux.sock'))) {
@@ -151,12 +152,12 @@ async function shutdown(s, build, dir, keep) {
   }
   if (s.launched) {
     try {
-      const output = await cmd(build.node, [build.cli, 'daemon', 'stop', '--daemon-runtime', s.rt], s, 12000);
+      const output = await daemonCommand(s, ['stop'], 12000);
       writeFileSync(join(dir, `${s.side}.stop.txt`), output);
     }
     catch (e) {
       failures.push(`daemon stop: ${e.stderr || e.code}`);
-      try { await cmd(build.node, [build.cli, 'daemon', 'stop', '--force', '--daemon-runtime', s.rt], s, 12000); }
+      try { await daemonCommand(s, ['stop', '--force'], 12000); }
       catch (force) { failures.push(`force stop: ${force.stderr || force.code}`); }
     }
   }
@@ -188,22 +189,23 @@ async function shutdown(s, build, dir, keep) {
   }
   return failures;
 }
-async function run(scenario, pair, build, out, keep, binary, host) {
+async function run(scenario, pair, clients, build, out, keep, binary, host) {
   const dir = join(out, scenario.id); mkdirSync(dir);
   const result = { id: scenario.id, pair, checkpoints: [], issues: [] }, reserved = [], sides = [];
+  if (clients.includes('rust')) result.clients = clients;
   let web, mcp;
   try {
     if (scenario.mcpFixture) mcp = await mcpFixture(scenario.mcpFixture, pair.length);
     if (scenario.webFixture) web = await webFixture(scenario.webFixture, pair.length);
     for (const root of roots) reserved.push(reserve(root));
     for (const [index, saved] of reserved.entries()) {
-      const s = await fixture(saved, pair[index], build, scenario, binary, host);
+      const s = await fixture(saved, pair[index], build, scenario, binary, host, clients[index]);
       s.processes = new Map(); s.executions = new Map(); s.artifacts = dir; s.waits = []; s.issues = []; s.started = performance.now(); sides.push(s);
     }
     await both(sides, async s => {
       s.launched = true;
-      await launch(s, build);
-      await ready(s, build);
+      await launch(s);
+      await ready(s);
     });
     for (const action of scenario.steps) {
       checkSignal();
@@ -215,7 +217,7 @@ async function run(scenario, pair, build, out, keep, binary, host) {
         }
         const entry = { checkpoint: action.checkpoint, ...compare(...frames, ...sides) };
         json(join(dir, action.checkpoint + '.json'), entry); result.checkpoints.push(entry);
-      } else await both(sides, s => step(s, action, build));
+      } else await both(sides, s => step(s, action));
     }
     for (const s of sides) {
       result.issues.push(...s.issues.map(issue => `${s.side}: ${issue}`));
@@ -229,7 +231,7 @@ async function run(scenario, pair, build, out, keep, binary, host) {
     web?.close();
     mcp?.close();
     for (const s of sides) {
-      try { result.issues.push(...(await shutdown(s, build, dir, keep)).map(issue => `${s.side}: ${issue}`)); }
+      try { result.issues.push(...(await shutdown(s, dir, keep)).map(issue => `${s.side}: ${issue}`)); }
       catch (e) { result.issues.push(e.message); }
     }
     for (const saved of reserved) {
@@ -243,8 +245,10 @@ async function run(scenario, pair, build, out, keep, binary, host) {
   return result;
 }
 async function main() {
-  const { values } = parseArgs({ options: { pair: { type: 'string', default: 'ts,rust' }, scenario: { type: 'string', multiple: true }, keep: { type: 'boolean' }, 'host-config': { type: 'string' } } });
+  const { values } = parseArgs({ options: { pair: { type: 'string', default: 'ts,rust' }, clients: { type: 'string', default: 'ts,ts' }, scenario: { type: 'string', multiple: true }, keep: { type: 'boolean' }, 'host-config': { type: 'string' } } });
   assert(['ts,ts', 'ts,rust'].includes(values.pair), 'Expected --pair ts,ts or ts,rust');
+  const rustClient = rustClientPath(values.clients, process.env.FELAN_TUI_RUST_CLIENT);
+  const pair = values.pair.split(','), clients = values.clients.split(',');
   const host = hostConfig(values['host-config']);
   const available = validate(scenariosForHost(host.kind));
   const selected = values.scenario ? available.filter(c => values.scenario.includes(c.id)) : available;
@@ -254,11 +258,11 @@ async function main() {
   const binary = process.env.FELAN_TUI_RUST_DAEMON ?? '/tmp/felan-rust-target/parent/debug/felan-daemon';
   const out = safe(mkdtempSync(join(tmp, 'felan-tui-results-'))), results = [];
   console.error(`Artifacts: ${out}`);
-  const build = stage();
+  const build = stage(rustClient);
   try {
     for (const scenario of selected) {
       checkSignal();
-      results.push(await run(scenario, values.pair.split(','), build, out, values.keep, binary, host));
+      results.push(await run(scenario, pair, clients, build, out, values.keep, binary, host));
       if (roots.some(path => existsSync(path))) throw Error('Fixture cleanup incomplete; refusing next scenario');
     }
   } finally { json(join(out, 'summary.json'), results); build.remove(); }

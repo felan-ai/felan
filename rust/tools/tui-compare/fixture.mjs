@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { constants, copyFileSync, cpSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, readlinkSync, realpathSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
+import { accessSync, constants, copyFileSync, cpSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, readlinkSync, realpathSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
 import { userInfo } from 'node:os';
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -55,7 +55,37 @@ function replaceOnce(source, old, updated) {
   assert.equal(source.split(old).length, 2, 'Unknown daemon target build. Refusing to start.');
   return source.replace(old, updated);
 }
-export function stage() {
+export function rustClientPath(clients, path) {
+  assert(['ts,ts', 'ts,rust'].includes(clients), 'Expected --clients ts,ts or ts,rust');
+  if (clients === 'ts,ts') return;
+  assert(path && isAbsolute(path), 'Set FELAN_TUI_RUST_CLIENT to an absolute executable path');
+  const accountAgent = join(home, '.felan');
+  assert(!inside(accountAgent, resolve(path)), 'Refusing account agent directory');
+  const file = realpathSync(path);
+  assert(!inside(accountAgent, file), 'Refusing account agent directory');
+  assert(lstatSync(file).isFile(), `Not a client executable: ${file}`);
+  accessSync(file, constants.X_OK);
+  return file;
+}
+export function clientLaunch(build, runtime, binary, client = 'ts') {
+  let daemon;
+  if (runtime === 'rust') {
+    assert(isAbsolute(safe(binary)), 'Rust daemon path must be absolute');
+    daemon = safe(realpathSync(binary));
+  }
+  if (client === 'rust') return {
+    argv: [build.rustClient],
+    env: { FELAN_DAEMON_COMMAND: daemon ?? build.tsDaemon },
+  };
+  return {
+    argv: [build.node, build.cli],
+    env: daemon ? {
+      NODE_OPTIONS: `--import=${join(build.directory, 'rust-daemon/register.mjs')}`,
+      FELAN_TUI_RUST_DAEMON: daemon,
+    } : {},
+  };
+}
+export function stage(rustClient) {
   assert.equal(process.versions.node.split('.')[0], '22', 'Use Node 22');
   assert.equal(process.platform, 'darwin', 'This runner requires the macOS filesystem sandbox');
   const saved = ownedDir(join(tmp, 'felan-tui-build-'), mkdtempSync), base = saved.directory;
@@ -73,6 +103,18 @@ export function stage() {
       }
     }
     copy(join(tool, 'rust-daemon'), join(base, 'rust-daemon'));
+    const node = join(base, 'node'), cli = join(base, 'apps/felan/dist/cli.js');
+    const build = { ...saved, profile, node, cli };
+    if (rustClient) {
+      const dir = join(base, 'client');
+      mkdirSync(dir);
+      build.rustClient = join(dir, 'felan');
+      build.tsDaemon = join(dir, 'ts-daemon.mjs');
+      copyFileSync(rustClient, build.rustClient, constants.COPYFILE_FICLONE);
+      copyFileSync(join(tool, 'client/stand-in.mjs'), join(dir, 'stand-in.mjs'));
+      const source = readFileSync(join(tool, 'client/ts-daemon.mjs'), 'utf8');
+      writeFileSync(build.tsDaemon, `#!${node}\n${source}`, { flag: 'wx', mode: 0o700 });
+    }
     const file = join(base, 'apps/daemon/dist/daemon/target.js');
     let source = readFileSync(file, 'utf8');
     // The upstream coordinator ignores HOME and TMPDIR. Change its location only in the scratch build.
@@ -89,7 +131,7 @@ export function stage() {
     writeFileSync(credentials, fixtureSecretStorageSource(readFileSync(credentials, 'utf8')));
     const chrome = join(base, 'apps/felan/dist/providers/browser/chrome-devtools.js');
     writeFileSync(chrome, fixtureChromeDiscoverySource(readFileSync(chrome, 'utf8')));
-    return { ...saved, profile, node: join(base, 'node'), cli: join(base, 'apps/felan/dist/cli.js') };
+    return build;
   } catch (e) { saved.remove(); throw e; }
 }
 export function reserve(root) {
@@ -119,8 +161,9 @@ function seedLegacySession(agent, cwd, { id, title, prompt, transcript, timestam
   writeFileSync(file, entries.map(entry => JSON.stringify(entry)).join('\n') + '\n', { flag: 'wx' });
   utimesSync(file, new Date(timestamp), new Date(timestamp));
 }
-export async function fixture(saved, runtime, build, scenario, binary, host) {
+export async function fixture(saved, runtime, build, scenario, binary, host, client) {
   const root = saved.directory, rt = join(root, 'rt'), agent = join(rt, 'agent'), workspace = join(root, 'work');
+  const launch = clientLaunch(build, runtime, binary, client);
   const env = {
     PATH: `${build.directory}:/usr/bin:/bin`, LANG: 'en_US.UTF-8', LC_ALL: 'en_US.UTF-8', TZ: 'UTC',
     TERM: 'xterm-256color', COLORTERM: 'truecolor', SHELL: '/bin/sh', HOME: join(root, 'home'),
@@ -129,12 +172,8 @@ export async function fixture(saved, runtime, build, scenario, binary, host) {
     PI_OFFLINE: '1', PI_SKIP_VERSION_CHECK: '1', FELAN_SKIP_VERSION_CHECK: '1',
     // Neither daemon may reach the OS keyring or open an application from a comparison.
     FELAN_DAEMON_FIXTURE_HOST_IO: '1',
+    ...launch.env,
   };
-  if (runtime === 'rust') {
-    env.NODE_OPTIONS = `--import=${join(build.directory, 'rust-daemon/register.mjs')}`;
-    assert(isAbsolute(safe(binary)), 'Rust daemon path must be absolute');
-    env.FELAN_TUI_RUST_DAEMON = safe(realpathSync(binary));
-  }
   if (scenario.tools !== undefined || host.kind === 'packaged') {
     const bin = join(root, 'fake-bin');
     fixtureTools(bin, {
@@ -189,5 +228,5 @@ esac
     writeFileSync(join(workspace, file), contents, { flag: 'wx' });
   }
   const requests = [], model = await provider({ agent }, scenario.provider ?? [], requests, host.kind, scenario.titles, scenario.model);
-  return { ...saved, root, workspace, profile: build.profile, rt, agent, env, model, requests, port: new URL(JSON.parse(readFileSync(join(agent, 'models.json'))).providers.m1.baseUrl).port, side: basename(root).at(-1) };
+  return { ...saved, root, workspace, profile: build.profile, rt, agent, env, client: launch.argv, model, requests, port: new URL(JSON.parse(readFileSync(join(agent, 'models.json'))).providers.m1.baseUrl).port, side: basename(root).at(-1) };
 }

@@ -12,6 +12,19 @@ node rust/tools/tui-compare/run.mjs --scenario tool --keep
 
 `ts,rust` is the default. Side `a` is always the reference. Side `b` is the second daemon in `--pair`. The Rust executable defaults to `/tmp/felan-rust-target/parent/debug/felan-daemon`. To select another isolated build, set `FELAN_TUI_RUST_DAEMON` to its absolute path outside the account home.
 
+`--clients` defaults to `ts,ts`. Use `--clients ts,rust` and set `FELAN_TUI_RUST_CLIENT` to an absolute path to the client executable. With `--pair ts,ts`, the Rust client uses the TypeScript daemon. With `--pair ts,rust`, it uses the Rust daemon. Side `a` always runs the TypeScript client and daemon and records the reference screens each time.
+
+To check client selection before the Rust TUI is ready, use the stand-in below. It replaces itself with the staged TypeScript client. It uses `FELAN_DAEMON_COMMAND` to select the daemon, but does not test the Rust client's renderer or launcher.
+
+```sh
+export FELAN_TUI_RUST_CLIENT="$PWD/rust/tools/tui-compare/client/stand-in.sh"
+export FELAN_TUI_RUST_DAEMON=/tmp/felan-rust-target/k9/release/felan-daemon
+for pair in ts,ts ts,rust; do
+  node rust/tools/tui-compare/run.mjs --clients ts,rust --pair "$pair" \
+    --scenario tool --scenario ask-user --scenario session-fork || break
+done
+```
+
 `--host-config <path>` selects the host configuration copied into both fixtures. Paths are relative to the working directory. Without it, the runner uses `rust/session-cases/host.m1.json` and the original catalog. Both `rust/session-cases/tui/host.k4.json` and `apps/felan/src/host.json` enable the K4 and K6 scenarios and scripted session titles. Only `apps/felan/src/host.json` adds the M3 scenarios. The runner refuses a host config in the account's `.felan` directory.
 
 Run one comparison at a time. Run each new or changed scenario against two TypeScript daemons twice before comparing TypeScript with Rust. For example, from the worktree root:
@@ -34,9 +47,11 @@ Every scenario starts with fresh `/tmp/felan-tui-compare-a` and `/tmp/felan-tui-
 
 The checkout and Node executable may live under the real home. The runner copies the executable, built packages and dependencies to a temporary build directory so clients do not need access to that home. It rejects external dependency links. The macOS sandbox denies tmux, the TUI and their descendants access to the account home and coordinator. It also applies to the stop client. The private fixture profile names the denied paths, not real credential values.
 
-The built TypeScript target resolver derives the coordinator independently of `HOME` and `TMPDIR`. In the **temporary copy only**, the runner substitutes the fixture home and sibling `coordinator` directory. It adds a guard that refuses any target except the two explicit fixture runtimes. If the expected resolver code changes, staging fails rather than falling back to the real coordinator. The TypeScript ownership, lock, peer and readiness checks still run. The two clients use the same staged files.
+The built TypeScript target resolver derives the coordinator independently of `HOME` and `TMPDIR`. In the **temporary copy only**, the runner substitutes the fixture home and sibling `coordinator` directory. It adds a guard that refuses any target except the two explicit fixture runtimes. If the expected resolver code changes, staging fails rather than falling back to the real coordinator. The TypeScript ownership, lock, peer and readiness checks still run. When both sides use the TypeScript client, they use the same staged files.
 
-Only the Rust side loads `rust-daemon/register.mjs` with `NODE_OPTIONS`. Its resolve hook redirects `@felan-ai/felan/daemon-host` to a Node launcher. The launcher computes the digest using the staged client's `resolveClientHostComposition`, then passes the target, original arguments, digest and descriptor 3 to the Rust child. It forwards SIGINT and SIGTERM.
+The TypeScript client loads `rust-daemon/register.mjs` with `NODE_OPTIONS` only when it needs to start the Rust daemon. Its resolve hook redirects `@felan-ai/felan/daemon-host` to a Node launcher. The launcher computes the digest using the staged client's `resolveClientHostComposition`, then passes the target, original arguments, digest and descriptor 3 to the Rust child. It forwards SIGINT and SIGTERM.
+
+For `--clients ts,rust`, the runner copies the selected client executable into the temporary build. It sets `FELAN_DAEMON_COMMAND` to one absolute executable path, not a shell command. The path names either the Rust daemon or a wrapper with the staged Node executable as its interpreter. The wrapper checks the isolated target and runs the same TypeScript daemon entry as the reference client. The Rust client starts the selected executable with its standard daemon arguments and descriptor 3.
 
 Readiness requires a rendered header, a created session in the fixture's control database, and a daemon that reports the client as attached. The runner asks with the client's own `daemon status --json`. The daemon stores the session row before the client attaches. Input sent in between reaches a client without a session: its command list holds only the built-in commands, and `/daemon status` reports the session as active work with no attachment. For the first client the runner also waits until the daemon reports no active work. For a `resume: 'fresh'` client it waits for one more attachment than before the launch. If the optional dependency checklist appears, the runner saves the first screen and presses Escape. It never approves an installation. The `startup` scenario compares both the first-launch screen and the ready editor. At shutdown the runner closes the private tmux server before calling `daemon stop --daemon-runtime` so a reconnecting TUI cannot start another daemon. It checks the process list before deleting each fixture and refuses to delete a live one.
 
