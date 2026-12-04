@@ -221,6 +221,9 @@ function skipReason(name, scenario, client, daemon) {
   if (daemon && (scenario.blocked || scenario.mismatch)) {
     return 'It needs a daemon state that the fixture can only inject into the TypeScript daemon.';
   }
+  if (daemon && scenario.extension) {
+    return 'It starts a session with a JavaScript extension, which a native daemon does not load (I-002).';
+  }
   if (client && name === 'config-resumed-session') {
     return 'It records a defect of the TypeScript client, which exits with code 13 before it sends the prompt (I-027).';
   }
