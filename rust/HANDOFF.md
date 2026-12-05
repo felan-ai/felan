@@ -47,6 +47,7 @@ Each comparison tool uses one fixed `/tmp` directory. Never run two runs of the 
 - The wall time of one paced stream in `tools/perf-compare` depends on how busy the machine is, not on the daemon. `tools/perf-compare/README.md` says how to read it.
 - Developer mode is disabled on this machine (`DevToolsSecurity -status`). A tool that attaches to another process (`lldb -p`, and `sample` on a binary with the hardened runtime such as Node) raises a password dialog on the user's screen. Tell every unit that profiles: `sample` on a process it started from a binary built here, nothing else.
 - The permission hook of this session rejects any shell command whose text contains the words for pushing with git, even inside a prompt file. Write such text with the file tools.
+- Cancelling a subagent does not always stop it. On 2026-12-05 the K19 subagent was reported as cancelled and kept working for at least nine minutes: it started builds and session comparisons again after the coordinating session had stopped them, and it edited files. It could not be steered (`not_steerable`). Its jobs carry its id as `noticeSession` in `info.json` under the session's `background-bash/.../jobs` directory. After cancelling a unit, watch `ps` and that directory for a minute before relying on the worktree or on the comparison fixtures.
 
 ## State
 
@@ -60,7 +61,7 @@ llama.cpp runs in the daemon since `7edfa514` (K16), with six scenarios on a ten
 
 ### At the pause of 2026-12-05
 
-The user asked to pause for a restart. Nothing runs: no subagent, no background job, no comparison, and the fixture directories under `/private/tmp` are removed.
+The user asked to pause for a restart. The coordinating session runs nothing: no background job and no comparison, and it removed its fixture directories under `/private/tmp`. One exception was still alive when this was written at 07:20: the K19 subagent, reported as cancelled, kept running session comparisons and editing its own files (see "Known traps"). So K19's files can be newer than what this section says, a `session-compare/run.mjs` can be running, and `/private/tmp/felan-session-compare-m1` can exist. Check `ps` and `git status` first.
 
 Committed on 2026-12-05: the stored-only settings (K18, `0e625717`), Anthropic workload federation and DiscreteStack overlays (P11, `dcbcb399`), the MCP stream (X10, `e851e906`), the screen paths of the TUI (V8, `e11e85e3`) and the stale README bullets (R1, `07f9dd96`). Both daemons match 189 session recordings on eleven hosts, `k18` being the new one. The tmux catalogs hold 38, 61 and 87 scenarios. The audits A3 and A4 are closed, and I-005 holds what they found.
 
