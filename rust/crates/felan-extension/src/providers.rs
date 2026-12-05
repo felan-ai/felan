@@ -14,6 +14,12 @@ use std::sync::{Arc, Weak};
 pub trait ModelRuntime: StreamFn {
     fn models(&self) -> Box<dyn Iterator<Item = &Model> + '_>;
     fn find(&self, provider: &str, id: &str) -> Option<&Model>;
+    fn builtin_provider_order(&self, _provider: &str) -> Option<usize> {
+        None
+    }
+    fn configured_provider_order(&self, provider: &str) -> Option<usize> {
+        self.models().position(|model| model.provider == provider)
+    }
     async fn available_models(&self, provider: Option<&str>) -> Result<Vec<&Model>>;
     async fn resolve_auth(&self, model: &Model, options: &StreamOptions) -> Result<RequestAuth>;
 }
@@ -125,6 +131,7 @@ impl Registration {
         Ok(())
     }
 }
+type Providers = IndexMap<String, Arc<dyn ModelProvider>>;
 pub(crate) type ProviderList = IndexMap<String, (bool, Arc<dyn ModelProvider>)>;
 pub struct SessionModels {
     host: Arc<dyn ModelRuntime>,
@@ -139,33 +146,74 @@ impl Runner {
     }
 }
 impl SessionModels {
-    fn providers(&self) -> IndexMap<String, Arc<dyn ModelProvider>> {
-        let mut providers = IndexMap::new();
+    fn provider_groups(&self) -> [Providers; 2] {
+        let mut configured = IndexMap::new();
         let mut native = IndexMap::new();
         for group in self.groups.iter().filter_map(Weak::upgrade) {
             for (id, (is_native, p)) in group.providers.lock().unwrap().iter() {
                 if *is_native {
                     native.insert(id.clone(), p.clone());
                 } else {
-                    providers.insert(id.clone(), p.clone());
+                    configured.insert(id.clone(), p.clone());
                 }
             }
         }
-        providers.extend(native);
-        providers
+        configured.retain(|id, _| !native.contains_key(id));
+        [native, configured]
     }
+
+    fn providers(&self) -> Providers {
+        let [native, mut configured] = self.provider_groups();
+        configured.extend(native);
+        configured
+    }
+
+    fn ordered_models(
+        &self,
+        host: impl Iterator<Item = Model>,
+        native: Vec<Model>,
+        configured: Vec<Model>,
+    ) -> Vec<Model> {
+        if native.is_empty() && configured.is_empty() {
+            return host.collect();
+        }
+        const NATIVE: u8 = 1;
+        const HOST: u8 = 2;
+        const EXTENSION: u8 = 3;
+        let mut models: Vec<_> = native
+            .into_iter()
+            .map(|model| (model, NATIVE))
+            .chain(host.map(|model| (model, HOST)))
+            .chain(configured.into_iter().map(|model| (model, EXTENSION)))
+            .collect();
+        models.sort_by_cached_key(|(model, group)| {
+            if let Some(order) = self.host.builtin_provider_order(&model.provider) {
+                (0, order)
+            } else if *group != NATIVE
+                && let Some(order) = self.host.configured_provider_order(&model.provider)
+            {
+                (HOST, order)
+            } else {
+                (*group, usize::MAX)
+            }
+        });
+        models.into_iter().map(|(model, _)| model).collect()
+    }
+
     pub fn get_all(&self) -> Vec<Model> {
-        let ext = self.providers();
-        let mut out: Vec<_> = self
+        let [native, configured] = self.provider_groups();
+        let host = self
             .host
             .models()
-            .filter(|m| !ext.contains_key(&m.provider))
-            .cloned()
-            .collect();
-        for p in ext.values() {
-            out.extend_from_slice(p.models());
-        }
-        out
+            .filter(|m| !native.contains_key(&m.provider) && !configured.contains_key(&m.provider))
+            .cloned();
+        let models = |group: &Providers| {
+            group
+                .values()
+                .flat_map(|p| p.models().iter().cloned())
+                .collect()
+        };
+        self.ordered_models(host, models(&native), models(&configured))
     }
     pub fn find(&self, provider: &str, id: &str) -> Option<Model> {
         if let Some(p) = self.providers().get(provider) {
@@ -178,25 +226,32 @@ impl SessionModels {
         self.get_available_for(None).await
     }
     pub async fn get_available_for(&self, provider: Option<&str>) -> Result<Vec<Model>> {
-        let ext = self.providers();
-        let mut out: Vec<_> = self
+        let [native, configured] = self.provider_groups();
+        let host = self
             .host
             .available_models(provider)
             .await?
             .into_iter()
-            .filter(|m| !ext.contains_key(&m.provider))
-            .cloned()
-            .collect();
-        for p in ext.values() {
-            if provider.is_none_or(|id| p.id() == id)
-                && !p.models().is_empty()
-                && p.configured().await?
-            {
-                out.extend_from_slice(p.models());
+            .filter(|m| !native.contains_key(&m.provider) && !configured.contains_key(&m.provider))
+            .cloned();
+        let mut extension_models = [Vec::new(), Vec::new()];
+        for (providers, models) in [&native, &configured]
+            .into_iter()
+            .zip(&mut extension_models)
+        {
+            for p in providers.values() {
+                if provider.is_none_or(|id| p.id() == id)
+                    && !p.models().is_empty()
+                    && p.configured().await?
+                {
+                    models.extend_from_slice(p.models());
+                }
             }
         }
-        Ok(out)
+        let [native, configured] = extension_models;
+        Ok(self.ordered_models(host, native, configured))
     }
+
     pub async fn get_available_images(&self) -> Result<Vec<ImageModelInfo>> {
         Ok(self
             .extension_images(None)

@@ -12,6 +12,18 @@ impl AgentSession {
         let (results, ids) = messages[split..].iter().cloned().unzip();
         Some((m.clone(), id.clone(), results, ids))
     }
+    fn replace_last_message(&self, message: &Value) {
+        let history = self.agent.read_messages(|history| {
+            let mut history = history.to_vec();
+            if let Some(last) = history.last_mut() {
+                *last = message.clone();
+            }
+            history
+        });
+        self.agent.set_messages(history);
+        self.edited.store(true, Ordering::Release);
+    }
+
     pub(crate) async fn event(&self, event: E) -> Result<()> {
         self.event_from(event, None).await
     }
@@ -107,6 +119,63 @@ impl AgentSession {
             }
             _ => {}
         }
+        if let E::MessageStart { message } = &mut event
+            && message["role"] == "user"
+        {
+            self.overflow_recovery_attempted
+                .store(false, Ordering::Release);
+            let text = message["content"]
+                .as_str()
+                .map(str::to_owned)
+                .unwrap_or_else(|| {
+                    message["content"]
+                        .as_array()
+                        .into_iter()
+                        .flatten()
+                        .filter_map(|c| c["text"].as_str())
+                        .collect()
+                });
+            let changed = {
+                let mut p = self.pending.lock().unwrap();
+                if let Some(n) = p.steering.iter().position(|v| *v == text) {
+                    p.steering.remove(n);
+                    true
+                } else if let Some(n) = p.follow_up.iter().position(|v| *v == text) {
+                    p.follow_up.remove(n);
+                    true
+                } else {
+                    false
+                }
+            };
+            if changed {
+                self.queue_update();
+            }
+            if run::take_queued_image_flag(message) {
+                let images = message["content"]
+                    .as_array_mut()
+                    .ok_or("Queued image message has no content")?;
+                let blocks = images
+                    .drain(1..)
+                    .map(serde_json::from_value)
+                    .collect::<std::result::Result<Vec<felan_models::ContentBlock>, _>>()
+                    .map_err(|error| error.to_string())?;
+                let (text, images) = self.normalize_images(text, Some(blocks)).await?;
+                message["content"] = self.user_content(&text, images.as_deref());
+                *self.delivered_image_content.lock().unwrap() = Some(message["content"].clone());
+            }
+        }
+        if let E::MessageEnd { message } = &mut event
+            && run::take_queued_image_flag(message)
+        {
+            message["content"] = self
+                .delivered_image_content
+                .lock()
+                .unwrap()
+                .take()
+                .ok_or("Queued image message ended before delivery")?;
+            // The agent loop holds its own copy until prepare_request reloads the transcript.
+            self.replace_last_message(message);
+        }
         let mut wire = json!(&event);
         if let Some(id) = parent {
             wire["parentToolCallId"] = id.into();
@@ -132,36 +201,6 @@ impl AgentSession {
                     .await
             }
             E::MessageStart { message } => {
-                if message["role"] == "user" {
-                    self.overflow_recovery_attempted
-                        .store(false, Ordering::Release);
-                    let text = message["content"]
-                        .as_str()
-                        .map(str::to_owned)
-                        .unwrap_or_else(|| {
-                            message["content"]
-                                .as_array()
-                                .into_iter()
-                                .flatten()
-                                .filter_map(|c| c["text"].as_str())
-                                .collect()
-                        });
-                    let changed = {
-                        let mut p = self.pending.lock().unwrap();
-                        if let Some(n) = p.steering.iter().position(|v| *v == text) {
-                            p.steering.remove(n);
-                            true
-                        } else if let Some(n) = p.follow_up.iter().position(|v| *v == text) {
-                            p.follow_up.remove(n);
-                            true
-                        } else {
-                            false
-                        }
-                    };
-                    if changed {
-                        self.queue_update();
-                    }
-                }
                 self.runner
                     .notify(&mut h::MessageStart { message }, &ctx)
                     .await;
@@ -181,12 +220,7 @@ impl AgentSession {
                     if m["content"].is_null() && m["role"] != "system" {
                         m["content"] = json!([]);
                     }
-                    let mut history = self.agent.state().context.messages;
-                    if let Some(last) = history.last_mut() {
-                        *last = m.clone();
-                    }
-                    self.agent.set_messages(history);
-                    self.edited.store(true, Ordering::Release);
+                    self.replace_last_message(&m);
                     wire["message"] = m.clone();
                     message = m;
                 }

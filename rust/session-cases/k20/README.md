@@ -10,13 +10,10 @@ node rust/session-cases/k20/record.mjs compare --daemon-cmd /tmp/felan-rust-targ
 
 The DiscreteStack case checks the available models and selects the model added by `models.json`. It then switches back to the loopback model for the turn. It does not check DiscreteStack inference. The Cloudflare cases check the request paths and authentication headers for Workers AI and AI Gateway.
 
-`close-child-question` leaves a parent and child question pending before closing the root. It uses Anthropic chat. The transcripts distinguish the root's `Request aborted` from the child's `This operation was aborted`.
+`queued-image-switch` holds the first model response while the client queues a PNG and switches to a model with a larger image byte limit. The second provider request must use `wide` and include the image. Without delivery-time normalization, the original one-byte limit drops the image before the switch.
 
-## State
+## Close with a pending child question
 
-Both daemons match `cloudflare-workers-ai` and `cloudflare-ai-gateway`. The Rust daemon does not match the other two yet, and the TypeScript daemon matches all four:
+The recorder excludes `close-child-question` but keeps its original recording. The TypeScript daemon matched nine of ten comparisons. On attempt eight, at `server-frames.jsonl:42:16`, it sent the root's `branch.updated` at revision 34 before the child's `run.updated` at revision 16, just as the Rust daemon did.
 
-- `discretestack-overlay`, `server-frames.jsonl:3:18142`: the Rust daemon lists the models of an extension provider after those of the host catalog, the original lists DiscreteStack first.
-- `close-child-question`, `server-frames.jsonl:42:16`: the transcripts match, the order of the frames to the root's and the child's connection at the close differs.
-
-`queued-image-switch.json` is a draft that was never run or recorded.
+The registry cancels the root's interactions before it awaits execution shutdown and closes descendants in `apps/daemon/src/daemon/registry.ts:1222-1239`. Execution shutdown waits for child jobs in `apps/daemon/src/daemon/executions.ts:206-218,392-398`. The projection's independent timer can publish the root's pending branch change while the registry is still waiting for the child. See `apps/daemon/src/daemon/projection.ts:214-222,416-418`. The close order does not impose an order on those frames.

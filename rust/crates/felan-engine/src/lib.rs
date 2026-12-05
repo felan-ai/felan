@@ -157,6 +157,7 @@ pub struct AgentSession {
     nested: nested::NestedCalls,
     finalized: Mutex<Vec<(Value, String)>>,
     edited: AtomicBool,
+    delivered_image_content: Mutex<Option<Value>>,
     listeners: Mutex<IndexMap<u64, Observer>>,
     serial: AtomicU64,
     pending: Mutex<Pending>,
@@ -413,6 +414,7 @@ impl AgentSession {
             nested: Default::default(),
             finalized: Default::default(),
             edited: false.into(),
+            delivered_image_content: Default::default(),
             listeners: Default::default(),
             serial: 1.into(),
             pending: Default::default(),
@@ -492,7 +494,11 @@ impl AgentSession {
         self.refresh_tools();
     }
     pub fn state(&self) -> AgentState {
-        self.agent.state()
+        let mut state = self.agent.state();
+        if let Some(message) = &mut state.streaming_message {
+            run::take_queued_image_flag(message);
+        }
+        state
     }
     pub fn scoped_models(&self) -> Vec<ScopedModel> {
         self.scoped.lock().unwrap().clone()

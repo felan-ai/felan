@@ -41,6 +41,18 @@ async fn listen() -> (TcpListener, String) {
 }
 
 async fn answer(listener: TcpListener, case: &Value, path: &str, key: &str) -> (String, Value) {
+    reply(&listener, key, |actual, _| {
+        assert_eq!(actual, path);
+        &case["responses"][0]
+    })
+    .await
+}
+
+async fn reply<'a>(
+    listener: &TcpListener,
+    key: &str,
+    response: impl FnOnce(&str, &Value) -> &'a Value,
+) -> (String, Value) {
     let (mut socket, _) = listener.accept().await.unwrap();
     let mut request = Vec::new();
     let mut buf = [0; 4096];
@@ -55,10 +67,14 @@ async fn answer(listener: TcpListener, case: &Value, path: &str, key: &str) -> (
     let head = std::str::from_utf8(&request[..end])
         .unwrap()
         .to_ascii_lowercase();
-    assert!(
-        head.starts_with(&format!("post {} http/1.1\r\n", path.to_ascii_lowercase())),
-        "{head}"
-    );
+    let path = head
+        .lines()
+        .next()
+        .unwrap()
+        .strip_prefix("post ")
+        .unwrap()
+        .strip_suffix(" http/1.1")
+        .unwrap();
     assert!(
         head.contains(&format!("\r\nauthorization: bearer {key}\r\n")),
         "{head}"
@@ -74,17 +90,15 @@ async fn answer(listener: TcpListener, case: &Value, path: &str, key: &str) -> (
         assert_ne!(size, 0);
         request.extend_from_slice(&buf[..size]);
     }
-    let response = &case["responses"][0];
+    let body = felan_json::parse(std::str::from_utf8(&request[end..end + bytes]).unwrap()).unwrap();
+    let response = response(path, &body);
     assert_eq!(response["status"], 200);
-    let body = response["body"].as_str().unwrap();
+    let payload = response["body"].as_str().unwrap();
     let mime = response["mime"].as_str().unwrap_or("text/event-stream");
     socket.write_all(format!(
-        "HTTP/1.1 200 OK\r\ncontent-type: {mime}\r\ncontent-length: {}\r\nconnection: close\r\n\r\n{body}", body.len(),
+        "HTTP/1.1 200 OK\r\ncontent-type: {mime}\r\ncontent-length: {}\r\nconnection: close\r\n\r\n{payload}", payload.len(),
     ).as_bytes()).await.unwrap();
-    (
-        head,
-        felan_json::parse(std::str::from_utf8(&request[end..end + bytes]).unwrap()).unwrap(),
-    )
+    (head, body)
 }
 
 struct RadiusRefresh;
@@ -419,6 +433,84 @@ async fn llama_native_classifier_uses_router_auth_with_no_chat_entry() {
     .await
     .unwrap();
     assert_eq!(request["model"], "fixture-decision");
+    let output = output.unwrap();
+    assert_eq!(
+        serde_json::to_value(output.answers).unwrap(),
+        case["final"]["answers"]
+    );
+    assert_eq!(
+        output.metadata.unwrap().provider.as_deref(),
+        Some("llama.cpp")
+    );
+}
+
+#[tokio::test]
+async fn llama_fallback_classifier_uses_router_auth() {
+    let case = recorded(
+        include_str!("../../../../../felan-models-classifiers/tests/llama.jsonl"),
+        "llama:standalone-label",
+    );
+    let dir = tempfile::tempdir_in("/tmp").unwrap();
+    let (listener, origin) = listen().await;
+    let router = format!("{origin}/router");
+    configure(
+        dir.path(),
+        "llama.cpp",
+        json!({"baseUrl":format!("{router}/v1")}),
+        json!({"llama.cpp":{"type":"api_key", "key":"fixture-key", "env":{"LLAMA_BASE_URL":router}}}),
+    );
+    let cached = felan_models_llama::Catalog::from_list(
+        &[json!({"id":"fixture-chat", "status":{"value":"sleeping"},
+            "architecture":{"input_modalities":["text"],"output_modalities":["text"]}})],
+        &router,
+        false,
+    )
+    .unwrap();
+    assert_eq!(cached.classifiers[0]["api"], "llama-cpp-classify");
+    FileModelsStore::new(dir.path().join("models-store.json"))
+        .write(
+            "llama.cpp",
+            json!({"models":cached.all().collect::<Vec<_>>(),"checkedAt":1}),
+        )
+        .unwrap();
+    let mut models =
+        LocalModels::load(dir.path(), runtime(dir.path()), None, Default::default()).unwrap();
+    models.enable_llama(dir.path()).unwrap();
+    let (classifier, warnings) = models.classifier("llama.cpp/fixture-chat").await;
+    assert!(warnings.is_empty());
+    let classifier = classifier.unwrap();
+    let questions: ClassifierQuestions =
+        serde_json::from_value(case["context"]["questions"].clone()).unwrap();
+    let mut requests: Vec<_> = case["requests"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .zip(case["responses"].as_array().unwrap())
+        .map(|(request, response)| {
+            let mut body = felan_json::parse(request["body"].as_str().unwrap()).unwrap();
+            body["model"] = json!("fixture-chat");
+            (request["path"].as_str().unwrap(), body, response)
+        })
+        .collect();
+    let (_, output) = timeout(Duration::from_secs(5), async {
+        tokio::join!(
+            async {
+                while !requests.is_empty() {
+                    reply(&listener, "fixture-key", |path, body| {
+                        let index = requests
+                            .iter()
+                            .position(|(p, b, _)| *p == path && b == body)
+                            .unwrap_or_else(|| panic!("Unexpected request: {path} {body}"));
+                        requests.remove(index).2
+                    })
+                    .await;
+                }
+            },
+            classifier.classify(&case["context"]["state"], &questions, None)
+        )
+    })
+    .await
+    .unwrap();
     let output = output.unwrap();
     assert_eq!(
         serde_json::to_value(output.answers).unwrap(),

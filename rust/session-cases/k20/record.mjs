@@ -14,10 +14,10 @@ const cmd = flag === '--daemon-cmd' ? realpathSync(daemon) : undefined;
 const declared = cmd ? JSON.parse(readFileSync(new URL('../declared-differences.json', import.meta.url))) : undefined;
 const used = new Set();
 const cases = {
+  'queued-image-switch': { host: 'm1', file: new URL('./queued-image-switch.json', import.meta.url) },
   'discretestack-overlay': { host: 'm1', model: { discreteStackOverlay: true } },
   'cloudflare-workers-ai': { host: 'm1', model: { providerName: 'cloudflare-workers-ai', cloudflareChat: true } },
   'cloudflare-ai-gateway': { host: 'm1', model: { providerName: 'cloudflare-ai-gateway', cloudflareChat: true } },
-  'close-child-question': { host: 'k18', file: new URL('./close-child-question.json', import.meta.url) },
 };
 
 function scenario({ host, model, file }) {

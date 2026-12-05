@@ -883,6 +883,29 @@ pub(super) fn environment() -> IndexMap<String, String> {
 
 #[async_trait]
 impl ModelRuntime for LocalModels {
+    fn builtin_provider_order(&self, provider: &str) -> Option<usize> {
+        let mut builtins = felan_catalog::builtin_catalog().providers();
+        let count = builtins.len();
+        if let Some(position) = builtins.position(|id| id == provider) {
+            return Some(position);
+        }
+        if self
+            .0
+            .catalog
+            .oauth_route(provider)
+            .is_some_and(|(_, gateway)| gateway.is_some())
+        {
+            return self
+                .configured_provider_order(provider)
+                .map(|position| count + position);
+        }
+        None
+    }
+
+    fn configured_provider_order(&self, provider: &str) -> Option<usize> {
+        self.0.catalog.providers().position(|id| id == provider)
+    }
+
     fn models(&self) -> Box<dyn Iterator<Item = &Model> + '_> {
         Box::new(
             self.0

@@ -42,6 +42,16 @@ impl Drop for Active<'_> {
         self.0.busy.send_replace(false);
     }
 }
+const QUEUED_IMAGES: &str = "_felanQueuedImages";
+
+pub(crate) fn take_queued_image_flag(message: &mut Value) -> bool {
+    message["role"] == "user"
+        && message
+            .as_object_mut()
+            .and_then(|m| m.shift_remove(QUEUED_IMAGES))
+            .is_some()
+}
+
 pub type QueueObserver<'a> = dyn Fn(&Value) -> Result<()> + Sync + 'a;
 impl AgentSession {
     pub async fn prompt(&self, text: &str) -> Result<Submission> {
@@ -172,10 +182,12 @@ impl AgentSession {
         let images = images.map(Arc::unwrap_or_clone);
         if queue || self.is_streaming() {
             let behavior=behavior.ok_or("Agent is already processing. Specify streamingBehavior ('steer' or 'followUp') to queue the message.")?;
-            let (normalized, images) = self.normalize_images(text.clone(), images).await?;
-            let m = self.user(&normalized, images.as_deref());
+            let mut m = self.user(&text, images.as_deref());
             if let Some(observe) = observe {
                 observe(&m)?;
+            }
+            if images.as_ref().is_some_and(|images| !images.is_empty()) {
+                m[QUEUED_IMAGES] = json!(true);
             }
             {
                 let mut p = self.pending.lock().unwrap();
@@ -209,7 +221,7 @@ impl AgentSession {
         .await?;
         Ok(Submission::Started)
     }
-    async fn normalize_images(
+    pub(crate) async fn normalize_images(
         &self,
         prompt: String,
         images: Option<Vec<ContentBlock>>,
@@ -228,9 +240,12 @@ impl AgentSession {
         .map_err(|error| error.to_string())
     }
     fn user(&self, text: &str, images: Option<&[ContentBlock]>) -> Value {
+        json!({"role":"user","content":self.user_content(text, images),"timestamp":self.clock.timestamp()})
+    }
+    pub(crate) fn user_content(&self, text: &str, images: Option<&[ContentBlock]>) -> Value {
         let mut content = vec![json!({"type":"text","text":text})];
         content.extend(images.into_iter().flatten().map(|i| json!(i)));
-        json!({"role":"user","content":content,"timestamp":self.clock.timestamp()})
+        Value::Array(content)
     }
     pub(crate) fn custom(&self, m: h::CustomMessage) -> Value {
         let mut v = json!({"role":"custom","customType":m.custom_type,"content":m.content,"display":m.display});

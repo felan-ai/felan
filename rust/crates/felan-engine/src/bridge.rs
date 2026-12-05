@@ -394,6 +394,9 @@ impl AgentSession {
         };
         let msgs = prompt::convert(projection.messages.iter().map(Cow::Borrowed), false)?;
         let mut pending = self.agent.peek_queued_messages();
+        for message in &mut pending {
+            run::take_queued_image_flag(message);
+        }
         let custom = &self.pending.lock().unwrap().custom;
         pending.extend(custom.clone());
         let final_assistant = matches!(msgs.last(), Some(Message::Assistant(_)));
