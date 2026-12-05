@@ -17,7 +17,7 @@ Since 2026-12-05 the tree has a new layout (ADR-038): the Cargo workspace is at 
 - The user wants performance comparisons and maximum performance, accepts less than full compatibility where it pays, and left the choices to the coordinating session ("use your best judgement"). ADR-034 has the plan.
 - The user asked at which point to measure whether the port is worth continuing. The answer given: the daemon alone, and the whole product once the Rust TUI passes the tmux catalogs. Both measurements now exist (see "State"). The user has not said yet whether to continue.
 - Subagents run on `openai-codex/gpt-6.2-sol`, at most four at a time.
-- Nothing is published or sent to a remote. The session asks before it does either.
+- The user asked on 2026-12-05 for the branch `feat/rust-port` to be pushed to `origin` with its history. The repository is public. Ask before publishing anything else, and before opening a pull request.
 
 ## Where the port stands
 
@@ -66,8 +66,8 @@ Checks of the reorganized tree are listed in the commit that made it and in `MAP
 
 Open next, in this order:
 
-1. T1: the second installation for the trial. The Rust client refuses to run without `--daemon-runtime` under `/tmp` and requires `HOME` inside that fixture (`crates/felan-cli/src/application.rs`, `crates/felan-daemon/src/target.rs`, `crates/felan-daemon-bin/src/lib.rs`). The keychain service is `felan.<namespace>`, so the trial needs a namespace the TypeScript build does not use.
-2. K15: `codemode` on `rquickjs`.
+1. The user tries the trial: `felan-rs` is installed on this machine (`~/.local/bin/felan-rs`, binary in `~/.local/libexec/felan-rs`, home `~/.felan-rust-trial`, ADR-039, `TRIAL.md`). The user has to log in there. No provider has been run against a real account yet. Rebuild and reinstall the binary after changes the user should try.
+2. K15: `codemode` on `rquickjs`. A subagent wrote the crate `felan-ext-codemode`, 31 recorded cases and the registration, and ended without a report. See `MAP.md`, K15, for what is gated.
 3. F1 after the trial, with the user's confirmation.
 
 The comparison's `legacyCheckout` in `session-cases/normalization.json` and eight recordings keep the absolute path of the checkout they were recorded in, because recorded digests hash it. Recording everything again from a neutral path would remove it.
