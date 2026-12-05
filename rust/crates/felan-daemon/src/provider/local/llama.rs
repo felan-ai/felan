@@ -19,20 +19,14 @@ use indexmap::IndexMap;
 use serde::Deserialize;
 use serde_json::Value;
 use std::{
-    path::{Path, PathBuf},
+    path::PathBuf,
     sync::{Arc, OnceLock, Weak},
 };
 
 pub(crate) use felan_models_llama::LLAMA_PROVIDER_ID as ID;
 
 pub(crate) fn command_source() -> String {
-    Path::new(env!("CARGO_MANIFEST_DIR"))
-        .ancestors()
-        .nth(3)
-        .map_or_else(|| PathBuf::from("."), Path::to_owned)
-        .join("apps/felan/dist/providers/llama/extension.js")
-        .to_string_lossy()
-        .into_owned()
+    "<inline:@felan-ai/felan/providers/llama>".into()
 }
 
 pub(crate) fn order_models(models: &mut [Model]) {

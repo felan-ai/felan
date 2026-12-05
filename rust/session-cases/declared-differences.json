@@ -20,6 +20,12 @@
       ],
       "reason": "The digest hashes the resolved module URLs of the TypeScript providers. A Rust build has compiled-in providers and cannot produce those URLs.",
       "status": "accepted (ADR-021)"
+    },
+    {
+      "name": "llama-command-source",
+      "when": "the built-in llama extension command in an attached snapshot or a catalog.updated frame",
+      "reason": "TypeScript reports its installed module path. Rust reports an inline source because it compiles the command into the daemon.",
+      "status": "accepted (ADR-037)"
     }
   ],
   "platformRequests": [

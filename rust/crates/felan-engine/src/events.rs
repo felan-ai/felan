@@ -17,7 +17,10 @@ impl AgentSession {
     }
     pub(crate) async fn event_from(&self, mut event: E, parent: Option<&str>) -> Result<()> {
         if let E::MessageStart { message } | E::MessageEnd { message } = &mut event
-            && message["api"] == "openai-completions"
+            && matches!(
+                message["api"].as_str(),
+                Some("openai-completions" | "anthropic-messages")
+            )
             && message["stopReason"] == "aborted"
             && message["errorMessage"] == "This operation was aborted"
         {

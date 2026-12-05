@@ -3,7 +3,7 @@ import { createServer } from 'node:http';
 import { EventEmitter, once } from 'node:events';
 import { createRequire } from 'node:module';
 import { join } from 'node:path';
-import { copyFileSync, mkdirSync, realpathSync, writeFileSync } from 'node:fs';
+import { copyFileSync, mkdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { zstdDecompressSync } from 'node:zlib';
 import { llamaFixture } from './llama-fixture.mjs';
@@ -44,13 +44,20 @@ export async function provider(i, scripts, records, host = 'm1', titles = [], {
   contextWindow = 128000, input = ['text'], inputLimits, settings = {}, providerName = 'm1', modelId = 'script', extraModels = [],
   api = 'openai-completions', extraProviders = {}, shellKey = false, refuseUpgrade = false, compat,
   reasoning = false, promptCache, cost = { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 }, fixtureAuth, catalogDiscovery, llama, stallUpgrade = false, proxy = false,
-  hostConfig,
+  hostConfig, cloudflareChat = false, discreteStackOverlay = false,
 } = {}) {
   if (hostConfig !== undefined) {
     assert(hostConfig instanceof URL && hostConfig.protocol === 'file:', 'Expected an explicit fixture host file URL');
     copyFileSync(hostConfig, i.host);
   }
   const router = llama && llamaFixture(i, llama, records);
+  const gateway = providerName === 'cloudflare-ai-gateway';
+  const cloudflarePath = gateway ? '/fixture-account/fixture-gateway' : '/fixture-account';
+  if (cloudflareChat) {
+    assert(gateway || providerName === 'cloudflare-workers-ai');
+    assert.equal(api, 'openai-completions');
+    assert.deepEqual(extraProviders, {});
+  }
   let failure, next = 0, titleIndex = 0;
   let connectionCount = 0, refusals = 0, requestCount = 0;
   const pending = scripts.slice();
@@ -205,8 +212,13 @@ export async function provider(i, scripts, records, host = 'm1', titles = [], {
     gates.emit('request');
     const requestApi = apis.get(requestModel) ?? (script?.fixtureApi || api);
     const route = endpoints[requestApi];
-    if (!script || script.connection !== undefined || req.method !== 'POST' || req.url !== (typeof route === 'function' ? route(requestModel) : route)) {
+    const expectedRoute = typeof route === 'function' ? route(requestModel) : route;
+    if (!script || script.connection !== undefined || req.method !== 'POST' || req.url !== (cloudflareChat ? cloudflarePath + expectedRoute : expectedRoute)) {
       throw Error(`Unexpected provider request ${number}: ${req.method} ${req.url} for model ${requestModel}`);
+    }
+    if (cloudflareChat) {
+      assert.equal(req.headers.authorization, gateway ? undefined : 'Bearer local-fixture');
+      assert.equal(req.headers['cf-aig-authorization'], gateway ? 'Bearer local-fixture' : undefined);
     }
     if (router && requestModel !== modelId) router.checkInference(req);
     if (fixtureAuth === 'dotenv') {
@@ -381,6 +393,29 @@ export async function provider(i, scripts, records, host = 'm1', titles = [], {
         models: config.models,
       }];
     }));
+    if (cloudflareChat) {
+      providers[providerName].baseUrl = `${origin}/{CLOUDFLARE_ACCOUNT_ID}${gateway ? '/{CLOUDFLARE_GATEWAY_ID}' : ''}/v1`;
+      delete providers[providerName].apiKey;
+      if (gateway) {
+        credentials[providerName] = { type: 'api_key', key: 'local-fixture', env: { CLOUDFLARE_ACCOUNT_ID: 'fixture-account' } };
+        i.env.CLOUDFLARE_ACCOUNT_ID = 'not-the-stored-account';
+        i.env.CLOUDFLARE_GATEWAY_ID = 'fixture-gateway';
+      } else {
+        i.env.CLOUDFLARE_ACCOUNT_ID = 'fixture-account';
+        i.env.CLOUDFLARE_API_KEY = 'local-fixture';
+      }
+    }
+    if (discreteStackOverlay) {
+      assert(!Object.hasOwn(providers, 'discretestack'));
+      const config = JSON.parse(readFileSync(i.host, 'utf8'));
+      config.extensions.push({ package: '@felan-ai/ext-discretestack' });
+      writeFileSync(i.host, JSON.stringify(config));
+      providers.discretestack = {
+        modelOverrides: { 'discretestack-max': { name: 'Overlay Max' } },
+        models: [{ id: 'fixture-overlay', name: 'Overlay Model' }],
+      };
+      credentials.discretestack = { type: 'api_key', key: 'local-fixture' };
+    }
     if (catalogDiscovery) {
       const alias = 'catalog-radius';
       assert(!Object.hasOwn(providers, alias), 'Radius catalog fixture owns its provider alias');

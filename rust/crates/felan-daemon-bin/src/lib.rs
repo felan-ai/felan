@@ -70,11 +70,9 @@ const EXTENSIONS: &[(&str, Factory)] = &[
         Box::new(builtins.claude_code.clone())
     }),
     ("@felan-ai/ext-discretestack", |builtins| {
-        Box::new(
-            felan_ext_discretestack::DiscreteStackExtension::with_credentials(
-                builtins.credentials.clone(),
-            ),
-        )
+        Box::new(credentials::DiscreteStackSessionProvider(
+            builtins.credentials.clone(),
+        ))
     }),
     ("@felan-ai/ext-session-compaction", |_| {
         Box::new(felan_ext_session_compaction::SessionCompactionExtension)

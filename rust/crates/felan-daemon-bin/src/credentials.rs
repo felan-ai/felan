@@ -1,11 +1,12 @@
 use async_trait::async_trait;
 use felan_auth::resolve::{ProcessContext, config_value, remember_command, remembered_command};
+use felan_catalog::registry::ModelRegistry;
 use felan_daemon::provider::LocalNativeModelProvider;
 use felan_ext_discretestack::{
     Credential, CredentialLookup, LOGIN_NAME, create_discrete_stack_provider,
     data::{DISCRETESTACK_API_KEY_ENV, DISCRETESTACK_PROVIDER_ID, DISCRETESTACK_PROVIDER_NAME},
 };
-use felan_extension::Result;
+use felan_extension::{Extension, Init, Result};
 use nix::{
     errno::Errno,
     fcntl::{OFlag, openat},
@@ -30,6 +31,26 @@ const READ_FAILED: &str = "Stored provider credentials could not be read.";
 const INVALID: &str = "Stored provider credentials are invalid.";
 
 pub(crate) struct StoredCredentials(Arc<File>);
+
+pub(crate) struct DiscreteStackSessionProvider(pub Arc<StoredCredentials>);
+
+#[async_trait]
+impl Extension for DiscreteStackSessionProvider {
+    fn name(&self) -> &str {
+        "@felan-ai/ext-discretestack"
+    }
+
+    async fn register(&self, init: &mut Init<'_>) -> Result<()> {
+        let catalog = ModelRegistry::load_with_store(
+            Path::new(&init.api.agent_dir).join("models.json"),
+            None,
+        );
+        let mut provider =
+            create_discrete_stack_provider(init.api.runtime.clone(), Some(self.0.clone()));
+        let _ = provider.apply_model_overlays(&catalog);
+        init.api.registration.register_provider(Arc::new(provider))
+    }
+}
 
 pub(crate) fn discretestack_host_provider(
     credentials: Arc<StoredCredentials>,

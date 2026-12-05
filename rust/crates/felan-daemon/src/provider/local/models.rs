@@ -107,6 +107,23 @@ struct NativeProvider {
     provider: Arc<dyn ModelProvider>,
     definition: Value,
     api_key_env: &'static str,
+    overlay: Option<Arc<[Model]>>,
+}
+
+impl NativeProvider {
+    fn apply_overlays(&mut self, catalog: &ModelRegistry) {
+        self.overlay = catalog
+            .overlay_native_models(self.provider.id(), self.provider.models())
+            .ok()
+            .flatten()
+            .map(Arc::from);
+    }
+
+    fn models(&self) -> &[Model] {
+        self.overlay
+            .as_deref()
+            .unwrap_or_else(|| self.provider.models())
+    }
 }
 
 impl LocalModels {
@@ -210,19 +227,23 @@ impl LocalModels {
             }
             catalog
         };
+        let native = native.map(|native| {
+            let provider = (native.create)(runtime.clone());
+            let definition = serde_json::json!({"id": provider.id(), "name": native.name,
+                    "auth": {"apiKey": {"name": native.api_key_name}}});
+            let mut native = NativeProvider {
+                provider,
+                definition,
+                api_key_env: native.api_key_env,
+                overlay: None,
+            };
+            native.apply_overlays(&catalog);
+            native
+        });
         Self(Arc::new(Models {
             catalog,
             llama: false,
-            native: native.map(|native| {
-                let provider = (native.create)(runtime.clone());
-                let definition = serde_json::json!({"id": provider.id(), "name": native.name,
-                    "auth": {"apiKey": {"name": native.api_key_name}}});
-                NativeProvider {
-                    provider,
-                    definition,
-                    api_key_env: native.api_key_env,
-                }
-            }),
+            native,
             oauth: Arc::new(Resolver::new(storage.clone(), http)),
             storage,
             runtime,
@@ -303,7 +324,13 @@ impl Models {
                 (resolved, needed.into_inner().unwrap())
             };
             let Some(command) = next else {
-                return resolved.map(|auth| cloudflare_classifier_auth(model, auth, input));
+                return resolved.map(|auth| {
+                    cloudflare_chat_auth(
+                        model,
+                        cloudflare_classifier_auth(model, auth, input),
+                        input,
+                    )
+                });
             };
             if let Some(remembered) = remembered_command(&command) {
                 results.insert(command, remembered);
@@ -438,7 +465,10 @@ impl Models {
             model.base_url = base_url;
         }
         options.api_key = auth.api_key;
-        if let Some(env) = auth.env {
+        if let Some(mut env) = auth.env {
+            if is_cloudflare_chat(model) {
+                env.extend(std::mem::take(&mut options.env));
+            }
             options.env = env;
         }
         let mut headers: IndexMap<_, _> = auth
@@ -446,6 +476,13 @@ impl Models {
             .into_iter()
             .map(|(k, v)| (k, Some(v)))
             .collect();
+        if model.provider == "cloudflare-ai-gateway" && is_cloudflare_chat(model) {
+            for name in ["Authorization", "x-api-key"] {
+                if !headers.keys().any(|key| key.eq_ignore_ascii_case(name)) {
+                    headers.insert(name.into(), None);
+                }
+            }
+        }
         if (matches!(model.provider.as_str(), "opencode" | "opencode-go")
             || model.base_url.starts_with("https://opencode.ai/"))
             && let Some(sid) = options.session_id.as_ref().filter(|id| !id.is_empty())
@@ -456,6 +493,16 @@ impl Models {
             headers.insert("x-opencode-session".into(), Some(sid.clone()));
         }
         options.headers = apply_headers(model, headers, &mut options).await?;
+        if is_cloudflare_chat(model) {
+            for name in ["CLOUDFLARE_ACCOUNT_ID", "CLOUDFLARE_GATEWAY_ID"] {
+                let placeholder = format!("{{{name}}}");
+                if let Some(value) = options.env.get(name)
+                    && model.base_url.contains(&placeholder)
+                {
+                    model.base_url = model.base_url.replace(&placeholder, value);
+                }
+            }
+        }
         if let Some(http) = &self.adapters.http {
             options.http_client = Some(
                 self.adapters
@@ -550,6 +597,56 @@ fn cloudflare_classifier_auth(
             }
         }
     }
+    Some(auth)
+}
+
+fn is_cloudflare_chat(model: &Model) -> bool {
+    matches!(
+        (model.provider.as_str(), model.api.as_str()),
+        ("cloudflare-workers-ai", "openai-completions")
+            | (
+                "cloudflare-ai-gateway",
+                "anthropic-messages" | "openai-completions" | "openai-responses"
+            )
+    )
+}
+
+fn cloudflare_chat_auth(
+    model: &Model,
+    auth: Option<CatalogAuth>,
+    input: RequestAuthInput<'_>,
+) -> Option<CatalogAuth> {
+    let mut auth = auth?;
+    if !is_cloudflare_chat(model) {
+        return Some(auth);
+    }
+    let gateway = model.provider == "cloudflare-ai-gateway";
+    let request = input.api_key.and(input.request_env);
+    let stored = input.credential.filter(|_| input.api_key.is_none());
+    let resolve = |name| {
+        request
+            .and_then(|env| env.get(name).map(String::as_str))
+            .or_else(|| stored.and_then(|credential| credential["env"][name].as_str()))
+            .or_else(|| input.env.and_then(|env| env.get(name).map(String::as_str)))
+            .filter(|value| !value.is_empty())
+    };
+    let mut env = IndexMap::new();
+    let account = "CLOUDFLARE_ACCOUNT_ID";
+    env.insert(account.into(), resolve(account)?.into());
+    if gateway {
+        let name = "CLOUDFLARE_GATEWAY_ID";
+        env.insert(name.into(), resolve(name)?.into());
+        let key = auth.api_key.take()?;
+        if !auth
+            .headers
+            .keys()
+            .any(|name| name.eq_ignore_ascii_case("cf-aig-authorization"))
+        {
+            auth.headers
+                .insert("cf-aig-authorization".into(), format!("Bearer {key}"));
+        }
+    }
+    auth.env = Some(env);
     Some(auth)
 }
 
@@ -792,13 +889,13 @@ impl ModelRuntime for LocalModels {
                 .catalog
                 .get_all()
                 .filter(|m| self.0.native_provider(&m.provider).is_none())
-                .chain(self.0.native.iter().flat_map(|p| p.provider.models())),
+                .chain(self.0.native.iter().flat_map(NativeProvider::models)),
         )
     }
 
     fn find(&self, provider: &str, id: &str) -> Option<&Model> {
         if let Some(native) = self.0.native_provider(provider) {
-            native.provider.models().iter().find(|m| m.id == id)
+            native.models().iter().find(|m| m.id == id)
         } else {
             self.0.catalog.find(provider, id)
         }
@@ -855,7 +952,7 @@ impl ModelRuntime for LocalModels {
             && provider.is_none_or(|id| native.provider.id() == id)
             && native.provider.configured().await?
         {
-            models.extend(native.provider.models());
+            models.extend(native.models());
         }
         Ok(models)
     }
@@ -1029,6 +1126,60 @@ mod tests {
         assert_eq!(entry["status"]["source"], "FELAN_TEST_FIXTURE_KEY");
         assert!(host.can_login("native-fixture", "api_key"));
         assert!(!session.can_login("native-fixture", "api_key"));
+
+        let models_path = path.join("models.json");
+        std::fs::write(&models_path, br#"{"providers":{"native-fixture":{"baseUrl":"http://127.0.0.1/v1","modelOverrides":{"max":{"name":"Overlay"}},"models":[{"id":"added","name":"Added"}]}}}"#).unwrap();
+        let reloaded = host.with_catalog(ModelRegistry::load_with_store(models_path.clone(), None));
+        let initial = LocalModels::load(
+            path,
+            host.0.runtime.clone(),
+            Some(&registered),
+            Default::default(),
+        )
+        .unwrap();
+        for models in [initial, reloaded.clone()] {
+            let selected = models.find("native-fixture", "max").unwrap();
+            assert_eq!(selected.name, "Overlay");
+            assert_eq!(selected.base_url, "http://127.0.0.1/v1");
+            assert_eq!(
+                models.find("native-fixture", "added").unwrap().name,
+                "Added"
+            );
+            assert_eq!(
+                models
+                    .models()
+                    .filter(|model| model.provider == "native-fixture")
+                    .count(),
+                3
+            );
+            assert_eq!(
+                models
+                    .available_models(Some("native-fixture"))
+                    .await
+                    .unwrap()
+                    .len(),
+                3
+            );
+            assert_eq!(
+                models
+                    .resolve_auth(selected, &Default::default())
+                    .await
+                    .unwrap()
+                    .api_key
+                    .as_deref(),
+                Some("fixture-key")
+            );
+        }
+
+        std::fs::write(&models_path, br#"{"providers":{"native-fixture":{"models":[{"id":"invalid","name":"Invalid","baseUrl":""}]}}}"#).unwrap();
+        let fallback = reloaded.with_catalog(ModelRegistry::load_with_store(models_path, None));
+        assert_eq!(
+            fallback
+                .available_models(Some("native-fixture"))
+                .await
+                .unwrap(),
+            provider.models.iter().collect::<Vec<_>>()
+        );
     }
 
     #[tokio::test]

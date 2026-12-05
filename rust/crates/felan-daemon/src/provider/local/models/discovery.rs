@@ -259,12 +259,16 @@ impl Drop for Active<'_> {
 }
 
 impl LocalModels {
-    fn with_catalog(&self, catalog: ModelRegistry) -> Self {
+    pub(super) fn with_catalog(&self, catalog: ModelRegistry) -> Self {
         let models = &self.0;
+        let mut native = models.native.clone();
+        if let Some(native) = &mut native {
+            native.apply_overlays(&catalog);
+        }
         Self(Arc::new(Models {
             catalog,
             llama: models.llama,
-            native: models.native.clone(),
+            native,
             storage: models.storage.clone(),
             oauth: models.oauth.clone(),
             runtime: models.runtime.clone(),

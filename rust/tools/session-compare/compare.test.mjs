@@ -600,6 +600,31 @@ test('declared differences hide only the declared values', options, () => {
   assert(differences(ref, other, declared).some((s) => s.startsWith(key + ':')));
   assert.equal(applyDeclared(ref, undefined), ref);
 });
+test('the llama rule compares only the built-in command source in snapshot and update catalogs', options, () => {
+  const declared = JSON.parse(readFileSync(new URL('../../session-cases/declared-differences.json', import.meta.url)));
+  const ref = read('llama-discovered-models', new URL('../../session-cases/reference-k16/', import.meta.url));
+  const key = 'server-frames.jsonl', inline = '<inline:@felan-ai/felan/providers/llama>';
+  const rows = ref[key].trim().split('\n').map((line) => JSON.parse(line));
+  const commands = rows.flatMap(({ frame }) => [
+    ...(frame.result?.snapshot?.catalog.commands ?? []), ...(frame.change?.catalog?.commands ?? []),
+  ]).filter((command) => command.name === 'llama');
+  assert.equal(commands.length, 3);
+  const candidate = () => ({ ...ref, [key]: rows.map((row) => JSON.stringify(row) + '\n').join('') });
+  for (const command of commands) command.source = inline;
+  const used = new Set();
+  assert.equal(differences(ref, candidate()).length, 1);
+  assert.deepEqual(differences(ref, candidate(), declared, used), []);
+  assert(used.has('llama-command-source'));
+  const command = commands[0];
+  command.source = 'unrecognized source';
+  assert.equal(differences(ref, candidate(), declared).length, 1);
+  command.source = inline;
+  command.description = 'different description';
+  assert.equal(differences(ref, candidate(), declared).length, 1);
+  command.scope = 'project';
+  const frame = JSON.parse(applyDeclared(candidate(), declared)[key].split('\n')[2]).frame;
+  assert.equal(frame.result.snapshot.catalog.commands.find(({ name }) => name === 'llama').source, inline);
+});
 test('the client build probe rule drops only a status request that follows hello on the real client', options, () => {
   const declared = JSON.parse(readFileSync(new URL('../../session-cases/declared-differences.json', import.meta.url)));
   const ref = read('s09'), client = 'client-frames.jsonl', server = 'server-frames.jsonl';

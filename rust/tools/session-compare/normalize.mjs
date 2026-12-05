@@ -1,12 +1,19 @@
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import { zstdCompressSync } from 'node:zlib';
 import { canonicalRequestPayload } from '../../../packages/session-protocol/dist/requests.js';
 import { requestRetainUntil } from '../../../packages/session-protocol/dist/request-id.js';
 import { compactionEstimates, fallbackRequestSizes } from './derived-fixture-values.mjs';
 
 const rules = JSON.parse(readFileSync(new URL('../../session-cases/normalization.json', import.meta.url)));
+const llamaModulePath = '/apps/felan/dist/providers/llama/extension.js';
+const llamaSources = new Set([
+  `${rules.legacyCheckout}${llamaModulePath}`.slice(0, 128),
+  fileURLToPath(new URL(`../../..${llamaModulePath}`, import.meta.url)).slice(0, 128),
+  '<inline:@felan-ai/felan/providers/llama>',
+]);
 const uuid = new RegExp(rules.uuidPattern, 'g'), entry = new RegExp(rules.entryIdPattern, 'g');
 const iso = new RegExp(rules.isoPattern), filenameDate = new RegExp(rules.transcriptDatePattern);
 const oauthRandom = new RegExp(rules.oauthRandomPattern, 'g');
@@ -438,6 +445,7 @@ export function normalized(files) {
 export function applyDeclared(files, declared, used = new Set()) {
   const name = 'server-frames.jsonl', client = 'client-frames.jsonl';
   if (!declared?.serverFrames?.length || typeof files[name] !== 'string') return files;
+  const normalizeLlamaSource = declared.serverFrames.some((item) => item.name === 'llama-command-source');
   // The real TypeScript client asks for host.status right after hello when the daemon's provider
   // digest differs from its own. Drop exactly those requests and their replies.
   const probes = new Set(), previous = new Map();
@@ -467,12 +475,23 @@ export function applyDeclared(files, declared, used = new Set()) {
     try { row = JSON.parse(line); } catch { return line; }
     if (JSON.stringify(row) !== line) return line;
     const result = row.frame?.outcome === 'accepted' ? row.frame.result : undefined;
-    if (!result) return line;
     let changed = false;
-    if (typeof result.composition?.providerDigest === 'string') {
+    if (typeof result?.composition?.providerDigest === 'string') {
       result.composition.providerDigest = '<declared:provider-digest>';
       used.add('provider-digest');
       changed = true;
+    }
+    if (normalizeLlamaSource) {
+      const change = row.frame?.change;
+      const catalog = result?.snapshot?.catalog ?? (change?.type === 'catalog.updated' ? change.catalog : undefined);
+      if (Array.isArray(catalog?.commands)) {
+        for (const command of catalog.commands) {
+          if (command?.name !== 'llama' || command.kind !== 'extension' || command.scope !== 'temporary' || !llamaSources.has(command.source)) continue;
+          command.source = '<declared:llama-command-source>';
+          used.add('llama-command-source');
+          changed = true;
+        }
+      }
     }
     return changed ? JSON.stringify(row) : line;
   }).join('\n');

@@ -20,6 +20,7 @@ workspace = true
 
 [dependencies]
 felan-daemon.workspace = true
+felan-catalog.workspace = true
 felan-extension.workspace = true
 felan-ext-ask-user.workspace = true
 felan-ext-subagents.workspace = true

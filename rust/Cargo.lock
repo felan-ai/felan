@@ -810,6 +810,7 @@ dependencies = [
  "async-trait",
  "base64",
  "felan-auth",
+ "felan-catalog",
  "felan-daemon",
  "felan-ext-ask-user",
  "felan-ext-background-bash",
