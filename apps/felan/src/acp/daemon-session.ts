@@ -51,7 +51,6 @@ export async function readDaemonHistory(client: SessionClient, session: string, 
     if (seen.has(cursor)) throw new Error('Session history cursor repeated');
     seen.add(cursor);
     const page = accepted(await client.request('session.history', { revision: snapshot.history.revision, branch: snapshot.history.branch, cursor, limit: LIMITS.pageEntries }, { session }));
-    if (page.revision !== snapshot.history.revision || page.branch !== snapshot.history.branch) throw new Error('Session changed while loading history; retry the attachment');
     entries = [...page.entries, ...entries];
     cursor = page.cursor;
   }

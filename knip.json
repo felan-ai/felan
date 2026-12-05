@@ -101,6 +101,19 @@
         "scripts/**/*.mjs!"
       ]
     },
+    "packages/ext-antigravity": {
+      "entry": [
+        "src/index.ts!",
+        "test/**/*.test.ts",
+        "test/fixtures/*.mjs",
+        "scripts/*.mjs!"
+      ],
+      "project": [
+        "src/**/*.ts!",
+        "test/**/*.{ts,mjs}",
+        "scripts/**/*.mjs!"
+      ]
+    },
     "packages/ext-ask-user": {
       "entry": [
         "src/data.ts!",

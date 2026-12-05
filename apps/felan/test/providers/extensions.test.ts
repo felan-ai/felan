@@ -7,6 +7,7 @@ import { pathToFileURL } from 'node:url';
 import { afterEach, expect, it, vi } from 'vitest';
 import { HostAgentRuntime, createFelanServiceRegistry, loadFelanExtensions } from '@felan-ai/agent-core';
 import { builtinExtensionPackages, importLocalExtension, resolveConfiguredExtensionPackages } from '../../src/providers/extensions.js';
+import { createLocalSessionRuntime } from '../../src/providers/session-runtime.js';
 
 const installed: string[] = [];
 afterEach(async () => { await Promise.all(installed.splice(0).map(path => rm(path, { recursive: true, force: true }))); });
@@ -32,16 +33,19 @@ it('preserves the supplied host extension order', () => {
   expect(resolveConfiguredExtensionPackages(packages, undefined)).toEqual(packages);
 });
 
-it('includes Claude Code and DiscreteStack in the packaged host and allows disabling each by its built-in key', async () => {
+it('lists Claude Code, Antigravity and DiscreteStack in the packaged host and can disable each by its built-in key', async () => {
   const host = JSON.parse(await readFile(new URL('../../src/host.json', import.meta.url), 'utf8')) as {
     extensions: Array<{ package: string }>;
   };
   const packages = host.extensions.map(extension => extension.package);
   expect(packages).toContain(builtinExtensionPackages.claudeCode);
+  expect(packages).toContain('@felan-ai/ext-antigravity');
   expect(packages).toContain('@felan-ai/ext-discretestack');
   expect(new Set(packages)).toEqual(new Set(Object.values(builtinExtensionPackages)));
   expect(resolveConfiguredExtensionPackages(packages, { claudeCode: false }))
     .toEqual(packages.filter(name => name !== '@felan-ai/ext-claude-code'));
+  expect(resolveConfiguredExtensionPackages(packages, { antigravity: false }))
+    .toEqual(packages.filter(name => name !== '@felan-ai/ext-antigravity'));
   expect(resolveConfiguredExtensionPackages(packages, { discretestack: false }))
     .toEqual(packages.filter(name => name !== '@felan-ai/ext-discretestack'));
 });
@@ -60,6 +64,32 @@ it('registers the Claude Code command without installing or registering a provid
   expect(commands).toEqual(['claude-code']);
   expect(registerProvider).not.toHaveBeenCalled();
   expect(exec).not.toHaveBeenCalled();
+});
+
+it('loads Antigravity without registering a provider or commands by default', async () => {
+  const hostRuntime = await runtime();
+  const registerCommand = vi.fn();
+  const registerProvider = vi.fn();
+  const warn = vi.spyOn(hostRuntime.logger, 'warn');
+  vi.stubEnv('PATH', hostRuntime.cwd);
+  try {
+    const loaded = await loadFelanExtensions([builtinExtensionPackages.antigravity], importLocalExtension, hostRuntime);
+    expect(loaded).toHaveLength(1);
+    await loaded[0]!.factory({ registerCommand, registerProvider } as Parameters<typeof loaded[0]['factory']>[0]);
+    expect(registerCommand).not.toHaveBeenCalled();
+    expect(registerProvider).not.toHaveBeenCalled();
+    expect(warn).not.toHaveBeenCalled();
+  } finally {
+    vi.unstubAllEnvs();
+  }
+});
+
+it('includes the hidden Claude Code and Antigravity session hooks in worker sessions', () => {
+  const composition = createLocalSessionRuntime({ runtimeService: { create: (cwd, options) => new HostAgentRuntime(cwd, options) } });
+  expect(composition.workerExtensions?.({ id: 'worker', root: 'root', parent: 'root' })).toMatchObject([
+    { name: '@felan-ai/ext-claude-code/worker-session', hidden: true },
+    { name: '@felan-ai/ext-antigravity/worker-session', hidden: true },
+  ]);
 });
 
 it('loads an installed extension named only in host configuration', async () => {

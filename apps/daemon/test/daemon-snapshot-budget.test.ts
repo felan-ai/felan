@@ -45,10 +45,11 @@ it.runIf(supported)('bounds registry attachments, pages omitted history and repl
   expect(snapshot.history.entries.length).toBeLessThan(initialPage.entries.length);
   expect(snapshot.history.cursor).not.toBe(initialPage.cursor);
   const entryIds = snapshot.history.entries.map(entry => entry.entryId);
+  const branchIds = manager.getBranch().map(entry => entry.id);
   let cursor = snapshot.history.cursor;
   expect(cursor).toBeDefined();
   while (cursor) {
-    expect(JSON.parse(Buffer.from(cursor, 'base64url').toString('utf8')).slice(0, 3)).toEqual([id, snapshot.revision, snapshot.branch]);
+    expect(JSON.parse(Buffer.from(cursor, 'base64url').toString('utf8'))).toEqual([id, branchIds[branchIds.indexOf(entryIds[0]!) - 1]]);
     const page = projection.history(cursor, snapshot.revision);
     expect(parseOperationResult('session.history', page)).toEqual(page);
     entryIds.unshift(...page.entries.map(entry => entry.entryId));

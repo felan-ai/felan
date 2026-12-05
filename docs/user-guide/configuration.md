@@ -831,6 +831,15 @@ prices in Felan do not mean free usage or guaranteed plan eligibility.
 See the [Claude Code guide](claude-code.md) for setup, compatibility, privacy,
 long-context behavior, and troubleshooting.
 
+### Antigravity provider
+
+Felan lists `builtinExtensions.antigravity` by default, and the provider offers
+its models when the `agy` CLI is installed. To turn it off, set
+`extensionConfig["antigravity"].enabled` to `false` in `/settings` or in
+`$FELAN_AGENT_DIR/settings.json`, then start a new session or use `/reload`.
+See the [Antigravity guide](antigravity.md) for sign-in, model selection, and
+other settings.
+
 ### Background processes
 
 `extensionConfig.backgroundBash.foregroundTimeoutSeconds` controls how long a

@@ -67,8 +67,11 @@ importers:
         specifier: workspace:*
         version: link:../../packages/agent-core
       '@felan-ai/daemon':
-        specifier: workspace:0.8.14
+        specifier: workspace:0.8.15
         version: link:../daemon
+      '@felan-ai/ext-antigravity':
+        specifier: workspace:*
+        version: link:../../packages/ext-antigravity
       '@felan-ai/ext-ask-user':
         specifier: workspace:*
         version: link:../../packages/ext-ask-user
@@ -195,6 +198,12 @@ importers:
       typebox:
         specifier: 1.3.27
         version: 1.3.27
+
+  packages/ext-antigravity:
+    devDependencies:
+      '@felan-ai/agent-core':
+        specifier: workspace:*
+        version: link:../agent-core
 
   packages/ext-ask-user:
     dependencies:

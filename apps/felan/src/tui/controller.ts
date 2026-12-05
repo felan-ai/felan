@@ -2,6 +2,7 @@ import { LIMITS, type Message, type Operation, type OperationParams, type Operat
 import type { DaemonIdentity } from '@felan-ai/session-protocol';
 import type { SessionClient } from '../client/client.js';
 import { describeBlocked } from '../client/diagnostics.js';
+import { joinOlderHistory } from '../client/history-join.js';
 import { formatHostBlocked } from '../client/daemon-blocked.js';
 import type { SessionListing } from './session-navigator.js';
 
@@ -420,7 +421,8 @@ export class TuiSessionController {
     const session = this.selected;
     for (let attempt = 0; attempt < 3 && !this.closed && session === this.selected; attempt++) {
       const snapshot = this.snapshot; if (!snapshot) return;
-      const entries = [...snapshot.history.entries]; const cursors = new Set<string>(); let cursor = snapshot.history.cursor; let retry = false;
+      const seam = snapshot.history.entries[0]?.entryId;
+      const older: Message[] = []; const cursors = new Set<string>(); let cursor = snapshot.history.cursor; let retry = false;
       while (cursor && !this.closed && session === this.selected) {
         if (cursors.has(cursor)) throw new Error('Session history cursor repeated.');
         cursors.add(cursor);
@@ -429,12 +431,15 @@ export class TuiSessionController {
           if (result.error.code === 'resync_required') { retry = true; break; }
           throw new Error(outcomeText(result));
         }
-        entries.unshift(...result.result.entries);
+        older.unshift(...result.result.entries);
         cursor = result.result.cursor;
       }
       if (this.closed || session !== this.selected) return;
-      if (retry || this.snapshot?.branch !== snapshot.branch || this.snapshot.revision !== snapshot.revision) continue;
-      this.retained = { session: snapshot.session, branch: snapshot.branch, entries }; this.reconcilePromptEchoes(); this.emit(); return;
+      const current = this.retained;
+      if (retry || !current || current.session !== session) continue;
+      const entries = snapshot.history.cursor ? joinOlderHistory(older, current.entries, seam) : [...snapshot.history.entries];
+      if (!entries) continue;
+      this.retained = { ...current, entries }; this.reconcilePromptEchoes(); this.emit(); return;
     }
     if (!this.closed) this.setNotice('Session history changed while loading. Retry history after the current turn settles.');
   }

@@ -122,6 +122,8 @@ for (const requiredNotice of [
   'pi-rtk-optimizer 0.9.0',
   'pi-claude-bridge 0.9.3',
   '874fa7c2678456336f23b64e784e2057e608d83e',
+  '@felan-ai/ext-antigravity',
+  '@juanbenjumea/pi-agy',
   'Microsoft MarkItDown 0.1.7',
   'https://github.com/JuliusBrussee/caveman',
   'pi-cbm 1.2.1',
@@ -287,6 +289,18 @@ for (const requiredNotice of [
     errors.push(`packages/ext-claude-code/NOTICE is missing ${requiredNotice}`);
   }
 }
+const antigravityNotice = readFileSync(resolve(root, 'packages/ext-antigravity/NOTICE'), 'utf8');
+for (const requiredNotice of [
+  '@juanbenjumea/pi-agy',
+  'https://github.com/huaxel/pi-agy',
+  'MIT License',
+  'No source code from',
+  'not affiliated with or endorsed by Google',
+]) {
+  if (!antigravityNotice.includes(requiredNotice)) {
+    errors.push(`packages/ext-antigravity/NOTICE is missing ${requiredNotice}`);
+  }
+}
 const webAccessNotice = readFileSync(resolve(root, 'packages/ext-web-access/NOTICE'), 'utf8');
 for (const requiredNotice of [
   'pi-web-access 0.18.0',
@@ -334,6 +348,8 @@ for (const requiredNotice of [
   '@felan-ai/ext-model-tools',
   '@felan-ai/ext-fusion',
   '@felan-ai/ext-claude-code',
+  '@felan-ai/ext-antigravity',
+  '@juanbenjumea/pi-agy',
 ]) {
   if (!tuiNotice.includes(requiredNotice)) {
     errors.push(`apps/felan/NOTICE is missing ${requiredNotice}`);

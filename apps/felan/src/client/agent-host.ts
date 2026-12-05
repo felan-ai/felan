@@ -3,6 +3,7 @@ import { COMPACTION_MESSAGE_TYPE, parseCompactionPresentation } from '@felan-ai/
 import type { Execution, Message } from '@felan-ai/session-protocol';
 import type { AgentNavigatorHost, AgentNavigatorRecord } from '../subagents/agent-navigator.js';
 import type { SessionClient } from './client.js';
+import { joinOlderHistory } from './history-join.js';
 import { projectedNativeMessage, projectedStreamingContent, projectedStreamingMessage } from './message-display.js';
 
 type Client = Pick<SessionClient, 'readAttachment' | 'subscribe' | 'attach' | 'detach' | 'request' | 'status' | 'capabilities'>;
@@ -266,16 +267,18 @@ export class ClientAgentHost implements AgentNavigatorHost {
     for (let attempt = 0; attempt < 3; attempt++) {
       const snapshot = this.client.readAttachment(session)?.state.snapshot;
       if (!snapshot || this.closed) return;
-      let cursor = snapshot.history.cursor; let entries = [...snapshot.history.entries]; const seen = new Set<string>(); let retry = false;
+      const seam = snapshot.history.entries[0]?.entryId;
+      let cursor = snapshot.history.cursor; let older: Message[] = []; const seen = new Set<string>(); let retry = false;
       while (cursor) {
         if (seen.has(cursor)) throw new Error('Transcript cursor did not advance.'); seen.add(cursor);
         const response = await this.client.request('session.history', { cursor, revision: snapshot.revision, branch: snapshot.branch }, { session });
         if (this.closed || this.histories.get(session) !== target) return;
         if (response.outcome !== 'accepted') { if (response.error.code === 'resync_required') { retry = true; break; } throw new Error(response.error.message); }
-        entries = [...response.result.entries, ...entries]; cursor = response.result.cursor;
+        older = [...response.result.entries, ...older]; cursor = response.result.cursor;
       }
-      if (retry || this.client.readAttachment(session)?.state.snapshot?.branch !== snapshot.branch) continue;
-      target.entries = entries; target.branch = snapshot.branch; target.loaded = true; return;
+      const entries = retry ? undefined : joinOlderHistory(older, target.entries, seam);
+      if (!entries) continue;
+      target.entries = entries; target.loaded = true; return;
     }
     throw new Error('Transcript changed while loading older entries. Reopen to retry.');
   }

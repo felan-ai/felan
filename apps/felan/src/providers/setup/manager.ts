@@ -22,6 +22,8 @@ export interface SetupManagerOptions {
   models: Pick<ModelRuntime, 'getProviders' | 'getProviderAuthStatus' | 'isUsingOAuth' | 'listCredentials' | 'logout'>;
   assertCurrent(): void;
   dependencies?: readonly SetupDependency[];
+  /** Session model providers with nothing to install. They count for model readiness and have no checklist row. */
+  modelProviders?: readonly Pick<SetupDependency, 'extension' | 'check'>[];
   login?: typeof startAuthWorker;
   refreshModels?(provider: string, signal: AbortSignal): Promise<void>;
   open(value: string, signal: AbortSignal): Promise<void>;
@@ -96,7 +98,7 @@ export class HostSetupManager {
 
   async modelProviderReady(): Promise<boolean> {
     this.check();
-    const candidates = this.dependencies.filter(dependency => dependency.providesModels);
+    const candidates = [...this.dependencies.filter(dependency => dependency.providesModels), ...(this.options.modelProviders ?? [])];
     if (!candidates.length) return false;
     const settings = await readDaemonGlobalSettings(this.options.agentDir, this.options.assertCurrent);
     for (const dependency of candidates) {

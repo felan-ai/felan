@@ -32,6 +32,13 @@ providing bounded automatic names for local interactive root sessions. Its
 package-level license and notice are included in
 packages/ext-session-title/LICENSE and NOTICE.
 
+@felan-ai/ext-antigravity is original Felan MIT-licensed extension code
+that provides the Antigravity model provider. Its design was informed by
+@juanbenjumea/pi-agy by Juan Benjumea, licensed under the MIT License and
+available at https://github.com/huaxel/pi-agy. It includes no source code from
+that project and is not affiliated with or endorsed by Google. See
+packages/ext-antigravity/LICENSE and packages/ext-antigravity/NOTICE.
+
 @felan-ai/ext-discretestack is original Felan MIT-licensed extension code
 that provides the DiscreteStack model provider. See
 packages/ext-discretestack/LICENSE and packages/ext-discretestack/NOTICE for
