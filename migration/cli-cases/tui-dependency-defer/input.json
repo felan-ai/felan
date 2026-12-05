@@ -11,7 +11,8 @@
     {
       "args": [
         "--daemon-runtime",
-        "@runtime@"
+        "@runtime@",
+        "--verbose"
       ],
       "terminal": true,
       "terminalActions": [
@@ -20,7 +21,7 @@
           "send": "\u001b"
         },
         {
-          "when": "get the job done",
+          "when": "Daemon 0.",
           "signal": "SIGTERM"
         }
       ]

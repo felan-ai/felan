@@ -108,9 +108,9 @@ export const attached = {
   'daemon-blocked-status': { ...running(daemon('status')), blocked: true },
   'daemon-blocked-stop': { ...running(daemon('stop')), blocked: true },
   'tui-dependency-defer': { steps: [{ args: daemon('start') }, {
-    args: ['--daemon-runtime', starter], terminal: true, terminalActions: [
+    args: ['--daemon-runtime', starter, '--verbose'], terminal: true, terminalActions: [
       { when: 'Escape decides later.', send: '\u001b' },
-      { when: 'get the job done', signal: 'SIGTERM' },
+      { when: 'Daemon 0.', signal: 'SIGTERM' },
     ],
   }] },
   'tui-dependency-confirm-decline': { steps: [{ args: daemon('start') }, {

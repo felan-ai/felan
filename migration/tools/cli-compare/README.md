@@ -130,7 +130,7 @@ The catalog is in `catalog.mjs`. These cases include deliberate failures. An exi
 
 These cases start the TUI in a pseudo-terminal. The runner compares their exit status, the frames the client sent and the model requests. It does not compare the bytes the TUI wrote, because how many escape sequences a TUI writes depends on render timing. `migration/tools/tui-compare` compares the screens.
 
-- `tui-dependency-defer`
+- `tui-dependency-defer` presses Escape on the checklist and waits for the verbose daemon notice before sending SIGTERM. Both clients print that notice after attaching to the new session. The greeting can appear before attachment.
 - `tui-dependency-confirm-decline`
 - `tui-resume-picker-cancel`
 - `tui-extension-local`

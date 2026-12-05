@@ -18,9 +18,12 @@ Save this as `$HOME/.local/bin/felan-rs`, set its mode to `0755`, and put `$HOME
 
 ```sh
 #!/bin/sh
+unset FELAN_AGENT_DIR PI_CODING_AGENT_DIR
 export FELAN_RUST_TRIAL_HOME="$HOME/.felan-rust-trial"
 exec "$HOME/.local/libexec/felan-rs/felan" "$@"
 ```
+
+The `unset` line keeps a relocated production agent directory out of the trial when the wrapper is started from a shell that has those variables, for example a shell tool inside a Felan session.
 
 Run `felan-rs login` to configure a model provider in the trial. It uses the same terminal setup as `felan acp login`. Then change to your project and run `felan-rs`. The client starts its own copy of the daemon. Use `felan-rs daemon status` and `felan-rs daemon stop` for this daemon. Run the wrapper for all trial commands so the target does not depend on which shell you opened.
 

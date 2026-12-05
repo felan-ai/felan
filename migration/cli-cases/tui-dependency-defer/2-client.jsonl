@@ -2,3 +2,6 @@
 {"connection":1,"frame":{"v":1,"id":"<uuid4:2>","op":"host.status","params":{}}}
 {"connection":1,"frame":{"v":1,"id":"<uuid4:3>","op":"host.setup.catalog","params":{}}}
 {"connection":1,"frame":{"v":1,"id":"<uuid7:4>","op":"sessions.create","params":{"cwd":"<fixture>/work"}}}
+{"connection":1,"frame":{"v":1,"id":"<uuid7:5>","op":"attach","params":{"expected":{"namespaceId":"<namespace>","instanceId":"<uuid4:6>","agentDir":"<fixture>/rt/agent","rootSet":["<fixture>/rt"]}},"session":"<uuid7:7>"}}
+{"connection":1,"frame":{"v":1,"id":"<uuid4:8>","op":"executions.list","params":{"limit":100},"session":"<uuid7:7>"}}
+{"connection":1,"frame":{"v":1,"id":"<uuid7:9>","op":"detach","params":{"attachmentId":"<uuid4:10>"},"session":"<uuid7:7>"}}
