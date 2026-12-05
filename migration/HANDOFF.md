@@ -58,7 +58,7 @@ Each comparison tool uses one fixed `/tmp` directory. Never run two runs of the 
 
 ## State
 
-Kept current by the coordinating session. Last written on 2026-12-05 after the codemode tool, the Linux findings and the cleanup error were closed. If this section is stale, `git log`, `git status` and the session task list say what happened since.
+Kept current by the coordinating session. Last written on 2026-12-05 in the evening. No unit is running and the worktree is clean. If this section is stale, `git log`, `git status` and the session task list say what happened since.
 
 Every unit of the last stage that is not on hold is committed. The reorganization (R1, ADR-038) moved every file and changed four things in the product: the default host configuration is a copy in `crates/felan-daemon-bin/src/host.json`, the versions of the TypeScript release are constants in `felan_protocol::release`, 141 tests carry the `migration` feature marker, and 33 compile-time reads of outside files in test code became run-time reads.
 
@@ -66,11 +66,12 @@ Checks of the reorganized tree are listed in the commit that made it and in `MAP
 
 Open next, in this order:
 
-1. The user tries the trial: `felan-rs` is installed on this machine (`~/.local/bin/felan-rs`, binary in `~/.local/libexec/felan-rs`, home `~/.felan-rust-trial`, ADR-039, `TRIAL.md`). The installed binary is from `9c8adbdb` and has the codemode tool. The user has to log in there. No provider has been run against a real account yet. Rebuild and reinstall the binary after changes the user should try.
-2. K21 (T-601002, prompt `prompts/K21.md`): the order of the reply to an answered interaction and the frames of the resumed requester. Seen once in the Linux container, see `MAP.md`. It owns the crates `felan-daemon` and `felan-daemon-bin` and new files on host `k18`. If it has uncommitted files and no running subagent, read its session task notes and continue from its prompt.
-3. F1 after the trial, with the user's confirmation.
+1. The user tries the trial: `felan-rs` is installed on this machine (`~/.local/bin/felan-rs`, binary in `~/.local/libexec/felan-rs`, home `~/.felan-rust-trial`, ADR-039, `TRIAL.md`). The installed binary is from `631426a5` and has the codemode tool. The user has to log in there. No provider has been run against a real account yet. Rebuild and reinstall the binary after changes the user should try.
+2. F1 after the trial, with the user's confirmation.
 
-Closed on 2026-12-05 after the reorganization: K15 (`codemode`, three commits), L1g (the Linux container matches 198 of 198 on both daemons, `e41768f8`) and X13 (the cleanup error of the command-line comparison, `fa93d754`). The last full check by the coordinating session ran on the tree of `9c8adbdb`: format, lint, 715 tests without Node and 857 with it, the session recordings on macOS and in the container, the command-line cases and the ACP exchanges. The tmux catalogs ran on `d83df174` (38, 61 and 87 scenarios on both daemons); the commits since then change the codemode tool and the comparison tools only.
+Closed on 2026-12-05 after the reorganization: K15 (`codemode`, three commits), L1g (the Linux container, `e41768f8`), X13 (the cleanup error of the command-line comparison, `fa93d754`) and K21 (the reply to an answered question of a child session, `631426a5`). The last full check by the coordinating session ran on the tree of `631426a5`: format, lint, 716 tests without Node and 858 with it, the session recordings on macOS (182, and 20 on `k18`, `k19`, `k20` and `k15`) and in the container (199 of 199 on each daemon), the command-line cases, the ACP exchanges and the three tmux catalogs.
+
+The Linux check shares one build cache between checkouts. Until `4599dae9` it could reuse a build older than the sources, because the copy keeps file times. If a container result looks too good or a crate fails to compile against a sibling, look at the line `Source times:` of the run.
 
 The branch `feat/rust-port` is on GitHub since 2026-12-05. The workflow `.github/workflows/rust.yml` passed on Linux and macOS for `6651754e`. The user asked for that push. Later commits are local, ask before pushing again.
 
