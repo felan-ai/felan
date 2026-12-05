@@ -14,7 +14,7 @@ Written on 2026-12-04 for a session that continues the port. It points to files 
 ## Where the port stands
 
 - The Rust `felan` binary holds the command line, the headless client, the TUI, ACP and the daemon. It matches the original in every comparison on macOS, on both daemons and when it starts its own daemon. `MAP.md`, "State after M7", has the numbers.
-- The last stage has 68 units. 55 are done, K18, P11, X10 and A4 are running, K19 follows, and the other eight are on hold or with the user: PF3, W1, D0, D1, M6, F1, L1d and K15.
+- The last stage has 72 units. 59 are done, K19, X11 and V8 are running or being gated, K20 and L1f follow, and the other eight are on hold or with the user: PF3, W1, D0, D1, M6, F1, L1d and K15.
 - Two worktrees exist. `/Users/milkoslavov/workspace/felan-ai/felan-rust` on `feat/rust-port` is the main one. `/Users/milkoslavov/workspace/felan-ai/felan-rust-perf` on `perf/rust-daemon` held the performance units and is merged. It has no `node_modules`.
 
 ## How the session runs subagents
@@ -49,7 +49,7 @@ Each comparison tool uses one fixed `/tmp` directory. Never run two runs of the 
 
 ## State
 
-Kept current by the coordinating session. Last written on 2026-12-05 at 03:20. If this section is stale, `git log`, `git status` and the session task list say what happened since.
+Kept current by the coordinating session. Last written on 2026-12-05 at 06:40. If this section is stale, `git log`, `git status` and the session task list say what happened since.
 
 Gate M7 is closed on `a2be8234`. The commits after it changed a test harness, tools and documents only, so the binaries built from the head are the ones M7 verified.
 
@@ -57,12 +57,13 @@ After the gate it turned out that the comparisons do not see what a default scri
 
 llama.cpp runs in the daemon since `7edfa514` (K16), with six scenarios on a tenth session host, `k16`. Both daemons match 174 recordings.
 
-Running when this was written, as a subagent, nothing of it committed:
-- K18 (T-002EB1): the settings and host keys the daemon stores and does not apply. It owns the daemon crates, `felan-engine` and, where needed, `felan-ext-subagents`, `felan-tools` and `felan-remote`. Gate it with all session recordings on both daemons, 182 before it (K17, `84094add`, added eight).
-- P11 (T-64D004): Anthropic workload federation and DiscreteStack overlays, in `felan-auth`, `felan-catalog`, `felan-models-anthropic` and `felan-ext-discretestack`. Gate it with format, lint and tests of those crates, and with the session recordings if `felan-catalog` or `felan-auth` changed.
-- X10 (T-6BC025): the MCP stream, in `felan-ext-mcp`. Gate it with format, lint and tests of the crate and the session recordings of host `k8`, which holds the MCP scenarios.
-- A4 (T-AE0875): a read-only audit of the TUI and client crates and of three switch kinds. Its findings go into I-005 and into new units.
-K19 follows K18, because both change the daemon crates: `MAP.md` lists what it covers, and its prompt is not written yet. The tmux catalogs hold 33, 56 and 82 scenarios since the shortcut fix (V7, `2c8ef860`).
+Committed on 2026-12-05: the stored-only settings (K18, `0e625717`), Anthropic workload federation and DiscreteStack overlays (P11, `dcbcb399`) and the MCP stream (X10, `e851e906`). Both daemons match 189 session recordings on eleven hosts, `k18` being the new one. The audits A3 and A4 are closed, and I-005 holds what they found.
+
+Running when this was written, nothing of it committed:
+- V8 (T-9C0FCC): the screen paths in `felan-tui`, with five scenarios in `tools/tui-compare/scenarios/v8.mjs` that are already in the catalog. The subagent has finished and did not run the rebuilt client in tmux. The coordinating session's gate is `/tmp/ra-out/v8-gate.sh` with its log beside it: format, lint, tests, the five scenarios on both daemon setups, then the three catalogs (38, 61 and 87 expected). Commit `crates/felan-tui`, `v8.mjs` and `catalog.mjs` when it passes.
+- K19 (T-03B921): dynamic thinking and the llama.cpp fallback classifier, as a subagent. It owns the daemon crates, `felan-engine` and `felan-models-classifiers`. Gate it with all session recordings on both daemons, 189 before it, with a daemon built in the worktree and not in a copy: the llama.cpp command source holds the build path, and the six recordings of `k16` fail otherwise.
+- X11 (T-050F15): the powerline footer mid-turn, as a subagent. It owns `felan-ext-powerline` and `tools/tui-compare/scenarios/prewalk-review.mjs`. Until it lands, the three `prewalk-review` scenarios can fail on the packaged host with the client on its own daemon (`ctx 15/128k` against `ctx 11k/128k` at the checkpoint `entry`). The binary from before K18 fails the same way, so it is a race and not a regression.
+Next, one after the other because each changes what the one before has: K20 (T-185F42, the daemon items in `MAP.md`, prompt not written), then L1f (no task yet). The README bullets that A3 and A4 found stale are not corrected yet: the lists are in the results of T-7FA2FF and T-AE0875.
 Treat any uncommitted file as unfinished work of the unit that owns it. To build a `felan` binary while a unit has the daemon crates in an unfinished state, archive the head into a scratch directory and copy the finished unit's files over it, as `tools/client-perf/README.md` describes.
 
 Waiting for the user:
