@@ -77,6 +77,25 @@
       }
     },
     {
+      "release": "after-read"
+    },
+    {
+      "wait": {
+        "change.type": "message.completed",
+        "change.message.role": "assistant",
+        "change.message.content.0.text": "The fixture describes a violet bicycle."
+      },
+      "save": {
+        "finalAnswer1": "change.message.entryId"
+      }
+    },
+    {
+      "wait": {
+        "change.type": "branch.updated",
+        "change.branch": "$finalAnswer1"
+      }
+    },
+    {
       "wait": {
         "change.type": "run.updated",
         "change.run.state": "idle",
@@ -107,7 +126,8 @@
           "text": " a violet bicycle.",
           "delay": 100
         }
-      ]
+      ],
+      "startAfter": "after-read"
     }
   ]
 }

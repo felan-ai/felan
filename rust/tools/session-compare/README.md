@@ -1,16 +1,18 @@
 # Session comparison runner
 
-Run these commands from the worktree root with Node 22.23.4 and the existing TypeScript build. Check `ps` for `session-compare/run.mjs` and the `k10` and `k12` recorders before each run. Wait if one is active. The runner creates a private fixture directory exclusively and never adopts another run's directory.
+Run these commands from the worktree root with Node 22.23.4 and the existing TypeScript build. Check `ps` for `session-compare/run.mjs` and host recorders before each run. Wait if one is active. The runner creates a private fixture directory exclusively and never adopts another run's directory.
 
 ```sh
-ps -Ao pid,comm,args | grep -E '[s]ession-compare/run\.mjs|[s]ession-cases/(k10|k12)/record\.mjs'
+ps -Ao pid,comm,args | grep -E '[s]ession-compare/run\.mjs|[s]ession-cases/[^ ]*/record\.mjs'
 FELAN_COMPARE_HOST=k7 FELAN_COMPARE_ONLY=codex-responses-sse \
   node rust/tools/session-compare/run.mjs record --daemon ts --refresh
 ```
 
 Use `--refresh` only after a scenario changes. The recorder writes the first TypeScript capture only if a second TypeScript run matches it. Never edit a recording by hand.
 
-Use `startAfter` on a scripted provider reply to hold the HTTP headers or the first WebSocket event until a scenario's `release` step. A part's `after` holds only that part. To put the reply after a projection flush, wait for the preceding user message or tool result to complete before releasing the reply.
+Use `startAfter` on a scripted provider reply to hold the HTTP headers or the first WebSocket event until a scenario's `release` step. A part's `after` holds only that part. To put the reply after a projection flush, wait for the preceding user message or the specific tool result's `message.completed` frame before releasing the reply. A fixed `startDelay` does not guarantee that order. Before sending the next client request or ending the case, wait for any final assistant branch update the recording needs. Save the assistant message's entry ID and match that ID in `branch.updated`.
+
+For a child without an attached client, `waitForMessages` can wait for the child's projected message count. For a memory worker, `waitForMemoryJournal` waits for the named tool result in its retained journal. Release the next reply after those steps.
 
 A scenario with `webStartAfter` uses the same named release to hold the web fixture response. `mcpDiscoveryAfter` holds the OAuth server metadata response until the scenario releases it. A scenario can use `releaseWorkspaceFile` to create a named marker in its isolated working directory after it observes a foreground process or tool frame. A scripted shell command can wait for that marker before exiting.
 
@@ -20,7 +22,7 @@ node rust/tools/session-compare/run.mjs compare --daemon-cmd /absolute/path/to/r
 node --test rust/tools/session-compare/*.test.mjs
 ```
 
-Omit `FELAN_COMPARE_ONLY` for a full host run, except on [`k12`](../../session-cases/k12/README.md). See the [scenario catalog](../../session-cases/README.md) for hosts, artifact formats and the previously declared differences. The [Linux check](../linux-check/README.md) runs all nine hosts in a separate container.
+Omit `FELAN_COMPARE_ONLY` for a full host run, except on [`k12`](../../session-cases/k12/README.md). Use the host recorders for [`k19`](../../session-cases/k19/README.md) and [`k20`](../../session-cases/k20/README.md). See the [scenario catalog](../../session-cases/README.md) for hosts, artifact formats and the previously declared differences. The [Linux check](../linux-check/README.md) runs all nine hosts in a separate container.
 
 `fixture.json` records the runner's canonical temporary root and UID independently of the daemon output. Recordings without that file predate it and use the macOS root and UID listed in `normalization.json`. The comparator derives the namespace from the fixture's `rt` path and checks each capture against its own fixture values. A foreign path, principal or derived key still counts as a difference.
 

@@ -59,6 +59,27 @@
       }
     },
     {
+      "waitForRequests": 1
+    },
+    {
+      "waitForMemoryJournal": "call_update_memory"
+    },
+    {
+      "release": "after-update-memory"
+    },
+    {
+      "waitForMemoryJournal": "call_page"
+    },
+    {
+      "release": "after-page"
+    },
+    {
+      "waitForMemoryJournal": "call_index"
+    },
+    {
+      "release": "after-index"
+    },
+    {
       "waitForRequests": 4
     },
     {
@@ -93,7 +114,8 @@
           "id": "call_page"
         }
       ],
-      "finish": "tool_calls"
+      "finish": "tool_calls",
+      "startAfter": "after-update-memory"
     },
     {
       "parts": [
@@ -106,7 +128,8 @@
           "id": "call_index"
         }
       ],
-      "finish": "tool_calls"
+      "finish": "tool_calls",
+      "startAfter": "after-page"
     },
     {
       "parts": [
@@ -117,7 +140,8 @@
           "text": " the bicycle color.",
           "delay": 100
         }
-      ]
+      ],
+      "startAfter": "after-index"
     }
   ],
   "captureMemoryRun": true

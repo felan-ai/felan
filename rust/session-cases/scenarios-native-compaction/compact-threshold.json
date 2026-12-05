@@ -4,15 +4,19 @@
     {"send": {"op": "sessions.create", "params": {"cwd": "$cwd"}}, "save": {"session": "result.sessionId"}},
     {"send": {"op": "attach", "session": "$session", "params": {"expected": "$identity"}}},
     {"send": {"op": "prompt", "session": "$session", "params": {"text": "The first turn records the violet bicycle and the blue road. Keep the route and the travel notes."}}, "save": {"run": "result.runId"}},
+    {"wait": {"change.type": "message.completed", "change.message.role": "assistant", "change.message.content.0.text": "The bicycle followed the blue road."}, "save": {"firstAnswer": "change.message.entryId"}},
+    {"wait": {"change.type": "branch.updated", "change.branch": "$firstAnswer"}},
     {"wait": {"change.type": "run.updated", "change.run.state": "idle", "change.run.id": "$run"}},
     {"send": {"op": "prompt", "session": "$session", "params": {"text": "For the second turn, explain where the route ends and which blue signs mark the last segment."}}, "save": {"run": "result.runId"}},
+    {"wait": {"change.type": "message.completed", "change.message.role": "user", "change.message.content.0.text": "For the second turn, explain where the route ends and which blue signs mark the last segment."}},
+    {"release": "second-answer"},
     {"wait": {"change.type": "presentation.updated", "change.presentation.id": "compaction:progress"}},
     {"release": "summary"},
     {"wait": {"change.type": "run.updated", "change.run.state": "idle", "change.run.id": "$run"}}
   ],
   "provider": [
     {"parts": [{"text": "The bicycle followed the blue road."}]},
-    {"parts": [{"text": "The route ends at the red bridge under the blue signs."}], "usage": {"prompt_tokens": 6000, "completion_tokens": 20, "total_tokens": 6020}},
+    {"startAfter": "second-answer", "parts": [{"text": "The route ends at the red bridge under the blue signs."}], "usage": {"prompt_tokens": 6000, "completion_tokens": 20, "total_tokens": 6020}},
     {"parts": [{"text": "The route follows the blue road to the red bridge.", "after": "summary"}]}
   ],
   "model": {"contextWindow": 8192, "settings": {"compaction": {"keepRecentTokens": 20, "reserveTokens": 3000}}}

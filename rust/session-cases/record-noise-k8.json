@@ -185,6 +185,11 @@
     }
   },
   "web-search": {
+    "fixture.json": {
+      "value": 0,
+      "order": 0,
+      "lineCount": 0
+    },
     "client-frames.jsonl": {
       "value": 5,
       "order": 0,
@@ -217,6 +222,11 @@
     }
   },
   "cbm-tools": {
+    "fixture.json": {
+      "value": 0,
+      "order": 0,
+      "lineCount": 0
+    },
     "client-frames.jsonl": {
       "value": 5,
       "order": 0,
@@ -281,6 +291,11 @@
     }
   },
   "browser-authorize": {
+    "fixture.json": {
+      "value": 0,
+      "order": 0,
+      "lineCount": 0
+    },
     "client-frames.jsonl": {
       "value": 5,
       "order": 0,
@@ -313,6 +328,11 @@
     }
   },
   "browser-run": {
+    "fixture.json": {
+      "value": 0,
+      "order": 0,
+      "lineCount": 0
+    },
     "client-frames.jsonl": {
       "value": 5,
       "order": 0,
@@ -345,6 +365,11 @@
     }
   },
   "browser-skill": {
+    "fixture.json": {
+      "value": 0,
+      "order": 0,
+      "lineCount": 0
+    },
     "client-frames.jsonl": {
       "value": 5,
       "order": 0,
@@ -409,13 +434,18 @@
     }
   },
   "browser-authorize-deny": {
+    "fixture.json": {
+      "value": 0,
+      "order": 0,
+      "lineCount": 0
+    },
     "client-frames.jsonl": {
       "value": 6,
       "order": 0,
       "lineCount": 0
     },
     "server-frames.jsonl": {
-      "value": 24,
+      "value": 26,
       "order": 0,
       "lineCount": 0
     },
@@ -473,6 +503,11 @@
     }
   },
   "browser-authorize-observer": {
+    "fixture.json": {
+      "value": 0,
+      "order": 0,
+      "lineCount": 0
+    },
     "client-frames.jsonl": {
       "value": 9,
       "order": 0,
@@ -505,6 +540,11 @@
     }
   },
   "mcp-tools": {
+    "fixture.json": {
+      "value": 0,
+      "order": 0,
+      "lineCount": 0
+    },
     "client-frames.jsonl": {
       "value": 5,
       "order": 0,
@@ -537,6 +577,11 @@
     }
   },
   "mcp-failed": {
+    "fixture.json": {
+      "value": 0,
+      "order": 0,
+      "lineCount": 0
+    },
     "client-frames.jsonl": {
       "value": 5,
       "order": 0,
@@ -569,6 +614,11 @@
     }
   },
   "mcp-no-console": {
+    "fixture.json": {
+      "value": 0,
+      "order": 0,
+      "lineCount": 0
+    },
     "client-frames.jsonl": {
       "value": 5,
       "order": 0,
@@ -638,6 +688,11 @@
     }
   },
   "mcp-oauth-denied": {
+    "fixture.json": {
+      "value": 0,
+      "order": 0,
+      "lineCount": 0
+    },
     "client-frames.jsonl": {
       "value": 5,
       "order": 0,
@@ -776,13 +831,18 @@
     }
   },
   "browser-authorize-deny-twice": {
+    "fixture.json": {
+      "value": 0,
+      "order": 0,
+      "lineCount": 0
+    },
     "client-frames.jsonl": {
       "value": 8,
       "order": 0,
       "lineCount": 0
     },
     "server-frames.jsonl": {
-      "value": 43,
+      "value": 47,
       "order": 0,
       "lineCount": 0
     },
@@ -966,6 +1026,11 @@
     }
   },
   "memory-dream": {
+    "fixture.json": {
+      "value": 0,
+      "order": 0,
+      "lineCount": 0
+    },
     "client-frames.jsonl": {
       "value": 3,
       "order": 0,

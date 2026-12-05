@@ -60,6 +60,32 @@
     },
     {
       "wait": {
+        "change.type": "message.completed",
+        "change.message.role": "tool",
+        "change.message.content.0.id": "call_browser"
+      }
+    },
+    {
+      "release": "after-browser"
+    },
+    {
+      "wait": {
+        "change.type": "message.completed",
+        "change.message.role": "assistant",
+        "change.message.content.0.text": "The snapshot contains a violet bicycle."
+      },
+      "save": {
+        "finalAnswer1": "change.message.entryId"
+      }
+    },
+    {
+      "wait": {
+        "change.type": "branch.updated",
+        "change.branch": "$finalAnswer1"
+      }
+    },
+    {
+      "wait": {
         "change.type": "run.updated",
         "change.run.state": "idle",
         "change.run.id": "$run"
@@ -92,7 +118,8 @@
           "text": " bicycle.",
           "delay": 100
         }
-      ]
+      ],
+      "startAfter": "after-browser"
     }
   ],
   "tools": {

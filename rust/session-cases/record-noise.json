@@ -192,6 +192,11 @@
     }
   },
   "s02": {
+    "fixture.json": {
+      "value": 0,
+      "order": 0,
+      "lineCount": 0
+    },
     "client-frames.jsonl": {
       "value": 5,
       "order": 0,
@@ -261,13 +266,18 @@
     }
   },
   "s04": {
+    "fixture.json": {
+      "value": 0,
+      "order": 0,
+      "lineCount": 0
+    },
     "client-frames.jsonl": {
       "value": 6,
       "order": 0,
       "lineCount": 0
     },
     "server-frames.jsonl": {
-      "value": 23,
+      "value": 25,
       "order": 0,
       "lineCount": 0
     },
@@ -776,6 +786,11 @@
     }
   },
   "restart-question": {
+    "fixture.json": {
+      "value": 0,
+      "order": 0,
+      "lineCount": 0
+    },
     "client-frames.jsonl": {
       "value": 9,
       "order": 0,
@@ -904,6 +919,11 @@
     }
   },
   "compact-threshold": {
+    "fixture.json": {
+      "value": 0,
+      "order": 0,
+      "lineCount": 0
+    },
     "client-frames.jsonl": {
       "value": 5,
       "order": 0,

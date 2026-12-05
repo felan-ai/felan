@@ -65,6 +65,42 @@
     },
     {
       "wait": {
+        "change.type": "message.completed",
+        "change.message.role": "tool",
+        "change.message.content.0.id": "call_symbol"
+      }
+    },
+    {
+      "release": "after-symbol"
+    },
+    {
+      "wait": {
+        "change.type": "message.completed",
+        "change.message.role": "tool",
+        "change.message.content.0.id": "call_search"
+      }
+    },
+    {
+      "release": "after-search"
+    },
+    {
+      "wait": {
+        "change.type": "message.completed",
+        "change.message.role": "assistant",
+        "change.message.content.0.text": "The answer is 42."
+      },
+      "save": {
+        "finalAnswer2": "change.message.entryId"
+      }
+    },
+    {
+      "wait": {
+        "change.type": "branch.updated",
+        "change.branch": "$finalAnswer2"
+      }
+    },
+    {
+      "wait": {
         "change.type": "run.updated",
         "change.run.state": "idle",
         "change.run.id": "$run"
@@ -94,7 +130,8 @@
           "id": "call_search"
         }
       ],
-      "finish": "tool_calls"
+      "finish": "tool_calls",
+      "startAfter": "after-symbol"
     },
     {
       "parts": [
@@ -105,7 +142,8 @@
           "text": " 42.",
           "delay": 100
         }
-      ]
+      ],
+      "startAfter": "after-search"
     }
   ],
   "tools": {

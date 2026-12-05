@@ -60,6 +60,32 @@
     },
     {
       "wait": {
+        "change.type": "message.completed",
+        "change.message.role": "tool",
+        "change.message.content.0.id": "call_mcp_reconnect"
+      }
+    },
+    {
+      "release": "after-mcp-reconnect"
+    },
+    {
+      "wait": {
+        "change.type": "message.completed",
+        "change.message.role": "assistant",
+        "change.message.content.0.text": "The fixture could not connect."
+      },
+      "save": {
+        "finalAnswer1": "change.message.entryId"
+      }
+    },
+    {
+      "wait": {
+        "change.type": "branch.updated",
+        "change.branch": "$finalAnswer1"
+      }
+    },
+    {
+      "wait": {
         "change.type": "run.updated",
         "change.run.state": "idle",
         "change.run.id": "$run"
@@ -89,7 +115,8 @@
           "text": " connect.",
           "delay": 100
         }
-      ]
+      ],
+      "startAfter": "after-mcp-reconnect"
     }
   ],
   "tools": {},

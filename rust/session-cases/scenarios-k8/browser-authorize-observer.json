@@ -60,11 +60,36 @@
     },
     {
       "wait": {
+        "change.type": "message.completed",
+        "change.message.role": "user"
+      }
+    },
+    {
+      "release": "tool-call"
+    },
+    {
+      "wait": {
         "change.type": "interaction.requested",
         "change.interaction.authority": "owner"
       },
       "save": {
         "interaction": "change.interaction.id"
+      }
+    },
+    {
+      "wait": {
+        "change.type": "message.completed",
+        "change.message.role": "assistant",
+        "change.message.content.0.id": "call_browser"
+      },
+      "save": {
+        "toolCall1": "change.message.entryId"
+      }
+    },
+    {
+      "wait": {
+        "change.type": "branch.updated",
+        "change.branch": "$toolCall1"
       }
     },
     {
@@ -130,6 +155,36 @@
     },
     {
       "wait": {
+        "change.type": "message.completed",
+        "change.message.role": "tool",
+        "change.message.content.0.id": "call_browser"
+      },
+      "on": "b"
+    },
+    {
+      "release": "after-browser",
+      "on": "b"
+    },
+    {
+      "wait": {
+        "change.type": "message.completed",
+        "change.message.role": "assistant",
+        "change.message.content.0.text": "The local console declined access."
+      },
+      "save": {
+        "finalAnswer1": "change.message.entryId"
+      },
+      "on": "b"
+    },
+    {
+      "wait": {
+        "change.type": "branch.updated",
+        "change.branch": "$finalAnswer1"
+      },
+      "on": "b"
+    },
+    {
+      "wait": {
         "change.type": "run.updated",
         "change.run.state": "idle",
         "change.run.id": "$run"
@@ -151,7 +206,8 @@
           "delay": 100
         }
       ],
-      "finish": "tool_calls"
+      "finish": "tool_calls",
+      "startAfter": "tool-call"
     },
     {
       "parts": [
@@ -159,7 +215,8 @@
           "text": "The local console declined access.",
           "delay": 100
         }
-      ]
+      ],
+      "startAfter": "after-browser"
     }
   ],
   "tools": {

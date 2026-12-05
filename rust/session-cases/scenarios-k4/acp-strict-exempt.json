@@ -5,10 +5,14 @@
     {"send":{"op":"sessions.create","params":{"cwd":"$cwd","requirePolicy":"acp-strict"}},"save":{"session":"result.sessionId"}},
     {"send":{"op":"attach","session":"$session","params":{"expected":"$identity"}},"expect":{"result.snapshot.policy.effective":"acp-strict","result.snapshot.policy.generation":0}},
     {"send":{"op":"prompt","session":"$session","params":{"text":"Read fixture.txt."}},"save":{"run":"result.runId"}},
+    {"wait":{"change.type":"message.completed","change.message.role":"tool","change.message.content.0.id":"call_read"}},
+    {"release":"after-read"},
+    {"wait":{"change.type":"message.completed","change.message.role":"assistant","change.message.content.0.text":"A violet bicycle."},"save":{"finalAnswer1":"change.message.entryId"}},
+    {"wait":{"change.type":"branch.updated","change.branch":"$finalAnswer1"}},
     {"wait":{"change.type":"run.updated","change.run.state":"idle","change.run.id":"$run"}}
   ],
   "provider": [
     {"startDelay":100,"parts":[{"tool":"read","args":{"path":"fixture.txt"},"id":"call_read"}],"finish":"tool_calls"},
-    {"startDelay":100,"parts":[{"text":"A violet bicycle."}]}
+    {"parts":[{"text":"A violet bicycle."}],"startAfter":"after-read"}
   ]
 }

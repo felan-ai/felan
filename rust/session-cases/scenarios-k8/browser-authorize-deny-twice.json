@@ -60,11 +60,36 @@
     },
     {
       "wait": {
+        "change.type": "message.completed",
+        "change.message.role": "user"
+      }
+    },
+    {
+      "release": "tool-call-1"
+    },
+    {
+      "wait": {
         "change.type": "interaction.requested",
         "change.interaction.authority": "owner"
       },
       "save": {
         "interaction": "change.interaction.id"
+      }
+    },
+    {
+      "wait": {
+        "change.type": "message.completed",
+        "change.message.role": "assistant",
+        "change.message.content.0.id": "call_browser"
+      },
+      "save": {
+        "toolCall1": "change.message.entryId"
+      }
+    },
+    {
+      "wait": {
+        "change.type": "branch.updated",
+        "change.branch": "$toolCall1"
       }
     },
     {
@@ -86,6 +111,32 @@
       "wait": {
         "change.type": "interaction.resolved",
         "change.interaction.result.actionId": "deny"
+      }
+    },
+    {
+      "wait": {
+        "change.type": "message.completed",
+        "change.message.role": "tool",
+        "change.message.content.0.id": "call_browser"
+      }
+    },
+    {
+      "release": "after-browser"
+    },
+    {
+      "wait": {
+        "change.type": "message.completed",
+        "change.message.role": "assistant",
+        "change.message.content.0.text": "The local console declined access."
+      },
+      "save": {
+        "finalAnswer1": "change.message.entryId"
+      }
+    },
+    {
+      "wait": {
+        "change.type": "branch.updated",
+        "change.branch": "$finalAnswer1"
       }
     },
     {
@@ -116,11 +167,36 @@
     },
     {
       "wait": {
+        "change.type": "message.completed",
+        "change.message.role": "user"
+      }
+    },
+    {
+      "release": "tool-call-2"
+    },
+    {
+      "wait": {
         "change.type": "interaction.requested",
         "change.interaction.authority": "owner"
       },
       "save": {
         "interaction2": "change.interaction.id"
+      }
+    },
+    {
+      "wait": {
+        "change.type": "message.completed",
+        "change.message.role": "assistant",
+        "change.message.content.0.id": "call_browser_again"
+      },
+      "save": {
+        "toolCall2": "change.message.entryId"
+      }
+    },
+    {
+      "wait": {
+        "change.type": "branch.updated",
+        "change.branch": "$toolCall2"
       }
     },
     {
@@ -147,6 +223,32 @@
     },
     {
       "wait": {
+        "change.type": "message.completed",
+        "change.message.role": "tool",
+        "change.message.content.0.id": "call_browser_again"
+      }
+    },
+    {
+      "release": "after-browser-again"
+    },
+    {
+      "wait": {
+        "change.type": "message.completed",
+        "change.message.role": "assistant",
+        "change.message.content.0.text": "The local console declined the renewed request."
+      },
+      "save": {
+        "finalAnswer2": "change.message.entryId"
+      }
+    },
+    {
+      "wait": {
+        "change.type": "branch.updated",
+        "change.branch": "$finalAnswer2"
+      }
+    },
+    {
+      "wait": {
         "change.type": "run.updated",
         "change.run.state": "idle",
         "change.run.id": "$run2"
@@ -167,7 +269,8 @@
           "delay": 100
         }
       ],
-      "finish": "tool_calls"
+      "finish": "tool_calls",
+      "startAfter": "tool-call-1"
     },
     {
       "parts": [
@@ -175,7 +278,8 @@
           "text": "The local console declined access.",
           "delay": 100
         }
-      ]
+      ],
+      "startAfter": "after-browser"
     },
     {
       "parts": [
@@ -190,7 +294,8 @@
           "delay": 100
         }
       ],
-      "finish": "tool_calls"
+      "finish": "tool_calls",
+      "startAfter": "tool-call-2"
     },
     {
       "parts": [
@@ -198,7 +303,8 @@
           "text": "The local console declined the renewed request.",
           "delay": 100
         }
-      ]
+      ],
+      "startAfter": "after-browser-again"
     }
   ],
   "tools": {

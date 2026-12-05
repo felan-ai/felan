@@ -60,6 +60,32 @@
     },
     {
       "wait": {
+        "change.type": "message.completed",
+        "change.message.role": "tool",
+        "change.message.content.0.id": "call_read"
+      }
+    },
+    {
+      "release": "answer"
+    },
+    {
+      "wait": {
+        "change.type": "message.completed",
+        "change.message.role": "assistant",
+        "change.message.content.0.text": "A violet bicycle."
+      },
+      "save": {
+        "finalAnswer": "change.message.entryId"
+      }
+    },
+    {
+      "wait": {
+        "change.type": "branch.updated",
+        "change.branch": "$finalAnswer"
+      }
+    },
+    {
+      "wait": {
         "change.type": "run.updated",
         "change.run.state": "idle",
         "change.run.id": "$run"
@@ -84,7 +110,8 @@
         {
           "text": "A violet bicycle."
         }
-      ]
+      ],
+      "startAfter": "answer"
     }
   ]
 }

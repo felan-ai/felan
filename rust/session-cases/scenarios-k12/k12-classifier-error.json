@@ -57,10 +57,22 @@
       }
     },
     {
+      "release": "after-fixture01"
+    },
+    {
       "wait": {
         "change.type": "message.completed",
         "change.message.role": "assistant",
         "change.message.content.0.text": "Hello."
+      },
+      "save": {
+        "finalAnswer1": "change.message.entryId"
+      }
+    },
+    {
+      "wait": {
+        "change.type": "branch.updated",
+        "change.branch": "$finalAnswer1"
       }
     },
     {
@@ -110,12 +122,12 @@
       }
     },
     {
-      "startDelay": 100,
       "parts": [
         {
           "text": "Hello."
         }
-      ]
+      ],
+      "startAfter": "after-fixture01"
     }
   ]
 }

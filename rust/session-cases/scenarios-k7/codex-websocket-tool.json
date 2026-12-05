@@ -17,7 +17,8 @@
     {"release":"tool"},
     {"wait":{"change.type":"message.completed","change.message.role":"tool","change.message.content.0.text":"A violet bicycle.\n"},"expect":{"change.message.content.0.isError":false}},
     {"release":"answer"},
-    {"wait":{"change.type":"message.completed","change.message.role":"assistant","change.message.content.0.text":"A violet bicycle."},"expect":{"change.message.details.felanMessage.api":"openai-codex-responses"}},
+    {"wait":{"change.type":"message.completed","change.message.role":"assistant","change.message.content.0.text":"A violet bicycle."},"expect":{"change.message.details.felanMessage.api":"openai-codex-responses"},"save":{"finalAnswer":"change.message.entryId"}},
+    {"wait":{"change.type":"branch.updated","change.branch":"$finalAnswer"}},
     {"wait":{"change.type":"run.updated","change.run.state":"idle","change.run.id":"$run"}}
   ],
   "provider": [

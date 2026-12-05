@@ -15,7 +15,8 @@
     {"waitForMessages": {"session": "$child", "count": 4}},
     {"send": {"op": "executions.steer", "session": "$session", "params": {"executionId": "$child", "message": "Include the color in your reply."}}, "expect": {"result.state": "running"}},
     {"release": "child-answer"},
-    {"release": "child-answer"},
+    {"waitForMessages": {"session": "$child", "count": 6}},
+    {"release": "child-steered-answer"},
     {"waitExecution": {"id": "$child", "state": "completed"}},
     {"send": {"op": "executions.read", "session": "$session", "params": {"executionId": "$child"}}, "expect": {"result.result.text": "The bicycle is violet."}},
     {"send": {"op": "close", "session": "$session", "params": {}}}
@@ -24,6 +25,6 @@
     {"parts": [{"tool": "Agent", "args": {"prompt": "Read fixture.txt and report what it describes.", "description": "Read the note", "subagent_type": "general"}, "id": "call_agent"}, {"tool": "ask_user", "args": {"question": "Which color?"}, "id": "call_ask_user"}], "finish": "tool_calls"},
     {"parts": [{"tool": "read", "args": {"path": "fixture.txt"}, "id": "call_read", "after": "child-tool"}], "finish": "tool_calls"},
     {"parts": [{"after": "child-answer", "text": "The note describes a bicycle."}]},
-    {"parts": [{"text": "The bicycle is violet."}]}
+    {"startAfter": "child-steered-answer", "parts": [{"text": "The bicycle is violet."}]}
   ]
 }

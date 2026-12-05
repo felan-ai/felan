@@ -7,11 +7,13 @@
     {"send":{"op":"attach","session":"c0de0000-c0de-4c0d-8000-000000000001","params":{"expected":"$identity"}},"expect":{"result.snapshot.model.provider":"openai","result.snapshot.model.id":"fixture-responses"}},
     {"send":{"op":"prompt","session":"c0de0000-c0de-4c0d-8000-000000000001","params":{"text":"Read fixture.txt."}},"save":{"run":"result.runId"}},
     {"wait":{"change.type":"message.completed","change.message.role":"tool","change.message.content.0.text":"A violet bicycle.\n"},"expect":{"change.message.content.0.isError":false}},
-    {"wait":{"change.type":"message.completed","change.message.role":"assistant","change.message.content.0.text":"A violet bicycle."},"expect":{"change.message.details.felanMessage.api":"openai-responses"}},
+    {"release":"after-fixture-read"},
+    {"wait":{"change.type":"message.completed","change.message.role":"assistant","change.message.content.0.text":"A violet bicycle."},"expect":{"change.message.details.felanMessage.api":"openai-responses"},"save":{"finalAnswer1":"change.message.entryId"}},
+    {"wait":{"change.type":"branch.updated","change.branch":"$finalAnswer1"}},
     {"wait":{"change.type":"run.updated","change.run.state":"idle","change.run.id":"$run"}}
   ],
   "provider": [
     {"parts":[{"tool":"read","args":{"path":"fixture.txt"},"id":"call_fixture_read"}],"finish":"tool_calls"},
-    {"parts":[{"text":"A violet bicycle."}]}
+    {"parts":[{"text":"A violet bicycle.","after":"after-fixture-read"}]}
   ]
 }

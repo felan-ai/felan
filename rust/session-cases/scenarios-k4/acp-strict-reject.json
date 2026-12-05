@@ -5,13 +5,21 @@
     {"send":{"op":"sessions.create","params":{"cwd":"$cwd","requirePolicy":"acp-strict"}},"save":{"session":"result.sessionId"}},
     {"send":{"op":"attach","session":"$session","params":{"expected":"$identity"}},"expect":{"result.snapshot.policy.effective":"acp-strict","result.snapshot.policy.generation":0}},
     {"send":{"op":"prompt","session":"$session","params":{"text":"Print violet."}},"save":{"run":"result.runId"}},
+    {"wait":{"change.type":"message.completed","change.message.role":"user"}},
+    {"release":"tool-call"},
     {"wait":{"change.type":"interaction.requested","change.interaction.request.kind":"tool_approval","change.interaction.request.toolName":"bash"},"save":{"interaction":"change.interaction.id"}},
+    {"wait":{"change.type":"message.completed","change.message.role":"assistant","change.message.content.0.id":"call_bash"},"save":{"toolCall1":"change.message.entryId"}},
+    {"wait":{"change.type":"branch.updated","change.branch":"$toolCall1"}},
     {"send":{"op":"interaction.answer","session":"$session","params":{"interactionId":"$interaction","answer":{"kind":"tool_approval","optionId":"reject-once"}}}},
     {"wait":{"change.type":"interaction.resolved","change.interaction.id":"$interaction","change.interaction.state":"answered"}},
+    {"wait":{"change.type":"message.completed","change.message.role":"tool","change.message.content.0.id":"call_bash"}},
+    {"release":"after-bash"},
+    {"wait":{"change.type":"message.completed","change.message.role":"assistant","change.message.content.0.text":"The run finished."},"save":{"finalAnswer1":"change.message.entryId"}},
+    {"wait":{"change.type":"branch.updated","change.branch":"$finalAnswer1"}},
     {"wait":{"change.type":"run.updated","change.run.state":"idle","change.run.id":"$run"}}
   ],
   "provider": [
-    {"startDelay":100,"parts":[{"tool":"bash","args":{"command":"printf violet"},"id":"call_bash"}],"finish":"tool_calls"},
-    {"startDelay":100,"parts":[{"text":"The run finished."}]}
+    {"parts":[{"tool":"bash","args":{"command":"printf violet"},"id":"call_bash"}],"finish":"tool_calls","startAfter":"tool-call"},
+    {"parts":[{"text":"The run finished."}],"startAfter":"after-bash"}
   ]
 }

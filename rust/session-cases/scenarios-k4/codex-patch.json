@@ -7,10 +7,13 @@
     {"send": {"op": "attach", "session": "$session", "params": {"expected": "$identity"}}},
     {"send": {"op": "prompt", "session": "$session", "params": {"text": "Use apply_patch to write a note."}}, "save": {"run": "result.runId"}},
     {"wait": {"change.type": "message.completed", "change.message.role": "tool", "change.message.content.0.id": "call_patch"}, "expect": {"change.message.content.0.isError": false}},
+    {"release": "after-patch"},
+    {"wait": {"change.type": "message.completed", "change.message.role": "assistant", "change.message.content.0.text": "The note is ready."}, "save": {"finalAnswer1": "change.message.entryId"}},
+    {"wait": {"change.type": "branch.updated", "change.branch": "$finalAnswer1"}},
     {"wait": {"change.type": "run.updated", "change.run.state": "idle", "change.run.id": "$run"}}
   ],
   "provider": [
     {"parts": [{"tool": "apply_patch", "args": {"patch": "*** Begin Patch\n*** Add File: codex-note.txt\n+A violet bicycle.\n*** End Patch"}, "id": "call_patch"}], "finish": "tool_calls"},
-    {"parts": [{"text": "The note is ready."}]}
+    {"parts": [{"text": "The note is ready."}], "startAfter": "after-patch"}
   ]
 }

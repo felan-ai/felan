@@ -60,6 +60,42 @@
     },
     {
       "wait": {
+        "change.type": "message.completed",
+        "change.message.role": "tool",
+        "change.message.content.0.id": "call_mcp_list"
+      }
+    },
+    {
+      "release": "after-mcp-list"
+    },
+    {
+      "wait": {
+        "change.type": "message.completed",
+        "change.message.role": "tool",
+        "change.message.content.0.id": "call_mcp_docs"
+      }
+    },
+    {
+      "release": "after-mcp-docs"
+    },
+    {
+      "wait": {
+        "change.type": "message.completed",
+        "change.message.role": "assistant",
+        "change.message.content.0.text": "The fixture mentions a violet bicycle."
+      },
+      "save": {
+        "finalAnswer2": "change.message.entryId"
+      }
+    },
+    {
+      "wait": {
+        "change.type": "branch.updated",
+        "change.branch": "$finalAnswer2"
+      }
+    },
+    {
+      "wait": {
         "change.type": "run.updated",
         "change.run.state": "idle",
         "change.run.id": "$run"
@@ -95,7 +131,8 @@
           "id": "call_mcp_docs"
         }
       ],
-      "finish": "tool_calls"
+      "finish": "tool_calls",
+      "startAfter": "after-mcp-list"
     },
     {
       "parts": [
@@ -106,7 +143,8 @@
           "text": " bicycle.",
           "delay": 100
         }
-      ]
+      ],
+      "startAfter": "after-mcp-docs"
     }
   ],
   "tools": {},

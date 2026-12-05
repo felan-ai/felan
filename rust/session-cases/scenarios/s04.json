@@ -60,10 +60,35 @@
     },
     {
       "wait": {
+        "change.type": "message.completed",
+        "change.message.role": "user"
+      }
+    },
+    {
+      "release": "tool-call"
+    },
+    {
+      "wait": {
         "change.type": "interaction.requested"
       },
       "save": {
         "interaction": "change.interaction.id"
+      }
+    },
+    {
+      "wait": {
+        "change.type": "message.completed",
+        "change.message.role": "assistant",
+        "change.message.content.0.id": "call_ask_user"
+      },
+      "save": {
+        "toolCall": "change.message.entryId"
+      }
+    },
+    {
+      "wait": {
+        "change.type": "branch.updated",
+        "change.branch": "$toolCall"
       }
     },
     {
@@ -85,6 +110,32 @@
     },
     {
       "wait": {
+        "change.type": "message.completed",
+        "change.message.role": "tool",
+        "change.message.content.0.id": "call_ask_user"
+      }
+    },
+    {
+      "release": "answer"
+    },
+    {
+      "wait": {
+        "change.type": "message.completed",
+        "change.message.role": "assistant",
+        "change.message.content.0.text": "violet"
+      },
+      "save": {
+        "finalAnswer": "change.message.entryId"
+      }
+    },
+    {
+      "wait": {
+        "change.type": "branch.updated",
+        "change.branch": "$finalAnswer"
+      }
+    },
+    {
+      "wait": {
         "change.type": "run.updated",
         "change.run.state": "idle",
         "change.run.id": "$run"
@@ -102,14 +153,16 @@
           "id": "call_ask_user"
         }
       ],
-      "finish": "tool_calls"
+      "finish": "tool_calls",
+      "startAfter": "tool-call"
     },
     {
       "parts": [
         {
           "text": "violet"
         }
-      ]
+      ],
+      "startAfter": "answer"
     }
   ]
 }

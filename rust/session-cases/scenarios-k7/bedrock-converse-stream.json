@@ -63,6 +63,9 @@
       }
     },
     {
+      "release": "after-fixture01"
+    },
+    {
       "wait": {
         "change.type": "message.completed",
         "change.message.role": "assistant",
@@ -71,6 +74,15 @@
       "expect": {
         "change.message.details.felanMessage.api": "bedrock-converse-stream",
         "change.message.details.felanMessage.usage.totalTokens": 15
+      },
+      "save": {
+        "finalAnswer1": "change.message.entryId"
+      }
+    },
+    {
+      "wait": {
+        "change.type": "branch.updated",
+        "change.branch": "$finalAnswer1"
       }
     },
     {
@@ -125,7 +137,6 @@
       "finish": "tool_use"
     },
     {
-      "startDelay": 100,
       "parts": [
         {
           "text": "A violet "
@@ -134,7 +145,8 @@
           "text": "bicycle.",
           "delay": 40
         }
-      ]
+      ],
+      "startAfter": "after-fixture01"
     },
     {
       "providerError": {

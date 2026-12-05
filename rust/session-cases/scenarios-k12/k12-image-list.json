@@ -56,6 +56,9 @@
       }
     },
     {
+      "release": "after-fixture01"
+    },
+    {
       "wait": {
         "change.type": "message.completed",
         "change.message.role": "assistant",
@@ -97,12 +100,12 @@
       "finish": "tool_calls"
     },
     {
-      "startDelay": 100,
       "parts": [
         {
           "text": "Hello."
         }
-      ]
+      ],
+      "startAfter": "after-fixture01"
     }
   ]
 }
