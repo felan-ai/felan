@@ -23,6 +23,8 @@ The script prints the commit, worktree status and a checksum of the copied regul
 
 Run one invocation at a time. The script keeps the build image `felan-linux-check:rust1.100.0-node22.23.4`, the `felan-linux-check:amd64-smoke` image and the `felan-linux-check-cargo` volume. The volume holds Cargo's registry under `cargo-home` and build outputs under `/tmp/felan-rust-target/l0`. The script removes its containers and the source snapshot volume when it exits. Save stdout and stderr together if you need to keep the diagnostics.
 
+Cargo decides by file times whether a cached build is current, and the copy keeps the file times of the checkout. A cache that another checkout filled later would look newer than a file changed before that, and Cargo would reuse the old build. The snapshot step therefore keeps a digest of every copied file in `.source-times.json` on the cache volume and gives each file the time at which the cache first saw its content. It prints how many files are new to the cache. Before 2026-12-05 the tool did not do this: a run from a second checkout left the cache newer than files edited in the first, and two later runs compared a daemon built from old engine and daemon sources.
+
 ## Recordings and counts
 
 This tool does not write recordings. See [the session comparison README](../../session-cases/README.md) for recording commands. `compare` includes thirteen hosts. It runs only the five recorded cases on `k12` and invokes the dedicated recorders for `k19` and `k20`. The `k20` count excludes the archived `close-child-question` trial, as the recorder does. It prints counts and the first difference in each unequal artifact, or the operation that failed, for each host and daemon.

@@ -22,6 +22,35 @@ snapshot() {
     printf 'Snapshot regular files SHA256: '
     find . -type f -print0 | sort -z | xargs -0 sha256sum | sha256sum
     sha256sum Cargo.lock
+    source_times
+}
+
+# Cargo decides by file times whether a cached build is current. The copy keeps the times of the
+# checkout, so a cache that another checkout filled later looks newer than a changed file. Each file
+# gets the time at which the cache first saw its content.
+source_times() {
+    node -e 'const fs = require("fs"), crypto = require("crypto"), path = require("path");
+        const manifest = process.argv[1], now = Date.now() / 1000, next = {};
+        let previous = {}, changed = 0;
+        try { previous = JSON.parse(fs.readFileSync(manifest, "utf8")); } catch (error) { if (error.code !== "ENOENT") throw error; }
+        const walk = (dir) => {
+            for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+                const file = path.join(dir, entry.name);
+                if (entry.isDirectory()) walk(file);
+                if (!entry.isFile()) continue;
+                const digest = crypto.createHash("sha256").update(fs.readFileSync(file)).digest("hex");
+                const known = previous[file];
+                const time = known && known[0] === digest ? known[1] : now;
+                if (time === now) changed += 1;
+                fs.utimesSync(file, time, time);
+                next[file] = [digest, time];
+            }
+        };
+        walk(".");
+        fs.writeFileSync(`${manifest}.tmp`, JSON.stringify(next));
+        fs.renameSync(`${manifest}.tmp`, manifest);
+        console.log(`Source times: ${changed} of ${Object.keys(next).length} files are new to the build cache.`);
+    ' "$cache_path/.source-times.json"
 }
 
 isolated_home() {
@@ -305,6 +334,7 @@ git ls-files --deduplicate -z --cached --others --exclude-standard |
     docker run --rm --init --name "$container" --platform linux/arm64 --network none -i \
         --mount "type=bind,source=$PWD,target=/source,readonly" \
         --mount "type=volume,source=$copy,target=/work" \
+        --mount "type=volume,source=$cache,target=$cache_path" \
         "$image" bash /usr/local/bin/linux-check _snapshot
 
 status=0 ts_installed=0

@@ -149,7 +149,7 @@ In `k18/subagent-max-depth`, Pi's `api/lazy.js:41-58` timestamps a failed setup 
 
 The first worktree run selected 198 recordings after adding `k18`, `k19` and the four active `k20` cases. Rust matched 196, TypeScript matched 194, and the Linux pair matched 194. The only mismatches were the three `k16` catalog updates, the old `mcp-oauth-denied` recording on both daemons and the `subagent-max-depth` acknowledgement on Rust. All of the original path, setup, Codex and shell findings matched in this run.
 
-The second worktree run was taken after the last change to a scenario or a recording. Every host matched on both daemons, and the two Linux captures agreed on every case.
+The second worktree run was taken after the last change to a scenario or a recording. Every host matched on both daemons, and the two Linux captures agreed on every case. The Rust column of this run and of the first worktree run is not valid on its own: the build cache held `felan-engine` and `felan-daemon` from the clean `caa94de9` checkout, and Cargo reused them because the copied sources kept older file times. The third run below repeats the comparison with a correct build.
 
 | Host | Recordings | Rust vs macOS | TypeScript vs macOS | Linux pair |
 | --- | ---: | ---: | ---: | ---: |
@@ -171,3 +171,9 @@ The second worktree run was taken after the last change to a scenario or a recor
 On macOS the same tree matched 182 of 182 on each daemon in two full passes, and `k18` (7), `k19` (5) and `k20` (4) on each daemon in both.
 
 One observation of the first worktree run is not closed by this change. An earlier form of `k18/subagent-max-depth` answered a question of the child session. In the container the TypeScript daemon wrote the reply to that answer and then published `executions.changed`. The Rust daemon published `executions.changed` first (`server-frames.jsonl:34:39` of the Linux pair). The scenario no longer answers a question, so no recording holds this order. `MAP.md` lists it as K21.
+
+### Third worktree run, with the build cache corrected
+
+`run.sh` now gives each copied file the time at which the build cache first saw its content (see the README). The third run rebuilt every workspace crate, `felan-engine` and `felan-daemon` included, from the worktree at `7c308991` with the K21 change and its new scenario `k18/child-question-answer`. It selected 199 recordings. Rust matched 199, TypeScript matched 199, and the Linux pair matched 199. The command exited 0.
+
+K21 is closed by that change: on macOS the Rust daemon published `executions.changed` before the reply in 20 of 20 runs and the TypeScript daemon replied first in 10 of 10. A child session's answered form now waits until the reply is queued.
