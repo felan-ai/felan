@@ -2,8 +2,19 @@ use crate::{Error, Result};
 use felan_protocol::DaemonIdentity;
 use serde_json::Value;
 use std::path::{Path, PathBuf};
+
+pub const TRIAL_HOME_ENV: &str = "FELAN_RUST_TRIAL_HOME";
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum TargetKind {
+    #[default]
+    Isolated,
+    Trial,
+}
+
 #[derive(Clone, Debug)]
 pub struct DaemonTarget {
+    pub kind: TargetKind,
     pub directory: PathBuf,
     pub namespace_id: String,
     pub store_roots: Option<Vec<PathBuf>>,
@@ -12,12 +23,30 @@ fn invalid(s: &str) -> Error {
     Error::new("invalid_target", s)
 }
 impl DaemonTarget {
+    pub fn trial(directory: impl Into<PathBuf>) -> Self {
+        Self {
+            kind: TargetKind::Trial,
+            directory: directory.into(),
+            namespace_id: String::new(),
+            store_roots: None,
+        }
+    }
+
     pub fn parse(v: &Value) -> Result<Self> {
         let kind = &v["kind"];
         if kind == "production" {
             return Err(invalid(
                 "Production daemon targets are disabled before cutover. Use an explicit isolated target.",
             ));
+        }
+        if kind == "trial" {
+            if !v
+                .as_object()
+                .is_some_and(|o| o.len() == 2 && v["directory"].is_string())
+            {
+                return Err(invalid("Invalid trial daemon target fields."));
+            }
+            return Ok(Self::trial(v["directory"].as_str().unwrap()));
         }
         if kind != "isolated" {
             return Err(invalid(
@@ -47,6 +76,7 @@ impl DaemonTarget {
             ),
         };
         Ok(Self {
+            kind: TargetKind::Isolated,
             directory: v["directory"].as_str().unwrap_or_default().into(),
             namespace_id: v["namespaceId"].as_str().unwrap_or_default().into(),
             store_roots: roots,
@@ -126,7 +156,11 @@ pub struct ResolvedDaemonTarget;
 #[cfg(unix)]
 pub use unix::*;
 #[cfg(unix)]
+#[path = "target_trial.rs"]
+mod trial;
+#[cfg(unix)]
 mod unix {
+    use super::trial::ProtectedPaths;
     use super::*;
     use crate::native_ownership::{SOCKET_LIMIT, account_uid, assert_private, exists};
     use std::{
@@ -179,11 +213,18 @@ mod unix {
         pub(crate) runtime: PathBuf,
         pub(crate) agent: PathBuf,
         pub(crate) endpoint: PathBuf,
-        roots: std::sync::Arc<std::sync::RwLock<Vec<PathBuf>>>,
+        pub(super) roots: std::sync::Arc<std::sync::RwLock<Vec<PathBuf>>>,
         pub(crate) pins: Vec<PathIdentity>,
-        fixture: PathBuf,
+        pub(super) fixture: PathBuf,
+        pub(super) trial: Option<ProtectedPaths>,
     }
     impl ResolvedDaemonTarget {
+        pub fn is_trial(&self) -> bool {
+            self.trial.is_some()
+        }
+        pub fn pins(&self) -> &[PathIdentity] {
+            &self.pins
+        }
         pub fn namespace_id(&self) -> &str {
             &self.namespace_id
         }
@@ -254,8 +295,13 @@ mod unix {
             Ok(())
         }
         pub(crate) fn canonical_store(&self, path: &Path, message: &str) -> Result<PathBuf> {
-            self.canonical(path)
-                .map_err(|e| outside(e, "root_not_owned", message))
+            let canonical = self
+                .canonical(path)
+                .map_err(|e| outside(e, "root_not_owned", message))?;
+            if self.is_trial() && canonical.starts_with(&self.runtime) {
+                return Err(Error::new("root_not_owned", message));
+            }
+            Ok(canonical)
         }
         pub fn open_private_file(&self, path: &Path) -> Result<std::fs::File> {
             crate::native_ownership::open_file(&self.canonical_leaf(path)?, true, Some(self.uid))
@@ -271,10 +317,26 @@ mod unix {
                 .join(path.file_name().ok_or_else(|| invalid(LEAVES_FIXTURE))?))
         }
         pub fn canonical(&self, path: &Path) -> Result<PathBuf> {
-            canonical(&self.fixture, path, 0)
+            if let Some(trial) = &self.trial {
+                trial.within(&self.directory, path)
+            } else {
+                canonical(&self.fixture, path, 0)
+            }
+        }
+        pub(crate) fn check_trial_project(&self, cwd: &Path) -> Result<()> {
+            match &self.trial {
+                Some(trial) => trial.check_project(cwd),
+                None => Ok(()),
+            }
+        }
+        pub(crate) fn canonical_cwd(&self, path: &Path) -> Result<PathBuf> {
+            match &self.trial {
+                Some(trial) => trial.work_directory(path),
+                None => self.canonical(path),
+            }
         }
     }
-    fn normalize(p: &Path) -> Result<PathBuf> {
+    pub(super) fn normalize(p: &Path) -> Result<PathBuf> {
         if !p.is_absolute()
             || p.as_os_str().len() > 4096
             || p.to_str().is_none_or(|s| s.contains('\0'))
@@ -370,7 +432,7 @@ mod unix {
     pub(crate) fn check(p: &[PathIdentity]) -> Result<()> {
         p.iter().try_for_each(PathIdentity::check)
     }
-    fn nearest(mut p: &Path) -> Result<&Path> {
+    pub(super) fn nearest(mut p: &Path) -> Result<&Path> {
         while !exists(p)? {
             p = p
                 .parent()
@@ -399,10 +461,17 @@ mod unix {
             .create(p)?;
         Ok(())
     }
+    pub fn resolve_trial_target(directory: &Path) -> Result<ResolvedDaemonTarget> {
+        super::trial::resolve(directory, account_uid()?)
+    }
+
     pub fn resolve_daemon_target(
         t: &DaemonTarget,
         coordinator: &Path,
     ) -> Result<ResolvedDaemonTarget> {
+        if t.kind == TargetKind::Trial {
+            return resolve_trial_target(&t.directory);
+        }
         let uid = account_uid()?;
         let ns = t.namespace_id.as_bytes();
         if ns.is_empty()
@@ -523,10 +592,14 @@ mod unix {
             roots: std::sync::Arc::new(std::sync::RwLock::new(roots)),
             pins: p,
             fixture,
+            trial: None,
         })
     }
     pub(crate) fn prepare(t: &mut ResolvedDaemonTarget) -> Result<()> {
         check(&t.pins)?;
+        if t.is_trial() {
+            t.prepare_trial_home()?;
+        }
         store_dir(&t.agent)?;
         for r in &t.root_set() {
             store_dir(r)?;

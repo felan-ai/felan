@@ -4,7 +4,7 @@ Each term of the original, its meaning, and its name in Rust. Add a row when a t
 
 | Term | Meaning | Rust name |
 | --- | --- | --- |
-| Daemon target | Which daemon a process addresses: `production`, or `isolated` with an explicit directory and namespace ID | `felan_daemon::target::DaemonTarget` |
+| Daemon target | Which daemon a process addresses: `production`, `isolated` with an explicit directory and namespace ID, or `trial` with a Felan directory chosen through `FELAN_RUST_TRIAL_HOME` (ADR-039) | `felan_daemon::target::DaemonTarget` |
 | Namespace | Identity of one daemon's runtime directory and stores | `namespace_id` |
 | Daemon identity | Namespace ID, instance ID, agent directory and root set that attach and control requests pin | `felan_protocol::DaemonIdentity` |
 | Agent directory | Directory with `auth.json`, `models.json`, `settings.json`, sessions and control state | `agent_dir` |

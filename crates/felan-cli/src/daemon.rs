@@ -244,7 +244,11 @@ fn report(client: &SessionClient, running: bool, fields: Value) {
 }
 
 fn restart_command(options: &Options) -> String {
-    let mut command = String::from("felan daemon restart");
+    let mut command = if options.runtime.is_none() {
+        String::from("felan-rs daemon restart")
+    } else {
+        String::from("felan daemon restart")
+    };
     for (flag, path) in [
         ("--daemon-runtime", &options.runtime),
         ("--host-config", &options.host_config),
@@ -291,15 +295,20 @@ async fn logs(client: &SessionClient) -> Result<u8, String> {
 
 async fn foreground(options: &Options) -> Result<u8, String> {
     let target = daemon_target(options.runtime.as_deref())?;
-    if options
-        .host_config
-        .as_ref()
-        .is_some_and(|path| !path.is_file())
+    if !target.is_trial()
+        && options
+            .host_config
+            .as_ref()
+            .is_some_and(|path| !path.is_file())
     {
         return Err(FOREGROUND_ERROR.into());
     }
     let launch = launch_command(&target)?;
-    let target = json!({"kind": "isolated", "directory": target.directory, "namespaceId": target.namespace_id, "storeRoots": target.store_roots});
+    let target = if target.is_trial() {
+        json!({"kind": "trial", "directory": target.directory})
+    } else {
+        json!({"kind": "isolated", "directory": target.directory, "namespaceId": target.namespace_id, "storeRoots": target.store_roots})
+    };
     let mut cmd = tokio::process::Command::new(launch.program);
     cmd.args(launch.args).arg(felan_json::to_string(&target));
     if let Some(path) = &options.host_config {

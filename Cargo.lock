@@ -728,6 +728,7 @@ dependencies = [
 name = "felan-client"
 version = "0.0.0"
 dependencies = [
+ "felan-daemon",
  "felan-json",
  "felan-protocol",
  "indexmap",

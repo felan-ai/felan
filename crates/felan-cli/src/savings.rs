@@ -85,9 +85,17 @@ pub(crate) fn parse(args: &[String]) -> Result<Invocation, String> {
 }
 
 pub(crate) async fn run(options: Options) -> Result<u8, String> {
-    let agent = std::env::var_os("FELAN_AGENT_DIR")
-        .ok_or("Set FELAN_AGENT_DIR to an isolated agent directory under /tmp.")?;
-    let agent = isolated_environment(Path::new(&agent))?;
+    let agent = if std::env::var_os(felan_client::application::TRIAL_HOME_ENV).is_some() {
+        let target = crate::daemon_target(None)?;
+        felan_client::ResolvedDaemonTarget::resolve(target)
+            .map_err(|error| error.message)?
+            .agent_dir()
+            .to_owned()
+    } else {
+        let agent = std::env::var_os("FELAN_AGENT_DIR")
+            .ok_or("Set FELAN_AGENT_DIR to an isolated agent directory under /tmp.")?;
+        isolated_environment(Path::new(&agent))?
+    };
     let (buckets, diagnostics) = read_snapshots(&agent).await;
     let cwd = std::env::current_dir().map_err(|e| e.to_string())?;
     let project_key = Sha256::digest(cwd.to_string_lossy().as_bytes())

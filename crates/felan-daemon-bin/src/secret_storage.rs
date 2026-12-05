@@ -7,7 +7,11 @@ use std::{
 };
 use tokio_util::sync::CancellationToken;
 
-pub(crate) fn backend(fixture: bool, agent: &Path) -> Arc<dyn SecretStorage> {
+pub(crate) fn backend(
+    fixture: bool,
+    agent: &Path,
+    trial_namespace: Option<String>,
+) -> Arc<dyn SecretStorage> {
     if fixture {
         let remote_file = (std::env::var_os("FELAN_DAEMON_FIXTURE_REMOTE_SECRET").as_deref()
             == Some("1".as_ref()))
@@ -17,7 +21,12 @@ pub(crate) fn backend(fixture: bool, agent: &Path) -> Arc<dyn SecretStorage> {
             remote_file,
         })
     } else {
-        Arc::new(Native)
+        #[cfg(not(target_os = "macos"))]
+        let _ = trial_namespace;
+        Arc::new(Native {
+            #[cfg(target_os = "macos")]
+            trial_namespace,
+        })
     }
 }
 
@@ -115,7 +124,19 @@ impl SecretStorage for Fixture {
     }
 }
 
-struct Native;
+struct Native {
+    #[cfg(target_os = "macos")]
+    trial_namespace: Option<String>,
+}
+
+#[cfg(any(test, target_os = "macos"))]
+fn service_name(trial_namespace: Option<&str>, namespace: &str) -> String {
+    match trial_namespace {
+        // A colon cannot occur in a credential namespace accepted by TypeScript or a Rust fixture.
+        Some(trial) => format!("felan.{trial}:{namespace}"),
+        None => format!("felan.{namespace}"),
+    }
+}
 
 #[cfg(target_os = "macos")]
 #[async_trait]
@@ -128,7 +149,7 @@ impl SecretStorage for Native {
     ) -> Result<Option<String>> {
         use security_framework::passwords::get_generic_password;
         keychain(
-            namespace,
+            service_name(self.trial_namespace.as_deref(), namespace),
             key,
             signal,
             |service, key| match get_generic_password(service, key) {
@@ -150,16 +171,21 @@ impl SecretStorage for Native {
         signal: CancellationToken,
     ) -> Result<()> {
         use security_framework::passwords::set_generic_password;
-        keychain(namespace, key, signal, move |service, key| {
-            set_generic_password(service, key, value.as_bytes()).map_err(|_| unavailable())
-        })
+        keychain(
+            service_name(self.trial_namespace.as_deref(), namespace),
+            key,
+            signal,
+            move |service, key| {
+                set_generic_password(service, key, value.as_bytes()).map_err(|_| unavailable())
+            },
+        )
         .await
     }
 
     async fn remove(&self, namespace: &str, key: &str, signal: CancellationToken) -> Result<()> {
         use security_framework::passwords::delete_generic_password;
         keychain(
-            namespace,
+            service_name(self.trial_namespace.as_deref(), namespace),
             key,
             signal,
             |service, key| match delete_generic_password(service, key) {
@@ -177,12 +203,11 @@ const ITEM_NOT_FOUND: i32 = -25300;
 
 #[cfg(target_os = "macos")]
 async fn keychain<T: Send + 'static>(
-    namespace: &str,
+    service: String,
     key: &str,
     signal: CancellationToken,
     operation: impl FnOnce(&str, &str) -> Result<T> + Send + 'static,
 ) -> Result<T> {
-    let service = format!("felan.{namespace}");
     let key = key.to_owned();
     tokio::task::spawn_blocking(move || {
         check(&signal)?;
@@ -205,5 +230,41 @@ impl SecretStorage for Native {
     }
     async fn remove(&self, _: &str, _: &str, _: CancellationToken) -> Result<()> {
         Err(unavailable())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use felan_daemon::target::resolve_trial_target;
+
+    #[test]
+    fn trial_services_are_separate_from_recorded_typescript_addresses() {
+        let cases = felan_json::parse(include_str!("../tests/trial/services.json")).unwrap();
+        let fixture = tempfile::tempdir_in("/tmp").unwrap();
+        let a = fixture.path().join("a");
+        let b = fixture.path().join("b");
+        let alias = fixture.path().join("alias");
+        std::fs::create_dir(&a).unwrap();
+        std::os::unix::fs::symlink(&a, &alias).unwrap();
+        let namespace = |p: &Path| resolve_trial_target(p).unwrap().namespace_id().to_owned();
+        let trial_a = namespace(&a);
+        assert_eq!(trial_a, namespace(&alias));
+        let trial_b = namespace(&b);
+        assert_ne!(trial_a, trial_b);
+        for case in cases.as_array().unwrap() {
+            let namespace = case["namespace"].as_str().unwrap();
+            let entries = case["entries"].as_array().unwrap();
+            if entries.is_empty() {
+                assert!(namespace.contains(':') && case["error"].is_string());
+            } else {
+                assert_eq!(entries[0]["service"], service_name(None, namespace));
+                assert_eq!(entries[0]["account"], case["account"]);
+                let a = service_name(Some(&trial_a), namespace);
+                assert!(a.contains(':'));
+                assert_ne!(a, service_name(Some(&trial_b), namespace));
+                assert_ne!(a, entries[0]["service"].as_str().unwrap());
+            }
+        }
     }
 }

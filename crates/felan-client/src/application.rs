@@ -4,7 +4,16 @@ use sha2::{Digest, Sha256};
 
 use crate::{DaemonTarget, Error, Result, control::shell_quote};
 
+pub const TRIAL_HOME_ENV: &str = "FELAN_RUST_TRIAL_HOME";
+
 pub fn client_daemon_target(runtime: &Path) -> Result<DaemonTarget> {
+    if cfg!(feature = "trial")
+        && runtime.as_os_str().is_empty()
+        && let Some(path) = std::env::var_os(TRIAL_HOME_ENV)
+    {
+        // ACP passes an empty path when the CLI did not receive --daemon-runtime.
+        return Ok(DaemonTarget::trial(path));
+    }
     let directory = absolute(runtime)?;
     let path = utf8(&directory)?;
     let hash = Sha256::digest(path.as_bytes());

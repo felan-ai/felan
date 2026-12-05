@@ -2,7 +2,7 @@ use crate::{
     Error, Result,
     lifecycle::sibling_coordinator,
     network::proxy_setting,
-    target::{DaemonTarget, resolve_daemon_target},
+    target::{DaemonTarget, TRIAL_HOME_ENV, TargetKind, resolve_daemon_target},
 };
 use std::{collections::BTreeMap, env, fs, io, os::unix::process::CommandExt, process::Command};
 
@@ -89,8 +89,14 @@ fn overlay(entries: &BTreeMap<String, String>) -> BTreeMap<&str, &str> {
 
 #[doc(hidden)]
 pub fn load_agent_environment(target: &DaemonTarget) -> Result<()> {
-    let coordinator = sibling_coordinator(&target.directory)?;
+    let coordinator = if target.kind == TargetKind::Trial {
+        std::path::PathBuf::new()
+    } else {
+        sibling_coordinator(&target.directory)?
+    };
     let resolved = resolve_daemon_target(target, &coordinator)?;
+    resolved.assert_trial_environment()?;
+    resolved.check_trial_data_paths()?;
     let file = resolved.agent_dir().join(".env");
     let contents = (|| {
         let path = resolved.canonical(&file)?;
@@ -109,6 +115,12 @@ pub fn load_agent_environment(target: &DaemonTarget) -> Result<()> {
     };
     let entries = parse(&String::from_utf8_lossy(&contents));
     let mut updates = overlay(&entries);
+    if resolved.is_trial() {
+        for key in ["HOME", "TMPDIR", "PWD", TRIAL_HOME_ENV] {
+            updates.remove(key);
+        }
+        updates.insert("FELAN_AGENT_DIR", resolved.agent_dir().to_str().unwrap());
+    }
     // Some lower-level clients construct their own HTTP clients from inherited environment variables.
     let proxy = resolved
         .canonical(&resolved.agent_dir().join("settings.json"))

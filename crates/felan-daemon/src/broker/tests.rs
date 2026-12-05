@@ -92,6 +92,7 @@ async fn host_forms_route_to_capable_consoles_and_expire_as_in_typescript() -> R
     let path = root.path().canonicalize()?;
     let owner = DaemonOwnership::acquire(
         &DaemonTarget {
+            kind: Default::default(),
             directory: path.join("fixture"),
             namespace_id: "host-forms".into(),
             store_roots: None,

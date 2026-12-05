@@ -32,6 +32,7 @@ fn rejects_production_and_account_coordinator() {
     assert!(
         resolve_daemon_target(
             &DaemonTarget {
+                kind: Default::default(),
                 directory: account.clone(),
                 ..t.clone()
             },
@@ -105,6 +106,7 @@ fn contenders_ledger_and_dynamic_roots() {
     let owner = owners.pop().unwrap();
     let c = f.coord();
     let other = DaemonTarget {
+        kind: Default::default(),
         namespace_id: "other".into(),
         directory: f.0.join("other"),
         store_roots: None,

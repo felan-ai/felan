@@ -11,6 +11,7 @@ pub struct DaemonTarget {
     pub directory: PathBuf,
     pub namespace_id: String,
     pub store_roots: Option<Vec<PathBuf>>,
+    trial: bool,
 }
 
 impl DaemonTarget {
@@ -19,11 +20,28 @@ impl DaemonTarget {
             directory: directory.into(),
             namespace_id: namespace_id.into(),
             store_roots: None,
+            trial: false,
         }
     }
 
+    pub fn trial(directory: impl Into<PathBuf>) -> Self {
+        let mut target = Self::isolated(directory, String::new());
+        target.trial = true;
+        target
+    }
+
+    pub fn is_trial(&self) -> bool {
+        self.trial
+    }
+
     #[cfg(unix)]
-    pub(crate) fn launch_arg(&self) -> Result<String> {
+    pub fn launch_arg(&self) -> Result<String> {
+        if self.is_trial() {
+            return felan_json::serialize(
+                &serde_json::json!({"kind":"trial", "directory": self.directory}),
+            )
+            .map_err(|error| Error::new("invalid_target", error.to_string()));
+        }
         #[derive(Serialize)]
         #[serde(rename_all = "camelCase")]
         struct LaunchTarget<'a> {
@@ -252,6 +270,14 @@ pub(crate) mod unix {
     }
 
     pub(super) fn resolve(target: DaemonTarget) -> Result<ResolvedDaemonTarget> {
+        if target.is_trial() {
+            #[cfg(feature = "trial")]
+            return resolve_trial(target);
+            #[cfg(not(feature = "trial"))]
+            return Err(invalid(
+                "Trial daemon targets are unavailable in this client build.",
+            ));
+        }
         if !cfg!(all(
             any(target_os = "macos", target_os = "linux"),
             any(target_arch = "aarch64", target_arch = "x86_64")
@@ -396,6 +422,37 @@ pub(crate) mod unix {
             root_set,
             endpoint,
             uid,
+            pins,
+        })
+    }
+
+    #[cfg(feature = "trial")]
+    fn resolve_trial(mut target: DaemonTarget) -> Result<ResolvedDaemonTarget> {
+        let resolved = felan_daemon::target::resolve_trial_target(&target.directory)
+            .map_err(|error| Error::new(error.code, error.message))?;
+        resolved
+            .check_trial_data_paths()
+            .map_err(|error| Error::new(error.code, error.message))?;
+        let directory = resolved.directory().to_owned();
+        let pins = resolved
+            .pins()
+            .iter()
+            .map(|pin| Pin {
+                path: pin.path.clone(),
+                dev: pin.dev,
+                ino: pin.ino,
+            })
+            .collect();
+        target.directory = directory.clone();
+        target.namespace_id = resolved.namespace_id().into();
+        Ok(ResolvedDaemonTarget {
+            target,
+            directory,
+            runtime_dir: resolved.runtime_directory().into(),
+            agent_dir: resolved.agent_dir().into(),
+            root_set: resolved.root_set(),
+            endpoint: resolved.endpoint().into(),
+            uid: resolved.uid(),
             pins,
         })
     }

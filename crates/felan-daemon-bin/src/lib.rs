@@ -115,7 +115,7 @@ const EXTENSIONS: &[(&str, Factory)] = &[
 ];
 #[cfg(unix)]
 async fn start(
-    args: felan_daemon::target::LaunchArgs,
+    mut args: felan_daemon::target::LaunchArgs,
 ) -> felan_daemon::Result<felan_daemon::lifecycle::DaemonService> {
     use felan_daemon::{
         Error,
@@ -130,35 +130,54 @@ async fn start(
             "The daemon requires an isolated runtime, home and agent directory inside a temporary fixture.",
         )
     };
-    let tmp = Path::new("/tmp").canonicalize()?;
-    let dir = args.target.directory.canonicalize()?;
-    let root = dir.parent().ok_or_else(invalid)?;
-    let env_path = |key| {
-        std::env::var_os(key)
-            .ok_or_else(invalid)
-            .and_then(|p| std::fs::canonicalize(p).map_err(Into::into))
-    };
-    if root.parent() != Some(tmp.as_path())
-        || !env_path("HOME")?.starts_with(root)
-        || env_path("FELAN_AGENT_DIR")? != dir.join("agent")
-        || args
-            .target
-            .store_roots
-            .as_ref()
-            .is_some_and(|roots| roots.iter().any(|r| r != &dir))
-        || args
-            .host_config
-            .as_ref()
-            .is_some_and(|p| !p.canonicalize().is_ok_and(|p| p.starts_with(root)))
+    let (agent, coordinator, trial_namespace) = if args.target.kind
+        == felan_daemon::target::TargetKind::Trial
     {
-        return Err(invalid());
-    }
+        let resolved = felan_daemon::target::resolve_trial_target(&args.target.directory)?;
+        resolved.assert_trial_environment()?;
+        resolved.check_trial_data_paths()?;
+        if let Some(path) = &mut args.host_config {
+            *path = resolved.canonical(path).ok().filter(|path| path.is_file()).ok_or_else(|| Error::new(
+                "invalid_target",
+                "Explicit host configuration for a trial must be a file inside the trial home.",
+            ))?;
+        }
+        resolved.prepare_trial_home()?;
+        (
+            resolved.agent_dir().to_owned(),
+            resolved.coordinator().to_owned(),
+            Some(resolved.namespace_id().to_owned()),
+        )
+    } else {
+        let tmp = Path::new("/tmp").canonicalize()?;
+        let dir = args.target.directory.canonicalize()?;
+        let root = dir.parent().ok_or_else(invalid)?;
+        let env_path = |key| {
+            std::env::var_os(key)
+                .ok_or_else(invalid)
+                .and_then(|p| std::fs::canonicalize(p).map_err(Into::into))
+        };
+        if root.parent() != Some(tmp.as_path())
+            || !env_path("HOME")?.starts_with(root)
+            || env_path("FELAN_AGENT_DIR")? != dir.join("agent")
+            || args
+                .target
+                .store_roots
+                .as_ref()
+                .is_some_and(|roots| roots.iter().any(|r| r != &dir))
+            || args
+                .host_config
+                .as_ref()
+                .is_some_and(|p| !p.canonicalize().is_ok_and(|p| p.starts_with(root)))
+        {
+            return Err(invalid());
+        }
+        (dir.join("agent"), sibling_coordinator(&dir)?, None)
+    };
     let fixture = std::env::var_os("FELAN_DAEMON_FIXTURE_HOST_IO").is_some_and(|s| s == "1");
-    let http = Arc::new(felan_daemon::network::HttpSettings::load(
-        &dir.join("agent"),
-    ));
+    let http = Arc::new(felan_daemon::network::HttpSettings::load(&agent));
     let builtins = Builtins {
-        credentials: Arc::new(credentials::StoredCredentials::open(&dir.join("agent"))?),
+        credentials: Arc::new(credentials::StoredCredentials::open(&agent)?),
         claude_code: ClaudeCodeExtension::default(),
     };
     let configs = EXTENSIONS
@@ -169,7 +188,7 @@ async fn start(
                 .map(|d| ((*name).into(), d))
         })
         .collect();
-    let secrets = secret_storage::backend(fixture, &dir.join("agent"));
+    let secrets = secret_storage::backend(fixture, &agent, trial_namespace);
     let (mut manager, mut factories) = local_installation_with_builtin_configs(
         EXTENSIONS.iter().map(|(name, _)| (*name).to_owned()),
         Default::default(),
@@ -220,7 +239,6 @@ async fn start(
         felan_daemon::host_config::ReportedDigest::new(args.provider_digest.clone());
     manager.reported_config_digest =
         felan_daemon::host_config::ReportedDigest::new(args.config_digest.clone());
-    let coordinator = sibling_coordinator(&dir)?;
     let work = SessionServer::new(Arc::new(move |package| {
         EXTENSIONS
             .iter()

@@ -9,9 +9,7 @@ use crate::{AcpOptions, config, daemon_target, launch_command};
 pub(crate) async fn run(options: AcpOptions) -> Result<u8, String> {
     let target = daemon_target(options.daemon_runtime.as_deref())?;
     let launch = Some(launch_command(&target)?);
-    let Some(runtime) = options.daemon_runtime else {
-        unreachable!("daemon_target accepts only an explicit runtime directory");
-    };
+    let runtime = options.daemon_runtime.unwrap_or_default();
     let shutdown = CancellationToken::new();
     let signal_shutdown = shutdown.clone();
     let signals = tokio::spawn(async move {

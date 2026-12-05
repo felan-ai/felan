@@ -97,7 +97,7 @@ impl Registry {
                 }
                 let cwd = owner
                     .target()
-                    .canonical(Path::new(cwd))
+                    .canonical_cwd(Path::new(cwd))
                     .unwrap_or_else(|_| cwd.into());
                 let Ok(mtime) = meta
                     .modified()

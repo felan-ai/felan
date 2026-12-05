@@ -26,6 +26,7 @@ tokio-util.workspace = true
 uuid = { workspace = true, features = ["v4"] }
 
 [target.'cfg(unix)'.dependencies]
+felan-daemon = { workspace = true, optional = true }
 nix = { workspace = true, features = ["process", "user"] }
 
 [dev-dependencies]
@@ -34,3 +35,4 @@ tempfile.workspace = true
 [features]
 # Enables the tests that run the TypeScript original. See crates/AGENTS.md.
 migration = []
+trial = ["dep:felan-daemon"]

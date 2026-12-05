@@ -178,6 +178,26 @@ fn canonical(p: &Path) -> Result<PathBuf> {
         Err(e) => Err(e.into()),
     }
 }
+pub(crate) fn session_directory_path(path: PathBuf, cwd: &Path, home: &Path) -> PathBuf {
+    let text = path.to_string_lossy();
+    let path = if text == "~" {
+        home.to_owned()
+    } else if text.starts_with("~/") || text.starts_with("~\\") {
+        home.join(&text[2..])
+    } else {
+        cwd.join(path)
+    };
+    let mut normalized = PathBuf::new();
+    for component in path.components() {
+        if component == Component::ParentDir {
+            normalized.pop();
+        } else {
+            normalized.push(component);
+        }
+    }
+    normalized
+}
+
 fn absolute(p: &Path) -> Result<()> {
     if !p.is_absolute()
         || p.as_os_str().as_encoded_bytes().len() > 4096
@@ -317,27 +337,8 @@ impl SessionRuntimeProvider for LocalSessionRuntime {
             diagnostics.push(json!({"type":"warning", "message":"Invalid configured session directory; using the default."}));
             None
         });
-        let dir = configured
-            .map(|d| {
-                let s = d.to_string_lossy();
-                if s == "~" {
-                    r.home_dir.clone()
-                } else if s.starts_with("~/") || s.starts_with("~\\") {
-                    r.home_dir.join(&s[2..])
-                } else {
-                    cwd.join(d)
-                }
-            })
-            .unwrap_or_else(|| agent_dir.join("sessions"));
-        let mut normalized = PathBuf::new();
-        for c in dir.components() {
-            if c == Component::ParentDir {
-                normalized.pop();
-            } else {
-                normalized.push(c);
-            }
-        }
-        let session_dir = canonical(&normalized)?;
+        let dir = configured.unwrap_or_else(|| agent_dir.join("sessions"));
+        let session_dir = canonical(&session_directory_path(dir, &cwd, &r.home_dir))?;
         let session_storage_base = canonical(&agent_dir.join("storage/sessions"))?;
         let agent_storage_root = canonical(&agent_dir.join("storage/agent"))?;
         let memory = canonical(&agent_dir.join("memory/v1"))?;

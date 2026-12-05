@@ -36,7 +36,11 @@ async fn execute(options: HeadlessOptions) -> felan_client::Result<u8> {
     let mut watcher = None;
     let result = async {
         client.connect().await?;
-        let recovery = format!("Run felan daemon restart --daemon-runtime {} to apply the new build.", shell_quote(&target.directory.to_string_lossy()));
+        let recovery = if target.is_trial() {
+            "Run felan-rs daemon restart to apply the new build.".into()
+        } else {
+            format!("Run felan daemon restart --daemon-runtime {} to apply the new build.", shell_quote(&target.directory.to_string_lossy()))
+        };
         if options.mode == Mode::Text { watcher = Some(watch_mismatch(&client, recovery.clone())); }
         if let Some(code) = signals.take_ready().await { return Ok(code); }
         let cwd = std::env::current_dir()?;

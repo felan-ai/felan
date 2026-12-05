@@ -45,8 +45,10 @@ macro_rules! daemon_entry {
                 }
                 Ok(fd.into())
             }
-            let run = move || -> $crate::Result<bool> {
+            let mut trial = false;
+            let mut run = || -> $crate::Result<bool> {
                 let args = $crate::target::LaunchArgs::parse(&args)?;
+                trial = args.target.kind == $crate::target::TargetKind::Trial;
                 $crate::supervisor::load_agent_environment(&args.target)?;
                 let channel = if args.foreground {
                     None
@@ -61,6 +63,16 @@ macro_rules! daemon_entry {
             match run() {
                 Ok(true) => std::process::ExitCode::SUCCESS,
                 Ok(false) => std::process::ExitCode::FAILURE,
+                Err(error)
+                    if trial
+                        && matches!(
+                            error.code,
+                            "invalid_target" | "unsafe_path" | "invalid_endpoint"
+                        ) =>
+                {
+                    eprintln!("{}", error.message);
+                    std::process::ExitCode::FAILURE
+                }
                 Err(_) => {
                     eprintln!(
                         "Felan daemon could not start. Inspect its private runtime diagnostics."

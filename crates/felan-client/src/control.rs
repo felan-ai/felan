@@ -133,7 +133,15 @@ pub fn format_host_blocked(blocked: Option<&HostBlocked>, recovery: DaemonRecove
         let command = if recovery.tui {
             format!("/daemon {action} force")
         } else {
-            format!("felan daemon {action} --force{runtime}")
+            let program = if cfg!(feature = "trial")
+                && recovery.daemon_runtime.is_none()
+                && std::env::var_os(crate::application::TRIAL_HOME_ENV).is_some()
+            {
+                "felan-rs"
+            } else {
+                "felan"
+            };
+            format!("{program} daemon {action} --force{runtime}")
         };
         format!("Use {command} to retry cleanup.")
     };

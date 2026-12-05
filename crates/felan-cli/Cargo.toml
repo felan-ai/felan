@@ -13,7 +13,7 @@ workspace = true
 
 [dependencies]
 felan-acp = { path = "../felan-acp" }
-felan-client = { path = "../felan-client" }
+felan-client = { path = "../felan-client", features = ["trial"] }
 felan-daemon-bin = { path = "../felan-daemon-bin" }
 felan-json.workspace = true
 felan-protocol.workspace = true

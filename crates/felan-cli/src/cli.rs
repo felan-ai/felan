@@ -72,6 +72,12 @@ pub(crate) fn parse(args: &[String]) -> Result<Invocation, String> {
         Some("savings") => return savings::parse(&args[1..]),
         Some("update") => return update::parse(&args[1..]),
         Some("acp") => return parse_acp(&args[1..]),
+        Some("login")
+            if std::env::var_os(felan_client::application::TRIAL_HOME_ENV).is_some()
+                && !args.iter().any(|arg| arg == "--daemon-runtime") =>
+        {
+            return parse_acp(args);
+        }
         _ => {}
     }
     let mut tui = TuiOptions {

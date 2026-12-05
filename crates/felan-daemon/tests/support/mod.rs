@@ -13,6 +13,7 @@ impl Fixture {
     pub fn input(&self) -> DaemonTarget {
         let directory = self.0.join("rt");
         DaemonTarget {
+            kind: Default::default(),
             namespace_id: "test".into(),
             store_roots: Some(vec![directory.clone()]),
             directory,

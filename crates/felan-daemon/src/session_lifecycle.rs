@@ -12,7 +12,7 @@ use felan_extension::{LoadResult, config::ConfigOverride};
 use felan_session::Transcript;
 use serde_json::{Value, json};
 use std::{
-    path::Path,
+    path::{Path, PathBuf},
     sync::{
         Arc, Mutex, OnceLock, Weak,
         atomic::{AtomicBool, Ordering},
@@ -189,23 +189,42 @@ impl Registry {
                 .ok_or_else(|| unavailable("Missing session cwd."))?,
         );
         let cwd = target
-            .canonical(requested)
+            .canonical_cwd(requested)
             .map_err(|error| {
                 if error.code == "invalid_target" {
                     Error::new(
                         "forbidden",
-                        "Session cwd must be inside the isolated fixture.",
+                        if target.is_trial() {
+                            error.message.as_str()
+                        } else {
+                            "Session cwd must be inside the isolated fixture."
+                        },
                     )
                 } else {
                     error
                 }
             })?
             .canonicalize()?;
+        let home = std::env::home_dir().unwrap_or_else(|| target.directory().into());
+        let mut session_dir = params["sessionDir"].as_str().map(PathBuf::from);
+        if target.is_trial() {
+            target.check_trial_project(&cwd)?;
+            target.check_trial_data_paths()?;
+            if let Some(path) = session_dir.take().or_else(|| {
+                crate::network::read_settings(dir)["sessionDir"]
+                    .as_str()
+                    .filter(|s| !s.is_empty() && !s.contains('\0'))
+                    .map(PathBuf::from)
+            }) {
+                let path = crate::provider::local::session_directory_path(path, &cwd, &home);
+                session_dir = Some(owner.assert_owns_path(&path)?);
+            }
+        }
         let env = provider.resolve_environment(EnvironmentRequest {
             cwd: cwd.clone(),
             agent_dir: dir.into(),
-            home_dir: std::env::home_dir().unwrap_or_else(|| target.directory().into()),
-            session_dir: params["sessionDir"].as_str().map(Into::into),
+            home_dir: home,
+            session_dir,
         })?;
         for path in &env.writable_roots {
             owner.assert_owns_path(path)?;
@@ -289,7 +308,7 @@ impl Registry {
                 if t.session_id() != id
                     || t.header()
                         .and_then(|h| h["cwd"].as_str())
-                        .and_then(|p| target.canonical(Path::new(p)).ok())
+                        .and_then(|p| target.canonical_cwd(Path::new(p)).ok())
                         .as_ref()
                         != Some(&cwd)
                 {

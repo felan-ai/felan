@@ -17,10 +17,19 @@ pub async fn run(options: crate::TuiOptions) -> Result<u8, String> {
 
     let runtime = options.daemon_runtime.as_deref();
     let target = crate::daemon_target(runtime)?;
-    let config_root = runtime
-        .map(client_configuration_root)
-        .transpose()
-        .map_err(|error| error.message)?;
+    let config_root = if target.is_trial() {
+        Some(
+            felan_client::ResolvedDaemonTarget::resolve(target.clone())
+                .map_err(|error| error.message)?
+                .agent_dir()
+                .into(),
+        )
+    } else {
+        runtime
+            .map(client_configuration_root)
+            .transpose()
+            .map_err(|error| error.message)?
+    };
     let directory = std::env::current_dir().map_err(|error| error.to_string())?;
     let session_dir = options
         .session_dir
@@ -82,8 +91,11 @@ pub async fn run(options: crate::TuiOptions) -> Result<u8, String> {
     if let Some(session) = result.session
         && std::io::stdout().is_terminal()
     {
-        let command = resume_command(&session, runtime, session_dir.as_deref())
+        let mut command = resume_command(&session, runtime, session_dir.as_deref())
             .map_err(|error| error.message)?;
+        if runtime.is_none() {
+            command.replace_range(.."felan".len(), "felan-rs");
+        }
         println!("\x1b[2mTo resume this session:\x1b[22m {command}");
     }
     Ok(0)

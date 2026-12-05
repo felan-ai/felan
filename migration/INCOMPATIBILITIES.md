@@ -167,6 +167,9 @@ pi-tui loads a compiled helper to read the state of the modifier keys. With it, 
 - The insights panel formats dates in UTC unless the application passes a formatter, and the prompt history picker takes its date formatter from the application. The original reads the host locale and time zone in both places.
 - The prompt history picker returns the delay before a search to the application, which runs the timer. The original runs its own timer.
 
+### I-029 The trial installation (`felan-cli`, `felan-client`, `felan-daemon`, `felan-daemon-bin`)
+With `FELAN_RUST_TRIAL_HOME` set and no `--daemon-runtime`, the Rust build runs as a second installation in that directory (ADR-039). The original has no such target. In that mode `felan login` is an alias of the ACP login, session stores outside the trial home are refused, and a session whose working directory would make project lookup reach a production `.felan` directory is refused. Nobody notices without the variable. It goes away when the production target opens (F1).
+
 ## Small differences in diagnostics
 
 - Invalid model configuration and invalid JSON report the Rust parser's wording, not the TypeBox or V8 text. Error codes are equal.

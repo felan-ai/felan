@@ -1,0 +1,30 @@
+[
+  {
+    "namespace": "remote",
+    "account": "pat",
+    "entries": [
+      {
+        "service": "felan.remote",
+        "account": "pat"
+      }
+    ],
+    "error": null
+  },
+  {
+    "namespace": "cli-0123456789abcdef0123456789abcdef",
+    "account": "pat",
+    "entries": [
+      {
+        "service": "felan.cli-0123456789abcdef0123456789abcdef",
+        "account": "pat"
+      }
+    ],
+    "error": null
+  },
+  {
+    "namespace": "rust-trial:remote",
+    "account": "pat",
+    "entries": [],
+    "error": "Credential storage read failed."
+  }
+]

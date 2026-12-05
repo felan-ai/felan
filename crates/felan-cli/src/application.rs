@@ -6,19 +6,27 @@ use felan_protocol::ClientKind;
 use crate::{DAEMON_ENTRY_ARG, config};
 
 pub fn daemon_target(runtime: Option<&Path>) -> Result<DaemonTarget, String> {
-    let runtime = runtime.filter(|p| p.is_absolute())
-        .ok_or("Production targets are not available in this build. Use --daemon-runtime with a private directory under /tmp.")?;
-    felan_client::application::client_daemon_target(runtime).map_err(|e| e.message)
+    if let Some(path) = runtime.filter(|p| p.is_absolute()) {
+        return felan_client::application::client_daemon_target(path).map_err(|e| e.message);
+    }
+    if runtime.is_none()
+        && let Some(path) = std::env::var_os(felan_client::application::TRIAL_HOME_ENV)
+    {
+        return Ok(DaemonTarget::trial(path));
+    }
+    Err("Production targets are not available in this build. Use --daemon-runtime with a private directory under /tmp.".into())
 }
 
 pub fn launch_command(target: &DaemonTarget) -> Result<LaunchCommand, String> {
     let resolved = ResolvedDaemonTarget::resolve(target.clone()).map_err(|e| e.message)?;
-    isolated_environment(resolved.agent_dir())?;
-    if let Some(program) = std::env::var_os("FELAN_DAEMON_COMMAND")
-        .map(PathBuf::from)
-        .filter(|p| p.is_absolute() && executable(p))
-    {
-        return Ok(LaunchCommand::new(program));
+    if !target.is_trial() {
+        isolated_environment(resolved.agent_dir())?;
+        if let Some(program) = std::env::var_os("FELAN_DAEMON_COMMAND")
+            .map(PathBuf::from)
+            .filter(|p| p.is_absolute() && executable(p))
+        {
+            return Ok(LaunchCommand::new(program));
+        }
     }
     let mut command = LaunchCommand::new(std::env::current_exe().map_err(|e| e.to_string())?);
     command.args.push(DAEMON_ENTRY_ARG.into());
