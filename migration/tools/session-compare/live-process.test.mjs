@@ -20,7 +20,11 @@ async function run(steps, scripts) {
   } finally { model?.close(); await cleanup(i); }
 }
 const processRequest = (op, params) => ({ op: `processes.${op}`, session: '$session', params: { root: '$session', ...params } });
-const hello = base.steps[0], attach = base.steps[3], idle = base.steps[5];
+const hello = base.steps[0], attach = base.steps[3];
+// The scenario gains gate steps over time, so the idle wait is found by what it waits for, not by its position.
+const idle = base.steps.find(step => step.wait?.['change.run.state'] === 'idle');
+assert.deepEqual([hello.send.op, attach.send.op, base.steps[4].send.op], ['hello', 'attach', 'prompt']);
+assert(idle, 'The base scenario has no idle wait');
 
 test('a held tool step continues under the original run ID after a restart', enabled, async () => {
   const restart = mode => ({ send: { op: 'host.restart', params: { expected: '$identity', mode } } });
