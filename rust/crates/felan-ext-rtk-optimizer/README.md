@@ -142,6 +142,5 @@ Rust-only tests also cover savings reporting and retention when a report fails, 
 
 ## Differences
 
-- The Rust `tool_execution_update` and `tool_execution_end` hooks mutate the event in place. The engine currently discards those mutations after dispatch, so streaming clients can see raw ANSI. The `tool_result` hook still strips ANSI in the result sent to the model. The engine must apply the hook changes to frames it emits.
 - Native Rust extension commands always have an `ExtensionUi` binding. The TypeScript-only fallback to Pi's command context UI does not apply. In particular `/rtk install` does not publish the Pi fallback `rtk-install` status.
 - Savings reports that do not block tool completion can start after the Rust hook returns. If the wall clock moves backwards past the last probe, the runtime status is stale and the next guarded operation probes again.

@@ -47,7 +47,7 @@ Paths in the table are relative to `packages/ext-prewalk`. Line numbers identify
 
 ## Not ported
 
-The public entry point is the native extension with the package's default generic UI host. The JavaScript factory for injecting a different plan-review host, its legacy dialog fallback, and its TypeBox exports for JavaScript consumers are not Rust APIs. Client rendering, daemon composition and live-provider benchmarks are outside this crate. The existing Prewalk evaluation is under `evals/cases/prewalk`.
+The public entry point is the native extension with the package's default generic UI host. The JavaScript factory for injecting a different plan-review host, its legacy dialog fallback, and its TypeBox exports for JavaScript consumers are not Rust APIs. The packaged daemon loads the extension, and the TUI renders the plan review. Live-provider benchmarks are outside this crate. The existing Prewalk evaluation is under `evals/cases/prewalk`.
 
 ## Differences
 

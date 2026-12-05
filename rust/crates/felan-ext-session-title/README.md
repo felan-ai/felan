@@ -95,9 +95,7 @@ an integration test or fixture file is named directly.
 
 ## Not ported and differences
 
-- This crate does not wire the extension into an application or provide a live
-  Models service. No application, daemon or client changes are needed for the
-  crate tests. The host needs to load it and bind Models to enable automatic
+- The packaged daemon loads the extension and binds Models to enable automatic
   titles. The low-tier selector lives in this crate because the existing
   selector is in `felan-engine`, not in a lower crate available to extensions.
 - Rust uses ICU default collation for equal-cost model IDs. The TypeScript

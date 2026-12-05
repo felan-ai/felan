@@ -43,9 +43,9 @@ The original tests are in [`packages/ext-prompt-history/test`](../../../packages
 | `common-ui.test.ts`: joins shutdown scans before closing handles, without publishing late progress | `cancel_supersede_and_shutdown_join_inflight_batch` holds the current batch during shutdown and checks the order of closure. |
 | `common-ui.test.ts`: joins a late initial handle and retains cleanup failures | `late_handle_is_closed_and_cleanup_failure_is_retained` covers late publication in both entry points and repeated reporting of a failed close. |
 
-## Not ported
+## Host integration
 
-Client shortcut routing, the native TUI renderer, display preferences and any editor insertion belong to the client. The TypeScript package's two implemented entry points both use the portable UI. This crate does not register itself in a host or supply a Sessions History provider.
+Client shortcut routing, the native TUI renderer, display preferences and any editor insertion belong to the client. The TypeScript package's two implemented entry points both use the portable UI. The packaged daemon loads the extension and supplies the Sessions History provider. The TUI routes the shortcut and renders the picker.
 
 ## Differences
 

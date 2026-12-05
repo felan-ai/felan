@@ -55,7 +55,7 @@ The numbers below are test declaration lines in `packages/ext-browser/test/`. Ea
 
 ## Not ported
 
-The CLI distribution and Chrome are not included. The binary must bind the host authorization and live-view implementations when it has them. The extension does not implement a local consent dialog. Nothing in `packages/ext-browser` registers a command, shortcut, status item or provider. Windows and live Chrome have not been tested.
+The CLI distribution and Chrome are not included. The local daemon supplies existing-browser authorization, including consent, but does not bind the optional live-view service. Nothing in `packages/ext-browser` registers a command, shortcut, status item or provider. Windows and live Chrome have not been tested.
 
 ## Differences
 

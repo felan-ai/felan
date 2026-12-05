@@ -37,7 +37,7 @@ The generator imports the built TypeScript connector. It starts no daemon. It cr
 
 ## Not ported
 
-- The daemon operations `remote.status` and `remote.configure`, OS credential storage and browser UI are outside the library. The daemon must map requests to connector operations, persist credentials and present stop diagnostics.
+- The daemon operations `remote.status` and `remote.configure`, OS credential storage and browser UI are outside the library. The daemon routes those operations to the connector, persists credentials and reports connection failures. It passes the configured HTTP proxy to the connector for pairing and platform HTTP requests.
 - Dates must use RFC 3339 when the wire field is a string. The library does not use V8's locale-dependent date parser. Replay tests cover representative RPC failures, not every pairing and token error body. No tests contact the live platform.
 
 ## Timing differences

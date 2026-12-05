@@ -4,22 +4,20 @@ Load `InsightsExtension` with `felan_extension::Runner::load`. Bind `SESSIONS_HI
 
 The command lists provider-visible sessions in pages and pins each history read to the revision returned by its first page. It retries stale listings and reads up to three times. It reports per-session read failures without hiding the sessions it could read. The scan uses the agent runtime to read and write `insights/session-meta/*.json`, keyed by parser version and listing metadata. It prunes unreferenced cache files only after a complete scan. The report counts shared transcript entries once and groups retained child work under its root.
 
-Reports go in `insights-reports/` in agent storage. The command writes `felan-insights.html` and optionally `felan-insights.md`. It opens the portable dashboard by default. `--no-open` writes the files without presenting the dashboard. The dashboard can change the range, search and page through sessions, or close. Its bounded JSON data includes one page of session rows. Clients can render the Markdown fallback if the JSON exceeds the data limit.
+Reports go in `insights-reports/` in agent storage. The command writes `felan-insights.html` and optionally `felan-insights.md`. It opens the portable dashboard by default. `--no-open` writes the files without presenting the dashboard. The dashboard can change the range, search and page through sessions, or close. Its bounded JSON data includes one page of session rows. Clients can render the Markdown fallback if the JSON exceeds the data limit. The daemon routes the dashboard's browser confirmation to an eligible local console. If none can present it, the dashboard reports that a local console is required and does not run an opener.
 
 `assets/report.js`, `assets/report.css` and `assets/favicon.txt` are the three decoded exports of `packages/ext-insights/dist/generated/report-app.js`. Rust embeds them with `include_bytes!`. No bundler or JavaScript runtime is needed to write a report.
 
 ## Not ported
 
-- The Rust daemon cannot route a form to the local host console. The dashboard's browser action asks `can_request` for `Audience::Host`. If the host returns false, the dashboard reports that a local console is required. It does not submit a session form or run an opener. The host needs to advertise and route host forms only to its local console, and return the console's answer or cancellation to the requesting extension. Tests use a fake host and runtime to cover the supported case and literal argv. The default local report save and dashboard do not need this host change.
 - The JavaScript factory for custom `InsightsHost` providers is not part of the compiled extension. It supported direct or streamed transcript text and an optional injected savings calculation. The registered TypeScript extension and this Rust extension both use the structured `SessionsHistory` path and do not supply savings. The embedded application still has the savings view. The Rust HTML renderer can embed a savings field.
-- The report app and its browser formatting helpers remain JavaScript in the embedded bundle. Rust does not reimplement or exercise those helpers in a browser.
 
 ## Compatibility limits
 
 - Timestamps use RFC 3339 and ISO dates rather than V8's permissive `Date` parser. Hour buckets use the host time zone detected on first use and fall back to UTC if it cannot be detected. The export and model-efficiency sections use one generation timestamp per report instead of two separate clock reads.
 - The extension uses Rust errors, which do not preserve JS error classes. The Rust UI binding serializes status objects in its typed field order. The status IDs, values, messages and lifecycle match the original.
 - Rust stores valid Unicode strings. It cannot represent unpaired UTF-16 surrogates. UTF-16 cursor and file name length limits, and UTF-8 data and text limits, still apply.
-- Neither verification generator starts a daemon or a client. The Rust test checks command and view behavior through fake services, runtime storage and UI. Real host-console routing, real browser launch and Windows runtime execution are unverified.
+- Neither verification generator starts a daemon or a client. The Rust test checks command and view behavior through fake services, runtime storage and UI. Real browser launch and Windows runtime execution are unverified.
 
 ## Verification
 

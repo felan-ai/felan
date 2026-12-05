@@ -29,10 +29,6 @@ Run `node tests/generate.mjs` in this directory to check the fixtures. Add `--wr
 
 `pre-abort` and `close-error` also check errors at both ends of a presentation. The Rust test uses cancellation tokens and channels for ordering rather than wall-clock waits.
 
-## Not ported
-
-The TypeScript code has a fallback for older session managers without `buildSessionProjection`. Every Rust transcript provides `build_session_projection`, so the Rust command always uses the projection. No registered command or hook is omitted.
-
 ## Differences
 
 The Rust host supplies one `RegisteredTool::source` string rather than a Pi `SourceInfo` object. The command treats a scoped package name as an inline extension, recognizes synthetic built-in and SDK paths, and otherwise uses the source path. A host that needs distinct `baseDir`, `source` and `path` values for a tool cannot supply all three through this contract. The report compares tool definitions and message parts as JSON data. Rust JSON cannot contain JavaScript functions or cyclic object references.

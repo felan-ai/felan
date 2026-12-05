@@ -10,7 +10,7 @@ The provider routes requests through `felan_models::OpenAiCompletions`. `resolve
 
 ## Catalog overlays
 
-The host loads `models.json` and passes its catalog to `DiscreteStackProvider::apply_model_overlays`. Call it again after reloading the catalog. It updates the provider's chat model list and restores the built-in list if no overlay applies or if composition fails. The returned error identifies an invalid overlay. The configured API key still chooses the personal or managed request endpoint even when a listed model has a different base URL.
+A host can load `models.json` and pass its catalog to `DiscreteStackProvider::apply_model_overlays`. The packaged daemon does not call this method yet. Call it again after reloading the catalog. It updates the provider's chat model list and restores the built-in list if no overlay applies or if composition fails. The returned error identifies an invalid overlay. The configured API key still chooses the personal or managed request endpoint even when a listed model has a different base URL.
 
 ## Reference checks
 
@@ -44,7 +44,7 @@ The TypeScript locations are in `packages/ext-discretestack/test`. The Rust test
 
 ## Host contract limits
 
-- The host still needs to load the extension, supply its credential lookup, and connect the login prompt and credential persistence to its setup operations. No daemon or client runs in these tests.
+- The packaged daemon loads the extension, supplies its credential lookup and handles the login prompt and credential persistence. No daemon or client runs in these tests.
 - `ModelProvider` exposes configured status as a Boolean and `RequestAuth` has no endpoint or source field. The provider keeps the endpoint selection in its stream and returns the normalized key type in `RequestAuth.env`. Use `resolve_discrete_stack_auth` when the caller needs the endpoint and source. An unavailable credential returns an empty `RequestAuth` through the shared contract. The DiscreteStack method returns `None` as in the original.
 - Standalone registration uses the built-in list until the host supplies overlays. Request-time overlay auth and headers, and dispatch to other APIs named in `models.json`, are not part of this catalog integration.
 - Rust errors retain the diagnostic text but not JavaScript's `ModelsError` class, code, stack or nested `cause`. The tests compare the provider's error message and verify the original key type diagnostic. The wire comparison covers the four headers DiscreteStack uses or deliberately omits. It does not compare the SDK's default headers, live gateway behavior or retry timing.

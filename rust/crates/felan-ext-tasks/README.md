@@ -21,7 +21,7 @@ Run `cargo-fmt fmt -p felan-ext-tasks`, `cargo-clippy clippy -p felan-ext-tasks 
 - The host validates tool parameters against the registered schemas. The low-level Rust APIs use JSON values and string errors. They do not expose JavaScript exception classes, stacks or `TaskGraphError.code` as a separate field. Runtime task notifications use the host's typed `AgentRuntimeTask`, whose field order differs from the stored task. The graph preserves a TypeScript parser quirk that accepts a singleton array containing a status string in a corrupt file. The typed notification carries the corresponding status enum instead of the array.
 - Rust uses Unicode strings. `felan-json` cannot parse lone UTF-16 surrogates or numbers outside the finite double range. The compact line formatter counts UTF-16 units like TypeScript, but uses the replacement character when truncation would leave a lone surrogate. Invalid nonempty JSON inside a detail chunk can have a different parser diagnostic than V8.
 - Sorting uses ICU default collation. Search uses Unicode lowercase. The comparisons assume the reference host's default English locale. A host with locale-specific case or collation rules can differ for titles or for non-ISO strings supplied as timestamps.
-- The comparison covers the extension through `Runner` and runtime storage. It does not run a daemon. The daemon composition must load the extension and the integration owner must refresh the workspace lockfile.
+- The comparison covers the extension through `Runner` and runtime storage. It does not run a daemon.
 
 ## TypeScript test mapping
 

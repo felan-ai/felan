@@ -14,7 +14,7 @@ From `rust/`, run `cargo-fmt fmt -p felan-ext-subagents`, `cargo-clippy clippy -
 
 ## Not ported
 
-The npm export map, publication settings and JavaScript factory are not Cargo APIs. The original Pi integration test starts a full agent session. This crate tests the print-mode hook and absence of custom messages through the runner instead. The binary and real execution provider are integration work outside this crate. The shared turn classifier owns evidence redaction, request deduplication and cancellation. The tests exercise the extension's part of that contract, without implementing the host classifier.
+The npm export map, publication settings and JavaScript factory are not Cargo APIs. The original Pi integration test starts a full agent session. This crate tests the print-mode hook and absence of custom messages through the runner instead. The packaged daemon loads the extension and supplies the execution service. The shared turn classifier owns evidence redaction, request deduplication and cancellation. The tests exercise the extension's part of that contract, without implementing the host classifier.
 
 ## Differences
 

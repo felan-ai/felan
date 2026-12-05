@@ -34,6 +34,6 @@ The Rust tests check rendered JSON, ANSI strings, widths, source boxes and trans
 
 Keep one `Transformer` per Markdown document. Where `Context::applies` is true, pass only the Markdown lexer's top-level tokens with the original raw text for each token. Do not descend into lists or quotes. Where the context does not apply, the transformer returns the original Markdown. The cache keeps art for unchanged blocks, even when width, theme or streaming status changes. It drops a replaced prefix at the next applicable transform and caches the themed code spans while their colors and hyperlink settings stay the same. The upstream transformer calls `render` on every applicable pass and does not cache blocks.
 
-The Rust TUI does not call this crate yet. `felan-tui-markdown` needs a public helper that returns top-level raw tokens and the language and body of code tokens. Its lexer is private. The `mermaid` tmux scenario checks both the partial reply and the completed reply once the TUI calls the transformer.
+The Rust TUI uses this transformer for streamed and completed replies. The transformer gets top-level raw blocks and code block details from `felan_tui_markdown::top_level_blocks`. The `mermaid` tmux scenario checks both the partial reply and the completed reply.
 
 The renderer and width and color data derive from `lovely-mermaid` by Alexey Zaytsev. See `LICENSE.lovely-mermaid`. Its layout derives from the terminal Mermaid renderer in Grok CLI, Copyright 2023-2026 SpaceXAI, also under Apache-2.0.
