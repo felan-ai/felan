@@ -58,7 +58,7 @@ Each comparison tool uses one fixed `/tmp` directory. Never run two runs of the 
 
 ## State
 
-Kept current by the coordinating session. Last written on 2026-12-05 after the reorganization. If this section is stale, `git log`, `git status` and the session task list say what happened since.
+Kept current by the coordinating session. Last written on 2026-12-05 after the second pass on the codemode tool. If this section is stale, `git log`, `git status` and the session task list say what happened since.
 
 Every unit of the last stage that is not on hold is committed. The reorganization (R1, ADR-038) moved every file and changed four things in the product: the default host configuration is a copy in `crates/felan-daemon-bin/src/host.json`, the versions of the TypeScript release are constants in `felan_protocol::release`, 141 tests carry the `migration` feature marker, and 33 compile-time reads of outside files in test code became run-time reads.
 
@@ -66,9 +66,15 @@ Checks of the reorganized tree are listed in the commit that made it and in `MAP
 
 Open next, in this order:
 
-1. The user tries the trial: `felan-rs` is installed on this machine (`~/.local/bin/felan-rs`, binary in `~/.local/libexec/felan-rs`, home `~/.felan-rust-trial`, ADR-039, `TRIAL.md`). The user has to log in there. No provider has been run against a real account yet. Rebuild and reinstall the binary after changes the user should try.
-2. K15: `codemode` on `rquickjs`. A subagent wrote the crate `felan-ext-codemode`, 31 recorded cases and the registration, and ended without a report. See `MAP.md`, K15, for what is gated.
-3. F1 after the trial, with the user's confirmation.
+1. The user tries the trial: `felan-rs` is installed on this machine (`~/.local/bin/felan-rs`, binary in `~/.local/libexec/felan-rs`, home `~/.felan-rust-trial`, ADR-039, `TRIAL.md`). The user has to log in there. No provider has been run against a real account yet. The installed binary is from before the codemode tool. Rebuild and reinstall it when K15 closes.
+2. Three units run as subagents since 2026-12-05 15:55, each with a prompt under `prompts/`. A unit with uncommitted files and no running subagent is unfinished: read its session task notes, then continue from its prompt.
+   - K15c (T-16082A): the three codemode scenarios of host `k15` on the Rust daemon. Two passes are committed (`19f24190`, `d83df174`). The Rust daemon differs at `codemode-nested-read`, `server-frames.jsonl:14:83`, because its engine starts within the first 25 ms batch of tool frames and the original's needs about 90 ms. The unit gates the script start in the scenario. Owns the crates `felan-ext-codemode`, `felan-engine`, `felan-daemon`, `felan-daemon-bin` and the `k15` files under `session-cases`.
+   - L1g (T-E45264): eight findings of the Linux container run of the reorganized tree, listed in `MAP.md`. Owns `tools/session-compare`, `tools/linux-check` and the other session cases.
+   - X13 (T-148BAC): `kill EPERM` in the cleanup of the command-line comparison. Owns `tools/cli-compare`.
+3. When K15c is done: the coordinating session's gate (`tools/verify/run.sh`, all stages but `perf`, `package` and `linux`), then the three tmux catalogs, then the trial binary.
+4. F1 after the trial, with the user's confirmation.
+
+The branch `feat/rust-port` is on GitHub since 2026-12-05. The workflow `.github/workflows/rust.yml` passed on Linux and macOS for `6651754e`. The user asked for that push. Later commits are local, ask before pushing again.
 
 The comparison's `legacyCheckout` in `session-cases/normalization.json` and eight recordings keep the absolute path of the checkout they were recorded in, because recorded digests hash it. Recording everything again from a neutral path would remove it.
 
