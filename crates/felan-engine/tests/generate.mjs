@@ -32,7 +32,7 @@ try {
   const { createRuntimeCodingTools } = await import(new URL('tools.js', dist));
   const runtime = new HostAgentRuntime(cwd,{sessionStorageRoot:join(root,'session'),agentStorageRoot:agentDir});
   const bash = createRuntimeCodingTools(runtime).find(tool => tool.name === 'bash');
-  const bashData = Object.fromEntries(['name','description','parameters','constrainedSampling','promptSnippet','promptGuidelines'].filter(k => bash[k] !== undefined).map(k=>[k,bash[k]]));
+  const bashData = Object.fromEntries(['name','description','parameters','constrainedSampling','outputSchema','promptSnippet','promptGuidelines'].filter(k => bash[k] !== undefined).map(k=>[k,bash[k]]));
   let requests, replies, scripts, onRequest;
   server = createServer(async (req, res) => {
     const chunks = []; for await (const chunk of req) chunks.push(chunk);

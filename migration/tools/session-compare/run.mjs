@@ -3,7 +3,7 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, writeFi
 import { dirname, join, relative } from 'node:path';
 import { capture } from './capture.mjs';
 import { cases, scenarioDirectories } from './isolation.mjs';
-import { differences } from './normalize.mjs';
+import { differences, durationNormalizationRules } from './normalize.mjs';
 import { legacyFixtureMetadata } from './fixture-metadata.mjs';
 
 const [mode, flag, arg, ...extra] = process.argv.slice(2);
@@ -14,6 +14,7 @@ if (
 ) {
   throw Error('Usage: run.mjs record --daemon ts [--refresh] | compare (--daemon ts | --daemon-cmd <executable>)');
 }
+for (const rule of durationNormalizationRules) console.log(rule);
 const cmd = flag === '--daemon-cmd' ? realpathSync(arg) : undefined;
 const declared = cmd ? JSON.parse(readFileSync(join(cases, 'declared-differences.json'), 'utf8')) : undefined;
 const declaredUsed = new Set();

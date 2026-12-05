@@ -411,35 +411,57 @@ impl Registry {
                         if llama && let Some(ui) = &e.llama {
                             ui.command_running.store(true, Ordering::Release);
                         }
+                        let start_before_reply = !command
+                            && images.as_ref().is_none_or(Vec::is_empty)
+                            && !e.engine.has_prompt_hooks();
+                        let (response_sent, reply_barrier, agent_started) = if start_before_reply {
+                            // With no prompt hooks, Pi publishes agent_start before the reply.
+                            let (tx, rx) = oneshot::channel();
+                            (None, Some((tx, response_sent)), Some(rx))
+                        } else {
+                            (Some(response_sent), None, None)
+                        };
                         let engine = e.engine.clone();
                         let mut effect = Box::pin(async move {
-                            engine
-                                .prompt_with(
-                                    &text,
-                                    PromptInput {
-                                        source: Some(InputSource::Rpc),
-                                        images,
-                                        expand: Some(extension),
-                                        ..Default::default()
-                                    },
-                                )
-                                .await
+                            let input = PromptInput {
+                                source: Some(InputSource::Rpc),
+                                images,
+                                expand: Some(extension),
+                                ..Default::default()
+                            };
+                            if let Some((started, accepted)) = reply_barrier {
+                                engine
+                                    .prompt_before_reply(&text, input, started, accepted)
+                                    .await
+                            } else {
+                                engine.prompt_with(&text, input).await
+                            }
                         });
                         let mut outcome = None;
-                        if extension && !llama {
-                            if let std::task::Poll::Ready(result) = futures::poll!(effect.as_mut())
-                            {
-                                outcome = Some(result);
+                        if let Some(started) = agent_started {
+                            tokio::select! {
+                                biased;
+                                _ = started => {},
+                                result = effect.as_mut() => outcome = Some(result),
                             }
-                            if let Err(error) = e.flush().await {
-                                if started {
-                                    r.finish_run(&e, &run_id);
-                                }
-                                return Err(error.into());
+                        } else if extension
+                            && !llama
+                            && let std::task::Poll::Ready(result) = futures::poll!(effect.as_mut())
+                        {
+                            outcome = Some(result);
+                        }
+                        if (start_before_reply || extension && !llama)
+                            && let Err(error) = e.flush().await
+                        {
+                            if started {
+                                r.finish_run(&e, &run_id);
                             }
+                            return Err(error.into());
                         }
                         tokio::spawn(async move {
-                            let _ = response_sent.await;
+                            if let Some(response_sent) = response_sent {
+                                let _ = response_sent.await;
+                            }
                             let outcome = match outcome {
                                 Some(result) => result,
                                 None => effect.await,

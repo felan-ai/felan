@@ -68,6 +68,41 @@ const macFixture = '/private/tmp/felan-session-compare-m1', linuxFixture = '/tmp
 const digest = value => createHash('sha256').update(value).digest('hex');
 const namespace = root => `cli-${digest(`${root}/rt`).slice(0, 32)}`;
 const jsonLine = row => JSON.stringify(row) + '\n';
+
+test('durationMs normalizes nonnegative integers and fractions to the same token', options, () => {
+  const artifact = (durationMs, sampleMs = 42) => ({
+    'transcripts/1.jsonl': jsonLine({ details: { calls: [{ durationMs, sampleMs }] } }),
+  });
+  assert.deepEqual(differences(artifact(7), artifact(0.125)), []);
+  assert.match(normalized(artifact(0.125))['transcripts/1.jsonl'], /"durationMs":"<elapsed-ms>"/);
+  assert.equal(differences(artifact(-0.125), artifact(-1)).length, 1);
+  assert.equal(differences(artifact('0.125'), artifact(0.125)).length, 1);
+  assert.equal(differences(artifact(7, 42), artifact(7, 42.125)).length, 1);
+});
+
+test('only codemode result text gets a wall time token across artifacts', options, () => {
+  const artifact = (seconds, name = 'codemode', payload = 'Keep this text.') => {
+    const text = `Script completed\nWall time ${seconds} seconds\nOutput:\n${payload}`;
+    return {
+      'transcripts/1.jsonl': jsonLine({ type: 'session', id: 's' }) +
+        jsonLine({ message: { role: 'toolResult', toolName: name, toolCallId: 'call', content: [{ type: 'text', text }] } }),
+      'server-frames.jsonl': jsonLine({ frame: { session: 's', change: { type: 'message.completed', message: { content: [{ type: 'tool_result', id: 'call', text }] } } } }) +
+        jsonLine({ frame: { session: 's', change: { type: 'tool.updated', tool: { name, id: 'call', output: text } } } }),
+      'provider-requests.jsonl': jsonLine({ body: JSON.stringify({ messages: [
+        { role: 'assistant', tool_calls: [{ id: 'call', function: { name } }] },
+        { role: 'tool', tool_call_id: 'call', content: text },
+      ] }) }),
+    };
+  };
+  assert.deepEqual(differences(artifact(0.1), artifact(12)), []);
+  const results = normalized(artifact(0.1));
+  for (const result of Object.values(results)) assert.match(result, /Wall time <seconds> seconds/);
+  assert.equal(differences(artifact(0.1, 'bash'), artifact(12, 'bash')).length, 3);
+  assert.equal(differences(artifact(0.1), artifact(0.1, 'codemode', 'Keep another text.')).length, 3);
+  const user = seconds => ({ 'transcripts/1.jsonl': jsonLine({ message: { role: 'user', content: [{ type: 'text', text: `Wall time ${seconds} seconds` }] } }) });
+  assert.equal(differences(user(0.1), user(12)).length, 1);
+});
+
 function portableArtifacts(root, uid, change = {}) {
   const cwd = `${root}/work`, key = digest(cwd), ns = namespace(root);
   const slug = `--${cwd.slice(1).replaceAll('/', '-')}--`;

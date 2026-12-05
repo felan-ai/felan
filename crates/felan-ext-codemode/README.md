@@ -25,10 +25,10 @@ The recorder replaces measured wall time, nested call durations and random temp 
 Replay the recordings without Node:
 
 ```sh
-export CARGO_TARGET_DIR=/tmp/felan-rust-target/k15 CARGO_INCREMENTAL=0 CARGO_PROFILE_DEV_DEBUG=0
+export CARGO_TARGET_DIR=/tmp/felan-rust-target/k15b CARGO_INCREMENTAL=0 CARGO_PROFILE_DEV_DEBUG=0
 cargo test -p felan-ext-codemode -- --nocapture
 ```
 
 The tests print both sides of two known differences and fail on an unexpected difference. In `memory-limit`, native QuickJS-NG stops on the allocation error. The WASM build lets the script catch it. In `options-bad-json`, Rust's JSON parser and Node's `JSON.parse` report different syntax diagnostics.
 
-See `migration/session-cases/k15/README.md` for the daemon scenario.
+See `migration/session-cases/k15/README.md` for the daemon scenarios.

@@ -10,11 +10,15 @@ use std::sync::Arc;
 struct Shell {
     rt: Arc<dyn AgentRuntime>,
     tool: Tool,
+    output_schema: Value,
 }
 #[async_trait]
 impl AgentTool for Shell {
     fn declaration(&self) -> &Tool {
         &self.tool
+    }
+    fn output_schema(&self) -> Option<&Value> {
+        Some(&self.output_schema)
     }
     async fn execute(
         &self,
@@ -97,6 +101,7 @@ pub(crate) fn registry_with_runtime(
     let shell: Arc<dyn AgentTool> = Arc::new(Shell {
         rt: rt.clone(),
         tool: serde_json::from_value(bash.clone()).expect("generated bash declaration"),
+        output_schema: bash["outputSchema"].clone(),
     });
     let mut tools = felan_tools::create_runtime_coding_tools_with_model(rt, Some(Arc::new(model)));
     tools.insert(1, shell);

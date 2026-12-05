@@ -33,6 +33,7 @@ impl Drop for Activity<'_> {
 struct Active<'a>(&'a AgentSession);
 impl Drop for Active<'_> {
     fn drop(&mut self) {
+        self.0.reply_barrier.lock().unwrap().take();
         *self.0.run_options.lock().unwrap() = None;
         *self.0.deferred.lock().unwrap() = None;
         self.0.finish_classification();
@@ -53,12 +54,44 @@ pub(crate) fn take_queued_image_flag(message: &mut Value) -> bool {
 }
 
 pub type QueueObserver<'a> = dyn Fn(&Value) -> Result<()> + Sync + 'a;
+
+pub(crate) struct ReplyBarrier {
+    pub started: tokio::sync::oneshot::Sender<()>,
+    pub accepted: tokio::sync::oneshot::Receiver<()>,
+}
+
+enum StartSignal {
+    Preflight(tokio::sync::oneshot::Sender<()>),
+    Reply(ReplyBarrier),
+}
+
 impl AgentSession {
+    pub fn has_prompt_hooks(&self) -> bool {
+        self.runner.has_handlers::<h::Input>()
+            || self.runner.has_handlers::<h::BeforeAgentStart>()
+            || self.dynamic_thinking.is_some()
+    }
     pub async fn prompt(&self, text: &str) -> Result<Submission> {
         self.prompt_with(text, PromptInput::default()).await
     }
     pub async fn prompt_with(&self, text: &str, input: PromptInput) -> Result<Submission> {
         self.input(text, input, false, None, None).await
+    }
+    pub async fn prompt_before_reply(
+        &self,
+        text: &str,
+        input: PromptInput,
+        started: tokio::sync::oneshot::Sender<()>,
+        accepted: tokio::sync::oneshot::Receiver<()>,
+    ) -> Result<Submission> {
+        self.input(
+            text,
+            input,
+            false,
+            None,
+            Some(StartSignal::Reply(ReplyBarrier { started, accepted })),
+        )
+        .await
     }
     pub async fn steer(&self, text: &str) -> Result<Submission> {
         self.input(
@@ -101,8 +134,14 @@ impl AgentSession {
         observe: &QueueObserver<'_>,
         started: tokio::sync::oneshot::Sender<()>,
     ) -> Result<Submission> {
-        self.input(text, input, false, Some(observe), Some(started))
-            .await
+        self.input(
+            text,
+            input,
+            false,
+            Some(observe),
+            Some(StartSignal::Preflight(started)),
+        )
+        .await
     }
     async fn input(
         &self,
@@ -110,7 +149,7 @@ impl AgentSession {
         input: PromptInput,
         queue: bool,
         observe: Option<&QueueObserver<'_>>,
-        started: Option<tokio::sync::oneshot::Sender<()>>,
+        started: Option<StartSignal>,
     ) -> Result<Submission> {
         if self.closed.load(Ordering::Acquire) {
             return Err("Session is closed".into());
@@ -353,7 +392,7 @@ impl AgentSession {
     async fn start_notified(
         &self,
         trigger: h::Trigger,
-        started: Option<tokio::sync::oneshot::Sender<()>>,
+        started: Option<StartSignal>,
         abort_generation: Option<u64>,
     ) -> Result<()> {
         if self.closed.load(Ordering::Acquire) {
@@ -380,9 +419,14 @@ impl AgentSession {
         {
             return Ok(());
         }
-        if let Some(started) = started {
-            let _ = started.send(());
-        }
+        let reply = match started {
+            Some(StartSignal::Preflight(started)) => {
+                let _ = started.send(());
+                None
+            }
+            Some(StartSignal::Reply(reply)) => Some(reply),
+            None => None,
+        };
         let previous = self.read_transcript(|t| {
             t.build_session_projection()
                 .entries
@@ -471,6 +515,9 @@ impl AgentSession {
             }
         }
         let result = async {
+            if let Some(reply) = reply {
+                *self.reply_barrier.lock().unwrap() = Some(reply);
+            }
             self.agent.prompt_messages(messages).await?;
             while !self.aborted.load(Ordering::Acquire) {
                 let last = self.last_assistant.lock().unwrap().take();

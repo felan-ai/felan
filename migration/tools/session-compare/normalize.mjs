@@ -177,13 +177,43 @@ function portableJsonPaths(text, { root, rewritePath }) {
   });
 }
 
+export const durationNormalizationRules = [
+  'normalization: nonnegative durationMs numbers become <elapsed-ms>',
+  'normalization: Wall time numbers in codemode tool result text become <seconds>',
+];
+
+const codemodeWallTime = text => typeof text === 'string'
+  ? text.replace(/^Wall time \d+(?:\.\d+)? seconds$/gm, 'Wall time <seconds> seconds') : text;
+
+function codemodeContent(content) {
+  return Array.isArray(content) ? content.map(item => item?.type === 'text' && typeof item.text === 'string'
+    ? { ...item, text: codemodeWallTime(item.text) } : item) : codemodeWallTime(content);
+}
+
+function codemodeProviderBody(body) {
+  if (!body.includes('Wall time ') || !body.includes('"codemode"')) return body;
+  let request;
+  try { request = JSON.parse(body); } catch { return body; }
+  if (!Array.isArray(request?.messages) || JSON.stringify(request) !== body) return body;
+  const calls = new Map();
+  for (const message of request.messages) {
+    if (message.role === 'assistant' && Array.isArray(message.tool_calls)) {
+      for (const call of message.tool_calls) calls.set(call.id, call.function?.name);
+    }
+    if (message.role === 'tool' && calls.get(message.tool_call_id) === 'codemode') {
+      if (message.content !== undefined) message.content = codemodeContent(message.content);
+    }
+  }
+  return JSON.stringify(request);
+}
+
 function portableProvider(text, original, fixture) {
   const originals = original.split('\n');
   return text.split('\n').map((line, index) => {
-    if (!line.includes(fixture.root)) return line;
+    if (!line.includes(fixture.root) && !line.includes('Wall time ')) return line;
     const row = JSON.parse(line);
     if (JSON.stringify(row) !== line || typeof row.body !== 'string') return line;
-    const body = portableJsonPaths(row.body, fixture);
+    const body = codemodeProviderBody(portableJsonPaths(row.body, fixture));
     if (row.body === body) return line;
     if (row.bodyBase64 !== undefined) {
       // Check the exact compressed bytes before rewriting their fixture-dependent plaintext.
@@ -201,6 +231,7 @@ export function normalized(files) {
     files = { ...files, 'platform-http.jsonl': hostName(files['platform-http.jsonl']) };
   }
   const ids = new Map(), entries = new Map(), requests = new Map();
+  const codemodeCalls = new Map();
   const fixtureJson = raw => portableJsonPaths(raw, fixture);
   const fallbackSizes = fallbackRequestSizes(lines(files['provider-requests.jsonl']), fixtureJson);
   const estimates = new Map();
@@ -238,6 +269,12 @@ export function normalized(files) {
     const rows = lines(files[file]);
     for (const row of rows) {
       if (/^[a-f0-9]{8}$/.test(row.id) && !entries.has(row.id)) entries.set(row.id, `<entry:${entries.size + 1}>`);
+      const m = row.message;
+      if (m?.role === 'toolResult' && m.toolName === 'codemode' && typeof m.toolCallId === 'string' && rows[0]?.type === 'session') {
+        const session = rows[0].id;
+        if (!codemodeCalls.has(session)) codemodeCalls.set(session, new Set());
+        codemodeCalls.get(session).add(m.toolCallId);
+      }
     }
     for (const [id, estimate] of compactionEstimates(rows, fixtureJson)) {
       const previous = estimates.get(id);
@@ -269,9 +306,13 @@ export function normalized(files) {
   const generations = [...owners.values()];
   const starts = new Map();
   const result = {};
-  function visit(o, k, parent, file) {
-    if (Array.isArray(o)) return o.map((x) => visit(x, '', o, file));
+  function visit(o, k, parent, file, scriptCalls) {
+    if (Array.isArray(o)) return o.map((x) => visit(x, '', o, file, scriptCalls));
     if (o !== null && typeof o === 'object') {
+      if (file === 'server-frames.jsonl' && k === 'frame') scriptCalls = codemodeCalls.get(o.session ?? requests.get(o.re)?.session);
+      if (o.role === 'toolResult' && o.toolName === 'codemode' && Array.isArray(o.content)) {
+        o = { ...o, content: codemodeContent(o.content) };
+      }
       if (o.hint?.id === rules.insightsDocument.hint && typeof o.markdown === 'string' && typeof o.data?.dashboard === 'string') {
         o = insightsClock(o);
       }
@@ -292,7 +333,7 @@ export function normalized(files) {
       const run = memoryRuns.get(file);
       const workspace = o.role === 'system' ? run?.workspace.get(o.sections?.cwd) : undefined;
       if (workspace) o = { ...o, sections: { ...o.sections, cwd: workspace } };
-      return Object.fromEntries(Object.entries(o).map(([field, v]) => [field, visit(v, field, o, file)]));
+      return Object.fromEntries(Object.entries(o).map(([field, v]) => [field, visit(v, field, o, file, scriptCalls)]));
     }
     if (typeof o === 'number') {
       if (k === 'tokensBefore' && parent?.type === 'compaction') {
@@ -305,9 +346,13 @@ export function normalized(files) {
       }
       if (k === 'expiresAt' && interactionIds.has(parent?.id) && Number.isSafeInteger(o) && /^\d{13}$/.test(o)) return '<interaction-expiry-ms>';
       if (rules.epochFields.includes(k) && Number.isSafeInteger(o) && /^\d{13}$/.test(o)) return '<epoch-ms>';
-      if (rules.elapsedFields.includes(k) && Number.isSafeInteger(o) && o >= 0) return '<elapsed-ms>';
+      if (rules.elapsedFields.includes(k) && Number.isFinite(o) && o >= 0) return '<elapsed-ms>';
     }
     if (typeof o !== 'string') return o;
+    if (k === 'text' && parent?.type === 'tool_result' && scriptCalls?.has(parent.id) ||
+      k === 'output' && parent?.name === 'codemode' && scriptCalls?.has(parent.id)) {
+      o = codemodeWallTime(o);
+    }
     if (file === 'server-frames.jsonl' && k === 'text' && parent?.id === 'notification:warning' &&
       parent.kind === 'notification' && parent.level === 'warning' && o === fixture.chromeUnavailable) {
       return '<fixture-chrome-unavailable>';

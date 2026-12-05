@@ -188,6 +188,13 @@ impl AgentSession {
                 self.finalized.lock().unwrap().clear();
                 self.turn.store(0, Ordering::Release);
                 self.runner.notify(&mut h::AgentStart {}, &ctx).await;
+                self.emit(wire);
+                let reply = self.reply_barrier.lock().unwrap().take();
+                if let Some(reply) = reply {
+                    let _ = reply.started.send(());
+                    let _ = reply.accepted.await;
+                }
+                return Ok(());
             }
             E::TurnStart => {
                 self.runner

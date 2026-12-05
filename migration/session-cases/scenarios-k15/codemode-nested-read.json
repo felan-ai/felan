@@ -9,14 +9,16 @@
     {"send":{"op":"prompt","session":"$session","params":{"text":"Read fixture.txt in a codemode script."}},"save":{"run":"result.runId"}},
     {"wait":{"change.type":"message.completed","change.message.role":"user","change.message.content.0.text":"Read fixture.txt in a codemode script."}},
     {"release":"after-ready"},
-    {"wait":{"change.type":"message.completed","change.message.role":"tool","change.message.content.0.id":"call_script"}},
+    {"wait":{"change.type":"tool.updated","change.tool.id":"call_script","change.tool.state":"running"}},
+    {"wait":{"change.type":"message.completed","change.message.role":"tool","change.message.content.0.id":"call_script"},"save":{"scriptResult":"change.message.entryId"}},
+    {"wait":{"change.type":"branch.updated","change.branch":"$scriptResult"}},
     {"release":"after-script"},
     {"wait":{"change.type":"message.completed","change.message.role":"assistant","change.message.content.0.text":"A violet bicycle."},"save":{"finalAnswer":"change.message.entryId"}},
     {"wait":{"change.type":"branch.updated","change.branch":"$finalAnswer"}},
     {"wait":{"change.type":"run.updated","change.run.state":"idle","change.run.id":"$run"}}
   ],
   "provider": [
-    {"startAfter":"after-ready","parts":[{"tool":"codemode","args":{"code":"return (await tools.read({path: 'fixture.txt'})).trim()"},"id":"call_script"}],"finish":"tool_calls"},
+    {"startAfter":"after-ready","parts":[{"tool":"codemode","args":{"code":"await tools.bash({command: 'sleep 0.1'}); text(await describeTool('read')); return (await tools.read({path: 'fixture.txt'})).trim()"},"id":"call_script"}],"finish":"tool_calls"},
     {"startAfter":"after-script","parts":[{"text":"A violet bicycle."}]}
   ]
 }
