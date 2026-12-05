@@ -1,0 +1,32 @@
+[package]
+name = "felan-ext-context"
+description = "Loads nested project instructions after a file is read or attached."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+async-trait.workspace = true
+felan-extension.workspace = true
+felan-runtime.workspace = true
+indexmap.workspace = true
+regex.workspace = true
+serde_json.workspace = true
+time.workspace = true
+tokio = { workspace = true, features = ["sync"] }
+
+[dev-dependencies]
+felan-json.workspace = true
+felan-models.workspace = true
+tempfile.workspace = true
+tokio = { workspace = true, features = ["macros", "rt"] }
+
+[features]
+# Enables the tests that run the TypeScript original. See crates/AGENTS.md.
+migration = []

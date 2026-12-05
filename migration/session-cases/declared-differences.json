@@ -1,0 +1,72 @@
+{
+  "appliesTo": "compare --daemon-cmd only. The TypeScript reference runs never use this file.",
+  "rule": "A declared difference is shown in every comparison report. Each one has an entry in migration/INCOMPATIBILITIES.md. Adding one requires a new ADR.",
+  "clientFrames": [
+    {
+      "name": "client-build-probe",
+      "when": "a host.status request with empty params that directly follows hello on a connection of the real TypeScript client (cli1, cli2), together with its reply",
+      "reason": "The TypeScript client checks host.status after hello when the daemon's provider digest differs from its own. With the TypeScript daemon the digests are equal and the client skips the check.",
+      "status": "accepted (ADR-021)"
+    }
+  ],
+  "serverFrames": [
+    {
+      "name": "provider-digest",
+      "when": "any accepted result with a composition",
+      "path": [
+        "result",
+        "composition",
+        "providerDigest"
+      ],
+      "reason": "The digest hashes the resolved module URLs of the TypeScript providers. A Rust build has compiled-in providers and cannot produce those URLs.",
+      "status": "accepted (ADR-021)"
+    },
+    {
+      "name": "llama-command-source",
+      "when": "the built-in llama extension command in an attached snapshot or a catalog.updated frame",
+      "reason": "TypeScript reports its installed module path. Rust reports an inline source because it compiles the command into the daemon.",
+      "status": "accepted (ADR-037)"
+    }
+  ],
+  "platformRequests": [
+    {
+      "name": "publication-batches",
+      "when": "consecutive publish_session_events requests for one session in platform-http.jsonl",
+      "reason": "TypeScript cuts a session's changes into publish requests by a 0 ms timer and by what arrives while a request is in flight. Rust publishes once it has taken every queued change. Consecutive requests are joined: every event, its order, sequence, revision and content are compared, with the session row of the last request. The number of requests and the session rows of the earlier ones are not.",
+      "status": "accepted (ADR-030)"
+    }
+  ],
+  "nativeEvents": [
+    {
+      "name": "streaming-usage",
+      "when": "a message_update event for a delta or start, in JSON mode output and in presentation event frames",
+      "path": [
+        "usage"
+      ],
+      "reason": "TypeScript serializes a streaming event after later provider chunks have changed the message it points at, so usage on a delta depends on network timing. Rust reports usage as of the event (ADR-022).",
+      "status": "accepted (ADR-022)"
+    }
+  ],
+  "transcripts": [
+    {
+      "name": "transport-failure-diagnostic",
+      "when": "an assistant message in a transcript with a provider_transport_failure diagnostic",
+      "path": [
+        "message",
+        "diagnostics"
+      ],
+      "reason": "TypeScript stores a JavaScript stack trace and the runtime's error text in the diagnostic, and adds the diagnostics key at the moment of the failure. Rust has no stack, stores its HTTP client's error text and writes the key at a fixed place among the message keys. Type, details and timestamps are compared.",
+      "status": "accepted (ADR-026)"
+    },
+    {
+      "name": "response-failure-diagnostic-position",
+      "when": "an assistant message in a transcript with a bedrock_response_failure diagnostic",
+      "path": [
+        "message",
+        "diagnostics"
+      ],
+      "reason": "TypeScript sets errorMessage and then adds the diagnostics key, so the key follows errorMessage. Rust writes the key at a fixed place among the message keys, before errorMessage. The diagnostic itself, the error message and every other key are compared.",
+      "status": "accepted (ADR-035)"
+    }
+  ]
+}

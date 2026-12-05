@@ -1,0 +1,92 @@
+# Handoff
+
+Written for a session that continues the port, last on 2026-12-05. It points to files and repeats little from them. Load the `ultracode` skill before continuing. `MAP.md` has every unit and its state under "Units of the last stage". `docs/rust/DECISIONS.md` has the reasons, `INCOMPATIBILITIES.md` every accepted difference. Paths in this file are relative to `migration/` unless they start with `crates/`, `contract/`, `docs/`, `apps/` or `packages/`.
+
+Since 2026-12-05 the tree has a new layout (ADR-038): the Cargo workspace is at the repository root, and this directory, `migration/`, holds everything that needs the TypeScript original. `migration/README.md` lists what is where.
+
+## What the user said last
+
+- 2026-12-05, after reading `docs/decision-report.html`:
+  - Continue, and try the Rust client and daemon on real work first, in a separate home with its own login. The real store comes later (F1).
+  - `codemode`: use a proven Rust JavaScript engine if one fits, otherwise the engine in use. None fits, so K15 uses `rquickjs` (`MAP.md`, K15).
+  - Reorganize the tree and separate migration material from product code (done, ADR-038). Push the branch with its history to the public repository after the home path and host names are out of the current tree. Add a Rust workflow, and leave releasing aside for now.
+  - ADR-017 was shown with a recommendation to confirm. The user did not answer that question.
+- 2026-12-05: pause, the user wants to restart. The section "At the pause of 2026-12-05" under "State" says what was cancelled and how to pick it up.
+- 2026-12-04: continue with the remaining work and run it in parallel (ADR-031).
+- Do not touch felan-platform yet. The cloud units D0, D1 and M6 are on hold. Nothing was read or written there. felan-platform holds uncommitted work of the user under `apps/web`.
+- The user wants performance comparisons and maximum performance, accepts less than full compatibility where it pays, and left the choices to the coordinating session ("use your best judgement"). ADR-034 has the plan.
+- The user asked at which point to measure whether the port is worth continuing. The answer given: the daemon alone, and the whole product once the Rust TUI passes the tmux catalogs. Both measurements now exist (see "State"). The user has not said yet whether to continue.
+- Subagents run on `openai-codex/gpt-6.2-sol`, at most four at a time.
+- Nothing is published or sent to a remote. The session asks before it does either.
+
+## Where the port stands
+
+- The Rust `felan` binary holds the command line, the headless client, the TUI, ACP and the daemon. It matches the original in every comparison on macOS, on both daemons and when it starts its own daemon. `MAP.md`, "State after M7", has the numbers.
+- The last stage has 77 units. 69 are done, the last on 2026-12-05 at 10:30: K19, X11, P12, K20, K21, L1f and V9. No unit is running or queued. The other eight are on hold or with the user: PF3, W1, D0, D1, M6, F1, L1d and K15.
+- One worktree holds the port, on `feat/rust-port`. The second worktree and its branch `perf/rust-daemon` were merged and removed on 2026-12-05.
+
+## How the session runs subagents
+
+- The session admits four running subagents and two queued ones. A call that starts a seventh blocks until a place is free, so start at most as many as there are free places.
+- Each unit prompt is the preamble in `prompts/_common.md` followed by the unit's own text. `prompts/` keeps the prompt of every unit of the last stage. Prompts written before 2026-12-05 describe the old layout in places.
+- A subagent does not commit. The coordinating session runs format, lint and tests for the crate itself, reads the listed differences, commits, and marks the unit in `MAP.md`.
+
+## Check the state
+
+A machine restart empties `/tmp`, so every build directory is rebuilt on first use. `tools/verify/run.sh` runs every gate on the current commit, one after the other, in about two hours. `tools/verify/README.md` lists its stages and how to run a subset:
+
+```sh
+migration/tools/verify/run.sh > /tmp/felan-verify.log 2>&1
+STAGES="build session" migration/tools/verify/run.sh
+```
+
+Each comparison tool uses one fixed `/tmp` directory. Never run two runs of the same tool at once. The TypeScript workspace must be built (`dist` directories and `node_modules` exist in the main worktree). Do not rebuild it while a task runs. `AGENTS.md` explains the cargo command forms.
+
+## Known traps
+
+- `RULES.md` holds the port rules. Read `AGENTS.md` before starting a daemon or a client. The production daemon on this machine must never be touched.
+- Subagents run out of turns in about a third of the tasks. Tell each task when to stop adding work and to reserve its last turns for the report. A unit that ends "blocked" on its own gate is often complete enough to verify and commit.
+- A subagent's numbers are not evidence. Rerun the checks. Under load one comparison case can fail once and pass on the rerun: repeat at a gate.
+- A subagent added the `openssl` crate for one signature, which would have made the shipped binary link Homebrew's OpenSSL. `AGENTS.md` now forbids that. Check `otool -L` on the release binaries after adding dependencies.
+- The command-line comparison must not compare the bytes a TUI writes. Their count depends on render timing.
+- A daemon that cannot open its store stays alive in the blocked state and refuses a drain, as the original does (`apps/daemon/src/daemon/lifecycle.ts:270`). A comparison that opens a new control store with SQLite before the daemon has switched it to WAL causes exactly that. Read the header bytes first (`walMode` in `tools/tui-compare/fixture.mjs`), and end a blocked fixture daemon with SIGKILL by its exact pid.
+- A test or a tool that completes a login must set `PI_OFFLINE`, or the daemon refreshes the model catalog from the public catalog host.
+- The wall time of one paced stream in `tools/perf-compare` depends on how busy the machine is, not on the daemon. `tools/perf-compare/README.md` says how to read it.
+- Developer mode is disabled on this machine (`DevToolsSecurity -status`). A tool that attaches to another process (`lldb -p`, and `sample` on a binary with the hardened runtime such as Node) raises a password dialog on the user's screen. Tell every unit that profiles: `sample` on a process it started from a binary built here, nothing else.
+- The permission hook of this session rejects any shell command whose text contains the words for pushing with git, even inside a prompt file. Write such text with the file tools.
+- Cancelling a subagent does not always stop it. On 2026-12-05 the K19 subagent was reported as cancelled and kept working for at least nine minutes: it started builds and session comparisons again after the coordinating session had stopped them, and it edited files. It could not be steered (`not_steerable`). Its jobs carry its id as `noticeSession` in `info.json` under the session's `background-bash/.../jobs` directory. After cancelling a unit, watch `ps` and that directory for a minute before relying on the worktree or on the comparison fixtures.
+
+## State
+
+Kept current by the coordinating session. Last written on 2026-12-05 after the reorganization. If this section is stale, `git log`, `git status` and the session task list say what happened since.
+
+Every unit of the last stage that is not on hold is committed. The reorganization (R1, ADR-038) moved every file and changed four things in the product: the default host configuration is a copy in `crates/felan-daemon-bin/src/host.json`, the versions of the TypeScript release are constants in `felan_protocol::release`, 141 tests carry the `migration` feature marker, and 33 compile-time reads of outside files in test code became run-time reads.
+
+Checks of the reorganized tree are listed in the commit that made it and in `MAP.md`, R1. Build directories from before the move hold absolute paths of the old layout: cargo reused them without rebuilding and tests then failed on stale paths. Use a new `CARGO_TARGET_DIR` after any move.
+
+Open next, in this order:
+
+1. T1: the second installation for the trial. The Rust client refuses to run without `--daemon-runtime` under `/tmp` and requires `HOME` inside that fixture (`crates/felan-cli/src/application.rs`, `crates/felan-daemon/src/target.rs`, `crates/felan-daemon-bin/src/lib.rs`). The keychain service is `felan.<namespace>`, so the trial needs a namespace the TypeScript build does not use.
+2. K15: `codemode` on `rquickjs`.
+3. F1 after the trial, with the user's confirmation.
+
+The comparison's `legacyCheckout` in `session-cases/normalization.json` and eight recordings keep the absolute path of the checkout they were recorded in, because recorded digests hash it. Recording everything again from a neutral path would remove it.
+
+Waiting for the user:
+1. ADR-017: confirm or revoke the two remaining declared differences (`provider-digest`, `client-build-probe`). The report `docs/decision-report.html` recommends confirming.
+2. Whether session start may change its first frames to become faster (`research/compat-vs-performance.md`, the first cost in "State on 2026-12-04").
+3. Shift+Enter in Apple Terminal (I-026).
+4. Units on hold: PF3 (sessions on several threads), W1 (Windows, work list in `tools/windows-check/WORKLIST.md`), D0, D1 and M6 (cloud host, felan-platform is not to be touched), F1.
+
+Known gaps that no unit covers yet (`INCOMPATIBILITIES.md`, I-005, has the full list): `felan update` cannot check for or install a release, no provider was run against a real account, existing-browser authorization was not run against a real Chrome, and user Pi extensions written in JavaScript are not loaded (I-002, permanent).
+
+tmux catalogs, exact commands (the k4 one needs the file under `tui/`, the session host file of the same name fails eight scenarios on both sides). `FELAN_TUI_RUST_DAEMON=self` makes the Rust client start the daemon from its own executable:
+
+```sh
+export FELAN_TUI_RUST_CLIENT=$R/felan FELAN_TUI_RUST_DAEMON=self
+node migration/tools/tui-compare/run.mjs --clients ts,rust --pair ts,rust
+node migration/tools/tui-compare/run.mjs --clients ts,rust --host-config migration/session-cases/tui/host.k4.json --pair ts,rust
+node migration/tools/tui-compare/run.mjs --clients ts,rust --host-config apps/felan/src/host.json --pair ts,rust
+```
+
+Session task ids of the last stage: U1 T-280A12, U2 T-A9ED87, U3 T-D6FFC4, U4 T-541460, U5 T-482212, U6 T-4844B2, U7 T-9B6792, C1 T-9264F4, C2 T-FBFF3B, C3 T-A29B36, T2 T-76E211, T3 T-B69471, T4 T-220058, V1 T-3338F0, V1b T-738053, V1c T-0A80BB, V2a T-4B3CF4, V2b T-328C7B, V2 T-415CE9, V3 T-18DCFE, M5 T-63F730, P5 T-6E9805, P6 T-39597A, P7 T-35941D, K10 T-1AFD1B, K11 T-2EE88A, L0 T-5710D7, W0 T-E76E5A, W1 T-EBEF90, D0 T-1579C9, D1 T-8E8CEE, M6 T-19B266, E1 T-14F90E, F1 T-8CC881, M7 T-27DDED, B1 T-FA35B5, B2 T-52C989, PF1 T-D2335A, PF2 T-E90DB0, PF3 T-248063, fixes T-F02964. `MAP.md` is the record that counts.

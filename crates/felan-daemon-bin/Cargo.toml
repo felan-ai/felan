@@ -1,0 +1,82 @@
+[package]
+name = "felan-daemon-bin"
+description = "Local Felan daemon binary for isolated namespaces."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[lib]
+path = "src/lib.rs"
+
+[[bin]]
+name = "felan-daemon"
+path = "src/main.rs"
+
+[lints]
+workspace = true
+
+[dependencies]
+felan-daemon.workspace = true
+felan-catalog.workspace = true
+felan-extension.workspace = true
+felan-ext-ask-user.workspace = true
+felan-ext-subagents.workspace = true
+felan-ext-tasks.workspace = true
+felan-ext-prewalk.workspace = true
+felan-ext-felan-api.workspace = true
+felan-ext-model-tools.workspace = true
+felan-ext-fusion.workspace = true
+felan-ext-background-bash.workspace = true
+felan-ext-codex.workspace = true
+felan-ext-discretestack.workspace = true
+felan-ext-session-compaction.workspace = true
+felan-ext-markitdown.workspace = true
+felan-ext-context.workspace = true
+felan-ext-context-view.workspace = true
+felan-ext-insights.workspace = true
+felan-ext-memory.workspace = true
+felan-ext-powerline.workspace = true
+felan-ext-output-style.workspace = true
+felan-ext-prompt-history.workspace = true
+felan-ext-session-title.workspace = true
+
+[target.'cfg(unix)'.dependencies]
+async-trait.workspace = true
+base64.workspace = true
+felan-auth.workspace = true
+felan-ext-browser.workspace = true
+felan-ext-mcp.workspace = true
+felan-ext-codebase-memory.workspace = true
+felan-ext-rtk-optimizer.workspace = true
+felan-ext-web-access.workspace = true
+felan-ext-claude-code.workspace = true
+felan-json.workspace = true
+felan-models.workspace = true
+felan-models-responses.workspace = true
+felan-runtime.workspace = true
+felan-session.workspace = true
+futures.workspace = true
+httparse = "1"
+nix = { workspace = true, features = ["fs", "user"] }
+rand.workspace = true
+regex.workspace = true
+reqwest = { workspace = true, features = ["stream", "native-tls", "gzip", "deflate", "brotli"] }
+serde_json.workspace = true
+sha1 = "0.11"
+tokio = { workspace = true, features = ["io-util", "macros", "net", "process", "rt", "sync", "time"] }
+tokio-util = { workspace = true, features = ["rt"] }
+url.workspace = true
+
+[target.'cfg(target_os = "macos")'.dependencies]
+security-framework = "3.7"
+
+[dev-dependencies]
+tempfile.workspace = true
+tokio = { workspace = true, features = ["io-util", "net", "sync", "time"] }
+
+[features]
+# Enables the tests that run the TypeScript original. See crates/AGENTS.md.
+migration = []

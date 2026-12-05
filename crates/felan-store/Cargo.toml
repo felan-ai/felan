@@ -1,0 +1,37 @@
+[package]
+name = "felan-store"
+description = "Daemon control state in SQLite."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+felan-json.workspace = true
+hex.workspace = true
+indexmap.workspace = true
+regex.workspace = true
+rusqlite.workspace = true
+serde = { workspace = true, features = ["rc"] }
+serde_json.workspace = true
+sha2.workspace = true
+time = { workspace = true, features = ["large-dates"] }
+uuid = { workspace = true, features = ["v4"] }
+
+[target.'cfg(unix)'.dependencies]
+nix.workspace = true
+
+[target.'cfg(windows)'.dependencies]
+same-file = "1"
+
+[dev-dependencies]
+tempfile.workspace = true
+
+[features]
+# Enables the tests that run the TypeScript original. See crates/AGENTS.md.
+migration = []

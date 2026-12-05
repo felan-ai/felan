@@ -1,0 +1,33 @@
+[package]
+name = "felan-ext-codex"
+description = "Codex provider behavior."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+async-trait.workspace = true
+base64.workspace = true
+reqwest = { workspace = true, features = ["native-tls"] }
+felan-agent.workspace = true
+felan-extension.workspace = true
+felan-json.workspace = true
+felan-models.workspace = true
+felan-models-responses.workspace = true
+felan-runtime.workspace = true
+serde_json.workspace = true
+tokio = { workspace = true, features = ["macros", "rt", "sync"] }
+
+[dev-dependencies]
+tempfile.workspace = true
+tokio = { workspace = true, features = ["test-util"] }
+
+[features]
+# Enables the tests that run the TypeScript original. See crates/AGENTS.md.
+migration = []

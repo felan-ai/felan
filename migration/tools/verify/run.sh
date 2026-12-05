@@ -1,0 +1,122 @@
+#!/bin/bash
+# Every gate of the port on one commit, one stage after the other. See README.md beside this file.
+# STAGES="perf static" runs a subset. Per-stage logs go to FELAN_VERIFY_OUT, default /tmp/felan-verify.
+set -u
+export CARGO_TARGET_DIR=${CARGO_TARGET_DIR:-/tmp/felan-rust-target/parent} CARGO_INCREMENTAL=0 CARGO_PROFILE_DEV_DEBUG=0 CARGO_NET_OFFLINE=true
+M=$(cd "$(dirname "$0")/../../.." && pwd -P)
+O=${FELAN_VERIFY_OUT:-/tmp/felan-verify}; mkdir -p "$O"
+C=$O/felan; D=$O/felan-daemon
+STAGES=${STAGES:-"build perf static tools session cli acp tmux package linux"}
+wait_gone() { for i in $(seq 1 "$2"); do /bin/ps -axww -o command= | /usr/bin/grep -v grep | /usr/bin/grep -q "$1" || return 0; sleep 15; done; return 1; }
+load() { sysctl -n vm.loadavg; }
+has() { case " $STAGES " in *" $1 "*) return 0 ;; *) return 1 ;; esac; }
+cd $M
+H=$(/usr/bin/git rev-parse HEAD)
+echo "== head $H $(date '+%F %T') dirty files: $(/usr/bin/git status --short | wc -l | tr -d ' ') stages: $STAGES"
+
+if has build; then
+  cd $M
+  echo "== build $(date +%T)"
+  /opt/homebrew/bin/cargo build --release -p felan-cli -p felan-daemon-bin 2>&1 | tail -1
+  cp $CARGO_TARGET_DIR/release/felan $C && cp $CARGO_TARGET_DIR/release/felan-daemon $D || exit 1
+  echo "$H" > $O/built-from
+  for b in $C $D; do printf "%s %s bytes links: " $(basename $b) $(stat -f %z $b); otool -L $b | tail -n +2 | awk '{print $1}' | tr '\n' ' '; echo; done
+  $C --version
+fi
+cd $M
+test "$(cat $O/built-from 2>/dev/null)" = "$H" || { echo "binaries in $O are not from $H"; exit 1; }
+
+if has perf; then
+  wait_gone "perf-compare/run.mjs" 240; wait_gone "client-perf/run.mjs" 240
+  rm -rf migration/tools/perf-compare/results/verify migration/tools/client-perf/results/verify
+  echo "== daemon performance $(date +%T) load $(load)"
+  node migration/tools/perf-compare/run.mjs --rust $D --out verify > $O/perf-daemon.log 2>&1; echo "perf-compare exit $? load $(load)"
+  echo "== client performance $(date +%T) load $(load)"
+  node migration/tools/client-perf/run.mjs --rust-client $C --rust-daemon $D --client-commit $H --daemon-commit $H --out verify > $O/perf-client.log 2>&1; echo "client-perf exit $? load $(load)"
+  /usr/bin/grep -E "^Round|workloads completed|: " $O/perf-client.log | /usr/bin/grep -v "ExperimentalWarning\|trace-warnings" | tail -14 | cut -c1-200
+fi
+
+if has static; then
+  cd $M
+  echo "== format $(date +%T)"; cargo-fmt fmt --all --check > $O/fmt.log 2>&1 && echo FMT_OK || echo "FMT_DIFF $(/usr/bin/grep -c '^Diff in' $O/fmt.log)"
+  echo "== lint $(date +%T)"; cargo-clippy clippy --workspace --all-targets -- -D warnings > $O/clippy.log 2>&1; echo "clippy exit $?"
+  echo "== tests $(date +%T)"; /opt/homebrew/bin/cargo test --workspace > $O/test.log 2>&1; echo "test exit $?"
+  /usr/bin/grep -E "^test result" $O/test.log | awk '{p+=$4; f+=$6; i+=$8} END {print "passed", p, "failed", f, "ignored", i}'
+  /usr/bin/grep -E "FAILED|panicked|^error" $O/test.log | head -12 | cut -c1-220
+  cd $M
+fi
+
+if has tools; then
+  echo "== tool tests $(date +%T)"
+  for t in migration/tools/*/*.test.mjs packaging/*.test.mjs; do printf "%s: " $t; node --test $t 2>&1 | /usr/bin/grep -E "^# (pass|fail|skipped)" | tr '\n' ' '; echo; done
+  for d in $D ts; do printf "live-process tests, %s daemon: " $(basename $d); FELAN_TEST_DAEMON=$d node --test migration/tools/session-compare/live-process.test.mjs 2>&1 | /usr/bin/grep -E "^# (pass|fail|skipped)" | tr '\n' ' '; echo; done
+fi
+
+if has session; then
+  K12=k12-classifier-error,k12-classifier-offered,k12-classifier-unavailable,k12-image-list,k12-image-offered
+  for side in rust ts; do
+    echo "== session recordings, $side daemon $(date +%T) load $(load)"
+    total=0
+    for h in m1 k4 k4-title k7 k7b k8 packaged k9 k12 k16; do
+      wait_gone "session-compare/run.mjs" 240
+      if [ $side = rust ]; then a="--daemon-cmd $D"; else a="--daemon ts"; fi
+      if [ $h = m1 ]; then node migration/tools/session-compare/run.mjs compare $a > $O/session-$side-$h.log 2>&1
+      elif [ $h = k12 ]; then FELAN_COMPARE_HOST=k12 FELAN_COMPARE_ONLY=$K12 node migration/tools/session-compare/run.mjs compare $a > $O/session-$side-$h.log 2>&1
+      else FELAN_COMPARE_HOST=$h node migration/tools/session-compare/run.mjs compare $a > $O/session-$side-$h.log 2>&1; fi
+      e=$?; n=$(/usr/bin/grep -c ' matched$' $O/session-$side-$h.log); total=$((total+n))
+      echo "$side $h exit $e matched $n"
+    done
+    echo "$side daemon total matched $total"
+  done
+fi
+
+if has cli; then
+  echo "== command line $(date +%T) load $(load)"
+  wait_gone "cli-compare/run.mjs" 240
+  node migration/tools/cli-compare/run.mjs compare --client-cmd $C --daemon ts > $O/cli-ts.log 2>&1; echo "cli, ts daemon: exit $? :: $(tail -1 $O/cli-ts.log | cut -c1-100)"
+  node migration/tools/cli-compare/run.mjs compare --client-cmd $C --daemon-cmd $D > $O/cli-rust.log 2>&1; echo "cli, rust daemon: exit $? :: $(tail -1 $O/cli-rust.log | cut -c1-100)"
+fi
+
+if has acp; then
+  echo "== acp $(date +%T) load $(load)"
+  wait_gone "acp-compare/run.mjs" 240
+  node migration/tools/acp-compare/run.mjs compare --client-cmd $C --daemon ts > $O/acp-ts.log 2>&1; echo "acp, ts daemon: exit $? :: $(tail -1 $O/acp-ts.log | cut -c1-100)"
+  node migration/tools/acp-compare/run.mjs compare --client-cmd $C --daemon-cmd $D > $O/acp-rust.log 2>&1; echo "acp, rust daemon: exit $? :: $(tail -1 $O/acp-rust.log | cut -c1-100)"
+fi
+
+if has tmux; then
+  echo "== tmux $(date +%T) load $(load)"
+  export FELAN_TUI_RUST_CLIENT=$C
+  tm() { local name=$1 pair=$2 daemon=$3; shift 3
+    wait_gone "tui-compare/run.mjs" 240
+    local log=$O/tmux-$name-$daemon.log
+    FELAN_TUI_RUST_DAEMON=$([ $daemon = own ] && echo self || echo $D) node migration/tools/tui-compare/run.mjs "$@" --clients ts,rust --pair $pair > $log 2>&1; local e=$?
+    echo "tmux $name, rust client, $daemon daemon: exit $e PASS $(/usr/bin/grep -c '^PASS' $log) FAIL $(/usr/bin/grep -c '^FAIL' $log) at $(date +%T) load $(load)"; }
+  # ts: the Rust client on the TypeScript daemon. own: the Rust client starts the daemon from its own executable.
+  for daemon in ts own; do
+    pair=$([ $daemon = ts ] && echo ts,ts || echo ts,rust)
+    tm m1 $pair $daemon
+    tm k4 $pair $daemon --host-config migration/session-cases/tui/host.k4.json
+    tm packaged $pair $daemon --host-config apps/felan/src/host.json
+  done
+fi
+
+if has package; then
+  echo "== package for this machine $(date +%T) load $(load)"
+  out=$(mktemp -d /tmp/felan-artifacts.XXXXXXXX)
+  T=aarch64-apple-darwin
+  FELAN_MACOS_CACHE_SEED="$HOME/.cargo" packaging/build.sh "$H" $T baseline "$out" > $O/package-build.log 2>&1; echo "build exit $?"
+  packaging/links.sh $T "$out/$T/baseline/felan" > $O/package-links.log 2>&1; echo "links exit $? :: $(tail -1 $O/package-links.log | cut -c1-160)"
+  main=$(packaging/pack.mjs 0.41.1 "$out" main 2>$O/package-pack.log); platform=$(packaging/pack.mjs 0.41.1 "$out" $T "$out/$T/baseline/felan" 2>>$O/package-pack.log)
+  echo "packed: $(basename "$main") $(stat -f %z "$main" 2>/dev/null) bytes, $(basename "$platform") $(stat -f %z "$platform" 2>/dev/null) bytes"
+  packaging/install.sh $T "$main" "$platform" > $O/package-install.log 2>&1; echo "install exit $? :: $(tail -1 $O/package-install.log | cut -c1-160)"
+  packaging/check.sh local > $O/package-check.log 2>&1; echo "check exit $?"
+  rm -rf -- "$out"
+fi
+
+if has linux; then
+  echo "== linux $(date +%T) load $(load)"
+  migration/tools/linux-check/run.sh all > $O/linux.log 2>&1; echo "linux-check exit $?"
+  /usr/bin/grep -E "matched|passing|failing|Linux pair|smoke|exit" $O/linux.log | tail -30 | cut -c1-200
+fi
+echo "== done $(date '+%F %T') load $(load)"

@@ -1,0 +1,36 @@
+# Rust workspace
+
+The Cargo workspace is at the repository root: `Cargo.toml`, `Cargo.lock`, the crates under `crates/` and the protocol contract under `contract/`. `docs/rust/DECISIONS.md` and `docs/rust/GLOSSARY.md` are binding. `cargo build` and `cargo test` need only Rust.
+
+## What belongs here
+
+- A crate holds its source, its tests and the recorded data those tests replay.
+- Nothing under `crates/` or `contract/` may need the TypeScript build to compile.
+- A test that runs the TypeScript original, starts Node, or reads a file under `apps/`, `packages/` or `migration/` carries `#[cfg_attr(not(feature = "migration"), ignore = "needs the TypeScript original")]`, and its crate declares the feature `migration`. A plain `cargo test` skips it. `cargo test --workspace --features migration` runs it and needs Node 22.23.4 and the built TypeScript workspace.
+- A script that records or generates test data from the TypeScript original is migration material even when it sits beside the data it writes. Do not add a product dependency on it.
+
+## Rules for Rust code
+
+- `unsafe` is denied workspace-wide. Use a safe wrapper from `nix` or `rustix` for system calls. If no safe wrapper exists, do not add an obscure crate to hide the `unsafe`. Stop and describe the need in your result. ADR-018 and ADR-019 list the two approved exceptions.
+- A new third-party crate must be widely used and actively maintained. Check its download count and repository on crates.io before adding it, and name it in your result.
+- The shipped binaries link system libraries only. Do not add a normal dependency that links another dynamic library, such as the `openssl` crate, which links Homebrew's OpenSSL on macOS. Sign and verify with `ring`. A test may use `openssl` as a dev-dependency to check a result with a second implementation.
+- Return errors where the original returns or throws. `unwrap`, `expect` and `panic!` are only for states the original also treats as impossible.
+- Default to no comments. Add one only when the reason is not obvious from the code. Never mention a task or ticket in a comment. Write prose in plain sentences without em dashes.
+- Write output that is compared with the original through the JSON writer in `felan-protocol`. Parse compared JSON with `felan_json::parse` and write it with `felan_json::to_string`.
+- A test that pauses or advances the Tokio clock must not assume that code under test reads the same clock: file times and `OffsetDateTime::now_utc` stay on the wall clock, and timers that normally fire seconds apart fire at once.
+
+## Commands
+
+Run these from the repository root. Use your own target directory so parallel builds do not block each other.
+
+```sh
+export CARGO_TARGET_DIR=/tmp/felan-rust-target/<your-task-key>
+export CARGO_INCREMENTAL=0 CARGO_PROFILE_DEV_DEBUG=0
+cargo-fmt fmt -p <crate>
+cargo-clippy clippy -p <crate> --all-targets -- -D warnings
+cargo test -p <crate>
+```
+
+Set both variables of the second line in every cargo command. Without them one target directory grows to 60 GB (30 GB of incremental data, the rest debug information), and a command that omits them rebuilds everything a second time. Delete your target directory when your task is done.
+
+On the port's development machine, use `cargo-fmt fmt` and `cargo-clippy clippy`, not `cargo fmt` and `cargo clippy`, because the subcommand form resolves to an older rustup toolchain there. If cargo output looks summarized or cut off, call `/opt/homebrew/bin/cargo` by its absolute path.

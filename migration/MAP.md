@@ -1,0 +1,460 @@
+# Port map
+
+The plan and the claims. `rust-anything map --write` generates `PORT_MAP.md` with the measured state of unit crates.
+
+## Goal
+
+A standalone Rust Felan that behaves like the TypeScript original, reached in stages. Milestone M1 was reached on 2026-12-02. The user then told the coordinating session to continue and to decide the open questions itself (ADR-021). The stage that made the Rust daemon a full replacement for the TypeScript daemon under the TypeScript clients closed with M4 on 2026-12-04. The last stage covers the clients, the cloud host, the platforms, the remaining adapters and packaging (ADR-031). Each milestone ends with a tmux comparison (ADR-024).
+
+## Decisions
+
+See `DECISIONS.md`: ADR-001 engine, ADR-002 protocol contract, ADR-003 cloud providers, ADR-004 JavaScript-only features, ADR-005 equivalence bar, ADR-006 formats, ADR-007 swap boundary, ADR-008 isolation, ADR-009 layout, ADR-010 dependencies, ADR-011 adapters, ADR-012 toolchain, ADR-013 changes on main, ADR-014 slice scope, ADR-015 crates and parallel work, ADR-016 coordinator isolation, ADR-017 declared differences, ADR-018 crates and unsafe, ADR-019 readiness descriptor, ADR-020 event batching (superseded), ADR-021 compatibility rule, ADR-022 streaming snapshots, ADR-023 composition identity, ADR-024 tmux gate, ADR-025 core and leaf tasks, ADR-026 to ADR-030 comparison rules and the fixture host, ADR-031 parallel streams of the last stage, ADR-032 TUI renderer, ADR-033 one binary.
+
+## Units up to M1
+
+State is `open`, `claimed`, or `done` with results. The session task list holds the live state during a run. This table is updated at each checkpoint.
+
+| Key | Unit | Scope | Needs | State |
+| --- | --- | --- | --- | --- |
+| A1 | Protocol schema export and conformance cases | `contract/protocol-v1/`, `migration/tools/protocol-contract/` | | done |
+| A2 | Cargo workspace, decisions, glossary, rules | `Cargo.toml`, the port's documents, crate stubs | | done |
+| A3 | Session comparison runner and reference transcripts | `migration/tools/session-compare/`, `migration/session-cases/` | | done |
+| A4 | Command-line cases | `migration/app-cases/`, `migration/tools/cli-cases/` | | done |
+| A5a | Research notes for the engine | `migration/research/engine/` | | done |
+| A5b | Research notes for the daemon host | `migration/research/daemon/` | | done |
+| B1 | `felan-protocol` | `crates/felan-protocol/` | A1 | done |
+| B3 | `felan-runtime` | `crates/felan-runtime/` | | done |
+| B4 | `felan-store` | `crates/felan-store/` | | done |
+| B5 | `felan-session` | `crates/felan-session/` | | done |
+| B6 | `felan-models` with the completions adapter | `crates/felan-models/` | | done |
+| B7 | First pure units through rust-anything | `migration/units/` | | done |
+| C1a | `felan-agent` | `crates/felan-agent/` | B6, A5a | done |
+| C2 | `felan-tools` | `crates/felan-tools/` | C1a, B3, A5a | done |
+| C1b | `felan-extension` | `crates/felan-extension/` | C1a, B1, B3, B5, A5a | done |
+| C1c | `felan-engine` | `crates/felan-engine/` | C1b, C2 | done |
+| C6a | `felan-ext-background-bash` | `crates/felan-ext-background-bash/` | C1b | done |
+| C6b | `felan-ext-ask-user` | `crates/felan-ext-ask-user/` | C1b | done |
+| C6c | `felan-ext-tasks` | `crates/felan-ext-tasks/` | C1b | done |
+| C3 | `felan-daemon` target, ownership, IPC, admission | `crates/felan-daemon/` | B1, B4, A5b | done |
+| C5 | `felan-daemon` lifecycle, host config, provider traits | `crates/felan-daemon/` | C3 | done |
+| C4a | `felan-daemon` projection, history, UI vocabulary | `crates/felan-daemon/` | C5, C1c | done |
+| C4b | `felan-daemon` registry, broker, operations, and the binary | `crates/felan-daemon/`, `crates/felan-daemon-bin/` | C4a, C6a, C6b, C6c | done |
+| M1 | Integration, comparison run, review, report | whole workspace | C4b, A3 | done |
+
+## Units after M1
+
+The session task list holds the live state. "Kind" follows ADR-025: one core task runs at a time, leaf tasks run beside it.
+
+| Key | Unit | Scope | Needs | Kind | State |
+| --- | --- | --- | --- | --- | --- |
+| K0 | Complete the extension contract | felan-extension, felan-agent, felan-engine, daemon |  | core | done |
+| T1 | tmux comparison tool and scenarios | migration/tools/tui-compare/ |  | leaf | done |
+| P1 | OpenAI Responses and Codex adapters | felan-models-responses |  | leaf | done |
+| P2 | Anthropic Messages adapter | felan-models-anthropic |  | leaf | done |
+| P3 | Logins, token refresh, credential storage | felan-auth |  | leaf | done |
+| P4 | Built-in catalog and model resolution | felan-catalog |  | leaf | done |
+| L1 | Compaction and branch summaries | felan-compaction |  | leaf | done |
+| R1 | Remote connector library | felan-remote |  | leaf | done, gaps in R2 |
+| K1 | Run control, configuration, shell, commands, self-contained host | core crates | K0 | core | done |
+| K2 | Session tree and session files | core crates, felan-session | K1 | core | done |
+| K3 | Processes, restart recovery, run hold, eviction | core crates | K2 | core | done |
+| M2 | tmux scenarios match with the three-extension host config | coordinating session | K3, T1 | gate | reached, 24 of 25 tmux scenarios |
+| X1 | context, context-view, output-style, model-tools, discretestack | five extension crates | K0 | leaf | done |
+| X2 | session-title, prompt-history, felan-api | three extension crates | K0 | leaf | done |
+| X3 | subagents | felan-ext-subagents | K0 | leaf | done |
+| X4 | fusion, codex | two extension crates | K0 | leaf | done |
+| X5 | markitdown, powerline | two extension crates | K0 | leaf | done |
+| X6 | prewalk | felan-ext-prewalk | K0 | leaf | done |
+| X7 | codebase-memory | felan-ext-codebase-memory | K0 | leaf | done |
+| X8 | browser | felan-ext-browser | K0 | leaf | done |
+| X9 | web-access | felan-ext-web-access | K0 | leaf | done |
+| X10 | mcp | felan-ext-mcp | K0 | leaf | done |
+| X11 | session-compaction | felan-ext-session-compaction | K0 | leaf | done |
+| X12 | insights | felan-ext-insights | K0 | leaf | done |
+| X13 | rtk-optimizer | felan-ext-rtk-optimizer | K0 | leaf | done |
+| X14 | claude-code through a Node helper | felan-ext-claude-code | K0 | leaf | done, gaps in X14b |
+| X15 | memory | felan-ext-memory | K0 | leaf | done |
+| X15b | memory part 2: coordinator, dreaming, runs, scheduler service | felan-ext-memory | X15 | leaf | done, gaps in X15c |
+| X15c | Close the verification gaps in the memory crate | felan-ext-memory | X15b | leaf | done |
+| X14b | Close the verification gaps in the Claude Code crate | felan-ext-claude-code | X14 | leaf | done |
+| X14c | Port the last portable Claude Code cases | felan-ext-claude-code | X14b | leaf | done |
+| K4 | First extension wave in the binary | core crates | K3, X1, X2, X5, X6 | core | done |
+| K5 | Compaction in the engine, compact operation | core crates | K4, L1, X11 | core | done |
+| K6 | Executions and subagents | core crates | K5, X3, X4 | core | done |
+| K6b | tmux scenarios for subagents and fusion, detached processes without a PTY | core crates | K6 | core | done |
+| K7a | Real provider adapters, the built-in catalog and credentials in the daemon | core crates, felan-models, adapters, felan-catalog, felan-auth | K6b, P1, P2, P3, P4 | core | done |
+| K7b | Setup and login operations, first-launch checklist, credential bindings, Claude Code | core crates | K7a, X14 | core | done |
+| K7c | Host-owned dependency list, machine-independent setup fixtures, OAuth callback pages, Claude Code comparison | core crates, felan-ext-markitdown, felan-ext-discretestack | K7b | core | done |
+| K7d | Codex WebSocket at daemon level, token refresh during a run, DiscreteStack command keys, MarkItDown install cancel | core crates, felan-models-responses, felan-ext-discretestack, felan-ext-markitdown | K7c | core | done |
+| K8a | rtk-optimizer, web-access, codebase-memory and browser in the binary | core crates, the four extension crates | K7d, X7, X8, X9, X13 | core | done |
+| K8b | Owner and host forms, browser consent | core crates | K8a | core | done |
+| K8b2 | MCP in the binary with the OAuth callback service | core crates, felan-ext-mcp | K8b, X10 | core | done |
+| K8b3 | Insights in the binary | core crates, felan-ext-insights | K8b2, X12 | core | done |
+| K8b4 | Existing-browser authorization: consent and setup forms, Chrome discovery, connection lease, policy persistence | core crates, felan-ext-browser | K8b3 | core | done, not run against a real Chrome |
+| K8c | Memory in the binary with its scheduler service | core crates, felan-ext-memory | K8b4, X15b, X15c | core | done, rest in K8c2 |
+| K8c2 | Memory dreaming runs, restart locks and `/memory open` in the binary | core crates, felan-ext-memory | K8c | core | done |
+| K8d | The default host configuration | core crates | K8c2 | core | done, tmux on the packaged host in K8e |
+| K8e | The tmux catalog passes reliably on the packaged host | core crates, felan-ext-powerline | K8d | core | done |
+| M3 | tmux catalogs A to D match with the scripted model and the default host config | coordinating session | K8 | gate | done |
+| R2 | Close the gaps in felan-remote | felan-remote | R1 | leaf | done |
+| K9 | Remote connector in the daemon | core crates, felan-remote, felan-store | K8d, R1, R2 | core | done |
+| M4 | Live run with real credentials and paid prompts, allowed by the user on 2026-12-02 | coordinating session | K8 | gate | done for openai-codex and discretestack |
+
+## Units of the last stage
+
+Started on 2026-12-04 (ADR-031). The streams run at the same time. "core" and "leaf" follow ADR-025. The session task list holds the live state.
+
+| Key | Unit | Scope | Needs | Kind | State |
+| --- | --- | --- | --- | --- | --- |
+| U1 | Text measuring, wrapping, colors, fuzzy match, word navigation, terminal images, component contract and container | felan-tui-core |  | leaf | done |
+| U2 | Key parsing, input buffer, keybindings, kill ring, undo stack | felan-tui-input |  | leaf | done |
+| U3 | Markdown and LaTeX rendering | felan-tui-markdown | U1 | leaf | done |
+| U4 | Editor, single-line input, autocomplete, settings list | felan-tui-editor | U1, U2, U5 | leaf | done |
+| U5 | Text, box, stacks, layout, scroll view, select list, loader, image | felan-tui-widgets | U1, U2 | leaf | done |
+| U6 | TUI runtime, terminal, main screen | felan-tui-screen | U1, U2 | leaf | done |
+| U7 | Alternate screen, search, wheel scroll. Felan's TUI runs in this mode (`apps/felan/src/tui/run.ts`). | felan-tui-screen | U6, U4, U5 | leaf | done |
+| C1 | Session client: transport, client, reducer, daemon launch | felan-client |  | leaf | done |
+| T2 | Command-line and headless comparison, cases recorded from TypeScript | migration/tools/cli-compare |  | leaf | done |
+| T3 | ACP comparison, exchanges recorded from TypeScript | migration/tools/acp-compare |  | leaf | done |
+| T4 | Client side in the tmux comparison | migration/tools/tui-compare |  | leaf | done |
+| C2 | The `felan` binary: command line, headless, update, savings, daemon commands | felan-cli | C1, T2 | leaf | done, the four TUI start cases and the real update wait for V3 and E1 |
+| C3 | ACP server | felan-acp | C1, T3 | leaf | done, 52 of 52 with both daemons |
+| K11 | The `acp-strict` policy in the Rust daemon: strict admission on `sessions.create` and policy tightening on `attach` | core crates | C3, PF1 | core | done, eight policy scenarios match on both daemons |
+| A1 | ACP login with the Rust daemon: `login-cancel-api-key` lacks the last `host.setup.read`, and under load the 500 ms job poll lands before the answer or the cancel in two login cases | felan-acp, felan-daemon setup jobs, migration/tools/acp-compare | K11 | core | done, the comparison joins a run of setup job polls (ADR-036); no code changed |
+| V1 | Theme, tool activity, transcript components, presenters and the small renderers | felan-tui-view | U3, U5 | leaf | done, the ask-user tool block and the panels wait for V1b and V1c |
+| V1b | The ask-user form and the generic form UI | felan-tui-forms | U4, U5, V1 | leaf | done, 70 key scripts and the 24 tool block renders match |
+| V1c | Powerline, insights, savings, tasks, plan review, prompt history and process views | felan-tui-panels | U4, U5, V1 | leaf | done, 250 recorded cases with 2,072 frames match |
+| V2a | Dialogs, keybindings, command help, theme picker, settings menu, setup UI, session and tree navigators | felan-tui-dialogs | V1, U4, U6 | leaf | done, 474 of 480 recorded runs match; six differ at one step with a lone surrogate (I-006) |
+| V2b | Agent navigator | felan-tui-agents | V1, U4, U6 | leaf | done, 16 of 18 scripts match; one waits for the forms renderer in V2, one for a fix in felan-tui-view |
+| V2 | TUI application: controller, screen, commands, interactions, preferences, setup, remote | felan-tui, `run_tui` in felan-cli | V1, V1b, V1c, V2a, V2b, U4, U6, U7, C1 | leaf | done in five rounds, see M5 |
+| V3 | TUI and ACP in the binary, tmux scenarios with the Rust client | felan-cli, client crates | V2, C2, C3, T4 | core | done as part of V2 and by the coordinating session: `run_tui` and `run_acp` call the crates, and the four `tui-*` command-line cases match. The tmux scenarios are counted under V2 |
+| M5 | Command-line cases, ACP exchanges and tmux catalogs match with the Rust clients | coordinating session | V3 | gate | closed on 2026-12-04 at `a13f0dc9`, see "State after M5" |
+| P5 | Google Generative AI and Vertex adapters | felan-models-google |  | leaf | done |
+| P6 | Bedrock Converse adapter | felan-models-bedrock |  | leaf | done, 318 recorded cases match; bearer token, static keys and shared profiles, no SSO or metadata credentials |
+| P7 | Mistral adapter, and a survey of the catalog APIs without an adapter | felan-models-mistral |  | leaf | done, 208 recorded cases match; the survey is `crates/felan-models-mistral/SURVEY.md` |
+| K10 | The new adapters in the daemon | core crates | P5, P6, P7 | core | done, five scenarios match on both daemons, one with a declared difference (ADR-035); tmux catalogs to rerun when the tool is free |
+| P8 | Radius chat adapter (`pi-messages`) | felan-models-pi-messages |  | leaf | done, all 336 recorded requests match and 301 of 343 cases byte for byte; 38 error cases differ only in the place of `errorMessage` |
+| P9 | The three classifier APIs and OpenRouter images | felan-models-classifiers |  | leaf | done, 299 recorded cases match with all 157 catalog models of these APIs; the runtime's classifier interface cannot carry image inputs |
+| K12 | Radius, classifiers and built-in image models in the daemon | core crates | P8, P9 | core | done, five scenarios on a ninth host match on both daemons; Radius prompts and successful classify and image calls are covered by daemon tests because their requests hold a timestamp, a port or a random path |
+| K13 | Gaps under the model list: `minimatch` syntax in model scopes, live catalog discovery as a library, the older Radius credential cache, OAuth refresh for a Radius alias, hiding built-in image models of a replaced provider | felan-catalog, felan-auth, felan-extension, felan-daemon | K12 | core | done |
+| K14 | Refresh model catalogs from the providers after login and logout, with offline mode and cancellation | core crates | K13 | core | done, three scenarios match on both daemons; the public shards and the OpenRouter personalization are covered by daemon tests |
+| L0 | Linux build, tests and session comparison in a container | migration/tools/linux-check |  | leaf | done, findings in `tools/linux-check/RESULTS.md`; the follow-up is L1 |
+| L1a | The Linux test failures: PTY output for a missing working directory, a replay that held the macOS user agent, three races in the TypeScript oracles of the memory tests | felan-runtime, tests of felan-models-google and felan-ext-memory | L0 | core | done, the unit ran the four crates in the Linux container with no failure |
+| L1b | Session comparison across platforms: values of the recording machine (paths, user id, namespace and what is derived from them) are verified and replaced | migration/tools/session-compare, migration/tools/linux-check | L0 | core | done on macOS, both daemons match 165 of 165; the Linux container run has not been read yet |
+| L1c | Frame order under other timing: a Rust-only projection flush for Codex removed, sixteen scenarios gated on events and recorded again | core crates, session-cases | L1b | core | done on macOS, both daemons match 168 of 168 in two rounds. The Linux container run is under L1e |
+| L1e | What is left on Linux: races in ten scenarios that both daemons share, gated on events and recorded again, and a rule for the Chrome warning of the recording platform | session-cases, migration/tools/session-compare | L1c | core | done, no daemon change. In the Linux container the two daemons agree on 168 of 168 and each matches 166 of the macOS recordings; the other two hold a context token count that depends on the length of the temporary path |
+| L1d | The TLS library of the Linux binary (system OpenSSL 3 or rustls), a decision for the user with the measurements in `packaging/RESULTS.md` | packaging | E1 | leaf | with the user |
+| W0 | Windows type check in a container and the list of what does not compile | migration/tools/windows-check | L0 | leaf | done, 58 of 62 crates compile for Windows; `tools/windows-check/WORKLIST.md` splits W1 into seven follow-ups |
+| W1 | Named pipe IPC, ACL checks, ConPTY, store lock on Windows | core crates, felan-runtime, felan-store, felan-client | W0, K10, C1 | core | open, held for the user |
+| D0 | Research note and task list for the cloud host | migration/research/cloud-host.md |  | leaf | on hold |
+| D1 | Cloud providers and the cloud daemon binary. Split after D0. | felan-platform worktree | D0 | leaf | on hold |
+| M6 | A cloud session runs on the Rust daemon against a loopback platform | coordinating session | D1, L0 | gate | on hold |
+| E1 | Release builds, npm platform packages, release workflow, install paths | packaging | C2, L0 | leaf | done, four targets build, pack and install offline; open decisions and gaps in `packaging/README.md`, `RESULTS.md`, `install-assets.md` and `update.md` |
+| F1 | Opt-in to the Rust daemon on the real store | TypeScript launcher, felan-daemon | M5, E1 | core | open, needs the user's confirmation |
+| R1 | The Rust workspace at the repository root, migration material under `migration/`, tests that need the TypeScript original behind the `migration` feature, a Rust workflow on GitHub (ADR-038) | whole tree | | core | done on 2026-12-05 |
+| T1 | A second installation for a trial on real work: its own Felan directory, store, socket and keychain namespace, with the user's real home. The Rust build so far runs only as a fixture under `/tmp` with `HOME` inside it | core crates | R1 | core | open. The user chose the trial in a separate home on 2026-12-05, before F1 |
+| B1 | Performance comparison of the two daemons | migration/tools/perf-compare |  | leaf | done |
+| PF1 | Streaming path: merge queued deltas as the original does, encode a frame once, no copy of the partial reply per delta, no file checks per event | second worktree, core crates and adapters | B1, B2 | core | done, merged as `e2106ce0` |
+| PF2 | Request and session path: shared history, Prewalk copies, attach budget, JSON writer, large-session reload, session create | second worktree, core crates | PF1 | core | done, merged as `94fe35db`; session create was profiled and left as it is |
+| PF3 | Sessions on several threads with explicit per-session ordering | second worktree, core crates | PF2 | core | open, held by the coordinating session: its gain is for many concurrent sessions, which is the cloud case |
+| B3 | Performance comparison of the two clients | migration/tools/client-perf | V2 | leaf | done, first run archived; it found the Rust TUI using 19 percent of a core when idle and drawing six times the bytes during a fast stream (PF4) |
+| PF4 | Client performance: no work when idle, and renders coalesced as the original does | felan-tui, felan-tui-screen | B3 | leaf | done, `2163d79f`; the tmux catalogs pass with it, and the full client run of M7 completes 440 of 440 workloads with no measurable idle CPU |
+| B2 | Audit of decisions that pay performance for compatibility, for the user's review | migration/research/compat-vs-performance.md, migration/tools/perf-audit |  | leaf | done, decisions with the user |
+| M7 | Final verification on the unified binary and the report | coordinating session | M5, E1 | gate | done, see "State after M7" |
+| V4 | Mermaid diagrams in the TUI: `lovely-mermaid` 0.3.3 and Pi's Markdown transformer, wired into the three places that build a transcript style | felan-tui-mermaid, felan-tui, felan-tui-markdown | V3 | leaf | done, `6c8a17c7`: all nine diagram types, 48,300 recorded transformer results match, and the three tmux catalogs pass with one more scenario each (32, 52, 78) |
+| V5 | Terminal capabilities in every Markdown view: a link is an OSC 8 hyperlink when the terminal supports it, as in the original | felan-tui-view, felan-tui-panels, felan-tui-forms, felan-tui | V4 | leaf | done, `a946b378`: sixteen cases recorded with hyperlinks on match, the startup detects the capabilities once for the theme and the screen, and the three tmux catalogs pass |
+| A2 | Audit of every setting, preference, environment variable, flag, command and host key: does the Rust build act on it | read only | | leaf | done, six of seven kinds. Findings in I-005 and in the task result of T-AFF5FA. Units K17, K18 and V6 fix them |
+| K17 | The daemon loads the agent directory's `.env`, and `httpProxy`, `websocketConnectTimeoutMs`, the body-idle part of `httpIdleTimeoutMs` and `PI_OFFLINE` act as in the original | core crates | A2 | core | done, `84094add`: the daemon replaces its own process image with the merged environment, without `unsafe`; eight scenarios, both daemons match 182 recordings |
+| K18 | Settings and host keys the daemon stores and does not apply: `cacheWarming`, `images.autoResize`, subagent concurrency and depth, nested legacy Powerline settings, the readback of a session-only `codex.priority`, Claude Code in the default host, `remote.share`, `remote.projects`, `policy.interactionHoldSeconds`, the proxy of the platform connector | core crates, felan-tools, felan-remote | K17 | core | done, `0e625717`: seven scenarios on host `k18`, both daemons match 189 recordings on eleven hosts. Already equal: the default host of the shipped binary, `remote.share`, `remote.projects`. Left for K20: a row order in a concurrency scenario, queued images, plain HTTP through the proxy |
+| V6 | The TUI mounts the Prewalk plan review and tool result images, handles `/remote login`, applies keybindings without a restart and saves preferences as the original does | felan-tui and hooks in the view crates | V5 | leaf | done, `d595bcb0`: three Prewalk scenarios, the tmux catalogs pass with 32, 55 and 81. Its inventory of what the original mounts is in the result of T-DF540D |
+| V7 | The shortcuts the screen dispatches itself: thinking cycle, model picker, model cycle, and new, tree, fork and resume | felan-tui | V6 | leaf | done, `2c8ef860`: the scenario `shortcuts` fails before and passes after, the tmux catalogs pass with 33, 56 and 82 |
+| A3 | Audit of the "Not ported" bullets in the READMEs of the extension, adapter and core crates: which still hold | read only | A2 | leaf | done. Findings in I-005 and in the result of T-7FA2FF, with the README bullets that no longer hold |
+| A4 | The same for the TUI and client crates, the keys and mouse actions the screen handles, and three switch kinds: provider environment aliases, manifest options, arguments of extension commands | read only | A3 | leaf | done. Findings in I-005 and in the result of T-AE0875. The API-key environment table, the 26 extension manifests and the 14 extension commands with their arguments are equal. Units V8, K20 and X11 follow from it |
+| P11 | Anthropic workload federation, and `models.json` overlays for DiscreteStack | felan-auth, felan-catalog, felan-models-anthropic, felan-ext-discretestack | A3 | leaf | done, `dcbcb399`: 20 recorded cases match. The daemon does not call the overlay yet (K20), and overlay credentials, headers and another API at request time are not ported |
+| X10 | MCP Streamable HTTP: resume of a broken stream and the stream a server opens on its own | felan-ext-mcp | A3 | leaf | done, `e851e906`: five recorded cases with 37 requests match |
+| K19 | Dynamic thinking (a thinking level chosen per turn when a classifier is available, on by default) | core crates | K18, A3 | core | done, `47156f23`: five scenarios on a twelfth host `k19`, both daemons match 194 of 194. The fallback classifier moved to P12. Open from it: classification in a child session, the savings record and resumed sessions have no recording, and the abort text when a root closes under a pending question differs (K20, item 7) |
+| P12 | The llama.cpp fallback classifier API `llama-cpp-classify`, with cases recorded from the original | felan-models-classifiers | P9, K19 | leaf | done, `7f2e13a3`: 23 cases with 166 requests recorded from the original replay. The daemon using it has no test yet (K21) |
+| K20 | The daemon calls the DiscreteStack overlay of P11; Cloudflare account and gateway values in chat endpoints; the llama.cpp command source must not hold the checkout the binary was built in (`felan-daemon/src/provider/local/llama.rs:28`, needs a declared difference); and what K18 left: the row order in the concurrency scenario, queued images normalized on delivery, plain HTTP through the proxy | core crates, migration/tools/session-compare | K19 | core | done in part, `76506b84`: command source (ADR-037), overlays, Cloudflare chat and the abort text for Anthropic. Both daemons match the 194 earlier recordings, on the new host `k20` the Rust daemon matches 2 of 4. The concurrency order is timing in the original too. Plain HTTP through a proxy stays a listed difference. The rest is K21 |
+| V8 | Paths of the original's screen that no scenario pressed: Alt+Up restores queued messages, Esc restores them before it cancels, the follow-up shortcut, a submit during a submission, the thinking toggle notice, the terminal title, late terminal colors, the build-mismatch warning, Herdr status with executions | felan-tui | A4 | leaf | done, `e11e85e3`: five scenarios fail before and pass after, the tmux catalogs pass with 38, 61 and 87 on the TypeScript daemon and with 38 and 61 on the client's own daemon. The packaged host on its own daemon was not run |
+| X11 | The powerline footer after an assistant message while a tool waits, and the race it causes in the three `prewalk-review` scenarios on the packaged host | felan-ext-powerline, one scenario file | V6 | leaf | done, no Rust change: in both builds the footer redraws only when the git probe or the savings query ends, so either can show the estimate or the reported usage while a form is open. The three scenarios are gated on the screen and pass 3 rounds on the TypeScript daemon and 10 with the client on its own daemon on both hosts. Full catalogs with the client on its own daemon: 38, 61 and 87 |
+| R1 | The README bullets that the audits A3 and A4 found stale | 18 crate READMEs | A3, A4 | leaf | done, `07f9dd96`. Left: the READMEs of felan-daemon, felan-daemon-bin, felan-engine, felan-models-classifiers, felan-ext-powerline and felan-tui |
+| K21 | What K20 left: the order of the model list with an extension provider, the frame order when a root closes under a child's question, queued images normalized on delivery, a daemon test for the fallback classifier | core crates, felan-extension, session-cases/k20 | K20, P12 | core | done, `bfe4f088`: both daemons match 198 recordings on thirteen hosts, tmux catalogs with the client on its own daemon 38, 60 of 61 and 87. `close-child-question` is timing in the original and out of the recorder's list |
+| V9 | The tmux scenario `k6-subagent-complete` failed once at the checkpoint `rail` in a full k4 run (line 34 empty against a rule line) and passes alone | migration/tools/tui-compare, felan-tui if the client differs | K21 | leaf | done, `56ff14b4`: a race both clients share, the checkpoint now waits for the memory status. 20 of 20 and 10 of 10 under load, k4 catalog 61 of 61 |
+| L1f | 28 session scenarios still have a scripted reply that follows a tool call without a gate (`s02`, `s04` and `restart-question` on `m1`, three on `k12`, five on `k4`, three on `k7`, thirteen on `k8`, one on `packaged`). `s04` failed once on the TypeScript daemon against its own recording. Gate each and record it again | migration/session-cases, migration/tools/session-compare | L1c, K20 | leaf | done, `5d198233`: 33 scenario files gated, 36 recordings recorded again, both daemons match 198 of 198 at a load of 11 to 20. Not done: the repeated rounds per scenario, and the Linux container run with the new recordings |
+| P10 | llama.cpp provider: the client of a local `llama-server`, its model list and the Hugging Face lookups, and a note on what the daemon and the TUI need | felan-models-llama | | leaf | done, `5f724c4b`, 89 recorded cases with 81 requests match; not wired in |
+| K16 | llama.cpp in the daemon behind `piExtensions.llamaCpp`: the gate for root sessions, discovery through the catalog, chat through the completions adapter, the management command | core crates, felan-catalog, felan-models-llama | P10 | core | done, `7edfa514`, six scenarios on host `k16` match on both daemons (174 in all). The original cannot reach a login for this provider, so there is none. The fallback classifier API `llama-cpp-classify` is not ported |
+| K15 | The `codemode` tool. Needs a JavaScript engine in the binary: QuickJS compiled in, a Rust engine, or the optional Node helper | core crates | | core | open. Engine decided by the user's rule on 2026-12-05 (a proven Rust engine if one fits, else the one in use): `rquickjs` 0.15.0, which compiles QuickJS-NG, the engine the original runs as WebAssembly, into the binary. `boa_engine` 0.22.0 has no heap limit and no interrupt, and the original enforces a memory limit and a timeout on every script |
+
+Not part of this stage: publishing, pushing, a deployed preview environment, and any run on Windows (ADR-031).
+
+On 2026-12-04 the user said not to touch felan-platform yet. The cloud stream (D0, D1, M6) is on hold, and the research note that was queued was cancelled before it started. The same day the user asked for performance comparisons and for a review of every decision that trades run time for compatibility. B1 and B2 produce both. A decision the user takes from that review becomes a new unit.
+
+## State after M7 (2026-12-04)
+
+Measured by the coordinating session on `a2be8234`, each command run alone at a load average of 2 to 5, with one `felan` binary and one `felan-daemon` built from that commit. Both link system libraries only. The workspace has 64 crates and about 247,000 lines in `src`.
+
+- Format and lint are clean on the workspace. 797 tests pass, none fails, 3 are ignored.
+- Session recordings: the Rust daemon matches 168 of 168 on nine hosts, and so does the TypeScript daemon. The three live process tests of the comparison pass on both.
+- Command-line comparison with the Rust client: 156 of 156 on the TypeScript daemon, 151 of 151 on the Rust daemon with six skipped by design.
+- ACP comparison with the `felan` binary: 52 of 52 on each daemon.
+- tmux comparison with the Rust client, each catalog once in full without a rerun: 31, 51 and 77 on the TypeScript daemon. The same three with `FELAN_TUI_RUST_DAEMON=self`, where the client starts the daemon from its own executable with `--internal-daemon` as an installed build does: 31, 51 and 77. No test and no comparison had run that launch path before.
+- The package for this machine (`packaging`, target `aarch64-apple-darwin`, default release profile) builds from the commit, links system libraries only, installs offline and matches the three recorded cases. Its archive is 33.5 MB.
+- Linux container (`tools/linux-check/run.sh all`): the two daemons agree on 168 of 168 scenarios and each matches 166 of the macOS recordings (the other two hold a token count that depends on the length of the temporary path). The amd64 build starts and refuses the production target. 797 tests pass and one fails. That test completes a scripted login, and it passed on macOS only because the daemon's catalog refresh reached the public catalog host. Its harness is offline since `ed5b2345`, and with internet blocked the test passes on macOS.
+- Performance of the daemons (`tools/perf-compare/m7`, quiet machine): the Rust daemon is better on 67 of 76 time, CPU and memory metrics, within 3 percent on 3 and worse on 6. Five of the six are the wall time of a single paced stream, which the README there explains, and one is `sessions.list` at 0.264 against 0.247 ms. On the packaged host: start to hello 56 against 617 ms, attach with a 300-turn history 57 against 96 ms, 16 concurrent streams 1.54 against 2.90 s, 20,000 deltas without pauses 192 against 437 ms, daemon CPU for the paced long reply 0.225 against 0.52 s, peak memory 214 against 392 MiB.
+- Performance of the clients (`tools/client-perf/m7`): 440 of 440 workloads complete and all 200 measured Rust outcomes match. The Rust client on the Rust daemon against the TypeScript client on the TypeScript daemon: ready after a cold start in 156 against 999 ms, a 300-turn history open in 184 against 1,134 ms, 76 against 346 MiB for client and daemon together, no measurable CPU while idle against 0.135 s in 30 s.
+- Faults of the tools that the gate found, all fixed: the client benchmark blocked the daemon it waited for (`9114f26f`), a live process test passed only on the slower daemon, and the session comparison left a tool command running after an interrupted run (`eecf5357`).
+- Not part of this gate: remote pairing against a real platform, any real provider account, a real Chrome, Windows, and the cloud host.
+- Found after the gate, by reading `packaging/install-assets.md` against `INCOMPATIBILITIES.md`: three features of the original that the Rust build lacks and that no comparison covers, because none appears in a default scripted session. Mermaid diagrams in the TUI (on by default in the original), the `codemode` tool and the llama.cpp provider (both off until set). Units V4, K15 and P10, and I-005.
+
+## State after M5 (2026-12-04)
+
+Measured by the coordinating session with one `felan` binary and one daemon built from `a13f0dc9`, each command run alone, at a load average of 4 to 8. Both binaries link system libraries only.
+
+- Command-line comparison with the Rust client: 156 of 156 on the TypeScript daemon. On the Rust daemon 151 of 152. The other, `tui-extension-local`, starts a session with a JavaScript extension, which a native daemon does not load (I-002): the TypeScript client fails it against the Rust daemon in the same way, and the tool now prints it as skipped for that pair. Five more cases are skipped for the pair by design.
+- ACP comparison with the `felan` binary: 52 of 52 on each daemon (ADR-036).
+- tmux comparison with the Rust client (`--clients ts,rust`), each catalog once in full without a rerun: 31 of 31, 51 of 51 and 77 of 77 on the TypeScript daemon, and the same on the Rust daemon. 318 scenario runs.
+- The Rust daemon matches 165 session recordings on nine hosts (measured at `bf714268`, the last change of the daemon).
+- One failure on the way was the comparison's own: its readiness check opened a new control store before the daemon had switched it to WAL (`6c203815`).
+- Not equal by measurement, although the screens are: the Rust client used 19 percent of a core when idle and drew six times the bytes during a fast stream (`tools/client-perf/first-run`, unit PF4).
+- Not part of this gate: remote pairing against a real platform, a restart by re-execution outside the comparison's fixture, and anything on Linux or Windows.
+
+## State after M3 (2026-12-04)
+
+Measured by the coordinating session on a release build of the commit that fixes the Prewalk context hook.
+
+- The old tmux catalogs `scripts/tui-parity/scenarios/A.mjs` to `D.mjs` hold 41 scenarios. `migration/tools/tui-compare/README.md` maps each to the checkpoints that cover it. 26 scripted scenarios in `scenarios/m3.mjs` were added for the packaged host, which now runs 77.
+- The new scenarios found three gaps in the Rust daemon, all fixed: `/savings` was listed but rejected; a workspace skill under `.agents/skills` was not discovered; `command.invoke` did not run skill commands, locally or through the platform. Eleven session scenarios cover them, including the savings report as text for a client that cannot show documents.
+- Not compared: the trust prompt for project Pi extensions. The Rust daemon never loads JavaScript extensions (I-002).
+- The live check for M4 found a fourth defect that no scripted scenario showed. The TypeScript Prewalk hook returns deep copies of the conversation on every request. Pi's extension runner sees new message objects and replays the system prompt sections and tool declarations into one leading system message. The Rust hook returned the handles it was given, so the Rust runner skipped the replay. A model that accepts system messages mid-conversation (the built-in Codex models) then got the hidden memory message first and the system prompt after it as "Updated system prompt section" notices. The scripted completions model merges system messages itself, which hid it. The hook now returns new messages. `codex-startup-memory` on the k8 host records the request.
+- Verification, each command run alone: format on every crate and workspace lint are clean. 149 tests pass on felan-daemon, felan-daemon-bin, felan-engine, felan-remote, felan-store, felan-ext-prewalk and felan-extension. The Rust daemon matches 142 of 142 session recordings on eight hosts (34, 43, 2, 10, 4, 34, 8, 7). tmux: 31 of 31 on the three-extension host, 51 of 51 on the k4 host, and 77 of 77 in each of three consecutive full runs on the packaged host.
+
+## State after M4 (2026-12-04)
+
+Live checks with `tools/tui-compare/live.mjs` on the packaged host, each daemon in the sandbox with a copy of the stored credential. Prompts are one line.
+
+- `openai-codex`, model `gpt-6-luna`: a one-word reply and a `read` tool call succeed on both daemons. `host.subscriptions` returns the same structure on both. In one pair of runs both daemons reported the same token counts for both requests (8,255 and 234 input tokens).
+- Request bodies were compared without a provider: a loopback recorder stands in for the built-in provider with a synthetic token. Both daemons send byte-identical first and follow-up requests apart from generated identifiers.
+- Open observation: on the tool call check the follow-up request of the Rust daemon was served from the provider's prompt cache in 4 of 6 runs, and the TypeScript daemon's in 4 of 4. The two misses were the first two runs of the build. The recorded requests are identical, including the WebSocket continuation on the k8 host, so the misses are not attributed.
+- `xai`: the stored login is expired. Not run.
+- `discretestack`, model `discretestack-compact`: the first run failed on Rust. The TypeScript daemon replied and the Rust daemon refused `sessions.create` with "No model is available". The TypeScript host registers DiscreteStack as a native provider in the host model runtime, and the Rust host knew it only through the session extension. The binary now passes the extension's provider and its credential reader to the host model runtime through an adapter-neutral type, so the daemon crate still has no dependency on the extension. After the fix a one-word reply and a `read` tool call succeed on both daemons, and both follow-up requests were served from the provider's cache (8,704 tokens each).
+- `host.status` now lists what setup still needs, as TypeScript does: a model provider when none is available, and the remote connector when it has stopped. It always returned an empty list before.
+- Three network-free scenarios on the packaged host cover this with a synthetic key and no prompt: DiscreteStack as the only credential, the built-in switched off, and the setup need in `host.status`. The fixture refuses any step that could reach a model.
+- Verification on the final build, each command run alone: format on every crate and workspace lint are clean. 158 tests pass on eight crates. The Rust daemon matches 147 of 147 session recordings on eight hosts (34, 43, 2, 10, 4, 36, 11, 7). tmux: 31 of 31, 51 of 51, and 77 of 77 in each of three consecutive full runs on the packaged host.
+- Not covered by a live run: Anthropic, OpenAI API keys and the Claude Code provider (no stored credential), and `xai`.
+
+## State after K9 (2026-12-04)
+
+Measured by the coordinating session on a release build of the commit that wires the connector.
+
+- The Rust daemon implements `session.remote`, `remote.status` and `remote.configure` with `felan-remote` and advertises the same 53 operations as the TypeScript daemon, in its order. The `advertised-operations` declared difference is removed.
+- An eighth session host, `k9`, runs the three-extension host against a loopback platform (`migration/tools/session-compare/platform-fixture.mjs`, HTTP and the Phoenix WebSocket on a fixed port). Five scenarios: configure, pair, publish a shared session, accept a prompt claimed through the platform, and replay the outbox after a crash. Both daemons match all five. The HTTP requests, WebSocket frames, `remote_outbox` and `remote_records` rows are compared.
+- The connector runs on its own thread with a second connection to the control database (`felan-store`, ownership-checked). It observes the frames a session publishes.
+- `occurredAt` joined the named clocks the comparison replaces. A backfilled message carries its own timestamp instead of the publication clock, and a test in `felan-remote` checks that.
+- One new declared difference, `publication-batches` (ADR-030, I-021): TypeScript and Rust cut a session's changes into publish requests at different points.
+- Shutdown: the daemon stops the connector after it disposes the sessions, because the connector records their eviction for the next start. It does not wait for a connector that was never used. Waiting lengthened every shutdown and let three session frames reach a client after the `host.stop` reply on the three-extension host, where the TypeScript recording has none (I-022).
+- Session comparison: the Rust daemon matches every recording, 31, 40, 2, 10, 4, 33, 5 and 5 on the eight hosts, 130 in total. Format and workspace lint are clean. 132 tests pass on felan-daemon, felan-daemon-bin, felan-engine, felan-remote and felan-store.
+- Not done: a skill command invoked through the platform. The TypeScript daemon lets a remote `command.invoke` run skills only. The Rust daemon rejects every remote command, because it does not run skill commands locally either. That gap is tracked with M3.
+
+## State after K8e (2026-12-04)
+
+Measured by the coordinating session on a release build of the commit that fixes `attach`.
+
+The packaged-host tmux catalog failed a different scenario on each full run. There were three causes. One was a defect in the Rust daemon and two were races in the comparison.
+
+- **A client that attached could miss an event (Rust daemon, fixed).** `attach` took the session snapshot, awaited a flush of the queued frames, and only then added the client to the session's attachments. A frame published while the flush awaited went to the earlier attachments only, so the new client had a snapshot from before it and never received it. The TypeScript daemon takes the snapshot and subscribes in one synchronous call. The Rust handler now takes the snapshot, sends the queued frames to the earlier attachments and inserts the new one with no await in between (`server.rs`, `Entry::publish_queued`). The daemon runs on a current-thread runtime, so no publish can interleave.
+  - Evidence: in `session-fork` the Rust footer showed `savings …` from the fork until the next prompt 3.5 s later, in 3 of 24 full or grouped runs and in none of 12 runs of the scenario alone. A build with timing output in the powerline worker showed the worker publishing the loaded value 24 ms after the forked session started, and the publish returning without error, in the failing run exactly as in a passing one. The client attaches to the forked session in those same milliseconds.
+  - No test reproduces the lost frame on demand. It needs a publish inside a window of a few milliseconds. The `session-fork` scenario is the check, and it now fails with a timed-out wait when the footer stays in its loading state.
+- **The driver sent input before the client had attached (comparison, fixed).** Readiness meant a session row in the control store and a screen that had not changed for 450 ms. The daemon stores the row before the client attaches. Under load the TypeScript side was still unattached when the driver typed. `slash-list` then listed only the client's built-in commands, which made the name column 7 characters narrower (`progressive-context` is the widest extension command). `daemon-status` showed `1 active tasks · 0 attachments` on TypeScript against `0 active tasks · 1 attachments` on Rust. The `tasks` failure, where neither side showed the reply in 20 s, fits a prompt typed before attach, but its artifacts were not kept and this is not confirmed. The driver now asks the daemon through the client's own `daemon status --json` and waits for an attachment, and for a first client also for no active work.
+- **A checkpoint taken while a tool call is pending shows the footer of the last background refresh (comparison, fixed).** `restart-question` failed the same way `ask-user` did in K8d: `ctx 15` on TypeScript, `ctx 11k` on Rust. Both scenarios now start the reply that makes the call after 500 ms.
+
+Two changes make the next mismatch easier to read. A `settle` or `idle` wait no longer returns while the footer shows `savings …`. The timelines showed that indicator for about 465 ms on the TypeScript side in `restart-question` in three runs, longer than the 450 ms window. Each scenario directory now holds a per-side timeline of the screen changes the driver saw.
+
+Verification, each command run alone:
+
+- Format and workspace lint are clean. 103 tests pass on felan-daemon and felan-daemon-bin.
+- The Rust daemon matches all 125 session recordings on the seven hosts.
+- tmux: 31 of 31 on the three-extension host, 51 of 51 on the k4 host, and 51 of 51 in each of five consecutive full runs on the packaged host. Ten more runs of the nine scenarios from `resume` to `session-fork` passed 90 of 90.
+- Still open in the core: the remote connector (K9).
+
+## State after K8d (2026-12-03)
+
+Measured by the coordinating session on a release build of the commit that adds the packaged host.
+
+- The binary's compiled-in host configuration is `apps/felan/src/host.json` itself (`include_str!`): 15 services, 26 extensions, the policy block. A unit test checks that the registered extensions are the listed ones in the same order.
+- A seventh session host, `packaged`, runs that file unmodified. Both daemons match its five recordings: tools, slash commands, config and host status; a prompt with a tool call with byte-identical provider requests (powerline switched off by a user setting, see I-015); a user host file with a missing service, with a wrong service major, and with an extension disabled through `builtinExtensions`.
+- Session comparison: both daemons match every recording (31, 40, 2, 10, 4, 33 and 5 on the seven hosts), 125 in total. Format and workspace lint are clean and 103 tests pass on felan-daemon and felan-daemon-bin.
+- The Rust daemon advertises every operation the TypeScript daemon does, in its order, except `session.remote`, `remote.status` and `remote.configure`. The declared difference removes only those three names now.
+- An unknown extension in a user host file stops both daemons at startup with different messages (I-020). No scenario compares the text.
+- tmux comparison: 31 of 31 on the three-extension host and 51 of 51 on the k4 host. On the packaged host three full runs passed 49, 50 and 50 of 51, each with different failures: `slash-list` and `tasks`, then `session-fork`, and before that `ask-user`. Each passes when run alone.
+  - `ask-user` is fixed. Its checkpoint is taken while the tool call is pending, and the footer showed whichever state the last background refresh had left. The scripted reply arrived within a few milliseconds, before that refresh on one daemon and after it on the other. The reply now starts after 100 ms, and both daemons show the same footer on all three hosts.
+  - `session-fork`: after the fork the Rust footer still showed `savings …` at the checkpoint, which is taken once the screen has not changed for 450 ms. TypeScript showed the loaded value.
+  - `slash-list`: the command list was 7 columns narrower on TypeScript, so one side listed a longer command name than the other when the list opened right after startup.
+  - `tasks`: neither side showed the scripted reply within 20 s.
+  K8e found the causes, see the next section.
+- Still open in the core: the packaged-host tmux catalog (K8e), the remote connector (K9).
+
+## State after K8c2 (2026-12-03)
+
+Measured by the coordinating session on a release build of the commit that adds the memory run scenarios.
+
+- Memory is complete in the binary. New scenarios: a dreaming run that publishes a summary and a page (`memory-dream`), the same run cancelled when the daemon stops (`memory-stop`), writer locks kept across a crash and restart (`memory-restart-lock`), and `/memory open` with a stub opener that succeeds (`memory-open`) or fails (`memory-open-failed`). The retained run manifest, the worker's journal and the canonical wiki are compared.
+- Session comparison: both daemons match every recording (31, 40, 2, 10, 4 and 33 on the six hosts), 120 in total, and TypeScript reproduced the k8 host a second time. tmux comparison: 31 of 31 and 51 of 51. Format and workspace lint are clean and 203 tests pass on felan-daemon, felan-daemon-bin, felan-ext-memory and felan-runtime.
+- Defects fixed in Rust, each found by a scenario or a test:
+  - The worker journal used a UUIDv4 session identifier and lacked the model-change, thinking-level-change and system-message entries.
+  - A drain did not interrupt host workers, so `host.stop` waited for a dreaming run that could not finish. `HostWork::interrupt` ports `HostWorkers.interrupt`, and an interrupted worker reports the abort the way the original does, which the coordinator records as cancelled.
+  - `/memory open` requested its host form before the reply to the command was written. The original resolves the project with file I/O first.
+  - Two tasks taking a released memory lock over at once could leave a fresh lock directory without an owner. Memory processing then paused. The TypeScript lock has the same race. Tasks of one process now take turns on a lock directory.
+  - A lock heartbeat in the millisecond its directory was created compromised its own lock, because macOS moves a directory's birth time back when the modification time is set before it. Only a paused test clock reaches that.
+  - A state or control read that overlapped an atomic replacement of the file reported it as malformed.
+  - The scheduler copied the set of blocked checkpoints before a store read and used it after. It now reads the set when the store has the state, as the original does.
+- felan-ext-memory's test files are stable: the processing file failed 1 or 2 of 10 runs before these fixes and passed 60 of 60 after, and the whole crate passed 6 of 6.
+- Comparison rules added, all for values that differ between two TypeScript runs: the file name, start and finish times of a retained memory run, the worker's staging directory in its system prompt, and the order of a run's idle frame and its last flush on a host with memory (ADR-029). `session-cases/README.md` describes each.
+- Still open in the core: the default host configuration (K8d), the remote connector (K9).
+
+## State after K8c (2026-12-03)
+
+Measured by the coordinating session on a release build of the commit that adds the memory scenarios.
+
+- The daemon registers 26 extensions. New: memory, with a worker factory in `felan-daemon-bin/src/memory.rs`, host workers and maintenance in `felan-daemon/src/workers.rs`, and the `felan.memory.scheduler` service.
+- Session comparison: both daemons match every recording (31, 40, 2, 10, 4 and 28 on the six hosts), 115 in total. tmux comparison: 31 of 31 and 51 of 51. Format and workspace lint are clean and 188 tests pass on felan-daemon, felan-daemon-bin and felan-ext-memory.
+- Memory scenarios: the canonical wiki projected into a new session's context with the Markdown files compared byte for byte, a memory note recorded as a pending checkpoint, the status shown by `/memory`, and a tmux scenario with the history view and the summary in a new session. TypeScript shows status in bare `/memory`; `/memory status` prints usage.
+- One comparison rule was added. The hidden memory context message names the session's own storage path, which contains a session identifier allocated at run time. The comparison replaces that identifier in the message and in the exact copy of the message in the provider request. It is the first rule that touches the provider request, and its unit test shows that a change to the system prompt, to the message text or to a path of another session still counts.
+- With memory registered, seventeen existing k8 scenarios needed their last scripted reply split by 100 ms to keep their frame order outside the daemon's 25 ms projection interval. All 25 were recorded again.
+- Found by the coordinating session's full pass and fixed: `coordinator_retries_external_writer_lease_like_typescript` in felan-ext-memory failed 5 of 12 runs of its test file. The coordinator publishes the state file first and the outcome second, and the test waited only for the first. It now waits for both, and passed 25 runs.
+- Not done, moved to K8c2: a dreaming run compared end to end, its cancellation by daemon stop, locks across a restart, and `/memory open`. In a dreaming run both daemons publish the scripted summary, but the Rust worker's retained journal lacks the model-change, thinking-level-change and system-message entries and uses a UUIDv4 session identifier where TypeScript uses UUIDv7. The Rust extension does not open the memory directory after the host form is confirmed.
+- Still open in the core: the rest of memory (K8c2), the default host configuration (K8d), the remote connector (K9).
+
+## State after K8b4 (2026-12-03)
+
+Measured by the coordinating session on a release build of the commit that adds the always-allow scenario.
+
+- Existing-browser authorization is ported in `felan-daemon-bin/src/browser_authorization/`: Chrome discovery, the one-use loopback connection lease, the consent, setup and ready forms for the session owner, and saving the always-allow policy through the new session config writer in `felan-daemon`.
+- Session comparison: both daemons match every recording (31, 40, 2, 10, 4 and 25 on the six hosts), 112 in total. tmux comparison: 31 of 31 and 50 of 50. Format and workspace lint are clean and 108 tests pass on felan-daemon, felan-daemon-bin and felan-engine. The 25 browser tests passed ten runs in a row.
+- Nothing ran against a real Chrome or a real `agent-browser`. Discovery tests inject command output and use temporary directories, and lease tests connect to a loopback listener the test holds. With `FELAN_DAEMON_FIXTURE_HOST_IO=1` both daemons report that this host cannot verify Chrome, the TypeScript one through a stand-in that stops the daemon if it cannot be applied (ADR-027).
+- That stand-in made two "allow" scenarios safe to record. `browser-authorize-always` answers "Always allow", reads the saved policy back, and shows that a session created afterwards skips the consent form. On TypeScript a second request in the same session asks again, because the extension reads its policy when the session is created. Rust does the same.
+- Found in review and fixed: an invalid connection to the lease could hide a valid client that had connected before it, so the lease waited until it was cancelled. A test reproduces it.
+- Found by the always-allow scenario and fixed: the Rust daemon published the "Checking Chrome" status before the reply to the consent answer. The original saves the policy after file I/O, so the reply is written first. The config writer now lets the reply go first.
+- The scripted provider has a `startDelay` option. A reply that starts inside the daemon's 25 ms projection interval records an order no real provider produces. The first request of a daemon is slow enough by itself, and a session created later is not.
+- The known intermittent in `execution-child-tool` and `execution-steer` is closed by ADR-028: the comparison accepts the two racing writes in either order.
+- Still open in the core: memory (K8c), the default host configuration (K8d), the remote connector (K9).
+
+## State after K8b3 (2026-12-03)
+
+Measured by the coordinating session on a release build of the commit that adds the insights scenarios.
+
+- The daemon registers 25 extensions. New: insights. It needed no new host service.
+- Session comparison: the Rust daemon matches every recording (31, 40, 2, 10, 4 and 23 on the six hosts). TypeScript reproduces every recording except one run of `execution-child-tool`, the known intermittent described under "State after K8a". It passed three times alone afterwards. That is the second occurrence in about fifteen full runs, and the first on the TypeScript daemon. tmux comparison: 31 of 31 and 50 of 50. Format and workspace lint are clean and 92 tests pass on felan-daemon, felan-daemon-bin and felan-ext-insights.
+- Insights scenarios: a report saved as HTML and Markdown from two sessions, the report opened after a host form is confirmed (a stub opener checks the path it is given), and the notice shown when no client can present that form. The tmux scenario resumes a session dated 2022 and switches the dashboard to all time.
+- Found by the new scenarios and fixed: for a range without sessions the Rust dashboard printed `Messages: -0` and `Tokens: -0`. `Iterator::sum` of no floats is negative zero. The totals now add from positive zero as the original does.
+- Two comparison rules were added, both for values that differ between two TypeScript runs: the random element identifier in a `ui.action` request, and the generation time with the range bounds computed from it in an insights dashboard. `session-cases/README.md` describes both. Session times, totals, rows and the notice are compared, because the scenarios seed a transcript with fixed dates.
+- Build directories: with `CARGO_INCREMENTAL=0` and `CARGO_PROFILE_DEV_DEBUG=0` the coordinating session's target directory is 4 GB after a full pass. Without them it had grown to 63 GB, and the directories of finished tasks held another 85 GB. `migration/AGENTS.md` now sets both variables and tells a task to delete its directory when done.
+- Still open in the core: the rest of browser authorization (K8b4), memory (K8c), the default host configuration (K8d), the remote connector (K9).
+
+## State after K8b2 (2026-12-03)
+
+Measured by the coordinating session on a release build of the commit that adds the denied-authorization scenario.
+
+- The daemon registers 24 extensions. New: MCP, with the loopback OAuth callback service and secret storage in the host binary.
+- Session comparison: TypeScript reproduces every recording (31, 40, 2, 10, 4 and 20 on the six hosts) and the Rust daemon matches all of them. tmux comparison: 31 of 31 and 49 of 49. Format and workspace lint are clean and 118 tests pass on felan-extension, felan-daemon, felan-daemon-bin and felan-ext-mcp.
+- MCP scenarios: tools listed and called, a server that cannot initialize, authorization with no eligible console, authorization through the host form to a stored token that the next request reuses, and a denial at the authorization server. The host form scenario is the first that routes a host-audience form to a client end to end.
+- Every comparison run sets `FELAN_DAEMON_FIXTURE_HOST_IO=1`: secrets stay in memory and no application is opened, in both daemons (ADR-027, proposed). The keychain code is not run by any test.
+- Found in review, not by a comparison, and fixed: a denial in the OAuth callback was reported as a failed request, because the callback contract lost the authorization server's error code. The callback contract now carries it.
+- Still open in the core: insights (K8b3), the rest of browser authorization (K8b4), memory (K8c), the default host configuration (K8d), the remote connector (K9).
+
+## State after K8b (2026-12-03)
+
+Measured by the coordinating session on a release build of commit `cef70ca4`.
+
+- Session comparison on the Rust daemon: 31, 40, 2, 10, 4 and 15 scenarios on the six hosts, all matching. tmux comparison: 31 of 31 and 48 of 48. Format and workspace lint are clean and 83 tests pass on felan-extension, felan-daemon and felan-daemon-bin.
+- The daemon routes owner and host forms. An owner form is a session interaction with `authority: "owner"`: every client on the session receives it and any of them may answer. A host form goes to local connections that can present it. No extension in the k8 host sends a host form yet, so host routing and expiry are checked by a Rust test against a recording of the TypeScript broker. MCP (K8b2) is the first real sender.
+- The browser authorization service asks for consent. Three scenarios cover deny, the only client detaching, and a second client answering after the first detached. An approval reports unavailable until K8b4.
+- The first version of this task tied an owner form to the attachment that asked, because the task description said so. The TypeScript broker does not. `migration/AGENTS.md` now says the code decides when a description disagrees with it.
+- Still open in the core: MCP (K8b2), insights (K8b3), the rest of browser authorization (K8b4), memory (K8c), the default host configuration (K8d), the remote connector (K9).
+
+## State after K8a (2026-12-03)
+
+Measured by the coordinating session on a release build of commit `a7732ea2`.
+
+- The daemon registers 23 extensions. New in K8a: rtk-optimizer, web-access, codebase-memory and browser.
+- Session comparison on the Rust daemon: 31 of 31 with three extensions, 40 of 40 with sixteen, 2 of 2 session-title scenarios, 10 of 10 provider scenarios, 4 of 4 setup and Claude Code scenarios, 12 of 12 on the new k8 host with twenty extensions. tmux comparison: 31 of 31 with three extensions and 48 of 48 with twenty-two.
+- Format and workspace lint are clean and 230 tests pass across the core crates, felan-runtime and the five extension crates K8a touched.
+- The daemon lists a session's stdio child as a foreground process, as the TypeScript daemon does. A Rust-only helper opts out with `StdioProcessOptions.unlisted`.
+- The engine publishes tool updates and results after hooks change them.
+- The binary passes every extension's config definition to the local provider. The schemas of the four new extensions equal TypeScript's (scenario `config-definitions`).
+- Browser authorization stops at consent. Consent and setup forms, Chrome discovery, the connection lease and policy persistence are K8b4.
+- Known intermittent, older than K8a: in one of eight full runs of the k4 host, `execution-child-tool` and `execution-steer` differed in `control-store.json` by the order of two rows. The child session's row must be written before the parent's 25 ms projection timer fires. Twelve measured runs wrote it about 20 ms after the prompt, and the timer is due at about 30 ms. The two scenarios passed 30 times alone and 8 times with every core busy, so the trigger is a stall of about 10 ms during child creation, most likely storage. TypeScript races the same timer, so the scenario cannot be redesigned around it. Open decision for the user: accept it, or compare that row order as unordered.
+- Still open in the core: host-console and owner forms (K8b), MCP (K8b2), insights (K8b3), the rest of browser authorization (K8b4), memory (K8c), the default host configuration (K8d), the remote connector (K9).
+
+## State after K7d (2026-12-03)
+
+Measured by the coordinating session on a release build of commit `0d2e1a8a`.
+
+- Session comparison on the Rust daemon: 31 of 31 with three extensions, 40 of 40 with sixteen, 2 of 2 session-title scenarios, 10 of 10 provider scenarios, 4 of 4 setup and Claude Code scenarios. tmux comparison: 31 of 31 with three extensions and 44 of 44 with eighteen. The tmux catalogs ran before the binary test for install cancellation was added. No daemon source changed after them.
+- Codex WebSocket is compared at daemon level: one connection for two prompts with a continuation, a tool call on the same connection, a new connection after the server closes one, a refused upgrade with the SSE fallback, and no connection with transport `sse`. The adapter watches a parked connection for a close.
+- One provider scenario matches only with the declared difference `transport-failure-diagnostic` (ADR-026, proposed, waiting for the user's approval).
+- A key written as `!command` runs once per process, as in Pi, for `models.json` keys, stored keys and the DiscreteStack stored key. Before this the daemon ran the command for every model request.
+- Cancelling a setup job stops a running installer command. The setup manager wraps the runtime as the TypeScript manager does. The TypeScript installer removes nothing on cancel, so the Rust one does not either.
+- A token that expires between two model requests of one prompt is refreshed once (daemon test with an injected OAuth runtime).
+- Still open in the core: seven extensions and the default host configuration (K8a to K8d), the remote connector (K9).
+
+## State after K7c (2026-12-03)
+
+Measured by the coordinating session on a release build of commit `a335d1ee`.
+
+- Every comparison passes. Session comparison on the Rust daemon: 31 of 31 with three extensions, 40 of 40 with sixteen, 2 of 2 session-title scenarios, 6 of 6 provider scenarios, 4 of 4 setup and Claude Code scenarios. tmux comparison: 31 of 31 with three extensions and 44 of 44 with eighteen.
+- Format and lint are clean and 450 tests pass across the core, the model crates, the registered extension crates and the three extension crates the host probes.
+- The host binary owns the setup dependency list and calls the extension crates. Setup scenarios run with a fixture `PATH`. OAuth callback pages are Pi's HTML.
+- The provider header hook runs before adapter dispatch, as in Pi.
+- Live checks with a real `openai-codex` login in the sandbox: a prompt, a tool call and `host.subscriptions` each gave the same result on both daemons.
+- Still open in the core: Codex WebSocket scenarios at daemon level, a token refresh during a run, DiscreteStack command keys and MarkItDown install cancellation (K7d), seven extensions and the default host configuration (K8a to K8d), the remote connector (K9).
+
+## State after K7b (2026-12-03)
+
+Measured by the coordinating session on a release build of commit `049ff9cd`.
+
+- The daemon registers 19 extensions and advertises 50 of 53 operations. The three missing ones are the remote operations (K9).
+- The built-in model catalog, the Responses, Codex and Anthropic adapters, credential storage and the setup, login, dependency onboarding and subscription operations are in the daemon.
+- Session comparison on the Rust daemon: 31 of 31 with three extensions, 40 of 40 with sixteen, 2 of 2 session-title scenarios, 6 of 6 provider scenarios against loopback servers, 1 of 2 setup scenarios. The setup scenario that differs was recorded with the developer's `PATH` and is re-recorded in K7c.
+- tmux comparison: 31 of 31 with three extensions, including the first-launch checklist, and 43 of 44 with eighteen. The one failure is a fixture defect: the loopback provider closes the connection on both daemons (K7c).
+- Format and lint are clean and 357 tests pass across the core, the model crates and the registered extension crates.
+- Live check with a real `openai-codex` login in the sandbox (`tools/tui-compare/live.mjs`): a one-word reply and a `read` tool call succeeded on both daemons with equal total tokens, and the provider served the Rust request from the prompt cache the TypeScript request had filled.
+- Known defects, each with a task: the dependency list and three probe messages live in the daemon crate, OAuth callback pages are plain text (K7c), and the provider header hook runs inside the adapters instead of before dispatch (K7d).
+
+## State after K6b (2026-12-03)
+
+Measured by the coordinating session on a release build of commit `be8a5c19`.
+
+- The daemon registers 18 extensions and advertises 43 operations.
+- Session comparison on the Rust daemon: 31 of 31 scenarios with three extensions, every scenario but one with the sixteen deterministic extensions (the Codex scenario needs the built-in model catalog, K7a), 2 of 2 dedicated session-title scenarios.
+- tmux comparison: 27 of 28 scenarios with three extensions and 40 of 41 with eighteen. The one difference in both is the first-launch "Manage optional extensions" checklist (K7b). The eighteen-extension catalog includes a subagent shown in the rail and the navigator, steering and cancelling one, a parent cancel while a child runs, and a fusion request through to the review view.
+- Format and lint are clean and 297 tests pass across the core and the registered extension crates.
+
+## State after K5 (2026-12-02)
+
+Measured by the coordinating session on a release build of commit `ec8af611`.
+
+- The daemon registers 15 extensions and advertises 39 operations.
+- Session comparison on the Rust daemon: 30 of 30 scenarios with three extensions, 33 of 33 with the thirteen deterministic extensions, 2 of 2 dedicated session-title scenarios.
+- tmux comparison: 27 of 28 scenarios with three extensions and 35 of 36 with fifteen. The one difference in both is the first-launch "Manage optional extensions" checklist (K7).
+- All 26 extension crates exist. Eleven are not registered yet: subagents, fusion and codex (K6), claude-code (K7), codebase-memory, browser, web-access, mcp, rtk-optimizer, insights and memory (K8).
+- Comparisons run against the release build. Frame comparison uses the deterministic extensions only. Powerline and session-title publish from background work and are covered by tmux and by dedicated scenarios (see `session-cases/README.md`).
+
+## State at milestone M2 (2026-12-02)
+
+Measured by the coordinating session on commit `81cf0ebb`.
+
+- The tmux comparison passes 24 of 25 scenarios against the Rust daemon under the strict sandbox, with the three-extension host configuration and the scripted model. The one difference is the first-launch "Manage optional extensions" checklist (K7).
+- 25 session comparison scenarios match on both daemons.
+- The Rust daemon advertises 38 operations and starts with nothing from a TypeScript checkout.
+- Ten extension crates beyond the first three are written and tested against recordings of the TypeScript packages. None is loaded by the daemon until K4.
+- Both provider adapters, logins, the catalog, compaction and the remote library exist as crates and are not wired in yet (K5, K7, K9).
+
+## State at the M1 checkpoint (2026-12-02)
+
+- Workspace: 15 crates, about 52,600 lines of Rust in `src`, 151 tests, format and lint clean.
+- Session comparison: all nine cases match against the `felan-daemon` binary.
+- The real TypeScript client attaches in JSON mode (case s09) and as the interactive TUI.
+
+## Open questions
+
+- The cost of an owned message snapshot per streaming event (ADR-022) has not been measured.

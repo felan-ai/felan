@@ -1,0 +1,32 @@
+[package]
+name = "felan-ext-context-view"
+description = "The context view."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+async-trait.workspace = true
+felan-agent.workspace = true
+felan-extension.workspace = true
+felan-json.workspace = true
+felan-models.workspace = true
+felan-protocol.workspace = true
+indexmap.workspace = true
+icu_collator.workspace = true
+regex.workspace = true
+serde_json.workspace = true
+tokio = { workspace = true, features = ["sync", "macros", "rt"] }
+
+[dev-dependencies]
+felan-runtime.workspace = true
+
+[features]
+# Enables the tests that run the TypeScript original. See crates/AGENTS.md.
+migration = []

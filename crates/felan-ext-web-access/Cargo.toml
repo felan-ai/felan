@@ -1,0 +1,42 @@
+[package]
+name = "felan-ext-web-access"
+description = "Web search and fetch tools."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+dom_smoothie = "0.20"
+htmd = "0.7"
+async-trait.workspace = true
+base64.workspace = true
+icu_collator.workspace = true
+time.workspace = true
+tokio-util.workspace = true
+felan-agent.workspace = true
+felan-extension.workspace = true
+felan-json.workspace = true
+felan-models.workspace = true
+felan-runtime.workspace = true
+futures.workspace = true
+regex.workspace = true
+reqwest = { workspace = true, features = ["stream", "native-tls", "gzip", "deflate", "brotli"] }
+serde.workspace = true
+serde_json.workspace = true
+tokio = { workspace = true, features = ["net", "time", "sync", "macros", "io-util"] }
+url.workspace = true
+
+[dev-dependencies]
+sha2.workspace = true
+tempfile.workspace = true
+tokio = { workspace = true, features = ["rt", "rt-multi-thread", "test-util"] }
+
+[features]
+# Enables the tests that run the TypeScript original. See crates/AGENTS.md.
+migration = []
