@@ -184,6 +184,33 @@ describe('blocked daemon CLI', () => {
     expect(f.createClient).toHaveBeenCalledTimes(1);
   });
 
+  it('restart pauses running steps and then drains, so the next daemon continues them', async () => {
+    const f = await fixture({ state: 'ready' });
+    f.onControl = request => {
+      if (request.op === 'host.status') return { stopModes: ['drain', 'force', 'hold'], holdsRuns: true };
+      if (request.op === 'host.restart' && request.params.mode === 'drain') { f.state = 'stopped'; return { state: 'draining' }; }
+      return { state: 'draining', held: { action: 'restart', since: 1, until: 2, runs: 2 } };
+    };
+    expect(await f.run(['restart'])).toBe(0);
+    expect(f.controls()).toMatchObject([{ op: 'host.status' }, { op: 'host.restart', params: { mode: 'hold' } },
+      { op: 'host.restart', params: { mode: 'drain' } }, { op: 'host.status' }]);
+    expect(f.controls()).toHaveLength(4);
+    expect(f.io.writeOutput.mock.calls).toEqual([['Waiting for running steps to finish before restarting…'], ['Daemon restarted (instance-2).']]);
+    expect(f.io.writeError).not.toHaveBeenCalled();
+  });
+
+  it.each(['busy', 'hold_cancelled'])('restart reports a %s hold and leaves running work alone', async code => {
+    const f = await fixture({ state: 'ready' });
+    f.onControl = request => request.op === 'host.status' ? { stopModes: ['drain', 'force', 'hold'], holdsRuns: true }
+      : { outcome: 'rejected', state: 'ready', error: { code, message: 'A run did not reach the end of its step.', retryable: true } };
+    expect(await f.run(['restart'])).toBe(1);
+    expect(f.io.writeError).toHaveBeenCalledExactlyOnceWith('The daemon could not pause its runs for a restart: A run did not reach the end of its step. '
+      + 'Nothing was interrupted. Retry later, or use felan daemon restart --force to interrupt running work.');
+    expect(f.controls()).toMatchObject([{ op: 'host.status' }, { op: 'host.restart', params: { mode: 'hold' } }]);
+    expect(f.controls()).toHaveLength(2);
+    expect(f.createClient).toHaveBeenCalledTimes(1);
+  });
+
   it.each(['stop', 'restart'] as const)('%s force rejection reports the blocked detail and unrecoverable pid once', async action => {
     const unrecoverable = { ...blocked, recoverable: false };
     const f = await fixture({ blocked: unrecoverable });

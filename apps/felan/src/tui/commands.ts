@@ -142,6 +142,9 @@ export async function submitTuiInput(controller: TuiSessionController, dialogs: 
       await options.daemon(name === 'restart' ? 'relaunch' : action, true); return true;
     }
     const active = status?.outcome === 'accepted' ? status.result.active.work : undefined;
+    // A restart pauses runs at a step end for the next daemon to continue, and reports a refusal instead of interrupting.
+    const holds = action === 'restart' && mode !== 'force' && status?.result.holdsRuns === true && status.result.stopModes?.includes('hold') === true;
+    if (holds) { await options.daemon(name === 'restart' ? 'relaunch' : action, false); return true; }
     // Draining never interrupts work, so stopping busy work means choosing force.
     if (active !== 0) {
       const work = active === undefined ? 'Active work' : `${active} active task${active === 1 ? '' : 's'}`;

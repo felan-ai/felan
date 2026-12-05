@@ -185,13 +185,20 @@ felan daemon restart
 
 `status` and `logs` never start it. `start` attaches to a compatible instance or
 launches the exact installed daemon. `foreground` remains attached to the service.
-`stop` and `restart` wait for active work to finish. If it does not finish
-before the drain deadline, the command fails and the daemon keeps running; add
-`--force` to interrupt the work instead. A replacement inherits the requesting shell environment. No
+`restart` pauses each running agent run, subagents included, at the end of its
+current step and the new daemon continues it. A long step can make the command
+wait up to three minutes. If a question is waiting for an answer, a live
+foreground or interactive process is running, or a step does not finish in
+time, the restart is refused and nothing is interrupted. `stop` waits for active
+work to finish. If it does not finish before the drain deadline, the command
+fails and the daemon keeps running. Add `--force` to either command to interrupt
+the work instead. A replacement inherits the requesting shell environment. No
 per-session environment is sent or persisted. The TUI offers `/daemon status`,
-`/daemon logs`, `/daemon stop`, and `/daemon restart`. When active work (runs, subagents, interactive PTY or foreground processes, and pending questions)
-would be interrupted, they ask once with the count and then stop or restart
-immediately. A daemon from another Felan version is replaced automatically only
+`/daemon logs`, `/daemon stop`, and `/daemon restart`. `/restart` and
+`/daemon restart` pause runs the same way, and `force` interrupts them. When
+active work (runs, subagents, interactive PTY or foreground processes, and
+pending questions) would be interrupted, `/daemon stop` and a daemon that cannot
+pause runs ask once with the count and then stop or restart immediately. A daemon from another Felan version is replaced automatically only
 when it has no active work; otherwise the TUI shows how many active tasks a
 restart would interrupt and asks first.
 

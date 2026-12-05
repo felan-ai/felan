@@ -61,6 +61,10 @@ interface Connection {
   kind?: Kind;
   closed: boolean;
   pending: number;
+  /** Control requests still waiting for their answer; a hold can wait minutes for a step to end. */
+  controls: number;
+  /** The wait for a hello has passed. */
+  overdue?: boolean;
   bytes: number;
   attachments: Map<string, Attachment>;
   interactionKinds: OperationParams<'hello'>['interactionKinds'];
@@ -246,7 +250,7 @@ export class SessionServer {
 
   private acceptLocalConsole(socket: Socket): void {
     if (this.stopped) { socket.destroy(); return; }
-    const connection: Connection = { id: randomUUID(), socket, closed: false, pending: 0, bytes: 0, attachments: new Map(), interactionKinds: [], capabilities: [], lifetime: new AbortController(),
+    const connection: Connection = { id: randomUUID(), socket, closed: false, pending: 0, controls: 0, bytes: 0, attachments: new Map(), interactionKinds: [], capabilities: [], lifetime: new AbortController(),
       out: new SessionFanout({ write: (data, done) => socket.write(data, done), close: reason => {
         if (connection.closed) return;
         connection.closed = true;
@@ -264,7 +268,7 @@ export class SessionServer {
       } }) };
     this.connections.add(connection);
     const decoder = new JsonLineDecoder();
-    const deadline = setTimeout(() => { if (!connection.kind) connection.out.close(); }, 2_000);
+    const deadline = setTimeout(() => { connection.overdue = true; this.closeUnidentified(connection); }, 2_000);
     deadline.unref();
     socket.on('drain', () => connection.out.drain());
     socket.on('error', () => connection.out.close('transport_error'));
@@ -281,6 +285,11 @@ export class SessionServer {
         }
       } catch { connection.out.close('resync_required'); }
     });
+  }
+
+  /** A socket that sent no hello closes once the wait for one has passed and no control request on it awaits an answer. */
+  private closeUnidentified(connection: Connection): void {
+    if (connection.overdue && !connection.kind && !connection.controls) connection.out.close();
   }
 
   private async receive(connection: Connection, frame: unknown): Promise<void> {
@@ -308,16 +317,21 @@ export class SessionServer {
         let result: Response | undefined;
         if (request.op !== 'host.status' && this.options.management) {
           const command = parseClientEnvelope({ v: 1, id: request.id, op: request.op, params: request.params });
+          connection.controls++;
           try { result = await submit(command, admitted => this.options.management!.lifecycle.prepare(admitted)); }
           catch (error) { result = this.options.management.lifecycle.state === 'blocked'
             ? rejected(id, this.options.management.lifecycle.blockedError()) : rejected(id, error, true); }
+          finally { connection.controls--; }
         }
         const response = { control: 1, re: id, identity: this.options.registry.options.owner.identity, daemonVersion: this.options.version, supportedProtocol: 1,
           state: this.options.management?.lifecycle.state ?? 'ready',
           ...this.lifecycleDetail(),
           ...(request.op === 'host.status' || result?.outcome === 'accepted' ? { outcome: 'accepted' }
             : { outcome: 'rejected', error: result ? result.error : { code: 'unavailable', message: 'Host management is unavailable.', retryable: false } }) };
-        connection.out.send(parseControlResponse(response), () => { invalidateAfterSend(); this.options.management?.lifecycle.afterResponse(request.id, result?.outcome === 'accepted'); }); return;
+        connection.out.send(parseControlResponse(response), () => {
+          invalidateAfterSend(); this.options.management?.lifecycle.afterResponse(request.id, result?.outcome === 'accepted');
+          this.closeUnidentified(connection);
+        }); return;
       }
       if ('op' in frame && frame.op === 'hello') {
         const bootstrap = parseSchema(BootstrapHelloSchema, frame);
