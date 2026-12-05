@@ -35,6 +35,22 @@ describe('Sessions execution adapter', () => {
     await expect(f.service.steer('foreign', 'next')).rejects.toMatchObject({ code: 'inaccessible' });
   });
 
+  it('continues listing pages while running executions change and new ones start, and goes stale only when its last row disappears', async () => {
+    const f = fixture();
+    const row = (id: string, minute: number): ExecutionRecord => ({ ...f.record, executionId: id, status: 'running', createdAt: `2026-08-24T00:0${minute}:00Z` });
+    let rows = [row('a', 1), row('b', 2), row('c', 3), row('d', 4)];
+    f.host.listExecutions.mockImplementation(() => rows);
+    const first = await f.service.executions({ limit: 2, includeDescendants: true });
+    expect(first.items.map(item => item.id)).toEqual(['a', 'b']);
+    rows = [{ ...rows[0]!, usage: { input: 9, output: 9, cacheRead: 0, cacheWrite: 0, cacheWrite1h: 0, cost: 1 } }, { ...rows[1]!, status: 'completed' }, rows[2]!, rows[3]!, row('e', 5)];
+    const second = await f.service.executions({ limit: 2, includeDescendants: true, cursor: first.nextCursor! });
+    expect(second.items.map(item => item.id)).toEqual(['c', 'd']);
+    expect((await f.service.executions({ limit: 2, includeDescendants: true, cursor: second.nextCursor! })).items.map(item => item.id)).toEqual(['e']);
+    await expect(f.service.executions({ limit: 2, cursor: first.nextCursor! })).rejects.toMatchObject({ code: 'invalid' });
+    rows = rows.filter(item => item.executionId !== 'b');
+    await expect(f.service.executions({ limit: 2, includeDescendants: true, cursor: first.nextCursor! })).rejects.toMatchObject({ code: 'stale' });
+  });
+
   it('rejects cancelled work before scheduler admission', async () => {
     const f = fixture();
     await expect(f.service.create({ prompt: 'work', description: 'task' }, { signal: AbortSignal.abort() })).rejects.toMatchObject({ name: 'AbortError' });
