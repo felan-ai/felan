@@ -28,9 +28,33 @@ use uuid::Uuid;
 
 const COMPLETION: &str = "felan-execution-completion";
 const SYNTHESIS: &str = "Stop using tools. Summarize the work completed, findings, and any remaining uncertainty in a concise final response.";
-const CONCURRENCY: usize = 4;
-const MAX_DEPTH: usize = 3;
 const PROMPT_BYTES: usize = 128 * 1024;
+
+#[derive(Clone, Copy)]
+pub(crate) struct Limits {
+    concurrency: usize,
+    depth: usize,
+}
+impl Limits {
+    pub(crate) fn from_settings(settings: &Value) -> Self {
+        let limits = &settings["felanSubagents"];
+        let bounded = |key: &str, fallback, max: f64| {
+            limits[key]
+                .as_f64()
+                .filter(|n| n.fract() == 0.)
+                .map_or(fallback, |n| n.clamp(1., max) as usize)
+        };
+        Self {
+            concurrency: bounded("concurrency", 4, 32.),
+            depth: bounded("maxDepth", 3, 10.),
+        }
+    }
+}
+impl Default for Limits {
+    fn default() -> Self {
+        Self::from_settings(&Value::Null)
+    }
+}
 
 type Listener = Arc<dyn Fn(SessionsEvent) + Send + Sync>;
 struct Job {
@@ -318,7 +342,7 @@ impl Registry {
             let mut depth = 0;
             while let Some(parent) = row["parent"].as_str() {
                 depth += 1;
-                if depth >= MAX_DEPTH {
+                if depth >= entry.execution_limits.depth {
                     return Err(failure(
                         Code::Invalid,
                         "depth_exceeded",
@@ -422,6 +446,10 @@ impl Registry {
         if self.draining.load(Ordering::Acquire) {
             return Ok(());
         }
+        let concurrency = self
+            .entry(root)
+            .map_or_else(|_| Limits::default(), |entry| entry.execution_limits)
+            .concurrency;
         let rows = self.execution_rows(root, true)?;
         for row in rows {
             let id = text(&row["id"]);
@@ -440,7 +468,7 @@ impl Registry {
             let (done, receiver) = watch::channel(false);
             {
                 let mut jobs = self.executions.jobs.lock().unwrap();
-                if jobs.values().filter(|job| job.root == root).count() >= CONCURRENCY {
+                if jobs.values().filter(|job| job.root == root).count() >= concurrency {
                     break;
                 }
                 if jobs.contains_key(id) {

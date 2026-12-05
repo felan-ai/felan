@@ -13,9 +13,17 @@ pub struct HostPairing {
 }
 impl HostPairing {
     pub fn new(api: &str, request: &Value, clock: Clock) -> Result<Self> {
+        Self::with_http(api, request, clock, token::client_builder().build()?)
+    }
+    pub(crate) fn with_http(
+        api: &str,
+        request: &Value,
+        clock: Clock,
+        http: reqwest::Client,
+    ) -> Result<Self> {
         Ok(Self {
             api: token::endpoint(api)?,
-            http: token::client()?,
+            http,
             request: wire::parse_host_pairing_start_request(request)?,
             clock,
         })

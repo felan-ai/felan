@@ -28,22 +28,32 @@ impl Registry {
             .lock()
             .unwrap()
             .session_metadata(session.ok_or_else(|| reject("invalid_request"))?)?;
-        for group in row["profile"]["extensionConfigOverrides"]
-            .as_array()
-            .into_iter()
-            .flatten()
-        {
-            let Some(id) = group["extensionId"].as_str() else {
-                continue;
-            };
-            if let Some(fields) = group["values"].as_object() {
-                for (field, v) in fields {
-                    if result["values"]["extensionConfig"][id].get(field).is_some() {
-                        result["values"]["extensionConfig"][id][field] = v.clone();
+        let overrides = row["profile"]["extensionConfigOverrides"].as_array();
+        let mut values = result["values"].take();
+        if let Some(extensions) = result["extensions"].as_array() {
+            for extension in extensions {
+                let Some(id) = extension["id"].as_str() else {
+                    continue;
+                };
+                let Some(group) = overrides
+                    .into_iter()
+                    .flatten()
+                    .find(|row| row["extensionId"] == id)
+                else {
+                    continue;
+                };
+                for field in extension["fields"].as_array().into_iter().flatten() {
+                    if field["sensitive"] != true
+                        && let Some(key) = field["id"].as_str()
+                        && let Some(value) = group["values"].get(key)
+                    {
+                        values["extensionConfig"][id][key] = value.clone();
                     }
                 }
             }
         }
+        result["values"] = values;
+        result["writable"] = true.into();
         Ok(result)
     }
     pub(crate) async fn session_overrides(

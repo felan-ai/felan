@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { once, EventEmitter } from 'node:events';
 import { createServer } from 'node:http';
+import { proxyFixture } from './proxy-fixture.mjs';
 
 const origin = 'http://127.0.0.1:39179';
 const host = {
@@ -28,8 +29,10 @@ export async function platformFixture(options) {
     failure ??= error;
     events.emit('change');
   }
-  const server = createServer(async (req, res) => {
+  const tunnelPorts = new Set();
+  async function serve(req, res, forwarded = false) {
     try {
+      if (options?.proxy) assert(forwarded || tunnelPorts.has(req.socket.remotePort), 'Platform request bypassed the configured proxy');
       assert.equal(req.method, 'POST');
       const parts = [];
       for await (const part of req) parts.push(part);
@@ -92,7 +95,8 @@ export async function platformFixture(options) {
       res.destroy();
       fail(error);
     }
-  });
+  }
+  const server = createServer(serve);
   const ws = new WebSocketServer({ server });
   ws.on('connection', (socket, req) => {
     const connection = ++nextSocket;
@@ -112,6 +116,7 @@ export async function platformFixture(options) {
   });
   server.listen(Number(new URL(origin).port), '127.0.0.1');
   await once(server, 'listening');
+  const proxy = options?.proxy && await proxyFixture(origin, (req, res) => serve(req, res, true), port => tunnelPorts.add(port));
   function deliver(session, op, params, outcome) {
     assert(hostSocket?.readyState === 1 && !command);
     expectedOutcome = outcome;
@@ -120,7 +125,7 @@ export async function platformFixture(options) {
     hostSocket.send(JSON.stringify([null, null, `realtime:host:${host.id}`, 'broadcast', { type: 'broadcast', event: 'command', payload: { id: commandId, op } }]));
   }
   return {
-    origin, hostId: host.id, requests, frames,
+    origin, hostId: host.id, requests, frames, proxyUrl: proxy?.url,
     // `seq` waits for a publish request that carries the event with that sequence number, however the daemon cut its requests.
     async wait({ path, event, count = 1, seq }) {
       assert(Boolean(path) !== Boolean(event));
@@ -146,6 +151,7 @@ export async function platformFixture(options) {
     },
     verify() { if (failure) throw failure; },
     async close() {
+      proxy?.close();
       for (const socket of ws.clients) socket.terminate();
       ws.close();
       await new Promise(resolve => server.close(resolve));

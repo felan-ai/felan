@@ -1,0 +1,86 @@
+{
+  "name": "Read a session-only Codex priority",
+  "model": {
+    "settings": {
+      "builtinExtensions": {
+        "powerline": false
+      }
+    }
+  },
+  "steps": [
+    {
+      "send": {
+        "op": "hello",
+        "params": {
+          "clientVersion": "$version",
+          "protocol": 1,
+          "kind": "headless",
+          "interactionKinds": [
+            "form"
+          ],
+          "capabilities": [],
+          "target": "$target"
+        }
+      }
+    },
+    {
+      "send": {
+        "op": "sessions.create",
+        "params": {
+          "cwd": "$cwd",
+          "config": {
+            "extensionConfig": {
+              "codex": {
+                "priority": "fast"
+              }
+            }
+          }
+        }
+      },
+      "save": {
+        "session": "result.sessionId"
+      }
+    },
+    {
+      "send": {
+        "op": "attach",
+        "session": "$session",
+        "params": {
+          "expected": "$identity"
+        }
+      },
+      "save": {
+        "attachment": "result.attachmentId",
+        "branch": "result.snapshot.branch"
+      }
+    },
+    {
+      "send": {
+        "op": "config.get",
+        "params": {
+          "scope": "session"
+        },
+        "session": "$session"
+      },
+      "expect": {
+        "result.values.extensionConfig.codex.priority": "fast"
+      }
+    },
+    {
+      "send": {
+        "op": "config.get",
+        "params": {
+          "scope": "global"
+        }
+      }
+    },
+    {
+      "send": {
+        "op": "close",
+        "session": "$session",
+        "params": {}
+      }
+    }
+  ],
+  "provider": []
+}

@@ -39,6 +39,7 @@ mod local {
         registry: OnceLock<Arc<Registry>>,
         maintenance: Arc<Maintenance>,
         remote_secrets: Option<Arc<dyn crate::provider::SecretStorage>>,
+        remote_http: Option<Arc<crate::network::HttpSettings>>,
     }
     impl SessionServer {
         pub fn new(extensions: Extensions) -> Self {
@@ -52,6 +53,7 @@ mod local {
                 registry: Default::default(),
                 maintenance: Arc::default(),
                 remote_secrets: None,
+                remote_http: None,
             }
         }
         pub fn with_message_projector(
@@ -66,6 +68,10 @@ mod local {
             secrets: Arc<dyn crate::provider::SecretStorage>,
         ) -> Self {
             self.remote_secrets = Some(secrets);
+            self
+        }
+        pub fn with_remote_http(mut self, http: Arc<crate::network::HttpSettings>) -> Self {
+            self.remote_http = Some(http);
             self
         }
         fn reg(&self) -> &Arc<Registry> {
@@ -602,8 +608,13 @@ mod local {
             let Some(secrets) = &self.remote_secrets else {
                 return;
             };
-            if let Ok(remote) =
-                crate::remote::Remote::start(self.reg(), admission, secrets.clone()).await
+            if let Ok(remote) = crate::remote::Remote::start(
+                self.reg(),
+                admission,
+                secrets.clone(),
+                self.remote_http.as_deref(),
+            )
+            .await
             {
                 let _ = self.reg().remote.set(remote);
             } else {
@@ -728,6 +739,9 @@ mod local {
         }
         fn begin_drain(&self) -> Result<()> {
             self.reg().draining.store(true, Ordering::Release);
+            for (_, entry) in self.reg().residents() {
+                entry.engine.suspend_cache_warming(true);
+            }
             if let Some(remote) = self.reg().remote.get() {
                 remote.drain(true);
             }
@@ -740,6 +754,9 @@ mod local {
         fn end_drain(&self) -> Result<()> {
             self.reg().release_steps()?;
             self.reg().draining.store(false, Ordering::Release);
+            for (_, entry) in self.reg().residents() {
+                entry.engine.suspend_cache_warming(false);
+            }
             self.reg().stopping.store(false, Ordering::Release);
             if let Some(remote) = self.reg().remote.get() {
                 remote.drain(false);

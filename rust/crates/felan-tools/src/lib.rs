@@ -7,6 +7,8 @@ mod listings;
 mod queue;
 mod read;
 
+pub use images::normalize_prompt_images;
+
 use async_trait::async_trait;
 use felan_agent::{AgentTool, AgentToolResult, ToolUpdate};
 use felan_json::number_to_string as js_num;

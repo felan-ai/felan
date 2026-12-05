@@ -5,6 +5,7 @@ mod compaction;
 mod events;
 mod tool_approval;
 pub use tool_approval::ToolApproval;
+mod cache_warming;
 mod navigation;
 mod nested;
 pub mod prompt;
@@ -129,6 +130,7 @@ struct Pending {
 pub struct AgentSession {
     pub step_hold: StepHold,
     agent: Agent,
+    cache_warmer: cache_warming::Warmer,
     stream: Arc<dyn StreamFn>,
     summary_stream_needs_auth: bool,
     rt: Arc<dyn AgentRuntime>,
@@ -304,8 +306,13 @@ impl AgentSession {
             wrapped = true;
         }
         let summary_stream_needs_auth = o.stream_fn.is_some() || wrapped;
+        let replay = o.stream_fn.clone().unwrap_or_else(|| models.clone());
         let stream = o.stream_fn.unwrap_or(stream);
-        config.stream_fn = Some(stream.clone());
+        config.stream_fn = Some(Arc::new(cache_warming::SessionStream {
+            session: handle.clone(),
+            active: stream.clone(),
+            replay,
+        }));
         let opts = &mut config.options;
         opts.http_client = Some(felan_models::OpenAiCompletions::session_http_client()?);
         opts.reasoning = Some(level);
@@ -367,6 +374,7 @@ impl AgentSession {
         o.context.tool_host = Some(Arc::new(handle.clone()));
         let s = Arc::new(Self {
             agent,
+            cache_warmer: Default::default(),
             stream,
             summary_stream_needs_auth,
             rt: o.runtime,
@@ -675,7 +683,16 @@ impl AgentSession {
         self.settings.lock().unwrap().clone()
     }
     pub fn replace_settings(&self, settings: Value) {
+        let off = settings
+            .get("cacheWarming")
+            .is_none_or(|value| value == "off");
         *self.settings.lock().unwrap() = settings;
+        if off {
+            self.cache_warmer.cancel();
+        }
+    }
+    pub fn suspend_cache_warming(&self, suspended: bool) {
+        self.cache_warmer.set_suspended(suspended);
     }
     fn update_settings(&self, f: impl FnOnce(&mut Value)) -> Result<()> {
         let settings = {
@@ -727,6 +744,7 @@ impl AgentSession {
     }
     pub fn request_close(&self) {
         self.closing.store(true, Ordering::Release);
+        self.cache_warmer.cancel();
         self.request_abort();
     }
     pub fn request_abort(&self) {
@@ -745,6 +763,7 @@ impl AgentSession {
     }
     pub async fn shutdown(&self, reason: h::ShutdownReason, target_session_file: Option<String>) {
         if !self.closed.swap(true, Ordering::AcqRel) {
+            self.cache_warmer.cancel();
             self.abort().await;
             self.runner
                 .notify(

@@ -52,6 +52,7 @@ impl Remote {
         registry: &Arc<Registry>,
         admission: OrderedAdmission,
         secrets: Arc<dyn SecretStorage>,
+        http: Option<&crate::network::HttpSettings>,
     ) -> Result<Self> {
         let db = registry
             .input
@@ -68,6 +69,11 @@ impl Remote {
             crate::host_config::DAEMON_VERSION.into(),
         );
         options.remote = registry.input.config.value().get("remote").cloned();
+        if let Some(http) = http {
+            options = options
+                .with_http(|builder| http.configure(builder))
+                .map_err(remote_error)?;
+        }
         let recovered = registry.recovery.lock().unwrap().changed_sessions.clone();
         let daemon = LocalDaemon {
             registry: Arc::downgrade(registry),

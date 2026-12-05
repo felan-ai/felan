@@ -1,0 +1,3 @@
+{"connection":"a","frame":{"v":1,"id":"01a243ad-f95c-77bb-847e-18a11ad5483f","op":"hello","params":{"clientVersion":"0.41.1","protocol":1,"kind":"headless","interactionKinds":["form"],"capabilities":[],"target":{"kind":"isolated","runtimeDir":"/private/tmp/felan-session-compare-m1/rt/runtime","fixtureRoot":"/private/tmp/felan-session-compare-m1/rt"}}}}
+{"connection":"a","frame":{"v":1,"id":"01a243ad-f961-7152-a9b7-1dd9e13d9d4e","op":"remote.configure","params":{"action":"login","apiUrl":"http://127.0.0.1:39179"}}}
+{"connection":"a","frame":{"v":1,"id":"01a243ad-fd67-759c-b786-2ee025fbc980","op":"remote.status","params":{}}}

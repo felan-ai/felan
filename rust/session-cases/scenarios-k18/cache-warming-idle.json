@@ -1,0 +1,126 @@
+{
+  "name": "Replay the last request while idle at one output token",
+  "model": {
+    "cost": {
+      "input": 100,
+      "output": 1,
+      "cacheRead": 0.01,
+      "cacheWrite": 0
+    },
+    "promptCache": {
+      "short": 11
+    },
+    "settings": {
+      "builtinExtensions": {
+        "powerline": false
+      },
+      "cacheWarming": "idle"
+    }
+  },
+  "steps": [
+    {
+      "send": {
+        "op": "hello",
+        "params": {
+          "clientVersion": "$version",
+          "protocol": 1,
+          "kind": "headless",
+          "interactionKinds": [
+            "form"
+          ],
+          "capabilities": [
+            "native.events"
+          ],
+          "target": "$target"
+        }
+      }
+    },
+    {
+      "send": {
+        "op": "sessions.create",
+        "params": {
+          "cwd": "$cwd"
+        }
+      },
+      "save": {
+        "session": "result.sessionId"
+      }
+    },
+    {
+      "send": {
+        "op": "attach",
+        "session": "$session",
+        "params": {
+          "expected": "$identity"
+        }
+      },
+      "save": {
+        "attachment": "result.attachmentId",
+        "branch": "result.snapshot.branch"
+      }
+    },
+    {
+      "send": {
+        "op": "prompt",
+        "session": "$session",
+        "params": {
+          "text": "Prime the scripted prompt cache."
+        }
+      },
+      "save": {
+        "run": "result.runId"
+      }
+    },
+    {
+      "wait": {
+        "change.type": "message.completed",
+        "change.message.role": "user"
+      }
+    },
+    {
+      "release": "warm-prompt"
+    },
+    {
+      "wait": {
+        "change.type": "run.updated",
+        "change.run.state": "idle",
+        "change.run.id": "$run"
+      }
+    },
+    {
+      "wait": {
+        "presentationEvent.data.type": "entry_appended",
+        "presentationEvent.data.entry.kind": "cache_warm"
+      }
+    },
+    {
+      "send": {
+        "op": "close",
+        "session": "$session",
+        "params": {}
+      }
+    }
+  ],
+  "provider": [
+    {
+      "startAfter": "warm-prompt",
+      "usage": {
+        "prompt_tokens": 16000,
+        "completion_tokens": 2,
+        "total_tokens": 16002
+      },
+      "parts": [
+        {
+          "text": "Ready."
+        }
+      ]
+    },
+    {
+      "parts": [
+        {
+          "text": "\u00b7"
+        }
+      ]
+    }
+  ]
+}

@@ -433,6 +433,14 @@ impl Registry {
                 }),
             });
             opts.settings = crate::configuration::read_engine_settings(&dir.join("settings.json"))?;
+            let execution_limits = if identity.root == id {
+                crate::executions::Limits::from_settings(&opts.settings)
+            } else {
+                self.entry(&identity.root).map_or_else(
+                    |_| crate::executions::Limits::from_settings(&opts.settings),
+                    |entry| entry.execution_limits,
+                )
+            };
             opts.thinking_level = comp.thinking_level;
             opts.skill_paths = comp.skill_paths;
             use felan_engine::resources::LocalSkillScope;
@@ -643,6 +651,7 @@ impl Registry {
                 context_ui,
                 services,
                 engine: engine.clone(),
+                execution_limits,
                 actions,
                 projection,
                 model_registry: registry,

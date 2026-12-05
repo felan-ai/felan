@@ -1,6 +1,6 @@
 use base64::{Engine as _, engine::general_purpose::STANDARD};
 use felan_agent::AgentToolResult;
-use felan_models::Model;
+use felan_models::{ContentBlock, Model};
 use image::{DynamicImage, ImageOutputFormat, imageops::FilterType};
 use serde_json::json;
 use std::io::Cursor;
@@ -92,7 +92,8 @@ fn process(
     b: &[u8],
     original: &str,
     model: Option<&Model>,
-) -> Option<(String, String, String)> {
+    converted: bool,
+) -> Option<(Vec<String>, String, String)> {
     let mut image = DynamicImage::ImageRgba8(image.into_rgba8());
     image = match orientation(b) {
         Some(2) => image.fliph(),
@@ -116,7 +117,7 @@ fn process(
     let quality = setting("jpegQuality", 80.) as u8;
     let mut mime = original;
     let png;
-    let bytes = if original == "image/bmp" {
+    let bytes = if converted {
         mime = "image/png";
         png = encode(&image, ImageOutputFormat::Png)?;
         &png
@@ -172,9 +173,9 @@ fn process(
             h = (h * 3 / 4).max(1);
         }
     };
-    let mut note = format!("Read image file [{mime}]");
-    if original == "image/bmp" {
-        note += &format!("\n[Image converted from {original} to {mime}.]");
+    let mut hints = Vec::new();
+    if converted {
+        hints.push(format!("[Image converted from {original} to {mime}.]"));
     }
     if resized {
         let scale = ow as f64 / w as f64;
@@ -185,16 +186,22 @@ fn process(
         } else {
             format!("{scale:.2}")
         };
-        note += &format!(
-            "\n[Image: original {ow}x{oh}, displayed at {w}x{h}. Multiply coordinates by {scale} to map to original image.]"
-        );
+        hints.push(format!(
+            "[Image: original {ow}x{oh}, displayed at {w}x{h}. Multiply coordinates by {scale} to map to original image.]"
+        ));
     }
-    Some((note, encoded, mime.to_owned()))
+    Some((hints, encoded, mime.to_owned()))
 }
 pub(crate) fn read(b: &[u8], mime: &str, model: Option<&Model>) -> AgentToolResult {
     let decoded = image::load_from_memory(b).ok();
     let conversion_failed = decoded.is_none() && mime == "image/bmp";
-    if let Some((note, data, mime)) = decoded.and_then(|image| process(image, b, mime, model)) {
+    if let Some((hints, data, mime)) =
+        decoded.and_then(|image| process(image, b, mime, model, mime == "image/bmp"))
+    {
+        let note = std::iter::once(format!("Read image file [{mime}]"))
+            .chain(hints)
+            .collect::<Vec<_>>()
+            .join("\n");
         let mut r = AgentToolResult::new();
         r.insert(
             "content".into(),
@@ -221,4 +228,90 @@ pub(crate) fn read(b: &[u8], mime: &str, model: Option<&Model>) -> AgentToolResu
         r.insert("structuredContent".into(), json!(s));
         r
     }
+}
+
+const CONVERSION_ERROR: &str =
+    "[Image omitted: could not be converted to a supported inline image format.]";
+const RESIZE_ERROR: &str =
+    "[Image omitted: could not be resized below the inline image size limit.]";
+
+pub fn normalize_prompt_images(
+    mut prompt: String,
+    images: Vec<ContentBlock>,
+    model: &Model,
+    auto_resize: bool,
+) -> (String, Vec<ContentBlock>) {
+    let mut hints = Vec::new();
+    let images = images
+        .into_iter()
+        .filter_map(|image| {
+            let ContentBlock::Image { data, mime_type } = image else {
+                return Some(image);
+            };
+            match normalize_attachment(&data, &mime_type, model, auto_resize) {
+                Ok((notes, data, mime_type)) => {
+                    hints.extend(notes);
+                    Some(ContentBlock::Image { data, mime_type })
+                }
+                Err(note) => {
+                    hints.push(note.into());
+                    None
+                }
+            }
+        })
+        .collect();
+    if !hints.is_empty() {
+        prompt.push_str("\n\n");
+        prompt.push_str(&hints.join("\n"));
+    }
+    (prompt, images)
+}
+
+fn normalize_attachment(
+    data: &str,
+    mime: &str,
+    model: &Model,
+    auto_resize: bool,
+) -> Result<(Vec<String>, String, String), &'static str> {
+    let mime = mime
+        .split(';')
+        .next()
+        .unwrap_or_default()
+        .trim()
+        .to_ascii_lowercase();
+    let mime = if mime == "image/jpg" {
+        "image/jpeg"
+    } else {
+        &mime
+    };
+    let converted = !matches!(
+        mime,
+        "image/png" | "image/jpeg" | "image/gif" | "image/webp"
+    );
+    let bytes = STANDARD.decode(data).map_err(|_| {
+        if converted {
+            CONVERSION_ERROR
+        } else {
+            RESIZE_ERROR
+        }
+    })?;
+    if !auto_resize && !converted {
+        return Ok((Vec::new(), STANDARD.encode(bytes), mime.into()));
+    }
+    let image = image::load_from_memory(&bytes).map_err(|_| {
+        if converted {
+            CONVERSION_ERROR
+        } else {
+            RESIZE_ERROR
+        }
+    })?;
+    if auto_resize {
+        return process(image, &bytes, mime, Some(model), converted).ok_or(RESIZE_ERROR);
+    }
+    let png = encode(&image, ImageOutputFormat::Png).ok_or(CONVERSION_ERROR)?;
+    Ok((
+        vec![format!("[Image converted from {mime} to image/png.]")],
+        STANDARD.encode(png),
+        "image/png".into(),
+    ))
 }

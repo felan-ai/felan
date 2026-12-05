@@ -1,0 +1,72 @@
+{
+  "name": "Read legacy Powerline settings with direct-field precedence",
+  "model": {
+    "settings": {
+      "builtinExtensions": {
+        "powerline": false
+      },
+      "extensionConfig": {
+        "powerline": {
+          "periodDays": 17,
+          "style": "plain",
+          "lines": [
+            {
+              "segments": {
+                "git": {
+                  "showStashCount": true
+                },
+                "savings": {
+                  "periodDays": 42
+                },
+                "subscription": {
+                  "maxWindows": 4
+                }
+              }
+            },
+            {
+              "segments": {
+                "git": {
+                  "showWorkingTree": true,
+                  "showStashCount": false
+                }
+              }
+            }
+          ]
+        }
+      }
+    }
+  },
+  "steps": [
+    {
+      "send": {
+        "op": "hello",
+        "params": {
+          "clientVersion": "$version",
+          "protocol": 1,
+          "kind": "headless",
+          "interactionKinds": [
+            "form"
+          ],
+          "capabilities": [],
+          "target": "$target"
+        }
+      }
+    },
+    {
+      "send": {
+        "op": "config.get",
+        "params": {
+          "scope": "global"
+        }
+      },
+      "expect": {
+        "result.values.extensionConfig.powerline.showWorkingTree": false,
+        "result.values.extensionConfig.powerline.showStashCount": true,
+        "result.values.extensionConfig.powerline.periodDays": 17,
+        "result.values.extensionConfig.powerline.maxWindows": 4
+      }
+    }
+  ],
+  "provider": [],
+  "transcriptCount": 0
+}

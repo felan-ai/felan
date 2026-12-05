@@ -41,9 +41,9 @@ const k7Headers = [
 ];
 
 export async function provider(i, scripts, records, host = 'm1', titles = [], {
-  contextWindow = 128000, settings = {}, providerName = 'm1', modelId = 'script', extraModels = [],
+  contextWindow = 128000, input = ['text'], inputLimits, settings = {}, providerName = 'm1', modelId = 'script', extraModels = [],
   api = 'openai-completions', extraProviders = {}, shellKey = false, refuseUpgrade = false, compat,
-  reasoning = false, fixtureAuth, catalogDiscovery, llama, stallUpgrade = false, proxy = false,
+  reasoning = false, promptCache, cost = { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 }, fixtureAuth, catalogDiscovery, llama, stallUpgrade = false, proxy = false,
 } = {}) {
   const router = llama && llamaFixture(i, llama, records);
   let failure, next = 0, titleIndex = 0;
@@ -56,10 +56,12 @@ export async function provider(i, scripts, records, host = 'm1', titles = [], {
     id: modelId,
     name: 'Script',
     reasoning,
-    input: ['text'],
+    input,
+    ...(inputLimits === undefined ? {} : { inputLimits }),
     contextWindow,
     maxTokens: 4096,
-    cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 },
+    cost,
+    ...(promptCache === undefined ? {} : { promptCache }),
     ...(compat === undefined ? {} : { compat }),
   };
   const configs = {

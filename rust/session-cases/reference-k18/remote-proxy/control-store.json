@@ -1,0 +1,45 @@
+{
+  "continuations": [],
+  "held_runs": [],
+  "interactions": [],
+  "meta": [
+    {
+      "key": "format",
+      "value": "1"
+    },
+    {
+      "key": "storeId",
+      "value": "b3b273aa-6bb0-450f-aa03-bce5ee8a2732"
+    },
+    {
+      "key": "namespace",
+      "value": "cli-8dfa3cf7124bf122b374e87a131209d4"
+    },
+    {
+      "key": "agentDir",
+      "value": "/private/tmp/felan-session-compare-m1/rt/agent"
+    },
+    {
+      "key": "clock",
+      "value": "1796431805803"
+    }
+  ],
+  "projections": [],
+  "remote_outbox": [],
+  "remote_records": [
+    {
+      "kind": "settings",
+      "id": "settings",
+      "data": "{\"version\":1,\"settings\":{\"installId\":\"e980a508-0e00-40b0-9c15-0b732af5f179\",\"share\":\"on-request\",\"projects\":[],\"apiUrl\":\"http://127.0.0.1:39179\",\"appliedShare\":\"on-request\"}}"
+    }
+  ],
+  "requests": [
+    {
+      "id": "01a243ad-fd68-7a39-8c66-e55d8f9a1efa",
+      "ord": 1,
+      "data": "{\"id\":\"01a243ad-fd68-7a39-8c66-e55d8f9a1efa\",\"principal\":\"local:501:cli-8dfa3cf7124bf122b374e87a131209d4\",\"op\":\"host.stop\",\"admittedAt\":1796431805801,\"retainUntil\":1797036605801,\"identity\":{\"sha256\":\"999dfdd0ae2c2739e0960a8c39521ea9bffb8719a37d9e8beb9e79103bea5f94\",\"bytes\":277},\"phase\":\"terminal\",\"response\":{\"v\":1,\"re\":\"01a243ad-fd68-7a39-8c66-e55d8f9a1efa\",\"outcome\":\"accepted\",\"result\":{\"state\":\"draining\"}}}"
+    }
+  ],
+  "resources": [],
+  "sessions": []
+}

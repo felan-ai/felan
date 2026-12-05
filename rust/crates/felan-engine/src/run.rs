@@ -152,7 +152,8 @@ impl AgentSession {
         let images = images.map(Arc::unwrap_or_clone);
         if queue || self.is_streaming() {
             let behavior=behavior.ok_or("Agent is already processing. Specify streamingBehavior ('steer' or 'followUp') to queue the message.")?;
-            let m = self.user(&text, images.as_deref());
+            let (normalized, images) = self.normalize_images(text.clone(), images).await?;
+            let m = self.user(&normalized, images.as_deref());
             if let Some(observe) = observe {
                 observe(&m)?;
             }
@@ -186,6 +187,24 @@ impl AgentSession {
         )
         .await?;
         Ok(Submission::Started)
+    }
+    async fn normalize_images(
+        &self,
+        prompt: String,
+        images: Option<Vec<ContentBlock>>,
+    ) -> Result<(String, Option<Vec<ContentBlock>>)> {
+        let Some(images) = images.filter(|images| !images.is_empty()) else {
+            return Ok((prompt, None));
+        };
+        let auto_resize = self.settings.lock().unwrap()["images"]["autoResize"] != false;
+        let model = self.agent.selection().0;
+        tokio::task::spawn_blocking(move || {
+            let (prompt, images) =
+                felan_tools::normalize_prompt_images(prompt, images, &model, auto_resize);
+            (prompt, Some(images))
+        })
+        .await
+        .map_err(|error| error.to_string())
     }
     fn user(&self, text: &str, images: Option<&[ContentBlock]>) -> Value {
         let mut content = vec![json!({"type":"text","text":text})];
@@ -367,7 +386,10 @@ impl AgentSession {
             .read_messages(|messages| prompt::patch(&opts, messages, now))?;
         let mut messages: Vec<_> = update.into_iter().collect();
         messages.push(match trigger {
-            h::Trigger::User { prompt, images } => self.user(&prompt, images.as_deref()),
+            h::Trigger::User { prompt, images } => {
+                let (prompt, images) = self.normalize_images(prompt, images).await?;
+                self.user(&prompt, images.as_deref())
+            }
             h::Trigger::Custom { message } => message,
         });
         messages.append(&mut self.pending.lock().unwrap().next_turn);
@@ -413,6 +435,7 @@ impl AgentSession {
         if aborted {
             self.end_retry(Some(&json!("Retry cancelled")));
         }
+        self.cache_warmer.settled(self);
         *self.deferred.lock().unwrap() = Some(vec![]);
         self.runner
             .notify(&mut h::AgentSettled { aborted }, &self.context())

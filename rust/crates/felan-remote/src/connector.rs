@@ -20,6 +20,7 @@ pub struct Options {
     pub remote: Option<Value>,
     pub capabilities: Value,
     pub clock: Clock,
+    http: Option<reqwest::Client>,
 }
 impl Options {
     pub fn new(api_url: String, name: String, daemon_version: String) -> Self {
@@ -30,6 +31,20 @@ impl Options {
             remote: None,
             capabilities: daemon::capabilities(),
             clock: token::system_clock(),
+            http: None,
+        }
+    }
+    pub fn with_http(
+        mut self,
+        configure: impl FnOnce(reqwest::ClientBuilder) -> reqwest::ClientBuilder,
+    ) -> Result<Self> {
+        self.http = Some(configure(token::client_builder()).build()?);
+        Ok(self)
+    }
+    fn http(&self) -> Result<reqwest::Client> {
+        match &self.http {
+            Some(http) => Ok(http.clone()),
+            None => Ok(token::client_builder().build()?),
         }
     }
 }
@@ -72,14 +87,15 @@ impl<'a> Connector<'a> {
         )
     }
     pub fn pairing(&self) -> Result<HostPairing> {
-        HostPairing::new(
-            &self.api_url()?,
-            &self.request()?,
-            self.options.clock.clone(),
-        )
+        self.pairing_at(&self.api_url()?)
     }
     pub fn pairing_at(&self, api_url: &str) -> Result<HostPairing> {
-        HostPairing::new(api_url, &self.request()?, self.options.clock.clone())
+        HostPairing::with_http(
+            api_url,
+            &self.request()?,
+            self.options.clock.clone(),
+            self.options.http()?,
+        )
     }
     pub fn api_origin(&self) -> Result<String> {
         let url = url::Url::parse(&self.api_url()?).map_err(|_| offline())?;
@@ -190,11 +206,12 @@ impl<'a> Connector<'a> {
         self.close().await?;
         let now = (self.options.clock)();
         self.publisher.configure(now)?;
-        let source = HostTokenSource::new(
+        let source = HostTokenSource::with_http(
             &self.api_url()?,
             credential,
             self.request()?,
             self.options.clock.clone(),
+            self.options.http()?,
         )?;
         let platform = PlatformClient::connect(source).await?;
         let info = platform.info()?;

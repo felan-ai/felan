@@ -213,6 +213,43 @@ fn validate_fusion(key: &str, value: &Value) -> std::result::Result<(), String> 
     }
     Ok(())
 }
+fn execution_fields<'a>(
+    id: &str,
+    fields: &'a serde_json::Map<String, Value>,
+) -> std::borrow::Cow<'a, serde_json::Map<String, Value>> {
+    if id != "powerline" {
+        return std::borrow::Cow::Borrowed(fields);
+    }
+    let mut fields = fields.clone();
+    let lines = fields.shift_remove("lines");
+    if let Some(lines) = lines.as_ref().and_then(Value::as_array) {
+        for (field, segment) in [
+            ("showWorkingTree", "git"),
+            ("showStashCount", "git"),
+            ("periodDays", "savings"),
+            ("maxWindows", "subscription"),
+        ] {
+            if fields.contains_key(field) {
+                continue;
+            }
+            let segment = lines
+                .iter()
+                .find_map(|line| line["segments"][segment].as_object());
+            if let Some(segment) = segment {
+                if let Some(value) = segment.get(field) {
+                    fields.insert(field.into(), value.clone());
+                } else if field == "showWorkingTree" {
+                    fields.insert(field.into(), false.into());
+                }
+            }
+        }
+    }
+    for key in ["style", "charset", "autoWrap", "padding"] {
+        fields.shift_remove(key);
+    }
+    std::borrow::Cow::Owned(fields)
+}
+
 pub(super) fn resolve(
     defs: &[Value],
     configs: &IndexMap<String, ConfigDefinition>,
@@ -249,7 +286,7 @@ pub(super) fn resolve(
                 continue;
             };
             let mut values = serde_json::Map::new();
-            for (k, v) in props {
+            for (k, v) in execution_fields(id, props).iter() {
                 match validate(configs, d, k, v, &source) {
                     Ok(()) => {
                         values.insert(k.clone(), v.clone());
@@ -410,6 +447,9 @@ impl ServicePort for HostConfiguration {
             if stored.is_some_and(|v| !v.is_object()) {
                 return Err(fail(format!("extensionConfig.{id} must be an object")));
             }
+            let stored = stored
+                .and_then(Value::as_object)
+                .map(|props| execution_fields(id, props));
             let mut values = json!({});
             let mut fields = Vec::new();
             for (k, f) in d["fields"]
@@ -423,7 +463,7 @@ impl ServicePort for HostConfiguration {
                 if f["sensitive"] == true {
                     field["sensitive"] = true.into();
                 } else {
-                    if let Some(v) = stored.and_then(|v| v.get(k)).or(f.get("default")) {
+                    if let Some(v) = stored.as_ref().and_then(|v| v.get(k)).or(f.get("default")) {
                         validate(&self.configs, d, k, v, "daemon configuration")?;
                         values[k] = v.clone();
                     }

@@ -53,11 +53,10 @@ pub fn host_request(install_id: &str, name: &str, daemon_version: &str) -> Resul
         &json!({"installId":install_id,"name":name,"daemonVersion":daemon_version,"protocol":1,"rowSchemaVersion":1}),
     )?)
 }
-pub(crate) fn client() -> Result<Client> {
-    Ok(Client::builder()
+pub(crate) fn client_builder() -> reqwest::ClientBuilder {
+    Client::builder()
         .redirect(reqwest::redirect::Policy::none())
         .timeout(Duration::from_secs(15))
-        .build()?)
 }
 pub(crate) async fn body(mut r: reqwest::Response, limit: usize) -> Result<Value> {
     let mut buf = Vec::new();
@@ -94,7 +93,7 @@ pub struct HostTokenSource {
     api: String,
     pat: String,
     request: Value,
-    http: Client,
+    pub(crate) http: Client,
     clock: Clock,
     response: Option<Value>,
     error: Option<Error>,
@@ -104,11 +103,20 @@ pub struct HostTokenSource {
 }
 impl HostTokenSource {
     pub fn new(api: &str, pat: String, request: Value, clock: Clock) -> Result<Self> {
+        Self::with_http(api, pat, request, clock, client_builder().build()?)
+    }
+    pub(crate) fn with_http(
+        api: &str,
+        pat: String,
+        request: Value,
+        clock: Clock,
+        http: Client,
+    ) -> Result<Self> {
         Ok(Self {
             api: endpoint(api)?,
             pat,
             request: wire::parse_host_token_request(&request)?,
-            http: client()?,
+            http,
             clock,
             response: None,
             error: None,

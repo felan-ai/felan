@@ -578,26 +578,31 @@ impl Registry {
             };
             if item["scope"].get("recipient").is_some() {
                 self.cancel_question(&mut s, id, CancelReason::Restart)?;
-            } else if let Some(at) = item["expiresAt"].as_u64() {
-                let weak = Arc::downgrade(self);
-                let id = id.to_owned();
-                tokio::spawn(async move {
-                    expiry(Some(at)).await;
-                    if let Some(r) = weak.upgrade() {
-                        let result = r.cancel_question(
-                            &mut r.input.store.lock().unwrap(),
-                            &id,
-                            CancelReason::Timeout,
-                        );
-                        if let Err(error) = result {
-                            r.fenced.store(true, Ordering::Release);
-                            eprintln!("Interaction expiry failed: {error}");
-                        }
-                    }
-                });
+            } else {
+                self.expire_background(id.to_owned(), item["expiresAt"].as_u64());
             }
         }
         Ok(())
+    }
+    fn expire_background(self: &Arc<Self>, id: String, deadline: Option<u64>) {
+        let Some(at) = deadline else { return };
+        let weak = Arc::downgrade(self);
+        tokio::spawn(async move {
+            expiry(Some(at)).await;
+            if let Some(r) = weak.upgrade()
+                && !r.draining.load(Ordering::Acquire)
+            {
+                let result = r.cancel_question(
+                    &mut r.input.store.lock().unwrap(),
+                    &id,
+                    CancelReason::Timeout,
+                );
+                if let Err(error) = result {
+                    r.fenced.store(true, Ordering::Release);
+                    eprintln!("Interaction expiry failed: {error}");
+                }
+            }
+        });
     }
 }
 #[async_trait]
@@ -654,7 +659,7 @@ async fn expiry(deadline: Option<u64>) {
             if at <= now {
                 break;
             }
-            tokio::time::sleep(Duration::from_millis(at - now)).await;
+            tokio::time::sleep(Duration::from_millis((at - now).min(i32::MAX as u64))).await;
         }
     } else {
         std::future::pending::<()>().await;
@@ -726,7 +731,7 @@ impl SessionUi {
         let id = uuid::Uuid::new_v4().to_string();
         let sid = &self.session;
         let (tx, mut rx) = oneshot::channel();
-        let deadline = {
+        let (deadline, hold) = {
             let mut s = r.input.store.lock().unwrap();
             let host = matches!(o.audience, Audience::Host);
             let metadata = if host {
@@ -782,13 +787,28 @@ impl SessionUi {
                 },
             );
             r.interaction(&commit)?;
-            deadline
+            let hold = (!host && o.deferrable == Some(true))
+                .then(|| r.input.config.value()["policy"]["interactionHoldSeconds"].as_u64())
+                .flatten()
+                .map(|seconds| at.saturating_add(seconds.saturating_mul(1000)));
+            (deadline, hold)
         };
         let reason = tokio::select! {
             biased;
             v=&mut rx => return v.map_err(|_| reject("unavailable")),
             _=expiry(deadline) => CancelReason::Timeout,
             _=o.signal.cancelled() => if deadline.is_some_and(|at| at <= now()) { CancelReason::Timeout } else { CancelReason::Abort },
+            _=expiry(hold) => {
+                let mut s = r.input.store.lock().unwrap();
+                if let Ok(reply) = rx.try_recv() {
+                    return Ok(reply);
+                }
+                let commit = s.defer_interaction(&id)?;
+                r.interaction(&commit)?;
+                r.broker.finish(&id, Reply::Deferred(id.clone()));
+                r.expire_background(id.clone(), commit.value["expiresAt"].as_u64());
+                return Ok(Reply::Deferred(id));
+            },
         };
         let mut s = r.input.store.lock().unwrap();
         if let Ok(reply) = rx.try_recv() {

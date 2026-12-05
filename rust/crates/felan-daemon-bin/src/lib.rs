@@ -193,7 +193,7 @@ async fn start(
         platform::SPEC.into(),
         Arc::new(
             platform::PlatformFactory::from_environment(|name| std::env::var(name).ok())
-                .with_http(http),
+                .with_http(http.clone()),
         ),
     );
     manager
@@ -230,6 +230,7 @@ async fn start(
             .map(|(_, create)| create(&builtins))
     }))
     .with_remote_secrets(secrets)
+    .with_remote_http(http)
     .with_detached_process_adapter(Arc::new(process_adapter::LocalProcessAdapter))
     .with_message_projector(Arc::new(|entry, message| {
         use felan_ext_session_compaction::presentation;

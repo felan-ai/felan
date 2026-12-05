@@ -133,7 +133,10 @@ export async function captureScenario(scenario, cmd, host, includeFixture = fals
       if (scenario.platformFixture.holdFirstPublication) i.env.FELAN_DAEMON_FIXTURE_REMOTE_SECRET = '1';
     }
     if (scenario.fixtureCredential !== undefined) seedCredential(i, scenario);
-    else p = await provider(i, scenario.provider, art.provider, host, [], scenario.model);
+    else {
+      const model = platform?.proxyUrl ? { ...scenario.model, settings: { ...scenario.model?.settings, httpProxy: platform.proxyUrl } } : scenario.model;
+      p = await provider(i, scenario.provider, art.provider, host, [], model);
+    }
     if (scenario.mcpFixture) {
       const { mcpDiscoveryAfter } = scenario;
       if (mcpDiscoveryAfter) assert(p && scenario.mcpFixture === 'oauth', 'The MCP discovery release requires an OAuth fixture and a scripted provider');

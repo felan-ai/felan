@@ -1,0 +1,68 @@
+{
+  "name": "Pair and register the daemon through a configured loopback proxy",
+  "platformFixture": {
+    "proxy": true
+  },
+  "transcriptCount": 0,
+  "provider": [],
+  "steps": [
+    {
+      "send": {
+        "op": "hello",
+        "params": {
+          "clientVersion": "$version",
+          "protocol": 1,
+          "kind": "headless",
+          "interactionKinds": [
+            "form"
+          ],
+          "capabilities": [],
+          "target": "$target"
+        }
+      }
+    },
+    {
+      "send": {
+        "op": "remote.configure",
+        "params": {
+          "action": "login",
+          "apiUrl": "$platform.origin"
+        }
+      },
+      "expect": {
+        "result.state": "connecting",
+        "result.configured": false,
+        "result.pairing.userCode": "BCDF-GHJK"
+      }
+    },
+    {
+      "waitForPlatform": {
+        "event": "phx_join"
+      }
+    },
+    {
+      "waitForPlatform": {
+        "path": "/rest/v1/rpc/claim_session_commands",
+        "count": 2
+      }
+    },
+    {
+      "send": {
+        "op": "remote.status",
+        "params": {}
+      },
+      "expect": {
+        "result.state": "connected",
+        "result.configured": true,
+        "result.host.id": "$platform.hostId"
+      }
+    }
+  ],
+  "model": {
+    "settings": {
+      "builtinExtensions": {
+        "powerline": false
+      }
+    }
+  }
+}

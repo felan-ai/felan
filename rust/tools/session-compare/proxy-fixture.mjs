@@ -3,7 +3,7 @@ import { once } from 'node:events';
 import { createServer } from 'node:http';
 import { connect } from 'node:net';
 
-export async function proxyFixture(origin, serve) {
+export async function proxyFixture(origin, serve, onTunnel) {
   const target = new URL(origin);
   assert.equal(target.hostname, '127.0.0.1');
   const tunnels = new Set();
@@ -32,6 +32,7 @@ export async function proxyFixture(origin, serve) {
       socket.on('close', () => { tunnels.delete(socket); peer.destroy(); });
     }
     upstream.once('connect', () => {
+      onTunnel?.(upstream.localPort);
       downstream.write('HTTP/1.1 200 Connection Established\r\n\r\n');
       if (head.length) upstream.write(head);
       downstream.pipe(upstream).pipe(downstream);

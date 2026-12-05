@@ -19,7 +19,7 @@ impl PlatformClient {
             .current()
             .ok_or_else(|| Error::msg("Host token metadata is unavailable."))?;
         Ok(Self {
-            http: token::client()?,
+            http: source.http.clone(),
             api: token::endpoint(info["supabase"]["url"].as_str().unwrap_or_default())?,
             key: info["supabase"]["publishableKey"]
                 .as_str()

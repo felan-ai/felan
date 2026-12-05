@@ -1,0 +1,47 @@
+{
+  "fixture.json": {
+    "value": 0,
+    "order": 0,
+    "lineCount": 0
+  },
+  "client-frames.jsonl": {
+    "value": 9,
+    "order": 0,
+    "lineCount": 0
+  },
+  "server-frames.jsonl": {
+    "value": 54,
+    "order": 0,
+    "lineCount": 0
+  },
+  "provider-requests.jsonl": {
+    "value": 0,
+    "order": 0,
+    "lineCount": 0
+  },
+  "control-store.json": {
+    "value": 51,
+    "order": 0,
+    "lineCount": 0
+  },
+  "transcripts/1.jsonl": {
+    "value": 11,
+    "order": 0,
+    "lineCount": 0
+  },
+  "transcripts/2.jsonl": {
+    "value": 7,
+    "order": 0,
+    "lineCount": 0
+  },
+  "transcripts/3.jsonl": {
+    "value": 7,
+    "order": 0,
+    "lineCount": 0
+  },
+  "transcripts/paths.json": {
+    "value": 1,
+    "order": 0,
+    "lineCount": 0
+  }
+}

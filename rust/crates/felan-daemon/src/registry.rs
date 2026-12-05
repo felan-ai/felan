@@ -92,6 +92,7 @@ pub(crate) struct Entry {
     pub services: felan_extension::services::Services,
     pub context_ui: Arc<crate::context_ui::DaemonUi>,
     pub engine: Arc<AgentSession>,
+    pub execution_limits: crate::executions::Limits,
     pub actions: Arc<crate::session_services::OpeningActions>,
     pub process_runtime: Arc<crate::process_runtime::ProcessRuntime>,
     pub runtime: Arc<dyn felan_runtime::AgentRuntime>,
@@ -362,6 +363,7 @@ impl Registry {
     }
     pub async fn close(&self, id: &str, closed: bool) -> Result<()> {
         let e = self.entry(id)?;
+        e.engine.suspend_cache_warming(true);
         e.context_ui.cancel_dialogs();
         e.cancel_views().await?;
         e.cancel_shells();
@@ -371,6 +373,15 @@ impl Registry {
             let _ = e.run_done.subscribe().wait_for(|done| *done).await;
         }
         e.engine.wait_for_idle().await;
+        let evict_held = e.held.load(Ordering::Acquire) && !closed;
+        if !evict_held {
+            e.projection.with_state(|p, v, s| {
+                if closed {
+                    p.settle_run(s, v, s.session_metadata(id)?["run"]["id"].as_str())?;
+                }
+                p.refresh(v, s)
+            })?;
+        }
         e.engine
             .shutdown(felan_extension::hooks::ShutdownReason::Quit, None)
             .await;
@@ -387,15 +398,11 @@ impl Registry {
         e.services.revoke();
         e.context_ui.dispose();
         e.ui.dispose().await?;
-        e.projection.with_state(|p, v, s| {
-            if e.held.load(Ordering::Acquire) && !closed {
+        e.projection.with_state(|p, _, s| {
+            if evict_held {
                 s.evict_held_session(id)?;
                 return Ok(());
             }
-            if closed {
-                p.settle_run(s, v, s.session_metadata(id)?["run"]["id"].as_str())?;
-            }
-            p.refresh(v, s)?;
             p.transition_for_safety(s, if closed { "closed" } else { "evicted" }, None)
         })?;
         e.flush().await?;
