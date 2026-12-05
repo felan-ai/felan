@@ -20,7 +20,7 @@ svg text{font:12px -apple-system,sans-serif;fill:var(--ink)}
 @media(max-width:760px){.grid{grid-template-columns:1fr 1fr}.row{grid-template-columns:1fr}.chg{text-align:left}}
 </style><main>
 <h1>Rust port of Felan: two decisions to make</h1>
-<p class="sub">Written on 2026-12-05 for the head <code>b4d3ce42</code> on <code>feat/rust-port</code>. Measurements are from the M7 verification on <code>a2be8234</code>, an Apple M5 Pro at a load average of 2.5 to 4, ten trials per cell. They are medians and indicative. They have not been repeated on the current head. Section 4 was updated the same evening for the head <code>631426a5</code>.</p>
+<p class="sub">Written on 2026-12-05 for the head <code>b4d3ce42</code> on <code>feat/rust-port</code>. Measurements are from the M7 verification on <code>a2be8234</code>, an Apple M5 Pro at a load average of 2.5 to 4, ten trials per cell. They are medians and indicative. They were repeated on <code>631426a5</code> the same evening, see the last row of section 4. Section 4 was updated the same evening for the head <code>631426a5</code>.</p>
 
 <div class="card decide"><h3>Decision 1. Continue the port past this point?</h3>
 <p><b>Recommendation: continue, and make the next step a trial on your real store with a real provider account</b> (unit F1), before any more feature work. That trial is the cheapest way to learn whether the measured gains hold in daily use and what the comparisons missed.</p></div>
@@ -145,13 +145,13 @@ svg text{font:12px -apple-system,sans-serif;fill:var(--ink)}
 <div class="chg flat">-3%</div></div>
 <div class="row"><div class="lab">Install size<span class="note">Node plus 209 packages against one binary</span></div>
 <div class="bars"><div class="b ts" style="width:80.0%"></div><span class="v">283 MiB</span><br>
-<div class="b rs" style="width:24.0%"></div><span class="v">85 MiB</span></div>
+<div class="b rs" style="width:25.4%"></div><span class="v">90 MiB</span></div>
 <div class="chg better">-70%</div></div>
 </div>
 
 <h3>How to read these numbers</h3>
 <ul>
-<li><b>Large and visible to a user:</b> launch (1.0 s to 0.16 s cold), opening a long session (1.1 s to 0.18 s), memory (346 MiB to 76 MiB for client and daemon together) and install size (283 MiB to 85 MiB).</li>
+<li><b>Large and visible to a user:</b> launch (1.0 s to 0.16 s cold), opening a long session (1.1 s to 0.18 s), memory (346 MiB to 76 MiB for client and daemon together) and install size (283 MiB to 90 MiB, of which 5 MiB are the JavaScript engine of the codemode tool).</li>
 <li><b>Real but below what a person notices:</b> keystroke latency, prompt acknowledgement, attach, fork, compaction. All were already a few milliseconds to under 100 ms.</li>
 <li><b>Unchanged in practice:</b> how fast a reply streams. That is bound by the provider. The time from a provider delta to the wire is 0.14 ms in Rust and 0.24 ms in TypeScript.</li>
 <li><b>Gain for a server:</b> 16 concurrent streams finish in 1.5 s against 2.9 s, with a third of the CPU, on one thread. This matters for the cloud host, which is on hold.</li>
@@ -166,7 +166,7 @@ svg text{font:12px -apple-system,sans-serif;fill:var(--ink)}
 <tr><td>W1</td><td>Windows: named pipes, ACL checks, ConPTY, the store lock. A work list exists.</td><td><span class="tag">on hold</span></td></tr>
 <tr><td>D0, D1, M6</td><td>The cloud host. On hold because you said not to touch felan-platform yet.</td><td><span class="tag">on hold</span></td></tr>
 <tr><td>PF3</td><td>Sessions on several threads. Its gain is for many concurrent sessions, the cloud case.</td><td><span class="tag">on hold</span></td></tr>
-<tr><td>Stale checks</td><td>The Linux container comparison was run again and its eight findings closed: both daemons match 199 of 199 recordings there, and none of the findings was a difference of the Rust daemon. A performance comparison on the current head has not been run. About 40 minutes.</td><td><span class="tag">half done</span></td></tr>
+<tr><td>Stale checks</td><td>Both were run again on 2026-12-05. The Linux container comparison had eight findings, none of them a difference of the Rust daemon, and both daemons now match 199 of 199 recordings there. The performance comparison on <code>631426a5</code>, at a load of 2.2 to 3.4, is within noise of the numbers above: cold launch 1.02 s against 0.15 s, a long session 1.16 s against 0.18 s, memory 348 MiB against 77 MiB, 16 concurrent streams 2.93 s against 1.59 s. Reports are under <code>migration/tools/perf-compare/trial</code> and <code>migration/tools/client-perf/trial</code>.</td><td><span class="tag gone">done</span></td></tr>
 <tr><td>K21</td><td>After a client answered a question of a child session, the Rust daemon published a status frame before its reply, where the original replies first. A difference of the port, found by the Linux run and fixed. A recorded scenario holds the order.</td><td><span class="tag gone">done 2026-12-05</span></td></tr>
 </table>
 <p>The standing cost: the Rust workspace has 67 crates, and until a switch every change to the TypeScript product has to be made twice or the port drifts. The comparison tools detect drift only where a recording exists. <code>rust/INCOMPATIBILITIES.md</code> lists 30 accepted differences and the known gaps.</p>
