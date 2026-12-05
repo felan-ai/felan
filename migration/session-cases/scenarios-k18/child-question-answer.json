@@ -1,0 +1,291 @@
+{
+  "name": "Answer a child question before its turn updates the executions",
+  "transcriptCount": 2,
+  "model": {
+    "settings": {
+      "builtinExtensions": {
+        "powerline": false
+      },
+      "felanSubagents": {
+        "maxDepth": 1
+      }
+    }
+  },
+  "steps": [
+    {
+      "send": {
+        "op": "hello",
+        "params": {
+          "clientVersion": "$version",
+          "protocol": 1,
+          "kind": "headless",
+          "interactionKinds": [
+            "form"
+          ],
+          "capabilities": [],
+          "target": "$target"
+        }
+      }
+    },
+    {
+      "send": {
+        "op": "host.status",
+        "params": {}
+      }
+    },
+    {
+      "send": {
+        "op": "sessions.create",
+        "params": {
+          "cwd": "$cwd"
+        }
+      },
+      "save": {
+        "session": "result.sessionId"
+      }
+    },
+    {
+      "send": {
+        "op": "attach",
+        "session": "$session",
+        "params": {
+          "expected": "$identity"
+        }
+      },
+      "save": {
+        "attachment": "result.attachmentId",
+        "branch": "result.snapshot.branch"
+      }
+    },
+    {
+      "send": {
+        "op": "prompt",
+        "session": "$session",
+        "params": {
+          "text": "Ask me before continuing, and start a child to read the note."
+        }
+      },
+      "save": {
+        "run": "result.runId"
+      }
+    },
+    {
+      "wait": {
+        "change.type": "interaction.requested"
+      },
+      "save": {
+        "interaction": "change.interaction.id"
+      }
+    },
+    {
+      "wait": {
+        "change.type": "tool.updated",
+        "change.tool.name": "ask_user",
+        "change.tool.output": "Waiting for user input..."
+      }
+    },
+    {
+      "waitForRequests": 2
+    },
+    {
+      "send": {
+        "op": "executions.list",
+        "session": "$session",
+        "params": {}
+      },
+      "save": {
+        "child": "result.items.0.id"
+      }
+    },
+    {
+      "send": {
+        "op": "hello",
+        "params": {
+          "clientVersion": "$version",
+          "protocol": 1,
+          "kind": "headless",
+          "interactionKinds": [
+            "form"
+          ],
+          "capabilities": [],
+          "target": "$target"
+        }
+      },
+      "on": "child"
+    },
+    {
+      "on": "child",
+      "send": {
+        "op": "attach",
+        "session": "$child",
+        "params": {
+          "expected": "$identity"
+        }
+      }
+    },
+    {
+      "release": "ask-child"
+    },
+    {
+      "on": "child",
+      "wait": {
+        "change.type": "interaction.requested"
+      },
+      "save": {
+        "childQuestion": "change.interaction.id"
+      }
+    },
+    {
+      "on": "child",
+      "wait": {
+        "change.type": "message.completed",
+        "change.message.role": "assistant",
+        "change.message.content.0.id": "call_child_ask_user"
+      },
+      "save": {
+        "childCall": "change.message.entryId"
+      }
+    },
+    {
+      "on": "child",
+      "wait": {
+        "change.type": "branch.updated",
+        "change.branch": "$childCall"
+      }
+    },
+    {
+      "on": "child",
+      "wait": {
+        "change.type": "tool.updated",
+        "change.tool.name": "ask_user",
+        "change.tool.output": "Waiting for user input..."
+      }
+    },
+    {
+      "on": "child",
+      "send": {
+        "op": "interaction.answer",
+        "session": "$child",
+        "params": {
+          "interactionId": "$childQuestion",
+          "answer": {
+            "kind": "form",
+            "actionId": "submit",
+            "outcome": "submit",
+            "values": {
+              "q1.text": "violet"
+            }
+          }
+        }
+      }
+    },
+    {
+      "on": "child",
+      "wait": {
+        "change.type": "executions.changed"
+      }
+    },
+    {
+      "on": "child",
+      "wait": {
+        "change.type": "message.completed",
+        "change.message.role": "tool",
+        "change.message.content.0.id": "call_child_ask_user"
+      },
+      "save": {
+        "childResult": "change.message.entryId"
+      }
+    },
+    {
+      "on": "child",
+      "wait": {
+        "change.type": "branch.updated",
+        "change.branch": "$childResult"
+      }
+    },
+    {
+      "waitForRequests": 3
+    },
+    {
+      "send": {
+        "op": "executions.list",
+        "session": "$session",
+        "params": {
+          "includeDescendants": true
+        }
+      },
+      "expect": {
+        "result.items.length": 1
+      }
+    },
+    {
+      "disconnect": true,
+      "on": "child"
+    },
+    {
+      "send": {
+        "op": "executions.cancel",
+        "session": "$session",
+        "params": {
+          "executionId": "$child",
+          "reason": "Stop both executions."
+        }
+      },
+      "expect": {
+        "result.state": "cancelled"
+      }
+    },
+    {
+      "send": {
+        "op": "close",
+        "session": "$session",
+        "params": {}
+      }
+    }
+  ],
+  "provider": [
+    {
+      "parts": [
+        {
+          "tool": "Agent",
+          "args": {
+            "prompt": "Read fixture.txt and report what it describes.",
+            "description": "Read the note",
+            "subagent_type": "general",
+            "model": "m1/script"
+          },
+          "id": "call_agent"
+        },
+        {
+          "tool": "ask_user",
+          "args": {
+            "question": "Which color?"
+          },
+          "id": "call_ask_user"
+        }
+      ],
+      "finish": "tool_calls"
+    },
+    {
+      "startAfter": "ask-child",
+      "parts": [
+        {
+          "tool": "ask_user",
+          "id": "call_child_ask_user",
+          "args": {
+            "question": "What color is the bicycle?"
+          }
+        }
+      ],
+      "finish": "tool_calls"
+    },
+    {
+      "startAfter": "cancel-held-child-response",
+      "parts": [
+        {
+          "text": "The bicycle is violet."
+        }
+      ]
+    }
+  ]
+}

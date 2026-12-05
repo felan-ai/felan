@@ -43,9 +43,31 @@ struct Console {
     out: Sender,
 }
 struct Waiter {
-    sender: oneshot::Sender<Reply>,
+    sender: oneshot::Sender<Resolution>,
     signal: felan_models::CancellationToken,
 }
+
+struct Resolution {
+    reply: Reply,
+    response_queued: Option<oneshot::Receiver<()>>,
+}
+impl Resolution {
+    async fn into_reply(self) -> Reply {
+        if let Some(queued) = self.response_queued {
+            let _ = queued.await;
+        }
+        self.reply
+    }
+}
+impl From<Reply> for Resolution {
+    fn from(reply: Reply) -> Self {
+        Self {
+            reply,
+            response_queued: None,
+        }
+    }
+}
+
 impl Broker {
     fn host_can_present(&self, item: &Value) -> bool {
         self.consoles.lock().unwrap().iter().any(|(id, console)| {
@@ -105,9 +127,9 @@ impl Broker {
             .is_some_and(|client| client.kinds.contains(&kind))
     }
 
-    fn finish(&self, id: &str, reply: Reply) {
+    fn finish(&self, id: &str, resolution: impl Into<Resolution>) {
         if let Some(waiter) = self.waiters.lock().unwrap().remove(id) {
-            let _ = waiter.sender.send(reply);
+            let _ = waiter.sender.send(resolution.into());
         }
     }
 }
@@ -402,7 +424,7 @@ impl Registry {
         let id = args["interactionId"].as_str().unwrap();
         let answer = &args["answer"];
         let mut gate = Some(gate);
-        let (commit, continuation) = {
+        let (commit, continuation, reply_first) = {
             let mut s = self.input.store.lock().unwrap();
             let (item, transient) = self.broker.find(&s, id)?;
             if item["scope"]["session"] != req["session"]
@@ -434,7 +456,7 @@ impl Registry {
                 s.answer_interaction(request_id, answer, continuation.as_deref(), Some(client))?
             };
             self.interaction(&commit)?;
-            let result = if answer.get("cancelled").is_some() {
+            let reply = if answer.get("cancelled").is_some() {
                 Reply::Cancelled(serde_json::from_value(answer["reason"].clone())?)
             } else {
                 Reply::Answered(answer.clone())
@@ -452,12 +474,27 @@ impl Registry {
             {
                 *ui.answer_ack.lock().unwrap() = gate.take();
             }
-            self.broker.finish(id, result);
-            (commit, continuation)
+            // The original queues the reply while the child tool is still awaiting its form
+            // result. Finishing the turn broadcasts executions.changed to the whole tree.
+            let reply_first = !remote
+                && item["state"] == "waiting"
+                && item["request"]["kind"] == "form"
+                && item["deferrable"] == true
+                && item["scope"]["kind"] == "session"
+                && item["scope"]["session"] != item["scope"]["root"];
+            self.broker.finish(
+                id,
+                Resolution {
+                    reply,
+                    response_queued: if reply_first { gate.take() } else { None },
+                },
+            );
+            (commit, continuation, reply_first)
         };
-        // The original resolves the requester before it writes the reply, so a frame the requester
-        // publishes without waiting comes first.
-        tokio::task::yield_now().await;
+        if !reply_first {
+            // A requester that publishes without waiting can get its frame ahead of the reply.
+            tokio::task::yield_now().await;
+        }
         if let Ok(entry) = self.entry(req["session"].as_str().unwrap_or_default())
             && entry
                 .projection
@@ -793,28 +830,32 @@ impl SessionUi {
                 .map(|seconds| at.saturating_add(seconds.saturating_mul(1000)));
             (deadline, hold)
         };
-        let reason = tokio::select! {
-            biased;
-            v=&mut rx => return v.map_err(|_| reject("unavailable")),
-            _=expiry(deadline) => CancelReason::Timeout,
-            _=o.signal.cancelled() => if deadline.is_some_and(|at| at <= now()) { CancelReason::Timeout } else { CancelReason::Abort },
-            _=expiry(hold) => {
-                let mut s = r.input.store.lock().unwrap();
-                if let Ok(reply) = rx.try_recv() {
-                    return Ok(reply);
-                }
-                let commit = s.defer_interaction(&id)?;
-                r.interaction(&commit)?;
-                r.broker.finish(&id, Reply::Deferred(id.clone()));
-                r.expire_background(id.clone(), commit.value["expiresAt"].as_u64());
-                return Ok(Reply::Deferred(id));
-            },
-        };
-        let mut s = r.input.store.lock().unwrap();
-        if let Ok(reply) = rx.try_recv() {
-            return Ok(reply);
+        let resolution = async {
+            let reason = tokio::select! {
+                biased;
+                v=&mut rx => return v.map_err(|_| reject("unavailable")),
+                _=expiry(deadline) => CancelReason::Timeout,
+                _=o.signal.cancelled() => if deadline.is_some_and(|at| at <= now()) { CancelReason::Timeout } else { CancelReason::Abort },
+                _=expiry(hold) => {
+                    let mut s = r.input.store.lock().unwrap();
+                    if let Ok(resolution) = rx.try_recv() {
+                        return Ok(resolution);
+                    }
+                    let commit = s.defer_interaction(&id)?;
+                    r.interaction(&commit)?;
+                    r.broker.finish(&id, Reply::Deferred(id.clone()));
+                    r.expire_background(id.clone(), commit.value["expiresAt"].as_u64());
+                    return Ok(Reply::Deferred(id).into());
+                },
+            };
+            let mut s = r.input.store.lock().unwrap();
+            if let Ok(resolution) = rx.try_recv() {
+                return Ok(resolution);
+            }
+            r.cancel_question(&mut s, &id, reason)?;
+            Ok(Reply::Cancelled(reason).into())
         }
-        r.cancel_question(&mut s, &id, reason)?;
-        Ok(Reply::Cancelled(reason))
+        .await?;
+        Ok(resolution.into_reply().await)
     }
 }

@@ -16,6 +16,35 @@ use std::os::unix::fs::PermissionsExt;
 use tokio::io::{AsyncBufReadExt, BufReader};
 
 #[test]
+fn gated_form_resolution_waits_for_the_reply_or_disconnection() {
+    use std::{
+        future::Future,
+        pin::pin,
+        task::{Context, Poll, Waker},
+    };
+
+    for answered in [true, false] {
+        let (queued, gate) = oneshot::channel();
+        let resolution = Resolution {
+            reply: Reply::Answered(json!({"kind":"form"})),
+            response_queued: Some(gate),
+        };
+        let mut resolved = pin!(resolution.into_reply());
+        let mut cx = Context::from_waker(Waker::noop());
+        assert!(resolved.as_mut().poll(&mut cx).is_pending());
+        if answered {
+            queued.send(()).unwrap();
+        } else {
+            drop(queued);
+        }
+        assert!(matches!(
+            resolved.poll(&mut cx),
+            Poll::Ready(Reply::Answered(_))
+        ));
+    }
+}
+
+#[test]
 fn an_attachment_presents_only_the_kinds_its_client_advertised() {
     let broker = Broker::default();
     broker.attached("forms".into(), vec!["form"], None);
