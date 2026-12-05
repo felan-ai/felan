@@ -9,6 +9,7 @@ mod sessions;
 mod sse;
 mod tools;
 
+use felan_auth::federation::{FederationCache, FederationConfig};
 use felan_models::{
     AssistantMessageEventStream, AssistantMessageSnapshot as AssistantMessage, Context, Model,
     StopReason, StreamFn, StreamOptions,
@@ -38,6 +39,7 @@ pub struct AnthropicOptions {
 #[derive(Clone, Default)]
 pub struct AnthropicMessages {
     sessions: Arc<Sessions>,
+    federation: Arc<FederationCache>,
     client: Arc<OnceLock<Result<reqwest::Client, String>>>,
 }
 fn cache_session(o: &StreamOptions) -> Option<&str> {
@@ -63,6 +65,15 @@ fn diagnostic(m: &mut AssistantMessage, kind: &str, error: &str, reason: &str) {
         json!({"type":kind,"timestamp":now,"error":{"message":error},"details":{"reason":reason}}),
     );
 }
+fn federation_config(model: &Model, options: &StreamOptions) -> Option<FederationConfig> {
+    if model.provider != "anthropic" || headers::has_auth(options) {
+        return None;
+    }
+    FederationConfig::from_env(&model.base_url, |name| {
+        options.env.get(name).map(String::as_str)
+    })
+}
+
 impl StreamFn for AnthropicMessages {
     fn stream(
         &self,
@@ -70,11 +81,20 @@ impl StreamFn for AnthropicMessages {
         context: &Context,
         o: StreamOptions,
     ) -> Result<AssistantMessageEventStream, String> {
-        headers::check_auth(model, &o)?;
+        if federation_config(model, &o).is_none() {
+            headers::check_auth(model, &o)?;
+        }
         Ok(self.launch(model, context, o, None))
     }
 }
 impl AnthropicMessages {
+    pub fn with_federation_runtime(runtime: Arc<dyn felan_auth::OAuthRuntime>) -> Self {
+        Self {
+            federation: Arc::new(FederationCache::with_runtime(runtime)),
+            ..Self::default()
+        }
+    }
+
     pub fn stream_full(
         &self,
         model: &Model,
@@ -122,7 +142,10 @@ impl AnthropicMessages {
         if m.api != "anthropic-messages" {
             return Err(format!("Unsupported API: {}", m.api));
         }
-        headers::check_auth(m, o)?;
+        let federation = federation_config(m, o);
+        if federation.is_none() {
+            headers::check_auth(m, o)?;
+        }
         if o.signal.is_cancelled() {
             return Err("This operation was aborted".into());
         }
@@ -134,7 +157,8 @@ impl AnthropicMessages {
             client,
             options: o,
             model: m,
-            headers: headers::headers(m, ctx, o, oauth)?,
+            headers: headers::headers(m, ctx, o, oauth, federation.is_some())?,
+            federation: federation.map(|config| self.federation.session(config)),
         };
         let thread_id = cache_session(o).filter(|_| {
             flag(

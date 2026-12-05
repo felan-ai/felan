@@ -28,6 +28,14 @@ Login options are host-owned JSON. `openai` requires the installation's stable U
 
 `host` contains the keychain entry interface, namespace and version checks for secrets, and subscription usage lookup and caching. Share one `SecretBackend` per storage backend and one `UsageCache` per host. `HttpRuntime` can send both OAuth and usage requests.
 
+## Anthropic workload identity
+
+`federation::FederationConfig::from_env` takes a provider base URL and a caller-supplied environment lookup. It requires `ANTHROPIC_FEDERATION_RULE_ID`, `ANTHROPIC_ORGANIZATION_ID` and `ANTHROPIC_IDENTITY_TOKEN_FILE`. It also accepts `ANTHROPIC_SERVICE_ACCOUNT_ID` and `ANTHROPIC_WORKSPACE_ID`. It does not read ambient environment variables, Anthropic profiles or `auth.json`.
+
+`FederationCache::session` retains the last configuration. `FederationSession::token` coalesces overlapping exchanges and rereads the projected token file when it exchanges. It starts a background refresh with 31 to 120 seconds left and waits for a refresh with 30 seconds or less left. A failed background refresh leaves the existing token usable. `invalidate` evicts a rejected token if it is still current. No access token is written to disk.
+
+The default exchange uses `HttpRuntime`. It refuses non-loopback HTTP and redirects. A host that supplies its own `OAuthRuntime` must not forward the assertion to a different origin. The [Anthropic adapter tests](../felan-models-anthropic/README.md#reference-tests) replay the recorded token exchange, cache and Messages requests.
+
 ## Verification
 
 Run `tests/regenerate.sh` with Node 22.23.4 and the built Pi 1.7.0 dependencies. It runs the original login and refresh implementations with fixture credentials. It sends HTTP through loopback, preserves the provider URL and headers, and saves each response and Pi's `auth.json` bytes. The recording fixes the clock and the bytes used for PKCE and state. OpenRouter still binds an ephemeral port. The Rust test uses the recorded port rather than rewriting the URL.

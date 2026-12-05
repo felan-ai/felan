@@ -1,5 +1,6 @@
 //! Provider logins, OAuth token refresh and credential storage.
 mod device;
+pub mod federation;
 mod flow;
 pub mod host;
 mod openai;

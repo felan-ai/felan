@@ -590,3 +590,30 @@ fn live_node_oracle() {
         }
     }
 }
+
+#[test]
+fn native_model_overlays_match_pi_registry() {
+    let cases = felan_json::parse(include_str!("../tests/overlays.json")).unwrap();
+    let runtime = Arc::new(FakeRuntime::new(&Value::Null));
+    let mut provider = create_discrete_stack_provider(runtime, None);
+    let temp = tempfile::tempdir().unwrap();
+    for (index, case) in cases.as_array().unwrap().iter().enumerate() {
+        let path = temp.path().join(format!("models-{index}.json"));
+        if let Some(overlay) = case.get("overlay") {
+            let json = json!({"providers": { DISCRETESTACK_PROVIDER_ID: overlay }});
+            std::fs::write(&path, felan_json::to_string(&json)).unwrap();
+        }
+        let catalog = felan_catalog::registry::ModelRegistry::load(&path);
+        assert_eq!(
+            json!(provider.apply_model_overlays(&catalog).err()),
+            case["error"],
+            "{}",
+            case["name"]
+        );
+        bytes(
+            &provider.models(),
+            &case["models"],
+            case["name"].as_str().unwrap(),
+        );
+    }
+}

@@ -9,6 +9,7 @@ pub use auth::{
     LoginPrompt, ResolvedAuth, login,
 };
 use data::{DISCRETESTACK_MODELS, DISCRETESTACK_PROVIDER_ID};
+use felan_catalog::registry::ModelRegistry;
 use felan_extension::{Extension, Init, Result, providers::ModelProvider};
 use felan_models::{
     AssistantMessage, AssistantMessageEvent, AssistantMessageEventStream, Context, Model,
@@ -51,6 +52,7 @@ impl Extension for DiscreteStackExtension {
 pub struct DiscreteStackProvider {
     runtime: Arc<dyn AgentRuntime>,
     credentials: Option<Arc<dyn CredentialLookup>>,
+    models: Option<Arc<[Model]>>,
 }
 
 pub fn create_discrete_stack_provider(
@@ -60,10 +62,20 @@ pub fn create_discrete_stack_provider(
     DiscreteStackProvider {
         runtime,
         credentials,
+        models: None,
     }
 }
 
 impl DiscreteStackProvider {
+    /// Applies host catalog overlays. An invalid overlay restores the native model list.
+    pub fn apply_model_overlays(&mut self, catalog: &ModelRegistry) -> Result<()> {
+        self.models = None;
+        self.models = catalog
+            .overlay_native_models(self.id(), &*DISCRETESTACK_MODELS)?
+            .map(Arc::from);
+        Ok(())
+    }
+
     pub fn name(&self) -> &'static str {
         data::DISCRETESTACK_PROVIDER_NAME
     }
@@ -172,7 +184,7 @@ impl ModelProvider for DiscreteStackProvider {
     }
 
     fn models(&self) -> &[Model] {
-        &*DISCRETESTACK_MODELS
+        self.models.as_deref().unwrap_or(&*DISCRETESTACK_MODELS)
     }
 
     async fn configured(&self) -> Result<bool> {

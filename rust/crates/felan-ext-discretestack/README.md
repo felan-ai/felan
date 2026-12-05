@@ -8,11 +8,17 @@ The host can use `LOGIN_NAME` for the login method label. `login` asks the suppl
 
 The provider routes requests through `felan_models::OpenAiCompletions`. `resolve_discrete_stack_auth` returns the endpoint, source and normalized key type. The key type also survives a round trip through `ModelProvider::resolve_auth` and a subsequent `StreamOptions` override. The adapter sends `x-session-id` when the request has a session ID and cache retention is active. The gateway uses it to keep cache partitions separate when several sessions share a key.
 
+## Catalog overlays
+
+The host loads `models.json` and passes its catalog to `DiscreteStackProvider::apply_model_overlays`. Call it again after reloading the catalog. It updates the provider's chat model list and restores the built-in list if no overlay applies or if composition fails. The returned error identifies an invalid overlay. The configured API key still chooses the personal or managed request endpoint even when a listed model has a different base URL.
+
 ## Reference checks
 
 Run `node tests/generate.mjs` in this directory to check the recording. Add `--write` to regenerate it. The generator loads the built TypeScript extension and Pi's model runtime into a temporary home. It uses fake keys, replaces `fetch`, and removes its temporary files. It does not start Felan.
 
 Run `cargo test -p felan-ext-discretestack` from `rust/`. The recording covers both registrations, 20 credential cases, a login and environment refresh, and 14 chat cases. Rust checks the recorded chat URL, method, authorization and cache partition headers, exact body bytes, and completion result. A test adapter replaces the authority with a loopback address but keeps the selected path. The live generator check skips with a reason if Node or the built TypeScript packages are absent. The recorded cases still replay without Node.
+
+Run `node tests/record-overlays.mjs` with Node 22.23.4 to verify the four catalog cases. Add `--write` to regenerate the recording. The recorder loads the original extension through Pi's registry with synthetic `models.json` files and blocks network requests. Rust replays all nine model entries and the composition diagnostic.
 
 ## TypeScript test map
 
@@ -40,5 +46,5 @@ The TypeScript locations are in `packages/ext-discretestack/test`. The Rust test
 
 - The host still needs to load the extension, supply its credential lookup, and connect the login prompt and credential persistence to its setup operations. No daemon or client runs in these tests.
 - `ModelProvider` exposes configured status as a Boolean and `RequestAuth` has no endpoint or source field. The provider keeps the endpoint selection in its stream and returns the normalized key type in `RequestAuth.env`. Use `resolve_discrete_stack_auth` when the caller needs the endpoint and source. An unavailable credential returns an empty `RequestAuth` through the shared contract. The DiscreteStack method returns `None` as in the original.
-- The shared registry uses the extension's model list as-is. It does not merge host `models.json` overlays into native extension providers the way Pi does. The tests cover the registered defaults.
+- Standalone registration uses the built-in list until the host supplies overlays. Request-time overlay auth and headers, and dispatch to other APIs named in `models.json`, are not part of this catalog integration.
 - Rust errors retain the diagnostic text but not JavaScript's `ModelsError` class, code, stack or nested `cause`. The tests compare the provider's error message and verify the original key type diagnostic. The wire comparison covers the four headers DiscreteStack uses or deliberately omits. It does not compare the SDK's default headers, live gateway behavior or retry timing.

@@ -1,0 +1,126 @@
+[
+  {
+    "name": "environment federation",
+    "env": {
+      "ANTHROPIC_FEDERATION_RULE_ID": "fixture-rule",
+      "ANTHROPIC_ORGANIZATION_ID": "fixture-org",
+      "ANTHROPIC_IDENTITY_TOKEN_FILE": "<identity>",
+      "ANTHROPIC_SERVICE_ACCOUNT_ID": "fixture-service-account",
+      "ANTHROPIC_WORKSPACE_ID": "fixture-workspace",
+      "ANTHROPIC_PROFILE": "unused-profile"
+    },
+    "expected": {
+      "env": {
+        "ANTHROPIC_FEDERATION_RULE_ID": "fixture-rule",
+        "ANTHROPIC_ORGANIZATION_ID": "fixture-org",
+        "ANTHROPIC_IDENTITY_TOKEN_FILE": "<identity>",
+        "ANTHROPIC_SERVICE_ACCOUNT_ID": "fixture-service-account",
+        "ANTHROPIC_WORKSPACE_ID": "fixture-workspace"
+      }
+    }
+  },
+  {
+    "name": "request workspace overrides the environment",
+    "env": {
+      "ANTHROPIC_FEDERATION_RULE_ID": "fixture-rule",
+      "ANTHROPIC_ORGANIZATION_ID": "fixture-org",
+      "ANTHROPIC_IDENTITY_TOKEN_FILE": "<identity>",
+      "ANTHROPIC_SERVICE_ACCOUNT_ID": "fixture-service-account",
+      "ANTHROPIC_WORKSPACE_ID": "fixture-workspace",
+      "ANTHROPIC_PROFILE": "unused-profile"
+    },
+    "requestEnv": {
+      "ANTHROPIC_WORKSPACE_ID": "request-workspace"
+    },
+    "expected": {
+      "env": {
+        "ANTHROPIC_FEDERATION_RULE_ID": "fixture-rule",
+        "ANTHROPIC_ORGANIZATION_ID": "fixture-org",
+        "ANTHROPIC_IDENTITY_TOKEN_FILE": "<identity>",
+        "ANTHROPIC_SERVICE_ACCOUNT_ID": "fixture-service-account",
+        "ANTHROPIC_WORKSPACE_ID": "request-workspace"
+      }
+    }
+  },
+  {
+    "name": "incomplete federation is unconfigured",
+    "env": {
+      "ANTHROPIC_FEDERATION_RULE_ID": "fixture-rule",
+      "ANTHROPIC_ORGANIZATION_ID": "fixture-org",
+      "ANTHROPIC_IDENTITY_TOKEN_FILE": "",
+      "ANTHROPIC_SERVICE_ACCOUNT_ID": "fixture-service-account",
+      "ANTHROPIC_WORKSPACE_ID": "fixture-workspace",
+      "ANTHROPIC_PROFILE": "unused-profile"
+    },
+    "expected": null
+  },
+  {
+    "name": "api key wins over federation",
+    "env": {
+      "ANTHROPIC_FEDERATION_RULE_ID": "fixture-rule",
+      "ANTHROPIC_ORGANIZATION_ID": "fixture-org",
+      "ANTHROPIC_IDENTITY_TOKEN_FILE": "<identity>",
+      "ANTHROPIC_SERVICE_ACCOUNT_ID": "fixture-service-account",
+      "ANTHROPIC_WORKSPACE_ID": "fixture-workspace",
+      "ANTHROPIC_PROFILE": "unused-profile",
+      "ANTHROPIC_API_KEY": "fixture-ambient-key"
+    },
+    "expected": {
+      "apiKey": "fixture-ambient-key"
+    }
+  },
+  {
+    "name": "environment OAuth token wins over api key",
+    "env": {
+      "ANTHROPIC_FEDERATION_RULE_ID": "fixture-rule",
+      "ANTHROPIC_ORGANIZATION_ID": "fixture-org",
+      "ANTHROPIC_IDENTITY_TOKEN_FILE": "<identity>",
+      "ANTHROPIC_SERVICE_ACCOUNT_ID": "fixture-service-account",
+      "ANTHROPIC_WORKSPACE_ID": "fixture-workspace",
+      "ANTHROPIC_PROFILE": "unused-profile",
+      "ANTHROPIC_API_KEY": "fixture-ambient-key",
+      "ANTHROPIC_OAUTH_TOKEN": "fixture-oauth-token"
+    },
+    "expected": {
+      "apiKey": "fixture-oauth-token"
+    }
+  },
+  {
+    "name": "environment bearer wins over both keys",
+    "env": {
+      "ANTHROPIC_FEDERATION_RULE_ID": "fixture-rule",
+      "ANTHROPIC_ORGANIZATION_ID": "fixture-org",
+      "ANTHROPIC_IDENTITY_TOKEN_FILE": "<identity>",
+      "ANTHROPIC_SERVICE_ACCOUNT_ID": "fixture-service-account",
+      "ANTHROPIC_WORKSPACE_ID": "fixture-workspace",
+      "ANTHROPIC_PROFILE": "unused-profile",
+      "ANTHROPIC_API_KEY": "fixture-ambient-key",
+      "ANTHROPIC_OAUTH_TOKEN": "fixture-oauth-token",
+      "ANTHROPIC_AUTH_TOKEN": "fixture-auth-token"
+    },
+    "expected": {
+      "headers": {
+        "Authorization": "Bearer fixture-auth-token"
+      }
+    }
+  },
+  {
+    "name": "stored key wins over environment bearer",
+    "env": {
+      "ANTHROPIC_FEDERATION_RULE_ID": "fixture-rule",
+      "ANTHROPIC_ORGANIZATION_ID": "fixture-org",
+      "ANTHROPIC_IDENTITY_TOKEN_FILE": "<identity>",
+      "ANTHROPIC_SERVICE_ACCOUNT_ID": "fixture-service-account",
+      "ANTHROPIC_WORKSPACE_ID": "fixture-workspace",
+      "ANTHROPIC_PROFILE": "unused-profile",
+      "ANTHROPIC_AUTH_TOKEN": "fixture-auth-token"
+    },
+    "credential": {
+      "type": "api_key",
+      "key": "fixture-stored-key"
+    },
+    "expected": {
+      "apiKey": "fixture-stored-key"
+    }
+  }
+]

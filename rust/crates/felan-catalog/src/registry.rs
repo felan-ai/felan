@@ -176,6 +176,32 @@ impl ModelRegistry {
         registry
     }
 
+    /// Applies models.json to a native provider's supplied chat models without replacing its auth.
+    /// A missing overlay returns None. On an error the caller can keep the supplied models.
+    pub fn overlay_native_models(
+        &self,
+        id: &str,
+        base: &[Model],
+    ) -> Result<Option<Vec<Model>>, String> {
+        let Some(config) = self.config.get(id) else {
+            return Ok(None);
+        };
+        let compose = || -> Result<Vec<Model>, String> {
+            let base = base
+                .iter()
+                .map(serde_json::to_value)
+                .collect::<Result<_, _>>()
+                .map_err(|error| error.to_string())?;
+            compose::models(id, base, config)?
+                .iter()
+                .map(|model| Model::deserialize(model).map_err(|error| error.to_string()))
+                .collect()
+        };
+        compose()
+            .map(Some)
+            .map_err(|error| format!("Provider \"{id}\": {error}"))
+    }
+
     pub fn insert_session_provider(
         &mut self,
         id: &str,

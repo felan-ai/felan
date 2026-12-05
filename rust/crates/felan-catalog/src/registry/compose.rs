@@ -163,11 +163,11 @@ fn model_from_config(
     Ok(model)
 }
 
-pub(super) fn provider(
+pub(super) fn models(
     id: &str,
-    base: Option<&Provider>,
+    mut models: Vec<Value>,
     config: &Value,
-) -> Result<Provider, String> {
+) -> Result<Vec<Value>, String> {
     if config.get("oauth").is_some() && config.get("baseUrl").is_none() {
         return Err(format!(
             "Provider {id}: \"baseUrl\" is required when \"oauth\" is set."
@@ -192,8 +192,6 @@ pub(super) fn provider(
             "Provider {id}: must specify \"baseUrl\", \"headers\", \"compat\", \"modelOverrides\", or \"models\"."
         ));
     }
-    let inherited = base.map_or(&Value::Null, |p| p.definition.as_ref());
-    let mut models = base.map_or(&[][..], |p| p.models.as_ref()).to_vec();
     for model in &mut models {
         if config["oauth"] != "radius"
             && let Some(base_url) = config.get("baseUrl")
@@ -238,6 +236,20 @@ pub(super) fn provider(
         }
         felan_json::order_keys(model);
     }
+    Ok(models)
+}
+
+pub(super) fn provider(
+    id: &str,
+    base: Option<&Provider>,
+    config: &Value,
+) -> Result<Provider, String> {
+    let models = models(
+        id,
+        base.map_or_else(Vec::new, |p| p.models.to_vec()),
+        config,
+    )?;
+    let inherited = base.map_or(&Value::Null, |p| p.definition.as_ref());
     let mut definition = json!({
         "id": id, "name": config["name"].as_str().or(inherited["name"].as_str()).unwrap_or(id),
     });

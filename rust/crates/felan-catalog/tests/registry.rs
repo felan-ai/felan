@@ -219,3 +219,26 @@ fn host_controls_command_resolution() {
     assert_eq!(auth.api_key.as_deref(), Some("fixture key"));
     assert_eq!(auth.headers["X-Header"], "fixture header");
 }
+
+#[test]
+fn anthropic_auth_selection_matches_pi() {
+    let cases = felan_json::parse(include_str!("federation-auth.json")).unwrap();
+    let registry = ModelRegistry::default();
+    let model = registry.find("anthropic", "claude-haiku-4-5").unwrap();
+    for case in cases.as_array().unwrap() {
+        let env = strings(&case["env"]);
+        let request_env = strings(&case["requestEnv"]);
+        let result = registry
+            .resolve_auth(
+                model,
+                RequestAuthInput {
+                    env: env.as_ref(),
+                    request_env: request_env.as_ref(),
+                    credential: case.get("credential"),
+                    ..Default::default()
+                },
+            )
+            .unwrap();
+        assert_eq!(json!(result), case["expected"], "{}", case["name"]);
+    }
+}

@@ -1,0 +1,3360 @@
+[
+  {
+    "name": "scoped grant stays cached until a Messages 401",
+    "env": {
+      "ANTHROPIC_FEDERATION_RULE_ID": "fixture-rule",
+      "ANTHROPIC_ORGANIZATION_ID": "fixture-org",
+      "ANTHROPIC_IDENTITY_TOKEN_FILE": "<identity>",
+      "ANTHROPIC_SERVICE_ACCOUNT_ID": "fixture-service-account",
+      "ANTHROPIC_WORKSPACE_ID": "fixture-workspace"
+    },
+    "tokens": [
+      {
+        "status": 200,
+        "headers": {
+          "content-type": "application/json"
+        },
+        "body": "{\"access_token\":\"first\",\"expires_in\":3600,\"token_type\":\"Bearer\"}"
+      },
+      {
+        "status": 200,
+        "headers": {
+          "content-type": "application/json"
+        },
+        "body": "{\"access_token\":\"after-401\",\"expires_in\":3600,\"token_type\":\"Bearer\"}"
+      }
+    ],
+    "messages": [
+      {
+        "status": 200,
+        "headers": {
+          "content-type": "text/event-stream"
+        },
+        "body": "event: message_start\ndata: {\"type\":\"message_start\",\"message\":{\"id\":\"msg_fixture\",\"model\":\"claude-fixture\",\"usage\":{\"input_tokens\":4,\"output_tokens\":0}}}\n\nevent: content_block_start\ndata: {\"type\":\"content_block_start\",\"index\":0,\"content_block\":{\"type\":\"text\",\"text\":\"\"}}\n\nevent: content_block_delta\ndata: {\"type\":\"content_block_delta\",\"index\":0,\"delta\":{\"type\":\"text_delta\",\"text\":\"Hi!\"}}\n\nevent: content_block_stop\ndata: {\"type\":\"content_block_stop\",\"index\":0}\n\nevent: message_delta\ndata: {\"type\":\"message_delta\",\"delta\":{\"stop_reason\":\"end_turn\"},\"usage\":{\"output_tokens\":1}}\n\nevent: message_stop\ndata: {\"type\":\"message_stop\"}\n\n"
+      },
+      {
+        "status": 200,
+        "headers": {
+          "content-type": "text/event-stream"
+        },
+        "body": "event: message_start\ndata: {\"type\":\"message_start\",\"message\":{\"id\":\"msg_fixture\",\"model\":\"claude-fixture\",\"usage\":{\"input_tokens\":4,\"output_tokens\":0}}}\n\nevent: content_block_start\ndata: {\"type\":\"content_block_start\",\"index\":0,\"content_block\":{\"type\":\"text\",\"text\":\"\"}}\n\nevent: content_block_delta\ndata: {\"type\":\"content_block_delta\",\"index\":0,\"delta\":{\"type\":\"text_delta\",\"text\":\"Hi!\"}}\n\nevent: content_block_stop\ndata: {\"type\":\"content_block_stop\",\"index\":0}\n\nevent: message_delta\ndata: {\"type\":\"message_delta\",\"delta\":{\"stop_reason\":\"end_turn\"},\"usage\":{\"output_tokens\":1}}\n\nevent: message_stop\ndata: {\"type\":\"message_stop\"}\n\n"
+      },
+      {
+        "status": 401,
+        "headers": {
+          "content-type": "application/json"
+        },
+        "body": "{\"type\":\"error\",\"error\":{\"type\":\"authentication_error\",\"message\":\"denied\"}}"
+      },
+      {
+        "status": 200,
+        "headers": {
+          "content-type": "text/event-stream"
+        },
+        "body": "event: message_start\ndata: {\"type\":\"message_start\",\"message\":{\"id\":\"msg_fixture\",\"model\":\"claude-fixture\",\"usage\":{\"input_tokens\":4,\"output_tokens\":0}}}\n\nevent: content_block_start\ndata: {\"type\":\"content_block_start\",\"index\":0,\"content_block\":{\"type\":\"text\",\"text\":\"\"}}\n\nevent: content_block_delta\ndata: {\"type\":\"content_block_delta\",\"index\":0,\"delta\":{\"type\":\"text_delta\",\"text\":\"Hi!\"}}\n\nevent: content_block_stop\ndata: {\"type\":\"content_block_stop\",\"index\":0}\n\nevent: message_delta\ndata: {\"type\":\"message_delta\",\"delta\":{\"stop_reason\":\"end_turn\"},\"usage\":{\"output_tokens\":1}}\n\nevent: message_stop\ndata: {\"type\":\"message_stop\"}\n\n"
+      }
+    ],
+    "turns": [
+      {
+        "events": [
+          {
+            "type": "start",
+            "partial": {
+              "role": "assistant",
+              "content": [],
+              "api": "anthropic-messages",
+              "provider": "anthropic",
+              "model": "claude-fixture",
+              "usage": {
+                "input": 0,
+                "output": 0,
+                "cacheRead": 0,
+                "cacheWrite": 0,
+                "totalTokens": 0,
+                "cost": {
+                  "input": 0,
+                  "output": 0,
+                  "cacheRead": 0,
+                  "cacheWrite": 0,
+                  "total": 0
+                }
+              },
+              "stopReason": "pending",
+              "timestamp": 0
+            }
+          },
+          {
+            "type": "text_start",
+            "contentIndex": 0,
+            "partial": {
+              "role": "assistant",
+              "content": [
+                {
+                  "type": "text",
+                  "text": ""
+                }
+              ],
+              "api": "anthropic-messages",
+              "provider": "anthropic",
+              "model": "claude-fixture",
+              "usage": {
+                "input": 4,
+                "output": 0,
+                "cacheRead": 0,
+                "cacheWrite": 0,
+                "totalTokens": 4,
+                "cost": {
+                  "input": 0,
+                  "output": 0,
+                  "cacheRead": 0,
+                  "cacheWrite": 0,
+                  "total": 0,
+                  "totalFromProvider": false
+                },
+                "cacheWrite1h": 0
+              },
+              "stopReason": "pending",
+              "timestamp": 0,
+              "responseId": "msg_fixture"
+            }
+          },
+          {
+            "type": "text_delta",
+            "contentIndex": 0,
+            "delta": "Hi!",
+            "partial": {
+              "role": "assistant",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Hi!"
+                }
+              ],
+              "api": "anthropic-messages",
+              "provider": "anthropic",
+              "model": "claude-fixture",
+              "usage": {
+                "input": 4,
+                "output": 0,
+                "cacheRead": 0,
+                "cacheWrite": 0,
+                "totalTokens": 4,
+                "cost": {
+                  "input": 0,
+                  "output": 0,
+                  "cacheRead": 0,
+                  "cacheWrite": 0,
+                  "total": 0,
+                  "totalFromProvider": false
+                },
+                "cacheWrite1h": 0
+              },
+              "stopReason": "pending",
+              "timestamp": 0,
+              "responseId": "msg_fixture"
+            }
+          },
+          {
+            "type": "text_end",
+            "contentIndex": 0,
+            "content": "Hi!",
+            "partial": {
+              "role": "assistant",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Hi!"
+                }
+              ],
+              "api": "anthropic-messages",
+              "provider": "anthropic",
+              "model": "claude-fixture",
+              "usage": {
+                "input": 4,
+                "output": 0,
+                "cacheRead": 0,
+                "cacheWrite": 0,
+                "totalTokens": 4,
+                "cost": {
+                  "input": 0,
+                  "output": 0,
+                  "cacheRead": 0,
+                  "cacheWrite": 0,
+                  "total": 0,
+                  "totalFromProvider": false
+                },
+                "cacheWrite1h": 0
+              },
+              "stopReason": "pending",
+              "timestamp": 0,
+              "responseId": "msg_fixture"
+            }
+          },
+          {
+            "type": "done",
+            "reason": "stop",
+            "message": {
+              "role": "assistant",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Hi!"
+                }
+              ],
+              "api": "anthropic-messages",
+              "provider": "anthropic",
+              "model": "claude-fixture",
+              "usage": {
+                "input": 4,
+                "output": 1,
+                "cacheRead": 0,
+                "cacheWrite": 0,
+                "totalTokens": 5,
+                "cost": {
+                  "input": 0,
+                  "output": 0,
+                  "cacheRead": 0,
+                  "cacheWrite": 0,
+                  "total": 0,
+                  "totalFromProvider": false
+                },
+                "cacheWrite1h": 0
+              },
+              "stopReason": "stop",
+              "timestamp": 0,
+              "responseId": "msg_fixture",
+              "rawStopReason": "end_turn",
+              "durationMs": 0
+            }
+          }
+        ],
+        "final": {
+          "role": "assistant",
+          "content": [
+            {
+              "type": "text",
+              "text": "Hi!"
+            }
+          ],
+          "api": "anthropic-messages",
+          "provider": "anthropic",
+          "model": "claude-fixture",
+          "usage": {
+            "input": 4,
+            "output": 1,
+            "cacheRead": 0,
+            "cacheWrite": 0,
+            "totalTokens": 5,
+            "cost": {
+              "input": 0,
+              "output": 0,
+              "cacheRead": 0,
+              "cacheWrite": 0,
+              "total": 0,
+              "totalFromProvider": false
+            },
+            "cacheWrite1h": 0
+          },
+          "stopReason": "stop",
+          "timestamp": 0,
+          "responseId": "msg_fixture",
+          "rawStopReason": "end_turn",
+          "durationMs": 0
+        }
+      },
+      {
+        "identity": "cached-rotation",
+        "events": [
+          {
+            "type": "start",
+            "partial": {
+              "role": "assistant",
+              "content": [],
+              "api": "anthropic-messages",
+              "provider": "anthropic",
+              "model": "claude-fixture",
+              "usage": {
+                "input": 0,
+                "output": 0,
+                "cacheRead": 0,
+                "cacheWrite": 0,
+                "totalTokens": 0,
+                "cost": {
+                  "input": 0,
+                  "output": 0,
+                  "cacheRead": 0,
+                  "cacheWrite": 0,
+                  "total": 0
+                }
+              },
+              "stopReason": "pending",
+              "timestamp": 0
+            }
+          },
+          {
+            "type": "text_start",
+            "contentIndex": 0,
+            "partial": {
+              "role": "assistant",
+              "content": [
+                {
+                  "type": "text",
+                  "text": ""
+                }
+              ],
+              "api": "anthropic-messages",
+              "provider": "anthropic",
+              "model": "claude-fixture",
+              "usage": {
+                "input": 4,
+                "output": 0,
+                "cacheRead": 0,
+                "cacheWrite": 0,
+                "totalTokens": 4,
+                "cost": {
+                  "input": 0,
+                  "output": 0,
+                  "cacheRead": 0,
+                  "cacheWrite": 0,
+                  "total": 0,
+                  "totalFromProvider": false
+                },
+                "cacheWrite1h": 0
+              },
+              "stopReason": "pending",
+              "timestamp": 0,
+              "responseId": "msg_fixture"
+            }
+          },
+          {
+            "type": "text_delta",
+            "contentIndex": 0,
+            "delta": "Hi!",
+            "partial": {
+              "role": "assistant",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Hi!"
+                }
+              ],
+              "api": "anthropic-messages",
+              "provider": "anthropic",
+              "model": "claude-fixture",
+              "usage": {
+                "input": 4,
+                "output": 0,
+                "cacheRead": 0,
+                "cacheWrite": 0,
+                "totalTokens": 4,
+                "cost": {
+                  "input": 0,
+                  "output": 0,
+                  "cacheRead": 0,
+                  "cacheWrite": 0,
+                  "total": 0,
+                  "totalFromProvider": false
+                },
+                "cacheWrite1h": 0
+              },
+              "stopReason": "pending",
+              "timestamp": 0,
+              "responseId": "msg_fixture"
+            }
+          },
+          {
+            "type": "text_end",
+            "contentIndex": 0,
+            "content": "Hi!",
+            "partial": {
+              "role": "assistant",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Hi!"
+                }
+              ],
+              "api": "anthropic-messages",
+              "provider": "anthropic",
+              "model": "claude-fixture",
+              "usage": {
+                "input": 4,
+                "output": 0,
+                "cacheRead": 0,
+                "cacheWrite": 0,
+                "totalTokens": 4,
+                "cost": {
+                  "input": 0,
+                  "output": 0,
+                  "cacheRead": 0,
+                  "cacheWrite": 0,
+                  "total": 0,
+                  "totalFromProvider": false
+                },
+                "cacheWrite1h": 0
+              },
+              "stopReason": "pending",
+              "timestamp": 0,
+              "responseId": "msg_fixture"
+            }
+          },
+          {
+            "type": "done",
+            "reason": "stop",
+            "message": {
+              "role": "assistant",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Hi!"
+                }
+              ],
+              "api": "anthropic-messages",
+              "provider": "anthropic",
+              "model": "claude-fixture",
+              "usage": {
+                "input": 4,
+                "output": 1,
+                "cacheRead": 0,
+                "cacheWrite": 0,
+                "totalTokens": 5,
+                "cost": {
+                  "input": 0,
+                  "output": 0,
+                  "cacheRead": 0,
+                  "cacheWrite": 0,
+                  "total": 0,
+                  "totalFromProvider": false
+                },
+                "cacheWrite1h": 0
+              },
+              "stopReason": "stop",
+              "timestamp": 0,
+              "responseId": "msg_fixture",
+              "rawStopReason": "end_turn",
+              "durationMs": 0
+            }
+          }
+        ],
+        "final": {
+          "role": "assistant",
+          "content": [
+            {
+              "type": "text",
+              "text": "Hi!"
+            }
+          ],
+          "api": "anthropic-messages",
+          "provider": "anthropic",
+          "model": "claude-fixture",
+          "usage": {
+            "input": 4,
+            "output": 1,
+            "cacheRead": 0,
+            "cacheWrite": 0,
+            "totalTokens": 5,
+            "cost": {
+              "input": 0,
+              "output": 0,
+              "cacheRead": 0,
+              "cacheWrite": 0,
+              "total": 0,
+              "totalFromProvider": false
+            },
+            "cacheWrite1h": 0
+          },
+          "stopReason": "stop",
+          "timestamp": 0,
+          "responseId": "msg_fixture",
+          "rawStopReason": "end_turn",
+          "durationMs": 0
+        }
+      },
+      {
+        "events": [
+          {
+            "type": "error",
+            "reason": "error",
+            "error": {
+              "role": "assistant",
+              "content": [],
+              "api": "anthropic-messages",
+              "provider": "anthropic",
+              "model": "claude-fixture",
+              "usage": {
+                "input": 0,
+                "output": 0,
+                "cacheRead": 0,
+                "cacheWrite": 0,
+                "totalTokens": 0,
+                "cost": {
+                  "input": 0,
+                  "output": 0,
+                  "cacheRead": 0,
+                  "cacheWrite": 0,
+                  "total": 0
+                }
+              },
+              "stopReason": "error",
+              "timestamp": 0,
+              "errorMessage": "401 {\"type\":\"error\",\"error\":{\"type\":\"authentication_error\",\"message\":\"denied\"}}",
+              "durationMs": 0
+            }
+          }
+        ],
+        "final": {
+          "role": "assistant",
+          "content": [],
+          "api": "anthropic-messages",
+          "provider": "anthropic",
+          "model": "claude-fixture",
+          "usage": {
+            "input": 0,
+            "output": 0,
+            "cacheRead": 0,
+            "cacheWrite": 0,
+            "totalTokens": 0,
+            "cost": {
+              "input": 0,
+              "output": 0,
+              "cacheRead": 0,
+              "cacheWrite": 0,
+              "total": 0
+            }
+          },
+          "stopReason": "error",
+          "timestamp": 0,
+          "errorMessage": "401 {\"type\":\"error\",\"error\":{\"type\":\"authentication_error\",\"message\":\"denied\"}}",
+          "durationMs": 0
+        }
+      },
+      {
+        "identity": "forced-rotation",
+        "events": [
+          {
+            "type": "start",
+            "partial": {
+              "role": "assistant",
+              "content": [],
+              "api": "anthropic-messages",
+              "provider": "anthropic",
+              "model": "claude-fixture",
+              "usage": {
+                "input": 0,
+                "output": 0,
+                "cacheRead": 0,
+                "cacheWrite": 0,
+                "totalTokens": 0,
+                "cost": {
+                  "input": 0,
+                  "output": 0,
+                  "cacheRead": 0,
+                  "cacheWrite": 0,
+                  "total": 0
+                }
+              },
+              "stopReason": "pending",
+              "timestamp": 0
+            }
+          },
+          {
+            "type": "text_start",
+            "contentIndex": 0,
+            "partial": {
+              "role": "assistant",
+              "content": [
+                {
+                  "type": "text",
+                  "text": ""
+                }
+              ],
+              "api": "anthropic-messages",
+              "provider": "anthropic",
+              "model": "claude-fixture",
+              "usage": {
+                "input": 4,
+                "output": 0,
+                "cacheRead": 0,
+                "cacheWrite": 0,
+                "totalTokens": 4,
+                "cost": {
+                  "input": 0,
+                  "output": 0,
+                  "cacheRead": 0,
+                  "cacheWrite": 0,
+                  "total": 0,
+                  "totalFromProvider": false
+                },
+                "cacheWrite1h": 0
+              },
+              "stopReason": "pending",
+              "timestamp": 0,
+              "responseId": "msg_fixture"
+            }
+          },
+          {
+            "type": "text_delta",
+            "contentIndex": 0,
+            "delta": "Hi!",
+            "partial": {
+              "role": "assistant",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Hi!"
+                }
+              ],
+              "api": "anthropic-messages",
+              "provider": "anthropic",
+              "model": "claude-fixture",
+              "usage": {
+                "input": 4,
+                "output": 0,
+                "cacheRead": 0,
+                "cacheWrite": 0,
+                "totalTokens": 4,
+                "cost": {
+                  "input": 0,
+                  "output": 0,
+                  "cacheRead": 0,
+                  "cacheWrite": 0,
+                  "total": 0,
+                  "totalFromProvider": false
+                },
+                "cacheWrite1h": 0
+              },
+              "stopReason": "pending",
+              "timestamp": 0,
+              "responseId": "msg_fixture"
+            }
+          },
+          {
+            "type": "text_end",
+            "contentIndex": 0,
+            "content": "Hi!",
+            "partial": {
+              "role": "assistant",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Hi!"
+                }
+              ],
+              "api": "anthropic-messages",
+              "provider": "anthropic",
+              "model": "claude-fixture",
+              "usage": {
+                "input": 4,
+                "output": 0,
+                "cacheRead": 0,
+                "cacheWrite": 0,
+                "totalTokens": 4,
+                "cost": {
+                  "input": 0,
+                  "output": 0,
+                  "cacheRead": 0,
+                  "cacheWrite": 0,
+                  "total": 0,
+                  "totalFromProvider": false
+                },
+                "cacheWrite1h": 0
+              },
+              "stopReason": "pending",
+              "timestamp": 0,
+              "responseId": "msg_fixture"
+            }
+          },
+          {
+            "type": "done",
+            "reason": "stop",
+            "message": {
+              "role": "assistant",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Hi!"
+                }
+              ],
+              "api": "anthropic-messages",
+              "provider": "anthropic",
+              "model": "claude-fixture",
+              "usage": {
+                "input": 4,
+                "output": 1,
+                "cacheRead": 0,
+                "cacheWrite": 0,
+                "totalTokens": 5,
+                "cost": {
+                  "input": 0,
+                  "output": 0,
+                  "cacheRead": 0,
+                  "cacheWrite": 0,
+                  "total": 0,
+                  "totalFromProvider": false
+                },
+                "cacheWrite1h": 0
+              },
+              "stopReason": "stop",
+              "timestamp": 0,
+              "responseId": "msg_fixture",
+              "rawStopReason": "end_turn",
+              "durationMs": 0
+            }
+          }
+        ],
+        "final": {
+          "role": "assistant",
+          "content": [
+            {
+              "type": "text",
+              "text": "Hi!"
+            }
+          ],
+          "api": "anthropic-messages",
+          "provider": "anthropic",
+          "model": "claude-fixture",
+          "usage": {
+            "input": 4,
+            "output": 1,
+            "cacheRead": 0,
+            "cacheWrite": 0,
+            "totalTokens": 5,
+            "cost": {
+              "input": 0,
+              "output": 0,
+              "cacheRead": 0,
+              "cacheWrite": 0,
+              "total": 0,
+              "totalFromProvider": false
+            },
+            "cacheWrite1h": 0
+          },
+          "stopReason": "stop",
+          "timestamp": 0,
+          "responseId": "msg_fixture",
+          "rawStopReason": "end_turn",
+          "durationMs": 0
+        }
+      }
+    ],
+    "model": {
+      "id": "claude-fixture",
+      "name": "Claude fixture",
+      "api": "anthropic-messages",
+      "provider": "anthropic",
+      "baseUrl": "/proxy",
+      "reasoning": false,
+      "input": [
+        "text"
+      ],
+      "maxTokens": 4096,
+      "contextWindow": 128000,
+      "cost": {
+        "input": 0,
+        "output": 0,
+        "cacheRead": 0,
+        "cacheWrite": 0
+      },
+      "compat": {
+        "supportsMessageThreads": false
+      }
+    },
+    "context": {
+      "messages": [
+        {
+          "role": "user",
+          "content": "hello",
+          "timestamp": 1
+        }
+      ]
+    },
+    "tokenRequests": [
+      {
+        "method": "POST",
+        "path": "/proxy/v1/oauth/token",
+        "headers": {
+          "anthropic-beta": "oauth-2025-04-20,oidc-federation-2026-04-01",
+          "content-type": "application/json",
+          "user-agent": "Anthropic/JS 0.129.0"
+        },
+        "body": "{\"grant_type\":\"urn:ietf:params:oauth:grant-type:jwt-bearer\",\"assertion\":\"projected-assertion\",\"federation_rule_id\":\"fixture-rule\",\"organization_id\":\"fixture-org\",\"service_account_id\":\"fixture-service-account\",\"workspace_id\":\"fixture-workspace\"}"
+      },
+      {
+        "method": "POST",
+        "path": "/proxy/v1/oauth/token",
+        "headers": {
+          "anthropic-beta": "oauth-2025-04-20,oidc-federation-2026-04-01",
+          "content-type": "application/json",
+          "user-agent": "Anthropic/JS 0.129.0"
+        },
+        "body": "{\"grant_type\":\"urn:ietf:params:oauth:grant-type:jwt-bearer\",\"assertion\":\"forced-rotation\",\"federation_rule_id\":\"fixture-rule\",\"organization_id\":\"fixture-org\",\"service_account_id\":\"fixture-service-account\",\"workspace_id\":\"fixture-workspace\"}"
+      }
+    ],
+    "messageRequests": [
+      {
+        "method": "POST",
+        "path": "/proxy/v1/messages?beta=true",
+        "headers": {
+          "anthropic-beta": "oauth-2025-04-20",
+          "anthropic-version": "2023-06-01",
+          "authorization": "Bearer first",
+          "content-type": "application/json"
+        },
+        "body": "{\"model\":\"claude-fixture\",\"messages\":[{\"role\":\"user\",\"content\":\"hello\"}],\"max_tokens\":4096,\"stream\":true}"
+      },
+      {
+        "method": "POST",
+        "path": "/proxy/v1/messages?beta=true",
+        "headers": {
+          "anthropic-beta": "oauth-2025-04-20",
+          "anthropic-version": "2023-06-01",
+          "authorization": "Bearer first",
+          "content-type": "application/json"
+        },
+        "body": "{\"model\":\"claude-fixture\",\"messages\":[{\"role\":\"user\",\"content\":\"hello\"}],\"max_tokens\":4096,\"stream\":true}"
+      },
+      {
+        "method": "POST",
+        "path": "/proxy/v1/messages?beta=true",
+        "headers": {
+          "anthropic-beta": "oauth-2025-04-20",
+          "anthropic-version": "2023-06-01",
+          "authorization": "Bearer first",
+          "content-type": "application/json"
+        },
+        "body": "{\"model\":\"claude-fixture\",\"messages\":[{\"role\":\"user\",\"content\":\"hello\"}],\"max_tokens\":4096,\"stream\":true}"
+      },
+      {
+        "method": "POST",
+        "path": "/proxy/v1/messages?beta=true",
+        "headers": {
+          "anthropic-beta": "oauth-2025-04-20",
+          "anthropic-version": "2023-06-01",
+          "authorization": "Bearer after-401",
+          "content-type": "application/json"
+        },
+        "body": "{\"model\":\"claude-fixture\",\"messages\":[{\"role\":\"user\",\"content\":\"hello\"}],\"max_tokens\":4096,\"stream\":true}"
+      }
+    ]
+  },
+  {
+    "name": "mandatory refresh reads the rotated file",
+    "env": {
+      "ANTHROPIC_FEDERATION_RULE_ID": "fixture-rule",
+      "ANTHROPIC_ORGANIZATION_ID": "fixture-org",
+      "ANTHROPIC_IDENTITY_TOKEN_FILE": "<identity>"
+    },
+    "tokens": [
+      {
+        "status": 200,
+        "headers": {
+          "content-type": "application/json"
+        },
+        "body": "{\"access_token\":\"short-lived\",\"expires_in\":20,\"token_type\":\"Bearer\"}"
+      },
+      {
+        "status": 200,
+        "headers": {
+          "content-type": "application/json"
+        },
+        "body": "{\"access_token\":\"rotated\",\"expires_in\":3600,\"token_type\":\"Bearer\"}"
+      }
+    ],
+    "messages": [
+      {
+        "status": 200,
+        "headers": {
+          "content-type": "text/event-stream"
+        },
+        "body": "event: message_start\ndata: {\"type\":\"message_start\",\"message\":{\"id\":\"msg_fixture\",\"model\":\"claude-fixture\",\"usage\":{\"input_tokens\":4,\"output_tokens\":0}}}\n\nevent: content_block_start\ndata: {\"type\":\"content_block_start\",\"index\":0,\"content_block\":{\"type\":\"text\",\"text\":\"\"}}\n\nevent: content_block_delta\ndata: {\"type\":\"content_block_delta\",\"index\":0,\"delta\":{\"type\":\"text_delta\",\"text\":\"Hi!\"}}\n\nevent: content_block_stop\ndata: {\"type\":\"content_block_stop\",\"index\":0}\n\nevent: message_delta\ndata: {\"type\":\"message_delta\",\"delta\":{\"stop_reason\":\"end_turn\"},\"usage\":{\"output_tokens\":1}}\n\nevent: message_stop\ndata: {\"type\":\"message_stop\"}\n\n"
+      },
+      {
+        "status": 200,
+        "headers": {
+          "content-type": "text/event-stream"
+        },
+        "body": "event: message_start\ndata: {\"type\":\"message_start\",\"message\":{\"id\":\"msg_fixture\",\"model\":\"claude-fixture\",\"usage\":{\"input_tokens\":4,\"output_tokens\":0}}}\n\nevent: content_block_start\ndata: {\"type\":\"content_block_start\",\"index\":0,\"content_block\":{\"type\":\"text\",\"text\":\"\"}}\n\nevent: content_block_delta\ndata: {\"type\":\"content_block_delta\",\"index\":0,\"delta\":{\"type\":\"text_delta\",\"text\":\"Hi!\"}}\n\nevent: content_block_stop\ndata: {\"type\":\"content_block_stop\",\"index\":0}\n\nevent: message_delta\ndata: {\"type\":\"message_delta\",\"delta\":{\"stop_reason\":\"end_turn\"},\"usage\":{\"output_tokens\":1}}\n\nevent: message_stop\ndata: {\"type\":\"message_stop\"}\n\n"
+      }
+    ],
+    "turns": [
+      {
+        "events": [
+          {
+            "type": "start",
+            "partial": {
+              "role": "assistant",
+              "content": [],
+              "api": "anthropic-messages",
+              "provider": "anthropic",
+              "model": "claude-fixture",
+              "usage": {
+                "input": 0,
+                "output": 0,
+                "cacheRead": 0,
+                "cacheWrite": 0,
+                "totalTokens": 0,
+                "cost": {
+                  "input": 0,
+                  "output": 0,
+                  "cacheRead": 0,
+                  "cacheWrite": 0,
+                  "total": 0
+                }
+              },
+              "stopReason": "pending",
+              "timestamp": 0
+            }
+          },
+          {
+            "type": "text_start",
+            "contentIndex": 0,
+            "partial": {
+              "role": "assistant",
+              "content": [
+                {
+                  "type": "text",
+                  "text": ""
+                }
+              ],
+              "api": "anthropic-messages",
+              "provider": "anthropic",
+              "model": "claude-fixture",
+              "usage": {
+                "input": 4,
+                "output": 0,
+                "cacheRead": 0,
+                "cacheWrite": 0,
+                "totalTokens": 4,
+                "cost": {
+                  "input": 0,
+                  "output": 0,
+                  "cacheRead": 0,
+                  "cacheWrite": 0,
+                  "total": 0,
+                  "totalFromProvider": false
+                },
+                "cacheWrite1h": 0
+              },
+              "stopReason": "pending",
+              "timestamp": 0,
+              "responseId": "msg_fixture"
+            }
+          },
+          {
+            "type": "text_delta",
+            "contentIndex": 0,
+            "delta": "Hi!",
+            "partial": {
+              "role": "assistant",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Hi!"
+                }
+              ],
+              "api": "anthropic-messages",
+              "provider": "anthropic",
+              "model": "claude-fixture",
+              "usage": {
+                "input": 4,
+                "output": 0,
+                "cacheRead": 0,
+                "cacheWrite": 0,
+                "totalTokens": 4,
+                "cost": {
+                  "input": 0,
+                  "output": 0,
+                  "cacheRead": 0,
+                  "cacheWrite": 0,
+                  "total": 0,
+                  "totalFromProvider": false
+                },
+                "cacheWrite1h": 0
+              },
+              "stopReason": "pending",
+              "timestamp": 0,
+              "responseId": "msg_fixture"
+            }
+          },
+          {
+            "type": "text_end",
+            "contentIndex": 0,
+            "content": "Hi!",
+            "partial": {
+              "role": "assistant",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Hi!"
+                }
+              ],
+              "api": "anthropic-messages",
+              "provider": "anthropic",
+              "model": "claude-fixture",
+              "usage": {
+                "input": 4,
+                "output": 0,
+                "cacheRead": 0,
+                "cacheWrite": 0,
+                "totalTokens": 4,
+                "cost": {
+                  "input": 0,
+                  "output": 0,
+                  "cacheRead": 0,
+                  "cacheWrite": 0,
+                  "total": 0,
+                  "totalFromProvider": false
+                },
+                "cacheWrite1h": 0
+              },
+              "stopReason": "pending",
+              "timestamp": 0,
+              "responseId": "msg_fixture"
+            }
+          },
+          {
+            "type": "done",
+            "reason": "stop",
+            "message": {
+              "role": "assistant",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Hi!"
+                }
+              ],
+              "api": "anthropic-messages",
+              "provider": "anthropic",
+              "model": "claude-fixture",
+              "usage": {
+                "input": 4,
+                "output": 1,
+                "cacheRead": 0,
+                "cacheWrite": 0,
+                "totalTokens": 5,
+                "cost": {
+                  "input": 0,
+                  "output": 0,
+                  "cacheRead": 0,
+                  "cacheWrite": 0,
+                  "total": 0,
+                  "totalFromProvider": false
+                },
+                "cacheWrite1h": 0
+              },
+              "stopReason": "stop",
+              "timestamp": 0,
+              "responseId": "msg_fixture",
+              "rawStopReason": "end_turn",
+              "durationMs": 0
+            }
+          }
+        ],
+        "final": {
+          "role": "assistant",
+          "content": [
+            {
+              "type": "text",
+              "text": "Hi!"
+            }
+          ],
+          "api": "anthropic-messages",
+          "provider": "anthropic",
+          "model": "claude-fixture",
+          "usage": {
+            "input": 4,
+            "output": 1,
+            "cacheRead": 0,
+            "cacheWrite": 0,
+            "totalTokens": 5,
+            "cost": {
+              "input": 0,
+              "output": 0,
+              "cacheRead": 0,
+              "cacheWrite": 0,
+              "total": 0,
+              "totalFromProvider": false
+            },
+            "cacheWrite1h": 0
+          },
+          "stopReason": "stop",
+          "timestamp": 0,
+          "responseId": "msg_fixture",
+          "rawStopReason": "end_turn",
+          "durationMs": 0
+        }
+      },
+      {
+        "identity": "new-assertion",
+        "headers": {
+          "anthropic-beta": "custom-beta, oauth-2025-04-20"
+        },
+        "events": [
+          {
+            "type": "start",
+            "partial": {
+              "role": "assistant",
+              "content": [],
+              "api": "anthropic-messages",
+              "provider": "anthropic",
+              "model": "claude-fixture",
+              "usage": {
+                "input": 0,
+                "output": 0,
+                "cacheRead": 0,
+                "cacheWrite": 0,
+                "totalTokens": 0,
+                "cost": {
+                  "input": 0,
+                  "output": 0,
+                  "cacheRead": 0,
+                  "cacheWrite": 0,
+                  "total": 0
+                }
+              },
+              "stopReason": "pending",
+              "timestamp": 0
+            }
+          },
+          {
+            "type": "text_start",
+            "contentIndex": 0,
+            "partial": {
+              "role": "assistant",
+              "content": [
+                {
+                  "type": "text",
+                  "text": ""
+                }
+              ],
+              "api": "anthropic-messages",
+              "provider": "anthropic",
+              "model": "claude-fixture",
+              "usage": {
+                "input": 4,
+                "output": 0,
+                "cacheRead": 0,
+                "cacheWrite": 0,
+                "totalTokens": 4,
+                "cost": {
+                  "input": 0,
+                  "output": 0,
+                  "cacheRead": 0,
+                  "cacheWrite": 0,
+                  "total": 0,
+                  "totalFromProvider": false
+                },
+                "cacheWrite1h": 0
+              },
+              "stopReason": "pending",
+              "timestamp": 0,
+              "responseId": "msg_fixture"
+            }
+          },
+          {
+            "type": "text_delta",
+            "contentIndex": 0,
+            "delta": "Hi!",
+            "partial": {
+              "role": "assistant",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Hi!"
+                }
+              ],
+              "api": "anthropic-messages",
+              "provider": "anthropic",
+              "model": "claude-fixture",
+              "usage": {
+                "input": 4,
+                "output": 0,
+                "cacheRead": 0,
+                "cacheWrite": 0,
+                "totalTokens": 4,
+                "cost": {
+                  "input": 0,
+                  "output": 0,
+                  "cacheRead": 0,
+                  "cacheWrite": 0,
+                  "total": 0,
+                  "totalFromProvider": false
+                },
+                "cacheWrite1h": 0
+              },
+              "stopReason": "pending",
+              "timestamp": 0,
+              "responseId": "msg_fixture"
+            }
+          },
+          {
+            "type": "text_end",
+            "contentIndex": 0,
+            "content": "Hi!",
+            "partial": {
+              "role": "assistant",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Hi!"
+                }
+              ],
+              "api": "anthropic-messages",
+              "provider": "anthropic",
+              "model": "claude-fixture",
+              "usage": {
+                "input": 4,
+                "output": 0,
+                "cacheRead": 0,
+                "cacheWrite": 0,
+                "totalTokens": 4,
+                "cost": {
+                  "input": 0,
+                  "output": 0,
+                  "cacheRead": 0,
+                  "cacheWrite": 0,
+                  "total": 0,
+                  "totalFromProvider": false
+                },
+                "cacheWrite1h": 0
+              },
+              "stopReason": "pending",
+              "timestamp": 0,
+              "responseId": "msg_fixture"
+            }
+          },
+          {
+            "type": "done",
+            "reason": "stop",
+            "message": {
+              "role": "assistant",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Hi!"
+                }
+              ],
+              "api": "anthropic-messages",
+              "provider": "anthropic",
+              "model": "claude-fixture",
+              "usage": {
+                "input": 4,
+                "output": 1,
+                "cacheRead": 0,
+                "cacheWrite": 0,
+                "totalTokens": 5,
+                "cost": {
+                  "input": 0,
+                  "output": 0,
+                  "cacheRead": 0,
+                  "cacheWrite": 0,
+                  "total": 0,
+                  "totalFromProvider": false
+                },
+                "cacheWrite1h": 0
+              },
+              "stopReason": "stop",
+              "timestamp": 0,
+              "responseId": "msg_fixture",
+              "rawStopReason": "end_turn",
+              "durationMs": 0
+            }
+          }
+        ],
+        "final": {
+          "role": "assistant",
+          "content": [
+            {
+              "type": "text",
+              "text": "Hi!"
+            }
+          ],
+          "api": "anthropic-messages",
+          "provider": "anthropic",
+          "model": "claude-fixture",
+          "usage": {
+            "input": 4,
+            "output": 1,
+            "cacheRead": 0,
+            "cacheWrite": 0,
+            "totalTokens": 5,
+            "cost": {
+              "input": 0,
+              "output": 0,
+              "cacheRead": 0,
+              "cacheWrite": 0,
+              "total": 0,
+              "totalFromProvider": false
+            },
+            "cacheWrite1h": 0
+          },
+          "stopReason": "stop",
+          "timestamp": 0,
+          "responseId": "msg_fixture",
+          "rawStopReason": "end_turn",
+          "durationMs": 0
+        }
+      }
+    ],
+    "model": {
+      "id": "claude-fixture",
+      "name": "Claude fixture",
+      "api": "anthropic-messages",
+      "provider": "anthropic",
+      "baseUrl": "/proxy",
+      "reasoning": false,
+      "input": [
+        "text"
+      ],
+      "maxTokens": 4096,
+      "contextWindow": 128000,
+      "cost": {
+        "input": 0,
+        "output": 0,
+        "cacheRead": 0,
+        "cacheWrite": 0
+      },
+      "compat": {
+        "supportsMessageThreads": false
+      }
+    },
+    "context": {
+      "messages": [
+        {
+          "role": "user",
+          "content": "hello",
+          "timestamp": 1
+        }
+      ]
+    },
+    "tokenRequests": [
+      {
+        "method": "POST",
+        "path": "/proxy/v1/oauth/token",
+        "headers": {
+          "anthropic-beta": "oauth-2025-04-20,oidc-federation-2026-04-01",
+          "content-type": "application/json",
+          "user-agent": "Anthropic/JS 0.129.0"
+        },
+        "body": "{\"grant_type\":\"urn:ietf:params:oauth:grant-type:jwt-bearer\",\"assertion\":\"projected-assertion\",\"federation_rule_id\":\"fixture-rule\",\"organization_id\":\"fixture-org\"}"
+      },
+      {
+        "method": "POST",
+        "path": "/proxy/v1/oauth/token",
+        "headers": {
+          "anthropic-beta": "oauth-2025-04-20,oidc-federation-2026-04-01",
+          "content-type": "application/json",
+          "user-agent": "Anthropic/JS 0.129.0"
+        },
+        "body": "{\"grant_type\":\"urn:ietf:params:oauth:grant-type:jwt-bearer\",\"assertion\":\"new-assertion\",\"federation_rule_id\":\"fixture-rule\",\"organization_id\":\"fixture-org\"}"
+      }
+    ],
+    "messageRequests": [
+      {
+        "method": "POST",
+        "path": "/proxy/v1/messages?beta=true",
+        "headers": {
+          "anthropic-beta": "oauth-2025-04-20",
+          "anthropic-version": "2023-06-01",
+          "authorization": "Bearer short-lived",
+          "content-type": "application/json"
+        },
+        "body": "{\"model\":\"claude-fixture\",\"messages\":[{\"role\":\"user\",\"content\":\"hello\"}],\"max_tokens\":4096,\"stream\":true}"
+      },
+      {
+        "method": "POST",
+        "path": "/proxy/v1/messages?beta=true",
+        "headers": {
+          "anthropic-beta": "custom-beta,oauth-2025-04-20",
+          "anthropic-version": "2023-06-01",
+          "authorization": "Bearer rotated",
+          "content-type": "application/json"
+        },
+        "body": "{\"model\":\"claude-fixture\",\"messages\":[{\"role\":\"user\",\"content\":\"hello\"}],\"max_tokens\":4096,\"stream\":true}"
+      }
+    ]
+  },
+  {
+    "name": "advisory refresh serves the old token",
+    "env": {
+      "ANTHROPIC_FEDERATION_RULE_ID": "fixture-rule",
+      "ANTHROPIC_ORGANIZATION_ID": "fixture-org",
+      "ANTHROPIC_IDENTITY_TOKEN_FILE": "<identity>"
+    },
+    "tokens": [
+      {
+        "status": 200,
+        "headers": {
+          "content-type": "application/json"
+        },
+        "body": "{\"access_token\":\"advisory\",\"expires_in\":70,\"token_type\":\"Bearer\"}"
+      },
+      {
+        "status": 200,
+        "headers": {
+          "content-type": "application/json"
+        },
+        "body": "{\"access_token\":\"background\",\"expires_in\":3600,\"token_type\":\"Bearer\"}"
+      }
+    ],
+    "messages": [
+      {
+        "status": 200,
+        "headers": {
+          "content-type": "text/event-stream"
+        },
+        "body": "event: message_start\ndata: {\"type\":\"message_start\",\"message\":{\"id\":\"msg_fixture\",\"model\":\"claude-fixture\",\"usage\":{\"input_tokens\":4,\"output_tokens\":0}}}\n\nevent: content_block_start\ndata: {\"type\":\"content_block_start\",\"index\":0,\"content_block\":{\"type\":\"text\",\"text\":\"\"}}\n\nevent: content_block_delta\ndata: {\"type\":\"content_block_delta\",\"index\":0,\"delta\":{\"type\":\"text_delta\",\"text\":\"Hi!\"}}\n\nevent: content_block_stop\ndata: {\"type\":\"content_block_stop\",\"index\":0}\n\nevent: message_delta\ndata: {\"type\":\"message_delta\",\"delta\":{\"stop_reason\":\"end_turn\"},\"usage\":{\"output_tokens\":1}}\n\nevent: message_stop\ndata: {\"type\":\"message_stop\"}\n\n"
+      },
+      {
+        "status": 200,
+        "headers": {
+          "content-type": "text/event-stream"
+        },
+        "body": "event: message_start\ndata: {\"type\":\"message_start\",\"message\":{\"id\":\"msg_fixture\",\"model\":\"claude-fixture\",\"usage\":{\"input_tokens\":4,\"output_tokens\":0}}}\n\nevent: content_block_start\ndata: {\"type\":\"content_block_start\",\"index\":0,\"content_block\":{\"type\":\"text\",\"text\":\"\"}}\n\nevent: content_block_delta\ndata: {\"type\":\"content_block_delta\",\"index\":0,\"delta\":{\"type\":\"text_delta\",\"text\":\"Hi!\"}}\n\nevent: content_block_stop\ndata: {\"type\":\"content_block_stop\",\"index\":0}\n\nevent: message_delta\ndata: {\"type\":\"message_delta\",\"delta\":{\"stop_reason\":\"end_turn\"},\"usage\":{\"output_tokens\":1}}\n\nevent: message_stop\ndata: {\"type\":\"message_stop\"}\n\n"
+      }
+    ],
+    "turns": [
+      {
+        "events": [
+          {
+            "type": "start",
+            "partial": {
+              "role": "assistant",
+              "content": [],
+              "api": "anthropic-messages",
+              "provider": "anthropic",
+              "model": "claude-fixture",
+              "usage": {
+                "input": 0,
+                "output": 0,
+                "cacheRead": 0,
+                "cacheWrite": 0,
+                "totalTokens": 0,
+                "cost": {
+                  "input": 0,
+                  "output": 0,
+                  "cacheRead": 0,
+                  "cacheWrite": 0,
+                  "total": 0
+                }
+              },
+              "stopReason": "pending",
+              "timestamp": 0
+            }
+          },
+          {
+            "type": "text_start",
+            "contentIndex": 0,
+            "partial": {
+              "role": "assistant",
+              "content": [
+                {
+                  "type": "text",
+                  "text": ""
+                }
+              ],
+              "api": "anthropic-messages",
+              "provider": "anthropic",
+              "model": "claude-fixture",
+              "usage": {
+                "input": 4,
+                "output": 0,
+                "cacheRead": 0,
+                "cacheWrite": 0,
+                "totalTokens": 4,
+                "cost": {
+                  "input": 0,
+                  "output": 0,
+                  "cacheRead": 0,
+                  "cacheWrite": 0,
+                  "total": 0,
+                  "totalFromProvider": false
+                },
+                "cacheWrite1h": 0
+              },
+              "stopReason": "pending",
+              "timestamp": 0,
+              "responseId": "msg_fixture"
+            }
+          },
+          {
+            "type": "text_delta",
+            "contentIndex": 0,
+            "delta": "Hi!",
+            "partial": {
+              "role": "assistant",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Hi!"
+                }
+              ],
+              "api": "anthropic-messages",
+              "provider": "anthropic",
+              "model": "claude-fixture",
+              "usage": {
+                "input": 4,
+                "output": 0,
+                "cacheRead": 0,
+                "cacheWrite": 0,
+                "totalTokens": 4,
+                "cost": {
+                  "input": 0,
+                  "output": 0,
+                  "cacheRead": 0,
+                  "cacheWrite": 0,
+                  "total": 0,
+                  "totalFromProvider": false
+                },
+                "cacheWrite1h": 0
+              },
+              "stopReason": "pending",
+              "timestamp": 0,
+              "responseId": "msg_fixture"
+            }
+          },
+          {
+            "type": "text_end",
+            "contentIndex": 0,
+            "content": "Hi!",
+            "partial": {
+              "role": "assistant",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Hi!"
+                }
+              ],
+              "api": "anthropic-messages",
+              "provider": "anthropic",
+              "model": "claude-fixture",
+              "usage": {
+                "input": 4,
+                "output": 0,
+                "cacheRead": 0,
+                "cacheWrite": 0,
+                "totalTokens": 4,
+                "cost": {
+                  "input": 0,
+                  "output": 0,
+                  "cacheRead": 0,
+                  "cacheWrite": 0,
+                  "total": 0,
+                  "totalFromProvider": false
+                },
+                "cacheWrite1h": 0
+              },
+              "stopReason": "pending",
+              "timestamp": 0,
+              "responseId": "msg_fixture"
+            }
+          },
+          {
+            "type": "done",
+            "reason": "stop",
+            "message": {
+              "role": "assistant",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Hi!"
+                }
+              ],
+              "api": "anthropic-messages",
+              "provider": "anthropic",
+              "model": "claude-fixture",
+              "usage": {
+                "input": 4,
+                "output": 1,
+                "cacheRead": 0,
+                "cacheWrite": 0,
+                "totalTokens": 5,
+                "cost": {
+                  "input": 0,
+                  "output": 0,
+                  "cacheRead": 0,
+                  "cacheWrite": 0,
+                  "total": 0,
+                  "totalFromProvider": false
+                },
+                "cacheWrite1h": 0
+              },
+              "stopReason": "stop",
+              "timestamp": 0,
+              "responseId": "msg_fixture",
+              "rawStopReason": "end_turn",
+              "durationMs": 0
+            }
+          }
+        ],
+        "final": {
+          "role": "assistant",
+          "content": [
+            {
+              "type": "text",
+              "text": "Hi!"
+            }
+          ],
+          "api": "anthropic-messages",
+          "provider": "anthropic",
+          "model": "claude-fixture",
+          "usage": {
+            "input": 4,
+            "output": 1,
+            "cacheRead": 0,
+            "cacheWrite": 0,
+            "totalTokens": 5,
+            "cost": {
+              "input": 0,
+              "output": 0,
+              "cacheRead": 0,
+              "cacheWrite": 0,
+              "total": 0,
+              "totalFromProvider": false
+            },
+            "cacheWrite1h": 0
+          },
+          "stopReason": "stop",
+          "timestamp": 0,
+          "responseId": "msg_fixture",
+          "rawStopReason": "end_turn",
+          "durationMs": 0
+        }
+      },
+      {
+        "identity": "advisory-assertion",
+        "events": [
+          {
+            "type": "start",
+            "partial": {
+              "role": "assistant",
+              "content": [],
+              "api": "anthropic-messages",
+              "provider": "anthropic",
+              "model": "claude-fixture",
+              "usage": {
+                "input": 0,
+                "output": 0,
+                "cacheRead": 0,
+                "cacheWrite": 0,
+                "totalTokens": 0,
+                "cost": {
+                  "input": 0,
+                  "output": 0,
+                  "cacheRead": 0,
+                  "cacheWrite": 0,
+                  "total": 0
+                }
+              },
+              "stopReason": "pending",
+              "timestamp": 0
+            }
+          },
+          {
+            "type": "text_start",
+            "contentIndex": 0,
+            "partial": {
+              "role": "assistant",
+              "content": [
+                {
+                  "type": "text",
+                  "text": ""
+                }
+              ],
+              "api": "anthropic-messages",
+              "provider": "anthropic",
+              "model": "claude-fixture",
+              "usage": {
+                "input": 4,
+                "output": 0,
+                "cacheRead": 0,
+                "cacheWrite": 0,
+                "totalTokens": 4,
+                "cost": {
+                  "input": 0,
+                  "output": 0,
+                  "cacheRead": 0,
+                  "cacheWrite": 0,
+                  "total": 0,
+                  "totalFromProvider": false
+                },
+                "cacheWrite1h": 0
+              },
+              "stopReason": "pending",
+              "timestamp": 0,
+              "responseId": "msg_fixture"
+            }
+          },
+          {
+            "type": "text_delta",
+            "contentIndex": 0,
+            "delta": "Hi!",
+            "partial": {
+              "role": "assistant",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Hi!"
+                }
+              ],
+              "api": "anthropic-messages",
+              "provider": "anthropic",
+              "model": "claude-fixture",
+              "usage": {
+                "input": 4,
+                "output": 0,
+                "cacheRead": 0,
+                "cacheWrite": 0,
+                "totalTokens": 4,
+                "cost": {
+                  "input": 0,
+                  "output": 0,
+                  "cacheRead": 0,
+                  "cacheWrite": 0,
+                  "total": 0,
+                  "totalFromProvider": false
+                },
+                "cacheWrite1h": 0
+              },
+              "stopReason": "pending",
+              "timestamp": 0,
+              "responseId": "msg_fixture"
+            }
+          },
+          {
+            "type": "text_end",
+            "contentIndex": 0,
+            "content": "Hi!",
+            "partial": {
+              "role": "assistant",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Hi!"
+                }
+              ],
+              "api": "anthropic-messages",
+              "provider": "anthropic",
+              "model": "claude-fixture",
+              "usage": {
+                "input": 4,
+                "output": 0,
+                "cacheRead": 0,
+                "cacheWrite": 0,
+                "totalTokens": 4,
+                "cost": {
+                  "input": 0,
+                  "output": 0,
+                  "cacheRead": 0,
+                  "cacheWrite": 0,
+                  "total": 0,
+                  "totalFromProvider": false
+                },
+                "cacheWrite1h": 0
+              },
+              "stopReason": "pending",
+              "timestamp": 0,
+              "responseId": "msg_fixture"
+            }
+          },
+          {
+            "type": "done",
+            "reason": "stop",
+            "message": {
+              "role": "assistant",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Hi!"
+                }
+              ],
+              "api": "anthropic-messages",
+              "provider": "anthropic",
+              "model": "claude-fixture",
+              "usage": {
+                "input": 4,
+                "output": 1,
+                "cacheRead": 0,
+                "cacheWrite": 0,
+                "totalTokens": 5,
+                "cost": {
+                  "input": 0,
+                  "output": 0,
+                  "cacheRead": 0,
+                  "cacheWrite": 0,
+                  "total": 0,
+                  "totalFromProvider": false
+                },
+                "cacheWrite1h": 0
+              },
+              "stopReason": "stop",
+              "timestamp": 0,
+              "responseId": "msg_fixture",
+              "rawStopReason": "end_turn",
+              "durationMs": 0
+            }
+          }
+        ],
+        "final": {
+          "role": "assistant",
+          "content": [
+            {
+              "type": "text",
+              "text": "Hi!"
+            }
+          ],
+          "api": "anthropic-messages",
+          "provider": "anthropic",
+          "model": "claude-fixture",
+          "usage": {
+            "input": 4,
+            "output": 1,
+            "cacheRead": 0,
+            "cacheWrite": 0,
+            "totalTokens": 5,
+            "cost": {
+              "input": 0,
+              "output": 0,
+              "cacheRead": 0,
+              "cacheWrite": 0,
+              "total": 0,
+              "totalFromProvider": false
+            },
+            "cacheWrite1h": 0
+          },
+          "stopReason": "stop",
+          "timestamp": 0,
+          "responseId": "msg_fixture",
+          "rawStopReason": "end_turn",
+          "durationMs": 0
+        }
+      }
+    ],
+    "model": {
+      "id": "claude-fixture",
+      "name": "Claude fixture",
+      "api": "anthropic-messages",
+      "provider": "anthropic",
+      "baseUrl": "/proxy",
+      "reasoning": false,
+      "input": [
+        "text"
+      ],
+      "maxTokens": 4096,
+      "contextWindow": 128000,
+      "cost": {
+        "input": 0,
+        "output": 0,
+        "cacheRead": 0,
+        "cacheWrite": 0
+      },
+      "compat": {
+        "supportsMessageThreads": false
+      }
+    },
+    "context": {
+      "messages": [
+        {
+          "role": "user",
+          "content": "hello",
+          "timestamp": 1
+        }
+      ]
+    },
+    "tokenRequests": [
+      {
+        "method": "POST",
+        "path": "/proxy/v1/oauth/token",
+        "headers": {
+          "anthropic-beta": "oauth-2025-04-20,oidc-federation-2026-04-01",
+          "content-type": "application/json",
+          "user-agent": "Anthropic/JS 0.129.0"
+        },
+        "body": "{\"grant_type\":\"urn:ietf:params:oauth:grant-type:jwt-bearer\",\"assertion\":\"projected-assertion\",\"federation_rule_id\":\"fixture-rule\",\"organization_id\":\"fixture-org\"}"
+      },
+      {
+        "method": "POST",
+        "path": "/proxy/v1/oauth/token",
+        "headers": {
+          "anthropic-beta": "oauth-2025-04-20,oidc-federation-2026-04-01",
+          "content-type": "application/json",
+          "user-agent": "Anthropic/JS 0.129.0"
+        },
+        "body": "{\"grant_type\":\"urn:ietf:params:oauth:grant-type:jwt-bearer\",\"assertion\":\"advisory-assertion\",\"federation_rule_id\":\"fixture-rule\",\"organization_id\":\"fixture-org\"}"
+      }
+    ],
+    "messageRequests": [
+      {
+        "method": "POST",
+        "path": "/proxy/v1/messages?beta=true",
+        "headers": {
+          "anthropic-beta": "oauth-2025-04-20",
+          "anthropic-version": "2023-06-01",
+          "authorization": "Bearer advisory",
+          "content-type": "application/json"
+        },
+        "body": "{\"model\":\"claude-fixture\",\"messages\":[{\"role\":\"user\",\"content\":\"hello\"}],\"max_tokens\":4096,\"stream\":true}"
+      },
+      {
+        "method": "POST",
+        "path": "/proxy/v1/messages?beta=true",
+        "headers": {
+          "anthropic-beta": "oauth-2025-04-20",
+          "anthropic-version": "2023-06-01",
+          "authorization": "Bearer advisory",
+          "content-type": "application/json"
+        },
+        "body": "{\"model\":\"claude-fixture\",\"messages\":[{\"role\":\"user\",\"content\":\"hello\"}],\"max_tokens\":4096,\"stream\":true}"
+      }
+    ]
+  },
+  {
+    "name": "switching workspace drops the old cache",
+    "env": {
+      "ANTHROPIC_FEDERATION_RULE_ID": "fixture-rule",
+      "ANTHROPIC_ORGANIZATION_ID": "fixture-org",
+      "ANTHROPIC_IDENTITY_TOKEN_FILE": "<identity>",
+      "ANTHROPIC_SERVICE_ACCOUNT_ID": "fixture-service-account",
+      "ANTHROPIC_WORKSPACE_ID": "fixture-workspace"
+    },
+    "tokens": [
+      {
+        "status": 200,
+        "headers": {
+          "content-type": "application/json"
+        },
+        "body": "{\"access_token\":\"workspace-one\",\"expires_in\":3600,\"token_type\":\"Bearer\"}"
+      },
+      {
+        "status": 200,
+        "headers": {
+          "content-type": "application/json"
+        },
+        "body": "{\"access_token\":\"workspace-two\",\"expires_in\":3600,\"token_type\":\"Bearer\"}"
+      }
+    ],
+    "messages": [
+      {
+        "status": 200,
+        "headers": {
+          "content-type": "text/event-stream"
+        },
+        "body": "event: message_start\ndata: {\"type\":\"message_start\",\"message\":{\"id\":\"msg_fixture\",\"model\":\"claude-fixture\",\"usage\":{\"input_tokens\":4,\"output_tokens\":0}}}\n\nevent: content_block_start\ndata: {\"type\":\"content_block_start\",\"index\":0,\"content_block\":{\"type\":\"text\",\"text\":\"\"}}\n\nevent: content_block_delta\ndata: {\"type\":\"content_block_delta\",\"index\":0,\"delta\":{\"type\":\"text_delta\",\"text\":\"Hi!\"}}\n\nevent: content_block_stop\ndata: {\"type\":\"content_block_stop\",\"index\":0}\n\nevent: message_delta\ndata: {\"type\":\"message_delta\",\"delta\":{\"stop_reason\":\"end_turn\"},\"usage\":{\"output_tokens\":1}}\n\nevent: message_stop\ndata: {\"type\":\"message_stop\"}\n\n"
+      },
+      {
+        "status": 200,
+        "headers": {
+          "content-type": "text/event-stream"
+        },
+        "body": "event: message_start\ndata: {\"type\":\"message_start\",\"message\":{\"id\":\"msg_fixture\",\"model\":\"claude-fixture\",\"usage\":{\"input_tokens\":4,\"output_tokens\":0}}}\n\nevent: content_block_start\ndata: {\"type\":\"content_block_start\",\"index\":0,\"content_block\":{\"type\":\"text\",\"text\":\"\"}}\n\nevent: content_block_delta\ndata: {\"type\":\"content_block_delta\",\"index\":0,\"delta\":{\"type\":\"text_delta\",\"text\":\"Hi!\"}}\n\nevent: content_block_stop\ndata: {\"type\":\"content_block_stop\",\"index\":0}\n\nevent: message_delta\ndata: {\"type\":\"message_delta\",\"delta\":{\"stop_reason\":\"end_turn\"},\"usage\":{\"output_tokens\":1}}\n\nevent: message_stop\ndata: {\"type\":\"message_stop\"}\n\n"
+      }
+    ],
+    "turns": [
+      {
+        "events": [
+          {
+            "type": "start",
+            "partial": {
+              "role": "assistant",
+              "content": [],
+              "api": "anthropic-messages",
+              "provider": "anthropic",
+              "model": "claude-fixture",
+              "usage": {
+                "input": 0,
+                "output": 0,
+                "cacheRead": 0,
+                "cacheWrite": 0,
+                "totalTokens": 0,
+                "cost": {
+                  "input": 0,
+                  "output": 0,
+                  "cacheRead": 0,
+                  "cacheWrite": 0,
+                  "total": 0
+                }
+              },
+              "stopReason": "pending",
+              "timestamp": 0
+            }
+          },
+          {
+            "type": "text_start",
+            "contentIndex": 0,
+            "partial": {
+              "role": "assistant",
+              "content": [
+                {
+                  "type": "text",
+                  "text": ""
+                }
+              ],
+              "api": "anthropic-messages",
+              "provider": "anthropic",
+              "model": "claude-fixture",
+              "usage": {
+                "input": 4,
+                "output": 0,
+                "cacheRead": 0,
+                "cacheWrite": 0,
+                "totalTokens": 4,
+                "cost": {
+                  "input": 0,
+                  "output": 0,
+                  "cacheRead": 0,
+                  "cacheWrite": 0,
+                  "total": 0,
+                  "totalFromProvider": false
+                },
+                "cacheWrite1h": 0
+              },
+              "stopReason": "pending",
+              "timestamp": 0,
+              "responseId": "msg_fixture"
+            }
+          },
+          {
+            "type": "text_delta",
+            "contentIndex": 0,
+            "delta": "Hi!",
+            "partial": {
+              "role": "assistant",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Hi!"
+                }
+              ],
+              "api": "anthropic-messages",
+              "provider": "anthropic",
+              "model": "claude-fixture",
+              "usage": {
+                "input": 4,
+                "output": 0,
+                "cacheRead": 0,
+                "cacheWrite": 0,
+                "totalTokens": 4,
+                "cost": {
+                  "input": 0,
+                  "output": 0,
+                  "cacheRead": 0,
+                  "cacheWrite": 0,
+                  "total": 0,
+                  "totalFromProvider": false
+                },
+                "cacheWrite1h": 0
+              },
+              "stopReason": "pending",
+              "timestamp": 0,
+              "responseId": "msg_fixture"
+            }
+          },
+          {
+            "type": "text_end",
+            "contentIndex": 0,
+            "content": "Hi!",
+            "partial": {
+              "role": "assistant",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Hi!"
+                }
+              ],
+              "api": "anthropic-messages",
+              "provider": "anthropic",
+              "model": "claude-fixture",
+              "usage": {
+                "input": 4,
+                "output": 0,
+                "cacheRead": 0,
+                "cacheWrite": 0,
+                "totalTokens": 4,
+                "cost": {
+                  "input": 0,
+                  "output": 0,
+                  "cacheRead": 0,
+                  "cacheWrite": 0,
+                  "total": 0,
+                  "totalFromProvider": false
+                },
+                "cacheWrite1h": 0
+              },
+              "stopReason": "pending",
+              "timestamp": 0,
+              "responseId": "msg_fixture"
+            }
+          },
+          {
+            "type": "done",
+            "reason": "stop",
+            "message": {
+              "role": "assistant",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Hi!"
+                }
+              ],
+              "api": "anthropic-messages",
+              "provider": "anthropic",
+              "model": "claude-fixture",
+              "usage": {
+                "input": 4,
+                "output": 1,
+                "cacheRead": 0,
+                "cacheWrite": 0,
+                "totalTokens": 5,
+                "cost": {
+                  "input": 0,
+                  "output": 0,
+                  "cacheRead": 0,
+                  "cacheWrite": 0,
+                  "total": 0,
+                  "totalFromProvider": false
+                },
+                "cacheWrite1h": 0
+              },
+              "stopReason": "stop",
+              "timestamp": 0,
+              "responseId": "msg_fixture",
+              "rawStopReason": "end_turn",
+              "durationMs": 0
+            }
+          }
+        ],
+        "final": {
+          "role": "assistant",
+          "content": [
+            {
+              "type": "text",
+              "text": "Hi!"
+            }
+          ],
+          "api": "anthropic-messages",
+          "provider": "anthropic",
+          "model": "claude-fixture",
+          "usage": {
+            "input": 4,
+            "output": 1,
+            "cacheRead": 0,
+            "cacheWrite": 0,
+            "totalTokens": 5,
+            "cost": {
+              "input": 0,
+              "output": 0,
+              "cacheRead": 0,
+              "cacheWrite": 0,
+              "total": 0,
+              "totalFromProvider": false
+            },
+            "cacheWrite1h": 0
+          },
+          "stopReason": "stop",
+          "timestamp": 0,
+          "responseId": "msg_fixture",
+          "rawStopReason": "end_turn",
+          "durationMs": 0
+        }
+      },
+      {
+        "env": {
+          "ANTHROPIC_FEDERATION_RULE_ID": "fixture-rule",
+          "ANTHROPIC_ORGANIZATION_ID": "fixture-org",
+          "ANTHROPIC_IDENTITY_TOKEN_FILE": "<identity>",
+          "ANTHROPIC_SERVICE_ACCOUNT_ID": "fixture-service-account",
+          "ANTHROPIC_WORKSPACE_ID": "other-workspace"
+        },
+        "events": [
+          {
+            "type": "start",
+            "partial": {
+              "role": "assistant",
+              "content": [],
+              "api": "anthropic-messages",
+              "provider": "anthropic",
+              "model": "claude-fixture",
+              "usage": {
+                "input": 0,
+                "output": 0,
+                "cacheRead": 0,
+                "cacheWrite": 0,
+                "totalTokens": 0,
+                "cost": {
+                  "input": 0,
+                  "output": 0,
+                  "cacheRead": 0,
+                  "cacheWrite": 0,
+                  "total": 0
+                }
+              },
+              "stopReason": "pending",
+              "timestamp": 0
+            }
+          },
+          {
+            "type": "text_start",
+            "contentIndex": 0,
+            "partial": {
+              "role": "assistant",
+              "content": [
+                {
+                  "type": "text",
+                  "text": ""
+                }
+              ],
+              "api": "anthropic-messages",
+              "provider": "anthropic",
+              "model": "claude-fixture",
+              "usage": {
+                "input": 4,
+                "output": 0,
+                "cacheRead": 0,
+                "cacheWrite": 0,
+                "totalTokens": 4,
+                "cost": {
+                  "input": 0,
+                  "output": 0,
+                  "cacheRead": 0,
+                  "cacheWrite": 0,
+                  "total": 0,
+                  "totalFromProvider": false
+                },
+                "cacheWrite1h": 0
+              },
+              "stopReason": "pending",
+              "timestamp": 0,
+              "responseId": "msg_fixture"
+            }
+          },
+          {
+            "type": "text_delta",
+            "contentIndex": 0,
+            "delta": "Hi!",
+            "partial": {
+              "role": "assistant",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Hi!"
+                }
+              ],
+              "api": "anthropic-messages",
+              "provider": "anthropic",
+              "model": "claude-fixture",
+              "usage": {
+                "input": 4,
+                "output": 0,
+                "cacheRead": 0,
+                "cacheWrite": 0,
+                "totalTokens": 4,
+                "cost": {
+                  "input": 0,
+                  "output": 0,
+                  "cacheRead": 0,
+                  "cacheWrite": 0,
+                  "total": 0,
+                  "totalFromProvider": false
+                },
+                "cacheWrite1h": 0
+              },
+              "stopReason": "pending",
+              "timestamp": 0,
+              "responseId": "msg_fixture"
+            }
+          },
+          {
+            "type": "text_end",
+            "contentIndex": 0,
+            "content": "Hi!",
+            "partial": {
+              "role": "assistant",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Hi!"
+                }
+              ],
+              "api": "anthropic-messages",
+              "provider": "anthropic",
+              "model": "claude-fixture",
+              "usage": {
+                "input": 4,
+                "output": 0,
+                "cacheRead": 0,
+                "cacheWrite": 0,
+                "totalTokens": 4,
+                "cost": {
+                  "input": 0,
+                  "output": 0,
+                  "cacheRead": 0,
+                  "cacheWrite": 0,
+                  "total": 0,
+                  "totalFromProvider": false
+                },
+                "cacheWrite1h": 0
+              },
+              "stopReason": "pending",
+              "timestamp": 0,
+              "responseId": "msg_fixture"
+            }
+          },
+          {
+            "type": "done",
+            "reason": "stop",
+            "message": {
+              "role": "assistant",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Hi!"
+                }
+              ],
+              "api": "anthropic-messages",
+              "provider": "anthropic",
+              "model": "claude-fixture",
+              "usage": {
+                "input": 4,
+                "output": 1,
+                "cacheRead": 0,
+                "cacheWrite": 0,
+                "totalTokens": 5,
+                "cost": {
+                  "input": 0,
+                  "output": 0,
+                  "cacheRead": 0,
+                  "cacheWrite": 0,
+                  "total": 0,
+                  "totalFromProvider": false
+                },
+                "cacheWrite1h": 0
+              },
+              "stopReason": "stop",
+              "timestamp": 0,
+              "responseId": "msg_fixture",
+              "rawStopReason": "end_turn",
+              "durationMs": 0
+            }
+          }
+        ],
+        "final": {
+          "role": "assistant",
+          "content": [
+            {
+              "type": "text",
+              "text": "Hi!"
+            }
+          ],
+          "api": "anthropic-messages",
+          "provider": "anthropic",
+          "model": "claude-fixture",
+          "usage": {
+            "input": 4,
+            "output": 1,
+            "cacheRead": 0,
+            "cacheWrite": 0,
+            "totalTokens": 5,
+            "cost": {
+              "input": 0,
+              "output": 0,
+              "cacheRead": 0,
+              "cacheWrite": 0,
+              "total": 0,
+              "totalFromProvider": false
+            },
+            "cacheWrite1h": 0
+          },
+          "stopReason": "stop",
+          "timestamp": 0,
+          "responseId": "msg_fixture",
+          "rawStopReason": "end_turn",
+          "durationMs": 0
+        }
+      }
+    ],
+    "model": {
+      "id": "claude-fixture",
+      "name": "Claude fixture",
+      "api": "anthropic-messages",
+      "provider": "anthropic",
+      "baseUrl": "/proxy",
+      "reasoning": false,
+      "input": [
+        "text"
+      ],
+      "maxTokens": 4096,
+      "contextWindow": 128000,
+      "cost": {
+        "input": 0,
+        "output": 0,
+        "cacheRead": 0,
+        "cacheWrite": 0
+      },
+      "compat": {
+        "supportsMessageThreads": false
+      }
+    },
+    "context": {
+      "messages": [
+        {
+          "role": "user",
+          "content": "hello",
+          "timestamp": 1
+        }
+      ]
+    },
+    "tokenRequests": [
+      {
+        "method": "POST",
+        "path": "/proxy/v1/oauth/token",
+        "headers": {
+          "anthropic-beta": "oauth-2025-04-20,oidc-federation-2026-04-01",
+          "content-type": "application/json",
+          "user-agent": "Anthropic/JS 0.129.0"
+        },
+        "body": "{\"grant_type\":\"urn:ietf:params:oauth:grant-type:jwt-bearer\",\"assertion\":\"projected-assertion\",\"federation_rule_id\":\"fixture-rule\",\"organization_id\":\"fixture-org\",\"service_account_id\":\"fixture-service-account\",\"workspace_id\":\"fixture-workspace\"}"
+      },
+      {
+        "method": "POST",
+        "path": "/proxy/v1/oauth/token",
+        "headers": {
+          "anthropic-beta": "oauth-2025-04-20,oidc-federation-2026-04-01",
+          "content-type": "application/json",
+          "user-agent": "Anthropic/JS 0.129.0"
+        },
+        "body": "{\"grant_type\":\"urn:ietf:params:oauth:grant-type:jwt-bearer\",\"assertion\":\"projected-assertion\",\"federation_rule_id\":\"fixture-rule\",\"organization_id\":\"fixture-org\",\"service_account_id\":\"fixture-service-account\",\"workspace_id\":\"other-workspace\"}"
+      }
+    ],
+    "messageRequests": [
+      {
+        "method": "POST",
+        "path": "/proxy/v1/messages?beta=true",
+        "headers": {
+          "anthropic-beta": "oauth-2025-04-20",
+          "anthropic-version": "2023-06-01",
+          "authorization": "Bearer workspace-one",
+          "content-type": "application/json"
+        },
+        "body": "{\"model\":\"claude-fixture\",\"messages\":[{\"role\":\"user\",\"content\":\"hello\"}],\"max_tokens\":4096,\"stream\":true}"
+      },
+      {
+        "method": "POST",
+        "path": "/proxy/v1/messages?beta=true",
+        "headers": {
+          "anthropic-beta": "oauth-2025-04-20",
+          "anthropic-version": "2023-06-01",
+          "authorization": "Bearer workspace-two",
+          "content-type": "application/json"
+        },
+        "body": "{\"model\":\"claude-fixture\",\"messages\":[{\"role\":\"user\",\"content\":\"hello\"}],\"max_tokens\":4096,\"stream\":true}"
+      }
+    ]
+  },
+  {
+    "name": "resolved explicit key and request bearer suppress exchange",
+    "env": {
+      "ANTHROPIC_FEDERATION_RULE_ID": "fixture-rule",
+      "ANTHROPIC_ORGANIZATION_ID": "fixture-org",
+      "ANTHROPIC_IDENTITY_TOKEN_FILE": "<identity>"
+    },
+    "tokens": [],
+    "messages": [
+      {
+        "status": 200,
+        "headers": {
+          "content-type": "text/event-stream"
+        },
+        "body": "event: message_start\ndata: {\"type\":\"message_start\",\"message\":{\"id\":\"msg_fixture\",\"model\":\"claude-fixture\",\"usage\":{\"input_tokens\":4,\"output_tokens\":0}}}\n\nevent: content_block_start\ndata: {\"type\":\"content_block_start\",\"index\":0,\"content_block\":{\"type\":\"text\",\"text\":\"\"}}\n\nevent: content_block_delta\ndata: {\"type\":\"content_block_delta\",\"index\":0,\"delta\":{\"type\":\"text_delta\",\"text\":\"Hi!\"}}\n\nevent: content_block_stop\ndata: {\"type\":\"content_block_stop\",\"index\":0}\n\nevent: message_delta\ndata: {\"type\":\"message_delta\",\"delta\":{\"stop_reason\":\"end_turn\"},\"usage\":{\"output_tokens\":1}}\n\nevent: message_stop\ndata: {\"type\":\"message_stop\"}\n\n"
+      },
+      {
+        "status": 200,
+        "headers": {
+          "content-type": "text/event-stream"
+        },
+        "body": "event: message_start\ndata: {\"type\":\"message_start\",\"message\":{\"id\":\"msg_fixture\",\"model\":\"claude-fixture\",\"usage\":{\"input_tokens\":4,\"output_tokens\":0}}}\n\nevent: content_block_start\ndata: {\"type\":\"content_block_start\",\"index\":0,\"content_block\":{\"type\":\"text\",\"text\":\"\"}}\n\nevent: content_block_delta\ndata: {\"type\":\"content_block_delta\",\"index\":0,\"delta\":{\"type\":\"text_delta\",\"text\":\"Hi!\"}}\n\nevent: content_block_stop\ndata: {\"type\":\"content_block_stop\",\"index\":0}\n\nevent: message_delta\ndata: {\"type\":\"message_delta\",\"delta\":{\"stop_reason\":\"end_turn\"},\"usage\":{\"output_tokens\":1}}\n\nevent: message_stop\ndata: {\"type\":\"message_stop\"}\n\n"
+      }
+    ],
+    "turns": [
+      {
+        "apiKey": "fixture-key",
+        "events": [
+          {
+            "type": "start",
+            "partial": {
+              "role": "assistant",
+              "content": [],
+              "api": "anthropic-messages",
+              "provider": "anthropic",
+              "model": "claude-fixture",
+              "usage": {
+                "input": 0,
+                "output": 0,
+                "cacheRead": 0,
+                "cacheWrite": 0,
+                "totalTokens": 0,
+                "cost": {
+                  "input": 0,
+                  "output": 0,
+                  "cacheRead": 0,
+                  "cacheWrite": 0,
+                  "total": 0
+                }
+              },
+              "stopReason": "pending",
+              "timestamp": 0
+            }
+          },
+          {
+            "type": "text_start",
+            "contentIndex": 0,
+            "partial": {
+              "role": "assistant",
+              "content": [
+                {
+                  "type": "text",
+                  "text": ""
+                }
+              ],
+              "api": "anthropic-messages",
+              "provider": "anthropic",
+              "model": "claude-fixture",
+              "usage": {
+                "input": 4,
+                "output": 0,
+                "cacheRead": 0,
+                "cacheWrite": 0,
+                "totalTokens": 4,
+                "cost": {
+                  "input": 0,
+                  "output": 0,
+                  "cacheRead": 0,
+                  "cacheWrite": 0,
+                  "total": 0,
+                  "totalFromProvider": false
+                },
+                "cacheWrite1h": 0
+              },
+              "stopReason": "pending",
+              "timestamp": 0,
+              "responseId": "msg_fixture"
+            }
+          },
+          {
+            "type": "text_delta",
+            "contentIndex": 0,
+            "delta": "Hi!",
+            "partial": {
+              "role": "assistant",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Hi!"
+                }
+              ],
+              "api": "anthropic-messages",
+              "provider": "anthropic",
+              "model": "claude-fixture",
+              "usage": {
+                "input": 4,
+                "output": 0,
+                "cacheRead": 0,
+                "cacheWrite": 0,
+                "totalTokens": 4,
+                "cost": {
+                  "input": 0,
+                  "output": 0,
+                  "cacheRead": 0,
+                  "cacheWrite": 0,
+                  "total": 0,
+                  "totalFromProvider": false
+                },
+                "cacheWrite1h": 0
+              },
+              "stopReason": "pending",
+              "timestamp": 0,
+              "responseId": "msg_fixture"
+            }
+          },
+          {
+            "type": "text_end",
+            "contentIndex": 0,
+            "content": "Hi!",
+            "partial": {
+              "role": "assistant",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Hi!"
+                }
+              ],
+              "api": "anthropic-messages",
+              "provider": "anthropic",
+              "model": "claude-fixture",
+              "usage": {
+                "input": 4,
+                "output": 0,
+                "cacheRead": 0,
+                "cacheWrite": 0,
+                "totalTokens": 4,
+                "cost": {
+                  "input": 0,
+                  "output": 0,
+                  "cacheRead": 0,
+                  "cacheWrite": 0,
+                  "total": 0,
+                  "totalFromProvider": false
+                },
+                "cacheWrite1h": 0
+              },
+              "stopReason": "pending",
+              "timestamp": 0,
+              "responseId": "msg_fixture"
+            }
+          },
+          {
+            "type": "done",
+            "reason": "stop",
+            "message": {
+              "role": "assistant",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Hi!"
+                }
+              ],
+              "api": "anthropic-messages",
+              "provider": "anthropic",
+              "model": "claude-fixture",
+              "usage": {
+                "input": 4,
+                "output": 1,
+                "cacheRead": 0,
+                "cacheWrite": 0,
+                "totalTokens": 5,
+                "cost": {
+                  "input": 0,
+                  "output": 0,
+                  "cacheRead": 0,
+                  "cacheWrite": 0,
+                  "total": 0,
+                  "totalFromProvider": false
+                },
+                "cacheWrite1h": 0
+              },
+              "stopReason": "stop",
+              "timestamp": 0,
+              "responseId": "msg_fixture",
+              "rawStopReason": "end_turn",
+              "durationMs": 0
+            }
+          }
+        ],
+        "final": {
+          "role": "assistant",
+          "content": [
+            {
+              "type": "text",
+              "text": "Hi!"
+            }
+          ],
+          "api": "anthropic-messages",
+          "provider": "anthropic",
+          "model": "claude-fixture",
+          "usage": {
+            "input": 4,
+            "output": 1,
+            "cacheRead": 0,
+            "cacheWrite": 0,
+            "totalTokens": 5,
+            "cost": {
+              "input": 0,
+              "output": 0,
+              "cacheRead": 0,
+              "cacheWrite": 0,
+              "total": 0,
+              "totalFromProvider": false
+            },
+            "cacheWrite1h": 0
+          },
+          "stopReason": "stop",
+          "timestamp": 0,
+          "responseId": "msg_fixture",
+          "rawStopReason": "end_turn",
+          "durationMs": 0
+        }
+      },
+      {
+        "headers": {
+          "Authorization": "Bearer fixture-header"
+        },
+        "events": [
+          {
+            "type": "start",
+            "partial": {
+              "role": "assistant",
+              "content": [],
+              "api": "anthropic-messages",
+              "provider": "anthropic",
+              "model": "claude-fixture",
+              "usage": {
+                "input": 0,
+                "output": 0,
+                "cacheRead": 0,
+                "cacheWrite": 0,
+                "totalTokens": 0,
+                "cost": {
+                  "input": 0,
+                  "output": 0,
+                  "cacheRead": 0,
+                  "cacheWrite": 0,
+                  "total": 0
+                }
+              },
+              "stopReason": "pending",
+              "timestamp": 0
+            }
+          },
+          {
+            "type": "text_start",
+            "contentIndex": 0,
+            "partial": {
+              "role": "assistant",
+              "content": [
+                {
+                  "type": "text",
+                  "text": ""
+                }
+              ],
+              "api": "anthropic-messages",
+              "provider": "anthropic",
+              "model": "claude-fixture",
+              "usage": {
+                "input": 4,
+                "output": 0,
+                "cacheRead": 0,
+                "cacheWrite": 0,
+                "totalTokens": 4,
+                "cost": {
+                  "input": 0,
+                  "output": 0,
+                  "cacheRead": 0,
+                  "cacheWrite": 0,
+                  "total": 0,
+                  "totalFromProvider": false
+                },
+                "cacheWrite1h": 0
+              },
+              "stopReason": "pending",
+              "timestamp": 0,
+              "responseId": "msg_fixture"
+            }
+          },
+          {
+            "type": "text_delta",
+            "contentIndex": 0,
+            "delta": "Hi!",
+            "partial": {
+              "role": "assistant",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Hi!"
+                }
+              ],
+              "api": "anthropic-messages",
+              "provider": "anthropic",
+              "model": "claude-fixture",
+              "usage": {
+                "input": 4,
+                "output": 0,
+                "cacheRead": 0,
+                "cacheWrite": 0,
+                "totalTokens": 4,
+                "cost": {
+                  "input": 0,
+                  "output": 0,
+                  "cacheRead": 0,
+                  "cacheWrite": 0,
+                  "total": 0,
+                  "totalFromProvider": false
+                },
+                "cacheWrite1h": 0
+              },
+              "stopReason": "pending",
+              "timestamp": 0,
+              "responseId": "msg_fixture"
+            }
+          },
+          {
+            "type": "text_end",
+            "contentIndex": 0,
+            "content": "Hi!",
+            "partial": {
+              "role": "assistant",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Hi!"
+                }
+              ],
+              "api": "anthropic-messages",
+              "provider": "anthropic",
+              "model": "claude-fixture",
+              "usage": {
+                "input": 4,
+                "output": 0,
+                "cacheRead": 0,
+                "cacheWrite": 0,
+                "totalTokens": 4,
+                "cost": {
+                  "input": 0,
+                  "output": 0,
+                  "cacheRead": 0,
+                  "cacheWrite": 0,
+                  "total": 0,
+                  "totalFromProvider": false
+                },
+                "cacheWrite1h": 0
+              },
+              "stopReason": "pending",
+              "timestamp": 0,
+              "responseId": "msg_fixture"
+            }
+          },
+          {
+            "type": "done",
+            "reason": "stop",
+            "message": {
+              "role": "assistant",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Hi!"
+                }
+              ],
+              "api": "anthropic-messages",
+              "provider": "anthropic",
+              "model": "claude-fixture",
+              "usage": {
+                "input": 4,
+                "output": 1,
+                "cacheRead": 0,
+                "cacheWrite": 0,
+                "totalTokens": 5,
+                "cost": {
+                  "input": 0,
+                  "output": 0,
+                  "cacheRead": 0,
+                  "cacheWrite": 0,
+                  "total": 0,
+                  "totalFromProvider": false
+                },
+                "cacheWrite1h": 0
+              },
+              "stopReason": "stop",
+              "timestamp": 0,
+              "responseId": "msg_fixture",
+              "rawStopReason": "end_turn",
+              "durationMs": 0
+            }
+          }
+        ],
+        "final": {
+          "role": "assistant",
+          "content": [
+            {
+              "type": "text",
+              "text": "Hi!"
+            }
+          ],
+          "api": "anthropic-messages",
+          "provider": "anthropic",
+          "model": "claude-fixture",
+          "usage": {
+            "input": 4,
+            "output": 1,
+            "cacheRead": 0,
+            "cacheWrite": 0,
+            "totalTokens": 5,
+            "cost": {
+              "input": 0,
+              "output": 0,
+              "cacheRead": 0,
+              "cacheWrite": 0,
+              "total": 0,
+              "totalFromProvider": false
+            },
+            "cacheWrite1h": 0
+          },
+          "stopReason": "stop",
+          "timestamp": 0,
+          "responseId": "msg_fixture",
+          "rawStopReason": "end_turn",
+          "durationMs": 0
+        }
+      }
+    ],
+    "model": {
+      "id": "claude-fixture",
+      "name": "Claude fixture",
+      "api": "anthropic-messages",
+      "provider": "anthropic",
+      "baseUrl": "/proxy",
+      "reasoning": false,
+      "input": [
+        "text"
+      ],
+      "maxTokens": 4096,
+      "contextWindow": 128000,
+      "cost": {
+        "input": 0,
+        "output": 0,
+        "cacheRead": 0,
+        "cacheWrite": 0
+      },
+      "compat": {
+        "supportsMessageThreads": false
+      }
+    },
+    "context": {
+      "messages": [
+        {
+          "role": "user",
+          "content": "hello",
+          "timestamp": 1
+        }
+      ]
+    },
+    "tokenRequests": [],
+    "messageRequests": [
+      {
+        "method": "POST",
+        "path": "/proxy/v1/messages?beta=true",
+        "headers": {
+          "anthropic-version": "2023-06-01",
+          "content-type": "application/json",
+          "x-api-key": "fixture-key"
+        },
+        "body": "{\"model\":\"claude-fixture\",\"messages\":[{\"role\":\"user\",\"content\":\"hello\"}],\"max_tokens\":4096,\"stream\":true}"
+      },
+      {
+        "method": "POST",
+        "path": "/proxy/v1/messages?beta=true",
+        "headers": {
+          "anthropic-version": "2023-06-01",
+          "authorization": "Bearer fixture-header",
+          "content-type": "application/json"
+        },
+        "body": "{\"model\":\"claude-fixture\",\"messages\":[{\"role\":\"user\",\"content\":\"hello\"}],\"max_tokens\":4096,\"stream\":true}"
+      }
+    ]
+  },
+  {
+    "name": "only the native provider with all required settings federates",
+    "env": {
+      "ANTHROPIC_FEDERATION_RULE_ID": "fixture-rule",
+      "ANTHROPIC_ORGANIZATION_ID": "fixture-org",
+      "ANTHROPIC_IDENTITY_TOKEN_FILE": "<identity>"
+    },
+    "tokens": [],
+    "messages": [],
+    "turns": [
+      {
+        "env": {
+          "ANTHROPIC_FEDERATION_RULE_ID": "fixture-rule",
+          "ANTHROPIC_ORGANIZATION_ID": "",
+          "ANTHROPIC_IDENTITY_TOKEN_FILE": "<identity>"
+        },
+        "events": [],
+        "thrown": "No API key for provider: anthropic"
+      },
+      {
+        "provider": "alias",
+        "events": [],
+        "thrown": "No API key for provider: alias"
+      }
+    ],
+    "model": {
+      "id": "claude-fixture",
+      "name": "Claude fixture",
+      "api": "anthropic-messages",
+      "provider": "anthropic",
+      "baseUrl": "/proxy",
+      "reasoning": false,
+      "input": [
+        "text"
+      ],
+      "maxTokens": 4096,
+      "contextWindow": 128000,
+      "cost": {
+        "input": 0,
+        "output": 0,
+        "cacheRead": 0,
+        "cacheWrite": 0
+      },
+      "compat": {
+        "supportsMessageThreads": false
+      }
+    },
+    "context": {
+      "messages": [
+        {
+          "role": "user",
+          "content": "hello",
+          "timestamp": 1
+        }
+      ]
+    },
+    "tokenRequests": [],
+    "messageRequests": []
+  },
+  {
+    "name": "token endpoint rejects the assertion without echoing it",
+    "env": {
+      "ANTHROPIC_FEDERATION_RULE_ID": "fixture-rule",
+      "ANTHROPIC_ORGANIZATION_ID": "fixture-org",
+      "ANTHROPIC_IDENTITY_TOKEN_FILE": "<identity>"
+    },
+    "tokens": [
+      {
+        "status": 401,
+        "headers": {
+          "content-type": "application/json",
+          "request-id": "token-fixture-id"
+        },
+        "body": "{\"error\":\"invalid_grant\",\"assertion\":\"do-not-echo\"}"
+      }
+    ],
+    "messages": [],
+    "turns": [
+      {
+        "events": [
+          {
+            "type": "error",
+            "reason": "error",
+            "error": {
+              "role": "assistant",
+              "content": [],
+              "api": "anthropic-messages",
+              "provider": "anthropic",
+              "model": "claude-fixture",
+              "usage": {
+                "input": 0,
+                "output": 0,
+                "cacheRead": 0,
+                "cacheWrite": 0,
+                "totalTokens": 0,
+                "cost": {
+                  "input": 0,
+                  "output": 0,
+                  "cacheRead": 0,
+                  "cacheWrite": 0,
+                  "total": 0
+                }
+              },
+              "stopReason": "error",
+              "timestamp": 0,
+              "errorMessage": "Token exchange failed with status 401 (request-id token-fixture-id): {\"error\":\"invalid_grant\"} Ensure your federation rule matches your identity token. If your federation rule is scoped to multiple workspaces, set the ANTHROPIC_WORKSPACE_ID environment variable, the 'workspace_id' config key, or the `workspaceId` option. View your authentication events in the Workload identity page of Claude Console for more details.",
+              "durationMs": 0
+            }
+          }
+        ],
+        "final": {
+          "role": "assistant",
+          "content": [],
+          "api": "anthropic-messages",
+          "provider": "anthropic",
+          "model": "claude-fixture",
+          "usage": {
+            "input": 0,
+            "output": 0,
+            "cacheRead": 0,
+            "cacheWrite": 0,
+            "totalTokens": 0,
+            "cost": {
+              "input": 0,
+              "output": 0,
+              "cacheRead": 0,
+              "cacheWrite": 0,
+              "total": 0
+            }
+          },
+          "stopReason": "error",
+          "timestamp": 0,
+          "errorMessage": "Token exchange failed with status 401 (request-id token-fixture-id): {\"error\":\"invalid_grant\"} Ensure your federation rule matches your identity token. If your federation rule is scoped to multiple workspaces, set the ANTHROPIC_WORKSPACE_ID environment variable, the 'workspace_id' config key, or the `workspaceId` option. View your authentication events in the Workload identity page of Claude Console for more details.",
+          "durationMs": 0
+        }
+      }
+    ],
+    "model": {
+      "id": "claude-fixture",
+      "name": "Claude fixture",
+      "api": "anthropic-messages",
+      "provider": "anthropic",
+      "baseUrl": "/proxy",
+      "reasoning": false,
+      "input": [
+        "text"
+      ],
+      "maxTokens": 4096,
+      "contextWindow": 128000,
+      "cost": {
+        "input": 0,
+        "output": 0,
+        "cacheRead": 0,
+        "cacheWrite": 0
+      },
+      "compat": {
+        "supportsMessageThreads": false
+      }
+    },
+    "context": {
+      "messages": [
+        {
+          "role": "user",
+          "content": "hello",
+          "timestamp": 1
+        }
+      ]
+    },
+    "tokenRequests": [
+      {
+        "method": "POST",
+        "path": "/proxy/v1/oauth/token",
+        "headers": {
+          "anthropic-beta": "oauth-2025-04-20,oidc-federation-2026-04-01",
+          "content-type": "application/json",
+          "user-agent": "Anthropic/JS 0.129.0"
+        },
+        "body": "{\"grant_type\":\"urn:ietf:params:oauth:grant-type:jwt-bearer\",\"assertion\":\"projected-assertion\",\"federation_rule_id\":\"fixture-rule\",\"organization_id\":\"fixture-org\"}"
+      }
+    ],
+    "messageRequests": []
+  },
+  {
+    "name": "token endpoint must return a bearer",
+    "env": {
+      "ANTHROPIC_FEDERATION_RULE_ID": "fixture-rule",
+      "ANTHROPIC_ORGANIZATION_ID": "fixture-org",
+      "ANTHROPIC_IDENTITY_TOKEN_FILE": "<identity>"
+    },
+    "tokens": [
+      {
+        "status": 200,
+        "headers": {
+          "content-type": "application/json"
+        },
+        "body": "{\"access_token\":\"do-not-echo\",\"token_type\":\"MAC\",\"expires_in\":300}"
+      }
+    ],
+    "messages": [],
+    "turns": [
+      {
+        "events": [
+          {
+            "type": "error",
+            "reason": "error",
+            "error": {
+              "role": "assistant",
+              "content": [],
+              "api": "anthropic-messages",
+              "provider": "anthropic",
+              "model": "claude-fixture",
+              "usage": {
+                "input": 0,
+                "output": 0,
+                "cacheRead": 0,
+                "cacheWrite": 0,
+                "totalTokens": 0,
+                "cost": {
+                  "input": 0,
+                  "output": 0,
+                  "cacheRead": 0,
+                  "cacheWrite": 0,
+                  "total": 0
+                }
+              },
+              "stopReason": "error",
+              "timestamp": 0,
+              "errorMessage": "Token endpoint response: unsupported token_type \"MAC\" (want Bearer)",
+              "durationMs": 0
+            }
+          }
+        ],
+        "final": {
+          "role": "assistant",
+          "content": [],
+          "api": "anthropic-messages",
+          "provider": "anthropic",
+          "model": "claude-fixture",
+          "usage": {
+            "input": 0,
+            "output": 0,
+            "cacheRead": 0,
+            "cacheWrite": 0,
+            "totalTokens": 0,
+            "cost": {
+              "input": 0,
+              "output": 0,
+              "cacheRead": 0,
+              "cacheWrite": 0,
+              "total": 0
+            }
+          },
+          "stopReason": "error",
+          "timestamp": 0,
+          "errorMessage": "Token endpoint response: unsupported token_type \"MAC\" (want Bearer)",
+          "durationMs": 0
+        }
+      }
+    ],
+    "model": {
+      "id": "claude-fixture",
+      "name": "Claude fixture",
+      "api": "anthropic-messages",
+      "provider": "anthropic",
+      "baseUrl": "/proxy",
+      "reasoning": false,
+      "input": [
+        "text"
+      ],
+      "maxTokens": 4096,
+      "contextWindow": 128000,
+      "cost": {
+        "input": 0,
+        "output": 0,
+        "cacheRead": 0,
+        "cacheWrite": 0
+      },
+      "compat": {
+        "supportsMessageThreads": false
+      }
+    },
+    "context": {
+      "messages": [
+        {
+          "role": "user",
+          "content": "hello",
+          "timestamp": 1
+        }
+      ]
+    },
+    "tokenRequests": [
+      {
+        "method": "POST",
+        "path": "/proxy/v1/oauth/token",
+        "headers": {
+          "anthropic-beta": "oauth-2025-04-20,oidc-federation-2026-04-01",
+          "content-type": "application/json",
+          "user-agent": "Anthropic/JS 0.129.0"
+        },
+        "body": "{\"grant_type\":\"urn:ietf:params:oauth:grant-type:jwt-bearer\",\"assertion\":\"projected-assertion\",\"federation_rule_id\":\"fixture-rule\",\"organization_id\":\"fixture-org\"}"
+      }
+    ],
+    "messageRequests": []
+  },
+  {
+    "name": "empty projected identity token is rejected before exchange",
+    "env": {
+      "ANTHROPIC_FEDERATION_RULE_ID": "fixture-rule",
+      "ANTHROPIC_ORGANIZATION_ID": "fixture-org",
+      "ANTHROPIC_IDENTITY_TOKEN_FILE": "<identity>"
+    },
+    "tokens": [],
+    "messages": [],
+    "turns": [
+      {
+        "identity": "  \n",
+        "events": [
+          {
+            "type": "error",
+            "reason": "error",
+            "error": {
+              "role": "assistant",
+              "content": [],
+              "api": "anthropic-messages",
+              "provider": "anthropic",
+              "model": "claude-fixture",
+              "usage": {
+                "input": 0,
+                "output": 0,
+                "cacheRead": 0,
+                "cacheWrite": 0,
+                "totalTokens": 0,
+                "cost": {
+                  "input": 0,
+                  "output": 0,
+                  "cacheRead": 0,
+                  "cacheWrite": 0,
+                  "total": 0
+                }
+              },
+              "stopReason": "error",
+              "timestamp": 0,
+              "errorMessage": "Identity token file at <identity> is empty",
+              "durationMs": 0
+            }
+          }
+        ],
+        "final": {
+          "role": "assistant",
+          "content": [],
+          "api": "anthropic-messages",
+          "provider": "anthropic",
+          "model": "claude-fixture",
+          "usage": {
+            "input": 0,
+            "output": 0,
+            "cacheRead": 0,
+            "cacheWrite": 0,
+            "totalTokens": 0,
+            "cost": {
+              "input": 0,
+              "output": 0,
+              "cacheRead": 0,
+              "cacheWrite": 0,
+              "total": 0
+            }
+          },
+          "stopReason": "error",
+          "timestamp": 0,
+          "errorMessage": "Identity token file at <identity> is empty",
+          "durationMs": 0
+        }
+      }
+    ],
+    "model": {
+      "id": "claude-fixture",
+      "name": "Claude fixture",
+      "api": "anthropic-messages",
+      "provider": "anthropic",
+      "baseUrl": "/proxy",
+      "reasoning": false,
+      "input": [
+        "text"
+      ],
+      "maxTokens": 4096,
+      "contextWindow": 128000,
+      "cost": {
+        "input": 0,
+        "output": 0,
+        "cacheRead": 0,
+        "cacheWrite": 0
+      },
+      "compat": {
+        "supportsMessageThreads": false
+      }
+    },
+    "context": {
+      "messages": [
+        {
+          "role": "user",
+          "content": "hello",
+          "timestamp": 1
+        }
+      ]
+    },
+    "tokenRequests": [],
+    "messageRequests": []
+  }
+]

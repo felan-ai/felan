@@ -2,15 +2,18 @@ use felan_models::{ContentBlock, Context, InputContent, Message, Model, StreamOp
 use reqwest::header::{HeaderMap, HeaderName, HeaderValue};
 use serde_json::Value;
 
-pub(crate) fn check_auth(m: &Model, o: &StreamOptions) -> Result<(), String> {
-    if o.api_key.as_ref().is_some_and(|k| !k.is_empty())
+pub(crate) fn has_auth(o: &StreamOptions) -> bool {
+    o.api_key.as_ref().is_some_and(|k| !k.is_empty())
         || o.headers.iter().any(|(name, value)| {
             matches!(
                 name.to_ascii_lowercase().as_str(),
                 "authorization" | "x-api-key" | "cf-aig-authorization"
             ) && value.as_ref().is_some_and(|v| !v.trim().is_empty())
         })
-    {
+}
+
+pub(crate) fn check_auth(m: &Model, o: &StreamOptions) -> Result<(), String> {
+    if has_auth(o) {
         Ok(())
     } else {
         Err(format!("No API key for provider: {}", m.provider))
@@ -106,6 +109,7 @@ pub(crate) fn headers(
     ctx: &Context,
     o: &StreamOptions,
     oauth: bool,
+    federated: bool,
 ) -> Result<HeaderMap, String> {
     let (os, platform) = match std::env::consts::OS {
         "macos" => ("MacOS", "darwin"),
@@ -162,7 +166,7 @@ pub(crate) fn headers(
         "x-stainless-timeout",
         Some(&(o.timeout_ms.unwrap_or(600000) / 1000).to_string()),
     )?;
-    if let Some(k) = &o.api_key {
+    if !federated && let Some(k) = &o.api_key {
         if oauth || m.provider == "github-copilot" {
             set(&mut h, "authorization", Some(&format!("Bearer {k}")))?;
         } else {
@@ -201,12 +205,14 @@ pub(crate) fn headers(
     for (k, v) in &o.headers {
         set(&mut h, k, v.as_deref())?;
     }
-    if !["x-api-key", "authorization"].iter().any(|k| {
-        h.get(*k).is_some_and(|v| !v.is_empty())
-            || o.headers
-                .iter()
-                .any(|(name, v)| name.eq_ignore_ascii_case(k) && v.is_none())
-    }) {
+    if !federated
+        && !["x-api-key", "authorization"].iter().any(|k| {
+            h.get(*k).is_some_and(|v| !v.is_empty())
+                || o.headers
+                    .iter()
+                    .any(|(name, v)| name.eq_ignore_ascii_case(k) && v.is_none())
+        })
+    {
         return Err("Could not resolve authentication method. Expected one of apiKey, authToken, credentials, config, or profile to be set. Or for one of the \"X-Api-Key\" or \"Authorization\" headers to be explicitly omitted".into());
     }
     if !h.contains_key("accept") {

@@ -1,9 +1,16 @@
 use crate::headers::sdk_body;
+use felan_auth::federation::{FederationSession, OAUTH_BETA};
 use felan_models::{Model, StreamOptions};
 use indexmap::IndexMap;
-use reqwest::{Client, Response, header::HeaderMap};
+use reqwest::{
+    Client, Response,
+    header::{AUTHORIZATION, HeaderMap, HeaderValue},
+};
 use serde_json::Value;
-use std::time::{Duration, SystemTime};
+use std::{
+    sync::Arc,
+    time::{Duration, SystemTime},
+};
 
 pub(crate) struct Failure {
     pub status: Option<u16>,
@@ -166,12 +173,22 @@ pub(crate) struct Transport<'a> {
     pub headers: HeaderMap,
     pub options: &'a StreamOptions,
     pub model: &'a Model,
+    pub federation: Option<Arc<FederationSession>>,
 }
 impl Transport<'_> {
     pub async fn send(&self, params: Value) -> Result<Response, Failure> {
         let o = self.options;
         let mut headers = self.headers.clone();
         let body = sdk_body(&mut headers, params)?;
+        let add_bearer = self.federation.is_some()
+            && !headers.contains_key(AUTHORIZATION)
+            && !o
+                .headers
+                .iter()
+                .any(|(name, value)| name.eq_ignore_ascii_case("authorization") && value.is_none());
+        if self.federation.is_some() {
+            add_oauth_beta(&mut headers)?;
+        }
         let base = &self.model.base_url;
         let url = format!(
             "{}/v1/messages?beta=true",
@@ -180,9 +197,25 @@ impl Transport<'_> {
         let req = self.client.post(url).headers(headers).body(body);
         let mut attempt = 0;
         loop {
-            let builder = req
+            let mut builder = req
                 .try_clone()
                 .ok_or_else(|| "Could not repeat buffered Anthropic request".to_owned())?;
+            let token = if let Some(session) = &self.federation {
+                let token = tokio::select! {
+                    biased;
+                    _ = o.signal.cancelled() => return Err("Request aborted".to_owned().into()),
+                    token = session.token() => token?,
+                };
+                if add_bearer {
+                    let mut bearer = HeaderValue::from_str(&format!("Bearer {token}"))
+                        .map_err(|_| "Invalid Anthropic access token header".to_owned())?;
+                    bearer.set_sensitive(true);
+                    builder = builder.header(AUTHORIZATION, bearer);
+                }
+                Some(token)
+            } else {
+                None
+            };
             let send = tokio::time::timeout(
                 Duration::from_millis(o.timeout_ms.unwrap_or(600000)),
                 builder.send(),
@@ -194,6 +227,11 @@ impl Transport<'_> {
                         return Ok(response);
                     }
                     let status = response.status().as_u16();
+                    if status == 401
+                        && let (Some(session), Some(token)) = (&self.federation, &token)
+                    {
+                        session.invalidate(token);
+                    }
                     let h = response.headers().clone();
                     notify(o, self.model, &response).await?;
                     let text = tokio::select! {biased;_=o.signal.cancelled()=>return Err("Request aborted".to_owned().into()),b=response.text()=>b.unwrap_or_default()};
@@ -215,4 +253,18 @@ impl Transport<'_> {
             attempt += 1;
         }
     }
+}
+
+fn add_oauth_beta(headers: &mut HeaderMap) -> Result<(), String> {
+    let name = "anthropic-beta";
+    let mut betas: Vec<_> = header(headers, name)
+        .map(|s| s.split(',').map(str::trim).collect())
+        .unwrap_or_default();
+    if !betas.contains(&OAUTH_BETA) {
+        betas.push(OAUTH_BETA);
+        let value = HeaderValue::from_str(&betas.join(","))
+            .map_err(|_| "Invalid anthropic-beta header".to_owned())?;
+        headers.insert(name, value);
+    }
+    Ok(())
 }

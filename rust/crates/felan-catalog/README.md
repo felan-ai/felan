@@ -36,6 +36,10 @@ Run `cargo test -p felan-catalog` from `rust/`. The generator test compares ever
 
 `tests/scope.json` records minimatch 11.0.3 with Pi's `nocase: true` option. It includes direct patterns that Pi's scope parser would treat as ordinary model references if they contain no `*`, `?` or `[`. To record a fresh copy, run `node rust/crates/felan-catalog/tests/scope.mjs` and capture stdout separately. `--write` creates the checked-in file only if it does not exist. `cargo test -p felan-catalog` replays the matrix and checks the scope resolver against Pi.
 
+Native providers can pass their model list to `ModelRegistry::overlay_native_models` after loading `models.json`. The method applies the provider base URL and compatibility flags, adds or replaces custom chat models, then applies model overrides. It returns `None` when there is no overlay. If composition fails, the caller keeps the original list. The method does not change how the provider resolves request credentials.
+
+Run `node tests/record-federation-auth.mjs` with Node 22.23.4 to verify the seven Anthropic credential selection cases. Add `--write` to regenerate them. No exchange runs in the catalog tests. The [DiscreteStack tests](../felan-ext-discretestack/README.md#reference-checks) replay the original registry's model lists for a native provider with and without overlays.
+
 ## Not ported
 
 - The catalog does not stream responses, run login flows or refresh OAuth tokens. The host supplies availability and resolved OAuth credentials. `account_allows_model` applies Pi's OpenAI and Copilot filters to a supplied credential. The optional llama.cpp extension owns its distinct discovery protocol and is not part of the built-in catalog.

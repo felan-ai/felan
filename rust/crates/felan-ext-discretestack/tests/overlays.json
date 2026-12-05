@@ -1,0 +1,384 @@
+[
+  {
+    "name": "native provider without models.json",
+    "error": null,
+    "models": [
+      {
+        "id": "discretestack-max",
+        "name": "DiscreteStack Max",
+        "api": "openai-completions",
+        "provider": "discretestack",
+        "baseUrl": "https://api.discretestack.eu/v1",
+        "reasoning": true,
+        "thinkingLevelMap": {
+          "off": "none",
+          "minimal": "none",
+          "low": "low",
+          "medium": null,
+          "high": "high",
+          "xhigh": null,
+          "max": "max"
+        },
+        "input": [
+          "text",
+          "image"
+        ],
+        "cost": {
+          "input": 0.07,
+          "output": 0.18,
+          "cacheRead": 0.002,
+          "cacheWrite": 0
+        },
+        "contextWindow": 984576,
+        "maxTokens": 64000,
+        "compat": {
+          "supportsStore": false,
+          "supportsDeveloperRole": false,
+          "supportsReasoningEffort": true,
+          "maxTokensField": "max_tokens",
+          "sendSessionAffinityHeaders": true,
+          "sessionAffinityFormat": "openrouter"
+        }
+      },
+      {
+        "id": "discretestack-compact",
+        "name": "DiscreteStack Compact",
+        "api": "openai-completions",
+        "provider": "discretestack",
+        "baseUrl": "https://api.discretestack.eu/v1",
+        "reasoning": true,
+        "thinkingLevelMap": {
+          "off": "none",
+          "minimal": "none",
+          "low": "low",
+          "medium": null,
+          "high": "high",
+          "xhigh": null,
+          "max": "max"
+        },
+        "input": [
+          "text",
+          "image"
+        ],
+        "cost": {
+          "input": 0.05,
+          "output": 0.2,
+          "cacheRead": 0.015,
+          "cacheWrite": 0
+        },
+        "contextWindow": 984576,
+        "maxTokens": 64000,
+        "compat": {
+          "supportsStore": false,
+          "supportsDeveloperRole": false,
+          "supportsReasoningEffort": true,
+          "maxTokensField": "max_tokens",
+          "sendSessionAffinityHeaders": true,
+          "sessionAffinityFormat": "openrouter"
+        }
+      }
+    ]
+  },
+  {
+    "name": "provider base URL and compat plus a matching model override",
+    "overlay": {
+      "name": "Overlay display name",
+      "baseUrl": "http://127.0.0.1:12345/v1",
+      "compat": {
+        "supportsDeveloperRole": true
+      },
+      "modelOverrides": {
+        "discretestack-max": {
+          "name": "Overlay Max",
+          "maxTokens": 16384,
+          "cost": {
+            "output": 0.3
+          },
+          "thinkingLevelMap": {
+            "high": "max"
+          },
+          "compat": {
+            "supportsDeveloperRole": false
+          },
+          "headers": {
+            "X-Model": "fixture-model"
+          }
+        }
+      }
+    },
+    "error": null,
+    "models": [
+      {
+        "id": "discretestack-max",
+        "name": "Overlay Max",
+        "api": "openai-completions",
+        "provider": "discretestack",
+        "baseUrl": "http://127.0.0.1:12345/v1",
+        "reasoning": true,
+        "thinkingLevelMap": {
+          "off": "none",
+          "minimal": "none",
+          "low": "low",
+          "medium": null,
+          "high": "max",
+          "xhigh": null,
+          "max": "max"
+        },
+        "input": [
+          "text",
+          "image"
+        ],
+        "cost": {
+          "input": 0.07,
+          "output": 0.3,
+          "cacheRead": 0.002,
+          "cacheWrite": 0
+        },
+        "contextWindow": 984576,
+        "maxTokens": 16384,
+        "compat": {
+          "supportsStore": false,
+          "supportsDeveloperRole": false,
+          "supportsReasoningEffort": true,
+          "maxTokensField": "max_tokens",
+          "sendSessionAffinityHeaders": true,
+          "sessionAffinityFormat": "openrouter"
+        }
+      },
+      {
+        "id": "discretestack-compact",
+        "name": "DiscreteStack Compact",
+        "api": "openai-completions",
+        "provider": "discretestack",
+        "baseUrl": "http://127.0.0.1:12345/v1",
+        "reasoning": true,
+        "thinkingLevelMap": {
+          "off": "none",
+          "minimal": "none",
+          "low": "low",
+          "medium": null,
+          "high": "high",
+          "xhigh": null,
+          "max": "max"
+        },
+        "input": [
+          "text",
+          "image"
+        ],
+        "cost": {
+          "input": 0.05,
+          "output": 0.2,
+          "cacheRead": 0.015,
+          "cacheWrite": 0
+        },
+        "contextWindow": 984576,
+        "maxTokens": 64000,
+        "compat": {
+          "supportsStore": false,
+          "supportsDeveloperRole": true,
+          "supportsReasoningEffort": true,
+          "maxTokensField": "max_tokens",
+          "sendSessionAffinityHeaders": true,
+          "sessionAffinityFormat": "openrouter"
+        }
+      }
+    ]
+  },
+  {
+    "name": "custom model upserts precede overrides",
+    "overlay": {
+      "baseUrl": "http://127.0.0.1:12345/v1",
+      "api": "openai-completions",
+      "compat": {
+        "supportsStore": true
+      },
+      "models": [
+        {
+          "id": "discretestack-compact",
+          "name": "Replacement"
+        },
+        {
+          "id": "local-extra",
+          "name": "Extra",
+          "maxTokens": 2048
+        }
+      ],
+      "modelOverrides": {
+        "local-extra": {
+          "name": "Final",
+          "maxTokens": 1024
+        },
+        "missing": {
+          "name": "No model created"
+        }
+      }
+    },
+    "error": null,
+    "models": [
+      {
+        "id": "discretestack-max",
+        "name": "DiscreteStack Max",
+        "api": "openai-completions",
+        "provider": "discretestack",
+        "baseUrl": "http://127.0.0.1:12345/v1",
+        "reasoning": true,
+        "thinkingLevelMap": {
+          "off": "none",
+          "minimal": "none",
+          "low": "low",
+          "medium": null,
+          "high": "high",
+          "xhigh": null,
+          "max": "max"
+        },
+        "input": [
+          "text",
+          "image"
+        ],
+        "cost": {
+          "input": 0.07,
+          "output": 0.18,
+          "cacheRead": 0.002,
+          "cacheWrite": 0
+        },
+        "contextWindow": 984576,
+        "maxTokens": 64000,
+        "compat": {
+          "supportsStore": true,
+          "supportsDeveloperRole": false,
+          "supportsReasoningEffort": true,
+          "maxTokensField": "max_tokens",
+          "sendSessionAffinityHeaders": true,
+          "sessionAffinityFormat": "openrouter"
+        }
+      },
+      {
+        "id": "discretestack-compact",
+        "name": "Replacement",
+        "api": "openai-completions",
+        "provider": "discretestack",
+        "baseUrl": "http://127.0.0.1:12345/v1",
+        "reasoning": false,
+        "input": [
+          "text"
+        ],
+        "cost": {
+          "input": 0,
+          "output": 0,
+          "cacheRead": 0,
+          "cacheWrite": 0
+        },
+        "contextWindow": 128000,
+        "maxTokens": 16384,
+        "compat": {
+          "supportsStore": true
+        }
+      },
+      {
+        "id": "local-extra",
+        "name": "Final",
+        "api": "openai-completions",
+        "provider": "discretestack",
+        "baseUrl": "http://127.0.0.1:12345/v1",
+        "reasoning": false,
+        "input": [
+          "text"
+        ],
+        "cost": {
+          "input": 0,
+          "output": 0,
+          "cacheRead": 0,
+          "cacheWrite": 0
+        },
+        "contextWindow": 128000,
+        "maxTokens": 1024,
+        "compat": {
+          "supportsStore": true
+        }
+      }
+    ]
+  },
+  {
+    "name": "a malformed overlay falls back to native models",
+    "overlay": {
+      "oauth": "radius"
+    },
+    "error": "Provider \"discretestack\": Provider discretestack: \"baseUrl\" is required when \"oauth\" is set.",
+    "models": [
+      {
+        "id": "discretestack-max",
+        "name": "DiscreteStack Max",
+        "api": "openai-completions",
+        "provider": "discretestack",
+        "baseUrl": "https://api.discretestack.eu/v1",
+        "reasoning": true,
+        "thinkingLevelMap": {
+          "off": "none",
+          "minimal": "none",
+          "low": "low",
+          "medium": null,
+          "high": "high",
+          "xhigh": null,
+          "max": "max"
+        },
+        "input": [
+          "text",
+          "image"
+        ],
+        "cost": {
+          "input": 0.07,
+          "output": 0.18,
+          "cacheRead": 0.002,
+          "cacheWrite": 0
+        },
+        "contextWindow": 984576,
+        "maxTokens": 64000,
+        "compat": {
+          "supportsStore": false,
+          "supportsDeveloperRole": false,
+          "supportsReasoningEffort": true,
+          "maxTokensField": "max_tokens",
+          "sendSessionAffinityHeaders": true,
+          "sessionAffinityFormat": "openrouter"
+        }
+      },
+      {
+        "id": "discretestack-compact",
+        "name": "DiscreteStack Compact",
+        "api": "openai-completions",
+        "provider": "discretestack",
+        "baseUrl": "https://api.discretestack.eu/v1",
+        "reasoning": true,
+        "thinkingLevelMap": {
+          "off": "none",
+          "minimal": "none",
+          "low": "low",
+          "medium": null,
+          "high": "high",
+          "xhigh": null,
+          "max": "max"
+        },
+        "input": [
+          "text",
+          "image"
+        ],
+        "cost": {
+          "input": 0.05,
+          "output": 0.2,
+          "cacheRead": 0.015,
+          "cacheWrite": 0
+        },
+        "contextWindow": 984576,
+        "maxTokens": 64000,
+        "compat": {
+          "supportsStore": false,
+          "supportsDeveloperRole": false,
+          "supportsReasoningEffort": true,
+          "maxTokensField": "max_tokens",
+          "sendSessionAffinityHeaders": true,
+          "sessionAffinityFormat": "openrouter"
+        }
+      }
+    ]
+  }
+]
