@@ -7,11 +7,23 @@ use std::sync::{OnceLock, Weak};
 pub struct SessionHandle {
     session: Arc<OnceLock<Weak<AgentSession>>>,
     pub selection: Selection,
+    pub(crate) turn_classification: Option<Arc<crate::turn_classification::Registry>>,
+    share_classification: bool,
 }
 impl SessionHandle {
+    pub fn enable_turn_classification(&mut self, shared: bool) {
+        self.turn_classification = Some(Arc::new(crate::turn_classification::Registry::default()));
+        self.share_classification = shared;
+    }
     pub fn binding(&self, runtime: Arc<dyn AgentRuntime>) -> felan_extension::Binding {
         let mut b = felan_extension::Binding::new(runtime, Arc::new(self.clone()));
         b.automation.selection = Some(Arc::new(self.selection.clone()));
+        if self.share_classification {
+            b.automation.turn_classification = self
+                .turn_classification
+                .clone()
+                .map(|registry| registry as _);
+        }
         b
     }
     pub(crate) fn bind(&self, s: &Arc<AgentSession>) -> Result<()> {
@@ -97,10 +109,15 @@ impl HostActions for SessionHandle {
     fn set_thinking_level(&self, v: &str, persist: bool) -> Result<()> {
         let s = self.session()?;
         let event = s.change_thinking(v, persist)?;
-        if persist {
+        if event.is_none() && persist && s.turn_classification.is_none() {
             s.selection.manual_thinking();
         }
         if let Some(mut event) = event {
+            if persist {
+                s.manual_thinking_selection();
+            } else if let Some(dynamic) = &s.dynamic_thinking {
+                dynamic.automated_override();
+            }
             tokio::spawn(async move {
                 let ctx = s.context();
                 let dispatch = s.runner.notify(&mut event, &ctx);

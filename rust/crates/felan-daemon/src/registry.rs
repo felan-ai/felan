@@ -93,6 +93,7 @@ pub(crate) struct Entry {
     pub context_ui: Arc<crate::context_ui::DaemonUi>,
     pub engine: Arc<AgentSession>,
     pub execution_limits: crate::executions::Limits,
+    pub dynamic_savings: Option<Arc<crate::provider::usage::DynamicThinkingReporter>>,
     pub actions: Arc<crate::session_services::OpeningActions>,
     pub process_runtime: Arc<crate::process_runtime::ProcessRuntime>,
     pub runtime: Arc<dyn felan_runtime::AgentRuntime>,

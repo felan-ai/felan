@@ -1,0 +1,17 @@
+{
+  "name": "Use the requested session level without calling the classifier",
+  "tools": {},
+  "steps": [
+    {"send": {"op": "hello", "params": {"clientVersion": "$version", "protocol": 1, "kind": "headless", "interactionKinds": ["form"], "capabilities": [], "target": "$target"}}},
+    {"send": {"op": "sessions.create", "params": {"cwd": "$cwd", "thinking": "high"}}, "save": {"session": "result.sessionId"}},
+    {"send": {"op": "attach", "session": "$session", "params": {"expected": "$identity"}}},
+    {"send": {"op": "prompt", "session": "$session", "params": {"text": "Name a shape."}}, "save": {"run": "result.runId"}},
+    {"wait": {"change.type": "message.completed", "change.message.role": "user", "change.message.content.0.text": "Name a shape."}},
+    {"release": "reply-1"},
+    {"wait": {"change.type": "message.completed", "change.message.role": "assistant", "change.message.content.0.text": "Circle."}},
+    {"wait": {"change.type": "run.updated", "change.run.state": "idle", "change.run.id": "$run"}}
+  ],
+  "provider": [
+    {"model": "fixture-thinking", "effort": "high", "startAfter": "reply-1", "parts": [{"text": "Circle."}]}
+  ]
+}

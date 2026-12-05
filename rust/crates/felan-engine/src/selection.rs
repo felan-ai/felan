@@ -206,12 +206,22 @@ impl AgentSession {
         if let Some(mut event) = self.change_thinking(level, false)? {
             if !session_only {
                 self.selection.manual_model();
+                self.finish_classification();
+                if let Some(dynamic) = &self.dynamic_thinking {
+                    dynamic.manual();
+                }
+            } else if let Some(dynamic) = &self.dynamic_thinking {
+                dynamic.automated_override();
             }
             self.runner.notify(&mut event, &self.context()).await;
         }
         if changed {
             if !session_only {
                 self.selection.manual_model();
+                self.finish_classification();
+            }
+            if let Some(dynamic) = &self.dynamic_thinking {
+                dynamic.clear_pending();
             }
             self.runner
                 .notify(

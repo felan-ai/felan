@@ -30,6 +30,21 @@ impl AgentSession {
                 fields.shift_insert(index + 1, "timestamp".into(), timestamp);
             }
         }
+        if let E::MessageStart { message } | E::MessageEnd { message } = &mut event
+            && message["api"] == "anthropic-messages"
+            && let Some(fields) = message.as_object_mut()
+            && let Some(level) = fields.shift_remove("providerThinkingLevel")
+        {
+            // Pi adds provider effort when it builds the message and session effort after streaming.
+            let index = fields
+                .keys()
+                .position(|key| key == "timestamp")
+                .map_or(fields.len(), |i| i + 1);
+            fields.shift_insert(index, "providerThinkingLevel".into(), level);
+            if let Some(level) = fields.shift_remove("thinkingLevel") {
+                fields.insert("thinkingLevel".into(), level);
+            }
+        }
         if let E::MessageUpdate {
             message,
             assistant_message_event,
@@ -213,6 +228,9 @@ impl AgentSession {
             E::ToolExecutionUpdate { .. } | E::ToolExecutionEnd { .. } => {}
             E::TurnEnd { tool_results, .. } => {
                 if let Some((m, _, results, _)) = self.completed_turn(tool_results.len()) {
+                    if let Some(dynamic) = &self.dynamic_thinking {
+                        dynamic.observe(self, &m, &results);
+                    }
                     wire["message"] = m;
                     wire["toolResults"] = json!(results);
                 }

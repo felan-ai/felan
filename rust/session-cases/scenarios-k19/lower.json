@@ -1,0 +1,25 @@
+{
+  "name": "Lower effort from medium to low and classify a second prompt with session evidence",
+  "tools": {},
+  "steps": [
+    {"send": {"op": "hello", "params": {"clientVersion": "$version", "protocol": 1, "kind": "headless", "interactionKinds": ["form"], "capabilities": [], "target": "$target"}}},
+    {"send": {"op": "sessions.create", "params": {"cwd": "$cwd"}}, "save": {"session": "result.sessionId"}},
+    {"send": {"op": "attach", "session": "$session", "params": {"expected": "$identity"}}},
+    {"send": {"op": "prompt", "session": "$session", "params": {"text": "Name a color."}}, "save": {"run": "result.runId"}},
+    {"wait": {"change.type": "message.completed", "change.message.role": "user", "change.message.content.0.text": "Name a color."}},
+    {"release": "reply-1"},
+    {"wait": {"change.type": "message.completed", "change.message.role": "assistant", "change.message.content.0.text": "Violet."}},
+    {"wait": {"change.type": "run.updated", "change.run.state": "idle", "change.run.id": "$run"}},
+    {"send": {"op": "prompt", "session": "$session", "params": {"text": "Name one that contrasts with it."}}, "save": {"run": "result.runId"}},
+    {"wait": {"change.type": "message.completed", "change.message.role": "user", "change.message.content.0.text": "Name one that contrasts with it."}},
+    {"release": "reply-2"},
+    {"wait": {"change.type": "message.completed", "change.message.role": "assistant", "change.message.content.0.text": "Yellow."}},
+    {"wait": {"change.type": "run.updated", "change.run.state": "idle", "change.run.id": "$run"}}
+  ],
+  "provider": [
+    {"model": "jev-latest", "fixtureApi": "typesafe-system-one", "classifies": "Name a color.", "fixtureResponse": {"id": "fixture-effort", "answers": {"thinking:effort": {"type": "choice", "choice": "low", "probabilities": {"low": 1, "medium": 0, "high": 0}, "confidence": 1}}}},
+    {"model": "fixture-thinking", "effort": "low", "startAfter": "reply-1", "parts": [{"text": "Violet."}]},
+    {"model": "jev-latest", "fixtureApi": "typesafe-system-one", "classifies": "Name one that contrasts with it.", "fixtureResponse": {"id": "fixture-effort", "answers": {"thinking:effort": {"type": "choice", "choice": "high", "probabilities": {"low": 0, "medium": 0, "high": 1}, "confidence": 1}}}},
+    {"model": "fixture-thinking", "effort": "high", "startAfter": "reply-2", "parts": [{"text": "Yellow."}]}
+  ]
+}

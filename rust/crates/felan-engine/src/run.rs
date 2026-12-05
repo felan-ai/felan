@@ -35,6 +35,10 @@ impl Drop for Active<'_> {
     fn drop(&mut self) {
         *self.0.run_options.lock().unwrap() = None;
         *self.0.deferred.lock().unwrap() = None;
+        self.0.finish_classification();
+        if let Some(dynamic) = &self.0.dynamic_thinking {
+            dynamic.clear_pending();
+        }
         self.0.busy.send_replace(false);
     }
 }
@@ -137,6 +141,22 @@ impl AgentSession {
             source: input.source.unwrap_or(h::InputSource::Interactive),
             streaming_behavior: behavior.filter(|_| self.is_streaming()),
         };
+        let preflight = (!queue && !self.is_streaming())
+            .then_some(self.turn_classification.as_ref())
+            .flatten();
+        let abort_generation = preflight.map(|_| self.abort_generation.load(Ordering::Acquire));
+        if let Some(registry) = preflight {
+            registry.start(self, &text, images.as_ref().map_or(0, |v| v.len()));
+        }
+        struct Preflight<'a>(Option<&'a Arc<crate::turn_classification::Registry>>);
+        impl Drop for Preflight<'_> {
+            fn drop(&mut self) {
+                if let Some(registry) = self.0 {
+                    registry.finish();
+                }
+            }
+        }
+        let _preflight_cleanup = Preflight(preflight);
         match self.runner.input(e, &self.context()).await {
             h::InputReply::Handled => return Ok(Submission::Handled),
             h::InputReply::Continue => (),
@@ -184,6 +204,7 @@ impl AgentSession {
                 images,
             },
             started,
+            abort_generation,
         )
         .await?;
         Ok(Submission::Started)
@@ -312,12 +333,13 @@ impl AgentSession {
         Ok(())
     }
     pub(crate) async fn start(&self, trigger: h::Trigger) -> Result<()> {
-        self.start_notified(trigger, None).await
+        self.start_notified(trigger, None, None).await
     }
     async fn start_notified(
         &self,
         trigger: h::Trigger,
         started: Option<tokio::sync::oneshot::Sender<()>>,
+        abort_generation: Option<u64>,
     ) -> Result<()> {
         if self.closed.load(Ordering::Acquire) {
             return Err("Session is closed".into());
@@ -338,6 +360,11 @@ impl AgentSession {
             return Err("Agent is already processing.".into());
         }
         let _guard = Active(self);
+        if abort_generation
+            .is_some_and(|generation| generation != self.abort_generation.load(Ordering::Acquire))
+        {
+            return Ok(());
+        }
         if let Some(started) = started {
             let _ = started.send(());
         }
@@ -362,6 +389,19 @@ impl AgentSession {
             return Ok(());
         }
 
+        let request = match (&self.turn_classification, &trigger) {
+            (Some(registry), h::Trigger::User { prompt, images }) => {
+                let image_count = images.as_ref().map_or(0, Vec::len);
+                registry.start(self, prompt, image_count);
+                self.dynamic_thinking.as_ref().map(|_| {
+                    felan_extension::automation::ClassificationRequest {
+                        prompt: prompt.clone(),
+                        image_count,
+                    }
+                })
+            }
+            _ => None,
+        };
         let base = self.base.lock().unwrap().clone();
         let selected = base.selected_tools.clone();
         let mut e = h::BeforeAgentStart::new(trigger.clone(), base, Arc::new(prompt::render));
@@ -369,6 +409,13 @@ impl AgentSession {
             .runner
             .before_agent_start(&mut e, &self.context())
             .await;
+        if let (Some(dynamic), Some(request)) = (&self.dynamic_thinking, &request) {
+            dynamic.apply(self, request).await?;
+        }
+        self.finish_classification();
+        if self.aborted.load(Ordering::Acquire) {
+            return Ok(());
+        }
         let mut opts = e.options();
         if let Some(text) = &self.child_instructions {
             opts.sections
@@ -434,6 +481,13 @@ impl AgentSession {
         let aborted = self.aborted.load(Ordering::Acquire);
         if aborted {
             self.end_retry(Some(&json!("Retry cancelled")));
+        }
+        if let Some(dynamic) = &self.dynamic_thinking
+            && !aborted
+            && result.is_ok()
+            && *self.outcome.lock().unwrap() == h::Outcome::Completed
+        {
+            dynamic.settle(self).await;
         }
         self.cache_warmer.settled(self);
         *self.deferred.lock().unwrap() = Some(vec![]);

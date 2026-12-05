@@ -283,3 +283,101 @@ pub(crate) async fn report(
         diagnostics,
     })
 }
+
+pub(crate) struct DynamicThinkingReporter {
+    runtime: Arc<dyn felan_runtime::AgentRuntime>,
+    root_id: String,
+    project_key: String,
+    writer: tokio::sync::Mutex<Writer>,
+}
+
+#[derive(Default)]
+struct Writer {
+    id: Option<uuid::Uuid>,
+    sequence: u64,
+    buckets: IndexMap<String, Value>,
+}
+
+impl DynamicThinkingReporter {
+    pub(crate) fn new(runtime: Arc<dyn felan_runtime::AgentRuntime>, root_id: String) -> Self {
+        use sha2::{Digest, Sha256};
+        let project_key = hex::encode(Sha256::digest(runtime.cwd().to_string_lossy().as_bytes()));
+        Self {
+            runtime,
+            root_id,
+            project_key,
+            writer: Default::default(),
+        }
+    }
+}
+
+#[async_trait::async_trait]
+impl felan_extension::automation::SavingsReporter for DynamicThinkingReporter {
+    async fn report(
+        &self,
+        measurement: felan_extension::automation::SavingsMeasurement,
+    ) -> felan_extension::Result<()> {
+        use felan_extension::automation::SavingsOutcome;
+        let now = time::OffsetDateTime::now_utc();
+        let day = now.date().to_string();
+        let updated_at = format!(
+            "{day}T{:02}:{:02}:{:02}.{:03}Z",
+            now.hour(),
+            now.minute(),
+            now.second(),
+            now.millisecond()
+        );
+        let outcome = |value: SavingsOutcome| {
+            let tokens = value.tokens.map(|t| json!({"input":t.input as u64,"output":t.output as u64,"cacheRead":t.cache_read.unwrap_or(0.0) as u64,
+                "cacheWrite":t.cache_write.unwrap_or(0.0) as u64,"cacheWrite1h":t.cache_write_1h.unwrap_or(0.0) as u64}));
+            json!({"costUsd":value.cost_usd,"model":value.model,"tokens":tokens,"priceSource":"producer-reported"})
+        };
+        let bucket = json!({"day":day,"sessionId":self.root_id,"projectKey":self.project_key,
+            "producerId":"@felan-ai/agent-core/dynamic-thinking","category":"output-optimization",
+            "operation":measurement.operation,"basis":{"kind":"estimated-baseline","method":measurement.method},
+            "calls":1,"baseline":outcome(measurement.baseline),"actual":outcome(measurement.actual)});
+        if !outcome_valid(&bucket) {
+            return Err("Invalid dynamic thinking savings measurement".into());
+        }
+        let mut writer = self.writer.lock().await;
+        let k = key(&bucket);
+        if let Some(previous) = writer.buckets.get_mut(&k) {
+            merge(previous, &bucket);
+        } else {
+            writer.buckets.insert(k, bucket);
+            if writer.buckets.len() > 2000 {
+                writer.buckets.shift_remove_index(0);
+            }
+        }
+        let id = *writer.id.get_or_insert_with(uuid::Uuid::new_v4);
+        writer.sequence += 1;
+        let seq = writer.sequence;
+        let bytes = felan_json::to_string(
+            &json!({"version":1,"writerId":id.to_string(),"sequence":seq,"updatedAt":updated_at,
+            "buckets":writer.buckets.values().collect::<Vec<_>>()}),
+        );
+        if bytes.len() > 2 * 1024 * 1024 {
+            return Err("Savings snapshot exceeds size limit".into());
+        }
+        let directory = PathBuf::from(format!("savings/v1/writers/{id}"));
+        let storage = self.runtime.storage(StorageScope::Agent);
+        storage
+            .mkdir(&directory, true)
+            .await
+            .map_err(|e| e.to_string())?;
+        storage
+            .write_file(&directory.join(format!("{seq}.json")), bytes.as_bytes())
+            .await
+            .map_err(|e| e.to_string())?;
+        if seq > 4 {
+            let _ = storage
+                .remove(&directory.join(format!("{}.json", seq - 4)), false)
+                .await;
+        }
+        Ok(())
+    }
+}
+
+fn outcome_valid(bucket: &Value) -> bool {
+    outcome(&bucket["baseline"]) && outcome(&bucket["actual"])
+}

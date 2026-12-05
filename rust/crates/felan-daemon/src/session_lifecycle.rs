@@ -442,6 +442,18 @@ impl Registry {
                 )
             };
             opts.thinking_level = comp.thinking_level;
+            opts.dynamic_thinking = comp.dynamic_thinking;
+            let dynamic_savings = if opts.runtime.classifier().is_some() {
+                if identity.parent.is_none() || opts.dynamic_thinking {
+                    opts.actions.enable_turn_classification(identity.parent.is_none());
+                }
+                self.entry(&identity.root).ok().and_then(|root| root.dynamic_savings.clone()).or_else(|| {
+                    Some(Arc::new(crate::provider::usage::DynamicThinkingReporter::new(opts.runtime.clone(), identity.root.clone())))
+                })
+            } else { None };
+            if opts.dynamic_thinking {
+                opts.dynamic_thinking_savings = dynamic_savings.clone().map(|reporter| reporter as _);
+            }
             opts.skill_paths = comp.skill_paths;
             use felan_engine::resources::LocalSkillScope;
             opts.skill_scopes = indexmap::IndexMap::from([
@@ -652,6 +664,7 @@ impl Registry {
                 services,
                 engine: engine.clone(),
                 execution_limits,
+                dynamic_savings,
                 actions,
                 projection,
                 model_registry: registry,

@@ -3,7 +3,7 @@ import { createServer } from 'node:http';
 import { EventEmitter, once } from 'node:events';
 import { createRequire } from 'node:module';
 import { join } from 'node:path';
-import { mkdirSync, realpathSync, writeFileSync } from 'node:fs';
+import { copyFileSync, mkdirSync, realpathSync, writeFileSync } from 'node:fs';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { zstdDecompressSync } from 'node:zlib';
 import { llamaFixture } from './llama-fixture.mjs';
@@ -44,7 +44,12 @@ export async function provider(i, scripts, records, host = 'm1', titles = [], {
   contextWindow = 128000, input = ['text'], inputLimits, settings = {}, providerName = 'm1', modelId = 'script', extraModels = [],
   api = 'openai-completions', extraProviders = {}, shellKey = false, refuseUpgrade = false, compat,
   reasoning = false, promptCache, cost = { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 }, fixtureAuth, catalogDiscovery, llama, stallUpgrade = false, proxy = false,
+  hostConfig,
 } = {}) {
+  if (hostConfig !== undefined) {
+    assert(hostConfig instanceof URL && hostConfig.protocol === 'file:', 'Expected an explicit fixture host file URL');
+    copyFileSync(hostConfig, i.host);
+  }
   const router = llama && llamaFixture(i, llama, records);
   let failure, next = 0, titleIndex = 0;
   let connectionCount = 0, refusals = 0, requestCount = 0;

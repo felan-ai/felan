@@ -2,8 +2,10 @@
 mod actions;
 mod bridge;
 mod compaction;
+mod dynamic_thinking;
 mod events;
 mod tool_approval;
+mod turn_classification;
 pub use tool_approval::ToolApproval;
 mod cache_warming;
 mod navigation;
@@ -65,6 +67,8 @@ pub struct SessionOptions {
     pub model: Option<Model>,
     pub scoped_models: Vec<ScopedModel>,
     pub thinking_level: Option<String>,
+    pub dynamic_thinking: bool,
+    pub dynamic_thinking_savings: Option<Arc<dyn felan_extension::automation::SavingsReporter>>,
     pub settings: Value,
     pub write_settings: Option<SettingsWriter>,
     pub runner: Runner,
@@ -96,6 +100,8 @@ impl SessionOptions {
             model: None,
             scoped_models: vec![],
             thinking_level: None,
+            dynamic_thinking: false,
+            dynamic_thinking_savings: None,
             settings: json!({}),
             write_settings: None,
             runner: Runner::default(),
@@ -158,6 +164,7 @@ pub struct AgentSession {
     activities: watch::Sender<usize>,
     deferred: Mutex<Option<Vec<run::Deferred>>>,
     aborted: AtomicBool,
+    abort_generation: AtomicU64,
     closing: AtomicBool,
     closed: AtomicBool,
     turn: AtomicU64,
@@ -179,6 +186,8 @@ pub struct AgentSession {
     pub selection: Selection,
     scoped: Mutex<Vec<ScopedModel>>,
     invalidated: AtomicBool,
+    turn_classification: Option<Arc<turn_classification::Registry>>,
+    dynamic_thinking: Option<dynamic_thinking::DynamicThinking>,
 }
 impl AgentSession {
     pub async fn create(o: SessionOptions) -> Result<Arc<Self>> {
@@ -187,6 +196,12 @@ impl AgentSession {
         Ok(s)
     }
     pub async fn compose(mut o: SessionOptions) -> Result<Arc<Self>> {
+        if o.dynamic_thinking
+            && o.runtime.classifier().is_some()
+            && o.actions.turn_classification.is_none()
+        {
+            o.actions.enable_turn_classification(false);
+        }
         let history = o.transcript.build_session_context();
         let existing = !history.messages.is_empty();
         let models = Arc::new(o.runner.model_registry(o.models));
@@ -372,6 +387,9 @@ impl AgentSession {
         o.context.session_access = Some(Arc::new(handle.clone()));
         o.context.model_registry = Some(models.clone());
         o.context.tool_host = Some(Arc::new(handle.clone()));
+        let dynamic_thinking =
+            (o.dynamic_thinking && o.runtime.classifier().is_some() && o.thinking_level.is_none())
+                .then(|| dynamic_thinking::DynamicThinking::new(o.dynamic_thinking_savings));
         let s = Arc::new(Self {
             agent,
             cache_warmer: Default::default(),
@@ -402,6 +420,7 @@ impl AgentSession {
             activities: watch::channel(0).0,
             deferred: Default::default(),
             aborted: false.into(),
+            abort_generation: 0.into(),
             closing: false.into(),
             closed: false.into(),
             turn: 0.into(),
@@ -422,6 +441,8 @@ impl AgentSession {
             skill_generation: 0.into(),
             selected: selected.into(),
             selection: handle.selection.clone(),
+            turn_classification: handle.turn_classification.clone(),
+            dynamic_thinking,
             scoped: Mutex::new(o.scoped_models),
             invalidated: false.into(),
         });
@@ -710,13 +731,13 @@ impl AgentSession {
         level: &str,
         persist: bool,
     ) -> Result<Option<h::ThinkingLevelSelect>> {
-        let state = self.state();
-        let v = clamp_thinking_level(&state.model, level);
+        let (model, previous) = self.agent.selection();
+        let v = clamp_thinking_level(&model, level);
         self.agent.set_thinking_level(v.into());
         if persist {
             self.update_settings(|s| s["defaultThinkingLevel"] = json!(level))?;
         }
-        if state.thinking_level == v {
+        if previous == v {
             return Ok(None);
         }
         self.transcript
@@ -727,16 +748,30 @@ impl AgentSession {
         self.emit(json!({"type":"thinking_level_changed","level":v}));
         Ok(Some(h::ThinkingLevelSelect {
             level: serde_json::from_value(json!(v)).map_err(err)?,
-            previous_level: serde_json::from_value(json!(state.thinking_level)).map_err(err)?,
+            previous_level: serde_json::from_value(json!(previous)).map_err(err)?,
         }))
     }
     pub async fn set_thinking_level(&self, level: &str, persist: bool) -> Result<()> {
         let event = self.change_thinking(level, persist)?;
-        self.selection.manual_thinking();
         if let Some(mut event) = event {
+            self.manual_thinking_selection();
             self.runner.notify(&mut event, &self.context()).await;
+        } else if self.turn_classification.is_none() {
+            self.selection.manual_thinking();
         }
         Ok(())
+    }
+    fn finish_classification(&self) {
+        if let Some(registry) = &self.turn_classification {
+            registry.finish();
+        }
+    }
+    fn manual_thinking_selection(&self) {
+        self.selection.manual_thinking();
+        if let Some(dynamic) = &self.dynamic_thinking {
+            dynamic.manual();
+        }
+        self.finish_classification();
     }
     pub async fn wait_for_idle(&self) {
         let mut rx = self.activities.subscribe();
@@ -748,11 +783,15 @@ impl AgentSession {
         self.request_abort();
     }
     pub fn request_abort(&self) {
+        if self.turn_classification.is_some() {
+            self.abort_generation.fetch_add(1, Ordering::AcqRel);
+        }
         if self.is_streaming() {
             self.aborted.store(true, Ordering::Release);
             self.retry_cancel.send_replace(());
             self.agent.abort();
         }
+        self.finish_classification();
         if let Some(signal) = self.summary.lock().unwrap().as_ref() {
             signal.cancel();
         }
