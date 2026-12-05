@@ -818,6 +818,7 @@ dependencies = [
  "felan-ext-browser",
  "felan-ext-claude-code",
  "felan-ext-codebase-memory",
+ "felan-ext-codemode",
  "felan-ext-codex",
  "felan-ext-context",
  "felan-ext-context-view",
@@ -986,6 +987,29 @@ dependencies = [
  "tempfile",
  "tokio",
  "uuid",
+]
+
+[[package]]
+name = "felan-ext-codemode"
+version = "0.0.0"
+dependencies = [
+ "async-trait",
+ "base64",
+ "felan-agent",
+ "felan-extension",
+ "felan-json",
+ "felan-models",
+ "felan-runtime",
+ "futures",
+ "icu_collator",
+ "icu_segmenter",
+ "indexmap",
+ "rand",
+ "rquickjs",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "tokio",
 ]
 
 [[package]]
@@ -3378,6 +3402,15 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "d902046e6a28a1e4c3cab97258a0ce11e994903f01c2d97a9447a0b3df85f4f6"
 
 [[package]]
+name = "relative-path"
+version = "2.0.4"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "860463dbb4c1d8d2df5b9938771d671ec6f30a8acea945add969ad74987b2ff0"
+dependencies = [
+ "serde_core",
+]
+
+[[package]]
 name = "reqwest"
 version = "0.13.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -3427,6 +3460,35 @@ dependencies = [
  "libc",
  "untrusted",
  "windows-sys 0.52.0",
+]
+
+[[package]]
+name = "rquickjs"
+version = "0.15.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "7a4dcc7db1e888829a16605ecec1c3a9a77aced8f768f2edd8206aabfeeef5eb"
+dependencies = [
+ "rquickjs-core",
+]
+
+[[package]]
+name = "rquickjs-core"
+version = "0.15.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "4e1d41096cc0f517c0549e590c4aeca7ddde905b5e8db4a30b184210378f5bc5"
+dependencies = [
+ "hashbrown",
+ "relative-path",
+ "rquickjs-sys",
+]
+
+[[package]]
+name = "rquickjs-sys"
+version = "0.15.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "a0204d8d85764c3e52c58764a91cfcd962d4f3eeb7cba6f37f570e86d4c3a940"
+dependencies = [
+ "cc",
 ]
 
 [[package]]

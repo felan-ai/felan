@@ -1,3 +1,6 @@
+pub type SessionExtensionFactory =
+    fn(&serde_json::Value) -> crate::Result<Option<Box<dyn felan_extension::Extension>>>;
+
 #[cfg(unix)]
 pub(crate) mod native;
 #[cfg(unix)]
@@ -34,6 +37,7 @@ mod local {
         interruptions: Mutex<Vec<(String, String)>>,
         schedule: super::output::Schedule,
         extensions: Extensions,
+        session_extension: Option<super::SessionExtensionFactory>,
         projector: Option<Arc<crate::projection::Projector>>,
         process_adapter: Option<Arc<dyn crate::processes::DetachedProcessAdapter>>,
         registry: OnceLock<Arc<Registry>>,
@@ -48,6 +52,7 @@ mod local {
                 interruptions: Default::default(),
                 schedule: super::output::Schedule::new(),
                 extensions,
+                session_extension: None,
                 projector: None,
                 process_adapter: None,
                 registry: Default::default(),
@@ -55,6 +60,10 @@ mod local {
                 remote_secrets: None,
                 remote_http: None,
             }
+        }
+        pub fn with_session_extension(mut self, create: super::SessionExtensionFactory) -> Self {
+            self.session_extension = Some(create);
+            self
         }
         pub fn with_message_projector(
             mut self,
@@ -569,12 +578,14 @@ mod local {
             self.maintenance.clone()
         }
         async fn create_registry_and_broker(&self, i: RegistryInputs) -> Result<()> {
-            let registry = Arc::new(Registry::new(
+            let mut registry = Registry::new(
                 i,
                 self.extensions.clone(),
                 self.projector.clone(),
                 self.process_adapter.clone(),
-            )?);
+            )?;
+            registry.session_extension = self.session_extension;
+            let registry = Arc::new(registry);
             registry.recover_host_questions()?;
             self.maintenance.bind(&registry);
             self.registry.set(registry).map_err(|_| reject("busy"))

@@ -44,6 +44,7 @@ felan-ext-prompt-history.workspace = true
 felan-ext-session-title.workspace = true
 
 [target.'cfg(unix)'.dependencies]
+felan-ext-codemode = { path = "../felan-ext-codemode" }
 async-trait.workspace = true
 base64.workspace = true
 felan-auth.workspace = true

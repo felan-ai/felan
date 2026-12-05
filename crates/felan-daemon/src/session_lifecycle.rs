@@ -40,24 +40,12 @@ fn catalog(
     sources: &indexmap::IndexMap<String, String>,
     disable_skill_commands: bool,
 ) -> Result<Value> {
-    let mut active = indexmap::IndexMap::new();
-    for t in engine.state().context.tools {
-        let d = t.declaration();
-        active.insert(
-            d.name.clone(),
-            json!({"name":d.name,"description":d.description,"parameters":d.parameters}),
-        );
-    }
-    // The catalog follows registry order. The active list appends a tool that a package
-    // registers after startup, which would move it behind tools of later packages.
+    // Codemode changes descriptions in model requests, but the client catalog uses the registered descriptions.
     let mut defs = indexmap::IndexMap::new();
     for d in engine.registered_tool_declarations() {
-        let def = active.shift_remove(&d.name).unwrap_or_else(
-            || json!({"name":d.name,"description":d.description,"parameters":d.parameters}),
-        );
+        let def = json!({"name":d.name,"description":d.description,"parameters":d.parameters});
         defs.insert(d.name, def);
     }
-    defs.extend(active);
     defs.insert(
         "powershell".into(),
         felan_json::parse(include_str!("session_lifecycle/powershell.json"))?,
@@ -440,10 +428,17 @@ impl Registry {
             });
             let ui = crate::ui_vocabulary::UiVocabulary::new(port.clone());
             let mut opts = SessionOptions::new(runtime.clone(), transcript, models.clone());
+            opts.settings = crate::configuration::read_engine_settings(&dir.join("settings.json"))?;
+            let session_extension = self.session_extension
+                .map(|create| create(&opts.settings)).transpose()?.flatten();
+            let mut trusted_inline_paths = comp.trusted_inline_paths;
+            if let Some(ext) = &session_extension {
+                trusted_inline_paths.push(format!("<inline:{}>", ext.name()));
+            }
             let approval_port = port.clone();
             opts.tool_approval = Some(felan_engine::ToolApproval {
                 approval_exempt_tools: comp.approval_exempt_tools,
-                trusted_inline_paths: comp.trusted_inline_paths,
+                trusted_inline_paths,
                 request: Arc::new(move |call, args, signal| {
                     let port = approval_port.clone();
                     Box::pin(async move {
@@ -451,7 +446,6 @@ impl Registry {
                     })
                 }),
             });
-            opts.settings = crate::configuration::read_engine_settings(&dir.join("settings.json"))?;
             let execution_limits = if identity.root == id {
                 crate::executions::Limits::from_settings(&opts.settings)
             } else {
@@ -508,6 +502,11 @@ impl Registry {
             if let Some(router) = comp.llama {
                 let ext = crate::provider::local::llama::LlamaExtension::new(router, slot.clone(), Arc::new(owner.clone()));
                 opts.runner.load(&ext, &[], opts.actions.binding(runtime.clone())).await.map_err(unavailable)?;
+            }
+            if let Some(ext) = session_extension {
+                let mut binding = opts.actions.binding(runtime.clone());
+                binding.actions = actions.clone();
+                opts.runner.load(ext.as_ref(), &[], binding).await.map_err(unavailable)?;
             }
             for package in &comp.packages {
                 let ext = (self.extensions)(package)

@@ -245,6 +245,17 @@ async fn start(
             .find(|(name, _)| *name == package)
             .map(|(_, create)| create(&builtins))
     }))
+    .with_session_extension(|settings| {
+        use felan_ext_codemode::{CodemodeExtension, LocalCodemodeMode};
+        let mode = LocalCodemodeMode::from_settings(settings)
+            .map_err(|message| Error::new("unavailable", message))?;
+        Ok((mode != LocalCodemodeMode::Off).then(|| {
+            Box::new(CodemodeExtension {
+                mode,
+                inline_budget: settings["codemode"]["inlineBudget"].as_f64(),
+            }) as Box<dyn felan_extension::Extension>
+        }))
+    })
     .with_remote_secrets(secrets)
     .with_remote_http(http)
     .with_detached_process_adapter(Arc::new(process_adapter::LocalProcessAdapter))

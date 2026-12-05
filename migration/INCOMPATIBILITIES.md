@@ -170,6 +170,12 @@ pi-tui loads a compiled helper to read the state of the modifier keys. With it, 
 ### I-029 The trial installation (`felan-cli`, `felan-client`, `felan-daemon`, `felan-daemon-bin`)
 With `FELAN_RUST_TRIAL_HOME` set and no `--daemon-runtime`, the Rust build runs as a second installation in that directory (ADR-039). The original has no such target. In that mode `felan login` is an alias of the ACP login, session stores outside the trial home are refused, and a session whose working directory would make project lookup reach a production `.felan` directory is refused. Nobody notices without the variable. It goes away when the production target opens (F1).
 
+### I-030 The codemode sandbox (`felan-ext-codemode`)
+The original runs QuickJS-NG compiled to WebAssembly. The Rust build compiles the same engine into the binary (ADR-038 names the layout, `MAP.md` K15 the choice).
+- A script that exceeds the memory limit and catches the error continues in the original. In Rust the script fails with `InternalError: out of memory`. The recorded case is `memory-limit`.
+- A malformed `// @options` line reports the JSON error of the Rust parser, not of `JSON.parse`. The text before the colon is the same. The recorded case is `options-bad-json`.
+- Until the open items of K15 are done, the tool description declares the result of a tool that has an output schema, such as `bash`, as a string where the original declares the object type. Nobody notices while `codemode.mode` is unset, which is the default.
+
 ## Small differences in diagnostics
 
 - Invalid model configuration and invalid JSON report the Rust parser's wording, not the TypeBox or V8 text. Error codes are equal.

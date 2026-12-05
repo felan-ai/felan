@@ -1,0 +1,36 @@
+[package]
+name = "felan-ext-codemode"
+description = "JavaScript sandbox for nested tool calls."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+async-trait.workspace = true
+base64.workspace = true
+felan-agent.workspace = true
+felan-extension.workspace = true
+felan-json.workspace = true
+felan-models.workspace = true
+felan-runtime.workspace = true
+futures.workspace = true
+icu_collator.workspace = true
+icu_segmenter = "=2.4.0"
+indexmap.workspace = true
+rquickjs = { version = "0.15.0", default-features = false, features = ["std"] }
+rand.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+tokio = { workspace = true, features = ["macros", "rt", "sync", "time"] }
+
+[features]
+migration = []
+
+[dev-dependencies]
+tempfile.workspace = true
