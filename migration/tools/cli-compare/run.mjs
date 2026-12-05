@@ -8,7 +8,7 @@ import { StringDecoder } from 'node:string_decoder';
 import { parseArgs } from 'node:util';
 import { provider } from '../session-compare/provider.mjs';
 import { attached, originalCases } from './catalog.mjs';
-import { cli, fixture, repo, reserve, root, sandbox, start, targetFor, tsDaemon } from './isolation.mjs';
+import { cli, fixture, killFixtureGroups, repo, reserve, root, sandbox, start, targetFor, tsDaemon } from './isolation.mjs';
 import { buildTap, readTap } from './native-tap.mjs';
 import { declareStreamingUsage, differences, normalize, rules } from './normalize.mjs';
 
@@ -95,11 +95,7 @@ function fixtureProcesses(i) {
 }
 
 function cleanFixture(i, running) {
-  for (const child of running) if (child.pid) killGroup(child.pid);
-  for (const { pid, group } of fixtureProcesses(i)) {
-    assert(pid > 1 && group > 1 && group !== process.pid, 'Unexpected fixture process group');
-    killGroup(group);
-  }
+  killFixtureGroups(running, () => fixtureProcesses(i), killGroup);
   for (const dir of [i.path, i.directory, join(root, 'coordinator')]) rmSync(dir, { recursive: true, force: true });
 }
 

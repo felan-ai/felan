@@ -119,3 +119,17 @@ export function start(f, profile, cmd, args, stdin = null, keepInput = false) {
   done.catch(() => {});
   return { child, done };
 }
+
+export function killFixtureGroups(running, scan, kill) {
+  const signaled = new Set();
+  const killOnce = group => {
+    if (signaled.has(group)) return;
+    kill(group);
+    signaled.add(group);
+  };
+  for (const { pid } of running) if (pid) killOnce(pid);
+  for (const { pid, group } of scan()) {
+    assert(pid > 1 && group > 1 && group !== process.pid, 'Unexpected fixture process group');
+    killOnce(group);
+  }
+}

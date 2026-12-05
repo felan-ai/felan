@@ -5,7 +5,7 @@ import { createServer } from 'node:net';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { attached, originalCases } from './catalog.mjs';
-import { assertFixture, fixture, reserve, root, sandbox, start, tmp } from './isolation.mjs';
+import { assertFixture, fixture, killFixtureGroups, reserve, root, sandbox, start, tmp } from './isolation.mjs';
 import { readTap } from './native-tap.mjs';
 import { differences, normalize } from './normalize.mjs';
 
@@ -90,6 +90,26 @@ test('reservation and target validation reject unsafe aliases, environment, and 
   rmSync(f.environment.TMPDIR, { recursive: true });
   symlinkSync(f.environment.HOME, f.environment.TMPDIR);
   assert.throws(() => assertFixture(f.environment));
+});
+
+test('fixture cleanup signals each group once, even when the process list repeats it', () => {
+  const client = process.pid + 1, wrapper = client + 1, daemon = wrapper + 1;
+  const signaled = [];
+  killFixtureGroups([{ pid: client }], () => {
+    assert.deepEqual(signaled, [client]);
+    return [{ pid: client, group: client }, { pid: wrapper, group: wrapper }, { pid: daemon, group: wrapper }];
+  }, group => signaled.push(group));
+  assert.deepEqual(signaled, [client, wrapper]);
+});
+
+test('fixture cleanup propagates a group signal error without retrying', () => {
+  const group = process.pid + 1, failure = Object.assign(new Error('kill EPERM'), { code: 'EPERM' });
+  let attempts = 0;
+  assert.throws(() => killFixtureGroups([], () => [{ pid: group, group }], () => {
+    attempts++;
+    throw failure;
+  }), error => error === failure);
+  assert.equal(attempts, 1);
 });
 
 test('the sandbox permits only its fixture socket, one TCP port, and fixture writes', { skip: process.platform !== 'darwin' }, async t => {

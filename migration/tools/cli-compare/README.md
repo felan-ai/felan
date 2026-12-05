@@ -34,6 +34,8 @@ The runner reserves `/tmp/felan-cli-compare` by creating a private directory. It
 
 The client starts its daemon through its normal launch path. For a different daemon executable, the TypeScript loader resolves the daemon entry point to `daemon-wrapper.mjs`. A Rust client uses `FELAN_DAEMON_COMMAND` instead. When set on an explicitly isolated launch, execute that absolute path with the standard daemon arguments: serialized isolated target, optional `--host-config PATH` and `--replace IDENTITY`, and `--foreground` for a foreground launch. Leave descriptor 3 open for detached readiness. The wrapper computes the provider and config digests for a native daemon. It captures reads from the isolated IPC listener and leaves the wire and the client unchanged. This variable must not redirect production launches.
 
+At the end of a case, the runner sends `SIGKILL` once per fixture process group. The wrapper and daemon can share a group. On macOS a second signal can return `EPERM` while the first signal is still causing that group to exit. If a signal fails and the group still has a member that has not exited, the runner reports the group's members and fails the case.
+
 ## Coverage
 
 The catalog is in `catalog.mjs`. These cases include deliberate failures. An exit code other than zero is a match when the reference has that code.
