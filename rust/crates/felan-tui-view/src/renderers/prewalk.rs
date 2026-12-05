@@ -91,9 +91,7 @@ pub fn prewalk_answer(
                 .ok_or("Prewalk form is missing its response action.")?;
             let values = if selected == "Provide feedback" {
                 let feedback = feedback.unwrap_or_default();
-                if feedback.len() > *max_feedback_bytes {
-                    return Err("This response is too large. Shorten the feedback and try again.");
-                }
+                validate_feedback(feedback, *max_feedback_bytes)?;
                 json!({"feedback": feedback})
             } else {
                 json!({})
@@ -104,4 +102,11 @@ pub fn prewalk_answer(
     Ok(
         json!({"kind": "form", "actionId": action["id"], "outcome": action["outcome"], "values": values}),
     )
+}
+
+pub fn validate_feedback(feedback: &str, max_bytes: usize) -> Result<(), &'static str> {
+    if feedback.len() > max_bytes {
+        return Err("This response is too large. Shorten the feedback and try again.");
+    }
+    Ok(())
 }

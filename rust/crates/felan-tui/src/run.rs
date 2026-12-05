@@ -84,12 +84,9 @@ async fn run(
     client: SessionClient,
     options: TerminalOptions,
 ) -> std::result::Result<TerminalExit, String> {
-    let mut preferences = ClientPreferences::load(options.config_root.clone()).await?;
-    if let Some(presentation) = options.presentation.as_object().filter(|v| !v.is_empty()) {
-        preferences = preferences
-            .update(None, json!({"presentation":presentation}))
-            .await?;
-    }
+    let preferences = ClientPreferences::load(options.config_root.clone())
+        .await?
+        .with_presentation_overrides(options.presentation)?;
     let capabilities = crate::terminal_capabilities::terminal_capabilities().await;
     let mode = get_terminal_color_mode(capabilities);
     let appearance = Rc::new(Cell::new(ClientThemes::appearance_hint(

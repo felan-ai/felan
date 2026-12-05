@@ -403,7 +403,7 @@ pub(crate) async fn present_active(
     Ok(())
 }
 
-fn fullscreen() -> CustomOptions {
+pub(crate) fn fullscreen() -> CustomOptions {
     full_overlay(OverlayAnchor::TopLeft)
 }
 

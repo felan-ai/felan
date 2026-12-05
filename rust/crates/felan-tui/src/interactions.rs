@@ -12,6 +12,7 @@ use felan_client::{
     ui::{present_ui_element, ui_text},
 };
 use felan_protocol::{InteractionKind, Operation};
+use felan_tui_core::component_handle;
 use felan_tui_dialogs::dialogs::{
     CustomOptions, DialogCallback, DialogId, DialogOptions, ThemeSource, TuiDialogHost, TuiDialogs,
 };
@@ -20,8 +21,12 @@ use felan_tui_forms::{
     FormHost, NoticeLevel, create_generic_tui_driver, present_ask_user_form,
 };
 use felan_tui_input::SharedKeybindings;
+use felan_tui_panels::plan_review::{PlanResult, PlanReview};
 use felan_tui_screen::{InputAction, SharedTui, Tui};
-use felan_tui_view::subagents::types::NoteLevel;
+use felan_tui_view::{
+    renderers::prewalk::{PrewalkForm, prepare_prewalk, prewalk_answer, validate_feedback},
+    subagents::types::NoteLevel,
+};
 use felan_tui_widgets::SelectItem;
 use serde_json::{Value, json};
 use tokio::sync::{Notify, mpsc, oneshot};
@@ -510,6 +515,12 @@ async fn present_request(
     let title = ui_text(string(&request["title"]));
     let kind = string(&request["kind"]);
     match kind {
+        "form"
+            if request["form"]["hint"]["id"] == "prewalk.plan-review"
+                && request["form"]["hint"]["version"] == "1" =>
+        {
+            present_prewalk(local, &request["form"], signal).await
+        }
         "form" => present_ask_user_form(&request["form"], host, signal, config, None).await,
         "tool_approval" | "select" => {
             let (title, items) = if kind == "select" {
@@ -590,6 +601,74 @@ async fn present_request(
     }
 }
 
+async fn present_prewalk(
+    local: &LocalDialogs,
+    form: &Value,
+    signal: &CancellationToken,
+) -> Result<Option<Value>> {
+    if signal.is_cancelled() {
+        return Ok(None);
+    }
+    let invalid = |message| Error::new("invalid_request", message);
+    let prepared = prepare_prewalk(form).map_err(invalid)?;
+    let selected = match &prepared {
+        PrewalkForm::Entry { title, choices } => {
+            let choices = choices.each_ref().map(|label| choice(label, label, None));
+            local
+                .select(title, &choices, DialogOptions::default(), signal)
+                .await?
+                .map(|label| (label, None))
+        }
+        PrewalkForm::Review {
+            markdown,
+            max_feedback_bytes,
+        } => {
+            let max = *max_feedback_bytes;
+            local
+                .run(signal, |dialogs, tui, done| {
+                    let host = tui.host();
+                    let images = tui.terminal_images();
+                    dialogs.custom(
+                        tui,
+                        false,
+                        None,
+                        crate::panels::fullscreen(),
+                        done,
+                        |finish| {
+                            component_handle(
+                                PlanReview::new(
+                                    host,
+                                    (local.theme)(),
+                                    local.keys.clone(),
+                                    markdown,
+                                    finish,
+                                    Some(Rc::new(move |result: &PlanResult| {
+                                        result.feedback.as_deref().and_then(|feedback| {
+                                            validate_feedback(feedback, max)
+                                                .err()
+                                                .map(str::to_owned)
+                                        })
+                                    })),
+                                )
+                                .with_terminal_images(images),
+                            )
+                        },
+                    )
+                })
+                .await?
+                .map(|result| (result.action.to_owned(), result.feedback))
+        }
+    };
+    if signal.is_cancelled() {
+        return Ok(None);
+    }
+    selected
+        .map(|(action, feedback)| {
+            prewalk_answer(form, &prepared, &action, feedback.as_deref()).map_err(invalid)
+        })
+        .transpose()
+}
+
 pub async fn present_element(
     controller: &TuiSessionController,
     host: &TerminalFormHost,
@@ -621,4 +700,31 @@ pub async fn present_element(
             .await?;
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn prewalk_feedback_matches_original_byte_limit() {
+        let recorded = felan_json::parse(include_str!("../cases/mounts.json")).unwrap();
+        let cases = recorded["prewalk"].as_array().unwrap();
+        for case in cases {
+            let form = &case["form"];
+            let prepared = prepare_prewalk(form).unwrap();
+            let feedback = case["feedback"].as_str().unwrap();
+            let PrewalkForm::Review {
+                max_feedback_bytes, ..
+            } = prepared
+            else {
+                panic!("expected a plan review form");
+            };
+            let validation = validate_feedback(feedback, max_feedback_bytes).err();
+            assert_eq!(json!(validation), case["validation"], "{feedback:?}");
+            let answer = prewalk_answer(form, &prepared, "Provide feedback", Some(feedback)).ok();
+            assert_eq!(json!(answer), case["answer"], "{feedback:?}");
+        }
+        println!("{} Prewalk feedback cases matched", cases.len());
+    }
 }

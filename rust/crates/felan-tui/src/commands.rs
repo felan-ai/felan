@@ -216,7 +216,7 @@ impl CommandContext {
                 return Ok(Outcome::Accepted);
             }
             "agents" => return Ok(Outcome::Agents(argument.into())),
-            "remote" => return Ok(outcome(remote::submit(controller, argument).await?)),
+            "remote" => return Ok(outcome(remote::submit(self, argument).await?)),
             "settings" if argument.is_empty() => {
                 self.settings().await?;
                 return Ok(Outcome::Accepted);

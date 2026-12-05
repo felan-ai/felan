@@ -10,7 +10,7 @@ use felan_client::{
     ui::{status_text, ui_text},
 };
 use felan_protocol::Execution;
-use felan_tui_agents::{AGENT_NAVIGATOR_SHORTCUT, AgentRailEditor, AgentRailEditorOptions};
+use felan_tui_agents::{AgentRailEditor, AgentRailEditorOptions};
 use felan_tui_core::{Component, Container, Lines, component_handle, erase_component, lines};
 use felan_tui_dialogs::dialogs::{ThemeSource, TuiDialogs};
 use felan_tui_editor::{
@@ -18,7 +18,7 @@ use felan_tui_editor::{
     RealAutocompleteIo,
 };
 use felan_tui_forms::ask_user_tool_presentation;
-use felan_tui_input::{SharedKeybindings, is_key_release, matches_key};
+use felan_tui_input::{SharedKeybindings, is_key_release};
 use felan_tui_panels::{
     powerline::{Config, Display, PowerlineFooter},
     processes::completion_presentation,
@@ -182,11 +182,13 @@ impl DaemonTuiScreen {
                     ask_user_tool_presentation(name).or_else(|| terminal_tool_presentation(name))
                 }),
             )
-            .with_terminal_images(images),
+            .with_terminal_images(images.clone()),
         );
-        transcript
-            .borrow_mut()
-            .set_message_presentation(Some(completion_presentation()));
+        {
+            let mut transcript = transcript.borrow_mut();
+            transcript.set_images(crate::terminal_capabilities::tool_images(&images));
+            transcript.set_message_presentation(Some(completion_presentation()));
+        }
         let header = component_handle(Text::new("", 1, 1, None));
         let notices = component_handle(Container::default());
         let content = component_handle(Container::default());
@@ -315,7 +317,7 @@ impl DaemonTuiScreen {
                     Some(Input::Submit("/tools".into(), true))
                 } else if binding("app.history.search") {
                     Some(Input::Submit("/prompt-history".into(), true))
-                } else if matches_key(data.as_bytes(), AGENT_NAVIGATOR_SHORTCUT) {
+                } else if binding("app.agents.open") {
                     Some(Input::Agent(String::new()))
                 } else if binding("app.message.followUp") {
                     Some(Input::FollowUp)
@@ -410,6 +412,7 @@ impl DaemonTuiScreen {
     }
 
     pub fn apply_preferences(&self, values: &Value) -> Result<(), String> {
+        crate::preferences::apply_keybindings(&self.dialogs.keys, values)?;
         let mut tui = self.dialogs.tui.borrow_mut();
         tui.set_show_hardware_cursor(values["hardwareCursor"] == true)
             .map_err(|error| error.to_string())?;

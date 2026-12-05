@@ -1,5 +1,6 @@
 import { keys, screen, settle } from '../../../../scripts/tui-parity/scenarios/helpers.mjs';
 import { webOrigin } from '../../session-compare/web-fixture.mjs';
+import prewalkReview from './prewalk-review.mjs';
 
 const until = text => ({ wait: { text, timeoutMs: 20000 } });
 const stable = () => settle(3500);
@@ -8,6 +9,7 @@ const reply = text => ({ parts: [{ text }] });
 const turn = (prompt, answer) => [{ prompt }, until(answer), idle()];
 
 export default [
+  ...prewalkReview,
   {
     id: 'k8-memory',
     tools: {},

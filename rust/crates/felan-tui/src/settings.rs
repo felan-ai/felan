@@ -541,10 +541,14 @@ impl CommandContext {
                     );
                     screen.update(next.values());
                     preferences.replace(next);
-                    Ok(Some(value))
+                    Ok::<_, String>(Some(value))
                 }
                 .await;
-                done(result);
+                done(result.map_err(|error| {
+                    let message = format!("Client preferences: {error}");
+                    screen.controller.set_notice(&message);
+                    message
+                }));
             });
         });
         SettingsEntry {

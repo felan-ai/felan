@@ -1,0 +1,1868 @@
+{
+  "preferences": [
+    {
+      "name": "launch presentation and live keys",
+      "overrides": {
+        "askUser": {
+          "displayMode": "overlay"
+        }
+      },
+      "legacy": {
+        "terminal": {
+          "showImages": false
+        },
+        "extensionConfig": {
+          "context-view": {
+            "displayMode": "overlay"
+          }
+        }
+      },
+      "patch": {
+        "keybindings": {
+          "app.tools.inspect": "ctrl+b"
+        },
+        "presentation": {
+          "askUser": {
+            "singleSelectLayout": "list"
+          }
+        }
+      },
+      "accepted": true,
+      "notice": "Display preferences saved. Running daemon execution is unchanged.",
+      "beforeKeys": [
+        "alt+t"
+      ],
+      "afterKeys": [
+        "ctrl+b"
+      ],
+      "effective": {
+        "askUser": {
+          "displayMode": "overlay",
+          "singleSelectLayout": "list",
+          "overlayToggleKey": "alt+o",
+          "commentToggleKey": "ctrl+g"
+        },
+        "tasks": {
+          "displayMode": "inline"
+        },
+        "promptHistory": {
+          "displayMode": "inline"
+        },
+        "contextView": {
+          "displayMode": "overlay"
+        },
+        "powerline": {
+          "style": "minimal",
+          "charset": "text",
+          "autoWrap": true,
+          "padding": 1,
+          "lines": [
+            {
+              "segments": {
+                "directory": {
+                  "enabled": true,
+                  "style": "fish"
+                },
+                "git": {
+                  "enabled": true,
+                  "showSha": false
+                },
+                "savings": {
+                  "enabled": true,
+                  "align": "right"
+                }
+              }
+            },
+            {
+              "segments": {
+                "context": {
+                  "enabled": true,
+                  "displayStyle": "text",
+                  "showTokensOnly": true
+                },
+                "session": {
+                  "enabled": true,
+                  "type": "cost"
+                },
+                "subscription": {
+                  "enabled": true,
+                  "showProviderName": false,
+                  "showReset": true
+                },
+                "model": {
+                  "enabled": true,
+                  "align": "right"
+                }
+              }
+            },
+            {
+              "segments": {
+                "status": {
+                  "enabled": true
+                }
+              }
+            }
+          ]
+        }
+      },
+      "persisted": {
+        "presentation": {
+          "askUser": {
+            "displayMode": "inline",
+            "singleSelectLayout": "list",
+            "overlayToggleKey": "alt+o",
+            "commentToggleKey": "ctrl+g"
+          },
+          "tasks": {
+            "displayMode": "inline"
+          },
+          "promptHistory": {
+            "displayMode": "inline"
+          },
+          "contextView": {
+            "displayMode": "overlay"
+          },
+          "powerline": {
+            "style": "minimal",
+            "charset": "text",
+            "autoWrap": true,
+            "padding": 1,
+            "lines": [
+              {
+                "segments": {
+                  "directory": {
+                    "enabled": true,
+                    "style": "fish"
+                  },
+                  "git": {
+                    "enabled": true,
+                    "showSha": false
+                  },
+                  "savings": {
+                    "enabled": true,
+                    "align": "right"
+                  }
+                }
+              },
+              {
+                "segments": {
+                  "context": {
+                    "enabled": true,
+                    "displayStyle": "text",
+                    "showTokensOnly": true
+                  },
+                  "session": {
+                    "enabled": true,
+                    "type": "cost"
+                  },
+                  "subscription": {
+                    "enabled": true,
+                    "showProviderName": false,
+                    "showReset": true
+                  },
+                  "model": {
+                    "enabled": true,
+                    "align": "right"
+                  }
+                }
+              },
+              {
+                "segments": {
+                  "status": {
+                    "enabled": true
+                  }
+                }
+              }
+            ]
+          }
+        },
+        "theme": "felan-dark",
+        "hideThinking": false,
+        "showImages": false,
+        "imageWidthCells": 60,
+        "outputPad": 1,
+        "toolDisplay": "grouped",
+        "keybindings": {
+          "app.tools.inspect": "ctrl+b"
+        },
+        "hardwareCursor": false,
+        "clearOnShrink": false,
+        "terminalProgress": false,
+        "editorPadding": 1,
+        "autocompleteMaxVisible": 5,
+        "mermaid": "streaming",
+        "quietStartup": false,
+        "fullscreenScrollbar": "auto",
+        "fullscreenCopyOnSelect": true,
+        "fullscreenWheelScrollLines": "auto"
+      }
+    },
+    {
+      "name": "concurrent presentation edit",
+      "patch": {
+        "presentation": {
+          "askUser": {
+            "displayMode": "inline",
+            "singleSelectLayout": "list"
+          }
+        }
+      },
+      "external": {
+        "askUser": {
+          "displayMode": "overlay"
+        }
+      },
+      "accepted": true,
+      "notice": "Display preferences saved. Running daemon execution is unchanged.",
+      "beforeKeys": [
+        "alt+t"
+      ],
+      "afterKeys": [
+        "alt+t"
+      ],
+      "effective": {
+        "askUser": {
+          "displayMode": "overlay",
+          "singleSelectLayout": "list",
+          "overlayToggleKey": "alt+o",
+          "commentToggleKey": "ctrl+g"
+        },
+        "tasks": {
+          "displayMode": "inline"
+        },
+        "promptHistory": {
+          "displayMode": "inline"
+        },
+        "contextView": {
+          "displayMode": "inline"
+        },
+        "powerline": {
+          "style": "minimal",
+          "charset": "text",
+          "autoWrap": true,
+          "padding": 1,
+          "lines": [
+            {
+              "segments": {
+                "directory": {
+                  "enabled": true,
+                  "style": "fish"
+                },
+                "git": {
+                  "enabled": true,
+                  "showSha": false
+                },
+                "savings": {
+                  "enabled": true,
+                  "align": "right"
+                }
+              }
+            },
+            {
+              "segments": {
+                "context": {
+                  "enabled": true,
+                  "displayStyle": "text",
+                  "showTokensOnly": true
+                },
+                "session": {
+                  "enabled": true,
+                  "type": "cost"
+                },
+                "subscription": {
+                  "enabled": true,
+                  "showProviderName": false,
+                  "showReset": true
+                },
+                "model": {
+                  "enabled": true,
+                  "align": "right"
+                }
+              }
+            },
+            {
+              "segments": {
+                "status": {
+                  "enabled": true
+                }
+              }
+            }
+          ]
+        }
+      },
+      "persisted": {
+        "presentation": {
+          "askUser": {
+            "displayMode": "overlay",
+            "singleSelectLayout": "list",
+            "overlayToggleKey": "alt+o",
+            "commentToggleKey": "ctrl+g"
+          },
+          "tasks": {
+            "displayMode": "inline"
+          },
+          "promptHistory": {
+            "displayMode": "inline"
+          },
+          "contextView": {
+            "displayMode": "inline"
+          },
+          "powerline": {
+            "style": "minimal",
+            "charset": "text",
+            "autoWrap": true,
+            "padding": 1,
+            "lines": [
+              {
+                "segments": {
+                  "directory": {
+                    "enabled": true,
+                    "style": "fish"
+                  },
+                  "git": {
+                    "enabled": true,
+                    "showSha": false
+                  },
+                  "savings": {
+                    "enabled": true,
+                    "align": "right"
+                  }
+                }
+              },
+              {
+                "segments": {
+                  "context": {
+                    "enabled": true,
+                    "displayStyle": "text",
+                    "showTokensOnly": true
+                  },
+                  "session": {
+                    "enabled": true,
+                    "type": "cost"
+                  },
+                  "subscription": {
+                    "enabled": true,
+                    "showProviderName": false,
+                    "showReset": true
+                  },
+                  "model": {
+                    "enabled": true,
+                    "align": "right"
+                  }
+                }
+              },
+              {
+                "segments": {
+                  "status": {
+                    "enabled": true
+                  }
+                }
+              }
+            ]
+          }
+        },
+        "theme": "felan-dark",
+        "hideThinking": false,
+        "showImages": true,
+        "imageWidthCells": 60,
+        "outputPad": 1,
+        "toolDisplay": "grouped",
+        "keybindings": {},
+        "hardwareCursor": false,
+        "clearOnShrink": false,
+        "terminalProgress": false,
+        "editorPadding": 1,
+        "autocompleteMaxVisible": 5,
+        "mermaid": "streaming",
+        "quietStartup": false,
+        "fullscreenScrollbar": "auto",
+        "fullscreenCopyOnSelect": true,
+        "fullscreenWheelScrollLines": "auto"
+      }
+    },
+    {
+      "name": "invalid ask-user shortcut",
+      "patch": {
+        "presentation": {
+          "askUser": {
+            "overlayToggleKey": "ctrl++o"
+          }
+        }
+      },
+      "accepted": false,
+      "notice": "Client preferences: Invalid ask-user shortcut.",
+      "beforeKeys": [
+        "alt+t"
+      ],
+      "afterKeys": [
+        "alt+t"
+      ],
+      "effective": {
+        "askUser": {
+          "displayMode": "inline",
+          "singleSelectLayout": "auto",
+          "overlayToggleKey": "alt+o",
+          "commentToggleKey": "ctrl+g"
+        },
+        "tasks": {
+          "displayMode": "inline"
+        },
+        "promptHistory": {
+          "displayMode": "inline"
+        },
+        "contextView": {
+          "displayMode": "inline"
+        },
+        "powerline": {
+          "style": "minimal",
+          "charset": "text",
+          "autoWrap": true,
+          "padding": 1,
+          "lines": [
+            {
+              "segments": {
+                "directory": {
+                  "enabled": true,
+                  "style": "fish"
+                },
+                "git": {
+                  "enabled": true,
+                  "showSha": false
+                },
+                "savings": {
+                  "enabled": true,
+                  "align": "right"
+                }
+              }
+            },
+            {
+              "segments": {
+                "context": {
+                  "enabled": true,
+                  "displayStyle": "text",
+                  "showTokensOnly": true
+                },
+                "session": {
+                  "enabled": true,
+                  "type": "cost"
+                },
+                "subscription": {
+                  "enabled": true,
+                  "showProviderName": false,
+                  "showReset": true
+                },
+                "model": {
+                  "enabled": true,
+                  "align": "right"
+                }
+              }
+            },
+            {
+              "segments": {
+                "status": {
+                  "enabled": true
+                }
+              }
+            }
+          ]
+        }
+      },
+      "persisted": null
+    },
+    {
+      "name": "valid disabled shortcut",
+      "patch": {
+        "presentation": {
+          "askUser": {
+            "commentToggleKey": " OFF "
+          }
+        }
+      },
+      "accepted": true,
+      "notice": "Display preferences saved. Running daemon execution is unchanged.",
+      "beforeKeys": [
+        "alt+t"
+      ],
+      "afterKeys": [
+        "alt+t"
+      ],
+      "effective": {
+        "askUser": {
+          "displayMode": "inline",
+          "singleSelectLayout": "auto",
+          "overlayToggleKey": "alt+o",
+          "commentToggleKey": " OFF "
+        },
+        "tasks": {
+          "displayMode": "inline"
+        },
+        "promptHistory": {
+          "displayMode": "inline"
+        },
+        "contextView": {
+          "displayMode": "inline"
+        },
+        "powerline": {
+          "style": "minimal",
+          "charset": "text",
+          "autoWrap": true,
+          "padding": 1,
+          "lines": [
+            {
+              "segments": {
+                "directory": {
+                  "enabled": true,
+                  "style": "fish"
+                },
+                "git": {
+                  "enabled": true,
+                  "showSha": false
+                },
+                "savings": {
+                  "enabled": true,
+                  "align": "right"
+                }
+              }
+            },
+            {
+              "segments": {
+                "context": {
+                  "enabled": true,
+                  "displayStyle": "text",
+                  "showTokensOnly": true
+                },
+                "session": {
+                  "enabled": true,
+                  "type": "cost"
+                },
+                "subscription": {
+                  "enabled": true,
+                  "showProviderName": false,
+                  "showReset": true
+                },
+                "model": {
+                  "enabled": true,
+                  "align": "right"
+                }
+              }
+            },
+            {
+              "segments": {
+                "status": {
+                  "enabled": true
+                }
+              }
+            }
+          ]
+        }
+      },
+      "persisted": {
+        "presentation": {
+          "askUser": {
+            "displayMode": "inline",
+            "singleSelectLayout": "auto",
+            "overlayToggleKey": "alt+o",
+            "commentToggleKey": " OFF "
+          },
+          "tasks": {
+            "displayMode": "inline"
+          },
+          "promptHistory": {
+            "displayMode": "inline"
+          },
+          "contextView": {
+            "displayMode": "inline"
+          },
+          "powerline": {
+            "style": "minimal",
+            "charset": "text",
+            "autoWrap": true,
+            "padding": 1,
+            "lines": [
+              {
+                "segments": {
+                  "directory": {
+                    "enabled": true,
+                    "style": "fish"
+                  },
+                  "git": {
+                    "enabled": true,
+                    "showSha": false
+                  },
+                  "savings": {
+                    "enabled": true,
+                    "align": "right"
+                  }
+                }
+              },
+              {
+                "segments": {
+                  "context": {
+                    "enabled": true,
+                    "displayStyle": "text",
+                    "showTokensOnly": true
+                  },
+                  "session": {
+                    "enabled": true,
+                    "type": "cost"
+                  },
+                  "subscription": {
+                    "enabled": true,
+                    "showProviderName": false,
+                    "showReset": true
+                  },
+                  "model": {
+                    "enabled": true,
+                    "align": "right"
+                  }
+                }
+              },
+              {
+                "segments": {
+                  "status": {
+                    "enabled": true
+                  }
+                }
+              }
+            ]
+          }
+        },
+        "theme": "felan-dark",
+        "hideThinking": false,
+        "showImages": true,
+        "imageWidthCells": 60,
+        "outputPad": 1,
+        "toolDisplay": "grouped",
+        "keybindings": {},
+        "hardwareCursor": false,
+        "clearOnShrink": false,
+        "terminalProgress": false,
+        "editorPadding": 1,
+        "autocompleteMaxVisible": 5,
+        "mermaid": "streaming",
+        "quietStartup": false,
+        "fullscreenScrollbar": "auto",
+        "fullscreenCopyOnSelect": true,
+        "fullscreenWheelScrollLines": "auto"
+      }
+    }
+  ],
+  "remote": [
+    {
+      "argument": "login http://127.0.0.1:42",
+      "responses": [
+        {
+          "configured": false,
+          "state": "connecting",
+          "share": "on-request",
+          "apiUrl": "http://127.0.0.1:42",
+          "projects": [],
+          "pending": 0,
+          "sessions": 0,
+          "pairing": {
+            "userCode": "TEST-CODE",
+            "verificationUri": "http://127.0.0.1:42/pair",
+            "verificationUriComplete": "http://127.0.0.1:42/pair?code=TEST-CODE",
+            "expiresAt": 1766784000000
+          }
+        },
+        {
+          "configured": false,
+          "state": "stopped",
+          "share": "on-request",
+          "apiUrl": "http://127.0.0.1:42",
+          "projects": [],
+          "pending": 0,
+          "sessions": 0
+        }
+      ],
+      "approve": false,
+      "events": [
+        [
+          "request",
+          "remote.configure",
+          {
+            "action": "login",
+            "apiUrl": "http://127.0.0.1:42"
+          },
+          null
+        ],
+        [
+          "select",
+          "Approve this machine on Felan\n\nCode: TEST-CODE\nOpen: http://127.0.0.1:42/pair?code=TEST-CODE",
+          [
+            {
+              "value": "cancel",
+              "label": "Cancel pairing"
+            }
+          ]
+        ],
+        [
+          "open",
+          "http://127.0.0.1:42/pair?code=TEST-CODE"
+        ],
+        [
+          "request",
+          "remote.configure",
+          {
+            "action": "cancel_pairing"
+          },
+          null
+        ],
+        [
+          "notice",
+          "Felan login cancelled."
+        ]
+      ],
+      "accepted": false
+    },
+    {
+      "argument": "login",
+      "responses": [
+        {
+          "configured": false,
+          "state": "connecting",
+          "share": "on-request",
+          "apiUrl": "http://127.0.0.1:42",
+          "projects": [],
+          "pending": 0,
+          "sessions": 0,
+          "pairing": {
+            "userCode": "TEST-CODE",
+            "verificationUri": "http://127.0.0.1:42/pair",
+            "verificationUriComplete": "http://127.0.0.1:42/pair?code=TEST-CODE",
+            "expiresAt": 1766784000000
+          }
+        },
+        {
+          "configured": true,
+          "state": "connected",
+          "share": "on-request",
+          "apiUrl": "http://127.0.0.1:42",
+          "projects": [
+            {
+              "id": "project",
+              "name": "Notebook",
+              "path": "/fixture"
+            }
+          ],
+          "pending": 3,
+          "sessions": 2,
+          "host": {
+            "id": "01234567-fixture"
+          },
+          "supported": {
+            "protocol": [
+              1,
+              2
+            ],
+            "rowSchemaVersion": [
+              3
+            ]
+          }
+        }
+      ],
+      "approve": true,
+      "events": [
+        [
+          "request",
+          "remote.configure",
+          {
+            "action": "login"
+          },
+          null
+        ],
+        [
+          "select",
+          "Approve this machine on Felan\n\nCode: TEST-CODE\nOpen: http://127.0.0.1:42/pair?code=TEST-CODE",
+          [
+            {
+              "value": "cancel",
+              "label": "Cancel pairing"
+            }
+          ]
+        ],
+        [
+          "open",
+          "http://127.0.0.1:42/pair?code=TEST-CODE"
+        ],
+        [
+          "request",
+          "remote.status",
+          {},
+          null
+        ],
+        [
+          "notice",
+          "Felan login saved · this machine is paired"
+        ]
+      ],
+      "accepted": true
+    },
+    {
+      "argument": "login",
+      "responses": [
+        {
+          "configured": true,
+          "state": "connected",
+          "share": "on-request",
+          "apiUrl": "http://127.0.0.1:42",
+          "projects": [
+            {
+              "id": "project",
+              "name": "Notebook",
+              "path": "/fixture"
+            }
+          ],
+          "pending": 3,
+          "sessions": 2,
+          "host": {
+            "id": "01234567-fixture"
+          },
+          "supported": {
+            "protocol": [
+              1,
+              2
+            ],
+            "rowSchemaVersion": [
+              3
+            ]
+          }
+        }
+      ],
+      "approve": false,
+      "events": [
+        [
+          "request",
+          "remote.configure",
+          {
+            "action": "login"
+          },
+          null
+        ],
+        [
+          "notice",
+          "Felan login saved"
+        ]
+      ],
+      "accepted": true
+    },
+    {
+      "argument": "login https://user:pass@example.invalid",
+      "responses": [],
+      "approve": false,
+      "events": [
+        [
+          "notice",
+          "Usage: /remote login [http(s)://apiUrl]"
+        ]
+      ],
+      "accepted": false
+    },
+    {
+      "argument": "status extra",
+      "responses": [],
+      "approve": false,
+      "events": [
+        [
+          "notice",
+          "Usage: /remote [status|on|off|login [apiUrl]|logout|share all|on-request|open [name]|close]"
+        ]
+      ],
+      "accepted": false
+    },
+    {
+      "argument": "on extra",
+      "responses": [],
+      "approve": false,
+      "events": [
+        [
+          "notice",
+          "Usage: /remote [status|on|off|login [apiUrl]|logout|share all|on-request|open [name]|close]"
+        ]
+      ],
+      "accepted": false
+    },
+    {
+      "argument": "off extra",
+      "responses": [],
+      "approve": false,
+      "events": [
+        [
+          "notice",
+          "Usage: /remote [status|on|off|login [apiUrl]|logout|share all|on-request|open [name]|close]"
+        ]
+      ],
+      "accepted": false
+    },
+    {
+      "argument": "logout extra",
+      "responses": [],
+      "approve": false,
+      "events": [
+        [
+          "notice",
+          "Usage: /remote [status|on|off|login [apiUrl]|logout|share all|on-request|open [name]|close]"
+        ]
+      ],
+      "accepted": false
+    },
+    {
+      "argument": "close extra",
+      "responses": [],
+      "approve": false,
+      "events": [
+        [
+          "notice",
+          "Usage: /remote [status|on|off|login [apiUrl]|logout|share all|on-request|open [name]|close]"
+        ]
+      ],
+      "accepted": false
+    },
+    {
+      "argument": "status",
+      "responses": [
+        {
+          "configured": true,
+          "state": "connected",
+          "share": "on-request",
+          "apiUrl": "http://127.0.0.1:42",
+          "projects": [
+            {
+              "id": "project",
+              "name": "Notebook",
+              "path": "/fixture"
+            }
+          ],
+          "pending": 3,
+          "sessions": 2,
+          "host": {
+            "id": "01234567-fixture"
+          },
+          "supported": {
+            "protocol": [
+              1,
+              2
+            ],
+            "rowSchemaVersion": [
+              3
+            ]
+          },
+          "message": "Fixture connected"
+        }
+      ],
+      "approve": false,
+      "events": [
+        [
+          "request",
+          "remote.status",
+          {},
+          null
+        ],
+        [
+          "select",
+          "Remote connected",
+          [
+            {
+              "value": "message",
+              "label": "Fixture connected"
+            },
+            {
+              "value": "host",
+              "label": "Host: 01234567 · paired"
+            },
+            {
+              "value": "share",
+              "label": "Share: on-request"
+            },
+            {
+              "value": "summary",
+              "label": "3 pending events · 2 shared sessions"
+            },
+            {
+              "value": "project",
+              "label": "Project: Notebook · /fixture"
+            },
+            {
+              "value": "api",
+              "label": "API: http://127.0.0.1:42"
+            },
+            {
+              "value": "supported",
+              "label": "Supported protocol: 1, 2 · row schema: 3"
+            }
+          ]
+        ]
+      ],
+      "accepted": true
+    },
+    {
+      "argument": "",
+      "responses": [
+        {
+          "configured": false,
+          "state": "stopped",
+          "share": "on-request",
+          "apiUrl": "http://127.0.0.1:42",
+          "projects": [],
+          "pending": 0,
+          "sessions": 0
+        }
+      ],
+      "approve": false,
+      "events": [
+        [
+          "request",
+          "remote.status",
+          {},
+          null
+        ],
+        [
+          "select",
+          "Remote stopped",
+          [
+            {
+              "value": "host",
+              "label": "Host: not registered · not paired"
+            },
+            {
+              "value": "share",
+              "label": "Share: on-request"
+            },
+            {
+              "value": "summary",
+              "label": "0 pending events · 0 shared sessions"
+            },
+            {
+              "value": "projects",
+              "label": "No remote projects open"
+            },
+            {
+              "value": "api",
+              "label": "API: http://127.0.0.1:42"
+            }
+          ]
+        ]
+      ],
+      "accepted": true
+    },
+    {
+      "argument": "on",
+      "responses": [
+        {
+          "configured": false,
+          "state": "stopped",
+          "share": "on-request",
+          "apiUrl": "http://127.0.0.1:42",
+          "projects": [],
+          "pending": 0,
+          "sessions": 0
+        },
+        {}
+      ],
+      "approve": false,
+      "events": [
+        [
+          "request",
+          "remote.status",
+          {},
+          null
+        ],
+        [
+          "request",
+          "session.remote",
+          {
+            "shared": true
+          },
+          "session"
+        ],
+        [
+          "notice",
+          "Sharing this session with Felan. Sharing starts after /remote login."
+        ]
+      ],
+      "accepted": true
+    },
+    {
+      "argument": "off",
+      "responses": [
+        {}
+      ],
+      "approve": false,
+      "events": [
+        [
+          "request",
+          "session.remote",
+          {
+            "shared": false
+          },
+          "session"
+        ],
+        [
+          "notice",
+          "Stopped sharing this session. Already shared history stays on Felan."
+        ]
+      ],
+      "accepted": true
+    },
+    {
+      "argument": "logout",
+      "responses": [
+        {
+          "configured": false,
+          "state": "stopped",
+          "share": "on-request",
+          "apiUrl": "http://127.0.0.1:42",
+          "projects": [],
+          "pending": 0,
+          "sessions": 0
+        }
+      ],
+      "approve": false,
+      "events": [
+        [
+          "request",
+          "remote.configure",
+          {
+            "action": "logout"
+          },
+          null
+        ],
+        [
+          "notice",
+          "Logged out of Felan. Already shared history stays on Felan."
+        ]
+      ],
+      "accepted": true
+    },
+    {
+      "argument": "share all",
+      "responses": [
+        {
+          "configured": false,
+          "state": "stopped",
+          "share": "all",
+          "apiUrl": "http://127.0.0.1:42",
+          "projects": [],
+          "pending": 0,
+          "sessions": 0
+        }
+      ],
+      "approve": false,
+      "events": [
+        [
+          "request",
+          "remote.configure",
+          {
+            "action": "share",
+            "share": "all"
+          },
+          null
+        ],
+        [
+          "notice",
+          "Sharing all sessions with Felan. Sharing starts after /remote login."
+        ]
+      ],
+      "accepted": true
+    },
+    {
+      "argument": "share on-request",
+      "responses": [
+        {
+          "configured": false,
+          "state": "stopped",
+          "share": "on-request",
+          "apiUrl": "http://127.0.0.1:42",
+          "projects": [],
+          "pending": 0,
+          "sessions": 0
+        }
+      ],
+      "approve": false,
+      "events": [
+        [
+          "request",
+          "remote.configure",
+          {
+            "action": "share",
+            "share": "on-request"
+          },
+          null
+        ],
+        [
+          "notice",
+          "Sharing sessions on request. Use /remote on to share a session."
+        ]
+      ],
+      "accepted": true
+    },
+    {
+      "argument": "open Violet notebook",
+      "responses": [
+        {
+          "configured": true,
+          "state": "connected",
+          "share": "on-request",
+          "apiUrl": "http://127.0.0.1:42",
+          "projects": [
+            {
+              "id": "project",
+              "name": "Notebook",
+              "path": "/fixture"
+            }
+          ],
+          "pending": 3,
+          "sessions": 2,
+          "host": {
+            "id": "01234567-fixture"
+          },
+          "supported": {
+            "protocol": [
+              1,
+              2
+            ],
+            "rowSchemaVersion": [
+              3
+            ]
+          }
+        }
+      ],
+      "approve": false,
+      "events": [
+        [
+          "request",
+          "remote.configure",
+          {
+            "action": "open_project",
+            "path": "/fixture",
+            "name": "Violet notebook"
+          },
+          null
+        ],
+        [
+          "notice",
+          "Opened this directory as a remote project on Felan."
+        ]
+      ],
+      "accepted": true
+    },
+    {
+      "argument": "close",
+      "responses": [
+        {
+          "configured": true,
+          "state": "connected",
+          "share": "on-request",
+          "apiUrl": "http://127.0.0.1:42",
+          "projects": [
+            {
+              "id": "project",
+              "name": "Notebook",
+              "path": "/fixture"
+            }
+          ],
+          "pending": 3,
+          "sessions": 2,
+          "host": {
+            "id": "01234567-fixture"
+          },
+          "supported": {
+            "protocol": [
+              1,
+              2
+            ],
+            "rowSchemaVersion": [
+              3
+            ]
+          }
+        },
+        {
+          "configured": false,
+          "state": "stopped",
+          "share": "on-request",
+          "apiUrl": "http://127.0.0.1:42",
+          "projects": [],
+          "pending": 0,
+          "sessions": 0
+        }
+      ],
+      "approve": false,
+      "events": [
+        [
+          "request",
+          "remote.status",
+          {},
+          null
+        ],
+        [
+          "request",
+          "remote.configure",
+          {
+            "action": "close_project",
+            "id": "project"
+          },
+          null
+        ],
+        [
+          "notice",
+          "Closed the remote project for this directory."
+        ]
+      ],
+      "accepted": true
+    },
+    {
+      "argument": "close",
+      "responses": [
+        {
+          "configured": false,
+          "state": "stopped",
+          "share": "on-request",
+          "apiUrl": "http://127.0.0.1:42",
+          "projects": [],
+          "pending": 0,
+          "sessions": 0
+        }
+      ],
+      "approve": false,
+      "events": [
+        [
+          "request",
+          "remote.status",
+          {},
+          null
+        ],
+        [
+          "notice",
+          "No remote project is open for this directory."
+        ]
+      ],
+      "accepted": false
+    }
+  ],
+  "images": [
+    {
+      "protocol": null,
+      "projection": {
+        "agentId": "fixture",
+        "cwd": "/fixture",
+        "messages": [
+          {
+            "role": "assistant",
+            "content": [
+              {
+                "type": "toolCall",
+                "id": "image-call",
+                "name": "example",
+                "arguments": {}
+              }
+            ],
+            "timestamp": 1,
+            "stopReason": "toolUse"
+          },
+          {
+            "role": "toolResult",
+            "toolCallId": "image-call",
+            "toolName": "example",
+            "content": [
+              {
+                "type": "image",
+                "data": "iVBORw0KGgoAAAANSUhEUgAAAUAAAAABCAIAAAAggeCAAAAAEUlEQVR4nGNgGAWjYBQMWQAAA8EAARu47OgAAAAASUVORK5CYII=",
+                "mimeType": "image/png"
+              }
+            ],
+            "isError": false,
+            "timestamp": 2
+          }
+        ],
+        "pendingTools": [],
+        "tools": [],
+        "settings": {
+          "hideThinking": false,
+          "showImages": false,
+          "imageWidthCells": 10,
+          "outputPad": 1,
+          "toolMode": "full",
+          "mermaid": "off"
+        }
+      },
+      "cols": [],
+      "placeholder": true
+    },
+    {
+      "protocol": null,
+      "projection": {
+        "agentId": "fixture",
+        "cwd": "/fixture",
+        "messages": [
+          {
+            "role": "assistant",
+            "content": [
+              {
+                "type": "toolCall",
+                "id": "image-call",
+                "name": "example",
+                "arguments": {}
+              }
+            ],
+            "timestamp": 1,
+            "stopReason": "toolUse"
+          },
+          {
+            "role": "toolResult",
+            "toolCallId": "image-call",
+            "toolName": "example",
+            "content": [
+              {
+                "type": "image",
+                "data": "iVBORw0KGgoAAAANSUhEUgAAAUAAAAABCAIAAAAggeCAAAAAEUlEQVR4nGNgGAWjYBQMWQAAA8EAARu47OgAAAAASUVORK5CYII=",
+                "mimeType": "image/png"
+              }
+            ],
+            "isError": false,
+            "timestamp": 2
+          }
+        ],
+        "pendingTools": [],
+        "tools": [],
+        "settings": {
+          "hideThinking": false,
+          "showImages": true,
+          "imageWidthCells": 10,
+          "outputPad": 1,
+          "toolMode": "full",
+          "mermaid": "off"
+        }
+      },
+      "cols": [],
+      "placeholder": true
+    },
+    {
+      "protocol": null,
+      "projection": {
+        "agentId": "fixture",
+        "cwd": "/fixture",
+        "messages": [
+          {
+            "role": "assistant",
+            "content": [
+              {
+                "type": "toolCall",
+                "id": "image-call",
+                "name": "example",
+                "arguments": {}
+              }
+            ],
+            "timestamp": 1,
+            "stopReason": "toolUse"
+          },
+          {
+            "role": "toolResult",
+            "toolCallId": "image-call",
+            "toolName": "example",
+            "content": [
+              {
+                "type": "image",
+                "data": "iVBORw0KGgoAAAANSUhEUgAAAUAAAAABCAIAAAAggeCAAAAAEUlEQVR4nGNgGAWjYBQMWQAAA8EAARu47OgAAAAASUVORK5CYII=",
+                "mimeType": "image/png"
+              }
+            ],
+            "isError": false,
+            "timestamp": 2
+          }
+        ],
+        "pendingTools": [],
+        "tools": [],
+        "settings": {
+          "hideThinking": false,
+          "showImages": true,
+          "imageWidthCells": 20,
+          "outputPad": 1,
+          "toolMode": "full",
+          "mermaid": "off"
+        }
+      },
+      "cols": [],
+      "placeholder": true
+    },
+    {
+      "protocol": "kitty",
+      "projection": {
+        "agentId": "fixture",
+        "cwd": "/fixture",
+        "messages": [
+          {
+            "role": "assistant",
+            "content": [
+              {
+                "type": "toolCall",
+                "id": "image-call",
+                "name": "example",
+                "arguments": {}
+              }
+            ],
+            "timestamp": 1,
+            "stopReason": "toolUse"
+          },
+          {
+            "role": "toolResult",
+            "toolCallId": "image-call",
+            "toolName": "example",
+            "content": [
+              {
+                "type": "image",
+                "data": "iVBORw0KGgoAAAANSUhEUgAAAUAAAAABCAIAAAAggeCAAAAAEUlEQVR4nGNgGAWjYBQMWQAAA8EAARu47OgAAAAASUVORK5CYII=",
+                "mimeType": "image/png"
+              }
+            ],
+            "isError": false,
+            "timestamp": 2
+          }
+        ],
+        "pendingTools": [],
+        "tools": [],
+        "settings": {
+          "hideThinking": false,
+          "showImages": false,
+          "imageWidthCells": 10,
+          "outputPad": 1,
+          "toolMode": "full",
+          "mermaid": "off"
+        }
+      },
+      "cols": [],
+      "placeholder": true
+    },
+    {
+      "protocol": "kitty",
+      "projection": {
+        "agentId": "fixture",
+        "cwd": "/fixture",
+        "messages": [
+          {
+            "role": "assistant",
+            "content": [
+              {
+                "type": "toolCall",
+                "id": "image-call",
+                "name": "example",
+                "arguments": {}
+              }
+            ],
+            "timestamp": 1,
+            "stopReason": "toolUse"
+          },
+          {
+            "role": "toolResult",
+            "toolCallId": "image-call",
+            "toolName": "example",
+            "content": [
+              {
+                "type": "image",
+                "data": "iVBORw0KGgoAAAANSUhEUgAAAUAAAAABCAIAAAAggeCAAAAAEUlEQVR4nGNgGAWjYBQMWQAAA8EAARu47OgAAAAASUVORK5CYII=",
+                "mimeType": "image/png"
+              }
+            ],
+            "isError": false,
+            "timestamp": 2
+          }
+        ],
+        "pendingTools": [],
+        "tools": [],
+        "settings": {
+          "hideThinking": false,
+          "showImages": true,
+          "imageWidthCells": 10,
+          "outputPad": 1,
+          "toolMode": "full",
+          "mermaid": "off"
+        }
+      },
+      "cols": [
+        10
+      ],
+      "placeholder": false
+    },
+    {
+      "protocol": "kitty",
+      "projection": {
+        "agentId": "fixture",
+        "cwd": "/fixture",
+        "messages": [
+          {
+            "role": "assistant",
+            "content": [
+              {
+                "type": "toolCall",
+                "id": "image-call",
+                "name": "example",
+                "arguments": {}
+              }
+            ],
+            "timestamp": 1,
+            "stopReason": "toolUse"
+          },
+          {
+            "role": "toolResult",
+            "toolCallId": "image-call",
+            "toolName": "example",
+            "content": [
+              {
+                "type": "image",
+                "data": "iVBORw0KGgoAAAANSUhEUgAAAUAAAAABCAIAAAAggeCAAAAAEUlEQVR4nGNgGAWjYBQMWQAAA8EAARu47OgAAAAASUVORK5CYII=",
+                "mimeType": "image/png"
+              }
+            ],
+            "isError": false,
+            "timestamp": 2
+          }
+        ],
+        "pendingTools": [],
+        "tools": [],
+        "settings": {
+          "hideThinking": false,
+          "showImages": true,
+          "imageWidthCells": 20,
+          "outputPad": 1,
+          "toolMode": "full",
+          "mermaid": "off"
+        }
+      },
+      "cols": [
+        20
+      ],
+      "placeholder": false
+    },
+    {
+      "protocol": "iterm2",
+      "projection": {
+        "agentId": "fixture",
+        "cwd": "/fixture",
+        "messages": [
+          {
+            "role": "assistant",
+            "content": [
+              {
+                "type": "toolCall",
+                "id": "image-call",
+                "name": "example",
+                "arguments": {}
+              }
+            ],
+            "timestamp": 1,
+            "stopReason": "toolUse"
+          },
+          {
+            "role": "toolResult",
+            "toolCallId": "image-call",
+            "toolName": "example",
+            "content": [
+              {
+                "type": "image",
+                "data": "iVBORw0KGgoAAAANSUhEUgAAAUAAAAABCAIAAAAggeCAAAAAEUlEQVR4nGNgGAWjYBQMWQAAA8EAARu47OgAAAAASUVORK5CYII=",
+                "mimeType": "image/png"
+              }
+            ],
+            "isError": false,
+            "timestamp": 2
+          }
+        ],
+        "pendingTools": [],
+        "tools": [],
+        "settings": {
+          "hideThinking": false,
+          "showImages": false,
+          "imageWidthCells": 10,
+          "outputPad": 1,
+          "toolMode": "full",
+          "mermaid": "off"
+        }
+      },
+      "cols": [],
+      "placeholder": true
+    },
+    {
+      "protocol": "iterm2",
+      "projection": {
+        "agentId": "fixture",
+        "cwd": "/fixture",
+        "messages": [
+          {
+            "role": "assistant",
+            "content": [
+              {
+                "type": "toolCall",
+                "id": "image-call",
+                "name": "example",
+                "arguments": {}
+              }
+            ],
+            "timestamp": 1,
+            "stopReason": "toolUse"
+          },
+          {
+            "role": "toolResult",
+            "toolCallId": "image-call",
+            "toolName": "example",
+            "content": [
+              {
+                "type": "image",
+                "data": "iVBORw0KGgoAAAANSUhEUgAAAUAAAAABCAIAAAAggeCAAAAAEUlEQVR4nGNgGAWjYBQMWQAAA8EAARu47OgAAAAASUVORK5CYII=",
+                "mimeType": "image/png"
+              }
+            ],
+            "isError": false,
+            "timestamp": 2
+          }
+        ],
+        "pendingTools": [],
+        "tools": [],
+        "settings": {
+          "hideThinking": false,
+          "showImages": true,
+          "imageWidthCells": 10,
+          "outputPad": 1,
+          "toolMode": "full",
+          "mermaid": "off"
+        }
+      },
+      "cols": [
+        10
+      ],
+      "placeholder": false
+    },
+    {
+      "protocol": "iterm2",
+      "projection": {
+        "agentId": "fixture",
+        "cwd": "/fixture",
+        "messages": [
+          {
+            "role": "assistant",
+            "content": [
+              {
+                "type": "toolCall",
+                "id": "image-call",
+                "name": "example",
+                "arguments": {}
+              }
+            ],
+            "timestamp": 1,
+            "stopReason": "toolUse"
+          },
+          {
+            "role": "toolResult",
+            "toolCallId": "image-call",
+            "toolName": "example",
+            "content": [
+              {
+                "type": "image",
+                "data": "iVBORw0KGgoAAAANSUhEUgAAAUAAAAABCAIAAAAggeCAAAAAEUlEQVR4nGNgGAWjYBQMWQAAA8EAARu47OgAAAAASUVORK5CYII=",
+                "mimeType": "image/png"
+              }
+            ],
+            "isError": false,
+            "timestamp": 2
+          }
+        ],
+        "pendingTools": [],
+        "tools": [],
+        "settings": {
+          "hideThinking": false,
+          "showImages": true,
+          "imageWidthCells": 20,
+          "outputPad": 1,
+          "toolMode": "full",
+          "mermaid": "off"
+        }
+      },
+      "cols": [
+        20
+      ],
+      "placeholder": false
+    }
+  ],
+  "prewalk": [
+    {
+      "form": {
+        "title": "Review Prewalk plan",
+        "markdown": "# Plan",
+        "input": {
+          "fields": [
+            {
+              "id": "feedback",
+              "kind": "string",
+              "label": "Feedback",
+              "maxLength": 4,
+              "multiline": true
+            }
+          ]
+        },
+        "actions": [
+          {
+            "id": "approve",
+            "label": "Approve plan",
+            "outcome": "submit"
+          },
+          {
+            "id": "feedback",
+            "label": "Provide feedback",
+            "outcome": "submit"
+          },
+          {
+            "id": "cancel",
+            "label": "Cancel Prewalk",
+            "outcome": "cancel"
+          }
+        ]
+      },
+      "feedback": "éé",
+      "answer": {
+        "kind": "form",
+        "actionId": "feedback",
+        "outcome": "submit",
+        "values": {
+          "feedback": "éé"
+        }
+      },
+      "validation": null
+    },
+    {
+      "form": {
+        "title": "Review Prewalk plan",
+        "markdown": "# Plan",
+        "input": {
+          "fields": [
+            {
+              "id": "feedback",
+              "kind": "string",
+              "label": "Feedback",
+              "maxLength": 4,
+              "multiline": true
+            }
+          ]
+        },
+        "actions": [
+          {
+            "id": "approve",
+            "label": "Approve plan",
+            "outcome": "submit"
+          },
+          {
+            "id": "feedback",
+            "label": "Provide feedback",
+            "outcome": "submit"
+          },
+          {
+            "id": "cancel",
+            "label": "Cancel Prewalk",
+            "outcome": "cancel"
+          }
+        ]
+      },
+      "feedback": "ééé",
+      "answer": null,
+      "validation": "This response is too large. Shorten the feedback and try again."
+    }
+  ]
+}

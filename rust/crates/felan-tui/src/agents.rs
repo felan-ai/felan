@@ -199,6 +199,7 @@ pub(crate) async fn open(
             ..Default::default()
         };
         let images = tui.terminal_images();
+        let tool_images = crate::terminal_capabilities::tool_images(&images);
         let style = TranscriptStyle {
             theme: local.theme.clone(),
             markdown: Rc::new(client_markdown_theme({
@@ -220,6 +221,7 @@ pub(crate) async fn open(
             }),
             setup_transcript: Some(Rc::new(move |transcript| {
                 transcript.set_terminal_images(images.clone());
+                transcript.set_images(tool_images.clone());
                 transcript.set_message_presentation(Some(completion_presentation()))
             })),
             on_event: Rc::new(move |event| {

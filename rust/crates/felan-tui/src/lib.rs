@@ -16,5 +16,4 @@ pub use run::{TerminalExit, TerminalOptions, run_daemon_terminal};
 mod agents;
 mod mermaid;
 mod panels;
-#[cfg(unix)]
 mod terminal_capabilities;

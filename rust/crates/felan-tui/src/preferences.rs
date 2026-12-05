@@ -5,14 +5,26 @@ use std::{
 };
 
 use felan_tui_dialogs::keybindings::parse_client_keybindings;
+use felan_tui_forms::{ShortcutOverride, normalize_ask_user_shortcut};
+use felan_tui_input::SharedKeybindings;
 use felan_tui_view::theme::theme_setting;
 use serde_json::{Map, Value, json};
 
 const SETTINGS_LIMIT: usize = 256 * 1024;
 
+pub(crate) fn apply_keybindings(keys: &SharedKeybindings, values: &Value) -> Result<(), String> {
+    let bindings = parse_client_keybindings(&values["keybindings"])?;
+    keys.write()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
+        .set_user_bindings(bindings);
+    Ok(())
+}
+
 #[derive(Clone)]
 pub struct ClientPreferences {
     values: Value,
+    presentation_overrides: Value,
+    effective: Option<Value>,
     pub warnings: Vec<String>,
 }
 
@@ -21,6 +33,8 @@ impl Default for ClientPreferences {
         Self {
             values: json!({"presentation":{"askUser":{"displayMode":"inline","singleSelectLayout":"auto","overlayToggleKey":"alt+o","commentToggleKey":"ctrl+g"},"tasks":{"displayMode":"inline"},"promptHistory":{"displayMode":"inline"},"contextView":{"displayMode":"inline"},"powerline":{"style":"minimal","charset":"text","autoWrap":true,"padding":1,"lines":[{"segments":{"directory":{"enabled":true,"style":"fish"},"git":{"enabled":true,"showSha":false},"savings":{"enabled":true,"align":"right"}}},{"segments":{"context":{"enabled":true,"displayStyle":"text","showTokensOnly":true},"session":{"enabled":true,"type":"cost"},"subscription":{"enabled":true,"showProviderName":false,"showReset":true},"model":{"enabled":true,"align":"right"}}},{"segments":{"status":{"enabled":true}}}]}},
             "theme":"felan-dark", "hideThinking":false,"showImages":true,"imageWidthCells":60,"outputPad":1,"toolDisplay":"grouped","keybindings":{},"hardwareCursor":false,"clearOnShrink":false,"terminalProgress":false,"editorPadding":1,"autocompleteMaxVisible":5,"mermaid":"streaming","quietStartup":false,"fullscreenScrollbar":"auto","fullscreenCopyOnSelect":true,"fullscreenWheelScrollLines":"auto"}),
+            presentation_overrides: Value::Null,
+            effective: None,
             warnings: Vec::new(),
         }
     }
@@ -28,7 +42,21 @@ impl Default for ClientPreferences {
 
 impl ClientPreferences {
     pub fn values(&self) -> &Value {
-        &self.values
+        self.effective.as_ref().unwrap_or(&self.values)
+    }
+
+    pub(crate) fn with_presentation_overrides(mut self, overrides: Value) -> Result<Self, String> {
+        if overrides.as_object().is_none_or(Map::is_empty) {
+            self.effective = None;
+            self.presentation_overrides = Value::Null;
+            return Ok(self);
+        }
+        validate_presentation(&overrides)?;
+        let mut effective = self.values.clone();
+        merge_presentation(&mut effective["presentation"], &overrides);
+        self.effective = Some(effective);
+        self.presentation_overrides = overrides;
+        Ok(self)
     }
 
     pub async fn load(root: Option<PathBuf>) -> Result<Self, String> {
@@ -50,16 +78,29 @@ impl ClientPreferences {
         for (key, value) in patch {
             validate(key, value)?;
         }
-        if let Some(root) = root {
-            let patch = patch.clone();
+        let mut next = if let Some(root) = root {
+            let mut patch = patch.clone();
+            if let Some(groups) = patch.get_mut("presentation").and_then(Value::as_object_mut) {
+                for (id, fields) in groups {
+                    if let Some(fields) = fields.as_object_mut() {
+                        fields.retain(|key, value| {
+                            self.values["presentation"][id].get(key) != Some(value)
+                        });
+                    }
+                }
+            }
             tokio::task::spawn_blocking(move || write(&root, patch))
                 .await
-                .map_err(|error| error.to_string())?
+                .map_err(|error| error.to_string())??
         } else {
             let mut next = self.clone();
-            merge(&mut next.values, &Value::Object(patch.clone()));
-            Ok(next)
+            apply_patch(&mut next.values, patch.clone());
+            next
+        };
+        if next.warnings.is_empty() {
+            next.warnings.clone_from(&self.warnings);
         }
+        next.with_presentation_overrides(self.presentation_overrides.clone())
     }
 }
 
@@ -133,9 +174,18 @@ fn validate_presentation(value: &Value) -> Result<(), String> {
                     matches!(value.as_str(), Some("auto" | "list"))
                 }
                 "overlayToggleKey" | "commentToggleKey" if name == "askUser" => {
-                    value.as_str().is_some_and(|key| {
-                        key.len() <= 128 && !key.bytes().any(|c| c.is_ascii_control())
-                    })
+                    if let Some(key) = value.as_str().filter(|key| {
+                        key.encode_utf16().count() <= 128
+                            && !key.bytes().any(|c| c.is_ascii_control())
+                    }) {
+                        if normalize_ask_user_shortcut(Some(Some(key))) == ShortcutOverride::Inherit
+                        {
+                            return Err("Invalid ask-user shortcut.".into());
+                        }
+                        true
+                    } else {
+                        false
+                    }
                 }
                 _ => false,
             };
@@ -278,7 +328,7 @@ fn read(root: &Path) -> Result<(ClientPreferences, Value), String> {
         if key == "presentation" || defaults.values.get(key).is_some() {
             validate(key, value)?;
             if key == "presentation" {
-                merge(&mut defaults.values[key], value);
+                merge_presentation(&mut defaults.values[key], value);
             } else {
                 defaults.values[key] = value.clone();
             }
@@ -296,14 +346,21 @@ fn legacy_warning(values: &mut ClientPreferences) {
     }
 }
 
-fn merge(destination: &mut Value, patch: &Value) {
-    match (destination, patch) {
-        (Value::Object(destination), Value::Object(patch)) => {
-            for (key, value) in patch {
-                merge(destination.entry(key).or_insert(Value::Null), value);
-            }
+fn merge_presentation(destination: &mut Value, patch: &Value) {
+    for (id, fields) in patch.as_object().into_iter().flatten() {
+        if let (Some(group), Some(fields)) = (destination[id].as_object_mut(), fields.as_object()) {
+            group.extend(fields.clone());
         }
-        (destination, patch) => destination.clone_from(patch),
+    }
+}
+
+fn apply_patch(values: &mut Value, patch: Map<String, Value>) {
+    for (key, value) in patch {
+        if key == "presentation" {
+            merge_presentation(&mut values[key], &value);
+        } else {
+            values[key] = value;
+        }
     }
 }
 
@@ -312,13 +369,7 @@ fn write(root: &Path, patch: Map<String, Value>) -> Result<ClientPreferences, St
     let local =
         directory(&root.join("tui"), true)?.ok_or("Client configuration directory changed.")?;
     let (mut current, mut document) = read(&root)?;
-    for (key, value) in patch {
-        if key == "presentation" {
-            merge(&mut current.values[key], &value);
-        } else {
-            current.values[key] = value;
-        }
-    }
+    apply_patch(&mut current.values, patch);
     if let (Some(target), Some(values)) = (document.as_object_mut(), current.values.as_object()) {
         target.extend(values.clone());
     }
@@ -462,4 +513,72 @@ pub async fn theme_files(
     })
     .await
     .map_err(|error| error.to_string())?
+}
+
+#[cfg(test)]
+mod tests {
+    use std::sync::{Arc, RwLock};
+
+    use felan_tui_dialogs::keybindings::create_client_keybindings;
+
+    use super::*;
+
+    #[tokio::test]
+    async fn saved_preferences_and_live_keys_match_original() {
+        let recorded = felan_json::parse(include_str!("../cases/mounts.json")).unwrap();
+        let cases = recorded["preferences"].as_array().unwrap();
+        for case in cases {
+            let name = case["name"].as_str().unwrap();
+            let root = tempfile::tempdir().unwrap();
+            let path = || Some(root.path().to_owned());
+            if let Some(legacy) = case.get("legacy") {
+                fs::write(
+                    root.path().join("settings.json"),
+                    felan_json::to_string(legacy),
+                )
+                .unwrap();
+            }
+            let store = ClientPreferences::load(path())
+                .await
+                .unwrap()
+                .with_presentation_overrides(case["overrides"].clone())
+                .unwrap();
+            let keys = Arc::new(RwLock::new(create_client_keybindings(Default::default())));
+            let listener_keys = keys.clone();
+            let inspect = || json!(listener_keys.read().unwrap().get_keys("app.tools.inspect"));
+            apply_keybindings(&keys, store.values()).unwrap();
+            assert_eq!(inspect(), case["beforeKeys"], "{name}");
+            if let Some(external) = case.get("external") {
+                ClientPreferences::load(path())
+                    .await
+                    .unwrap()
+                    .update(path(), json!({"presentation":external}))
+                    .await
+                    .unwrap();
+            }
+            let updated = store.update(path(), case["patch"].clone()).await;
+            assert_eq!(json!(updated.is_ok()), case["accepted"], "{name}");
+            let active = match updated {
+                Ok(next) => next,
+                Err(error) => {
+                    assert_eq!(
+                        json!(format!("Client preferences: {error}")),
+                        case["notice"],
+                        "{name}"
+                    );
+                    store
+                }
+            };
+            apply_keybindings(&keys, active.values()).unwrap();
+            assert_eq!(inspect(), case["afterKeys"], "{name}");
+            assert_eq!(active.values()["presentation"], case["effective"], "{name}");
+            let persisted = match fs::read_to_string(root.path().join("tui/settings.json")) {
+                Ok(text) => felan_json::parse(&text).unwrap(),
+                Err(error) if error.kind() == io::ErrorKind::NotFound => Value::Null,
+                Err(error) => panic!("{name}: {error}"),
+            };
+            assert_eq!(persisted, case["persisted"], "{name}");
+        }
+        println!("{} preference update cases matched", cases.len());
+    }
 }
