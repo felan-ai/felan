@@ -1,0 +1,382 @@
+[
+  {
+    "input": "",
+    "expected": {}
+  },
+  {
+    "input": " \r\n \t",
+    "expected": {}
+  },
+  {
+    "input": "# comment\r\n",
+    "expected": {}
+  },
+  {
+    "input": "EMPTY=",
+    "expected": {
+      "EMPTY": ""
+    }
+  },
+  {
+    "input": "EMPTY=\"\"",
+    "expected": {
+      "EMPTY": ""
+    }
+  },
+  {
+    "input": "EMPTY=''",
+    "expected": {
+      "EMPTY": ""
+    }
+  },
+  {
+    "input": "EMPTY=``",
+    "expected": {
+      "EMPTY": ""
+    }
+  },
+  {
+    "input": "USER=John Doe",
+    "expected": {
+      "USER": "John Doe"
+    }
+  },
+  {
+    "input": "  A\t = \t x ",
+    "expected": {
+      "A": "x"
+    }
+  },
+  {
+    "input": "export A=1\nexport    B=2\nexport\tC=3",
+    "expected": {
+      "A": "1",
+      "B": "2",
+      "export\tC": "3"
+    }
+  },
+  {
+    "input": "Export A=1\nexport =2\nexport export A=3\nexport\t B=4",
+    "expected": {
+      "Export A": "1",
+      "export": "2",
+      "export\t B": "4",
+      "export A": "3"
+    }
+  },
+  {
+    "input": "X=first\nA=B\nX=last",
+    "expected": {
+      "A": "B",
+      "X": "last"
+    }
+  },
+  {
+    "input": "one=1\ntwo=2\r\nthree=3\r\nfour=\r5",
+    "expected": {
+      "four": "5",
+      "one": "1",
+      "three": "3",
+      "two": "2"
+    }
+  },
+  {
+    "input": "A=\"  first\r\n second  \"\nB=2",
+    "expected": {
+      "A": "  first\n second  ",
+      "B": "2"
+    }
+  },
+  {
+    "input": "A='first\r\nsecond'\nB=`two\nmore`",
+    "expected": {
+      "A": "first\nsecond",
+      "B": "two\nmore"
+    }
+  },
+  {
+    "input": "A='x\\ny\\tz#='\nB=\"x\\ny\\tz#=\"\nC=`x\\ny\\tz#=`",
+    "expected": {
+      "A": "x\\ny\\tz#=",
+      "B": "x\ny\\tz#=",
+      "C": "x\\ny\\tz#="
+    }
+  },
+  {
+    "input": "A=\"x\\\"y\"\nB=2",
+    "expected": {
+      "A": "x\\",
+      "B": "2"
+    }
+  },
+  {
+    "input": "A=foo#comment\nB=x = y # z\nC=#empty\n# X=1\nD=x#x=1",
+    "expected": {
+      "A": "foo",
+      "B": "x = y",
+      "C": "",
+      "D": "x"
+    }
+  },
+  {
+    "input": "A=\"foo\" ignored\nB=\"foo\"C=x",
+    "expected": {
+      "A": "foo",
+      "B": "foo"
+    }
+  },
+  {
+    "input": "A=\"dangling#text  \nB=2",
+    "expected": {
+      "A": "\"dangling#text  ",
+      "B": "2"
+    }
+  },
+  {
+    "input": "A='dangling  \nB=2",
+    "expected": {
+      "A": "'dangling  ",
+      "B": "2"
+    }
+  },
+  {
+    "input": "A=`dangling #still a value",
+    "expected": {
+      "A": "`dangling #still a value"
+    }
+  },
+  {
+    "input": "A=\"\\\\n\\n\"",
+    "expected": {
+      "A": "\\\n\n"
+    }
+  },
+  {
+    "input": "A=\nB=2\nC= \nD=3\nE=\t\nF=4",
+    "expected": {
+      "A": "",
+      "B": "2",
+      "C": "D=3",
+      "E": "F=4"
+    }
+  },
+  {
+    "input": "A=\r\nB=2\nC=\t\r\nD=3",
+    "expected": {
+      "A": "",
+      "B": "2",
+      "C": "D=3"
+    }
+  },
+  {
+    "input": "A= \n# comment\nB=2",
+    "expected": {
+      "A": "",
+      "B": "2"
+    }
+  },
+  {
+    "input": "A= \n\t \n  B=2",
+    "expected": {
+      "A": "B=2"
+    }
+  },
+  {
+    "input": "A= \n\"quoted\"\nB=2",
+    "expected": {
+      "A": "quoted",
+      "B": "2"
+    }
+  },
+  {
+    "input": "A= \n  unclosed \"\nB=2",
+    "expected": {
+      "A": "unclosed \"",
+      "B": "2"
+    }
+  },
+  {
+    "input": "A=\t\t #hi\nB=2",
+    "expected": {
+      "A": "",
+      "B": "2"
+    }
+  },
+  {
+    "input": "A= \n \n",
+    "expected": {
+      "A": ""
+    }
+  },
+  {
+    "input": "no assignment\n=empty key\n\t=blank key\n==another\nA=2\nB",
+    "expected": {
+      "A": "2"
+    }
+  },
+  {
+    "input": "key\n=next line\nA=2",
+    "expected": {
+      "A": "2"
+    }
+  },
+  {
+    "input": " key#part=foo\n#skipped=bar",
+    "expected": {
+      "key#part": "foo"
+    }
+  },
+  {
+    "input": "À=ø\n𝑎=🚲\n2KEY=40\nA.B=10\nA-B=20\nB C=30",
+    "expected": {
+      "2KEY": "40",
+      "A-B": "20",
+      "A.B": "10",
+      "B C": "30",
+      "À": "ø",
+      "𝑎": "🚲"
+    }
+  },
+  {
+    "input": "1=one\n10=ten\n0=zero\n01=leading zero\nA=one",
+    "expected": {
+      "0": "zero",
+      "1": "one",
+      "10": "ten",
+      "01": "leading zero",
+      "A": "one"
+    }
+  },
+  {
+    "input": "﻿X=a\n Y=b\nZ= foo ",
+    "expected": {
+      "Z": " foo ",
+      " Y": "b",
+      "﻿X": "a"
+    }
+  },
+  {
+    "input": "X\u000b = \fa\u000b",
+    "expected": {
+      "X\u000b": "\fa\u000b"
+    }
+  },
+  {
+    "input": "X\u0000Y=a\u0000b",
+    "expected": {
+      "X\u0000Y": "a\u0000b"
+    }
+  },
+  {
+    "input": "\u0000=empty key\nX=\u0000",
+    "expected": {
+      "\u0000": "empty key",
+      "X": "\u0000"
+    }
+  },
+  {
+    "input": "__proto__=x\nconstructor=y\ntoString=custom\nprototype=k",
+    "expected": {
+      "constructor": "y",
+      "prototype": "k",
+      "toString": "custom"
+    }
+  },
+  {
+    "input": "X=\"\r\r\"\nY=\r",
+    "expected": {
+      "X": "",
+      "Y": ""
+    }
+  },
+  {
+    "input": "X=it’s quoted\n\"A\"=kept",
+    "expected": {
+      "\"A\"": "kept",
+      "X": "it’s quoted"
+    }
+  },
+  {
+    "input": "A=bad\rkey\nexport\r B=quoted\nA=last",
+    "expected": {
+      "A": "last",
+      "B": "quoted"
+    }
+  },
+  {
+    "input": "=",
+    "expected": {
+      "": ""
+    }
+  },
+  {
+    "input": "==abc=def",
+    "expected": {
+      "abc": "def"
+    }
+  },
+  {
+    "input": "=\nA=B",
+    "expected": {
+      "": "",
+      "A": "B"
+    }
+  },
+  {
+    "input": " = \nY=2",
+    "expected": {
+      "Y": "2"
+    }
+  },
+  {
+    "input": "export X=",
+    "expected": {
+      "export X": ""
+    }
+  },
+  {
+    "input": "export X=\nY=2",
+    "expected": {
+      "Y": "2",
+      "export X": ""
+    }
+  },
+  {
+    "input": "export X=\t\nY=2",
+    "expected": {
+      "X": "Y=2"
+    }
+  },
+  {
+    "input": "export X=#c",
+    "expected": {
+      "X": ""
+    }
+  },
+  {
+    "input": "# comment\n #A=B",
+    "expected": {
+      "#A": "B"
+    }
+  },
+  {
+    "input": "A=\n #X=Z",
+    "expected": {
+      "#X": "Z",
+      "A": ""
+    }
+  },
+  {
+    "input": "A=\"b\"\n #X=Z",
+    "expected": {
+      "#X": "Z",
+      "A": "b"
+    }
+  },
+  {
+    "input": "A=\"b\n #X=Z",
+    "expected": {
+      "A": "\"b"
+    }
+  }
+]

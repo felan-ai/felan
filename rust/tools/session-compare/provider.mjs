@@ -7,6 +7,7 @@ import { mkdirSync, realpathSync, writeFileSync } from 'node:fs';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { zstdDecompressSync } from 'node:zlib';
 import { llamaFixture } from './llama-fixture.mjs';
+import { proxyFixture } from './proxy-fixture.mjs';
 import { anthropic, bedrock, google, mistral, responses } from './provider-streams.mjs';
 
 const endpoints = {
@@ -24,6 +25,7 @@ const endpoints = {
   'openrouter-images': '/v1/chat/completions',
 };
 const binaryApi = 'bedrock-converse-stream';
+const dotenvKey = 'FELAN_COMPARE_PROVIDER_KEY';
 const googleApi = api => api === 'google-generative-ai' || api === 'google-vertex';
 const syntheticEnvKey = {
   'google-generative-ai': 'GEMINI_API_KEY', 'google-vertex': 'GOOGLE_CLOUD_API_KEY',
@@ -41,7 +43,7 @@ const k7Headers = [
 export async function provider(i, scripts, records, host = 'm1', titles = [], {
   contextWindow = 128000, settings = {}, providerName = 'm1', modelId = 'script', extraModels = [],
   api = 'openai-completions', extraProviders = {}, shellKey = false, refuseUpgrade = false, compat,
-  reasoning = false, fixtureAuth, catalogDiscovery, llama,
+  reasoning = false, fixtureAuth, catalogDiscovery, llama, stallUpgrade = false, proxy = false,
 } = {}) {
   const router = llama && llamaFixture(i, llama, records);
   let failure, next = 0, titleIndex = 0;
@@ -78,6 +80,8 @@ export async function provider(i, scripts, records, host = 'm1', titles = [], {
     });
   });
   const connections = new Map();
+  const stalled = new Set();
+  let stalls = 0, tunnel;
   let ws;
   if (Object.values(configs).some(config => config.api === 'openai-codex-responses')) {
     const pi = new URL('../../../packages/agent-core/node_modules/@earendil-works/pi-ai/package.json', import.meta.url);
@@ -88,6 +92,19 @@ export async function provider(i, scripts, records, host = 'm1', titles = [], {
         assert.equal(req.url, endpoints['openai-codex-responses']);
         assert(req.headers.authorization === `Bearer ${codexToken}`, 'Unexpected fixture authentication for WebSocket');
         const headers = selectedHeaders(req);
+        if (stallUpgrade) {
+          stalls++;
+          records.push({ method: req.method, path: req.url, headers, upgrade: 'stalled' });
+          stalled.add(socket);
+          const limit = setTimeout(() => {
+            failure ??= Error('Provider WebSocket peer did not time out before the default connect timeout');
+            socket.destroy();
+          }, 10000);
+          socket.on('error', () => socket.destroy());
+          socket.on('close', () => { clearTimeout(limit); stalled.delete(socket); });
+          socket.resume();
+          return;
+        }
         if (refuseUpgrade) {
           refusals++;
           records.push({ method: req.method, path: req.url, headers, upgrade: 'refused' });
@@ -185,6 +202,9 @@ export async function provider(i, scripts, records, host = 'm1', titles = [], {
       throw Error(`Unexpected provider request ${number}: ${req.method} ${req.url} for model ${requestModel}`);
     }
     if (router && requestModel !== modelId) router.checkInference(req);
+    if (fixtureAuth === 'dotenv') {
+      assert(req.headers.authorization === 'Bearer local-fixture', 'Unexpected fixture .env authentication');
+    }
     if (host === 'k7' || host === 'k12') {
       const key = requestApi === 'openai-codex-responses' ? codexToken : 'local-fixture';
       const valid = googleApi(requestApi) ? req.headers['x-goog-api-key'] === key
@@ -325,23 +345,30 @@ export async function provider(i, scripts, records, host = 'm1', titles = [], {
   await once(http, 'listening');
   function close() {
     for (const connection of connections.values()) connection.terminate();
+    for (const socket of stalled) socket.destroy();
+    tunnel?.close();
     ws?.close();
     http.close();
     http.closeAllConnections();
   }
   try {
     const origin = `http://127.0.0.1:${http.address().port}`;
+    if (proxy) tunnel = await proxyFixture(origin, serve);
     const credentials = {};
     const providers = Object.fromEntries(Object.entries(configs).map(([name, config]) => {
       const { api, fixtureAuth } = config;
       const newApi = Object.hasOwn(syntheticEnvKey, api);
-      if (fixtureAuth !== undefined) assert(newApi && ['env', 'stored', 'missing'].includes(fixtureAuth));
+      if (fixtureAuth === 'dotenv') {
+        assert(api === 'openai-completions');
+        i.env[dotenvKey] = 'inherited-fixture';
+      } else if (fixtureAuth !== undefined) assert(newApi && ['env', 'stored', 'missing'].includes(fixtureAuth));
       if (fixtureAuth === 'env') i.env[syntheticEnvKey[api]] = 'local-fixture';
       if (fixtureAuth === 'stored') credentials[name] = { type: 'api_key', key: 'local-fixture' };
       if (api === binaryApi) i.env.AWS_BEDROCK_FORCE_HTTP1 = '1';
       return [name, {
         baseUrl: ['anthropic-messages', binaryApi, 'mistral-conversations'].includes(api) ? origin : `${origin}/v1`,
         api,
+        ...(fixtureAuth === 'dotenv' && { apiKey: '$' + dotenvKey }),
         ...(fixtureAuth === undefined && { apiKey: api === 'openai-codex-responses' ? codexToken : config.shellKey ? '!printf local-fixture' : 'local-fixture' }),
         ...(api === binaryApi && { headers: { accept: 'application/vnd.amazon.eventstream' } }),
         models: config.models,
@@ -365,7 +392,7 @@ export async function provider(i, scripts, records, host = 'm1', titles = [], {
       writeFileSync(join(i.agent, 'auth.json'), JSON.stringify(credentials), { mode: 0o600, flag: 'wx' });
     }
     writeFileSync(join(i.agent, 'models.json'), JSON.stringify({ providers }));
-    writeFileSync(join(i.agent, 'settings.json'), JSON.stringify({ defaultProvider: providerName, defaultModel: modelId, ...settings }));
+    writeFileSync(join(i.agent, 'settings.json'), JSON.stringify({ defaultProvider: providerName, defaultModel: modelId, ...settings, ...(tunnel && { httpProxy: tunnel.url }) }));
   } catch (e) {
     close();
     throw e;
@@ -391,6 +418,8 @@ export async function provider(i, scripts, records, host = 'm1', titles = [], {
     verify() {
       if (failure) throw failure;
       router?.verify();
+      tunnel?.verify();
+      assert.equal(stalls, stallUpgrade ? 1 : 0, 'Unexpected number of stalled upgrades');
       assert.equal(catalogReplies.length, 0, 'Unused catalog replies');
       assert.equal(refusals, refuseUpgrade ? 1 : 0, 'Unexpected number of refused upgrades');
       assert.equal(connectionCount, Math.max(0, ...scripts.map(script => script.connection ?? 0)),

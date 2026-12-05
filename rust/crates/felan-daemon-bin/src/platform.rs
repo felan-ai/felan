@@ -22,7 +22,7 @@ use tokio_util::sync::CancellationToken;
 pub(crate) const SPEC: &str = "@felan-ai/felan/providers/felan-platform";
 pub(crate) const IDENTITY: &str = "felan-daemon-bin/platform/v1";
 
-pub(crate) struct PlatformFactory(Options);
+pub(crate) struct PlatformFactory(Options, Option<Arc<felan_daemon::network::HttpSettings>>);
 
 impl PlatformFactory {
     pub(crate) fn from_environment(env: impl Fn(&str) -> Option<String>) -> Self {
@@ -32,15 +32,25 @@ impl PlatformFactory {
                 raw.trim_matches(|c: char| (c.is_whitespace() && c != '\u{85}') || c == '\u{feff}');
             (!s.is_empty()).then(|| s.to_owned())
         };
-        Self(Options {
-            api_key: value("FELAN_API_KEY"),
-            base_url: Some(value("FELAN_API_URL").unwrap_or_else(|| "https://app.felan.ai".into())),
-            docs_base_url: Some(
-                value("FELAN_DOCS_URL").unwrap_or_else(|| "https://felan.ai/docs".into()),
-            ),
-            team_slug: value("FELAN_TEAM_SLUG"),
-            ..Options::default()
-        })
+        Self(
+            Options {
+                api_key: value("FELAN_API_KEY"),
+                base_url: Some(
+                    value("FELAN_API_URL").unwrap_or_else(|| "https://app.felan.ai".into()),
+                ),
+                docs_base_url: Some(
+                    value("FELAN_DOCS_URL").unwrap_or_else(|| "https://felan.ai/docs".into()),
+                ),
+                team_slug: value("FELAN_TEAM_SLUG"),
+                ..Options::default()
+            },
+            None,
+        )
+    }
+
+    pub(crate) fn with_http(mut self, http: Arc<felan_daemon::network::HttpSettings>) -> Self {
+        self.1 = Some(http);
+        self
     }
 }
 
@@ -59,16 +69,18 @@ impl ProviderFactory for PlatformFactory {
     async fn create(&self, context: CreateContext) -> Result<Instance> {
         let mut implementations = Services::new();
         if self.0.api_key.is_some() {
-            let http = Client::builder()
-                .redirect(Policy::none())
-                .no_proxy()
-                .build()
-                .map_err(|_| {
-                    Error::new(
-                        "unavailable",
-                        "Felan Platform HTTP client could not be initialized.",
-                    )
-                })?;
+            let builder = Client::builder().redirect(Policy::none());
+            let http = match &self.1 {
+                Some(http) => http.configure(builder),
+                None => builder.no_proxy(),
+            }
+            .build()
+            .map_err(|_| {
+                Error::new(
+                    "unavailable",
+                    "Felan Platform HTTP client could not be initialized.",
+                )
+            })?;
             let platform = PlatformService::explicit(self.0.clone(), Some(Arc::new(Http(http))))
                 .map_err(|message| Error::new("unavailable", message))?;
             let service = ProvidedService::new(

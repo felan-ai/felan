@@ -36,6 +36,8 @@ pub mod lock;
 #[cfg(unix)]
 pub mod native_ownership;
 #[cfg(unix)]
+pub mod network;
+#[cfg(unix)]
 mod operational_log;
 #[cfg(unix)]
 pub mod ownership;

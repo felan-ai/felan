@@ -31,7 +31,7 @@ fn rejects_production_before_accessing_a_runtime() {
 
 #[cfg(unix)]
 #[test]
-fn copied_binary_starts_with_embedded_host_configuration() {
+fn copied_binary_loads_agent_environment_and_embedded_host_configuration() {
     use std::{
         fs,
         io::{BufRead, BufReader},
@@ -59,6 +59,11 @@ fn copied_binary_starts_with_embedded_host_configuration() {
     for path in [&root, &rt, &rt.join("agent"), &root.join("home")] {
         fs::set_permissions(path, fs::Permissions::from_mode(0o700)).unwrap();
     }
+    fs::write(
+        rt.join("agent/.env"),
+        format!("FELAN_AGENT_DIR='{}'\n", rt.join("agent").display()),
+    )
+    .unwrap();
     fs::copy(env!("CARGO_BIN_EXE_felan-daemon"), &exe).unwrap();
     #[cfg(target_os = "macos")]
     let mut command = {
@@ -79,7 +84,7 @@ fn copied_binary_starts_with_embedded_host_configuration() {
         .env_clear()
         .env("HOME", root.join("home"))
         .env("TMPDIR", &root)
-        .env("FELAN_AGENT_DIR", rt.join("agent"))
+        .env("FELAN_AGENT_DIR", root.join("home"))
         .current_dir(&root)
         .arg(format!(
             r#"{{"kind":"isolated","directory":"{}","namespaceId":"test","storeRoots":["{}"]}}"#,

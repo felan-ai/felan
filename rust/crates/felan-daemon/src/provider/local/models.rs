@@ -29,7 +29,7 @@ use felan_models_classifiers::{
 use felan_models_google::{GENERATIVE_AI, GoogleModels, VERTEX};
 use felan_models_mistral::MistralConversations;
 use felan_models_pi_messages::PiMessages;
-use felan_models_responses::OpenAiResponses;
+use felan_models_responses::{OpenAiResponses, ResponsesOptions};
 use felan_runtime::{AgentRuntime, Classifier, ExecOptions};
 use futures::StreamExt;
 use indexmap::{IndexMap, IndexSet};
@@ -51,6 +51,7 @@ struct Models {
     oauth: Arc<Resolver>,
     runtime: Arc<dyn AgentRuntime>,
     responses: OpenAiResponses,
+    websocket_connect_timeout_ms: Option<u64>,
     anthropic: AnthropicMessages,
     adapters: Adapters,
     bedrock_sessions: Mutex<IndexSet<String>>,
@@ -60,7 +61,33 @@ struct Models {
 pub(super) struct Adapters {
     google: GoogleModels,
     bedrock: Bedrock,
+    pub(super) http: Option<Arc<crate::network::HttpSettings>>,
+    stream_client: Arc<OnceLock<std::result::Result<reqwest::Client, String>>>,
     typed: Arc<OnceLock<std::result::Result<ModelsClient, String>>>,
+}
+
+impl Adapters {
+    pub(super) fn new(http: Option<Arc<crate::network::HttpSettings>>) -> Self {
+        Self {
+            http,
+            ..Self::default()
+        }
+    }
+}
+
+fn same_origin_redirects(limit: usize) -> reqwest::redirect::Policy {
+    reqwest::redirect::Policy::custom(move |attempt| {
+        if attempt.previous().len() < limit
+            && attempt
+                .previous()
+                .first()
+                .is_some_and(|url| url.origin() == attempt.url().origin())
+        {
+            attempt.follow()
+        } else {
+            attempt.stop()
+        }
+    })
 }
 
 impl Drop for Models {
@@ -91,6 +118,21 @@ impl LocalModels {
     ) -> Result<Self> {
         let http = Arc::new(HttpRuntime::new().map_err(|e| fail(e.to_string()))?);
         Ok(Self::with_oauth(agent_dir, runtime, http, native, adapters))
+    }
+
+    pub(super) fn http(&self) -> Option<&crate::network::HttpSettings> {
+        self.0.adapters.http.as_deref()
+    }
+
+    pub(super) fn set_websocket_timeout(&mut self, settings: &Value) -> Result<()> {
+        if let Some(value) = settings.get("websocketConnectTimeoutMs") {
+            let ms = crate::network::parse_timeout(value)
+                .ok_or_else(|| fail("Invalid websocketConnectTimeoutMs setting"))?;
+            let models = Arc::get_mut(&mut self.0)
+                .ok_or_else(|| fail("Model runtime is already in use."))?;
+            models.websocket_connect_timeout_ms = Some(ms);
+        }
+        Ok(())
     }
 
     pub(super) fn enable_llama(&mut self, agent_dir: &Path) -> Result<()> {
@@ -185,6 +227,7 @@ impl LocalModels {
             storage,
             runtime,
             responses: OpenAiResponses::default(),
+            websocket_connect_timeout_ms: None,
             anthropic: AnthropicMessages::default(),
             adapters,
             bedrock_sessions: Mutex::default(),
@@ -413,11 +456,43 @@ impl Models {
             headers.insert("x-opencode-session".into(), Some(sid.clone()));
         }
         options.headers = apply_headers(model, headers, &mut options).await?;
-        let adapter: &dyn StreamFn = match model.api.as_str() {
+        if let Some(http) = &self.adapters.http {
+            options.http_client = Some(
+                self.adapters
+                    .stream_client
+                    .get_or_init(|| {
+                        http.configure(
+                            reqwest::Client::builder().redirect(same_origin_redirects(10)),
+                        )
+                        .build()
+                        .map_err(|error| error.to_string())
+                    })
+                    .as_ref()
+                    .map_err(Clone::clone)?
+                    .clone(),
+            );
+        }
+        let mut stream = if model.api == "openai-codex-responses" {
+            let mut options = ResponsesOptions::from(options);
+            options.websocket_connect_timeout_ms = self.websocket_connect_timeout_ms;
+            self.responses.stream_with_options(model, ctx, options)?
+        } else {
+            self.adapter(model, &options)?.stream(model, ctx, options)?
+        };
+        while let Some(event) = stream.next().await {
+            sender.push(event);
+        }
+        Ok(())
+    }
+
+    fn adapter(
+        &self,
+        model: &Model,
+        options: &StreamOptions,
+    ) -> std::result::Result<&dyn StreamFn, String> {
+        Ok(match model.api.as_str() {
             "openai-completions" => &OpenAiCompletions,
-            "openai-responses" | "azure-openai-responses" | "openai-codex-responses" => {
-                &self.responses
-            }
+            "openai-responses" | "azure-openai-responses" => &self.responses,
             "anthropic-messages" => &self.anthropic,
             GENERATIVE_AI | VERTEX => &self.adapters.google,
             "bedrock-converse-stream" => {
@@ -429,12 +504,7 @@ impl Models {
             "mistral-conversations" => &MistralConversations,
             "pi-messages" => &PiMessages,
             api => return Err(format!("No API provider registered for api: {api}")),
-        };
-        let mut stream = adapter.stream(model, ctx, options)?;
-        while let Some(event) = stream.next().await {
-            sender.push(event);
-        }
-        Ok(())
+        })
     }
 }
 
@@ -536,7 +606,20 @@ impl Models {
     fn typed_client(&self) -> std::result::Result<&ModelsClient, String> {
         self.adapters
             .typed
-            .get_or_init(|| ModelsClient::new().map_err(|e| e.to_string()))
+            .get_or_init(|| {
+                match &self.adapters.http {
+                    Some(http) => http
+                        .configure(
+                            reqwest::Client::builder()
+                                .referer(false)
+                                .redirect(same_origin_redirects(20)),
+                        )
+                        .build()
+                        .map(ModelsClient::with_client),
+                    None => ModelsClient::new(),
+                }
+                .map_err(|e| e.to_string())
+            })
             .as_ref()
             .map_err(ToString::to_string)
     }

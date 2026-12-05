@@ -146,7 +146,14 @@ impl Discovery {
                 };
                 let client = self
                     .http
-                    .get_or_init(|| reqwest::Client::builder().build())
+                    .get_or_init(|| {
+                        let builder = reqwest::Client::builder();
+                        match current.http() {
+                            Some(http) => http.configure(builder),
+                            None => builder,
+                        }
+                        .build()
+                    })
                     .as_ref()
                     .map_err(|error| fail(error.to_string()))?;
                 let baseline = (provider != "radius"
@@ -262,6 +269,7 @@ impl LocalModels {
             oauth: models.oauth.clone(),
             runtime: models.runtime.clone(),
             responses: models.responses.clone(),
+            websocket_connect_timeout_ms: models.websocket_connect_timeout_ms,
             anthropic: models.anthropic.clone(),
             adapters: models.adapters.clone(),
             bedrock_sessions: Mutex::default(),

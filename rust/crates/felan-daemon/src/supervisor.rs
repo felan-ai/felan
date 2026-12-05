@@ -1,4 +1,8 @@
 #[cfg(unix)]
+mod environment;
+#[cfg(unix)]
+pub use environment::load_agent_environment;
+#[cfg(unix)]
 mod unix;
 #[cfg(unix)]
 pub use unix::*;
@@ -43,6 +47,7 @@ macro_rules! daemon_entry {
             }
             let run = move || -> $crate::Result<bool> {
                 let args = $crate::target::LaunchArgs::parse(&args)?;
+                $crate::supervisor::load_agent_environment(&args.target)?;
                 let channel = if args.foreground {
                     None
                 } else {

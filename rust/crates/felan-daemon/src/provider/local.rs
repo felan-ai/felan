@@ -47,6 +47,7 @@ pub struct LocalNativeModelProvider {
 #[derive(Clone, Default)]
 pub struct LocalSetupOptions {
     pub dependencies: Option<Arc<dyn SetupDependencies>>,
+    pub http: Option<Arc<crate::network::HttpSettings>>,
     pub native_model_provider: Option<LocalNativeModelProvider>,
     pub oauth_runtime: Option<Arc<dyn felan_auth::OAuthRuntime>>,
     pub llama_http: Option<fn() -> Result<reqwest::Client>>,
@@ -189,10 +190,7 @@ fn absolute(p: &Path) -> Result<()> {
     Ok(())
 }
 fn settings(agent: &Path) -> Value {
-    fs::read_to_string(agent.join("settings.json"))
-        .ok()
-        .and_then(|s| felan_json::parse(&s).ok())
-        .unwrap_or_default()
+    crate::network::read_settings(agent)
 }
 pub(crate) fn mkdir_private(path: &Path) -> Result<()> {
     let mut builder = fs::DirBuilder::new();
@@ -420,6 +418,13 @@ impl SessionRuntimeProvider for LocalSessionRuntime {
         )?;
         let mut diagnostics = env.diagnostics.clone();
         diagnostics.extend(config.warnings);
+        if let Some(http) = &self.setup.http {
+            diagnostics.extend(
+                http.check(&settings)?
+                    .into_iter()
+                    .map(|message| json!({"type":"warning", "message":message})),
+            );
+        }
         let dynamic_thinking = if r.thinking_level.is_some() {
             false
         } else if let Some(v) = settings.get("felanThinking") {
@@ -469,6 +474,7 @@ impl SessionRuntimeProvider for LocalSessionRuntime {
         mkdir_private(&storage)?;
         mkdir_private(&env.agent_storage_root)?;
         let mut models = self.load_models(&env.agent_dir, false)?;
+        models.set_websocket_timeout(&settings)?;
         let llama = if r.parent_id.is_none() && settings["piExtensions"]["llamaCpp"] == true {
             models.enable_llama(&env.agent_dir)?;
             Some(llama::Router::new(
@@ -743,7 +749,7 @@ impl ProviderFactory for LocalFactory {
                         host_ports: self.host_ports.clone(),
                         setup: self.setup.clone(),
                         models: Default::default(),
-                        adapters: Default::default(),
+                        adapters: models::Adapters::new(self.setup.http.clone()),
                         initialized: Default::default(),
                         environments: Default::default(),
                         runtime: runtime.clone(),

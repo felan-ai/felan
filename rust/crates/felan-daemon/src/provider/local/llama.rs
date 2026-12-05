@@ -1,6 +1,6 @@
 mod management;
 
-use crate::{provider::fail, registry::Entry};
+use crate::registry::Entry;
 use async_trait::async_trait;
 use felan_auth::storage::AuthStorage;
 use felan_catalog::registry::RequestAuth as CatalogAuth;
@@ -72,6 +72,7 @@ pub struct Router {
     home_dir: PathBuf,
     http: OnceLock<RouterTransport>,
     make_http: Option<fn() -> crate::Result<reqwest::Client>>,
+    http_settings: Option<crate::network::HttpSettings>,
     storage: AuthStorage,
     models: Arc<dyn ModelRuntime>,
 }
@@ -88,6 +89,7 @@ impl Router {
             agent_dir,
             home_dir,
             make_http,
+            http_settings: models.http().cloned(),
             http: OnceLock::new(),
             models: Arc::new(models),
         }
@@ -97,15 +99,25 @@ impl Router {
         if let Some(http) = self.http.get() {
             return Ok(http);
         }
-        let client = self.make_http.unwrap_or({
-            || {
-                reqwest::Client::builder()
-                    .build()
-                    .map_err(|error| fail(error.to_string()))
-            }
-        })()
-        .map_err(|error| error.message)?;
         let fixture = std::env::var_os("FELAN_DAEMON_FIXTURE_HOST_IO").is_some_and(|s| s == "1");
+        let client = match self.make_http {
+            Some(make_http) => make_http().map_err(|error| error.message),
+            None => {
+                let builder = reqwest::Client::builder();
+                let builder = match &self.http_settings {
+                    Some(settings) => settings.configure(builder),
+                    None => builder,
+                };
+                let builder = if fixture {
+                    builder
+                        .no_proxy()
+                        .redirect(reqwest::redirect::Policy::none())
+                } else {
+                    builder
+                };
+                builder.build().map_err(|error| error.to_string())
+            }
+        }?;
         Ok(self
             .http
             .get_or_init(|| RouterTransport { client, fixture }))

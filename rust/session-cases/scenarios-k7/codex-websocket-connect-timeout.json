@@ -1,0 +1,93 @@
+{
+  "name": "Fall back to SSE after the configured WebSocket connect timeout",
+  "model": {
+    "providerName": "openai-codex",
+    "modelId": "fixture-codex",
+    "api": "openai-codex-responses",
+    "settings": {
+      "transport": "auto",
+      "websocketConnectTimeoutMs": 300
+    },
+    "stallUpgrade": true
+  },
+  "legacyTranscript": "provider-cache-session",
+  "steps": [
+    {
+      "send": {
+        "op": "hello",
+        "params": {
+          "clientVersion": "$version",
+          "protocol": 1,
+          "kind": "headless",
+          "interactionKinds": [
+            "form"
+          ],
+          "capabilities": [],
+          "target": "$target"
+        }
+      }
+    },
+    {
+      "send": {
+        "op": "attach",
+        "session": "c0de0000-c0de-4c0d-8000-000000000001",
+        "params": {
+          "expected": "$identity"
+        }
+      },
+      "expect": {
+        "result.snapshot.model.provider": "openai-codex",
+        "result.snapshot.model.id": "fixture-codex"
+      }
+    },
+    {
+      "send": {
+        "op": "prompt",
+        "session": "c0de0000-c0de-4c0d-8000-000000000001",
+        "params": {
+          "text": "Say hello."
+        }
+      },
+      "save": {
+        "run": "result.runId"
+      }
+    },
+    {
+      "wait": {
+        "change.type": "message.completed",
+        "change.message.role": "user",
+        "change.message.content.0.text": "Say hello."
+      }
+    },
+    {
+      "release": "hello"
+    },
+    {
+      "wait": {
+        "change.type": "message.completed",
+        "change.message.role": "assistant",
+        "change.message.content.0.text": "Hello."
+      },
+      "expect": {
+        "change.message.details.felanMessage.api": "openai-codex-responses"
+      }
+    },
+    {
+      "wait": {
+        "change.type": "run.updated",
+        "change.run.state": "idle",
+        "change.run.id": "$run"
+      }
+    }
+  ],
+  "provider": [
+    {
+      "startAfter": "hello",
+      "parts": [
+        {
+          "text": "Hello."
+        }
+      ]
+    }
+  ]
+}

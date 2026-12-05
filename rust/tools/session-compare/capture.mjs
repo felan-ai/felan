@@ -88,6 +88,10 @@ export async function captureScenario(scenario, cmd, host, includeFixture = fals
   let p, web, mcp, platform;
   try {
     i.userHost = scenario.userHost;
+    if (scenario.agentEnvironment !== undefined) {
+      assert.equal(typeof scenario.agentEnvironment, 'string');
+      writeFileSync(join(i.agent, '.env'), scenario.agentEnvironment, { mode: 0o600, flag: 'wx' });
+    }
     for (const { scope, name, content } of scenario.skills ?? []) {
       const path = skillFixturePath(i, scope, name);
       mkdirSync(dirname(path), { recursive: true, mode: 0o700 });

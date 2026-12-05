@@ -156,6 +156,9 @@ async fn start(
         return Err(invalid());
     }
     let fixture = std::env::var_os("FELAN_DAEMON_FIXTURE_HOST_IO").is_some_and(|s| s == "1");
+    let http = Arc::new(felan_daemon::network::HttpSettings::load(
+        &dir.join("agent"),
+    ));
     let builtins = Builtins {
         credentials: Arc::new(credentials::StoredCredentials::open(&dir.join("agent"))?),
         claude_code: ClaudeCodeExtension::default(),
@@ -174,17 +177,7 @@ async fn start(
         Default::default(),
         LocalSetupOptions {
             dependencies: Some(Arc::new(setup_dependencies::HostDependencies)),
-            llama_http: Some(|| {
-                let mut builder = reqwest::Client::builder();
-                if std::env::var_os("FELAN_DAEMON_FIXTURE_HOST_IO").is_some_and(|s| s == "1") {
-                    builder = builder
-                        .no_proxy()
-                        .redirect(reqwest::redirect::Policy::none());
-                }
-                builder
-                    .build()
-                    .map_err(|error| Error::new("unavailable", error.to_string()))
-            }),
+            http: Some(http.clone()),
             native_model_provider: Some(credentials::discretestack_host_provider(
                 builtins.credentials.clone(),
             )),
@@ -198,9 +191,10 @@ async fn start(
     manager.default_config = Some(DEFAULT_HOST);
     factories.insert(
         platform::SPEC.into(),
-        Arc::new(platform::PlatformFactory::from_environment(|name| {
-            std::env::var(name).ok()
-        })),
+        Arc::new(
+            platform::PlatformFactory::from_environment(|name| std::env::var(name).ok())
+                .with_http(http),
+        ),
     );
     manager
         .exports
