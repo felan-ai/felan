@@ -6,6 +6,8 @@ mod gateway;
 mod http;
 mod manager;
 mod oauth;
+mod sse;
+mod transport;
 
 pub use oauth::{
     MCP_OAUTH_CALLBACK_SERVICE, McpOAuthCallbackService, OAuthCallbackError,

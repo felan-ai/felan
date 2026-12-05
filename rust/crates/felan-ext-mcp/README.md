@@ -10,6 +10,14 @@ The official [`rmcp`](https://crates.io/crates/rmcp) package had 58,002,550 down
 
 The port uses one `reqwest` client per extension session for both MCP transports and OAuth. It accepts HTTPS or explicit loopback HTTP, disables redirects and proxy discovery, and bounds buffered responses and SSE frames at 8 MiB. The extension stores credentials through versioned Core Secrets in `mcp.oauth`, not in `auth.json`. It does not depend on `rmcp`. Splitting the connection lifecycle across `rmcp` and a separate legacy SSE implementation would require two authorization and diagnostic adapters.
 
+## Streamable HTTP
+
+The client opens a separate GET when the server answers `notifications/initialized` with HTTP 202. HTTP 405 declines the GET without affecting tool calls. The GET carries the negotiated protocol version and session ID when the server supplied one. The connection token cancels the GET, its retry timer and server-request replies when the session closes or `/mcp` disconnects the server.
+
+An interrupted POST response stream needs an event ID to resume. The client sends `Last-Event-ID` on a GET and keeps the original request pending. It does not resend the POST. A background GET can reconnect without an event ID. A failed reopen retries once, after 1,000 ms and then 1,500 ms unless a valid `retry:` field supplied a different interval. An opened stream resets the attempt count. An expired session reported by a tool POST disconnects that server. A later operation starts a new session.
+
+The GET can deliver a pending tool result or a server request. The client answers ping and rejects unsupported requests with JSON-RPC `-32601`. As in Felan's TypeScript extension, tool list, resource, prompt, logging and progress notifications do not change the gateway's cached tools or produce UI output.
+
 ## Host requirements for OAuth authorization
 
 - `ExtensionUi::can_request` must report whether an eligible local console can display a host-audience form. The probe has title `Authorize MCP server`, fallback `Authorize on this machine`, no fields and one element action with ID `cancel`, label `Cancel` and outcome `cancel`.
@@ -21,17 +29,21 @@ The port uses one `reqwest` client per extension session for both MCP transports
 
 - Explicit sign-in requires a host authorization console. The local Rust daemon routes the transient form and binds the callback service. Discovery, saved credentials and refresh do not require the form or callback service.
 - The Rust crate does not export the TypeScript package's alternate JS OAuth session factory, injected `fetch` option or SDK connection factory. It uses the extension contracts for runtime files, environment, Secrets, UI and the callback. There is no late async OAuth session factory result to clean up.
-- This is a tool gateway client, not a port of the whole TypeScript SDK. It handles request responses delivered as JSON or SSE, not separate server-initiated Streamable HTTP streams or resumption of interrupted SSE streams. It does not expose server-to-client callbacks.
+- The gateway does not expose SDK callbacks or host handlers for sampling, elicitation, resource updates or logging.
 
 ## Differences
 
 - Native connection cleanup drops the HTTP stream and cancels in-flight work. It has no SDK `close()` error or JavaScript `AggregateError` cause chain. An injected caller abort reason is replaced by `MCP operation aborted`.
 - The HTTP client bounds incoming frames before JSON parsing and does not follow redirects or use ambient proxy settings. Transport errors and unsupported protocol replies can have different underlying diagnostics from the JavaScript SDK. The authorization flow uses the authorization-code grant with S256 and sends a configured client secret as a form field, not via SDK-specific authentication methods.
+- The Rust client keeps at most 32 server-request replies in flight per connection. It drops further server requests rather than block the stream that may be carrying a tool result. The SDK has no such limit.
+- The Rust client stops reading a POST or its resumed GET once it has the request's result or error. The SDK can still receive messages until that stream closes. Rust times out an unanswered request locally, without posting the SDK's `notifications/cancelled`.
 - Rust cannot carry an unpaired UTF-16 surrogate. The gateway counts UTF-16 units and stops before a code point that would cross the limit.
 
 ## Verification
 
 Run `node rust/crates/felan-ext-mcp/tests/generate.mjs` at the repository root to check the fixtures. Add `--write` to regenerate the cases from the built TypeScript package. Fixtures use disposable directories and a local HTTP server. They do not start a Felan daemon or contact a remote server.
+
+Run `node rust/crates/felan-ext-mcp/tests/record-streamable.mjs` at the repository root with Node 22 to check the Streamable HTTP recording. To record again, move `tests/fixtures/streamable.json` out of the way, run the script with `--write`, then run it without `--write` to check the new bytes. The script runs the built TypeScript manager and permits fetch only to its loopback server. It controls the SDK's retry timer and records GET and POST in separate lists because the initial GET and tool discovery can run concurrently. Rust checks the recorded requests, manager results and retry delays with a clock that does not sleep.
 
 Run `cargo-fmt fmt -p felan-ext-mcp`, `cargo-clippy clippy -p felan-ext-mcp --all-targets -- -D warnings` and `/opt/homebrew/bin/cargo test -p felan-ext-mcp` from `rust/`. Rust replays the checked-in fixtures even if Node or the built TypeScript packages are unavailable. The live comparison prints the reason when it skips. The fixture compares tool definitions, capabilities, replies, command completions and UI output using `felan-json`.
 

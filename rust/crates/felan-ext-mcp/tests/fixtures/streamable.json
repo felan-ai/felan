@@ -1,0 +1,945 @@
+[
+  {
+    "name": "resume",
+    "requests": {
+      "POST": [
+        {
+          "method": "POST",
+          "path": "/mcp?fixture=1",
+          "headers": {
+            "accept": "application/json, text/event-stream",
+            "authorization": "Bearer fixture-token",
+            "content-type": "application/json"
+          },
+          "body": {
+            "method": "initialize",
+            "params": {
+              "protocolVersion": "2025-11-25",
+              "capabilities": {},
+              "clientInfo": {
+                "name": "felan-mcp",
+                "version": "0.3.0"
+              }
+            },
+            "jsonrpc": "2.0",
+            "id": 0
+          }
+        },
+        {
+          "method": "POST",
+          "path": "/mcp?fixture=1",
+          "headers": {
+            "accept": "application/json, text/event-stream",
+            "authorization": "Bearer fixture-token",
+            "content-type": "application/json",
+            "mcp-protocol-version": "2025-11-25",
+            "mcp-session-id": "session-1"
+          },
+          "body": {
+            "jsonrpc": "2.0",
+            "method": "notifications/initialized"
+          }
+        },
+        {
+          "method": "POST",
+          "path": "/mcp?fixture=1",
+          "headers": {
+            "accept": "application/json, text/event-stream",
+            "authorization": "Bearer fixture-token",
+            "content-type": "application/json",
+            "mcp-protocol-version": "2025-11-25",
+            "mcp-session-id": "session-1"
+          },
+          "body": {
+            "method": "tools/list",
+            "jsonrpc": "2.0",
+            "id": 1
+          }
+        },
+        {
+          "method": "POST",
+          "path": "/mcp?fixture=1",
+          "headers": {
+            "accept": "application/json, text/event-stream",
+            "authorization": "Bearer fixture-token",
+            "content-type": "application/json",
+            "mcp-protocol-version": "2025-11-25",
+            "mcp-session-id": "session-1"
+          },
+          "body": {
+            "method": "tools/call",
+            "params": {
+              "name": "original",
+              "arguments": {}
+            },
+            "jsonrpc": "2.0",
+            "id": 2
+          }
+        },
+        {
+          "method": "POST",
+          "path": "/mcp?fixture=1",
+          "headers": {
+            "accept": "application/json, text/event-stream",
+            "authorization": "Bearer fixture-token",
+            "content-type": "application/json",
+            "mcp-protocol-version": "2025-11-25",
+            "mcp-session-id": "session-1"
+          },
+          "body": {
+            "result": {},
+            "jsonrpc": "2.0",
+            "id": "priming-ping"
+          }
+        }
+      ],
+      "GET": [
+        {
+          "method": "GET",
+          "path": "/mcp?fixture=1",
+          "headers": {
+            "accept": "text/event-stream",
+            "authorization": "Bearer fixture-token",
+            "mcp-protocol-version": "2025-11-25",
+            "mcp-session-id": "session-1"
+          },
+          "body": null
+        },
+        {
+          "method": "GET",
+          "path": "/mcp?fixture=1",
+          "headers": {
+            "accept": "text/event-stream",
+            "authorization": "Bearer fixture-token",
+            "mcp-protocol-version": "2025-11-25",
+            "mcp-session-id": "session-1",
+            "last-event-id": "post-1"
+          },
+          "body": null
+        },
+        {
+          "method": "GET",
+          "path": "/mcp?fixture=1",
+          "headers": {
+            "accept": "text/event-stream",
+            "authorization": "Bearer fixture-token",
+            "mcp-protocol-version": "2025-11-25",
+            "mcp-session-id": "session-1",
+            "last-event-id": "post-1"
+          },
+          "body": null
+        }
+      ]
+    },
+    "delays": [
+      37,
+      37
+    ],
+    "calls": [
+      {
+        "op": "list",
+        "value": [
+          {
+            "name": "original",
+            "inputSchema": {
+              "type": "object"
+            }
+          }
+        ]
+      },
+      {
+        "op": "status",
+        "value": [
+          {
+            "server": "docs",
+            "status": "connected",
+            "toolCount": 1
+          }
+        ]
+      },
+      {
+        "op": "call",
+        "value": {
+          "content": [
+            {
+              "type": "text",
+              "text": "fixture result"
+            }
+          ]
+        }
+      },
+      {
+        "op": "status",
+        "value": [
+          {
+            "server": "docs",
+            "status": "connected",
+            "toolCount": 1
+          }
+        ]
+      },
+      {
+        "op": "status",
+        "value": [
+          {
+            "server": "docs",
+            "status": "disconnected",
+            "toolCount": 0
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "name": "server-stream",
+    "requests": {
+      "POST": [
+        {
+          "method": "POST",
+          "path": "/mcp?fixture=1",
+          "headers": {
+            "accept": "application/json, text/event-stream",
+            "authorization": "Bearer fixture-token",
+            "content-type": "application/json"
+          },
+          "body": {
+            "method": "initialize",
+            "params": {
+              "protocolVersion": "2025-11-25",
+              "capabilities": {},
+              "clientInfo": {
+                "name": "felan-mcp",
+                "version": "0.3.0"
+              }
+            },
+            "jsonrpc": "2.0",
+            "id": 0
+          }
+        },
+        {
+          "method": "POST",
+          "path": "/mcp?fixture=1",
+          "headers": {
+            "accept": "application/json, text/event-stream",
+            "authorization": "Bearer fixture-token",
+            "content-type": "application/json",
+            "mcp-protocol-version": "2025-11-25",
+            "mcp-session-id": "session-1"
+          },
+          "body": {
+            "jsonrpc": "2.0",
+            "method": "notifications/initialized"
+          }
+        },
+        {
+          "method": "POST",
+          "path": "/mcp?fixture=1",
+          "headers": {
+            "accept": "application/json, text/event-stream",
+            "authorization": "Bearer fixture-token",
+            "content-type": "application/json",
+            "mcp-protocol-version": "2025-11-25",
+            "mcp-session-id": "session-1"
+          },
+          "body": {
+            "method": "tools/list",
+            "jsonrpc": "2.0",
+            "id": 1
+          }
+        },
+        {
+          "method": "POST",
+          "path": "/mcp?fixture=1",
+          "headers": {
+            "accept": "application/json, text/event-stream",
+            "authorization": "Bearer fixture-token",
+            "content-type": "application/json",
+            "mcp-protocol-version": "2025-11-25",
+            "mcp-session-id": "session-1"
+          },
+          "body": {
+            "jsonrpc": "2.0",
+            "id": "sampling/createMessage",
+            "error": {
+              "code": -32601,
+              "message": "Method not found"
+            }
+          }
+        },
+        {
+          "method": "POST",
+          "path": "/mcp?fixture=1",
+          "headers": {
+            "accept": "application/json, text/event-stream",
+            "authorization": "Bearer fixture-token",
+            "content-type": "application/json",
+            "mcp-protocol-version": "2025-11-25",
+            "mcp-session-id": "session-1"
+          },
+          "body": {
+            "jsonrpc": "2.0",
+            "id": "elicitation/create",
+            "error": {
+              "code": -32601,
+              "message": "Method not found"
+            }
+          }
+        },
+        {
+          "method": "POST",
+          "path": "/mcp?fixture=1",
+          "headers": {
+            "accept": "application/json, text/event-stream",
+            "authorization": "Bearer fixture-token",
+            "content-type": "application/json",
+            "mcp-protocol-version": "2025-11-25",
+            "mcp-session-id": "session-1"
+          },
+          "body": {
+            "result": {},
+            "jsonrpc": "2.0",
+            "id": "ping"
+          }
+        },
+        {
+          "method": "POST",
+          "path": "/mcp?fixture=1",
+          "headers": {
+            "accept": "application/json, text/event-stream",
+            "authorization": "Bearer fixture-token",
+            "content-type": "application/json",
+            "mcp-protocol-version": "2025-11-25",
+            "mcp-session-id": "session-1"
+          },
+          "body": {
+            "method": "tools/call",
+            "params": {
+              "name": "original",
+              "arguments": {}
+            },
+            "jsonrpc": "2.0",
+            "id": 2
+          }
+        }
+      ],
+      "GET": [
+        {
+          "method": "GET",
+          "path": "/mcp?fixture=1",
+          "headers": {
+            "accept": "text/event-stream",
+            "authorization": "Bearer fixture-token",
+            "mcp-protocol-version": "2025-11-25",
+            "mcp-session-id": "session-1"
+          },
+          "body": null
+        },
+        {
+          "method": "GET",
+          "path": "/mcp?fixture=1",
+          "headers": {
+            "accept": "text/event-stream",
+            "authorization": "Bearer fixture-token",
+            "mcp-protocol-version": "2025-11-25",
+            "mcp-session-id": "session-1",
+            "last-event-id": "get-1"
+          },
+          "body": null
+        },
+        {
+          "method": "GET",
+          "path": "/mcp?fixture=1",
+          "headers": {
+            "accept": "text/event-stream",
+            "authorization": "Bearer fixture-token",
+            "mcp-protocol-version": "2025-11-25",
+            "mcp-session-id": "session-1",
+            "last-event-id": "get-1"
+          },
+          "body": null
+        }
+      ]
+    },
+    "delays": [
+      1000,
+      1500
+    ],
+    "calls": [
+      {
+        "op": "list",
+        "value": [
+          {
+            "name": "original",
+            "inputSchema": {
+              "type": "object"
+            }
+          }
+        ]
+      },
+      {
+        "op": "status",
+        "value": [
+          {
+            "server": "docs",
+            "status": "connected",
+            "toolCount": 1
+          }
+        ]
+      },
+      {
+        "op": "list",
+        "value": [
+          {
+            "name": "original",
+            "inputSchema": {
+              "type": "object"
+            }
+          }
+        ]
+      },
+      {
+        "op": "status",
+        "value": [
+          {
+            "server": "docs",
+            "status": "connected",
+            "toolCount": 1
+          }
+        ]
+      },
+      {
+        "op": "call",
+        "value": {
+          "content": [
+            {
+              "type": "text",
+              "text": "fixture result"
+            }
+          ]
+        }
+      },
+      {
+        "op": "status",
+        "value": [
+          {
+            "server": "docs",
+            "status": "disconnected",
+            "toolCount": 0
+          }
+        ]
+      },
+      {
+        "op": "status",
+        "value": [
+          {
+            "server": "docs",
+            "status": "disconnected",
+            "toolCount": 0
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "name": "get-405",
+    "requests": {
+      "POST": [
+        {
+          "method": "POST",
+          "path": "/mcp?fixture=1",
+          "headers": {
+            "accept": "application/json, text/event-stream",
+            "authorization": "Bearer fixture-token",
+            "content-type": "application/json"
+          },
+          "body": {
+            "method": "initialize",
+            "params": {
+              "protocolVersion": "2025-11-25",
+              "capabilities": {},
+              "clientInfo": {
+                "name": "felan-mcp",
+                "version": "0.3.0"
+              }
+            },
+            "jsonrpc": "2.0",
+            "id": 0
+          }
+        },
+        {
+          "method": "POST",
+          "path": "/mcp?fixture=1",
+          "headers": {
+            "accept": "application/json, text/event-stream",
+            "authorization": "Bearer fixture-token",
+            "content-type": "application/json",
+            "mcp-protocol-version": "2025-11-25",
+            "mcp-session-id": "session-1"
+          },
+          "body": {
+            "jsonrpc": "2.0",
+            "method": "notifications/initialized"
+          }
+        },
+        {
+          "method": "POST",
+          "path": "/mcp?fixture=1",
+          "headers": {
+            "accept": "application/json, text/event-stream",
+            "authorization": "Bearer fixture-token",
+            "content-type": "application/json",
+            "mcp-protocol-version": "2025-11-25",
+            "mcp-session-id": "session-1"
+          },
+          "body": {
+            "method": "tools/list",
+            "jsonrpc": "2.0",
+            "id": 1
+          }
+        },
+        {
+          "method": "POST",
+          "path": "/mcp?fixture=1",
+          "headers": {
+            "accept": "application/json, text/event-stream",
+            "authorization": "Bearer fixture-token",
+            "content-type": "application/json",
+            "mcp-protocol-version": "2025-11-25",
+            "mcp-session-id": "session-1"
+          },
+          "body": {
+            "method": "tools/call",
+            "params": {
+              "name": "original",
+              "arguments": {}
+            },
+            "jsonrpc": "2.0",
+            "id": 2
+          }
+        }
+      ],
+      "GET": [
+        {
+          "method": "GET",
+          "path": "/mcp?fixture=1",
+          "headers": {
+            "accept": "text/event-stream",
+            "authorization": "Bearer fixture-token",
+            "mcp-protocol-version": "2025-11-25",
+            "mcp-session-id": "session-1"
+          },
+          "body": null
+        }
+      ]
+    },
+    "delays": [],
+    "calls": [
+      {
+        "op": "list",
+        "value": [
+          {
+            "name": "original",
+            "inputSchema": {
+              "type": "object"
+            }
+          }
+        ]
+      },
+      {
+        "op": "status",
+        "value": [
+          {
+            "server": "docs",
+            "status": "connected",
+            "toolCount": 1
+          }
+        ]
+      },
+      {
+        "op": "call",
+        "value": {
+          "content": [
+            {
+              "type": "text",
+              "text": "fixture result"
+            }
+          ]
+        }
+      },
+      {
+        "op": "status",
+        "value": [
+          {
+            "server": "docs",
+            "status": "disconnected",
+            "toolCount": 0
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "name": "expired",
+    "requests": {
+      "POST": [
+        {
+          "method": "POST",
+          "path": "/mcp?fixture=1",
+          "headers": {
+            "accept": "application/json, text/event-stream",
+            "authorization": "Bearer fixture-token",
+            "content-type": "application/json"
+          },
+          "body": {
+            "method": "initialize",
+            "params": {
+              "protocolVersion": "2025-11-25",
+              "capabilities": {},
+              "clientInfo": {
+                "name": "felan-mcp",
+                "version": "0.3.0"
+              }
+            },
+            "jsonrpc": "2.0",
+            "id": 0
+          }
+        },
+        {
+          "method": "POST",
+          "path": "/mcp?fixture=1",
+          "headers": {
+            "accept": "application/json, text/event-stream",
+            "authorization": "Bearer fixture-token",
+            "content-type": "application/json",
+            "mcp-protocol-version": "2025-11-25",
+            "mcp-session-id": "session-1"
+          },
+          "body": {
+            "jsonrpc": "2.0",
+            "method": "notifications/initialized"
+          }
+        },
+        {
+          "method": "POST",
+          "path": "/mcp?fixture=1",
+          "headers": {
+            "accept": "application/json, text/event-stream",
+            "authorization": "Bearer fixture-token",
+            "content-type": "application/json",
+            "mcp-protocol-version": "2025-11-25",
+            "mcp-session-id": "session-1"
+          },
+          "body": {
+            "method": "tools/list",
+            "jsonrpc": "2.0",
+            "id": 1
+          }
+        },
+        {
+          "method": "POST",
+          "path": "/mcp?fixture=1",
+          "headers": {
+            "accept": "application/json, text/event-stream",
+            "authorization": "Bearer fixture-token",
+            "content-type": "application/json",
+            "mcp-protocol-version": "2025-11-25",
+            "mcp-session-id": "session-1"
+          },
+          "body": {
+            "method": "tools/call",
+            "params": {
+              "name": "original",
+              "arguments": {}
+            },
+            "jsonrpc": "2.0",
+            "id": 2
+          }
+        },
+        {
+          "method": "POST",
+          "path": "/mcp?fixture=1",
+          "headers": {
+            "accept": "application/json, text/event-stream",
+            "authorization": "Bearer fixture-token",
+            "content-type": "application/json"
+          },
+          "body": {
+            "method": "initialize",
+            "params": {
+              "protocolVersion": "2025-11-25",
+              "capabilities": {},
+              "clientInfo": {
+                "name": "felan-mcp",
+                "version": "0.3.0"
+              }
+            },
+            "jsonrpc": "2.0",
+            "id": 0
+          }
+        },
+        {
+          "method": "POST",
+          "path": "/mcp?fixture=1",
+          "headers": {
+            "accept": "application/json, text/event-stream",
+            "authorization": "Bearer fixture-token",
+            "content-type": "application/json",
+            "mcp-protocol-version": "2025-11-25",
+            "mcp-session-id": "session-2"
+          },
+          "body": {
+            "jsonrpc": "2.0",
+            "method": "notifications/initialized"
+          }
+        },
+        {
+          "method": "POST",
+          "path": "/mcp?fixture=1",
+          "headers": {
+            "accept": "application/json, text/event-stream",
+            "authorization": "Bearer fixture-token",
+            "content-type": "application/json",
+            "mcp-protocol-version": "2025-11-25",
+            "mcp-session-id": "session-2"
+          },
+          "body": {
+            "method": "tools/list",
+            "jsonrpc": "2.0",
+            "id": 1
+          }
+        }
+      ],
+      "GET": [
+        {
+          "method": "GET",
+          "path": "/mcp?fixture=1",
+          "headers": {
+            "accept": "text/event-stream",
+            "authorization": "Bearer fixture-token",
+            "mcp-protocol-version": "2025-11-25",
+            "mcp-session-id": "session-1"
+          },
+          "body": null
+        },
+        {
+          "method": "GET",
+          "path": "/mcp?fixture=1",
+          "headers": {
+            "accept": "text/event-stream",
+            "authorization": "Bearer fixture-token",
+            "mcp-protocol-version": "2025-11-25",
+            "mcp-session-id": "session-2"
+          },
+          "body": null
+        }
+      ]
+    },
+    "delays": [],
+    "calls": [
+      {
+        "op": "list",
+        "value": [
+          {
+            "name": "original",
+            "inputSchema": {
+              "type": "object"
+            }
+          }
+        ]
+      },
+      {
+        "op": "status",
+        "value": [
+          {
+            "server": "docs",
+            "status": "connected",
+            "toolCount": 1
+          }
+        ]
+      },
+      {
+        "op": "call",
+        "error": "Error POSTing to endpoint: session expired"
+      },
+      {
+        "op": "status",
+        "value": [
+          {
+            "server": "docs",
+            "status": "disconnected",
+            "toolCount": 0
+          }
+        ]
+      },
+      {
+        "op": "list",
+        "value": [
+          {
+            "name": "original",
+            "inputSchema": {
+              "type": "object"
+            }
+          }
+        ]
+      },
+      {
+        "op": "status",
+        "value": [
+          {
+            "server": "docs",
+            "status": "connected",
+            "toolCount": 1
+          }
+        ]
+      },
+      {
+        "op": "status",
+        "value": [
+          {
+            "server": "docs",
+            "status": "disconnected",
+            "toolCount": 0
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "name": "get-result",
+    "requests": {
+      "POST": [
+        {
+          "method": "POST",
+          "path": "/mcp?fixture=1",
+          "headers": {
+            "accept": "application/json, text/event-stream",
+            "authorization": "Bearer fixture-token",
+            "content-type": "application/json"
+          },
+          "body": {
+            "method": "initialize",
+            "params": {
+              "protocolVersion": "2025-11-25",
+              "capabilities": {},
+              "clientInfo": {
+                "name": "felan-mcp",
+                "version": "0.3.0"
+              }
+            },
+            "jsonrpc": "2.0",
+            "id": 0
+          }
+        },
+        {
+          "method": "POST",
+          "path": "/mcp?fixture=1",
+          "headers": {
+            "accept": "application/json, text/event-stream",
+            "authorization": "Bearer fixture-token",
+            "content-type": "application/json",
+            "mcp-protocol-version": "2025-11-25",
+            "mcp-session-id": "session-1"
+          },
+          "body": {
+            "jsonrpc": "2.0",
+            "method": "notifications/initialized"
+          }
+        },
+        {
+          "method": "POST",
+          "path": "/mcp?fixture=1",
+          "headers": {
+            "accept": "application/json, text/event-stream",
+            "authorization": "Bearer fixture-token",
+            "content-type": "application/json",
+            "mcp-protocol-version": "2025-11-25",
+            "mcp-session-id": "session-1"
+          },
+          "body": {
+            "method": "tools/list",
+            "jsonrpc": "2.0",
+            "id": 1
+          }
+        },
+        {
+          "method": "POST",
+          "path": "/mcp?fixture=1",
+          "headers": {
+            "accept": "application/json, text/event-stream",
+            "authorization": "Bearer fixture-token",
+            "content-type": "application/json",
+            "mcp-protocol-version": "2025-11-25",
+            "mcp-session-id": "session-1"
+          },
+          "body": {
+            "method": "tools/call",
+            "params": {
+              "name": "original",
+              "arguments": {}
+            },
+            "jsonrpc": "2.0",
+            "id": 2
+          }
+        }
+      ],
+      "GET": [
+        {
+          "method": "GET",
+          "path": "/mcp?fixture=1",
+          "headers": {
+            "accept": "text/event-stream",
+            "authorization": "Bearer fixture-token",
+            "mcp-protocol-version": "2025-11-25",
+            "mcp-session-id": "session-1"
+          },
+          "body": null
+        }
+      ]
+    },
+    "delays": [],
+    "calls": [
+      {
+        "op": "list",
+        "value": [
+          {
+            "name": "original",
+            "inputSchema": {
+              "type": "object"
+            }
+          }
+        ]
+      },
+      {
+        "op": "status",
+        "value": [
+          {
+            "server": "docs",
+            "status": "connected",
+            "toolCount": 1
+          }
+        ]
+      },
+      {
+        "op": "call",
+        "value": {
+          "content": [
+            {
+              "type": "text",
+              "text": "fixture result"
+            }
+          ]
+        }
+      },
+      {
+        "op": "status",
+        "value": [
+          {
+            "server": "docs",
+            "status": "disconnected",
+            "toolCount": 0
+          }
+        ]
+      }
+    ]
+  }
+]

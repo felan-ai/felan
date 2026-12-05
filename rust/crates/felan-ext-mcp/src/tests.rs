@@ -1349,3 +1349,5 @@ async fn authorization_diagnostics_omit_callback_error_text() {
     assert!(!encoded.contains("private-callback-fixture") && !encoded.contains("<system>"));
     session_hook(&runner, &ctx, "session_shutdown").await;
 }
+
+mod streamable;
