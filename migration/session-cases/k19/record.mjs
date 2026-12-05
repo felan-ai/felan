@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join, relative } from 'node:path';
-import { captureScenario } from '../../tools/session-compare/capture.mjs';
+import { captureScenario, keepCapture } from '../../tools/session-compare/capture.mjs';
 import { cases } from '../../tools/session-compare/isolation.mjs';
 import { differences } from '../../tools/session-compare/normalize.mjs';
 
@@ -30,7 +30,7 @@ function assertExclusive() {
     if (process.platform === 'darwin' && error.code === 'EPERM' && process.env.FELAN_COMPARE_EXTERNAL_PS === '1') return;
     throw error;
   }
-  const runners = /^\s*(\d+)\s+(?:\S*\/)?node\s+.*(?:session-compare\/run|session-cases\/(?:k10|k12|k19)\/record)\.mjs(?:\s|$)/;
+  const runners = /^\s*(\d+)\s+(?:\S*\/)?node\s+.*(?:session-compare\/run|session-cases\/k[^\/]*\/record)\.mjs(?:\s|$)/;
   const other = rows.split('\n').map(line => runners.exec(line)).find(match => match && Number(match[1]) !== process.pid);
   assert(!other, `Another session comparison is running: PID ${other?.[1]}`);
 }
@@ -81,6 +81,7 @@ for (const name of new Set(requested.length ? requested : names)) {
   };
   try {
     const first = await run(scenario);
+    if (mode === 'compare') keepCapture(process.env.FELAN_COMPARE_KEEP, name, first);
     if (mode === 'record') check(first, await run(scenario), 'TypeScript executions differ');
     const dir = join(root, name);
     if (mode === 'record' && !existsSync(dir)) pending.set(dir, first);

@@ -228,17 +228,20 @@ test('composition digests keep the host config after verifying the checkout-depe
 
 test('only the verified Codex fallback request size follows the portable provider body', options, () => {
   const path = '/v1/codex/responses';
-  function artifacts(root, uid, corrupt = false) {
-    const body = JSON.stringify({ instructions: `Work in ${root}/work.` });
+  function artifacts(root, uid, upgrade, corrupt = false) {
+    const body = JSON.stringify({ instructions: `Work in ${root}/work. 🐈` });
     return { 'fixture.json': jsonLine({ root, uid }),
-      'provider-requests.jsonl': jsonLine({ path, upgrade: 'refused' }) + jsonLine({ path, method: 'POST', body }),
+      'provider-requests.jsonl': jsonLine({ path, method: 'GET', upgrade }) + jsonLine({ path, method: 'POST', body }),
       'transcripts/1.jsonl': jsonLine({ message: { diagnostics: [{ type: 'provider_transport_failure', details: {
         phase: 'before_message_stream_start', fallbackTransport: 'sse', requestBytes: Buffer.byteLength(body) + Number(corrupt),
       } }] } }),
     };
   }
-  assert.deepEqual(differences(artifacts(macFixture, 501), artifacts(linuxFixture, 1000)), []);
-  assert.equal(differences(artifacts(macFixture, 501), artifacts(linuxFixture, 1000, true)).length, 1);
+  for (const upgrade of ['refused', 'stalled']) {
+    assert.deepEqual(differences(artifacts(macFixture, 501, upgrade), artifacts(linuxFixture, 1000, upgrade)), []);
+    assert.equal(differences(artifacts(macFixture, 501, upgrade), artifacts(linuxFixture, 1000, upgrade, true)).length, 1);
+  }
+  assert.equal(differences(artifacts(macFixture, 501, 'accepted'), artifacts(linuxFixture, 1000, 'accepted')).length, 1);
 });
 
 test('a native compaction estimate stays checked against the transcript and its projected frame', options, () => {
@@ -257,6 +260,69 @@ test('a native compaction estimate stays checked against the transcript and its 
   assert(differences(mac, artifacts(linuxFixture, 1000, true)).some(d => d.startsWith('transcripts/1.jsonl:')));
   assert.equal(differences(mac, artifacts(linuxFixture, 1000, false, true)).length, 1);
 });
+test('Linux foreground shell launch times allow a same-millisecond pending and started phase', options, () => {
+  const ref = read('process-control'), key = 'server-frames.jsonl';
+  const rows = ref[key].trim().split('\n').map(JSON.parse);
+  const processes = rows.filter(({ frame }) => frame.change?.type === 'process.updated').map(({ frame }) => frame.change.process);
+  const [pending, started, , exited] = processes;
+  assert.notEqual(pending.startedAt, started.startedAt);
+  pending.startedAt = started.startedAt;
+  const candidate = (platform) => ({ ...ref, 'fixture.json': jsonLine({ root: macFixture, uid: 501, platform }), [key]: rows.map(jsonLine).join('') });
+  assert.deepEqual(differences(ref, candidate('linux')), []);
+  assert.equal(differences(ref, candidate('darwin')).length, 1);
+  exited.startedAt++;
+  assert.equal(differences(ref, candidate('linux')).length, 1);
+  exited.startedAt--;
+  pending.startedAt++;
+  assert.equal(differences(ref, candidate('linux')).length, 1);
+});
+
+test('Powerline path-dependent context requires the exact startup transcript and all five raw values', options, async () => {
+  const { buildSessionProjection } = await import('../../../packages/agent-core/node_modules/@earendil-works/pi-coding-agent/dist/core/session-manager.js');
+  const { estimateProjectedContextTokens } = await import('../../../packages/agent-core/node_modules/@earendil-works/pi-coding-agent/dist/core/compaction/compaction.js');
+  const refs = new URL('../../session-cases/reference-packaged/', import.meta.url);
+  for (const name of ['packaged-catalog', 'user-host-disabled-extension']) {
+    const full = read(name, refs), key = 'server-frames.jsonl', client = 'client-frames.jsonl', transcript = 'transcripts/1.jsonl';
+    const snapshot = full[key].trim().split('\n').map(JSON.parse).find(({ frame }) => frame.result?.snapshot);
+    const attach = full[client].trim().split('\n').map(JSON.parse).find(({ frame }) => frame.id === snapshot.frame.re);
+    const ref = { [key]: jsonLine(snapshot), [client]: jsonLine(attach), [transcript]: full[transcript],
+      'transcripts/paths.json': full['transcripts/paths.json'], 'provider-requests.jsonl': full['provider-requests.jsonl'] };
+    const candidate = Object.fromEntries(Object.entries(ref).map(([file, text]) => [file,
+      text.replaceAll(macFixture, linuxFixture).replaceAll(namespace(macFixture), namespace(linuxFixture))
+        .replaceAll('--private-tmp-felan-session-compare-m1-work--', '--tmp-felan-session-compare-m1-work--')]));
+    candidate['fixture.json'] = jsonLine({ root: linuxFixture, uid: 501, platform: 'linux' });
+    const rows = candidate[key].trim().split('\n').map(JSON.parse);
+    const presentation = rows.find(({ frame }) => frame.result?.snapshot).frame.result.snapshot.presentation;
+    const context = presentation.find(({ kind }) => kind === 'view').items.find(({ id }) => id === 'context');
+    const { contextWindow } = JSON.parse(context.values.data);
+    const tokenStatus = presentation.find(({ key }) => key === 'powerline-context-tokens');
+    const percentStatus = presentation.find(({ key }) => key === 'powerline-context-percent');
+    const branch = candidate[transcript].trim().split('\n').map(JSON.parse).slice(1);
+    const { tokens } = estimateProjectedContextTokens(buildSessionProjection(branch), branch);
+    assert.notEqual(tokens, tokenStatus.value.value, name);
+    const set = tokens => {
+      const percent = tokens / contextWindow * 100;
+      context.values.data = JSON.stringify({ tokens, percent, contextWindow });
+      tokenStatus.value.value = tokens;
+      tokenStatus.fallback = `Context: ${tokens} tokens`;
+      percentStatus.value.value = percent;
+      percentStatus.fallback = `Context used: ${percent}%`;
+    };
+    const actual = () => ({ ...candidate, [key]: rows.map(jsonLine).join('') });
+    set(tokens);
+    assert.deepEqual(differences(ref, actual()), [], name);
+    set(tokens + 1);
+    assert(differences(ref, actual()).some(line => line.startsWith(key + ':')), name);
+    set(tokens);
+    percentStatus.fallback = 'Context used: 0%';
+    assert(differences(ref, actual()).some(line => line.startsWith(key + ':')), name);
+    set(tokens);
+    branch.at(-1).parentId = 'unexpected';
+    candidate[transcript] = candidate[transcript].split('\n')[0] + '\n' + branch.map(jsonLine).join('');
+    assert(differences(ref, actual()).some(line => line.startsWith(key + ':')), name);
+  }
+});
+
 test('K7 compares exact provider bytes and headers, including Codex compression and cache affinity', options, () => {
   const key = 'provider-requests.jsonl';
   const k7 = new URL('../../session-cases/reference-k7/', import.meta.url);
@@ -635,7 +701,8 @@ test('declared differences hide only the declared values', options, () => {
   assert(differences(ref, other, declared).some((s) => s.startsWith(key + ':')));
   assert.equal(applyDeclared(ref, undefined), ref);
 });
-test('the llama rule compares only the built-in command source in snapshot and update catalogs', options, () => {
+test('the llama rule compares only the built-in command source in snapshot and update catalogs', options, async () => {
+  const { boundedText } = await import('../../../apps/daemon/dist/daemon/projection.js');
   const declared = JSON.parse(readFileSync(new URL('../../session-cases/declared-differences.json', import.meta.url)));
   const ref = read('llama-discovered-models', new URL('../../session-cases/reference-k16/', import.meta.url));
   const key = 'server-frames.jsonl', inline = '<inline:@felan-ai/felan/providers/llama>';
@@ -644,7 +711,16 @@ test('the llama rule compares only the built-in command source in snapshot and u
     ...(frame.result?.snapshot?.catalog.commands ?? []), ...(frame.change?.catalog?.commands ?? []),
   ]).filter((command) => command.name === 'llama');
   assert.equal(commands.length, 3);
-  const candidate = () => ({ ...ref, [key]: rows.map((row) => JSON.stringify(row) + '\n').join('') });
+  const candidate = (checkout) => ({ ...ref, [key]: rows.map(jsonLine).join(''),
+    ...(checkout && { 'fixture.json': jsonLine({ ...JSON.parse(ref['fixture.json']), checkout }) }) });
+  const modulePath = '/apps/felan/dist/providers/llama/extension.js';
+  for (const checkout of ['/work', `/tmp/${'é'.repeat(58)}`]) {
+    const source = `${checkout}${modulePath}`;
+    for (const command of commands) command.source = boundedText(source, 128);
+    assert.deepEqual(differences(ref, candidate(checkout)), []);
+    commands[0].source = boundedText(`${checkout}/other${modulePath}`, 128);
+    assert.equal(differences(ref, candidate(checkout)).length, 1);
+  }
   for (const command of commands) command.source = inline;
   const used = new Set();
   assert.equal(differences(ref, candidate()).length, 1);

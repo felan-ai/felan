@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync, realpathSync } from 'node:fs';
 import { findPackageJSON } from 'node:module';
 import { dirname, resolve } from 'node:path';
-import { pathToFileURL } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { FELAN_VERSION } from '../../../apps/felan/dist/version.js';
 import { loadHostConfig, resolveHostComposition } from '../../../apps/daemon/dist/daemon/host-config.js';
 import rules from '../../session-cases/normalization.json' with { type: 'json' };
@@ -26,7 +26,7 @@ function providerUrl(specifier) {
 }
 
 export async function fixtureMetadata(i, startupFailure) {
-  const fixture = { root: i.root, uid: process.getuid(), platform: process.platform };
+  const fixture = { root: i.root, uid: process.getuid(), platform: process.platform, checkout: resolve(fileURLToPath(checkout)) };
   if (startupFailure) return fixture;
   const config = await loadHostConfig({ agentDir: i.agent, explicitPath: i.host });
   async function digests(base) {

@@ -112,3 +112,62 @@ The final Linux comparison returned exit 1 for the following two cases. Both Lin
 All 35 session comparison tool tests passed with TypeScript selected for the live tests. The 13 TUI comparison helper tests passed without running tmux. A separate Rust run of the three live-process tests passed two. `list, read, write and stop the same live background PTY` expected `cmVhZHk=` and got an empty read. Its list request checks that the process is registered, not that the child has produced output. The immediate read at `crates/felan-daemon/src/processes.rs:358-368` does not wait for output. TypeScript also reads without a wait at `apps/daemon/src/daemon/processes.ts:290-291`. The test uses neither the recording driver setup in `capture.mjs` nor the comparator. This is separate from the 168 recorded cases.
 
 The coordinating session ran that test afterwards: the Rust daemon failed it 6 times out of 6 and the TypeScript daemon passed 3 of 3, because only the TypeScript daemon is slow enough for the shell to print first. The test now makes the command touch a file and waits for it before the read, as the test for the detached process does. With that the three live tests pass on both daemons. `cleanup` in `migration/tools/session-compare/isolation.mjs` now also ends a tool command that still waits under the fixture: an interrupted run of `s03` had left its shell looping on a release file for half an hour.
+
+## Session comparison after the reorganization, 2026-12-05
+
+The baseline used the clean `caa94de9` checkout. It passed 715 Rust tests and failed the session comparison. The table counts matches out of the selected recordings. The Linux pair compares the live TypeScript and Rust captures from the same run.
+
+| Host | Baseline recordings | Baseline Rust vs macOS | Baseline TypeScript vs macOS | Baseline Linux pair |
+| --- | ---: | ---: | ---: | ---: |
+| `m1` | 37 | 36 | 37 | 36 |
+| `k4` | 54 | 54 | 54 | 54 |
+| `k4-title` | 2 | 2 | 2 | 2 |
+| `k7` | 16 | 15 | 15 | 16 |
+| `k7b` | 8 | 8 | 7 | 7 |
+| `k8` | 36 | 34 | 36 | 34 |
+| `k9` | 7 | 7 | 7 | 7 |
+| `packaged` | 11 | 9 | 9 | 11 |
+| `k12` | 5 | 5 | 5 | 5 |
+| `k16` | 6 | 6 | 0 | 3 |
+| Total | 182 | 176 | 172 | 175 |
+
+Both earlier macOS daemons matched all 182 cases. The Linux TypeScript comparison did not save a `k7b/catalog-refresh-agent-offline` capture because it sampled the authentication worker while it was still `running`. TypeScript only publishes the prompt state in the response to `host.setup.read`. See `apps/felan/src/providers/setup/manager.ts:127-148,183-193` and `packages/session-protocol/src/commands.ts:122`. The scenario now samples that read until the worker reaches the expected state. It records the first nonpending response. A rejection or unexpected transition still fails the case.
+
+The Linux `m1/process-control` difference was between the clock reads before and after the same shell launch, not between two separate processes. See `apps/daemon/src/daemon/processes.ts:511,517` and `crates/felan-daemon/src/shell.rs:183,204`. The comparator verifies the pending update against the later launch. It allows the two reads to share a millisecond on Linux and still checks that observations after the launch share its timestamp.
+
+In `k7/codex-websocket-connect-timeout` the upgrade stalled rather than returning a refusal. The comparator now verifies the diagnostic's size against the adjacent fallback POST in both cases. It compares the size with the fixture paths replaced. In `packaged-catalog` and `user-host-disabled-extension` the comparator reruns Pi's context estimator on the single hidden memory entry in the attach branch. The Linux and macOS estimates were 1871 and 1883 tokens before path replacement. They both give 1848 after replacement. The comparator verifies the exact raw count, percentage and fallback text before making the replacement.
+
+The `k8/codex-startup-memory` and `codex-startup-memory-tool` reply gates used to hold only the content. Both daemons process the assistant start before that content. Their projections publish the branch at assistant start or when the 25 ms flush fires. See `apps/daemon/src/daemon/projection.ts:237-271,375-377,416-418` and `crates/felan-daemon/src/projection.rs:253-259,583-586,844-863,912`. The fixtures now hold response headers until the preceding completion frame.
+
+The `k16` command source contains the TypeScript checkout path. The comparator checks the path and its 128-byte limit against the capture's checkout before replacing it. The separate, declared difference for the compiled-in Rust command source still applies.
+
+The old `llama-management-refused`, `llama-management-success` and `llama-refresh-failure` recordings ended at idle. The TypeScript daemon refreshes the projection immediately after publishing idle in `apps/daemon/src/daemon/registry.ts:808-815`. The Rust daemon stages the changed catalog and schedules another projection in `crates/felan-daemon/src/commands.rs:149-165` and `crates/felan-daemon/src/registry.rs:127-140`. The driver closed the socket before that update could arrive. In the first worktree run, the Linux Rust captures ended at lines 18, 18 and 11 on `run.updated` at revisions 15, 15 and 10. TypeScript captured `catalog.updated` on the next line in each case. Both macOS daemons published those same updates when the scenario waited for them. The recordings now include the updates.
+
+In `k8/mcp-oauth-denied`, the host authorization form could arrive before the assistant's tool-call projection. The form goes to host listeners directly in `apps/daemon/src/daemon/registry.ts:931-935`. Assistant completion and tool updates go through the projection in `apps/daemon/src/daemon/projection.ts:237-259`. The loopback OAuth fixture now holds discovery until the running tool frame arrives. The new recording keeps both the tool frames and the form in that order.
+
+In `k18/subagent-max-depth`, Pi's `api/lazy.js:41-58` timestamps a failed setup before it constructs `AssistantMessageEventStream`. `utils/event-stream.js:89-117` omits `durationMs` when the message predates the stream. A Node 22 probe reproduced both outcomes with clock samples in the same or adjacent milliseconds. Answering a child question first exposed a separate race between its acknowledgement and `executions.changed`. The Rust broker resumes the requester before it writes the reply in `crates/felan-daemon/src/broker.rs:455-460`. The scenario now asserts the child's `depth_exceeded` result and waits for its branch and next loopback request before cancelling. It holds that response, so the child cannot finish first.
+
+The first worktree run selected 198 recordings after adding `k18`, `k19` and the four active `k20` cases. Rust matched 196, TypeScript matched 194, and the Linux pair matched 194. The only mismatches were the three `k16` catalog updates, the old `mcp-oauth-denied` recording on both daemons and the `subagent-max-depth` acknowledgement on Rust. All of the original path, setup, Codex and shell findings matched in this run.
+
+The second worktree run was taken after the last change to a scenario or a recording. Every host matched on both daemons, and the two Linux captures agreed on every case.
+
+| Host | Recordings | Rust vs macOS | TypeScript vs macOS | Linux pair |
+| --- | ---: | ---: | ---: | ---: |
+| `m1` | 37 | 37 | 37 | 37 |
+| `k4` | 54 | 54 | 54 | 54 |
+| `k4-title` | 2 | 2 | 2 | 2 |
+| `k7` | 16 | 16 | 16 | 16 |
+| `k7b` | 8 | 8 | 8 | 8 |
+| `k8` | 36 | 36 | 36 | 36 |
+| `k9` | 7 | 7 | 7 | 7 |
+| `packaged` | 11 | 11 | 11 | 11 |
+| `k12` | 5 | 5 | 5 | 5 |
+| `k16` | 6 | 6 | 6 | 6 |
+| `k18` | 7 | 7 | 7 | 7 |
+| `k19` | 5 | 5 | 5 | 5 |
+| `k20` | 4 | 4 | 4 | 4 |
+| Total | 198 | 198 | 198 | 198 |
+
+On macOS the same tree matched 182 of 182 on each daemon in two full passes, and `k18` (7), `k19` (5) and `k20` (4) on each daemon in both.
+
+One observation of the first worktree run is not closed by this change. An earlier form of `k18/subagent-max-depth` answered a question of the child session. In the container the TypeScript daemon wrote the reply to that answer and then published `executions.changed`. The Rust daemon published `executions.changed` first (`server-frames.jsonl:34:39` of the Linux pair). The scenario no longer answers a question, so no recording holds this order. `MAP.md` lists it as K21.

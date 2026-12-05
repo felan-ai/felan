@@ -1,19 +1,30 @@
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
-import { fileURLToPath } from 'node:url';
+import { isAbsolute, join, resolve } from 'node:path';
 import { zstdCompressSync } from 'node:zlib';
+import { boundedText } from '../../../apps/daemon/dist/daemon/projection.js';
 import { canonicalRequestPayload } from '../../../packages/session-protocol/dist/requests.js';
 import { requestRetainUntil } from '../../../packages/session-protocol/dist/request-id.js';
-import { compactionEstimates, fallbackRequestSizes } from './derived-fixture-values.mjs';
+import { compactionEstimates, fallbackRequestSizes, normalizePowerlineContext } from './derived-fixture-values.mjs';
 
 const rules = JSON.parse(readFileSync(new URL('../../session-cases/normalization.json', import.meta.url)));
-const llamaModulePath = '/apps/felan/dist/providers/llama/extension.js';
-const llamaSources = new Set([
-  `${rules.legacyCheckout}${llamaModulePath}`.slice(0, 128),
-  fileURLToPath(new URL(`../../..${llamaModulePath}`, import.meta.url)).slice(0, 128),
-  '<inline:@felan-ai/felan/providers/llama>',
-]);
+const llamaModulePath = 'apps/felan/dist/providers/llama/extension.js';
+const inlineLlamaSource = '<inline:@felan-ai/felan/providers/llama>';
+const captureMetadata = files => files['fixture.json'] === undefined
+  ? rules.legacyFixture : JSON.parse(files['fixture.json']);
+const llamaSource = ({ checkout = rules.legacyCheckout }) => {
+  assert(isAbsolute(checkout) && resolve(checkout) === checkout, 'Invalid fixture checkout');
+  return boundedText(join(checkout, llamaModulePath), 128);
+};
+function* llamaCommands(frame) {
+  const catalog = frame?.outcome === 'accepted' ? frame.result?.snapshot?.catalog
+    : frame?.change?.type === 'catalog.updated' ? frame.change.catalog : undefined;
+  if (!Array.isArray(catalog?.commands)) return;
+  for (const command of catalog.commands) {
+    if (command?.name === 'llama' && command.kind === 'extension' && command.scope === 'temporary') yield command;
+  }
+}
 const uuid = new RegExp(rules.uuidPattern, 'g'), entry = new RegExp(rules.entryIdPattern, 'g');
 const iso = new RegExp(rules.isoPattern), filenameDate = new RegExp(rules.transcriptDatePattern);
 const oauthRandom = new RegExp(rules.oauthRandomPattern, 'g');
@@ -99,6 +110,7 @@ function savingsClock(document) {
   if (current && !current.extensions.length) current.lastDay = dayOffset(current.lastDay);
   return { ...document, data: { ...document.data, dashboard: JSON.stringify(dashboard).replace(savingsInstant, '<generatedAt>') } };
 }
+const epochMs = value => Number.isSafeInteger(value) && /^\d{13}$/.test(value);
 const lines = (text) => text?.trimEnd().split('\n').filter(Boolean).map((line) => JSON.parse(line)) ?? [];
 function compact(text, indent, fn) {
   const value = JSON.parse(text), original = JSON.stringify(value, null, indent);
@@ -141,8 +153,7 @@ function hostName(text) {
 }
 
 function fixtureRules(files) {
-  const { root, uid, platform = 'darwin', composition, portableComposition } = files['fixture.json'] === undefined
-    ? rules.legacyFixture : JSON.parse(files['fixture.json']);
+  const { root, uid, platform = 'darwin', composition, portableComposition } = captureMetadata(files);
   assert(/^\/(?:[A-Za-z0-9._-]+\/)*felan-session-compare-m1$/.test(root) && Number.isSafeInteger(uid) && uid >= 0,
     'Invalid session comparison fixture metadata');
   const sha256 = value => createHash('sha256').update(value).digest('hex');
@@ -177,9 +188,13 @@ function portableJsonPaths(text, { root, rewritePath }) {
   });
 }
 
-export const durationNormalizationRules = [
+export const comparisonNormalizationRules = [
   'normalization: nonnegative durationMs numbers become <elapsed-ms>',
   'normalization: Wall time numbers in codemode tool result text become <seconds>',
+  'normalization: built-in llama command source must match the capture checkout, including the 128-byte limit',
+  'normalization: refused and stalled Codex upgrade fallback byte counts must match the captured POST',
+  'normalization: Linux foreground shell launch times distinguish the verified pending and started phases',
+  'normalization: Powerline context estimates at attach must match the captured memory-only transcript before replacing its fixture path',
 ];
 
 const codemodeWallTime = text => typeof text === 'string'
@@ -225,19 +240,23 @@ function portableProvider(text, original, fixture) {
   }).join('\n');
 }
 
-export function normalized(files) {
+export function normalized(files, { portableShellTimes = false } = {}) {
   const fixture = fixtureRules(files);
+  const source = llamaSource(captureMetadata(files));
   if (typeof files['platform-http.jsonl'] === 'string') {
     files = { ...files, 'platform-http.jsonl': hostName(files['platform-http.jsonl']) };
   }
   const ids = new Map(), entries = new Map(), requests = new Map();
   const codemodeCalls = new Map();
   const fixtureJson = raw => portableJsonPaths(raw, fixture);
-  const fallbackSizes = fallbackRequestSizes(lines(files['provider-requests.jsonl']), fixtureJson);
+  const providerRequests = lines(files['provider-requests.jsonl']);
+  const fallbackSizes = fallbackRequestSizes(providerRequests, fixtureJson);
   const estimates = new Map();
   const projections = new Map(), providerProjections = new Map();
   const memoryRuns = new Map(), memoryWorkspaces = new Map();
   const paths = JSON.parse(files['transcripts/paths.json'] ?? '[]');
+  const startupTranscript = paths.length === 1 && files['provider-requests.jsonl'] === ''
+    ? lines(files['transcripts/1.jsonl']) : undefined;
   const escaped = value => JSON.stringify(JSON.stringify(value).slice(1, -1)).slice(1, -1);
   for (const [index, path] of paths.entries()) {
     const file = `transcripts/${index + 1}.jsonl`;
@@ -283,8 +302,19 @@ export function normalized(files) {
     }
   }
   for (const { frame } of lines(files['client-frames.jsonl'])) requests.set(frame.id, frame.control ? { v: 1, id: frame.id, op: frame.op, params: frame.params } : frame);
-  const owners = new Map();
-  for (const { frame } of lines(files['server-frames.jsonl'])) {
+  const owners = new Map(), pendingShellTimes = new Map();
+  const serverFrames = lines(files['server-frames.jsonl']);
+  if (portableShellTimes) {
+    for (const { frame } of serverFrames) {
+      const process = frame.change?.type === 'process.updated' ? frame.change.process : undefined;
+      if (typeof process?.id !== 'string' || !process.id.startsWith('foreground:') || process.kind !== 'foreground' ||
+        process.state !== 'running' || process.outputOffset !== 0 || !epochMs(process.startedAt)) continue;
+      const launch = pendingShellTimes.get(process.id);
+      if (!launch && process.controllable === false) pendingShellTimes.set(process.id, { pending: process.startedAt });
+      else if (launch && process.controllable === true && launch.started === undefined) launch.started = process.startedAt;
+    }
+  }
+  for (const { frame } of serverFrames) {
     if (frame.result?.operations && frame.result.identity) {
       owners.set(frame.result.identity.instanceId, frame.result.identity);
     }
@@ -298,7 +328,7 @@ export function normalized(files) {
   };
   const interactionIds = new Set(lines(files['server-frames.jsonl']).map(({frame}) => frame.change?.interaction?.id).filter(Boolean));
   const setupJobs = new Set(), setupPrompts = new Set();
-  for (const { frame } of lines(files['server-frames.jsonl'])) {
+  for (const { frame } of serverFrames) {
     if (!['host.setup.start', 'host.setup.read'].includes(requests.get(frame.re)?.op)) continue;
     if (frame.result?.id) setupJobs.add(frame.result.id);
     if (frame.result?.prompt?.id) setupPrompts.add(frame.result.prompt.id);
@@ -340,7 +370,12 @@ export function normalized(files) {
         const estimate = estimates.get(parent.id);
         if (estimate && estimate.raw === o) return `<fixture-estimate:${estimate.portable}>`;
       }
-      if (rules.numberedEpochFields.includes(k) && Number.isSafeInteger(o) && /^\d{13}$/.test(o)) {
+      if (rules.numberedEpochFields.includes(k) && epochMs(o)) {
+        const launch = pendingShellTimes.get(parent?.id);
+        if (file === 'server-frames.jsonl' && k === 'startedAt' && launch?.started >= launch?.pending &&
+          o === launch.pending && parent.state === 'running' && parent.controllable === false && parent.outputOffset === 0) {
+          return '<pending-shell-start>';
+        }
         if (!starts.has(o)) starts.set(o, `<${k}:${starts.size + 1}>`);
         return starts.get(o);
       }
@@ -464,7 +499,19 @@ export function normalized(files) {
       result[file] = raw;
       continue;
     }
-    const fn = (v) => visit(v, '', null, file);
+    const fn = (v) => {
+      if (file === 'server-frames.jsonl') {
+        const snapshot = v.frame?.result?.snapshot;
+        const attach = requests.get(v.frame?.re);
+        if (startupTranscript && snapshot?.session && attach?.op === 'attach' && attach.session === snapshot.session) {
+          normalizePowerlineContext(snapshot, startupTranscript, `${fixture.root}/work`, fixtureJson);
+        }
+        for (const command of llamaCommands(v.frame)) {
+          if (command.source === source) command.source = '<fixture-llama-command-source>';
+        }
+      }
+      return visit(v, '', null, file);
+    };
     if (file === 'exports/session.html') {
       const { html, data } = htmlSession(raw);
       result[file] = html;
@@ -490,7 +537,8 @@ export function normalized(files) {
 export function applyDeclared(files, declared, used = new Set()) {
   const name = 'server-frames.jsonl', client = 'client-frames.jsonl';
   if (!declared?.serverFrames?.length || typeof files[name] !== 'string') return files;
-  const normalizeLlamaSource = declared.serverFrames.some((item) => item.name === 'llama-command-source');
+  const source = declared.serverFrames.some((item) => item.name === 'llama-command-source')
+    ? llamaSource(captureMetadata(files)) : undefined;
   // The real TypeScript client asks for host.status right after hello when the daemon's provider
   // digest differs from its own. Drop exactly those requests and their replies.
   const probes = new Set(), previous = new Map();
@@ -526,16 +574,12 @@ export function applyDeclared(files, declared, used = new Set()) {
       used.add('provider-digest');
       changed = true;
     }
-    if (normalizeLlamaSource) {
-      const change = row.frame?.change;
-      const catalog = result?.snapshot?.catalog ?? (change?.type === 'catalog.updated' ? change.catalog : undefined);
-      if (Array.isArray(catalog?.commands)) {
-        for (const command of catalog.commands) {
-          if (command?.name !== 'llama' || command.kind !== 'extension' || command.scope !== 'temporary' || !llamaSources.has(command.source)) continue;
-          command.source = '<declared:llama-command-source>';
-          used.add('llama-command-source');
-          changed = true;
-        }
+    if (source) {
+      for (const command of llamaCommands(row.frame)) {
+        if (command.source !== source && command.source !== inlineLlamaSource) continue;
+        command.source = '<declared:llama-command-source>';
+        used.add('llama-command-source');
+        changed = true;
       }
     }
     return changed ? JSON.stringify(row) : line;
@@ -648,7 +692,8 @@ export function differences(expected, actual, declared, used) {
     expected = applyDeclared(expected, declared, used);
     actual = applyDeclared(actual, declared, used);
   }
-  const a = normalized(expected), b = normalized(actual), diffs = [];
+  const portableShellTimes = [expected, actual].some(files => captureMetadata(files).platform === 'linux');
+  const a = normalized(expected, { portableShellTimes }), b = normalized(actual, { portableShellTimes }), diffs = [];
   for (const name of new Set([...Object.keys(a), ...Object.keys(b)])) {
     if (a[name] === b[name]) continue;
     if (a[name] === undefined || b[name] === undefined) {

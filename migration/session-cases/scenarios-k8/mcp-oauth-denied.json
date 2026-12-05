@@ -60,6 +60,25 @@
     },
     {
       "wait": {
+        "change.type": "message.completed",
+        "change.message.role": "user"
+      }
+    },
+    {
+      "release": "authenticate"
+    },
+    {
+      "wait": {
+        "change.type": "tool.updated",
+        "change.tool.id": "call_mcp_authenticate",
+        "change.tool.state": "running"
+      }
+    },
+    {
+      "release": "discover"
+    },
+    {
+      "wait": {
         "interaction.state": "waiting",
         "interaction.scope.kind": "host",
         "interaction.request.form.title": "Authorize docs"
@@ -123,7 +142,8 @@
           "id": "call_mcp_authenticate"
         }
       ],
-      "finish": "tool_calls"
+      "finish": "tool_calls",
+      "startAfter": "authenticate"
     },
     {
       "parts": [
@@ -136,5 +156,6 @@
     }
   ],
   "tools": {},
-  "mcpFixture": "oauth-denied"
+  "mcpFixture": "oauth-denied",
+  "mcpDiscoveryAfter": "discover"
 }

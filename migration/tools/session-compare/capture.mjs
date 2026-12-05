@@ -75,6 +75,15 @@ function seedCredential(i, scenario) {
   }), { mode: 0o600, flag: 'wx' });
   writeFileSync(join(i.agent, 'settings.json'), JSON.stringify(scenario.settings ?? {}), { mode: 0o600, flag: 'wx' });
 }
+export function keepCapture(root, name, files) {
+  if (!root) return;
+  for (const [file, text] of Object.entries(files)) {
+    const path = join(root, name, file);
+    mkdirSync(dirname(path), { recursive: true });
+    writeFileSync(path, text);
+  }
+}
+
 export async function capture(name, cmd, host = 'm1', includeFixture = false) {
   assert(/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(name));
   const paths = scenarioDirectories(host).map(dir => join(cases, dir, name + '.json')).filter(path => existsSync(path));
@@ -139,7 +148,7 @@ export async function captureScenario(scenario, cmd, host, includeFixture = fals
     }
     if (scenario.mcpFixture) {
       const { mcpDiscoveryAfter } = scenario;
-      if (mcpDiscoveryAfter) assert(p && scenario.mcpFixture === 'oauth', 'The MCP discovery release requires an OAuth fixture and a scripted provider');
+      if (mcpDiscoveryAfter) assert(p && ['oauth', 'oauth-denied'].includes(scenario.mcpFixture), 'The MCP discovery release requires an OAuth fixture and a scripted provider');
       writeFileSync(join(i.agent, 'mcp.json'), JSON.stringify(mcpConfig(scenario.mcpFixture)), { flag: 'wx' });
       mcp = await mcpFixture(scenario.mcpFixture, 1, mcpDiscoveryAfter && (res => p.waitForRelease(mcpDiscoveryAfter, res)));
     }

@@ -86,9 +86,9 @@
   ],
   "provider": [
     {
+      "startAfter": "tool",
       "parts": [
         {
-          "after": "tool",
           "tool": "read",
           "args": {
             "path": "fixture.txt"
@@ -99,9 +99,9 @@
       "finish": "tool_calls"
     },
     {
+      "startAfter": "answer",
       "parts": [
         {
-          "after": "answer",
           "text": "A violet bicycle."
         }
       ]

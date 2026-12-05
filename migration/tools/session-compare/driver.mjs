@@ -39,7 +39,7 @@ function fill(v, vars) {
 async function connection(i, id, art) {
   check(i);
   const socket = await connectLocalIpc(i.resolved), frames = [], signal = new EventEmitter();
-  let pending = '', mark = 0, error;
+  let pending = '', mark = 0, error, sample;
   socket.setEncoding('utf8');
   socket.on('error', (e) => {
     error = e;
@@ -54,6 +54,15 @@ async function connection(i, id, art) {
       pending = pending.slice(n + 1);
       try {
         const frame = JSON.parse(line);
+        if (sample && sample.frame.id === frame.re) {
+          const { frame: request, pendingState } = sample;
+          sample = undefined;
+          if (frame.outcome === 'accepted' && frame.result?.state === pendingState) {
+            frames.push(frame);
+            continue;
+          }
+          art.client.push(JSON.stringify({ connection: id, frame: request }));
+        }
         art.server.push(`{"connection":${JSON.stringify(id)},"frame":${line}}`);
         frames.push(frame);
       } catch (e) {
@@ -64,9 +73,11 @@ async function connection(i, id, art) {
   });
   return {
     socket,
-    send(frame) {
+    send(frame, pendingState) {
+      assert(!sample, 'Previous setup read has not returned');
       mark = frames.length;
-      art.client.push(JSON.stringify({ connection: id, frame }));
+      if (pendingState !== undefined) sample = { frame, pendingState };
+      else art.client.push(JSON.stringify({ connection: id, frame }));
       socket.write(JSON.stringify(frame) + '\n');
     },
     async wait(match) {
@@ -318,11 +329,23 @@ export async function drive(i, cmd, scenario, art, provider, platform) {
       if (step.send || step.control) {
         vars.revision = c.revision();
         vars.branch = c.branch() ?? vars.branch;
-        const request = { ...(step.control ? { control: 1 } : { v: 1 }), id: uuid7(), ...fill(step.send ?? step.control, vars) };
-        c.send(request);
-        frame = await c.wait({ re: request.id });
-        assert.equal(frame.outcome, step.reject ? 'rejected' : step.indeterminate ? 'indeterminate' : 'accepted', `${request.op}: ${JSON.stringify(frame.error)}`);
-        if (step.reject) assert.equal(frame.error?.code, step.reject, request.op);
+        const payload = fill(step.send ?? step.control, vars);
+        const pendingState = step.retrySetupWhile;
+        if (pendingState !== undefined) {
+          assert(payload.op === 'host.setup.read' && ['running', 'cancelling'].includes(pendingState) &&
+            typeof step.expect?.['result.state'] === 'string' && step.expect['result.state'] !== pendingState);
+        }
+        const deadline = performance.now() + 20000;
+        do {
+          const request = { ...(step.control ? { control: 1 } : { v: 1 }), id: uuid7(), ...payload };
+          c.send(request, pendingState);
+          frame = await c.wait({ re: request.id });
+          assert.equal(frame.outcome, step.reject ? 'rejected' : step.indeterminate ? 'indeterminate' : 'accepted', `${request.op}: ${JSON.stringify(frame.error)}`);
+          if (step.reject) assert.equal(frame.error?.code, step.reject, request.op);
+          if (pendingState === undefined || frame.result?.state !== pendingState) break;
+          assert(performance.now() < deadline, `host.setup.read remained ${pendingState}`);
+          await sleep(50);
+        } while (true);
       } else frame = await c.wait(fill(step.wait, vars));
       for (const [p, v] of Object.entries(fill(step.expect ?? {}, vars))) {
         assert.deepEqual(path(frame, p), v, `${step.send?.op ?? 'frame'}: ${p}`);

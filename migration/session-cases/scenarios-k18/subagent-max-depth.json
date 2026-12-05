@@ -129,16 +129,26 @@
     {
       "on": "child",
       "wait": {
-        "change.type": "interaction.requested"
+        "change.type": "message.completed",
+        "change.message.role": "tool",
+        "change.message.content.0.id": "call_grandchild"
+      },
+      "expect": {
+        "change.message.details.error.message": "depth_exceeded: Maximum execution depth reached"
+      },
+      "save": {
+        "depthResult": "change.message.entryId"
       }
     },
     {
       "on": "child",
       "wait": {
-        "change.type": "tool.updated",
-        "change.tool.name": "ask_user",
-        "change.tool.output": "Waiting for user input..."
+        "change.type": "branch.updated",
+        "change.branch": "$depthResult"
       }
+    },
+    {
+      "waitForRequests": 3
     },
     {
       "send": {
@@ -201,9 +211,9 @@
       "finish": "tool_calls"
     },
     {
+      "startAfter": "start-grandchild",
       "parts": [
         {
-          "after": "start-grandchild",
           "tool": "Agent",
           "id": "call_grandchild",
           "args": {
@@ -212,16 +222,17 @@
             "subagent_type": "general",
             "model": "m1/script"
           }
-        },
-        {
-          "tool": "ask_user",
-          "args": {
-            "question": "Is the bicycle red?"
-          },
-          "id": "call_child_ask_user"
         }
       ],
       "finish": "tool_calls"
+    },
+    {
+      "startAfter": "cancel-held-child-response",
+      "parts": [
+        {
+          "text": "The bicycle is violet."
+        }
+      ]
     }
   ]
 }

@@ -6,8 +6,9 @@ cache=felan-linux-check-cargo
 cache_path=/tmp/felan-rust-target/l0
 smoke_image=felan-linux-check:amd64-smoke
 cross_target=x86_64-unknown-linux-gnu
-hosts=(m1 k4 k4-title k7 k7b k8 k9 packaged k12 k16)
+hosts=(m1 k4 k4-title k7 k7b k8 k9 packaged k12 k16 k18 k19 k20)
 k12_cases=k12-classifier-error,k12-classifier-offered,k12-classifier-unavailable,k12-image-list,k12-image-offered
+k20_cases=queued-image-switch,discretestack-overlay,cloudflare-workers-ai,cloudflare-ai-gateway
 
 snapshot() {
     while IFS= read -r -d '' path; do
@@ -76,12 +77,12 @@ build_daemon() {
 }
 
 compare_captures() {
-    node --input-type=module - "$run_dir/captures" "$@" <<'JS'
+    node --input-type=module - "$run_dir/captures" "$k20_cases" "$@" <<'JS'
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { differences } from './migration/tools/session-compare/normalize.mjs';
 
-const [root, ...hosts] = process.argv.slice(2);
+const [root, k20, ...hosts] = process.argv.slice(2);
 const base = 'migration/session-cases';
 const declared = JSON.parse(readFileSync(join(base, 'declared-differences.json'), 'utf8'));
 function artifacts(dir) {
@@ -96,28 +97,43 @@ function artifacts(dir) {
 }
 for (const host of hosts) {
   let matched = 0, differed = 0, missing = 0;
-  const refs = join(base, host === 'm1' ? 'reference' : `reference-${host}`);
-  for (const name of readdirSync(refs, {withFileTypes: true}).filter(entry => entry.isDirectory()).map(entry => entry.name).sort()) {
+  const refs = join(base, host === 'k20' ? 'k20/reference' : host === 'm1' ? 'reference' : `reference-${host}`);
+  const names = host === 'k20' ? k20.split(',')
+    : readdirSync(refs, {withFileTypes: true}).filter(entry => entry.isDirectory()).map(entry => entry.name).sort();
+  for (const name of names) {
     const ts = join(root, 'ts', host, name), rust = join(root, 'rust', host, name);
     if (!existsSync(ts) || !existsSync(rust)) {
       console.log(`Linux pair ${host}/${name}: capture missing (${!existsSync(ts) ? 'TypeScript' : 'Rust'})`);
       missing++;
       continue;
     }
-    const diff = differences(artifacts(ts), artifacts(rust), declared, new Set());
+    const original = artifacts(ts), port = artifacts(rust);
+    const diff = differences(original, port, declared, new Set());
     if (diff.length) {
       console.log(`Linux pair ${host}/${name}:\n${diff.join('\n')}`);
+      if (diff.some(line => line.startsWith('server-frames.jsonl:'))) {
+        const frames = files => files['server-frames.jsonl'].trimEnd().split('\n');
+        const a = frames(original), b = frames(port);
+        if (a.length !== b.length) {
+          const [more, less, side] = a.length > b.length ? [a, b, 'TypeScript'] : [b, a, 'Rust'];
+          for (const raw of more.slice(less.length)) {
+            const { frame } = JSON.parse(raw);
+            console.log(`  ${side} tail: ${frame.rev ?? '-'} ${frame.change?.type ?? frame.outcome ?? 'other'} ${frame.change?.id ?? ''}`.trimEnd());
+          }
+        }
+      }
       differed++;
     } else matched++;
   }
   console.log(`Linux pair ${host}: ${matched} matched, ${differed} differed, ${missing} missing`);
+  if (differed || missing) process.exitCode = 1;
 }
 JS
 }
 
 compare_sessions() {
-    local rust_ready=$1 kind host ref recorded log active only status=0
-    local -a args
+    local rust_ready=$1 kind host ref recorded log active only runner status=0
+    local -a args selected
     cd /work
     for kind in rust ts; do
         if [[ $kind == rust ]]; then
@@ -134,20 +150,29 @@ compare_sessions() {
             printf '\n== %s session comparison: %s ==\n' "$kind" "$host"
             ref=migration/session-cases/reference
             if [[ $host != m1 ]]; then ref="$ref-$host"; fi
-            recorded=$(find "$ref" -mindepth 1 -maxdepth 1 -type d | wc -l)
+            runner=migration/tools/session-compare/run.mjs
+            if [[ $host == k19 || $host == k20 ]]; then runner="migration/session-cases/$host/record.mjs"; fi
+            selected=()
+            if [[ $host == k20 ]]; then
+                IFS=, read -ra selected <<<"$k20_cases"
+                recorded=${#selected[@]}
+            else
+                recorded=$(find "$ref" -mindepth 1 -maxdepth 1 -type d | wc -l)
+            fi
             log="$run_dir/compare-$kind-$host.log"
             only=
             if [[ $host == k12 ]]; then only=$k12_cases; fi
-            active=$(ps -Ao pid,comm,args | awk '$2 ~ /(^|\/)node$/ && /session-compare\/run\.mjs|session-cases\/(k10|k12)\/record\.mjs/')
+            active=$(ps -Ao pid,comm,args | awk '$2 ~ /(^|\/)node$/ && ($0 ~ "session-compare/run[.]mjs" || $0 ~ "session-cases/k[^/]*/record[.]mjs")')
             if [[ -n $active ]]; then
                 printf 'Another session comparison is running:\n%s\n' "$active" >&2
                 return 1
             fi
             FELAN_COMPARE_HOST="$host" FELAN_COMPARE_KEEP="$run_dir/captures/$kind/$host" \
                 FELAN_COMPARE_ONLY="$only" \
-                node migration/tools/session-compare/run.mjs compare "${args[@]}" 2>&1 | tee "$log" || status=1
+                node "$runner" compare "${args[@]}" "${selected[@]}" 2>&1 | tee "$log" || status=1
             awk -v kind="$kind" -v host="$host" -v recorded="$recorded" '
                 /^[a-z0-9-]+ matched$/ { matched++ }
+                /^normalization:/ { next }
                 /^[a-z0-9-]+:/ { failed++ }
                 END { printf "%s %s: %d recorded, %d matched, %d failed, %d not reported\n",
                     kind, host, recorded, matched, failed, recorded - matched - failed }' "$log"
@@ -256,7 +281,7 @@ fi
 tool=$(cd -- "$(dirname -- "$0")" && pwd -P)
 cd -- "$tool/../../.."
 if [[ $mode == all || $mode == compare ]]; then
-    if [[ -n $(git status --porcelain --untracked-files=all -- ':(glob)migration/session-cases/reference*/**') ]]; then
+    if [[ -n $(git status --porcelain --untracked-files=all -- ':(glob)migration/session-cases/reference*/**' 'migration/session-cases/k20/reference') ]]; then
         if [[ ${FELAN_LINUX_CHECK_DIRTY_REFERENCES:-} != 1 ]]; then
             echo 'Session comparison requires committed references unless FELAN_LINUX_CHECK_DIRTY_REFERENCES=1.' >&2
             exit 1

@@ -1261,6 +1261,11 @@
     }
   },
   "codex-startup-memory": {
+    "fixture.json": {
+      "value": 0,
+      "order": 0,
+      "lineCount": 0
+    },
     "client-frames.jsonl": {
       "value": 3,
       "order": 0,
@@ -1293,6 +1298,11 @@
     }
   },
   "codex-startup-memory-tool": {
+    "fixture.json": {
+      "value": 0,
+      "order": 0,
+      "lineCount": 0
+    },
     "client-frames.jsonl": {
       "value": 3,
       "order": 0,

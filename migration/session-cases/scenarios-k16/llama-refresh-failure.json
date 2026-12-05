@@ -139,6 +139,11 @@
         "change.run.state": "idle",
         "change.run.id": "$run"
       }
+    },
+    {
+      "wait": {
+        "change.type": "catalog.updated"
+      }
     }
   ],
   "provider": []

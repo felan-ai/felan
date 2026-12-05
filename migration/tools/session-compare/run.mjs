@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
 import { existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
 import { dirname, join, relative } from 'node:path';
-import { capture } from './capture.mjs';
+import { capture, keepCapture } from './capture.mjs';
 import { cases, scenarioDirectories } from './isolation.mjs';
-import { differences, durationNormalizationRules } from './normalize.mjs';
+import { differences, comparisonNormalizationRules } from './normalize.mjs';
 import { legacyFixtureMetadata } from './fixture-metadata.mjs';
 
 const [mode, flag, arg, ...extra] = process.argv.slice(2);
@@ -14,7 +14,7 @@ if (
 ) {
   throw Error('Usage: run.mjs record --daemon ts [--refresh] | compare (--daemon ts | --daemon-cmd <executable>)');
 }
-for (const rule of durationNormalizationRules) console.log(rule);
+for (const rule of comparisonNormalizationRules) console.log(rule);
 const cmd = flag === '--daemon-cmd' ? realpathSync(arg) : undefined;
 const declared = cmd ? JSON.parse(readFileSync(join(cases, 'declared-differences.json'), 'utf8')) : undefined;
 const declaredUsed = new Set();
@@ -51,13 +51,7 @@ for (const id of scenarios) {
   if (only && !only.has(id)) continue;
   try {
     const actual = await capture(id, cmd, host, true);
-    if (keep) {
-      for (const [name, text] of Object.entries(actual)) {
-        const path = join(keep, id, name);
-        mkdirSync(dirname(path), { recursive: true });
-        writeFileSync(path, text);
-      }
-    }
+    keepCapture(keep, id, actual);
     if (mode === 'record') {
       const second = await capture(id, cmd, host, true);
       const diff = differences(actual, second);

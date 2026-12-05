@@ -16,15 +16,17 @@ For a child without an attached client, `waitForMessages` can wait for the child
 
 A scenario with `webStartAfter` uses the same named release to hold the web fixture response. `mcpDiscoveryAfter` holds the OAuth server metadata response until the scenario releases it. A scenario can use `releaseWorkspaceFile` to create a named marker in its isolated working directory after it observes a foreground process or tool frame. A scripted shell command can wait for that marker before exiting.
 
+Use `retrySetupWhile` on a `host.setup.read` step to wait for its expected state. Setup reports no state-change notification. The driver retries while the response is in the named pending state and records the first other response. The expected state and the rest of that response still have to match.
+
 ```sh
 node migration/tools/session-compare/run.mjs compare --daemon ts
 node migration/tools/session-compare/run.mjs compare --daemon-cmd /absolute/path/to/release/felan-daemon
 node --test migration/tools/session-compare/*.test.mjs
 ```
 
-Omit `FELAN_COMPARE_ONLY` for a full host run, except on [`k12`](../../session-cases/k12/README.md). Use the host recorders for [`k19`](../../session-cases/k19/README.md) and [`k20`](../../session-cases/k20/README.md). See the [scenario catalog](../../session-cases/README.md) for hosts, artifact formats and the previously declared differences. The [Linux check](../linux-check/README.md) runs all nine hosts in a separate container.
+Omit `FELAN_COMPARE_ONLY` for a full host run, except on [`k12`](../../session-cases/k12/README.md). Use the host recorders for [`k19`](../../session-cases/k19/README.md) and [`k20`](../../session-cases/k20/README.md). See the [scenario catalog](../../session-cases/README.md) for hosts, artifact formats and the previously declared differences. The [Linux check](../linux-check/README.md) runs thirteen hosts in a separate container.
 
-`fixture.json` records the runner's canonical temporary root and UID independently of the daemon output. Recordings without that file predate it and use the macOS root and UID listed in `normalization.json`. The comparator derives the namespace from the fixture's `rt` path and checks each capture against its own fixture values. A foreign path, principal or derived key still counts as a difference.
+`fixture.json` records the runner's canonical temporary root, UID, platform and checkout independently of the daemon output. Recordings without that file predate it and use the macOS root and UID listed in `normalization.json`. The comparator derives the namespace from the fixture's `rt` path and checks each capture against its own fixture values. A foreign path, principal or derived key still counts as a difference.
 
 The comparator checks the Chrome ownership warning against the capture platform before replacing it with a token. macOS reports that the fixture cannot verify Chrome; Linux reports that ownership verification requires macOS. Recordings without a platform field came from macOS. This rule applies only to warning notification text in server frames. A Linux daemon that emits the macOS warning still differs from its Linux peer.
 

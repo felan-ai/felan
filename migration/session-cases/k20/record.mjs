@@ -3,7 +3,7 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
 import { dirname, join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { captureScenario } from '../../tools/session-compare/capture.mjs';
+import { captureScenario, keepCapture } from '../../tools/session-compare/capture.mjs';
 import { differences } from '../../tools/session-compare/normalize.mjs';
 
 const [mode, flag, daemon, ...requested] = process.argv.slice(2);
@@ -44,7 +44,7 @@ function scenario({ host, model, file }) {
 
 async function capture(test) {
   const rows = execFileSync('/bin/ps', ['-Aww', '-o', 'pid=,comm=,args='], { encoding: 'utf8' });
-  const runner = /^\s*(\d+)\s+(?:\S*\/)?node\s+.*(?:session-compare\/run|session-cases\/(?:k10|k12|k19|k20)\/record)\.mjs(?:\s|$)/;
+  const runner = /^\s*(\d+)\s+(?:\S*\/)?node\s+.*(?:session-compare\/run|session-cases\/k[^\/]*\/record)\.mjs(?:\s|$)/;
   const other = rows.split('\n').map(line => runner.exec(line)).find(match => match && Number(match[1]) !== process.pid);
   assert(!other, `Another session comparison is running: PID ${other?.[1]}`);
   const input = scenario(test);
@@ -63,6 +63,7 @@ for (const name of new Set(requested.length ? requested : Object.keys(cases))) {
   assert(Object.hasOwn(cases, name), `Unknown case: ${name}`);
   try {
     const actual = await capture(cases[name]);
+    if (mode === 'compare') keepCapture(process.env.FELAN_COMPARE_KEEP, name, actual);
     if (mode === 'record') {
       const diff = differences(actual, await capture(cases[name]));
       assert(!diff.length, `TypeScript executions differ:\n${diff.join('\n')}`);

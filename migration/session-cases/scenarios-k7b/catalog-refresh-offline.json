@@ -79,9 +79,7 @@
       }
     },
     {
-      "waitForSetupWorker": 500
-    },
-    {
+      "retrySetupWhile": "running",
       "send": {
         "op": "host.setup.read",
         "params": {
@@ -116,9 +114,7 @@
       }
     },
     {
-      "waitForSetupWorker": 1500
-    },
-    {
+      "retrySetupWhile": "running",
       "send": {
         "op": "host.setup.read",
         "params": {

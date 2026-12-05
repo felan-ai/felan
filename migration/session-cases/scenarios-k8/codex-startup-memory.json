@@ -19,6 +19,6 @@
     {"wait":{"change.type":"run.updated","change.run.state":"idle","change.run.id":"$run"}}
   ],
   "provider": [
-    {"parts":[{"after":"answer","text":"The project calls it the blue notebook."}]}
+    {"startAfter":"answer","parts":[{"text":"The project calls it the blue notebook."}]}
   ]
 }
