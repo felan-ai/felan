@@ -53,6 +53,55 @@ use crate::{
     interactions::LocalDialogs,
 };
 
+/// Shortcuts that run a session command. None has a default key.
+const SESSION_SHORTCUTS: [(&str, &str); 4] = [
+    ("app.session.new", "/new"),
+    ("app.session.tree", "/tree"),
+    ("app.session.fork", "/fork"),
+    ("app.session.resume", "/sessions"),
+];
+
+fn current_model(snapshot: &Value) -> (&[Value], Option<usize>) {
+    let models = rows(&snapshot["catalog"]["models"]);
+    let current = &snapshot["model"];
+    let at = models
+        .iter()
+        .position(|m| m["provider"] == current["provider"] && m["id"] == current["id"]);
+    (models, at)
+}
+
+/// The model after or before the session's model in the catalog, as `provider/id`. A model that is not
+/// in the catalog counts as standing before the first one.
+fn next_model(snapshot: &Value, backward: bool) -> Option<String> {
+    let (models, at) = current_model(snapshot);
+    let count = models.len() as isize;
+    if count == 0 {
+        return None;
+    }
+    let at = at.map_or(-1, |at| at as isize);
+    let step = if backward { -1 } else { 1 };
+    let model = &models[(at + step + count).rem_euclid(count) as usize];
+    Some(format!(
+        "{}/{}",
+        string(&model["provider"]),
+        string(&model["id"])
+    ))
+}
+
+/// The thinking level after the session's level among the levels of its model.
+fn next_thinking(snapshot: &Value) -> Option<String> {
+    let (models, at) = current_model(snapshot);
+    let levels = rows(&models[at?]["thinking"]);
+    if levels.is_empty() {
+        return None;
+    }
+    let at = levels
+        .iter()
+        .position(|level| *level == snapshot["thinking"])
+        .map_or(0, |at| (at + 1) % levels.len());
+    Some(string(&levels[at]).into())
+}
+
 pub enum Input {
     Submit(String, bool),
     Interrupt,
@@ -295,6 +344,7 @@ impl DaemonTuiScreen {
             let input_keys = keys.clone();
             let input_transcript = transcript.clone();
             let input_wake = wake.clone();
+            let input_controller = controller.clone();
             let enabled = input_enabled.clone();
             tui.add_input_listener(move |data| {
                 input_wake.notify_one();
@@ -319,6 +369,28 @@ impl DaemonTuiScreen {
                     Some(Input::Submit("/prompt-history".into(), true))
                 } else if binding("app.agents.open") {
                     Some(Input::Agent(String::new()))
+                } else if binding("app.model.select") {
+                    Some(Input::Submit("/model".into(), true))
+                } else if let Some((_, command)) =
+                    SESSION_SHORTCUTS.iter().find(|(action, _)| binding(action))
+                {
+                    Some(Input::Submit((*command).into(), true))
+                } else if binding("app.model.cycleForward") || binding("app.model.cycleBackward") {
+                    let backward = binding("app.model.cycleBackward");
+                    let next = input_controller
+                        .with_snapshot(|snapshot| snapshot.and_then(|s| next_model(s, backward)));
+                    // The key is taken even when the catalog has no model to move to.
+                    let Some(model) = next else {
+                        return InputAction::Consume;
+                    };
+                    Some(Input::Submit(format!("/model {model}"), true))
+                } else if binding("app.thinking.cycle") {
+                    let next =
+                        input_controller.with_snapshot(|snapshot| snapshot.and_then(next_thinking));
+                    let Some(level) = next else {
+                        return InputAction::Consume;
+                    };
+                    Some(Input::Submit(format!("/thinking {level}"), true))
                 } else if binding("app.message.followUp") {
                     Some(Input::FollowUp)
                 } else if binding("app.message.dequeue") {
