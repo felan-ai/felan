@@ -59,9 +59,26 @@ function seedSavings(i, day, projectKey) {
   ] }), { flag: 'wx', mode: 0o600 });
 }
 
+// macOS answers a signal to a process group with EPERM, not ESRCH, when every process left in it has exited and waits
+// for its parent. Such a group is gone. A group that still has a running process and refuses the signal is an error.
+function groupMembers(group) {
+  const rows = execFileSync('/bin/ps', ['-axww', '-o', 'pgid=,pid=,ppid=,uid=,stat=,command='], { encoding: 'utf8' });
+  return rows.split('\n').flatMap(row => {
+    const match = /^\s*(\d+)\s+(\d+)\s+(\d+)\s+(\d+)\s+(\S+)\s*(.*)$/u.exec(row);
+    return match && Number(match[1]) === group ? [{ pid: match[2], parent: match[3], uid: match[4], state: match[5], command: match[6].slice(0, 160) }] : [];
+  });
+}
+
 function killGroup(group) {
   try { process.kill(-group, 'SIGKILL'); }
-  catch (error) { if (error.code !== 'ESRCH') throw error; }
+  catch (error) {
+    if (error.code === 'ESRCH') return;
+    const members = groupMembers(group);
+    if (error.code === 'EPERM' && members.every(({ state }) => state.startsWith('Z'))) return;
+    // Name what refused the signal, so a failure in a run log can be explained without reproducing it.
+    error.message += `. Process group ${group}: ${JSON.stringify(members)}`;
+    throw error;
+  }
 }
 
 function fixtureProcesses(i) {
