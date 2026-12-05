@@ -4,6 +4,9 @@ const until = text => ({ wait: { text, timeoutMs: 20000 } });
 const idle = () => ({ wait: { idle: true, timeoutMs: 20000 } });
 const call = (tool, args) => ({ parts: [{ id: `call_${tool}`, tool, args }], finish: 'tool_calls' });
 const reply = text => ({ parts: [{ text }] });
+const entryReply = call('enter_prewalk', {});
+entryReply.startDelay = 500;
+entryReply.parts[0].after = 'enter-prewalk';
 
 const plan = '# Violet notebook plan\n\n1. Read the notes on the shelf.\n2. Check the index against the notes.';
 const decisions = {
@@ -22,9 +25,10 @@ export default Object.entries(decisions).map(([decision, input]) => ({
   },
   taskFixture: true,
   fixtureCredential: true,
+  tools: { git: { script: 'exit 128' } },
   model: { modelId: 'gpt-6-sol', reasoning: true },
   provider: [
-    call('enter_prewalk', {}),
+    entryReply,
     call('TaskCreate', { title: 'Compare the notebook and index' }),
     call('TaskUpdate', { task_id: 'T-AABB01', status: 'in_progress' }),
     call('exit_plan_mode', { plan }),
@@ -32,7 +36,10 @@ export default Object.entries(decisions).map(([decision, input]) => ({
   ],
   steps: [
     { prompt: '/resume' }, until('Notebook planning'), keys('Enter'), until('Start a plan for the violet notebook.'),
-    { prompt: 'Plan the violet notebook review.' }, until('Continue without Prewalk'), settle(), screen('entry'), keys('Enter'),
+    // The form does not refresh powerline. Let the turn-start refresh finish before releasing the tool call.
+    { prompt: 'Plan the violet notebook review.' }, until('ctx 11k/128k'), until('Est. Savings(7d): $0.00'),
+    { release: 'enter-prewalk' }, until('Continue without Prewalk'), until('ctx 11k/128k'),
+    settle(), screen('entry'), keys('Enter'),
     until('Review Prewalk plan'), until('Violet notebook plan'), settle(), screen('review'),
     ...input,
     ...(decision === 'cancel' ? [] : [until('The planner is standing by.')]),

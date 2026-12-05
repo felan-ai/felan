@@ -8,6 +8,10 @@ Load `PowerlineExtension` on a Tokio runtime. Supply UI support for presenting a
 
 The extension can run without service providers. It uses `MODELS_SERVICE` for subscription usage, `USAGE_SERVICE` for savings, and `SESSIONS_SERVICE` for paginated descendant execution totals and execution notifications. Claude Code uses response headers without a network request. No client display policy belongs in these services.
 
+## Record and check
+
+Run `node rust/crates/felan-ext-powerline/tests/generate.mjs` from the repository root with Node 22 and the built TypeScript packages. It checks the recording against the original. Pass `--write` to record again after a reference change. Run `cargo test -p felan-ext-powerline` from `rust/` to check the Rust results against the recording.
+
 ## TypeScript test map
 
 The files below live under `packages/ext-powerline/test`. The replay tests compare the built TypeScript package's results in `tests/recorded.json`. The integration tests use a fake Git process, UI and services. A reference to a projection test covers what the registered extension publishes, not all properties of TypeScript's exported helper objects. Parameterized rows keep their source titles.
