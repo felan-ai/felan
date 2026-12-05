@@ -1,6 +1,6 @@
 use crate::{
     ModelsClient, ProviderModel, RequestOptions, SystemOneImageInput, apply_reported_cost,
-    discovery::{DECISIONS, SYSTEM_ONE, WORKERS_AI},
+    discovery::{DECISIONS, LLAMA, SYSTEM_ONE, WORKERS_AI},
     http::{Post, Transport, endpoint, is_cancelled},
     js_string, ordered_entries, timestamp,
 };
@@ -91,6 +91,10 @@ impl ModelsClient {
         signal: Option<&CancellationToken>,
         output: &mut Classification,
     ) -> Result<(), String> {
+        if model.api == LLAMA {
+            output.answers = crate::llama::classify(self, model, context, options, signal).await?;
+            return Ok(());
+        }
         let protocol = Protocol::for_api(&model.api)?;
         let label = protocol.label();
         let (url, body, image_opt_in) = if protocol == Protocol::Decisions {

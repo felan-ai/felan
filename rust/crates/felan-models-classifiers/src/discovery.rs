@@ -6,6 +6,7 @@ use serde_json::Value;
 
 pub(crate) const SYSTEM_ONE: &str = "typesafe-system-one";
 pub(crate) const WORKERS_AI: &str = "cloudflare-workers-ai-system-one";
+pub(crate) const LLAMA: &str = "llama-cpp-classify";
 pub(crate) const DECISIONS: &str = "openai-decisions";
 pub(crate) const OPENROUTER_IMAGES: &str = "openrouter-images";
 
@@ -15,7 +16,7 @@ pub fn available_classifiers(
     authenticated: &IndexMap<String, Value>,
 ) -> Vec<ProviderModel> {
     available(catalog, authenticated, "classifier", |api| {
-        matches!(api, SYSTEM_ONE | WORKERS_AI | DECISIONS)
+        matches!(api, SYSTEM_ONE | WORKERS_AI | DECISIONS | LLAMA)
     })
 }
 

@@ -4,6 +4,7 @@ mod classifier;
 mod discovery;
 mod http;
 mod images;
+mod llama;
 mod runtime;
 
 pub use classifier::{
@@ -95,6 +96,7 @@ pub struct RequestOptions {
     pub headers: ProviderHeaders,
     pub identity: Value,
     pub timeout_ms: Option<u64>,
+    pub temperature: Option<f64>,
     pub max_retries: Option<u32>,
     pub max_retry_delay_ms: Option<u64>,
     pub aspect_ratio: Option<String>,
@@ -122,16 +124,16 @@ impl From<felan_catalog::registry::RequestAuth> for RequestOptions {
 }
 
 #[derive(Clone)]
-pub struct ModelsClient(reqwest::Client);
+pub struct ModelsClient(reqwest::Client, Arc<llama::LabelCache>);
 
 impl ModelsClient {
     pub fn new() -> Result<Self, reqwest::Error> {
-        http::client().map(Self)
+        http::client().map(Self::with_client)
     }
 
     /// Use a client with a redirect policy that does not forward credentials to other origins.
     pub fn with_client(client: reqwest::Client) -> Self {
-        Self(client)
+        Self(client, Arc::default())
     }
 }
 

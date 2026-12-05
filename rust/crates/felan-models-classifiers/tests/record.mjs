@@ -8,15 +8,17 @@ const selection = new URL('../../../../apps/felan/dist/providers/classifier.js',
 const runtime = new URL('../../../../packages/agent-core/dist/classifier/pi-classifier.js', import.meta.url);
 const load = (path) => import(new URL(path, pi));
 try {
-  for (const url of [new URL('api/typesafe-system-one.js', pi), selection, runtime]) await access(url);
+  for (const url of [new URL('api/typesafe-system-one.js', pi), new URL('api/llama-cpp-classify.js', pi), selection, runtime]) await access(url);
 } catch {
-  console.error('Skipping regeneration: Pi 1.7.0 or built Felan modules are missing. Rust replay uses matrix.jsonl.');
+  console.error('Skipping regeneration: Pi 1.7.0 or built Felan modules are missing. Rust replay uses the checked-in cases.');
   process.exit(0);
 }
 assert.match(process.version, /^v22\./);
 const typesafe = (await load('api/typesafe-system-one.js')).classify;
 const cloudflare = (await load('providers/cloudflare-workers-ai.js')).cloudflareWorkersAIProvider();
 const copilot = (await load('providers/github-copilot.js')).githubCopilotProvider();
+const llama = (await load('api/llama-cpp-classify.js')).classify;
+const llamaOnly = process.argv.includes('--llama');
 const decisions = (await load('api/openai-decisions.js')).classify;
 const images = (await load('api/openrouter-images.js')).generateImages;
 const { createPiClassifier } = await import(runtime);
@@ -217,11 +219,63 @@ const batchQs = Object.fromEntries(Array.from({ length: 17 }, (_, i) => [`q${i}`
 const batchResult = { answers: Object.fromEntries(Object.keys(batchQs).map((id) => [id, answerMap['2']])), usage: systemUsage };
 add('runtime-batches', ts, { runtime: true, requestKeys: ['fixture-first', 'fixture-refreshed'], context: clf([], batchQs), responses: [response(batchResult), response(batchResult)] });
 
+if (llamaOnly) {
+  cases.length = 0;
+  const model = { type: 'classifier', api: 'llama-cpp-classify', provider: 'llama.cpp', id: 'fixture-chat',
+    name: 'Fixture chat', input: ['text'], baseUrl: 'http://127.0.0.1/router/v1///', cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 } };
+  const token = (id) => response({ tokens: id });
+  const template = response({ prompt: 'rendered prompt< Llama & 🎯 ><think>' });
+  const complete = (...entries) => response({ completion_probabilities: [{ top_logprobs: entries.map(([id, logprob]) => ({ id, logprob })) }] });
+  const good = complete([101, -5.3], [102, -7.89]);
+  const partial = complete([101, -5.3]);
+  const setup = [token([13]), token([{ id: 13 }, { id: 101 }]), token([13]), token([13, 102]), template];
+  const choice = { type: 'choice', instructions: 'Pick 🎯', criteria: { b: '', a: 'An example' } };
+  const bool = { type: 'bool', instructions: 'Test it', criteria: { true: 'Valid', false: 'Invalid' } };
+  const score = { type: 'score', instructions: 'Grade it', criteria: ['bad', 'good', 'best'] };
+  const err = response({ error: { message: 'refused by fixture' } }, 503);
+  function local(name, responses, patch = {}) {
+    add(`llama:${name}`, { ...model, id: name }, { context: { state, questions: { answer: choice } }, responses, ...patch });
+  }
+  local('choice-with-key', [...setup, good], { baseUrlOverride: 'http://127.0.0.1/override//v1///', options: { temperature: 0.6 } });
+  local('multi-question', [...setup, good, ...setup, good, ...setup.slice(0, 4), token([13]), token([13, 103]), template,
+    complete([101, -7], [102, -8], [103, -6.5]), template, good], {
+    options: { apiKey: undefined }, context: { state, questions: { '3': score, '1': choice, '2': bool, last: choice } },
+  });
+  local('standalone-label', [setup[0], token([13, 9, 10]), ...setup.slice(2), token([101]), good]);
+  local('split-label', [setup[0], token([13, 9, 10]), ...setup.slice(2), token([9, 10])]);
+  local('duplicate-label', [...setup.slice(0, 3), token([13, 101]), template], { initialWave: 5 });
+  local('depth-4096', [...setup, partial, good]);
+  local('depth-32768', [...setup, partial, partial, good]);
+  local('missing-label', [...setup, partial, partial, partial]);
+  local('underflow', [...setup, complete([101, -3.4e38], [102, -1e30])]);
+  local('one-underflow', [...setup, complete([101, -3.4e38], [102, -3])]);
+  local('image', [], { context: { state, questions: { answer: choice }, images: [png] } });
+  local('tokenize-http-error', [...setup.slice(0, 3), err, template], { initialWave: 5 });
+  local('template-http-error', [...setup.slice(0, 4), err]);
+  local('completion-http-error', [...setup, err]);
+  local('completion-retry', [...setup, response({ retry: true }, 503, { 'retry-after-ms': '1' }), good], {
+    options: { apiKey: '', maxRetries: 1 },
+  });
+  local('discard-partial-answers', [...setup, good, template, err], { context: { state, questions: { first: choice, second: choice } } });
+  local('malformed-body', [...setup, { ...good, body: '{' }]);
+  local('malformed-readout', [...setup, response({ completion_probabilities: [] })]);
+  local('abort-before', [], { abort: 'before' });
+  local('abort-during', [...setup, { ...good, hold: true }], { abort: 'on-response' });
+  local('validate-all', [], { context: { state, questions: { first: choice, invalid: { ...score, criteria: ['one'] } } } });
+  local('invalid-temperature', [], { options: { temperature: 0 } });
+  const wide = Array.from({ length: 17 }, (_, i) => String.fromCharCode(65 + i));
+  local('per-label-depth', [...wide.flatMap((_, i) => [token([13]), token([13, 101 + i])]), template,
+    complete(...wide.map((_, i) => [101 + i, -i]))], {
+    context: { state, questions: { wide: { ...choice, criteria: Object.fromEntries(wide.map((label) => [label, ''])) } } },
+  });
+}
+
 const ignored = new Set(['connection', 'accept-language', 'sec-fetch-mode', 'accept-encoding',
   'x-stainless-lang', 'x-stainless-package-version', 'x-stainless-os', 'x-stainless-arch', 'x-stainless-runtime', 'x-stainless-runtime-version']);
 const sorted = (entries) => Object.fromEntries(entries.sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0));
 const portMarker = '<port>';
 let active;
+let pending = [];
 const server = createServer(async (req, res) => {
   const body = [];
   for await (const chunk of req) body.push(chunk);
@@ -231,6 +285,15 @@ const server = createServer(async (req, res) => {
   const headers = sorted(Object.entries({ ...req.headers, host: `127.0.0.1:${portMarker}` }).filter(([k]) => !ignored.has(k)));
   if (headers['user-agent']?.includes('; node/')) headers['user-agent'] = headers['user-agent'].split(' (')[0] + ' (<runtime>)';
   active.requests.push({ method: req.method, path: req.url, headers, body: Buffer.concat(body).toString('utf8') });
+  if (active.initialWave && active.requests.length <= active.initialWave) {
+    await new Promise((resolve) => {
+      pending.push(resolve);
+      if (pending.length === active.initialWave) {
+        pending.forEach((ready) => ready());
+        pending = [];
+      }
+    });
+  }
   if (fixture.wait) return;
   res.sendDate = false;
   res.writeHead(fixture.status, { connection: 'close', 'content-type': fixture.mime,
@@ -242,6 +305,7 @@ server.listen(0, '127.0.0.1');
 await once(server, 'listening');
 const origin = `http://127.0.0.1:${server.address().port}`;
 const request = (model, context, options) => {
+  if (model.api === 'llama-cpp-classify') return llama(model, context, options);
   if (model.provider === 'cloudflare-workers-ai') return cloudflare.classify(model, context, options);
   if (model.provider === 'github-copilot') return copilot.classify(model, context, options);
   if (model.api === 'openrouter-images') return images(model, context, options);
@@ -298,45 +362,49 @@ try {
 }
 
 const discovery = [];
-const key = { type: 'api_key', key: 'synthetic-key' };
-const oauth = { type: 'oauth', access: 'synthetic-oauth', refresh: 'synthetic-refresh', expires: 4102444800000 };
-for (const [name, credentials, configured, ambient = {}] of [
-  ['none', {}, 'auto'], ['unavailable', {}, 'openai/gpt-6-luna'],
-  ['ambient-typesafe', { typesafe: undefined }, 'auto', { TYPESAFE_API_KEY: 'synthetic-key' }],
-  ['default', { typesafe: key, openrouter: key, openai: key }, 'auto'],
-  ['explicit', { typesafe: key, openrouter: key, openai: key }, 'openai/gpt-6-luna'],
-  ['openai-oauth', { openai: oauth, openrouter: key }, 'openai/gpt-6-luna'],
-  ['copilot-chat-only', { 'github-copilot': { ...oauth, availableModelIds: ['gpt-6-luna'], availableClassifierModelIds: [] } }, 'auto'],
-  ['copilot-allow-list', { 'github-copilot': { ...oauth, availableModelIds: [], availableClassifierModelIds: ['microsoft-decision-1'] } }, 'auto'],
-  ['copilot-old-login', { 'github-copilot': oauth }, 'auto'],
-  ['copilot-bad-list', { 'github-copilot': { ...oauth, availableClassifierModelIds: [null] } }, 'auto'],
-  ['copilot-api-key', { 'github-copilot': key, openai: key }, 'auto'],
-  ['jev-preference', { 'cloudflare-workers-ai': { ...key, env: { CLOUDFLARE_ACCOUNT_ID: 'test' } }, opencode: key }, 'auto'],
-  ['fallback-missing-or-jev', { 'github-copilot': key, opencode: key }, 'no/such/model'],
-]) {
-  const models = createModels({ credentials: { read: async (id) => credentials[id] },
-    authContext: { env: async (name) => ambient[name], fileExists: async () => false, readFile: async () => undefined } });
-  for (const p of providers) if (Object.hasOwn(credentials, p.id)) models.setProvider(p);
-  const reference = (m) => m && `${m.provider}/${m.id}`;
-  const available = await models.getAvailableOfType('classifier');
-  const found = selectLocalClassifierModel(available, configured);
-  const imageModels = await models.getAvailableOfType('image');
-  const checked = await Promise.all(Object.entries(credentials).map(async ([id, c]) => [id, c ?? null, await models.checkAuth(id)]));
-  discovery.push({ name, credentials: Object.fromEntries(checked.filter(([, , auth]) => auth).map(([id, c]) => [id, c])), configured,
-    available: available.map(reference), imageModels: imageModels.map(reference), selected: reference(found.model) ?? null, warnings: found.warnings });
-}
-for (const [name, ids] of [
-  ['auto-case-insensitive-jev', ['x/jev/zero', 'x/ajeV', 'prefix/JEV.9', 'JEV-latest']],
-  ['auto-no-mid-path-jev', ['other', 'jev/mid/ajev']],
-  ['auto-jev-tied', ['other', 'ns/jev', 'ns/jev-latest']],
-]) {
-  const models = ids.map((id) => ({ ...ts, provider: 'fixture', id }));
-  const choice = selectLocalClassifierModel(models);
-  discovery.push({ name, models, configured: 'auto', selected: choice.model.id, warnings: choice.warnings });
+if (!llamaOnly) {
+  const key = { type: 'api_key', key: 'synthetic-key' };
+  const oauth = { type: 'oauth', access: 'synthetic-oauth', refresh: 'synthetic-refresh', expires: 4102444800000 };
+  for (const [name, credentials, configured, ambient = {}] of [
+    ['none', {}, 'auto'], ['unavailable', {}, 'openai/gpt-6-luna'],
+    ['ambient-typesafe', { typesafe: undefined }, 'auto', { TYPESAFE_API_KEY: 'synthetic-key' }],
+    ['default', { typesafe: key, openrouter: key, openai: key }, 'auto'],
+    ['explicit', { typesafe: key, openrouter: key, openai: key }, 'openai/gpt-6-luna'],
+    ['openai-oauth', { openai: oauth, openrouter: key }, 'openai/gpt-6-luna'],
+    ['copilot-chat-only', { 'github-copilot': { ...oauth, availableModelIds: ['gpt-6-luna'], availableClassifierModelIds: [] } }, 'auto'],
+    ['copilot-allow-list', { 'github-copilot': { ...oauth, availableModelIds: [], availableClassifierModelIds: ['microsoft-decision-1'] } }, 'auto'],
+    ['copilot-old-login', { 'github-copilot': oauth }, 'auto'],
+    ['copilot-bad-list', { 'github-copilot': { ...oauth, availableClassifierModelIds: [null] } }, 'auto'],
+    ['copilot-api-key', { 'github-copilot': key, openai: key }, 'auto'],
+    ['jev-preference', { 'cloudflare-workers-ai': { ...key, env: { CLOUDFLARE_ACCOUNT_ID: 'test' } }, opencode: key }, 'auto'],
+    ['fallback-missing-or-jev', { 'github-copilot': key, opencode: key }, 'no/such/model'],
+  ]) {
+    const models = createModels({ credentials: { read: async (id) => credentials[id] },
+      authContext: { env: async (name) => ambient[name], fileExists: async () => false, readFile: async () => undefined } });
+    for (const p of providers) if (Object.hasOwn(credentials, p.id)) models.setProvider(p);
+    const reference = (m) => m && `${m.provider}/${m.id}`;
+    const available = await models.getAvailableOfType('classifier');
+    const found = selectLocalClassifierModel(available, configured);
+    const imageModels = await models.getAvailableOfType('image');
+    const checked = await Promise.all(Object.entries(credentials).map(async ([id, c]) => [id, c ?? null, await models.checkAuth(id)]));
+    discovery.push({ name, credentials: Object.fromEntries(checked.filter(([, , auth]) => auth).map(([id, c]) => [id, c])), configured,
+      available: available.map(reference), imageModels: imageModels.map(reference), selected: reference(found.model) ?? null, warnings: found.warnings });
+  }
+  for (const [name, ids] of [
+    ['auto-case-insensitive-jev', ['x/jev/zero', 'x/ajeV', 'prefix/JEV.9', 'JEV-latest']],
+    ['auto-no-mid-path-jev', ['other', 'jev/mid/ajev']],
+    ['auto-jev-tied', ['other', 'ns/jev', 'ns/jev-latest']],
+  ]) {
+    const models = ids.map((id) => ({ ...ts, provider: 'fixture', id }));
+    const choice = selectLocalClassifierModel(models);
+    discovery.push({ name, models, configured: 'auto', selected: choice.model.id, warnings: choice.warnings });
+  }
 }
 const matrix = [...cases, ...discovery].map((c) => JSON.stringify(c)).join('\n') + '\n';
 if (process.argv.includes('--stdout')) process.stdout.write(matrix);
 else {
-  await writeFile(new URL('matrix.jsonl', import.meta.url), matrix);
-  console.log(`Recorded ${cases.length} operation cases, ${discovery.length} discovery cases and ${cases.reduce((n, c) => n + c.requests.length, 0)} requests for ${all.length} catalog models.`);
+  await writeFile(new URL(llamaOnly ? 'llama.jsonl' : 'matrix.jsonl', import.meta.url), matrix);
+  const requests = cases.reduce((n, c) => n + c.requests.length, 0);
+  console.log(llamaOnly ? `Recorded ${cases.length} llama.cpp cases and ${requests} requests.`
+    : `Recorded ${cases.length} operation cases, ${discovery.length} discovery cases and ${requests} requests for ${all.length} catalog models.`);
 }

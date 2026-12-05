@@ -54,6 +54,25 @@ fn compare(part: &str, actual: &Value, expected: &Value) -> Result<(), String> {
     }
 }
 
+fn match_llama_numbers(actual: &mut Value, expected: &Value) {
+    match (actual, expected) {
+        (Value::Object(actual), Value::Object(expected)) => {
+            for (key, actual) in actual {
+                if let Some(expected) = expected.get(key) {
+                    match_llama_numbers(actual, expected);
+                }
+            }
+        }
+        (actual @ Value::Number(_), expected @ Value::Number(_)) => {
+            let (a, e) = (actual.as_f64().unwrap(), expected.as_f64().unwrap());
+            if a.to_bits().abs_diff(e.to_bits()) <= 4 {
+                *actual = expected.clone();
+            }
+        }
+        _ => {}
+    }
+}
+
 fn matrix() -> impl Iterator<Item = Value> {
     include_str!("matrix.jsonl")
         .lines()
@@ -64,7 +83,9 @@ async fn capture(
     listener: TcpListener,
     responses: Vec<Value>,
     finished: CancellationToken,
+    initial_wave: usize,
 ) -> Vec<Value> {
+    let mut pending = Vec::new();
     let mut requests = Vec::new();
     loop {
         let (socket, _) = tokio::select! {
@@ -124,35 +145,47 @@ async fn capture(
         let Some(fixture) = fixture else {
             break;
         };
-        if fixture["wait"] == true {
-            assert_eq!(socket.read(&mut [0]).await.unwrap(), 0);
-            continue;
-        }
-        let status =
-            reqwest::StatusCode::from_u16(fixture["status"].as_u64().unwrap() as u16).unwrap();
-        let body = fixture["body"].as_str().unwrap();
-        let mime = fixture["mime"].as_str().unwrap();
-        let mut head = format!(
-            "HTTP/1.1 {status}\r\nconnection: close\r\ncontent-type: {mime}\r\ncontent-length: {}\r\nx-fixture: response\r\n",
-            body.len()
-        );
-        for (name, value) in fixture["headers"].as_object().unwrap() {
-            head.push_str(&format!("{name}: {}\r\n", value.as_str().unwrap()));
-        }
-        head.push_str("\r\n");
-        socket.get_mut().write_all(head.as_bytes()).await.unwrap();
-        if fixture["hold"] == true {
-            let mut buffer = [0];
-            tokio::select! {
-                result = socket.read(&mut buffer) => assert_eq!(result.unwrap(), 0),
-                _ = finished.cancelled() => {},
+        pending.push((socket, fixture));
+        if requests.len() >= initial_wave {
+            for (socket, fixture) in pending.drain(..) {
+                respond(socket, fixture, &finished).await;
             }
-            continue;
         }
-        socket.get_mut().write_all(body.as_bytes()).await.unwrap();
-        socket.get_mut().shutdown().await.unwrap();
     }
     requests
+}
+
+async fn respond(
+    mut socket: BufReader<tokio::net::TcpStream>,
+    fixture: &Value,
+    finished: &CancellationToken,
+) {
+    if fixture["wait"] == true {
+        assert_eq!(socket.read(&mut [0]).await.unwrap(), 0);
+        return;
+    }
+    let status = reqwest::StatusCode::from_u16(fixture["status"].as_u64().unwrap() as u16).unwrap();
+    let body = fixture["body"].as_str().unwrap();
+    let mime = fixture["mime"].as_str().unwrap();
+    let mut head = format!(
+        "HTTP/1.1 {status}\r\nconnection: close\r\ncontent-type: {mime}\r\ncontent-length: {}\r\nx-fixture: response\r\n",
+        body.len()
+    );
+    for (name, value) in fixture["headers"].as_object().unwrap() {
+        head.push_str(&format!("{name}: {}\r\n", value.as_str().unwrap()));
+    }
+    head.push_str("\r\n");
+    socket.get_mut().write_all(head.as_bytes()).await.unwrap();
+    if fixture["hold"] == true {
+        let mut buffer = [0];
+        tokio::select! {
+            result = socket.read(&mut buffer) => assert_eq!(result.unwrap(), 0),
+            _ = finished.cancelled() => {},
+        }
+        return;
+    }
+    socket.get_mut().write_all(body.as_bytes()).await.unwrap();
+    socket.get_mut().shutdown().await.unwrap();
 }
 
 struct Resolver {
@@ -213,7 +246,8 @@ async fn replay(case: &Value, client: &ModelsClient) -> Vec<String> {
     let address = listener.local_addr().unwrap();
     let responses = case["responses"].as_array().unwrap().clone();
     let finished = CancellationToken::new();
-    let server = tokio::spawn(capture(listener, responses, finished.clone()));
+    let initial_wave = case["initialWave"].as_u64().unwrap_or_default() as usize;
+    let server = tokio::spawn(capture(listener, responses, finished.clone(), initial_wave));
     let control = CancellationToken::new();
     if case["abort"] == "before" {
         control.cancel();
@@ -258,13 +292,17 @@ async fn replay(case: &Value, client: &ModelsClient) -> Vec<String> {
         })
     }));
     let mut model = ProviderModel::deserialize(&case["model"]).unwrap();
-    assert!(model.base_url.starts_with("http://127.0.0.1"));
-    model.base_url = model
-        .base_url
-        .replacen("http://127.0.0.1", &format!("http://{address}"), 1);
+    let loopback = |base: &str| {
+        let url = url::Url::parse(base).unwrap();
+        assert_eq!(url.origin().ascii_serialization(), "http://127.0.0.1");
+        assert!(url.username().is_empty() && url.password().is_none());
+        assert!(base.starts_with("http://127.0.0.1"));
+        assert!(url.port().is_none());
+        base.replacen("http://127.0.0.1", &format!("http://{address}"), 1)
+    };
+    model.base_url = loopback(&model.base_url);
     if let Some(base) = case["baseUrlOverride"].as_str() {
-        assert_eq!(url::Url::parse(base).unwrap().host_str(), Some("127.0.0.1"));
-        options.base_url = Some(base.replacen("http://127.0.0.1", &format!("http://{address}"), 1));
+        options.base_url = Some(loopback(base));
     }
     let input = &case["context"];
     let mut issues = Vec::new();
@@ -338,6 +376,9 @@ async fn replay(case: &Value, client: &ModelsClient) -> Vec<String> {
             *timestamp = json!(0);
         }
         felan_json::order_keys(&mut actual);
+        if case["model"]["api"] == "llama-cpp-classify" {
+            match_llama_numbers(&mut actual["answers"], &case["final"]["answers"]);
+        }
         if let Err(message) = compare("result", &actual, &case["final"]) {
             issues.push(message);
         }
@@ -368,6 +409,25 @@ async fn replay(case: &Value, client: &ModelsClient) -> Vec<String> {
 
 #[tokio::test]
 async fn operations_match_pi() {
+    replay_cases(
+        "operation",
+        matrix().filter(|case| case.get("final").is_some()),
+    )
+    .await;
+}
+
+#[tokio::test]
+async fn llama_matches_pi() {
+    replay_cases(
+        "llama.cpp",
+        include_str!("llama.jsonl")
+            .lines()
+            .map(|line| felan_json::parse(line).unwrap()),
+    )
+    .await;
+}
+
+async fn replay_cases(label: &str, cases: impl Iterator<Item = Value>) {
     let client = ModelsClient::with_client(
         reqwest::Client::builder()
             .no_proxy()
@@ -377,7 +437,7 @@ async fn operations_match_pi() {
     );
     let mut failures = Vec::new();
     let (mut count, mut requests) = (0, 0);
-    for case in matrix().filter(|case| case.get("final").is_some()) {
+    for case in cases {
         let issues = replay(&case, &client).await;
         if !issues.is_empty() {
             failures.push(format!("{}: {}", case["name"], issues.join("; ")));
@@ -386,7 +446,7 @@ async fn operations_match_pi() {
         requests += case["requests"].as_array().unwrap().len();
     }
     println!(
-        "{}/{} operation cases matched, {} recorded requests",
+        "{}/{} {label} cases matched, {} recorded requests",
         count - failures.len(),
         count,
         requests

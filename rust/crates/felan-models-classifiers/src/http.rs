@@ -15,12 +15,14 @@ use std::{
 pub(crate) enum Transport {
     Classifier(&'static str),
     Images,
+    Llama { observe: bool },
 }
 
 impl Transport {
     fn error(self, status: u16, text: &str, headers: HeaderMap) -> Failed {
         let (message, body) = match self {
             Self::Classifier(label) => (format!("{label} returned {status}"), error_body(text)),
+            Self::Llama { .. } => (format!("llama.cpp returned {status}"), error_body(text)),
             Self::Images => {
                 let object = felan_json::parse(text).ok().filter(js_truthy);
                 let error = object.as_ref().and_then(|body| body.get("error"));
@@ -66,6 +68,10 @@ impl Transport {
         match self {
             Self::Classifier(label) => format!(
                 "{label} error ({status}): {}",
+                unprinted.unwrap_or(err.message)
+            ),
+            Self::Llama { .. } => format!(
+                "llama.cpp error ({status}): {}",
                 unprinted.unwrap_or(err.message)
             ),
             Self::Images => unprinted.map_or(err.message, |body| format!("{status}: {body}")),
@@ -141,13 +147,12 @@ impl Post<'_> {
         url: Url,
         mut payload: Value,
     ) -> Result<Value, String> {
-        let key = self
-            .options
-            .api_key
-            .as_deref()
-            .filter(|s| !s.is_empty())
-            .ok_or_else(|| format!("No API key for provider: {}", self.model.provider))?;
-        if let Some(hook) = &self.options.on_payload
+        let key = self.options.api_key.as_deref().filter(|s| !s.is_empty());
+        if key.is_none() && !matches!(self.transport, Transport::Llama { .. }) {
+            return Err(format!("No API key for provider: {}", self.model.provider));
+        }
+        if !matches!(self.transport, Transport::Llama { observe: false })
+            && let Some(hook) = &self.options.on_payload
             && let Some(next) = hook(payload.clone(), self.model.clone()).await?
         {
             payload = next;
@@ -203,7 +208,7 @@ impl Post<'_> {
         Err("Request failed".into())
     }
 
-    fn headers(&self, key: &str) -> Result<HeaderMap, String> {
+    fn headers(&self, key: Option<&str>) -> Result<HeaderMap, String> {
         let sdk = matches!(self.transport, Transport::Images);
         let mut headers = HeaderMap::new();
         let identity = &self.options.identity;
@@ -256,8 +261,8 @@ impl Post<'_> {
                 set_request_header(&mut headers, "x-opencode-client", Some(name))?;
             }
         }
-        let bearer = format!("Bearer {key}");
-        set_request_header(&mut headers, "authorization", Some(&bearer))?;
+        let bearer = key.map(|key| format!("Bearer {key}"));
+        set_request_header(&mut headers, "authorization", bearer.as_deref())?;
         set_request_header(&mut headers, "content-type", Some("application/json"))?;
         set_request_header(
             &mut headers,
@@ -282,7 +287,7 @@ impl Post<'_> {
         for (name, value) in &self.options.headers {
             if sdk && value.is_none() {
                 match name.to_ascii_lowercase().as_str() {
-                    "authorization" => set_request_header(&mut headers, name, Some(&bearer))?,
+                    "authorization" => set_request_header(&mut headers, name, bearer.as_deref())?,
                     "content-type" | "accept" => {
                         set_request_header(&mut headers, name, Some("application/json"))?
                     }
@@ -337,7 +342,7 @@ impl Post<'_> {
         .map_err(|e| self.network(&e))?;
         let status = response.status();
         let headers = response.headers().clone();
-        if !sdk {
+        if !sdk && !matches!(self.transport, Transport::Llama { observe: false }) {
             self.notify(status.as_u16(), &headers).await?;
         }
         let bytes = response.bytes().await.map_err(|e| self.network(&e))?;
@@ -406,7 +411,9 @@ impl Post<'_> {
 
     fn timeout(&self, ms: u64) -> Failed {
         let mut error = Failed::new(match self.transport {
-            Transport::Classifier(_) => format!("Request timed out after {ms}ms"),
+            Transport::Classifier(_) | Transport::Llama { .. } => {
+                format!("Request timed out after {ms}ms")
+            }
             Transport::Images => "Request timed out.: This operation was aborted (20)".into(),
         });
         error.may_retry = true;
@@ -418,7 +425,7 @@ impl Post<'_> {
             return self.timeout(self.options.timeout_ms.unwrap_or(600_000));
         }
         let mut error = Failed::new(match self.transport {
-            Transport::Classifier(_) => "fetch failed",
+            Transport::Classifier(_) | Transport::Llama { .. } => "fetch failed",
             Transport::Images => "Connection error.",
         });
         error.may_retry = matches!(self.transport, Transport::Images);
@@ -549,10 +556,20 @@ fn error_body(text: &str) -> Option<String> {
 }
 
 fn json_error(text: &str, error: &serde_json::Error) -> String {
+    let description = error.to_string();
     if error.is_eof() {
+        if description.starts_with("EOF while parsing an object") && text.trim_end().ends_with('{')
+        {
+            let pos = text.encode_utf16().count();
+            let (line, column) = text.split('\n').fold((0, 0), |(line, _), segment| {
+                (line + 1, segment.encode_utf16().count() + 1)
+            });
+            return format!(
+                "Expected property name or '}}' in JSON at position {pos} (line {line} column {column})"
+            );
+        }
         return "Unexpected end of JSON input".into();
     }
-    let description = error.to_string();
     let line = error.line();
     if description.starts_with("key must be a string") {
         let prior: usize = text
