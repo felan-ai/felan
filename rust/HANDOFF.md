@@ -4,6 +4,7 @@ Written on 2026-12-04 for a session that continues the port. It points to files 
 
 ## What the user said last
 
+- 2026-12-05: pause, the user wants to restart. The section "At the pause of 2026-12-05" under "State" says what was cancelled and how to pick it up.
 - 2026-12-04: continue with the remaining work and run it in parallel (ADR-031).
 - Do not touch felan-platform yet. The cloud units D0, D1 and M6 are on hold. Nothing was read or written there. felan-platform holds uncommitted work of the user under `apps/web`.
 - The user wants performance comparisons and maximum performance, accepts less than full compatibility where it pays, and left the choices to the coordinating session ("use your best judgement"). ADR-034 has the plan.
@@ -14,7 +15,7 @@ Written on 2026-12-04 for a session that continues the port. It points to files 
 ## Where the port stands
 
 - The Rust `felan` binary holds the command line, the headless client, the TUI, ACP and the daemon. It matches the original in every comparison on macOS, on both daemons and when it starts its own daemon. `MAP.md`, "State after M7", has the numbers.
-- The last stage has 72 units. 59 are done, K19, X11 and V8 are running or being gated, K20 and L1f follow, and the other eight are on hold or with the user: PF3, W1, D0, D1, M6, F1, L1d and K15.
+- The last stage has 73 units. 61 are done. K19 and X11 were started and cancelled at the pause, K20 and L1f follow them, and the other eight are on hold or with the user: PF3, W1, D0, D1, M6, F1, L1d and K15.
 - Two worktrees exist. `/Users/milkoslavov/workspace/felan-ai/felan-rust` on `feat/rust-port` is the main one. `/Users/milkoslavov/workspace/felan-ai/felan-rust-perf` on `perf/rust-daemon` held the performance units and is merged. It has no `node_modules`.
 
 ## How the session runs subagents
@@ -49,7 +50,7 @@ Each comparison tool uses one fixed `/tmp` directory. Never run two runs of the 
 
 ## State
 
-Kept current by the coordinating session. Last written on 2026-12-05 at 06:40. If this section is stale, `git log`, `git status` and the session task list say what happened since.
+Kept current by the coordinating session. Last written on 2026-12-05 at 07:20, at a pause the user asked for. If this section is stale, `git log`, `git status` and the session task list say what happened since.
 
 Gate M7 is closed on `a2be8234`. The commits after it changed a test harness, tools and documents only, so the binaries built from the head are the ones M7 verified.
 
@@ -57,13 +58,32 @@ After the gate it turned out that the comparisons do not see what a default scri
 
 llama.cpp runs in the daemon since `7edfa514` (K16), with six scenarios on a tenth session host, `k16`. Both daemons match 174 recordings.
 
-Committed on 2026-12-05: the stored-only settings (K18, `0e625717`), Anthropic workload federation and DiscreteStack overlays (P11, `dcbcb399`) and the MCP stream (X10, `e851e906`). Both daemons match 189 session recordings on eleven hosts, `k18` being the new one. The audits A3 and A4 are closed, and I-005 holds what they found.
+### At the pause of 2026-12-05
 
-Running when this was written, nothing of it committed:
-- V8 (T-9C0FCC): the screen paths in `felan-tui`, with five scenarios in `tools/tui-compare/scenarios/v8.mjs` that are already in the catalog. The subagent has finished and did not run the rebuilt client in tmux. The coordinating session's gate is `/tmp/ra-out/v8-gate.sh` with its log beside it: format, lint, tests, the five scenarios on both daemon setups, then the three catalogs (38, 61 and 87 expected). Commit `crates/felan-tui`, `v8.mjs` and `catalog.mjs` when it passes.
-- K19 (T-03B921): dynamic thinking and the llama.cpp fallback classifier, as a subagent. It owns the daemon crates, `felan-engine` and `felan-models-classifiers`. Gate it with all session recordings on both daemons, 189 before it, with a daemon built in the worktree and not in a copy: the llama.cpp command source holds the build path, and the six recordings of `k16` fail otherwise.
-- X11 (T-050F15): the powerline footer mid-turn, as a subagent. It owns `felan-ext-powerline` and `tools/tui-compare/scenarios/prewalk-review.mjs`. Until it lands, the three `prewalk-review` scenarios can fail on the packaged host with the client on its own daemon (`ctx 15/128k` against `ctx 11k/128k` at the checkpoint `entry`). The binary from before K18 fails the same way, so it is a race and not a regression.
-Next, one after the other because each changes what the one before has: K20 (T-185F42, the daemon items in `MAP.md`, prompt not written), then L1f (no task yet). The README bullets that A3 and A4 found stale are not corrected yet: the lists are in the results of T-7FA2FF and T-AE0875.
+The user asked to pause for a restart. Nothing runs: no subagent, no background job, no comparison, and the fixture directories under `/private/tmp` are removed.
+
+Committed on 2026-12-05: the stored-only settings (K18, `0e625717`), Anthropic workload federation and DiscreteStack overlays (P11, `dcbcb399`), the MCP stream (X10, `e851e906`), the screen paths of the TUI (V8, `e11e85e3`) and the stale README bullets (R1, `07f9dd96`). Both daemons match 189 session recordings on eleven hosts, `k18` being the new one. The tmux catalogs hold 38, 61 and 87 scenarios. The audits A3 and A4 are closed, and I-005 holds what they found.
+
+Two units were cancelled mid-work. Their files are in the worktree, uncommitted and not gated. Their tasks are released and keep the subagent's notes.
+
+- K19 (T-03B921, prompt `handoff/prompts/K19.md`): dynamic thinking and the llama.cpp fallback classifier.
+  - Its files: `crates/felan-daemon/src/provider/usage.rs`, `registry.rs` and `session_lifecycle.rs`, `crates/felan-engine/src/actions.rs`, `events.rs`, `lib.rs`, `run.rs`, `selection.rs`, the new `dynamic_thinking.rs`, `turn_classification.rs`, `turn_classification/` and `tests/dynamic_thinking.rs`, `tools/session-compare/provider.mjs`, and `session-cases/host.k19.json`, `k19/`, `reference-k19/` and `scenarios-k19/`.
+  - Dynamic thinking is written, and five scenarios are recorded from the TypeScript daemon: `raise`, `lower`, `classifier-failure`, `dynamic-disabled` and `requested-level`. The unit recorded them with its own script, `session-cases/k19/record.mjs`, because `tools/session-compare/isolation.mjs` lists the admitted hosts and was outside its scope. It was running its own gate when it was cancelled. No result of that gate is known, and the scenario in a child session is not there.
+  - The fallback classifier `llama-cpp-classify` is not started. The task notes hold what the original does, with file and line.
+  - To continue: start a subagent with the prompt and tell it that the worktree holds the unfinished work of an earlier attempt, to read the task notes and `git status` first, and to finish and gate what is there. Then gate it with all session recordings on both daemons, 189 before it, with a daemon built in the worktree and not in a copy: the llama.cpp command source holds the build path, and the six recordings of `k16` fail otherwise.
+- X11 (T-050F15, prompt `handoff/prompts/X11.md`): the footer's token count while a tool waits.
+  - Its files: `tools/tui-compare/scenarios/prewalk-review.mjs` and four lines in `crates/felan-ext-powerline/README.md`.
+  - Its finding, which the coordinating session has not checked: in both builds the footer redraws when the git probe or the savings query ends, so it shows the estimate or the reported usage depending on whether one of them ends after the reply. It decided that no Rust change is right and patched the scenario to hold the tool call until the footer shows the estimate. The patch was not run: three rounds on the TypeScript daemon and ten on the Rust daemon per host are outstanding.
+  - Until this lands, the three `prewalk-review` scenarios can fail on the packaged host with the client on its own daemon (`ctx 15/128k` against `ctx 11k/128k` at the checkpoint `entry`). The binary from before K18 fails the same way.
+
+Not run for V8: the packaged catalog with the client on its own daemon (87 expected). The other five catalog runs passed. They ran from the worktree while K19's `provider.mjs` and X11's `prewalk-review.mjs` were edited, so the first full catalog run after X11 lands is the clean confirmation.
+
+Next, one after the other because each changes what the one before has: K19, then K20 (T-185F42, prompt `handoff/prompts/K20.md`), then L1f (no task and no prompt yet, `MAP.md` has its row). X11 can run beside K19. A recording of host `k8`, `browser-authorize-deny`, failed once on the TypeScript daemon while a tmux catalog ran (`server-frames.jsonl:17:83`, a `branch.updated` before a `message.completed`). It is one of the 28 ungated scenarios L1f lists, as is `s04`, which failed the same way once.
+
+The README bullets left for later are those of `felan-daemon`, `felan-daemon-bin`, `felan-engine`, `felan-models-classifiers`, `felan-ext-powerline` and `felan-tui`. The audit lists are in the results of T-7FA2FF and T-AE0875.
+
+`/tmp` holds the build directories `/tmp/felan-rust-target/{k18,k19,v8gate,x11,p11,x10}` and the gate scripts and logs under `/tmp/ra-out`. A reboot empties it, and nothing there is needed.
+
 Treat any uncommitted file as unfinished work of the unit that owns it. To build a `felan` binary while a unit has the daemon crates in an unfinished state, archive the head into a scratch directory and copy the finished unit's files over it, as `tools/client-perf/README.md` describes.
 
 Waiting for the user:
