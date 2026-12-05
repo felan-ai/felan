@@ -678,7 +678,7 @@ export class SessionRegistry {
     return preview;
   }
 
-  list(): ControlSessionMetadata[] { return this.options.store.sessionMetadatas().filter(session => session.deletedAt === undefined); }
+  list(root?: string): ControlSessionMetadata[] { return this.options.store.sessionMetadatas(root).filter(session => session.deletedAt === undefined); }
   /** Sessions clients list and count. A draft appears with its first message. */
   listed(): ControlSessionMetadata[] { return this.list().filter(session => !session.draft); }
   binding(id: string): SessionBinding | undefined { return this.entries.get(id)?.binding; }
