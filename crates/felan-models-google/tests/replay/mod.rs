@@ -76,6 +76,12 @@ fn expect_running_platform(expected: &mut Value) {
         "windows" => "win32",
         other => other,
     };
+    let arch = match std::env::consts::ARCH {
+        "aarch64" => "arm64",
+        "x86_64" => "x64",
+        "x86" => "ia32",
+        other => other,
+    };
     for request in expected["requests"].as_array_mut().unwrap() {
         let Some(user_agent) = request["headers"].get_mut("user-agent") else {
             continue;
@@ -85,6 +91,11 @@ fn expect_running_platform(expected: &mut Value) {
             .and_then(|value| value.split_once(" (darwin; "))
             .filter(|(product, _)| product.starts_with("pi/"))
         {
+            // The cases were recorded on an Apple silicon Mac.
+            let rest = match rest.strip_suffix("; arm64)") {
+                Some(runtime) => format!("{runtime}; {arch})"),
+                None => rest.to_owned(),
+            };
             *user_agent = json!(format!("{product} ({platform}; {rest}"));
         }
     }

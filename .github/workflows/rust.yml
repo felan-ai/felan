@@ -63,4 +63,5 @@ jobs:
           restore-keys: rust-${{ matrix.os }}-${{ env.RUST_TOOLCHAIN }}-
       - run: cargo fmt --all --check
       - run: cargo clippy --workspace --all-targets --locked -- -D warnings
-      - run: cargo test --workspace --locked
+      # Every failing test of a run is listed, not only the first failing crate.
+      - run: cargo test --workspace --locked --no-fail-fast
