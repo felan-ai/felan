@@ -9,7 +9,14 @@
     {"send":{"op":"prompt","session":"$session","params":{"text":"List the fixture directory in a codemode script."}},"save":{"run":"result.runId"}},
     {"wait":{"change.type":"message.completed","change.message.role":"user"}},
     {"release":"after-ready"},
-    {"wait":{"change.type":"tool.updated","change.tool.id":"call_script","change.tool.state":"running"}},
+    {"wait":{"change.type":"message.completed","change.message.role":"assistant","change.message.content.0.id":"call_script"},"save":{"scriptCall":"change.message.entryId"}},
+    {"wait":{"change.type":"branch.updated","change.branch":"$scriptCall"}},
+    {"releaseWorkspaceFile":"release-worker-1"},
+    {"wait":{"change.type":"tool.updated","change.tool.id":"call_script/1","change.tool.state":"completed"}},
+    {"wait":{"change.type":"tool.updated","change.tool.id":"call_script/2","change.tool.state":"running"}},
+    {"waitForRequests":4},
+    {"waitForMessages":{"session":"$worker1","count":4}},
+    {"releaseWorkspaceFile":"release-main"},
     {"wait":{"change.type":"message.completed","change.message.role":"tool","change.message.content.0.id":"call_script"},"save":{"scriptResult":"change.message.entryId"}},
     {"wait":{"change.type":"branch.updated","change.branch":"$scriptResult"}},
     {"release":"after-script"},
@@ -18,7 +25,7 @@
     {"wait":{"change.type":"run.updated","change.run.state":"idle","change.run.id":"$run"}}
   ],
   "provider": [
-    {"startAfter":"after-ready","parts":[{"tool":"codemode","args":{"code":"await tools.bash({command: 'sleep 0.1'}); return await tools.ls({})"},"id":"call_script"}],"finish":"tool_calls"},
+    {"startAfter":"after-ready","parts":[{"tool":"codemode","args":{"code":"const result = await tools.ls({}); await tools.bash({command: 'k15-hold main'}); return result.split('\\n').find(name => name === 'fixture.txt')"},"id":"call_script"}],"finish":"tool_calls"},
     {"startAfter":"after-script","parts":[{"text":"Found fixture.txt."}]}
   ]
 }

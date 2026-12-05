@@ -1,5 +1,7 @@
 use std::{
+    future::poll_fn,
     path::Path,
+    pin::pin,
     sync::OnceLock,
     time::{Duration, Instant},
 };
@@ -128,12 +130,29 @@ struct Completion {
     reply: Reply,
 }
 
+async fn invoke_then_publish<F: Future>(invocation: F, publish: impl FnOnce()) -> F::Output {
+    let mut invocation = pin!(invocation);
+    let mut publish = Some(publish);
+    poll_fn(|cx| {
+        let result = invocation.as_mut().poll(cx);
+        if let Some(publish) = publish.take() {
+            publish();
+        }
+        result
+    })
+    .await
+}
+
+fn progress(calls: &[CallRecord]) -> AgentToolResult {
+    AgentToolResult::from_iter([
+        ("content".into(), json!([])),
+        ("details".into(), output::details(calls)),
+    ])
+}
+
 impl Execution<'_> {
     fn publish(&self, calls: &[CallRecord]) {
-        (self.update)(AgentToolResult::from_iter([
-            ("content".into(), json!([])),
-            ("details".into(), output::details(calls)),
-        ]));
+        (self.update)(progress(calls));
     }
 
     async fn invoke(&self, call: Call, signal: CancellationToken) -> Completion {
@@ -291,8 +310,9 @@ impl Execution<'_> {
                         let tool_signal = cancelled.child_token();
                         let index = records.len();
                         records.push(CallRecord { id: format!("{}/?", self.id), name: call.name.clone(), args: call.args.as_deref().map_or_else(String::new, |s| output::preview(s, 200)), status: "running", duration_ms: None, error: None });
-                        self.publish(&records);
-                        let invocation = self.invoke(call, tool_signal);
+                        let update = progress(&records);
+                        // Pi dispatches the nested start before forwarding the parent's progress for that call.
+                        let invocation = invoke_then_publish(self.invoke(call, tool_signal), || (self.update)(update));
                         pending.push(async move { (index, invocation.await) });
                     } else { channel_open = false; }
                 }

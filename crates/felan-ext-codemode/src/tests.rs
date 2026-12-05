@@ -308,6 +308,40 @@ async fn recorded_cases() {
 }
 
 #[tokio::test]
+async fn nested_start_precedes_parent_progress() {
+    let dir = tempfile::tempdir_in("/tmp").unwrap();
+    let runtime = make_runtime(dir.path());
+    let host = Arc::new(Host::default());
+    let ctx = context("script", host.clone());
+    let updates = std::sync::Mutex::new(Vec::new());
+    let execution = Execution {
+        id: "script",
+        ctx: &ctx,
+        runtime: &runtime,
+        temp: dir.path(),
+        update: &|result| {
+            let status = result["details"]["calls"][0]["status"].clone();
+            let started = host.calls.load(Ordering::SeqCst);
+            updates.lock().unwrap().push((status, started));
+        },
+        catalog: Catalog::new(host.callable_tools().unwrap(), tools()),
+    };
+    execution
+        .run(
+            "return await tools.echo({message:'hello'})",
+            Map::new(),
+            &CancellationToken::new(),
+            |_| Ok(()),
+        )
+        .await
+        .unwrap();
+    assert_eq!(
+        updates.into_inner().unwrap(),
+        [(Value::Null, 0), (json!("running"), 1), (json!("ok"), 1)]
+    );
+}
+
+#[tokio::test]
 async fn cancellation_interrupts_the_vm_and_pending_tool_call() {
     let dir = tempfile::tempdir_in("/tmp").unwrap();
     let runtime = make_runtime(dir.path());
