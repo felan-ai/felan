@@ -17,7 +17,10 @@ const agents = (id, steps, scripts, files) => ({ id, steps, provider: [startChil
 
 export default [
   agents('k6-subagent-complete', [
-    ...start, screen('rail'), ...open, until('Check the violet notebook.'), screen('navigator'), keys('Escape'),
+    ...start, until('Memory: 1 pending'),
+    // While the parent is working, its spinner sits directly above the editor's top border.
+    until(`\n\n${'─'.repeat(120)}\n`), screen('rail'),
+    ...open, until('Check the violet notebook.'), screen('navigator'), keys('Escape'),
     release('child'), ...finish('The parent received the shelf location.'),
     ...open, until(childReply), screen('completed-navigator'),
   ], [reply(parentReply), reply(childReply, child, 'child'), reply('The parent received the shelf location.')]),
