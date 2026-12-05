@@ -63,7 +63,8 @@ describe('parseAgyLine', () => {
   });
 });
 
-describe('startAgy', () => {
+// The fake agy is a shebang script and stop() signals a process group. Windows has neither, and the provider never starts agy there.
+describe.skipIf(process.platform === 'win32')('startAgy', () => {
   let dir: string;
   let executable: string;
   const children: AgyProcess[] = [];

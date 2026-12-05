@@ -95,9 +95,16 @@ it('does not look for agy while PI_OFFLINE is set', async () => {
   vi.stubEnv('PI_OFFLINE', '1');
   const deps = mockDeps();
   const { mock, pi } = mockPi();
-  await createAntigravityExtension(deps)(pi);
   const logger = mockLogger();
-  expect(await isAntigravityReady({}, logger, deps)).toBe(false);
+  // The platform check runs first, so a Windows runner reaches this one only as a supported platform.
+  const platform = Object.getOwnPropertyDescriptor(process, 'platform')!;
+  try {
+    Object.defineProperty(process, 'platform', { value: 'linux' });
+    await createAntigravityExtension(deps)(pi);
+    expect(await isAntigravityReady({}, logger, deps)).toBe(false);
+  } finally {
+    Object.defineProperty(process, 'platform', platform);
+  }
   expect(deps.findAgy).not.toHaveBeenCalled();
   expect(mock.registerProvider).not.toHaveBeenCalled();
   for (const { debug, warn } of [mock.runtime.logger, logger]) {
