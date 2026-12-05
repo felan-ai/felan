@@ -14,7 +14,7 @@ Written on 2026-12-04 for a session that continues the port. It points to files 
 ## Where the port stands
 
 - The Rust `felan` binary holds the command line, the headless client, the TUI, ACP and the daemon. It matches the original in every comparison on macOS, on both daemons and when it starts its own daemon. `MAP.md`, "State after M7", has the numbers.
-- The last stage has 62 units. 51 are done, K17 and V6 are running, K18 follows, and the other eight are on hold or with the user: PF3, W1, D0, D1, M6, F1, L1d and K15.
+- The last stage has 63 units. 53 are done, K18 and V7 are running, and the other eight are on hold or with the user: PF3, W1, D0, D1, M6, F1, L1d and K15.
 - Two worktrees exist. `/Users/milkoslavov/workspace/felan-ai/felan-rust` on `feat/rust-port` is the main one. `/Users/milkoslavov/workspace/felan-ai/felan-rust-perf` on `perf/rust-daemon` held the performance units and is merged. It has no `node_modules`.
 
 ## How the session runs subagents
@@ -49,7 +49,7 @@ Each comparison tool uses one fixed `/tmp` directory. Never run two runs of the 
 
 ## State
 
-Kept current by the coordinating session. Last written on 2026-12-05 at 01:15. If this section is stale, `git log`, `git status` and the session task list say what happened since.
+Kept current by the coordinating session. Last written on 2026-12-05 at 02:40. If this section is stale, `git log`, `git status` and the session task list say what happened since.
 
 Gate M7 is closed on `a2be8234`. The commits after it changed a test harness, tools and documents only, so the binaries built from the head are the ones M7 verified.
 
@@ -58,9 +58,8 @@ After the gate it turned out that the comparisons do not see what a default scri
 llama.cpp runs in the daemon since `7edfa514` (K16), with six scenarios on a tenth session host, `k16`. Both daemons match 174 recordings.
 
 Running when this was written, as a subagent, nothing of it committed:
-- K17 (T-B01AC6): the daemon loads the agent directory's `.env` by replacing its own process image at entry, without `unsafe`, and applies the network settings. It owns the daemon crates and one place in a model adapter crate. Gate it with all session recordings on both daemons, 174 before it.
-- V6 (T-DF540D): the TUI mounts the Prewalk plan review and tool result images and applies preferences as the original does. It owns `felan-tui` and adds hooks to the view crates. Gate it with format, lint and tests of the changed crates and then the three tmux catalogs once (32, 52 and 78 scenarios before it).
-K18 comes after K17, because both change the daemon crates: `MAP.md` lists what it covers, and its prompt is not written yet.
+- K18 (T-002EB1): the settings and host keys the daemon stores and does not apply. It owns the daemon crates, `felan-engine` and, where needed, `felan-ext-subagents`, `felan-tools` and `felan-remote`. Gate it with all session recordings on both daemons, 182 before it (K17, `84094add`, added eight).
+- V7, by the coordinating session itself: the shortcuts the screen dispatches (`crates/felan-tui/src/screen.rs`, the scenario `shortcuts`). The scenario fails with the binary before the change and passes after it. The three tmux catalogs are running for it (`/tmp/ra-out/v7-tmux.log`, 33, 56 and 82 expected). Commit `screen.rs`, `tools/tui-compare/scenarios/shortcuts.mjs` and `catalog.mjs` when they pass.
 Treat any uncommitted file as unfinished work of the unit that owns it. To build a `felan` binary while a unit has the daemon crates in an unfinished state, archive the head into a scratch directory and copy the finished unit's files over it, as `tools/client-perf/README.md` describes.
 
 Waiting for the user:
