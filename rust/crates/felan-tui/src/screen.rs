@@ -9,7 +9,7 @@ use felan_client::{
     reducer::SessionStatus,
     ui::{status_text, ui_text},
 };
-use felan_protocol::Execution;
+use felan_protocol::{Execution, Operation};
 use felan_tui_agents::{AgentRailEditor, AgentRailEditorOptions};
 use felan_tui_core::{Component, Container, Lines, component_handle, erase_component, lines};
 use felan_tui_dialogs::dialogs::{ThemeSource, TuiDialogs};
@@ -357,7 +357,14 @@ impl DaemonTuiScreen {
                         .unwrap_or_else(std::sync::PoisonError::into_inner)
                         .matches(data.as_bytes(), action)
                 };
-                let command = if binding("app.interrupt") {
+                let editor_accepts_shortcut = || {
+                    let editor = input_editor.borrow();
+                    !editor.is_rail_focused() && !editor.editor().is_showing_autocomplete()
+                };
+                let command = if binding("app.interrupt")
+                    && editor_accepts_shortcut()
+                    && input_controller.with_snapshot(|s| s.is_some_and(|s| !is_idle(s)))
+                {
                     Some(Input::Interrupt)
                 } else if binding("app.clear") {
                     Some(Input::Clear)
@@ -393,23 +400,24 @@ impl DaemonTuiScreen {
                     Some(Input::Submit(format!("/thinking {level}"), true))
                 } else if binding("app.message.followUp") {
                     Some(Input::FollowUp)
-                } else if binding("app.message.dequeue") {
+                } else if binding("app.message.dequeue")
+                    && editor_accepts_shortcut()
+                    && input_controller.supports(Operation::QueueClear)
+                {
                     Some(Input::Dequeue)
                 } else if binding("app.tools.expand") || binding("app.thinking.toggle") {
                     input_transcript.borrow_mut().handle_input(data);
-                    Some(Input::Expanded)
+                    if binding("app.tools.expand") {
+                        Some(Input::Expanded)
+                    } else {
+                        return InputAction::Consume;
+                    }
                 } else {
                     None
                 };
                 if let Some(command) = command {
-                    let interrupt =
-                        matches!(command, Input::Interrupt | Input::Clear | Input::Exit);
                     let _ = send.send(command);
-                    if interrupt {
-                        InputAction::Keep
-                    } else {
-                        InputAction::Consume
-                    }
+                    InputAction::Consume
                 } else {
                     InputAction::Keep
                 }
@@ -467,6 +475,15 @@ impl DaemonTuiScreen {
 
     pub fn draft(&self) -> String {
         self.editor.borrow().editor().expanded_text()
+    }
+    pub(crate) fn set_submit_disabled(&self, disabled: bool) {
+        self.editor.borrow_mut().editor_mut().disable_submit = disabled;
+    }
+    pub(crate) fn remember_input(&self, text: &str) {
+        self.editor
+            .borrow_mut()
+            .editor_mut()
+            .add_to_history(crate::remote::history_input(text));
     }
     pub fn tools_expanded(&self) -> bool {
         self.transcript.borrow().tools_expanded()
@@ -584,6 +601,7 @@ impl DaemonTuiScreen {
             )))
         };
         self.has_footer.set(self.controller.has_session());
+        let can_restore_queue = self.controller.supports(Operation::QueueClear);
         self.controller.with_attachment(|attachment| {
             let snapshot = attachment.and_then(|a| a.state.snapshot.as_ref());
             let reconnecting = connection_error.is_none()
@@ -675,7 +693,7 @@ impl DaemonTuiScreen {
                     0,
                 )));
             }
-            if !pending.is_empty() {
+            if !pending.is_empty() && can_restore_queue {
                 let keys = self
                     .dialogs
                     .keys

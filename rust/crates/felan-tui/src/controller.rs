@@ -91,6 +91,11 @@ impl TuiSessionController {
     pub fn busy(&self) -> bool {
         self.busy.get()
     }
+    pub(crate) fn supports(&self, op: Operation) -> bool {
+        self.client
+            .capabilities()
+            .is_some_and(|hello| hello.operations.iter().any(|name| name == op.as_str()))
+    }
     pub fn subscribe(&self) -> watch::Receiver<u64> {
         self.change.subscribe()
     }
@@ -212,11 +217,7 @@ impl TuiSessionController {
                 connection_text(&self.client).unwrap_or_default(),
             ));
         }
-        if !self
-            .client
-            .capabilities()
-            .is_some_and(|hello| hello.operations.iter().any(|name| name == op.as_str()))
-        {
+        if !self.supports(op) {
             return Err(Error::new(
                 "unsupported",
                 format!("The daemon does not support {}.", op.as_str()),

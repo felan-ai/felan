@@ -1,7 +1,9 @@
 #[cfg(unix)]
 mod unix {
-    use std::{io::IsTerminal, path::PathBuf, time::Duration};
+    use std::{collections::HashSet, io::IsTerminal, path::PathBuf, time::Duration};
 
+    use felan_client::{Error, reducer::SessionStatus};
+    use felan_protocol::Operation;
     use serde_json::{Value, json};
     use tokio::{
         io::{AsyncReadExt, AsyncWriteExt},
@@ -10,7 +12,92 @@ mod unix {
         time::timeout,
     };
 
-    use crate::controller::{SessionEntry, now_ms, string};
+    use crate::controller::{Result, SessionEntry, TuiSessionController, now_ms, rows, string};
+
+    #[derive(Default)]
+    pub(crate) struct ExecutionReports {
+        requested: Option<(String, String)>,
+        loading: bool,
+        records: Option<(String, Vec<Value>)>,
+    }
+
+    impl ExecutionReports {
+        pub(crate) fn update(
+            &mut self,
+            controller: &TuiSessionController,
+            pane: &HerdrPane,
+            prompts: &[Value],
+        ) -> Option<String> {
+            let supports_list = controller.supports(Operation::ExecutionsList);
+            controller.with_attachment(|attachment| {
+                let Some(snapshot) = attachment.and_then(|a| a.state.snapshot.as_ref()) else {
+                    pane.detach();
+                    return None;
+                };
+                let session = string(&snapshot["session"]);
+                let generation = string(&snapshot["executionsGeneration"]);
+                let can_list = attachment.is_some_and(|a| a.state.status == SessionStatus::Live)
+                    && supports_list;
+                let records = self.records.as_ref().filter(|(id, _)| id == session);
+                if records.is_some() || !can_list {
+                    pane.update(
+                        snapshot,
+                        controller.session_entry(),
+                        prompts,
+                        records.map_or(&[], |(_, records)| records.as_slice()),
+                    );
+                }
+                if !can_list
+                    || self.loading
+                    || self
+                        .requested
+                        .as_ref()
+                        .is_some_and(|(id, value)| id == session && value == generation)
+                {
+                    return None;
+                }
+                self.requested = Some((session.into(), generation.into()));
+                self.loading = true;
+                Some(session.into())
+            })
+        }
+
+        pub(crate) fn complete(&mut self, session: String, result: Result<Vec<Value>>) {
+            self.loading = false;
+            match result {
+                Ok(records) => self.records = Some((session, records)),
+                Err(_) if self.records.as_ref().is_none_or(|(id, _)| *id != session) => {
+                    self.records = Some((session, Vec::new()));
+                }
+                Err(_) => (),
+            }
+        }
+    }
+
+    pub(crate) async fn list_executions(
+        controller: &TuiSessionController,
+        session: &str,
+    ) -> Result<Vec<Value>> {
+        let mut records = Vec::new();
+        let mut cursors = HashSet::new();
+        let mut params = json!({"includeDescendants":true,"limit":100});
+        loop {
+            let reply = controller
+                .request(Operation::ExecutionsList, params, Some(session.into()))
+                .await?;
+            records.extend_from_slice(rows(&reply["result"]["items"]));
+            let Some(cursor) = reply["result"]["nextCursor"].as_str() else {
+                return Ok(records);
+            };
+            if records.len() > 4096 || !cursors.insert(cursor.to_owned()) {
+                return Err(Error::new(
+                    "unavailable",
+                    "Execution catalog did not advance.",
+                ));
+            }
+            params = json!({"includeDescendants":true,"limit":100,"cursor":cursor});
+        }
+    }
 
     #[derive(Clone, Debug, PartialEq, Eq)]
     struct Status {
@@ -109,20 +196,7 @@ mod unix {
                     _ => request["title"].as_str().map(str::to_owned),
                 }
             });
-            let working = matches!(
-                snapshot["run"]["state"].as_str(),
-                Some("running" | "waiting" | "cancelling")
-            ) || executions.iter().any(|row| {
-                matches!(row["state"].as_str(), Some("queued" | "running"))
-                    || row["parent"] == session && row["completionPending"] == true
-            });
-            let state = if waiting.is_some() {
-                "blocked"
-            } else if working {
-                "working"
-            } else {
-                "idle"
-            };
+            let state = pane_state(snapshot, waiting.is_some(), executions);
             let entry = match entry {
                 SessionEntry::New => "new",
                 SessionEntry::Resume => "resume",
@@ -142,6 +216,31 @@ mod unix {
                 true
             });
         }
+
+        fn detach(&self) {
+            self.changes.send_if_modified(|previous| {
+                let Some(status) = previous.as_mut().filter(|status| status.state != "idle") else {
+                    return false;
+                };
+                status.state = "idle";
+                status.message = None;
+                true
+            });
+        }
+    }
+
+    fn pane_state(snapshot: &Value, waiting: bool, executions: &[Value]) -> &'static str {
+        if waiting {
+            return "blocked";
+        }
+        let working = matches!(
+            snapshot["run"]["state"].as_str(),
+            Some("running" | "waiting" | "cancelling")
+        ) || executions.iter().any(|row| {
+            matches!(row["state"].as_str(), Some("queued" | "running"))
+                || row["parent"] == snapshot["session"] && row["completionPending"] == true
+        });
+        if working { "working" } else { "idle" }
     }
 
     impl Drop for HerdrPane {
@@ -179,7 +278,33 @@ mod unix {
             }
         }
     }
+
+    #[cfg(test)]
+    mod tests {
+        use super::*;
+
+        #[test]
+        fn pane_stays_working_until_descendants_finish_and_direct_completions_are_consumed() {
+            let root = json!({"session":"root","run":{"state":"idle"}});
+            for (parent, state, pending, expected) in [
+                ("child", "queued", false, "working"),
+                ("child", "running", false, "working"),
+                ("child", "completed", true, "idle"),
+                ("root", "completed", true, "working"),
+                ("root", "completed", false, "idle"),
+            ] {
+                let row = json!({"parent":parent,"state":state,"completionPending":pending});
+                assert_eq!(
+                    pane_state(&root, false, &[row]),
+                    expected,
+                    "apps/felan/src/tui/herdr.ts:106-116, parent {parent}, state {state}, pending {pending}"
+                );
+            }
+        }
+    }
 }
 
 #[cfg(unix)]
 pub use unix::HerdrPane;
+#[cfg(unix)]
+pub(crate) use unix::{ExecutionReports, list_executions};

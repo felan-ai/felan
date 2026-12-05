@@ -11,16 +11,15 @@ use std::{
 };
 
 use felan_client::{
-    ControlOperation, DaemonRecovery, Error, SessionClient, format_host_blocked,
-    wait_for_daemon_stop,
+    ConnectionStatus, ControlOperation, DaemonRecovery, Error, SessionClient, format_host_blocked,
+    wait_for_daemon_stop, watch_daemon_build_mismatch,
 };
 use felan_protocol::{ControlResponseOutcome, DaemonIdentity, HostMode, Operation};
 use felan_tui_core::{terminal_colors::TerminalColors, terminal_image::get_terminal_color_mode};
 use felan_tui_dialogs::{
-    dialogs::{DialogId, DialogTimer, ThemeSource},
+    dialogs::{DialogId, DialogOptions, DialogTimer, ThemeSource},
     keybindings::{create_client_keybindings, parse_client_keybindings},
 };
-use felan_tui_editor::EditorComponent;
 use felan_tui_input::set_keybindings;
 use felan_tui_screen::{
     AltScreenOptions, DriveExit, ProcessTerminal, ProgramStatus, Terminal, Tui, TuiOptions,
@@ -39,17 +38,19 @@ use tokio::{
 };
 use tokio_util::sync::CancellationToken;
 
+mod terminal_updates;
+use terminal_updates::{TitleSync, watch_colors};
+
+const BUILD_RECOVERY: &str = "Run /restart to apply the new build.";
+
 use crate::{
     commands::{CommandContext, DaemonAction, Outcome},
-    controller::{
-        Result, SessionEntry, TuiSessionController, TuiSessionOptions, is_idle, rows, string,
-    },
+    controller::{Result, SessionEntry, TuiSessionController, TuiSessionOptions, rows, string},
     interactions::{
         TerminalFormHost, TerminalInteractions, handle_form_request,
         pending as pending_interactions, present_interaction,
     },
     preferences::{ClientPreferences, theme_files},
-    remote::history_input,
     screen::{DaemonTuiScreen, Input, label_keys},
     setup::TerminalSetup,
 };
@@ -256,12 +257,29 @@ enum Event {
     Startup(Result<bool>),
     Interaction(bool),
     Element,
-    Submitted(String, bool, Result<Outcome>),
+    Submitted(String, Submission, Result<Outcome>),
+    QueueRestored(Result<Arc<Value>>),
     Lifecycle(Result<Option<DaemonIdentity>>, bool),
     Colors(Box<TerminalColors>),
     Appearance(Appearance),
     AgentsClosed,
     Executions((String, String), Result<Vec<felan_protocol::Execution>>),
+    HerdrExecutions(String, Result<Vec<Value>>),
+}
+
+#[derive(Clone, Copy)]
+enum Submission {
+    Input,
+    Shortcut,
+    FollowUp,
+}
+
+#[derive(Default, PartialEq, Eq)]
+enum QueueRestore {
+    #[default]
+    Idle,
+    Requested,
+    Pending,
 }
 
 async fn event_loop(
@@ -279,6 +297,8 @@ async fn event_loop(
     let screen = &context.screen;
     let local = &screen.dialogs;
     let controller = &screen.controller;
+    let mut title = TitleSync::default();
+    sync_title(&context, &mut title);
     {
         let mut tui = local.tui.borrow_mut();
         let events = events.clone();
@@ -289,13 +309,9 @@ async fn event_loop(
             }
         });
         let _ = tui.set_terminal_color_scheme_notifications(true);
-        if let Ok(colors) = tui.query_terminal_colors(Duration::from_secs(1), None) {
-            tokio::task::spawn_local(async move {
-                if let Ok(colors) = colors.await {
-                    let _ = events.send(Event::Colors(Box::new(colors)));
-                }
-            });
-        }
+        watch_colors(&mut tui, Duration::from_secs(1), move |colors| {
+            let _ = events.send(Event::Colors(Box::new(colors)));
+        });
     }
     let mut updates = controller.client.subscribe();
     let mut local_changes = controller.subscribe();
@@ -304,8 +320,10 @@ async fn event_loop(
     let mut autocomplete_timer = None;
     let mut last_clear = None::<Instant>;
     let mut submission = false;
+    let mut queued_submit = None::<String>;
+    let mut restore = QueueRestore::Idle;
+    let mut interrupts = 0;
     let mut startup_running = true;
-    let mut title = None;
     let mut open_element = None::<Rc<crate::panels::ActiveElement>>;
     let mut seen_elements = BTreeMap::<(String, String), Option<u64>>::new();
     let executions = crate::agents::ExecutionRecords::default();
@@ -317,6 +335,19 @@ async fn event_loop(
     let mut agents_open = false;
     let mut latest_prompts = Vec::new();
     let herdr = crate::herdr::HerdrPane::from_env();
+    let mut herdr_reports = crate::herdr::ExecutionReports::default();
+    tokio::task::spawn_local({
+        let context = context.clone();
+        async move {
+            let controller = &context.screen.controller;
+            tokio::select! {
+                () = context.signal.cancelled() => (),
+                () = watch_daemon_build_mismatch(&controller.client, BUILD_RECOVERY, |message| {
+                    controller.announce(message, NoteLevel::Warning);
+                }) => (),
+            }
+        }
+    });
     tokio::task::spawn_local({
         let context = context.clone();
         let events = events.clone();
@@ -377,7 +408,7 @@ async fn event_loop(
                         startup_running=false;
                         screen.set_startup_complete();
                         match result {
-                            Ok(false) if context.options.resume=>break,
+                            Ok(false)=>break,
                             Ok(_)=>{
                                 if verbose{controller.set_notice(format!("Daemon {} · {}",controller.client.capabilities().as_ref().map_or("unavailable",|hello|hello.daemon_version.as_str()),controller.session_id().as_deref().unwrap_or("no session")));}
                             }
@@ -399,11 +430,12 @@ async fn event_loop(
                             crate::agents::refresh_rail(screen, &executions.borrow());
                         }
                     },
-                    Event::Submitted(text,preserve,result)=>{
+                    Event::HerdrExecutions(session,result)=>herdr_reports.complete(session,result),
+                    Event::Submitted(text,kind,result)=>{
                         submission=false;
                         match result {
                             Ok(Outcome::Exit)=>break,
-                            Ok(Outcome::Accepted)=>{if !preserve{screen.scroll.borrow_mut().scroll_to_end();}}
+                            Ok(Outcome::Accepted)=>{if matches!(kind,Submission::Input){screen.scroll.borrow_mut().scroll_to_end();}}
                             Ok(Outcome::Agents(id)) if !agents_open=>{
                                 agents_open=true;
                                 let (context,events,records)=(context.clone(),events.clone(),executions.clone());
@@ -419,13 +451,19 @@ async fn event_loop(
                                 let context=context.clone();let events=events.clone();
                                 tokio::task::spawn_local(async move{let result=lifecycle(&context,action,force).await;let _=events.send(Event::Lifecycle(result,action==DaemonAction::Stop));});
                             }
-                            Ok(Outcome::Ignored)=>{
-                                if !preserve && !text.starts_with('/') && screen.draft().is_empty(){screen.set_draft(&text);}
+                            result @ (Ok(Outcome::Ignored) | Err(_))=>{
+                                let restore_draft=matches!(kind,Submission::FollowUp)
+                                    || (matches!(kind,Submission::Input) && !text.trim_start().starts_with('/'));
+                                if restore_draft && screen.draft().is_empty(){screen.set_draft(&text);}
+                                if let Err(error)=result && !matches!(kind,Submission::FollowUp){controller.set_notice(error.message);}
                             }
-                            Err(error)=>{
-                                if !preserve && !text.starts_with('/') && screen.draft().is_empty(){screen.set_draft(&text);}
-                                controller.set_notice(error.message);
-                            }
+                        }
+                    }
+                    Event::QueueRestored(result)=>{
+                        restore=QueueRestore::Idle;
+                        match result {
+                            Ok(response)=>restore_editor(screen,&response["result"]),
+                            Err(error)=>controller.set_notice(error.message),
                         }
                     }
                     Event::Lifecycle(result,stop)=>{submission=false;match result{Ok(Some(identity))=>return Ok(Some(identity)),Ok(None) if stop=>break,Ok(None)=>(),Err(error)=>controller.set_notice(error.message)}},
@@ -438,11 +476,14 @@ async fn event_loop(
                 match input {
                     Input::Exit if root=>break,
                     Input::Clear if root=>{
+                        queued_submit=None;
                         let now=Instant::now();if last_clear.is_some_and(|last|now.duration_since(last)<Duration::from_millis(500)){break;}last_clear=Some(now);screen.set_draft("");
                     }
-                    Input::Interrupt if root && !screen.editor.borrow().is_rail_focused() && !screen.editor.borrow().editor().is_showing_autocomplete()=>{
-                        let busy=controller.with_snapshot(|s|s.is_some_and(|s|!is_idle(s)));
-                        if busy{let controller=controller.clone();tokio::task::spawn_local(async move{let _=controller.cancel().await;});}
+                    Input::Interrupt if root=>{
+                        interrupts+=1;
+                        if restore==QueueRestore::Idle && (submission || has_queue(controller)) && controller.supports(Operation::QueueClear){
+                            restore=QueueRestore::Requested;
+                        }
                     }
                     Input::Expanded if root=>{
                         let keys=local.keys.read().unwrap_or_else(std::sync::PoisonError::into_inner);
@@ -450,26 +491,28 @@ async fn event_loop(
                         let state=if screen.tools_expanded(){"expanded"}else{"collapsed"};
                         controller.set_notice(format!("Tool output: {state}{}",if inspect.is_empty(){String::new()}else{format!(" · {inspect} full details")}));
                     }
-                    Input::Dequeue if root && !submission=>{
-                        let controller=controller.clone();let screen=screen.clone();
-                        tokio::task::spawn_local(async move{
-                            let Some(session)=controller.session_id() else{return;};
-                            if let Ok(response)=controller.perform(Operation::QueueClear,json!({}),Some(session)).await{
-                                let mut messages=rows(&response["result"]["removed"]).iter().map(|item|string(&item["prompt"]["text"])).filter(|item|!item.is_empty()).map(str::to_owned).collect::<Vec<_>>();
-                                let draft=screen.draft();if !draft.is_empty(){messages.push(draft);}screen.set_draft(&messages.join("\n\n"));
-                            }
-                        });
+                    Input::Dequeue if root && restore==QueueRestore::Idle=>{
+                        restore=QueueRestore::Requested;
                     }
-                    Input::FollowUp if root && !submission=>{
-                        let text=screen.draft();if !text.is_empty(){screen.set_draft("");submission=true;submit_task(context.clone(),events.clone(),format!("/follow-up {text}"),true);}
+                    Input::FollowUp if root && !submission && restore==QueueRestore::Idle=>{
+                        let text=screen.draft();
+                        if !text.is_empty(){
+                            screen.remember_input(&text);screen.set_draft("");submission=true;
+                            submit_task(context.clone(),events.clone(),text,Submission::FollowUp);
+                        }
                     }
-                    Input::Agent(id) if root && !submission=>{submission=true;submit_task(context.clone(),events.clone(),if id.is_empty(){"/agents".into()}else{format!("/agents {id}")},true);}
-                    Input::Submit(text,preserve) if !submission && !text.trim().is_empty()=>{
-                        submission=true;
-                        if !preserve{screen.editor.borrow_mut().editor_mut().add_to_history(history_input(&text));}
-                        submit_task(context.clone(),events.clone(),text,preserve);
+                    Input::Agent(id) if root && !submission && restore==QueueRestore::Idle=>{
+                        submission=true;submit_task(context.clone(),events.clone(),if id.is_empty(){"/agents".into()}else{format!("/agents {id}")},Submission::Shortcut);
                     }
-                    Input::Submit(text,false) if !text.trim().is_empty()=>screen.set_draft(&text),
+                    Input::Submit(text,true) if !submission && restore==QueueRestore::Idle=>{
+                        submission=true;submit_task(context.clone(),events.clone(),text,Submission::Shortcut);
+                    }
+                    Input::Submit(text,false) if restore!=QueueRestore::Idle=>screen.set_draft(&text),
+                    Input::Submit(text,false) if !text.is_empty()=>{
+                        screen.remember_input(&text);
+                        if submission{queued_submit=Some(text);}
+                        else{submission=true;submit_task(context.clone(),events.clone(),text,Submission::Input);}
+                    }
                     _=>(),
                 }
             }
@@ -482,39 +525,65 @@ async fn event_loop(
             ()=local.wake.notified()=>(),
             ()=poll_fn(|cx|{let _=screen.editor.borrow_mut().editor_mut().poll_autocomplete(cx);Poll::Pending})=>(),
         }
+        if !submission {
+            if let Some(text) = queued_submit.take() {
+                let draft = screen.draft();
+                if restore != QueueRestore::Idle {
+                    screen.set_draft(&join_drafts([text.as_str(), &draft]));
+                } else if draft.is_empty() {
+                    screen.remember_input(&text);
+                    submission = true;
+                    submit_task(context.clone(), events.clone(), text, Submission::Input);
+                }
+            }
+            if restore == QueueRestore::Requested {
+                if has_queue(controller) {
+                    restore = QueueRestore::Pending;
+                    let (controller, events) = (controller.clone(), events.clone());
+                    tokio::task::spawn_local(async move {
+                        let result = if let Some(session) = controller.session_id() {
+                            controller
+                                .request(Operation::QueueClear, json!({}), Some(session))
+                                .await
+                        } else {
+                            Err(Error::new("not_found", "No session is attached."))
+                        };
+                        let _ = events.send(Event::QueueRestored(result));
+                    });
+                } else {
+                    restore = QueueRestore::Idle;
+                    controller.set_notice("No queued messages to restore");
+                }
+            }
+        }
+        if restore == QueueRestore::Idle {
+            for _ in 0..std::mem::take(&mut interrupts) {
+                let controller = controller.clone();
+                tokio::task::spawn_local(async move {
+                    if let Err(error) = controller.cancel().await
+                        && controller.session_id().is_none()
+                    {
+                        controller.set_notice(error.message);
+                    }
+                });
+            }
+        }
+        screen.set_submit_disabled(controller.busy() || restore != QueueRestore::Idle);
         let values = context.preferences.borrow();
         if redraw {
             controller.refresh();
             if !view_dirty.replace(true) {
                 local.tui.borrow().request_render();
             }
-            controller.with_snapshot(|snapshot| {
-                let current = snapshot.map(|s| (string(&s["title"]), string(&s["cwd"])));
-                let previous = title
-                    .as_ref()
-                    .map(|(name, cwd): &(String, String)| (name.as_str(), cwd.as_str()));
-                if current != previous {
-                    if let Some((name, cwd)) = current {
-                        let folder = std::path::Path::new(cwd)
-                            .file_name()
-                            .and_then(|s| s.to_str())
-                            .unwrap_or(cwd);
-                        let text = if name.is_empty() {
-                            format!("Felan · {folder}")
-                        } else {
-                            format!("Felan - {name} · {folder}")
-                        };
-                        let _ = local.tui.borrow_mut().terminal_mut().set_title(&text);
-                    }
-                    title = current.map(|(name, cwd)| (name.to_owned(), cwd.to_owned()));
-                }
-            });
+            sync_title(&context, &mut title);
         }
-        if let Some(herdr) = &herdr {
-            controller.with_snapshot(|s| {
-                if let Some(s) = s {
-                    herdr.update(s, controller.session_entry(), &latest_prompts, &[]);
-                }
+        if let Some(herdr) = &herdr
+            && let Some(session) = herdr_reports.update(controller, herdr, &latest_prompts)
+        {
+            let (controller, events) = (controller.clone(), events.clone());
+            tokio::task::spawn_local(async move {
+                let result = crate::herdr::list_executions(&controller, &session).await;
+                let _ = events.send(Event::HerdrExecutions(session, result));
             });
         }
         let update_catalog = controller.with_attachment(|attachment| {
@@ -641,17 +710,103 @@ fn submit_task(
     context: Rc<CommandContext>,
     events: mpsc::UnboundedSender<Event>,
     text: String,
-    preserve: bool,
+    kind: Submission,
 ) {
     tokio::task::spawn_local(async move {
-        let result = context.submit(&text).await;
-        let _ = events.send(Event::Submitted(text, preserve, result));
+        let result = if matches!(kind, Submission::FollowUp) {
+            context
+                .screen
+                .controller
+                .submit(&text, Some(Operation::FollowUp))
+                .await
+                .map(|accepted| {
+                    if accepted {
+                        Outcome::Accepted
+                    } else {
+                        Outcome::Ignored
+                    }
+                })
+        } else {
+            context.submit(&text).await
+        };
+        let _ = events.send(Event::Submitted(text, kind, result));
     });
+}
+
+fn sync_title(context: &CommandContext, title: &mut TitleSync) {
+    context.screen.controller.with_snapshot(|snapshot| {
+        let (name, cwd) = snapshot.map_or(("", context.options.cwd.as_str()), |s| {
+            (
+                string(&s["title"]),
+                s["cwd"].as_str().unwrap_or(&context.options.cwd),
+            )
+        });
+        title.update(name, cwd, |text| {
+            let _ = context
+                .screen
+                .dialogs
+                .tui
+                .borrow_mut()
+                .terminal_mut()
+                .set_title(text);
+        });
+    });
+}
+
+fn has_queue(controller: &TuiSessionController) -> bool {
+    controller.with_snapshot(|snapshot| snapshot.is_some_and(|s| !rows(&s["queue"]).is_empty()))
+}
+
+fn join_drafts<'a>(drafts: impl IntoIterator<Item = &'a str>) -> String {
+    drafts
+        .into_iter()
+        .filter(|text| !text.trim().is_empty())
+        .collect::<Vec<_>>()
+        .join("\n\n")
+}
+
+fn restore_editor(screen: &DaemonTuiScreen, result: &Value) {
+    let steering = rows(&result["steering"]);
+    let follow_up = rows(&result["followUp"]);
+    let count = steering.len() + follow_up.len();
+    if count == 0 {
+        screen
+            .controller
+            .set_notice("No queued messages to restore");
+        return;
+    }
+    let draft = screen.draft();
+    let input = steering.iter().chain(follow_up).filter_map(Value::as_str);
+    screen.set_draft(&join_drafts(input.chain([draft.as_str()])));
+    let suffix = if count == 1 { "" } else { "s" };
+    screen
+        .controller
+        .set_notice(format!("Restored {count} queued message{suffix} to editor"));
 }
 
 async fn startup(context: &CommandContext, message: Option<&str>) -> Result<bool> {
     let controller = &context.screen.controller;
-    controller.client.connect().await?;
+    let client = &controller.client;
+    if let Err(error) = client.connect().await {
+        if client.status() != ConnectionStatus::Incompatible {
+            return Err(error);
+        }
+        if !context
+            .screen
+            .dialogs
+            .confirm(
+                "Restart daemon",
+                &incompatible_restart_message(client.incompatible_active_work()),
+                DialogOptions::default(),
+                &context.signal,
+            )
+            .await?
+        {
+            return Ok(false);
+        }
+        let identity = stop_daemon(controller, DaemonAction::Restart, true, false).await?;
+        client.connect_replacing(Some(identity)).await?;
+    }
     let host = controller
         .request(Operation::HostStatus, json!({}), None)
         .await?;
@@ -713,6 +868,41 @@ async fn lifecycle(
 ) -> Result<Option<DaemonIdentity>> {
     let controller = &context.screen.controller;
     let client = &controller.client;
+    let identity = stop_daemon(controller, action, force, true).await?;
+    if action == DaemonAction::Relaunch {
+        controller.set_notice("Restarting Felan Code…");
+        return Ok(Some(identity));
+    }
+    if action != DaemonAction::Stop {
+        client.connect_replacing(Some(identity)).await?;
+        controller.reconnect().await?;
+        controller.set_notice("Daemon restarted");
+    }
+    Ok(None)
+}
+
+fn incompatible_restart_message(work: Option<u64>) -> String {
+    let interrupted = work.map_or_else(
+        || "Active work may be interrupted.".into(),
+        |count| {
+            format!(
+                "{count} active task{} will be interrupted.",
+                if count == 1 { "" } else { "s" }
+            )
+        },
+    );
+    format!(
+        "The running daemon has an incompatible protocol or provider configuration. Restart it now? {interrupted}"
+    )
+}
+
+async fn stop_daemon(
+    controller: &TuiSessionController,
+    action: DaemonAction,
+    force: bool,
+    announce: bool,
+) -> Result<DaemonIdentity> {
+    let client = &controller.client;
     let identity = client.identity().ok_or_else(|| {
         Error::new(
             "target_mismatch",
@@ -737,7 +927,7 @@ async fn lifecycle(
             "Daemon control was not accepted. Inspect status before retrying.",
         ));
     }
-    if !stop {
+    if !stop && announce {
         controller.set_notice("Daemon restarting…");
     }
     wait_for_daemon_stop(
@@ -749,16 +939,7 @@ async fn lifecycle(
         },
     )
     .await?;
-    if action == DaemonAction::Relaunch {
-        controller.set_notice("Restarting Felan Code…");
-        return Ok(Some(identity));
-    }
-    if !stop {
-        client.connect_replacing(Some(identity)).await?;
-        controller.reconnect().await?;
-        controller.set_notice("Daemon restarted");
-    }
-    Ok(None)
+    Ok(identity)
 }
 
 async fn wait_for(deadline: Option<Instant>) {
@@ -813,5 +994,44 @@ impl Terminal for ThemedTerminal {
     }
     fn set_progress(&mut self, active: bool) -> io::Result<()> {
         self.terminal.set_progress(active)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use felan_client::{DaemonBuildMismatch, format_daemon_build_mismatch};
+
+    use super::{BUILD_RECOVERY, incompatible_restart_message};
+
+    #[test]
+    fn build_mismatch_suggests_restart() {
+        let mismatch = DaemonBuildMismatch {
+            daemon_version: "1.0.0".into(),
+            expected_daemon_version: Some("2.0.0".into()),
+            composition: None,
+            expected_composition: None,
+            active_work: Some(1),
+        };
+        assert_eq!(
+            format_daemon_build_mismatch(&mismatch, BUILD_RECOVERY),
+            "Daemon 1.0.0 is running; this installation expects 2.0.0. Run /restart to apply the new build.",
+            "apps/felan/src/client/build-mismatch.ts:3-7 and apps/felan/src/tui/run.ts:105-106"
+        );
+    }
+
+    #[test]
+    fn incompatible_connection_warns_about_active_work_in_restart_dialog() {
+        let prefix = "The running daemon has an incompatible protocol or provider configuration. Restart it now?";
+        for (work, suffix) in [
+            (None, "Active work may be interrupted."),
+            (Some(1), "1 active task will be interrupted."),
+            (Some(2), "2 active tasks will be interrupted."),
+        ] {
+            assert_eq!(
+                incompatible_restart_message(work),
+                format!("{prefix} {suffix}"),
+                "apps/felan/src/tui/run.ts:204-210"
+            );
+        }
     }
 }

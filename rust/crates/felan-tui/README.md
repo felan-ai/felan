@@ -39,4 +39,16 @@ For the end-to-end check, follow [the tmux comparison README](../../tools/tui-co
 
 The Prewalk scenarios use `--host-config rust/session-cases/tui/host.k4.json` and `--scenario prewalk-review-approve --scenario prewalk-review-feedback --scenario prewalk-review-cancel`. The runner captures the entry and review panels and waits for each decision to reach the transcript. Use `--clients ts,ts --pair ts,ts` twice before checking the Rust client. Set `FELAN_TUI_RUST_DAEMON=self` with `--clients ts,rust --pair ts,rust` to use the daemon in the Rust release binary. The tmux fixture does not test terminal image drawing or remote pairing.
 
+The queue and shortcut scenarios use the default M1 host. Run this from the worktree root to record both TypeScript panes. Repeat it once to check that the original reproduces the same screens.
+
+```sh
+node rust/tools/tui-compare/run.mjs --clients ts,ts --pair ts,ts \
+  --scenario v8-dequeue --scenario v8-interrupt-queue --scenario v8-follow-up \
+  --scenario v8-queued-submit --scenario v8-thinking-toggle
+```
+
+The runner writes each checkpoint's ANSI bytes, text and comparison result to its reported artifact directory. Keep the scenarios as the recording recipe. For the Rust comparison, set `FELAN_TUI_RUST_CLIENT` to the release `felan` and change `--clients ts,ts` to `--clients ts,rust`. Start with `--pair ts,ts` so both clients use the original daemon. Set `FELAN_TUI_RUST_DAEMON=self` and use `--pair ts,rust` to check the unified Rust binary. The format, lint and test commands above also apply to these changes.
+
+The tmux runner captures pane text, not the terminal title, color query replies or Herdr reports. It does not configure a daemon build mismatch. The Rust tests check the title, late color callback, mismatch and restart text, and Herdr state decision without starting a client or daemon.
+
 For idle CPU, terminal writes during a stream, and the startup and tool workloads, follow [the client performance README](../../tools/client-perf/README.md). Check the process list before starting either comparison. Run them one at a time.
