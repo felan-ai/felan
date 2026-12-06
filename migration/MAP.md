@@ -225,17 +225,22 @@ The user tried the trial build and asked for three things: bring the fixes of ma
 | X18 | Source review: the Claude Code worker hooks in worker sessions | migration/research/claude-code-worker-hooks.md | K26 | leaf | done, `9c8d02f8`. A gap older than the merge: the Rust binary attaches Antigravity's worker hooks only |
 | X19 | The Claude Code worker hooks are attached to worker sessions | felan-daemon-bin, felan-daemon workers | X18 | core | done, `29d6749a`. Before, a memory dream on a Claude Code model failed in the Rust daemon with a `prompt-capture` error (R-103). Two cases with a fake SDK match on both daemons |
 | S3 | The State column of the two checklists | migration/research | all port units | leaf | done, `8fd63694`. Main: 18 done, 5 already, 4 not applicable, 4 open. Pi 1.8.0: 34 done, 6 already, 27 not applicable, 4 open |
-| G2 | Full verification after the sync, and the trial binary installed again | repository | all of the above, K22 | coordinating session | open |
+| C8 | An in-place relaunch from the Rust terminal client failed once in 13 runs against the TypeScript daemon (`ownership_lost`) | felan-client, felan-tui, felan-cli restart path | C7 | leaf | open |
+| D2 | The decision report after the sync | migration/docs/decision-report.html | G2 | leaf | open |
+| G2 | Full verification after the sync, and the trial binary installed again | repository | all of the above, K22 | coordinating session | verified on `e924dfd6`, see the state below. The trial binary is installed after C8 |
 
 Held with W1: the Windows session directory protection of `db3ff284` and the runtime comparison of native Windows Bash lookup.
 
-State on 2026-12-06 at `29d6749a`, before K22:
+State on 2026-12-06 at `e924dfd6`, the last commit that changes Rust code, from one run of `tools/verify/run.sh` (`1565dc6f` has the corrections that run led to):
 
-- Session recordings of the merged TypeScript build: the Rust daemon matches 210 cases on 14 hosts on macOS. In the Linux container, from a clean clone at `8fd63694`, each daemon and the pair match 207 of 207.
-- Command line: the Rust client matches every case on both daemons (156 and 151). ACP: 52 of 52 on both daemons.
-- tmux, Rust client against the TypeScript client, on the TypeScript daemon and on its own: 39, 68 and 94 scenarios, all passing after the rename scenario was corrected for Pi 1.8.0.
-- Not run on this tree yet: the performance comparison, and packaging.
-- Open from the sync: the Windows rows (W1), cancellation of savings compaction at provider shutdown, a native adapter for copying from the tree view, a mid-turn cancellation of a Claude Code worker, and the user's report about the browser dialog (V10b).
+- Format and lint clean, with and without the `migration` feature. 754 tests pass without Node, 901 with the feature.
+- Session recordings of the merged TypeScript build: 210 of 210 on each daemon, 14 hosts, on macOS. In the Linux container each daemon and the pair match 207 of 207.
+- Cases with a runner of their own: 17 of 18 runs. The terminal client's relaunch on the TypeScript daemon failed once and passed 12 times after (unit C8).
+- Command line: 156 of 156 on the TypeScript daemon and 151 of 151 on the Rust daemon. ACP: 52 of 52 on both.
+- tmux, Rust client against the TypeScript client, on the TypeScript daemon and on its own: 39, 68 and 94 scenarios.
+- Package for this machine: built, links `libSystem` only, packed and installed offline. The binary is 91.2 MiB.
+- Performance, ten trials on a quiet machine (`tools/perf-compare/sync`, `tools/client-perf/sync`): session create on the packaged host 42 ms against 93 ms, daemon start to first reply 59 ms against 640 ms, 16 concurrent streams 1.70 s against 2.75 s, peak daemon memory 215 MiB against 390 MiB. One long paced stream is slower on the Rust daemon, 473 ms against 419 ms.
+- Open from the sync: the Windows rows (W1), cancellation of savings compaction at provider shutdown, a native adapter for copying from the tree view, a mid-turn cancellation of a Claude Code worker, a recorded case for a child session's Powerline, and the user's report about the browser dialog (V10b).
 - Found in the original and not fixed there, all seen in fixtures only (`BUGS.md`): the terminal client stays on Reconnecting after an in-place restart with a held run (T-010), it repeats the request for a child's older history (T-011), page keys do not page the text of a generic form (T-009), and the ACP exchange `permission-allow` differed once between two runs.
 
 ## State after M7 (2026-12-04)
