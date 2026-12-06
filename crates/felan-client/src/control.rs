@@ -291,7 +291,9 @@ pub(crate) async fn wait_until_stopped(
 ) -> Result<()> {
     let deadline = Instant::now() + Duration::from_secs(65);
     while Instant::now() < deadline {
-        match exchange(target, connector, identity, wait, ControlOperation::Status).await {
+        let probe = match exchange(target, connector, identity, wait, ControlOperation::Status)
+            .await
+        {
             Ok(status) => match status.state {
                 ControlResponseState::Blocked => {
                     return Err(Error::new(
@@ -305,17 +307,13 @@ pub(crate) async fn wait_until_stopped(
                         "Daemon shutdown failed: the daemon kept running because work is still active. Use force to interrupt it.",
                     ));
                 }
-                ControlResponseState::Stopped => return Ok(()),
-                _ => {}
+                ControlResponseState::Stopped => true,
+                _ => false,
             },
-            Err(_) => {
-                if let Err(e) = local_connector()(target).await {
-                    if e.absent() {
-                        return Ok(());
-                    }
-                    return Err(e);
-                }
-            }
+            Err(_) => true,
+        };
+        if probe && endpoint_closed(target, local_connector()(target).await.map(drop))? {
+            return Ok(());
         }
         sleep(Duration::from_millis(25)).await;
     }
@@ -323,6 +321,44 @@ pub(crate) async fn wait_until_stopped(
         "shutdown_timeout",
         "Daemon shutdown did not finish before the deadline; inspect status.",
     ))
+}
+
+fn endpoint_closed(target: &ResolvedDaemonTarget, probe: Result<()>) -> Result<bool> {
+    match probe {
+        Ok(()) => Ok(false),
+        Err(error) if matches!(error.code.as_str(), "ENOENT" | "stale_endpoint") => Ok(true),
+        Err(error) if matches!(error.code.as_str(), "ownership_lost" | "unavailable") => {
+            // The listener can unlink its socket between connect and the final path check.
+            if endpoint_missing(target)? {
+                Ok(true)
+            } else if error.code == "unavailable" {
+                Ok(false)
+            } else {
+                Err(error)
+            }
+        }
+        Err(error) => Err(error),
+    }
+}
+
+fn endpoint_missing(target: &ResolvedDaemonTarget) -> Result<bool> {
+    match target.endpoint().symlink_metadata() {
+        Ok(_) => Ok(false),
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
+            #[cfg(unix)]
+            {
+                for pin in &target.pins {
+                    pin.check()?;
+                }
+                crate::target::unix::private_directory(
+                    &target.runtime_dir().symlink_metadata()?,
+                    target.uid,
+                )?;
+            }
+            Ok(true)
+        }
+        Err(error) => Err(error.into()),
+    }
 }
 
 #[cfg(test)]
@@ -348,6 +384,106 @@ mod tests {
             frame["held"] = json!({"action":"restart","since":1,"until":2,"runs":1});
         }
         felan_protocol::parse_control_response(&frame).unwrap()
+    }
+
+    #[cfg(unix)]
+    mod stop {
+        use std::{fs, os::unix::fs::PermissionsExt};
+
+        use tokio::net::UnixListener;
+
+        use super::*;
+        use crate::DaemonTarget;
+
+        fn fixture() -> (tempfile::TempDir, ResolvedDaemonTarget) {
+            let root = tempfile::Builder::new()
+                .permissions(fs::Permissions::from_mode(0o700))
+                .tempdir_in("/tmp")
+                .unwrap();
+            let runtime = root.path().join("runtime");
+            fs::create_dir(&runtime).unwrap();
+            fs::set_permissions(&runtime, fs::Permissions::from_mode(0o700)).unwrap();
+            let target = ResolvedDaemonTarget::resolve(DaemonTarget::isolated(
+                root.path(),
+                "test-namespace",
+            ))
+            .unwrap();
+            (root, target)
+        }
+
+        #[tokio::test]
+        async fn a_stopped_reply_waits_until_the_listener_closes() {
+            let (_root, target) = fixture();
+            let listener = UnixListener::bind(target.endpoint()).unwrap();
+            fs::set_permissions(target.endpoint(), fs::Permissions::from_mode(0o600)).unwrap();
+            let mut reply = status("stopped", false);
+            reply.identity.agent_dir = target.agent_dir().to_str().unwrap().into();
+            reply.identity.root_set = vec![target.agent_dir().to_str().unwrap().into()];
+            let identity = reply.identity.clone();
+            let connector = local_connector();
+            let stopping = wait_until_stopped(
+                &target,
+                &connector,
+                &identity,
+                Duration::from_secs(5),
+                DaemonRecovery::default(),
+            );
+            tokio::pin!(stopping);
+            let service = async {
+                let (mut socket, _) = listener.accept().await.unwrap();
+                let request = FrameReader::new(&mut socket).next().await.unwrap();
+                reply.re = request["id"].as_str().unwrap().into();
+                socket
+                    .write_all(&wire::encode_frame(&json!(reply)).unwrap())
+                    .await
+                    .unwrap();
+                drop(socket);
+                listener.accept().await.unwrap();
+            };
+            tokio::select! {
+                biased;
+                result = &mut stopping => panic!("Stop wait finished with a live endpoint: {result:?}"),
+                result = timeout(Duration::from_secs(10), service) => result.unwrap(),
+            }
+            drop(listener);
+            timeout(Duration::from_secs(10), &mut stopping)
+                .await
+                .unwrap()
+                .unwrap();
+        }
+
+        #[test]
+        fn a_socket_removed_during_the_probe_counts_as_closed() {
+            let (_root, target) = fixture();
+            let lost = || Err(Error::new("ownership_lost", "Path identity changed"));
+            let listener = std::os::unix::net::UnixListener::bind(target.endpoint()).unwrap();
+            assert_eq!(
+                endpoint_closed(&target, lost()).unwrap_err().code,
+                "ownership_lost"
+            );
+            assert!(
+                !endpoint_closed(
+                    &target,
+                    Err(Error::new("unavailable", "Connection timed out"))
+                )
+                .unwrap()
+            );
+            drop(listener);
+            fs::remove_file(target.endpoint()).unwrap();
+            assert!(endpoint_closed(&target, lost()).unwrap());
+        }
+
+        #[test]
+        fn a_replaced_runtime_is_not_a_stopped_daemon() {
+            let (root, target) = fixture();
+            fs::rename(target.runtime_dir(), root.path().join("renamed")).unwrap();
+            fs::create_dir(target.runtime_dir()).unwrap();
+            let lost = Error::new("ownership_lost", "Path identity changed");
+            assert_eq!(
+                endpoint_closed(&target, Err(lost)).unwrap_err().code,
+                "ownership_lost"
+            );
+        }
     }
 
     #[tokio::test]

@@ -225,8 +225,8 @@ The user tried the trial build and asked for three things: bring the fixes of ma
 | X18 | Source review: the Claude Code worker hooks in worker sessions | migration/research/claude-code-worker-hooks.md | K26 | leaf | done, `9c8d02f8`. A gap older than the merge: the Rust binary attaches Antigravity's worker hooks only |
 | X19 | The Claude Code worker hooks are attached to worker sessions | felan-daemon-bin, felan-daemon workers | X18 | core | done, `29d6749a`. Before, a memory dream on a Claude Code model failed in the Rust daemon with a `prompt-capture` error (R-103). Two cases with a fake SDK match on both daemons |
 | S3 | The State column of the two checklists | migration/research | all port units | leaf | done, `8fd63694`. Main: 18 done, 5 already, 4 not applicable, 4 open. Pi 1.8.0: 34 done, 6 already, 27 not applicable, 4 open |
-| C8 | An in-place relaunch from the Rust terminal client failed once in 13 runs against the TypeScript daemon (`ownership_lost`) | felan-client, felan-tui, felan-cli restart path | C7 | leaf | open |
-| D2 | The decision report after the sync | migration/docs/decision-report.html | G2 | leaf | open |
+| C8 | An in-place relaunch from the Rust terminal client failed once in 13 runs against the TypeScript daemon (`ownership_lost`) | felan-client, felan-tui, felan-cli restart path | C7 | leaf | done. The client read the old daemon's removed socket as lost ownership and did not start the replacement, 3 of 10 runs on the TypeScript daemon (R-104). 30 of 30 after the fix |
+| D2 | The decision report after the sync | migration/docs/decision-report.html | G2 | leaf | done, `e59d9587` |
 | G2 | Full verification after the sync, and the trial binary installed again | repository | all of the above, K22 | coordinating session | verified on `e924dfd6`, see the state below. The trial binary is installed after C8 |
 
 Held with W1: the Windows session directory protection of `db3ff284` and the runtime comparison of native Windows Bash lookup.
@@ -235,7 +235,7 @@ State on 2026-12-06 at `e924dfd6`, the last commit that changes Rust code, from 
 
 - Format and lint clean, with and without the `migration` feature. 754 tests pass without Node, 901 with the feature.
 - Session recordings of the merged TypeScript build: 210 of 210 on each daemon, 14 hosts, on macOS. In the Linux container each daemon and the pair match 207 of 207.
-- Cases with a runner of their own: 17 of 18 runs. The terminal client's relaunch on the TypeScript daemon failed once and passed 12 times after (unit C8).
+- Cases with a runner of their own: 17 of 18 runs. The terminal client's relaunch on the TypeScript daemon failed once. That was a defect of the Rust client (R-104), fixed in the commit after: 18 of 18 then, with 757 tests without Node, 904 with the feature, and the command-line and ACP comparisons unchanged.
 - Command line: 156 of 156 on the TypeScript daemon and 151 of 151 on the Rust daemon. ACP: 52 of 52 on both.
 - tmux, Rust client against the TypeScript client, on the TypeScript daemon and on its own: 39, 68 and 94 scenarios.
 - Package for this machine: built, links `libSystem` only, packed and installed offline. The binary is 91.2 MiB.

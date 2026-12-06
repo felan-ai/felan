@@ -1,23 +1,79 @@
 import assert from 'node:assert/strict';
 import { execFile } from 'node:child_process';
-import { existsSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { closeSync, existsSync, lstatSync, readFileSync, readdirSync, realpathSync, writeFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { dirname, join } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import { parseArgs, promisify } from 'node:util';
 import { holdMessage, reply, setup } from '../../../../cli-cases/restart/fixture.mjs';
+
+import { tryLockExistingFile } from '../../../../../apps/daemon/dist/daemon/native-ownership.js';
 
 process.title = 'node migration/tools/tui-compare/run.mjs restart fixtures';
 const exec = promisify(execFile);
 const [mode, ...rest] = process.argv.slice(2);
 const { values } = parseArgs({ args: rest, options: {
-  scenario: { type: 'string', multiple: true }, 'client-cmd': { type: 'string' }, 'daemon-cmd': { type: 'string' },
+  scenario: { type: 'string', multiple: true }, 'client-cmd': { type: 'string' }, 'daemon-cmd': { type: 'string' }, trace: { type: 'boolean' },
 } });
 const scenarios = ['in-place', 'relaunch', 'refused', 'no-hold'];
 assert(process.version.startsWith('v22.') && ['record', 'compare'].includes(mode) && values.scenario?.length);
-assert(mode !== 'record' || (!values['client-cmd'] && !values['daemon-cmd']), 'Record from TypeScript only');
+assert(mode !== 'record' || (!values['client-cmd'] && !values['daemon-cmd'] && !values.trace), 'Record from TypeScript only');
 for (const name of values.scenario) assert(scenarios.includes(name), `Unknown restart scenario ${name}`);
 const binary = values['client-cmd'] && realpathSync(values['client-cmd']);
 const daemon = values['daemon-cmd'] && realpathSync(values['daemon-cmd']);
+
+function traceRestart(h) {
+  const runtime = dirname(h.i.endpoint);
+  const pidDir = join(h.i.path, 'pids');
+  const oldPids = readdirSync(pidDir);
+  const hash = createHash('sha256').update(h.i.target.namespaceId).digest('hex');
+  const lock = join(h.i.path, 'coordinator', `isolated-${hash}.lock`);
+  const rows = [];
+  const add = (event, details) => rows.push({ at: Date.now(), event, ...details });
+  const alive = pid => {
+    try { process.kill(Number(pid), 0); return true; }
+    catch (error) { if (error.code === 'ESRCH') return false; throw error; }
+  };
+  let previous;
+  function sample() {
+    const socket = lstatSync(h.i.endpoint, { throwIfNoEntry: false })?.ino ?? null;
+    const old = oldPids.filter(alive);
+    const newPids = readdirSync(pidDir).filter(pid => !oldPids.includes(pid));
+    let lockFree;
+    if (!daemon && socket === null && newPids.length === 0) {
+      const fd = tryLockExistingFile(lock);
+      lockFree = fd !== undefined;
+      if (lockFree) closeSync(fd);
+    }
+    const state = { socket, old, newPids, lockFree };
+    const snapshot = JSON.stringify(state);
+    if (snapshot !== previous) { previous = snapshot; add('sample', state); }
+  }
+  let interval;
+  const push = h.proxy.seen.push.bind(h.proxy.seen);
+  h.proxy.seen.push = row => {
+    const { request, response } = row;
+    if (request?.control || request?.op === 'hello') {
+      add(response ? 'reply' : 'request', { op: request.op, mode: request.params.mode, state: response?.state,
+        instance: (response?.result?.identity ?? response?.identity ?? request.params.expected)?.instanceId, error: response?.error });
+    }
+    if (response && request?.params?.mode === 'drain' && !interval) interval = setInterval(() => {
+      try { sample(); }
+      catch (error) { clearInterval(interval); add('trace error', { message: error.message }); }
+    }, 2);
+    push(row);
+  };
+  add('old instance', { instance: h.original });
+  sample();
+  return () => {
+    clearInterval(interval);
+    sample();
+    for (const path of [join(runtime, 'stdout.log'), join(runtime, 'stderr.log'), join(h.i.path, 'daemon.stderr')]) {
+      if (existsSync(path)) add('diagnostics', { path, log: readFileSync(path, 'utf8') });
+    }
+    console.error(`Restart timeline: ${JSON.stringify(rows)}`);
+  };
+}
 
 async function capture(name) {
   const active = name === 'in-place' || name === 'relaunch';
@@ -40,7 +96,9 @@ async function capture(name) {
     } while (performance.now() < deadline);
     throw Error(`Missing ${JSON.stringify(text)} from the pane:\n${last}`);
   }
+  let finishTrace;
   try {
+    if (values.trace) finishTrace = traceRestart(h);
     const session = await h.session();
     const terminalSession = active ? session : await h.session();
     await mux('new-session', '-d', '-x', '260', '-y', '42', '-s', 'restart', '-c', h.i.work, '--', '/usr/bin/sandbox-exec', '-f', h.profile,
@@ -91,8 +149,11 @@ async function capture(name) {
     h.model.verify();
     return { waiting, answer, modes: h.proxy.modes(), replacement: replacement !== h.original, run: { state: state.state, sameId: state.id === runId } };
   } finally {
-    try { await mux('kill-server'); } catch {}
-    h.cleanup();
+    try { finishTrace?.(); }
+    finally {
+      try { await mux('kill-server'); } catch {}
+      h.cleanup();
+    }
   }
 }
 

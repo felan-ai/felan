@@ -8,7 +8,7 @@ The coordinating session adds an entry in the commit that fixes the defect or th
 
 | Group | Entries |
 | --- | ---: |
-| Defects of the Rust port | 103 |
+| Defects of the Rust port | 104 |
 | Bugs of the TypeScript original | 11 |
 | Defects of comparison tools, fixtures and recordings | 44 |
 
@@ -22,7 +22,7 @@ Counts by crate or tool are below. The shared WAL readiness check appears under 
 | `felan-auth` | 1 | 0 | 0 |
 | `felan-catalog` | 2 | 0 | 0 |
 | `felan-cli` | 0 | 1 | 0 |
-| `felan-client` | 1 | 0 | 0 |
+| `felan-client` | 2 | 0 | 0 |
 | `felan-daemon` | 35 | 0 | 2 |
 | `felan-daemon-bin` | 4 | 0 | 0 |
 | `felan-engine` | 10 | 0 | 0 |
@@ -1187,6 +1187,17 @@ Counts by crate or tool are below. The shared WAL readiness check appears under 
 | Cause | A worker reaches the parent's Claude Code provider through the parent's registry, and the provider needs the worker's instructions, which the worker hooks capture. The crate had the hooks, and the binary did not attach them. They are attached now, before Antigravity's, with the runtime that activated the provider. |
 | Fix | The commit that adds this entry. |
 | Held by | The cases `activated` and `unactivated` under `migration/session-cases/scenarios-packaged/claude-code-worker`, recorded from the merged TypeScript build with a fake SDK. |
+
+### R-104 A restart from the Rust client could stop the daemon and not start the replacement
+
+| Field | Record |
+| --- | --- |
+| Found | 2026-12-06. The final verification after the sync with main: the terminal client's relaunch case failed once on the TypeScript daemon. In a loop the release client of `e924dfd6` failed 3 of 10 runs there, partly beside a build. It passed on the Rust daemon, and the TypeScript client passed 6 of 6. |
+| Where | `felan-client` |
+| Symptom | After a restart from the command line or the terminal client, the old daemon held the run, drained and exited, and the client reported `A daemon-owned path was replaced or removed. Stop this instance before recovery.` No replacement daemon was started, so the held run did not continue until a client started a daemon again. |
+| Cause | While it waits for the old daemon to stop, the client connects to the socket and then checks the paths it has pinned. The daemon can remove its socket between the connect and that check. The client read the missing socket as lost ownership and gave up. A trace shows the socket gone 3 ms and the daemon gone 29 ms after the daemon released ownership, with no `stopped` reply in between. The wait now treats a socket that is gone as a stopped daemon when the pinned directories are intact, and requires the endpoint to be gone or to refuse even after a `stopped` reply. By reading the code, the original's wait has the same window after `stopped`; it did not fail in six runs. |
+| Fix | The commit that adds this entry. |
+| Held by | Three tests in `crates/felan-client/src/control.rs`, module `stop`: a listener that is still alive after `stopped`, a socket removed during the probe, and a replaced runtime directory, which must still fail. The case `relaunch` passed 30 of 30 on the TypeScript daemon under load. |
 
 ## Bugs of the TypeScript original found while porting
 
