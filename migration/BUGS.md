@@ -1,0 +1,1659 @@
+# Defects found during the Rust port
+
+This ledger covers the 349 commits in `6936aa85..2b7b0834`, as of 2026-12-06. It separates defects in the Rust port, bugs in the TypeScript original found during the port, and defects in the comparison tools, fixtures and recordings.
+
+The coordinating session adds an entry in the commit that fixes the defect or the next commit. Use the fixing commit date and the discovery evidence in Found. Record the affected crate or tool, the symptom, the cause, the fix hashes, and the test or scenario that would catch it in Held by. Write `nothing` if no such check was found. Keep one entry per defect, even if the fix took more than one commit. A fix hash is evidence for its entry unless a more specific source is given. Source paths and line numbers refer to the tree at `2b7b0834`.
+
+## Counts
+
+| Group | Entries |
+| --- | ---: |
+| Defects of the Rust port | 98 |
+| Bugs of the TypeScript original | 8 |
+| Defects of comparison tools, fixtures and recordings | 39 |
+
+Counts by crate or tool are below. The shared WAL readiness check appears under both tools, but counts once in the group total.
+
+| Crate or tool | Rust port | TypeScript original | Tools, fixtures and recordings |
+| --- | ---: | ---: | ---: |
+| `acp-compare` | 0 | 0 | 2 |
+| `cli-compare` | 0 | 0 | 4 |
+| `client-perf` | 0 | 0 | 2 |
+| `felan-auth` | 1 | 0 | 0 |
+| `felan-catalog` | 2 | 0 | 0 |
+| `felan-cli` | 0 | 1 | 0 |
+| `felan-client` | 1 | 0 | 0 |
+| `felan-daemon` | 34 | 0 | 2 |
+| `felan-daemon-bin` | 3 | 0 | 0 |
+| `felan-engine` | 9 | 0 | 0 |
+| `felan-ext-claude-code` | 3 | 1 | 0 |
+| `felan-ext-codemode` | 1 | 0 | 0 |
+| `felan-ext-discretestack` | 1 | 0 | 0 |
+| `felan-ext-insights` | 1 | 0 | 0 |
+| `felan-ext-mcp` | 2 | 0 | 0 |
+| `felan-ext-memory` | 4 | 2 | 2 |
+| `felan-ext-prewalk` | 1 | 0 | 0 |
+| `felan-extension` | 2 | 0 | 0 |
+| `felan-models-anthropic` | 1 | 0 | 0 |
+| `felan-models-google` | 0 | 0 | 1 |
+| `felan-models-responses` | 1 | 0 | 0 |
+| `felan-runtime` | 1 | 0 | 0 |
+| `felan-tui` | 25 | 1 | 0 |
+| `felan-tui-agents` | 0 | 1 | 0 |
+| `felan-tui-dialogs` | 0 | 2 | 0 |
+| `felan-tui-markdown` | 1 | 0 | 0 |
+| `felan-tui-screen` | 2 | 0 | 0 |
+| `felan-tui-view` | 2 | 0 | 0 |
+| `linux-check` | 0 | 0 | 3 |
+| `perf-compare` | 0 | 0 | 1 |
+| `session-compare` | 0 | 0 | 19 |
+| `tui-compare` | 0 | 0 | 4 |
+
+## Defects of the Rust port
+
+### R-001 Extension forms changed key order
+
+| Field | Record |
+| --- | --- |
+| Found | 2026-12-02. The fix adds a byte comparison against the recorded `s04` ask-user form. The commit does not name who first spotted it. |
+| Where | `felan-extension` |
+| Symptom | Interaction frames and stored interactions changed the order of the form's JSON keys. |
+| Cause | Serializing just the typed form wrote its declaration order. The extension now keeps the validated wire value alongside the typed form. |
+| Fix | `2acc3b1f` |
+| Held by | `keeps_the_authors_key_order_and_exposes_typed_fields`. |
+
+### R-002 The title request followed the agent request
+
+| Field | Record |
+| --- | --- |
+| Found | 2026-12-02. First wave of extension comparisons, reported in `dd6a1184`. |
+| Where | `felan-daemon` |
+| Symptom | In a session with automatic titles, the first two provider requests could come in the wrong order. |
+| Cause | Cause not recorded beyond the ordering of the foreground prompt and the background title request. |
+| Fix | `dd6a1184` |
+| Held by | `generated-title` on `k4-title`. |
+
+### R-003 Late tools moved out of their package's place in the catalog
+
+| Field | Record |
+| --- | --- |
+| Found | 2026-12-02. The compaction checkpoint and I-016 record the order difference. The first failing case is not named. |
+| Where | `felan-engine` |
+| Symptom | A tool activated after startup appeared at the end rather than with the tools from its own package. |
+| Cause | The catalog walked activation order instead of registry order. |
+| Fix | `cc45a7b3` |
+| Held by | nothing. |
+
+### R-004 A title update erased a streaming reply
+
+| Field | Record |
+| --- | --- |
+| Found | 2026-12-02. The fix adds a projection test. The first failing comparison is not named. |
+| Where | `felan-daemon` |
+| Symptom | The TypeScript TUI lost the live text while the Rust daemon was still sending the reply. |
+| Cause | Appending a title entry sent a branch update, which clears live text. The daemon now waits to send the title-only branch update until the reply ends, while still publishing the title. See I-014. |
+| Fix | `ec8af611` |
+| Held by | `title_update_preserves_live_text_until_message_end`. |
+
+### R-005 The daemon did not expose settings for the registered compaction extension
+
+| Field | Record |
+| --- | --- |
+| Found | 2026-12-02. The compaction checkpoint in `cc45a7b3` and the config follow-up in `ec8af611`. No first failing case is named. |
+| Where | `felan-daemon` |
+| Symptom | A client could not configure the extension through the daemon like it could on the original. |
+| Cause | The daemon registered the extension without its four configuration field definitions. The fix adds the definitions and checks that `minContextTokens` is a nonnegative finite integer. |
+| Fix | `ec8af611` |
+| Held by | nothing. |
+
+### R-006 Agent logs were not flushed before restart closed clients
+
+| Field | Record |
+| --- | --- |
+| Found | 2026-12-02. The fixing commit names the failure but does not say where it first appeared. |
+| Where | `felan-daemon` |
+| Symptom | A restart could close clients without flushing the agent logs they would use to inspect the preceding run. |
+| Cause | The restart path did not await closure of the agent log writer. |
+| Fix | `ec8af611` |
+| Held by | nothing. |
+
+### R-007 Claude Code lost a held rate-limit response
+
+| Field | Record |
+| --- | --- |
+| Found | 2026-12-03. The Claude Code race recordings in `a4d3f024` compare the order of usage reports and stream events. |
+| Where | `felan-ext-claude-code` |
+| Symptom | The caller could miss a provider rate-limit update while a turn continued after a tool call. |
+| Cause | The provider discarded the event with the previous turn's number instead of holding it until the continuation acknowledged the tool results. |
+| Fix | `a4d3f024` |
+| Held by | `original_provider_races`. |
+
+### R-008 Claude Code could not resume after the helper died during a tool handoff
+
+| Field | Record |
+| --- | --- |
+| Found | 2026-12-03. The Claude Code race recordings in `a4d3f024` cover the failed handoff. |
+| Where | `felan-ext-claude-code` |
+| Symptom | A prompt could fail instead of rebuilding its query if the helper disappeared before taking the tool results. |
+| Cause | The provider did not track whether the helper had acknowledged the tool results or discard the old resume state when that handoff failed. |
+| Fix | `a4d3f024` |
+| Held by | `original_provider_races`. |
+
+### R-009 Subagent steering and completion messages were missing from the queue clients saw
+
+| Field | Record |
+| --- | --- |
+| Found | 2026-12-03. The sixteen-extension session comparison named in `61b56157`. |
+| Where | `felan-daemon` |
+| Symptom | Steering a subagent or sending a completion to its parent did not show the queued message in the client's session state. |
+| Cause | Those paths delivered input without calling the projection's queue observer. |
+| Fix | `61b56157` |
+| Held by | `execution-steer` and `execution-child-tool` on `k4`. |
+
+### R-010 Cancelling a child could wait on the run it was trying to stop
+
+| Field | Record |
+| --- | --- |
+| Found | 2026-12-03. The child execution and cancellation comparisons in `61b56157`. |
+| Where | `felan-daemon` |
+| Symptom | A request to cancel a child could get stuck behind the child's active turn. |
+| Cause | The controller awaited the engine abort in the select branch for the run it was trying to stop. It now signals abort and lets the run finish. |
+| Fix | `61b56157` |
+| Held by | `execution-cancel` on `k4`. |
+
+### R-011 Cancelling nested children left the wrong completion and queue state
+
+| Field | Record |
+| --- | --- |
+| Found | 2026-12-03. The nested cancellation comparison named in `714d1c86`. |
+| Where | `felan-daemon` |
+| Symptom | Cancelling a tree of subagents did not produce the original's completion state in the parent and child sessions. |
+| Cause | The daemon did not finish nested cancellations in reverse tree order, clear the aborted child's queue or publish the completion at the abort boundary. |
+| Fix | `714d1c86` |
+| Held by | `execution-cancel-tree` on `k4`. |
+
+### R-012 OAuth refresh could not read a credential with no headers
+
+| Field | Record |
+| --- | --- |
+| Found | 2026-12-03. The provider integration in `485c9617` exposed it. The fixing message does not name the failing case. |
+| Where | `felan-auth` |
+| Symptom | A model request could fail to use its OAuth credential even though the credential had the token it needed. |
+| Cause | `RequestAuth` omitted an empty headers map on serialization but did not make the field optional on deserialization. The fix defaults the missing map to empty. |
+| Fix | `485c9617` |
+| Held by | `oauth_refreshes_before_the_first_turn_and_again_after_expiry`. |
+
+### R-013 The OAuth callback showed plain text instead of the login result page
+
+| Field | Record |
+| --- | --- |
+| Found | 2026-12-03. The setup checkpoint named it as a known defect in `049ff9cd`. |
+| Where | `felan-daemon` |
+| Symptom | People who completed sign-in saw a plain text callback instead of Pi's browser page. |
+| Cause | The Rust callback handler sent its own text response rather than rendering the recorded success or failure page. |
+| Fix | `9539bba1` |
+| Held by | `oauth_setup_through_daemon_ipc`. |
+
+### R-014 Claude Code events exposed inconsistent views of the same assistant message
+
+| Field | Record |
+| --- | --- |
+| Found | 2026-12-03. The setup follow-up aligned the bridge output in `9539bba1`. The first failing check is not named. |
+| Where | `felan-ext-claude-code` |
+| Symptom | A subscriber to events for a complete assistant message saw earlier versions of that message, unlike the TypeScript bridge. |
+| Cause | The bridge built the events as it read each block rather than giving them all the final message state. |
+| Fix | `9539bba1` |
+| Held by | nothing. |
+
+### R-015 The provider header hook ran too late
+
+| Field | Record |
+| --- | --- |
+| Found | 2026-12-03. The setup follow-up names the adapter dispatch finding in `migration/MAP.md:408-413`. The first failing case is not named. |
+| Where | `felan-engine` |
+| Symptom | A header hook could see the adapter's authorization header or remove an adapter header. Codex could also change its connection key when unrelated headers changed. |
+| Cause | The port called the hook inside each adapter after assembling transport headers. Pi calls it on the credential and caller headers before dispatch. |
+| Fix | `a335d1ee` |
+| Held by | nothing. |
+
+### R-016 A parked Codex WebSocket missed the server's close
+
+| Field | Record |
+| --- | --- |
+| Found | 2026-12-03. The daemon-level Codex WebSocket comparison in `47ea45af`. |
+| Where | `felan-models-responses` |
+| Symptom | The next prompt could try to continue on a connection the server had closed while the session was idle. |
+| Cause | The cached connection was not watched for a close while parked. |
+| Fix | `47ea45af` |
+| Held by | `codex-websocket-reconnect` on `k7`. |
+
+### R-017 Cancelling setup did not stop the installer
+
+| Field | Record |
+| --- | --- |
+| Found | 2026-12-03. A binary test cancels a MarkItDown install with a scripted worker. |
+| Where | `felan-daemon` |
+| Symptom | An installer command could keep running after the job was cancelled and report more status. |
+| Cause | The installer got a runtime that did not attach the job's cancellation signal to exec and shell calls. |
+| Fix | `78acebc0` |
+| Held by | `cancelling_a_markitdown_install_stops_the_running_python`. |
+
+### R-018 A shell-command key could run on every request
+
+| Field | Record |
+| --- | --- |
+| Found | 2026-12-03. The credential parity follow-up documented this in `migration/MAP.md:399`. |
+| Where | `felan-daemon` |
+| Symptom | A shell-command key could execute on every model request rather than once in the daemon process. |
+| Cause | The daemon did not keep the ordinary result in a process-wide cache. The fix shares the result until the key is saved again. |
+| Fix | `0d2e1a8a` |
+| Held by | `saving_a_command_key_forgets_its_remembered_result` covers the cache and invalidation. `provider-shell-key` on `k7` exercises a command key through the daemon. |
+
+### R-019 A stored DiscreteStack command key was not resolved
+
+| Field | Record |
+| --- | --- |
+| Found | 2026-12-03. The credential parity follow-up in `0d2e1a8a` and `migration/MAP.md:399`. |
+| Where | `felan-daemon` |
+| Symptom | The stored key could work as a direct value but not when specified as a command, as Pi allows. |
+| Cause | The DiscreteStack credential path did not use the command resolver. It now shares the process cache for command keys. |
+| Fix | `0d2e1a8a` |
+| Held by | nothing specific to a DiscreteStack command key was confirmed. |
+
+### R-020 Session stdio children were invisible to process tracking
+
+| Field | Record |
+| --- | --- |
+| Found | 2026-12-03. The stdio parity follow-up in `13518fd4` and `7a459aaa`. The first failing case is not named. |
+| Where | `felan-daemon` |
+| Symptom | A client could not see a session transport start or exit in the foreground process list. |
+| Cause | `start_stdio` passed straight to the runtime without a process row or updates. The helper used only by the Rust Claude Code adapter remains unlisted. |
+| Fix | `13518fd4` |
+| Held by | `mcp-tools` on `k8` records process updates. |
+
+### R-021 Tool output went to listeners before extension hooks edited it
+
+| Field | Record |
+| --- | --- |
+| Found | 2026-12-03. An engine test checks a hook that rewrites a partial update and the final result. I-017 explains why foreground Bash does not show the partial update end to end. |
+| Where | `felan-engine` |
+| Symptom | Clients saw the raw tool output instead of the output the extension returned. |
+| Cause | The engine serialized the update or result before running the hook. |
+| Fix | `af13c41e` |
+| Held by | `publishes_tool_output_after_mutating_hooks`. |
+
+### R-022 MCP sign-in denial showed up as a failure
+
+| Field | Record |
+| --- | --- |
+| Found | 2026-12-03. The coordinating review in `migration/MAP.md:365`. |
+| Where | `felan-ext-mcp` |
+| Symptom | When a person denied authorization, MCP reported a failed request instead of a cancelled sign-in. |
+| Cause | The callback reservation returned failure text but lost `access_denied`. |
+| Fix | `b30e745f` |
+| Held by | `mcp-oauth-denied` on `k8`. |
+
+### R-023 Insights displayed negative zero totals
+
+| Field | Record |
+| --- | --- |
+| Found | 2026-12-03. The new insights scenarios found this, per `migration/MAP.md:352`. |
+| Where | `felan-ext-insights` |
+| Symptom | An empty range displayed `Messages: -0` and `Tokens: -0`. |
+| Cause | Summing an empty floating-point iterator started at negative zero. The dashboard now adds from positive zero. |
+| Fix | `d4ce7381` |
+| Held by | `a_range_without_sessions_prints_zero_totals`. |
+
+### R-024 An invalid Chrome lease upgrade hid a valid client
+
+| Field | Record |
+| --- | --- |
+| Found | 2026-12-03. Review, recorded in `migration/MAP.md:339`. |
+| Where | `felan-daemon-bin` |
+| Symptom | A valid local client could connect but wait until the lease was cancelled. |
+| Cause | The lease stopped waiting for the earlier client when a later invalid upgrade finished first. |
+| Fix | `4f91047c` |
+| Held by | `an_invalid_upgrade_does_not_hide_a_client_that_connected_before_it`. |
+
+### R-025 Always-allow reported checking Chrome before acknowledging the answer
+
+| Field | Record |
+| --- | --- |
+| Found | 2026-12-03. The browser consent comparison, `migration/MAP.md:340`. |
+| Where | `felan-daemon` |
+| Symptom | The client received the `Checking Chrome` status before it got its consent answer reply. |
+| Cause | The session config writer let the authorization code publish before the reply. The original waits on file I/O when saving the setting. |
+| Fix | `4f91047c` |
+| Held by | `browser-authorize-always` on `k8`. |
+
+### R-026 A same-millisecond heartbeat invalidated a new memory lock
+
+| Field | Record |
+| --- | --- |
+| Found | 2026-12-03. A paused-clock test reached it, per `6d42fad3` and `migration/MAP.md:311`. |
+| Where | `felan-ext-memory` |
+| Symptom | The holder could lose its writer lock on the first heartbeat. |
+| Cause | On macOS the write could set the modification time before the birth time, which moved the birth time used in the lock identity. The heartbeat now writes the next whole millisecond. |
+| Fix | `6d42fad3` |
+| Held by | nothing. |
+
+### R-027 A memory store read overlapping replacement reported malformed data
+
+| Field | Record |
+| --- | --- |
+| Found | 2026-12-03. The storage and processing tests in `6d42fad3`. |
+| Where | `felan-ext-memory` |
+| Symptom | Reading state or control while another task wrote it could fail with a malformed file even though both versions were valid. |
+| Cause | Writers replace the file by rename. The reader did not retry its snapshot when the file changed during the read. |
+| Fix | `6d42fad3` |
+| Held by | `a_reader_never_fails_while_the_state_file_is_replaced`. |
+
+### R-028 A memory worker journal did not match the original's entries
+
+| Field | Record |
+| --- | --- |
+| Found | 2026-12-03. The memory run scenario or test noted at `migration/MAP.md:306-307`. The exact first check is not named. |
+| Where | `felan-daemon-bin` |
+| Symptom | The retained journal used a different session ID version and lacked the model, thinking level and system message entries. |
+| Cause | The worker used UUIDv4 and did not add those entries to the journal. It now uses UUIDv7 and adds them. |
+| Fix | `1d6bcafa` |
+| Held by | `memory-dream` on `k8` compares the retained journal. |
+
+### R-029 The memory open form preceded the command reply
+
+| Field | Record |
+| --- | --- |
+| Found | 2026-12-03. The memory open scenario or test noted at `migration/MAP.md:306-309`. |
+| Where | `felan-ext-memory` |
+| Symptom | A client could receive the host form for `/memory open` before the command reply. |
+| Cause | The Rust handler did not resolve the project again before asking. The original does that file I/O first. |
+| Fix | `1d6bcafa` |
+| Held by | `memory-open` and `memory-open-failed` on `k8`. |
+
+### R-030 The memory scheduler read an old set of blocked checkpoints
+
+| Field | Record |
+| --- | --- |
+| Found | 2026-12-03. The memory scenario or test noted at `migration/MAP.md:306-313`. The exact first check is not named. |
+| Where | `felan-ext-memory` |
+| Symptom | A scheduling decision could use stale information about which checkpoints were blocked. |
+| Cause | The scheduler copied the set before the store read and used the old copy afterward. |
+| Fix | `1d6bcafa` |
+| Held by | nothing. |
+
+### R-031 A draining daemon waited on a memory worker that could not finish
+
+| Field | Record |
+| --- | --- |
+| Found | 2026-12-03. The memory stop comparison in `migration/MAP.md:304-308`. |
+| Where | `felan-daemon` |
+| Symptom | A `host.stop` with drain could hang while a dreaming worker waited for a provider reply that did not arrive. |
+| Cause | The daemon did not interrupt the host worker at the start of drain. The paired fix records an interrupted prompt as cancelled even if the turn returns another result. |
+| Fix | `1d6bcafa`, `75ea71f4` |
+| Held by | `memory-stop` on `k8`. |
+
+### R-032 The hello operation list did not retain the original's order
+
+| Field | Record |
+| --- | --- |
+| Found | 2026-12-03. The packaged-host catalog narrowed the comparison rule in `68e1ef2b`. The earlier rule ignored the full list, as described in C-001. |
+| Where | `felan-daemon` |
+| Symptom | Clients could see the implemented operations in another order. The three remote operations were also absent at that point because their implementation was pending, per I-004. |
+| Cause | The Rust daemon used its own order. The packaged host work ordered the existing entries, and K9 filled the three remote slots and removed the exception. |
+| Fix | `3ee06cf6`, `ab203c0b` |
+| Held by | `packaged-catalog` and the session comparisons that check `hello`. |
+
+### R-033 A newly attached client could miss an event
+
+| Field | Record |
+| --- | --- |
+| Found | 2026-12-04. The packaged tmux `session-fork` case, `migration/MAP.md:268`. |
+| Where | `felan-daemon` |
+| Symptom | The footer after a fork could stay on its loading line until the next prompt. |
+| Cause | The daemon took a snapshot, then awaited a flush before adding the client to the attachment list. A frame published during that wait went only to existing clients. |
+| Fix | `3045941e` |
+| Held by | `session-fork` in tmux. |
+
+### R-034 An unused remote connector delayed shutdown
+
+| Field | Record |
+| --- | --- |
+| Found | 2026-12-04. K9 compared `host.stop` on a host without a remote credential, as reported in `ab203c0b`. |
+| Where | `felan-daemon` |
+| Symptom | The client could still get session frames after the stop reply where the original closed first. |
+| Cause | Shutdown waited for a connector that had no credential, recorded session or request. See I-022 for the timing that still depends on disposal. |
+| Fix | `ab203c0b` |
+| Held by | nothing. |
+
+### R-035 Prewalk sent the system prompt after the hidden memory message
+
+| Field | Record |
+| --- | --- |
+| Found | 2026-12-04. The coordinating live Codex check for M4, `migration/MAP.md:232`. |
+| Where | `felan-ext-prewalk` |
+| Symptom | Codex could receive the hidden memory message first, with system prompt sections sent afterward as updates. The scripted completions model had merged the messages and did not expose this. |
+| Cause | Prewalk returned the same message handles. The engine only combined the system prompt sections and tool declarations when the hook returned new messages. |
+| Fix | `e00107e7` |
+| Held by | `codex-startup-memory`, `codex-startup-memory-tool` and `codex-startup-memory-continuation` on `k8`. |
+
+### R-036 The host did not know DiscreteStack was available
+
+| Field | Record |
+| --- | --- |
+| Found | 2026-12-04. The live M4 comparison with DiscreteStack, `migration/MAP.md:243`. |
+| Where | `felan-daemon` |
+| Symptom | With only a DiscreteStack credential, `sessions.create` failed with `No model is available`. |
+| Cause | Rust knew the provider only as a session extension. The binary now registers its models and credential reader in the host model runtime. |
+| Fix | `fb2c4094` |
+| Held by | `discretestack-credential` and `discretestack-disabled` on `packaged`. |
+
+### R-037 An explicit unavailable model was not rejected by session creation
+
+| Field | Record |
+| --- | --- |
+| Found | 2026-12-04. The live M4 provider follow-up in `fb2c4094`. The first check is not named. |
+| Where | `felan-daemon` |
+| Symptom | An explicit model that the host could not use did not get the original's `not_found` response at creation. |
+| Cause | Session creation lacked the explicit availability check. |
+| Fix | `fb2c4094` |
+| Held by | nothing. |
+
+### R-038 Host status did not say what setup was missing
+
+| Field | Record |
+| --- | --- |
+| Found | 2026-12-04. The M4 provider follow-up, `migration/MAP.md:244-245`. |
+| Where | `felan-daemon` |
+| Symptom | A client asking for host status could not tell it still needed a model provider or that the remote connector had stopped. |
+| Cause | `host.status` always returned an empty setup list. |
+| Fix | `fb2c4094` |
+| Held by | `host-status-no-provider` on `packaged` checks the missing provider. No check of the stopped connector was confirmed. |
+
+### R-039 A new runtime directory got a trailing separator
+
+| Field | Record |
+| --- | --- |
+| Found | 2026-12-04. The ACP comparison exposed the rejected `hello`, per `dae1e34e`. |
+| Where | `felan-client` |
+| Symptom | Both daemons rejected the Rust client's first connection if its runtime directory did not yet exist. |
+| Cause | Joining an empty path remainder appended a separator, and daemons compared the directory as text. |
+| Fix | `dae1e34e` |
+| Held by | `a_missing_last_component_gets_no_trailing_separator`. |
+
+### R-040 Queued text deltas were not merged
+
+| Field | Record |
+| --- | --- |
+| Found | 2026-12-04. The daemon performance comparison and follow-up in `117a95f1` and `e2106ce0`. |
+| Where | `felan-daemon` |
+| Symptom | A fast 20,000-delta reply put 20,000 frames on the wire instead of merging deltas that were still waiting to go out, as the original did. |
+| Cause | The Rust queue added another frame for each delta. The fix merges into the last eligible queued frame under the original's limits. |
+| Fix | `117a95f1`, `e2106ce0` |
+| Held by | nothing. The `stream.long` benchmark measures frame count but does not assert a budget. |
+
+### R-041 An undisplayed custom message inserted a blank line
+
+| Field | Record |
+| --- | --- |
+| Found | 2026-12-04. The panels unit reported it in `b83c2207`. |
+| Where | `felan-tui-view` |
+| Symptom | The transcript showed extra blank lines for hidden custom messages. |
+| Cause | The renderer inserted spacing before checking whether the message presentation accepted that message kind. |
+| Fix | `b83c2207` |
+| Held by | `transcript_recordings_match` replays transcript layouts. |
+
+### R-042 The TUI omitted the empty footer row
+
+| Field | Record |
+| --- | --- |
+| Found | 2026-12-04. The first TUI comparison found a one-row difference on the startup ready screen (`f335dd3b`). |
+| Where | `felan-tui` |
+| Symptom | The editor and bottom area did not line up with the original when no footer text was available. |
+| Cause | The TUI mounted the footer only when it had content, rather than reserving the row for a selected session. |
+| Fix | `30512acb` |
+| Held by | `startup` in tmux. |
+
+### R-043 The TUI sent a prompt with the wrong identifier
+
+| Field | Record |
+| --- | --- |
+| Found | 2026-12-04. The default TUI scenario round in `30512acb`. The first failing case is not named. |
+| Where | `felan-tui` |
+| Symptom | A typed prompt could fail to reach the intended session. |
+| Cause | The submit action used the attachment ID instead of the session ID. |
+| Fix | `30512acb` |
+| Held by | `greeting` and the prompt scenarios in tmux. |
+
+### R-044 The settings menu did not use the original's groups
+
+| Field | Record |
+| --- | --- |
+| Found | 2026-12-04. The `settings` tmux comparison passed after the second TUI round in `30512acb`. |
+| Where | `felan-tui` |
+| Symptom | The settings screen did not show the same groups and choices as the TypeScript TUI. |
+| Cause | The application did not use the grouped settings flow. The fix replaces that screen and routes its actions through the settings module. |
+| Fix | `30512acb` |
+| Held by | `settings` in tmux. |
+
+### R-045 A process panel sent a stale UI revision
+
+| Field | Record |
+| --- | --- |
+| Found | 2026-12-04. The `process-control` tmux case in `30512acb` and its follow-up in `360e886b`. |
+| Where | `felan-tui` |
+| Symptom | A user trying to write to a process got a stale UI action rejection. |
+| Cause | The panel kept the old presentation instead of adopting revisions of its live view. |
+| Fix | `360e886b` |
+| Held by | `process-control` in tmux. |
+
+### R-046 An unchanged setup job poll closed the setup view
+
+| Field | Record |
+| --- | --- |
+| Found | 2026-12-04. The third TUI round in `360e886b`. The first failing case is not named. |
+| Where | `felan-tui` |
+| Symptom | A user could lose the setup view while the job was still running. |
+| Cause | The application treated an unchanged job read as a reason to close the view. |
+| Fix | `360e886b` |
+| Held by | nothing. |
+
+### R-047 The Linux PTY dropped child startup errors
+
+| Field | Record |
+| --- | --- |
+| Found | 2026-12-04. The Linux container test report, `migration/tools/linux-check/RESULTS.md:11-15`. |
+| Where | `felan-runtime` |
+| Symptom | A failed `chdir` or `execvp` gave no PTY output on Linux, where the original prints the OS error and exits with code 1. |
+| Cause | Rust completed an empty process handle on both Linux and macOS. The fix writes the Linux startup error and preserves the silent macOS behavior. |
+| Fix | `2810faf9` |
+| Held by | `real_pty_io_unicode_ctrl_c_and_cwd_containment`. |
+
+### R-048 The agent rail did not show a running child's activity until navigation
+
+| Field | Record |
+| --- | --- |
+| Found | 2026-12-04. The `k6-subagent-complete` and `k6-parent-cancel` tmux cases, per `67e493a9`. |
+| Where | `felan-tui` |
+| Symptom | A subagent could be active while the rail showed no live child activity. Opening the navigator made the activity visible. |
+| Cause | The rail did not subscribe to the child's session. It now shares the navigator's child attachment. |
+| Fix | `67e493a9` |
+| Held by | `k6-subagent-complete` and `k6-parent-cancel` in tmux. |
+
+### R-049 Model scopes did not follow minimatch
+
+| Field | Record |
+| --- | --- |
+| Found | 2026-12-04. The model list audit and recorded pattern pairs in `bf714268`. |
+| Where | `felan-catalog` |
+| Symptom | Enabled-model scopes could select the wrong models when a pattern used range steps, padding, nested groups, POSIX classes or special path components. |
+| Cause | The Rust glob matcher did not implement the original's minimatch rules for those patterns. |
+| Fix | `bf714268` |
+| Held by | `minimatch_matrix` checks the recorded pattern and model pairs. The deliberate brace expansion limit remains in I-005. |
+
+### R-050 An older Radius login did not retain its gateway models
+
+| Field | Record |
+| --- | --- |
+| Found | 2026-12-04. The model list audit in `bf714268`. |
+| Where | `felan-catalog` |
+| Symptom | A person who had signed in with an older build could lose the model list associated with an existing Radius gateway credential. |
+| Cause | The model list did not read the gateway configuration from an older credential. |
+| Fix | `bf714268` |
+| Held by | `legacy_radius_models_and_cache_match_pi`. |
+
+### R-051 A Radius alias refreshed the wrong credential slot
+
+| Field | Record |
+| --- | --- |
+| Found | 2026-12-04. The model list audit in `bf714268`. |
+| Where | `felan-daemon` |
+| Symptom | A Radius provider alias did not refresh its own saved OAuth token. |
+| Cause | The alias used the base provider's storage key when refreshing. |
+| Fix | `bf714268` |
+| Held by | nothing. |
+
+### R-052 Replacing a provider left its built-in image models visible
+
+| Field | Record |
+| --- | --- |
+| Found | 2026-12-04. The model list audit, `migration/prompts/K13.md:33`. |
+| Where | `felan-extension` |
+| Symptom | An extension could replace a provider and offer no image models, but the replaced provider's built-in image models still appeared. |
+| Cause | The filtering logic did not hide the old image models unless the replacement also supplied images. |
+| Fix | `bf714268` |
+| Held by | nothing. |
+
+### R-053 The working indicator did not follow the original
+
+| Field | Record |
+| --- | --- |
+| Found | 2026-12-04. The fifth terminal comparison round in `a13f0dc9`. |
+| Where | `felan-tui` |
+| Symptom | The waiting display did not show the same working frames and border as the original. |
+| Cause | The screen was not drawing the original's working animation at its scheduled times. |
+| Fix | `a13f0dc9` |
+| Held by | nothing specific to the animation was confirmed. |
+
+### R-054 The final TUI draw ran before detach
+
+| Field | Record |
+| --- | --- |
+| Found | 2026-12-04. The fifth terminal comparison round in `a13f0dc9`. |
+| Where | `felan-tui` |
+| Symptom | The last draw and the resume hint did not follow the original's exit sequence. |
+| Cause | The client cleared or stopped the screen before detaching, rather than detaching before the final draw and writing the resume hint afterward. |
+| Fix | `a13f0dc9` |
+| Held by | nothing. |
+
+### R-055 Transcript notes kept the old theme during preview
+
+| Field | Record |
+| --- | --- |
+| Found | 2026-12-04. The fifth terminal comparison round in `a13f0dc9`. |
+| Where | `felan-tui-view` |
+| Symptom | Notes in the transcript did not take the previewed theme's colors. |
+| Cause | The note components retained their previous paint values when the transcript theme changed. |
+| Fix | `a13f0dc9` |
+| Held by | nothing specific to notes in the theme preview was confirmed. |
+
+### R-056 The idle terminal client kept waking itself
+
+| Field | Record |
+| --- | --- |
+| Found | 2026-12-04. The isolated client benchmark in `43fb87ab` measured 5.8 CPU seconds in 30 idle seconds. |
+| Where | `felan-tui-screen` |
+| Symptom | The Rust client used CPU while the user and daemon sent nothing. |
+| Cause | `async-io`'s `poll_readable` treated Tokio's cloned waker as another task and woke the client after empty terminal reads. The fix keeps one readiness future until it resolves. |
+| Fix | `2163d79f` |
+| Held by | nothing. The 30-second idle client benchmark measures CPU without asserting a budget. |
+
+### R-057 The TUI redrew once per streamed frame
+
+| Field | Record |
+| --- | --- |
+| Found | 2026-12-04. The 20,000-delta workload in the client benchmark (`43fb87ab`). |
+| Where | `felan-tui-screen` |
+| Symptom | A fast reply on the Rust daemon drove about 721 KB of terminal writes rather than the original's 123 KB in that run. |
+| Cause | Ordinary render requests were not merged. The screen now draws these at most every 16 ms, and input and forced renders can still draw at once. |
+| Fix | `2163d79f` |
+| Held by | `driver_merges_pending_frames_and_input_can_preempt_the_timer`. |
+
+### R-058 Codex dispatch flushed the session projection too soon
+
+| Field | Record |
+| --- | --- |
+| Found | 2026-12-04. The Linux and delayed-response session comparisons in `7bdd90eb`. |
+| Where | `felan-daemon` |
+| Symptom | With a delayed Codex reply, clients got `branch.updated` before system and user message completions, where the original sent the completions first. A fast run masked the order difference. |
+| Cause | Rust flushed on dispatch of the provider request. The original publishes at assistant start or at the normal projection flush. |
+| Fix | `7bdd90eb` |
+| Held by | The gated Codex cases on `k7`, including `codex-websocket-tool`. |
+
+### R-059 The plain Markdown lexer missed a tab-indented code block
+
+| Field | Record |
+| --- | --- |
+| Found | 2026-12-04. A new token recording for the Mermaid work, `6c8a17c7`. |
+| Where | `felan-tui-markdown` |
+| Symptom | A code block indented by a tab was not returned as a block to consumers of the plain lexer. The renderer expands tabs first and was unaffected. |
+| Cause | The plain lexer did not treat the tab as code-block indentation. |
+| Fix | `6c8a17c7` |
+| Held by | `recorded_tokens_match_the_markdown_lexer`. |
+
+### R-060 The TUI never enabled hyperlinks in Markdown views
+
+| Field | Record |
+| --- | --- |
+| Found | 2026-12-05. The terminal capability audit in `a946b378`. Prior recordings and tmux did not enable hyperlinks. |
+| Where | `felan-tui` |
+| Symptom | A terminal supporting OSC 8 showed the URL in parentheses instead of displaying the link text as a hyperlink. |
+| Cause | The application did not pass detected capabilities into the mounted Markdown views. The views now read the terminal handle at render time. |
+| Fix | `a946b378` |
+| Held by | `markdown_link_recordings_match` and `terminal_startup_capabilities_match_pi`. |
+
+### R-061 The Prewalk review showed up as a generic form
+
+| Field | Record |
+| --- | --- |
+| Found | 2026-12-05. The terminal mount inventory in `a946b378` and `d595bcb0`. |
+| Where | `felan-tui` |
+| Symptom | The Prewalk entry and review looked like a generic form instead of the original's selection and plan review views. |
+| Cause | The application did not route those forms to their dedicated presenters. |
+| Fix | `d595bcb0` |
+| Held by | The approve, feedback and cancel `prewalk-review` tmux scenarios. |
+
+### R-062 Tool result images were not drawn
+
+| Field | Record |
+| --- | --- |
+| Found | 2026-12-05. The terminal mount inventory in `a946b378` and `d595bcb0`. |
+| Where | `felan-tui` |
+| Symptom | A PNG from a tool result did not appear in the session, agent or memory transcript even when images were enabled and the terminal supported them. |
+| Cause | The application did not give those transcripts an image context. The fix supplies one when the preference and terminal permit it. |
+| Fix | `d595bcb0` |
+| Held by | nothing for end-to-end rendering. The unit recordings check image width, not image delivery to a terminal. |
+
+### R-063 The remote login command was listed but did nothing
+
+| Field | Record |
+| --- | --- |
+| Found | 2026-12-05. The terminal mount inventory in `d595bcb0`. |
+| Where | `felan-tui` |
+| Symptom | A user could find `/remote login` in the command list but could not pair from it. |
+| Cause | The command had no application handler. The fix calls the daemon's pairing path and routes status to the full dialog. |
+| Fix | `d595bcb0` |
+| Held by | `original_remote_text` checks command handling and text. No end-to-end pairing check was recorded for tmux. |
+
+### R-064 An edited keybinding did not apply at once
+
+| Field | Record |
+| --- | --- |
+| Found | 2026-12-05. The preferences audit in `d595bcb0`. |
+| Where | `felan-tui` |
+| Symptom | After changing a keybinding in settings, the user could still get the old action. |
+| Cause | The running screen did not refresh its active bindings when a setting changed. |
+| Fix | `d595bcb0` |
+| Held by | nothing specific to applying a live edit was confirmed. |
+
+### R-065 Saving settings dropped launch display overrides
+
+| Field | Record |
+| --- | --- |
+| Found | 2026-12-05. The preferences audit in `d595bcb0`. |
+| Where | `felan-tui` |
+| Symptom | A display override supplied when starting the TUI could stop applying after a settings save. |
+| Cause | The save path did not reapply the display options inherited from launch. |
+| Fix | `d595bcb0` |
+| Held by | nothing. |
+
+### R-066 An invalid ask-user shortcut was accepted
+
+| Field | Record |
+| --- | --- |
+| Found | 2026-12-05. The preferences audit in `d595bcb0`. |
+| Where | `felan-tui` |
+| Symptom | The settings editor could accept an invalid ask-user shortcut instead of rejecting it. |
+| Cause | The ask-user edit went through without validating the shortcut. |
+| Fix | `d595bcb0` |
+| Held by | nothing specific to the settings rejection was confirmed. |
+
+### R-067 The daemon ignored the agent directory's environment file
+
+| Field | Record |
+| --- | --- |
+| Found | 2026-12-05. The environment and settings audit in `84094add`. |
+| Where | `felan-daemon-bin` |
+| Symptom | A daemon did not see provider keys or settings kept in the agent directory's `.env`, even though the original loads it at startup. |
+| Cause | The binary used only its inherited process environment. The fix merges Node-compatible file settings before starting the runtime. |
+| Fix | `84094add` |
+| Held by | `agent-environment` on `m1` and `k4`, and `matches_node_parse_env`. |
+
+### R-068 The daemon did not apply the configured HTTP proxy
+
+| Field | Record |
+| --- | --- |
+| Found | 2026-12-05. The environment and settings audit in `84094add`, with the remote connector gap verified in `0e625717`. |
+| Where | `felan-daemon` |
+| Symptom | Setting `httpProxy` did not route model traffic or remote pairing and platform traffic through it. |
+| Cause | There was no reader for the setting in the daemon's clients. The remote connector owned a separate client and got the setting in the follow-up. |
+| Fix | `84094add`, `0e625717` |
+| Held by | `http-proxy` on `m1` and `k4`, and `remote-proxy` on `k18`. |
+
+### R-069 The Codex WebSocket connect timeout setting did nothing
+
+| Field | Record |
+| --- | --- |
+| Found | 2026-12-05. The environment and settings audit in `84094add`. |
+| Where | `felan-daemon` |
+| Symptom | A stalled WebSocket upgrade did not use the configured wait before fallback to SSE. |
+| Cause | The adapter had the timeout field, but the host did not pass `websocketConnectTimeoutMs` to it. |
+| Fix | `84094add` |
+| Held by | `codex-websocket-connect-timeout` on `k7`. |
+
+### R-070 The HTTP idle limit timed the whole request
+
+| Field | Record |
+| --- | --- |
+| Found | 2026-12-05. The environment and settings audit in `84094add`. |
+| Where | `felan-daemon` |
+| Symptom | The setting did not limit silence between chunks on a long streamed response as the original does. |
+| Cause | `httpIdleTimeoutMs` timed the request, not the idle time between body chunks. |
+| Fix | `84094add` |
+| Held by | `http-idle-between-chunks` on `m1` and `k4`, and `idle_timeout_applies_after_the_first_stream_chunk`. |
+
+### R-071 Listed screen shortcuts were ignored
+
+| Field | Record |
+| --- | --- |
+| Found | 2026-12-05. The screen audit in `2c8ef860` and a failing run with the previous binary. |
+| Where | `felan-tui` |
+| Symptom | The thinking and model cycles and the model picker did not react. The binds for new, tree, fork and resume also had no effect when configured. |
+| Cause | The application listed the screen bindings without dispatching their commands. |
+| Fix | `2c8ef860` |
+| Held by | `shortcuts` in tmux exercises Shift+Tab, Ctrl+L and Ctrl+P. No end-to-end check was recorded for custom bindings to new, tree, fork or resume. |
+
+### R-072 Anthropic selected federation then rejected it
+
+| Field | Record |
+| --- | --- |
+| Found | 2026-12-05. The credential and provider survey with loopback federation cases in `dcbcb399`. |
+| Where | `felan-models-anthropic` |
+| Symptom | A configured federated identity could make a model appear available, but the adapter would not use it to send a request. |
+| Cause | The catalog recognized the configuration without a corresponding adapter credential exchange. The adapter now resolves it through `felan-auth` when no other credential is present. |
+| Fix | `dcbcb399` |
+| Held by | `pi_federation` loads the recorded federation cases. |
+
+### R-073 DiscreteStack models ignored overlays
+
+| Field | Record |
+| --- | --- |
+| Found | 2026-12-05. The provider survey in `dcbcb399` and the daemon follow-up in `76506b84`. |
+| Where | `felan-ext-discretestack` |
+| Symptom | A configured provider setting or model override did not change the native DiscreteStack list. |
+| Cause | The original applies the `models.json` overlays to native models before model overrides. Rust returned the native list unchanged until the library and daemon both applied the overlays. |
+| Fix | `dcbcb399`, `76506b84` |
+| Held by | `discretestack-overlay` on `k20`. The case checks the list. It sends no prompt. |
+
+### R-074 An MCP connection lost server stream messages or interrupted results
+
+| Field | Record |
+| --- | --- |
+| Found | 2026-12-05. The original client comparison with five recorded Streamable HTTP cases in `e851e906`. |
+| Where | `felan-ext-mcp` |
+| Symptom | A registered server could send a tool result or ping over its GET stream that the Rust connection did not receive. An interrupted response stream was not resumed. |
+| Cause | The transport handled the immediate response but did not open the server stream or reconnect with the last event ID and retry interval. |
+| Fix | `e851e906` |
+| Held by | `streamable_delivers_get_response_to_pending_call`, `streamable_resumes_interrupted_post` and `streamable_handles_server_messages_and_reconnects`. |
+
+### R-075 Cache warming could be enabled without warming the cache
+
+| Field | Record |
+| --- | --- |
+| Found | 2026-12-05. The settings audit in `0e625717`. |
+| Where | `felan-engine` |
+| Symptom | Users could enable `cacheWarming` and see the setting saved, but its eligible requests were not replayed. |
+| Cause | The setting was stored without an engine action. The fix schedules the eligible replay and records its usage. |
+| Fix | `0e625717` |
+| Held by | `cache-warming-idle` on `k18`. |
+
+### R-076 The prompt image resize policy did not apply
+
+| Field | Record |
+| --- | --- |
+| Found | 2026-12-05. The settings audit in `0e625717`. |
+| Where | `felan-engine` |
+| Symptom | The port let users set `images.autoResize` without applying the model's attachment limits and omission hints. |
+| Cause | The prompt path did not act on the parsed image policy. |
+| Fix | `0e625717` |
+| Held by | `prompt-image-resize-on` and `prompt-image-resize-off` on `k18`. |
+
+### R-077 The configured subagent limits did not apply
+
+| Field | Record |
+| --- | --- |
+| Found | 2026-12-05. The settings audit in `0e625717`. |
+| Where | `felan-daemon` |
+| Symptom | A session could start work outside its configured subagent concurrency or depth limit. |
+| Cause | The daemon did not apply the saved `felanSubagents` limits when it bound the root execution tree. |
+| Fix | `0e625717` |
+| Held by | `subagent-max-depth` on `k18` and `configured subagent concurrency starts the next child only after the running child cancels`. |
+
+### R-078 Legacy Powerline preferences were not applied
+
+| Field | Record |
+| --- | --- |
+| Found | 2026-12-05. The settings audit in `0e625717`. |
+| Where | `felan-daemon` |
+| Symptom | Four supported legacy Powerline fields had no effect on the footer or the settings returned to the client. |
+| Cause | The daemon did not lift the old fields into the effective configuration with the original's precedence. |
+| Fix | `0e625717` |
+| Held by | `legacy-powerline` on `k18`. |
+
+### R-079 Configuration readback omitted a session-only Codex priority
+
+| Field | Record |
+| --- | --- |
+| Found | 2026-12-05. The settings audit in `0e625717`. |
+| Where | `felan-daemon` |
+| Symptom | `config.get` could omit a session's `codex.priority` if there was no global value. |
+| Cause | The readback path did not include that session override when the global key was missing. |
+| Fix | `0e625717` |
+| Held by | `session-codex-priority` on `k18`. |
+
+### R-080 An unattended deferrable form never reached its configured hold limit
+
+| Field | Record |
+| --- | --- |
+| Found | 2026-12-05. The settings audit in `0e625717`. |
+| Where | `felan-daemon` |
+| Symptom | A deferrable interaction could keep its original run blocked despite the configured hold expiry. |
+| Cause | The broker did not use `policy.interactionHoldSeconds` to defer an unanswered form. |
+| Fix | `0e625717` |
+| Held by | `hold policy defers a session form and unblocks its original run`. |
+
+### R-081 Alt+Up cleared the queued messages without restoring them
+
+| Field | Record |
+| --- | --- |
+| Found | 2026-12-05. The screen audit in `e11e85e3` and an old-binary reproduction. |
+| Where | `felan-tui` |
+| Symptom | Pressing Alt+Up removed queued steering and follow-up messages but did not put them into the editor. |
+| Cause | The client read a field that `queue.clear` does not return. It now restores the messages ahead of the draft and holds submission while it does so. |
+| Fix | `e11e85e3` |
+| Held by | `v8-dequeue` in tmux. |
+
+### R-082 Escape cancelled without restoring the queue
+
+| Field | Record |
+| --- | --- |
+| Found | 2026-12-05. The screen audit in `e11e85e3` and an old-binary reproduction. |
+| Where | `felan-tui` |
+| Symptom | A person pressing Esc to interrupt a run did not get their queued input back in the editor. |
+| Cause | The cancel path did not await queue restoration before cancelling. |
+| Fix | `e11e85e3` |
+| Held by | `v8-interrupt-queue` in tmux. |
+
+### R-083 The follow-up shortcut lost rejected input and did not add it to history
+
+| Field | Record |
+| --- | --- |
+| Found | 2026-12-05. The screen audit in `e11e85e3` and an old-binary reproduction. |
+| Where | `felan-tui` |
+| Symptom | A follow-up sent by shortcut was missing from prompt history. When rejected, it was not put back in the editor. |
+| Cause | The shortcut path bypassed history and draft recovery. |
+| Fix | `e11e85e3` |
+| Held by | `v8-follow-up` in tmux. The commit does not claim that it injects a rejection. |
+
+### R-084 A second submission during an in-flight submit disappeared
+
+| Field | Record |
+| --- | --- |
+| Found | 2026-12-05. The screen audit in `e11e85e3` and an old-binary reproduction. |
+| Where | `felan-tui` |
+| Symptom | A user could press Enter on a second message and never see it submitted. |
+| Cause | The screen did not queue the second submit while the first was pending. |
+| Fix | `e11e85e3` |
+| Held by | `v8-queued-submit` in tmux. |
+
+### R-085 The thinking toggle announced a tool-output change
+
+| Field | Record |
+| --- | --- |
+| Found | 2026-12-05. The screen audit in `e11e85e3` and an old-binary reproduction. |
+| Where | `felan-tui` |
+| Symptom | Toggling the thinking text showed an unrelated tool-output notice. |
+| Cause | The thinking shortcut took the path that wrote the tool-output notice. |
+| Fix | `e11e85e3` |
+| Held by | `v8-thinking-toggle` in tmux. |
+
+### R-086 The terminal title did not track the session name
+
+| Field | Record |
+| --- | --- |
+| Found | 2026-12-05. The screen audit in `e11e85e3`. |
+| Where | `felan-tui` |
+| Symptom | The terminal tab did not follow the current session title or fall back to the folder name. |
+| Cause | The run loop did not write the title derived from the session or folder on change. |
+| Fix | `e11e85e3` |
+| Held by | `title_uses_folder_before_attach_and_only_writes_changes`. |
+
+### R-087 Late terminal color replies were ignored
+
+| Field | Record |
+| --- | --- |
+| Found | 2026-12-05. The screen audit in `e11e85e3`. |
+| Where | `felan-tui` |
+| Symptom | The client could use fallback terminal colors even after learning the actual colors. |
+| Cause | The application did not apply color replies that reached it after the startup deadline. |
+| Fix | `e11e85e3` |
+| Held by | `applies_colors_that_arrive_after_the_deadline`. |
+
+### R-088 The TUI missed the warning for a different daemon build
+
+| Field | Record |
+| --- | --- |
+| Found | 2026-12-05. The screen audit in `e11e85e3`. |
+| Where | `felan-tui` |
+| Symptom | A client connected to another build without the original's restart hint. The incompatible case also lacked the restart confirmation path. |
+| Cause | The application did not route the build mismatch and incompatibility notices through the screen's warning and confirmation paths. |
+| Fix | `e11e85e3` |
+| Held by | `incompatible_connection_warns_about_active_work_in_restart_dialog` checks wording. Incompatible-daemon restart was not proven end to end. |
+
+### R-089 Herdr could report idle while a child still had work
+
+| Field | Record |
+| --- | --- |
+| Found | 2026-12-05. The screen audit in `e11e85e3`. |
+| Where | `felan-tui` |
+| Symptom | The terminal pane could appear idle while a descendant execution was queued, running or waiting for the parent to consume its completion. |
+| Cause | The pane state did not include those execution states. |
+| Fix | `e11e85e3` |
+| Held by | `pane_stays_working_until_descendants_finish_and_direct_completions_are_consumed`. Socket delivery was not proven end to end. |
+
+### R-090 The daemon ignored the dynamic thinking setting
+
+| Field | Record |
+| --- | --- |
+| Found | 2026-12-05. The turn settings audit and five classifier scenarios in `47156f23`. |
+| Where | `felan-engine` |
+| Symptom | A session without a manually chosen level and with an available classifier did not get the original's automatic per-turn choice. |
+| Cause | The setting was parsed, but no per-turn classifier asked for a level before the first chat request. |
+| Fix | `47156f23` |
+| Held by | `raise`, `lower`, `classifier-failure`, `dynamic-disabled` and `requested-level` on `k19`. |
+
+### R-091 The hostname configuration for Cloudflare chat was not applied
+
+| Field | Record |
+| --- | --- |
+| Found | 2026-12-05. The remaining daemon items audit and two `k20` recordings in `76506b84`. |
+| Where | `felan-daemon` |
+| Symptom | Workers AI and AI Gateway chat did not use the configured account and gateway endpoint and authorization the way the original did. |
+| Cause | The Rust chat dispatch did not resolve those values and credentials or replace the default authorization headers on the gateway path. |
+| Fix | `76506b84` |
+| Held by | `cloudflare-workers-ai` and `cloudflare-ai-gateway` on `k20`. |
+
+### R-092 An aborted Anthropic reply carried the wrong text
+
+| Field | Record |
+| --- | --- |
+| Found | 2026-12-05. The trial with a child session recorded in `47156f23` and the abort-text follow-up in `76506b84`. |
+| Where | `felan-engine` |
+| Symptom | The aborted message could say `This operation was aborted` instead of `Request aborted`. That finding is separate from the frame order on child close. |
+| Cause | Anthropic messages were not passed through the same abort-text adjustment as completions messages. |
+| Fix | `76506b84` |
+| Held by | nothing. The draft `close-child-question` recording is not in the active catalog. |
+
+### R-093 The DiscreteStack list was in the wrong place
+
+| Field | Record |
+| --- | --- |
+| Found | 2026-12-05. The `k20` `discretestack-overlay` mismatch in `76506b84`. |
+| Where | `felan-daemon` |
+| Symptom | DiscreteStack with an overlay came after the host catalog, where the original listed it first in that case. |
+| Cause | Rust appended every extension provider after the host list instead of following Pi's built-in, native, configured and extension-only order. |
+| Fix | `bfe4f088` |
+| Held by | `discretestack-overlay` on `k20`. |
+
+### R-094 A queued prompt lost an image before the selected model could accept it
+
+| Field | Record |
+| --- | --- |
+| Found | 2026-12-05. The model-switching scenario in `bfe4f088`. |
+| Where | `felan-engine` |
+| Symptom | The user could queue a prompt and switch to a model that could take its image, but the prompt arrived without the image. |
+| Cause | The engine normalized attachments at enqueue time using the first model's limits. It now uses the model picked at delivery. |
+| Fix | `bfe4f088` |
+| Held by | `queued-image-switch` on `k20`. |
+
+### R-095 Codemode described Bash without its output schema
+
+| Field | Record |
+| --- | --- |
+| Found | 2026-12-05. The open schema comparison recorded in `19f24190`. |
+| Where | `felan-engine` |
+| Symptom | The codemode tool description omitted the original's Bash output type. |
+| Cause | The built-in Bash definition did not carry `outputSchema`. The fix adds it to the description while leaving the script's returned text unchanged. |
+| Fix | `d83df174` |
+| Held by | `codemode-nested-bash` on `k15`. |
+
+### R-096 A prompt without hooks was acknowledged before publication of its run
+
+| Field | Record |
+| --- | --- |
+| Found | 2026-12-05. The TypeScript daemon showed the opposite order in five `k15` runs in `d83df174`. |
+| Where | `felan-daemon` |
+| Symptom | On the no-hook host, a client got the prompt response before agent start rather than after it. |
+| Cause | The acknowledgement did not wait for agent start when no input, before-agent-start or dynamic-thinking hook intervened. The with-hook order is unchanged. |
+| Fix | `d83df174` |
+| Held by | `codemode-nested-read` on `k15`. |
+
+### R-097 Codemode reported parent progress before starting the nested tool
+
+| Field | Record |
+| --- | --- |
+| Found | 2026-12-05. The Pi callback order comparison in `9c8adbdb`. |
+| Where | `felan-ext-codemode` |
+| Symptom | A client could see progress for a nested call before seeing that call start. |
+| Cause | The Rust implementation forwarded the update before dispatching the nested tool start. |
+| Fix | `9c8adbdb` |
+| Held by | `nested_start_precedes_parent_progress`. |
+
+### R-098 A child's status frame preceded the reply to its answered question
+
+| Field | Record |
+| --- | --- |
+| Found | 2026-12-05. An early `k18/subagent-max-depth` variant exposed it in Linux. The dedicated macOS comparison reproduced it in 20 of 20 Rust runs, `migration/tools/linux-check/RESULTS.md:148,173-179` and `631426a5`. |
+| Where | `felan-daemon` |
+| Symptom | Answering a live child question could send `executions.changed` to the tree before the reply to `interaction.answer`. The TypeScript daemon replied first. |
+| Cause | The broker woke the child and yielded once before queuing the reply. The child could get through its turn and publish during that yield. This path now delivers the answer after queuing the reply. |
+| Fix | `631426a5` |
+| Held by | `child-question-answer` on `k18`. |
+
+## Bugs of the TypeScript original found while porting
+
+### T-001 The original memory worker could read through a symlink outside staging
+
+| Field | Record |
+| --- | --- |
+| Found | 2026-12-02. A worker test followed a link outside the allowed staging directory, per I-013. |
+| Where | `felan-ext-memory` |
+| Symptom | The TypeScript worker followed the link even though its target lay outside the work directory. Rust rejects paths through symlinks under I-013 and ADR-021. It was not reported upstream as far as the records show. |
+| Cause | The original checked the lexical path rather than rejecting a symlink in the path. |
+| Fix | `0a861c94` rejects the path. `ef0ba512` records and checks the difference. |
+| Held by | `scripted_dream_requests_match_typescript_and_publish` compares the recorded symlink outcome with the Rust rejection. |
+
+### T-002 A discarded Claude Code query could still emit into the replacement stream
+
+| Field | Record |
+| --- | --- |
+| Found | 2026-12-02. The `rewrite-late-result` comparison in `90660a16` and `crates/felan-ext-claude-code/README.md:40`. |
+| Where | `felan-ext-claude-code` |
+| Symptom | The TypeScript recording contains extra text from the discarded query. Rust rejects that text and matches the control recording instead, per I-017. It was not reported upstream as far as the records show. |
+| Cause | An old query could still deliver a result after the replacement stream began. The recording identifies the stale result; it does not name a narrower cause in TypeScript. |
+| Fix | `90660a16` |
+| Held by | `original_provider_races`, including `rewrite-late-result`. |
+
+### T-003 Concurrent memory writers could strand a fresh lock
+
+| Field | Record |
+| --- | --- |
+| Found | 2026-12-03. The storage and processing tests found it. `6d42fad3` and I-017 record that the TypeScript lock has the same race. |
+| Where | `felan-ext-memory` |
+| Symptom | Two tasks in the same process could leave the store locked with no owner, and memory work paused until the lock went stale. Rust serializes takeovers within one process, per I-017. It was not reported upstream as far as the records show. |
+| Cause | Two tasks taking over a released directory could move each other's replacement lock aside and back. The fix does not change the protocol between processes. |
+| Fix | `6d42fad3` |
+| Held by | `tasks_of_one_process_take_a_released_lock_over_in_turn`. |
+
+### T-004 Resuming headless with a session option exited without sending the prompt
+
+| Field | Record |
+| --- | --- |
+| Found | 2026-12-04. The `config-resumed-session` CLI recording, documented in I-027 and `migration/tools/cli-compare/README.md:28`. |
+| Where | `felan-cli` |
+| Symptom | The TypeScript client sent `config.set`, then exited with code 13 and Node's unsettled top-level await warning. Rust sets the option and sends the prompt under I-027. It was not reported upstream as far as the records show. |
+| Cause | Cause not recorded beyond the unsettled await. The recording ends before a prompt request. |
+| Fix | `fe41e5bc` |
+| Held by | `config-resumed-session` preserves the TypeScript failure. The runner skips it for a client executable. No Rust regression check was confirmed. |
+
+### T-005 A streamed assistant reply could overwrite a completed one in the navigator
+
+| Field | Record |
+| --- | --- |
+| Found | 2026-12-04. The agent navigator replay in `ba3a3a01`, later recorded in I-028. |
+| Where | `felan-tui-agents` |
+| Symptom | On a synthetic collision the TypeScript view replaced the earlier reply with the streamed reply. Rust retains both under I-028. It was not reported upstream as far as the records show. |
+| Cause | The original keys the displayed component by timestamp, provider and model, which are identical in the fixture. |
+| Fix | `ba3a3a01` |
+| Held by | `scroll-and-follow-shared-timestamp` documents the difference. The distinct-timestamp control is `scroll-and-follow`. |
+
+### T-006 Command help threw on a binding to the plus key
+
+| Field | Record |
+| --- | --- |
+| Found | 2026-12-04. The terminal dialog port and I-028. The first failing check is not named. |
+| Where | `felan-tui-dialogs` |
+| Symptom | The original threw instead of showing help. Rust shows the binding under I-028. It was not reported upstream as far as the records show. |
+| Cause | The formatter splits on `+` and uppercases the first character of each component, even if the split leaves an empty component (`apps/felan/src/tui/command-help.ts:5-7`). |
+| Fix | `8d4b5c30` |
+| Held by | nothing specific to rendering the plus binding was confirmed. |
+
+### T-007 A cycle in session tree parents could trap navigation
+
+| Field | Record |
+| --- | --- |
+| Found | 2026-12-04. The terminal dialog port and I-028. The records describe the case but do not name a reproduced hang. |
+| Where | `felan-tui-dialogs` |
+| Symptom | The original could get stuck looking for a visible ancestor in a cyclic tree. Rust bounds the traversal by the number of entries under I-028. It was not reported upstream as far as the records show. |
+| Cause | The original follows parents until it finds a visible row or runs out of parents, without a cycle bound (`apps/felan/src/tui/tree-navigator.ts:120`). |
+| Fix | `8d4b5c30` |
+| Held by | nothing. |
+
+### T-008 Codemode settings showed on while the unset mode was off
+
+| Field | Record |
+| --- | --- |
+| Found | 2026-12-05. The codemode comparison and completion note in `migration/MAP.md:190` and `d8d9e4e5`. There is no fixing commit for this behavior in the range. |
+| Where | `felan-tui` |
+| Symptom | Both settings screens showed `on` for an unset mode, but both daemons treated it as `off`. Rust copies the original. I-030 records that the tool is off by default. It was not reported upstream as far as the records show. |
+| Cause | The settings fallback and the daemon default disagree. The Rust settings fallback is at `crates/felan-tui/src/settings.rs:257` and the retained behavior is recorded in `d8d9e4e5`. |
+| Fix | Not fixed. `30512acb` introduced the Rust settings fallback and `19f24190` added the daemon mode. |
+| Held by | nothing. |
+
+## Defects of comparison tools, fixtures and recordings
+
+False matches come first. The other entries follow by date.
+
+### C-001 False match: the entire hello operation list was ignored
+
+| Field | Record |
+| --- | --- |
+| Found | 2026-12-03. The packaged-host catalog narrowed the rule in `68e1ef2b`. |
+| Where | `session-compare` |
+| Symptom | Earlier matches with the `advertised-operations` rule did not establish equality of any operation names or their order. The packaged-host checks repeated the comparison with only three remote names excluded, and K9 reran the comparison with no exclusion (`migration/MAP.md:253-254,288-290`). |
+| Cause | The rule replaced the full list even though only `session.remote`, `remote.status` and `remote.configure` were known omissions. |
+| Fix | `68e1ef2b`, `8d1e042e` |
+| Held by | `declared differences hide only the declared values` and `packaged-catalog`. |
+
+### C-002 False match: the live PTY smoke passed on TypeScript because it ran slower
+
+| Field | Record |
+| --- | --- |
+| Found | 2026-12-04. The coordinating session reran the failing live process check, `migration/tools/linux-check/RESULTS.md:112-114`. |
+| Where | `session-compare` |
+| Symptom | The old TypeScript passes, 3 of 3 in the repeated check, did not establish that the tool waited for the child to print. Rust failed 6 of 6 for the same unchecked wait. Only that live test was affected, not the 168 recordings. The corrected live tests passed 3 of 3 Rust rounds and 2 of 2 TypeScript rounds (`eecf5357`). |
+| Cause | A list request established registration, not output readiness. The test read the process immediately. It now waits for a marker from the scripted child before reading. |
+| Fix | `eecf5357` |
+| Held by | `list, read, write and stop the same live background PTY`. |
+
+### C-003 False match: the Linux check reused a daemon built from older sources
+
+| Field | Record |
+| --- | --- |
+| Found | 2026-12-05. A later compile picked up an old sibling crate, per `4599dae9` and `migration/HANDOFF.md:74`. |
+| Where | `linux-check` |
+| Symptom | The Rust and Linux pair columns of the first and second 198-case worktree runs did not establish parity for the source under test, including the second run's 198 of 198. The standalone TypeScript column was not invalidated. The corrected third run rebuilt all crates and matched 199 of 199 on both daemons and between them (`migration/tools/linux-check/RESULTS.md:150-177`). |
+| Cause | A clean clone built into the shared cache. The snapshot copy preserved older source file times in the worktree, so Cargo reused `felan-engine` and `felan-daemon`. The fix timestamps copied content when the cache first sees it. |
+| Fix | `4599dae9` |
+| Held by | The third full Linux comparison in `migration/tools/linux-check/RESULTS.md:175-179` repeated the affected check. No automatic check for stale cache entries was found. |
+
+### C-004 Powerline frame recordings depended on background refresh timing
+
+| Field | Record |
+| --- | --- |
+| Found | 2026-12-02. The multi-extension comparison in `dd6a1184` and `d232a199`. See also `migration/MAP.md:440-444` and I-015. |
+| Where | `session-compare` |
+| Symptom | The same screen could yield a different sequence of footer frames, so the frame comparison could fail without a visible difference. |
+| Cause | Background Powerline refreshes ran at different times relative to attach and flush. The fixes separated stable frame comparisons from the footer screen comparisons. |
+| Fix | `dd6a1184`, `d232a199` |
+| Held by | The Powerline footer is checked in tmux, including `ask-user`. No frame-level footer comparison is expected under I-015. |
+
+### C-005 The setup recording used the machine's installed commands
+
+| Field | Record |
+| --- | --- |
+| Found | 2026-12-03. The setup checkpoint in `049ff9cd` recorded the environment dependency. |
+| Where | `session-compare` |
+| Symptom | The same setup could show a different dependency result than the `setup-api-key` recording on another machine. |
+| Cause | The scenario inherited the recording machine's `PATH` instead of supplying the commands consistently. |
+| Fix | `9539bba1` |
+| Held by | `setup-api-key` on `k7b` and `fixture tools replace the inherited PATH`. |
+
+### C-006 The loopback Responses fixture lost a title request
+
+| Field | Record |
+| --- | --- |
+| Found | 2026-12-03. The 18-extension tmux comparison passed 43 of 44. The loopback provider closed the connection for either daemon (`migration/MAP.md:422`). |
+| Where | `session-compare` |
+| Symptom | The comparison failed before it could compare the model reply on either side. |
+| Cause | The scripted Responses provider's title-request handling was incomplete. The fixture checked `messages` and `instructions` for its title prefix, but not the system message in Responses `input`. |
+| Fix | `9539bba1` |
+| Held by | nothing specific to the title request on the loopback Responses route was confirmed. |
+
+### C-007 The child row and the parent message row did not have a fixed write order
+
+| Field | Record |
+| --- | --- |
+| Found | 2026-12-03. The TypeScript daemon failed its own `execution-child-tool` recording in `9dae3b55`. See `migration/MAP.md:389` for the intermittent observation. |
+| Where | `session-compare` |
+| Symptom | A control store could fail comparison even though it held the same two rows. |
+| Cause | The tool call wrote the child row while the 25 ms projection timer could write the parent row first. ADR-028 allows only this particular adjacent swap. |
+| Fix | `9dae3b55` |
+| Held by | `a child session row and the row of its parent's streamed message compare in either write order`. |
+
+### C-008 Memory coordinator tests read the outcome before publication completed
+
+| Field | Record |
+| --- | --- |
+| Found | 2026-12-03. `coordinator_retries_external_writer_lease_like_typescript` failed in 5 of 12 runs. A related Linux oracle later found `null` where the recording expected `success` (`migration/tools/linux-check/RESULTS.md:58-60`). |
+| Where | `felan-ext-memory` tests |
+| Symptom | The retry, coordinator or scheduler check could report an unsuccessful run before the outcome was written. |
+| Cause | The tests waited for the state file or pending checkpoints, not the outcome written afterward. The fixes retain the assertions and wait for both facts. |
+| Fix | `c0507dfa`, `2810faf9` |
+| Held by | `coordinator_retries_external_writer_lease_like_typescript` and `recorded_coordinator_cases_match_live_typescript`. |
+
+### C-009 Memory made idle and the final flush arrive in either order
+
+| Field | Record |
+| --- | --- |
+| Found | 2026-12-03. TypeScript failed two of 32 `k8` recordings in one pass (`72da7b74`). |
+| Where | `session-compare` |
+| Symptom | A run with the memory extension could fail its own reference because two final frames changed order. |
+| Cause | Checkpoint recording before the idle frame can take about as long as the projection timer. ADR-029 allows that order on hosts with memory. |
+| Fix | `72da7b74` |
+| Held by | `with memory loaded, a run's idle frame and its last flush compare in either order`. |
+
+### C-010 The OAuth callback test released a port before using it
+
+| Field | Record |
+| --- | --- |
+| Found | 2026-12-03. The fixing commit `3ee06cf6` describes the race but does not name a failed run. |
+| Where | `felan-daemon` tests |
+| Symptom | A test could fail to start its callback listener if another process took the port first. |
+| Cause | The test found a port and released it before the callback registry bound it. It now passes the registry an already bound listener. |
+| Fix | `3ee06cf6` |
+| Held by | `oauth_setup_through_daemon_ipc` uses the reserved listener. |
+
+### C-011 The tmux driver sent keys before the client attached
+
+| Field | Record |
+| --- | --- |
+| Found | 2026-12-03. The packaged-host runs in `c8030003` and `migration/MAP.md:270-271`. |
+| Where | `tui-compare` |
+| Symptom | The TypeScript client could show built-in commands only, or the daemon could report work with no attachment, when the comparison sent its input. |
+| Cause | The readiness check used a session row and a settled screen. The row exists before attach. It now asks the daemon about attachments and work, and avoids treating the loading footer as settled. |
+| Fix | `c8030003` |
+| Held by | `slash-list` in tmux exercises the startup timing. |
+
+### C-012 Pending-tool checkpoints sampled different footer refreshes
+
+| Field | Record |
+| --- | --- |
+| Found | 2026-12-04. A `restart-question` run in five showed another context count, as `ask-user` had. `prewalk-review` later showed the same class of failure (`migration/MAP.md:272-293`, `fbe9a092`). |
+| Where | `tui-compare` |
+| Symptom | Two equivalent screens could differ at the checkpoint by having `ctx 15` on one and `ctx 11k` on the other. |
+| Cause | The git or savings work could update the footer before or after a quick tool call. The ask and restart scenarios delayed their replies. The Prewalk review waits for the estimate and savings result before releasing the call. |
+| Fix | `68e1ef2b`, `912d592c`, `fbe9a092` |
+| Held by | `ask-user`, `restart-question` and the three `prewalk-review` tmux scenarios. |
+
+### C-013 The platform comparison treated the machine's hostname as fixed
+
+| Field | Record |
+| --- | --- |
+| Found | 2026-12-04. Both daemons failed six of seven `k9` cases after the same machine's hostname changed (`cc9e4b61`). |
+| Where | `session-compare` |
+| Symptom | Pairing, token or registration requests failed comparison with otherwise equal fixture data. |
+| Cause | The recordings had kept the machine's hostname as a literal field. The normalizer now tokens only that hostname field. |
+| Fix | `cc9e4b61` |
+| Held by | The `k9` platform scenarios, including `remote-configure`. |
+
+### C-014 Native ACP capture relied on the client to report its own frames
+
+| Field | Record |
+| --- | --- |
+| Found | 2026-12-04. The Rust ACP port in `dae1e34e` replaced this path. No earlier false Rust-client match is identified. |
+| Where | `acp-compare` |
+| Symptom | A native-daemon comparison could observe client-side output rather than the frames actually received by the daemon. A Rust client without the reporting hook did not produce the artifact. |
+| Cause | The old path used an outgoing TypeScript hook or expected `FELAN_ACP_COMPARE_FRAMES` from a Rust client. The daemon-side tap now records the input independently of the client. |
+| Fix | `dae1e34e` |
+| Held by | The ACP client comparisons on the native daemon and `native capture reassembles frames by connection and refuses incomplete records` in the shared tap's CLI suite. |
+
+### C-015 The Linux comparison image used a different or missing ripgrep
+
+| Field | Record |
+| --- | --- |
+| Found | 2026-12-04. The first container parity run, `migration/tools/linux-check/RESULTS.md:18`. |
+| Where | `linux-check` |
+| Symptom | The tool fixture returned `spawn rg ENOENT`, and the first attempt at adding ripgrep still returned a differently formatted invalid-regex result. |
+| Cause | The image did not include `rg`, and the Debian version was different from the recording version. The final image uses ripgrep 14.1.1 with PCRE2. |
+| Fix | `96009d7c` |
+| Held by | `pi_fixture_matrix` in `felan-tools`. |
+
+### C-016 The amd64 smoke image lacked the runtime TLS library
+
+| Field | Record |
+| --- | --- |
+| Found | 2026-12-04. The amd64 cross-build smoke check, `migration/tools/linux-check/RESULTS.md:50-54`. |
+| Where | `linux-check` |
+| Symptom | The binary could not run in the smoke image despite a successful cross-build. |
+| Cause | The Debian slim smoke image lacked `libssl3`. The fixed image supplies it. |
+| Fix | `96009d7c` |
+| Held by | The amd64 smoke step checks the expected refusal and that no runtime or coordinator directory is created. |
+
+### C-017 Google adapter recordings hardcoded the recording platform in the user agent
+
+| Field | Record |
+| --- | --- |
+| Found | 2026-12-04. The arm64 Linux container first found the operating system mismatch in 517 cases. The Linux x64 workflow caught the architecture in 517 cases the next day (`migration/tools/linux-check/RESULTS.md:16`, `6651754e`). |
+| Where | `felan-models-google` tests |
+| Symptom | The same request failed comparison on Linux because the header expected `darwin`, then failed on x64 because it still expected `arm64`. |
+| Cause | The replay assumed the recording machine's OS and architecture. The two fixes derive those parts from the running platform and still compare the rest of the header. |
+| Fix | `2810faf9`, `6651754e` |
+| Held by | `matrix::replay` in `felan-models-google`. |
+
+### C-018 The memory processing oracle started the next run too soon
+
+| Field | Record |
+| --- | --- |
+| Found | 2026-12-04. The first Linux container run read `processing` where `control-active` expected `idle` (`migration/tools/linux-check/RESULTS.md:17`). |
+| Where | `felan-ext-memory` tests |
+| Symptom | The TypeScript oracle could disagree with its own recording before comparing Rust. |
+| Cause | The second run could become active before the first run's final status was read. The fixture takes that status before it allows the next run to start. |
+| Fix | `2810faf9` |
+| Held by | `recorded_processing_cases_match_live_typescript`. |
+
+### C-019 The ACP comparison expected an exact count of login polls
+
+| Field | Record |
+| --- | --- |
+| Found | 2026-12-04. Three rounds of TypeScript recording under load and the `login-cancel-api-key` difference in `e04b257f` and `88ff3c73`. |
+| Where | `acp-compare` |
+| Symptom | An exchange failed because one build sent a different number of consecutive reads of the setup job. |
+| Cause | A client polls every 500 ms, and the number that fit before an answer varies. The Rust daemon also reports cancellation without waiting for a worker process. ADR-036 checks that a run of reads occurs where expected, not its length. |
+| Fix | `88ff3c73` |
+| Held by | `login-cancel-api-key` and the terminal login exchange cases. |
+
+### C-020 The readiness probe could lock the control store before the daemon was ready
+
+| Field | Record |
+| --- | --- |
+| Found | 2026-12-04. The packaged tmux `m3-task-detail` failure and two client benchmark failures in about 440 observations (`a13f0dc9`, `9114f26f`). |
+| Where | `tui-compare` and `client-perf` |
+| Symptom | Either daemon could fail to start with `Control state could not be read (ERR_SQLITE_ERROR)` while the comparison waited for readiness. |
+| Cause | The readiness probe opened SQLite before the daemon switched the new store to WAL. It now waits for the WAL marker in the file header without taking a database lock. |
+| Fix | `6c203815`, `9114f26f` |
+| Held by | `m3-task-detail` in tmux and the 40-workload benchmark smoke repetition. No focused race test was found. |
+
+### C-021 The CLI comparison ran an unsupported JavaScript extension case on a native daemon
+
+| Field | Record |
+| --- | --- |
+| Found | 2026-12-04. The native CLI run reached 151 of 152 because of `tui-extension-local` (`f806f8af`, `055de0fd`). |
+| Where | `cli-compare` |
+| Symptom | Either client could fail that case with the native daemon. This could not distinguish the clients or test a product behavior covered by the native port. |
+| Cause | The scenario required user-loaded JavaScript, an intentional omission in I-002. The tool now reports it as skipped on the native daemon. |
+| Fix | `055de0fd` |
+| Held by | `tui-extension-local` and its explicitly reported native-daemon skip. |
+
+### C-022 Session recordings treated machine-derived values as protocol differences
+
+| Field | Record |
+| --- | --- |
+| Found | 2026-12-04. The first Linux check differed from macOS in 145 of 147 cases on both daemons (`96009d7c` and `migration/tools/linux-check/RESULTS.md:36`). |
+| Where | `session-compare` |
+| Symptom | Equivalent runs disagreed on paths, the user ID and values derived from the fixture, including digests, request sizes and attach context estimates. A llama.cpp source path also failed when TypeScript ran in a different checkout. |
+| Cause | The comparator required recording-machine values. It now verifies the captured input and its derived value before replacing paths, IDs and dependent values. The last context estimate and stalled Codex fallback size cases are documented in `migration/tools/linux-check/RESULTS.md:138-142`. |
+| Fix | `7d9d00a8`, `e41768f8` |
+| Held by | `only the fixture principal and path-derived namespace get identity tokens`, `only the verified Codex fallback request size follows the portable provider body`, `Powerline path-dependent context requires the exact startup transcript and all five raw values`, and `the llama rule compares only the built-in command source in snapshot and update catalogs`. |
+
+### C-023 Session fixture steps crossed the projection flush without waiting for events
+
+| Field | Record |
+| --- | --- |
+| Found | 2026-12-04. The Linux and load comparisons in `7bdd90eb` and `eecf5357`. Later load runs and the reorganization found more cases (`5d198233`, `migration/tools/linux-check/RESULTS.md:140,146,148`). |
+| Where | `session-compare` |
+| Symptom | The two daemons could fail a recording or their own reference when the same tool result, reply or authorization appeared in a different batch. |
+| Cause | The fixtures released scripted events, advanced client steps or cancelled work before the relevant frame arrived. They now wait for the relevant frame or held request. Early Codex gates also held content but not the headers that start the assistant event. |
+| Fix | `1d00fec5`, `97b5c92b`, `7bdd90eb`, `eecf5357`, `5d198233`, `e41768f8` |
+| Held by | The re-recorded cases, including `codex-websocket-tool`, `codex-startup-memory`, `web-search`, `mcp-oauth-denied`, `compact-threshold` and `subagent-max-depth`. |
+
+### C-024 The client benchmark reported the PTY helper exit status as the client's
+
+| Field | Record |
+| --- | --- |
+| Found | 2026-12-04. Two apparent clean exits during the benchmark were traced to the readiness race in `9114f26f`. |
+| Where | `client-perf` |
+| Symptom | A client that ended early with status 1 looked like it had quit successfully with status 0. |
+| Cause | The report used the PTY helper's exit status. It now reports the child's status or signal separately. |
+| Fix | `9114f26f` |
+| Held by | `a client that ends early is reported with its own status, not the helper's`. |
+
+### C-025 Linux Chrome warnings were compared against macOS wording
+
+| Field | Record |
+| --- | --- |
+| Found | 2026-12-04. The container follow-up in `eecf5357`. |
+| Where | `session-compare` |
+| Symptom | The same browser ownership check failed comparison because each OS used its own warning sentence. |
+| Cause | The normalizer treated the recorded platform's warning as literal text. It now checks the message exact to each capture platform before using a token. |
+| Fix | `eecf5357` |
+| Held by | `Chrome ownership warnings only compare equal for the capture platform and warning field`. |
+
+### C-026 An interrupted session comparison left the fixture shell running
+
+| Field | Record |
+| --- | --- |
+| Found | 2026-12-04. The coordinating session found an `s03` shell still looping about half an hour after interruption (`migration/tools/linux-check/RESULTS.md:114`). |
+| Where | `session-compare` |
+| Symptom | A scripted tool command stayed alive after its comparison had ended. |
+| Cause | Cleanup did not close a detached command still waiting for the fixture's release file. |
+| Fix | `eecf5357` |
+| Held by | `cleanup ends a detached command that still waits under the fixture`. |
+
+### C-027 The daemon OAuth test depended on the public catalog being reachable
+
+| Field | Record |
+| --- | --- |
+| Found | 2026-12-04. The Linux container reproduced the setup warning, then macOS reproduced it with outbound internet blocked (`ed5b2345`). |
+| Where | `felan-daemon` tests |
+| Symptom | A scripted Anthropic login could fail its expected status on an offline machine even though the authentication steps worked. |
+| Cause | The new post-login catalog refresh reached the public model catalog. The test now sets `PI_OFFLINE`, with separate refresh checks using loopback. |
+| Fix | `ed5b2345` |
+| Held by | `oauth_setup_through_daemon_ipc` and the separate `catalog-refresh-failure` case. |
+
+### C-028 The paced stream benchmark mostly measured its scripted provider's timers
+
+| Field | Record |
+| --- | --- |
+| Found | 2026-12-04. PF1 and the quiet-machine comparison in `e2106ce0` and `7b0cf099`. |
+| Where | `perf-compare` |
+| Symptom | A lower daemon CPU load could look like slower stream throughput in wall time, even when provider-to-wire latency was unchanged. |
+| Cause | The fixture slept 1 ms every 64 deltas. Those timers took longer in the more idle Node process. The comparison added an unpaced benchmark without removing the paced measurements. |
+| Fix | `7b0cf099` |
+| Held by | `stream.long` and `stream.burst` measure the reply with and without fixture pacing. |
+
+### C-029 The child-close recording required one frame order the original did not always reproduce
+
+| Field | Record |
+| --- | --- |
+| Found | 2026-12-05. The TypeScript daemon missed its own recording in 1 of 10 runs (`bfe4f088`). |
+| Where | `session-compare` |
+| Symptom | The draft `close-child-question` case reported a frame-order difference, although its transcripts matched and TypeScript could show the same order. |
+| Cause | The root can publish a branch change while it waits on child shutdown. The recorder removed the unstable case from the active list and kept the draft. This does not resolve other child-close differences. |
+| Fix | `bfe4f088` |
+| Held by | nothing. The draft is not an active check. |
+
+### C-030 The agent rail checkpoint raced the memory status update
+
+| Field | Record |
+| --- | --- |
+| Found | 2026-12-05. `k6-subagent-complete` failed once in 26 rounds under a build on each daemon configuration (`56ff14b4`). |
+| Where | `tui-compare` |
+| Symptom | The rail compared against a working indicator or an empty row instead of a border on one side. |
+| Cause | The checkpoint could be taken before `Memory: 1 pending` moved the editor's top border, or before the work indicator cleared. It now waits for both. |
+| Fix | `56ff14b4` |
+| Held by | `k6-subagent-complete` in tmux. |
+
+### C-031 The live process tests selected the idle wait by step number
+
+| Field | Record |
+| --- | --- |
+| Found | 2026-12-05. The three tests timed out on both daemons after `5d198233` moved the steps (`77601e74`). |
+| Where | `session-compare` |
+| Symptom | All three live process checks waited for a tool message a second time instead of waiting for idle. |
+| Cause | They assumed the sixth step of `s02` was the idle wait. They now find it by the event it matches. |
+| Fix | `77601e74` |
+| Held by | The three checks in `migration/tools/session-compare/live-process.test.mjs`. |
+
+### C-032 The CLI dependency case terminated the client before attach
+
+| Field | Record |
+| --- | --- |
+| Found | 2026-12-05. The trial verification missed one CLI case on the native daemon (`60d8afe8`, `3414e89c`). |
+| Where | `cli-compare` |
+| Symptom | Otherwise equivalent runs captured a different set of attach and detach frames. |
+| Cause | The case sent `SIGTERM` when it saw the greeting, which either client can draw before attach. It now waits for the verbose notice after the attach reply. |
+| Fix | `3414e89c` |
+| Held by | `tui-dependency-defer`, re-recorded twice with the same seven frames. |
+
+### C-033 CLI cleanup treated a group of already exited members as still running
+
+| Field | Record |
+| --- | --- |
+| Found | 2026-12-05. `9539ff50` reproduced `EPERM` on macOS with an exited child its parent had not yet reaped. |
+| Where | `cli-compare` |
+| Symptom | Fixture cleanup could report `kill EPERM` although all remaining members of the group had already exited. |
+| Cause | macOS returns `EPERM`, not `ESRCH`, in that case. The tool now verifies that only exited members remain before accepting the result. |
+| Fix | `9539ff50` |
+| Held by | nothing specific to an all-exited group was confirmed. The separate repeated-signal defect is recorded below. |
+
+### C-034 The codemode comparator left some elapsed times literal
+
+| Field | Record |
+| --- | --- |
+| Found | 2026-12-05. The `k15` comparison follow-up in `d83df174`. |
+| Where | `session-compare` |
+| Symptom | Two otherwise equivalent runs could compare differently on elapsed fields or tool result timing text. |
+| Cause | The normalizer recognized integer `durationMs` values only and did not recognize the tool's wall-time sentence. The fix treats the nonnegative fractional duration the same and normalizes only the relevant result text. |
+| Fix | `d83df174` |
+| Held by | `durationMs normalizes nonnegative integers and fractions to the same token` and `only codemode result text gets a wall time token across artifacts`. |
+
+### C-035 CLI cleanup signalled the same group more than once
+
+| Field | Record |
+| --- | --- |
+| Found | 2026-12-05. A failed full run listed two members as exiting (`fa93d754`). |
+| Where | `cli-compare` |
+| Symptom | The comparison could end with `kill EPERM` and mark a product case failed after it had already run. |
+| Cause | The wrapper and daemon could share one group, but the tool signalled once per member. macOS could refuse the second signal while the first was ending the group. |
+| Fix | `fa93d754` |
+| Held by | `fixture cleanup signals each group once, even when the process list repeats it`. |
+
+### C-036 Setup recordings sampled before the login worker was ready
+
+| Field | Record |
+| --- | --- |
+| Found | 2026-12-05. The Linux TypeScript comparison did not save `catalog-refresh-agent-offline` (`migration/tools/linux-check/RESULTS.md:134`). |
+| Where | `session-compare` |
+| Symptom | The expected authentication prompt was not there when the case sampled the setup job. |
+| Cause | The job still reported `running`. TypeScript only publishes the prompt state in a `host.setup.read` response, so the case now samples until it reaches the expected nonpending state. |
+| Fix | `e41768f8` |
+| Held by | `catalog-refresh-agent-offline`, `catalog-refresh-login`, `catalog-refresh-failure` and `catalog-refresh-offline` on `k7b`. |
+
+### C-037 The shell fixture assumed two clock reads always landed apart
+
+| Field | Record |
+| --- | --- |
+| Found | 2026-12-05. The `m1/process-control` difference on Linux (`migration/tools/linux-check/RESULTS.md:101,136`). |
+| Where | `session-compare` |
+| Symptom | The same shell launch could fail comparison because its pending and started times fell in one millisecond. |
+| Cause | The clock rule assumed different timestamps. It now allows the Linux timestamps to coincide for the same verified launch and still checks the later values. |
+| Fix | `e41768f8` |
+| Held by | `Linux foreground shell launch times allow a same-millisecond pending and started phase`. |
+
+### C-038 The llama.cpp capture ended before the updated catalog could arrive
+
+| Field | Record |
+| --- | --- |
+| Found | 2026-12-05. Three `k16` cases ended on `run.updated` in Linux, `migration/tools/linux-check/RESULTS.md:144`. |
+| Where | `session-compare` |
+| Symptom | A successful or failed management command seemed to leave the catalog unchanged on one side of the comparison. |
+| Cause | The driver closed after idle. The daemon could still have a catalog projection queued. The cases now wait for `catalog.updated`. |
+| Fix | `e41768f8` |
+| Held by | `llama-management-refused`, `llama-management-success` and `llama-refresh-failure` on `k16`. |
+
+### C-039 Codemode scenarios depended on script engine startup time
+
+| Field | Record |
+| --- | --- |
+| Found | 2026-12-05. `codemode-nested-read` differed in three of three native runs in `d83df174`; I-030 records why. |
+| Where | `session-compare` |
+| Symptom | An equivalent nested call could land in another projection batch, which changed frame order or whether progress merged into the first frame. |
+| Cause | The Rust engine started within 25 ms, while the original took about 90 ms. The fixtures now hold capacity until the assistant branch update and release the last nested call separately. |
+| Fix | `9c8adbdb` |
+| Held by | `codemode-nested-read`, `codemode-nested-bash` and `codemode-only` on `k15`. |
+
+## What this ledger does not cover
+
+This ledger excludes work after `2b7b0834`, features still waiting for their first port, lint and formatting changes, and accepted differences that were not fixes for bugs in the original. `migration/INCOMPATIBILITIES.md` and `migration/MAP.md` list those differences and the open work. It also excludes observations with no confirmed fix, such as the reported Codex prompt cache misses (`migration/MAP.md:241`) and the missing `providerThinkingLevel` in a draft child-close case (`47156f23`). T-008 records a copied original bug whose disposition is known, even though neither implementation fixed it in this range.
+
+The evidence is commit messages, port documents, selected diffs and checks that the named cases exist. This ledger does not claim that every unnamed fix inside an implementation diff or every issue in a real deployment was found. The verification results in entries are historical. No benchmark, comparison, test, client or daemon was run to write this ledger.
