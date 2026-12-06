@@ -1,1 +1,1 @@
-{"running":true,"endpoint":"<fixture>/rt/runtime/ipc.sock","clientVersion":"0.41.1","compatible":true,"daemonVersion":"0.8.11","state":"ready","sessions":0,"runs":0,"activeTasks":0,"attachments":0,"restartRequired":false,"setupNeeds":[]}
+{"running":true,"endpoint":"<fixture>/rt/runtime/ipc.sock","clientVersion":"0.42.2","compatible":true,"daemonVersion":"0.8.15","state":"ready","sessions":0,"runs":0,"activeTasks":0,"attachments":0,"restartRequired":false,"setupNeeds":[]}

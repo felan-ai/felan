@@ -1,3 +1,3 @@
-Daemon 0.8.11: blocked
+Daemon 0.8.15: blocked
 Sessions: 0; runs: 0; active tasks: 0; attachments: 0
 Daemon shutdown failed at settlement: Error: Fixture shutdown could not settle. Cleanup cannot be retried safely; force-terminate the daemon process (pid <pid>) with `kill -9 <pid>`, then start Felan again.

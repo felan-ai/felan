@@ -1,5 +1,5 @@
 {"side":"editor","message":{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":1,"clientCapabilities":{}}}}
-{"side":"agent","message":{"jsonrpc":"2.0","id":1,"result":{"protocolVersion":1,"agentCapabilities":{"loadSession":true,"sessionCapabilities":{"close":{}}},"agentInfo":{"name":"felan","title":"Felan Code","version":"0.41.1"}}}}
+{"side":"agent","message":{"jsonrpc":"2.0","id":1,"result":{"protocolVersion":1,"agentCapabilities":{"loadSession":true,"sessionCapabilities":{"close":{}}},"agentInfo":{"name":"felan","title":"Felan Code","version":"0.42.2"}}}}
 {"side":"editor","message":{"jsonrpc":"2.0","id":2,"method":"session/new","params":{"cwd":"<root>/work","mcpServers":[]}}}
 {"side":"agent","message":{"jsonrpc":"2.0","id":2,"result":{"sessionId":"<id:6>"}}}
 {"side":"editor","message":{"jsonrpc":"2.0","id":3,"method":"session/prompt","params":{"sessionId":"<id:6>","prompt":[{"type":"text","text":"/plan"}]}}}

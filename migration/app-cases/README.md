@@ -1,6 +1,6 @@
 # Felan CLI reference cases
 
-These 56 cases record the built TypeScript CLI before it launches a client, contacts a daemon or checks for updates. The reference is Felan 0.41.1 on Node 22.23.4, with Agent Core 0.17.0 and Pi 1.7.0. Eight cases exit 0 and 48 exit 1. Both replays against the original passed 56/56 with no skips. This is not a test of a Rust binary.
+These 56 cases record the built TypeScript CLI before it launches a client, contacts a daemon or checks for updates. The first reference was Felan 0.41.1 on Node 22.23.4, with Agent Core 0.17.0 and Pi 1.7.0. Eight cases exited 0 and 48 exited 1. Both original replays passed 56/56 with no skips. This is not a test of a Rust binary.
 
 Each `.toml` stores the arguments and exit status. The matching `.stdout` and `.stderr` files store the two output streams separately. `@runtime@` represents the fresh absolute runtime directory, not a literal argument to Felan. Keep that substitution and the argument order when testing a future binary.
 
@@ -44,17 +44,25 @@ Two runs without normalization had one `values` difference: `suggest-daemon.stde
 
 ## Re-record and check
 
-Use macOS with `/usr/bin/sandbox-exec`, Python 3, Node 22.23.4 on `PATH`, rust-anything 5.1.0 and an already built worktree. Run from the repository root. Do not build, install or run the CLI directly. Review changes in the TypeScript return paths before recording. `--no-traps` disables unreviewed prompts. The distinct recorder name avoids collecting Felan commands from examples in the documentation.
+Use macOS with `/usr/bin/sandbox-exec`, Node.js 22.23.4 on `PATH` and the existing TypeScript build. Run one command at a time from the worktree root. Wait for any session, CLI, ACP or TUI comparison to finish before starting. Review changes in the TypeScript return paths first. Do not run these inputs directly.
 
 ```sh
-python3 -I -B migration/tools/cli-cases/check-isolation.py
-rust-anything app record . \
-  --inputs migration/tools/cli-cases/inputs.jsonl \
-  --name cli-reviewed-cases --no-traps \
-  --normalize 'runtime-root=fth\.[A-Za-z0-9]{6}' --json \
-  -- python3 migration/tools/cli-cases/original.py
-rust-anything app replay . --json
-rust-anything app replay . --json
+node migration/tools/cli-compare/run.mjs record --refresh
+node migration/tools/cli-compare/run.mjs compare --client ts
 ```
 
-Expect 56 inputs, zero collected examples and zero generated traps. Inspect changes to both streams and exit codes. A replay against a newly recorded wrapper failure can pass, so a replay alone does not establish that the CLI ran. Keep the approved reference outputs unless a change meets ADR-005.
+These commands also run the attached cases in `migration/cli-cases`. To limit either command to the application cases, build the selection from their manifests:
+
+```sh
+set --
+for manifest in migration/app-cases/*.toml; do
+  case_name=${manifest##*/}
+  set -- "$@" --only "${case_name%.toml}"
+done
+node migration/tools/cli-compare/run.mjs record --refresh "$@"
+node migration/tools/cli-compare/run.mjs compare --client ts "$@"
+```
+
+The runner keeps the arguments and replaces the recorded outputs only after two captures agree. A refresh also checks that no daemon frames or provider requests were sent and that the CLI exited with a numeric code. Inspect changes to both streams and the exit code before accepting them. The older `rust-anything` recorder and its inputs explain the original layout of these cases. Its `app record` command writes to `rust/app-cases`, which is no longer the checked-in directory.
+
+[Changes in the merged TypeScript build](../cli-cases/merged-reference-changes.md) lists the changed cases and their first differences.

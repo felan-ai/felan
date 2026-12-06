@@ -309,6 +309,30 @@
     "presentation": false
   },
   {
+    "name": "antigravity-enabled",
+    "extensionId": "antigravity",
+    "field": "enabled",
+    "type": "boolean",
+    "description": "Offer Antigravity models when the agy CLI is installed. They run under your agy sign-in",
+    "presentation": false
+  },
+  {
+    "name": "antigravity-path-to-agy-executable",
+    "extensionId": "antigravity",
+    "field": "pathToAgyExecutable",
+    "type": "string",
+    "description": "Absolute path to the agy executable instead of looking it up on PATH",
+    "presentation": false
+  },
+  {
+    "name": "antigravity-context-window",
+    "extensionId": "antigravity",
+    "field": "contextWindow",
+    "type": "number",
+    "description": "Override the estimated context window in tokens for every Antigravity model",
+    "presentation": false
+  },
+  {
     "name": "session-compaction-method",
     "extensionId": "sessionCompaction",
     "field": "method",

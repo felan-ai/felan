@@ -13,10 +13,11 @@ import { buildTap, readTap } from './native-tap.mjs';
 import { declareStreamingUsage, differences, normalize, rules } from './normalize.mjs';
 
 const reference = fileURLToPath(new URL('../../cli-cases', import.meta.url));
+const application = fileURLToPath(new URL('../../app-cases', import.meta.url));
 const scenarios = fileURLToPath(new URL('../../session-cases', import.meta.url));
 const options = {
   client: { type: 'string' }, 'client-cmd': { type: 'string' }, daemon: { type: 'string' },
-  'daemon-cmd': { type: 'string' }, only: { type: 'string', multiple: true },
+  'daemon-cmd': { type: 'string' }, only: { type: 'string', multiple: true }, refresh: { type: 'boolean' },
 };
 const artifactNames = ['stdout', 'stderr', 'exit.json', 'client.jsonl', 'provider.jsonl'];
 const json = value => JSON.stringify(value) + '\n';
@@ -229,6 +230,19 @@ function readReference(name, scenario) {
   return Object.fromEntries(seen.map(file => [file, readFileSync(join(directory, file), 'utf8')]));
 }
 
+function applicationRecording(name, artifacts) {
+  assert.equal(artifacts['client.jsonl'], '', 'Application cases cannot record daemon frames');
+  assert.equal(artifacts['provider.jsonl'], '', 'Application cases cannot record provider requests');
+  const { code, signal } = JSON.parse(artifacts['exit.json']);
+  assert(signal === null && Number.isInteger(code), 'Application cases need a numeric exit code');
+  const path = join(application, `${name}.toml`);
+  return [application, {
+    [`${name}.toml`]: readFileSync(path, 'utf8').replace(/^status\.code = \d+$/m, `status.code = ${code}`),
+    [`${name}.stdout`]: artifacts.stdout,
+    [`${name}.stderr`]: artifacts.stderr.replaceAll('<fixture>/rt', '/tmp/[..]/run'),
+  }];
+}
+
 // A case is skipped only when it cannot say anything about the pair under test. Every skip is printed.
 function skipReason(name, scenario, client, daemon) {
   if (daemon && (scenario.blocked || scenario.mismatch)) {
@@ -250,13 +264,16 @@ async function main() {
   accessSync(tsDaemon, constants.R_OK);
   const [mode, ...rest] = process.argv.slice(2);
   const { values } = parseArgs({ args: rest, options });
-  assert(['record', 'compare'].includes(mode), 'Usage: node migration/tools/cli-compare/run.mjs record | compare --client ts | compare --client-cmd /path/to/felan [--daemon ts | --daemon-cmd /path/to/felan-daemon]');
+  assert(['record', 'compare'].includes(mode), 'Usage: node migration/tools/cli-compare/run.mjs record [--refresh] | compare --client ts | compare --client-cmd /path/to/felan [--daemon ts | --daemon-cmd /path/to/felan-daemon]');
   assert(!values.client || values.client === 'ts', '--client only accepts ts');
   assert(!values.daemon || values.daemon === 'ts', '--daemon only accepts ts');
   assert(!(values.daemon && values['daemon-cmd']), 'Select one daemon');
   assert(!(values.client && values['client-cmd']), 'Select one client');
   if (mode === 'record') assert(!values.client && !values.daemon && !values['client-cmd'] && !values['daemon-cmd'], 'Record only uses TypeScript');
-  else assert(values.client || values['client-cmd'], 'Select a client');
+  else {
+    assert(!values.refresh, '--refresh only applies to record');
+    assert(values.client || values['client-cmd'], 'Select a client');
+  }
   const client = values['client-cmd'] && command(values['client-cmd']);
   const daemon = values['daemon-cmd'] && command(values['daemon-cmd']);
   const selected = [...originalCases(), ...Object.entries(attached)].filter(([name]) => !values.only || values.only.includes(name));
@@ -269,7 +286,7 @@ async function main() {
   process.on('SIGINT', stop); process.on('SIGTERM', stop);
   console.log('Normalization rules:');
   for (const [name, reason] of Object.entries(rules)) console.log(`  ${name}: ${reason}`);
-  const recordings = new Map();
+  const recordings = [];
   const declared = new Set();
   let matching = 0, skipped = 0;
   try {
@@ -283,34 +300,45 @@ async function main() {
       }
       try {
         const actual = await runCase(scenario, client, daemon);
+        const directory = join(reference, name);
         const input = original ? {} : { 'input.json': inputText(scenario) };
-        const expected = mode === 'record' ? (original ?? actual) : (original ?? readReference(name, scenario));
-        const withInput = mode === 'compare' ? { ...actual, ...input } : actual;
-        const observed = daemon ? differences(declareStreamingUsage(expected, declared), declareStreamingUsage(withInput, declared))
+        const expected = original ?? (mode === 'compare' || existsSync(directory) ? readReference(name, scenario) : undefined);
+        const withInput = { ...actual, ...input };
+        if (mode === 'record') {
+          const repeat = differences(actual, await runCase(scenario, client, daemon));
+          if (repeat.length) {
+            console.error(`${name}: TypeScript runs disagreed`);
+            for (const line of repeat) console.error(`  ${line}`);
+            continue;
+          }
+        }
+        const observed = !expected ? [] : values.refresh ? differences(original ? {} : { 'input.json': expected['input.json'] }, input)
+          : daemon ? differences(declareStreamingUsage(expected, declared), declareStreamingUsage(withInput, declared))
           : differences(expected, withInput);
-        if (mode === 'record') observed.push(...differences(actual, await runCase(scenario, client, daemon)));
         if (observed.length) {
-          console.error(`${name}: ${mode === 'record' ? 'recording did not reproduce' : 'mismatch'}`);
+          console.error(`${name}: ${values.refresh ? 'input changed' : 'mismatch'}`);
           for (const line of observed) console.error(`  ${line}`);
           continue;
         }
-        if (mode === 'record' && !original) recordings.set(name, { ...actual, ...input });
+        if (mode === 'record' && (values.refresh || !expected)) {
+          recordings.push(original ? applicationRecording(name, actual) : [directory, expected ? actual : withInput]);
+        }
         matching++;
       } catch (error) {
         console.error(`${name}: ${error.message}`);
       }
     }
-    if (mode === 'record' && matching === selected.length) {
-      mkdirSync(reference, { recursive: true });
-      for (const [name, artifacts] of recordings) {
-        const directory = join(reference, name);
+    if (mode === 'record' && (values.refresh || matching === selected.length)) {
+      for (const [directory, artifacts] of recordings) {
         mkdirSync(directory, { recursive: true });
-        for (const [file, content] of Object.entries(artifacts)) writeFileSync(join(directory, file), content);
+        for (const [file, content] of Object.entries(artifacts)) {
+          writeFileSync(join(directory, file), content, { flag: values.refresh ? 'w' : 'wx' });
+        }
       }
     }
     if (declared.has('streaming-usage')) console.log('declared difference applied: streaming-usage: usage on a streamed delta in JSON mode output (ADR-022, I-001).');
     const run = selected.length - skipped;
-    console.log(`${matching}/${run} cases matched${skipped ? `, ${skipped} skipped` : ''}${mode === 'record' && matching === run ? `; ${recordings.size} attached cases recorded` : ''}.`);
+    console.log(`${matching}/${run} cases matched${skipped ? `, ${skipped} skipped` : ''}${mode === 'record' ? `; ${values.refresh || matching === run ? recordings.length : 0} cases recorded` : ''}.`);
     return Number(matching !== run);
   } finally {
     process.off('SIGINT', stop); process.off('SIGTERM', stop);

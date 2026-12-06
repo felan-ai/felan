@@ -53,6 +53,9 @@ Options:
   --claude-code-auto-memory-enabled  Enable Claude Code auto-memory in addition to Felan memory
   --claude-code-path-to-claude-code-executable <string>  Absolute path to a Claude Code executable instead of the SDK-bundled binary
   --claude-code-inherit-anthropic-environment  Inherit exported ANTHROPIC_API_KEY, ANTHROPIC_AUTH_TOKEN and ANTHROPIC_BASE_URL; otherwise remove them from Claude Code’s environment to use the Claude plan login
+  --antigravity-enabled  Offer Antigravity models when the agy CLI is installed. They run under your agy sign-in
+  --antigravity-path-to-agy-executable <string>  Absolute path to the agy executable instead of looking it up on PATH
+  --antigravity-context-window <number>  Override the estimated context window in tokens for every Antigravity model
   --session-compaction-method <summary|classifier>  Summary generates a verified checkpoint; classifier selectively retains the prepared transcript when available
   --session-compaction-model <inherit|xhigh|high|medium|low>  Model tier for verified summaries; inherit uses the active session model
   --session-compaction-compact-before-cache-expiry  When idle, compact shortly before a known prompt-cache lifetime expires
