@@ -1,0 +1,20 @@
+{
+  "name": "Page through a running append, then reject the cursor after its anchor leaves the branch",
+  "legacyTranscripts": ["insights-blue"],
+  "steps": [
+    {"send": {"op": "hello", "params": {"clientVersion": "$version", "protocol": 1, "kind": "headless", "interactionKinds": ["form"], "capabilities": [], "target": "$target"}}},
+    {"send": {"op": "sessions.list", "params": {"cwd": "$cwd"}}, "expect": {"result.entries.0.session": "insights-blue"}},
+    {"send": {"op": "attach", "session": "insights-blue", "params": {"expected": "$identity"}}, "save": {"initialRevision": "result.snapshot.revision", "initialBranch": "result.snapshot.branch"}},
+    {"send": {"op": "session.history", "session": "insights-blue", "params": {"revision": "$initialRevision", "branch": "$initialBranch", "limit": 1}}, "save": {"cursor": "result.cursor"}, "expect": {"result.entries.0.entryId": "ab12bc35"}},
+    {"send": {"op": "prompt", "session": "insights-blue", "params": {"text": "Keep this turn open while the other page loads."}}, "save": {"run": "result.runId"}},
+    {"wait": {"change.type": "message.completed", "change.message.content.0.text": "Keep this turn open while the other page loads."}, "save": {"appendEntry": "change.message.entryId"}},
+    {"wait": {"change.type": "branch.updated", "change.branch": "$appendEntry"}, "save": {"appendRevision": "rev"}},
+    {"send": {"op": "session.history", "session": "insights-blue", "params": {"revision": "$initialRevision", "branch": "$initialBranch", "limit": 1}}, "reject": "resync_required"},
+    {"send": {"op": "session.history", "session": "insights-blue", "params": {"revision": "$initialRevision", "branch": "$initialBranch", "cursor": "$cursor", "limit": 1}}, "expect": {"result.revision": "$appendRevision", "result.branch": "$appendEntry", "result.entries.length": 1, "result.entries.0.entryId": "ab12bc34"}},
+    {"release": "complete"},
+    {"wait": {"change.type": "run.updated", "change.run.id": "$run", "change.run.state": "idle"}},
+    {"send": {"op": "session.branch.select", "session": "insights-blue", "params": {"entryId": "ab12bc34", "summarize": false}}},
+    {"send": {"op": "session.history", "session": "insights-blue", "params": {"revision": "$initialRevision", "branch": "$initialBranch", "cursor": "$cursor", "limit": 1}}, "reject": "resync_required"}
+  ],
+  "provider": [{"parts": [{"text": "The history page was released.", "after": "complete"}]}]
+}

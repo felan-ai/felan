@@ -7,7 +7,7 @@ use std::{
 
 use felan_client::{
     AttachOptions, AttachmentState, ConnectionStatus, Error, RequestOptions, SessionClient,
-    reducer::SessionStatus,
+    agent_host::history_join::join_older_history, reducer::SessionStatus,
 };
 use felan_protocol::Operation;
 use felan_tui_view::{
@@ -508,33 +508,47 @@ impl TuiSessionController {
 
     async fn load_history(&self, session: &str) {
         for _ in 0..3 {
-            let Some((mut cursor, revision, branch)) = self.with_snapshot(|snapshot| {
+            if self.closed.get() || self.selected.borrow().as_deref() != Some(session) {
+                return;
+            }
+            let Some((mut cursor, revision, branch, seam)) = self.with_snapshot(|snapshot| {
                 let snapshot = snapshot?;
                 Some((
-                    snapshot["history"]["cursor"].as_str()?.to_owned(),
+                    snapshot["history"]["cursor"].as_str().map(str::to_owned),
                     snapshot["revision"].as_u64()?,
                     snapshot["branch"].as_str()?.to_owned(),
+                    rows(&snapshot["history"]["entries"])
+                        .first()
+                        .and_then(|row| row["entryId"].as_str())
+                        .map(str::to_owned),
                 ))
             }) else {
                 return;
             };
+            let paging = cursor.as_deref().is_some_and(|s| !s.is_empty());
             let mut pages = Vec::new();
             let mut seen = HashSet::new();
             let mut retry = false;
-            loop {
-                if !seen.insert(cursor.clone()) {
+            while let Some(previous) = cursor.take().filter(|s| !s.is_empty()) {
+                if !seen.insert(previous.clone()) {
                     self.set_notice("Session history cursor repeated.");
                     return;
                 }
-                let reply = match self
+                let reply = self
                     .request(
                         Operation::SessionHistory,
-                        json!({"cursor":cursor, "limit":100, "revision":revision, "branch":branch}),
+                        json!({"cursor":previous, "limit":felan_protocol::limits::PAGE_ENTRIES, "revision":revision, "branch":branch}),
                         Some(session.into()),
                     )
-                    .await
-                {
-                    Ok(reply) => reply,
+                    .await;
+                if self.closed.get() || self.selected.borrow().as_deref() != Some(session) {
+                    return;
+                }
+                match reply {
+                    Ok(reply) => {
+                        cursor = reply["result"]["cursor"].as_str().map(str::to_owned);
+                        pages.push(reply);
+                    }
                     Err(error) if error.code == "resync_required" => {
                         retry = true;
                         break;
@@ -543,39 +557,55 @@ impl TuiSessionController {
                         self.set_notice(error.message);
                         return;
                     }
-                };
-                pages.push(rows(&reply["result"]["entries"]).to_vec());
-                let Some(next) = reply["result"]["cursor"].as_str() else {
-                    break;
-                };
-                cursor = next.into();
+                }
             }
-            if self.session_id().as_deref() != Some(session) {
-                return;
-            }
-            if retry
-                || !self.with_snapshot(|s| {
-                    s.is_some_and(|s| s["revision"] == revision && s["branch"] == branch)
-                })
-            {
+            if retry {
                 continue;
             }
-            let mut state = self.state.borrow_mut();
-            if let Some(history) = &mut state.history {
-                history.entries = pages
-                    .into_iter()
-                    .rev()
-                    .flatten()
-                    .chain(history.entries.drain(..))
-                    .collect();
+            let joined = self.with_snapshot(|snapshot| {
+                let Some(snapshot) = snapshot else {
+                    return false;
+                };
+                let mut state = self.state.borrow_mut();
+                merge_history(&mut state, snapshot);
+                let Some(history) = &mut state.history else {
+                    return false;
+                };
+                if paging {
+                    let older = pages
+                        .iter()
+                        .rev()
+                        .flat_map(|reply| rows(&reply["result"]["entries"]))
+                        .cloned()
+                        .collect();
+                    if !join_older_history(older, &mut history.entries, seam.as_deref()) {
+                        return false;
+                    }
+                } else {
+                    history.entries = rows(&snapshot["history"]["entries"]).to_vec();
+                }
+                let Presentation {
+                    history, echoes, ..
+                } = &mut *state;
+                let history = history.as_ref().map_or(&[][..], |h| h.entries.as_slice());
+                echoes.retain(|echo| {
+                    echo.message
+                        .as_deref()
+                        .is_none_or(|id| history.iter().any(|entry| entry["id"] == id))
+                });
                 state.generation = state.generation.wrapping_add(1);
+                true
+            });
+            if joined {
+                self.emit();
+                return;
             }
-            self.emit();
-            return;
         }
-        self.set_notice(
-            "Session history changed while loading. Retry history after the current turn settles.",
-        );
+        if !self.closed.get() {
+            self.set_notice(
+                "Session history changed while loading. Retry history after the current turn settles.",
+            );
+        }
     }
 }
 

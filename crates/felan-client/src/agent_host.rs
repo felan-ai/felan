@@ -8,6 +8,10 @@ use crate::{
     reducer::{items, string},
 };
 
+#[path = "history_join.rs"]
+pub mod history_join;
+use history_join::{join_older_history, retain_live_history};
+
 pub struct ClientAgentHost<'a> {
     client: &'a SessionClient,
     parent: &'a str,
@@ -98,59 +102,97 @@ impl<'a> ClientAgentHost<'a> {
     }
 
     pub async fn load_history(&self, session: &str) -> Result<Option<Vec<Message>>> {
+        let mut updates = self.client.subscribe();
         for _ in 0..3 {
-            let Some((branch, revision, mut cursor, history)) =
+            let Some((attachment, branch, revision, mut cursor, mut retained)) =
                 self.client.with_attachment(session, |a| {
-                    let snapshot = a?.state.snapshot.as_ref()?;
+                    let a = a?;
+                    let snapshot = a.state.snapshot.as_ref()?;
                     Some((
+                        a.id.clone(),
                         snapshot["branch"].clone(),
                         snapshot["revision"].clone(),
                         snapshot["history"]["cursor"].clone(),
-                        snapshot["history"]["entries"].clone(),
+                        items(&snapshot["history"]["entries"]).to_vec(),
                     ))
                 })
             else {
                 return Ok(None);
             };
-            let mut chunks = VecDeque::from([history]);
+            let seam = retained
+                .first()
+                .and_then(|row| row["entryId"].as_str())
+                .map(str::to_owned);
+            let mut retained_branch = branch.clone();
+            let mut retained_revision = revision.as_u64();
+            let mut retain = || {
+                self.client.with_attachment(session, |a| {
+                    let Some(snapshot) = a
+                        .filter(|a| a.id == attachment)
+                        .and_then(|a| a.state.snapshot.as_ref())
+                    else {
+                        return false;
+                    };
+                    let revision = snapshot["revision"].as_u64();
+                    if revision != retained_revision || snapshot["branch"] != retained_branch {
+                        retain_live_history(
+                            &mut retained,
+                            items(&snapshot["history"]["entries"]),
+                            snapshot["branch"] != retained_branch,
+                        );
+                        retained_revision = revision;
+                        retained_branch = snapshot["branch"].clone();
+                    }
+                    true
+                })
+            };
+            let mut pages = VecDeque::new();
             let mut seen = HashSet::new();
             let mut retry = false;
             while let Some(previous) = cursor.as_str().filter(|s| !s.is_empty()) {
                 if !seen.insert(previous.to_owned()) {
                     return Err(unavailable("Transcript cursor did not advance."));
                 }
-                let response = self
-                    .client
-                    .request(
-                        Operation::SessionHistory,
-                        json!({"cursor": previous, "revision": revision, "branch": branch}),
-                        RequestOptions {
-                            session: Some(session.to_owned()),
-                            id: None,
-                        },
-                    )
-                    .await?;
+                let request = self.client.request(
+                    Operation::SessionHistory,
+                    json!({"cursor": previous, "revision": revision, "branch": branch}),
+                    RequestOptions {
+                        session: Some(session.to_owned()),
+                        id: None,
+                    },
+                );
+                tokio::pin!(request);
+                let response = loop {
+                    tokio::select! {
+                        response = &mut request => break response?,
+                        update = updates.changed() => {
+                            if update.is_err() || !retain() {
+                                return Ok(None);
+                            }
+                        }
+                    }
+                };
                 if response["error"]["code"] == "resync_required" {
                     retry = true;
                     break;
                 }
-                let page = accepted(&response, None)?;
-                chunks.push_front(page["entries"].clone());
-                cursor = page["cursor"].clone();
+                cursor = accepted(&response, None)?["cursor"].clone();
+                pages.push_front(response);
             }
-            if !retry
-                && self.client.with_attachment(session, |a| {
-                    a.and_then(|a| a.state.snapshot.as_ref())
-                        .is_some_and(|s| s["branch"] == branch)
-                })
-            {
-                let entries = chunks
+            if !retain() {
+                return Ok(None);
+            }
+            if retry {
+                continue;
+            }
+            let older = pages
+                .iter()
+                .flat_map(|response| items(&response["result"]["entries"]))
+                .cloned()
+                .collect();
+            if join_older_history(older, &mut retained, seam.as_deref()) {
+                let entries = retained
                     .into_iter()
-                    .filter_map(|v| match v {
-                        Value::Array(values) => Some(values),
-                        _ => None,
-                    })
-                    .flatten()
                     .map(serde_json::from_value)
                     .collect::<std::result::Result<Vec<_>, _>>()?;
                 return Ok(Some(entries));

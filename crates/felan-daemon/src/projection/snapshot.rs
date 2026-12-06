@@ -1,10 +1,19 @@
 use super::*;
-use base64::{Engine as _, engine::general_purpose::URL_SAFE_NO_PAD};
-pub fn encode_history_cursor(session: &str, rev: i64, branch: &str, end: usize) -> String {
-    URL_SAFE_NO_PAD.encode(to_string(&json!([session, rev, branch, end])))
+use base64::{
+    Engine as _, alphabet,
+    engine::general_purpose::{GeneralPurpose, NO_PAD, URL_SAFE_NO_PAD},
+};
+
+pub fn encode_history_cursor(session: &str, through_entry_id: &str) -> String {
+    URL_SAFE_NO_PAD.encode(to_string(&json!([session, through_entry_id])))
 }
-fn cursor(text: &str, session: &str, revision: i64, branch: &str) -> Option<usize> {
-    let text = text
+
+fn decode_history_cursor(session: &str, token: &str) -> Option<String> {
+    const DECODER: GeneralPurpose = GeneralPurpose::new(
+        &alphabet::URL_SAFE,
+        NO_PAD.with_decode_allow_trailing_bits(true),
+    );
+    let mut text = token
         .split('=')
         .next()?
         .bytes()
@@ -16,13 +25,17 @@ fn cursor(text: &str, session: &str, revision: i64, branch: &str) -> Option<usiz
             _ => None,
         })
         .collect::<Vec<_>>();
-    let b = URL_SAFE_NO_PAD.decode(text).ok()?;
-    let a = felan_json::parse(std::str::from_utf8(&b).ok()?).ok()?;
-    if !a.is_array() || a[0] != session || a[1] != revision || a[2] != branch {
-        return None;
+    if text.len() % 4 == 1 {
+        text.pop();
     }
-    let n = a[3].as_f64()?;
-    (n >= 0. && n.fract() == 0. && n <= 9007199254740991.).then_some(n as usize)
+    let bytes = DECODER.decode(text).ok()?;
+    let Value::Array(values) = felan_json::parse(&String::from_utf8_lossy(&bytes)).ok()? else {
+        return None;
+    };
+    let [id, Value::String(anchor)] = values.as_slice() else {
+        return None;
+    };
+    (id == session && !anchor.is_empty()).then(|| anchor.clone())
 }
 impl SessionProjection {
     pub fn history(
@@ -39,9 +52,10 @@ impl SessionProjection {
         let entries = view.branch_entries();
         let mut end = entries.len();
         if let Some(token) = token.filter(|s| !s.is_empty()) {
-            end = cursor(token, &self.id, revision, &branch)
-                .filter(|n| *n <= end)
+            let index = decode_history_cursor(&self.id, token)
+                .and_then(|anchor| entries.iter().position(|entry| entry["id"] == anchor))
                 .ok_or_else(|| Error::new("resync_required", "resync_required"))?;
+            end = index + 1;
         }
         let mut page = vec![];
         let mut bytes = 0;
@@ -62,7 +76,7 @@ impl SessionProjection {
         page.reverse();
         let mut h = json!({"revision":revision,"branch":branch,"entries":page});
         if end > 0 {
-            h["cursor"] = json!(encode_history_cursor(&self.id, revision, &branch, end));
+            h["cursor"] = json!(encode_history_cursor(&self.id, s(&entries[end - 1]["id"])));
         }
         Ok(h)
     }
@@ -143,14 +157,7 @@ pub fn bound_snapshot(mut v: Value, budget: usize) -> Result<Value> {
     }
     if used > budget && !arr(&v["history"]["entries"]).is_empty() {
         let session = s(&v["session"]).to_owned();
-        let rev = v["revision"].as_i64().unwrap_or_default();
-        let branch = s(&v["branch"]).to_owned();
-        let err = || invalid("Invalid snapshot history cursor.");
         let h = &mut v["history"];
-        let start = match h["cursor"].as_str().filter(|s| !s.is_empty()) {
-            None => 0,
-            Some(t) => cursor(t, &session, rev, &branch).ok_or_else(err)?,
-        };
         let outside = used - size(h);
         let a = std::mem::replace(&mut h["entries"], Value::Array(Vec::new()));
         let mut entry_bytes = size(&a) - 2;
@@ -158,16 +165,11 @@ pub fn bound_snapshot(mut v: Value, budget: usize) -> Result<Value> {
             unreachable!("The history entries were checked above.");
         };
         let mut entries = VecDeque::from(entries);
-        let mut end = start;
         while used > budget
             && let Some(e) = entries.pop_front()
         {
             entry_bytes -= size(&e) + usize::from(!entries.is_empty());
-            end += 1;
-            if end as u64 > 9007199254740991 {
-                return Err(err());
-            }
-            h["cursor"] = json!(encode_history_cursor(&session, rev, &branch, end));
+            h["cursor"] = json!(encode_history_cursor(&session, s(&e["entryId"])));
             used = outside + size(h) + entry_bytes;
         }
         h["entries"] = Value::Array(entries.into());

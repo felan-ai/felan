@@ -68,11 +68,6 @@ pub(crate) async fn older_history(
         }
         let response = request(client, Operation::SessionHistory, json!({"revision": history["revision"], "branch": history["branch"], "cursor": next, "limit": PAGE_ENTRIES}), Some(session)).await?;
         let page = accepted(&response)?;
-        if page["revision"] != history["revision"] || page["branch"] != history["branch"] {
-            return Err(internal(
-                "Session changed while loading history; retry the attachment",
-            ));
-        }
         cursor = page["cursor"].as_str().map(str::to_owned);
         pages.push(response);
     }

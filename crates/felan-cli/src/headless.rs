@@ -398,11 +398,6 @@ async fn read_history(
             let page = &response["result"];
             let stamp = history_stamp
                 .get_or_insert_with(|| (page["revision"].clone(), page["branch"].clone()));
-            if page["revision"] != stamp.0 || page["branch"] != stamp.1 {
-                return Err(failed(
-                    "Session changed while loading history; retry the attachment",
-                ));
-            }
             let Some(cursor) = page["cursor"].as_str().filter(|s| !s.is_empty()) else {
                 pages.push_front(response);
                 return Ok((pages, interrupted));

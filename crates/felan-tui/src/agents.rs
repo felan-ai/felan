@@ -5,7 +5,9 @@ use std::{
 };
 
 use felan_client::{
-    AttachOptions, Error, SessionClient, agent_host::ClientAgentHost, reducer::SessionStatus,
+    AttachOptions, Error, SessionClient,
+    agent_host::{ClientAgentHost, history_join::retain_live_history},
+    reducer::SessionStatus,
 };
 use felan_protocol::{Execution, ExecutionState};
 use felan_tui_agents::{
@@ -291,29 +293,23 @@ pub(crate) async fn open(
                     .iter()
                     .map(|stream| stream["offset"].as_u64().unwrap_or(0))
                     .sum();
-                if child.projected == Some((revision, offsets)) {
+                let branch = string(&snapshot["branch"]);
+                let branch_changed = child.branch != branch;
+                if child.projected == Some((revision, offsets)) && !branch_changed {
                     return;
                 }
-                let live = rows(&snapshot["history"]["entries"]);
-                if let Some(last) = child
-                    .history
-                    .last()
-                    .map(|value| &value["id"])
-                    .and_then(|id| live.iter().position(|row| row["id"] == *id))
-                {
-                    child.history.extend_from_slice(&live[last + 1..]);
+                if branch_changed || child.projected.is_none_or(|(last, _)| last != revision) {
+                    retain_live_history(
+                        &mut child.history,
+                        rows(&snapshot["history"]["entries"]),
+                        branch_changed,
+                    );
+                    child.branch.clear();
+                    child.branch.push_str(branch);
                 }
-                let history = if child.history.is_empty()
-                    || child.history.last().map(|entry| &entry["id"])
-                        != live.last().map(|entry| &entry["id"])
-                {
-                    live
-                } else {
-                    &child.history
-                };
                 let projection = child.projector.project(
                     snapshot,
-                    history,
+                    &child.history,
                     transcript_settings(context.preferences.borrow().values()),
                     &[],
                     &[],
@@ -372,6 +368,7 @@ struct Child {
     session: String,
     _attachment: oneshot::Sender<()>,
     history: Vec<Value>,
+    branch: String,
     projector: TranscriptProjector,
     projected: Option<(u64, u64)>,
 }
@@ -394,6 +391,7 @@ impl Child {
             session,
             _attachment: attachment,
             history,
+            branch: String::new(),
             projector: TranscriptProjector::default(),
             projected: None,
         })

@@ -1,0 +1,119 @@
+[
+  {
+    "name": "live_append",
+    "older": [
+      {
+        "id": "a",
+        "entryId": "a"
+      }
+    ],
+    "retained": [
+      {
+        "id": "b",
+        "entryId": "b"
+      },
+      {
+        "id": "c",
+        "entryId": "c"
+      },
+      {
+        "id": "d",
+        "entryId": "d"
+      }
+    ],
+    "seam": "b",
+    "expected": [
+      {
+        "id": "a",
+        "entryId": "a"
+      },
+      {
+        "id": "b",
+        "entryId": "b"
+      },
+      {
+        "id": "c",
+        "entryId": "c"
+      },
+      {
+        "id": "d",
+        "entryId": "d"
+      }
+    ]
+  },
+  {
+    "name": "branch_change_drops_seam",
+    "older": [
+      {
+        "id": "a",
+        "entryId": "a"
+      }
+    ],
+    "retained": [
+      {
+        "id": "alternate",
+        "entryId": "alternate"
+      }
+    ],
+    "seam": "b",
+    "expected": null
+  },
+  {
+    "name": "restart_replaces_overlapping_message_ids",
+    "older": [
+      {
+        "id": "new-a",
+        "entryId": "a"
+      },
+      {
+        "id": "new-b",
+        "entryId": "b"
+      }
+    ],
+    "retained": [
+      {
+        "id": "old-a",
+        "entryId": "a"
+      },
+      {
+        "id": "old-b",
+        "entryId": "b"
+      },
+      {
+        "id": "c",
+        "entryId": "c"
+      }
+    ],
+    "seam": "retired",
+    "expected": [
+      {
+        "id": "new-a",
+        "entryId": "a"
+      },
+      {
+        "id": "new-b",
+        "entryId": "b"
+      },
+      {
+        "id": "c",
+        "entryId": "c"
+      }
+    ]
+  },
+  {
+    "name": "empty_snapshot",
+    "older": [
+      {
+        "id": "a",
+        "entryId": "a"
+      }
+    ],
+    "retained": [],
+    "expected": [
+      {
+        "id": "a",
+        "entryId": "a"
+      }
+    ]
+  }
+]

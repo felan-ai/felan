@@ -637,13 +637,17 @@ impl Registry {
         self.entry(id)?.projection.with_state(|p, v, s| {
             p.refresh(v, s)?;
             let m = s.session_metadata(id)?;
-            if args["revision"] != m["revision"] || args["branch"] != m["branch"] {
+            let cursor = args["cursor"].as_str();
+            if cursor.is_none()
+                && (args["revision"] != m["revision"]
+                    || args["branch"] != v.leaf.as_deref().unwrap_or(id))
+            {
                 return Err(reject("resync_required"));
             }
             p.history(
                 v,
                 m["revision"].as_i64().unwrap(),
-                args["cursor"].as_str(),
+                cursor,
                 args["limit"]
                     .as_u64()
                     .map_or(felan_protocol::limits::PAGE_ENTRIES, |n| n as usize),
