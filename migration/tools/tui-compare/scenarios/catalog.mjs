@@ -12,8 +12,9 @@ import m3 from './m3.mjs';
 import mermaid from './mermaid.mjs';
 import shortcuts from './shortcuts.mjs';
 import v8 from './v8.mjs';
+import { root as liveRootHistory } from './history/catalog.mjs';
 
-const original = [...m1, ...k2, ...k3, ...k5, ...k7, ...k7b, ...mermaid, ...shortcuts, ...v8];
+const original = [...m1, ...k2, ...k3, ...k5, ...k7, ...k7b, ...mermaid, ...shortcuts, ...v8, liveRootHistory];
 export default original;
 
 export function scenariosForHost(kind) {

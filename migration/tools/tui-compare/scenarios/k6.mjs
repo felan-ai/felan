@@ -1,4 +1,5 @@
 import { keys, screen } from '../../../../scripts/tui-parity/scenarios/helpers.mjs';
+import { child as liveChildHistory } from './history/catalog.mjs';
 
 const until = text => ({ wait: { text, timeoutMs: 12000 } });
 const idle = () => ({ wait: { idle: true, timeoutMs: 12000 } });
@@ -16,6 +17,7 @@ const finish = text => [until(text), idle(), screen('parent-result')];
 const agents = (id, steps, scripts, files) => ({ id, steps, provider: [startChild, ...scripts], files, model: { extraModels: [{ id: child, name: 'Notebook worker' }] } });
 
 export default [
+  liveChildHistory,
   agents('k6-subagent-complete', [
     ...start, until('Memory: 1 pending'),
     // While the parent is working, its spinner sits directly above the editor's top border.
