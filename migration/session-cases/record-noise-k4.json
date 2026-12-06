@@ -1,5 +1,10 @@
 {
   "config-settings": {
+    "fixture.json": {
+      "value": 0,
+      "order": 0,
+      "lineCount": 0
+    },
     "client-frames.jsonl": {
       "value": 10,
       "order": 0,
@@ -32,6 +37,11 @@
     }
   },
   "host-control": {
+    "fixture.json": {
+      "value": 0,
+      "order": 0,
+      "lineCount": 0
+    },
     "client-frames.jsonl": {
       "value": 8,
       "order": 0,
@@ -64,6 +74,11 @@
     }
   },
   "host-restart": {
+    "fixture.json": {
+      "value": 0,
+      "order": 0,
+      "lineCount": 0
+    },
     "client-frames.jsonl": {
       "value": 8,
       "order": 0,
@@ -96,6 +111,11 @@
     }
   },
   "host-stop": {
+    "fixture.json": {
+      "value": 0,
+      "order": 0,
+      "lineCount": 0
+    },
     "client-frames.jsonl": {
       "value": 8,
       "order": 0,
@@ -128,6 +148,11 @@
     }
   },
   "idle-eviction": {
+    "fixture.json": {
+      "value": 0,
+      "order": 0,
+      "lineCount": 0
+    },
     "client-frames.jsonl": {
       "value": 8,
       "order": 0,
@@ -160,6 +185,11 @@
     }
   },
   "input-queue": {
+    "fixture.json": {
+      "value": 0,
+      "order": 0,
+      "lineCount": 0
+    },
     "client-frames.jsonl": {
       "value": 9,
       "order": 0,
@@ -192,6 +222,11 @@
     }
   },
   "process-control": {
+    "fixture.json": {
+      "value": 0,
+      "order": 0,
+      "lineCount": 0
+    },
     "client-frames.jsonl": {
       "value": 11,
       "order": 0,
@@ -261,6 +296,11 @@
     }
   },
   "restart-running": {
+    "fixture.json": {
+      "value": 0,
+      "order": 0,
+      "lineCount": 0
+    },
     "client-frames.jsonl": {
       "value": 8,
       "order": 0,
@@ -293,6 +333,11 @@
     }
   },
   "s01": {
+    "fixture.json": {
+      "value": 0,
+      "order": 0,
+      "lineCount": 0
+    },
     "client-frames.jsonl": {
       "value": 8,
       "order": 0,
@@ -436,6 +481,11 @@
     }
   },
   "s05": {
+    "fixture.json": {
+      "value": 0,
+      "order": 0,
+      "lineCount": 0
+    },
     "client-frames.jsonl": {
       "value": 6,
       "order": 0,
@@ -468,6 +518,11 @@
     }
   },
   "s06": {
+    "fixture.json": {
+      "value": 0,
+      "order": 0,
+      "lineCount": 0
+    },
     "client-frames.jsonl": {
       "value": 7,
       "order": 0,
@@ -500,6 +555,11 @@
     }
   },
   "s07": {
+    "fixture.json": {
+      "value": 0,
+      "order": 0,
+      "lineCount": 0
+    },
     "client-frames.jsonl": {
       "value": 10,
       "order": 0,
@@ -569,6 +629,11 @@
     }
   },
   "s09": {
+    "fixture.json": {
+      "value": 0,
+      "order": 0,
+      "lineCount": 0
+    },
     "client-frames.jsonl": {
       "value": 9,
       "order": 0,
@@ -606,6 +671,11 @@
     }
   },
   "session-actions": {
+    "fixture.json": {
+      "value": 0,
+      "order": 0,
+      "lineCount": 0
+    },
     "client-frames.jsonl": {
       "value": 11,
       "order": 0,
@@ -638,6 +708,11 @@
     }
   },
   "session-cross-open": {
+    "fixture.json": {
+      "value": 0,
+      "order": 0,
+      "lineCount": 0
+    },
     "client-frames.jsonl": {
       "value": 9,
       "order": 0,
@@ -670,6 +745,11 @@
     }
   },
   "session-export-html": {
+    "fixture.json": {
+      "value": 0,
+      "order": 0,
+      "lineCount": 0
+    },
     "client-frames.jsonl": {
       "value": 5,
       "order": 0,
@@ -707,6 +787,11 @@
     }
   },
   "session-files": {
+    "fixture.json": {
+      "value": 0,
+      "order": 0,
+      "lineCount": 0
+    },
     "client-frames.jsonl": {
       "value": 12,
       "order": 0,
@@ -744,6 +829,11 @@
     }
   },
   "session-legacy": {
+    "fixture.json": {
+      "value": 0,
+      "order": 0,
+      "lineCount": 0
+    },
     "client-frames.jsonl": {
       "value": 2,
       "order": 0,
@@ -776,6 +866,11 @@
     }
   },
   "session-tree": {
+    "fixture.json": {
+      "value": 0,
+      "order": 0,
+      "lineCount": 0
+    },
     "client-frames.jsonl": {
       "value": 25,
       "order": 0,
@@ -855,6 +950,11 @@
     }
   },
   "markitdown-command": {
+    "fixture.json": {
+      "value": 0,
+      "order": 0,
+      "lineCount": 0
+    },
     "client-frames.jsonl": {
       "value": 4,
       "order": 0,
@@ -1035,6 +1135,11 @@
     }
   },
   "output-style": {
+    "fixture.json": {
+      "value": 0,
+      "order": 0,
+      "lineCount": 0
+    },
     "client-frames.jsonl": {
       "value": 5,
       "order": 0,
@@ -1067,6 +1172,11 @@
     }
   },
   "prompt-history": {
+    "fixture.json": {
+      "value": 0,
+      "order": 0,
+      "lineCount": 0
+    },
     "client-frames.jsonl": {
       "value": 4,
       "order": 0,
@@ -1099,6 +1209,11 @@
     }
   },
   "compact-branch": {
+    "fixture.json": {
+      "value": 0,
+      "order": 0,
+      "lineCount": 0
+    },
     "client-frames.jsonl": {
       "value": 8,
       "order": 0,
@@ -1131,6 +1246,11 @@
     }
   },
   "execution-child-tool": {
+    "fixture.json": {
+      "value": 0,
+      "order": 0,
+      "lineCount": 0
+    },
     "client-frames.jsonl": {
       "value": 9,
       "order": 0,
@@ -1147,7 +1267,7 @@
       "lineCount": 0
     },
     "control-store.json": {
-      "value": 43,
+      "value": 45,
       "order": 0,
       "lineCount": 0
     },
@@ -1168,6 +1288,11 @@
     }
   },
   "executions-empty": {
+    "fixture.json": {
+      "value": 0,
+      "order": 0,
+      "lineCount": 0
+    },
     "client-frames.jsonl": {
       "value": 8,
       "order": 0,
@@ -1200,6 +1325,11 @@
     }
   },
   "execution-cancel": {
+    "fixture.json": {
+      "value": 0,
+      "order": 0,
+      "lineCount": 0
+    },
     "client-frames.jsonl": {
       "value": 9,
       "order": 0,
@@ -1237,6 +1367,11 @@
     }
   },
   "execution-cancel-tree": {
+    "fixture.json": {
+      "value": 0,
+      "order": 0,
+      "lineCount": 0
+    },
     "client-frames.jsonl": {
       "value": 14,
       "order": 0,
@@ -1300,7 +1435,7 @@
       "lineCount": 0
     },
     "control-store.json": {
-      "value": 51,
+      "value": 53,
       "order": 0,
       "lineCount": 0
     },
@@ -1358,6 +1493,11 @@
     }
   },
   "fusion-compare": {
+    "fixture.json": {
+      "value": 0,
+      "order": 0,
+      "lineCount": 0
+    },
     "client-frames.jsonl": {
       "value": 6,
       "order": 0,
@@ -1390,6 +1530,11 @@
     }
   },
   "skill-command-delivery": {
+    "fixture.json": {
+      "value": 0,
+      "order": 0,
+      "lineCount": 0
+    },
     "client-frames.jsonl": {
       "value": 5,
       "order": 0,
@@ -1422,6 +1567,11 @@
     }
   },
   "skill-command-errors": {
+    "fixture.json": {
+      "value": 0,
+      "order": 0,
+      "lineCount": 0
+    },
     "client-frames.jsonl": {
       "value": 5,
       "order": 0,
@@ -1454,6 +1604,11 @@
     }
   },
   "skill-commands": {
+    "fixture.json": {
+      "value": 0,
+      "order": 0,
+      "lineCount": 0
+    },
     "client-frames.jsonl": {
       "value": 5,
       "order": 0,
@@ -1777,6 +1932,132 @@
     },
     "transcripts/1.jsonl": {
       "value": 8,
+      "order": 0,
+      "lineCount": 0
+    },
+    "transcripts/paths.json": {
+      "value": 1,
+      "order": 0,
+      "lineCount": 0
+    }
+  },
+  "acp-strict-abort": {
+    "fixture.json": {
+      "value": 0,
+      "order": 0,
+      "lineCount": 0
+    },
+    "client-frames.jsonl": {
+      "value": 6,
+      "order": 0,
+      "lineCount": 0
+    },
+    "server-frames.jsonl": {
+      "value": 26,
+      "order": 0,
+      "lineCount": 0
+    },
+    "provider-requests.jsonl": {
+      "value": 0,
+      "order": 0,
+      "lineCount": 0
+    },
+    "control-store.json": {
+      "value": 27,
+      "order": 0,
+      "lineCount": 0
+    },
+    "transcripts/1.jsonl": {
+      "value": 8,
+      "order": 0,
+      "lineCount": 0
+    },
+    "transcripts/paths.json": {
+      "value": 1,
+      "order": 0,
+      "lineCount": 0
+    }
+  },
+  "acp-strict-attach": {
+    "fixture.json": {
+      "value": 0,
+      "order": 0,
+      "lineCount": 0
+    },
+    "client-frames.jsonl": {
+      "value": 11,
+      "order": 0,
+      "lineCount": 0
+    },
+    "server-frames.jsonl": {
+      "value": 13,
+      "order": 0,
+      "lineCount": 0
+    },
+    "provider-requests.jsonl": {
+      "value": 0,
+      "order": 0,
+      "lineCount": 0
+    },
+    "control-store.json": {
+      "value": 9,
+      "order": 0,
+      "lineCount": 0
+    },
+    "transcripts/1.jsonl": {
+      "value": 3,
+      "order": 0,
+      "lineCount": 0
+    },
+    "transcripts/paths.json": {
+      "value": 1,
+      "order": 0,
+      "lineCount": 0
+    }
+  },
+  "acp-strict-restore": {
+    "fixture.json": {
+      "value": 0,
+      "order": 0,
+      "lineCount": 0
+    },
+    "client-frames.jsonl": {
+      "value": 14,
+      "order": 0,
+      "lineCount": 0
+    },
+    "server-frames.jsonl": {
+      "value": 27,
+      "order": 0,
+      "lineCount": 0
+    },
+    "provider-requests.jsonl": {
+      "value": 0,
+      "order": 0,
+      "lineCount": 0
+    },
+    "exports/session.jsonl": {
+      "value": 6,
+      "order": 0,
+      "lineCount": 0
+    },
+    "control-store.json": {
+      "value": 43,
+      "order": 0,
+      "lineCount": 0
+    },
+    "transcripts/1.jsonl": {
+      "value": 6,
+      "order": 0,
+      "lineCount": 0
+    },
+    "transcripts/2.jsonl": {
+      "value": 6,
+      "order": 0,
+      "lineCount": 0
+    },
+    "transcripts/3.jsonl": {
+      "value": 6,
       "order": 0,
       "lineCount": 0
     },

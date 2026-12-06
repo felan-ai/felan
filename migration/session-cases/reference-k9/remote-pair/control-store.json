@@ -9,7 +9,7 @@
     },
     {
       "key": "storeId",
-      "value": "b2ca0551-181d-4869-b1ac-1838ab93362c"
+      "value": "f1c8a78d-f630-4b39-87c7-6d218d8cb9f9"
     },
     {
       "key": "namespace",
@@ -21,7 +21,7 @@
     },
     {
       "key": "clock",
-      "value": "1796336555113"
+      "value": "1796529930629"
     }
   ],
   "projections": [],
@@ -30,14 +30,14 @@
     {
       "kind": "settings",
       "id": "settings",
-      "data": "{\"version\":1,\"settings\":{\"installId\":\"e7c7769e-c0fa-4a14-aa7d-b558c5b822fe\",\"share\":\"on-request\",\"projects\":[],\"apiUrl\":\"http://127.0.0.1:39179\",\"appliedShare\":\"on-request\"}}"
+      "data": "{\"version\":1,\"settings\":{\"installId\":\"2cedf02f-d760-4afe-b56a-929824eb03fa\",\"share\":\"on-request\",\"projects\":[],\"apiUrl\":\"http://127.0.0.1:39179\",\"appliedShare\":\"on-request\"}}"
     }
   ],
   "requests": [
     {
-      "id": "01a23e00-9466-7377-840b-d6d6a5215949",
+      "id": "01a24987-4183-72cb-b69f-0108eee7d8d3",
       "ord": 1,
-      "data": "{\"id\":\"01a23e00-9466-7377-840b-d6d6a5215949\",\"principal\":\"local:501:cli-8dfa3cf7124bf122b374e87a131209d4\",\"op\":\"host.stop\",\"admittedAt\":1796336555111,\"retainUntil\":1796941355111,\"identity\":{\"sha256\":\"1029c870c380a1a28adfa5426125a5a9c18d473cace98b63edc162339d1b561f\",\"bytes\":277},\"phase\":\"terminal\",\"response\":{\"v\":1,\"re\":\"01a23e00-9466-7377-840b-d6d6a5215949\",\"outcome\":\"accepted\",\"result\":{\"state\":\"draining\"}}}"
+      "data": "{\"id\":\"01a24987-4183-72cb-b69f-0108eee7d8d3\",\"principal\":\"local:501:cli-8dfa3cf7124bf122b374e87a131209d4\",\"op\":\"host.stop\",\"admittedAt\":1796529930627,\"retainUntil\":1797134730627,\"identity\":{\"sha256\":\"43bb9c368af421caccf4de0c4de83d361e943367cc5e68ca5c5aafec7756d1c0\",\"bytes\":277},\"phase\":\"terminal\",\"response\":{\"v\":1,\"re\":\"01a24987-4183-72cb-b69f-0108eee7d8d3\",\"outcome\":\"accepted\",\"result\":{\"state\":\"draining\"}}}"
     }
   ],
   "resources": [],

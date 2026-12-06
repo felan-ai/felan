@@ -1,6 +1,6 @@
-{"connection":"a","frame":{"v":1,"id":"01a23a39-41e9-750a-bd02-c328c1880ee0","op":"hello","params":{"clientVersion":"0.41.1","protocol":1,"kind":"headless","interactionKinds":["form"],"capabilities":[],"target":{"kind":"isolated","runtimeDir":"/private/tmp/felan-session-compare-m1/rt/runtime","fixtureRoot":"/private/tmp/felan-session-compare-m1/rt"}}}}
-{"connection":"a","frame":{"v":1,"id":"01a23a39-41ed-76c9-9a57-aeb8e930c364","op":"host.setup.start","params":{"kind":"login","provider":"discretestack","method":"api_key"}}}
-{"connection":"a","frame":{"v":1,"id":"01a23a39-48fb-777f-b3e9-f9658fcb17fe","op":"host.setup.read","params":{"jobId":"4ef98438-2fb4-44d7-b940-c49679edbdbe"}}}
-{"connection":"a","frame":{"v":1,"id":"01a23a39-48fc-796d-a332-b840f9d3ab21","op":"host.setup.answer","params":{"jobId":"4ef98438-2fb4-44d7-b940-c49679edbdbe","promptId":"326d4c3b-cb96-4740-904b-0dec43f1b651","text":"synthetic-key-for-setup"}}}
-{"connection":"a","frame":{"v":1,"id":"01a23a39-5006-7e0f-9ad5-9d56497b7844","op":"host.setup.read","params":{"jobId":"4ef98438-2fb4-44d7-b940-c49679edbdbe"}}}
-{"connection":"a","frame":{"v":1,"id":"01a23a39-5007-75e9-bedf-178d9d1daaf5","op":"host.setup.catalog","params":{}}}
+{"connection":"a","frame":{"v":1,"id":"01a24985-4c00-7e2a-b033-12063363001f","op":"hello","params":{"clientVersion":"0.42.2","protocol":1,"kind":"headless","interactionKinds":["form"],"capabilities":[],"target":{"kind":"isolated","runtimeDir":"/private/tmp/felan-session-compare-m1/rt/runtime","fixtureRoot":"/private/tmp/felan-session-compare-m1/rt"}}}}
+{"connection":"a","frame":{"v":1,"id":"01a24985-4c03-74f2-b29e-9dc9a4fdf3c6","op":"host.setup.start","params":{"kind":"login","provider":"discretestack","method":"api_key"}}}
+{"connection":"a","frame":{"v":1,"id":"01a24985-4da4-736a-abcd-295529578f3a","op":"host.setup.read","params":{"jobId":"aae36c79-fa38-40dd-a864-09fe7393783d"}}}
+{"connection":"a","frame":{"v":1,"id":"01a24985-4da5-7564-aa14-f20c1e944e96","op":"host.setup.answer","params":{"jobId":"aae36c79-fa38-40dd-a864-09fe7393783d","promptId":"b2de7b4e-2700-4782-9235-1d7aa50ae314","text":"synthetic-key-for-setup"}}}
+{"connection":"a","frame":{"v":1,"id":"01a24985-4dd8-7593-9844-d80ec452fc88","op":"host.setup.read","params":{"jobId":"aae36c79-fa38-40dd-a864-09fe7393783d"}}}
+{"connection":"a","frame":{"v":1,"id":"01a24985-4dd9-71da-80a2-3586c0246cbf","op":"host.setup.catalog","params":{}}}

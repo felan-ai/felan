@@ -259,6 +259,11 @@
     }
   },
   "cbm-absent": {
+    "fixture.json": {
+      "value": 0,
+      "order": 0,
+      "lineCount": 0
+    },
     "client-frames.jsonl": {
       "value": 5,
       "order": 0,
@@ -402,6 +407,11 @@
     }
   },
   "config-definitions": {
+    "fixture.json": {
+      "value": 0,
+      "order": 0,
+      "lineCount": 0
+    },
     "client-frames.jsonl": {
       "value": 8,
       "order": 0,
@@ -471,6 +481,11 @@
     }
   },
   "browser-authorize-detach": {
+    "fixture.json": {
+      "value": 0,
+      "order": 0,
+      "lineCount": 0
+    },
     "client-frames.jsonl": {
       "value": 7,
       "order": 0,
@@ -725,6 +740,11 @@
     }
   },
   "insights-save": {
+    "fixture.json": {
+      "value": 0,
+      "order": 0,
+      "lineCount": 0
+    },
     "client-frames.jsonl": {
       "value": 5,
       "order": 0,
@@ -767,6 +787,11 @@
     }
   },
   "insights-no-console": {
+    "fixture.json": {
+      "value": 0,
+      "order": 0,
+      "lineCount": 0
+    },
     "client-frames.jsonl": {
       "value": 6,
       "order": 0,
@@ -799,6 +824,11 @@
     }
   },
   "insights-open": {
+    "fixture.json": {
+      "value": 0,
+      "order": 0,
+      "lineCount": 0
+    },
     "client-frames.jsonl": {
       "value": 7,
       "order": 0,
@@ -910,6 +940,11 @@
     }
   },
   "memory-projection": {
+    "fixture.json": {
+      "value": 0,
+      "order": 0,
+      "lineCount": 0
+    },
     "client-frames.jsonl": {
       "value": 4,
       "order": 0,
@@ -962,6 +997,11 @@
     }
   },
   "memory-note": {
+    "fixture.json": {
+      "value": 0,
+      "order": 0,
+      "lineCount": 0
+    },
     "client-frames.jsonl": {
       "value": 4,
       "order": 0,
@@ -994,6 +1034,11 @@
     }
   },
   "memory-status": {
+    "fixture.json": {
+      "value": 0,
+      "order": 0,
+      "lineCount": 0
+    },
     "client-frames.jsonl": {
       "value": 3,
       "order": 0,
@@ -1088,6 +1133,11 @@
     }
   },
   "memory-restart-lock": {
+    "fixture.json": {
+      "value": 0,
+      "order": 0,
+      "lineCount": 0
+    },
     "client-frames.jsonl": {
       "value": 5,
       "order": 0,
@@ -1145,6 +1195,11 @@
     }
   },
   "memory-open": {
+    "fixture.json": {
+      "value": 0,
+      "order": 0,
+      "lineCount": 0
+    },
     "client-frames.jsonl": {
       "value": 4,
       "order": 0,
@@ -1177,6 +1232,11 @@
     }
   },
   "memory-stop": {
+    "fixture.json": {
+      "value": 0,
+      "order": 0,
+      "lineCount": 0
+    },
     "client-frames.jsonl": {
       "value": 4,
       "order": 0,
@@ -1229,6 +1289,11 @@
     }
   },
   "memory-open-failed": {
+    "fixture.json": {
+      "value": 0,
+      "order": 0,
+      "lineCount": 0
+    },
     "client-frames.jsonl": {
       "value": 4,
       "order": 0,

@@ -1,11 +1,11 @@
 {
   "version": 1,
   "kind": "memory",
-  "sessionId": "01a23cf9-60ae-76ae-9152-1e75e940bbc0",
-  "sessionFile": "2026-12-03T17-35-05-902Z_01a23cf9-60ae-76ae-9152-1e75e940bbc0.jsonl",
+  "sessionId": "01a24986-986b-7029-a4e8-fa6d802e4e0b",
+  "sessionFile": "2026-12-06T04-04-47-339Z_01a24986-986b-7029-a4e8-fa6d802e4e0b.jsonl",
   "projectKey": "56c8e6539170ea03d636aa00f5c7e8159cc70408b155bbff7d0d7827f85f3649",
   "projectRoot": "/private/tmp/felan-session-compare-m1/work",
-  "startedAt": "2026-12-03T17:35:05.902Z",
+  "startedAt": "2026-12-06T04:04:47.340Z",
   "status": "cancelled",
   "phase": "model",
   "checkpoints": [
@@ -30,6 +30,6 @@
     "totalTokens": 15,
     "costUsd": 0
   },
-  "finishedAt": "2026-12-03T17:35:06.192Z",
+  "finishedAt": "2026-12-06T04:04:47.635Z",
   "error": "This operation was aborted"
 }

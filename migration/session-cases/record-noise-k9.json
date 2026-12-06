@@ -1,5 +1,10 @@
 {
   "remote-configure": {
+    "fixture.json": {
+      "value": 0,
+      "order": 0,
+      "lineCount": 0
+    },
     "client-frames.jsonl": {
       "value": 7,
       "order": 0,
@@ -42,6 +47,11 @@
     }
   },
   "remote-pair": {
+    "fixture.json": {
+      "value": 0,
+      "order": 0,
+      "lineCount": 0
+    },
     "client-frames.jsonl": {
       "value": 3,
       "order": 0,
@@ -79,6 +89,11 @@
     }
   },
   "remote-publish": {
+    "fixture.json": {
+      "value": 0,
+      "order": 0,
+      "lineCount": 0
+    },
     "client-frames.jsonl": {
       "value": 4,
       "order": 0,
@@ -121,6 +136,11 @@
     }
   },
   "remote-prompt": {
+    "fixture.json": {
+      "value": 0,
+      "order": 0,
+      "lineCount": 0
+    },
     "client-frames.jsonl": {
       "value": 4,
       "order": 0,
@@ -163,6 +183,11 @@
     }
   },
   "remote-restart": {
+    "fixture.json": {
+      "value": 0,
+      "order": 0,
+      "lineCount": 0
+    },
     "client-frames.jsonl": {
       "value": 5,
       "order": 0,
@@ -205,6 +230,11 @@
     }
   },
   "remote-extension-command": {
+    "fixture.json": {
+      "value": 0,
+      "order": 0,
+      "lineCount": 0
+    },
     "client-frames.jsonl": {
       "value": 4,
       "order": 0,
@@ -247,6 +277,11 @@
     }
   },
   "remote-skill-command": {
+    "fixture.json": {
+      "value": 0,
+      "order": 0,
+      "lineCount": 0
+    },
     "client-frames.jsonl": {
       "value": 4,
       "order": 0,

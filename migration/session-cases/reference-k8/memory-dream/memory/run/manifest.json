@@ -1,11 +1,11 @@
 {
   "version": 1,
   "kind": "memory",
-  "sessionId": "01a24529-3040-71bf-8aa7-9fb7830f75ed",
-  "sessionFile": "2026-12-05T07-44-16-960Z_01a24529-3040-71bf-8aa7-9fb7830f75ed.jsonl",
+  "sessionId": "01a24986-47f8-7422-a897-cedee8ba36da",
+  "sessionFile": "2026-12-06T04-04-26-744Z_01a24986-47f8-7422-a897-cedee8ba36da.jsonl",
   "projectKey": "56c8e6539170ea03d636aa00f5c7e8159cc70408b155bbff7d0d7827f85f3649",
   "projectRoot": "/private/tmp/felan-session-compare-m1/work",
-  "startedAt": "2026-12-05T07:44:16.961Z",
+  "startedAt": "2026-12-06T04:04:26.744Z",
   "status": "completed",
   "phase": "publish",
   "checkpoints": [
@@ -31,5 +31,5 @@
     "costUsd": 0
   },
   "outputFingerprint": "7c1906232c19ff771dc3a568ba44890e2c8a8b3f349cf515ef7be515b0242be3",
-  "finishedAt": "2026-12-05T07:44:17.238Z"
+  "finishedAt": "2026-12-06T04:04:26.988Z"
 }

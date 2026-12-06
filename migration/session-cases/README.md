@@ -1,6 +1,6 @@
 # Session comparison
 
-These are black-box recordings of the built TypeScript daemon, version `0.8.11`, managed by `@felan-ai/felan` `0.41.1`. The default fixture runs a local Unix daemon with a scripted OpenAI completions provider and the three M1 extensions. They do not use a model account. The protocol is v1. The equivalence and isolation requirements are in `docs/rust/DECISIONS.md`, ADR-005, ADR-007 and ADR-008.
+These are black-box recordings of the built TypeScript daemon, version `0.8.15`, managed by `@felan-ai/felan` `0.42.2`, with Pi 1.8.0. They were recorded again on 2026-12-06 after main was merged into the port branch (ADR-040). `k20/reference/close-child-question` is the one recording kept from the earlier build, because its recorder excludes it. The default fixture runs a local Unix daemon with a scripted OpenAI completions provider and the three M1 extensions. They do not use a model account. The protocol is v1. The equivalence and isolation requirements are in `docs/rust/DECISIONS.md`, ADR-005, ADR-007 and ADR-008.
 
 ## Run
 
