@@ -14,12 +14,24 @@ export const cases = fileURLToPath(new URL('../../session-cases/', import.meta.u
 const fixtureRoot = () => join(realpathSync('/tmp'), 'felan-session-compare-m1');
 const dist = fileURLToPath(new URL('../../../apps/felan/dist/', import.meta.url));
 const active = new Set();
+function groupMembers(group) {
+  const rows = execFileSync('/bin/ps', ['-axww', '-o', 'pgid=,pid=,ppid=,uid=,stat=,command='], { encoding: 'utf8' });
+  return rows.split('\n').flatMap(row => {
+    const match = /^\s*(\d+)\s+(\d+)\s+(\d+)\s+(\d+)\s+(\S+)\s*(.*)$/u.exec(row);
+    return match && Number(match[1]) === group ? [{ pid: match[2], parent: match[3], uid: match[4], state: match[5], command: match[6].slice(0, 160) }] : [];
+  });
+}
 function killGroup(child) {
   if (!child.pid) return;
   try {
     process.kill(-child.pid, 'SIGKILL');
   } catch (e) {
-    if (e.code !== 'ESRCH') throw e;
+    if (e.code === 'ESRCH') return;
+    // A daemon that exited by itself and is not reaped yet leaves a group of zombies, which macOS refuses to signal.
+    const members = groupMembers(child.pid);
+    if (e.code === 'EPERM' && members.every(({ state }) => state.startsWith('Z'))) return;
+    e.message += `. Process group ${child.pid}: ${JSON.stringify(members)}`;
+    throw e;
   }
 }
 // The daemon runs a tool's command in a process group of its own, so the command outlives the daemon's group.

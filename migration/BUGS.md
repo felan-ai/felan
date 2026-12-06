@@ -10,7 +10,7 @@ The coordinating session adds an entry in the commit that fixes the defect or th
 | --- | ---: |
 | Defects of the Rust port | 98 |
 | Bugs of the TypeScript original | 9 |
-| Defects of comparison tools, fixtures and recordings | 39 |
+| Defects of comparison tools, fixtures and recordings | 40 |
 
 Counts by crate or tool are below. The shared WAL readiness check appears under both tools, but counts once in the group total.
 
@@ -47,7 +47,7 @@ Counts by crate or tool are below. The shared WAL readiness check appears under 
 | `felan-tui-view` | 2 | 0 | 0 |
 | `linux-check` | 0 | 0 | 3 |
 | `perf-compare` | 0 | 0 | 1 |
-| `session-compare` | 0 | 0 | 19 |
+| `session-compare` | 0 | 0 | 20 |
 | `tui-compare` | 0 | 0 | 4 |
 
 ## Defects of the Rust port
@@ -1663,6 +1663,17 @@ False matches come first. The other entries follow by date.
 | Cause | The Rust engine started within 25 ms, while the original took about 90 ms. The fixtures now hold capacity until the assistant branch update and release the last nested call separately. |
 | Fix | `9c8adbdb` |
 | Held by | `codemode-nested-read`, `codemode-nested-bash` and `codemode-only` on `k15`. |
+
+### C-040 One daemon that exited at startup failed every later case of a session comparison
+
+| Field | Record |
+| --- | --- |
+| Found | 2026-12-06. After main was merged, the Rust daemon refused the default host, which names an extension it did not have yet. The comparison of host `packaged` reported `kill EPERM` for the first case and `EEXIST: file already exists, mkdir '/private/tmp/felan-session-compare-m1'` for the ten others. |
+| Where | `session-compare` |
+| Symptom | A false failure for every case after the first, and no word on why the first failed. The same defect had been fixed in the command-line comparison as X13. |
+| Cause | The cleanup signals the daemon's process group. A daemon that exited by itself and is not reaped yet leaves a group of zombies, which macOS refuses to signal with `EPERM`. The cleanup treated only `ESRCH` as gone, threw, and left the fixture directory behind. |
+| Fix | The commit that adds this entry. A group whose members are all zombies counts as gone, and any other refusal names the members of the group. |
+| Held by | nothing. Checked by hand: the three cases now each report `Daemon closed before readiness.` |
 
 ## What this ledger does not cover
 
