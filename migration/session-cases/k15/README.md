@@ -22,3 +22,17 @@ node migration/session-cases/k15/record.mjs compare --daemon-cmd "$CARGO_TARGET_
 ```
 
 Replace `compare` with `probe` to compare fresh runs of both daemons without a reference. Run only one session comparison at a time.
+
+## Configured Bash wait
+
+`bash-foreground-cap` uses the M1 host. It configures a 0.25 second cap and requests 180000 seconds. The command creates a file that a second launch cannot overwrite. The driver releases the command only after the tool returns a running job. The recorder checks that the result did not arrive before the cap and that the same job finishes once. It compares the Bash declaration and stable promotion and completion fields without recording job IDs, paths, process IDs or timestamps.
+
+Use the isolated session recorder one case at a time:
+
+```sh
+node migration/session-cases/k15/record-bash-foreground-cap.mjs record --daemon ts
+node migration/session-cases/k15/record-bash-foreground-cap.mjs compare --daemon ts
+node migration/session-cases/k15/record-bash-foreground-cap.mjs compare --daemon-cmd "$CARGO_TARGET_DIR/release/felan-daemon"
+```
+
+The recorder writes the reference only after two TypeScript runs agree. Move the old `reference-k15/bash-foreground-cap/contract.json` aside before recording again.

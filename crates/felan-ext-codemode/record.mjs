@@ -8,6 +8,10 @@ if (!temp?.startsWith('/tmp/') || !process.env.HOME?.startsWith(temp) || !proces
 const pi = new URL('../../packages/agent-core/node_modules/@earendil-works/', import.meta.url);
 const agent = new URL('pi-coding-agent/dist/', pi);
 const codemode = new URL('pi-codemode/dist/', pi);
+for (const name of ['pi-codemode', 'pi-coding-agent']) {
+  const { version } = JSON.parse(await readFile(new URL(`${name}/package.json`, pi), 'utf8'));
+  if (version !== '1.8.0') throw Error(`Expected ${name} 1.8.0, found ${version}`);
+}
 const { PRELUDE_SOURCE } = await import(new URL('runtime/prelude-source.js', codemode));
 const { CODEMODE_SOURCE_GRAMMAR } = await import(new URL('source.js', codemode));
 const { createCodemodeToolDefinition } = await import(new URL('extensions/codemode/tool.js', agent));
@@ -92,6 +96,8 @@ const records = [
   ['plain-results', 'return { value: 42, nested: [true, null] }'],
   ['several-text-items', 'text("first"); text({second: true}); return [3]'],
   ['console-output', 'console.log("first", {x: 2}); text("middle"); console.warn(false); return "last"'],
+  ['shadow-tools', 'const tools = {echo: "local tools"}; return [tools.echo, await globalThis.tools.echo({message:"global tools"})]'],
+  ['shadow-console', 'let console = {log: value => `local ${value}`}; globalThis.console.warn("global console"); return console.log("console")'],
   ['throw-error', 'const one = () => { throw new Error("boom") }; one()'],
   ['syntax-error', 'return ('],
   ['awaited-tool-call', 'const message = await tools.echo({message:"hello"}); return message'],

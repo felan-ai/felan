@@ -16,7 +16,7 @@
         "timeout": {
           "type": "number",
           "minimum": 0,
-          "description": "Seconds to wait before promoting the same process to the background. Defaults to 120; 0 backgrounds immediately."
+          "description": "Seconds, not milliseconds, to wait before promoting the same process to the background. Defaults to and is capped at {timeout}; 0 backgrounds immediately."
         },
         "background": {
           "type": "boolean",
@@ -33,7 +33,7 @@
     "promptGuidelines": [
       "Use bash with background: true for long-running commands such as dev servers, watchers, and scripts the agent should not block on.",
       "Use tty: true when a command needs interactive stdin or control bytes; write_background_bash sends exact input to it.",
-      "Foreground commands are promoted to the background after their timeout without restarting; timeout: 0 promotes immediately.",
+      "Foreground commands are promoted to the background after their timeout in seconds, at most {timeout}, without restarting; timeout: 0 promotes immediately.",
       "Background process completion messages arrive automatically; continue useful work instead of polling when the current task does not need to block.",
       "After starting a background process, inspect output with read_background_bash; do not use wait_background_bash just to read output.",
       "Use wait_background_bash only when you need to wait for the process to finish or check whether it has finished.",

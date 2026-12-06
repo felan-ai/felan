@@ -537,7 +537,7 @@ fn recorded(case: &str, file: &str) -> Vec<Value> {
 #[tokio::test]
 #[cfg_attr(not(feature = "migration"), ignore = "needs the TypeScript original")]
 async fn definitions_and_violet_match_provider_requests() {
-    let f = Fixture::new().await;
+    let mut f = Fixture::new().await;
     let tools = f.r.tools();
     let request = felan_json::parse(
         recorded("s01", "provider-requests.jsonl")[0]["body"]
@@ -563,12 +563,7 @@ async fn definitions_and_violet_match_provider_requests() {
         felan_json::to_string(&json!(actual)),
         felan_json::to_string(&json!(expect))
     );
-    if let Some(defs) = oracle("definitions", &Value::Null) {
-        assert_eq!(
-            defs,
-            felan_json::parse(include_str!("../src/tools.json")).unwrap()
-        );
-    }
+    check_declarations(&f, &Value::Null);
     let req = felan_json::parse(
         recorded("s03", "provider-requests.jsonl")[1]["body"]
             .as_str()
@@ -588,7 +583,36 @@ async fn definitions_and_violet_match_provider_requests() {
     );
     assert_eq!(result["content"][0]["text"], frame["output"]);
     assert_eq!(result["details"]["truncated"], frame["truncated"]);
+    let config = json!({"foregroundTimeoutSeconds":7.25});
+    f.step("$reload", json!({"config":config})).await.unwrap();
+    check_declarations(&f, &config);
     f.shutdown().await;
+}
+fn check_declarations(f: &Fixture, config: &Value) {
+    if let Some(definitions) = oracle("definitions", config) {
+        let tools = f.r.tools();
+        let declarations: Vec<_> = tools
+            .values()
+            .map(|actual| {
+                let tool = actual.tool.declaration();
+                let mut declaration = json!({
+                    "name":tool.name,
+                    "label":actual.tool.label(),
+                    "description":tool.description,
+                    "parameters":tool.parameters,
+                    "promptSnippet":actual.metadata.prompt_snippet,
+                });
+                if !actual.metadata.prompt_guidelines.is_empty() {
+                    declaration["promptGuidelines"] = json!(actual.metadata.prompt_guidelines);
+                }
+                declaration
+            })
+            .collect();
+        assert_eq!(
+            felan_json::to_string(&json!(declarations)),
+            felan_json::to_string(&definitions)
+        );
+    }
 }
 fn normalize(v: &mut Value) {
     use regex::Regex;
@@ -723,6 +747,22 @@ async fn detached_tool_matrix() {
 #[cfg_attr(not(feature = "migration"), ignore = "needs the TypeScript original")]
 async fn promotion_and_pty_matrix() {
     compare(json!([["bash",{"command":"sleep 1; printf promoted","timeout":0.01}],["wait_background_bash",{"id":"$id","timeout":10}],["read_background_bash",{"id":"$id"}],["bash",{"command":"printf terminal","tty":true}],["bash",{"command":"sleep 1; exit 2","timeout":0}],["wait_background_bash",{"id":"$id","timeout":10}]] )).await;
+}
+
+#[tokio::test]
+#[cfg_attr(not(feature = "migration"), ignore = "needs the TypeScript original")]
+async fn configured_cap_leaves_zero_pty_and_job_waits_unchanged() {
+    compare(json!([
+        ["$reload",{"config":{"foregroundTimeoutSeconds":0}}],
+        ["bash",{"command":"while [ ! -f release ]; do sleep 0.05; done","timeout":0}],
+        ["wait_background_bash",{"id":"$id","timeout":0}],
+        ["$release",{}],
+        ["wait_background_bash",{"id":"$id","timeout":10}],
+        ["bash",{"command":"sleep 0.5; printf terminal","tty":true,"timeout":10}],
+        ["bash",{"command":"sleep 0.5; printf detached","background":true,"timeout":10}],
+        ["wait_background_bash",{"id":"$id","timeout":10}],
+    ]))
+    .await;
 }
 
 #[tokio::test]

@@ -34,14 +34,16 @@ try {
   let active = ['bash'];
   async function load(config) {hooks.clear();tools.clear();commands.clear();messages.length=0;active=["bash"];await extension({ runtime, ui, config, on: (n, h) => hooks.set(n, h), registerTool: t => tools.set(t.name, t), registerCommand: (n,c) => commands.set(n,c), registerShortcut() {}, sendMessage: (m,o) => messages.push({m,o}), getActiveTools: () => active, setActiveTools: n => active = n });
   await hooks.get('session_start')({}, ctx);}
-  await load();
+  const parts = [];
+  for await (const part of process.stdin) parts.push(part);
+  const input = JSON.parse(Buffer.concat(parts).toString('utf8') || 'null');
+  await load(process.argv[2] === 'definitions' ? input ?? undefined : undefined);
   const cleanups = [];
   try {
     if (process.argv[2] === 'definitions') {
       console.log(JSON.stringify([...tools.values()].map(({name,label,description,parameters,promptSnippet,promptGuidelines}) => ({name,label,description,parameters,promptSnippet,promptGuidelines})), null, 2));
     } else {
-      const parts=[]; for await (const part of process.stdin) parts.push(part);
-      const steps=JSON.parse(Buffer.concat(parts).toString('utf8'));
+      const steps = input;
       const results = []; let id, cursor;
       for (const [name,args] of steps) {
         if (args.id === '$id') args.id = id;

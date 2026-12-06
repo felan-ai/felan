@@ -239,14 +239,21 @@ impl State {
         }
         self.registered
             .get_or_try_init(|| async {
+                let timeout = felan_json::to_string(&json!(self.timeout));
                 for d in DEFINITIONS.as_array().unwrap() {
                     let name = text(d, "name").to_owned();
+                    let mut parameters = d["parameters"].clone();
+                    if name == "bash" {
+                        let field = &mut parameters["properties"]["timeout"]["description"];
+                        *field =
+                            Value::String(field.as_str().unwrap().replace("{timeout}", &timeout));
+                    }
                     let s = self.clone();
                     let tool = ExtensionTool {
                         declaration: Tool {
                             name: name.clone(),
                             description: text(d, "description").into(),
-                            parameters: d["parameters"].clone(),
+                            parameters,
                             constrained_sampling: None,
                         },
                         label: text(d, "label").into(),
@@ -275,7 +282,9 @@ impl State {
                                 .as_array()
                                 .into_iter()
                                 .flatten()
-                                .filter_map(|s| s.as_str().map(str::to_owned))
+                                .filter_map(|s| {
+                                    s.as_str().map(|s| s.replace("{timeout}", &timeout))
+                                })
                                 .collect(),
                             ..Default::default()
                         },
@@ -312,12 +321,16 @@ impl State {
                     .ok_or_else(|| RtError::message("command must be a string"))?;
                 let pty = a["tty"] == true;
                 let bg = a["background"] == true;
-                let fg = !pty && !bg && timeout > 0.;
+                let foreground_timeout = timeout.min(self.timeout);
+                let fg = !pty && !bg && foreground_timeout > 0.;
                 let normalized = (!pty && !fg)
                     .then(|| normalize_background_command(cmd))
                     .flatten();
                 let v = if fg {
-                    match m.foreground(cmd, timeout, session, signal).await? {
+                    match m
+                        .foreground(cmd, foreground_timeout, session, signal)
+                        .await?
+                    {
                         Foreground::Done(r) => return Ok(r),
                         Foreground::Promoted(v) => v,
                     }

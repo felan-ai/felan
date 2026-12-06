@@ -1,0 +1,44 @@
+{
+  "tool": {
+    "type": "function",
+    "function": {
+      "name": "bash",
+      "description": "Execute a Bash command in the current working directory. Set background: true for long-running commands and inspect output with read_background_bash.",
+      "parameters": {
+        "type": "object",
+        "required": [
+          "command"
+        ],
+        "properties": {
+          "command": {
+            "type": "string",
+            "description": "Bash command to execute"
+          },
+          "timeout": {
+            "type": "number",
+            "minimum": 0,
+            "description": "Seconds, not milliseconds, to wait before promoting the same process to the background. Defaults to and is capped at 0.25; 0 backgrounds immediately."
+          },
+          "background": {
+            "type": "boolean",
+            "description": "Start a background process and return immediately"
+          },
+          "tty": {
+            "type": "boolean",
+            "description": "Start with a PTY so write_background_bash can send stdin and control bytes"
+          }
+        },
+        "additionalProperties": false
+      }
+    }
+  },
+  "promoted": {
+    "command": "set -C; : > bash-started || exit 29; until [ -f bash-release ]; do /bin/sleep 0.02; done",
+    "status": "running"
+  },
+  "completed": {
+    "customType": "felan-background-bash-completion",
+    "status": "completed",
+    "exitCode": 0
+  }
+}

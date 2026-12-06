@@ -262,11 +262,7 @@ fn run<'js>(
         let run: Function = api.get("run")?;
         let settle: Function = api.get("settle")?;
         let stalled: Function = api.get("stalled")?;
-        let script: Function = eval(
-            &ctx,
-            &format!("(async (tools, console) => {{{code}\n}})"),
-            "codemode.js",
-        )?;
+        let script: Function = eval(&ctx, &format!("(async () => {{{code}\n}})"), "codemode.js")?;
         run.call::<_, ()>((script,))?;
         loop {
             if state.finished.get()
