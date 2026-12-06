@@ -1,10 +1,31 @@
+import type { Logger } from '@felan-ai/agent-core';
 import type { SetupDependency } from '@felan-ai/daemon/session-runtime';
+import { ANTIGRAVITY_CONFIG, isAntigravityReady } from '@felan-ai/ext-antigravity';
 import { inspectBackgroundBashRuntime } from '@felan-ai/ext-background-bash';
 import { inspectAgentBrowserRuntime, installManagedAgentBrowser, MANAGED_AGENT_BROWSER_VERSION } from '@felan-ai/ext-browser';
 import { inspectClaudeCodeRuntime, installManagedClaudeAgentSdk, MANAGED_CLAUDE_AGENT_SDK_VERSION } from '@felan-ai/ext-claude-code';
 import { inspectCodebaseMemoryRuntime, installManagedCodebaseMemory, MANAGED_CODEBASE_MEMORY_VERSION } from '@felan-ai/ext-codebase-memory';
 import { detectMarkitdown, installManagedMarkitdown } from '@felan-ai/ext-markitdown';
 import { inspectRtkRuntime, installManagedRtk, MANAGED_RTK_VERSION } from '@felan-ai/ext-rtk-optimizer';
+import type { DaemonGlobalSettings } from './global-settings.js';
+import { resolveExtensionConfigSettings, type FelanSettings } from './settings.js';
+
+/**
+ * Antigravity drives the agy CLI the user installed, so it has nothing to install and no row in the dependency
+ * checklist. It still counts as a model provider unless the user turns it off in its extension settings.
+ * The check takes its own logger because the host setup runtime logs nowhere, and a failed check is the only place
+ * that can say why no session starts.
+ */
+export function antigravityModelProvider(
+  readSettings: () => Promise<DaemonGlobalSettings>, logger: Pick<Logger, 'warn' | 'debug'>,
+): Pick<SetupDependency, 'extension' | 'check'> {
+  return { extension: 'antigravity', check: async () => {
+    const settings = await readSettings() as FelanSettings;
+    const config = resolveExtensionConfigSettings(settings, [ANTIGRAVITY_CONFIG]).configs.get(ANTIGRAVITY_CONFIG.id);
+    return { available: await isAntigravityReady(config ?? {}, logger) };
+  } };
+}
+
 export const setupDependencies: readonly SetupDependency[] = [
   { id: 'background-bash', extension: 'backgroundBash', revision: 1, label: 'Background processes',
     description: 'Detached processes require standard POSIX shell and process utilities. No OS utilities will be installed.',

@@ -1131,6 +1131,12 @@ ignores it in v1 envelopes.
   response asked for no tool calls, or whose tool calls end the run, takes its
   normal course; that run ends or holds at a later step. Busy providers and
   in-flight runtime operations keep the hold waiting too.
+- A control request gets its answer on the socket that sent it, and the daemon
+  keeps that socket open while the hold waits. Daemons before 0.8.15 closed
+  every socket that sent no `hello` after two seconds, so a control `hold` that
+  waited longer lost its answer while the hold went on. A caller that loses the
+  socket polls `host.status`: `held` means the hold took effect, and a `state`
+  other than `draining` means it ended without one.
 - If an interaction waits for a person (state `waiting`, any scope) or a live
   non-detached process runs when the hold arrives, the daemon answers
   `outcome: 'rejected'`, `state: 'ready'`, `error.code: 'busy'` at once and

@@ -35,9 +35,12 @@ export function supportsBackgroundBashModel(model: unknown): boolean {
   return model !== undefined;
 }
 
-const BashParams = Type.Object({
+const createBashParams = (foregroundTimeoutSeconds: number) => Type.Object({
   command: Type.String({ description: 'Bash command to execute' }),
-  timeout: Type.Optional(Type.Number({ minimum: 0, description: 'Seconds to wait before promoting the same process to the background. Defaults to 120; 0 backgrounds immediately.' })),
+  timeout: Type.Optional(Type.Number({
+    minimum: 0,
+    description: `Seconds, not milliseconds, to wait before promoting the same process to the background. Defaults to and is capped at ${foregroundTimeoutSeconds}; 0 backgrounds immediately.`,
+  })),
   background: Type.Optional(Type.Boolean({
     description: 'Start a background process and return immediately',
   })),
@@ -75,7 +78,7 @@ const WriteBackgroundBashParams = Type.Object({
   chars: Type.String({ description: 'Exact text or control bytes to write to a PTY process' }),
 }, { additionalProperties: false });
 
-type BashParams = Static<typeof BashParams>;
+type BashParams = Static<ReturnType<typeof createBashParams>>;
 type ListBackgroundBashParams = Static<typeof ListBackgroundBashParams>;
 type ReadBackgroundBashParams = Static<typeof ReadBackgroundBashParams>;
 type WaitBackgroundBashParams = Static<typeof WaitBackgroundBashParams>;
@@ -297,25 +300,27 @@ export function createBackgroundBashExtension(): FelanExtension {
       promptGuidelines: [
         'Use bash with background: true for long-running commands such as dev servers, watchers, and scripts the agent should not block on.',
         'Use tty: true when a command needs interactive stdin or control bytes; write_background_bash sends exact input to it.',
-        'Foreground commands are promoted to the background after their timeout without restarting; timeout: 0 promotes immediately.',
+        `Foreground commands are promoted to the background after their timeout in seconds, at most ${config.foregroundTimeoutSeconds}, without restarting; timeout: 0 promotes immediately.`,
         'Background process completion messages arrive automatically; continue useful work instead of polling when the current task does not need to block.',
         'After starting a background process, inspect output with read_background_bash; do not use wait_background_bash just to read output.',
         'Use wait_background_bash only when you need to wait for the process to finish or check whether it has finished.',
         'Use list_background_bash to discover processes started in this root session and workspace, including its subagents.',
       ],
-      parameters: BashParams,
+      parameters: createBashParams(config.foregroundTimeoutSeconds),
       async execute(_toolCallId, params: BashParams, signal, _onUpdate, ctx) {
         if (signal?.aborted) throw new Error('Command cancelled');
         const timeoutSeconds = params.timeout ?? config.foregroundTimeoutSeconds;
+        // Some models pass milliseconds; the configured timeout caps the wait so a misread value cannot block the session for hours.
+        const foregroundSeconds = Math.min(timeoutSeconds, config.foregroundTimeoutSeconds);
         const interactive = params.tty === true;
-        const foreground = !interactive && params.background !== true && timeoutSeconds > 0;
+        const foreground = !interactive && params.background !== true && foregroundSeconds > 0;
         const normalized = interactive || foreground
           ? { command: params.command, rtkRewriteRemoved: false }
           : normalizeBackgroundCommand(params.command);
         let job: BackgroundBashJob;
         if (foreground) {
           const result = await runForegroundCommand(manager, pi.runtime, storage, params.command, {
-            timeoutMs: timeoutSeconds * 1_000,
+            timeoutMs: foregroundSeconds * 1_000,
             noticeSession: ctx.sessionManager.getSessionId(),
             ...(signal === undefined ? {} : { signal }),
           });

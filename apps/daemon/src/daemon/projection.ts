@@ -14,7 +14,7 @@ import type { SessionBinding } from './session-lifecycle-contracts.js';
 import { messageDisplay } from './message-display.js';
 import { sessionTip } from './session-cursor.js';
 import { catalogEntry, plainJson, sanitizeMessage, toolId, toolName, undisplayableMessage } from './message-sanitize.js';
-import { boundSnapshot } from './snapshot-bounds.js';
+import { boundSnapshot, decodeHistoryCursor, encodeHistoryCursor } from './snapshot-bounds.js';
 import type { HeldInput } from './run-hold.js';
 
 export type ProjectionOutput = SessionEvent | TextStreamEvent;
@@ -303,11 +303,10 @@ export class SessionProjection {
     const entries = this.session.sessionManager.getBranch().filter(isMessageEntry);
     let end = entries.length;
     if (cursor) {
-      let parsed: unknown;
-      try { parsed = JSON.parse(Buffer.from(cursor, 'base64url').toString('utf8')); } catch { throw new Error('resync_required'); }
-      if (!Array.isArray(parsed) || parsed[0] !== this.id || parsed[1] !== revision || parsed[2] !== branch
-        || !Number.isSafeInteger(parsed[3]) || parsed[3] < 0 || parsed[3] > end) throw new Error('resync_required');
-      end = parsed[3] as number;
+      const through = decodeHistoryCursor(this.id, cursor);
+      const index = through === undefined ? -1 : entries.findIndex(entry => entry.id === through);
+      if (index < 0) throw Object.assign(new Error('resync_required'), { code: 'resync_required' });
+      end = index + 1;
     }
     const page: Message[] = [];
     let bytes = 0;
@@ -319,7 +318,7 @@ export class SessionProjection {
       }
       page.unshift(message); bytes += size; end--;
     }
-    return { revision, branch, entries: page, ...(end ? { cursor: Buffer.from(JSON.stringify([this.id, revision, branch, end])).toString('base64url') } : {}) };
+    return { revision, branch, entries: page, ...(end ? { cursor: encodeHistoryCursor(this.id, entries[end - 1]!.id) } : {}) };
   }
 
   presentations(): readonly Presentation[] { return [...this.presentation.values()]; }

@@ -24,6 +24,7 @@ export interface ExecutionRecord {
   readonly model?: ModelReference; readonly usage?: { input: number; output: number; cacheRead: number; cacheWrite: number; cacheWrite1h: number; cost: number };
 }
 type Result<T> = { ok: true; value: T } | { ok: false; error: { code: string; message: string } };
+interface ExecutionSummary { readonly usage?: NonNullable<ExecutionRecord['usage']>; readonly result?: string }
 interface Job { readonly id: string; readonly controller: AbortController; readonly promise: Promise<void>; cancelling?: Promise<void>; turns: number }
 const synthesis = 'Stop using tools. Summarize the work completed, findings, and any remaining uncertainty in a concise final response.';
 
@@ -63,6 +64,7 @@ export class RegistryExecutions {
   private readonly retries = new Map<string, ReturnType<typeof setTimeout>>();
   private readonly closed = new Set<string>();
   private readonly failures = new Set<unknown>();
+  private readonly summaries = new Map<string, { readonly key: string; readonly summary: ExecutionSummary }>();
   private control = Promise.resolve();
   private draining = false;
   private concurrency = 4;
@@ -75,12 +77,12 @@ export class RegistryExecutions {
   }
   activate(id: string): void { this.closed.delete(id); }
   host(id: string): ExecutionHost { return new ExecutionHost(this, id); }
-  private rows(): ControlSessionMetadata[] { return this.registry.list().filter(row => row.root === this.root && row.execution); }
+  private rows(): ControlSessionMetadata[] { return this.registry.list(this.root).filter(row => row.execution); }
   private descendants(id: string): Set<string> {
-    const ids = new Set([id]);
+    const ids = new Set([id]); const rows = this.rows();
     for (let previous = -1; previous !== ids.size;) {
       previous = ids.size;
-      for (const row of this.rows()) if (row.parent && ids.has(row.parent)) ids.add(row.id);
+      for (const row of rows) if (row.parent && ids.has(row.parent)) ids.add(row.id);
     }
     return ids;
   }
@@ -115,7 +117,7 @@ export class RegistryExecutions {
     this.emit();
   }
   private emit(): void {
-    for (const row of this.registry.list().filter(row => row.root === this.root)) {
+    for (const row of this.registry.list(this.root)) {
       if (this.registry.binding(row.id)) this.registry.projection(row.id).setExecutionsGeneration(createHash('sha256').update(randomUUID()).digest('hex'));
     }
     for (const listener of this.listeners) { try { listener(); } catch {} }
@@ -332,22 +334,35 @@ export class RegistryExecutions {
   }
   private view(row: ControlSessionMetadata): ExecutionRecord {
     const execution = row.execution!;
-    let entries: ReturnType<SessionManager['getEntries']> | undefined;
-    try { entries = this.registry.binding(row.id)?.runtime.session.sessionManager.getEntries() ?? readEntries(this.registry, row); } catch {}
-    const usage = entries && { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, cacheWrite1h: 0, cost: 0 };
-    let result: string | undefined;
-    for (const entry of entries ?? []) {
-      if (entry.type !== 'message' || entry.message.role !== 'assistant') continue;
-      const message = entry.message;
-      if (usage) { usage.input += message.usage.input; usage.output += message.usage.output; usage.cacheRead += message.usage.cacheRead;
-        usage.cacheWrite += message.usage.cacheWrite; usage.cacheWrite1h += message.usage.cacheWrite1h ?? 0; usage.cost += message.usage.cost.total; }
-      if (execution.outcome === 'completed' && execution.completedAt && entry.timestamp <= execution.completedAt) result = message.content.filter(part => part.type === 'text').map(part => part.text).join('\n');
-    }
+    let summary: ExecutionSummary = {};
+    try {
+      const live = this.registry.binding(row.id);
+      summary = live ? summarize(live.runtime.session.sessionManager.getEntries(), execution) : this.retainedSummary(row);
+    } catch {}
+    const { usage, result } = summary;
     return { executionId: row.id, parentSessionId: row.parent!, rootSessionId: row.root, sessionId: row.id,
       label: execution.request.label ?? 'session', description: execution.request.description, createdAt: execution.createdAt,
       ...(execution.startedAt ? { startedAt: execution.startedAt } : {}), ...(execution.completedAt ? { completedAt: execution.completedAt } : {}),
       status: execution.outcome ?? (execution.startedAt ? 'running' : 'queued'), completionPending: execution.completionPending,
-      ...(row.model ? { model: row.model } : {}), ...(usage ? { usage } : {}), ...(result === undefined ? {} : { result }), ...(execution.error ? { error: execution.error } : {}) };
+      ...(row.model ? { model: row.model } : {}), ...(usage ? { usage: { ...usage } } : {}), ...(result === undefined ? {} : { result }), ...(execution.error ? { error: execution.error } : {}) };
+  }
+  /**
+   * Every child turn lists the whole tree, so an unloaded child's transcript is parsed once per version. A steer that continues it
+   * appends entries, which changes the size and modification time in the key.
+   */
+  private retainedSummary(row: ControlSessionMetadata): ExecutionSummary {
+    const execution = row.execution!;
+    let key: string;
+    try {
+      const stat = statSync(this.registry.options.owner.assertOwnsPath(row.piPath));
+      key = `${stat.size}:${stat.mtimeMs}:${execution.outcome ?? ''}:${execution.completedAt ?? ''}`;
+    } catch { this.summaries.delete(row.id); return {}; }
+    const cached = this.summaries.get(row.id);
+    if (cached?.key === key) return cached.summary;
+    let summary: ExecutionSummary = {};
+    try { summary = summarize(readEntries(this.registry, row), execution); } catch {}
+    this.summaries.set(row.id, { key, summary });
+    return summary;
   }
   attachParent(parent: string, port: ExecutionParentPort): () => void {
     this.parents.set(parent, port);
@@ -419,6 +434,18 @@ function readEntries(registry: SessionRegistry, row: ControlSessionMetadata): Re
     }
   }
   return entries;
+}
+function summarize(entries: ReturnType<SessionManager['getEntries']>, execution: ExecutionMetadata): ExecutionSummary {
+  const usage = { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, cacheWrite1h: 0, cost: 0 };
+  let result: string | undefined;
+  for (const entry of entries) {
+    if (entry.type !== 'message' || entry.message.role !== 'assistant') continue;
+    const message = entry.message;
+    usage.input += message.usage.input; usage.output += message.usage.output; usage.cacheRead += message.usage.cacheRead;
+    usage.cacheWrite += message.usage.cacheWrite; usage.cacheWrite1h += message.usage.cacheWrite1h ?? 0; usage.cost += message.usage.cost.total;
+    if (execution.outcome === 'completed' && execution.completedAt && entry.timestamp <= execution.completedAt) result = message.content.filter(part => part.type === 'text').map(part => part.text).join('\n');
+  }
+  return { usage, ...(result === undefined ? {} : { result }) };
 }
 function sanitize(value: string | undefined): string { return redact(value ?? 'unknown provider error').replace(/[\u0000-\u001F\u007F-\u009F]/gu, ' ').replace(/\s+/gu, ' ').trim().slice(0, 300); }
 function bounded(value: number | undefined, fallback: number, maximum: number): number { return value === undefined || !Number.isInteger(value) ? fallback : Math.max(1, Math.min(maximum, value)); }

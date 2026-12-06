@@ -18,6 +18,8 @@ to do.
   before explicitly combining them.
 - [Claude Code provider](user-guide/claude-code.md) — use Claude plan login
   through a managed Agent SDK while Felan keeps the tools and agent loop.
+- [Antigravity provider](user-guide/antigravity.md) explains how to use your
+  Antigravity login through `agy`.
 - [Agents, tasks, and Prewalk](user-guide/agents-tasks-and-prewalk.md) — parallel
   work, the shared task graph, and same-session model handoff.
 - [Context and memory](user-guide/context-and-memory.md) — project
@@ -85,6 +87,7 @@ The package READMEs are the canonical npm-facing API and development references:
 - [`@felan-ai/ext-background-bash`](../packages/ext-background-bash/README.md)
 - [`@felan-ai/ext-browser`](../packages/ext-browser/README.md)
 - [`@felan-ai/ext-claude-code`](../packages/ext-claude-code/README.md)
+- [`@felan-ai/ext-antigravity`](../packages/ext-antigravity/README.md)
 - [`@felan-ai/ext-codex`](../packages/ext-codex/README.md)
 - [`@felan-ai/ext-codebase-memory`](../packages/ext-codebase-memory/README.md)
 - [`@felan-ai/ext-context`](../packages/ext-context/README.md)

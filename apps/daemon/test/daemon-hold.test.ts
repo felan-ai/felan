@@ -1,7 +1,10 @@
+import { once } from 'node:events';
 import { afterEach, expect, it, vi } from 'vitest';
+import { JsonLineDecoder, encodeFrame } from '@felan-ai/session-protocol';
 import { SessionClient } from '../../felan/src/client/client.js';
 import { TestHostConfiguration as DaemonConfiguration } from './fixtures/host-services.js';
 import { createRegistryInteractionBroker } from '../src/daemon/broker.js';
+import { connectLocalIpc } from '../src/daemon/ipc.js';
 import { HostLifecycle } from '../src/daemon/lifecycle.js';
 import { SessionServer } from '../src/daemon/server.js';
 import { holdDaemonRuns, settleDaemonWork } from '../src/daemon/service.js';
@@ -162,6 +165,30 @@ function requestIdNow(): string {
   const random = crypto.randomUUID();
   return `${time.slice(0, 8)}-${time.slice(8)}-7${random.slice(15, 18)}-8${random.slice(20, 23)}-${random.slice(-12)}`;
 }
+
+it('answers a hold that outlasts the wait for a hello on its own socket, then closes that socket', async () => {
+  const f = await fixture();
+  const counting = gate(); const counted = gate();
+  const activity = f.server.activity.bind(f.server);
+  vi.spyOn(f.server, 'activity').mockImplementationOnce(async () => { counting.resolve(); await counted.promise; return activity(); });
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+  // The silent socket connects first, so the daemon has accepted it by the time it reads the other socket's request.
+  const silent = await connectLocalIpc(f.owner.target); const control = await connectLocalIpc(f.owner.target);
+  cleanup.push(async () => { silent.destroy(); control.destroy(); });
+  const decoder = new JsonLineDecoder(); const frames: unknown[] = [];
+  control.on('data', (bytes: Buffer) => { frames.push(...decoder.push(bytes)); });
+  // A named pipe may report the daemon's close as an error, so the test waits for the socket to be gone either way.
+  const gone = (socket: typeof silent) => { socket.on('error', () => {}); return once(socket, 'close'); };
+  const closed = { silent: gone(silent.resume()), control: gone(control) };
+  control.write(encodeFrame({ control: 1, id: requestIdNow(), op: 'host.restart', params: { expected: f.owner.identity, mode: 'hold' } }));
+  await counting.promise;
+  await vi.advanceTimersByTimeAsync(2_000);
+  await closed.silent;
+  expect(control.destroyed).toBe(false); expect(frames).toEqual([]);
+  counted.resolve();
+  await closed.control;
+  expect(frames).toMatchObject([{ control: 1, outcome: 'accepted', state: 'draining', held: { action: 'restart' } }]);
+});
 
 it('reopens admission when activity cannot be counted within the idle-check deadline', async () => {
   const f = await fixture();

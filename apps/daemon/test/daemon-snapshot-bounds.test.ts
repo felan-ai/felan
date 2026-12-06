@@ -104,23 +104,23 @@ describe('snapshot byte bounds', () => {
     expect(result).toEqual(expected);
   });
 
-  it.each([0, 7])('shortens history from the oldest end with an existing cursor offset of %i', start => {
+  it.each([undefined, 'not-a-cursor', 'older'])('names the newest dropped entry as the cursor, replacing an existing cursor %s', previous => {
     const original = snapshot();
     original.history.entries = Array.from({ length: 4 }, (_, index) => message(index, 'x'.repeat(1024)));
-    if (start) original.history.cursor = encodeHistoryCursor(original.session, original.revision, original.branch, start);
+    if (previous) original.history.cursor = previous === 'older' ? encodeHistoryCursor(original.session, 'entry-older') : previous;
     const expected = { ...original, history: { ...original.history, entries: original.history.entries.slice(2),
-      cursor: encodeHistoryCursor(original.session, original.revision, original.branch, start + 2) } };
+      cursor: encodeHistoryCursor(original.session, 'entry-1') } };
     const result = boundSnapshot(original, bytes(expected));
     expectValid(result, bytes(expected));
     expect(result).toEqual(expected);
-    expect(JSON.parse(Buffer.from(result.history.cursor!, 'base64url').toString('utf8'))).toEqual(['session', 7, 'branch', start + 2]);
+    expect(JSON.parse(Buffer.from(result.history.cursor!, 'base64url').toString('utf8'))).toEqual(['session', 'entry-1']);
     expect(original.history.entries).toHaveLength(4);
   });
 
   it('can page all history away while retaining a cursor and all live state', () => {
     const original = snapshot();
     original.history.entries = [message(0, 'x'.repeat(2048))];
-    const expected = { ...original, history: { ...original.history, entries: [], cursor: encodeHistoryCursor('session', 7, 'branch', 1) } };
+    const expected = { ...original, history: { ...original.history, entries: [], cursor: encodeHistoryCursor('session', 'entry-0') } };
     const result = boundSnapshot(original, bytes(expected));
     expectValid(result, bytes(expected));
     expect(result).toEqual(expected);
@@ -134,7 +134,7 @@ describe('snapshot byte bounds', () => {
       { ...tool('a-newest', 'new output'), details: { text: 'y'.repeat(2048) } }];
     original.history.entries = [message(0, 'x'.repeat(2048))];
     const expected = { ...original, tools: [original.tools[1]!, { ...original.tools[2]!, output: '', truncated: true }],
-      history: { ...original.history, entries: [], cursor: encodeHistoryCursor('session', 7, 'branch', 1) } };
+      history: { ...original.history, entries: [], cursor: encodeHistoryCursor('session', 'entry-0') } };
     const result = boundSnapshot(original, bytes(expected));
     expectValid(result, bytes(expected));
     expect(result).toEqual(expected);
@@ -157,7 +157,7 @@ describe('snapshot byte bounds', () => {
     original.history.entries = [message(0, 'discard me')];
     const copy = structuredClone(original);
     const expected = { ...original, tools: [original.tools[1]!], history: { ...original.history, entries: [],
-      cursor: encodeHistoryCursor(original.session, original.revision, original.branch, 1) } };
+      cursor: encodeHistoryCursor(original.session, 'entry-0') } };
     const result = boundSnapshot(original, bytes(expected) - 1);
     expect(bytes(result)).toBeGreaterThan(bytes(expected) - 1);
     expect(parseSessionSnapshot(result)).toEqual(expected);
@@ -168,11 +168,6 @@ describe('snapshot byte bounds', () => {
     expect(() => boundSnapshot(snapshot(), budget)).toThrow('Invalid snapshot byte budget.');
   });
 
-  it.each(['invalid', Buffer.from(JSON.stringify(['other', 7, 'branch', 1])).toString('base64url')])('rejects an unusable cursor before discarding history', cursor => {
-    const original = snapshot();
-    original.history = { ...original.history, entries: [message(0, 'x'.repeat(1024))], cursor };
-    expect(() => boundSnapshot(original, bytes(original) - 100)).toThrow('Invalid snapshot history cursor.');
-  });
 });
 
 it.runIf(supported)('produces a cursor accepted by SessionProjection.history without gaps or duplicates', async () => {
@@ -182,9 +177,8 @@ it.runIf(supported)('produces a cursor accepted by SessionProjection.history wit
   const projection = f.registry.projection(binding.sessionId);
   const original = projection.snapshot();
   original.history = projection.history(undefined, original.revision, 4);
-  const previousEnd = JSON.parse(Buffer.from(original.history.cursor!, 'base64url').toString('utf8'))[3] as number;
   const expected = { ...original, history: { ...original.history, entries: original.history.entries.slice(2),
-    cursor: encodeHistoryCursor(original.session, original.revision, original.branch, previousEnd + 2) } };
+    cursor: encodeHistoryCursor(original.session, original.history.entries[1]!.entryId) } };
   const result = boundSnapshot(original, bytes(expected));
   expectValid(result, bytes(expected));
   expect(result).toEqual(expected);

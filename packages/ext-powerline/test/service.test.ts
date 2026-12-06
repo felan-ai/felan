@@ -139,6 +139,29 @@ it('publishes subscription, savings, version and paginated child usage from core
   expect(h.storage.writeFile).not.toHaveBeenCalled();
 });
 
+it('publishes session data in a subagent without polling Git, subscription or savings', async () => {
+  vi.useFakeTimers();
+  const h = harness();
+  const getSubscriptionUsage = vi.fn(async () => ({ ok: true as const, data: {} }));
+  const querySavings = vi.fn(async () => ({ savedCostUsd: 1, hasUnpricedMeasurements: false }));
+  h.services.set(MODELS_SERVICE, { getSubscriptionUsage } as unknown as ModelsService);
+  h.services.set(USAGE_SERVICE, { querySavings });
+  h.services.set(SESSIONS_SERVICE, { current: { id: 'child', root: 'root', parent: 'root' }, executions: vi.fn(async () => ({ items: [] })),
+    subscribe: () => () => {} } as unknown as SessionsService);
+  await extension(h.pi);
+  try {
+    await h.emit('session_start'); await h.emit('turn_end');
+    await vi.advanceTimersByTimeAsync(120_000);
+    const view = h.views.at(-1)!;
+    if (view.kind !== 'view') throw new Error('Expected a generic view');
+    const segments = new Set(view.items.map(item => item.values.segment));
+    for (const segment of ['directory', 'model', 'session', 'context']) expect(segments.has(segment)).toBe(true);
+    for (const segment of ['git', 'subscription', 'savings']) expect(segments.has(segment)).toBe(false);
+    expect(h.exec).not.toHaveBeenCalled(); expect(getSubscriptionUsage).not.toHaveBeenCalled(); expect(querySavings).not.toHaveBeenCalled();
+  } finally { await h.emit('session_shutdown'); }
+  expect(vi.getTimerCount()).toBe(0);
+});
+
 it('stops polling after a failed publish, closes owned data, and surfaces a sanitized failure', async () => {
   vi.useFakeTimers();
   const h = harness();

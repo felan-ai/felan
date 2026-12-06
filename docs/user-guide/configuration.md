@@ -426,6 +426,10 @@ no models, the tool can appear at `session_start` after another extension
 registers an image provider. Discovery failures leave the tool unavailable
 without breaking the session. Restart or create a session after adding a capability.
 
+For OpenRouter, use `openrouter-chat-images` in explicit model configuration
+for images generated through `/chat/completions`. Since Pi 1.8.0,
+`openrouter-images` selects the separate `/images` endpoint.
+
 With the Codex extension enabled and `extensionConfig.codex.imageGeneration`
 set to its default `true`, the legacy Codex login, `/login openai-codex`, enables
 provider `openai-codex-images` with models `gpt-image-2` and `gpt-image-2.5`.
@@ -826,6 +830,15 @@ prices in Felan do not mean free usage or guaranteed plan eligibility.
 
 See the [Claude Code guide](claude-code.md) for setup, compatibility, privacy,
 long-context behavior, and troubleshooting.
+
+### Antigravity provider
+
+Felan lists `builtinExtensions.antigravity` by default, and the provider offers
+its models when the `agy` CLI is installed. To turn it off, set
+`extensionConfig["antigravity"].enabled` to `false` in `/settings` or in
+`$FELAN_AGENT_DIR/settings.json`, then start a new session or use `/reload`.
+See the [Antigravity guide](antigravity.md) for sign-in, model selection, and
+other settings.
 
 ### Background processes
 

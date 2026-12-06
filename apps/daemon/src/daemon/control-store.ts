@@ -92,7 +92,10 @@ export class DaemonControlStore {
   session(id: string): ControlSession { this.file.assertCurrent(); return structuredClone(this.findSession(this.state, id)); }
   /** Copies a session without its projections, which dominate the stored size. */
   sessionMetadata(id: string): ControlSessionMetadata { this.file.assertCurrent(); return metadataCopy(this.findSession(this.state, id)); }
-  sessionMetadatas(): ControlSessionMetadata[] { this.file.assertCurrent(); return this.state.sessions.map(metadataCopy); }
+  sessionMetadatas(root?: string): ControlSessionMetadata[] {
+    this.file.assertCurrent();
+    return (root === undefined ? this.state.sessions : this.state.sessions.filter(item => item.root === root)).map(metadataCopy);
+  }
   findSessionMetadata(id: string): ControlSessionMetadata | undefined { this.file.assertCurrent(); const item = this.state.sessions.find(item => item.id === id); return item && metadataCopy(item); }
   interactions(): Interaction[] { this.file.assertCurrent(); return structuredClone(this.state.interactions); }
   request(id: string): ControlRequest | undefined { this.file.assertCurrent(); const item = this.state.requests.find(item => item.id === id); return item && structuredClone(item); }

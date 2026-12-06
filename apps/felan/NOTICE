@@ -42,6 +42,13 @@ attribution and source revision. The proprietary Claude Agent SDK and its
 MCP peers are installed only after explicit approval under Anthropic's terms;
 the Claude Agent SDK and Claude Code executable are not bundled.
 
+@felan-ai/ext-antigravity is original Felan MIT-licensed extension code
+that provides the Antigravity model provider. Its design was informed by
+@juanbenjumea/pi-agy by Juan Benjumea, licensed under the MIT License and
+available at https://github.com/huaxel/pi-agy. It includes no source code from
+that project and is not affiliated with or endorsed by Google. See the
+extension's LICENSE and NOTICE.
+
 The client-owned ask-user wizard adapts the MIT-licensed pi-ask-user by
 Enzo Lucchesi, via packages/pi-ask-user in https://github.com/mslavov/pi-extensions
 at 7e72e509fe45a5a87c4c2e176cb711de994a8c1d and pi-ask-user 0.14.0 at

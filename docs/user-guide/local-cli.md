@@ -254,9 +254,15 @@ felan daemon restart
 
 `status` and `logs` never start it. `start` attaches to a compatible instance or
 launches the exact installed daemon; `foreground` remains attached to the service.
-`stop` and `restart` wait for active work to finish. If it does not finish
-before the drain deadline, the command fails and the daemon keeps running; add
-`--force` to interrupt the work instead. Restart launches the replacement with the requesting shell
+`restart` pauses each running agent run, subagents included, at the end of its
+current step and the new daemon continues it. A long step can make the command
+wait up to three minutes. If a question is waiting for an answer, a live
+foreground or interactive process is running, or a step does not finish in
+time, the restart is refused and nothing is interrupted. `/restart` and
+`/daemon restart` in Felan Code do the same. `stop` waits for active work to
+finish. If it does not finish before the drain deadline, the command fails and
+the daemon keeps running. Add `--force` (`force` in Felan Code) to interrupt the
+work instead. Restart launches the replacement with the requesting shell
 environment; no per-session environment is transported or persisted.
 
 `felan daemon status --json` prints one JSON object line for status bars and

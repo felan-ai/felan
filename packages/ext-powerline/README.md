@@ -23,7 +23,10 @@ are asynchronous, cached, coalesced, time-bounded, and executed exclusively
 through `pi.exec`.
 
 The default entry publishes on `session_start` and refreshes for model,
-thinking, agent, turn, tool, compaction, tree, and usage events, plus a 60-second refresh. Its generic
+thinking, agent, turn, tool, compaction, tree, and usage events, plus a 60-second refresh. In a subagent
+session, identified through `felan.sessions@1` as a session whose ID differs from its root, it publishes only
+the directory, model, session, context and version segments and skips the Git, subscription and savings
+segments, their polling and the 60-second refresh. Its generic
 views publish structured segment values, semantic kinds and color roles, without
 preformatted footer text, symbols, style or layout. Session
 and context metrics also use typed token, percent, and USD statuses. The

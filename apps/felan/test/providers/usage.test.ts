@@ -1,14 +1,15 @@
 import { expect, it, vi } from 'vitest';
 import { HostAgentRuntime, USAGE_SERVICE } from '@felan-ai/agent-core';
 import type { ProviderSessionContext } from '@felan-ai/daemon/provider';
-import savings, { SavingsService } from '../../src/providers/savings.js';
+import savings, { SavingsUsageCache } from '../../src/providers/savings.js';
 it('gates savings queries on activation and joins reads before disposal', async () => {
   let finish!: () => void;
   const query = vi.fn(async () => {
     await new Promise<void>(resolve => { finish = resolve; });
     return { savedCostUsd: 2, hasUnpricedMeasurements: false };
   });
-  vi.spyOn(SavingsService.prototype, 'query').mockImplementation(query);
+  vi.spyOn(SavingsUsageCache.prototype, 'query').mockImplementation(query);
+  vi.spyOn(SavingsUsageCache.prototype, 'compactInBackground').mockReturnValue(undefined);
   const instance = await savings.create({ runtime: new HostAgentRuntime('/tmp', { sessionStorageRoot: '/tmp', agentStorageRoot: '/tmp' }), rootSessionId: 'root',
     signal: new AbortController().signal } as ProviderSessionContext);
   const service = instance.implementations.find(row => row.contract === USAGE_SERVICE)!.value as import('@felan-ai/agent-core').UsageService;

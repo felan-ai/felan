@@ -12,6 +12,7 @@ export const builtinExtensionPackages = {
   backgroundBash: '@felan-ai/ext-background-bash',
   codex: '@felan-ai/ext-codex',
   claudeCode: '@felan-ai/ext-claude-code',
+  antigravity: '@felan-ai/ext-antigravity',
   discretestack: '@felan-ai/ext-discretestack',
   sessionCompaction: '@felan-ai/ext-session-compaction',
   rtkOptimizer: '@felan-ai/ext-rtk-optimizer',

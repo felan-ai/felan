@@ -236,6 +236,23 @@ it('reports a model provider only for an enabled, available model dependency', a
   expect(await f.manager.modelProviderReady()).toBe(false); expect(check).not.toHaveBeenCalled();
 });
 
+it('counts a model provider that has no checklist row and honors its built-in toggle', async () => {
+  let available = false;
+  const check = vi.fn(async () => ({ available }));
+  const f = await serverFixture({ now: Date.now }); cleanup.push(() => f.dispose());
+  const agentDir = f.owner.target.agentDir;
+  const manager = new HostSetupManager({ agentDir, runtime: f.root.agentRuntime, models: f.root.runtime.session.modelRuntime,
+    assertCurrent: () => f.owner.assertCurrent(), open: async () => {}, modelProviders: [{ extension: 'antigravity', check }] });
+  expect(await manager.modelProviderReady()).toBe(false);
+  available = true;
+  expect(await manager.modelProviderReady()).toBe(true);
+  expect(check).toHaveBeenLastCalledWith(f.root.agentRuntime);
+  expect((await manager.catalog()).dependencies).toEqual([]);
+  await mergeDaemonGlobalSettings(agentDir, { extensions: [], dependencyDecisions: [{ extension: 'antigravity', revision: 1, enabled: false }] }, () => f.owner.assertCurrent());
+  check.mockClear();
+  expect(await manager.modelProviderReady()).toBe(false); expect(check).not.toHaveBeenCalled();
+});
+
 it('blocks further work and shutdown completion when an auth child cannot be cleaned up', async () => {
   const f = await serverFixture({ now: Date.now }); cleanup.push(() => f.dispose());
   const models = f.root.runtime.session.modelRuntime;

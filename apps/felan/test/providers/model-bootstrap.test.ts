@@ -1,11 +1,16 @@
-import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { HostAgentRuntime, ModelRuntime, type HostRuntimeService } from '@felan-ai/agent-core';
+import { isAntigravityReady } from '@felan-ai/ext-antigravity';
 import { afterEach, expect, it, vi } from 'vitest';
 import { setupDependencies } from '../../src/providers/dependencies.js';
 import { createLocalModelRuntime } from '../../src/providers/local-model-runtime.js';
 import { createLocalSessionRuntime } from '../../src/providers/session-runtime.js';
+
+vi.mock('@felan-ai/ext-antigravity', async importOriginal => ({
+  ...await importOriginal<typeof import('@felan-ai/ext-antigravity')>(), isAntigravityReady: vi.fn(),
+}));
 
 afterEach(() => vi.restoreAllMocks());
 
@@ -67,6 +72,32 @@ it.each([true, false])('gates the DiscreteStack host provider and login catalog 
     }
     const sessionModels = await local.createModelRuntime(agentDir);
     expect(sessionModels.getProviders().some(({ id }) => id === 'discretestack')).toBe(false);
+  } finally { await rm(agentDir, { recursive: true, force: true }); }
+});
+
+it.each([
+  ['it has no settings', {}, true],
+  ['its settings keep it on', { extensionConfig: { antigravity: { enabled: true, contextWindow: -1 } } }, true],
+  ['its settings turn it off', { extensionConfig: { antigravity: { enabled: false } } }, false],
+  ['the built-in extension is disabled', { builtinExtensions: { antigravity: false } }, false],
+] as const)('asks Antigravity whether it is a model provider, with no checklist row, when %s', async (_case, settings, ready) => {
+  vi.mocked(isAntigravityReady).mockReset().mockImplementation(async config => config.enabled === true);
+  const agentDir = await mkdtemp(join(tmpdir(), 'felan-model-bootstrap-'));
+  try {
+    const { host } = await createDiscreteStackHost(agentDir, JSON.stringify(settings));
+    expect(await host.setup.modelProviderReady?.()).toBe(ready);
+    expect((await host.setup.catalog()).dependencies.some(({ id }) => id === 'antigravity')).toBe(false);
+    if ('builtinExtensions' in settings) expect(isAntigravityReady).not.toHaveBeenCalled();
+    else {
+      // The session drops an invalid field and keeps the rest, so the readiness check must see the same values.
+      const [config, logger] = vi.mocked(isAntigravityReady).mock.lastCall!;
+      expect(config).toMatchObject({ enabled: ready });
+      expect(config.contextWindow).toBeUndefined();
+      // The host setup runtime has a silent logger, so the check must get one that reaches the agent log.
+      logger.warn({}, 'Antigravity provider not registered: fixture.');
+      await vi.waitFor(async () => expect(await readFile(join(agentDir, 'storage', 'agent', 'logs', 'felan.jsonl'), 'utf8'))
+        .toContain('Antigravity provider not registered: fixture.'), { timeout: 10_000 });
+    }
   } finally { await rm(agentDir, { recursive: true, force: true }); }
 });
 

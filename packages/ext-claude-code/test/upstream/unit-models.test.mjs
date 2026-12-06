@@ -128,7 +128,8 @@ describe("applyLongContext", () => {
 	});
 
 	it("leaves unmeasured sonnet-4-5 at 200K", () => {
-		assert.equal(find(applyLongContext(models, PRO), "claude-sonnet-4-5").contextWindow, 200000);
+		const registered = applyLongContext(buildModels([oneM("claude-sonnet-4-5")]), PRO);
+		assert.equal(find(registered, "claude-sonnet-4-5").contextWindow, 200000);
 	});
 
 	it("plan gates only the measured exceptions", () => {

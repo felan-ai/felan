@@ -102,7 +102,7 @@ it('preselects the current choice and applies custom values without save rows', 
     choices: [{ value: 'light', label: 'Light' }, { value: 'dark', label: 'Dark' }], change }]);
   f.input('\r'); expect(stripTerminalSequences(f.render())).toContain('→ Dark');
   f.input('\x1b[B'); f.input('\r');
-  f.input('\x0b'); f.input('light/dark'); f.input('\r');
+  f.input('\x15'); f.input('light/dark'); f.input('\r');
   await vi.waitFor(() => expect(change).toHaveBeenCalledWith('light/dark'));
   await vi.waitFor(() => expect(stripTerminalSequences(f.render())).toContain('→ Theme'));
   expect(stripTerminalSequences(f.render())).toContain('light/dark');

@@ -23,11 +23,12 @@ import { acquireFelanModelDefaults } from './model-defaults.js';
 import { createRuntimeStorageRequest, type RuntimeFactory } from '@felan-ai/daemon/provider';
 import { createLocalSettingsManager, getClassifierModelSetting, getDynamicThinkingEnabled, getFelanSettings, getLocalCodemodeMode, resolveExtensionConfigSettings } from './settings.js';
 import { loadLocalAppendSystemPrompt } from './system-prompt.js';
-import { setupDependencies } from './dependencies.js';
+import { antigravityModelProvider, setupDependencies } from './dependencies.js';
 import { createLocalExecutionServices } from './execution-services.js';
 import { createLocalProcessAdapter } from './process-adapter.js';
 import { COMPACTION_MESSAGE_TYPE, compactionPresentation } from '@felan-ai/ext-session-compaction/view';
 import { claudeCodeWorkerExtension } from '@felan-ai/ext-claude-code';
+import { antigravityWorkerExtension } from '@felan-ai/ext-antigravity';
 import { createDiscreteStackProvider } from '@felan-ai/ext-discretestack';
 import { openHostUrl, prepareLocalInteractionOpen } from './setup-open.js';
 import { isBuiltinExtensionEnabled, parsePiExtensionSettings, readDaemonGlobalSettings } from './global-settings.js';
@@ -76,6 +77,8 @@ export function createLocalSessionRuntime(options: {
         configuration: new DaemonConfiguration({ agentDir, definitions: request.definitions, assertCurrent }),
         prepareRoot: createRootPreparation({ agentDir, homeDir, broker: request.interactions, assertCurrent }),
         setup: new HostSetupManager({ agentDir, runtime, models, assertCurrent, dependencies: setupDependencies,
+          modelProviders: [antigravityModelProvider(() => readDaemonGlobalSettings(agentDir, assertCurrent),
+            createLocalAgentLogger(join(agentDir, 'storage', 'agent')))],
           open: (value, signal) => openHostUrl(runtime, value, signal),
           refreshModels: async (provider, signal) => {
             const result = await models.refresh({ providers: [provider], signal });
@@ -88,7 +91,7 @@ export function createLocalSessionRuntime(options: {
     openUrl: openHostUrl,
     prepareOpenInteraction: (runtime, request, assertOwnsPath, signal) => prepareLocalInteractionOpen({ runtime, assertOwnsPath }, request, signal),
     bindExtensions: createLocalExecutionServices(),
-    workerExtensions: () => [claudeCodeWorkerExtension],
+    workerExtensions: () => [claudeCodeWorkerExtension, antigravityWorkerExtension],
     projectMessage: (entry, message) => entry.type === 'compaction'
       ? { ...message, customType: COMPACTION_MESSAGE_TYPE, details: { ...compactionPresentation(entry) } } : message,
     async resolveEnvironment(request) {

@@ -110,7 +110,7 @@ it('steers and cancels once while the parent model is active, without starting a
   expect(f.host.cancel).toHaveBeenCalledTimes(1); f.release.resolve();
 });
 
-it('invalidates a paged catalog after a record change and admits attached headless controls', async () => {
+it('continues a paged catalog across record changes, rejects a cursor whose row disappeared and admits attached headless controls', async () => {
   const f = await fixture(); const client = await f.client(); const headless = await f.client('headless');
   expect(headless.capabilities?.operations).toContain('executions.cancel');
   expect(await headless.request('executions.steer', { executionId: 'child-one', message: 'Inspect the updated catalog' }, { session: f.root.sessionId }))
@@ -119,6 +119,10 @@ it('invalidates a paged catalog after a record change and admits attached headle
   const page = await client.request('executions.list', { limit: 1 }, { session: f.root.sessionId });
   if (page.outcome !== 'accepted' || !page.result.nextCursor) throw new Error('Missing cursor');
   const current = f.host.listExecutions(); f.setRows(current.map(row => ({ ...row, description: 'updated' })));
+  const next = current.find(row => row.executionId !== page.result.items[0]!.id)!;
+  expect(await client.request('executions.list', { cursor: page.result.nextCursor, limit: 1 }, { session: f.root.sessionId }))
+    .toMatchObject({ outcome: 'accepted', result: { items: [{ id: next.executionId, description: 'updated' }] } });
+  f.setRows([next]);
   expect(await client.request('executions.list', { cursor: page.result.nextCursor, limit: 1 }, { session: f.root.sessionId })).toMatchObject({ outcome: 'rejected', error: { code: 'resync_required' } });
   const view = new ClientAgentHost(client, f.root.sessionId, settings); f.views.push(view); await view.refresh();
   f.setRows(current.map(row => ({ ...row, description: 'new value' })));

@@ -204,7 +204,7 @@ it.each([
   } finally { spy.mockRestore(); }
 });
 
-it('reads history and trees and rejects stale revisions, branches and cursors', async () => {
+it('reads history and trees, keeps older-page cursors across appends and rejects stale newest pages, branches and cursors', async () => {
   const f = await fixture(); const client = await f.client(); const session = f.root.sessionId;
   await client.attach(session);
   const manager = f.root.runtime.session.sessionManager;
@@ -233,7 +233,19 @@ it('reads history and trees and rejects stale revisions, branches and cursors', 
   manager.appendMessage({ role: 'user', content: 'Third', timestamp: 2 });
   expect(await client.request('session.history', { revision: tree.result.revision, branch }, { session }))
     .toMatchObject({ outcome: 'rejected', error: { code: 'resync_required' } });
+  const continued = await client.request('session.history', { revision: tree.result.revision, branch, limit: 1, cursor: history.result.cursor! }, { session });
+  expect(continued).toMatchObject({ outcome: 'accepted', result: { entries: [{ content: [{ type: 'text', text: 'First' }] }] } });
+  if (continued.outcome !== 'accepted') throw new Error('Continued history unavailable');
+  expect(continued.result.branch).toBe(manager.getLeafId());
+  expect(continued.result.revision).toBe(f.store.sessionMetadata(session).revision);
+  expect(continued.result.revision).toBeGreaterThan(tree.result.revision);
+  expect(continued.result).not.toHaveProperty('cursor');
   expect(await client.request('session.tree', { cursor: tree.result.cursor }, { session }))
+    .toMatchObject({ outcome: 'rejected', error: { code: 'resync_required' } });
+  manager.resetLeaf();
+  manager.appendMessage({ role: 'user', content: 'Elsewhere', timestamp: 3 });
+  const elsewhere = f.store.sessionMetadata(session).revision;
+  expect(await client.request('session.history', { revision: elsewhere, branch: manager.getLeafId()!, cursor: history.result.cursor! }, { session }))
     .toMatchObject({ outcome: 'rejected', error: { code: 'resync_required' } });
 });
 

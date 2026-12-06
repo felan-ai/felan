@@ -1,4 +1,5 @@
-import { readFile } from 'node:fs/promises';
+import { chmod, mkdir, readFile, stat } from 'node:fs/promises';
+import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { AgentRuntimeTask, ExtensionAPI } from '@felan-ai/agent-core';
 import type { KnownSessionChange, SessionEvent } from '@felan-ai/session-protocol';
@@ -14,6 +15,28 @@ function hasChangeType<T extends KnownSessionChange['type']>(change: SessionEven
 }
 
 describe.skipIf(!supported)('daemon session registry', () => {
+  it('creates the owned session directory and persists the header before the first turn', async () => {
+    const f = await fixture();
+    const directory = join(f.owner.target.agentDir, 'sessions');
+    await expect(stat(directory)).rejects.toMatchObject({ code: 'ENOENT' });
+
+    const binding = await f.registry.create({ cwd: f.cwd, target: { kind: 'new' } });
+    const { piPath } = f.store.session(binding.sessionId);
+    expect(await readFile(piPath, 'utf8')).toBe(`${JSON.stringify(binding.runtime.session.sessionManager.getHeader())}\n`);
+    if (process.platform !== 'win32') expect((await stat(directory)).mode & 0o777).toBe(0o700);
+  });
+
+  it.skipIf(process.platform === 'win32')('does not create a session directory below a writable ancestor', async () => {
+    const f = await fixture();
+    const shared = join(f.owner.target.agentDir, 'shared');
+    await mkdir(shared);
+    await chmod(shared, 0o777);
+    const directory = join(shared, 'nested', 'sessions');
+
+    await expect(f.registry.create({ cwd: f.cwd, sessionDir: directory, target: { kind: 'new' } })).rejects.toMatchObject({ code: 'unsafe_path' });
+    await expect(stat(join(shared, 'nested'))).rejects.toMatchObject({ code: 'ENOENT' });
+  });
+
   it('keeps full task records and clones their blockers in the root snapshot', async () => {
     const f = await fixture();
     const open = vi.mocked(f.profile.openSession).getMockImplementation()!;
@@ -152,6 +175,22 @@ describe.skipIf(!supported)('daemon session registry', () => {
     }
     f.registry.tightenPolicy(b.sessionId);
     expect(f.store.session(b.sessionId).policy.effective).toBe('acp-strict');
+  });
+
+  it('evicts an idle child while other sessions of its tree hold processes or questions, and keeps a child with its own', async () => {
+    const f = await fixture(); const root = await f.registry.create({ cwd: f.cwd, target: { kind: 'new' } });
+    const child = () => f.registry.create({ cwd: f.cwd, target: { kind: 'new' }, parentSessionId: root.sessionId, rootSessionId: root.sessionId });
+    const idle = await child(); const running = await child(); const asking = await child();
+    const ask = (id: string, session: string) => f.store.putInteraction({ id, scope: { kind: 'session', session, root: root.sessionId },
+      request: { kind: 'input', title: 'Continue?' }, deferrable: true, state: 'waiting', createdAt: now });
+    f.store.putResource({ id: 'root-job', session: root.sessionId, root: root.sessionId, kind: 'detached', state: 'running', updatedAt: now });
+    f.store.putResource({ id: 'child-pty', session: running.sessionId, root: root.sessionId, kind: 'pty', state: 'running', updatedAt: now });
+    ask('root-ask', root.sessionId); ask('child-ask', asking.sessionId);
+    expect(await f.registry.evictIdle()).toEqual([idle.sessionId]);
+    f.store.putResource({ id: 'child-pty', session: running.sessionId, root: root.sessionId, kind: 'pty', state: 'exited', updatedAt: now });
+    f.store.deferInteraction('child-ask');
+    expect(await f.registry.evictIdle()).toEqual([running.sessionId, asking.sessionId]);
+    expect(f.registry.binding(root.sessionId)).toBeDefined();
   });
 
   it('holds nondeferred interaction runtime, allows deferred waits to survive eviction', async () => {

@@ -181,6 +181,25 @@ try {
         if (JSON.stringify(commands) !== JSON.stringify(['claude-code'])) throw new Error('Packed Claude Code command is unavailable');
       }
       {
+        const path = process.env.PATH;
+        process.env.PATH = process.env.PACKED_SMOKE_WORKSPACE;
+        try {
+          const antigravity = await import('@felan-ai/ext-antigravity');
+          if (typeof antigravity.default !== 'function' || agentCore.getExtensionConfigDefinition(antigravity.default)?.id !== 'antigravity') {
+            throw new Error('Packed Antigravity is missing its configured extension');
+          }
+          let calls = 0;
+          const unexpected = () => { calls++; };
+          await antigravity.default({
+            config: {}, runtime: { logger: { warn: unexpected } },
+            registerCommand: unexpected, registerProvider: unexpected, registerTool: unexpected, on: unexpected,
+          });
+          if (calls !== 0) throw new Error('Packed Antigravity did work with default settings');
+        } finally {
+          process.env.PATH = path;
+        }
+      }
+      {
         const { createModelToolsExtension } = await import('@felan-ai/ext-model-tools');
         const imageModel = { type: 'image', provider: 'test', api: 'openai-images', id: 'test-image', name: 'Offline image',
           input: ['text', 'image'], output: ['image'],
@@ -240,6 +259,7 @@ try {
       if (!configuredPackages.includes('@felan-ai/ext-model-tools')) throw new Error('Packed daemon omitted model tools');
       if (!configuredPackages.includes('@felan-ai/ext-fusion')) throw new Error('Packed daemon omitted Fusion');
       if (!configuredPackages.includes('@felan-ai/ext-claude-code')) throw new Error('Packed daemon omitted Claude Code');
+      if (!configuredPackages.includes('@felan-ai/ext-antigravity')) throw new Error('Packed Felan host omitted Antigravity');
       if (!configuredPackages.includes('@felan-ai/ext-discretestack')) throw new Error('Packed daemon omitted DiscreteStack');
       for (const packageName of configuredPackages) {
         const extension = await hostExtensions.importLocalExtension(packageName);
@@ -624,15 +644,19 @@ try {
       let terminalOffset = 0;
       let terminalOutput = '';
       let terminalSnapshot;
-      for (let attempt = 0; attempt < 5; attempt += 1) {
+      const terminalStartedAt = Date.now();
+      // ConPTY reports exit only after its output pipe drains, which a loaded Windows runner can delay by seconds.
+      while (Date.now() - terminalStartedAt < 30_000) {
         terminalSnapshot = await terminal.read(terminalOffset, { waitMs: 1000 });
         terminalOffset = terminalSnapshot.nextOffset;
         terminalOutput += new TextDecoder().decode(terminalSnapshot.output);
         if (!terminalSnapshot.running) break;
       }
+      const terminalElapsedMs = Date.now() - terminalStartedAt;
       await terminal.dispose();
       if (!terminalOutput.includes('packed-pty:true') || terminalSnapshot?.running !== false) {
-        throw new Error('Packed HostAgentRuntime PTY smoke failed: ' + terminalOutput);
+        throw new Error('Packed HostAgentRuntime PTY smoke failed after ' + terminalElapsedMs + 'ms (running: '
+          + terminalSnapshot?.running + ', exitCode: ' + terminalSnapshot?.exitCode + '): ' + JSON.stringify(terminalOutput));
       }
       const { fileURLToPath } = await import('node:url');
       const llamaPath = fileURLToPath(import.meta.resolve('@felan-ai/felan/internal/llama/extension'));
@@ -1298,7 +1322,7 @@ function assertPackedFelanExtensionDependencies() {
     join(installDir, 'node_modules', '@felan-ai', 'felan', 'package.json'),
     'utf8',
   ));
-  for (const name of ['@felan-ai/ext-output-style', '@felan-ai/ext-discretestack']) {
+  for (const name of ['@felan-ai/ext-output-style', '@felan-ai/ext-antigravity', '@felan-ai/ext-discretestack']) {
     const version = sourcePackagesByName.get(name)?.version;
     if (!version) throw new Error(`${name} is missing from the public package list`);
     const dependency = felanManifest.dependencies?.[name];

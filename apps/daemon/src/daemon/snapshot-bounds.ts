@@ -6,9 +6,19 @@ export const SNAPSHOT_BYTE_BUDGET = LIMITS.pageBytes / 2;
 
 const bytes = (value: unknown): number => Buffer.byteLength(JSON.stringify(value));
 
-/** Uses the same branch-relative cutover as SessionProjection.history. @internal */
-export function encodeHistoryCursor(session: string, revision: number, branch: string, endIndex: number): string {
-  return Buffer.from(JSON.stringify([session, revision, branch, endIndex])).toString('base64url');
+/**
+ * Names the newest entry of the next older history page. A transcript only appends, so the entries before it never change and the
+ * cursor stays valid while the session runs, until a branch change drops that entry from the current branch. @internal
+ */
+export function encodeHistoryCursor(session: string, throughEntryId: string): string {
+  return Buffer.from(JSON.stringify([session, throughEntryId])).toString('base64url');
+}
+
+/** @internal */
+export function decodeHistoryCursor(session: string, cursor: string): string | undefined {
+  let parsed: unknown;
+  try { parsed = JSON.parse(Buffer.from(cursor, 'base64url').toString('utf8')); } catch { return undefined; }
+  return Array.isArray(parsed) && parsed.length === 2 && parsed[0] === session && typeof parsed[1] === 'string' && parsed[1] ? parsed[1] : undefined;
 }
 
 /** Live state may exceed the target budget so attachment can still succeed. */
@@ -31,15 +41,12 @@ export function boundSnapshot(snapshot: SessionSnapshot, budget = SNAPSHOT_BYTE_
   }
 
   if (size > budget && history.entries.length) {
-    const start = historyStart(snapshot);
     const outsideHistory = size - bytes(history);
     let entriesBytes = history.entries.reduce((sum, entry) => sum + bytes(entry), 0) + history.entries.length - 1;
     for (let removed = 1; removed <= snapshot.history.entries.length && size > budget; removed++) {
-      entriesBytes -= bytes(snapshot.history.entries[removed - 1]!) + (removed < snapshot.history.entries.length ? 1 : 0);
-      const end = start + removed;
-      if (!Number.isSafeInteger(end)) throw new RangeError('Invalid snapshot history cursor.');
-      history = { ...snapshot.history, entries: snapshot.history.entries.slice(removed),
-        cursor: encodeHistoryCursor(snapshot.session, snapshot.revision, snapshot.branch, end) };
+      const dropped = snapshot.history.entries[removed - 1]!;
+      entriesBytes -= bytes(dropped) + (removed < snapshot.history.entries.length ? 1 : 0);
+      history = { ...snapshot.history, entries: snapshot.history.entries.slice(removed), cursor: encodeHistoryCursor(snapshot.session, dropped.entryId) };
       size = outsideHistory + bytes({ ...history, entries: [] }) + entriesBytes;
     }
   }
@@ -51,16 +58,6 @@ export function boundSnapshot(snapshot: SessionSnapshot, budget = SNAPSHOT_BYTE_
   }
 
   return { ...snapshot, tools, history };
-}
-
-function historyStart(snapshot: SessionSnapshot): number {
-  if (!snapshot.history.cursor) return 0;
-  let cursor: unknown;
-  try { cursor = JSON.parse(Buffer.from(snapshot.history.cursor, 'base64url').toString('utf8')); }
-  catch { throw new RangeError('Invalid snapshot history cursor.'); }
-  if (!Array.isArray(cursor) || cursor[0] !== snapshot.session || cursor[1] !== snapshot.revision || cursor[2] !== snapshot.branch
-    || !Number.isSafeInteger(cursor[3]) || cursor[3] < 0) throw new RangeError('Invalid snapshot history cursor.');
-  return cursor[3] as number;
 }
 
 function encodedPrefix(text: string, budget: number): string {

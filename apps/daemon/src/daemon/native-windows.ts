@@ -1,4 +1,5 @@
 import { lstatSync, type BigIntStats } from 'node:fs';
+import { dirname, toNamespacedPath } from 'node:path';
 import koffi from 'koffi';
 import { DaemonSecurityError, requireOwnershipPlatform } from './native-ownership.js';
 
@@ -6,6 +7,13 @@ const SYSTEM = 'S-1-5-18';
 const ADMINISTRATORS = 'S-1-5-32-544';
 const TRUSTED_INSTALLER = 'S-1-5-80-956008885-3418522649-1831038044-1853292631-2271478464';
 const WRITE_RIGHTS = 0x2 | 0x4 | 0x10 | 0x40 | 0x100 | 0x10000 | 0x40000 | 0x80000 | 0x10000000 | 0x40000000;
+const LIST_DIRECTORY = 0x1;
+const SHARE_READ_WRITE = 0x1 | 0x2;
+const OPEN_EXISTING = 3;
+const OPEN_DIRECTORY_NO_FOLLOW = 0x02000000 | 0x00200000;
+const FILE_ATTRIBUTE_TAG_INFO = 9;
+const DIRECTORY = 0x10;
+const REPARSE_POINT = 0x400;
 let api: ReturnType<typeof loadApi> | undefined;
 let principal: string | undefined;
 
@@ -13,12 +21,17 @@ function loadApi() {
   if (requireOwnershipPlatform() !== 'win32') throw new DaemonSecurityError('platform_blocked', 'Windows ownership requires Windows.');
   try {
     const kernel = koffi.load('kernel32.dll'); const security = koffi.load('advapi32.dll');
+    const securityAttributes = koffi.struct({ length: 'uint32_t', descriptor: 'void *', inheritHandle: 'int' });
     return {
       currentProcess: kernel.func('void * __stdcall GetCurrentProcess()'),
       closeHandle: kernel.func('int __stdcall CloseHandle(void *handle)'),
       lastError: kernel.func('uint32_t __stdcall GetLastError()'),
       localFree: kernel.func('void * __stdcall LocalFree(void *memory)'),
       attributes: kernel.func('uint32_t __stdcall GetFileAttributesW(const char16_t *path)'),
+      fileInformation: kernel.func('int __stdcall GetFileInformationByHandleEx(void *handle, int kind, void *information, uint32_t size)'),
+      openDirectory: kernel.func('__stdcall', 'CreateFileW', 'void *', ['str16', 'uint32_t', 'uint32_t', 'void *', 'uint32_t', 'uint32_t', 'void *']),
+      createDirectory: kernel.func('__stdcall', 'CreateDirectoryW', 'int', ['str16', koffi.pointer(securityAttributes)]),
+      securityAttributesSize: koffi.sizeof(securityAttributes),
       openToken: security.func('int __stdcall OpenProcessToken(void *process, uint32_t access, _Out_ void **token)'),
       tokenInformation: security.func('int __stdcall GetTokenInformation(void *token, int kind, void *information, uint32_t size, _Out_ uint32_t *needed)'),
       sidString: security.func('int __stdcall ConvertSidToStringSidW(const void *sid, _Out_ void **text)'),
@@ -130,15 +143,56 @@ export function windowsWritableByOthers(path: string): boolean {
   return security.allowed === null || security.allowed.some(ace => (ace.mask & WRITE_RIGHTS) !== 0 && !trusted.has(ace.sid));
 }
 
-export function protectWindowsPrivateDirectory(path: string, owner: string): void {
+function withPrivateDirectoryDescriptor(owner: string, use: (descriptor: unknown) => void): void {
   if (!/^S-1-\d+(?:-\d+)+$/.test(owner)) throw new DaemonSecurityError('unsafe_path', 'Invalid account SID.');
   const n = native(); const descriptor: unknown[] = [null];
   // Protect inheritance so a permissive parent cannot grant access to runtime secrets.
   if (!n.stringDescriptor(`D:P(A;OICI;FA;;;${owner})(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)`, 1, descriptor, null)) failure('ConvertStringSecurityDescriptorToSecurityDescriptorW');
-  try {
+  try { use(descriptor[0]); }
+  finally { n.localFree(descriptor[0]); }
+}
+
+export function protectWindowsPrivateDirectory(path: string, owner: string): void {
+  const n = native();
+  withPrivateDirectoryDescriptor(owner, descriptor => {
     const present = [0]; const dacl: unknown[] = [null]; const defaulted = [0];
-    if (!n.descriptorDacl(descriptor[0], present, dacl, defaulted) || !present[0] || !dacl[0]) failure('GetSecurityDescriptorDacl');
+    if (!n.descriptorDacl(descriptor, present, dacl, defaulted) || !present[0] || !dacl[0]) failure('GetSecurityDescriptorDacl');
     const error: number = n.setSecurity(path, 1, 0x80000004, null, null, dacl[0], null);
     if (error !== 0) failure('SetNamedSecurityInfoW', 'unsafe_path', error);
-  } finally { n.localFree(descriptor[0]); }
+  });
+}
+
+export function withNewWindowsSessionDirectory(path: string, owner: string, check: () => void, write: () => void): void {
+  const n = native(); const handles: unknown[] = [];
+  const pin = (directory: string) => {
+    const nativePath = toNamespacedPath(directory);
+    // Keep ancestors open without delete sharing so their names stay bound while creating the transcript.
+    const handle = n.openDirectory(nativePath, LIST_DIRECTORY, SHARE_READ_WRITE, null, OPEN_EXISTING, OPEN_DIRECTORY_NO_FOLLOW, null);
+    if (!handle || BigInt.asIntN(64, koffi.address(handle)) === -1n) failure('CreateFileW');
+    handles.push(handle);
+    const info = Buffer.alloc(8);
+    if (!n.fileInformation(handle, FILE_ATTRIBUTE_TAG_INFO, info, info.length)) failure('GetFileInformationByHandleEx');
+    if ((info.readUInt32LE() & (DIRECTORY | REPARSE_POINT)) !== DIRECTORY) {
+      throw new DaemonSecurityError('unsafe_path', 'Expected a non-reparse session directory ancestor.');
+    }
+  };
+  const chain: string[] = [];
+  for (let directory = path; directory !== dirname(directory); directory = dirname(directory)) chain.unshift(directory);
+  try {
+    withPrivateDirectoryDescriptor(owner, descriptor => {
+      for (const directory of chain) {
+        try { lstatSync(directory); }
+        catch (error) {
+          if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
+          check();
+          if (!n.createDirectory(toNamespacedPath(directory), { length: n.securityAttributesSize, descriptor, inheritHandle: 0 })) failure('CreateDirectoryW');
+          pin(directory);
+          assertWindowsPrivatePath(directory, lstatSync(directory, { bigint: true }), owner, 'directory');
+          continue;
+        }
+        pin(directory);
+      }
+    });
+    check(); write();
+  } finally { for (const handle of handles.reverse()) n.closeHandle(handle); }
 }

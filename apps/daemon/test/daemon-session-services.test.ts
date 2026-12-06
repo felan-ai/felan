@@ -1,13 +1,13 @@
-import { appendFile, mkdtemp, rm, utimes, writeFile } from 'node:fs/promises';
+import { appendFile, lstat, mkdtemp, rm, utimes, writeFile } from 'node:fs/promises';
 import { realpathSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { SessionsServiceError, type HostSessionsSelector } from '@felan-ai/agent-core';
 import type { SessionRegistry } from '../src/daemon/registry.js';
 import { createHostSessionsHistory, createRegistrySessionsService } from '../src/daemon/session-services.js';
-import { accountPrincipal } from '../src/daemon/native-ownership.js';
+import { accountPrincipal, assertPrivatePath, isWritableByOthers } from '../src/daemon/native-ownership.js';
 import { deferred, fixture as registryFixture, fixtures, requestId, supported } from './fixtures/registry.js';
 
 function fixture() {
@@ -236,8 +236,13 @@ describe.skipIf(!supported)('registry sessions history', () => {
 
   it.runIf(process.platform === 'win32')('creates and reads a transcript under a shared store ACL', async () => {
     const f = await registryFixture();
-    execFileSync(join(process.env.SystemRoot!, 'System32', 'icacls.exe'), [f.owner.target.agentDir, '/grant', '*S-1-1-0:(OI)(CI)F'], { windowsHide: true });
+    const store = f.owner.target.agentDir;
+    execFileSync(join(process.env.SystemRoot!, 'System32', 'icacls.exe'), [store, '/grant', '*S-1-1-0:(OI)(CI)F'], { windowsHide: true });
+    await expect(lstat(join(store, 'sessions'))).rejects.toMatchObject({ code: 'ENOENT' });
     const root = await f.registry.create({ cwd: f.cwd, target: { kind: 'new' } });
+    const directory = dirname(root.runtime.session.sessionManager.getSessionFile()!);
+    assertPrivatePath(directory, await lstat(directory, { bigint: true }), f.owner.target.principal, 'directory');
+    expect(isWritableByOthers(store, await lstat(store, { bigint: true }))).toBe(true);
     root.runtime.session.sessionManager.appendMessage({ role: 'user', content: 'shared transcript', timestamp: 0 });
     const history = createHostSessionsHistory(f.registry, { kind: 'all' });
     expect((await history.history(root.sessionId)).entries).toEqual([expect.objectContaining({ type: 'message', message: expect.objectContaining({ role: 'user', content: 'shared transcript' }) })]);

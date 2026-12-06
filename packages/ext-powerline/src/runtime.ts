@@ -22,6 +22,8 @@ export interface PowerlineRuntimeOptions {
   readonly savingsHost?: SavingsUsageHost;
   readonly additionalSessionUsageHost?: { getUsage(): SessionUsageTotals; settle?(): Promise<void>; subscribe(listener: () => void): () => void };
   readonly subscriptionStore?: SubscriptionUsageStore;
+  /** False omits the Git, subscription and savings segments and all polling for them. */
+  readonly sharedData?: boolean;
 }
 
 export function createPowerlineRuntimeExtension(subscriptionHost?: SubscriptionUsageHost, options: PowerlineRuntimeOptions = {}, presentationHost?: PowerlinePresentationHost): FelanExtension {
@@ -72,11 +74,12 @@ export function createPowerlineRuntimeExtension(subscriptionHost?: SubscriptionU
       let signature = '';
       let dirty = true;
       const pending = new Set<Promise<void>>();
-      const git = new GitCache(pi, context!.cwd, Date.now, { showWorkingTree: config.showWorkingTree, showStashCount: config.showStashCount });
+      const shared = options.sharedData !== false;
+      const git = shared ? new GitCache(pi, context!.cwd, Date.now, { showWorkingTree: config.showWorkingTree, showStashCount: config.showStashCount }) : undefined;
       let redrawQueued = false;
       const changed = () => { if (!redrawQueued) { redrawQueued = true; queueMicrotask(() => { redrawQueued = false; redraw(); }); } };
-      const subscription = createSubscriptionController(subscriptionHost, changed, options.subscriptionStore);
-      const savings = options.savingsHost ? createSavingsController(options.savingsHost, changed) : undefined;
+      const subscription = shared ? createSubscriptionController(subscriptionHost, changed, options.subscriptionStore) : undefined;
+      const savings = shared && options.savingsHost ? createSavingsController(options.savingsHost, changed) : undefined;
       const additional = options.additionalSessionUsageHost;
       let unsubscribeAdditional: (() => void) | undefined;
       const period = config.periodDays;
@@ -98,12 +101,12 @@ export function createPowerlineRuntimeExtension(subscriptionHost?: SubscriptionU
               providerCount: new Set(current.modelRegistry.getAvailable().map(model => model.provider)).size } },
             { name: 'session', colorKey: 'session', values: session },
           ];
-          const details = git.get();
+          const details = git?.get();
           if (details) {
             const { refreshedAt: _refreshedAt, ...values } = details;
             segments.push({ name: 'git', colorKey: 'git', values });
           }
-          if (subscriptionHost || subscription.state.provider) {
+          if (subscription && (subscriptionHost || subscription.state.provider)) {
             const state = subscription.state;
             const windows = prioritizeWindowsForModel(state.usage?.windows ?? [], current.model)
               .filter(window => state.provider !== 'codex' || (window.label.match(/(?:^| )(5h|\d+h|Day|Week)$/)?.[1] ?? window.label) === window.label)
@@ -128,17 +131,17 @@ export function createPowerlineRuntimeExtension(subscriptionHost?: SubscriptionU
       }
       function refresh(force = false): void {
         if (!alive || !context) return;
-        track(git.refresh().then(redraw));
-        track(subscription.refresh(context.model, { force }));
+        if (git) track(git.refresh().then(redraw));
+        if (subscription) track(subscription.refresh(context.model, { force }));
         if (savings) track(savings.refresh(period));
         redraw();
       }
-      const timer = setInterval(() => refresh(), 60_000);
+      const timer = shared ? setInterval(() => refresh(), 60_000) : undefined;
       const retry = setInterval(() => { if (dirty) redraw(); }, 1_000);
-      timer.unref?.(); retry.unref?.();
-      active = { refresh, pending, observeProviderResponse(headers) { subscription.observeProviderResponse(context?.model, headers); }, stop() {
+      timer?.unref?.(); retry.unref?.();
+      active = { refresh, pending, observeProviderResponse(headers) { subscription?.observeProviderResponse(context?.model, headers); }, stop() {
         alive = false; clearInterval(timer); clearInterval(retry);
-        for (const cleanup of [unsubscribeAdditional, () => git?.dispose(), () => subscription.clear(), () => savings?.clear()]) {
+        for (const cleanup of [unsubscribeAdditional, () => git?.dispose(), () => subscription?.clear(), () => savings?.clear()]) {
           try { cleanup?.(); } catch (error) { failure ??= error; }
         }
       } };

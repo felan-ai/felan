@@ -1,0 +1,14 @@
+@felan-ai/ext-antigravity
+
+Copyright (c) 2026 Felan contributors
+
+This package is original Felan code licensed under the MIT License included in
+this package. It has no third-party runtime dependencies.
+
+Its design, a provider that drives the official Antigravity CLI and serves the
+host's tools to it over MCP, was informed by @juanbenjumea/pi-agy by Juan
+Benjumea (https://github.com/huaxel/pi-agy, MIT License). No source code from
+that project is included.
+
+This package is not affiliated with or endorsed by Google. Antigravity is a
+trademark of Google LLC.

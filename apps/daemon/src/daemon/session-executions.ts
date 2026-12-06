@@ -1,4 +1,4 @@
-import { createHash, randomBytes, createHmac, timingSafeEqual } from 'node:crypto';
+import { randomBytes, createHmac, timingSafeEqual } from 'node:crypto';
 import { FELAN_THINKING_LEVELS, SESSION_EXECUTION_LIMITS, SessionsServiceError, type SessionExecution, type SessionsService, type SessionRef, type SessionExecutionsOptions } from '@felan-ai/agent-core';
 import type { ExecutionHost, ExecutionRecord } from './executions.js';
 
@@ -56,8 +56,8 @@ export function createSessionExecutions(host: ExecutionHost, current: SessionRef
       check(options?.signal);
       const limit = options?.limit ?? 256;
       if (!Number.isSafeInteger(limit) || limit < 1 || limit > 256) throw new SessionsServiceError('invalid');
+      const descendants = options?.includeDescendants === true;
       const rows = host.listExecutions(options?.includeDescendants).map(convert);
-      const revision = createHash('sha256').update(JSON.stringify(rows)).digest('hex');
       let offset = 0;
       if (options?.cursor) {
         try {
@@ -67,10 +67,12 @@ export function createSessionExecutions(host: ExecutionHost, current: SessionRef
           const expected = createHmac('sha256', key).update(value).digest();
           const actual = Buffer.from(signature, 'base64url');
           if (actual.length !== expected.length || !timingSafeEqual(actual, expected)) throw new Error();
-          const parsed = JSON.parse(value) as { revision: string; offset: number };
-          if (parsed.revision !== revision) throw new SessionsServiceError('stale');
-          if (!Number.isSafeInteger(parsed.offset) || parsed.offset < 0 || parsed.offset > rows.length) throw new Error();
-          offset = parsed.offset;
+          const parsed = JSON.parse(value) as { after: string; descendants: boolean };
+          if (typeof parsed.after !== 'string' || parsed.descendants !== descendants) throw new Error();
+          // Rows keep their creation order and new executions sort last, so a page continues after the last row it returned even while running rows change.
+          const after = rows.findIndex(row => row.id === parsed.after);
+          if (after < 0) throw new SessionsServiceError('stale');
+          offset = after + 1;
         } catch (error) { throw new SessionsServiceError(error instanceof SessionsServiceError ? error.code : 'invalid'); }
       }
       const items: SessionExecution[] = [];
@@ -81,7 +83,7 @@ export function createSessionExecutions(host: ExecutionHost, current: SessionRef
         items.push(row); bytes += size;
       }
       if (!items.length && offset < rows.length) throw new SessionsServiceError('oversize');
-      return { items, ...(offset + items.length < rows.length ? { nextCursor: cursor(JSON.stringify({ revision, offset: offset + items.length })) } : {}) };
+      return { items, ...(offset + items.length < rows.length ? { nextCursor: cursor(JSON.stringify({ after: items.at(-1)!.id, descendants })) } : {}) };
     },
     async execution(id, options) { check(options?.signal); const result = requireSuccess(await host.getResult(id, options?.acknowledge === undefined ? undefined : { acknowledge: options.acknowledge })); return convert({ ...find(id), ...result }); },
     async steer(id, message, options) {

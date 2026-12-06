@@ -77,7 +77,7 @@ it('re-executes /restart after verified shutdown without reconnecting the old cl
       waitForStop.mockImplementationOnce(async () => { order.push('stopped'); current.mockReturnValue(undefined); });
       expect(await options.onDaemonAction!('relaunch', false, '')).toBe(true);
     } });
-  expect(order).toEqual(['host.restart', 'stopped', 'close', 'exec']);
+  expect(order).toEqual(['host.status', 'host.restart', 'stopped', 'close', 'exec']);
   expect(connect).not.toHaveBeenCalled();
   expect(restartProcess).toHaveBeenCalledOnce();
   expect(restartProcess.mock.calls[0]![0]).toEqual({ sessionId: 'current-session', cwd: '/current-workspace', restartArgs: ['--verbose'], replacing: oldIdentity });
@@ -101,7 +101,7 @@ it.each([false, true])('preserves the requested force mode before relaunch (%s)'
   const waitForStop = vi.fn(async () => {});
   await runDaemonFelan({ agentDir: '/agent', cwd: '/workspace' }, { createClient: () => client, waitForStop, restartProcess,
     runTerminal: async (_controller, options) => { expect(await options.onDaemonAction!('relaunch', force, '')).toBe(true); } });
-  expect(control).toHaveBeenCalledExactlyOnceWith('host.restart', force ? 'force' : 'drain');
+  expect(control.mock.calls).toEqual(force ? [['host.restart', 'force']] : [['host.status'], ['host.restart', 'drain']]);
   expect(waitForStop).toHaveBeenCalledExactlyOnceWith(client, undefined, { client: 'tui', action: 'restart' });
   expect(restartProcess).toHaveBeenCalledOnce();
   expect(restartProcess.mock.calls[0]![0]).toEqual({ cwd: resolve('/workspace'), replacing: identity });

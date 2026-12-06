@@ -124,9 +124,12 @@ export class SessionCommands {
       case 'session.history': {
         const projection = registry.projection(request.session); projection.refresh();
         const revision = registry.options.store.sessionMetadata(request.session).revision;
-        const branch = registry.binding(request.session)!.runtime.session.sessionManager.getLeafId() ?? request.session;
-        if (revision !== request.params.revision || branch !== request.params.branch) throw commandError('resync_required');
-        return accepted(request, projection.history(request.params.cursor, request.params.revision, request.params.limit));
+        // Only the newest page moves as the session appends; a cursor page stays valid while its entry remains on the branch.
+        if (request.params.cursor === undefined) {
+          const branch = registry.binding(request.session)!.runtime.session.sessionManager.getLeafId() ?? request.session;
+          if (revision !== request.params.revision || branch !== request.params.branch) throw commandError('resync_required');
+        }
+        return accepted(request, projection.history(request.params.cursor, revision, request.params.limit));
       }
       case 'session.tree': {
         const binding = registry.binding(request.session)!; registry.projection(request.session).refresh(); const manager = binding.runtime.session.sessionManager;

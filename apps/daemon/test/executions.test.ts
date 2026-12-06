@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { readFile, rm } from 'node:fs/promises';
+import { readFile, rm, stat, utimes, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { createRegistrySessionsService } from '../src/daemon/session-services.js';
 import { recoverControlState } from '../src/daemon/control-recovery.js';
@@ -139,6 +139,19 @@ describe('registry-owned executions', () => {
     expect(stale).toEqual([]); expect(delivered).toEqual([expect.objectContaining({ executionId: id, status: 'completed', summary: 'done' })]);
   });
 
+  it('keeps a finished child resident until its parent accepts the completion notice', async () => {
+    const f = await realFixture(); const host = f.registry.executionHost(f.root.sessionId);
+    let accept = false;
+    host.attachParent({ deliverCompletion: async () => accept ? 'delivered' : 'queued' });
+    const child = await host.spawnSession({ ...request(), notifyOnCompletion: true }); if (!child.ok) throw new Error(child.error.message);
+    const id = child.value.executionId;
+    await vi.waitFor(() => expect(f.store.session(id).execution).toMatchObject({ outcome: 'completed', completionPending: true }));
+    expect(await f.registry.evictIdle()).not.toContain(id);
+    accept = true;
+    await vi.waitFor(() => expect(f.store.session(id).execution?.completionPending).toBe(false));
+    expect(await f.registry.evictIdle()).toContain(id);
+  });
+
   it('retains completion delivery in canonical state until acknowledged, with non-consuming reads', async () => {
     const f = await realFixture(); const host = f.registry.executionHost(f.root.sessionId);
     const notices: ExecutionCompletionNotice[] = [];
@@ -268,6 +281,24 @@ describe('registry-owned executions', () => {
     expect(host.getExecution(child.sessionId)).toMatchObject({ status: 'completed', result: 'done', usage: { input: 1, output: 1 } });
     expect(registry.binding(child.sessionId)).toBeUndefined();
     await rm(store.session(child.sessionId).piPath);
+    expect(host.getExecution(child.sessionId)).not.toHaveProperty('usage');
+  });
+
+  it('parses an unloaded child transcript once per file version instead of on every listing', async () => {
+    const f = await fixture(); const root = await f.registry.create({ cwd: f.cwd, target: { kind: 'new' } });
+    const child = await f.registry.create({ cwd: f.cwd, target: { kind: 'new' }, parentSessionId: root.sessionId, rootSessionId: root.sessionId,
+      execution: { request: request(), createdAt: new Date().toISOString(), deliveryId: 'delivery', completionPending: false,
+        completedAt: new Date(Date.now() + 10_000).toISOString(), outcome: 'completed' } });
+    await child.runtime.session.prompt('work'); await f.registry.shutdown(); f.store.close();
+    const store = new DaemonControlStore(f.owner); const registry = f.createRegistry(store); f.replaceRegistry(registry, store);
+    const host = registry.executionHost(root.sessionId); const path = store.session(child.sessionId).piPath;
+    const version = new Date(1_700_000_000_000);
+    await utimes(path, version, version);
+    expect(host.getExecution(child.sessionId)).toMatchObject({ result: 'done', usage: { input: 1, output: 1 } });
+    await writeFile(path, ' '.repeat((await stat(path)).size)); await utimes(path, version, version);
+    expect(host.listExecutions(true)).toContainEqual(expect.objectContaining({ sessionId: child.sessionId, result: 'done', usage: expect.objectContaining({ input: 1, output: 1 }) }));
+    const changed = new Date(1_700_000_001_000);
+    await utimes(path, changed, changed);
     expect(host.getExecution(child.sessionId)).not.toHaveProperty('usage');
   });
 

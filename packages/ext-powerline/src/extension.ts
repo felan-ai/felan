@@ -7,11 +7,14 @@ const extension = Object.assign((pi: FelanExtensionAPI) => {
   const models = pi.services.get(MODELS_SERVICE);
   const usage = pi.services.get(USAGE_SERVICE);
   const sessions = pi.services.get(SESSIONS_SERVICE);
+  // Account- and checkout-wide data polled from every resident subagent multiplied the daemon's work by their count.
+  const subagent = sessions !== undefined && sessions.current.id !== sessions.current.root;
   const version = pi.runtime.host?.version;
-  const subscription = models?.getSubscriptionUsage ? { fetchUsage: (request: import('./subscription.js').SubscriptionUsageHostRequest) => models.getSubscriptionUsage!({ provider: request.modelProvider, id: request.modelId ?? '' }, { signal: request.signal }) } : undefined;
+  const subscription = !subagent && models?.getSubscriptionUsage ? { fetchUsage: (request: import('./subscription.js').SubscriptionUsageHostRequest) => models.getSubscriptionUsage!({ provider: request.modelProvider, id: request.modelId ?? '' }, { signal: request.signal }) } : undefined;
   return createPowerlineRuntimeExtension(subscription, {
     ...(version === undefined ? {} : { felanVersion: version }),
-    ...(usage ? { savingsHost: createSavingsUsage(usage) } : {}),
+    ...(subagent ? { sharedData: false } : {}),
+    ...(usage && !subagent ? { savingsHost: createSavingsUsage(usage) } : {}),
     ...(sessions ? { additionalSessionUsageHost: createSessionUsage(sessions) } : {}),
   })(pi);
 }, {

@@ -25,7 +25,7 @@ import type { createUiVocabulary } from './ui-vocabulary.js';
 import { shutdownStep } from './shutdown-error.js';
 import { HostWorkers } from './host-workers.js';
 import { assertStagedWorker } from './worker.js';
-import { syncOwnedDirectory } from './persistence.js';
+import { syncOwnedDirectory, withSessionDirectory } from './persistence.js';
 import { installStepHold, RUN_CONTINUED_MESSAGE_TYPE, RUN_CONTINUED_TEXT, type ContinueRecord, type ParkedStep } from './run-hold.js';
 
 /** @internal */
@@ -678,7 +678,7 @@ export class SessionRegistry {
     return preview;
   }
 
-  list(): ControlSessionMetadata[] { return this.options.store.sessionMetadatas().filter(session => session.deletedAt === undefined); }
+  list(root?: string): ControlSessionMetadata[] { return this.options.store.sessionMetadatas(root).filter(session => session.deletedAt === undefined); }
   /** Sessions clients list and count. A draft appears with its first message. */
   listed(): ControlSessionMetadata[] { return this.list().filter(session => !session.draft); }
   binding(id: string): SessionBinding | undefined { return this.entries.get(id)?.binding; }
@@ -1317,12 +1317,19 @@ export class SessionRegistry {
     // The caller closes the store/profile and releases ownership only after this resolves.
   }
 
+  /**
+   * A root stays for process and interaction work anywhere in its tree, since descendant processes fall back to its lifetime.
+   * A child stays only for its own: evicting it settles nothing else, and gating it on the whole tree kept every finished
+   * subagent resident while any other session of the tree had work. A child also stays until its parent accepts its completion
+   * notice, because its execution host shutdown cancels the delivery retry.
+   */
   private busy(id: string): boolean {
     const entry = this.require(id); const stored = this.options.store.sessionMetadata(id);
+    const own = stored.parent ? new Set([id]) : undefined;
     return this.copyClaims.has(stored.piPath) || this.reservations.has(stored.piPath) || !entry.binding.runtime.session.isIdle || entry.binding.runtime.session.pendingMessageCount > 0 || entry.dispatches.size > 0
-      || ['running', 'waiting', 'cancelling'].includes(stored.run.state) || !!entry.host?.hasPendingWork() || !!entry.host?.hasActiveJobs() || !!entry.host?.hasExecutingJobs()
-      || [...entry.services].some(service => !service.disposeWhenIdle || service.busy()) || this.processes.blocksEviction(stored.root)
-      || this.options.store.interactions().some(item => item.scope.kind === 'session' && item.scope.root === stored.root && item.state === 'waiting');
+      || ['running', 'waiting', 'cancelling'].includes(stored.run.state) || !!stored.execution?.completionPending || !!entry.host?.hasPendingWork() || !!entry.host?.hasActiveJobs() || !!entry.host?.hasExecutingJobs()
+      || [...entry.services].some(service => !service.disposeWhenIdle || service.busy()) || this.processes.blocksEviction(stored.root, own)
+      || this.options.store.interactions().some(item => item.scope.kind === 'session' && item.scope.root === stored.root && (!own || own.has(item.scope.session)) && item.state === 'waiting');
   }
 
   /** Whether a turn or admitted run is in progress, the condition Pi itself uses to defer conflicting work. */
@@ -1413,21 +1420,25 @@ export class SessionRegistry {
         const header = manager.getHeader();
         if (!header || header.id !== binding.sessionId) throw new Error('Missing Pi session header.');
         this.assertAdmission();
-        if (!existsSync(this.options.owner.assertOwnsPath(path))) {
-          const rows = [header, ...manager.getEntries()];
-          if (manager.getEntries().some(row => row.type === 'message' && ['user', 'assistant'].includes(row.message.role))) throw new Error('Conversation transcript was not persisted.');
-          const bytes = rows.map(row => JSON.stringify(row)).join('\n') + '\n';
-          const fd = openSync(this.options.owner.assertOwnsPath(path), constants.O_WRONLY | constants.O_CREAT | constants.O_EXCL | constants.O_NOFOLLOW, 0o600);
-          try {
-            if (process.platform === 'win32') assertOwnedFile(path, fstatSync(fd, { bigint: true }), this.options.owner.target.principal);
-            this.options.owner.assertCurrent(); writeFileSync(fd, bytes); syncDescriptor(fd);
-          } finally { closeSync(fd); }
-          syncOwnedDirectory(this.options.owner, dirname(path));
-        }
-        if (claim && claim !== path) this.pathClaims.delete(claim);
-        claim = path; this.pathClaims.add(path);
-        // Reload the same manager so Pi appends to the header instead of creating it again on the first message.
-        manager.setSessionFile(this.options.owner.assertOwnsPath(path));
+        const directory = dirname(path);
+        // Pi creates the directory with its first write, but the daemon persists the header earlier.
+        withSessionDirectory(this.options.owner, directory, () => {
+          if (!existsSync(this.options.owner.assertOwnsPath(path))) {
+            const rows = [header, ...manager.getEntries()];
+            if (manager.getEntries().some(row => row.type === 'message' && ['user', 'assistant'].includes(row.message.role))) throw new Error('Conversation transcript was not persisted.');
+            const bytes = rows.map(row => JSON.stringify(row)).join('\n') + '\n';
+            const fd = openSync(this.options.owner.assertOwnsPath(path), constants.O_WRONLY | constants.O_CREAT | constants.O_EXCL | constants.O_NOFOLLOW, 0o600);
+            try {
+              if (process.platform === 'win32') assertOwnedFile(path, fstatSync(fd, { bigint: true }), this.options.owner.target.principal);
+              this.options.owner.assertCurrent(); writeFileSync(fd, bytes); syncDescriptor(fd);
+            } finally { closeSync(fd); }
+            syncOwnedDirectory(this.options.owner, directory);
+          }
+          if (claim && claim !== path) this.pathClaims.delete(claim);
+          claim = path; this.pathClaims.add(path);
+          // Reload the same manager so Pi appends to the header instead of creating it again on the first message.
+          manager.setSessionFile(this.options.owner.assertOwnsPath(path));
+        });
       }
       const actualPath = manager.getSessionFile();
       if (!actualPath || manager.getSessionId() !== binding.sessionId || manager.getCwd() !== resources.cwd) throw new Error('Lifecycle returned inconsistent session identity.');

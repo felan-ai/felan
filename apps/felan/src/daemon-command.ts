@@ -6,7 +6,7 @@ import { clientDaemonTarget } from './client-application.js';
 import { resolveClientHostComposition, resolveInstalledDaemonEntrypoint } from './daemon-entrypoint.js';
 import { FELAN_VERSION } from './version.js';
 import { DAEMON_VERSION } from '@felan-ai/daemon';
-import { waitForDaemonStop } from './client/daemon-stop.js';
+import { holdRefusal, requestDaemonRestart, waitForDaemonStop } from './client/daemon-stop.js';
 import { formatHostBlocked, hostBlockedRejection, type DaemonRecovery } from './client/daemon-blocked.js';
 import { DAEMON_COMMANDS, suggestCommand } from './cli-command-suggestions.js';
 import { formatDaemonBuildMismatch } from './client/build-mismatch.js';
@@ -77,10 +77,11 @@ export async function runDaemonCommand(args: readonly string[], io: { writeOutpu
       const recovery: DaemonRecovery = { client: 'cli', action, ...(daemonRuntime ? { daemonRuntime } : {}) };
       const status = await active.control('host.status');
       if (!force && status.state === 'blocked') throw new Error(formatHostBlocked(status.blocked, recovery));
-      const response = await active.control(action === 'stop' ? 'host.stop' : 'host.restart', force ? 'force' : 'drain');
+      const response = action === 'stop' ? await active.control('host.stop', force ? 'force' : 'drain')
+        : await requestDaemonRestart(active, force, { status, onHold: () => io.writeOutput('Waiting for running steps to finish before restarting…') });
       if (response.outcome !== 'accepted') throw new Error(response.error?.code === 'host_blocked'
         ? hostBlockedRejection(response.error.message, response.blocked ?? status.blocked, recovery)
-        : 'Daemon control was not accepted; inspect status before retrying.');
+        : holdRefusal(response, recovery) ?? 'Daemon control was not accepted; inspect status before retrying.');
       await waitForDaemonStop(active, lifetime.signal, recovery);
       if (action === 'restart') { await connect(true, identity); io.writeOutput(`Daemon restarted (${client!.identity!.instanceId}).`); }
       else io.writeOutput('Daemon stopped.');

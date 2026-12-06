@@ -1,12 +1,13 @@
 import { createHash, randomUUID } from 'node:crypto';
-import { closeSync, constants, fstatSync, lstatSync, openSync, readFileSync, readdirSync, renameSync, unlinkSync, writeFileSync } from 'node:fs';
+import { closeSync, constants, existsSync, fstatSync, lstatSync, openSync, readFileSync, readdirSync, renameSync, unlinkSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { basename, dirname, join } from 'node:path';
 import type { DatabaseSync, StatementSync } from 'node:sqlite';
 import type { DaemonOwnership } from './ownership.js';
 import { durableWrites, syncDescriptor } from './durability.js';
-import { assertOwnedFile } from './native-ownership.js';
-import { assertPathIdentity, pathIdentity, pathInside, pinPathAncestry, storeDirectory, type PathIdentity } from './target.js';
+import { assertOwnedFile, DaemonSecurityError, isWritableByOthers } from './native-ownership.js';
+import { withNewWindowsSessionDirectory } from './native-windows.js';
+import { assertPathIdentity, pathIdentity, pathInside, pinPathAncestry, pinPathChain, storeDirectory, type PathIdentity } from './target.js';
 import { ControlStoreError } from './control-state.js';
 
 export type PersistenceBoundary = 'before_commit' | 'after_commit';
@@ -60,6 +61,24 @@ export function prepareControlDirectory(owner: DaemonOwnership, directory: strin
     if (owner.target.rootSet.includes(path)) break;
   }
   return actual;
+}
+
+export function withSessionDirectory(owner: DaemonOwnership, directory: string, write: () => void): void {
+  const path = owner.assertOwnsPath(directory);
+  if (existsSync(path)) { write(); return; }
+  if (process.platform === 'win32') {
+    withNewWindowsSessionDirectory(path, owner.target.principal, guardOwnedPaths(owner, [directory]), write);
+    return;
+  }
+  let parent = dirname(path);
+  while (!existsSync(parent)) parent = dirname(parent);
+  const pins = pinPathChain(parent, owner.target.principal);
+  if (isWritableByOthers(parent, lstatSync(parent, { bigint: true }))) {
+    throw new DaemonSecurityError('unsafe_path', 'New session directories require a parent that other accounts cannot write to.');
+  }
+  for (const pin of pins) assertPathIdentity(pin);
+  prepareControlDirectory(owner, path);
+  write();
 }
 
 /** Session projections are stored as their own rows, keyed by `[session, key]`. */
