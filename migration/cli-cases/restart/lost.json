@@ -1,0 +1,37 @@
+{
+  "modes": [
+    "hold",
+    "drain"
+  ],
+  "hold": {
+    "outcome": "accepted",
+    "state": "draining",
+    "held": {
+      "action": "restart",
+      "runs": 1
+    }
+  },
+  "lost": true,
+  "recoveredFromStatus": true,
+  "command": {
+    "code": 0,
+    "signal": null,
+    "stdout": "Waiting for running steps to finish before restarting…\nDaemon restarted (<instance>).\n",
+    "stderr": ""
+  },
+  "replacement": true,
+  "run": {
+    "state": "idle",
+    "sameId": true
+  },
+  "provider": [
+    {
+      "continued": false,
+      "toolResult": false
+    },
+    {
+      "continued": true,
+      "toolResult": true
+    }
+  ]
+}

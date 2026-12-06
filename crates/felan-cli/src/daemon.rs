@@ -111,12 +111,18 @@ async fn execute(options: &Options) -> Result<u8, String> {
             let status = active.control(ControlOperation::Status).await.map_err(|e| e.message)?;
             if !options.force && status.state == ControlResponseState::Blocked { return Err(format_host_blocked(status.blocked.as_ref(), recovery)); }
             let mode = if options.force { HostMode::Force } else { HostMode::Drain };
-            let op = if action == "stop" { ControlOperation::Stop(mode) } else { ControlOperation::Restart(mode) };
-            let response = active.control(op).await.map_err(|e| e.message)?;
+            let response = if action == "stop" {
+                active.control(ControlOperation::Stop(mode)).await
+            } else {
+                active.request_daemon_restart(options.force, Some(&status), || {
+                    println!("Waiting for running steps to finish before restarting…");
+                }).await
+            }.map_err(|e| e.message)?;
             if response.outcome != ControlResponseOutcome::Accepted {
-                if let Some(error) = response.error.filter(|error| error.code == "host_blocked") {
+                if let Some(error) = response.error.as_ref().filter(|error| error.code == "host_blocked") {
                     return Err(host_blocked_rejection(&error.message, response.blocked.as_ref().or(status.blocked.as_ref()), recovery));
                 }
+                if action == "restart" && let Some(message) = recovery.hold_refusal(&response) { return Err(message); }
                 return Err("Daemon control was not accepted; inspect status before retrying.".into());
             }
             wait_for_daemon_stop(&active, recovery).await.map_err(|e| e.message)?;

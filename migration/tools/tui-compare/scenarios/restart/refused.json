@@ -1,0 +1,6 @@
+{
+  "notice": "The daemon could not pause its runs for a restart: The daemon has 1 questions waiting for a person and 0 live processes; a run held now could not reach the end of its step. Nothing was interrupted. Retry later, or use /restart force to interrupt running",
+  "modes": [
+    "hold"
+  ]
+}

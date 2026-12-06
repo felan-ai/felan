@@ -400,6 +400,23 @@ impl SessionClient {
     }
 
     pub async fn control(&self, op: ControlOperation) -> Result<ControlResponse> {
+        self.control_with_timeout(op, self.request_timeout).await
+    }
+
+    pub async fn request_daemon_restart(
+        &self,
+        force: bool,
+        status: Option<&ControlResponse>,
+        on_hold: impl FnOnce(),
+    ) -> Result<ControlResponse> {
+        control::request_daemon_restart(self, force, status, on_hold).await
+    }
+
+    pub(crate) async fn control_with_timeout(
+        &self,
+        op: ControlOperation,
+        wait: Duration,
+    ) -> Result<ControlResponse> {
         if self.status() == ConnectionStatus::Closed {
             return Err(closed_error());
         }
@@ -410,7 +427,7 @@ impl SessionClient {
             )
         })?;
         tokio::select! {
-            result = control::exchange(&self.target, &self.connector, &identity, self.request_timeout, op) => result,
+            result = control::exchange(&self.target, &self.connector, &identity, wait, op) => result,
             () = self.closed() => Err(Error::new("indeterminate", "Control outcome is indeterminate")),
         }
     }

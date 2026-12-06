@@ -5,7 +5,7 @@ use std::{
     rc::Rc,
 };
 
-use felan_client::{DaemonRecovery, Error, format_host_blocked};
+use felan_client::{DaemonRecovery, Error, describe_host_blocked, format_host_blocked};
 use felan_protocol::{Operation, SessionSummary, TreePage, limits};
 use felan_tui_core::{component_handle, erase_component};
 use felan_tui_dialogs::{
@@ -1053,6 +1053,42 @@ impl CommandContext {
                     return Ok(Outcome::Ignored);
                 }
                 let active = status["active"]["work"].as_u64();
+                let restart = if name == "restart" {
+                    DaemonAction::Relaunch
+                } else {
+                    DaemonAction::Restart
+                };
+                if action == "restart" {
+                    if status["state"] == "blocked" {
+                        let blocked = status
+                            .get("blocked")
+                            .and_then(|value| serde_json::from_value(value.clone()).ok());
+                        if mode != Some("force")
+                            && !dialogs
+                                .confirm(
+                                    "Retry daemon cleanup with force?",
+                                    &format!(
+                                        "{} Remaining work will be interrupted.",
+                                        describe_host_blocked(blocked.as_ref())
+                                    ),
+                                    DialogOptions::default(),
+                                    &self.signal,
+                                )
+                                .await?
+                        {
+                            return Ok(Outcome::Ignored);
+                        }
+                        return Ok(Outcome::Daemon(restart, true));
+                    }
+                    if mode != Some("force")
+                        && status["holdsRuns"] == true
+                        && status["stopModes"]
+                            .as_array()
+                            .is_some_and(|modes| modes.iter().any(|mode| mode == "hold"))
+                    {
+                        return Ok(Outcome::Daemon(restart, false));
+                    }
+                }
                 if active != Some(0) {
                     let work = active.map_or_else(
                         || "Active work".into(),
@@ -1075,12 +1111,10 @@ impl CommandContext {
                     }
                 }
                 Ok(Outcome::Daemon(
-                    if name == "restart" {
-                        DaemonAction::Relaunch
-                    } else if action == "stop" {
+                    if action == "stop" {
                         DaemonAction::Stop
                     } else {
-                        DaemonAction::Restart
+                        restart
                     },
                     mode == Some("force") || active != Some(0),
                 ))

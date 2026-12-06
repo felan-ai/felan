@@ -1,8 +1,8 @@
 use std::time::Duration;
 
 use felan_protocol::{
-    CONTROL_VERSION, ControlResponse, ControlResponseState, DaemonIdentity, HostBlocked, HostMode,
-    wire,
+    CONTROL_VERSION, ControlResponse, ControlResponseOutcome, ControlResponseState, DaemonIdentity,
+    HostBlocked, HostMode, ProtocolError, wire,
 };
 use serde_json::json;
 use tokio::{
@@ -70,11 +70,105 @@ pub(crate) async fn exchange(
     })
 }
 
+const HOLD_RESPONSE_TIMEOUT: Duration = Duration::from_secs(190);
+
+pub(crate) async fn request_daemon_restart(
+    client: &SessionClient,
+    force: bool,
+    status: Option<&ControlResponse>,
+    on_hold: impl FnOnce(),
+) -> Result<ControlResponse> {
+    if force {
+        return client
+            .control(ControlOperation::Restart(HostMode::Force))
+            .await;
+    }
+    let read_status;
+    let status = match status {
+        Some(status) => status,
+        None => {
+            read_status = client.control(ControlOperation::Status).await?;
+            &read_status
+        }
+    };
+    if status.holds_runs.is_some()
+        && status
+            .stop_modes
+            .as_ref()
+            .is_some_and(|modes| modes.contains(&HostMode::Hold))
+    {
+        on_hold();
+        let held = match client
+            .control_with_timeout(
+                ControlOperation::Restart(HostMode::Hold),
+                HOLD_RESPONSE_TIMEOUT,
+            )
+            .await
+        {
+            Ok(response) => response,
+            Err(_) => {
+                hold_outcome(
+                    || client.control(ControlOperation::Status),
+                    Instant::now() + HOLD_RESPONSE_TIMEOUT,
+                )
+                .await?
+            }
+        };
+        if held.outcome != ControlResponseOutcome::Accepted {
+            return Ok(held);
+        }
+    }
+    client
+        .control(ControlOperation::Restart(HostMode::Drain))
+        .await
+}
+
+async fn hold_outcome(
+    mut read_status: impl AsyncFnMut() -> Result<ControlResponse>,
+    deadline: Instant,
+) -> Result<ControlResponse> {
+    loop {
+        let mut status = read_status().await?;
+        if status.held.is_some() {
+            return Ok(status);
+        }
+        if status.state != ControlResponseState::Draining || Instant::now() >= deadline {
+            status.outcome = ControlResponseOutcome::Rejected;
+            status.error = Some(ProtocolError {
+                code: "hold_cancelled".into(),
+                message: "The daemon stopped waiting before every run reached the end of its step."
+                    .into(),
+                retryable: true,
+            });
+            return Ok(status);
+        }
+        sleep(Duration::from_millis(250)).await;
+    }
+}
+
 #[derive(Clone, Copy, Debug, Default)]
 pub struct DaemonRecovery<'a> {
     pub tui: bool,
     pub stop: bool,
     pub daemon_runtime: Option<&'a str>,
+}
+
+impl DaemonRecovery<'_> {
+    pub fn hold_refusal(self, response: &ControlResponse) -> Option<String> {
+        let error = response.error.as_ref()?;
+        if !matches!(error.code.as_str(), "busy" | "hold_cancelled") {
+            return None;
+        }
+        let force = if self.tui {
+            "/restart force"
+        } else {
+            "felan daemon restart --force"
+        };
+        Some(format!(
+            "The daemon could not pause its runs for a restart: {} Nothing was interrupted. Retry later, or use {force} to interrupt running work.",
+            error.message,
+        ))
+    }
 }
 
 pub fn describe_host_blocked(blocked: Option<&HostBlocked>) -> String {
@@ -229,4 +323,81 @@ pub(crate) async fn wait_until_stopped(
         "shutdown_timeout",
         "Daemon shutdown did not finish before the deadline; inspect status.",
     ))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn status(state: &str, held: bool) -> ControlResponse {
+        let mut frame = json!({
+            "control": 1,
+            "re": "03c71df4-5c7d-44ac-92f6-ecfcb437b16b",
+            "daemonVersion": "0.8.15",
+            "supportedProtocol": 1,
+            "identity": {
+                "namespaceId": "test-namespace",
+                "instanceId": "a47dbe58-8592-4165-a54b-9a7bba17ea44",
+                "agentDir": "/test/agent",
+                "rootSet": ["/test"]
+            },
+            "state": state,
+            "outcome": "accepted"
+        });
+        if held {
+            frame["held"] = json!({"action":"restart","since":1,"until":2,"runs":1});
+        }
+        felan_protocol::parse_control_response(&frame).unwrap()
+    }
+
+    #[tokio::test]
+    async fn a_lost_hold_reply_waits_for_held_status() {
+        let mut statuses = [status("draining", false), status("draining", true)].into_iter();
+        let response = hold_outcome(
+            async || Ok(statuses.next().unwrap()),
+            Instant::now() + HOLD_RESPONSE_TIMEOUT,
+        )
+        .await
+        .unwrap();
+        assert_eq!(response.outcome, ControlResponseOutcome::Accepted);
+        assert!(response.held.is_some());
+        assert_eq!(statuses.len(), 0);
+    }
+
+    #[tokio::test]
+    async fn a_lost_hold_reply_rejects_a_cleared_hold() {
+        let response = hold_outcome(
+            async || Ok(status("ready", false)),
+            Instant::now() + HOLD_RESPONSE_TIMEOUT,
+        )
+        .await
+        .unwrap();
+        assert_eq!(response.outcome, ControlResponseOutcome::Rejected);
+        assert_eq!(response.error.unwrap().code, "hold_cancelled");
+    }
+
+    #[tokio::test]
+    async fn a_lost_hold_reply_rejects_an_expired_pending_hold() {
+        let response = hold_outcome(async || Ok(status("draining", false)), Instant::now())
+            .await
+            .unwrap();
+        assert_eq!(response.outcome, ControlResponseOutcome::Rejected);
+        assert_eq!(response.error.unwrap().code, "hold_cancelled");
+    }
+
+    #[tokio::test]
+    async fn a_lost_hold_reply_propagates_a_failed_status_read() {
+        let error = hold_outcome(
+            async || {
+                Err(Error::new(
+                    "indeterminate",
+                    "Control outcome is indeterminate",
+                ))
+            },
+            Instant::now(),
+        )
+        .await
+        .unwrap_err();
+        assert_eq!(error.code, "indeterminate");
+    }
 }

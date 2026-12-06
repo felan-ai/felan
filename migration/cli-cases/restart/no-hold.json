@@ -1,0 +1,22 @@
+{
+  "modes": [
+    "drain"
+  ],
+  "command": {
+    "code": 0,
+    "signal": null,
+    "stdout": "Daemon restarted (<instance>).\n",
+    "stderr": ""
+  },
+  "replacement": true,
+  "run": {
+    "state": "idle",
+    "sameId": true
+  },
+  "provider": [
+    {
+      "continued": false,
+      "toolResult": false
+    }
+  ]
+}

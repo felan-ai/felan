@@ -1,0 +1,13 @@
+{
+  "waiting": "Waiting for running steps to finish before restarting…",
+  "answer": "The replacement completed the held run.",
+  "modes": [
+    "hold",
+    "drain"
+  ],
+  "replacement": true,
+  "run": {
+    "state": "idle",
+    "sameId": true
+  }
+}

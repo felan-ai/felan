@@ -1,0 +1,27 @@
+{
+  "modes": [
+    "hold"
+  ],
+  "hold": {
+    "outcome": "rejected",
+    "state": "ready",
+    "error": {
+      "code": "busy",
+      "message": "The daemon has 1 questions waiting for a person and 0 live processes; a run held now could not reach the end of its step.",
+      "retryable": false
+    }
+  },
+  "sameInstance": true,
+  "command": {
+    "code": 1,
+    "signal": null,
+    "stdout": "Waiting for running steps to finish before restarting…\n",
+    "stderr": "The daemon could not pause its runs for a restart: The daemon has 1 questions waiting for a person and 0 live processes; a run held now could not reach the end of its step. Nothing was interrupted. Retry later, or use felan daemon restart --force to interrupt running work.\n"
+  },
+  "provider": [
+    {
+      "continued": false,
+      "toolResult": false
+    }
+  ]
+}

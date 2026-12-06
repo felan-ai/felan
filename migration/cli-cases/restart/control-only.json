@@ -1,0 +1,11 @@
+{
+  "hold": {
+    "outcome": "accepted",
+    "state": "draining",
+    "held": {
+      "action": "restart",
+      "runs": 1
+    }
+  },
+  "eof": true
+}

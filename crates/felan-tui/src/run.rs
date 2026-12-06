@@ -12,7 +12,7 @@ use std::{
 
 use felan_client::{
     ConnectionStatus, ControlOperation, DaemonRecovery, Error, SessionClient, format_host_blocked,
-    wait_for_daemon_stop, watch_daemon_build_mismatch,
+    host_blocked_rejection, wait_for_daemon_stop, watch_daemon_build_mismatch,
 };
 use felan_protocol::{ControlResponseOutcome, DaemonIdentity, HostMode, Operation};
 use felan_tui_core::{terminal_colors::TerminalColors, terminal_image::get_terminal_color_mode};
@@ -915,13 +915,36 @@ async fn stop_daemon(
         HostMode::Drain
     };
     let stop = action == DaemonAction::Stop;
-    let command = if stop {
-        ControlOperation::Stop(mode)
-    } else {
-        ControlOperation::Restart(mode)
+    let recovery = DaemonRecovery {
+        tui: true,
+        stop,
+        daemon_runtime: None,
     };
-    let response = client.control(command).await?;
+    let response = if stop {
+        client.control(ControlOperation::Stop(mode)).await?
+    } else {
+        client
+            .request_daemon_restart(force, None, || {
+                controller.set_notice("Waiting for running steps to finish before restarting…");
+            })
+            .await?
+    };
     if response.outcome != ControlResponseOutcome::Accepted {
+        if !stop {
+            if let Some(error) = response
+                .error
+                .as_ref()
+                .filter(|error| error.code == "host_blocked")
+            {
+                return Err(Error::new(
+                    "host_blocked",
+                    host_blocked_rejection(&error.message, response.blocked.as_ref(), recovery),
+                ));
+            }
+            if let Some(message) = recovery.hold_refusal(&response) {
+                return Err(Error::new("unavailable", message));
+            }
+        }
         return Err(Error::new(
             "unavailable",
             "Daemon control was not accepted. Inspect status before retrying.",
@@ -930,15 +953,7 @@ async fn stop_daemon(
     if !stop && announce {
         controller.set_notice("Daemon restarting…");
     }
-    wait_for_daemon_stop(
-        client,
-        DaemonRecovery {
-            tui: true,
-            stop,
-            daemon_runtime: None,
-        },
-    )
-    .await?;
+    wait_for_daemon_stop(client, recovery).await?;
     Ok(identity)
 }
 
