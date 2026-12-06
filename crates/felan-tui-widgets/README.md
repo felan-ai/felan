@@ -1,6 +1,6 @@
 # Felan TUI widgets
 
-This crate ports the line-rendered widgets and layout engine in pi-tui 1.7.0. It uses `ComponentHandle` for shared components and `Lines` for shared render output.
+This crate ports the line-rendered widgets and layout engine in pi-tui 1.8.0. It uses `ComponentHandle` for shared components and `Lines` for shared render output.
 
 ## Record
 

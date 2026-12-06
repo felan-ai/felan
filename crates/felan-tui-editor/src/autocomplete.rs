@@ -340,11 +340,14 @@ impl CombinedAutocompleteProvider {
             let Ok(output) = self.io.run_fd(fd, args, cancel.clone()).await else {
                 continue;
             };
-            for path in trim(&output)
+            for mut path in trim(&output)
                 .split('\n')
                 .filter(|s| !s.is_empty())
                 .map(display_path)
             {
+                if path.starts_with("./") {
+                    path.drain(..2);
+                }
                 let stripped = path.trim_end_matches('/');
                 if stripped == ".git"
                     || stripped.starts_with(".git/")
@@ -695,10 +698,7 @@ fn fd_args(directory: &str, query: &str, depth: bool) -> Vec<String> {
         } else {
             fd_escape(&query)
         };
-        if pattern.starts_with('-') {
-            args.push("--".into());
-        }
-        args.push(pattern);
+        args.extend(["--".into(), pattern]);
     }
     args
 }

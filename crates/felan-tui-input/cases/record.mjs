@@ -6,9 +6,12 @@ if (process.versions.node.split('.')[0] !== '22') {
   throw new Error('Record with Node 22.');
 }
 
-const original = new URL('../../../node_modules/.pnpm/@earendil-works+pi-tui@1.7.0/node_modules/@earendil-works/pi-tui/dist/', import.meta.url);
+const original = new URL('../../../node_modules/.pnpm/@earendil-works+pi-tui@1.8.0/node_modules/@earendil-works/pi-tui/dist/', import.meta.url);
 const modules = await Promise.all(['keys', 'stdin-buffer', 'keybindings', 'kill-ring', 'undo-stack'].map(name => import(new URL(`${name}.js`, original))));
 const [{ Key, parseKey, matchesKey, isKeyRelease, isKeyRepeat, decodeKittyPrintable, decodePrintableKey, setKittyProtocolActive, isKittyProtocolActive }, { StdinBuffer }, { TUI_KEYBINDINGS, KeybindingsManager, getKeybindings, setKeybindings, getSelectPageIndex }, { KillRing }, { UndoStack }] = modules;
+const pi = await import(new URL('index.js', original));
+if (pi.decodePrintableKey !== decodePrintableKey) throw new Error('Missing root printable key export.');
+
 const esc = '\x1b';
 const csi = `${esc}[`;
 const units = text => text == null ? null : text.split('').map(ch => ch.charCodeAt(0));
@@ -102,6 +105,14 @@ function* keyCases() {
       yield sample(`kitty-shifted/${letter}/${mod}`, `${csi}${letter.charCodeAt(0)}:${shifted.charCodeAt(0)}:120;${mod}:2u`, keyIds);
       yield sample(`modify-shifted/${letter}/${mod}`, `${csi}27;${mod};${shifted.charCodeAt(0)}~`, keyIds);
     }
+  }
+  for (const cp of [31, 32, 126, 127, 128, 159, 160]) {
+    yield sample(`printable-boundary/kitty/${cp}`, `${csi}${cp};1u`);
+    yield sample(`printable-boundary/modify-other-keys/${cp}`, `${csi}27;1;${cp}~`);
+  }
+  for (const cp of [127, 128, 159, 160]) {
+    yield sample(`printable-shifted/kitty/${cp}`, `${csi}97:${cp};2u`);
+    yield sample(`printable-shifted/modify-other-keys/${cp}`, `${csi}27;2;${cp}~`);
   }
   for (const [name, tail, ids = []] of [
     ['layout', '1089::99;5u', ['ctrl+c', 'ctrl+k']], ['layout-remapped-letter', '107::118;5u', ['ctrl+k', 'ctrl+v', 'ctrl+K']],
@@ -224,7 +235,8 @@ function* bindings() {
   for (const [kind, user] of [['default', {}], ['override', allUser], ['reset', {}]]) {
     manager.setUserBindings(user);
     for (const id of [...byId.map(([id]) => id), 'unknown.id']) {
-      yield [`${kind}/${id}`, id, user[id] ?? null, [manager.getKeys(id), manager.getDefinition(id) ?? null, codes.map(code => manager.matches(code, id))], codes];
+      const inputs = id.startsWith('tui.editor.deleteChar') ? [...codes, `${csi}127;2u`, `${csi}3;2~`] : codes;
+      yield [`${kind}/${id}`, id, user[id] ?? null, [manager.getKeys(id), manager.getDefinition(id) ?? null, inputs.map(code => manager.matches(code, id))], inputs];
     }
     yield [`${kind}/config`, null, user, [manager.getUserBindings(), manager.getResolvedBindings(), manager.getConflicts()]];
   }

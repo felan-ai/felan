@@ -4,7 +4,7 @@ import { recordAlternate } from './record-alternate.mjs';
 
 if (process.versions.node !== '22.23.4') throw new Error('Use Node.js 22.23.4');
 
-const dist = new URL('../../../node_modules/.pnpm/@earendil-works+pi-tui@1.7.0/node_modules/@earendil-works/pi-tui/dist/', import.meta.url);
+const dist = new URL('../../../node_modules/.pnpm/@earendil-works+pi-tui@1.8.0/node_modules/@earendil-works/pi-tui/dist/', import.meta.url);
 const { TuiMainScreen } = await import(new URL('tui-main-screen.js', dist));
 const { CURSOR_MARKER, renderFakeCursor } = await import(new URL('tui.js', dist));
 const { setCapabilities } = await import(new URL('terminal-image.js', dist));

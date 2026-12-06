@@ -1,4 +1,4 @@
-import { writeFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
 import { syncBuiltinESMExports } from 'node:module';
 import os from 'node:os';
 import { cases, inputs, now } from './scenarios.mjs';
@@ -9,6 +9,9 @@ if (!process.env.FELAN_AGENT_DIR?.startsWith('/tmp/') || !process.env.HOME?.star
 }
 const dist = new URL('../../../apps/felan/dist/', import.meta.url);
 const pi = new URL('../node_modules/@earendil-works/pi-tui/dist/index.js', dist);
+if (JSON.parse(readFileSync(new URL('../package.json', pi), 'utf8')).version !== '1.8.0') {
+  throw new Error('Use the Felan build linked to pi-tui 1.8.0');
+}
 const { TuiMainScreen: TUI, Text, setCapabilities, setKeybindings } = await import(pi);
 const load = name => import(new URL(`tui/${name}.js`, dist));
 const { TuiDialogs } = await load('dialogs');

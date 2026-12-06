@@ -110,12 +110,20 @@ impl AutocompleteIo for FixtureIo {
             return Box::pin(ready(Err(io::ErrorKind::NotFound.into())));
         }
         let mut files = Vec::new();
-        let depth = args.iter().any(|arg| arg == "--max-depth");
-        let full = args.iter().any(|arg| arg == "--full-path");
-        let pattern = args[if depth { 18 } else { 16 }..]
-            .iter()
-            .find(|arg| *arg != "--full-path" && *arg != "--")
-            .map_or("", String::as_str);
+        let mut tail = &args[16..];
+        let depth = matches!(tail, [flag, max, ..] if flag == "--max-depth" && max == "1");
+        if depth {
+            tail = &tail[2..];
+        }
+        let full = tail.first().is_some_and(|arg| arg == "--full-path");
+        if full {
+            tail = &tail[1..];
+        }
+        let pattern = match tail {
+            [] => "",
+            [separator, pattern] if separator == "--" && !pattern.is_empty() => pattern,
+            _ => panic!("expected -- before fd pattern: {args:?}"),
+        };
         let filter = regex::RegexBuilder::new(pattern)
             .case_insensitive(true)
             .build()
@@ -124,7 +132,10 @@ impl AutocompleteIo for FixtureIo {
         let output = files
             .into_iter()
             .filter(|(path, name)| filter.is_match(if full { path } else { name }))
-            .map(|(path, _)| path + "\n")
+            .map(|(path, _)| {
+                let prefix = if path.starts_with('-') { "./" } else { "" };
+                format!("{prefix}{path}\n")
+            })
             .collect();
         Box::pin(ready(Ok(output)))
     }
@@ -380,6 +391,16 @@ fn replay(case: &Value, fixture: &Rc<Value>) -> (usize, Vec<Value>) {
         bindings.insert(
             "tui.editor.historyNext".into(),
             KeybindingValue::One("ctrl+n".into()),
+        );
+    }
+    if case["customDelete"] == true {
+        bindings.insert(
+            "tui.editor.deleteCharBackward".into(),
+            KeybindingValue::One("ctrl+shift+backspace".into()),
+        );
+        bindings.insert(
+            "tui.editor.deleteCharForward".into(),
+            KeybindingValue::One("ctrl+shift+delete".into()),
         );
     }
     if case["customSubmit"] == true {

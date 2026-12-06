@@ -3,7 +3,7 @@
     ".": [["src",true],["docs",true],["space dir",true],[".git",true],["home",true],["README.md",false],["main.ts",false],["notes.txt",false]],
     "src": [["nested",true],["shared file.ts",false],["main.ts",false],["map.ts",false]],
     "src/nested": [["main.txt",false]],
-    "docs": [["guide.md",false]],
+    "docs": [["guide.md",false],["-config.ts",false]],
     "space dir": [["some file.txt",false]],
     ".git": [["ignored.txt",false]],
     "home": [["notes",true],["book.txt",false]],

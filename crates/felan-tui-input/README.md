@@ -1,6 +1,6 @@
 # Felan terminal input
 
-This crate ports the key parser, input buffer, keybindings, kill ring and undo stack from `@earendil-works/pi-tui` 1.7.0. It has no dependency on the terminal renderer or on `felan-tui-core`. The original `stdin-buffer.js` credits OpenTUI, copyright 2025 opentui, under the MIT license.
+This crate ports the key parser, input buffer, keybindings, kill ring and undo stack from `@earendil-works/pi-tui` 1.8.0. It has no dependency on the terminal renderer or on `felan-tui-core`. The original `stdin-buffer.js` credits OpenTUI, copyright 2025 opentui, under the MIT license.
 
 ## Record and check
 

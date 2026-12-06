@@ -452,6 +452,7 @@ impl Renderer<'_> {
         next: Option<BlockType>,
         context: Option<Context<'_>>,
     ) -> Vec<String> {
+        let block_style = context.map_or(StyleKind::Default, |ctx| ctx.style);
         let mut lines = match &block.kind {
             BlockKind::Heading { level, content } => {
                 let style = StyleKind::Heading(*level);
@@ -482,7 +483,7 @@ impl Renderer<'_> {
                     .as_deref()
                     .unwrap_or_else(|| trim(&block.raw))
                     .split('\n')
-                    .map(|line| self.style(line, StyleKind::Default))
+                    .map(|line| self.style(line, block_style))
                     .collect()
             }
             BlockKind::Code { text, lang } => self.code(text, lang.as_deref()),
@@ -491,7 +492,7 @@ impl Renderer<'_> {
             BlockKind::Quote(children) => self.quote(children, width, context),
             BlockKind::Rule => vec![(self.theme.hr)(&"─".repeat(width.min(80)))],
             BlockKind::Html => {
-                vec![self.style(trim(&lexer::strip_comments(&block.raw)), StyleKind::Default)]
+                vec![self.style(trim(&lexer::strip_comments(&block.raw)), block_style)]
             }
             BlockKind::Space => vec![String::new()],
             BlockKind::Definition => Vec::new(),
@@ -617,7 +618,11 @@ impl Renderer<'_> {
             if let Some(checked) = item.task {
                 marker.push_str(if checked { "[x] " } else { "[ ] " });
             }
-            let first = format!("{indent}{}", (self.theme.list_bullet)(&marker));
+            let style_prefix = ctx.map_or("", |ctx| ctx.prefix);
+            let first = format!(
+                "{indent}{}{style_prefix}",
+                (self.theme.list_bullet)(&marker)
+            );
             let continuation = format!("{indent}{}", " ".repeat(visible_width(&marker)));
             let item_width = width.saturating_sub(visible_width(&first)).max(1);
             let mut any = false;

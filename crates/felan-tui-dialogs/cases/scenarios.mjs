@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 
+const prior = process.argv[2] ? JSON.parse(readFileSync(process.argv[2], 'utf8')) : undefined;
 const frames = name => readFileSync(new URL(`../../../migration/session-cases/${name}/server-frames.jsonl`, import.meta.url), 'utf8')
   .trim().split('\n').map(line => JSON.parse(line).frame.result).filter(row => row?.entries?.length);
 const up = '\x1b[A', down = '\x1b[B', left = '\x1b[D', right = '\x1b[C';
@@ -50,7 +51,7 @@ const jobs = {
     state === 'running' ? 'Mermaid: ready\nTools: installing\nExtra: waiting' : state === 'waiting' ? '' : `Dependencies ${state}`, state === 'running' ? { links: [link] } : {})])),
 };
 
-const realLists = [...frames('reference/session-files'), ...frames('reference/s07'), ...frames('reference-k4-title/generated-title')].flatMap(result => result.entries).filter(row => row.session);
+const realLists = prior?.sessionData.real ?? [...frames('reference/session-files'), ...frames('reference/s07'), ...frames('reference-k4-title/generated-title')].flatMap(result => result.entries).filter(row => row.session);
 const seed = realLists[0];
 const states = ['running', 'waiting', 'cancelling', 'idle'];
 const generated = Array.from({ length: 240 }, (_, i) => {
@@ -86,8 +87,8 @@ for (let i = 1; i < 95; i++) {
   deep.push(fork(`s-${i}`, `a-${i - 1}`, `Sibling at depth ${i}`));
 }
 const wide = [fork('wide', null, 'Top'), ...Array.from({ length: 180 }, (_, i) => fork(`w-${i}`, 'wide', `Option ${i}`))];
-const realTrees = frames('reference/session-tree').filter(row => row.branch && row.entries[0].kind);
-const treeData = { variants: tree('tip', variants), deep: tree('a-94', deep), wide: tree('w-177', wide), empty: tree('missing', []), real: realTrees.at(-1) };
+const realTree = prior?.treeData.real ?? frames('reference/session-tree').filter(row => row.branch && row.entries[0].kind).at(-1);
+const treeData = { variants: tree('tip', variants), deep: tree('a-94', deep), wide: tree('w-177', wide), empty: tree('missing', []), real: realTree };
 
 const commands = [{ name: 'resume', description: 'Open a previous session' }, { name: 'tree', description: 'Explore a branch' }, { name: 'hint\x1b[31m', description: 'Example\x01 with a control' }, { name: 'new' }];
 const alternate = { 'tui.select.up': 'ctrl+k', 'tui.select.down': 'ctrl+j', 'tui.select.confirm': 'ctrl+g', 'tui.select.cancel': ['escape', 'ctrl+b'], 'app.session.rename': [], 'app.exit': 'ctrl+g' };
@@ -103,6 +104,9 @@ export const cases = [
   item('select-empty', 'select', k(up, down, enter, 'a', esc), { choices: 'empty' }),
   item('select-no-filter-match', 'select', k('z', enter, '\x7f', enter)),
   item('select-secondary', 'select', k(down, '\x1bt'), { secondary: true }),
+  item('select-shortcut-release-csi-u', 'select', k(down, '\x1b[116;3:3u', '\x1b[116;3:1u'), { secondary: true }),
+  item('select-shortcut-release-csi-tilde', 'select', k(down, '\x1b[15;1:3~', '\x1b[15;1:1~'), { secondary: true, bindings: { 'app.tools.inspect': 'f5' } }),
+  item('select-shortcut-release-csi-arrow', 'select', k(down, '\x1b[1;3:3C', '\x1b[1;3:1C'), { secondary: true, bindings: { 'app.tools.inspect': 'alt+right' } }),
   item('select-secondary-unbound', 'select', k('\x1bt', enter), { secondary: true, bindings: { 'app.tools.inspect': [] } }),
   item('select-long', 'select', k(...repeat(15, down), pageDown, 'option-15', enter), { choices: 'long', initialValue: 'option-150' }),
   item('select-rebound', 'select', k(c('j'), c('k'), c('j'), c('g')), { bindings: alternate }),
@@ -116,6 +120,7 @@ export const cases = [
   item('confirm-initial-yes', 'confirm', k(enter), { initialValue: 'yes' }),
   item('input-placeholder', 'input', k('Hello', left, '表', enter), { placeholder: 'Type your name' }),
   item('input-initial', 'input', k('X', right, c('e'), '!', enter), { initial: 'Initial phrase' }),
+  item('input-prefill-undo-and-release', 'input', k('!', '\x1b[99;5:3u', '\x1b[127;1:3u', '\x1f', '\x1b[27;1;233~', enter), { initial: 'pré🙂' }),
   item('input-cancel', 'input', k('discard', esc)),
   item('secret-input', 'input', k('😀', '\x7f', 'secret', enter), { secret: true, initial: 'hidden' }),
   item('secret-timeout', 'input', [...k('not shown'), ['timeout', 50]], { secret: true, timeout: 50 }),
@@ -169,6 +174,7 @@ export const cases = [
   item('tree-deep-horizontal', 'tree', k(fold, fold, unfold, unfold, up, down, right, enter), { tree: 'deep' }),
   item('tree-search-reset', 'tree', k('ne', 'edl', 'e', '\x7f', ' nope', esc, esc), { tree: 'variants' }),
   item('tree-search-utf16', 'tree', k('🧩', '\x7f', esc, esc), { tree: 'deep' }),
+  item('tree-search-encoded-text', 'tree', k('\x1b[129513;1u', '\x1b[27;1;129513~', '🧩', esc, esc), { tree: 'deep' }),
   item('tree-label-time', 'tree', k('T', down, down, down, enter), { tree: 'variants', selected: 'root', view: { filter: 'labeledOnly', query: '', folded: [], showLabelTimestamps: false } }),
   item('tree-label-edit', 'tree', k('L', 'old ', esc, 'L', c('e'), ' renamed', enter), { tree: 'variants', selected: 'custom', view: { filter: 'all', query: '', folded: ['second'], showLabelTimestamps: true } }),
   item('tree-copy', 'tree', [...k(c('x')), ['clipboard', true], ...k(down, c('x')), ['clipboard', false], ...k(esc)], { tree: 'variants', selected: 'assistant-error' }),

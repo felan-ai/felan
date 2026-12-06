@@ -3,7 +3,7 @@ import { chmodSync, copyFileSync, mkdtempSync, mkdirSync, readFileSync, rmSync, 
 import { join } from 'node:path';
 
 if (process.versions.node.split('.')[0] !== '22') throw new Error('Use Node 22 to record pi-tui.');
-const dist = new URL('../../../node_modules/.pnpm/@earendil-works+pi-tui@1.7.0/node_modules/@earendil-works/pi-tui/dist/', import.meta.url);
+const dist = new URL('../../../node_modules/.pnpm/@earendil-works+pi-tui@1.8.0/node_modules/@earendil-works/pi-tui/dist/', import.meta.url);
 const load = (file) => import(new URL(file, dist));
 const { Editor, wordWrapLine } = await load('components/editor.js');
 const { Input } = await load('components/input.js');
@@ -33,6 +33,7 @@ const paste = (text) => key(`\x1b[200~${text}\x1b[201~`);
 const up = '\x1b[A', down = '\x1b[B', left = '\x1b[D', right = '\x1b[C';
 const wordLeft = '\x1bb', wordRight = '\x1bf', pageUp = '\x1b[5~', pageDown = '\x1b[6~';
 const homeKey = '\x01', end = '\x05', backspace = '\x7f', del = '\x1b[3~';
+const shiftBackspace = '\x1b[127;2u', shiftDelete = '\x1b[3;2~';
 const killStart = '\x15', killEnd = '\x0b', killWord = '\x17', killNextWord = '\x1bd';
 const undo = '\x1f', yank = '\x19', pop = '\x1by', esc = '\x1b', enter = '\r', tab = '\t';
 const mouse = (type, x, y, width = 20, wheelDelta = null) => ['mouse', type, x, y, width, wheelDelta];
@@ -84,6 +85,14 @@ input('input-editing-and-scroll', [
   ['text','👩‍💻'.repeat(10)+' long multiword ASCII ' + '123456789 '.repeat(15)], ...keys(end,left,left,left,homeKey,wordRight), mouse('press',4,0), ['focus',false],
   paste('a\r\nb\tc'), key(undo), key('\x1b[200~broken\x1b[20'), key('1~x'), key(undo),
 ], { prompt: 'Q: ', placeholder: 'Type a prompt 👋' });
+for (const add of [editor, input]) {
+  add('shifted-delete-defaults', [['text', 'abcd'], ...keys(end, left, shiftBackspace, shiftDelete)]);
+  add('shifted-delete-overrides', [['text', 'abcd'], ...keys(end, left, shiftBackspace, shiftDelete, backspace, del, '\x1b[127;6u', '\x1b[3;6~')], { customDelete: true });
+}
+input('input-prefill-and-undo', [...keys('b', 'c'), ['text', 'pré🙂'], ...keys('d', 'e', undo, undo, undo)]);
+input('input-same-value-resets-edit', [...keys('x'), ['text', 'x'], ...keys('y', undo, undo), ['text', 'typed'], key(homeKey), ['text', 'typed'], key('!')]);
+input('input-prefill-breaks-kill-and-yank', [['text', 'first'], key(killStart), ['text', 'second'], ...keys(killStart, yank), ['text', 'second'], ...keys(pop, undo)]);
+input('input-modify-other-keys', [...keys('\x1b[27;1;97~', '\x1b[27;2;69~', '\x1b[27;1;128578~', '\x1b[27;1;159~', '\x1b[27;5;97~', undo)]);
 input('input-yank-pop', [...keys('aaa',' ','bbb',killStart,'ccc',killStart,yank,pop,pop,undo,undo,undo,enter,'\x03')]);
 cases.push({ kind: 'settings', name: 'settings-search-and-submenus', steps: [key(' '), key(down), key(enter), key('x'), key(enter), key(down), key(enter), key('r'), key('d'), key('s'), key('x'), key(backspace), key(backspace), key(backspace), key(backspace), key(pageDown), key(pageUp), mouse('press',2,2), mouse('click',2,2), mouse('wheel',3,2,20,1), key(up), key(enter), key(esc), key(esc)] });
 
@@ -167,6 +176,7 @@ async function replay(scenario) {
   const output = [];
   const kb = getKeybindings();
   if (scenario.customHistory) kb.setUserBindings({ 'tui.editor.historyPrevious': 'ctrl+p', 'tui.editor.historyNext': 'ctrl+n' });
+  if (scenario.customDelete) kb.setUserBindings({ 'tui.editor.deleteCharBackward': 'ctrl+shift+backspace', 'tui.editor.deleteCharForward': 'ctrl+shift+delete' });
   if (scenario.customSubmit) kb.setUserBindings({ 'tui.input.newLine': ['enter','ctrl+j'], 'tui.input.submit': 'shift+enter' });
   try {
     for (const [action, ...args] of scenario.steps) {
@@ -231,6 +241,7 @@ async function recordCompletions() {
     ['see @no-such/path', false], ['see @\"space dir/so', false], ['see @~/notes/s', false],
     ['see @src/ma', false, null, 'missing'], ['open ./src/ma', false, null, 'missing'],
     ['see @src/ma', false, null, 'disabled'],
+    ['see @docs/-config', false], ['see @docs/config', false],
   ];
   const rows = [];
   for (const [text, force, stop, mode = 'normal'] of queries) {
@@ -260,7 +271,7 @@ try {
   }
   copyFileSync(new URL('fd.mjs', import.meta.url), fd);
   chmodSync(fd, 0o700);
-  execFileSync(fd, ['--base-directory', root, '--exclude', '.git/**'], { stdio: 'ignore' });
+  execFileSync(fd, ['--base-directory', root, '--exclude', '.git/**', '--', 'main'], { stdio: 'ignore' });
   const rows = [];
   for (const scenario of cases) rows.push(await replay(scenario));
   writeFileSync(new URL('editor.jsonl', import.meta.url), rows.map((row) => JSON.stringify(row)).join('\n') + '\n');

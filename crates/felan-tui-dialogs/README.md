@@ -4,7 +4,7 @@ This crate owns the dialog lifetime, keybinding definitions, command help, theme
 
 ## Record
 
-Run this from the repository root with Node.js 22.23.4 and the existing built TypeScript packages. The recorder imports the original components. It sends raw keys through pi-tui with a scripted terminal and captures the mounted component lines after each step, before terminal compositing. Both Felan themes run at widths 40, 80 and 120. The recorder drives the timeout and loader callbacks itself and fixes the clock and time zone. The session and tree cases use generated data and results from `migration/session-cases/reference*`.
+Run this from the repository root with Node.js 22.23.4 and the existing built TypeScript packages linked to pi-tui 1.8.0. The recorder imports the original components. It sends raw keys through pi-tui with a scripted terminal and captures the mounted component lines after each step, before terminal compositing. Both Felan themes run at widths 40, 80 and 120. The recorder drives the timeout and loader callbacks itself and fixes the clock and time zone. The session and tree cases use generated data and results from `migration/session-cases/reference*`.
 
 ```sh
 scratch=$(mktemp -d /tmp/felan-v2a-record.XXXXXX)
@@ -14,6 +14,8 @@ env -i PATH="$PATH" HOME="$scratch/home" FELAN_AGENT_DIR="$scratch/agent" \
   PI_CODING_AGENT_DIR="$scratch/agent" TMPDIR="$scratch" PI_HYPERLINKS=0 \
   FORCE_COLOR=1 LANG=en_US.UTF-8 TZ=UTC node crates/felan-tui-dialogs/cases/record.mjs
 ```
+
+Pass a copy of the previous `inputs.json` as the first argument to keep the session and tree fixtures unchanged while re-recording the UI.
 
 The recorder does not run a Felan process or connect to a daemon. The URLs, masked values and clipboard contents in the cases are fixtures. Edit `cases/scenarios.mjs` and rerun the recorder to add a case. Do not edit the recordings by hand.
 

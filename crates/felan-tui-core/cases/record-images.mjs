@@ -24,7 +24,7 @@ const samples = [
     {TERM: 'TMUX-direct', PI_HYPERLINKS: '0', PI_TRUE_COLOR: '0', PI_IMAGE_PROTOCOL: 'KiTtY'}, {KITTY_WINDOW_ID: '3', PI_IMAGE_PROTOCOL: 'none'},
     {KITTY_WINDOW_ID: '3', PI_IMAGE_PROTOCOL: '0'}, {PI_IMAGE_PROTOCOL: 'typo', PI_HYPERLINKS: 'true', PI_TRUE_COLOR: '1'},
 ];
-try {
+function recordCapabilities(samples) {
     for (const variables of samples) {
         process.env = {HOME: cwdHome, ...variables};
         for (const platform of ['darwin', 'win32']) {
@@ -38,6 +38,9 @@ try {
         }
     }
     Object.defineProperty(process, 'platform', originalPlatform);
+}
+try {
+    recordCapabilities(samples);
     process.env = {HOME: cwdHome, TERM_PROGRAM: 'kitty'};
     call('resetCapabilitiesCache');
     write('getCapabilities', [{TERM_PROGRAM: process.env.TERM_PROGRAM}], image.getCapabilities());
@@ -122,6 +125,12 @@ try {
     for (let id = 100; id <= 1100; id++) call('registerKittyImageMetadata', {imageId: id, columns: 1, rows: id % 17, widthPx: 9, heightPx: 18});
     for (const id of [5, 100, 101, 105, 1100]) call('getKittyImageMetadata', `\x1b_Gi=${id};x\x1b\\`);
     call('getMaxKittyImageRows');
+    recordCapabilities([
+        {TERM: 'screen-256color', COLORTERM: 'truecolor', TERM_PROGRAM: 'kitty'},
+        {TERM: 'screen-256color', COLORTERM: '24BIT', PI_TRUE_COLOR: '1'},
+        {TERM: 'screen-direct', COLORTERM: 'truecolor'},
+        {TERM: 'screen-direct', COLORTERM: 'truecolor', PI_TRUE_COLOR: '0'},
+    ]);
 } finally {
     process.env = originalEnvironment;
     Object.defineProperty(process, 'platform', originalPlatform);

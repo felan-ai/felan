@@ -1,7 +1,7 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { runInNewContext } from 'node:vm';
 
-export const pi = new URL('../../../node_modules/.pnpm/@earendil-works+pi-tui@1.7.0/node_modules/@earendil-works/pi-tui/dist/', import.meta.url);
+export const pi = new URL('../../../node_modules/.pnpm/@earendil-works+pi-tui@1.8.0/node_modules/@earendil-works/pi-tui/dist/', import.meta.url);
 const source = readFileSync(new URL('latex.js', pi), 'utf8');
 const constants = source.slice(source.indexOf('const SYMBOLS'), source.indexOf('function replaceCharacters'));
 const names = [...constants.matchAll(/^const ([A-Z_]+) = (?:\{|new Set\()/gm)].map(match => match[1]);

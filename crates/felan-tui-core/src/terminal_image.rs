@@ -62,7 +62,8 @@ fn detect_with_tmux(
     let emulator = lower("TERMINAL_EMULATOR");
     let term = lower("TERM");
     let color = lower("COLORTERM");
-    let hinted = matches!(color.as_str(), "truecolor" | "24bit") || term.ends_with("-direct");
+    let direct_color = term.ends_with("-direct");
+    let hinted = matches!(color.as_str(), "truecolor" | "24bit") || direct_color;
     let hyperlink_override = boolean(env.env("PI_HYPERLINKS"));
     let (mut images, mut true_color, mut hyperlinks) = if exists("TMUX") || term.starts_with("tmux")
     {
@@ -72,7 +73,7 @@ fn detect_with_tmux(
             hyperlink_override.unwrap_or_else(tmux_hyperlinks),
         )
     } else if term.starts_with("screen") {
-        (None, hinted, false)
+        (None, direct_color, false)
     } else if program == "herdr" {
         (Some(ImageProtocol::Kitty), hinted, true)
     } else if matches!(

@@ -959,15 +959,7 @@ impl Component for Editor {
             "tui.editor.jumpBackward",
         ]
         .into_iter()
-        .find(|id| {
-            m(id)
-                || match *id {
-                    "tui.editor.deleteCharBackward" => matches_key(key, "shift+backspace"),
-                    "tui.editor.deleteCharForward" => matches_key(key, "shift+delete"),
-                    "tui.input.newLine" => newline,
-                    _ => false,
-                }
-        });
+        .find(|id| m(id) || (*id == "tui.input.newLine" && newline));
         drop(kb);
         match menu_key {
             MenuKey::Cancel => {

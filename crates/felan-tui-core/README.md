@@ -1,10 +1,10 @@
 # Felan TUI core
 
-This crate ports the shared line renderer code in pi-tui 1.7.0. It does not open a terminal, start tmux, or read the process environment. The screen supplies environment values and the tmux hyperlink result through `TerminalEnvironment` and shares one `TerminalImagesHandle` with the widgets that render images.
+This crate ports the shared line renderer code in pi-tui 1.8.0. It does not open a terminal, start tmux, or read the process environment. The screen supplies environment values and the tmux hyperlink result through `TerminalEnvironment` and shares one `TerminalImagesHandle` with the widgets that render images.
 
 ## Record
 
-Run these commands from the repository root with Node.js 22.23.4, an `en-US` locale, and the existing TypeScript dependencies. The scripts import the installed pi-tui 1.7.0 files. They do not start a client or daemon.
+Run these commands from the repository root with Node.js 22.23.4, an `en-US` locale, and the existing TypeScript dependencies. The scripts import the installed pi-tui 1.8.0 files. They do not start a client or daemon.
 
 ```sh
 node crates/felan-tui-core/cases/record-component.mjs

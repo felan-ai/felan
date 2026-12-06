@@ -1,10 +1,10 @@
 # Felan TUI screen
 
-This crate ports the pi-tui 1.7.0 main and alternate screens. `Tui` owns components, focus and overlays for both modes. `MainScreen` writes changes to the main screen. The alternate screen uses the layout frame from `felan-tui-widgets` and writes only changed rows, except when an image placement needs a redraw. View-only requests reuse component output. The frame shares line text with the components and the previous frame.
+This crate ports the pi-tui 1.8.0 main and alternate screens. `Tui` owns components, focus and overlays for both modes. `MainScreen` writes changes to the main screen. The alternate screen uses the layout frame from `felan-tui-widgets` and writes only changed rows, except when an image placement needs a redraw. View-only requests reuse component output. The frame shares line text with the components and the previous frame.
 
 ## Record
 
-Run this from the repository root with Node.js 22.23.4 and the installed pi-tui 1.7.0 files. The script runs the original against a fake terminal. It records each write and the component events for each step. The alternate-screen cases use a controlled clock for wheel events, flash expiry, scrollbar expiry and selection autoscroll. The script does not open a terminal, start a daemon or start a Felan client.
+Run this from the repository root with Node.js 22.23.4 and the installed pi-tui 1.8.0 files. The script runs the original against a fake terminal. It records each write and the component events for each step. The alternate-screen cases use a controlled clock for wheel events, flash expiry, scrollbar expiry and selection autoscroll. The script does not open a terminal, start a daemon or start a Felan client.
 
 ```sh
 scratch=$(mktemp -d /tmp/felan-screen-record.XXXXXX)

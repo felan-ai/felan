@@ -1,6 +1,6 @@
 # Felan TUI Markdown
 
-This crate ports the pi-tui 1.7.0 line renderer and LaTeX renderer and Felan's `StreamingMarkdown` component. It ports the Marked 18.0.11 block and inline grammar directly, with the emphasis rules from marked-cjk-friendly 0.1.2 and pi-tui's math, URL, and strikethrough rules. The ANSI wrapping, display widths, OSC 8 links, and terminal image line detection come from `felan-tui-core`. The renderer does not open files, make requests, or run a highlighter.
+This crate ports the pi-tui 1.8.0 line renderer and LaTeX renderer and Felan's `StreamingMarkdown` component. It ports the Marked 18.0.11 block and inline grammar directly, with the emphasis rules from marked-cjk-friendly 0.1.2 and pi-tui's math, URL, and strikethrough rules. The ANSI wrapping, display widths, OSC 8 links, and terminal image line detection come from `felan-tui-core`. The renderer does not open files, make requests, or run a highlighter.
 
 ## Use
 
@@ -20,7 +20,7 @@ cargo-fmt fmt -p felan-tui-markdown
 node crates/felan-tui-markdown/cases/record.mjs
 ```
 
-The first two scripts read the pinned JavaScript grammar and math tables. The last script records ANSI lines and LaTeX text from the installed original. It records individual source prefixes at every Unicode scalar boundary and compares streaming updates on a single component per document and width. It records the first 900 Unicode scalars of each Markdown file under `docs/` and distinct assistant text parts from the session comparison transcripts. The lifecycle recording checks repeated renders, a width change, a source change, invalidation, and calls to the highlighting callback.
+The first two scripts read the pinned JavaScript grammar and math tables. The last script records ANSI lines and LaTeX text from the installed original. It records individual source prefixes at every Unicode scalar boundary and compares streaming updates on a single component per document and width. It records the first 900 Unicode scalars of each Markdown file under `docs/` and distinct assistant text parts from the session comparison transcripts. Pass a copy of the previous `markdown.jsonl` as the recorder's first argument to replay the same docs and transcript inputs after a Pi update. The recorder reads only their inputs from that file. The lifecycle recording checks repeated renders, a width change, a source change, invalidation, and calls to the highlighting callback.
 
 ## Check
 

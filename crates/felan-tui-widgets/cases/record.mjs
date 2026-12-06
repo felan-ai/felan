@@ -1,7 +1,7 @@
 import { writeFileSync } from 'node:fs';
 
 if (process.versions.node.split('.')[0] !== '22') throw new Error('Use Node.js 22 to record these cases.');
-const dist = new URL('../../../node_modules/.pnpm/@earendil-works+pi-tui@1.7.0/node_modules/@earendil-works/pi-tui/dist/', import.meta.url);
+const dist = new URL('../../../node_modules/.pnpm/@earendil-works+pi-tui@1.8.0/node_modules/@earendil-works/pi-tui/dist/', import.meta.url);
 const load = path => import(new URL(`${path}.js`, dist));
 const widget = name => load(`components/${name}`);
 const { Text } = await widget('text');

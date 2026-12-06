@@ -10,7 +10,7 @@ use felan_tui_core::{
     word_navigation::{find_word_backward, find_word_forward},
 };
 use felan_tui_input::{
-    KillRing, KillRingPushOptions, UndoStack, decode_kitty_printable, get_keybindings,
+    KillRing, KillRingPushOptions, UndoStack, decode_printable_key, get_keybindings,
 };
 use felan_tui_widgets::Style;
 
@@ -80,8 +80,12 @@ impl Input {
     }
 
     pub fn set_value(&mut self, value: &str) {
-        self.col = byte(value, self.cursor());
-        self.value = Rc::new(value.to_owned());
+        self.action = Action::None;
+        if self.value.as_str() != value {
+            self.snapshot();
+            self.value = Rc::new(value.to_owned());
+        }
+        self.col = self.value.len();
     }
 
     pub fn cursor(&self) -> usize {
@@ -275,7 +279,7 @@ impl Component for Input {
                 self.action = Action::None;
             }
             None => {
-                if let Some(c) = decode_kitty_printable(data.as_bytes()) {
+                if let Some(c) = decode_printable_key(data.as_bytes()) {
                     self.type_text(c.encode_utf8(&mut [0; 4]));
                 } else if !data.chars().any(char::is_control) {
                     self.type_text(data);

@@ -1,6 +1,6 @@
 import {pathToFileURL} from 'node:url';
 
-export const pi = new URL('../../../node_modules/.pnpm/@earendil-works+pi-tui@1.7.0/node_modules/@earendil-works/pi-tui/dist/', import.meta.url);
+export const pi = new URL('../../../node_modules/.pnpm/@earendil-works+pi-tui@1.8.0/node_modules/@earendil-works/pi-tui/dist/', import.meta.url);
 export const load = (name) => import(new URL(`${name}.js`, pi));
 export const caseFile = (name) => new URL(name, import.meta.url);
 export function requireReferenceVersion() {

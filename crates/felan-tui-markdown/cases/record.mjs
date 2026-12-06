@@ -33,6 +33,7 @@ const hand = {
   html: '<!-- opening -->\n\n# Visible\n\nword <!-- inline --> next <span title="x">**bold**</span> &amp; &copy; &#x1f600; &#65; &bogus;\n\n<div>\n  <i>still raw</i>\n  <!-- inside -->\n</div>\n\n<SCRIPT>\nraw\n</script>\n\n<!DOCTYPE html>\n\n<![CDATA[a]]>\n\n<?xml version="1.0"?>\n\n<!-- unclosed\nheading stays hidden',
   escapes: '\\*a\\* \\_ \\[ \\] \\# \\> \\~ \\| \\a \\\\ \\😀 \u00a0 nonbreaking\u00a0space\n\n`&amp;` [x](a\\*b) **escaped \\* marker**',
   math: '$x^2 + y_1$ and \\(\\frac{a}{b}\\) with $10 or $20 and $PATH$HOME; $x^2\n\n$$\n\\sum_{i=1}^{n} x_i=\\frac{1}{2}\n$$\n\n\\[\n\\begin{pmatrix}a & b\\\\c & d\\end{pmatrix}\n\\]\n\n$x \\undefined$ and \\(unclosed_{1',
+  quoteBlocks: '> <div>\n> block <!-- hidden -->\n> </div>\n>\n> $$\n> \\frac{a}{b}\n> $$\n>\n> 3. [x] `done` and text\n> 4. [ ] next',
   mathTable: '$$ x ^ 2\n\n| Foo | Bar |\n| --- | --- |\n| $x_i$ | z |\n\n$$ y^2 $$',
   linkEdges: '._user@example.test +plus@example.test -dash@example.test plain@example.test user_name@host.test.\n\n[one](a(b(c)d)e) [two](a)b) [three](a((b) [four](<foo\\>>) [five](foo\n "title")\n\n[outer [inner](/inner)](/outer) [before ![image](/image) after](/outer) ![before [link](/link) after](/image)\n\n[one][two] [one][] [two] [THREE] [a\u00a0b]\n\n[one]: /one\n[two]: /two\n[three]: <>\n[a b]: /spaces\n[one]: /duplicate',
   listEdges: '0003) preserve\n9)\n\n-     indented code\n      same code\n\n- [x] # heading\n- [ ] > quote\n- [x] - nested\n\n1. one\n   2. nested\n      3. deep\n   resumed\n2. next\n\n> - list\n>   line\nmore\n> back\n\n>     code in quote\nnot continuation\n\n> Quote\n---\n\n> A\n> ---',
@@ -80,7 +81,7 @@ for (const [id, text] of Object.entries(hand)) for (const width of widths) {
   for (const defaultStyle of [false, true]) for (const paddingX of [0, 2]) {
     record(id, text, width, { paddingX, paddingY: paddingX ? 1 : 0, defaultStyle });
   }
-  if (['code', 'escapes', 'lists', 'links', 'math', 'transformed', 'linkEdges', 'listEdges'].includes(id)) {
+  if (['code', 'escapes', 'lists', 'links', 'math', 'quoteBlocks', 'transformed', 'linkEdges', 'listEdges'].includes(id)) {
     record(`${id}/options`, text, width, { paddingX: 1, defaultStyle: true, preserve: true, noLatex: true, hyperlinks: true, highlighted: true, transformed: true });
   }
 }
@@ -95,26 +96,35 @@ for (const [doc, text] of Object.entries(streams)) for (const width of widths) {
     record(`prefix/${doc}/${i}`, prefix, width, { paddingX: 2, defaultStyle: true });
   }
 }
-const docs = files(resolve(repo, 'docs'), '.md');
-for (const [i, path] of docs.entries()) {
-  const source = readFileSync(path, 'utf8');
-  const text = Array.from(source).slice(0, 900).join('');
-  for (const width of widths) record(`doc/${relative(repo, path)}`, text, width, { paddingX: i % 2, defaultStyle: i % 2 !== 0 });
-}
-const transcripts = readdirSync(resolve(repo, 'migration/session-cases')).filter(name => name.startsWith('reference')).sort().flatMap(name => files(resolve(repo, 'migration/session-cases', name), '.jsonl').filter(path => path.includes('/transcripts/')));
-const messages = new Set();
-for (const path of transcripts) {
-  const lines = readFileSync(path, 'utf8').trimEnd().split('\n');
-  for (const line of lines) {
-    if (!line) continue;
-    const entry = JSON.parse(line);
-    if (entry.type !== 'message' || entry.message?.role !== 'assistant' || !Array.isArray(entry.message.content)) continue;
-    for (const part of entry.message.content) {
-      if (part.type !== 'text' || !part.text || messages.has(part.text)) continue;
-      messages.add(part.text);
-      for (const width of widths) record(`assistant/${messages.size}`, part.text, width, { paddingX: 1, defaultStyle: true });
+const corpus = process.argv[2];
+if (corpus) {
+  for (const line of readFileSync(corpus, 'utf8').trimEnd().split('\n')) {
+    const { id, text, width, paddingX, defaultStyle } = JSON.parse(line);
+    if (id.startsWith('doc/') || id.startsWith('assistant/')) record(id, text, width, { paddingX, defaultStyle });
+  }
+} else {
+  const docs = files(resolve(repo, 'docs'), '.md');
+  for (const [i, path] of docs.entries()) {
+    const source = readFileSync(path, 'utf8');
+    const text = Array.from(source).slice(0, 900).join('');
+    for (const width of widths) record(`doc/${relative(repo, path)}`, text, width, { paddingX: i % 2, defaultStyle: i % 2 !== 0 });
+  }
+  const transcripts = readdirSync(resolve(repo, 'migration/session-cases')).filter(name => name.startsWith('reference')).sort().flatMap(name => files(resolve(repo, 'migration/session-cases', name), '.jsonl').filter(path => path.includes('/transcripts/')));
+  const messages = new Set();
+  for (const path of transcripts) {
+    const lines = readFileSync(path, 'utf8').trimEnd().split('\n');
+    for (const line of lines) {
+      if (!line) continue;
+      const entry = JSON.parse(line);
+      if (entry.type !== 'message' || entry.message?.role !== 'assistant' || !Array.isArray(entry.message.content)) continue;
+      for (const part of entry.message.content) {
+        if (part.type !== 'text' || !part.text || messages.has(part.text)) continue;
+        messages.add(part.text);
+        for (const width of widths) record(`assistant/${messages.size}`, part.text, width, { paddingX: 1, defaultStyle: true });
+      }
     }
   }
+  console.log(`Corpus: ${docs.length} docs and ${messages.size} distinct transcript messages`);
 }
 const latex = [];
 function recordMath(id, source) {
@@ -172,4 +182,4 @@ for (const stream of [false, true]) {
   }
 }
 write('lifecycle.jsonl', lifecycle);
-console.log(`${markdown.length} line cases across ${docs.length} docs and ${messages.size} distinct transcript messages; ${latex.length} math cases; ${lifecycle.length} lifecycle cases`);
+console.log(`${markdown.length} line cases; ${latex.length} math cases; ${lifecycle.length} lifecycle cases`);

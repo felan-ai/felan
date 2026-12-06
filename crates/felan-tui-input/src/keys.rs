@@ -723,7 +723,7 @@ pub fn decode_printable_key(data: &[u8]) -> Option<char> {
 }
 
 fn printable_char(codepoint: f64) -> Option<char> {
-    if !(32.0..=1_114_111.0).contains(&codepoint) {
+    if !(32.0..=1_114_111.0).contains(&codepoint) || (127.0..=159.0).contains(&codepoint) {
         return None;
     }
     char::from_u32(codepoint as u32)

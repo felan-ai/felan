@@ -1,10 +1,10 @@
 # Felan TUI editor
 
-This crate ports the multiline editor, single-line input, settings list, and combined autocomplete provider from pi-tui 1.7.0. The original does not select text in either editor. The multiline editor handles Escape only when its completion menu is open. The single-line input calls `on_escape`.
+This crate ports the multiline editor, single-line input, settings list, and combined autocomplete provider from pi-tui 1.8.0. The original does not select text in either editor. The multiline editor handles Escape only when its completion menu is open. The single-line input calls `on_escape`.
 
 ## Record
 
-Run this from the repository root with Node.js 22.23.4 and the installed pi-tui 1.7.0 files. The recorder imports those files directly. It does not open a terminal or start a Felan process. It creates a temporary directory with a fixture home and a stand-in `fd` executable, then removes the directory.
+Run this from the repository root with Node.js 22.23.4 and the installed pi-tui 1.8.0 files. The recorder imports those files directly. It does not open a terminal or start a Felan process. It creates a temporary directory with a fixture home and a stand-in `fd` executable, then removes the directory.
 
 ```sh
 LC_ALL=en_US.UTF-8 node crates/felan-tui-editor/cases/record.mjs
