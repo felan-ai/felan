@@ -40,7 +40,8 @@ export default [
     id: 'session-rename',
     steps: [
       ...turn('Leave a note to rename.', 'A note with a new title.'),
-      ...command('/rename', 'Session name'), screen('name-input'),
+      // The input starts with the current name and the cursor behind it (Pi 1.8.0), so the old name is removed first.
+      ...command('/rename', 'Session name'), screen('name-input'), keys('C-u'),
       { text: 'Renamed note' }, keys('Enter'), until('Session name set: Renamed note'), stable(), screen('renamed'),
       ...command('/sessions', 'Resume Session'), until('› Renamed note'), screen('renamed-list-row'),
     ],

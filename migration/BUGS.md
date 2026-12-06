@@ -10,7 +10,7 @@ The coordinating session adds an entry in the commit that fixes the defect or th
 | --- | ---: |
 | Defects of the Rust port | 102 |
 | Bugs of the TypeScript original | 11 |
-| Defects of comparison tools, fixtures and recordings | 40 |
+| Defects of comparison tools, fixtures and recordings | 41 |
 
 Counts by crate or tool are below. The shared WAL readiness check appears under both tools, but counts once in the group total.
 
@@ -49,7 +49,7 @@ Counts by crate or tool are below. The shared WAL readiness check appears under 
 | `linux-check` | 0 | 0 | 3 |
 | `perf-compare` | 0 | 0 | 1 |
 | `session-compare` | 0 | 0 | 20 |
-| `tui-compare` | 0 | 0 | 4 |
+| `tui-compare` | 0 | 0 | 5 |
 
 ## Defects of the Rust port
 
@@ -1741,6 +1741,17 @@ False matches come first. The other entries follow by date.
 | Cause | The cleanup signals the daemon's process group. A daemon that exited by itself and is not reaped yet leaves a group of zombies, which macOS refuses to signal with `EPERM`. The cleanup treated only `ESRCH` as gone, threw, and left the fixture directory behind. |
 | Fix | The commit that adds this entry. A group whose members are all zombies counts as gone, and any other refusal names the members of the group. |
 | Held by | nothing. Checked by hand: the three cases now each report `Daemon closed before readiness.` |
+
+### C-041 The rename scenario typed in front of a name that is now behind the cursor
+
+| Field | Record |
+| --- | --- |
+| Found | 2026-12-06. The tmux catalogs k4 and packaged after the merge of main: `session-rename` timed out for both clients, while its three screens still matched between them. |
+| Where | `tui-compare` |
+| Symptom | A false failure. On hosts with the session title extension the name input starts with the generated title. The scenario typed the new name and waited for `Session name set: Renamed note`. |
+| Cause | Pi 1.8.0 puts the cursor behind a prefilled value, where 1.7.0 left it in front, so the typed text was appended to the old title. Both clients follow that. The scenario now removes the old name first. |
+| Fix | The commit that adds this entry. |
+| Held by | `session-rename` itself, on the three catalogs and both daemons. |
 
 ## What this ledger does not cover
 
