@@ -223,11 +223,20 @@ The user tried the trial build and asked for three things: bring the fixes of ma
 | K28 | The engine, session storage and the extension contract follow Pi 1.8.0 | felan-engine, felan-session, felan-extension | K23 | core | done, `857150aa`. Found and fixed: selecting a branch without a recorded tool set switched a tool back on (R-102) |
 | K26 | Antigravity in the default host of the Rust build | Cargo.toml, felan-daemon-bin, felan-daemon setup and workers, host files | X17, K25, K27 | core | done, `e76b84bd`. With it the Rust daemon matches every session recording of the merged build: 210 cases on 14 hosts |
 | X18 | Source review: the Claude Code worker hooks in worker sessions | migration/research/claude-code-worker-hooks.md | K26 | leaf | done, `9c8d02f8`. A gap older than the merge: the Rust binary attaches Antigravity's worker hooks only |
-| X19 | The Claude Code worker hooks are attached to worker sessions | felan-daemon-bin, felan-daemon workers | X18 | core | open |
-| S3 | The State column of the two checklists | migration/research | all port units | leaf | open |
+| X19 | The Claude Code worker hooks are attached to worker sessions | felan-daemon-bin, felan-daemon workers | X18 | core | done, `29d6749a`. Before, a memory dream on a Claude Code model failed in the Rust daemon with a `prompt-capture` error (R-103). Two cases with a fake SDK match on both daemons |
+| S3 | The State column of the two checklists | migration/research | all port units | leaf | done, `8fd63694`. Main: 18 done, 5 already, 4 not applicable, 4 open. Pi 1.8.0: 34 done, 6 already, 27 not applicable, 4 open |
 | G2 | Full verification after the sync, and the trial binary installed again | repository | all of the above, K22 | coordinating session | open |
 
 Held with W1: the Windows session directory protection of `db3ff284` and the runtime comparison of native Windows Bash lookup.
+
+State on 2026-12-06 at `29d6749a`, before K22:
+
+- Session recordings of the merged TypeScript build: the Rust daemon matches 210 cases on 14 hosts on macOS. In the Linux container, from a clean clone at `8fd63694`, each daemon and the pair match 207 of 207.
+- Command line: the Rust client matches every case on both daemons (156 and 151). ACP: 52 of 52 on both daemons.
+- tmux, Rust client against the TypeScript client, on the TypeScript daemon and on its own: 39, 68 and 94 scenarios, all passing after the rename scenario was corrected for Pi 1.8.0.
+- Not run on this tree yet: the performance comparison, and packaging.
+- Open from the sync: the Windows rows (W1), cancellation of savings compaction at provider shutdown, a native adapter for copying from the tree view, a mid-turn cancellation of a Claude Code worker, and the user's report about the browser dialog (V10b).
+- Found in the original and not fixed there, all seen in fixtures only (`BUGS.md`): the terminal client stays on Reconnecting after an in-place restart with a held run (T-010), it repeats the request for a child's older history (T-011), page keys do not page the text of a generic form (T-009), and the ACP exchange `permission-allow` differed once between two runs.
 
 ## State after M7 (2026-12-04)
 
