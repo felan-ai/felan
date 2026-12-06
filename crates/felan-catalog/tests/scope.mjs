@@ -1,9 +1,11 @@
+import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import { realpath, writeFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { core } from '../scripts/reference.mjs';
 
 const require = createRequire(await realpath(fileURLToPath(new URL('model-resolver.js', core))));
+assert.equal(require('minimatch/package.json').version, '11.0.9');
 const { minimatch } = require('minimatch');
 const paths = [
   '', '/', '//', 'a', 'b', 'c', 'd', 'x', 'y', 'z', '-', '.', '..', '.a', '.js', '.a.js',

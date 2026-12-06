@@ -58,7 +58,9 @@ fn offline_catalog_restoration_matches_pi() {
         return;
     };
     let catalog = builtin_catalog();
-    for case in felan_json::parse(&text).unwrap().as_array().unwrap() {
+    let data = felan_json::parse(&text).unwrap();
+    let cases = data.as_array().unwrap();
+    for case in cases {
         let provider = case["id"].as_str().unwrap();
         let stored = case.get("stored").filter(|v| !v.is_null());
         let restored = felan_catalog::restored_models(
@@ -69,10 +71,16 @@ fn offline_catalog_restoration_matches_pi() {
         );
         let actual: Vec<_> = restored
             .iter()
-            .map(|m| [&m["type"], &m["id"], &m["name"]])
+            .map(|m| [&m["type"], &m["id"], &m["name"], &m["api"]])
             .collect();
-        assert_eq!(json!(actual), case["expected"], "{provider}: {stored:?}");
+        assert_eq!(
+            json!(actual),
+            case["expected"],
+            "{}: {stored:?}",
+            case["name"]
+        );
     }
+    eprintln!("checked {} offline catalog cases", cases.len());
 }
 
 #[test]

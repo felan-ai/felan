@@ -1,19 +1,9 @@
-import { readdirSync } from 'node:fs';
-
-const pnpm = new URL('../../../node_modules/.pnpm/', import.meta.url);
-const packageDir = readdirSync(pnpm).find((name) =>
-  /^@earendil-works\+pi-ai@1\.7\.0(?:_|$)/.test(name),
-);
-if (!packageDir) throw new Error('Pi AI 1.7.0 is not installed');
-
-const oauth = (provider) => import(new URL(
-  `${packageDir}/node_modules/@earendil-works/pi-ai/dist/auth/oauth/${provider}.js`, pnpm,
-));
+const oauth = '../../../packages/agent-core/node_modules/@earendil-works/pi-ai/dist/auth/oauth/';
 const [
   { githubCopilotOAuth },
   { kimiCodingOAuth },
   { metaOAuth },
-] = await Promise.all(['github-copilot', 'kimi-coding', 'meta'].map(oauth));
+] = await Promise.all(['github-copilot', 'kimi-coding', 'meta'].map(provider => import(`${oauth}${provider}.js`)));
 
 function deviceCase(provider, flow, operation, responses, extra = {}) {
   return {

@@ -162,6 +162,12 @@ await inReferenceEnvironment(async dir => {
         models: [{ ...gpt, id: 'cache-only', api: 'cache-api', baseUrl: 'https://cache.invalid/v1' }] } },
       refs: [['openai', 'cache-only'], ['openai', 'sequel']],
     },
+    {
+      name: 'saved OpenRouter image APIs migrate before custom models are applied', providers: ['openrouter'],
+      source: source({ openrouter: { models: [{ id: 'custom-image-api', api: 'openrouter-images', baseUrl: 'https://fixture.invalid/v1' }] } }),
+      store: { openrouter: { models: [{ ...openrouter.getAllModels().find(m => m.type === 'image'), api: 'openrouter-images' }], checkedAt: 1 } },
+      refs: [['openrouter', firstImage, 'image'], ['openrouter', 'custom-image-api']],
+    },
     { name: 'schema errors discard the whole overlay', providers: ['openai', 'mine'],
       source: source({ openai: { baseUrl: 'https://not-applied.invalid' }, mine: simple({ models: [{ id: 'm', maxTokens: 0 }] }) }),
       refs: [['openai', 'gpt-4.1'], ['mine', 'm']], phaseOnly: true },

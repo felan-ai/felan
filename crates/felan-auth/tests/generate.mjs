@@ -9,6 +9,7 @@ import { join } from 'node:path';
 const group = process.env.FELAN_AUTH_FIXTURE_GROUP;
 const groups = ['openai', 'device', 'other'];
 assert.ok(!group || groups.includes(group));
+const stdout = process.argv.includes('--stdout');
 const tmp = await mkdtemp('/tmp/felan-auth-oracle-');
 for (const name of Object.keys(process.env)) {
   if (!['PATH', 'SystemRoot'].includes(name)) delete process.env[name];
@@ -66,11 +67,11 @@ async function record() {
   try {
     ({ AuthStorage } = await import(`${dist}pi-coding-agent/dist/core/auth-storage.js`));
     const { PI_AI_VERSION } = await import(`${dist}pi-ai/dist/utils/version.js`);
-    assert.equal(PI_AI_VERSION, '1.7.0');
+    assert.equal(PI_AI_VERSION, '1.8.0');
     modules = await Promise.all((group ? [group] : groups).map((name) => import(`./${name}.mjs`)));
   } catch (error) {
     if (error.code !== 'ERR_MODULE_NOT_FOUND' || !String(error.message).includes('node_modules')) throw error;
-    console.log('Skipping auth oracle: built Pi 1.7.0 or a runtime dependency is missing.');
+    console.error('Skipping auth oracle: built Pi 1.8.0 or a runtime dependency is missing.');
     return;
   }
   assert.equal(process.version, 'v22.23.4');
@@ -152,9 +153,11 @@ async function record() {
       }
     }
     const { recordKeys } = await import('./keys.mjs');
-    await writeFile(output, JSON.stringify({ epoch, cases, keys: await recordKeys() }, null, 2) + '\n');
+    const bytes = JSON.stringify({ epoch, cases, keys: await recordKeys() }, null, 2) + '\n';
+    if (stdout) process.stdout.write(bytes);
+    else await writeFile(output, bytes);
   }
-  console.log(`Recorded ${cases.length} login and refresh cases, ${cases.reduce((n,c)=>n+c.requests.length,0)} provider requests.`);
+  console.error(`Recorded ${cases.length} login and refresh cases, ${cases.reduce((n,c)=>n+c.requests.length,0)} provider requests.`);
 }
 try { await record(); }
 finally {

@@ -4,7 +4,7 @@
 
 ## OAuth providers
 
-The provider IDs below correspond to every login module in Pi 1.7.0's `dist/auth/oauth`. This release has no Google OAuth flow in that directory. Its Google provider uses `GEMINI_API_KEY`.
+The provider IDs below correspond to every login module in Pi 1.8.0's `dist/auth/oauth`. This release has no Google OAuth flow in that directory. Its Google provider uses `GEMINI_API_KEY`.
 
 | Provider ID | Login | Refresh |
 | --- | --- | --- |
@@ -38,9 +38,9 @@ The default exchange uses `HttpRuntime`. It refuses non-loopback HTTP and redire
 
 ## Verification
 
-Run `tests/regenerate.sh` with Node 22.23.4 and the built Pi 1.7.0 dependencies. It runs the original login and refresh implementations with fixture credentials. It sends HTTP through loopback, preserves the provider URL and headers, and saves each response and Pi's `auth.json` bytes. The recording fixes the clock and the bytes used for PKCE and state. OpenRouter still binds an ephemeral port. The Rust test uses the recorded port rather than rewriting the URL.
+Run `crates/felan-auth/tests/regenerate.sh` with Node 22.23.4 and the built Pi 1.8.0 dependencies. It runs the original login and refresh implementations with fixture credentials. It sends HTTP through loopback, preserves the provider URL and headers, and saves each response and Pi's `auth.json` bytes. Pass `--stdout` to compare a fresh recording without replacing `tests/matrix.json`. The recording fixes the clock and the bytes used for PKCE and state. OpenRouter still binds an ephemeral port. The Rust test uses the recorded port rather than rewriting the URL.
 
-`cargo test -p felan-auth` replays 50 OAuth cases, including 27 failures, 78 provider requests and 11 API-key cases. Replay checks every request method, URL, header and body, Pi prompts and notifications, errors, derived request auth and stored bytes. The lock test starts a Node writer with isolated home and agent directories. Both writers take turns holding the lock while the other waits and compare the final bytes with a Pi-only file. The Node-dependent test prints a skip reason if Node or the built reference is missing. Fixture replay does not require Node. `tests/legacy_radius.rs` checks the same `auth.json` bytes before and after the legacy catalog read. The catalog crate records those cases with `tests/legacy-radius.mjs`.
+`cargo test -p felan-auth` replays 50 OAuth cases, including 27 failures, 78 provider requests and 11 API-key cases. Replay checks every request method, URL, header and body, Pi prompts and notifications, errors, derived request auth and stored bytes. Add `--features migration` to run the lock test with a Node writer and isolated home and agent directories. Both writers take turns holding the lock while the other waits and compare the final bytes with a Pi-only file. Fixture replay does not require Node. `tests/legacy_radius.rs` checks the same `auth.json` bytes before and after the legacy catalog read. The catalog crate records those cases with `tests/legacy-radius.mjs`.
 
 ## Limits and differences
 

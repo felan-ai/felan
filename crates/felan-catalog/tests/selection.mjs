@@ -22,7 +22,7 @@ await inReferenceEnvironment(async dir => {
     const rt = await ModelRuntime.create({modelsPath,authPath,allowModelNetwork:false});
     const registry = new ModelRegistry(rt);
     const cases = [];
-    for (const text of ['fixture/shared','shared','shared:low','shared:high','fixture/display','fixture/shared:bad','fixture/unlisted:max','gpt-4.1','no-such-model']) {
+    for (const text of ['fixture/shared','shared','shared:low','shared:high','fixture/display','fixture/shared:bad','fixture/unlisted:max','gpt-4.1','opencode','opencode/kimi-k2.7-code','no-such-model']) {
       for (const options of [{}, { cliProvider:'FiXTuRe' }, { inlineApiKey:true }, { cliProvider:'missing' }, { cliProvider:'second', cliThinking:'low' }]) {
         const result = resolveCliModel({ modelRuntime:rt, cliModel:text,...options });
         const expected = { ...result, ...(result.model ? {

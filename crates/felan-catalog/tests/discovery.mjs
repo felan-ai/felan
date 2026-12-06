@@ -18,6 +18,8 @@ await inReferenceEnvironment(async () => {
   };
   const model = { type: 'chat', id: 'first', provider: 'untrusted', name: 'remote', input: ['text'], contextWindow: 99, maxTokens: 10, cost: { input: 5 } };
   const shard = [{ ...model }, { ...model, type: 'image' }, { ...model, type: 'classifier', id: 'second' }, { id: 'skip', type: 'video' }, { id: 'skip', type: null }, null, {}];
+  const directImage = { ...model, id: 'first-image', type: 'image', api: 'openrouter-images' };
+  const chatImage = { ...model, id: 'second-image', type: 'image', api: 'openrouter-chat-images' };
   const apiKey = { type: 'api_key', key: 'synthetic-key' };
   const oauth = { type: 'oauth', access: 'synthetic-access' };
   let requests = [], responses = [];
@@ -56,6 +58,11 @@ await inReferenceEnvironment(async () => {
       ['openrouter', 'invalid personal list leaves cached models', { credential: apiKey, recent: true }, [catalog(shard), { status: 200, body: { data: null } }]],
       ['openrouter', 'anonymous personalization uses just the shard', {}, [catalog(shard)]],
       ['openrouter', 'shard failure skips personalization', { credential: oauth }, [{ status: 418 }]],
+      ['openrouter', 'failed refresh restores a legacy image API', { cachedImage: directImage }, [{ status: 418 }]],
+      ['openrouter', 'newer legacy shard relabels the image API', {}, [catalog([directImage])]],
+      ['openrouter', 'newer mixed shard keeps both image APIs', {}, [catalog([directImage, chatImage])]],
+      ['openrouter', 'newer chat image shard keeps the new API', {}, [catalog([chatImage])]],
+      ['openrouter', 'older legacy shard does not override the baseline', {}, [catalog([directImage], 'Wed, 01 Jan 2025 00:00:00 GMT')]],
       ['radius', 'OAuth chat classifier and image discovery', { credential: oauth }, [{ status: 200, body: gatewayConfig }]],
       ['radius', 'API key with empty replacement', { credential: apiKey, recent: true }, [{ status: 200, body: { baseUrl: gatewayConfig.baseUrl, models: [] } }]],
       ['radius', 'invalid config leaves stored models', { credential: apiKey, recent: true }, [{ status: 200, body: { models: [] } }]],
@@ -66,7 +73,8 @@ await inReferenceEnvironment(async () => {
       requests = [];
       const id = kind === 'remote' ? 'deepseek' : kind === 'radius' ? 'radius-alias' : 'openrouter';
       const baseline = kind === 'radius' ? [] : [{ ...model, provider: id, name: 'baseline' }];
-      const stored = input.recent || input.empty ? { models: input.empty ? [] : [{ ...model, provider: id, name: 'cached' }], lastModified: Date.parse(newer), checkedAt: now - 1, etag: '"cached"' } : undefined;
+      const stored = input.cachedImage ? { models: [{ ...input.cachedImage, provider: id }] }
+        : input.recent || input.empty ? { models: input.empty ? [] : [{ ...model, provider: id, name: 'cached' }], lastModified: Date.parse(newer), checkedAt: now - 1, etag: '"cached"' } : undefined;
       const base = { id, getModels: () => baseline, getAllModels: () => baseline };
       const provider = kind === 'remote' ? withRemoteCatalog(base, origin, local)
         : kind === 'openrouter' ? withPersonalizedCatalog(base, personalizeOpenRouterCatalog, origin, local)

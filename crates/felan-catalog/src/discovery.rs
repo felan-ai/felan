@@ -1,6 +1,7 @@
 //! Network catalog requests. The caller resolves auth, owns the refresh lifecycle and publishes results.
 
 use std::{
+    borrow::Cow,
     sync::LazyLock,
     time::{Duration, UNIX_EPOCH},
 };
@@ -9,6 +10,8 @@ use indexmap::IndexMap;
 use regex::Regex;
 use reqwest::{Client, Response, Url, header};
 use serde_json::{Value, json};
+
+use crate::restored::{needs_openrouter_image_migration, relabel_openrouter_image};
 
 pub(crate) mod radius;
 
@@ -57,7 +60,7 @@ pub async fn refresh(client: &Client, source: Source<'_>, mut input: RefreshInpu
         input.local_generated_at,
     )
     .into_iter()
-    .cloned()
+    .map(Cow::into_owned)
     .collect();
     if matches!(source, Source::Radius { .. })
         && let Some(entry) = input.stored
@@ -312,8 +315,11 @@ async fn read_personal_catalog(
             input.provider
         ));
     }
-    let (models, modified, _) = read_catalog(input.provider, response).await?;
+    let (mut models, modified, _) = read_catalog(input.provider, response).await?;
     Ok(if is_newer(modified, input.local_generated_at) {
+        if needs_openrouter_image_migration(&models) {
+            models.iter_mut().for_each(relabel_openrouter_image);
+        }
         models
     } else {
         vec![]

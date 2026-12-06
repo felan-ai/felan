@@ -1,9 +1,10 @@
 import { ai, core, inReferenceEnvironment } from '../scripts/reference.mjs';
 
 await inReferenceEnvironment(async () => {
-  const { getBuiltinModel } = await import(new URL('providers/all.js', ai));
+  const { getBuiltinModel, getBuiltinModels } = await import(new URL('providers/all.js', ai));
   const { resolveModelReference, resolveCliModel, resolveModelScopeFromModels, findInitialModel, defaultModelPerProvider } = await import(new URL('model-resolver.js', core));
   const models = ['anthropic', 'openai', 'azure', 'deepseek', 'mistral', 'openrouter'].map(p => getBuiltinModel(p, defaultModelPerProvider[p]));
+  models.push(...getBuiltinModels('opencode'));
   const add = (provider, id, name = id) => models.push({ ...models[0], provider, id, name, headers: { 'X-Fixture': provider }, baseUrl: 'https://fixture.invalid' });
   for (const [provider, ids] of Object.entries({ team: ['shared','bracket[1m]','nova:high','nova','moon-20260827','moon-20260910','moon-old','deep/x','hidden/.model'], 'team/us': ['shared','Ömega','deep/x/y'], relay: ['shared','team/shared','moon-20261122','moon-latest'], lone: ['n1','n2'] })) {
     for (const id of ids) add(provider, id, id === 'n1' ? 'Unique Display Title' : id);
@@ -27,7 +28,7 @@ await inReferenceEnvironment(async () => {
   for (const patterns of [['*'], ['**'],['team/*:high','shared:low'], ['team/**/x*'], ['team/{moon*,nova?}'], ['m[!xz]on*'], ['[abc'], ['#comment*'], ['!team/*'], ['bracket[1m]:max'], ['none','shared','moon:nope'], ['*:bad'], ['**/.model'], ['team/deep/**','team/us/d*'], ['*(moon|old)*'], ['*:*','nova:high'], ['Öm*'], ['?1'], ['*:high','*:minimal'], ['team/moon-{20260827..20260828}*'], ['team/!(moon*|shared)*:high'], ['team/us/[[:alpha:]]*'], ['team/{moon*,deep/**}'], ['team/**/../*'], ['team/{moon*,nova?}/']]) {
     cases.push({kind:'scope',patterns,expected:resolveModelScopeFromModels(patterns,models)});
   }
-  for(const usable of [[],['relay'],['openai','anthropic'],['team','anthropic']]) for(const patterns of [[], ['shared:low'],['n1']]) for(const isContinuing of [false,true]) {
+  for(const usable of [[],['relay'],['openai','anthropic'],['team','anthropic'],['opencode']]) for(const patterns of [[], ['shared:low'],['n1']]) for(const isContinuing of [false,true]) {
     const input={isContinuing,defaultProvider:'team',defaultModelId:'shared',defaultThinkingLevel:'high',modelThinkingLevels:{'team/shared':'xhigh','lone/n1':'off'}};
     const {scopedModels}=resolveModelScopeFromModels(patterns,models);
     const modelRuntime={getModel:(p,id)=>models.find(m=>m.id===id&&m.provider===p),hasConfiguredAuth:p=>usable.includes(p),getAvailableSnapshot:()=>models.filter(m=>usable.includes(m.provider))};

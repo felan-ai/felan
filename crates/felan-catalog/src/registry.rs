@@ -385,7 +385,7 @@ fn base_provider(
             restored_models(id, baseline, stored, Some(catalog.generated_at()))
                 .into_iter()
                 .filter(|model| compose::known_kind(model))
-                .cloned()
+                .map(Cow::into_owned)
                 .collect(),
         )
     } else {

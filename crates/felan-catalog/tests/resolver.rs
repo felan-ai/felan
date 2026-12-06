@@ -1,4 +1,13 @@
 mod common;
+
+#[test]
+#[cfg_attr(not(feature = "migration"), ignore = "needs the TypeScript original")]
+fn scope_recording_matches_installed_pi_minimatch() {
+    let Some(text) = common::node("tests/scope.mjs") else {
+        return;
+    };
+    assert_eq!(text, include_str!("scope.json"));
+}
 use felan_catalog::{Model, resolver::*};
 use serde_json::{Value, json};
 
