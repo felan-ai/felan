@@ -9,7 +9,7 @@ The coordinating session adds an entry in the commit that fixes the defect or th
 | Group | Entries |
 | --- | ---: |
 | Defects of the Rust port | 102 |
-| Bugs of the TypeScript original | 10 |
+| Bugs of the TypeScript original | 11 |
 | Defects of comparison tools, fixtures and recordings | 40 |
 
 Counts by crate or tool are below. The shared WAL readiness check appears under both tools, but counts once in the group total.
@@ -39,7 +39,7 @@ Counts by crate or tool are below. The shared WAL readiness check appears under 
 | `felan-models-google` | 0 | 0 | 1 |
 | `felan-models-responses` | 1 | 0 | 0 |
 | `felan-runtime` | 1 | 0 | 0 |
-| `felan-tui` | 25 | 2 | 0 |
+| `felan-tui` | 25 | 3 | 0 |
 | `felan-tui-agents` | 0 | 1 | 0 |
 | `felan-tui-dialogs` | 0 | 2 | 0 |
 | `felan-tui-forms` | 0 | 1 | 0 |
@@ -1286,6 +1286,17 @@ Counts by crate or tool are below. The shared WAL readiness check appears under 
 | Cause | Not established. The unit that recorded the cases suspects the shortcut for a client that is already ready at `apps/felan/src/client/client.ts:218`. |
 | Fix | None in the original. The Rust client has no reference to match for this case, so it is not in the catalog. It was not reported upstream as far as the records show. |
 | Held by | nothing. |
+
+### T-011 The terminal client repeated the request for a child's older history
+
+| Field | Record |
+| --- | --- |
+| Found | 2026-12-06. A tmux fixture that holds the older-page request of a child's transcript, built for main's history paging, counted the requests of the TypeScript client. Seen in the fixture only. |
+| Where | `felan-tui`, original `apps/felan/src/tui` |
+| Symptom | While a child session's transcript loaded an older page, the TypeScript terminal client sent the same `session.history` request 64 times. |
+| Cause | As read from the fixture run and the source: the notification that the view is loading is delivered at once and re-enters the view update before the flag that marks the load as in progress is set, so every re-entry starts the same request. Not confirmed on a real installation. |
+| Fix | None in the original. The Rust client sends one request, which the root case checks. It was not reported upstream as far as the records show. |
+| Held by | nothing for the child's transcript. The count is checked for `/history` of a root session in `migration/tools/tui-compare/scenarios/history`. |
 
 ## Defects of comparison tools, fixtures and recordings
 
