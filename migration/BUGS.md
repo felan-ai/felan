@@ -8,7 +8,7 @@ The coordinating session adds an entry in the commit that fixes the defect or th
 
 | Group | Entries |
 | --- | ---: |
-| Defects of the Rust port | 102 |
+| Defects of the Rust port | 103 |
 | Bugs of the TypeScript original | 11 |
 | Defects of comparison tools, fixtures and recordings | 41 |
 
@@ -24,7 +24,7 @@ Counts by crate or tool are below. The shared WAL readiness check appears under 
 | `felan-cli` | 0 | 1 | 0 |
 | `felan-client` | 1 | 0 | 0 |
 | `felan-daemon` | 35 | 0 | 2 |
-| `felan-daemon-bin` | 3 | 0 | 0 |
+| `felan-daemon-bin` | 4 | 0 | 0 |
 | `felan-engine` | 10 | 0 | 0 |
 | `felan-ext-claude-code` | 3 | 1 | 0 |
 | `felan-ext-codemode` | 1 | 0 | 0 |
@@ -1174,6 +1174,17 @@ Counts by crate or tool are below. The shared WAL readiness check appears under 
 | Cause | Tree navigation restored the default tool set where the branch records none. Pi keeps the current set in that case. |
 | Fix | The commit that adds this entry. |
 | Held by | `live-history` and `session-tree-destination` on hosts m1 and k4, and `tree_hooks_observe_the_resolved_destination` in `crates/felan-engine`. |
+
+### R-103 A worker session on a Claude Code model failed before its first request
+
+| Field | Record |
+| --- | --- |
+| Found | 2026-12-06. Wiring Antigravity's worker hooks for main's `109abfbe` showed that the original gives worker sessions two worker extensions and the Rust binary had none for Claude Code. A source review (`migration/research/claude-code-worker-hooks.md`) and then a run with the managed SDK fixture confirmed it. The gap is older than the merge of main. |
+| Where | `felan-daemon-bin` |
+| Symptom | A memory dream that ran on a Claude Code model in a session's worker failed with `prompt-capture: no capture for this 9828-char system prompt, and it embeds none of the 2 known.` The original completes the same run. Memory dreaming is the one feature that starts such a worker. |
+| Cause | A worker reaches the parent's Claude Code provider through the parent's registry, and the provider needs the worker's instructions, which the worker hooks capture. The crate had the hooks, and the binary did not attach them. They are attached now, before Antigravity's, with the runtime that activated the provider. |
+| Fix | The commit that adds this entry. |
+| Held by | The cases `activated` and `unactivated` under `migration/session-cases/scenarios-packaged/claude-code-worker`, recorded from the merged TypeScript build with a fake SDK. |
 
 ## Bugs of the TypeScript original found while porting
 

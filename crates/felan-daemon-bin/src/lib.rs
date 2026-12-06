@@ -30,6 +30,25 @@ struct Builtins {
     antigravity: AntigravityExtension,
 }
 #[cfg(unix)]
+struct ProviderWorkerHooks<C, A> {
+    claude_code: C,
+    antigravity: A,
+}
+#[cfg(unix)]
+#[async_trait::async_trait]
+impl<C: felan_extension::Extension, A: felan_extension::Extension> felan_extension::Extension
+    for ProviderWorkerHooks<C, A>
+{
+    fn name(&self) -> &str {
+        "provider-worker-hooks"
+    }
+
+    async fn register(&self, init: &mut felan_extension::Init<'_>) -> felan_extension::Result<()> {
+        self.claude_code.register(init).await?;
+        self.antigravity.register(init).await
+    }
+}
+#[cfg(unix)]
 type Factory = fn(&Builtins) -> Box<dyn felan_extension::Extension>;
 #[cfg(unix)]
 const DEFAULT_HOST: &str = include_str!("host.json");
@@ -248,6 +267,7 @@ async fn start(
         felan_daemon::host_config::ReportedDigest::new(args.provider_digest.clone());
     manager.reported_config_digest =
         felan_daemon::host_config::ReportedDigest::new(args.config_digest.clone());
+    let claude_code = builtins.claude_code.clone();
     let antigravity = builtins.antigravity.clone();
     let work = SessionServer::new_with_worker_extension(
         Arc::new(move |package| {
@@ -256,7 +276,12 @@ async fn start(
                 .find(|(name, _)| *name == package)
                 .map(|(_, create)| create(&builtins))
         }),
-        move |runtime| Box::new(antigravity.worker_for(runtime)),
+        move |runtime| {
+            Box::new(ProviderWorkerHooks {
+                claude_code: claude_code.worker_for(runtime),
+                antigravity: antigravity.worker_for(runtime),
+            })
+        },
     )
     .with_session_extension(|settings| {
         use felan_ext_codemode::{CodemodeExtension, LocalCodemodeMode};

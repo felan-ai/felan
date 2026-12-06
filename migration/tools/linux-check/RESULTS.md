@@ -177,3 +177,7 @@ One observation of the first worktree run is not closed by this change. An earli
 `run.sh` now gives each copied file the time at which the build cache first saw its content (see the README). The third run rebuilt every workspace crate, `felan-engine` and `felan-daemon` included, from the worktree at `7c308991` with the K21 change and its new scenario `k18/child-question-answer`. It selected 199 recordings. Rust matched 199, TypeScript matched 199, and the Linux pair matched 199. The command exited 0.
 
 K21 is closed by that change: on macOS the Rust daemon published `executions.changed` before the reply in 20 of 20 runs and the TypeScript daemon replied first in 10 of 10. A child session's answered form now waits until the reply is queued.
+
+### After the sync with main
+
+On 2026-12-06 main was merged into the port branch and every reference was recorded again on macOS from the merged TypeScript build (`@felan-ai/felan` 0.42.2, daemon 0.8.15, Pi 1.8.0). The run was taken from a clean clone at `8fd63694`, after the port units for main's changes and before the Claude Code worker hooks and the earlier ready session. The build cache had 2,187 of 7,190 files to rebuild. It selected 207 recordings on 13 hosts. Rust matched 207, TypeScript matched 207, and the Linux pair matched 207. The command exited 0.
