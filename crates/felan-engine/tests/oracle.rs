@@ -333,7 +333,7 @@ async fn original_sessions() {
         for phase in case["phases"].as_array().unwrap() {
             let source = Box::new(Fixed(serial.clone()));
             let t = if let Some(path) = &file {
-                Transcript::open_with(path, None, None, source).unwrap()
+                Transcript::open_with(path, None, None, &a, source).unwrap()
             } else {
                 Transcript::create_with(
                     cwd,
@@ -524,4 +524,68 @@ fn reference_system_prompt() {
             .filter(|c| c["function"]["name"] != "bash")
             .collect::<Vec<_>>()
     );
+}
+
+#[tokio::test]
+async fn tree_hooks_observe_the_resolved_destination() {
+    let fixture = parse(include_str!("tree.json"));
+    let root = tempfile::tempdir().unwrap();
+    let work = root.path().join("work");
+    let agent = root.path().join("agent");
+    fs::create_dir(&work).unwrap();
+    fs::create_dir(&agent).unwrap();
+    let transcript = Transcript::in_memory_with(
+        &work,
+        Default::default(),
+        fixture["entries"].as_array().unwrap().clone(),
+        Box::new(felan_session::SystemSources),
+    )
+    .unwrap();
+    let rt = Arc::new(
+        HostAgentRuntime::new(
+            &work,
+            HostAgentRuntimeOptions::new(root.path().join("session"), agent.clone()),
+        )
+        .unwrap(),
+    );
+    let mut options = SessionOptions::new(rt, transcript, Arc::new(ModelRegistry::load(&agent)));
+    let reg = options.runner.add_group("tree-probe").unwrap();
+    let before = Arc::new(Mutex::new(Value::Null));
+    let after = Arc::new(Mutex::new(Value::Null));
+    let capture = before.clone();
+    reg.on::<h::SessionBeforeTree>(move |event, _| {
+        let p = &event.preparation;
+        let entries = p.entries_to_summarize.iter().map(|e| &e["id"]).collect::<Vec<_>>();
+        *capture.lock().unwrap() = json!({"target":p.target_id,"old":p.old_leaf_id,"common":p.common_ancestor_id,"entries":entries});
+        async { Ok(None) }.boxed()
+    }).unwrap();
+    let capture = after.clone();
+    reg.on::<h::SessionTree>(move |event, _| {
+        *capture.lock().unwrap() = json!({"old":event.old_leaf_id,"leaf":event.new_leaf_id});
+        async { Ok(None) }.boxed()
+    })
+    .unwrap();
+    let session = AgentSession::create(options).await.unwrap();
+    let active_tools = vec!["read".to_owned()];
+    session.apply_tools(&active_tools);
+    for case in fixture["cases"].as_array().unwrap() {
+        let target = case["target"].as_str().unwrap();
+        assert!(session.navigate_tree(target, false).await.unwrap());
+        assert_eq!(session.active_tools(), active_tools, "{target}");
+        assert_eq!(
+            std::mem::take(&mut *before.lock().unwrap()),
+            case["before"],
+            "{target}"
+        );
+        assert_eq!(
+            std::mem::take(&mut *after.lock().unwrap()),
+            case["after"],
+            "{target}"
+        );
+        assert_eq!(
+            session.read_transcript(|t| json!(t.leaf_id())),
+            case["leaf"],
+            "{target}"
+        );
+    }
 }

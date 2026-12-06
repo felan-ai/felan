@@ -1,0 +1,160 @@
+{
+  "header": {
+    "type": "session",
+    "version": 3,
+    "id": "outside",
+    "timestamp": "2022-01-03T03:04:05.000Z",
+    "cwd": "project/original"
+  },
+  "message": {
+    "role": "user",
+    "content": "Keep this on the branch.",
+    "timestamp": 1641179046000
+  },
+  "cases": [
+    {
+      "name": "header cwd",
+      "path": "external/opened.jsonl",
+      "dir": null,
+      "cwd": null,
+      "effectiveCwd": "project/original",
+      "openedFile": "external/opened.jsonl",
+      "sessionDir": "agent/sessions/--project-original--",
+      "usesDefault": true,
+      "directoryOnOpen": false,
+      "fileOnOpen": true,
+      "directoryAfterSetup": false,
+      "fileAfterSetup": true,
+      "directoryAfterFirstMessage": false,
+      "fileAfterFirstMessage": true,
+      "forkDirectory": "agent/sessions/--project-original--",
+      "forkOnDisk": true,
+      "forkCwd": "project/original",
+      "forkParent": "external/opened.jsonl",
+      "forkEntries": [
+        "model_change",
+        "message"
+      ]
+    },
+    {
+      "name": "cwd override",
+      "path": "external/opened.jsonl",
+      "dir": null,
+      "cwd": "project/override",
+      "effectiveCwd": "project/override",
+      "openedFile": "external/opened.jsonl",
+      "sessionDir": "agent/sessions/--project-override--",
+      "usesDefault": true,
+      "directoryOnOpen": false,
+      "fileOnOpen": true,
+      "directoryAfterSetup": false,
+      "fileAfterSetup": true,
+      "directoryAfterFirstMessage": false,
+      "fileAfterFirstMessage": true,
+      "forkDirectory": "agent/sessions/--project-override--",
+      "forkOnDisk": true,
+      "forkCwd": "project/override",
+      "forkParent": "external/opened.jsonl",
+      "forkEntries": [
+        "model_change",
+        "message"
+      ]
+    },
+    {
+      "name": "explicit default",
+      "path": "external/opened.jsonl",
+      "dir": "agent/sessions/--project-override--",
+      "cwd": "project/override",
+      "effectiveCwd": "project/override",
+      "openedFile": "external/opened.jsonl",
+      "sessionDir": "agent/sessions/--project-override--",
+      "usesDefault": true,
+      "directoryOnOpen": false,
+      "fileOnOpen": true,
+      "directoryAfterSetup": false,
+      "fileAfterSetup": true,
+      "directoryAfterFirstMessage": false,
+      "fileAfterFirstMessage": true,
+      "forkDirectory": "agent/sessions/--project-override--",
+      "forkOnDisk": true,
+      "forkCwd": "project/override",
+      "forkParent": "external/opened.jsonl",
+      "forkEntries": [
+        "model_change",
+        "message"
+      ]
+    },
+    {
+      "name": "equivalent default path",
+      "path": "external/opened.jsonl",
+      "dir": "external/../agent/sessions/--project-override--",
+      "cwd": "project/override",
+      "effectiveCwd": "project/override",
+      "openedFile": "external/opened.jsonl",
+      "sessionDir": "agent/sessions/--project-override--",
+      "usesDefault": true,
+      "directoryOnOpen": false,
+      "fileOnOpen": true,
+      "directoryAfterSetup": false,
+      "fileAfterSetup": true,
+      "directoryAfterFirstMessage": false,
+      "fileAfterFirstMessage": true,
+      "forkDirectory": "agent/sessions/--project-override--",
+      "forkOnDisk": true,
+      "forkCwd": "project/override",
+      "forkParent": "external/opened.jsonl",
+      "forkEntries": [
+        "model_change",
+        "message"
+      ]
+    },
+    {
+      "name": "custom directory",
+      "path": "external/opened.jsonl",
+      "dir": "custom",
+      "cwd": "project/override",
+      "effectiveCwd": "project/override",
+      "openedFile": "external/opened.jsonl",
+      "sessionDir": "custom",
+      "usesDefault": false,
+      "directoryOnOpen": false,
+      "fileOnOpen": true,
+      "directoryAfterSetup": false,
+      "fileAfterSetup": true,
+      "directoryAfterFirstMessage": false,
+      "fileAfterFirstMessage": true,
+      "forkDirectory": "custom",
+      "forkOnDisk": true,
+      "forkCwd": "project/override",
+      "forkParent": "external/opened.jsonl",
+      "forkEntries": [
+        "model_change",
+        "message"
+      ]
+    },
+    {
+      "name": "missing file",
+      "path": "external/new/nested.jsonl",
+      "dir": "custom",
+      "cwd": "project/override",
+      "effectiveCwd": "project/override",
+      "openedFile": "external/new/nested.jsonl",
+      "sessionDir": "custom",
+      "usesDefault": false,
+      "directoryOnOpen": false,
+      "fileOnOpen": false,
+      "directoryAfterSetup": false,
+      "fileAfterSetup": false,
+      "directoryAfterFirstMessage": false,
+      "fileAfterFirstMessage": true,
+      "forkDirectory": "custom",
+      "forkOnDisk": true,
+      "forkCwd": "project/override",
+      "forkParent": "external/new/nested.jsonl",
+      "forkEntries": [
+        "model_change",
+        "message"
+      ]
+    }
+  ]
+}

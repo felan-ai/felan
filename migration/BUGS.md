@@ -8,8 +8,8 @@ The coordinating session adds an entry in the commit that fixes the defect or th
 
 | Group | Entries |
 | --- | ---: |
-| Defects of the Rust port | 101 |
-| Bugs of the TypeScript original | 9 |
+| Defects of the Rust port | 102 |
+| Bugs of the TypeScript original | 10 |
 | Defects of comparison tools, fixtures and recordings | 40 |
 
 Counts by crate or tool are below. The shared WAL readiness check appears under both tools, but counts once in the group total.
@@ -25,7 +25,7 @@ Counts by crate or tool are below. The shared WAL readiness check appears under 
 | `felan-client` | 1 | 0 | 0 |
 | `felan-daemon` | 35 | 0 | 2 |
 | `felan-daemon-bin` | 3 | 0 | 0 |
-| `felan-engine` | 9 | 0 | 0 |
+| `felan-engine` | 10 | 0 | 0 |
 | `felan-ext-claude-code` | 3 | 1 | 0 |
 | `felan-ext-codemode` | 1 | 0 | 0 |
 | `felan-ext-discretestack` | 1 | 0 | 0 |
@@ -39,7 +39,7 @@ Counts by crate or tool are below. The shared WAL readiness check appears under 
 | `felan-models-google` | 0 | 0 | 1 |
 | `felan-models-responses` | 1 | 0 | 0 |
 | `felan-runtime` | 1 | 0 | 0 |
-| `felan-tui` | 25 | 1 | 0 |
+| `felan-tui` | 25 | 2 | 0 |
 | `felan-tui-agents` | 0 | 1 | 0 |
 | `felan-tui-dialogs` | 0 | 2 | 0 |
 | `felan-tui-forms` | 0 | 1 | 0 |
@@ -1164,6 +1164,17 @@ Counts by crate or tool are below. The shared WAL readiness check appears under 
 | Fix | `b304c9f1` |
 | Held by | The recorded cases of `crates/felan-models`, named in `crates/felan-models/recording-changes.md`. |
 
+### R-102 Selecting a branch without a recorded tool set switched a tool back on
+
+| Field | Record |
+| --- | --- |
+| Found | 2026-12-06. The new session case `live-history` on host k4, recorded from the merged TypeScript build for main's history paging, differed for the Rust daemon at `server-frames.jsonl:21:35`: a `catalog.updated` frame came before the reply to `session.branch.select`. |
+| Where | `felan-engine` |
+| Symptom | After a client selected a branch that has no recorded set of active tools, the Rust daemon activated `apply_patch` again and published an extra `catalog.updated`. The original keeps the tools that are active. A session that had that tool switched off got it back by navigating the tree. |
+| Cause | Tree navigation restored the default tool set where the branch records none. Pi keeps the current set in that case. |
+| Fix | The commit that adds this entry. |
+| Held by | `live-history` and `session-tree-destination` on hosts m1 and k4, and `tree_hooks_observe_the_resolved_destination` in `crates/felan-engine`. |
+
 ## Bugs of the TypeScript original found while porting
 
 ### T-001 The original memory worker could read through a symlink outside staging
@@ -1264,6 +1275,17 @@ Counts by crate or tool are below. The shared WAL readiness check appears under 
 | Cause | The reader component does not claim the keys that the alternate screen gives to the transcript. The Rust port had copied that. The Rust reader now claims them (I-031). It was not reported upstream as far as the records show. |
 | Fix | The commit that adds this entry, for the Rust client. The original is unchanged. |
 | Held by | `generic_reader_pages_on_the_alternate_screen` in `crates/felan-tui-forms/tests/parity.rs`. |
+
+### T-010 The terminal client did not reconnect after an in-place restart that holds a run
+
+| Field | Record |
+| --- | --- |
+| Found | 2026-12-06. Recording the restart cases of main's `b4f8b0a3` for the terminal client. Seen in the comparison fixture only, three times, and not confirmed on a real installation. |
+| Where | `felan-tui`, original `apps/felan/src/client` |
+| Symptom | With a run in progress, `/daemon restart` in the TypeScript terminal client is accepted, the daemon holds the run and drains, the client shows `Daemon restarted` and then stays on `Reconnecting…`. The fixture sees no hello to the replacement daemon and no second provider request. The Rust terminal client on the same TypeScript daemon connects to the replacement and the run finishes. `felan daemon restart` from the command line works in both. |
+| Cause | Not established. The unit that recorded the cases suspects the shortcut for a client that is already ready at `apps/felan/src/client/client.ts:218`. |
+| Fix | None in the original. The Rust client has no reference to match for this case, so it is not in the catalog. It was not reported upstream as far as the records show. |
+| Held by | nothing. |
 
 ## Defects of comparison tools, fixtures and recordings
 

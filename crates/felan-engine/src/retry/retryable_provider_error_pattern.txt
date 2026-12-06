@@ -6,6 +6,7 @@ model is at capacity
 admission ceiling
 rate.?limit
 too many requests
+^throttling error:
 rate increased too quickly
 (?:^|[^a-z0-9])(?:429|500|502|503|504|520|524|525)(?:$|[^a-z0-9])
 service.?(?:is.?)?(?:temporarily.?)?unavailable
@@ -20,6 +21,7 @@ upstream.?request.?failed
 upstream_stream_read_error
 stream was interrupted
 http/?2 stream failed
+upstream.?sse.?stream.?failed
 network.?error
 connection.?error
 connection.?refused
@@ -29,10 +31,10 @@ other side closed
 fetch failed
 request to \S+ failed, reason:
 getaddrinfo
-(?:^|[^a-z0-9_])(?:ECONNRESET|ECONNABORTED|ECONNREFUSED|ETIMEDOUT|EPIPE)(?:$|[^a-z0-9_])
+(?:^|[^a-z0-9_])(?:econnreset|econnaborted|econnrefused|etimedout|epipe)(?:$|[^a-z0-9_])
 connection reset by peer
-ENOTFOUND
-EAI_AGAIN
+enotfound
+eai_again
 upstream.?connect
 reset before headers
 socket hang up
@@ -49,6 +51,7 @@ stream ended before a terminal response event
 http2 request did not get a response
 provider finish_reason: error
 provider stopped with: error
+provider stopped with: malformed_response
 returned an empty response
 stopped before completing the response
 stream disconnected before completion
@@ -62,6 +65,6 @@ you can retry your request
 try your request again
 please retry your request
 repeat the request later
-ResourceExhausted
+resourceexhausted
 subscription_sharing_usage_unavailable
 subscription_sharing_user_unavailable

@@ -1,0 +1,5 @@
+{"type":"session","version":3,"id":"session-tree-leaves","timestamp":"2022-01-03T03:04:05.000Z","cwd":"$cwd"}
+{"type":"message","id":"ab12ab00","parentId":null,"timestamp":"2022-01-03T03:04:05.001Z","message":{"role":"user","content":[{"type":"text","text":"The first prompt starts a new conversation."}],"timestamp":1641179045001}}
+{"type":"thinking_level_change","id":"ab12ab01","parentId":"ab12ab00","timestamp":"2022-01-03T03:04:06.000Z","thinkingLevel":"off"}
+{"type":"message","id":"ab12ab02","parentId":"ab12ab01","timestamp":"2022-01-03T03:04:07.000Z","message":{"role":"user","content":[{"type":"text","text":"The abandoned user prompt mentions a violet bicycle."}],"timestamp":1641179047000}}
+{"type":"custom_message","id":"ab12ab03","parentId":"ab12ab02","timestamp":"2022-01-03T03:04:08.000Z","customType":"tree-test","content":"The custom leaf mentions a red bridge.","display":true}

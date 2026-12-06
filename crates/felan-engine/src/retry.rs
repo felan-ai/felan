@@ -2,11 +2,7 @@ use crate::*;
 use regex::Regex;
 use std::{sync::LazyLock, time::Duration};
 fn pattern(input: &str) -> Regex {
-    Regex::new(&format!(
-        "(?i:{})",
-        input.lines().collect::<Vec<_>>().join("|")
-    ))
-    .expect("fixed provider error pattern")
+    Regex::new(&input.lines().collect::<Vec<_>>().join("|")).expect("fixed provider error pattern")
 }
 fn retryable(m: &Value) -> bool {
     static TRANSIENT: LazyLock<Regex> =
@@ -23,10 +19,13 @@ fn retryable(m: &Value) -> bool {
     let Some(e) = m["errorMessage"].as_str() else {
         return false;
     };
-    m["stopReason"] == "error"
-        && !LIMIT.is_match(e)
-        && (!OVER.is_match(e) || NON_OVER.is_match(e))
-        && TRANSIENT.is_match(e)
+    if m["stopReason"] != "error" {
+        return false;
+    }
+    let error = e.to_ascii_lowercase();
+    (!OVER.is_match(&error) || NON_OVER.is_match(&error))
+        && !LIMIT.is_match(&error)
+        && TRANSIENT.is_match(&error)
 }
 impl AgentSession {
     pub(crate) fn will_retry(&self, m: &Value) -> bool {
@@ -117,5 +116,18 @@ impl AgentSession {
         self.agent
             .set_messages(self.read_transcript(|t| t.build_session_context().messages));
         Ok(())
+    }
+}
+
+#[cfg(test)]
+#[test]
+fn retry_classification_matches_pi() {
+    let cases = felan_json::parse(include_str!("../tests/retry.json")).unwrap();
+    for case in cases.as_array().unwrap() {
+        assert_eq!(
+            retryable(&case["message"]),
+            case["retry"].as_bool().unwrap(),
+            "{case}"
+        );
     }
 }

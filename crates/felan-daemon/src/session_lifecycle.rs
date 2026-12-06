@@ -300,6 +300,7 @@ impl Registry {
                     path,
                     Some(&env.session_dir),
                     Some(&cwd),
+                    dir,
                     Box::new(felan_session::SystemSources),
                 )?;
                 if t.session_id() != id
@@ -335,7 +336,13 @@ impl Registry {
                 before: Some(entry),
                 ..
             } => {
-                let mut t = Transcript::open(path)?;
+                let mut t = Transcript::open_with(
+                    path,
+                    Some(&env.session_dir),
+                    Some(&cwd),
+                    dir,
+                    Box::new(felan_session::SystemSources),
+                )?;
                 let parent = t
                     .entry(entry)
                     .ok_or_else(|| unavailable("Invalid entry ID for forking"))?["parentId"]

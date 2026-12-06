@@ -1,5 +1,5 @@
 use super::*;
-use felan_compaction::{collect_branch_entries, generate_branch_summary};
+use felan_compaction::{collect_branch_entries, generate_branch_summary, resolve_branch_target};
 
 impl AgentSession {
     pub async fn navigate_tree(&self, target: &str, summarize: bool) -> Result<bool> {
@@ -9,30 +9,38 @@ impl AgentSession {
                     .into(),
             );
         }
-        let old = self.read_transcript(|t| t.leaf_id().map(String::from));
-        if old.as_deref() == Some(target) {
-            return Ok(true);
-        }
-        if summarize && !self.selected.load(Ordering::Acquire) {
-            return Err("No model available for summarization".into());
-        }
-        if !self.read_transcript(|t| t.entry(target).is_some()) {
-            return Err(format!("Entry {target} not found"));
-        }
         let guard = self.start_summary().map_err(|_| "Wait for the current compaction or tree navigation to finish before navigating the session tree.")?;
-        let prep = self.read_transcript(|t| {
-            let path = collect_branch_entries(t, old.as_deref(), target);
-            h::TreePreparation {
-                target_id: target.into(),
-                old_leaf_id: old.clone(),
-                common_ancestor_id: path.common_ancestor_id.map(String::from),
-                entries_to_summarize: path.entries.into_iter().cloned().collect(),
-                user_wants_summary: summarize,
-                custom_instructions: None,
-                replace_instructions: None,
-                label: None,
+        let prepared = self.read_transcript(|t| {
+            let target_entry = t
+                .entry(target)
+                .ok_or_else(|| format!("Entry {target} not found"))?;
+            let old = t.leaf_id();
+            let (leaf, _) = resolve_branch_target(target_entry);
+            if old == Some(target) && leaf == Some(target) {
+                return Ok(None);
             }
-        });
+            if summarize && !self.selected.load(Ordering::Acquire) {
+                return Err("No model available for summarization".into());
+            }
+            let path = collect_branch_entries(t, old, leaf);
+            Ok::<_, String>(Some((
+                leaf.map(str::to_owned),
+                h::TreePreparation {
+                    target_id: target.into(),
+                    old_leaf_id: old.map(str::to_owned),
+                    common_ancestor_id: path.common_ancestor_id.map(str::to_owned),
+                    entries_to_summarize: path.entries.into_iter().cloned().collect(),
+                    user_wants_summary: summarize,
+                    custom_instructions: None,
+                    replace_instructions: None,
+                    label: None,
+                },
+            )))
+        })?;
+        let Some((leaf, prep)) = prepared else {
+            return Ok(true);
+        };
+        let old = prep.old_leaf_id.clone();
         let signal = guard.signal.clone();
         let mut event = h::SessionBeforeTree {
             preparation: prep,
@@ -98,17 +106,6 @@ impl AgentSession {
         }
         let (mut event, messages, tools) = {
             let mut t = self.transcript.lock().unwrap();
-            let e = t
-                .entry(target)
-                .ok_or_else(|| format!("Entry {target} not found"))?;
-            let leaf = if e["type"] == "custom_message"
-                || e["type"] == "message" && e["message"]["role"] == "user"
-            {
-                e["parentId"].as_str()
-            } else {
-                Some(target)
-            }
-            .map(String::from);
             let mut item = None;
             let mut from_extension = None;
             if let Some((s, o)) = summary.filter(|(s, _)| !s.is_empty()) {
@@ -127,7 +124,7 @@ impl AgentSession {
                     .unwrap_or(target);
                 t.append_label_change(id, Some(label)).map_err(err)?;
             }
-            let tools = transcript_tools(&t, defaults(&self.registry.lock().unwrap()));
+            let tools = transcript_tools(&t, || defaults(&self.registry.lock().unwrap()));
             (
                 h::SessionTree {
                     new_leaf_id: t.leaf_id().map(String::from),
@@ -140,7 +137,9 @@ impl AgentSession {
             )
         };
         self.agent.set_messages(messages);
-        self.apply_tools(&tools);
+        if let Some(tools) = tools {
+            self.apply_tools(&tools);
+        }
         self.runner.notify(&mut event, &self.context()).await;
         Ok(true)
     }

@@ -1,0 +1,17 @@
+{
+  "name": "Select the current custom and user leaves, summarize at the parent, and return to the root",
+  "legacyTranscripts": ["session-tree-leaves"],
+  "tools": {},
+  "steps": [
+    {"send": {"op": "hello", "params": {"clientVersion": "$version", "protocol": 1, "kind": "headless", "interactionKinds": ["form"], "capabilities": [], "target": "$target"}}},
+    {"send": {"op": "sessions.list", "params": {"cwd": "$cwd"}}, "expect": {"result.entries.0.session": "session-tree-leaves"}},
+    {"send": {"op": "attach", "session": "session-tree-leaves", "params": {"expected": "$identity"}}, "expect": {"result.snapshot.branch": "ab12ab03"}},
+    {"send": {"op": "session.branch.select", "session": "session-tree-leaves", "params": {"entryId": "ab12ab03", "summarize": false}}},
+    {"send": {"op": "session.tree", "session": "session-tree-leaves", "params": {}}, "expect": {"result.branch": "ab12ab02"}},
+    {"send": {"op": "session.branch.select", "session": "session-tree-leaves", "params": {"entryId": "ab12ab02", "summarize": true}}},
+    {"send": {"op": "session.tree", "session": "session-tree-leaves", "params": {}}, "expect": {"result.entries.4.parent": "ab12ab01", "result.entries.4.kind": "branch_summary"}},
+    {"send": {"op": "session.branch.select", "session": "session-tree-leaves", "params": {"entryId": "ab12ab00", "summarize": false}}},
+    {"send": {"op": "session.tree", "session": "session-tree-leaves", "params": {}}, "expect": {"result.branch": "session-tree-leaves"}}
+  ],
+  "provider": [{"parts": [{"text": "The user mentioned a violet bicycle."}]}]
+}

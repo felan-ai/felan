@@ -1,0 +1,119 @@
+{
+  "entries": [
+    {
+      "type": "session",
+      "id": "tree-probe",
+      "version": 3,
+      "cwd": "/project/tree-probe",
+      "timestamp": "2022-01-03T03:04:05.000Z"
+    },
+    {
+      "type": "message",
+      "id": "first",
+      "parentId": null,
+      "timestamp": "2022-01-03T03:04:05.000Z",
+      "message": {
+        "role": "user",
+        "content": "Root",
+        "timestamp": 1641179045000
+      }
+    },
+    {
+      "type": "thinking_level_change",
+      "id": "thinking",
+      "parentId": "first",
+      "timestamp": "2022-01-03T03:04:05.000Z",
+      "thinkingLevel": "off"
+    },
+    {
+      "type": "message",
+      "id": "reply",
+      "parentId": "thinking",
+      "timestamp": "2022-01-03T03:04:05.000Z",
+      "message": {
+        "role": "assistant",
+        "content": [],
+        "stopReason": "stop",
+        "timestamp": 1641179045000
+      }
+    },
+    {
+      "type": "message",
+      "id": "question",
+      "parentId": "reply",
+      "timestamp": "2022-01-03T03:04:05.000Z",
+      "message": {
+        "role": "user",
+        "content": "Question",
+        "timestamp": 1641179045000
+      }
+    },
+    {
+      "type": "custom_message",
+      "id": "note",
+      "parentId": "question",
+      "timestamp": "2022-01-03T03:04:05.000Z",
+      "customType": "note",
+      "content": "Branch note",
+      "display": true
+    }
+  ],
+  "cases": [
+    {
+      "target": "note",
+      "before": {
+        "target": "note",
+        "old": "note",
+        "common": "question",
+        "entries": [
+          "note"
+        ]
+      },
+      "after": {
+        "old": "note",
+        "leaf": "question"
+      },
+      "leaf": "question"
+    },
+    {
+      "target": "question",
+      "before": {
+        "target": "question",
+        "old": "question",
+        "common": "reply",
+        "entries": [
+          "question"
+        ]
+      },
+      "after": {
+        "old": "question",
+        "leaf": "reply"
+      },
+      "leaf": "reply"
+    },
+    {
+      "target": "reply",
+      "before": null,
+      "after": null,
+      "leaf": "reply"
+    },
+    {
+      "target": "first",
+      "before": {
+        "target": "first",
+        "old": "reply",
+        "common": null,
+        "entries": [
+          "first",
+          "thinking",
+          "reply"
+        ]
+      },
+      "after": {
+        "old": "reply",
+        "leaf": null
+      },
+      "leaf": null
+    }
+  ]
+}

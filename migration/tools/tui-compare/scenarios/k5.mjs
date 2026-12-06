@@ -36,8 +36,9 @@ export default [
     steps: [
       ...prompts, until(second), idle(),
       { prompt: '/tree' }, until('Session Tree'),
-      { text: 'bicycle followed' }, until('Type to search: bicycle followed'), keys('Enter'),
+      { text: 'For the second turn' }, until('Type to search: For the second turn'), keys('Enter'),
       until('No summary'), keys('Down', 'Enter'), idle(),
+      until('For the second turn, explain where the route ends'), screen('editor-prefill'), keys('C-u'),
       { prompt: '/tree' }, until('Session Tree'),
       { text: 'abandoned branch ended' }, until('The user explored a different conversation branch'), stable(), screen('summary-entry'),
     ],

@@ -8,7 +8,7 @@ Start with the runtime for the admitted cwd, a transcript and a model registry. 
 
 ```rust
 let transcript = match resume_path {
-    Some(path) => felan_session::Transcript::open(path)?,
+    Some(path) => felan_session::Transcript::open(path, agent_dir)?,
     None => felan_session::Transcript::create(runtime.cwd(), session_dir)?,
 };
 let mut options = felan_engine::SessionOptions::new(runtime.clone(), transcript, models);
@@ -101,3 +101,15 @@ The generator creates `/tmp/felan-engine-pi-oracle-v1` exclusively. Run one gene
 - **Resources and extension services.** No dynamic JavaScript package loader, general Pi resource loader, project trust prompt, package/event-bus discovery, hot reload or extension rebind. Only skill paths from `resources_discover` are consumed. There is no prompt-template expansion, theme loading, arbitrary context-file collection or client renderer/shortcut implementation. The host constructs compiled packages and their services in order. Built-in selection ownership and turn classification are present. The engine does not instantiate the three M1 feature packages or contribute their prompt text itself.
 - **Host and UI conveniences.** No standalone Pi `executeBash`, buffered `bashExecution` transcript writer, `abortBash` or `bash_execution_update`. The model's runtime `bash` tool is separate; background processes belong to the background-bash extension and host. No Pi terminal UI, command-context replacement actions, `sendUserMessage` convenience wrapper, generic context refresh, cache warming, mutable queue-mode/retry controls, independent `abortRetry`, live settings reload or full `SettingsManager` storage. Prompt through the session, use the host actions above, and supply resolved settings on construction. Selection scopes are inputs and can grow on a persistent selection; there is no public `setScopedModels`, thinking-level cycle or full Pi inspection API.
 - **Timing and provider coverage.** A streaming event holds the message as of that event, not Pi's live object (ADR-022). Chunk timing, error strings and behavior for providers outside the loopback fixtures have not been established as identical. See [agent session research](../../migration/research/engine/agent-session.md) and [prompt composition research](../../migration/research/engine/prompt-composition.md) for the original call paths.
+
+## Pi error and tree cases
+
+Run `node crates/felan-engine/tests/retry.mjs` with Node 22.23.4 and the built Pi 1.8.0 dependencies. Run `node crates/felan-engine/tests/tree.mjs` to check the tree hooks against Pi. Add `--write` to either command to record again. `cargo test -p felan-engine` checks both sets of cases without Node.
+
+Check that no session, CLI, ACP or tmux comparison is running before recording or comparing protocol cases. Move any existing reference aside first. Use the standard recorder and select the host and case:
+
+```sh
+FELAN_COMPARE_HOST=m1 FELAN_COMPARE_ONLY=compact-byte-limit node migration/tools/session-compare/run.mjs record --daemon ts
+```
+
+Record `compact-byte-limit`, `retry-upstream-sse` and `retry-malformed-response` on `m1`, `retry-throttling` on `k7`, and `session-tree-destination` on both `m1` and `k4`. Replace `record` with `compare` to check against TypeScript. For Rust, compare with `--daemon-cmd /tmp/felan-rust-target/k28/release/felan-daemon`. Run `node crates/felan-engine/tests/session-cases.mjs` to check request sequencing and branch summary input in the saved references.

@@ -197,6 +197,7 @@ try {
   const pending = SessionManager.create(cwd, 'pending');
   const setup = pending.appendModelChange('p', 'm');
   const collision = { setupOnDisk: existsSync(pending.getSessionFile()) };
+  mkdirSync(pending.getSessionDir());
   writeFileSync(pending.getSessionFile(), 'occupied');
   try {
     pending.appendMessage(user);

@@ -131,12 +131,17 @@ fn file_name(header: &Value) -> String {
     )
 }
 
+fn same_directory(a: &Path, b: &Path) -> bool {
+    if cfg!(windows) {
+        a.to_string_lossy().to_lowercase() == b.to_string_lossy().to_lowercase()
+    } else {
+        a == b
+    }
+}
+
 impl Transcript {
     fn empty(cwd: &Path, dir: &Path, persist: bool, sources: Box<dyn Sources>) -> io::Result<Self> {
         let dir = normalize(dir)?;
-        if persist && !dir.as_os_str().is_empty() {
-            fs::create_dir_all(&dir)?;
-        }
         Ok(Self {
             cwd: resolve(cwd)?,
             dir,
@@ -182,13 +187,14 @@ impl Transcript {
         m.load(entries, options)?;
         Ok(m)
     }
-    pub fn open(path: &Path) -> io::Result<Self> {
-        Self::open_with(path, None, None, Box::new(SystemSources))
+    pub fn open(path: &Path, agent_dir: &Path) -> io::Result<Self> {
+        Self::open_with(path, None, None, agent_dir, Box::new(SystemSources))
     }
     pub fn open_with(
         path: &Path,
         dir: Option<&Path>,
         cwd: Option<&Path>,
+        agent_dir: &Path,
         sources: Box<dyn Sources>,
     ) -> io::Result<Self> {
         let path = resolve(path)?;
@@ -196,20 +202,22 @@ impl Transcript {
         let cwd = cwd
             .or_else(|| entries.first()?.get("cwd")?.as_str().map(Path::new))
             .unwrap_or(Path::new("."));
-        let mut m = Self::empty(
-            cwd,
-            dir.or(path.parent()).unwrap_or(Path::new(".")),
-            true,
-            sources,
-        )?;
+        let default = default_session_dir_path(cwd, agent_dir)?;
+        let dir = match dir.filter(|dir| !dir.as_os_str().is_empty()) {
+            Some(dir) if !same_directory(&resolve(dir)?, &default) => dir,
+            _ => &default,
+        };
+        let mut m = Self::empty(cwd, dir, true, sources)?;
         m.set_file(path, entries)?;
         Ok(m)
     }
     pub fn continue_recent(cwd: &Path, dir: &Path) -> io::Result<Self> {
-        match find_most_recent_session(dir, Some(cwd)) {
-            Some(p) => Self::open_with(&p, Some(dir), Some(cwd), Box::new(SystemSources)),
-            None => Self::create(cwd, dir),
-        }
+        let Some(path) = find_most_recent_session(dir, Some(cwd)) else {
+            return Self::create(cwd, dir);
+        };
+        let mut m = Self::empty(cwd, dir, true, Box::new(SystemSources))?;
+        m.set_session_file(&path)?;
+        Ok(m)
     }
     pub fn set_session_file(&mut self, path: &Path) -> io::Result<()> {
         let p = resolve(path)?;
@@ -313,10 +321,17 @@ impl Transcript {
         }
         writer.flush()
     }
+    fn create_parent(path: &Path) -> io::Result<()> {
+        if let Some(parent) = path.parent().filter(|p| !p.as_os_str().is_empty()) {
+            fs::create_dir_all(parent)?;
+        }
+        Ok(())
+    }
     fn rewrite_file(&self) -> io::Result<()> {
         if self.persist
             && let Some(p) = &self.file
         {
+            Self::create_parent(p)?;
             self.write_to(BufWriter::new(File::create(p)?))?;
         }
         Ok(())
@@ -341,6 +356,7 @@ impl Transcript {
                     .write_all(bytes.as_bytes())?;
             }
         } else if self.has_conversation() {
+            Self::create_parent(p)?;
             self.write_to(BufWriter::new(File::create_new(p)?))?;
             self.flushed = true;
         }
@@ -378,11 +394,7 @@ impl Transcript {
     pub fn uses_default_session_dir(&self, agent_dir: &Path) -> io::Result<bool> {
         let a = resolve(&self.dir)?;
         let b = default_session_dir_path(&self.cwd, agent_dir)?;
-        Ok(if cfg!(windows) {
-            a.to_string_lossy().to_lowercase() == b.to_string_lossy().to_lowercase()
-        } else {
-            a == b
-        })
+        Ok(same_directory(&a, &b))
     }
     pub fn session_dir(&self) -> &Path {
         &self.dir
@@ -621,9 +633,9 @@ impl Transcript {
                 .filter(|e| e["type"] != "session")
                 .map(Arc::new),
         );
-        m.write_to(BufWriter::new(File::create_new(
-            m.file.as_ref().expect("persisted session has a path"),
-        )?))?;
+        let file = m.file.as_ref().expect("persisted session has a path");
+        Self::create_parent(file)?;
+        m.write_to(BufWriter::new(File::create_new(file)?))?;
         m.file = m.file.as_deref().map(resolve).transpose()?;
         m.reindex();
         m.flushed = true;

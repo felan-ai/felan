@@ -363,7 +363,8 @@ impl AgentSession {
         let tool_approval = o.tool_approval.map(|config| {
             tool_approval::ToolApprovals::new(config, &registry, &runtime_tools, &o.custom_tools)
         });
-        let names = transcript_tools(&o.transcript, defaults(&registry));
+        let names = transcript_tools(&o.transcript, || defaults(&registry))
+            .unwrap_or_else(|| defaults(&registry));
         let addendum = format_capabilities(o.runner.capabilities())
             .into_iter()
             .chain(
@@ -843,39 +844,42 @@ fn err(e: impl std::fmt::Display) -> String {
     e.to_string()
 }
 
-fn transcript_tools(transcript: &Transcript, mut names: Vec<String>) -> Vec<String> {
+fn transcript_tools(
+    transcript: &Transcript,
+    default_names: impl FnOnce() -> Vec<String>,
+) -> Option<Vec<String>> {
     let system: Vec<_> = transcript
         .get_branch(None)
         .into_iter()
         .filter(|e| e["type"] == "message" && e["message"]["role"] == "system")
         .map(|e| e["message"].clone())
         .collect();
-    if let Some(head) = prompt::current_system(&system) {
-        let mentioned: IndexSet<&str> = system
-            .iter()
-            .flat_map(|m| {
-                ["toolsAdded", "toolsRemoved"]
-                    .into_iter()
-                    .flat_map(move |k| {
-                        m[k].as_array()
-                            .into_iter()
-                            .flatten()
-                            .filter_map(|t| t["name"].as_str())
-                    })
-            })
-            .collect();
-        let recorded = head["toolsAdded"]
-            .as_array()
-            .into_iter()
-            .flatten()
-            .filter_map(|t| t["name"].as_str().map(str::to_owned));
-        names = recorded
+    let head = prompt::current_system(&system)?;
+    let mentioned: IndexSet<&str> = system
+        .iter()
+        .flat_map(|m| {
+            ["toolsAdded", "toolsRemoved"]
+                .into_iter()
+                .flat_map(move |k| {
+                    m[k].as_array()
+                        .into_iter()
+                        .flatten()
+                        .filter_map(|t| t["name"].as_str())
+                })
+        })
+        .collect();
+    let recorded = head["toolsAdded"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|t| t["name"].as_str().map(str::to_owned));
+    Some(
+        recorded
             .chain(
-                names
+                default_names()
                     .into_iter()
                     .filter(|n| !mentioned.contains(n.as_str())),
             )
-            .collect();
-    }
-    names
+            .collect(),
+    )
 }

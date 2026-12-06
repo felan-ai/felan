@@ -1,6 +1,6 @@
-GoUsageLimitError
-FreeUsageLimitError
-Monthly usage limit reached
+gousagelimiterror
+freeusagelimiterror
+monthly usage limit reached
 available balance
 insufficient_quota
 out of budget

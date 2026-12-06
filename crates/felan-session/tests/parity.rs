@@ -209,7 +209,7 @@ fn read_and_rewrite_every_pi_file() {
         let name = path.file_stem().unwrap().to_str().unwrap();
         let local = scratch.path().join(path.file_name().unwrap());
         fs::copy(&path, &local).unwrap();
-        let m = Transcript::open(&local).unwrap();
+        let m = Transcript::open(&local, scratch.path()).unwrap();
         m.write_to(fs::File::create(&local).unwrap()).unwrap();
         snapshot(name, &m);
     }
@@ -234,7 +234,8 @@ fn replay_pi_migrations() {
                 .collect(),
             ..Default::default()
         };
-        let m = Transcript::open_with(&path, None, None, Box::new(recorded)).unwrap();
+        let m =
+            Transcript::open_with(&path, None, None, scratch.path(), Box::new(recorded)).unwrap();
         snapshot(name, &m);
     }
 }
@@ -266,7 +267,7 @@ fn edits_and_navigation_reject_the_same_inputs_as_pi() {
     let scratch = tempdir().unwrap();
     let path = scratch.path().join("fork.jsonl");
     fs::copy(fixture("fork.jsonl"), &path).unwrap();
-    let mut m = Transcript::open(&path).unwrap();
+    let mut m = Transcript::open(&path, scratch.path()).unwrap();
     let e = read("errors");
     let first = s(&m.entries().next().unwrap()["id"]).to_owned();
     assert_eq!(
@@ -395,4 +396,75 @@ fn exclusive_first_flush_preserves_the_previous_leaf_and_existing_file() {
     assert_eq!(m.leaf_id() == Some(&setup), expected["stillAtSetup"]);
     assert_eq!(serde_json::json!(m.entry_count()), expected["entryCount"]);
     assert_eq!(fs::read_to_string(&path).unwrap(), expected["bytes"]);
+}
+
+#[test]
+fn opened_file_and_future_session_directory_are_independent() {
+    let fixture = read("session-directories");
+    for case in array(&fixture["cases"]) {
+        let scratch = tempdir().unwrap();
+        let root = scratch.path().canonicalize().unwrap();
+        let agent = root.join("agent");
+        let relative = |path: &Path| {
+            path.strip_prefix(&root)
+                .unwrap()
+                .to_string_lossy()
+                .replace('\\', "/")
+        };
+        let root_text = root.to_string_lossy();
+        let encoded_root = root_text
+            .strip_prefix(['/', '\\'])
+            .unwrap_or(&root_text)
+            .replace(['/', '\\', ':'], "-");
+        let encoded_prefix = format!("--{encoded_root}-");
+        let relative_dir = |path: &Path| relative(path).replace(&encoded_prefix, "--");
+        let path = root.join(s(&case["path"]));
+        fs::create_dir(root.join("external")).unwrap();
+        if case["fileOnOpen"] == true {
+            let mut header = fixture["header"].clone();
+            header["cwd"] = serde_json::json!(root.join(s(&header["cwd"])));
+            fs::write(&path, format!("{}\n", felan_json::to_string(&header))).unwrap();
+        }
+        let cwd = case["cwd"].as_str().map(|cwd| root.join(cwd));
+        let dir = case["dir"].as_str().map(|dir| {
+            root.join(dir.replacen("sessions/--", &format!("sessions/{encoded_prefix}"), 1))
+        });
+        let mut m = Transcript::open_with(
+            &path,
+            dir.as_deref(),
+            cwd.as_deref(),
+            &agent,
+            Box::new(felan_session::SystemSources),
+        )
+        .unwrap();
+        let selected = m.session_dir().to_owned();
+        assert_eq!(relative(m.cwd()), case["effectiveCwd"]);
+        assert_eq!(relative(m.session_file().unwrap()), case["openedFile"]);
+        assert_eq!(relative_dir(&selected), case["sessionDir"]);
+        assert_eq!(
+            m.uses_default_session_dir(&agent).unwrap(),
+            case["usesDefault"]
+        );
+        assert_eq!(selected.exists(), case["directoryOnOpen"]);
+        assert_eq!(path.exists(), case["fileOnOpen"]);
+        m.append_model_change("p", "m").unwrap();
+        assert_eq!(selected.exists(), case["directoryAfterSetup"]);
+        assert_eq!(path.exists(), case["fileAfterSetup"]);
+        let leaf = m.append_message(fixture["message"].clone()).unwrap();
+        assert_eq!(selected.exists(), case["directoryAfterFirstMessage"]);
+        assert_eq!(path.exists(), case["fileAfterFirstMessage"]);
+        let fork = m.create_branched_session(&leaf).unwrap().unwrap();
+        assert_eq!(relative_dir(fork.parent().unwrap()), case["forkDirectory"]);
+        assert_eq!(fork.exists(), case["forkOnDisk"]);
+        let header = m.header().unwrap();
+        assert_eq!(relative(Path::new(s(&header["cwd"]))), case["forkCwd"]);
+        assert_eq!(
+            relative(Path::new(s(&header["parentSession"]))),
+            case["forkParent"]
+        );
+        check_json(
+            m.entries().map(|entry| &entry["type"]).collect::<Vec<_>>(),
+            &case["forkEntries"],
+        );
+    }
 }

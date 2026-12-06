@@ -1,0 +1,65 @@
+[
+  {
+    "message": {
+      "stopReason": "error",
+      "errorMessage": "Throttling error: reduce concurrent requests"
+    },
+    "retry": true
+  },
+  {
+    "message": {
+      "stopReason": "error",
+      "errorMessage": "Provider reported Throttling error: reduce concurrent requests"
+    },
+    "retry": false
+  },
+  {
+    "message": {
+      "stopReason": "error",
+      "errorMessage": "upstream SSE stream failed"
+    },
+    "retry": true
+  },
+  {
+    "message": {
+      "stopReason": "error",
+      "errorMessage": "upstream_sse_stream_failed"
+    },
+    "retry": true
+  },
+  {
+    "message": {
+      "stopReason": "error",
+      "errorMessage": "Provider stopped with: MALFORMED_RESPONSE"
+    },
+    "retry": true
+  },
+  {
+    "message": {
+      "stopReason": "error",
+      "errorMessage": "decoded body exceeds 50331648 bytes"
+    },
+    "retry": false
+  },
+  {
+    "message": {
+      "stopReason": "error",
+      "errorMessage": "upstream SSE stream failed: decoded body exceeds 500 bytes"
+    },
+    "retry": false
+  },
+  {
+    "message": {
+      "stopReason": "error",
+      "errorMessage": "Throttling error: decoded body exceeds 50331648 bytes"
+    },
+    "retry": true
+  },
+  {
+    "message": {
+      "stopReason": "error",
+      "errorMessage": "decoded body exceeds request bytes"
+    },
+    "retry": false
+  }
+]
