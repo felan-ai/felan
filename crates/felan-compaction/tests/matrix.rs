@@ -1,6 +1,6 @@
 use felan_compaction::{
     CompactionSettings, Reason, SummaryModel, begin_compaction, collect_branch_entries, compact,
-    finish_branch_navigation, generate_branch_summary,
+    finish_branch_navigation, generate_branch_summary, resolve_branch_target,
 };
 use felan_models::{
     AssistantMessage, AssistantMessageEvent, AssistantMessageEventStream, Context, Model,
@@ -148,15 +148,17 @@ async fn replay_branch(
 ) -> Result<Value, String> {
     let opts = &case["options"];
     let target = opts["targetId"].as_str().unwrap();
-    if Some(target) == session.leaf_id() {
+    let Some(entry) = session.entry(target) else {
+        assert_field(case, "cut", Value::Null);
+        return Err(format!("Entry {target} not found"));
+    };
+    let (new_leaf, _) = resolve_branch_target(entry);
+    let old_leaf = session.leaf_id();
+    if Some(target) == old_leaf && new_leaf == Some(target) {
         assert_field(case, "cut", Value::Null);
         return Ok(json!({"cancelled":false}));
     }
-    if session.entry(target).is_none() {
-        assert_field(case, "cut", Value::Null);
-        return Err(format!("Entry {target} not found"));
-    }
-    let path = collect_branch_entries(session, session.leaf_id(), target);
+    let path = collect_branch_entries(session, old_leaf, new_leaf);
     assert_field(
         case,
         "cut",

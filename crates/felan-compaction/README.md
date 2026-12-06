@@ -1,6 +1,6 @@
 # felan-compaction
 
-This library implements Pi 1.7.0's built-in compaction and branch summarizer. It uses `felan-session` for transcript projection and append, and the caller's `felan_models::StreamFn` for summary requests. It has no engine or daemon dependency.
+This library implements Pi 1.8.0's built-in compaction and branch summarizer. It uses `felan-session` for transcript projection and append, and the caller's `felan_models::StreamFn` for summary requests. It has no engine or daemon dependency.
 
 ## Engine calls
 
@@ -10,13 +10,15 @@ This library implements Pi 1.7.0's built-in compaction and branch summarizer. It
 4. Offer the preparation to `session_before_compact`. Only resolve the summarization model and auth if the hook does not cancel or supply a replacement. For the built-in path, call `compact` with the preparation and a `SummaryModel`. Use standalone stream options, not the interrupted turn's tools, sampling settings or output cap. Pass the cancellation token, auth, headers, environment, thinking level and resolved retry settings. The library disables prompt caching, keeps routing stable across retries of a request, and emits the summarization retry events. A split turn can send two requests and combines their usage.
 5. Check cancellation before writing. Call `Compaction::append_to`, refresh the finalized context, dispatch `Reason::session_compact_event`, then publish `Reason::success_event` with the new projection. Pi selects the first saved compaction with the same summary text for the extension hook. For manual compaction clear the busy state before notifying end listeners. On failure dispatch the public end event and then the extension hook returned by `Reason::failure_events`. Do not append a partial or failed summary. The engine decides whether to continue an interrupted turn or drain queued messages.
 
-For tree navigation, return early when the target is already selected and reject an unknown target. `collect_branch_entries` returns the abandoned entries after the common ancestor. Dispatch `session_before_tree` before generation. If the caller wants a summary, the branch has entries, and the hook supplied none, call `generate_branch_summary` with the branch reserve token setting, default `16384`. `Ok(None)` means aborted. Leave the session on its old leaf on abort or error. `finish_branch_navigation` applies a successful built-in summary or a navigation without a summary, applies the label, and returns the navigation result and `session_tree` event. Refresh the agent's context and active tools before dispatching that event.
+For tree navigation, reject an unknown target and use `resolve_branch_target` to find the destination leaf. Selecting a user or custom message moves the leaf to its parent, or to the root if there is no parent. Return early only when the selected entry already is the current leaf and stays there. Pass the destination leaf to `collect_branch_entries`, or `None` for the root. It returns the abandoned entries after the common ancestor, including any selected message that leaves the context.
+
+Dispatch `session_before_tree` before generation. If the caller wants a summary, the branch has entries, and the hook supplied none, call `generate_branch_summary` with the branch reserve token setting, default `16384`. `Ok(None)` means aborted. Leave the session on its old leaf on abort or error. `finish_branch_navigation` applies a successful built-in summary or a navigation without a summary, applies the label, and returns the navigation result and `session_tree` event. Refresh the agent's context and active tools before dispatching that event.
 
 ## Verification
 
-`cargo test -p felan-compaction` replays the checked-in JSONL without Node, credentials or network access. The summary replay compares the UTF-8 bytes of each OpenAI completions body, the cut, the return value or error, the appended transcript entries, the selected leaf and the event sequence. Separate replays check automatic decisions and settings validation.
+`cargo test -p felan-compaction` replays the checked-in JSONL without Node, credentials or network access. The summary replay compares the UTF-8 bytes of each OpenAI completions body, the cut, the return value or error, the appended transcript entries, the selected leaf and the event sequence. The branch cut records the common ancestor and entry IDs from `session_before_tree`. Separate replays check automatic decisions and settings validation.
 
-The generator runs the installed Pi compaction and navigation code on in-memory sessions with an intercepted model transport, a fixed clock and deterministic transcript IDs. To check for drift without rewriting a fixture, run these commands from the worktree root with Node.js 22.23.4 and the installed Pi packages:
+The generator runs the installed Pi compaction and navigation code on in-memory sessions with an intercepted model transport, a fixed clock and deterministic transcript IDs. Run these commands from the worktree root with Node.js 22.23.4 and Pi 1.8.0 installed. Keep a copy of the old fixtures if you are recording a deliberate change. Run each recorder without `--stdout` to write the corresponding fixture, then check that a second run produces the same bytes:
 
 ```sh
 set -o pipefail

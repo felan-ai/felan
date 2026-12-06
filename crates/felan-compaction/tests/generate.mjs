@@ -24,6 +24,11 @@ const model = {
 const retrySettings = { enabled: false, maxRetries: 0, baseDelayMs: 0, maxAgentDelayMs: 0 };
 const ready = { text: "A recorded summary." };
 const transient = { drop: true };
+const retryMessages = [
+  ["throttling-error", "Throttling error: Capacity temporarily depleted"],
+  ["upstream-sse-stream-failed", "upstream_error: upstream SSE stream failed"],
+  ["malformed-response", "Provider stopped with: MALFORMED_RESPONSE"],
+];
 const badRequest = { status: 400, message: "Invalid request for this fixture" };
 const length = { text: "An unfinished summary", finish: "length" };
 const toolReply = { tool: true };
@@ -108,7 +113,7 @@ function interceptFetch(requests, scriptReplies, abort) {
     if (!reply) throw new Error("Unscripted summarization request");
     if (reply.abort) abort();
     if (reply.drop || reply.abort) {
-      const bodyStream = new ReadableStream({ start(controller) { controller.error(new Error("terminated")); } });
+      const bodyStream = new ReadableStream({ start(controller) { controller.error(new Error(reply.message ?? "terminated")); } });
       return new Response(bodyStream, { headers: { "content-type": "text/event-stream" } });
     }
     if (reply.status) {
@@ -335,6 +340,16 @@ function cases() {
     twoTurns(s);
     return { targetId, summarize: true };
   });
+  branch("branch-current-leaf-user", (s) => {
+    turn(s);
+    return { targetId: user(s, "Rewrite this leaf prompt"), summarize: true };
+  });
+  branch("branch-current-leaf-custom", (s) => {
+    turn(s);
+    return { targetId: s.appendCustomMessageEntry("checkpoint", "Rewrite this leaf checkpoint", false), summarize: true };
+  });
+  branch("branch-current-leaf-root-user", (s) => ({ targetId: user(s, "Rewrite the only prompt"), summarize: true }));
+  branch("branch-reset-to-root-without-summary", (s) => ({ targetId: turn(s)[0], summarize: false }));
   branch("branch-metadata-only", (s) => branching(s, (old) => old.appendCustomEntry("log", { value: 1 })));
   branch("branch-no-common-ancestor", (s) => {
     const old = turn(s, "Old root", "Old root answer")[1];
@@ -387,6 +402,17 @@ function cases() {
   branch("branch-truncated-summary", (s) => branching(s, twoTurns), { scriptReplies: [length] });
   branch("branch-tool-instead-of-summary", (s) => branching(s, twoTurns), { scriptReplies: [toolReply] });
   branch("branch-aborted", (s) => branching(s, twoTurns), { options: { abortAt: 0 }, scriptReplies: [{ abort: true }] });
+  for (const [name, message] of retryMessages) {
+    const config = { retries: 2, scriptReplies: [{ drop: true, message }, ready] };
+    compact(`compact-retry-${name}`, twoTurns, config);
+    branch(`branch-retry-${name}`, (s) => branching(s, twoTurns), config);
+  }
+  compact("compact-no-retry-embedded-throttling-error", twoTurns, {
+    retries: 2, scriptReplies: [{ drop: true, message: `Proxy says ${retryMessages[0][1]}` }],
+  });
+  branch("branch-aborted-on-retry", (s) => branching(s, twoTurns), {
+    retries: 2, options: { abortAt: 1 }, scriptReplies: [{ drop: true, message: retryMessages[2][1] }, { abort: true }],
+  });
 
   return rows;
 }
@@ -422,6 +448,10 @@ function decisionCases() {
   add("explicit-overflow", overflow);
   add("explicit-overflow-after-model-switch", { ...overflow, provider: "anthropic" });
   add("explicit-overflow-without-persisted-assistant", overflow, { persist: false });
+  add("decoded-body-byte-limit-http-400", failed('400: {"message":"Upstream request failed: [invalid_request_error] decoded body exceeds 50331648 bytes"}'));
+  add("decoded-body-byte-limit-other-count", failed("Decoded Body Exceeds 7 Bytes"));
+  add("decoded-body-byte-limit-non-ascii-count", failed("decoded body exceeds ٧ bytes"));
+  add("decoded-body-byte-limit-throttle-excluded", failed("Throttling error: decoded body exceeds 50331648 bytes"));
   add("rate-limit-matches-overflow-wording", failed("429 rate limit: too many tokens, please retry"));
   add("rate-limit-uses-trailing-context", failed("Too many requests: prompt is too long"), {
     before: (s) => assistant(s, "The prior response succeeded", { usage: usage(75, 4) }),
@@ -659,9 +689,6 @@ async function runCase(pi, fixture) {
       const { firstKeptEntryId, isSplitTurn, tokensBefore, previousSummary } = preparation;
       cut = { firstKeptEntryId, isSplitTurn, tokensBefore, previousSummary };
     }
-  } else if (options.targetId !== leafId && sessionManager.getEntry(options.targetId)) {
-    const { entries, commonAncestorId } = pi.collectEntriesForBranchSummary(sessionManager, leafId, options.targetId);
-    cut = { commonAncestorId, entryIds: entries.map((entry) => entry.id) };
   }
 
   const events = [];
@@ -669,9 +696,11 @@ async function runCase(pi, fixture) {
   const requests = [];
   const scriptReplies = fixture.scriptReplies ?? [ready, { text: "A recorded turn prefix." }];
   const runtime = pi.createExtensionRuntime();
+  let treePreparation;
   const observe = (event) => { events.push(structuredClone(event)); };
   const extension = await pi.loadExtensionFromFactory((api) => {
     for (const name of ["session_compact", "session_compact_failed", "session_tree"]) api.on(name, observe);
+    api.on("session_before_tree", ({ preparation }) => { treePreparation = structuredClone(preparation); });
   }, cwd, pi.createEventBus(), runtime);
 
   let session;
@@ -703,10 +732,20 @@ async function runCase(pi, fixture) {
   } catch (failure) {
     error = { name: failure.name, message: failure.message };
   }
+  if (treePreparation) {
+    const { commonAncestorId, entriesToSummarize, ...selection } = treePreparation;
+    assert.deepEqual(selection, {
+      targetId: options.targetId, oldLeafId: leafId, userWantsSummary: options.summarize ?? false,
+      customInstructions: options.customInstructions, replaceInstructions: options.replaceInstructions, label: options.label,
+    });
+    cut = { commonAncestorId, entryIds: entriesToSummarize.map((entry) => entry.id) };
+  }
   assert.equal(replies.length, requests.length);
   assert(requests.length <= scriptReplies.length, "Unscripted summarization request");
   if (fixture.scriptReplies) assert.equal(requests.length, scriptReplies.length, "Unused scripted reply");
-  for (const request of requests) {
+  for (const [i, request] of requests.entries()) {
+    const scripted = scriptReplies[i];
+    if (scripted.drop && scripted.message) assert.equal(replies[i].errorMessage, scripted.message);
     const body = JSON.parse(request);
     assert.equal(request, JSON.stringify(body));
     assert.equal(body.prompt_cache_key, undefined);

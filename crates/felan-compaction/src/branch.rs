@@ -16,10 +16,10 @@ pub struct BranchPath<'a> {
     pub common_ancestor_id: Option<&'a str>,
 }
 
-pub fn collect_branch_entries<'a>(
+pub fn collect_branch_entries<'a, 'leaf>(
     session: &'a Transcript,
     old_leaf_id: Option<&str>,
-    target_id: &str,
+    new_leaf_id: impl Into<Option<&'leaf str>>,
 ) -> BranchPath<'a> {
     let Some(old) = old_leaf_id.filter(|s| !s.is_empty()) else {
         return BranchPath {
@@ -28,12 +28,12 @@ pub fn collect_branch_entries<'a>(
         };
     };
     let old = session.get_branch(Some(old));
-    let target = session.get_branch(Some(target_id));
-    let shared = old
-        .iter()
-        .zip(target)
-        .take_while(|(a, b)| a["id"] == b["id"])
-        .count();
+    let shared = new_leaf_id.into().map_or(0, |leaf| {
+        old.iter()
+            .zip(session.get_branch(Some(leaf)))
+            .take_while(|(a, b)| a["id"] == b["id"])
+            .count()
+    });
     BranchPath {
         common_ancestor_id: shared.checked_sub(1).map(|i| text(old[i], "id")),
         entries: old.into_iter().skip(shared).collect(),
@@ -177,6 +177,19 @@ pub async fn generate_branch_summary(
     }))
 }
 
+pub fn resolve_branch_target(target: &SessionEntry) -> (Option<&str>, Option<&Value>) {
+    if target["type"] == "message" && target["message"]["role"] == "user" {
+        (
+            target["parentId"].as_str(),
+            Some(&target["message"]["content"]),
+        )
+    } else if target["type"] == "custom_message" {
+        (target["parentId"].as_str(), Some(&target["content"]))
+    } else {
+        (target["id"].as_str(), None)
+    }
+}
+
 /// Installs the selected leaf. Dispatch the returned session_tree hook after refreshing the agent.
 pub fn finish_branch_navigation(
     session: &mut Transcript,
@@ -188,19 +201,8 @@ pub fn finish_branch_navigation(
     let target = session
         .entry(target_id)
         .ok_or_else(|| io::Error::other(format!("Entry {target_id} not found")))?;
-    let editor = if target["type"] == "message" && target["message"]["role"] == "user" {
-        Some(&target["message"]["content"])
-    } else if target["type"] == "custom_message" {
-        Some(&target["content"])
-    } else {
-        None
-    };
-    let new_leaf = if editor.is_some() {
-        target["parentId"].as_str()
-    } else {
-        Some(target_id)
-    }
-    .map(str::to_owned);
+    let (new_leaf, editor) = resolve_branch_target(target);
+    let new_leaf = new_leaf.map(str::to_owned);
     let mut result = json!({});
     if let Some(c) = editor {
         result["editorText"] = json!(crate::conversation::content_text(c, ""));
