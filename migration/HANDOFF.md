@@ -67,11 +67,11 @@ Each comparison tool uses one fixed `/tmp` directory. Never run two runs of the 
 
 ## State
 
-Kept current by the coordinating session. Last written on 2026-12-06 at `a98ca008`. Two units run: C8 (a relaunch from the Rust terminal client that failed once against the TypeScript daemon) in the client crates, and D2 (the decision report).
+Kept current by the coordinating session. Last written on 2026-12-06 after the sync with main. No unit is running and the worktree is clean.
 
-Main is merged (`003a09a4`, tag `before-main-sync-2026-12-06` on the head before it). The TypeScript workspace is built at `@felan-ai/felan` 0.42.2, daemon 0.8.15, Pi 1.8.0. Every reference was recorded again from that build, every port unit for main's changes is committed, and the whole verification passed on `e924dfd6`, the last commit that changes Rust code. The paragraph "State on 2026-12-06" under the table "Sync with main" in `MAP.md` has every count. `research/main-sync-felan.md` and `research/main-sync-pi.md` have one row per change of main with its state and proof. K22 closed without a change (ADR-041): the cost it was to remove was the benchmark's.
+Main is merged (`003a09a4`, tag `before-main-sync-2026-12-06` on the head before it). The TypeScript workspace is built at `@felan-ai/felan` 0.42.2, daemon 0.8.15, Pi 1.8.0. Every reference was recorded again from that build, every port unit for main's changes is committed, and the whole verification passed on `e924dfd6`. One defect it found was fixed after it, in `c932070e` (a restart from the Rust client, R-104), with the static checks, the cases with their own runners, the command-line and the ACP comparisons run again; the tmux catalogs, the Linux check and the performance comparison were not run again for that one change. The paragraph "State on 2026-12-06" under the table "Sync with main" in `MAP.md` has every count. `research/main-sync-felan.md` and `research/main-sync-pi.md` have one row per change of main with its state and proof. K22 closed without a change (ADR-041): the cost it was to remove was the benchmark's.
 
-After C8: gate it (format, lint, tests of its crates, both restart runners on both daemons, the command-line cases), commit, then build the release binary from the commit and install it for the trial as `TRIAL.md` says. The installed trial binary is still from `631426a5`, before the merge. Then tell the user what is in it.
+The trial: the user was working in it when the sync ended (a trial daemon from the build `631426a5` with a running session), so the new binary was not put in its place. It is beside the installed one, `~/.local/libexec/felan-rs/felan-next`, built from `c932070e`. The user swaps it in at a moment of their choosing: `felan-rs daemon stop`, then `mv ~/.local/libexec/felan-rs/felan-next ~/.local/libexec/felan-rs/felan`. Do not replace the binary under a running trial session.
 
 `tools/verify/run.sh` is the one gate. It takes about two hours, needs a quiet machine for its `perf` stage, and must not be edited while it runs, because the shell reads the script as it goes.
 
@@ -81,7 +81,7 @@ The trial binary on this machine is still from `631426a5`, before the merge. Do 
 
 Open next, in this order:
 
-0. Finish the sync with main: the units in `MAP.md`, then K22, then G2.
+0. The sync with main is finished. Open from it: what the browser dialog looks like in the user's TypeScript TUI (V10b), a recorded case for a child session's Powerline, cancellation of savings compaction at provider shutdown, a mid-turn cancellation of a Claude Code worker, and the Windows rows (W1). The branch is ahead of GitHub; ask before pushing.
 1. The user tries the trial: `felan-rs` is installed on this machine (`~/.local/bin/felan-rs`, binary in `~/.local/libexec/felan-rs`, home `~/.felan-rust-trial`, ADR-039, `TRIAL.md`). The installed binary is from `631426a5` and has the codemode tool. The user has to log in there. No provider has been run against a real account yet. Rebuild and reinstall the binary after changes the user should try.
 2. F1 after the trial, with the user's confirmation.
 
