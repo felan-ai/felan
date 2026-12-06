@@ -81,10 +81,24 @@ impl Extension for PowerlineExtension {
     }
     async fn register(&self, init: &mut Init<'_>) -> Result<()> {
         let api = &init.api;
+        let sessions = api.services.get(&SESSIONS_SERVICE)?;
+        let shared = sessions.as_ref().is_none_or(|service| {
+            let session = service.current();
+            session.id == session.root
+        });
         let services = Sources {
-            models: api.services.get(&MODELS_SERVICE)?,
-            usage: api.services.get(&USAGE_SERVICE)?,
-            sessions: api.services.get(&SESSIONS_SERVICE)?,
+            models: if shared {
+                api.services.get(&MODELS_SERVICE)?
+            } else {
+                None
+            },
+            usage: if shared {
+                api.services.get(&USAGE_SERVICE)?
+            } else {
+                None
+            },
+            sessions,
+            shared,
         };
         let (tx, rx) = watch::channel(Request::default());
         let tx = Arc::new(tx);
@@ -117,23 +131,25 @@ impl Extension for PowerlineExtension {
         hook!(SessionTree, false);
         hook!(ThinkingLevelSelect, false);
         hook!(ModelSelect, true);
-        api.registration
-            .on::<AfterProviderResponse>(move |e, ctx| {
-                if ctx
-                    .model
-                    .as_ref()
-                    .is_some_and(|m| m.provider.eq_ignore_ascii_case("claude-code"))
-                {
-                    tx.send_modify(|r| {
-                        if r.ctx.is_some() {
-                            r.ctx = Some(ctx.clone());
-                            r.headers = json!(e.headers);
-                            r.response += 1;
-                        }
-                    })
-                }
-                Box::pin(async { Ok(None) })
-            })?;
+        if shared {
+            api.registration
+                .on::<AfterProviderResponse>(move |e, ctx| {
+                    if ctx
+                        .model
+                        .as_ref()
+                        .is_some_and(|m| m.provider.eq_ignore_ascii_case("claude-code"))
+                    {
+                        tx.send_modify(|r| {
+                            if r.ctx.is_some() {
+                                r.ctx = Some(ctx.clone());
+                                r.headers = json!(e.headers);
+                                r.response += 1;
+                            }
+                        })
+                    }
+                    Box::pin(async { Ok(None) })
+                })?;
+        }
         api.registration.on::<SessionShutdown>(move |_, _| {
             shutdown.cancel();
             let job = worker.lock().unwrap().take();
@@ -157,6 +173,7 @@ struct Request {
     headers: Value,
 }
 struct Sources {
+    shared: bool,
     models: Option<Arc<dyn ModelsService>>,
     sessions: Option<Arc<dyn SessionsService>>,
     usage: Option<Arc<dyn UsageService>>,
@@ -376,9 +393,12 @@ async fn run(
         jobs: Default::default(),
     };
     let mut current = Request::default();
-    let start = tokio::time::Instant::now() + Duration::from_secs(60);
-    let mut timer = tokio::time::interval_at(start, Duration::from_secs(60));
-    timer.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
+    let mut timer = s.shared.then(|| {
+        let period = Duration::from_secs(60);
+        let mut timer = tokio::time::interval_at(tokio::time::Instant::now() + period, period);
+        timer.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
+        timer
+    });
     let result=async {
         loop {
             let mut refresh=false;let mut force=false;let mut finish_subscription=false;
@@ -389,7 +409,7 @@ async fn run(
                     if changed.is_err(){break}
                     let next=rx.borrow_and_update().clone();
                     if current.ctx.is_none() && next.ctx.is_some(){
-                        timer.reset();
+                        if let Some(timer) = &mut timer { timer.reset(); }
                         if let Some(sessions)=&s.sessions {
                             let tx=updates.clone();
                             unsubscribe=Some(sessions.subscribe(Arc::new(move|e|{
@@ -401,7 +421,7 @@ async fn run(
                     if next.response!=current.response {projection.sub.headers(&next.headers,max);}
                     current=next;
                 }
-                _=timer.tick(),if current.ctx.is_some()=>refresh=true,
+                _=async { if let Some(timer) = &mut timer { timer.tick().await; } },if current.ctx.is_some() && s.shared=>refresh=true,
                 Some(job)=worker.jobs.join_next(),if !worker.jobs.is_empty()=>{
                     finish_subscription |= worker.apply(job.map_err(|e|e.to_string())?,&mut projection,max);
                     while let Some(job)=worker.jobs.try_join_next(){finish_subscription |= worker.apply(job.map_err(|e|e.to_string())?,&mut projection,max);}
@@ -409,7 +429,7 @@ async fn run(
             }
             let Some(ctx)=current.ctx.as_ref()else{continue};
             worker.refresh_executions(current.executions,s.sessions.as_ref(),&signal);
-            if refresh {
+            if refresh && s.shared {
                 if !worker.git_busy {
                     let api=api.clone();let cwd=ctx.cwd.clone();let sig=signal.clone();let prev=projection.git.clone();worker.git_busy=true;
                     worker.jobs.spawn(async move{Update::Git(git::refresh(&api,&cwd,&sig,prev.as_ref()).await)});

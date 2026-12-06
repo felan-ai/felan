@@ -7,6 +7,7 @@ use std::sync::{Arc, Mutex};
 use tokio::sync::Notify;
 #[derive(Default)]
 pub struct ServicesMock {
+    session: Option<SessionRef>,
     pub model: Notify,
     pub entered: Notify,
     pub signals: Mutex<Vec<CancellationToken>>,
@@ -16,6 +17,12 @@ pub struct ServicesMock {
     unsubscribed: Arc<Mutex<Vec<bool>>>,
 }
 impl ServicesMock {
+    pub fn for_session(session: Option<SessionRef>) -> Self {
+        Self {
+            session,
+            ..Default::default()
+        }
+    }
     fn enter(&self, s: Option<&CancellationToken>) {
         self.signals.lock().unwrap().push(s.unwrap().clone());
         self.entered.notify_one();
@@ -108,7 +115,11 @@ impl UsageService for ServicesMock {
 #[async_trait]
 impl SessionsHistory for ServicesMock {
     fn current(&self) -> SessionRef {
-        unreachable!()
+        self.session.clone().unwrap_or_else(|| SessionRef {
+            id: "root".into(),
+            root: "root".into(),
+            parent: None,
+        })
     }
     async fn list(&self, _: HistoryScope, _: PageOptions) -> SessionResult<Page<HistoryInfo>> {
         unreachable!()

@@ -402,3 +402,119 @@ async fn shutdown_reports_sanitized_publication_and_cleanup_errors() {
         );
     }
 }
+
+#[tokio::test]
+async fn only_roots_call_shared_sources_and_children_keep_session_usage() {
+    let data = felan_json::parse(include_str!("recorded.json")).unwrap();
+    let case = &data["cases"][0];
+    let commands = case["commands"].as_array().unwrap();
+    for child in [false, true] {
+        let host = Arc::new(Host::default());
+        let runtime = Arc::new(support::Runtime::new(
+            commands.clone(),
+            host.changed.clone(),
+        ));
+        let session = child.then(|| felan_extension::services::SessionRef {
+            id: "child".into(),
+            root: "root".into(),
+            parent: Some("root".into()),
+        });
+        let services = Arc::new(services::ServicesMock::for_session(session));
+        let mut binding = Binding::new(runtime.clone(), host.clone());
+        binding.ui = host.clone();
+        binding
+            .services
+            .set(&MODELS_SERVICE, services.clone())
+            .unwrap();
+        binding
+            .services
+            .set(&USAGE_SERVICE, services.clone())
+            .unwrap();
+        binding
+            .services
+            .set(&SESSIONS_SERVICE, services.clone())
+            .unwrap();
+        let mut runner = Runner::new(|e| panic!("{}", e.error));
+        runner
+            .load(&PowerlineExtension, &[], binding)
+            .await
+            .unwrap();
+        assert_eq!(runner.has_handlers::<AfterProviderResponse>(), !child);
+        let ctx = ExtensionContext {
+            cwd: case["cwd"].as_str().unwrap().into(),
+            model: Some(serde_json::from_value(json!({"id":"claude-fixture","provider":"anthropic","name":"test","api":"test","baseUrl":"","reasoning":false,
+                "input":["text"],"cost":{"input":0,"output":0,"cacheRead":0,"cacheWrite":0},"contextWindow":8192,"maxTokens":4096})).unwrap()),
+            ..Default::default()
+        };
+        services.sessions.notify_one();
+        services.savings.notify_one();
+        services.model.notify_one();
+        runner
+            .notify(
+                &mut SessionStart {
+                    reason: StartReason::Startup,
+                    previous_session_file: None,
+                },
+                &ctx,
+            )
+            .await;
+        let items = tokio::time::timeout(Duration::from_secs(10), async {
+            loop {
+                if let Some(items) = host
+                    .views
+                    .lock()
+                    .unwrap()
+                    .last()
+                    .and_then(|view| view["items"].as_array())
+                {
+                    let segment = |name| {
+                        items.iter().find(|item| item["id"] == name).map(|item| {
+                            felan_json::parse(item["values"]["data"].as_str().unwrap()).unwrap()
+                        })
+                    };
+                    if segment("session")
+                        .is_some_and(|session| session["input"].as_f64() == Some(30.0))
+                        && (child
+                            || segment("git").is_some()
+                                && segment("subscription")
+                                    .is_some_and(|sub| sub["loading"] == false)
+                                && segment("savings").is_some_and(|sav| sav["loading"] == false))
+                    {
+                        break items
+                            .iter()
+                            .filter_map(|item| item["id"].as_str().map(str::to_owned))
+                            .collect::<Vec<_>>();
+                    }
+                }
+                host.changed.notified().await;
+            }
+        })
+        .await
+        .unwrap();
+        runner
+            .notify(
+                &mut SessionShutdown {
+                    reason: ShutdownReason::Quit,
+                    target_session_file: None,
+                },
+                &ctx,
+            )
+            .await;
+        for name in ["git", "subscription", "savings"] {
+            assert_eq!(items.iter().any(|id| id == name), !child, "{name}");
+        }
+        assert_eq!(
+            runtime.count.load(Ordering::SeqCst),
+            if child { 0 } else { commands.len() }
+        );
+        let trace = services.trace();
+        for name in ["subscription", "savings"] {
+            assert_eq!(
+                trace[name].as_array().unwrap().len(),
+                usize::from(!child),
+                "{name}"
+            );
+        }
+        assert_eq!(trace["sessions"].as_array().unwrap().len(), 2);
+    }
+}

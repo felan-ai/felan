@@ -93,6 +93,21 @@ export default [
     steps: [...turn('Show the powerline after a reply.', 'The powerline reply is complete.'), stable(), screen('reply-and-footer')],
   },
   {
+    id: 'k4-powerline-child',
+    model: { extraModels: [{ id: 'powerline-child', name: 'Powerline worker' }] },
+    provider: [
+      { parts: [{ tool: 'Agent', id: 'call_powerline_child', args: {
+        subagent_type: 'general', model: 'm1/powerline-child', prompt: 'Check the notebook.', description: 'Check the notebook',
+      } }], finish: 'tool_calls' },
+      reply('The child is checking the notebook.'),
+      { model: 'powerline-child', parts: [{ text: 'The notebook is blue.', after: 'powerline-child' }] },
+      reply('The parent got the notebook result.'),
+    ],
+    steps: [{ prompt: 'Ask a subagent to check the notebook.' }, until('The child is checking the notebook.'),
+      until('● general'), { release: 'powerline-child' }, until('The parent got the notebook result.'), idle(),
+      keys('M-a'), until('Viewing general'), until('The notebook is blue.'), stable(), screen('child-footer')],
+  },
+  {
     id: 'k4-context',
     provider: [reply('The context note is ready.')],
     steps: [...turn('Leave a context note.', 'The context note is ready.'), { prompt: '/context' }, until('Context usage'), stable(), screen('context')],

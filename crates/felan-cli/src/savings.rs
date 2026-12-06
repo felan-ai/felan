@@ -25,6 +25,8 @@ const USAGE: &str =
 const MAX_FILES: usize = 10_000;
 #[cfg(unix)]
 const MAX_BYTES: usize = 2 * 1024 * 1024;
+#[cfg(unix)]
+const MAX_ARCHIVE_BYTES: usize = 4 * 1024 * 1024;
 const CATEGORIES: &[&str] = &[
     "output-optimization",
     "model-routing",
@@ -96,7 +98,7 @@ pub(crate) async fn run(options: Options) -> Result<u8, String> {
             .ok_or("Set FELAN_AGENT_DIR to an isolated agent directory under /tmp.")?;
         isolated_environment(Path::new(&agent))?
     };
-    let (buckets, diagnostics) = read_snapshots(&agent).await;
+    let (buckets, diagnostics) = read_snapshots(&agent, date_bounds(&options)).await;
     let cwd = std::env::current_dir().map_err(|e| e.to_string())?;
     let project_key = Sha256::digest(cwd.to_string_lossy().as_bytes())
         .iter()
@@ -335,8 +337,17 @@ fn merge(left: &mut Value, right: &Value) {
     }
 }
 
+type DayRange<'a> = (&'a str, &'a str);
+
+fn date_bounds(options: &Options) -> Option<DayRange<'_>> {
+    options
+        .range
+        .as_ref()
+        .map(|(from, to)| (from.as_str(), to.as_str()))
+}
+
 #[cfg(unix)]
-async fn read_snapshots(agent: &Path) -> (Vec<Value>, Vec<String>) {
+async fn read_snapshots(agent: &Path, range: Option<DayRange<'_>>) -> (Vec<Value>, Vec<String>) {
     let storage = create_local_runtime_storage(agent);
     let root = Path::new("storage/agent/savings/v1");
     let mut diagnostics = Vec::new();
@@ -362,37 +373,96 @@ async fn read_snapshots(agent: &Path) -> (Vec<Value>, Vec<String>) {
     static GENERATION: LazyLock<Regex> = LazyLock::new(|| {
         Regex::new(r"^writers/([a-f0-9-]{36})/([0-9]+)\.json$").expect("fixed savings path regex")
     });
-    let mut writers = IndexMap::<&str, Vec<(f64, PathBuf)>>::new();
-    for path in files.iter().take(MAX_FILES) {
-        let Some(captures) = path.to_str().and_then(|s| GENERATION.captures(s)) else {
-            continue;
-        };
-        let writer = captures.get(1).expect("writer capture").as_str();
-        writers.entry(writer).or_default().push((
-            captures[2].parse::<f64>().unwrap_or(f64::INFINITY),
-            root.join(path),
-        ));
+    static ARCHIVE: LazyLock<Regex> = LazyLock::new(|| {
+        Regex::new(r"^archive/([0-9]{4}-[0-9]{2}-[0-9]{2})_([0-9]{4}-[0-9]{2}-[0-9]{2})_[a-f0-9-]{36}\.json$")
+            .expect("fixed savings archive path regex")
+    });
+    let mut writers = IndexMap::<String, Vec<(f64, PathBuf)>>::new();
+    let mut archives = Vec::new();
+    for path in files
+        .iter()
+        .take(MAX_FILES)
+        .filter_map(|path| path.to_str())
+    {
+        let path = path.replace('\\', "/");
+        if let Some(writer) = GENERATION.captures(&path) {
+            writers.entry(writer[1].into()).or_default().push((
+                writer[2].parse::<f64>().unwrap_or(f64::INFINITY),
+                root.join(&path),
+            ));
+        } else if let Some(archive) = ARCHIVE.captures(&path)
+            && archive[1] <= archive[2]
+            && !range.is_some_and(|(from, to)| &archive[2] < from || &archive[1] > to)
+        {
+            archives.push((archive[1].to_owned(), archive[2].to_owned(), path));
+        }
     }
-    let mut buckets = Vec::new();
-    for (writer_id, mut writer) in writers {
+    let mut newest = IndexMap::new();
+    for mut writer in writers.into_values() {
         writer.sort_by(|(a, _), (b, _)| b.total_cmp(a));
         let mut invalid = false;
-        let mut found_writer = false;
+        let mut found = false;
         for (_, path) in writer {
-            let Some((id, entries)) = read_snapshot(&storage, &path).await else {
+            let Some(snapshot) = read_savings_json(&storage, &path, MAX_BYTES)
+                .await
+                .and_then(|v| snapshot(v, false))
+            else {
                 invalid = true;
                 continue;
             };
-            found_writer = id == writer_id;
-            if invalid {
-                diagnostics
-                    .push("Latest savings snapshot was invalid; used a fallback generation".into());
-            }
-            buckets.extend(entries);
+            keep_newest(&mut newest, snapshot);
+            found = true;
             break;
         }
-        if invalid && !found_writer {
-            diagnostics.push("All savings snapshot generations were invalid".into());
+        if invalid {
+            diagnostics.push(
+                if found {
+                    "Latest savings snapshot was invalid; used a fallback generation"
+                } else {
+                    "All savings snapshot generations were invalid"
+                }
+                .into(),
+            );
+        }
+    }
+    for (min, max, name) in archives {
+        let Some(entries) = read_savings_json(&storage, &root.join(&name), MAX_ARCHIVE_BYTES)
+            .await
+            .and_then(|mut archive| {
+                if archive["version"] == 1
+                    && archive["kind"] == "archive"
+                    && archive["createdAt"].is_string()
+                {
+                    archive["writers"].take().as_array_mut().map(std::mem::take)
+                } else {
+                    None
+                }
+            })
+        else {
+            diagnostics.push(format!(
+                "Savings archive {name} was invalid and was skipped"
+            ));
+            continue;
+        };
+        let mut skipped = 0;
+        for entry in entries {
+            if let Some(snapshot) = snapshot(entry, true)
+                && snapshot.buckets.iter().all(|b| {
+                    b["day"]
+                        .as_str()
+                        .is_some_and(|day| min.as_str() <= day && day <= max.as_str())
+                })
+            {
+                keep_newest(&mut newest, snapshot);
+            } else {
+                skipped += 1;
+            }
+        }
+        if skipped > 0 {
+            let noun = if skipped == 1 { "entry" } else { "entries" };
+            diagnostics.push(format!(
+                "Savings archive {name} had {skipped} invalid writer {noun}, skipped"
+            ));
         }
     }
     if files.len() > MAX_FILES {
@@ -400,11 +470,17 @@ async fn read_snapshots(agent: &Path) -> (Vec<Value>, Vec<String>) {
             "Savings storage holds more than {MAX_FILES} snapshot files; totals may be incomplete"
         ));
     }
-    (buckets, diagnostics)
+    (
+        newest
+            .into_values()
+            .flat_map(|(_, buckets)| buckets)
+            .collect(),
+        diagnostics,
+    )
 }
 
 #[cfg(not(unix))]
-async fn read_snapshots(_agent: &Path) -> (Vec<Value>, Vec<String>) {
+async fn read_snapshots(_agent: &Path, _range: Option<DayRange<'_>>) -> (Vec<Value>, Vec<String>) {
     (
         Vec::new(),
         vec!["Savings storage is not available on this platform.".into()],
@@ -412,38 +488,60 @@ async fn read_snapshots(_agent: &Path) -> (Vec<Value>, Vec<String>) {
 }
 
 #[cfg(unix)]
-async fn read_snapshot(
+async fn read_savings_json(
     storage: &impl AgentRuntimeStorage,
     path: &Path,
-) -> Option<(String, Vec<Value>)> {
+    limit: usize,
+) -> Option<Value> {
     let bytes = storage
         .read_file(
             path,
             &FileReadOptions {
-                max_bytes: Some(MAX_BYTES),
+                max_bytes: Some(limit),
             },
         )
         .await
         .ok()?;
-    let mut snapshot = felan_json::parse(&String::from_utf8_lossy(&bytes)).ok()?;
-    if snapshot["version"] != 1
-        || !snapshot["sequence"]
-            .as_u64()
-            .is_some_and(|n| (1..=9_007_199_254_740_991).contains(&n))
-        || !snapshot["updatedAt"].is_string()
-        || !snapshot["writerId"].as_str().is_some_and(writer_id)
-    {
+    felan_json::parse(&String::from_utf8_lossy(&bytes)).ok()
+}
+
+#[cfg(unix)]
+struct Snapshot {
+    id: String,
+    sequence: u64,
+    buckets: Vec<Value>,
+}
+
+#[cfg(unix)]
+fn snapshot(mut snapshot: Value, archived: bool) -> Option<Snapshot> {
+    if !(archived || snapshot["version"] == 1) || !snapshot["updatedAt"].is_string() {
         return None;
     }
+    let sequence = snapshot["sequence"]
+        .as_u64()
+        .filter(|n| (1..=9_007_199_254_740_991).contains(n))?;
+    let id = snapshot["writerId"]
+        .as_str()
+        .filter(|id| writer_id(id))?
+        .to_owned();
     let Value::Array(buckets) = snapshot["buckets"].take() else {
         return None;
     };
-    (buckets.len() <= 2_000 && buckets.iter().all(valid_bucket)).then(|| {
-        (
-            snapshot["writerId"].as_str().unwrap_or_default().into(),
-            buckets,
-        )
+    (buckets.len() <= 2_000 && buckets.iter().all(valid_bucket)).then_some(Snapshot {
+        id,
+        sequence,
+        buckets,
     })
+}
+
+#[cfg(unix)]
+fn keep_newest(newest: &mut IndexMap<String, (u64, Vec<Value>)>, snapshot: Snapshot) {
+    if newest
+        .get(&snapshot.id)
+        .is_none_or(|(seq, _)| snapshot.sequence > *seq)
+    {
+        newest.insert(snapshot.id, (snapshot.sequence, snapshot.buckets));
+    }
 }
 
 #[cfg(unix)]
@@ -544,7 +642,7 @@ mod tests {
                     .zip(query["to"].as_str())
                     .map(|(from, to)| (from.into(), to.into())),
             };
-            let (buckets, diagnostics) = read_snapshots(dir.path()).await;
+            let (buckets, diagnostics) = read_snapshots(dir.path(), date_bounds(&options)).await;
             let actual = report(options, "fixture-proj", buckets, diagnostics);
             assert_eq!(actual, case["stdout"][0].as_str().unwrap(), "{query}");
         }

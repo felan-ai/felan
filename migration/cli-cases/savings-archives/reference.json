@@ -1,0 +1,25 @@
+[
+  {
+    "name": "savings-json-archives",
+    "args": [
+      "savings",
+      "--format",
+      "json"
+    ],
+    "stdout": "{\"scope\":\"all\",\"bucketCount\":4,\"calls\":4,\"baselineCostUsd\":17,\"actualCostUsd\":0,\"savedCostUsd\":17,\"hasUnpricedMeasurements\":false,\"buckets\":[{\"day\":\"2026-03-30\",\"sessionId\":\"resumed\",\"projectKey\":\"project\",\"producerId\":\"optimizer\",\"category\":\"other\",\"basis\":{\"kind\":\"observed-comparison\",\"method\":\"fixture\"},\"calls\":1,\"baseline\":{\"costUsd\":8,\"priceSource\":\"producer-reported\"},\"actual\":{\"costUsd\":0,\"priceSource\":\"producer-reported\"}},{\"day\":\"2026-03-30\",\"sessionId\":\"archived-newer\",\"projectKey\":\"project\",\"producerId\":\"optimizer\",\"category\":\"other\",\"basis\":{\"kind\":\"observed-comparison\",\"method\":\"fixture\"},\"calls\":1,\"baseline\":{\"costUsd\":3,\"priceSource\":\"producer-reported\"},\"actual\":{\"costUsd\":0,\"priceSource\":\"producer-reported\"}},{\"day\":\"2026-03-30\",\"sessionId\":\"fallback\",\"projectKey\":\"project\",\"producerId\":\"optimizer\",\"category\":\"other\",\"basis\":{\"kind\":\"observed-comparison\",\"method\":\"fixture\"},\"calls\":1,\"baseline\":{\"costUsd\":4,\"priceSource\":\"producer-reported\"},\"actual\":{\"costUsd\":0,\"priceSource\":\"producer-reported\"}},{\"day\":\"2026-03-30\",\"sessionId\":\"archive-only\",\"projectKey\":\"project\",\"producerId\":\"optimizer\",\"category\":\"other\",\"basis\":{\"kind\":\"observed-comparison\",\"method\":\"fixture\"},\"calls\":1,\"baseline\":{\"costUsd\":2,\"priceSource\":\"producer-reported\"},\"actual\":{\"costUsd\":0,\"priceSource\":\"producer-reported\"}}],\"diagnostics\":[\"Latest savings snapshot was invalid; used a fallback generation\",\"Savings archive archive/2026-03-01_2026-03-01_99999999-9999-4999-8999-999999999999.json was invalid and was skipped\",\"Savings archive archive/2026-03-30_2026-03-30_88888888-8888-4888-8888-888888888888.json had 1 invalid writer entry, skipped\"]}\n",
+    "stderr": "",
+    "code": 0
+  },
+  {
+    "name": "savings-json-archives-daily",
+    "args": [
+      "savings",
+      "--format",
+      "json",
+      "--daily"
+    ],
+    "stdout": "{\"scope\":\"all\",\"bucketCount\":0,\"calls\":0,\"baselineCostUsd\":0,\"actualCostUsd\":0,\"savedCostUsd\":0,\"hasUnpricedMeasurements\":false,\"buckets\":[],\"diagnostics\":[\"Latest savings snapshot was invalid; used a fallback generation\"]}\n",
+    "stderr": "",
+    "code": 0
+  }
+]
