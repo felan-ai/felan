@@ -20,176 +20,175 @@ svg text{font:12px -apple-system,sans-serif;fill:var(--ink)}
 @media(max-width:760px){.grid{grid-template-columns:1fr 1fr}.row{grid-template-columns:1fr}.chg{text-align:left}}
 </style><main>
 <h1>Rust port of Felan: two decisions to make</h1>
-<p class="sub">Written on 2026-12-05 for the head <code>b4d3ce42</code> on <code>feat/rust-port</code>. Measurements are from the M7 verification on <code>a2be8234</code>, an Apple M5 Pro at a load average of 2.5 to 4, ten trials per cell. They are medians and indicative. They were repeated on <code>631426a5</code> the same evening, see the last row of section 4. Section 4 was updated the same evening for the head <code>631426a5</code>.</p>
+<p class="sub">Updated on 2026-12-06 for the head <code>0bae0614</code> on <code>feat/rust-port</code>. Verification and performance measurements are from <code>e924dfd6</code>. The benchmarks ran on an Apple M5 Pro, and the charts show medians of ten measured trials. The results are indicative.</p>
 
 <div class="card decide"><h3>Decision 1. Continue the port past this point?</h3>
-<p><b>Recommendation: continue, and make the next step a trial on your real store with a real provider account</b> (unit F1), before any more feature work. That trial is the cheapest way to learn whether the measured gains hold in daily use and what the comparisons missed.</p></div>
+<p>You chose to continue and try the Rust client and daemon on real work in a separate home with its own login. That trial comes before using the real store in F1. See <a href="../HANDOFF.md#L14"><code>migration/HANDOFF.md</code>, lines 14 to 15</a>.</p></div>
 <div class="card decide"><h3>Decision 2. Confirm ADR-017, the declared differences in the session comparison?</h3>
-<p><b>Recommendation: confirm.</b> Of the three differences, one no longer exists. The other two concern only a TypeScript client attached to a Rust daemon, and they end when both sides are Rust. Note that the ADR already reads "accepted": the coordinating session accepted it on 2026-12-02 under your instruction to decide open questions itself (ADR-021). What is asked of you is to confirm or revoke that.</p></div>
+<p>I recommend confirming ADR-017. One of its differences no longer exists. The other two affect only a TypeScript client attached to a Rust daemon. The ADR already reads "accepted", but you have not confirmed or revoked it. The explanation below carries forward from <code>a98ca008</code>. See <a href="../HANDOFF.md#L18"><code>migration/HANDOFF.md</code>, line 18</a> for your decision's status.</p></div>
 
 <h2>1. Where the port stands</h2>
 <div class="grid">
-<div class="kpi"><b>69 of 77</b><span>units of the last stage done. None running.</span></div>
-<div class="kpi"><b>198 of 198</b><span>session recordings match on both daemons, thirteen hosts.</span></div>
-<div class="kpi"><b>186</b><span>terminal UI scenarios match (38, 61 and 87 per host).</span></div>
-<div class="kpi"><b>841</b><span>Rust tests pass. Format and lint are clean.</span></div></div>
-<p>Also matching on the current head: the command-line comparison (156 of 156 on the TypeScript daemon, 151 of 151 on the Rust daemon) and the ACP comparison (52 of 52 on both). The Rust build is one binary that holds the clients and the daemon and links system libraries only.</p>
-<p>Every proof so far is a comparison against recordings of the TypeScript original with scripted providers on loopback. <b>No provider has been run against a real account, and the Rust daemon has never opened your real session store.</b></p>
+<div class="kpi"><b>23 of 28</b><span>units marked done in the sync map at this head.</span></div>
+<div class="kpi"><b>210 of 210</b><span>session recordings match on each daemon across 14 hosts. The Linux container matches 207 of 207 on each daemon and between the two.</span></div>
+<div class="kpi"><b>201</b><span>terminal scenarios match on each daemon, with 39, 68 and 94 in the three catalogs.</span></div>
+<div class="kpi"><b>754</b><span>Rust tests pass without Node. With the migration feature, 900 passed and the Powerline test failed. That test passed after the fixture fix, for 901 passing in all.</span></div></div>
+<p>The command-line comparison matched 156 of 156 on the TypeScript daemon and 151 of 151 on the Rust daemon. The ACP comparison matched 52 of 52 on both. Format and lint were clean. The unified binary linked only <code>libSystem</code>, and its package installed offline. See <a href="../MAP.md#L200"><code>migration/MAP.md</code>, lines 200 to 244</a> and the verification record in <code>1565dc6f</code>.</p>
+<p>These results describe fixture runs. They do not tell us how the Rust build works with a real provider account or your real session store.</p>
 
 <h2>2. What the port buys: the daemon</h2>
-<p>Same client (the comparison tool), TypeScript daemon against Rust daemon, packaged host with every extension loaded. Shorter bars are better.</p>
+<p>Both daemons use the packaged host and the same comparison tool. The load averages were 15.80, 8.37 and 6.93 at the start, and 3.69, 3.69 and 4.84 at the end. Shorter bars are better. See the <a href="../tools/perf-compare/sync/report.md#L3">daemon benchmark report, lines 3 to 56</a>.</p>
 <div class="legend"><i style="background:var(--ts)"></i>TypeScript<i style="background:var(--rs)"></i>Rust</div>
 <div class="chart">
 <div class="row"><div class="lab">Daemon start to first reply<span class="note"></span></div>
-<div class="bars"><div class="b ts" style="width:80.0%"></div><span class="v">617 ms</span><br>
-<div class="b rs" style="width:7.2%"></div><span class="v">55.9 ms</span></div>
+<div class="bars"><div class="b ts" style="width:80.0%"></div><span class="v">639.751 ms</span><br>
+<div class="b rs" style="width:7.3%"></div><span class="v">58.751 ms</span></div>
 <div class="chg better">-91%</div></div>
 <div class="row"><div class="lab">Memory after start<span class="note"></span></div>
-<div class="bars"><div class="b ts" style="width:80.0%"></div><span class="v">193 MiB</span><br>
-<div class="b rs" style="width:19.3%"></div><span class="v">46.4 MiB</span></div>
-<div class="chg better">-76%</div></div>
+<div class="bars"><div class="b ts" style="width:80.0%"></div><span class="v">193.21 MiB</span><br>
+<div class="b rs" style="width:23.1%"></div><span class="v">55.73 MiB</span></div>
+<div class="chg better">-71%</div></div>
 <div class="row"><div class="lab">Peak memory over the whole run<span class="note"></span></div>
-<div class="bars"><div class="b ts" style="width:80.0%"></div><span class="v">392 MiB</span><br>
-<div class="b rs" style="width:43.8%"></div><span class="v">214 MiB</span></div>
+<div class="bars"><div class="b ts" style="width:80.0%"></div><span class="v">390.08 MiB</span><br>
+<div class="b rs" style="width:44.1%"></div><span class="v">215.15 MiB</span></div>
 <div class="chg better">-45%</div></div>
-<div class="row"><div class="lab">Create a session<span class="note">packaged host, all extensions</span></div>
-<div class="bars"><div class="b ts" style="width:80.0%"></div><span class="v">238 ms</span><br>
-<div class="b rs" style="width:62.3%"></div><span class="v">185 ms</span></div>
-<div class="chg better">-22%</div></div>
+<div class="row"><div class="lab">Create a session<span class="note">The earlier 238 ms for TypeScript and 185 ms for Rust included the first run of the benchmark's <code>git</code> stub. See <a href="../../docs/rust/DECISIONS.md#L247">ADR-041, lines 247 to 251</a>.</span></div>
+<div class="bars"><div class="b ts" style="width:80.0%"></div><span class="v">93 ms</span><br>
+<div class="b rs" style="width:36.3%"></div><span class="v">42 ms</span></div>
+<div class="chg better">-55%</div></div>
 <div class="row"><div class="lab">Attach to a 300-turn session<span class="note"></span></div>
-<div class="bars"><div class="b ts" style="width:80.0%"></div><span class="v">95.9 ms</span><br>
-<div class="b rs" style="width:47.9%"></div><span class="v">57.4 ms</span></div>
-<div class="chg better">-40%</div></div>
+<div class="bars"><div class="b ts" style="width:80.0%"></div><span class="v">108.226 ms</span><br>
+<div class="b rs" style="width:45.6%"></div><span class="v">61.663 ms</span></div>
+<div class="chg better">-43%</div></div>
 <div class="row"><div class="lab">Fork a large session<span class="note"></span></div>
-<div class="bars"><div class="b ts" style="width:80.0%"></div><span class="v">90 ms</span><br>
-<div class="b rs" style="width:48.6%"></div><span class="v">54.7 ms</span></div>
-<div class="chg better">-39%</div></div>
+<div class="bars"><div class="b ts" style="width:80.0%"></div><span class="v">96.031 ms</span><br>
+<div class="b rs" style="width:47.6%"></div><span class="v">57.154 ms</span></div>
+<div class="chg better">-40%</div></div>
 <div class="row"><div class="lab">Manual compaction<span class="note"></span></div>
-<div class="bars"><div class="b ts" style="width:80.0%"></div><span class="v">53.9 ms</span><br>
-<div class="b rs" style="width:9.9%"></div><span class="v">6.7 ms</span></div>
+<div class="bars"><div class="b ts" style="width:80.0%"></div><span class="v">54.377 ms</span><br>
+<div class="b rs" style="width:10.0%"></div><span class="v">6.796 ms</span></div>
 <div class="chg better">-88%</div></div>
 <div class="row"><div class="lab">32 tool calls<span class="note"></span></div>
-<div class="bars"><div class="b ts" style="width:80.0%"></div><span class="v">79.1 ms</span><br>
-<div class="b rs" style="width:31.9%"></div><span class="v">31.5 ms</span></div>
-<div class="chg better">-60%</div></div>
+<div class="bars"><div class="b ts" style="width:80.0%"></div><span class="v">82.807 ms</span><br>
+<div class="b rs" style="width:30.7%"></div><span class="v">31.751 ms</span></div>
+<div class="chg better">-62%</div></div>
 <div class="row"><div class="lab">Prompt accepted<span class="note"></span></div>
-<div class="bars"><div class="b ts" style="width:80.0%"></div><span class="v">5.1 ms</span><br>
-<div class="b rs" style="width:41.1%"></div><span class="v">2.62 ms</span></div>
-<div class="chg better">-49%</div></div>
+<div class="bars"><div class="b ts" style="width:80.0%"></div><span class="v">4.93 ms</span><br>
+<div class="b rs" style="width:28.8%"></div><span class="v">1.776 ms</span></div>
+<div class="chg better">-64%</div></div>
 <div class="row"><div class="lab">Prompt to first token on the wire<span class="note"></span></div>
-<div class="bars"><div class="b ts" style="width:80.0%"></div><span class="v">15.9 ms</span><br>
-<div class="b rs" style="width:66.9%"></div><span class="v">13.3 ms</span></div>
-<div class="chg better">-16%</div></div>
+<div class="bars"><div class="b ts" style="width:80.0%"></div><span class="v">14.749 ms</span><br>
+<div class="b rs" style="width:58.7%"></div><span class="v">10.823 ms</span></div>
+<div class="chg better">-27%</div></div>
 <div class="row"><div class="lab">CPU for a 20,000-delta reply<span class="note"></span></div>
-<div class="bars"><div class="b ts" style="width:80.0%"></div><span class="v">0.52 s</span><br>
-<div class="b rs" style="width:34.6%"></div><span class="v">0.225 s</span></div>
-<div class="chg better">-57%</div></div>
+<div class="bars"><div class="b ts" style="width:80.0%"></div><span class="v">0.53 s</span><br>
+<div class="b rs" style="width:28.7%"></div><span class="v">0.19 s</span></div>
+<div class="chg better">-64%</div></div>
 <div class="row"><div class="lab">16 concurrent streams<span class="note"></span></div>
-<div class="bars"><div class="b ts" style="width:80.0%"></div><span class="v">2897 ms</span><br>
-<div class="b rs" style="width:42.4%"></div><span class="v">1536 ms</span></div>
-<div class="chg better">-47%</div></div>
+<div class="bars"><div class="b ts" style="width:80.0%"></div><span class="v">2752.261 ms</span><br>
+<div class="b rs" style="width:49.3%"></div><span class="v">1695.896 ms</span></div>
+<div class="chg better">-38%</div></div>
 <div class="row"><div class="lab">Wall time of one paced 20,000-delta stream<span class="note">see the caveat below</span></div>
-<div class="bars"><div class="b ts" style="width:65.8%"></div><span class="v">413 ms</span><br>
-<div class="b rs" style="width:80.0%"></div><span class="v">502 ms</span></div>
-<div class="chg worse">+22%</div></div>
-<div class="row"><div class="lab">List sessions<span class="note"></span></div>
-<div class="bars"><div class="b ts" style="width:74.8%"></div><span class="v">0.247 ms</span><br>
+<div class="bars"><div class="b ts" style="width:70.8%"></div><span class="v">418.86 ms</span><br>
+<div class="b rs" style="width:80.0%"></div><span class="v">473.098 ms</span></div>
+<div class="chg worse">+13%</div></div>
+<div class="row"><div class="lab">List sessions<span class="note">The increase is 0.033 ms.</span></div>
+<div class="bars"><div class="b ts" style="width:70.0%"></div><span class="v">0.231 ms</span><br>
 <div class="b rs" style="width:80.0%"></div><span class="v">0.264 ms</span></div>
-<div class="chg flat">+7%</div></div>
+<div class="chg flat">+14%</div></div>
 </div>
-<div class="card"><b>Caveat on the one red row.</b> The paced stream sends 20,000 deltas at a fixed rate. Its wall time is longer for the Rust daemon on a quiet machine and shorter on a busy one, and <code>rust/tools/perf-compare/README.md</code> explains why it does not measure the daemon. The daemon's CPU for the same reply is 57% lower. With the Rust client attached, the same reply takes 423 ms against 436 ms for the TypeScript pair (next chart). A real provider sends far fewer deltas per second than this test.</div>
+<div class="card"><b>The Rust daemon is slower on the single paced stream.</b> It takes 473 ms against 419 ms for TypeScript, even though it uses 64% less CPU for that reply. The whole-product comparison below had the opposite result. With their own clients attached, the Rust pair finished in 395 ms and the TypeScript pair in 447 ms. See the <a href="../tools/perf-compare/sync/report.md#L26">daemon report, lines 26 to 27</a> and the <a href="../tools/client-perf/sync/report.md#L24">client report, lines 24 and 53</a>.</div>
 
 <h2>3. What the port buys: the whole product</h2>
-<p>TypeScript client on the TypeScript daemon against Rust client on the Rust daemon. All 200 measured Rust screens showed the same text as the TypeScript reference.</p>
+<p>The TypeScript client runs on the TypeScript daemon, and the Rust client runs on the Rust daemon. All 200 measured Rust outcomes matched their TypeScript references. The load averages were 3.71, 3.70 and 4.84 at the start, and 4.01, 3.73 and 3.77 at the end. See the <a href="../tools/client-perf/sync/report.md#L3">client benchmark report, lines 3 to 86</a>.</p>
 <div class="legend"><i style="background:var(--ts)"></i>TypeScript pair<i style="background:var(--rs)"></i>Rust pair</div>
 <div class="chart">
 <div class="row"><div class="lab">Launch to first paint<span class="note">cold start</span></div>
-<div class="bars"><div class="b ts" style="width:80.0%"></div><span class="v">378 ms</span><br>
-<div class="b rs" style="width:3.0%"></div><span class="v">14.1 ms</span></div>
-<div class="chg better">-96%</div></div>
+<div class="bars"><div class="b ts" style="width:80.0%"></div><span class="v">431.909 ms</span><br>
+<div class="b rs" style="width:4.5%"></div><span class="v">24.508 ms</span></div>
+<div class="chg better">-94%</div></div>
 <div class="row"><div class="lab">Launch to ready, cold<span class="note">daemon not running yet</span></div>
-<div class="bars"><div class="b ts" style="width:80.0%"></div><span class="v">999 ms</span><br>
-<div class="b rs" style="width:12.5%"></div><span class="v">156 ms</span></div>
+<div class="bars"><div class="b ts" style="width:80.0%"></div><span class="v">1102.156 ms</span><br>
+<div class="b rs" style="width:12.6%"></div><span class="v">173.184 ms</span></div>
 <div class="chg better">-84%</div></div>
 <div class="row"><div class="lab">Launch to ready, warm<span class="note">daemon already running</span></div>
-<div class="bars"><div class="b ts" style="width:80.0%"></div><span class="v">507 ms</span><br>
-<div class="b rs" style="width:15.9%"></div><span class="v">101 ms</span></div>
-<div class="chg better">-80%</div></div>
+<div class="bars"><div class="b ts" style="width:80.0%"></div><span class="v">517.857 ms</span><br>
+<div class="b rs" style="width:14.6%"></div><span class="v">94.689 ms</span></div>
+<div class="chg better">-82%</div></div>
 <div class="row"><div class="lab">Open a 300-turn session<span class="note"></span></div>
-<div class="bars"><div class="b ts" style="width:80.0%"></div><span class="v">1134 ms</span><br>
-<div class="b rs" style="width:13.0%"></div><span class="v">184 ms</span></div>
-<div class="chg better">-84%</div></div>
-<div class="row"><div class="lab">Keystroke in a 2,000-character draft<span class="note">median</span></div>
-<div class="bars"><div class="b ts" style="width:80.0%"></div><span class="v">0.588 ms</span><br>
-<div class="b rs" style="width:12.2%"></div><span class="v">0.09 ms</span></div>
+<div class="bars"><div class="b ts" style="width:80.0%"></div><span class="v">1146.967 ms</span><br>
+<div class="b rs" style="width:12.0%"></div><span class="v">171.939 ms</span></div>
 <div class="chg better">-85%</div></div>
+<div class="row"><div class="lab">Keystroke in a 2,000-character draft<span class="note">median</span></div>
+<div class="bars"><div class="b ts" style="width:80.0%"></div><span class="v">0.595 ms</span><br>
+<div class="b rs" style="width:11.6%"></div><span class="v">0.086 ms</span></div>
+<div class="chg better">-86%</div></div>
 <div class="row"><div class="lab">Memory, client and daemon, ready<span class="note"></span></div>
-<div class="bars"><div class="b ts" style="width:80.0%"></div><span class="v">346 MiB</span><br>
-<div class="b rs" style="width:17.7%"></div><span class="v">76.4 MiB</span></div>
-<div class="chg better">-78%</div></div>
+<div class="bars"><div class="b ts" style="width:80.0%"></div><span class="v">345.6 MiB</span><br>
+<div class="b rs" style="width:19.4%"></div><span class="v">83.95 MiB</span></div>
+<div class="chg better">-76%</div></div>
 <div class="row"><div class="lab">Client memory peak while streaming<span class="note"></span></div>
-<div class="bars"><div class="b ts" style="width:80.0%"></div><span class="v">168 MiB</span><br>
-<div class="b rs" style="width:10.3%"></div><span class="v">21.6 MiB</span></div>
+<div class="bars"><div class="b ts" style="width:80.0%"></div><span class="v">167.65 MiB</span><br>
+<div class="b rs" style="width:10.4%"></div><span class="v">21.88 MiB</span></div>
 <div class="chg better">-87%</div></div>
-<div class="row"><div class="lab">Client CPU while idle<span class="note">30 s window</span></div>
-<div class="bars"><div class="b ts" style="width:80.0%"></div><span class="v">0.45 % core</span><br>
-<div class="b rs" style="width:0.5%"></div><span class="v">0 % core</span></div>
-<div class="chg better">no measurable use</div></div>
+<div class="row"><div class="lab">Client CPU while idle<span class="note">The Rust median was zero in the 30 s window.</span></div>
+<div class="bars"><div class="b ts" style="width:80.0%"></div><span class="v">0.250% core</span><br>
+<div class="b rs" style="width:0.0%"></div><span class="v">0.000% core</span></div>
+<div class="chg better">-100%</div></div>
 <div class="row"><div class="lab">Client CPU for a 20,000-delta reply<span class="note"></span></div>
-<div class="bars"><div class="b ts" style="width:80.0%"></div><span class="v">0.1 s</span><br>
-<div class="b rs" style="width:68.0%"></div><span class="v">0.085 s</span></div>
-<div class="chg better">-15%</div></div>
+<div class="bars"><div class="b ts" style="width:80.0%"></div><span class="v">0.09 s</span><br>
+<div class="b rs" style="width:62.2%"></div><span class="v">0.07 s</span></div>
+<div class="chg better">-22%</div></div>
 <div class="row"><div class="lab">Wall time of a 20,000-delta reply<span class="note"></span></div>
-<div class="bars"><div class="b ts" style="width:80.0%"></div><span class="v">436 ms</span><br>
-<div class="b rs" style="width:77.6%"></div><span class="v">423 ms</span></div>
-<div class="chg flat">-3%</div></div>
+<div class="bars"><div class="b ts" style="width:80.0%"></div><span class="v">447.191 ms</span><br>
+<div class="b rs" style="width:70.7%"></div><span class="v">395.144 ms</span></div>
+<div class="chg better">-12%</div></div>
 <div class="row"><div class="lab">Install size<span class="note">Node plus 209 packages against one binary</span></div>
-<div class="bars"><div class="b ts" style="width:80.0%"></div><span class="v">283 MiB</span><br>
-<div class="b rs" style="width:25.4%"></div><span class="v">90 MiB</span></div>
-<div class="chg better">-70%</div></div>
+<div class="bars"><div class="b ts" style="width:80.0%"></div><span class="v">283.23 MiB</span><br>
+<div class="b rs" style="width:25.8%"></div><span class="v">91.2 MiB</span></div>
+<div class="chg better">-68%</div></div>
 </div>
 
 <h3>How to read these numbers</h3>
 <ul>
-<li><b>Large and visible to a user:</b> launch (1.0 s to 0.16 s cold), opening a long session (1.1 s to 0.18 s), memory (346 MiB to 76 MiB for client and daemon together) and install size (283 MiB to 90 MiB, of which 5 MiB are the JavaScript engine of the codemode tool).</li>
-<li><b>Real but below what a person notices:</b> keystroke latency, prompt acknowledgement, attach, fork, compaction. All were already a few milliseconds to under 100 ms.</li>
-<li><b>Unchanged in practice:</b> how fast a reply streams. That is bound by the provider. The time from a provider delta to the wire is 0.14 ms in Rust and 0.24 ms in TypeScript.</li>
-<li><b>Gain for a server:</b> 16 concurrent streams finish in 1.5 s against 2.9 s, with a third of the CPU, on one thread. This matters for the cloud host, which is on hold.</li>
+<li>The largest changes a user is likely to notice are cold launch, opening a long session, memory use and install size.</li>
+<li>Keystrokes, prompt acknowledgement, session attach, fork and compaction take less time. Most already took less than a tenth of a second in TypeScript.</li>
+<li>The time from a provider delta to a client-bound frame fell from 0.219 ms to 0.113 ms. That measures how fast the daemon forwards a delta, not how fast a real provider generates a reply. See the <a href="../tools/perf-compare/sync/report.md#L22">daemon report, line 22</a>.</li>
+<li>With 16 concurrent streams, the Rust daemon finished in 1.70 s against 2.75 s and used about a third of the CPU. This is most relevant for the cloud host, which is on hold. See the <a href="../tools/perf-compare/sync/report.md#L42">daemon report, lines 42 to 43</a> and <a href="../HANDOFF.md#L21"><code>migration/HANDOFF.md</code>, line 21</a>.</li>
 </ul>
 
 <h2>4. What continuing costs</h2>
-<table><tr><th>Open item</th><th>What it is</th><th>State</th></tr>
-<tr><td>F1</td><td>Opt-in to the Rust daemon on your real store.</td><td><span class="tag rec">recommended next</span></td></tr>
-<tr><td>Real provider run</td><td>No adapter has been run against a real account. You allowed credential prompts for testing.</td><td><span class="tag rec">recommended next</span></td></tr>
-<tr><td>K15</td><td>The <code>codemode</code> tool. By your rule (a proven Rust engine if one fits, else the engine in use) it runs on QuickJS-NG compiled into the binary, because no Rust engine has a heap limit and an interrupt. Off by default, as in the original. The binary grows by 4.7 MB. Two differences of the sandbox are listed as I-030.</td><td><span class="tag gone">done 2026-12-05</span></td></tr>
-<tr><td><code>felan update</code></td><td>The Rust build cannot check for or install a release. No unit covers it yet.</td><td><span class="tag">gap</span></td></tr>
-<tr><td>W1</td><td>Windows: named pipes, ACL checks, ConPTY, the store lock. A work list exists.</td><td><span class="tag">on hold</span></td></tr>
-<tr><td>D0, D1, M6</td><td>The cloud host. On hold because you said not to touch felan-platform yet.</td><td><span class="tag">on hold</span></td></tr>
-<tr><td>PF3</td><td>Sessions on several threads. Its gain is for many concurrent sessions, the cloud case.</td><td><span class="tag">on hold</span></td></tr>
-<tr><td>Stale checks</td><td>Both were run again on 2026-12-05. The Linux container comparison had eight findings, none of them a difference of the Rust daemon, and both daemons now match 199 of 199 recordings there. The performance comparison on <code>631426a5</code>, at a load of 2.2 to 3.4, is within noise of the numbers above: cold launch 1.02 s against 0.15 s, a long session 1.16 s against 0.18 s, memory 348 MiB against 77 MiB, 16 concurrent streams 2.93 s against 1.59 s. Reports are under <code>migration/tools/perf-compare/trial</code> and <code>migration/tools/client-perf/trial</code>.</td><td><span class="tag gone">done</span></td></tr>
-<tr><td>K21</td><td>After a client answered a question of a child session, the Rust daemon published a status frame before its reply, where the original replies first. A difference of the port, found by the Linux run and fixed. A recorded scenario holds the order.</td><td><span class="tag gone">done 2026-12-05</span></td></tr>
+<table><tr><th>Item</th><th>What it is</th><th>State</th></tr>
+<tr><td>Trial on real work</td><td>Use the Rust client and daemon in a separate home with its own provider login. The offline package check did not verify this use. See <a href="../HANDOFF.md#L15"><code>migration/HANDOFF.md</code>, line 15</a>.</td><td><span class="tag rec">next step you chose</span></td></tr>
+<tr><td>F1</td><td>Opt in to the Rust daemon on your real store. This comes after the separate-home trial. See <a href="../HANDOFF.md#L15"><code>migration/HANDOFF.md</code>, line 15</a>.</td><td><span class="tag">later</span></td></tr>
+<tr><td><code>felan update</code></td><td>The previous report at <code>a98ca008</code> listed release checks and installation as a gap. The sync checks do not say whether that changed.</td><td><span class="tag">not rechecked</span></td></tr>
+<tr><td>W1</td><td>The Windows work remains open, including session directory protection and native Bash lookup comparisons. See <a href="../MAP.md#L232"><code>migration/MAP.md</code>, lines 232 and 243</a>.</td><td><span class="tag">on hold</span></td></tr>
+<tr><td>D0, D1, M6</td><td>The cloud host is on hold because you asked us not to touch <code>felan-platform</code> yet. See <a href="../HANDOFF.md#L21"><code>migration/HANDOFF.md</code>, line 21</a>.</td><td><span class="tag">on hold</span></td></tr>
+<tr><td>PF3</td><td>Run sessions on several threads with explicit ordering within a session. This can wait until cloud work resumes. See the previous report at <code>a98ca008</code>.</td><td><span class="tag">on hold</span></td></tr>
+<tr><td>K22</td><td>No session startup work was deferred. The measured cost came mostly from the benchmark. See <a href="../../docs/rust/DECISIONS.md#L247">ADR-041, lines 247 to 251</a>.</td><td><span class="tag gone">closed</span></td></tr>
+<tr><td>Verification and the stale checks</td><td>Verification, packaging, Linux comparison and both performance comparisons ran on <code>e924dfd6</code>. Commit <code>1565dc6f</code> records the results. Cases with their own runners passed 17 of 18 runs. The Rust terminal client's in-place relaunch against TypeScript failed once, then passed 12 times. C8 follows that failure. The sync map puts the trial reinstall after C8. See <a href="../MAP.md#L228"><code>migration/MAP.md</code>, lines 228 to 242</a>.</td><td><span class="tag ok">checks run</span></td></tr>
 </table>
-<p>The standing cost: the Rust workspace has 67 crates, and until a switch every change to the TypeScript product has to be made twice or the port drifts. The comparison tools detect drift only where a recording exists. <code>rust/INCOMPATIBILITIES.md</code> lists 30 accepted differences and the known gaps.</p>
+<p>Until a switch, each TypeScript change needs review for the Rust build. Comparisons catch drift where there is a recording. <a href="../../docs/rust/DECISIONS.md#L241">ADR-040, lines 241 to 245</a> records the process used for this sync.</p>
 
 <h3>Options for decision 1</h3>
 <table><tr><th>Option</th><th>What happens</th><th>My view</th></tr>
-<tr><td><b>A. Trial first</b></td><td>F1 and a real provider run on macOS. You use the Rust build on your own sessions behind an opt-in. Then decide on Windows, cloud and release.</td><td><span class="tag rec">recommended</span> Smallest step that tests the claims on real use.</td></tr>
-<tr><td><b>B. Finish everything</b></td><td>K15, update, Windows and the cloud host in parallel, then switch.</td><td>Largest remaining effort, committed before any real use.</td></tr>
-<tr><td><b>C. Daemon only</b></td><td>Ship the Rust daemon under the TypeScript clients. Keeps daemon gains, loses launch time and most of the memory gain.</td><td>Possible, since the mixed pair is what every comparison runs. Keeps Node as a dependency.</td></tr>
+<tr><td><b>A. Trial first</b></td><td>Use the Rust build on real work in a separate home with its own login. Decide later whether to use your real store or take on Windows, cloud and release work.</td><td><span class="tag rec">your choice</span> It tests the build in daily use before the real store is involved.</td></tr>
+<tr><td><b>B. Finish everything</b></td><td>Finish the Windows and cloud work and close the remaining gaps before switching.</td><td>Commits the most effort before the trial.</td></tr>
+<tr><td><b>C. Daemon only</b></td><td>Ship the Rust daemon under the TypeScript clients. Keeps daemon gains, loses launch time and most of the memory gain.</td><td>Keeps Node as a dependency. The client benchmark includes this pairing. See the <a href="../tools/client-perf/sync/report.md#L41">client report, lines 41 to 68</a>.</td></tr>
 <tr><td><b>D. Stop</b></td><td>Keep the branch as a reference.</td><td>Reasonable only if launch time, memory and install size do not matter to you.</td></tr></table>
 
 <h2>5. Where compatibility still costs performance</h2>
-<p>You asked to review each place where the port chose compatibility over speed. The performance units removed every cost that could go without changing output. These are the ones left, ordered by what a user could notice. Source: <code>rust/research/compat-vs-performance.md</code>.</p>
+<p>You asked where the port chose compatibility over speed. The trade-offs below carry forward from the previous report at <code>a98ca008</code>, with current measurements where the sync reran them.</p>
 <table><tr><th>#</th><th>Kept for compatibility</th><th>Cost now</th><th>Faster alternative and its price</th><th>Recommendation</th></tr>
-<tr><td>1</td><td><b>Extension work at session start</b></td><td>Corrected on 2026-12-06. The 185 ms were mostly the benchmark: each trial ran a new git stub script for the first time, which costs about 130 ms on macOS. With that removed, session create takes 42 ms on the packaged host (96 ms in TypeScript).</td><td>None needed. The remaining startup work, about 19 ms, feeds the first prompt.</td><td><span class="tag gone">closed</span> No change and no incompatibility (ADR-041).</td></tr>
-<tr><td>2</td><td><b>25 ms projection flush</b></td><td>Up to 25 ms before a completed message, tool update or branch change reaches a client. Text deltas do not wait.</td><td>Flush at once. Changes frame order in the recordings.</td><td>Keep. A person does not see 25 ms.</td></tr>
-<tr><td>3</td><td><b>One thread for all sessions</b> (PF3)</td><td>16 concurrent streams take 1.54 s (2.90 s in TypeScript). A single session loses nothing.</td><td>Sessions on several threads with explicit per-session ordering.</td><td>Hold until the cloud host is in scope.</td></tr>
-<tr><td>4</td><td><b>Protocol v1 and Pi JSONL transcripts</b></td><td>An attach resends the bounded snapshot, 224 KB for 300 turns. A reload parses the transcript file.</td><td>Incremental resume or binary frames. Needs a capability the TypeScript clients and the platform do not have.</td><td>Keep while both builds coexist.</td></tr>
-<tr><td>5</td><td><b>Dynamic thinking preflight</b></td><td>The first chat request of a turn waits for the classifier, up to 2 s. On by default, as in the original.</td><td>Do not wait and apply the level from the next turn. Changes which level a turn runs at.</td><td>Keep. <code>felanThinking.dynamic</code> turns it off.</td></tr>
-<tr><td>6</td><td><b>No merge window for deltas</b> (not a compatibility cost)</td><td>The Rust daemon sends about 1,800 frames for a 20,000-delta reply, TypeScript 2 to 200, because the slower daemon has more frames waiting to merge.</td><td>A merge window of a few milliseconds. Fewer frames, each token later by that much.</td><td>Leave. A real provider sends far fewer deltas per second.</td></tr></table>
+<tr><td>1</td><td><b>Extension work at session start</b></td><td>The 185 ms in the earlier report included the first run of a new <code>git</code> stub. With the stub run first, the focused test measured 42 ms for Rust and 96 ms for TypeScript. The full benchmark above measured 42 ms and 93 ms.</td><td>None needed. Engine activation takes about 19 ms, and its hooks prepare context, tools and settings for the first prompt.</td><td><span class="tag gone">closed</span> No work was deferred and no difference was declared. See <a href="../../docs/rust/DECISIONS.md#L247">ADR-041, lines 247 to 251</a>.</td></tr>
+<tr><td>2</td><td><b>Projection flush delay</b></td><td>A completed message, tool update or branch change may wait for the next flush before it reaches a client. Text deltas do not wait.</td><td>Flush at once. Changes frame order in the recordings.</td><td>Keep the current order.</td></tr>
+<tr><td>3</td><td><b>One thread for all sessions</b> (PF3)</td><td>16 concurrent streams take 1.70 s in Rust and 2.75 s in TypeScript. See the <a href="../tools/perf-compare/sync/report.md#L42">daemon report, line 42</a>.</td><td>Sessions on several threads with explicit per-session ordering.</td><td>Hold until the cloud host is in scope.</td></tr>
+<tr><td>4</td><td><b>Protocol v1 and Pi JSONL transcripts</b></td><td>An attach resends the bounded snapshot. It was 224,478 bytes for the 300-turn session. A reload parses the transcript file. See the <a href="../tools/perf-compare/sync/report.md#L50">daemon report, line 50</a>.</td><td>Incremental resume or binary frames. Needs a capability the TypeScript clients and the platform do not have.</td><td>Keep while both builds coexist.</td></tr>
+<tr><td>5</td><td><b>Dynamic thinking preflight</b></td><td>The first chat request of a turn waits for the classifier when dynamic thinking is on. It is on by default, as in the original.</td><td>Do not wait and apply the level from the next turn. Changes which level a turn runs at.</td><td>Keep. <code>felanThinking.dynamic</code> turns it off.</td></tr>
+<tr><td>6</td><td><b>No merge window for deltas</b> (not a compatibility cost)</td><td>For a 20,000-delta reply, the Rust daemon sent a median of 1,822.5 frames against 50.5 for TypeScript. See the <a href="../tools/perf-compare/sync/report.md#L28">daemon report, line 28</a>.</td><td>A merge window of a few milliseconds. Fewer frames, each token later by that much.</td><td>Keep. A merge delay would make every token arrive later.</td></tr></table>
 
 <h2>6. ADR-017: the declared differences</h2>
-<p>A declared difference is a named value that the session comparison replaces with a token on both sides, so a known and accepted difference does not fail every run. The tool prints each one it applied. ADR-017 named three, all in the handshake.</p>
+<p>A declared difference is a named value that the session comparison replaces with a token on both sides, so a known and accepted difference does not fail every run. The tool prints each one it applied. This section carries forward the ADR-017 explanation from <code>a98ca008</code>.</p>
 <div class="card"><svg viewBox="0 0 860 300" width="100%" role="img" aria-label="Handshake between a TypeScript client and a Rust daemon">
 <rect x="60" y="14" width="200" height="34" rx="5" fill="#f0eeec" stroke="#a8a29e"/><text x="160" y="36" text-anchor="middle">TypeScript client</text>
 <rect x="600" y="14" width="200" height="34" rx="5" fill="#ffedd5" stroke="#c2410c"/><text x="700" y="36" text-anchor="middle">Rust daemon</text>
@@ -204,9 +203,9 @@ svg text{font:12px -apple-system,sans-serif;fill:var(--ink)}
 <rect x="476" y="276" width="216" height="22" rx="4" fill="#ffedd5" stroke="#c2410c"/><text x="584" y="291" text-anchor="middle">difference 2: this extra request</text>
 </svg></div>
 <table><tr><th>Difference</th><th>What differs</th><th>Who notices</th><th>State</th></tr>
-<tr><td><code>advertised-operations</code></td><td>The hello result listed fewer operations than the 53 of the original.</td><td>Nobody any more.</td><td><span class="tag gone">removed 2026-12-04</span> The Rust daemon advertises the same 53 in the same order.</td></tr>
+<tr><td><code>advertised-operations</code></td><td>The hello result used to list fewer operations than the original.</td><td>Nobody any more.</td><td><span class="tag gone">removed</span> The Rust daemon advertises the same operations in the same order.</td></tr>
 <tr><td><code>provider-digest</code></td><td>The original's digest hashes the file URLs of its provider modules. A native binary has no module URLs, so the Rust daemon hashes the manager package and version, the service configuration and the compiled identity of each provider (ADR-023).</td><td>A TypeScript client attached to a Rust daemon that was started without <code>--provider-digest</code>: it shows a build warning and offers a restart that would start the TypeScript daemon.</td><td><span class="tag ok">accepted, in use</span></td></tr>
-<tr><td><code>client-build-probe</code></td><td>Because the digests differ, the TypeScript client sends one extra read-only <code>host.status</code> after each hello. The tool drops that request and its reply, only directly after hello and only on the real client's connections.</td><td>Nobody. One request of under 1 ms per connection.</td><td><span class="tag ok">accepted, in use</span></td></tr></table>
+<tr><td><code>client-build-probe</code></td><td>Because the digests differ, the TypeScript client sends one extra read-only <code>host.status</code> after each hello. The tool drops that request and its reply, only directly after hello and only on the real client's connections.</td><td>The client sends one extra read-only request per connection.</td><td><span class="tag ok">accepted, in use</span></td></tr></table>
 <h3>What confirming means</h3>
 <ul>
 <li>Both remaining differences exist only in the mixed pair. A Rust client and a Rust daemon built together agree on the digest, and neither difference occurs.</li>
@@ -215,7 +214,7 @@ svg text{font:12px -apple-system,sans-serif;fill:var(--ink)}
 <li>If you choose option C above (Rust daemon under TypeScript clients for real users), the launcher must pass the digest arguments, or users see the build warning. That is the one case where this decision reaches a user.</li>
 </ul>
 <h3>Other declared differences, for completeness</h3>
-<p>Five more were added after ADR-017, each with its own ADR and accepted the same way. They are not part of this decision, and you can revoke any of them.</p>
+<p>These entries from the previous report are outside the ADR-017 decision. Each has its own ADR.</p>
 <table><tr><th>Name</th><th>ADR</th><th>What is not compared</th></tr>
 <tr><td><code>streaming-usage</code></td><td>022</td><td>Usage on a streaming delta. The original's value depends on network timing. Rust reports usage as of the event.</td></tr>
 <tr><td><code>transport-failure-diagnostic</code></td><td>026</td><td>The JavaScript stack trace and runtime error text in a transport failure diagnostic. Type, details and timestamps are compared.</td></tr>
@@ -223,11 +222,29 @@ svg text{font:12px -apple-system,sans-serif;fill:var(--ink)}
 <tr><td><code>response-failure-diagnostic-position</code></td><td>035</td><td>The position of one key in a Bedrock failure message. Its content is compared.</td></tr>
 <tr><td><code>llama-command-source</code></td><td>037</td><td>The source path of the llama.cpp command. Rust reports an inline source, not a path on the build machine.</td></tr></table>
 
+<h2>What the sync with main brought</h2>
+<p>The branch merged main's ten commits, including Pi 1.8.0, in <code>003a09a4</code> and recorded the comparisons again from the merged TypeScript build. The <a href="../research/main-sync-felan.md#L170">Felan checklist, lines 170 to 177</a>, records 18 done, 5 already present, 4 not applicable and 4 open. The <a href="../research/main-sync-pi.md#L769">Pi checklist, lines 769 to 776</a>, records 34 done, 6 already present, 27 not applicable and 4 open. Those are the checklist counts before X19 attached Claude Code's worker hooks in <code>29d6749a</code>. See <a href="../../docs/rust/DECISIONS.md#L241">ADR-040, lines 241 to 245</a>.</p>
+<p>The <a href="../MAP.md#L243">sync map, lines 243 to 244</a>, and the checklists identify these follow-ups:</p>
+<ul>
+<li>W1 still covers Windows session directory protection, command-backed credentials, and native comparisons for Bash lookup and transport.</li>
+<li>Tree copy needs a native clipboard adapter and a test for the WSL clipboard fallback.</li>
+<li>Savings compaction still needs cancellation or draining at provider shutdown. A Claude Code worker's mid-turn cancellation remains open, and a child's Powerline still needs a recorded case.</li>
+<li>The TypeScript terminal restart with a held run has no recording to compare against. Separately, C8 tracks the Rust terminal client's intermittent failure against the TypeScript daemon. The reported difference in the browser dialog remains open as V10b.</li>
+</ul>
+<p>The <a href="../BUGS.md#L7">defect ledger, lines 7 to 13</a>, lists 103 defects of the Rust port, 11 bugs of the TypeScript original and 44 defects of the comparison tools, fixtures and recordings. This sync added port findings <a href="../BUGS.md#L1136">R-099 to R-103</a> and comparison findings <a href="../BUGS.md#L1747">C-040 to C-044</a>.</p>
+<h3>Findings you may want to fix in TypeScript</h3>
+<table><tr><th>Finding</th><th>What the fixture showed</th></tr>
+<tr><td><a href="../BUGS.md#L1281">T-009, ledger lines 1281 to 1291</a></td><td>In the fixture only, Page Up and Page Down scrolled the transcript behind a generic form instead of paging the form's text.</td></tr>
+<tr><td><a href="../BUGS.md#L1292">T-010, ledger lines 1292 to 1302</a></td><td>In the fixture only, the TypeScript terminal client stayed on <code>Reconnecting…</code> after an in-place restart with a held run.</td></tr>
+<tr><td><a href="../BUGS.md#L1303">T-011, ledger lines 1303 to 1313</a></td><td>In the fixture only, the TypeScript terminal client sent the same <code>session.history</code> request 64 times while a child's older page was loading.</td></tr>
+<tr><td><a href="../MAP.md#L206">ACP, sync map lines 206 and 244</a></td><td>In the fixture only, the <code>permission-allow</code> exchange differed once between two runs of the TypeScript original.</td></tr>
+</table>
+
 <h2>What I need from you</h2>
+<p>Decision 1 stands. Continue the separate-home trial before deciding on F1.</p>
 <ol>
-<li>Decision 1: option A, B, C or D.</li>
-<li>Decision 2: confirm or revoke ADR-017 (the two remaining differences).</li>
-<li>Row 1 of section 5 is closed: you accepted the change on 2026-12-06, and the measurement that followed showed it is not needed.</li>
+<li>For decision 2, confirm or revoke ADR-017.</li>
+<li>For V10b, send a description or screenshot of the browser permission dialog as the TypeScript TUI shows it. The <a href="../MAP.md#L208">sync map, line 208</a>, records identical text and action screens in the tmux comparison.</li>
+<li>Confirm whether to push <code>feat/rust-port</code>. At <code>0bae0614</code>, the branch was 73 commits ahead of the local GitHub tracking ref, measured with <code>git rev-list --count origin/feat/rust-port..HEAD</code>.</li>
 </ol>
-<p class="sub">Sources: <code>rust/tools/perf-compare/m7/report.md</code>, <code>rust/tools/client-perf/m7/report.md</code>, <code>rust/research/compat-vs-performance.md</code>, <code>rust/DECISIONS.md</code> (ADR-017, 021, 023), <code>rust/session-cases/declared-differences.json</code>, <code>rust/INCOMPATIBILITIES.md</code>.</p>
 </main></html>
