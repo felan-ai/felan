@@ -49,6 +49,10 @@ Each comparison tool uses one fixed `/tmp` directory. Never run two runs of the 
 
 ## Known traps
 
+- While units run, commit from the git index only: `git add` the exact files of one unit, look at `git diff --cached --name-only`, then `git commit` without a path. `git commit -- <directory>` commits the working tree of that directory, files of running units included. That happened once on 2026-12-06 and was undone with `git reset --soft HEAD~1` and `git reset HEAD -- <the other files>`, which leave the working tree alone.
+- The comparison tools read scenarios from the working tree, so a gate from the index also runs scenarios that a running unit has just added and fails them. Check whether a failing case is tracked before reading it as a regression.
+- `k4/restart-question` failed once in five runs on 2026-12-06 under load (`control-store.json:51:40`, a message id from a uuid where the reference has one from an entry) and matched four times after. Not examined yet.
+
 - `RULES.md` holds the port rules. Read `AGENTS.md` before starting a daemon or a client. The production daemon on this machine must never be touched.
 - Subagents run out of turns in about a third of the tasks. Tell each task when to stop adding work and to reserve its last turns for the report. A unit that ends "blocked" on its own gate is often complete enough to verify and commit.
 - A subagent's numbers are not evidence. Rerun the checks. Under load one comparison case can fail once and pass on the rerun: repeat at a gate.

@@ -210,16 +210,16 @@ The user tried the trial build and asked for three things: bring the fixes of ma
 
 | X16 | The bash wait is capped at the configured value and its declaration says so; codemode follows Pi 1.8.0 | felan-ext-background-bash, felan-ext-codemode, k15 |  | leaf | done, `e025f61b`. With this change alone the Rust daemon matches 172 session recordings of the merged build, where it matched 10 before. New scenario `k15/bash-foreground-cap` |
 | X17 | The Antigravity provider as a crate | felan-ext-antigravity (new) |  | leaf | done, `b7103811`. 78 cases recorded from the original against a stub `agy` replay in Rust. Not in the host yet (K26) |
-| K23 | Finished children are unloaded, their summaries reused, the execution list keeps paging, a new session directory is created safely | named files of felan-daemon, felan-store |  | core | open |
+| K23 | Finished children are unloaded, their summaries reused, the execution list keeps paging, a new session directory is created safely | named files of felan-daemon, felan-store |  | core | done, `8cd03bc0`. Proof by counting tests and tests with a controlled clock; the session-directory scenario and the paging case are recorded from the merged build. Found and fixed: a child's process row carried the child as root (R-099) |
 | K24 | Older history keeps paging while a session runs, in the daemon and every client | felan-daemon, felan-client, felan-tui, felan-acp | K23 | core | open |
-| K25 | Savings scans are shared and read archives; a child's Powerline does no shared work | felan-daemon usage, felan-cli savings, felan-ext-powerline | K23 | core | open |
+| K25 | Savings scans are shared and read archives; a child's Powerline does no shared work | felan-daemon usage, felan-cli savings, felan-ext-powerline | K23 | core | done, `8e129ae1`. Open: the packaged savings cases and the child footer scenario with the Rust build wait for K26 |
 | C7 | Restart from the CLI and the TUI holds running work before it drains | felan-client, felan-cli, felan-tui | K24 | leaf | open |
 | P13 | The model catalog of Pi 1.8.0 and the auth version gate | felan-catalog, felan-auth |  | leaf | done, `a3771264`. 43 providers, 1,666 chat models, 75 image models, 104 classifiers. The 14 new static Radius entries are in the raw catalog and not exposed |
-| P14 | The chat adapters follow Pi 1.8.0, llama.cpp included | felan-models, felan-models-responses, -google, -anthropic, -bedrock, -mistral, -pi-messages, -llama |  | leaf | open |
-| P15 | The classifier and image adapters follow Pi 1.8.0 | felan-models-classifiers |  | leaf | open |
+| P14 | The chat adapters follow Pi 1.8.0, llama.cpp included | felan-models, felan-models-responses, -google, -anthropic, -bedrock, -mistral, -pi-messages, -llama |  | leaf | done, `b304c9f1`. 1,792 recorded cases. Two faults of the port found and fixed (R-100, R-101) |
+| P15 | The classifier and image adapters follow Pi 1.8.0 | felan-models-classifiers |  | leaf | done, `7276eb1b`. 398 recorded cases with 507 loopback requests |
 | P16 | Compaction follows Pi 1.8.0 | felan-compaction |  | leaf | done, `85d18b71`. 161 recorded cases replay. The engine's own copy of the patterns is K28 |
 | U8 | The terminal crates follow Pi 1.8.0, with coverage for ignored key releases | felan-tui-input, -editor, -markdown, -core, -screen, -widgets, -dialogs |  | leaf | done, `b3360093`. Seven behaviour changes of pi-tui with recorded cases; the screen and widget recordings did not change. The tmux catalogs run with G2 |
-| K27 | The daemon's model host, OAuth callbacks and HTML export template follow Pi 1.8.0 | named files of felan-daemon, k12 | P13, P15 | core | open |
+| K27 | The daemon's model host, OAuth callbacks and HTML export template follow Pi 1.8.0 | named files of felan-daemon, k12 | P13, P15 | core | done, `30532471`. All of k7, k12, k19 and both export cases match |
 | K28 | The engine, session storage and the extension contract follow Pi 1.8.0 | felan-engine, felan-session, felan-extension | K23 | core | open |
 | K26 | Antigravity in the default host of the Rust build | Cargo.toml, felan-daemon-bin, felan-daemon setup and workers, host files | X17, K25, K27 | core | open |
 | G2 | Full verification after the sync, and the trial binary installed again | repository | all of the above, K22 | coordinating session | open |
