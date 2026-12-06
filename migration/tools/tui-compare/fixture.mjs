@@ -224,6 +224,11 @@ esac
   copyFileSync(host.file, join(agent, 'host.json'));
   const auth = scenario.fixtureCredential ? { m1: { type: 'api_key', key: 'local-fixture' } } : {};
   writeFileSync(join(agent, 'auth.json'), JSON.stringify(auth), { mode: 0o600 });
+  if (scenario.fullToolDisplay === true) {
+    const settings = join(rt, 'client', 'tui');
+    mkdirSync(settings, { recursive: true, mode: 0o700 });
+    writeFileSync(join(settings, 'settings.json'), JSON.stringify({ toolDisplay: 'full' }), { flag: 'wx' });
+  }
   if (scenario.mcpFixture) {
     writeFileSync(join(agent, 'mcp.json'), JSON.stringify(mcpConfig(scenario.mcpFixture)), { flag: 'wx' });
   }

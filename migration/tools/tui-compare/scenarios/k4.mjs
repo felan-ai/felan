@@ -1,6 +1,7 @@
 import { keys, screen, settle } from '../../../../scripts/tui-parity/scenarios/helpers.mjs';
 import { webOrigin } from '../../session-compare/web-fixture.mjs';
 import prewalkReview from './prewalk-review.mjs';
+import browserConsent from './v10.mjs';
 
 const until = text => ({ wait: { text, timeoutMs: 20000 } });
 const stable = () => settle(3500);
@@ -129,4 +130,5 @@ export default [
     id: 'k4-slash-list',
     steps: [{ text: '/' }, stable(), screen('commands')],
   },
+  ...browserConsent,
 ];

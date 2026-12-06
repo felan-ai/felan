@@ -1,6 +1,6 @@
 # Defects found during the Rust port
 
-This ledger covers the 349 commits in `6936aa85..2b7b0834`, as of 2026-12-06. It separates defects in the Rust port, bugs in the TypeScript original found during the port, and defects in the comparison tools, fixtures and recordings.
+This ledger covers the 349 commits in `6936aa85..2b7b0834`, as of 2026-12-06. Entries for later commits are added as they are fixed. It separates defects in the Rust port, bugs in the TypeScript original found during the port, and defects in the comparison tools, fixtures and recordings.
 
 The coordinating session adds an entry in the commit that fixes the defect or the next commit. Use the fixing commit date and the discovery evidence in Found. Record the affected crate or tool, the symptom, the cause, the fix hashes, and the test or scenario that would catch it in Held by. Write `nothing` if no such check was found. Keep one entry per defect, even if the fix took more than one commit. A fix hash is evidence for its entry unless a more specific source is given. Source paths and line numbers refer to the tree at `2b7b0834`.
 
@@ -9,7 +9,7 @@ The coordinating session adds an entry in the commit that fixes the defect or th
 | Group | Entries |
 | --- | ---: |
 | Defects of the Rust port | 98 |
-| Bugs of the TypeScript original | 8 |
+| Bugs of the TypeScript original | 9 |
 | Defects of comparison tools, fixtures and recordings | 39 |
 
 Counts by crate or tool are below. The shared WAL readiness check appears under both tools, but counts once in the group total.
@@ -41,6 +41,7 @@ Counts by crate or tool are below. The shared WAL readiness check appears under 
 | `felan-tui` | 25 | 1 | 0 |
 | `felan-tui-agents` | 0 | 1 | 0 |
 | `felan-tui-dialogs` | 0 | 2 | 0 |
+| `felan-tui-forms` | 0 | 1 | 0 |
 | `felan-tui-markdown` | 1 | 0 | 0 |
 | `felan-tui-screen` | 2 | 0 | 0 |
 | `felan-tui-view` | 2 | 0 | 0 |
@@ -1218,6 +1219,17 @@ Counts by crate or tool are below. The shared WAL readiness check appears under 
 | Cause | The settings fallback and the daemon default disagree. The Rust settings fallback is at `crates/felan-tui/src/settings.rs:257` and the retained behavior is recorded in `d8d9e4e5`. |
 | Fix | Not fixed. `30512acb` introduced the Rust settings fallback and `19f24190` added the daemon mode. |
 | Held by | nothing. |
+
+### T-009 Page keys did not page the text of a generic form
+
+| Field | Record |
+| --- | --- |
+| Found | 2026-12-06. The user reported that the browser consent dialog of the Rust client did not look like the original's. The new tmux scenarios for that form showed both clients drawing the same two screens, and showed that Page Up and Page Down do not move the text in either. |
+| Where | `felan-tui-forms`, original `apps/felan/src/tui/generic-ui.ts` |
+| Symptom | Under the text of a form without its own renderer the hint offers `PgUp/PgDn page`. On the alternate screen those keys scrolled the transcript behind the text. With a long text, such as a consent form with a long reason, the last lines could be reached only with the arrow keys. |
+| Cause | The reader component does not claim the keys that the alternate screen gives to the transcript. The Rust port had copied that. The Rust reader now claims them (I-031). It was not reported upstream as far as the records show. |
+| Fix | The commit that adds this entry, for the Rust client. The original is unchanged. |
+| Held by | `generic_reader_pages_on_the_alternate_screen` in `crates/felan-tui-forms/tests/parity.rs`. |
 
 ## Defects of comparison tools, fixtures and recordings
 

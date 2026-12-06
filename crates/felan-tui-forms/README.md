@@ -34,6 +34,27 @@ cargo-clippy clippy -p felan-tui-forms --all-targets -- -D warnings
 
 Set `FELAN_FORMS_CASE` to a script name prefix to narrow the form replay.
 
+## Browser consent in tmux
+
+Run the four consent cases from the repository root with Node.js 22.23.4 and tmux. Use the `FELAN_TUI_RUST_CLIENT` environment variable to give the runner an absolute path to the release `felan` executable. Run one comparison at a time.
+
+```sh
+consent() {
+  node migration/tools/tui-compare/run.mjs \
+    --host-config migration/session-cases/tui/host.k4.json \
+    --scenario v10-browser-deny --scenario v10-browser-dismiss \
+    --scenario v10-browser-cancel-action --scenario v10-browser-scroll --keep "$@"
+}
+consent --pair ts,ts
+consent --pair ts,ts
+consent --clients ts,rust --pair ts,ts
+FELAN_TUI_RUST_DAEMON=self consent --clients ts,rust --pair ts,rust
+```
+
+Each run prints the directory containing the text and ANSI panes. The `.a` files are the TypeScript reference. The `.b` files are the second client. The cases use the full tool display so the transcript shows the actual `cancelled` result without comparing elapsed wall time. They never accept Chrome access. The fixture also disables Chrome discovery.
+
+Set `FELAN_TUI_BROWSER_PAGE_KEYS=1` to also record the page keys in `v10-browser-scroll`. Those two checkpoints differ on the alternate screen because the original sends the keys to the transcript instead of the reader. `generic_reader_pages_on_the_alternate_screen` checks the Rust reader against the original's main-screen component recording, where it receives both keys.
+
 ## Use from the application
 
 - Implement `FormHost::custom`, `select`, `input`, `editor` and `notify` on the dialog host. Its futures are `Send` so `felan-client` can use the driver. Send requests to the terminal thread if it owns non-`Send` components. Do not retain a TUI borrow while a dialog is open.

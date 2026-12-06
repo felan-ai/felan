@@ -200,14 +200,30 @@ The user tried the trial build and asked for three things: bring the fixes of ma
 | Key | Unit | Scope | Needs | Kind | State |
 | --- | --- | --- | --- | --- | --- |
 | S0 | Main merged into the branch, TypeScript workspace installed and built again | repository |  | coordinating session | done, `003a09a4`. No conflicts. Pi 1.8.0, `@felan-ai/felan` 0.42.2, daemon 0.8.15 |
-| S1a | Survey: what each of the ten commits of main needs in the Rust build | migration/research/main-sync-felan.md | S0 | leaf | open |
-| S1b | Survey: what Pi 1.8.0 changes for the crates that copy Pi | migration/research/main-sync-pi.md | S0 | leaf | open |
-| S2 | Every session, command-line and ACP reference recorded again from the merged build | migration/session-cases, migration/cli-cases, migration/acp-cases | S0 | coordinating session | open |
-| Q1 | Ledger of the defects found and fixed during the port | migration/BUGS.md |  | leaf | open |
-| V10 | The browser consent form in the Rust TUI. Reported by the user: it shows only text. Both daemons send the same form, and no tmux scenario covered it | felan-tui, felan-tui-forms, felan-tui-dialogs, felan-tui-view, tmux scenarios | S0 | leaf | open |
+| S1a | Survey: what each of the ten commits of main needs in the Rust build | migration/research/main-sync-felan.md | S0 | leaf | done, `ca70e46c`. 31 changes: 5 the Rust build already has, 17 it must take, 4 that do not apply, 5 new. Nine port units |
+| S1b | Survey: what Pi 1.8.0 changes for the crates that copy Pi | migration/research/main-sync-pi.md | S0 | leaf | done, `47b159b4`. pi-ai, pi-tui, pi-coding-agent and pi-codemode need changes; pi-mcp has no Rust copy; the catalog changes 26 provider payloads |
+| S2 | Every session reference recorded again from the merged build | migration/session-cases | S0 | coordinating session | done, `13bb6fb9`. Under the comparison's rules, with versions, the bash description and digests substituted, 166 of 190 cases are otherwise unchanged; the rest follow Antigravity, the catalog of Pi 1.8.0 and the HTML export. Before any port unit the Rust daemon matched 10 cases, because the changed bash declaration is in almost every recording |
+| S2b | Command-line, ACP and application references recorded again | migration/cli-cases, migration/acp-cases, migration/app-cases, recordings inside felan-cli, felan-client, felan-acp | S0 | leaf | open |
+| Q1 | Ledger of the defects found and fixed during the port | migration/BUGS.md |  | leaf | done, `ca70e46c`. 98 defects of the port, 8 of the original, 39 of the tools, three of them false matches |
+| V10 | The browser consent form in the Rust TUI. Reported by the user: it shows only text, unlike the original | felan-tui-forms, tmux scenarios | S0 | leaf | not reproduced. Four new tmux scenarios (`v10-browser-deny`, `-dismiss`, `-cancel-action`, `-scroll`) show both clients drawing the same two screens, the text and then the list of actions, on both daemons. The user's installed original is the build of main, with the same three source files. Asked on 2026-12-06, the user said the original looks different and did not say how. One difference found on the way and fixed in the Rust client: page keys now page the text (I-031, T-009 in `BUGS.md`). Open: what the user sees in the original |
 | K22 | A new session is reported ready before the extensions finish their startup work. Accepted by the user as an incompatibility | core crates | the daemon units that follow S1a | core | open |
 
-The port units for the changes of main are added to this table when S1a and S1b have named them.
+| X16 | The bash wait is capped at the configured value and its declaration says so; codemode follows Pi 1.8.0 | felan-ext-background-bash, felan-ext-codemode, k15 |  | leaf | open |
+| X17 | The Antigravity provider as a crate | felan-ext-antigravity (new) |  | leaf | open |
+| K23 | Finished children are unloaded, their summaries reused, the execution list keeps paging, a new session directory is created safely | named files of felan-daemon, felan-store |  | core | open |
+| K24 | Older history keeps paging while a session runs, in the daemon and every client | felan-daemon, felan-client, felan-tui, felan-acp | K23 | core | open |
+| K25 | Savings scans are shared and read archives; a child's Powerline does no shared work | felan-daemon usage, felan-cli savings, felan-ext-powerline | K23 | core | open |
+| C7 | Restart from the CLI and the TUI holds running work before it drains | felan-client, felan-cli, felan-tui | K24 | leaf | open |
+| P13 | The model catalog of Pi 1.8.0 and the auth version gate | felan-catalog, felan-auth |  | leaf | open |
+| P14 | The chat adapters follow Pi 1.8.0, llama.cpp included | felan-models, felan-models-responses, -google, -anthropic, -bedrock, -mistral, -pi-messages, -llama |  | leaf | open |
+| P15 | The classifier and image adapters follow Pi 1.8.0 | felan-models-classifiers |  | leaf | open |
+| P16 | Compaction follows Pi 1.8.0 | felan-compaction |  | leaf | open |
+| U8 | The terminal crates follow Pi 1.8.0, with coverage for ignored key releases | felan-tui-input, -editor, -markdown, -core, -screen, -widgets, -dialogs |  | leaf | open |
+| K27 | The daemon's model host, OAuth callbacks, HTML export template, session storage and the engine's retry rules follow Pi 1.8.0 | felan-daemon, felan-engine, felan-session, felan-extension | P13, P15, K24 | core | open |
+| K26 | Antigravity in the default host of the Rust build | Cargo.toml, felan-daemon-bin, felan-daemon setup and workers, host files | X17, K25, K27 | core | open |
+| G2 | Full verification after the sync, and the trial binary installed again | repository | all of the above, K22 | coordinating session | open |
+
+Held with W1: the Windows session directory protection of `db3ff284` and the runtime comparison of native Windows Bash lookup.
 
 ## State after M7 (2026-12-04)
 

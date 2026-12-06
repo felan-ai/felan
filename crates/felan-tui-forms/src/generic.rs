@@ -133,6 +133,10 @@ impl Component for ReadText {
     fn handles_input(&self) -> bool {
         true
     }
+
+    fn captures_viewport_input(&self) -> bool {
+        true
+    }
 }
 
 async fn read_text(ui: &impl FormHost, message: &str, signal: &CancellationToken) -> Result<bool> {

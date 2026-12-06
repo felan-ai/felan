@@ -175,6 +175,9 @@ The original runs QuickJS-NG compiled to WebAssembly. The Rust build compiles th
 - A malformed `// @options` line reports the JSON error of the Rust parser, not of `JSON.parse`. The text before the colon is the same. The recorded case is `options-bad-json`.
 - The original needs about 90 ms to start its engine for a script, and the Rust engine starts within one 25 ms batch of tool frames. A nested call's first `running` frame can therefore be published before the branch update of the assistant entry, and the parent's progress frame can merge into the parent's first `running` frame, so one frame fewer is sent. Seen in three of three runs of an ungated scenario on 2026-12-05. The transcript, the tool result and the final state of every tool are the same. The recorded scenarios of host `k15` hold the script's start on an event so that both daemons give one order.
 
+### I-031 Page keys in the text of a form without its own renderer (`felan-tui-forms`)
+A form or presentation that no extension draws itself is shown as a page of text first, then as a list of its actions. The browser consent form (`Authorize existing Chrome?`) is one. The hint under the text reads `↑/↓ scroll · PgUp/PgDn page · Enter continue · Esc dismiss`. On the alternate screen the original sends Page Up and Page Down to the transcript behind the text, so the text does not page and a long text cannot be read to its end with those keys. The Rust client pages the text, as the hint says. Arrow keys, Enter and Escape are equal. The tmux scenario `v10-browser-scroll` compares the page keys only when `FELAN_TUI_BROWSER_PAGE_KEYS=1` is set, and then two checkpoints differ. In the original the component at `apps/felan/src/tui/generic-ui.ts:82` would have to set `capturesViewportInput`.
+
 ## Small differences in diagnostics
 
 - Invalid model configuration and invalid JSON report the Rust parser's wording, not the TypeBox or V8 text. Error codes are equal.

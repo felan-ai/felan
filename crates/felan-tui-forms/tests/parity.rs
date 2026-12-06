@@ -103,6 +103,7 @@ impl Terminal for FakeTerminal {
 
 struct RecordingHost {
     spec: Value,
+    alternate: bool,
     call: AtomicUsize,
     errors: Mutex<Vec<String>>,
     notices: Mutex<Vec<Value>>,
@@ -110,6 +111,17 @@ struct RecordingHost {
 }
 
 impl RecordingHost {
+    fn new(spec: Value, alternate: bool) -> Self {
+        Self {
+            spec,
+            alternate,
+            call: AtomicUsize::new(0),
+            errors: Mutex::default(),
+            notices: Mutex::default(),
+            mounts: AtomicUsize::new(0),
+        }
+    }
+
     fn check(&self, description: impl AsRef<str>, actual: impl Serialize, expected: &Value) {
         if let Err(diff) = compare(actual, expected) {
             self.errors
@@ -140,7 +152,11 @@ impl RecordingHost {
             cols: width + 2,
             rows,
         };
-        let mut tui = Tui::new(terminal, Default::default());
+        let mut tui = if self.alternate {
+            Tui::new_alternate(terminal, Default::default(), Default::default())
+        } else {
+            Tui::new(terminal, Default::default())
+        };
         let images = tui.terminal_images();
         let env = FormEnvironment {
             tui: tui.host(),
@@ -438,13 +454,7 @@ async fn forms_match_original() {
         if std::env::var("FELAN_FORMS_CASE").is_ok_and(|prefix| !name.starts_with(&prefix)) {
             continue;
         }
-        let host = RecordingHost {
-            spec,
-            call: AtomicUsize::new(0),
-            errors: Mutex::default(),
-            notices: Mutex::default(),
-            mounts: AtomicUsize::new(0),
-        };
+        let host = RecordingHost::new(spec, false);
         let errors = run(&host).await;
         cases += 1;
         dialog_calls += array(&host.spec["calls"]).len();
@@ -470,6 +480,17 @@ async fn forms_match_original() {
         "{matching}/{cases} scripts matched. Compared {checkpoints} custom render checkpoints and {dialog_calls} dialog calls."
     );
     assert!(failures.is_empty(), "{}", failures.join("\n"));
+}
+
+#[tokio::test]
+async fn generic_reader_pages_on_the_alternate_screen() {
+    let spec = include_str!("../cases/forms.jsonl")
+        .lines()
+        .map(|line| felan_json::parse(line).unwrap())
+        .find(|spec| spec["name"] == "generic-display-scroll")
+        .unwrap();
+    let errors = run(&RecordingHost::new(spec, true)).await;
+    assert!(errors.is_empty(), "{}", errors.join("\n"));
 }
 
 #[test]
