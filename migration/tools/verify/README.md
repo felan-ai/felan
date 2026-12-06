@@ -12,9 +12,10 @@ A full run takes about two hours. Start it on a clean worktree and a quiet machi
 | --- | --- |
 | `build` | Release build of `felan-cli` and `felan-daemon-bin`, and the libraries both binaries link |
 | `perf` | `tools/perf-compare` and `tools/client-perf`, first, while the machine is quiet. Results under each tool's `results/verify` |
-| `static` | Format, lint with warnings denied and tests for the workspace |
+| `static` | Format, lint with warnings denied and tests for the workspace, then lint and tests again with the `migration` feature, which runs the original under Node |
 | `tools` | The tests of every comparison tool, and the three live process tests on both daemons |
-| `session` | All session recordings on ten hosts, on the Rust daemon and on the TypeScript daemon |
+| `session` | All session recordings on fourteen hosts, on the Rust daemon and on the TypeScript daemon |
+| `extra` | The cases a catalog cannot express, each with a runner of its own: the session directory, paging of the execution list, the capped bash wait, Antigravity and the Claude Code worker with stub programs, the restart cases of the command line and the terminal client, and history paging over ACP and in the terminal client |
 | `cli`, `acp` | The command-line cases and the ACP exchanges with the Rust client on both daemons |
 | `tmux` | The three tmux catalogs with the Rust client on the TypeScript daemon, and again with the Rust client starting the daemon from its own executable |
 | `package` | Build, library check, pack and offline install of the package for this machine |

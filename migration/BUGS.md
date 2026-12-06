@@ -10,7 +10,7 @@ The coordinating session adds an entry in the commit that fixes the defect or th
 | --- | ---: |
 | Defects of the Rust port | 103 |
 | Bugs of the TypeScript original | 11 |
-| Defects of comparison tools, fixtures and recordings | 42 |
+| Defects of comparison tools, fixtures and recordings | 44 |
 
 Counts by crate or tool are below. The shared WAL readiness check appears under both tools, but counts once in the group total.
 
@@ -32,6 +32,7 @@ Counts by crate or tool are below. The shared WAL readiness check appears under 
 | `felan-ext-insights` | 1 | 0 | 0 |
 | `felan-ext-mcp` | 2 | 0 | 0 |
 | `felan-ext-memory` | 4 | 2 | 2 |
+| `felan-ext-powerline` | 0 | 0 | 1 |
 | `felan-ext-prewalk` | 1 | 0 | 0 |
 | `felan-extension` | 2 | 0 | 0 |
 | `felan-models` | 2 | 0 | 0 |
@@ -47,6 +48,7 @@ Counts by crate or tool are below. The shared WAL readiness check appears under 
 | `felan-tui-screen` | 2 | 0 | 0 |
 | `felan-tui-view` | 2 | 0 | 0 |
 | `linux-check` | 0 | 0 | 3 |
+| `packaging` | 0 | 0 | 1 |
 | `perf-compare` | 0 | 0 | 2 |
 | `session-compare` | 0 | 0 | 20 |
 | `tui-compare` | 0 | 0 | 5 |
@@ -1774,6 +1776,28 @@ False matches come first. The other entries follow by date.
 | Cause | Each trial creates a new `git` stub script. On macOS the first run of a new script under the sandbox takes 123 to 144 ms, and the memory extension runs `git` when a session starts. An installation with git installed does not pay that. With the stub run once first, the same binaries take 42 ms and 96 ms. |
 | Fix | The commit that adds this entry. The tool runs the stub once before it starts a daemon. Earlier reports keep their numbers and are superseded by the next run (ADR-041). |
 | Held by | nothing. `migration/tools/perf-compare/startup.mjs` measures both ways. |
+
+### C-043 The live Powerline oracle broke with main and one gate did not notice
+
+| Field | Record |
+| --- | --- |
+| Found | 2026-12-06. The final verification ran the whole workspace with the migration feature for the first time after the merge of main. |
+| Where | `felan-ext-powerline` tests |
+| Symptom | `tests::live_node_oracle` failed: the original's extension threw `Cannot read properties of undefined (reading 'id')`. The test runs the original under Node and compares it with the recording. |
+| Cause | Main's `b644dff8` made the extension read the lineage of the current session from the sessions service, and the oracle's stand-in for that service had none. The unit that ported the change updated the Rust stand-in and ran the tests without the migration feature, where this test is ignored. The coordinating session's gate for that unit ran the feature in a copy of the tree and counted the failure among the known failures of that copy. |
+| Fix | The commit that adds this entry. The stand-in reports a root session, and the recording matches again. The verification script now runs lint and tests with the migration feature. |
+| Held by | `live_node_oracle`, in every run of `migration/tools/verify/run.sh`. A recorded case for a child session is still missing: the child rule is held by a Rust test only. |
+
+### C-044 The packaging smoke test compared against the version of the earlier build
+
+| Field | Record |
+| --- | --- |
+| Found | 2026-12-06. The package stage of the final verification after the merge of main. |
+| Where | `packaging` |
+| Symptom | A false failure: the installed Rust package printed 0.42.2 and the recorded reference had 0.41.1. |
+| Cause | `packaging/reference.json` is a recording of the original's command line, and it was not recorded again with the other references. The verification script also packed with a fixed version. |
+| Fix | The commit that adds this entry. The reference is recorded from the merged build, and the script takes the version from the original's manifest. |
+| Held by | The package stage of `migration/tools/verify/run.sh`. |
 
 ## What this ledger does not cover
 

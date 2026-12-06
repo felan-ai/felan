@@ -6,7 +6,7 @@ export CARGO_TARGET_DIR=${CARGO_TARGET_DIR:-/tmp/felan-rust-target/parent} CARGO
 M=$(cd "$(dirname "$0")/../../.." && pwd -P)
 O=${FELAN_VERIFY_OUT:-/tmp/felan-verify}; mkdir -p "$O"
 C=$O/felan; D=$O/felan-daemon
-STAGES=${STAGES:-"build perf static tools session cli acp tmux package linux"}
+STAGES=${STAGES:-"build perf static tools session extra cli acp tmux package linux"}
 wait_gone() { for i in $(seq 1 "$2"); do /bin/ps -axww -o command= | /usr/bin/grep -v grep | /usr/bin/grep -q "$1" || return 0; sleep 15; done; return 1; }
 load() { sysctl -n vm.loadavg; }
 has() { case " $STAGES " in *" $1 "*) return 0 ;; *) return 1 ;; esac; }
@@ -43,6 +43,11 @@ if has static; then
   echo "== tests $(date +%T)"; /opt/homebrew/bin/cargo test --workspace > $O/test.log 2>&1; echo "test exit $?"
   /usr/bin/grep -E "^test result" $O/test.log | awk '{p+=$4; f+=$6; i+=$8} END {print "passed", p, "failed", f, "ignored", i}'
   /usr/bin/grep -E "FAILED|panicked|^error" $O/test.log | head -12 | cut -c1-220
+  # The migration feature turns on the tests that run the original under Node and compare with it.
+  echo "== lint with the migration feature $(date +%T)"; cargo-clippy clippy --workspace --all-targets --features migration -- -D warnings > $O/clippy-migration.log 2>&1; echo "clippy exit $?"
+  echo "== tests with the migration feature $(date +%T)"; /opt/homebrew/bin/cargo test --workspace --no-fail-fast --features migration > $O/test-migration.log 2>&1; echo "test exit $?"
+  /usr/bin/grep -E "^test result" $O/test-migration.log | awk '{p+=$4; f+=$6; i+=$8} END {print "passed", p, "failed", f, "ignored", i}'
+  /usr/bin/grep -E "FAILED|panicked|^error" $O/test-migration.log | head -12 | cut -c1-220
   cd $M
 fi
 
@@ -57,17 +62,50 @@ if has session; then
   for side in rust ts; do
     echo "== session recordings, $side daemon $(date +%T) load $(load)"
     total=0
-    for h in m1 k4 k4-title k7 k7b k8 packaged k9 k12 k16; do
-      wait_gone "session-compare/run.mjs" 240
+    for h in m1 k4 k4-title k7 k7b k8 packaged k9 k12 k16 k18 k15 k19 k20; do
+      wait_gone "session-compare/run.mjs\|session-cases/" 240
       if [ $side = rust ]; then a="--daemon-cmd $D"; else a="--daemon ts"; fi
       if [ $h = m1 ]; then node migration/tools/session-compare/run.mjs compare $a > $O/session-$side-$h.log 2>&1
       elif [ $h = k12 ]; then FELAN_COMPARE_HOST=k12 FELAN_COMPARE_ONLY=$K12 node migration/tools/session-compare/run.mjs compare $a > $O/session-$side-$h.log 2>&1
+      elif [ $h = k18 ]; then FELAN_COMPARE_HOST=k18 PI_OFFLINE=1 node migration/tools/session-compare/run.mjs compare $a > $O/session-$side-$h.log 2>&1
+      elif [ $h = k15 ] || [ $h = k19 ] || [ $h = k20 ]; then node migration/session-cases/$h/record.mjs compare $a > $O/session-$side-$h.log 2>&1
       else FELAN_COMPARE_HOST=$h node migration/tools/session-compare/run.mjs compare $a > $O/session-$side-$h.log 2>&1; fi
       e=$?; n=$(/usr/bin/grep -c ' matched$' $O/session-$side-$h.log); total=$((total+n))
       echo "$side $h exit $e matched $n"
     done
     echo "$side daemon total matched $total"
   done
+fi
+
+if has extra; then
+  # Cases that a catalog cannot express and that have a runner of their own. Each compares against a recording of the original.
+  echo "== cases with their own runner $(date +%T) load $(load)"
+  xfail=0
+  x() { local name=$1; shift
+    wait_gone "session-compare/run.mjs\|session-cases/\|cases/record-\|cli-compare/run.mjs\|cli-cases/restart\|acp-compare/run.mjs\|acp-cases/live-history\|tui-compare" 240
+    "$@" > $O/extra-$name.log 2>&1; local e=$?; [ $e = 0 ] || xfail=$((xfail+1))
+    echo "$name: exit $e :: $(/usr/bin/grep -v '^$' $O/extra-$name.log | tail -1 | cut -c1-110)"; }
+  R="--only control-only --only active --only lost --only refused --only force --only no-hold"
+  T="--scenario relaunch --scenario refused --scenario no-hold"
+  x session-directory-ts node crates/felan-daemon/cases/record-session-directory.mjs compare --daemon ts
+  x session-directory-rust node crates/felan-daemon/cases/record-session-directory.mjs compare --daemon-cmd $D
+  x execution-pages-ts node crates/felan-daemon/cases/record-execution-pages.mjs compare --daemon ts
+  x bash-cap-ts node migration/session-cases/k15/record-bash-foreground-cap.mjs compare --daemon ts
+  x bash-cap-rust node migration/session-cases/k15/record-bash-foreground-cap.mjs compare --daemon-cmd $D
+  x antigravity-ts node migration/session-cases/scenarios-packaged/antigravity/record.mjs
+  x antigravity-rust node migration/session-cases/scenarios-packaged/antigravity/record.mjs --daemon-cmd=$D
+  x claude-code-worker-ts node migration/session-cases/scenarios-packaged/claude-code-worker/record.mjs
+  x claude-code-worker-rust node migration/session-cases/scenarios-packaged/claude-code-worker/record.mjs --daemon-cmd=$D
+  x restart-cli-ts-daemon node migration/cli-cases/restart/run.mjs compare $R --client-cmd $C
+  x restart-cli-rust-daemon node migration/cli-cases/restart/run.mjs compare $R --client-cmd $C --daemon-cmd $D
+  x restart-tui-ts-daemon node migration/tools/tui-compare/scenarios/restart/run.mjs compare $T --client-cmd $C
+  x restart-tui-rust-daemon node migration/tools/tui-compare/scenarios/restart/run.mjs compare $T --client-cmd $C --daemon-cmd $D
+  x acp-live-history-ts-daemon node migration/acp-cases/live-history/run.mjs compare $C ts
+  x acp-live-history-rust-daemon node migration/acp-cases/live-history/run.mjs compare $C $D
+  x acp-live-history-ts-client node migration/acp-cases/live-history/run.mjs compare ts $D
+  x tui-history-root-ts-daemon node migration/tools/tui-compare/scenarios/history/run.mjs compare $C ts
+  x tui-history-root-rust-daemon node migration/tools/tui-compare/scenarios/history/run.mjs compare $C $D
+  echo "cases with their own runner: $xfail failed"
 fi
 
 if has cli; then
@@ -107,7 +145,8 @@ if has package; then
   T=aarch64-apple-darwin
   FELAN_MACOS_CACHE_SEED="$HOME/.cargo" packaging/build.sh "$H" $T baseline "$out" > $O/package-build.log 2>&1; echo "build exit $?"
   packaging/links.sh $T "$out/$T/baseline/felan" > $O/package-links.log 2>&1; echo "links exit $? :: $(tail -1 $O/package-links.log | cut -c1-160)"
-  main=$(packaging/pack.mjs 0.41.1 "$out" main 2>$O/package-pack.log); platform=$(packaging/pack.mjs 0.41.1 "$out" $T "$out/$T/baseline/felan" 2>>$O/package-pack.log)
+  V=$(node -p "require('./apps/felan/package.json').version")
+  main=$(packaging/pack.mjs $V "$out" main 2>$O/package-pack.log); platform=$(packaging/pack.mjs $V "$out" $T "$out/$T/baseline/felan" 2>>$O/package-pack.log)
   echo "packed: $(basename "$main") $(stat -f %z "$main" 2>/dev/null) bytes, $(basename "$platform") $(stat -f %z "$platform" 2>/dev/null) bytes"
   packaging/install.sh $T "$main" "$platform" > $O/package-install.log 2>&1; echo "install exit $? :: $(tail -1 $O/package-install.log | cut -c1-160)"
   packaging/check.sh local > $O/package-check.log 2>&1; echo "check exit $?"

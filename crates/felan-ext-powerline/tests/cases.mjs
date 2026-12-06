@@ -12,7 +12,7 @@ export async function collect(module){
     if(config.periodDays){model={provider:'anthropic',id:'claude-fixture',reasoning:true,contextWindow:8192};ctx.model=model;ctx.thinkingLevel='off';
       providers['felan.models']={getSubscriptionUsage:async(ref,{signal})=>{serviceCalls.subscription.push([ref,!!signal]);await new Promise(r=>gate.model=r);return {ok:true,data:{five_hour:{utilization:25},seven_day:{utilization:50}}};}};
       providers['felan.usage']={querySavings:async({from,to,signal})=>{serviceCalls.savings.push([Math.floor(to/86400000)-from/86400000+1,!!signal]);await new Promise(r=>gate.savings=r);return {savedCostUsd:1.25,hasUnpricedMeasurements:false}}};
-      providers['felan.sessions']={subscribe:()=>()=>serviceCalls.unsubscribe.push(true),executions:async({includeDescendants,cursor,signal})=>{serviceCalls.sessions.push([includeDescendants,cursor??null,!!signal]);if(!cursor)await new Promise(r=>gate.sessions=r);return {items:[{usage:{input:cursor?20:10,output:1,cacheRead:2,cacheWrite:3,cost:0.5}}],nextCursor:cursor?undefined:'next'};}};
+      providers['felan.sessions']={current:{id:'fixture-root',root:'fixture-root'},subscribe:()=>()=>serviceCalls.unsubscribe.push(true),executions:async({includeDescendants,cursor,signal})=>{serviceCalls.sessions.push([includeDescendants,cursor??null,!!signal]);if(!cursor)await new Promise(r=>gate.sessions=r);return {items:[{usage:{input:cursor?20:10,output:1,cacheRead:2,cacheWrite:3,cost:0.5}}],nextCursor:cursor?undefined:'next'};}};
     }
     if(variant?.startsWith('claude-')){
       model=ctx.model={provider:'claude-code',id:'opus',reasoning:true,contextWindow:8192};ctx.thinkingLevel='off';

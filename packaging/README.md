@@ -66,7 +66,7 @@ packaging/check.sh local
 Pack the main package and all four platform packages into the temporary build output. Match the package version to the intended release version. These commands do not call the registry for Felan packages or run package lifecycle scripts.
 
 ```sh
-version=0.41.1
+version=0.42.2
 main=$(packaging/pack.mjs "$version" "$out" main)
 for target in aarch64-apple-darwin x86_64-apple-darwin \
               aarch64-unknown-linux-gnu x86_64-unknown-linux-gnu; do
