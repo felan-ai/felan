@@ -1,0 +1,421 @@
+[
+  {
+    "name": "defaults",
+    "input": {},
+    "settings": {
+      "value": {
+        "enabled": true
+      }
+    }
+  },
+  {
+    "name": "override",
+    "input": {
+      "enabled": false,
+      "contextWindow": 12345,
+      "pathToAgyExecutable": "/some/agy"
+    },
+    "settings": {
+      "value": {
+        "enabled": false,
+        "pathToAgyExecutable": "/some/agy",
+        "contextWindow": 12345
+      }
+    }
+  },
+  {
+    "name": "relative",
+    "input": {
+      "pathToAgyExecutable": "agy"
+    },
+    "settings": {
+      "error": "Antigravity settings.pathToAgyExecutable must be an absolute path without NUL bytes"
+    }
+  },
+  {
+    "name": "nul",
+    "input": {
+      "pathToAgyExecutable": "/agy\u0000"
+    },
+    "settings": {
+      "error": "Antigravity settings.pathToAgyExecutable must be an absolute path without NUL bytes"
+    }
+  },
+  {
+    "name": "fractional",
+    "input": {
+      "contextWindow": 2.5
+    },
+    "settings": {
+      "error": "Antigravity settings.contextWindow must be a positive integer"
+    }
+  },
+  {
+    "name": "zero",
+    "input": {
+      "contextWindow": 0
+    },
+    "settings": {
+      "error": "Antigravity settings.contextWindow must be a positive integer"
+    }
+  },
+  {
+    "name": "wrongType",
+    "input": {
+      "enabled": "true"
+    },
+    "settings": {
+      "error": "Antigravity settings.enabled must be a boolean"
+    }
+  },
+  {
+    "name": "unknown",
+    "input": {
+      "other": true
+    },
+    "settings": {
+      "error": "Antigravity settings contains unknown field: antigravity.other"
+    }
+  },
+  {
+    "name": "plain",
+    "input": [
+      {
+        "id": "plain",
+        "name": "Plain"
+      },
+      {
+        "id": "gemini-any",
+        "name": "Gemini"
+      }
+    ],
+    "entries": [
+      {
+        "id": "plain",
+        "name": "Plain",
+        "tiers": {}
+      },
+      {
+        "id": "gemini-any",
+        "name": "Gemini",
+        "tiers": {}
+      }
+    ],
+    "models": [
+      {
+        "id": "plain",
+        "name": "Plain",
+        "reasoning": false,
+        "input": [
+          "text"
+        ],
+        "cost": {
+          "input": 0,
+          "output": 0,
+          "cacheRead": 0,
+          "cacheWrite": 0
+        },
+        "maxTokens": 65536,
+        "contextWindow": 200000
+      },
+      {
+        "id": "gemini-any",
+        "name": "Gemini",
+        "reasoning": false,
+        "input": [
+          "text"
+        ],
+        "cost": {
+          "input": 0,
+          "output": 0,
+          "cacheRead": 0,
+          "cacheWrite": 0
+        },
+        "maxTokens": 65536,
+        "contextWindow": 1000000
+      }
+    ],
+    "levels": [
+      null,
+      "off",
+      "minimal",
+      "low",
+      "medium",
+      "high",
+      "xhigh",
+      "max"
+    ],
+    "selected": [
+      [
+        "plain",
+        "plain",
+        "plain",
+        "plain",
+        "plain",
+        "plain",
+        "plain",
+        "plain"
+      ],
+      [
+        "gemini-any",
+        "gemini-any",
+        "gemini-any",
+        "gemini-any",
+        "gemini-any",
+        "gemini-any",
+        "gemini-any",
+        "gemini-any"
+      ]
+    ]
+  },
+  {
+    "name": "tiers",
+    "input": [
+      {
+        "id": "gemini-any-high",
+        "name": "Gemini (HIGH) ﻿"
+      },
+      {
+        "id": "plain-max",
+        "name": "Plain (Max)"
+      },
+      {
+        "id": "gemini-any-low",
+        "name": "Gemini (Low)"
+      },
+      {
+        "id": "gemini-any-xhigh",
+        "name": "Gemini (XHigh)"
+      }
+    ],
+    "options": {
+      "contextWindow": 42
+    },
+    "entries": [
+      {
+        "id": "gemini-any",
+        "name": "Gemini",
+        "tiers": {
+          "high": "gemini-any-high",
+          "low": "gemini-any-low",
+          "xhigh": "gemini-any-xhigh"
+        }
+      },
+      {
+        "id": "plain-max",
+        "name": "Plain (Max)",
+        "tiers": {}
+      }
+    ],
+    "models": [
+      {
+        "id": "gemini-any",
+        "name": "Gemini",
+        "reasoning": true,
+        "thinkingLevelMap": {
+          "low": "low",
+          "high": "high",
+          "xhigh": "xhigh",
+          "max": null
+        },
+        "input": [
+          "text"
+        ],
+        "cost": {
+          "input": 0,
+          "output": 0,
+          "cacheRead": 0,
+          "cacheWrite": 0
+        },
+        "maxTokens": 65536,
+        "contextWindow": 42
+      },
+      {
+        "id": "plain-max",
+        "name": "Plain (Max)",
+        "reasoning": false,
+        "input": [
+          "text"
+        ],
+        "cost": {
+          "input": 0,
+          "output": 0,
+          "cacheRead": 0,
+          "cacheWrite": 0
+        },
+        "maxTokens": 65536,
+        "contextWindow": 42
+      }
+    ],
+    "levels": [
+      null,
+      "off",
+      "minimal",
+      "low",
+      "medium",
+      "high",
+      "xhigh",
+      "max"
+    ],
+    "selected": [
+      [
+        "gemini-any-low",
+        "gemini-any-low",
+        "gemini-any-low",
+        "gemini-any-low",
+        "gemini-any-low",
+        "gemini-any-high",
+        "gemini-any-xhigh",
+        "gemini-any-xhigh"
+      ],
+      [
+        "plain-max",
+        "plain-max",
+        "plain-max",
+        "plain-max",
+        "plain-max",
+        "plain-max",
+        "plain-max",
+        "plain-max"
+      ]
+    ]
+  },
+  {
+    "name": "sparse",
+    "input": [
+      {
+        "id": "family-xhigh",
+        "name": "Different"
+      },
+      {
+        "id": "family-medium",
+        "name": "Middle"
+      },
+      {
+        "id": "family",
+        "name": "Family"
+      },
+      {
+        "id": "lone-low",
+        "name": "Lone (low)"
+      }
+    ],
+    "entries": [
+      {
+        "id": "family",
+        "name": "Different",
+        "tiers": {
+          "xhigh": "family-xhigh",
+          "medium": "family-medium"
+        }
+      },
+      {
+        "id": "family",
+        "name": "Family",
+        "tiers": {}
+      },
+      {
+        "id": "lone-low",
+        "name": "Lone (low)",
+        "tiers": {}
+      }
+    ],
+    "models": [
+      {
+        "id": "family",
+        "name": "Different",
+        "reasoning": true,
+        "thinkingLevelMap": {
+          "medium": "medium",
+          "xhigh": "xhigh",
+          "max": null
+        },
+        "input": [
+          "text"
+        ],
+        "cost": {
+          "input": 0,
+          "output": 0,
+          "cacheRead": 0,
+          "cacheWrite": 0
+        },
+        "maxTokens": 65536,
+        "contextWindow": 200000
+      },
+      {
+        "id": "family",
+        "name": "Family",
+        "reasoning": false,
+        "input": [
+          "text"
+        ],
+        "cost": {
+          "input": 0,
+          "output": 0,
+          "cacheRead": 0,
+          "cacheWrite": 0
+        },
+        "maxTokens": 65536,
+        "contextWindow": 200000
+      },
+      {
+        "id": "lone-low",
+        "name": "Lone (low)",
+        "reasoning": false,
+        "input": [
+          "text"
+        ],
+        "cost": {
+          "input": 0,
+          "output": 0,
+          "cacheRead": 0,
+          "cacheWrite": 0
+        },
+        "maxTokens": 65536,
+        "contextWindow": 200000
+      }
+    ],
+    "levels": [
+      null,
+      "off",
+      "minimal",
+      "low",
+      "medium",
+      "high",
+      "xhigh",
+      "max"
+    ],
+    "selected": [
+      [
+        "family-medium",
+        "family-medium",
+        "family-medium",
+        "family-medium",
+        "family-medium",
+        "family-medium",
+        "family-xhigh",
+        "family-xhigh"
+      ],
+      [
+        "family",
+        "family",
+        "family",
+        "family",
+        "family",
+        "family",
+        "family",
+        "family"
+      ],
+      [
+        "lone-low",
+        "lone-low",
+        "lone-low",
+        "lone-low",
+        "lone-low",
+        "lone-low",
+        "lone-low",
+        "lone-low"
+      ]
+    ]
+  }
+]

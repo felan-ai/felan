@@ -1,0 +1,259 @@
+[
+  {
+    "name": "tools",
+    "input": {
+      "nodePath": "/path/to/no'de",
+      "textOnly": false,
+      "systemPrompt": "# Instructions\n\nStart here."
+    },
+    "tools": [
+      {
+        "name": "read-file",
+        "description": "Read it",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "p": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      {
+        "name": "read_file"
+      },
+      {
+        "name": "🙂"
+      },
+      {
+        "name": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      },
+      {
+        "name": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaab"
+      }
+    ],
+    "catalog": {
+      "value": [
+        {
+          "name": "read-file",
+          "mcpName": "read_file",
+          "description": "Read it",
+          "inputSchema": {
+            "type": "object",
+            "properties": {
+              "p": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        {
+          "name": "read_file",
+          "mcpName": "read_file_2",
+          "description": "",
+          "inputSchema": {
+            "type": "object",
+            "properties": {}
+          }
+        },
+        {
+          "name": "🙂",
+          "mcpName": "_",
+          "description": "",
+          "inputSchema": {
+            "type": "object",
+            "properties": {}
+          }
+        },
+        {
+          "name": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "mcpName": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "description": "",
+          "inputSchema": {
+            "type": "object",
+            "properties": {}
+          }
+        },
+        {
+          "name": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaab",
+          "mcpName": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa_2",
+          "description": "",
+          "inputSchema": {
+            "type": "object",
+            "properties": {}
+          }
+        }
+      ]
+    },
+    "hash": "15d175c2bc68e1c0c1c487212309a540b54c8676ec43a6f1c5951fa107412388",
+    "settings": "{\"permissions\":{\"deny\":[\"command(*)\",\"write_file(*)\",\"read_file(*)\",\"read_url(*)\",\"execute_url(*)\",\"download_url(*)\"],\"allow\":[\"mcp(felan/*)\"]}}",
+    "files": [
+      {
+        "file": ".agents/agents/felan/agent.md",
+        "contents": "---\nname: felan\ndescription: Felan tool bridge agent.\ntools: []\nmainAgent: true\nsubagent: false\n---\n# Felan tool policy\n\nYou are running inside Felan. Felan owns every tool in this session.\n\n- Use only the tools whose names start with `mcp_felan_`.\n- Never call a built-in Antigravity tool, such as a file, shell, browser, web, resource, task or subagent tool. Those calls are denied.\n- The current directory is an empty scratch directory. Reach the user's project only through the `mcp_felan_` tools, with the paths Felan gives you.\n- The instructions below come from Felan. Where they name a tool, such as `bash` or `read`, call it as `mcp_felan_<name>`.\n\n# Instructions\n\nStart here.",
+        "mode": 384
+      },
+      {
+        "file": ".agents/mcp_config.json",
+        "contents": "{\"mcpServers\":{\"felan\":{\"command\":\"/path/to/no'de\",\"args\":[\"$SESSION/mcp-shim.mjs\",\"$SOCKET\"],\"timeoutSeconds\":-1,\"tools\":{\"read_file\":{\"eager\":true},\"read_file_2\":{\"eager\":true},\"_\":{\"eager\":true},\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\":{\"eager\":true},\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa_2\":{\"eager\":true}}}}}",
+        "mode": 384
+      },
+      {
+        "file": ".agents/hooks.json",
+        "contents": "{\"felan-tool-policy\":{\"PreToolUse\":[{\"matcher\":\"*\",\"hooks\":[{\"type\":\"command\",\"command\":\"'/path/to/no'\\\\''de' '$SESSION\\\\''/tool-hook.mjs'\",\"timeout\":10}]}]}}",
+        "mode": 384
+      },
+      {
+        "file": "mcp-shim.mjs",
+        "contents": "import { createConnection } from 'node:net';\n\nconst socket = createConnection({ path: process.argv[2] });\nfunction close() {\n  process.stdin.destroy();\n  socket.destroy();\n}\nfunction fail() {\n  process.exitCode = 1;\n  close();\n}\n\nprocess.stdin.on('end', close).on('close', close).on('error', fail);\nprocess.stdout.on('close', close).on('error', fail);\nsocket.on('end', close).on('close', close).on('error', fail);\nsocket.on('connect', () => process.stdin.pipe(socket));\nsocket.pipe(process.stdout, { end: false });\n",
+        "mode": 384
+      },
+      {
+        "file": "tool-hook.mjs",
+        "contents": "const allowed = new Set([\"mcp_felan_read_file\",\"mcp_felan_read_file_2\",\"mcp_felan__\",\"mcp_felan_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"mcp_felan_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa_2\"]);\nlet result = {\"decision\":\"deny\",\"reason\":\"Built-in Antigravity tools are disabled in this session. Use the mcp_felan_ tools.\"};\n\ntry {\n  let input = '';\n  for await (const chunk of process.stdin.setEncoding('utf8')) input += chunk;\n  const name = JSON.parse(input)?.toolCall?.name;\n  if (typeof name === 'string' && allowed.has(name)) {\n    result = { decision: 'auto_approve' };\n  }\n} catch {}\n\nconsole.log(JSON.stringify(result));\n",
+        "mode": 384
+      }
+    ],
+    "modes": [
+      448,
+      448,
+      448,
+      448
+    ],
+    "hook": [
+      {
+        "input": "{\"toolCall\":{\"name\":\"mcp_felan_read_file\"}}",
+        "expected": {
+          "decision": "auto_approve"
+        }
+      },
+      {
+        "input": "{\"toolCall\":{\"name\":\"mcp_felan_read_file_2\"}}",
+        "expected": {
+          "decision": "auto_approve"
+        }
+      },
+      {
+        "input": "{\"toolCall\":{\"name\":\"mcp_felan_read_file_extra\"}}",
+        "expected": {
+          "decision": "deny",
+          "reason": "Built-in Antigravity tools are disabled in this session. Use the mcp_felan_ tools."
+        }
+      },
+      {
+        "input": "{\"toolCall\":{\"name\":\"read_file\"}}",
+        "expected": {
+          "decision": "deny",
+          "reason": "Built-in Antigravity tools are disabled in this session. Use the mcp_felan_ tools."
+        }
+      },
+      {
+        "input": "{bad json",
+        "expected": {
+          "decision": "deny",
+          "reason": "Built-in Antigravity tools are disabled in this session. Use the mcp_felan_ tools."
+        }
+      }
+    ],
+    "removed": true
+  },
+  {
+    "name": "textOnly",
+    "input": {
+      "nodePath": "/path/to/no'de",
+      "textOnly": true,
+      "systemPrompt": "# Instructions\n\nStart here."
+    },
+    "tools": [],
+    "catalog": {
+      "value": []
+    },
+    "hash": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+    "settings": "{\"permissions\":{\"deny\":[\"command(*)\",\"write_file(*)\",\"read_file(*)\",\"read_url(*)\",\"execute_url(*)\",\"download_url(*)\"],\"allow\":[\"mcp(felan/*)\"]}}",
+    "files": [
+      {
+        "file": ".agents/agents/felan/agent.md",
+        "contents": "---\nname: felan\ndescription: Felan tool bridge agent.\ntools: []\nmainAgent: true\nsubagent: false\n---\n# Felan request\n\nFelan sent you one request to answer with text. You have no tools for it, so do not call any tool. Follow the instructions below and reply with the requested text only.\n\n# Instructions\n\nStart here.",
+        "mode": 384
+      },
+      {
+        "file": ".agents/mcp_config.json",
+        "contents": "{\"mcpServers\":{\"felan\":{\"command\":\"/path/to/no'de\",\"args\":[\"$SESSION/mcp-shim.mjs\",\"$SOCKET\"],\"timeoutSeconds\":-1,\"tools\":{}}}}",
+        "mode": 384
+      },
+      {
+        "file": ".agents/hooks.json",
+        "contents": "{\"felan-tool-policy\":{\"PreToolUse\":[{\"matcher\":\"*\",\"hooks\":[{\"type\":\"command\",\"command\":\"'/path/to/no'\\\\''de' '$SESSION\\\\''/tool-hook.mjs'\",\"timeout\":10}]}]}}",
+        "mode": 384
+      },
+      {
+        "file": "mcp-shim.mjs",
+        "contents": "import { createConnection } from 'node:net';\n\nconst socket = createConnection({ path: process.argv[2] });\nfunction close() {\n  process.stdin.destroy();\n  socket.destroy();\n}\nfunction fail() {\n  process.exitCode = 1;\n  close();\n}\n\nprocess.stdin.on('end', close).on('close', close).on('error', fail);\nprocess.stdout.on('close', close).on('error', fail);\nsocket.on('end', close).on('close', close).on('error', fail);\nsocket.on('connect', () => process.stdin.pipe(socket));\nsocket.pipe(process.stdout, { end: false });\n",
+        "mode": 384
+      },
+      {
+        "file": "tool-hook.mjs",
+        "contents": "const allowed = new Set([]);\nlet result = {\"decision\":\"deny\",\"reason\":\"Built-in Antigravity tools are disabled in this session. Use the mcp_felan_ tools.\"};\n\ntry {\n  let input = '';\n  for await (const chunk of process.stdin.setEncoding('utf8')) input += chunk;\n  const name = JSON.parse(input)?.toolCall?.name;\n  if (typeof name === 'string' && allowed.has(name)) {\n    result = { decision: 'auto_approve' };\n  }\n} catch {}\n\nconsole.log(JSON.stringify(result));\n",
+        "mode": 384
+      }
+    ],
+    "modes": [
+      448,
+      448,
+      448,
+      448
+    ],
+    "hook": [
+      {
+        "input": "{\"toolCall\":{\"name\":\"mcp_felan_read_file\"}}",
+        "expected": {
+          "decision": "deny",
+          "reason": "Built-in Antigravity tools are disabled in this session. Use the mcp_felan_ tools."
+        }
+      },
+      {
+        "input": "{\"toolCall\":{\"name\":\"mcp_felan_read_file_2\"}}",
+        "expected": {
+          "decision": "deny",
+          "reason": "Built-in Antigravity tools are disabled in this session. Use the mcp_felan_ tools."
+        }
+      },
+      {
+        "input": "{\"toolCall\":{\"name\":\"mcp_felan_read_file_extra\"}}",
+        "expected": {
+          "decision": "deny",
+          "reason": "Built-in Antigravity tools are disabled in this session. Use the mcp_felan_ tools."
+        }
+      },
+      {
+        "input": "{\"toolCall\":{\"name\":\"read_file\"}}",
+        "expected": {
+          "decision": "deny",
+          "reason": "Built-in Antigravity tools are disabled in this session. Use the mcp_felan_ tools."
+        }
+      },
+      {
+        "input": "{bad json",
+        "expected": {
+          "decision": "deny",
+          "reason": "Built-in Antigravity tools are disabled in this session. Use the mcp_felan_ tools."
+        }
+      }
+    ],
+    "removed": true
+  },
+  {
+    "name": "invalid",
+    "tools": [
+      {
+        "name": "invalid",
+        "parameters": {
+          "type": "array"
+        }
+      }
+    ],
+    "catalog": {
+      "error": "Tool invalid must have a JSON object schema."
+    }
+  }
+]

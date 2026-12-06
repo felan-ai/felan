@@ -1,0 +1,308 @@
+[
+  {
+    "name": "invalid",
+    "line": "not JSON",
+    "expected": null
+  },
+  {
+    "name": "foreign",
+    "line": "{\"event\":\"other\"}",
+    "expected": null
+  },
+  {
+    "name": "bare",
+    "line": "[]",
+    "expected": null
+  },
+  {
+    "name": "omitted",
+    "line": "{\"event\":\"init\",\"init\":{\"agent\":\"felan\"}}",
+    "expected": {
+      "kind": "init",
+      "agent": "felan"
+    }
+  },
+  {
+    "name": "invalidInit",
+    "line": "{\"event\":\"init\",\"conversation_id\":42,\"init\":{\"agent\":null,\"model\":\"m\"}}",
+    "expected": {
+      "kind": "init",
+      "model": "m"
+    }
+  },
+  {
+    "name": "invalidStep",
+    "line": "{\"event\":\"step_update\",\"step_update\":{\"text_delta\":3}}",
+    "expected": null
+  },
+  {
+    "name": "invalidUsage",
+    "line": "{\"event\":\"result\",\"usage\":{\"thinking_tokens\":null}}",
+    "expected": null
+  },
+  {
+    "name": "invalidTool",
+    "line": "{\"event\":\"step_update\",\"step_update\":{\"tool_info\":{\"error\":{\"type\":false}}}}",
+    "expected": null
+  },
+  {
+    "name": "step",
+    "line": "{\"event\":\"step_update\",\"step_update\":{\"step_index\":2.5,\"text_delta\":\"🙂\",\"custom\":10}}",
+    "expected": {
+      "kind": "step",
+      "step": {
+        "step_index": 2.5,
+        "text_delta": "🙂",
+        "custom": 10
+      }
+    }
+  },
+  {
+    "name": "top",
+    "line": "{\"event\":\"result\",\"conversation_id\":\"example\",\"usage\":{\"output_tokens\":6}}",
+    "expected": {
+      "kind": "result",
+      "result": {
+        "conversation_id": "example",
+        "usage": {
+          "output_tokens": 6
+        }
+      }
+    }
+  },
+  {
+    "name": "nested",
+    "line": "{\"event\":\"result\",\"result\":{\"status\":\"ERROR\",\"error\":\"failure\"}}",
+    "expected": {
+      "kind": "result",
+      "result": {
+        "status": "ERROR",
+        "error": "failure"
+      }
+    }
+  },
+  {
+    "name": "modelsWithNoise",
+    "env": "VERSION='  2.0.0-beta'; MODELS='not a row\nwrong id\tWrong\ngood\tGood \ngood\tAgain\nnext\t Next\tName\n'",
+    "version": "2.0.0",
+    "supported": true,
+    "models": {
+      "value": [
+        {
+          "id": "good",
+          "name": "Good"
+        },
+        {
+          "id": "next",
+          "name": "Next\tName"
+        }
+      ]
+    }
+  },
+  {
+    "name": "missingVersion",
+    "env": "VERSION='v1.5.0'; MODEL_CODE=1; MODEL_ERROR='bad listing'",
+    "version": null,
+    "supported": false,
+    "models": {
+      "error": "agy models failed: bad listing"
+    }
+  },
+  {
+    "name": "unavailable",
+    "env": "VERSION='1.4.0'; MODEL_ERROR='Sign-in required'; MODEL_CODE=1",
+    "version": "1.4.0",
+    "supported": false,
+    "models": {
+      "error": "Could not list Antigravity models. Run `agy` and sign in."
+    }
+  },
+  {
+    "name": "double",
+    "options": {
+      "model": "gemini-fixture",
+      "agent": "felan",
+      "settingsJson": "{\"allow\":[]}",
+      "conversationId": "continued"
+    },
+    "prompts": [
+      "one\n\"two\" 🙂",
+      "next"
+    ],
+    "args": [
+      "--input-format",
+      "stream-json",
+      "--output-format",
+      "stream-json",
+      "--disable-slash-commands",
+      "--model",
+      "gemini-fixture",
+      "--agent",
+      "felan",
+      "--settings",
+      "{\"allow\":[]}",
+      "--conversation",
+      "continued"
+    ],
+    "trace": [
+      {
+        "kind": "init",
+        "conversationId": "continued",
+        "agent": "felan",
+        "model": "gemini-fixture"
+      },
+      {
+        "kind": "step",
+        "step": {
+          "state": "ACTIVE",
+          "text_delta": "🙂"
+        }
+      },
+      {
+        "kind": "result",
+        "result": {
+          "status": "SUCCESS",
+          "response": "First",
+          "usage": {
+            "input_tokens": 10
+          }
+        }
+      },
+      {
+        "kind": "result",
+        "result": {
+          "status": "SUCCESS",
+          "response": "Next",
+          "usage": {
+            "input_tokens": 20
+          }
+        }
+      },
+      {
+        "kind": "exit",
+        "code": null,
+        "signal": "SIGTERM",
+        "stderr": ""
+      }
+    ]
+  },
+  {
+    "name": "stderr",
+    "options": {
+      "model": "gemini-fixture",
+      "agent": "felan",
+      "settingsJson": "{\"allow\":[]}"
+    },
+    "prompts": [
+      "stderr"
+    ],
+    "args": [
+      "--input-format",
+      "stream-json",
+      "--output-format",
+      "stream-json",
+      "--disable-slash-commands",
+      "--model",
+      "gemini-fixture",
+      "--agent",
+      "felan",
+      "--settings",
+      "{\"allow\":[]}"
+    ],
+    "trace": [
+      {
+        "kind": "init",
+        "conversationId": "fresh",
+        "agent": "felan",
+        "model": "gemini-fixture"
+      },
+      {
+        "kind": "exit",
+        "code": 7,
+        "signal": null,
+        "stderr": "fake failure\n"
+      }
+    ]
+  },
+  {
+    "name": "withoutNewline",
+    "options": {
+      "model": "gemini-fixture",
+      "agent": "felan",
+      "settingsJson": "{\"allow\":[]}"
+    },
+    "prompts": [
+      "last"
+    ],
+    "args": [
+      "--input-format",
+      "stream-json",
+      "--output-format",
+      "stream-json",
+      "--disable-slash-commands",
+      "--model",
+      "gemini-fixture",
+      "--agent",
+      "felan",
+      "--settings",
+      "{\"allow\":[]}"
+    ],
+    "trace": [
+      {
+        "kind": "init",
+        "conversationId": "fresh",
+        "agent": "felan",
+        "model": "gemini-fixture"
+      },
+      {
+        "kind": "result",
+        "result": {
+          "status": "SUCCESS",
+          "response": "Last record"
+        }
+      },
+      {
+        "kind": "exit",
+        "code": 0,
+        "signal": null,
+        "stderr": ""
+      }
+    ]
+  },
+  {
+    "name": "cancel",
+    "options": {
+      "model": "gemini-fixture",
+      "agent": "felan",
+      "settingsJson": "{\"allow\":[]}"
+    },
+    "prompts": [],
+    "args": [
+      "--input-format",
+      "stream-json",
+      "--output-format",
+      "stream-json",
+      "--disable-slash-commands",
+      "--model",
+      "gemini-fixture",
+      "--agent",
+      "felan",
+      "--settings",
+      "{\"allow\":[]}"
+    ],
+    "trace": [
+      {
+        "kind": "init",
+        "conversationId": "fresh",
+        "agent": "felan",
+        "model": "gemini-fixture"
+      },
+      {
+        "kind": "exit",
+        "code": null,
+        "signal": "SIGTERM",
+        "stderr": ""
+      }
+    ]
+  }
+]

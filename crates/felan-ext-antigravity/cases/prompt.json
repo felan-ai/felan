@@ -1,0 +1,314 @@
+[
+  {
+    "name": "empty",
+    "messages": [],
+    "replay": "<conversation_history>\nFelan replayed the conversation so far as a record of what already happened.\n</conversation_history>\n\nContinue from the conversation above.",
+    "delta": "Continue.",
+    "fingerprint": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "replies": []
+  },
+  {
+    "name": "user",
+    "messages": [
+      {
+        "role": "system",
+        "content": "Private",
+        "timestamp": 0
+      },
+      {
+        "role": "user",
+        "content": "  exact 🙂\n",
+        "timestamp": 0
+      },
+      {
+        "role": "system",
+        "content": "Private",
+        "timestamp": 0
+      }
+    ],
+    "replay": "  exact 🙂\n",
+    "delta": "  exact 🙂\n",
+    "fingerprint": "2564c968791caf89ea8ffb385cb274bebf0f0e7de95506936e93062be5e50cdb",
+    "replies": []
+  },
+  {
+    "name": "multimodal",
+    "messages": [
+      {
+        "role": "user",
+        "content": [
+          {
+            "type": "text",
+            "text": "before"
+          },
+          {
+            "type": "image",
+            "data": "aW1hZ2U=",
+            "mimeType": "image/png"
+          },
+          {
+            "type": "text",
+            "text": "after"
+          }
+        ],
+        "timestamp": 0
+      }
+    ],
+    "replay": "before\n[image omitted]\nafter",
+    "delta": "before\n[image omitted]\nafter",
+    "fingerprint": "78d0d179ce2822611d11657ddeef2d7921efa3ab1dc65b26f3e118e1659a5df1",
+    "replies": []
+  },
+  {
+    "name": "history",
+    "messages": [
+      {
+        "role": "system",
+        "content": "Private",
+        "timestamp": 0
+      },
+      {
+        "role": "user",
+        "content": "first",
+        "timestamp": 0
+      },
+      {
+        "role": "assistant",
+        "content": [
+          {
+            "type": "thinking",
+            "thinking": "hidden"
+          },
+          {
+            "type": "text",
+            "text": "answer"
+          },
+          {
+            "type": "toolCall",
+            "id": "id",
+            "name": "test",
+            "arguments": {
+              "2": true,
+              "9": null,
+              "z": [
+                {
+                  "b": 2,
+                  "a": 1
+                }
+              ],
+              "\u0001": "",
+              "𐀀": 1,
+              "": 2
+            }
+          }
+        ],
+        "api": "antigravity",
+        "provider": "antigravity",
+        "model": "m",
+        "stopReason": "stop",
+        "usage": {
+          "input": 0,
+          "output": 0,
+          "cacheRead": 0,
+          "cacheWrite": 0,
+          "totalTokens": 0,
+          "cost": {
+            "input": 0,
+            "output": 0,
+            "cacheRead": 0,
+            "cacheWrite": 0,
+            "total": 0
+          }
+        },
+        "timestamp": 0
+      },
+      {
+        "role": "toolResult",
+        "content": [
+          {
+            "type": "text",
+            "text": "found"
+          },
+          {
+            "type": "text",
+            "text": ""
+          },
+          {
+            "type": "image",
+            "data": "aW1hZ2U=",
+            "mimeType": "image/png"
+          }
+        ],
+        "toolCallId": "id",
+        "toolName": "test",
+        "isError": true,
+        "timestamp": 0
+      },
+      {
+        "role": "user",
+        "content": "follow-up",
+        "timestamp": 0
+      }
+    ],
+    "replay": "<conversation_history>\nFelan replayed the conversation so far as a record of what already happened.\n[user]\nfirst\n[assistant]\nanswer\n[assistant called tool test]\n{\"2\":true,\"9\":null,\"z\":[{\"b\":2,\"a\":1}],\"\\u0001\":\"\",\"𐀀\":1,\"\":2}\n[tool error test]\nfound\n\n[image omitted]\n</conversation_history>\n\n<user_message>\nfollow-up\n</user_message>",
+    "delta": "[user]\nfirst\n[assistant]\nanswer\n[assistant called tool test]\n{\"2\":true,\"9\":null,\"z\":[{\"b\":2,\"a\":1}],\"\\u0001\":\"\",\"𐀀\":1,\"\":2}\n[tool error test]\nfound\n\n[image omitted]\n<user_message>\nfollow-up\n</user_message>",
+    "fingerprint": "ad92fc90386edb97153ed201d08ba5cfbb8f338a1a6f3064c7a8d2c5d5aab553",
+    "replies": [
+      "found\n\n[image omitted]"
+    ]
+  },
+  {
+    "name": "continue",
+    "messages": [
+      {
+        "role": "user",
+        "content": "test",
+        "timestamp": 0
+      },
+      {
+        "role": "toolResult",
+        "content": [
+          {
+            "type": "text",
+            "text": ""
+          },
+          {
+            "type": "text",
+            "text": ""
+          }
+        ],
+        "toolCallId": "id",
+        "toolName": "test",
+        "isError": false,
+        "timestamp": 0
+      },
+      {
+        "role": "system",
+        "content": "Private",
+        "timestamp": 0
+      }
+    ],
+    "replay": "<conversation_history>\nFelan replayed the conversation so far as a record of what already happened.\n[user]\ntest\n[tool result test]\n(no output)\n</conversation_history>\n\nContinue from the conversation above.",
+    "delta": "[user]\ntest\n[tool result test]\n(no output)\nContinue from the conversation above.",
+    "fingerprint": "5022ab4028cd0006cde4328173bf547b1a57a71f84f5b9b51a4defc6701522c8",
+    "replies": [
+      "(no output)"
+    ]
+  },
+  {
+    "name": "same",
+    "before": [
+      "same"
+    ],
+    "input": [
+      "same"
+    ],
+    "change": {
+      "kind": "same"
+    }
+  },
+  {
+    "name": "insert",
+    "before": [
+      "a",
+      "b",
+      "c",
+      "d"
+    ],
+    "input": [
+      "a",
+      "b",
+      "x",
+      "c",
+      "d"
+    ],
+    "change": {
+      "kind": "update",
+      "text": "Felan changed part of your system instructions.\nThe following text replaces the earlier version of this section.\n<system_instructions_update>\na\nb\nx\nc\nd\n</system_instructions_update>"
+    }
+  },
+  {
+    "name": "remove",
+    "before": [
+      "a",
+      "b",
+      "c",
+      "d"
+    ],
+    "input": [
+      "a",
+      "c",
+      "d"
+    ],
+    "change": {
+      "kind": "update",
+      "text": "Felan changed part of your system instructions.\nThe following section was removed.\n<removed_system_instructions>\nb\n</removed_system_instructions>\nUnchanged lines before the removed section:\na\nUnchanged lines after the removed section:\nc\nd"
+    }
+  },
+  {
+    "name": "replace",
+    "before": [
+      "a",
+      "b",
+      "c"
+    ],
+    "input": [
+      "a",
+      "x",
+      "c"
+    ],
+    "change": {
+      "kind": "update",
+      "text": "Felan changed part of your system instructions.\nThe following text replaces the earlier version of this section.\n<system_instructions_update>\na\nx\nc\n</system_instructions_update>"
+    }
+  },
+  {
+    "name": "fromEmpty",
+    "before": [],
+    "input": [
+      "x"
+    ],
+    "change": {
+      "kind": "update",
+      "text": "Felan changed part of your system instructions.\nThe following text replaces the earlier version of this section.\n<system_instructions_update>\nx\n</system_instructions_update>"
+    }
+  },
+  {
+    "name": "toEmpty",
+    "before": [
+      "x"
+    ],
+    "input": [],
+    "change": {
+      "kind": "update",
+      "text": "Felan changed part of your system instructions.\nThe following section was removed.\n<removed_system_instructions>\nx\n</removed_system_instructions>"
+    }
+  },
+  {
+    "name": "rebuild",
+    "before": [
+      "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    ],
+    "input": [
+      "b"
+    ],
+    "change": {
+      "kind": "rebuild"
+    }
+  },
+  {
+    "name": "limits",
+    "replay": {
+      "length": 550203,
+      "sha256": "1145deb2e1bf5a193285534b1e491f4071eca2c3c92286a4242e01e53de2e586"
+    },
+    "delta": {
+      "length": 700052,
+      "sha256": "f1348b3fe5cdac918f2c2f0b2ca0670c43b753103c67b99170e92a20d76b0235"
+    },
+    "reply": {
+      "length": 200000,
+      "sha256": "84e1ac761235359fe5fb6a72b48b3d6c817b22a4b89e3bbb62189acc08a02312"
+    }
+  }
+]

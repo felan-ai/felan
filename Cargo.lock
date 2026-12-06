@@ -887,6 +887,28 @@ dependencies = [
 ]
 
 [[package]]
+name = "felan-ext-antigravity"
+version = "0.0.0"
+dependencies = [
+ "async-trait",
+ "felan-extension",
+ "felan-json",
+ "felan-models",
+ "felan-runtime",
+ "futures",
+ "hex",
+ "indexmap",
+ "nix 0.32.0",
+ "regex",
+ "serde",
+ "serde_json",
+ "sha2",
+ "tempfile",
+ "tokio",
+ "uuid",
+]
+
+[[package]]
 name = "felan-ext-ask-user"
 version = "0.0.0"
 dependencies = [

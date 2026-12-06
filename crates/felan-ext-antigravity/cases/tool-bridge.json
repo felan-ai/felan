@@ -1,0 +1,233 @@
+[
+  {
+    "name": "initialize",
+    "request": {
+      "id": null,
+      "method": "initialize",
+      "params": {
+        "protocolVersion": "2025-03-26"
+      }
+    },
+    "response": {
+      "jsonrpc": "2.0",
+      "id": null,
+      "result": {
+        "protocolVersion": "2025-03-26",
+        "capabilities": {
+          "tools": {}
+        },
+        "serverInfo": {
+          "name": "felan",
+          "version": "1"
+        }
+      }
+    }
+  },
+  {
+    "name": "initMissingVersion",
+    "request": {
+      "id": 4,
+      "method": "initialize"
+    },
+    "response": {
+      "jsonrpc": "2.0",
+      "id": 4,
+      "result": {
+        "capabilities": {
+          "tools": {}
+        },
+        "serverInfo": {
+          "name": "felan",
+          "version": "1"
+        }
+      }
+    }
+  },
+  {
+    "name": "ping",
+    "request": {
+      "id": "3",
+      "method": "ping"
+    },
+    "response": {
+      "jsonrpc": "2.0",
+      "id": "3",
+      "result": {}
+    }
+  },
+  {
+    "name": "list",
+    "request": {
+      "id": 4,
+      "method": "tools/list"
+    },
+    "response": {
+      "jsonrpc": "2.0",
+      "id": 4,
+      "result": {
+        "tools": [
+          {
+            "name": "some_tool",
+            "description": "Fixture tool",
+            "inputSchema": {
+              "type": "object",
+              "properties": {}
+            }
+          }
+        ]
+      }
+    }
+  },
+  {
+    "name": "unknownMethod",
+    "request": {
+      "id": 5,
+      "method": "unknown"
+    },
+    "response": {
+      "jsonrpc": "2.0",
+      "id": 5,
+      "error": {
+        "code": -32601,
+        "message": "Method not found"
+      }
+    }
+  },
+  {
+    "name": "unknownTool",
+    "request": {
+      "id": 6,
+      "method": "tools/call",
+      "params": {
+        "name": "ghost"
+      }
+    },
+    "response": {
+      "jsonrpc": "2.0",
+      "id": 6,
+      "result": {
+        "content": [
+          {
+            "type": "text",
+            "text": "Unknown tool: ghost"
+          }
+        ],
+        "isError": true
+      }
+    }
+  },
+  {
+    "name": "noListener",
+    "request": {
+      "id": 7,
+      "method": "tools/call",
+      "params": {
+        "name": "some_tool"
+      }
+    },
+    "response": {
+      "jsonrpc": "2.0",
+      "id": 7,
+      "result": {
+        "content": [
+          {
+            "type": "text",
+            "text": "Felan is not accepting tool calls."
+          }
+        ],
+        "isError": true
+      }
+    }
+  },
+  {
+    "name": "approved",
+    "request": {
+      "id": 7,
+      "method": "tools/call",
+      "params": {
+        "name": "some_tool",
+        "arguments": {
+          "name": "first"
+        }
+      }
+    },
+    "arguments": {
+      "name": "first"
+    },
+    "reply": {
+      "text": "Executed",
+      "isError": false
+    },
+    "pending": true,
+    "replied": true,
+    "response": {
+      "jsonrpc": "2.0",
+      "id": 7,
+      "result": {
+        "content": [
+          {
+            "type": "text",
+            "text": "Executed"
+          }
+        ],
+        "isError": false
+      }
+    },
+    "repeated": false
+  },
+  {
+    "name": "rejected",
+    "request": {
+      "id": 7,
+      "method": "tools/call",
+      "params": {
+        "name": "some_tool",
+        "arguments": []
+      }
+    },
+    "arguments": {},
+    "reply": {
+      "text": "Tool execution was not approved.",
+      "isError": true
+    },
+    "pending": true,
+    "replied": true,
+    "response": {
+      "jsonrpc": "2.0",
+      "id": 7,
+      "result": {
+        "content": [
+          {
+            "type": "text",
+            "text": "Tool execution was not approved."
+          }
+        ],
+        "isError": true
+      }
+    },
+    "repeated": false
+  },
+  {
+    "name": "cancelled",
+    "request": {
+      "id": 7,
+      "method": "tools/call",
+      "params": {
+        "name": "some_tool",
+        "arguments": {}
+      }
+    },
+    "notification": {
+      "method": "notifications/cancelled",
+      "params": {
+        "requestId": 7
+      }
+    },
+    "pending": false,
+    "replied": false
+  },
+  {
+    "name": "removed",
+    "removed": true
+  }
+]

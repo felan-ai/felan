@@ -1,0 +1,949 @@
+[
+  {
+    "name": "isolated",
+    "model": {
+      "id": "gemini-fixture",
+      "name": "Fixture",
+      "reasoning": true,
+      "thinkingLevelMap": {
+        "low": "low",
+        "high": "high",
+        "xhigh": null,
+        "max": null
+      },
+      "input": [
+        "text"
+      ],
+      "cost": {
+        "input": 0,
+        "output": 0,
+        "cacheRead": 0,
+        "cacheWrite": 0
+      },
+      "maxTokens": 65536,
+      "contextWindow": 1000000,
+      "api": "antigravity",
+      "provider": "antigravity",
+      "baseUrl": "antigravity"
+    },
+    "prompts": [
+      "provider-echo"
+    ],
+    "systemPrompt": "base prompt",
+    "calls": [
+      {
+        "model": "gemini-fixture-low"
+      },
+      {
+        "prompt": "provider-echo"
+      }
+    ],
+    "trace": [
+      [
+        {
+          "type": "start"
+        },
+        {
+          "type": "thinking_start",
+          "contentIndex": 0
+        },
+        {
+          "type": "thinking_delta",
+          "contentIndex": 0,
+          "delta": "Reason"
+        },
+        {
+          "type": "text_start",
+          "contentIndex": 1
+        },
+        {
+          "type": "text_delta",
+          "contentIndex": 1,
+          "delta": "Hel"
+        },
+        {
+          "type": "text_delta",
+          "contentIndex": 1,
+          "delta": "lo"
+        },
+        {
+          "type": "thinking_end",
+          "contentIndex": 0,
+          "content": "Reason"
+        },
+        {
+          "type": "text_end",
+          "contentIndex": 1,
+          "content": "Hello"
+        },
+        {
+          "type": "done",
+          "reason": "stop",
+          "message": {
+            "role": "assistant",
+            "content": [
+              {
+                "type": "thinking",
+                "thinking": "Reason"
+              },
+              {
+                "type": "text",
+                "text": "Hello"
+              }
+            ],
+            "api": "antigravity",
+            "provider": "antigravity",
+            "model": "gemini-fixture",
+            "stopReason": "stop",
+            "usage": {
+              "input": 10,
+              "output": 6,
+              "cacheRead": 3,
+              "cacheWrite": 0,
+              "totalTokens": 19,
+              "cost": {
+                "input": 0,
+                "output": 0,
+                "cacheRead": 0,
+                "cacheWrite": 0,
+                "total": 0
+              },
+              "reasoning": 2
+            },
+            "timestamp": 0
+          }
+        }
+      ]
+    ]
+  },
+  {
+    "name": "continued",
+    "model": {
+      "id": "gemini-fixture",
+      "name": "Fixture",
+      "reasoning": true,
+      "thinkingLevelMap": {
+        "low": "low",
+        "high": "high",
+        "xhigh": null,
+        "max": null
+      },
+      "input": [
+        "text"
+      ],
+      "cost": {
+        "input": 0,
+        "output": 0,
+        "cacheRead": 0,
+        "cacheWrite": 0
+      },
+      "maxTokens": 65536,
+      "contextWindow": 1000000,
+      "api": "antigravity",
+      "provider": "antigravity",
+      "baseUrl": "antigravity"
+    },
+    "prompts": [
+      "provider-echo",
+      "provider-next",
+      "provider-next"
+    ],
+    "reasons": [
+      "low",
+      "low",
+      "high"
+    ],
+    "systemPrompt": "base prompt",
+    "calls": [
+      {
+        "model": "gemini-fixture-low"
+      },
+      {
+        "prompt": "provider-echo"
+      },
+      {
+        "prompt": "provider-next"
+      },
+      {
+        "model": "gemini-fixture-high",
+        "conversationId": "fresh"
+      },
+      {
+        "prompt": "provider-next"
+      }
+    ],
+    "trace": [
+      [
+        {
+          "type": "start"
+        },
+        {
+          "type": "thinking_start",
+          "contentIndex": 0
+        },
+        {
+          "type": "thinking_delta",
+          "contentIndex": 0,
+          "delta": "Reason"
+        },
+        {
+          "type": "text_start",
+          "contentIndex": 1
+        },
+        {
+          "type": "text_delta",
+          "contentIndex": 1,
+          "delta": "Hel"
+        },
+        {
+          "type": "text_delta",
+          "contentIndex": 1,
+          "delta": "lo"
+        },
+        {
+          "type": "thinking_end",
+          "contentIndex": 0,
+          "content": "Reason"
+        },
+        {
+          "type": "text_end",
+          "contentIndex": 1,
+          "content": "Hello"
+        },
+        {
+          "type": "done",
+          "reason": "stop",
+          "message": {
+            "role": "assistant",
+            "content": [
+              {
+                "type": "thinking",
+                "thinking": "Reason"
+              },
+              {
+                "type": "text",
+                "text": "Hello"
+              }
+            ],
+            "api": "antigravity",
+            "provider": "antigravity",
+            "model": "gemini-fixture",
+            "stopReason": "stop",
+            "usage": {
+              "input": 10,
+              "output": 6,
+              "cacheRead": 3,
+              "cacheWrite": 0,
+              "totalTokens": 19,
+              "cost": {
+                "input": 0,
+                "output": 0,
+                "cacheRead": 0,
+                "cacheWrite": 0,
+                "total": 0
+              },
+              "reasoning": 2
+            },
+            "timestamp": 0
+          }
+        }
+      ],
+      [
+        {
+          "type": "start"
+        },
+        {
+          "type": "thinking_start",
+          "contentIndex": 0
+        },
+        {
+          "type": "thinking_delta",
+          "contentIndex": 0,
+          "delta": "Reason"
+        },
+        {
+          "type": "text_start",
+          "contentIndex": 1
+        },
+        {
+          "type": "text_delta",
+          "contentIndex": 1,
+          "delta": "Hel"
+        },
+        {
+          "type": "text_delta",
+          "contentIndex": 1,
+          "delta": "lo"
+        },
+        {
+          "type": "thinking_end",
+          "contentIndex": 0,
+          "content": "Reason"
+        },
+        {
+          "type": "text_end",
+          "contentIndex": 1,
+          "content": "Hello"
+        },
+        {
+          "type": "done",
+          "reason": "stop",
+          "message": {
+            "role": "assistant",
+            "content": [
+              {
+                "type": "thinking",
+                "thinking": "Reason"
+              },
+              {
+                "type": "text",
+                "text": "Hello"
+              }
+            ],
+            "api": "antigravity",
+            "provider": "antigravity",
+            "model": "gemini-fixture",
+            "stopReason": "stop",
+            "usage": {
+              "input": 10,
+              "output": 6,
+              "cacheRead": 3,
+              "cacheWrite": 0,
+              "totalTokens": 19,
+              "cost": {
+                "input": 0,
+                "output": 0,
+                "cacheRead": 0,
+                "cacheWrite": 0,
+                "total": 0
+              },
+              "reasoning": 2
+            },
+            "timestamp": 0
+          }
+        }
+      ],
+      [
+        {
+          "type": "start"
+        },
+        {
+          "type": "thinking_start",
+          "contentIndex": 0
+        },
+        {
+          "type": "thinking_delta",
+          "contentIndex": 0,
+          "delta": "Reason"
+        },
+        {
+          "type": "text_start",
+          "contentIndex": 1
+        },
+        {
+          "type": "text_delta",
+          "contentIndex": 1,
+          "delta": "Hel"
+        },
+        {
+          "type": "text_delta",
+          "contentIndex": 1,
+          "delta": "lo"
+        },
+        {
+          "type": "thinking_end",
+          "contentIndex": 0,
+          "content": "Reason"
+        },
+        {
+          "type": "text_end",
+          "contentIndex": 1,
+          "content": "Hello"
+        },
+        {
+          "type": "done",
+          "reason": "stop",
+          "message": {
+            "role": "assistant",
+            "content": [
+              {
+                "type": "thinking",
+                "thinking": "Reason"
+              },
+              {
+                "type": "text",
+                "text": "Hello"
+              }
+            ],
+            "api": "antigravity",
+            "provider": "antigravity",
+            "model": "gemini-fixture",
+            "stopReason": "stop",
+            "usage": {
+              "input": 10,
+              "output": 6,
+              "cacheRead": 3,
+              "cacheWrite": 0,
+              "totalTokens": 19,
+              "cost": {
+                "input": 0,
+                "output": 0,
+                "cacheRead": 0,
+                "cacheWrite": 0,
+                "total": 0
+              },
+              "reasoning": 2
+            },
+            "timestamp": 0
+          }
+        }
+      ]
+    ]
+  },
+  {
+    "name": "resultError",
+    "model": {
+      "id": "gemini-fixture",
+      "name": "Fixture",
+      "reasoning": true,
+      "thinkingLevelMap": {
+        "low": "low",
+        "high": "high",
+        "xhigh": null,
+        "max": null
+      },
+      "input": [
+        "text"
+      ],
+      "cost": {
+        "input": 0,
+        "output": 0,
+        "cacheRead": 0,
+        "cacheWrite": 0
+      },
+      "maxTokens": 65536,
+      "contextWindow": 1000000,
+      "api": "antigravity",
+      "provider": "antigravity",
+      "baseUrl": "antigravity"
+    },
+    "prompts": [
+      "provider-failure"
+    ],
+    "systemPrompt": "base prompt",
+    "calls": [
+      {
+        "model": "gemini-fixture-low"
+      },
+      {
+        "prompt": "provider-failure"
+      }
+    ],
+    "trace": [
+      [
+        {
+          "type": "start"
+        },
+        {
+          "type": "error",
+          "reason": "error",
+          "error": {
+            "role": "assistant",
+            "content": [],
+            "api": "antigravity",
+            "provider": "antigravity",
+            "model": "gemini-fixture",
+            "stopReason": "error",
+            "usage": {
+              "input": 0,
+              "output": 0,
+              "cacheRead": 0,
+              "cacheWrite": 0,
+              "totalTokens": 0,
+              "cost": {
+                "input": 0,
+                "output": 0,
+                "cacheRead": 0,
+                "cacheWrite": 0,
+                "total": 0
+              }
+            },
+            "timestamp": 0,
+            "errorMessage": "Antigravity ended with status FAILURE: fixture message."
+          }
+        }
+      ]
+    ]
+  },
+  {
+    "name": "exitAuth",
+    "model": {
+      "id": "gemini-fixture",
+      "name": "Fixture",
+      "reasoning": true,
+      "thinkingLevelMap": {
+        "low": "low",
+        "high": "high",
+        "xhigh": null,
+        "max": null
+      },
+      "input": [
+        "text"
+      ],
+      "cost": {
+        "input": 0,
+        "output": 0,
+        "cacheRead": 0,
+        "cacheWrite": 0
+      },
+      "maxTokens": 65536,
+      "contextWindow": 1000000,
+      "api": "antigravity",
+      "provider": "antigravity",
+      "baseUrl": "antigravity"
+    },
+    "prompts": [
+      "provider-signin"
+    ],
+    "systemPrompt": "base prompt",
+    "calls": [
+      {
+        "model": "gemini-fixture-low"
+      },
+      {
+        "prompt": "provider-signin"
+      }
+    ],
+    "trace": [
+      [
+        {
+          "type": "start"
+        },
+        {
+          "type": "error",
+          "reason": "error",
+          "error": {
+            "role": "assistant",
+            "content": [],
+            "api": "antigravity",
+            "provider": "antigravity",
+            "model": "gemini-fixture",
+            "stopReason": "error",
+            "usage": {
+              "input": 0,
+              "output": 0,
+              "cacheRead": 0,
+              "cacheWrite": 0,
+              "totalTokens": 0,
+              "cost": {
+                "input": 0,
+                "output": 0,
+                "cacheRead": 0,
+                "cacheWrite": 0,
+                "total": 0
+              }
+            },
+            "timestamp": 0,
+            "errorMessage": "Antigravity is not signed in. Run `agy` and sign in, then retry."
+          }
+        }
+      ]
+    ]
+  },
+  {
+    "name": "policy",
+    "model": {
+      "id": "gemini-fixture",
+      "name": "Fixture",
+      "reasoning": true,
+      "thinkingLevelMap": {
+        "low": "low",
+        "high": "high",
+        "xhigh": null,
+        "max": null
+      },
+      "input": [
+        "text"
+      ],
+      "cost": {
+        "input": 0,
+        "output": 0,
+        "cacheRead": 0,
+        "cacheWrite": 0
+      },
+      "maxTokens": 65536,
+      "contextWindow": 1000000,
+      "api": "antigravity",
+      "provider": "antigravity",
+      "baseUrl": "antigravity"
+    },
+    "prompts": [
+      "provider-forbidden"
+    ],
+    "systemPrompt": "base prompt",
+    "calls": [
+      {
+        "model": "gemini-fixture-low"
+      },
+      {
+        "prompt": "provider-forbidden"
+      }
+    ],
+    "trace": [
+      [
+        {
+          "type": "start"
+        },
+        {
+          "type": "error",
+          "reason": "error",
+          "error": {
+            "role": "assistant",
+            "content": [],
+            "api": "antigravity",
+            "provider": "antigravity",
+            "model": "gemini-fixture",
+            "stopReason": "error",
+            "usage": {
+              "input": 0,
+              "output": 0,
+              "cacheRead": 0,
+              "cacheWrite": 0,
+              "totalTokens": 0,
+              "cost": {
+                "input": 0,
+                "output": 0,
+                "cacheRead": 0,
+                "cacheWrite": 0,
+                "total": 0
+              }
+            },
+            "timestamp": 0,
+            "errorMessage": "Antigravity completed a tool Felan does not own: read_file."
+          }
+        }
+      ]
+    ]
+  },
+  {
+    "name": "badAgent",
+    "model": {
+      "id": "gemini-fixture",
+      "name": "Fixture",
+      "reasoning": true,
+      "thinkingLevelMap": {
+        "low": "low",
+        "high": "high",
+        "xhigh": null,
+        "max": null
+      },
+      "input": [
+        "text"
+      ],
+      "cost": {
+        "input": 0,
+        "output": 0,
+        "cacheRead": 0,
+        "cacheWrite": 0
+      },
+      "maxTokens": 65536,
+      "contextWindow": 1000000,
+      "api": "antigravity",
+      "provider": "antigravity",
+      "baseUrl": "antigravity"
+    },
+    "prompts": [
+      "provider-echo"
+    ],
+    "systemPrompt": "base prompt",
+    "calls": [
+      {
+        "model": "gemini-fixture-low"
+      }
+    ],
+    "trace": [
+      [
+        {
+          "type": "error",
+          "reason": "error",
+          "error": {
+            "role": "assistant",
+            "content": [],
+            "api": "antigravity",
+            "provider": "antigravity",
+            "model": "gemini-fixture",
+            "stopReason": "error",
+            "usage": {
+              "input": 0,
+              "output": 0,
+              "cacheRead": 0,
+              "cacheWrite": 0,
+              "totalTokens": 0,
+              "cost": {
+                "input": 0,
+                "output": 0,
+                "cacheRead": 0,
+                "cacheWrite": 0,
+                "total": 0
+              }
+            },
+            "timestamp": 0,
+            "errorMessage": "Antigravity did not select the felan agent."
+          }
+        }
+      ]
+    ]
+  },
+  {
+    "name": "aborted",
+    "model": {
+      "id": "gemini-fixture",
+      "name": "Fixture",
+      "reasoning": true,
+      "thinkingLevelMap": {
+        "low": "low",
+        "high": "high",
+        "xhigh": null,
+        "max": null
+      },
+      "input": [
+        "text"
+      ],
+      "cost": {
+        "input": 0,
+        "output": 0,
+        "cacheRead": 0,
+        "cacheWrite": 0
+      },
+      "maxTokens": 65536,
+      "contextWindow": 1000000,
+      "api": "antigravity",
+      "provider": "antigravity",
+      "baseUrl": "antigravity"
+    },
+    "prompts": [
+      "provider-wait"
+    ],
+    "systemPrompt": "base prompt",
+    "calls": [
+      {
+        "model": "gemini-fixture-low"
+      },
+      {
+        "prompt": "provider-wait"
+      }
+    ],
+    "trace": [
+      [
+        {
+          "type": "start"
+        },
+        {
+          "type": "text_start",
+          "contentIndex": 0
+        },
+        {
+          "type": "text_delta",
+          "contentIndex": 0,
+          "delta": "Waiting"
+        },
+        {
+          "type": "text_end",
+          "contentIndex": 0,
+          "content": "Waiting"
+        },
+        {
+          "type": "error",
+          "reason": "aborted",
+          "error": {
+            "role": "assistant",
+            "content": [
+              {
+                "type": "text",
+                "text": "Waiting"
+              }
+            ],
+            "api": "antigravity",
+            "provider": "antigravity",
+            "model": "gemini-fixture",
+            "stopReason": "aborted",
+            "usage": {
+              "input": 0,
+              "output": 0,
+              "cacheRead": 0,
+              "cacheWrite": 0,
+              "totalTokens": 0,
+              "cost": {
+                "input": 0,
+                "output": 0,
+                "cacheRead": 0,
+                "cacheWrite": 0,
+                "total": 0
+              }
+            },
+            "timestamp": 0,
+            "errorMessage": "Operation aborted"
+          }
+        }
+      ]
+    ]
+  },
+  {
+    "name": "unknown",
+    "model": {
+      "id": "gemini-fixture",
+      "name": "Fixture",
+      "reasoning": true,
+      "thinkingLevelMap": {
+        "low": "low",
+        "high": "high",
+        "xhigh": null,
+        "max": null
+      },
+      "input": [
+        "text"
+      ],
+      "cost": {
+        "input": 0,
+        "output": 0,
+        "cacheRead": 0,
+        "cacheWrite": 0
+      },
+      "maxTokens": 65536,
+      "contextWindow": 1000000,
+      "api": "antigravity",
+      "provider": "antigravity",
+      "baseUrl": "antigravity"
+    },
+    "prompts": [
+      "provider-echo"
+    ],
+    "systemPrompt": "base prompt",
+    "calls": [],
+    "trace": [
+      [
+        {
+          "type": "error",
+          "reason": "error",
+          "error": {
+            "role": "assistant",
+            "content": [],
+            "api": "antigravity",
+            "provider": "antigravity",
+            "model": "unknown",
+            "stopReason": "error",
+            "usage": {
+              "input": 0,
+              "output": 0,
+              "cacheRead": 0,
+              "cacheWrite": 0,
+              "totalTokens": 0,
+              "cost": {
+                "input": 0,
+                "output": 0,
+                "cacheRead": 0,
+                "cacheWrite": 0,
+                "total": 0
+              }
+            },
+            "timestamp": 0,
+            "errorMessage": "Unknown Antigravity model: unknown."
+          }
+        }
+      ]
+    ]
+  },
+  {
+    "name": "fallback",
+    "model": {
+      "id": "gemini-fixture",
+      "name": "Fixture",
+      "reasoning": true,
+      "thinkingLevelMap": {
+        "low": "low",
+        "high": "high",
+        "xhigh": null,
+        "max": null
+      },
+      "input": [
+        "text"
+      ],
+      "cost": {
+        "input": 0,
+        "output": 0,
+        "cacheRead": 0,
+        "cacheWrite": 0
+      },
+      "maxTokens": 65536,
+      "contextWindow": 1000000,
+      "api": "antigravity",
+      "provider": "antigravity",
+      "baseUrl": "antigravity"
+    },
+    "prompts": [
+      "last"
+    ],
+    "systemPrompt": "base prompt",
+    "calls": [
+      {
+        "model": "gemini-fixture-low"
+      },
+      {
+        "prompt": "last"
+      }
+    ],
+    "trace": [
+      [
+        {
+          "type": "start"
+        },
+        {
+          "type": "text_start",
+          "contentIndex": 0
+        },
+        {
+          "type": "text_delta",
+          "contentIndex": 0,
+          "delta": "Last record"
+        },
+        {
+          "type": "text_end",
+          "contentIndex": 0,
+          "content": "Last record"
+        },
+        {
+          "type": "done",
+          "reason": "stop",
+          "message": {
+            "role": "assistant",
+            "content": [
+              {
+                "type": "text",
+                "text": "Last record"
+              }
+            ],
+            "api": "antigravity",
+            "provider": "antigravity",
+            "model": "gemini-fixture",
+            "stopReason": "stop",
+            "usage": {
+              "input": 0,
+              "output": 0,
+              "cacheRead": 0,
+              "cacheWrite": 0,
+              "totalTokens": 0,
+              "cost": {
+                "input": 0,
+                "output": 0,
+                "cacheRead": 0,
+                "cacheWrite": 0,
+                "total": 0
+              }
+            },
+            "timestamp": 0
+          }
+        }
+      ]
+    ]
+  }
+]

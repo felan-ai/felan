@@ -1,0 +1,456 @@
+[
+  {
+    "name": "disabled",
+    "platform": "linux",
+    "offline": "",
+    "config": {
+      "enabled": false
+    },
+    "path": false,
+    "readiness": {
+      "ready": false,
+      "repeatedReady": false,
+      "messages": [],
+      "calls": []
+    },
+    "activation": {
+      "calls": [],
+      "messages": [],
+      "hooks": [],
+      "providers": []
+    }
+  },
+  {
+    "name": "invalid",
+    "platform": "linux",
+    "offline": "",
+    "config": {
+      "contextWindow": -1
+    },
+    "path": false,
+    "readiness": {
+      "ready": false,
+      "repeatedReady": false,
+      "messages": [
+        {
+          "level": "warn",
+          "message": "Antigravity provider not registered: invalid extension settings."
+        }
+      ],
+      "calls": []
+    },
+    "activation": {
+      "calls": [],
+      "messages": [
+        {
+          "level": "warn",
+          "message": "Antigravity provider not registered: invalid extension settings."
+        },
+        {
+          "level": "warn",
+          "message": "Antigravity provider not registered: invalid extension settings."
+        }
+      ],
+      "hooks": [],
+      "providers": []
+    }
+  },
+  {
+    "name": "platform",
+    "platform": "win32",
+    "offline": "1",
+    "config": {},
+    "path": false,
+    "readiness": {
+      "ready": false,
+      "repeatedReady": false,
+      "messages": [
+        {
+          "level": "debug",
+          "message": "Antigravity provider not registered: agy integration requires macOS or Linux."
+        }
+      ],
+      "calls": []
+    },
+    "activation": {
+      "calls": [],
+      "messages": [
+        {
+          "level": "debug",
+          "message": "Antigravity provider not registered: agy integration requires macOS or Linux."
+        },
+        {
+          "level": "debug",
+          "message": "Antigravity provider not registered: agy integration requires macOS or Linux."
+        }
+      ],
+      "hooks": [],
+      "providers": []
+    }
+  },
+  {
+    "name": "offline",
+    "platform": "linux",
+    "offline": "0",
+    "config": {},
+    "path": false,
+    "readiness": {
+      "ready": false,
+      "repeatedReady": false,
+      "messages": [
+        {
+          "level": "debug",
+          "message": "Antigravity provider not registered: PI_OFFLINE is set."
+        }
+      ],
+      "calls": []
+    },
+    "activation": {
+      "calls": [],
+      "messages": [
+        {
+          "level": "debug",
+          "message": "Antigravity provider not registered: PI_OFFLINE is set."
+        },
+        {
+          "level": "debug",
+          "message": "Antigravity provider not registered: PI_OFFLINE is set."
+        }
+      ],
+      "hooks": [],
+      "providers": []
+    }
+  },
+  {
+    "name": "missing",
+    "platform": "linux",
+    "offline": "",
+    "config": {},
+    "path": false,
+    "readiness": {
+      "ready": false,
+      "repeatedReady": false,
+      "messages": [
+        {
+          "level": "debug",
+          "message": "Antigravity provider not registered: could not find agy on PATH."
+        }
+      ],
+      "calls": [
+        "find",
+        "find"
+      ]
+    },
+    "activation": {
+      "calls": [
+        "find",
+        "find"
+      ],
+      "messages": [
+        {
+          "level": "debug",
+          "message": "Antigravity provider not registered: could not find agy on PATH."
+        },
+        {
+          "level": "debug",
+          "message": "Antigravity provider not registered: could not find agy on PATH."
+        }
+      ],
+      "hooks": [],
+      "providers": []
+    }
+  },
+  {
+    "name": "invalidPath",
+    "platform": "linux",
+    "offline": "",
+    "config": {
+      "pathToAgyExecutable": "/absent-ags-fixture"
+    },
+    "path": false,
+    "readiness": {
+      "ready": false,
+      "repeatedReady": false,
+      "messages": [
+        {
+          "level": "warn",
+          "message": "Antigravity provider not registered: pathToAgyExecutable is not an executable file."
+        }
+      ],
+      "calls": [
+        "find",
+        "find"
+      ]
+    },
+    "activation": {
+      "calls": [
+        "find",
+        "find"
+      ],
+      "messages": [
+        {
+          "level": "warn",
+          "message": "Antigravity provider not registered: pathToAgyExecutable is not an executable file."
+        },
+        {
+          "level": "warn",
+          "message": "Antigravity provider not registered: pathToAgyExecutable is not an executable file."
+        }
+      ],
+      "hooks": [],
+      "providers": []
+    }
+  },
+  {
+    "name": "unreadableVersion",
+    "platform": "linux",
+    "offline": "",
+    "config": {},
+    "stub": "VERSION=not-a-version",
+    "path": false,
+    "readiness": {
+      "ready": false,
+      "repeatedReady": false,
+      "messages": [
+        {
+          "level": "warn",
+          "message": "Antigravity provider not registered: could not determine the agy version."
+        }
+      ],
+      "calls": [
+        "find",
+        "version",
+        "find",
+        "version"
+      ]
+    },
+    "activation": {
+      "calls": [
+        "find",
+        "version",
+        "find",
+        "version"
+      ],
+      "messages": [
+        {
+          "level": "warn",
+          "message": "Antigravity provider not registered: could not determine the agy version."
+        },
+        {
+          "level": "warn",
+          "message": "Antigravity provider not registered: could not determine the agy version."
+        }
+      ],
+      "hooks": [],
+      "providers": []
+    }
+  },
+  {
+    "name": "oldVersion",
+    "platform": "linux",
+    "offline": "",
+    "config": {},
+    "stub": "VERSION=1.4.99",
+    "path": false,
+    "readiness": {
+      "ready": false,
+      "repeatedReady": false,
+      "messages": [
+        {
+          "level": "warn",
+          "message": "Antigravity provider not registered: agy 1.5.0 or newer is required."
+        }
+      ],
+      "calls": [
+        "find",
+        "version",
+        "find",
+        "version"
+      ]
+    },
+    "activation": {
+      "calls": [
+        "find",
+        "version",
+        "find",
+        "version"
+      ],
+      "messages": [
+        {
+          "level": "warn",
+          "message": "Antigravity provider not registered: agy 1.5.0 or newer is required."
+        },
+        {
+          "level": "warn",
+          "message": "Antigravity provider not registered: agy 1.5.0 or newer is required."
+        }
+      ],
+      "hooks": [],
+      "providers": []
+    }
+  },
+  {
+    "name": "noModels",
+    "platform": "linux",
+    "offline": "",
+    "config": {},
+    "stub": "MODELS=invalid",
+    "path": false,
+    "readiness": {
+      "ready": true,
+      "repeatedReady": true,
+      "messages": [],
+      "calls": [
+        "find",
+        "version",
+        "find"
+      ]
+    },
+    "activation": {
+      "calls": [
+        "find",
+        "models",
+        "find"
+      ],
+      "messages": [
+        {
+          "level": "warn",
+          "message": "Antigravity provider not registered: could not list agy models: agy models returned no valid model rows."
+        },
+        {
+          "level": "warn",
+          "message": "Antigravity provider not registered: could not list agy models: agy models returned no valid model rows."
+        }
+      ],
+      "hooks": [],
+      "providers": []
+    }
+  },
+  {
+    "name": "signedOut",
+    "platform": "linux",
+    "offline": "",
+    "config": {},
+    "stub": "MODEL_CODE=1; MODEL_ERROR='sign in'",
+    "path": false,
+    "readiness": {
+      "ready": true,
+      "repeatedReady": true,
+      "messages": [],
+      "calls": [
+        "find",
+        "version",
+        "find"
+      ]
+    },
+    "activation": {
+      "calls": [
+        "find",
+        "models",
+        "find"
+      ],
+      "messages": [
+        {
+          "level": "warn",
+          "message": "Antigravity provider not registered: could not list agy models: Could not list Antigravity models. Run `agy` and sign in."
+        },
+        {
+          "level": "warn",
+          "message": "Antigravity provider not registered: could not list agy models: Could not list Antigravity models. Run `agy` and sign in."
+        }
+      ],
+      "hooks": [],
+      "providers": []
+    }
+  },
+  {
+    "name": "activated",
+    "platform": "darwin",
+    "offline": "",
+    "config": {
+      "contextWindow": 12345
+    },
+    "stub": "",
+    "path": true,
+    "readiness": {
+      "ready": true,
+      "repeatedReady": true,
+      "messages": [],
+      "calls": [
+        "find",
+        "version",
+        "find"
+      ]
+    },
+    "activation": {
+      "calls": [
+        "find",
+        "models",
+        "find"
+      ],
+      "messages": [],
+      "hooks": [
+        "session_start",
+        "session_shutdown",
+        "session_compact",
+        "session_tree",
+        "model_select",
+        "session_start",
+        "session_shutdown",
+        "session_compact",
+        "session_tree",
+        "model_select"
+      ],
+      "providers": [
+        {
+          "name": "antigravity",
+          "api": "antigravity",
+          "apiKey": "not-used",
+          "baseUrl": "antigravity",
+          "models": [
+            {
+              "id": "gemini-fixture",
+              "name": "Gemini Fixture",
+              "reasoning": false,
+              "input": [
+                "text"
+              ],
+              "cost": {
+                "input": 0,
+                "output": 0,
+                "cacheRead": 0,
+                "cacheWrite": 0
+              },
+              "maxTokens": 65536,
+              "contextWindow": 12345
+            }
+          ]
+        },
+        {
+          "name": "antigravity",
+          "api": "antigravity",
+          "apiKey": "not-used",
+          "baseUrl": "antigravity",
+          "models": [
+            {
+              "id": "gemini-fixture",
+              "name": "Gemini Fixture",
+              "reasoning": false,
+              "input": [
+                "text"
+              ],
+              "cost": {
+                "input": 0,
+                "output": 0,
+                "cacheRead": 0,
+                "cacheWrite": 0
+              },
+              "maxTokens": 65536,
+              "contextWindow": 12345
+            }
+          ]
+        }
+      ]
+    }
+  }
+]

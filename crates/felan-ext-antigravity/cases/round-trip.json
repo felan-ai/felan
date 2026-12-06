@@ -1,0 +1,99 @@
+[
+  {
+    "name": "same-request-id",
+    "input": [
+      {
+        "sessionId": "allowed",
+        "label": "allowed",
+        "text": "Executed",
+        "isError": false
+      },
+      {
+        "sessionId": "rejected",
+        "label": "rejected",
+        "text": "Tool execution was not approved.",
+        "isError": true
+      }
+    ],
+    "model": {
+      "id": "m",
+      "name": "Fixture",
+      "reasoning": false,
+      "input": [
+        "text"
+      ],
+      "cost": {
+        "input": 0,
+        "output": 0,
+        "cacheRead": 0,
+        "cacheWrite": 0
+      },
+      "maxTokens": 65536,
+      "contextWindow": 200000,
+      "provider": "antigravity",
+      "api": "antigravity",
+      "baseUrl": "antigravity"
+    },
+    "tool": {
+      "name": "probe",
+      "description": "Approval probe",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "label": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "unique": true,
+    "calls": [
+      {
+        "reason": "toolUse",
+        "content": [
+          {
+            "type": "toolCall",
+            "name": "probe",
+            "arguments": {
+              "label": "allowed"
+            }
+          }
+        ]
+      },
+      {
+        "reason": "toolUse",
+        "content": [
+          {
+            "type": "toolCall",
+            "name": "probe",
+            "arguments": {
+              "label": "rejected"
+            }
+          }
+        ]
+      }
+    ],
+    "results": [
+      {
+        "sessionId": "rejected",
+        "content": [
+          {
+            "type": "text",
+            "text": "denied: Tool execution was not approved."
+          }
+        ],
+        "reason": "stop"
+      },
+      {
+        "sessionId": "allowed",
+        "content": [
+          {
+            "type": "text",
+            "text": "allowed: Executed"
+          }
+        ],
+        "reason": "stop"
+      }
+    ]
+  }
+]
