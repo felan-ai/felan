@@ -1,4 +1,4 @@
-use crate::{ModelsClient, ProviderModel, RequestOptions, js_trim, js_truthy};
+use crate::{ModelsClient, ProviderModel, RequestOptions, js_trim};
 use felan_models::CancellationToken;
 use reqwest::{
     Client, Url,
@@ -13,44 +13,21 @@ use std::{
 
 #[derive(Clone, Copy)]
 pub(crate) enum Transport {
-    Classifier(&'static str),
-    Images,
+    Json(&'static str),
+    OpenRouterImages,
     Llama { observe: bool },
 }
 
 impl Transport {
     fn error(self, status: u16, text: &str, headers: HeaderMap) -> Failed {
-        let (message, body) = match self {
-            Self::Classifier(label) => (format!("{label} returned {status}"), error_body(text)),
-            Self::Llama { .. } => (format!("llama.cpp returned {status}"), error_body(text)),
-            Self::Images => {
-                let object = felan_json::parse(text).ok().filter(js_truthy);
-                let error = object.as_ref().and_then(|body| body.get("error"));
-                let message = error
-                    .filter(|v| js_truthy(&v["message"]))
-                    .map(|v| {
-                        let v = &v["message"];
-                        v.as_str()
-                            .map(str::to_owned)
-                            .unwrap_or_else(|| felan_json::to_string(v))
-                    })
-                    .or_else(|| error.filter(|v| js_truthy(v)).map(felan_json::to_string))
-                    .or_else(|| object.is_none().then(|| text.to_owned()))
-                    .filter(|s| !s.is_empty());
-                let message = match message {
-                    Some(message) => format!("{status} {message}"),
-                    None => format!("{status} status code (no body)"),
-                };
-                let body = error
-                    .and_then(Value::as_object)
-                    .filter(|m| !m.is_empty())
-                    .and_then(|_| error.and_then(|v| error_body(&felan_json::to_string(v))));
-                (message, body)
-            }
+        let label = match self {
+            Self::Json(label) => label,
+            Self::Llama { .. } => "llama.cpp",
+            Self::OpenRouterImages => "OpenRouter Images",
         };
         Failed {
-            message,
-            body,
+            message: format!("{label} returned {status}"),
+            body: error_body(text),
             status: Some(status),
             headers,
             may_retry: true,
@@ -61,12 +38,12 @@ impl Transport {
         let Some(status) = err.status else {
             return err.message;
         };
-        if matches!(self, Self::Classifier("OpenAI Decisions")) && status == 504 {
+        if matches!(self, Self::Json("OpenAI Decisions")) && status == 504 {
             return "OpenAI Decisions error (504): the request timed out at the gateway. Very large inputs (above roughly 600K tokens) currently exceed its time limit.".into();
         }
         let unprinted = err.body.filter(|body| !err.message.contains(body));
         match self {
-            Self::Classifier(label) => format!(
+            Self::Json(label) => format!(
                 "{label} error ({status}): {}",
                 unprinted.unwrap_or(err.message)
             ),
@@ -74,7 +51,9 @@ impl Transport {
                 "llama.cpp error ({status}): {}",
                 unprinted.unwrap_or(err.message)
             ),
-            Self::Images => unprinted.map_or(err.message, |body| format!("{status}: {body}")),
+            Self::OpenRouterImages => {
+                unprinted.map_or(err.message, |body| format!("{status}: {body}"))
+            }
         }
     }
 }
@@ -157,17 +136,18 @@ impl Post<'_> {
         {
             payload = next;
         }
-        let sdk = matches!(self.transport, Transport::Images);
-        if sdk && payload.is_null() {
-            return Err("Cannot read properties of null (reading 'stream')".into());
-        }
         felan_json::order_keys(&mut payload);
-        let mut request = client.0.post(url).headers(self.headers(key)?);
-        if !sdk || js_truthy(&payload) {
-            request = request.body(felan_json::to_string(&payload));
-        }
-        let request = request.build().map_err(|_| "Invalid request")?;
-        let maximum = self.options.max_retries.unwrap_or(if sdk { 0 } else { 2 });
+        let request = client
+            .0
+            .post(url)
+            .headers(self.headers(key)?)
+            .body(felan_json::to_string(&payload))
+            .build()
+            .map_err(|_| "Invalid request")?;
+        let maximum = self.options.max_retries.unwrap_or(match self.transport {
+            Transport::OpenRouterImages => 0,
+            _ => 2,
+        });
         for attempt in 0..=maximum {
             let request = request
                 .try_clone()
@@ -209,13 +189,12 @@ impl Post<'_> {
     }
 
     fn headers(&self, key: Option<&str>) -> Result<HeaderMap, String> {
-        let sdk = matches!(self.transport, Transport::Images);
         let mut headers = HeaderMap::new();
         let identity = &self.options.identity;
         let default_agent = || {
             format!(
                 "pi/{} ({}; rust; {})",
-                identity["version"].as_str().unwrap_or("1.7.0"),
+                identity["version"].as_str().unwrap_or("1.8.0"),
                 std::env::consts::OS,
                 std::env::consts::ARCH
             )
@@ -264,20 +243,6 @@ impl Post<'_> {
         let bearer = key.map(|key| format!("Bearer {key}"));
         set_request_header(&mut headers, "authorization", bearer.as_deref())?;
         set_request_header(&mut headers, "content-type", Some("application/json"))?;
-        set_request_header(
-            &mut headers,
-            "accept",
-            Some(if sdk { "application/json" } else { "*/*" }),
-        )?;
-        let timeout_header = self.options.timeout_ms.map(|ms| (ms / 1000).to_string());
-        if sdk {
-            set_request_header(&mut headers, "x-stainless-retry-count", Some("0"))?;
-            set_request_header(
-                &mut headers,
-                "x-stainless-timeout",
-                timeout_header.as_deref(),
-            )?;
-        }
         for (name, value) in &self.model.headers {
             set_request_header(&mut headers, name, Some(value))?;
         }
@@ -285,38 +250,21 @@ impl Post<'_> {
             set_request_header(&mut headers, "typesafe-danger-zone-images", Some("true"))?;
         }
         for (name, value) in &self.options.headers {
-            if sdk && value.is_none() {
-                match name.to_ascii_lowercase().as_str() {
-                    "authorization" => set_request_header(&mut headers, name, bearer.as_deref())?,
-                    "content-type" | "accept" => {
-                        set_request_header(&mut headers, name, Some("application/json"))?
-                    }
-                    "x-stainless-retry-count" => set_request_header(&mut headers, name, Some("0"))?,
-                    "x-stainless-timeout" => {
-                        set_request_header(&mut headers, name, timeout_header.as_deref())?
-                    }
-                    "user-agent" => {
-                        set_request_header(&mut headers, name, Some("OpenAI/JS 7.59.0"))?
-                    }
-                    _ => set_request_header(&mut headers, name, None)?,
-                }
-            } else {
-                set_request_header(&mut headers, name, value.as_deref())?;
-            }
+            set_request_header(&mut headers, name, value.as_deref())?;
         }
-        if sdk {
-            set_request_header(&mut headers, "content-type", Some("application/json"))?;
-        } else {
-            if !headers.contains_key("content-type") {
-                set_request_header(
-                    &mut headers,
-                    "content-type",
-                    Some("text/plain;charset=UTF-8"),
-                )?;
-            }
-            if !headers.contains_key("accept") {
-                set_request_header(&mut headers, "accept", Some("*/*"))?;
-            }
+        if !headers.contains_key("content-type") {
+            set_request_header(
+                &mut headers,
+                "content-type",
+                Some("text/plain;charset=UTF-8"),
+            )?;
+        }
+        if !headers.contains_key("accept") {
+            set_request_header(&mut headers, "accept", Some("*/*"))?;
+        }
+        if !headers.contains_key("user-agent") {
+            // Removing Pi's identity leaves the original fetch implementation's own user agent.
+            set_request_header(&mut headers, "user-agent", Some("node"))?;
         }
         Ok(headers)
     }
@@ -326,59 +274,33 @@ impl Post<'_> {
         client: &ModelsClient,
         mut request: reqwest::Request,
     ) -> Result<Value, Failed> {
-        let sdk = matches!(self.transport, Transport::Images);
-        let timeout = self.options.timeout_ms.or(sdk.then_some(600_000));
-        // The SDK clears its timeout when fetch returns headers. The classifier timeout also covers the body.
-        if !sdk {
-            *request.timeout_mut() = timeout.map(Duration::from_millis);
-        }
-        let send = client.0.execute(request);
-        let response = match timeout.filter(|_| sdk) {
-            Some(ms) => tokio::time::timeout(Duration::from_millis(ms), send)
-                .await
-                .map_err(|_| self.timeout(ms))?,
-            None => send.await,
-        }
-        .map_err(|e| self.network(&e))?;
+        *request.timeout_mut() = self.options.timeout_ms.map(Duration::from_millis);
+        let response = client
+            .0
+            .execute(request)
+            .await
+            .map_err(|e| self.network(&e))?;
         let status = response.status();
-        let headers = response.headers().clone();
-        if !sdk && !matches!(self.transport, Transport::Llama { observe: false }) {
-            self.notify(status.as_u16(), &headers).await?;
+        if !matches!(self.transport, Transport::Llama { observe: false }) {
+            self.notify(status.as_u16(), response.headers()).await?;
         }
+        let headers = (!status.is_success()).then(|| response.headers().clone());
         let bytes = response.bytes().await.map_err(|e| self.network(&e))?;
         let text = String::from_utf8_lossy(&bytes);
         let text = text.strip_prefix('\u{feff}').unwrap_or(&text);
-        if !status.is_success() {
-            if sdk {
-                self.notify(status.as_u16(), &headers).await?;
-            }
+        if let Some(headers) = headers {
             return Err(self.transport.error(status.as_u16(), text, headers));
         }
-        let json_content = header(&headers, "content-type").is_some_and(|mime| {
-            let mime = mime
-                .split(';')
-                .next()
-                .unwrap_or("")
-                .trim()
-                .to_ascii_lowercase();
-            mime.contains("application/json") || mime.ends_with("+json")
-        });
-        let result = if sdk && status.as_u16() == 204 {
-            Value::Null
-        } else if sdk && !json_content {
-            Value::String(text.to_owned())
-        } else if sdk && text.is_empty() {
-            self.notify(status.as_u16(), &headers).await?;
-            return Err(Failed::new(
-                "Cannot read properties of undefined (reading 'id')",
-            ));
-        } else {
-            felan_json::parse(text).map_err(|error| Failed::new(json_error(text, &error)))?
-        };
-        if sdk {
-            self.notify(status.as_u16(), &headers).await?;
-        }
-        Ok(result)
+        felan_json::parse(text)
+            .or_else(|err| match self.transport {
+                Transport::OpenRouterImages
+                    if err.to_string().starts_with("number out of range") =>
+                {
+                    felan_json::parse(&replace_infinite_numbers(text))
+                }
+                _ => Err(err),
+            })
+            .map_err(|error| Failed::new(json_error(text, &error)))
     }
 
     async fn notify(&self, status: u16, headers: &HeaderMap) -> Result<(), Failed> {
@@ -410,12 +332,7 @@ impl Post<'_> {
     }
 
     fn timeout(&self, ms: u64) -> Failed {
-        let mut error = Failed::new(match self.transport {
-            Transport::Classifier(_) | Transport::Llama { .. } => {
-                format!("Request timed out after {ms}ms")
-            }
-            Transport::Images => "Request timed out.: This operation was aborted (20)".into(),
-        });
+        let mut error = Failed::new(format!("Request timed out after {ms}ms"));
         error.may_retry = true;
         error
     }
@@ -424,12 +341,7 @@ impl Post<'_> {
         if error.is_timeout() {
             return self.timeout(self.options.timeout_ms.unwrap_or(600_000));
         }
-        let mut error = Failed::new(match self.transport {
-            Transport::Classifier(_) | Transport::Llama { .. } => "fetch failed",
-            Transport::Images => "Connection error.",
-        });
-        error.may_retry = matches!(self.transport, Transport::Images);
-        error
+        Failed::new("fetch failed")
     }
 }
 
@@ -555,6 +467,54 @@ fn error_body(text: &str) -> Option<String> {
     }
 }
 
+// Node parses overflowing numbers as infinity. OpenRouter's usage parser treats them like null.
+fn replace_infinite_numbers(text: &str) -> String {
+    let bytes = text.as_bytes();
+    let mut output = String::with_capacity(text.len());
+    let (mut start, mut index) = (0, 0);
+    while index < bytes.len() {
+        match bytes[index] {
+            b'"' => {
+                index += 1;
+                while let Some(&next) = bytes.get(index) {
+                    index += 1;
+                    if next == b'"' {
+                        break;
+                    }
+                    if next == b'\\' {
+                        index += 1;
+                    }
+                }
+            }
+            b'-' | b'0'..=b'9' => {
+                let first = index;
+                index += 1;
+                while bytes.get(index).is_some_and(|next| {
+                    matches!(next, b'.' | b'-' | b'+' | b'e' | b'E' | b'0'..=b'9')
+                }) {
+                    index += 1;
+                }
+                let number = &text[first..index];
+                let unsigned = number.trim_start_matches('-');
+                let significand = unsigned.split(['e', 'E']).next().unwrap_or_default();
+                let integer = significand.split('.').next().unwrap_or_default();
+                if !integer.is_empty()
+                    && (integer.len() == 1 || !integer.starts_with('0'))
+                    && !significand.ends_with('.')
+                    && number.parse::<f64>().is_ok_and(f64::is_infinite)
+                {
+                    output.push_str(&text[start..first]);
+                    output.push_str("null");
+                    start = index;
+                }
+            }
+            _ => index += 1,
+        }
+    }
+    output.push_str(&text[start..]);
+    output
+}
+
 fn json_error(text: &str, error: &serde_json::Error) -> String {
     let description = error.to_string();
     if error.is_eof() {
@@ -571,6 +531,15 @@ fn json_error(text: &str, error: &serde_json::Error) -> String {
         return "Unexpected end of JSON input".into();
     }
     let line = error.line();
+    if description.starts_with("expected value")
+        && line == 1
+        && text.encode_utf16().count() <= 20
+        && let Some(ch) = text
+            .get(error.column().saturating_sub(1)..)
+            .and_then(|tail| tail.chars().next())
+    {
+        return format!("Unexpected token '{ch}', \"{text}\" is not valid JSON");
+    }
     if description.starts_with("key must be a string") {
         let prior: usize = text
             .split_inclusive('\n')

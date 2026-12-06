@@ -4,31 +4,31 @@ import { access, readFile, writeFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
 
 const pi = new URL('../../../packages/agent-core/node_modules/@earendil-works/pi-ai/dist/', import.meta.url);
+assert.equal(JSON.parse(await readFile(new URL('../package.json', pi), 'utf8')).version, '1.8.0');
 const selection = new URL('../../../apps/felan/dist/providers/classifier.js', import.meta.url);
 const runtime = new URL('../../../packages/agent-core/dist/classifier/pi-classifier.js', import.meta.url);
 const load = (path) => import(new URL(path, pi));
 try {
   for (const url of [new URL('api/typesafe-system-one.js', pi), new URL('api/llama-cpp-classify.js', pi), selection, runtime]) await access(url);
 } catch {
-  console.error('Skipping regeneration: Pi 1.7.0 or built Felan modules are missing. Rust replay uses the checked-in cases.');
-  process.exit(0);
+  throw new Error('Built Felan modules and Pi 1.8.0 are required to record these cases.');
 }
-assert.match(process.version, /^v22\./);
+assert.equal(process.versions.node, '22.23.4');
 const typesafe = (await load('api/typesafe-system-one.js')).classify;
 const cloudflare = (await load('providers/cloudflare-workers-ai.js')).cloudflareWorkersAIProvider();
 const copilot = (await load('providers/github-copilot.js')).githubCopilotProvider();
 const llama = (await load('api/llama-cpp-classify.js')).classify;
 const llamaOnly = process.argv.includes('--llama');
 const decisions = (await load('api/openai-decisions.js')).classify;
-const images = (await load('api/openrouter-images.js')).generateImages;
 const { createPiClassifier } = await import(runtime);
 const { selectLocalClassifierModel } = await import(selection);
 const { createModels } = await load('models.js');
 const providers = (await load('providers/all.js')).builtinProviders();
 const { providers: catalog } = JSON.parse(await readFile(new URL('../../felan-catalog/data/catalog.json', import.meta.url), 'utf8'));
-const classifierApis = ['typesafe-system-one', 'cloudflare-workers-ai-system-one', 'openai-decisions'];
+const classifierApis = ['typesafe-system-one', 'cloudflare-workers-ai-system-one', 'openai-decisions', 'pi-decision'];
 const all = catalog.flatMap((p) => p.models).filter((m) =>
-  m.type === 'classifier' && classifierApis.includes(m.api) || m.type === 'image' && m.api === 'openrouter-images');
+  m.type === 'classifier' && classifierApis.includes(m.api) ||
+  m.type === 'image' && ['openrouter-chat-images', 'openrouter-images', 'pi-image'].includes(m.api));
 const questions = {
   decision: { type: 'choice', instructions: 'Pick 🎯', criteria: { b: '', a: 'An example' } },
   '2': { type: 'bool', instructions: 'Test it', criteria: { true: 'Valid', false: 'Invalid' } },
@@ -65,6 +65,19 @@ const imageResult = {
     completion_tokens_details: { reasoning_tokens: 9, image_tokens: 22 }, cost: 0.04, is_byok: true,
     cost_details: { upstream_inference_cost: null, upstream_inference_prompt_cost: 0.05, upstream_inference_completions_cost: 0.08 } },
 };
+const imageEndpointResult = {
+  data: [{ b64_json: 'data:image/png;base64,YQ==' }, { b64_json: 'Yg==', media_type: ' image/webp ' }],
+  usage: imageResult.usage,
+};
+const piDecisionResult = {
+  responseId: 'radius-decision',
+  answers: { decision: answerMap.decision, '1': { type: 'score', score: 0.5, confidence: 0.9 }, '2': { type: 'bool', probability: 0.8 } },
+  usage: { input: 24, output: 9, cacheRead: 7, cacheWrite: 5, cost: { total: 0.12, totalFromProvider: true } },
+};
+const piImageResult = {
+  responseId: 'radius-image', output: [text, png],
+  usage: { input: 24, output: 9, cacheRead: -1, reasoning: 1, imageOutput: 7, totalTokens: 36 },
+};
 const response = (value, status = 200, headers = {}, mime = 'application/json') => ({ status, headers, mime, body: JSON.stringify(value) });
 const routes = (m) => {
   const url = new URL(m.baseUrl);
@@ -75,10 +88,13 @@ function add(name, model, patch = {}) {
   const image = model.type === 'image';
   const workers = model.api.startsWith('cloudflare');
   const cf = { success: true, result: model.id.startsWith('@cf/') ? systemResult : { state: 'Completed', result: systemResult } };
-  const value = image ? imageResult : workers ? cf : model.api === 'openai-decisions' ? decisionResult : systemResult;
+  const value = model.api === 'pi-image' ? piImageResult : model.api === 'pi-decision' ? piDecisionResult
+    : model.api === 'openrouter-images' ? imageEndpointResult : image ? imageResult
+    : workers ? cf : model.api === 'openai-decisions' ? decisionResult : systemResult;
   const { options = {}, ...rest } = patch;
   cases.push({ name, model: { ...model, baseUrl: routes(model) },
-    context: image ? { input: [text, png] } : { state, questions, ...(model.input.includes('image') ? { images: [png, jpeg] } : {}) },
+    context: image ? { input: model.api !== 'pi-image' || model.input.includes('image') ? [text, png] : [text] }
+      : { state, questions, ...(model.input.includes('image') ? { images: [png, jpeg] } : {}) },
     options: { apiKey: 'fixture-key', maxRetries: 0, ...(workers ? { env: { CLOUDFLARE_ACCOUNT_ID: 'fixture-account' } } : {}), ...options },
     responses: [response(value)], ...rest,
   });
@@ -89,7 +105,13 @@ const or = all.find((m) => m.provider === 'openrouter' && m.type === 'classifier
 const cf = all.find((m) => m.id === '@cf/cloudflare/clef');
 const jevCf = all.find((m) => m.id === 'typesafe/jev' && m.provider === cf.provider);
 const ai = all.find((m) => m.provider === 'openai' && m.type === 'classifier');
-const im = all.find((m) => m.type === 'image');
+const im = all.find((m) => m.api === 'openrouter-chat-images');
+const imageEndpoint = all.find((m) => m.api === 'openrouter-images');
+const radiusDecision = all.find((m) => m.api === 'pi-decision' && m.input.includes('image'));
+const radiusImage = all.find((m) => m.api === 'pi-image' && m.input.includes('image'));
+const radius = providers.find((p) => p.id === 'radius');
+const openrouter = providers.find((p) => p.id === 'openrouter');
+const key = { type: 'api_key', key: 'synthetic-key' };
 const clf = (imgs = [], qs = questions) => ({ state, questions: qs, images: imgs });
 const withoutCompat = (m) => ({ ...m, compat: undefined });
 const noRequest = { responses: [] };
@@ -181,7 +203,7 @@ for (const model of [ts, im]) {
 add('image-header-defaults', { ...im, headers: { Authorization: 'Token model', 'X-Model-Header': 'first' } }, { options: {
   headers: { Authorization: null, 'x-model-header': 'second', Accept: null, 'Content-Type': 'application/custom', 'User-Agent': null, 'x-stainless-retry-count': '3' },
 } });
-add('image-null-payload', im, { ...noRequest, payloadOverride: null });
+add('image-null-payload', im, { payloadOverride: null });
 add('image-http-false-body', im, { responses: [response(false, 422)] });
 add('image-no-content', im, { responses: [{ ...response(null, 204), body: '' }] });
 add('image-empty-json', im, { responses: [{ ...response(null), body: '' }] });
@@ -204,6 +226,75 @@ add('image-finish-reason-matches', im, { responses: [response({ choices: [{ fini
 add('image-malformed-message', im, { responses: [response({ id: 'malformed', choices: [{}] })] });
 add('image-missing-token-split', im, { responses: [response({ ...imageResult, usage: { prompt_tokens: 1, completion_tokens: 50, cost: 0.03, is_byok: false } })] });
 add('image-invalid-byok-cost', im, { responses: [response({ ...imageResult, usage: { completion_tokens: 5, cost: 0.03, is_byok: true, cost_details: { upstream_inference_cost: -1 } } })] });
+add('image-body-abort', im, { abort: 'on-response', responses: [{ ...response(imageResult), hold: true }] });
+add('image-body-timeout', im, { responses: [{ ...response(imageResult), hold: true }], options: { timeoutMs: 2200 } });
+add('image-explicit-agent-version', im, { options: { identity: { userAgent: 'detailed', version: '294-fixture' } } });
+add('image-empty-response-id', im, { responses: [response({ ...imageResult, id: '' })] });
+add('image-nonrecord-response', im, { responses: [response(null)] });
+add('image-nonarray-choices', im, { responses: [response({ choices: { 0: imageResult.choices[0] } })] });
+add('image-nonstring-error-code', im, { responses: [response({ error: { code: false } })] });
+
+add('images-endpoint-options-and-prompt', imageEndpoint, {
+  context: { input: [{ ...text, text: '\uFEFF  Draw a moon  ' }, png, { ...text, text: 'Draw a sun \u00A0' }, jpeg] },
+  options: { aspectRatio: '16:9', size: '2K' }, responses: [response({ ...imageEndpointResult, id: 'ignored' })],
+});
+add('images-endpoint-empty-options', imageEndpoint, { context: { input: [text] }, options: { aspectRatio: '', size: '' } });
+add('images-endpoint-missing-text', imageEndpoint, { ...noRequest, context: { input: [png] } });
+add('images-endpoint-blank-text', imageEndpoint, { ...noRequest, context: { input: [{ ...text, text: ' \uFEFF\u00A0' }] } });
+add('images-endpoint-nonrecord', imageEndpoint, { responses: [response([])] });
+add('images-endpoint-top-level-error', imageEndpoint, { responses: [response({ ...imageEndpointResult, error: { message: ' stopped ' } })] });
+add('images-endpoint-no-images', imageEndpoint, { responses: [response({ data: [], usage: {} })] });
+add('images-endpoint-no-media-type', imageEndpoint, {
+  responses: [response({ data: [imageEndpointResult.data[0], { b64_json: 'Yg==', media_type: ' \uFEFF' }] })],
+});
+add('images-endpoint-no-inline-data', imageEndpoint, {
+  responses: [response({ data: [null, { url: 'https://invalid.example/path' }, { b64_json: '' }, { b64_json: 123 }] })],
+});
+add('images-endpoint-http-error', imageEndpoint, { responses: [response({ error: { message: 'quota' } }, 403)] });
+add('images-endpoint-explicit-retry', imageEndpoint, { responses: [response('retry', 503, { 'retry-after-ms': '0' }), response(imageEndpointResult)], options: { maxRetries: 1 } });
+for (const [prefix, model, result] of [['image', im, imageResult], ['images-endpoint', imageEndpoint, imageEndpointResult]]) {
+  add(`${prefix}-default-no-retry`, model, { responses: [response('retry', 503)], options: { maxRetries: undefined } });
+  add(`${prefix}-invalid-usage`, model, { responses: [response({ ...result, usage: {
+    prompt_tokens: -1, completion_tokens: -2, prompt_tokens_details: { cached_tokens: -4, cache_write_tokens: -2 },
+    completion_tokens_details: { reasoning_tokens: -3, image_tokens: -7 }, total_tokens: -5, cost: -1,
+  } })] });
+  add(`${prefix}-nonfinite-usage`, model, { responses: [{ ...response(result), body: JSON.stringify({ ...result, usage: {
+    prompt_tokens: 'nonfinite', completion_tokens_details: { image_tokens: 'nonfinite' }, cost: 'nonfinite',
+  } }).replaceAll('"nonfinite"', '1e500') }] });
+  add(`${prefix}-reported-total-and-direct-cost`, model, { responses: [response({ ...result, usage: {
+    prompt_tokens: 9, completion_tokens: 5, completion_tokens_details: { image_tokens: 0 }, total_tokens: 19, cost: 0.25,
+  } })] });
+  add(`${prefix}-counted-total-wins`, model, { responses: [response({ ...result, usage: {
+    prompt_tokens: 9, completion_tokens: 5, total_tokens: 1,
+  } })] });
+}
+add('radius-decision-session', radiusDecision, { options: { sessionId: 'fixture-session' } });
+add('radius-decision-no-image-input', { ...radiusDecision, input: ['text'] }, { ...noRequest, context: clf([png]) });
+add('radius-decision-http-error', radiusDecision, { responses: [response({ error: { code: 'denied', message: 'quota' } }, 403)] });
+for (const [label, id, answer] of [
+  ['bad-choice', 'decision', { ...answerMap.decision, choice: 'other' }],
+  ['bad-probabilities', 'decision', { ...answerMap.decision, probabilities: [] }],
+  ['unknown-probability', 'decision', { ...answerMap.decision, probabilities: { unknown: 1 } }],
+  ['out-of-range-probability', 'decision', { ...answerMap.decision, probabilities: { b: 2 } }],
+  ['bad-confidence', 'decision', { ...answerMap.decision, confidence: null }],
+  ['out-of-range-score', '1', { type: 'score', score: -0.5, confidence: 0.5 }],
+  ['bad-score', '1', answerMap.decision], ['bad-bool', '2', answerMap['2']],
+  ['out-of-range-bool', '2', { type: 'bool', probability: -0.1 }], ['bad-answer', '2', null],
+  ['missing-answer', '2', undefined],
+]) add(`radius-decision-${label}`, radiusDecision, { responses: [response({
+  ...piDecisionResult, answers: { ...piDecisionResult.answers, [id]: answer },
+})] });
+add('radius-image-options', radiusImage, { options: { aspectRatio: '', size: '1K', sessionId: 'fixture-session', metadata: { trace: 'fixture' } } });
+add('radius-image-no-image-input', { ...radiusImage, input: ['text'] }, { ...noRequest, context: { input: [png] } });
+add('radius-image-http-error', radiusImage, { responses: [response({ error: { code: 'denied', message: 'quota' } }, 403)] });
+for (const [label, block] of [['invalid-block', null], ['invalid-text', { type: 'text', text: false }],
+  ['invalid-image', { type: 'image', data: '', mimeType: 'image/png' }], ['unknown-block', { type: 'invalid' }]]) {
+  add(`radius-image-${label}`, radiusImage, { responses: [response({ ...piImageResult, output: [text, block] })] });
+}
+add('radius-image-missing-output', radiusImage, { responses: [response({ ...piImageResult, output: undefined })] });
+add('radius-image-provider-cost-only', radiusImage, { responses: [response({ ...piImageResult, usage: {
+  cacheRead: 7, totalTokens: 0, reasoning: -1, imageOutput: 0, cost: { input: 0.02, output: -1, total: -1, totalFromProvider: false },
+} })] });
 
 add('runtime-success', ts, { runtime: true, context: clf() });
 add('runtime-invalid-state', ts, { ...noRequest, runtime: true, context: { state: [], questions } });
@@ -274,6 +365,18 @@ const ignored = new Set(['connection', 'accept-language', 'sec-fetch-mode', 'acc
   'x-stainless-lang', 'x-stainless-package-version', 'x-stainless-os', 'x-stainless-arch', 'x-stainless-runtime', 'x-stainless-runtime-version']);
 const sorted = (entries) => Object.fromEntries(entries.sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0));
 const portMarker = '<port>';
+const discovery = [];
+const makeModels = (credentials, ambient = {}) => createModels({ credentials: { read: async (id) => credentials[id] },
+  authContext: { env: async (name) => ambient[name], fileExists: async () => false, readFile: async () => undefined } });
+const reference = (m) => m && `${m.provider}/${m.id}`;
+async function offer(models, name, credentials, configured, patch = {}) {
+  const available = await models.getAvailableOfType('classifier');
+  const found = selectLocalClassifierModel(available, configured);
+  const imageModels = await models.getAvailableOfType('image');
+  const checked = await Promise.all(Object.entries(credentials).map(async ([id, c]) => [id, c ?? null, await models.checkAuth(id)]));
+  discovery.push({ name, credentials: Object.fromEntries(checked.filter(([, , auth]) => auth).map(([id, c]) => [id, c])), configured,
+    available: available.map(reference), imageModels: imageModels.map(reference), selected: reference(found.model) ?? null, warnings: found.warnings, ...patch });
+}
 let active;
 let pending = [];
 const server = createServer(async (req, res) => {
@@ -304,11 +407,23 @@ const server = createServer(async (req, res) => {
 server.listen(0, '127.0.0.1');
 await once(server, 'listening');
 const origin = `http://127.0.0.1:${server.address().port}`;
+const networkFetch = globalThis.fetch;
+const loopbackFetch = (input, init) => {
+  assert.equal(new URL(input).origin, origin);
+  return networkFetch(input, { ...init, redirect: 'error' });
+};
+globalThis.fetch = loopbackFetch;
 const request = (model, context, options) => {
   if (model.api === 'llama-cpp-classify') return llama(model, context, options);
   if (model.provider === 'cloudflare-workers-ai') return cloudflare.classify(model, context, options);
   if (model.provider === 'github-copilot') return copilot.classify(model, context, options);
-  if (model.api === 'openrouter-images') return images(model, context, options);
+  if (model.provider === 'radius') {
+    return model.type === 'image' ? radius.generateImages(model, context, options) : radius.classify(model, context, options);
+  }
+  if (['baseten', 'opencode-go'].includes(model.provider)) {
+    return providers.find((p) => p.id === model.provider).classify(model, context, options);
+  }
+  if (model.type === 'image') return openrouter.generateImages(model, context, options);
   return (model.api === 'openai-decisions' ? decisions : typesafe)(model, context, options);
 };
 try {
@@ -320,10 +435,7 @@ try {
     const model = { ...c.model, baseUrl: (c.baseUrlOverride ?? c.model.baseUrl).replace('http://127.0.0.1', origin) };
     const opts = {
       ...c.options, signal: control.signal,
-      fetch: (input, init) => {
-        assert.equal(new URL(input).origin, origin);
-        return fetch(input, { ...init, redirect: 'error' });
-      },
+      fetch: loopbackFetch,
       onPayload: (p) => {
         c.payloads.push(structuredClone(p));
         if (c.hookError === 'payload') throw new Error('fixture payload error');
@@ -356,14 +468,34 @@ try {
     }
     assert.equal(c.requests.length, c.responses.length, `${c.name}: ${c.final.errorMessage ?? c.final.error}`);
   }
+  if (!llamaOnly) {
+    const credentials = { radius: key };
+    const models = makeModels(credentials);
+    models.setProvider(radius);
+    await offer(models, 'radius-static', credentials, 'auto');
+    const { name: decisionName, cost, contextWindow } = radiusDecision;
+    const { name: imageName, cost: imageCost } = radiusImage;
+    const config = { baseUrl: 'http://127.0.0.1/radius/v1', models: [],
+      decision: [{ id: 'account-decision', name: decisionName, cost, contextWindow, input: ['text', 'image'] }],
+      images: [{ id: 'account-image', name: imageName, cost: imageCost, input: ['text', 'image'], output: ['image'] }],
+    };
+    active = { name: 'radius-remote-replacement', requests: [], responses: [response(config)] };
+    globalThis.fetch = (input, init) => {
+      assert.equal(String(input), 'https://radius.pi.dev/v1/config');
+      return loopbackFetch(`${origin}/v1/config`, init);
+    };
+    const refreshed = await models.refresh({ providers: ['radius'] });
+    assert.deepEqual([...refreshed.errors], []);
+    assert.equal(active.requests.length, 1);
+    globalThis.fetch = loopbackFetch;
+    await offer(models, active.name, credentials, 'radius/account-decision', { radiusRefresh: active });
+  }
 } finally {
   server.closeAllConnections();
   await new Promise((resolve) => server.close(resolve));
 }
 
-const discovery = [];
 if (!llamaOnly) {
-  const key = { type: 'api_key', key: 'synthetic-key' };
   const oauth = { type: 'oauth', access: 'synthetic-oauth', refresh: 'synthetic-refresh', expires: 4102444800000 };
   for (const [name, credentials, configured, ambient = {}] of [
     ['none', {}, 'auto'], ['unavailable', {}, 'openai/gpt-6-luna'],
@@ -376,19 +508,13 @@ if (!llamaOnly) {
     ['copilot-old-login', { 'github-copilot': oauth }, 'auto'],
     ['copilot-bad-list', { 'github-copilot': { ...oauth, availableClassifierModelIds: [null] } }, 'auto'],
     ['copilot-api-key', { 'github-copilot': key, openai: key }, 'auto'],
+    ['baseten-and-opencode-go', { baseten: key, 'opencode-go': key }, 'opencode-go/jev-1.14'],
     ['jev-preference', { 'cloudflare-workers-ai': { ...key, env: { CLOUDFLARE_ACCOUNT_ID: 'test' } }, opencode: key }, 'auto'],
     ['fallback-missing-or-jev', { 'github-copilot': key, opencode: key }, 'no/such/model'],
   ]) {
-    const models = createModels({ credentials: { read: async (id) => credentials[id] },
-      authContext: { env: async (name) => ambient[name], fileExists: async () => false, readFile: async () => undefined } });
+    const models = makeModels(credentials, ambient);
     for (const p of providers) if (Object.hasOwn(credentials, p.id)) models.setProvider(p);
-    const reference = (m) => m && `${m.provider}/${m.id}`;
-    const available = await models.getAvailableOfType('classifier');
-    const found = selectLocalClassifierModel(available, configured);
-    const imageModels = await models.getAvailableOfType('image');
-    const checked = await Promise.all(Object.entries(credentials).map(async ([id, c]) => [id, c ?? null, await models.checkAuth(id)]));
-    discovery.push({ name, credentials: Object.fromEntries(checked.filter(([, , auth]) => auth).map(([id, c]) => [id, c])), configured,
-      available: available.map(reference), imageModels: imageModels.map(reference), selected: reference(found.model) ?? null, warnings: found.warnings });
+    await offer(models, name, credentials, configured);
   }
   for (const [name, ids] of [
     ['auto-case-insensitive-jev', ['x/jev/zero', 'x/ajeV', 'prefix/JEV.9', 'JEV-latest']],
@@ -400,6 +526,7 @@ if (!llamaOnly) {
     discovery.push({ name, models, configured: 'auto', selected: choice.model.id, warnings: choice.warnings });
   }
 }
+globalThis.fetch = networkFetch;
 const matrix = [...cases, ...discovery].map((c) => JSON.stringify(c)).join('\n') + '\n';
 if (process.argv.includes('--stdout')) process.stdout.write(matrix);
 else {

@@ -1,15 +1,15 @@
 use crate::{
     ModelsClient, ProviderModel, RequestOptions, apply_reported_cost,
     classifier::data_url,
-    discovery::OPENROUTER_IMAGES,
-    http::{Post, Transport, is_cancelled},
-    js_string, js_trim, js_truthy, timestamp,
+    discovery::{OPENROUTER_CHAT_IMAGES, OPENROUTER_IMAGES, PI_IMAGE},
+    finite_nonnegative,
+    http::{Post, Transport, endpoint, is_cancelled},
+    js_string, js_trim, pi, timestamp,
 };
 use felan_extension::services::{AssistantImages, ImagesContext, ImagesStopReason};
 use felan_models::{CancellationToken, ContentBlock, Usage, pricing::price_usage};
 use serde_json::{Value, json};
 use std::borrow::Cow;
-use url::Url;
 
 impl ModelsClient {
     pub async fn generate_images(
@@ -61,34 +61,37 @@ impl ModelsClient {
         signal: Option<&CancellationToken>,
         output: &mut AssistantImages,
     ) -> Result<(), String> {
-        if model.api != OPENROUTER_IMAGES {
-            return Err(format!("Unsupported image API: {}", model.api));
-        }
-        if options.api_key.as_deref().is_none_or(str::is_empty) {
-            return Err(format!("No API key for provider: {}", model.provider));
-        }
-        let body = image_request(model, context, options)?;
-        let mut url = Url::parse(&model.base_url).map_err(|_| "Invalid URL")?;
-        let path = format!(
-            "{}/chat/completions",
-            url.path().strip_suffix('/').unwrap_or(url.path())
-        );
-        url.set_path(&path);
+        let (route, transport) = match model.api.as_str() {
+            OPENROUTER_CHAT_IMAGES => ("chat/completions", Transport::OpenRouterImages),
+            OPENROUTER_IMAGES => ("images", Transport::OpenRouterImages),
+            PI_IMAGE => ("image", Transport::Json(pi::IMAGE_LABEL)),
+            api => return Err(format!("Unsupported image API: {api}")),
+        };
+        let url = endpoint(&model.base_url, route)?;
+        let body = match model.api.as_str() {
+            OPENROUTER_CHAT_IMAGES => chat_request(model, context, options)?,
+            OPENROUTER_IMAGES => images_request(model, context, options)?,
+            _ => pi::image_request(model, context, options)?,
+        };
         let response = Post {
             model,
             options,
             signal,
-            transport: Transport::Images,
+            transport,
             image_opt_in: false,
             no_retry: &[],
         }
         .send(self, url, body)
         .await?;
-        extract_images(&response, model, output)
+        match model.api.as_str() {
+            OPENROUTER_CHAT_IMAGES => parse_chat(&response, model, output),
+            OPENROUTER_IMAGES => parse_images(&response, model, output),
+            _ => pi::parse_image(&response, model, output),
+        }
     }
 }
 
-fn image_request(
+fn chat_request(
     model: &ProviderModel,
     context: &ImagesContext,
     options: &RequestOptions,
@@ -98,9 +101,7 @@ fn image_request(
         .iter()
         .map(|item| match item {
             ContentBlock::Text { text, .. } => Ok(json!({"type":"text","text":text})),
-            ContentBlock::Image { data, mime_type } => {
-                Ok(json!({"type":"image_url","image_url":{"url":data_url(mime_type,data)}}))
-            }
+            ContentBlock::Image { data, mime_type } => Ok(image_reference(mime_type, data)),
             _ => Err("Image input must contain only text and images"),
         })
         .collect::<Result<_, _>>()?;
@@ -125,20 +126,55 @@ fn image_request(
     Ok(body)
 }
 
-fn extract_images(
+fn images_request(
+    model: &ProviderModel,
+    context: &ImagesContext,
+    options: &RequestOptions,
+) -> Result<Value, String> {
+    let mut parts = Vec::new();
+    let mut references = Vec::new();
+    for block in &context.input {
+        match block {
+            ContentBlock::Text { text, .. } => parts.push(text.as_str()),
+            ContentBlock::Image { data, mime_type } => {
+                references.push(image_reference(mime_type, data));
+            }
+            _ => return Err("Image input must contain only text and images".into()),
+        }
+    }
+    let prompt = parts.join("\n\n");
+    let prompt = js_trim(&prompt);
+    if prompt.is_empty() {
+        return Err("Image generation request requires a text prompt".into());
+    }
+    let mut body = json!({"model":model.id,"prompt":prompt,"response_format":"b64_json"});
+    for (name, value) in [
+        ("aspect_ratio", &options.aspect_ratio),
+        ("resolution", &options.size),
+    ] {
+        if let Some(value) = value.as_deref().filter(|s| !s.is_empty()) {
+            body[name] = json!(value);
+        }
+    }
+    if !references.is_empty() {
+        body["input_references"] = Value::Array(references);
+    }
+    Ok(body)
+}
+
+fn image_reference(mime_type: &str, data: &str) -> Value {
+    json!({"type":"image_url","image_url":{"url":data_url(mime_type,data)}})
+}
+
+fn parse_chat(
     body: &Value,
     model: &ProviderModel,
     output: &mut AssistantImages,
 ) -> Result<(), String> {
-    if body.is_null() {
-        return Err("Cannot read properties of null (reading 'id')".into());
-    }
-    output.response_id = body["id"].as_str().map(str::to_owned);
-    if js_truthy(&body["usage"]) {
-        output.usage = Some(image_usage(&body["usage"], model));
-    }
-    let choice = body["choices"].get(0).or_else(|| body["choices"].get("0"));
-    let Some(choice) = choice.filter(|v| js_truthy(v)) else {
+    let body = image_response(body)?;
+    output.response_id = nonempty_str(&body["id"]).map(str::to_owned);
+    output.usage = image_usage(&body["usage"], model, false);
+    let Some(choice) = body["choices"].get(0).filter(|v| v.is_object()) else {
         return Err(
             provider_error(&body["error"]).unwrap_or_else(|| "Provider returned no choices".into())
         );
@@ -148,10 +184,9 @@ fn extract_images(
     {
         return Err(message);
     }
-    if js_truthy(&choice["finish_reason"])
-        && !matches!(choice["finish_reason"].as_str(), Some("stop" | "end"))
+    if let Some(reason) = nonempty_str(&choice["finish_reason"])
+        && !matches!(reason, "stop" | "end")
     {
-        let reason = js_string(choice.get("finish_reason"));
         let mut message = format!("Provider finish_reason: {reason}");
         if let Some(native) = choice["native_finish_reason"]
             .as_str()
@@ -161,52 +196,76 @@ fn extract_images(
         }
         return Err(message);
     }
-    let message = choice.get("message");
-    if message.is_none_or(Value::is_null) {
-        return Err(format!(
-            "Cannot read properties of {} (reading 'content')",
-            js_string(message)
-        ));
-    }
     let content = &choice["message"];
-    if let Some(text) = content["content"].as_str().filter(|s| !s.is_empty()) {
+    if let Some(text) = nonempty_str(&content["content"]) {
         output.output.push(ContentBlock::Text {
             text: text.into(),
             text_signature: None,
         });
     }
-    let images = &content["images"];
-    if !images.is_null() && !images.is_string() && !images.is_array() {
-        let value = match images {
-            Value::Number(_) => format!("number {}", js_string(Some(images))),
-            Value::Bool(v) => format!("boolean {v}"),
-            _ => "object".into(),
-        };
-        return Err(format!(
-            "{value} is not iterable (cannot read property Symbol(Symbol.iterator))"
-        ));
-    }
-    for image in images.as_array().into_iter().flatten() {
-        if image.is_null() {
-            return Err("Cannot read properties of null (reading 'image_url')".into());
-        }
+    for image in content["images"].as_array().into_iter().flatten() {
         let image_url = &image["image_url"];
-        let url = if image_url.is_string() {
-            image_url
-        } else {
-            &image_url["url"]
-        };
-        if !url.is_null() && !url.is_string() {
-            return Err("imageUrl?.startsWith is not a function".into());
-        }
-        if let Some((mime, data)) = url.as_str().and_then(split_data_url) {
-            output.output.push(ContentBlock::Image {
-                data: data.into(),
-                mime_type: mime.into(),
-            });
+        let url = image_url.as_str().or_else(|| image_url["url"].as_str());
+        if let Some((mime, data)) = url.and_then(split_data_url) {
+            output.output.push(image_block(mime, data));
         }
     }
     Ok(())
+}
+
+fn parse_images(
+    body: &Value,
+    model: &ProviderModel,
+    output: &mut AssistantImages,
+) -> Result<(), String> {
+    let body = image_response(body)?;
+    output.usage = image_usage(&body["usage"], model, true);
+    if let Some(message) = provider_error(&body["error"]) {
+        return Err(message);
+    }
+    let items = body["data"]
+        .as_array()
+        .filter(|items| !items.is_empty())
+        .ok_or("Provider returned no images")?;
+    let images = items
+        .iter()
+        .filter_map(|item| Some((nonempty_str(&item["b64_json"])?, &item["media_type"])))
+        .map(|(data, media_type)| {
+            let (mime, data) = if let Some(inline) = split_data_url(data) {
+                inline
+            } else {
+                let mime = media_type
+                    .as_str()
+                    .map(js_trim)
+                    .filter(|mime| !mime.is_empty())
+                    .ok_or("Provider returned an image without a media type")?;
+                (mime, data)
+            };
+            Ok(image_block(mime, data))
+        })
+        .collect::<Result<Vec<_>, &str>>()?;
+    if images.is_empty() {
+        return Err("Provider returned no inline image data".into());
+    }
+    output.output = images;
+    Ok(())
+}
+
+fn image_response(body: &Value) -> Result<&Value, &str> {
+    body.is_object()
+        .then_some(body)
+        .ok_or("Provider returned an unexpected response")
+}
+
+pub(crate) fn nonempty_str(value: &Value) -> Option<&str> {
+    value.as_str().filter(|s| !s.is_empty())
+}
+
+pub(crate) fn image_block(mime: &str, data: &str) -> ContentBlock {
+    ContentBlock::Image {
+        data: data.into(),
+        mime_type: mime.into(),
+    }
 }
 
 fn split_data_url(url: &str) -> Option<(&str, &str)> {
@@ -224,14 +283,17 @@ fn provider_error(error: &Value) -> Option<String> {
     {
         return Some(message.into());
     }
-    let code = error.get("code").filter(|c| !c.is_null())?;
+    let code = error
+        .get("code")
+        .filter(|c| c.is_number() || c.is_string())?;
     let code = js_string(Some(code));
     let code = js_trim(&code);
     (!code.is_empty()).then(|| format!("Provider error ({code})"))
 }
 
-fn image_usage(raw: &Value, model: &ProviderModel) -> Usage {
-    let count = |v: &Value| v.as_f64().unwrap_or(0.);
+fn image_usage(raw: &Value, model: &ProviderModel, allow_direct_cost: bool) -> Option<Usage> {
+    raw.as_object()?;
+    let count = |v: &Value| finite_nonnegative(v).unwrap_or(0.);
     let prompt = count(&raw["prompt_tokens"]);
     let cached = count(&raw["prompt_tokens_details"]["cached_tokens"]);
     let cache_write = count(&raw["prompt_tokens_details"]["cache_write_tokens"]);
@@ -249,11 +311,16 @@ fn image_usage(raw: &Value, model: &ProviderModel) -> Usage {
         cache_read,
         cache_write,
         reasoning: Some(count(&details["reasoning_tokens"])),
-        image_output: details["image_tokens"].as_f64(),
-        total_tokens: input + output + cache_read + cache_write,
+        image_output: finite_nonnegative(&details["image_tokens"]),
+        total_tokens: (input + output + cache_read + cache_write).max(count(&raw["total_tokens"])),
         ..Usage::default()
     };
     price_usage(&mut usage, &model.cost, None);
-    apply_reported_cost(&mut usage, raw);
-    usage
+    if raw["is_byok"].is_boolean() {
+        apply_reported_cost(&mut usage, raw);
+    } else if allow_direct_cost && let Some(cost) = finite_nonnegative(&raw["cost"]) {
+        usage.cost.total = cost;
+        usage.cost.total_from_provider = Some(true);
+    }
+    Some(usage)
 }

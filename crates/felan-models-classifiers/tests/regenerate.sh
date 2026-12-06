@@ -1,7 +1,7 @@
 #!/bin/sh
 set -eu
-if ! node=$(command -v node); then
-  echo 'Skipping regeneration: Node.js is not installed. Rust replay uses matrix.jsonl.' >&2
-  exit 0
-fi
-exec env -i PATH="$(dirname "$node"):/usr/bin:/bin" "$node" "$(dirname "$0")/record.mjs" "$@"
+node=$(command -v node)
+scratch=$(mktemp -d /tmp/felan-classifiers-record.XXXXXX)
+trap 'rmdir "$scratch"' EXIT
+env -i HOME="$scratch" TMPDIR="$scratch" FELAN_AGENT_DIR="$scratch" \
+  PATH="$(dirname "$node"):/usr/bin:/bin" "$node" "$(dirname "$0")/record.mjs" "$@"

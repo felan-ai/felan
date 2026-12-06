@@ -1,5 +1,5 @@
 use async_trait::async_trait;
-use felan_catalog::registry::ModelRegistry;
+use felan_catalog::{discovery, registry::ModelRegistry};
 use felan_extension::services::{AssistantImages, ImagesContext, ImagesStopReason};
 use felan_models::ContentBlock;
 use felan_models_classifiers::{
@@ -213,11 +213,12 @@ impl ClassifierRequestResolver for Resolver {
 }
 
 fn image_json(result: AssistantImages) -> Value {
+    let pi_image = result.api == "pi-image";
     let output: Vec<_> = result
         .output
         .into_iter()
         .map(|block| match block {
-            ContentBlock::Image { data, mime_type } => {
+            ContentBlock::Image { data, mime_type } if !pi_image => {
                 json!({"type":"image","mimeType":mime_type,"data":data})
             }
             block => json!(block),
@@ -457,10 +458,11 @@ async fn replay_cases(label: &str, cases: impl Iterator<Item = Value>) {
 #[test]
 fn discovery_and_selection_match_pi() {
     let registry = ModelRegistry::default();
-    let mut count = 0;
+    let cases: Vec<_> = matrix()
+        .filter(|case| case.get("final").is_none() && case.get("radiusRefresh").is_none())
+        .collect();
     let mut failures = Vec::new();
-    for case in matrix().filter(|case| case.get("final").is_none()) {
-        count += 1;
+    for case in &cases {
         if let Some(models) = case.get("models") {
             let models = Vec::<ProviderModel>::deserialize(models).unwrap();
             let selection = select_classifier(&models, case["configured"].as_str().unwrap());
@@ -474,28 +476,110 @@ fn discovery_and_selection_match_pi() {
             }
             continue;
         }
-        let credentials = IndexMap::deserialize(&case["credentials"]).unwrap();
-        let available = available_classifiers(&registry, &credentials);
-        let images = available_image_models(&registry, &credentials);
-        let selection = select_classifier(&available, case["configured"].as_str().unwrap());
-        let reference = |model: &ProviderModel| format!("{}/{}", model.provider, model.id);
-        for (field, result) in [
-            (
-                "available",
-                json!(available.iter().map(reference).collect::<Vec<_>>()),
-            ),
-            (
-                "imageModels",
-                json!(images.iter().map(reference).collect::<Vec<_>>()),
-            ),
-            ("selected", json!(selection.model.map(reference))),
-            ("warnings", json!(selection.warnings)),
-        ] {
-            if let Err(message) = compare(field, &result, &case[field]) {
-                failures.push(format!("{}: {message}", case["name"]));
-            }
+        failures.extend(discovery_issues(&registry, case));
+    }
+    println!(
+        "{} discovery cases, {} mismatches",
+        cases.len(),
+        failures.len()
+    );
+    assert!(failures.is_empty(), "{}", failures.join("\n"));
+}
+
+fn discovery_issues(registry: &ModelRegistry, case: &Value) -> Vec<String> {
+    let credentials = IndexMap::deserialize(&case["credentials"]).unwrap();
+    let available = available_classifiers(registry, &credentials);
+    let images = available_image_models(registry, &credentials);
+    let selection = select_classifier(&available, case["configured"].as_str().unwrap());
+    let reference = |model: &ProviderModel| format!("{}/{}", model.provider, model.id);
+    [
+        (
+            "available",
+            json!(available.iter().map(reference).collect::<Vec<_>>()),
+        ),
+        (
+            "imageModels",
+            json!(images.iter().map(reference).collect::<Vec<_>>()),
+        ),
+        ("selected", json!(selection.model.map(reference))),
+        ("warnings", json!(selection.warnings)),
+    ]
+    .into_iter()
+    .filter_map(|(field, result)| compare(field, &result, &case[field]).err())
+    .map(|message| format!("{}: {message}", case["name"]))
+    .collect()
+}
+
+#[tokio::test]
+async fn radius_account_catalog_replaces_static_offerings() {
+    let case = matrix()
+        .find(|case| case.get("radiusRefresh").is_some())
+        .unwrap();
+    let refresh = &case["radiusRefresh"];
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let address = listener.local_addr().unwrap();
+    let finished = CancellationToken::new();
+    let server = tokio::spawn(capture(
+        listener,
+        refresh["responses"].as_array().unwrap().clone(),
+        finished.clone(),
+        0,
+    ));
+    let client = reqwest::Client::builder()
+        .no_proxy()
+        .redirect(reqwest::redirect::Policy::none())
+        .timeout(Duration::from_secs(5))
+        .build()
+        .unwrap();
+    let mut registry = ModelRegistry::default();
+    let result = discovery::refresh(
+        &client,
+        discovery::Source::Radius {
+            gateway: &format!("http://{address}"),
+            key: case["credentials"]["radius"]["key"].as_str(),
+        },
+        discovery::RefreshInput {
+            provider: "radius",
+            baseline: registry.provider_models("radius"),
+            stored: None,
+            local_generated_at: None,
+            force: true,
+            now_ms: || 0,
+        },
+    )
+    .await;
+    finished.cancel();
+    let requests = tokio::time::timeout(Duration::from_secs(5), server)
+        .await
+        .unwrap()
+        .unwrap();
+    let expected = refresh["requests"].as_array().unwrap();
+    assert_eq!(requests.len(), expected.len());
+    for (actual, expected) in requests.iter().zip(expected) {
+        for field in ["method", "path", "body"] {
+            compare(field, &actual[field], &expected[field]).unwrap();
+        }
+        for field in ["host", "accept", "authorization"] {
+            compare(
+                field,
+                &actual["headers"][field],
+                &expected["headers"][field],
+            )
+            .unwrap();
         }
     }
-    println!("{} discovery cases, {} mismatches", count, failures.len());
-    assert!(failures.is_empty(), "{}", failures.join("\n"));
+    assert!(result.error.is_none(), "{:?}", result.error);
+    registry
+        .insert_session_provider(
+            "radius",
+            registry.provider("radius").unwrap().clone(),
+            result.models,
+        )
+        .unwrap();
+    let issues = discovery_issues(&registry, &case);
+    assert!(issues.is_empty(), "{}", issues.join("\n"));
+    println!(
+        "1 Radius catalog case matched, {} recorded request",
+        requests.len()
+    );
 }

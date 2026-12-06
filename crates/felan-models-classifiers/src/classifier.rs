@@ -1,8 +1,8 @@
 use crate::{
     ModelsClient, ProviderModel, RequestOptions, SystemOneImageInput, apply_reported_cost,
-    discovery::{DECISIONS, LLAMA, SYSTEM_ONE, WORKERS_AI},
+    discovery::{DECISIONS, LLAMA, PI_DECISION, SYSTEM_ONE, WORKERS_AI},
     http::{Post, Transport, endpoint, is_cancelled},
-    js_string, ordered_entries, timestamp,
+    js_string, ordered_entries, pi, timestamp,
 };
 use felan_models::{CancellationToken, Usage, pricing::price_usage};
 use felan_runtime::{ClassifierAnswer, ClassifierQuestion, ClassifierQuestions};
@@ -100,6 +100,9 @@ impl ModelsClient {
         let (url, body, image_opt_in) = if protocol == Protocol::Decisions {
             let url = endpoint(&model.base_url, "decisions")?;
             (url, decisions_request(model, &context)?, false)
+        } else if protocol == Protocol::PiDecision {
+            let body = pi::decision_request(model, &context, options)?;
+            (endpoint(&model.base_url, "decision")?, body, false)
         } else {
             let (body, opt_in) = system_request(protocol, model, &context)?;
             let url = endpoint(
@@ -116,7 +119,7 @@ impl ModelsClient {
             model,
             options,
             signal,
-            transport: Transport::Classifier(label),
+            transport: Transport::Json(label),
             image_opt_in,
             no_retry: if protocol == Protocol::Decisions {
                 &[504]
@@ -127,6 +130,9 @@ impl ModelsClient {
         .send(self, url, body)
         .await?;
         let result = protocol.unwrap_result(&body)?;
+        if protocol == Protocol::PiDecision {
+            return pi::parse_decision(result, model, context.questions, output);
+        }
         if protocol != Protocol::Decisions {
             output.response_id = result["id"]
                 .as_str()
@@ -182,6 +188,7 @@ enum Protocol {
     SystemOne,
     Workers,
     Decisions,
+    PiDecision,
 }
 
 impl Protocol {
@@ -190,6 +197,7 @@ impl Protocol {
             SYSTEM_ONE => Ok(Self::SystemOne),
             WORKERS_AI => Ok(Self::Workers),
             DECISIONS => Ok(Self::Decisions),
+            PI_DECISION => Ok(Self::PiDecision),
             _ => Err(format!("Unsupported classifier API: {api}")),
         }
     }
@@ -199,6 +207,7 @@ impl Protocol {
             Self::SystemOne => "System One API",
             Self::Workers => "Cloudflare Workers AI",
             Self::Decisions => "OpenAI Decisions",
+            Self::PiDecision => pi::DECISION_LABEL,
         }
     }
 

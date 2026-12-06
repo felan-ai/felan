@@ -8,6 +8,9 @@ pub(crate) const SYSTEM_ONE: &str = "typesafe-system-one";
 pub(crate) const WORKERS_AI: &str = "cloudflare-workers-ai-system-one";
 pub(crate) const LLAMA: &str = "llama-cpp-classify";
 pub(crate) const DECISIONS: &str = "openai-decisions";
+pub(crate) const PI_DECISION: &str = "pi-decision";
+pub(crate) const PI_IMAGE: &str = "pi-image";
+pub(crate) const OPENROUTER_CHAT_IMAGES: &str = "openrouter-chat-images";
 pub(crate) const OPENROUTER_IMAGES: &str = "openrouter-images";
 
 /// The map contains only providers the host found authenticated. Use null for ambient auth with no stored credential.
@@ -16,7 +19,10 @@ pub fn available_classifiers(
     authenticated: &IndexMap<String, Value>,
 ) -> Vec<ProviderModel> {
     available(catalog, authenticated, "classifier", |api| {
-        matches!(api, SYSTEM_ONE | WORKERS_AI | DECISIONS | LLAMA)
+        matches!(
+            api,
+            SYSTEM_ONE | WORKERS_AI | DECISIONS | LLAMA | PI_DECISION
+        )
     })
 }
 
@@ -25,7 +31,7 @@ pub fn available_image_models(
     authenticated: &IndexMap<String, Value>,
 ) -> Vec<ProviderModel> {
     available(catalog, authenticated, "image", |api| {
-        api == OPENROUTER_IMAGES
+        matches!(api, OPENROUTER_CHAT_IMAGES | OPENROUTER_IMAGES | PI_IMAGE)
     })
 }
 

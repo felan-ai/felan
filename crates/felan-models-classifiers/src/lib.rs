@@ -5,6 +5,7 @@ mod discovery;
 mod http;
 mod images;
 mod llama;
+mod pi;
 mod runtime;
 
 pub use classifier::{
@@ -18,7 +19,7 @@ use felan_models::{ModelCost, ProviderHeaders, Usage};
 use futures::future::BoxFuture;
 use indexmap::IndexMap;
 use serde::Deserialize;
-use serde_json::Value;
+use serde_json::{Map, Value};
 use std::{
     sync::Arc,
     time::{SystemTime, UNIX_EPOCH},
@@ -101,6 +102,8 @@ pub struct RequestOptions {
     pub max_retry_delay_ms: Option<u64>,
     pub aspect_ratio: Option<String>,
     pub size: Option<String>,
+    pub session_id: Option<String>,
+    pub metadata: Option<Map<String, Value>>,
     #[serde(skip)]
     pub on_payload: Option<PayloadHook>,
     #[serde(skip)]
@@ -149,13 +152,8 @@ fn js_trim(text: &str) -> &str {
     text.trim_matches(|c| matches!(c, '\u{9}'..='\u{d}' | ' ' | '\u{a0}' | '\u{1680}' | '\u{2000}'..='\u{200a}' | '\u{2028}' | '\u{2029}' | '\u{202f}' | '\u{205f}' | '\u{3000}' | '\u{feff}'))
 }
 
-fn js_truthy(value: &Value) -> bool {
-    match value {
-        Value::Null | Value::Bool(false) => false,
-        Value::String(s) => !s.is_empty(),
-        Value::Number(n) => n.as_f64().is_some_and(|x| x != 0.),
-        _ => true,
-    }
+fn finite_nonnegative(value: &Value) -> Option<f64> {
+    value.as_f64().filter(|x| x.is_finite() && *x >= 0.)
 }
 
 fn js_string(value: Option<&Value>) -> String {
@@ -196,7 +194,7 @@ fn ordered_entries<V>(map: &IndexMap<String, V>) -> Vec<(&String, &V)> {
 }
 
 fn apply_reported_cost(usage: &mut Usage, reported: &Value) {
-    let valid = |v: &Value| v.as_f64().filter(|x| x.is_finite() && *x >= 0.);
+    let valid = finite_nonnegative;
     let Some(cost) = valid(&reported["cost"]) else {
         return;
     };
