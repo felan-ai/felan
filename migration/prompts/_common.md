@@ -26,4 +26,5 @@ Final report, in plain sentences:
 4. Changes outside your scope (there should be none), changes you need in other crates, and every third-party crate you added with its version and why it is widely used.
 5. Differences from the original that remain, each with file, line and column or a failing case name.
 6. What the tasks that build on your work need to know: the public API in at most 30 lines.
+7. Defects you found and fixed, in the Rust port, in the original or in a comparison tool, each with the symptom, how you found it, the cause, and the test or scenario that holds it now. The coordinating session copies them into migration/BUGS.md.
 
