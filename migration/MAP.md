@@ -208,17 +208,17 @@ The user tried the trial build and asked for three things: bring the fixes of ma
 | V10 | The browser consent form in the Rust TUI. Reported by the user: it shows only text, unlike the original | felan-tui-forms, tmux scenarios | S0 | leaf | not reproduced. Four new tmux scenarios (`v10-browser-deny`, `-dismiss`, `-cancel-action`, `-scroll`) show both clients drawing the same two screens, the text and then the list of actions, on both daemons. The user's installed original is the build of main, with the same three source files. Asked on 2026-12-06, the user said the original looks different and did not say how. One difference found on the way and fixed in the Rust client: page keys now page the text (I-031, T-009 in `BUGS.md`). Open: what the user sees in the original |
 | K22 | A new session is reported ready before the extensions finish their startup work. Accepted by the user as an incompatibility | core crates | the daemon units that follow S1a | core | open |
 
-| X16 | The bash wait is capped at the configured value and its declaration says so; codemode follows Pi 1.8.0 | felan-ext-background-bash, felan-ext-codemode, k15 |  | leaf | open |
-| X17 | The Antigravity provider as a crate | felan-ext-antigravity (new) |  | leaf | open |
+| X16 | The bash wait is capped at the configured value and its declaration says so; codemode follows Pi 1.8.0 | felan-ext-background-bash, felan-ext-codemode, k15 |  | leaf | done, `e025f61b`. With this change alone the Rust daemon matches 172 session recordings of the merged build, where it matched 10 before. New scenario `k15/bash-foreground-cap` |
+| X17 | The Antigravity provider as a crate | felan-ext-antigravity (new) |  | leaf | done, `b7103811`. 78 cases recorded from the original against a stub `agy` replay in Rust. Not in the host yet (K26) |
 | K23 | Finished children are unloaded, their summaries reused, the execution list keeps paging, a new session directory is created safely | named files of felan-daemon, felan-store |  | core | open |
 | K24 | Older history keeps paging while a session runs, in the daemon and every client | felan-daemon, felan-client, felan-tui, felan-acp | K23 | core | open |
 | K25 | Savings scans are shared and read archives; a child's Powerline does no shared work | felan-daemon usage, felan-cli savings, felan-ext-powerline | K23 | core | open |
 | C7 | Restart from the CLI and the TUI holds running work before it drains | felan-client, felan-cli, felan-tui | K24 | leaf | open |
-| P13 | The model catalog of Pi 1.8.0 and the auth version gate | felan-catalog, felan-auth |  | leaf | open |
+| P13 | The model catalog of Pi 1.8.0 and the auth version gate | felan-catalog, felan-auth |  | leaf | done, `a3771264`. 43 providers, 1,666 chat models, 75 image models, 104 classifiers. The 14 new static Radius entries are in the raw catalog and not exposed |
 | P14 | The chat adapters follow Pi 1.8.0, llama.cpp included | felan-models, felan-models-responses, -google, -anthropic, -bedrock, -mistral, -pi-messages, -llama |  | leaf | open |
 | P15 | The classifier and image adapters follow Pi 1.8.0 | felan-models-classifiers |  | leaf | open |
 | P16 | Compaction follows Pi 1.8.0 | felan-compaction |  | leaf | open |
-| U8 | The terminal crates follow Pi 1.8.0, with coverage for ignored key releases | felan-tui-input, -editor, -markdown, -core, -screen, -widgets, -dialogs |  | leaf | open |
+| U8 | The terminal crates follow Pi 1.8.0, with coverage for ignored key releases | felan-tui-input, -editor, -markdown, -core, -screen, -widgets, -dialogs |  | leaf | done, `b3360093`. Seven behaviour changes of pi-tui with recorded cases; the screen and widget recordings did not change. The tmux catalogs run with G2 |
 | K27 | The daemon's model host, OAuth callbacks, HTML export template, session storage and the engine's retry rules follow Pi 1.8.0 | felan-daemon, felan-engine, felan-session, felan-extension | P13, P15, K24 | core | open |
 | K26 | Antigravity in the default host of the Rust build | Cargo.toml, felan-daemon-bin, felan-daemon setup and workers, host files | X17, K25, K27 | core | open |
 | G2 | Full verification after the sync, and the trial binary installed again | repository | all of the above, K22 | coordinating session | open |
