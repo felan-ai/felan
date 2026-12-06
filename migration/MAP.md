@@ -193,6 +193,22 @@ Not part of this stage: publishing, pushing, a deployed preview environment, and
 
 On 2026-12-04 the user said not to touch felan-platform yet. The cloud stream (D0, D1, M6) is on hold, and the research note that was queued was cancelled before it started. The same day the user asked for performance comparisons and for a review of every decision that trades run time for compatibility. B1 and B2 produce both. A decision the user takes from that review becomes a new unit.
 
+## Sync with main (2026-12-06)
+
+The user tried the trial build and asked for three things: bring the fixes of main into the port and make sure each holds in the Rust build, make the browser consent form look like the original, and keep a record of every defect found and fixed. The user also accepted that a new session may be reported ready before the extensions finish their startup work. ADR-040 has the procedure for main. The session task list holds the live state.
+
+| Key | Unit | Scope | Needs | Kind | State |
+| --- | --- | --- | --- | --- | --- |
+| S0 | Main merged into the branch, TypeScript workspace installed and built again | repository |  | coordinating session | done, `003a09a4`. No conflicts. Pi 1.8.0, `@felan-ai/felan` 0.42.2, daemon 0.8.15 |
+| S1a | Survey: what each of the ten commits of main needs in the Rust build | migration/research/main-sync-felan.md | S0 | leaf | open |
+| S1b | Survey: what Pi 1.8.0 changes for the crates that copy Pi | migration/research/main-sync-pi.md | S0 | leaf | open |
+| S2 | Every session, command-line and ACP reference recorded again from the merged build | migration/session-cases, migration/cli-cases, migration/acp-cases | S0 | coordinating session | open |
+| Q1 | Ledger of the defects found and fixed during the port | migration/BUGS.md |  | leaf | open |
+| V10 | The browser consent form in the Rust TUI. Reported by the user: it shows only text. Both daemons send the same form, and no tmux scenario covered it | felan-tui, felan-tui-forms, felan-tui-dialogs, felan-tui-view, tmux scenarios | S0 | leaf | open |
+| K22 | A new session is reported ready before the extensions finish their startup work. Accepted by the user as an incompatibility | core crates | the daemon units that follow S1a | core | open |
+
+The port units for the changes of main are added to this table when S1a and S1b have named them.
+
 ## State after M7 (2026-12-04)
 
 Measured by the coordinating session on `a2be8234`, each command run alone at a load average of 2 to 5, with one `felan` binary and one `felan-daemon` built from that commit. Both link system libraries only. The workspace has 64 crates and about 247,000 lines in `src`.
