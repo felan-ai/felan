@@ -22,7 +22,7 @@ The table in the next section is the audit as it was written before any performa
 
 What the port still pays for compatibility, in the order of what a user could notice:
 
-1. Session create takes 185 ms on the packaged host (238 ms in TypeScript) and 17 ms on the host with three extensions. The difference is the work the packaged extensions do when a session starts. PF2 profiled it and found nothing to defer without changing the frames a client sees at attach. Starting that work after the session is usable would make a new session ready sooner and change the content and order of its first frames. It is the largest cost left and the one most worth a decision.
+1. Corrected on 2026-12-06 (ADR-041): this point said that session create takes 185 ms on the packaged host and that the extensions' startup work is the largest cost left. About 140 of those milliseconds were the benchmark's: each trial ran a new `git` stub script for the first time. With the stub warm the Rust daemon creates a session on the packaged host in 42 ms and the TypeScript daemon in 96 ms. What remains is about 19 ms of engine activation, which feeds the first prompt. Nothing is deferred and no difference is declared.
 2. The 25 ms flush window. Flushing at once would show completed messages and tool updates up to 25 ms earlier and would change the order of frames in the recordings, so the comparisons would need new rules. A person does not see 25 ms. Recommendation: keep it.
 3. One thread for all sessions (PF3). It matters for a host that runs many sessions at once, which is the cloud host.
 4. Protocol v1 and JSONL. A resume that sends only what changed needs a protocol capability that the TypeScript clients and the platform do not have.

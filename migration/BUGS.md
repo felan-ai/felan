@@ -10,7 +10,7 @@ The coordinating session adds an entry in the commit that fixes the defect or th
 | --- | ---: |
 | Defects of the Rust port | 103 |
 | Bugs of the TypeScript original | 11 |
-| Defects of comparison tools, fixtures and recordings | 41 |
+| Defects of comparison tools, fixtures and recordings | 42 |
 
 Counts by crate or tool are below. The shared WAL readiness check appears under both tools, but counts once in the group total.
 
@@ -47,7 +47,7 @@ Counts by crate or tool are below. The shared WAL readiness check appears under 
 | `felan-tui-screen` | 2 | 0 | 0 |
 | `felan-tui-view` | 2 | 0 | 0 |
 | `linux-check` | 0 | 0 | 3 |
-| `perf-compare` | 0 | 0 | 1 |
+| `perf-compare` | 0 | 0 | 2 |
 | `session-compare` | 0 | 0 | 20 |
 | `tui-compare` | 0 | 0 | 5 |
 
@@ -1763,6 +1763,17 @@ False matches come first. The other entries follow by date.
 | Cause | Pi 1.8.0 puts the cursor behind a prefilled value, where 1.7.0 left it in front, so the typed text was appended to the old title. Both clients follow that. The scenario now removes the old name first. |
 | Fix | The commit that adds this entry. |
 | Held by | `session-rename` itself, on the three catalogs and both daemons. |
+
+### C-042 The session create workload timed the first run of a new fixture script
+
+| Field | Record |
+| --- | --- |
+| Found | 2026-12-06. The unit that was to make session start faster measured where the time went before it changed anything. |
+| Where | `perf-compare` |
+| Symptom | A wrong measurement, for both builds. Session create on the packaged host was reported as 185 ms for the Rust daemon and 238 ms for the TypeScript daemon. The audit of what compatibility costs called it the largest cost left, and the user approved an incompatibility to remove it. |
+| Cause | Each trial creates a new `git` stub script. On macOS the first run of a new script under the sandbox takes 123 to 144 ms, and the memory extension runs `git` when a session starts. An installation with git installed does not pay that. With the stub run once first, the same binaries take 42 ms and 96 ms. |
+| Fix | The commit that adds this entry. The tool runs the stub once before it starts a daemon. Earlier reports keep their numbers and are superseded by the next run (ADR-041). |
+| Held by | nothing. `migration/tools/perf-compare/startup.mjs` measures both ways. |
 
 ## What this ledger does not cover
 

@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
 import { once } from 'node:events';
 import { readFileSync } from 'node:fs';
@@ -24,8 +24,21 @@ function uuid7() {
   return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
 }
 
-export async function launch(fixture, binary, port, signal) {
+// Every fixture gets a new Git stub. On macOS the first run of a new script under the sandbox takes about
+// 130 ms, and the first session of a daemon pays it when the memory extension looks up the project.
+// An installation with git installed does not pay that, so the stub is run once before the daemon starts.
+function warmFixtureTools(fixture, profile) {
+  const warmup = spawnSync('/usr/bin/sandbox-exec', ['-p', profile, join(fixture.root, 'bin/git'), 'rev-parse', '--show-toplevel'], {
+    cwd: fixture.work, env: fixture.env, timeout: 5000,
+  });
+  if (warmup.error) throw warmup.error;
+  assert.equal(warmup.status, 128);
+  assert.equal(warmup.stderr.length, 0);
+}
+
+export async function launch(fixture, binary, port, signal, { warmTools = true } = {}) {
   const profile = sandboxProfile(fixture, port);
+  if (warmTools) warmFixtureTools(fixture, profile);
   const command = binary ? [binary] : [process.execPath, '--import', hook, entry];
   const start = performance.now();
   const monitor = startChild(fixture, '/usr/bin/time', [

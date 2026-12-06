@@ -37,6 +37,8 @@ The comparison reports median percentage change, in addition to the distribution
 
 ## What the workloads measure
 
+Every fixture gets a new `git` stub script. On macOS the first run of a new script under the sandbox takes about 130 ms, and the memory extension runs `git` when a daemon creates its first session. The runner therefore runs the stub once before it starts a daemon. Reports from before 2026-12-06 include that cost in `sessions.create.wall` on the packaged host, for both builds. `startup.mjs` measures session creation alone, with the stub cold or with `--warm-git`, and `startup/README.md` has the numbers and the timing spans.
+
 Each daemon and host runs one discarded warm-up and ten fresh measured trials. The TypeScript and Rust daemons run one at a time for active work. The runner alternates which daemon and host goes first. A full trial uses the three-extension host or the unmodified packaged host. Both use a fixture `PATH` that excludes user and Homebrew installs. A packaged-host session uses the maintained comparison settings for synthetic models and disables the powerline footer.
 
 - Launch starts just before spawning the daemon and ends after the first accepted protocol `hello` with the fixture identity. It includes process startup and the sandbox, not clearing the operating system file cache.

@@ -181,7 +181,7 @@ svg text{font:12px -apple-system,sans-serif;fill:var(--ink)}
 <h2>5. Where compatibility still costs performance</h2>
 <p>You asked to review each place where the port chose compatibility over speed. The performance units removed every cost that could go without changing output. These are the ones left, ordered by what a user could notice. Source: <code>rust/research/compat-vs-performance.md</code>.</p>
 <table><tr><th>#</th><th>Kept for compatibility</th><th>Cost now</th><th>Faster alternative and its price</th><th>Recommendation</th></tr>
-<tr><td>1</td><td><b>Extension work at session start</b></td><td>Session create takes 185 ms on the packaged host (238 ms in TypeScript) and 17 ms with three extensions.</td><td>Start that work after the session is usable. A new session is ready sooner, and the content and order of its first frames change, so attach recordings need new rules.</td><td><span class="tag rec">your call</span> The largest cost left. Worth doing if you accept the frame change.</td></tr>
+<tr><td>1</td><td><b>Extension work at session start</b></td><td>Corrected on 2026-12-06. The 185 ms were mostly the benchmark: each trial ran a new git stub script for the first time, which costs about 130 ms on macOS. With that removed, session create takes 42 ms on the packaged host (96 ms in TypeScript).</td><td>None needed. The remaining startup work, about 19 ms, feeds the first prompt.</td><td><span class="tag gone">closed</span> No change and no incompatibility (ADR-041).</td></tr>
 <tr><td>2</td><td><b>25 ms projection flush</b></td><td>Up to 25 ms before a completed message, tool update or branch change reaches a client. Text deltas do not wait.</td><td>Flush at once. Changes frame order in the recordings.</td><td>Keep. A person does not see 25 ms.</td></tr>
 <tr><td>3</td><td><b>One thread for all sessions</b> (PF3)</td><td>16 concurrent streams take 1.54 s (2.90 s in TypeScript). A single session loses nothing.</td><td>Sessions on several threads with explicit per-session ordering.</td><td>Hold until the cloud host is in scope.</td></tr>
 <tr><td>4</td><td><b>Protocol v1 and Pi JSONL transcripts</b></td><td>An attach resends the bounded snapshot, 224 KB for 300 turns. A reload parses the transcript file.</td><td>Incremental resume or binary frames. Needs a capability the TypeScript clients and the platform do not have.</td><td>Keep while both builds coexist.</td></tr>
@@ -227,7 +227,7 @@ svg text{font:12px -apple-system,sans-serif;fill:var(--ink)}
 <ol>
 <li>Decision 1: option A, B, C or D.</li>
 <li>Decision 2: confirm or revoke ADR-017 (the two remaining differences).</li>
-<li>Optional: row 1 of section 5, whether session start may change its first frames to become faster.</li>
+<li>Row 1 of section 5 is closed: you accepted the change on 2026-12-06, and the measurement that followed showed it is not needed.</li>
 </ol>
 <p class="sub">Sources: <code>rust/tools/perf-compare/m7/report.md</code>, <code>rust/tools/client-perf/m7/report.md</code>, <code>rust/research/compat-vs-performance.md</code>, <code>rust/DECISIONS.md</code> (ADR-017, 021, 023), <code>rust/session-cases/declared-differences.json</code>, <code>rust/INCOMPATIBILITIES.md</code>.</p>
 </main></html>

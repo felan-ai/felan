@@ -1,0 +1,330 @@
+--- a/crates/felan-daemon/src/session_lifecycle.rs
++++ b/crates/felan-daemon/src/session_lifecycle.rs
+@@ -166,6 +166,7 @@
+         params: &Value,
+         source: OpenTarget<'_>,
+     ) -> Result<String> {
++        let span = std::time::Instant::now();
+         self.check()?;
+         let services = self.input.providers.services().await;
+         let Some(Service::SessionRuntime(provider)) = services.get(SESSION_RUNTIME) else {
+@@ -389,6 +390,8 @@
+             felan_store::sync_owned_directory(owner, path.parent().unwrap())?;
+             transcript.set_session_file(&path)?;
+         }
++        startup_span("validate-environment-and-transcript", span);
++        let span = std::time::Instant::now();
+         let user_skill_dir = env.home_dir.join(".agents/skills");
+         let project_skill_dir = env.cwd.join(".agents/skills");
+         let comp = provider
+@@ -402,6 +405,8 @@
+                 thinking_level: params["thinking"].as_str().map(String::from),
+             })
+             .await?;
++        startup_span("provider-prepare", span);
++        let span = std::time::Instant::now();
+         let runtime = crate::process_runtime::ProcessRuntime::new(
+             self,
+             &id,
+@@ -437,7 +442,9 @@
+                 update_extension_config: Some(update_extension_config),
+             })
+             .await?;
++        startup_span("provider-open-session", span);
+         let opened = async {
++let span = std::time::Instant::now();
+             let port = Arc::new(crate::broker::SessionUi {
+                 registry: Arc::downgrade(self),
+                 entry: slot.clone(),
+@@ -525,7 +532,9 @@
+                 binding.actions = actions.clone();
+                 opts.runner.load(ext.as_ref(), &[], binding).await.map_err(unavailable)?;
+             }
++            startup_span("configure-services", span);
+             for package in &comp.packages {
++let span = std::time::Instant::now();
+                 let ext = (self.extensions)(package)
+                     .ok_or_else(|| unavailable(format!("Extension {package} is unavailable.")))?;
+                 let mut binding = opts.actions.binding(runtime.clone());
+@@ -542,7 +551,9 @@
+                 ) {
+                     return Err(unavailable(format!("Missing service for {package}.")));
+                 }
+-            }
++                startup_span(&format!("load/{package}"), span);
++            }
++            let span = std::time::Instant::now();
+             if comp.packages.iter().any(|name| name == "@felan-ai/ext-claude-code")
+                 && let Some(ext) = self.host.get().and_then(|host| host.subscriptions.as_ref()).and_then(|port| port.session_extension())
+             {
+@@ -616,7 +627,11 @@
+             opts.context.has_ui = true;
+             let context_ui=Arc::new(crate::context_ui::DaemonUi::new(port,slot.clone()));
+             opts.context.ui=Some(context_ui.clone());
++            startup_span("catalog-model-availability-and-daemon-hooks", span);
++            let span = std::time::Instant::now();
+             let engine = AgentSession::compose(opts).await.map_err(unavailable)?;
++            startup_span("engine-compose", span);
++let span = std::time::Instant::now();
+             actions.registering.store(false, Ordering::Release);
+             let busy = Arc::new(AtomicBool::new(false));
+             let running = busy.clone();
+@@ -757,12 +772,19 @@
+             });
+             slot.set(Arc::downgrade(&entry))
+                 .map_err(|_| unavailable("Duplicate session binding."))?;
+-            scope.lock().await.activate().await?;
+-            engine.activate().await;
++            startup_span("persist-and-bind-projection", span);
++            let span = std::time::Instant::now();
++scope.lock().await.activate().await?;
++startup_span("provider-scope-activate", span);
++            let span = std::time::Instant::now();
++engine.activate().await;
++startup_span("engine-activate", span);
++            let span = std::time::Instant::now();
+             entry.projection.with_state(|p, v, s| p.refresh(v, s))?;
+             entry.flush().await?;
+             self.entries.lock().unwrap().insert(id.clone(), entry.clone());
+             self.bind_execution_events(&identity, &entry);
++            startup_span("refresh-and-register-projection", span);
+             if let Some(remote) = self.remote.get() {
+                 remote.resident(id.clone());
+             }
+@@ -775,3 +797,12 @@
+         Ok(id)
+     }
+ }
++
++fn startup_span(name: &str, start: std::time::Instant) {
++    use std::io::Write;
++    if let Some(dir) = std::env::var_os("FELAN_PERF_ROOT") {
++        let path = std::path::PathBuf::from(dir).join("startup-spans");
++        let mut f = std::fs::OpenOptions::new().create(true).append(true).open(path).unwrap();
++        writeln!(f, "{name}\t{:.3}", start.elapsed().as_secs_f64() * 1000.0).unwrap();
++    }
++}
+--- a/crates/felan-engine/src/lib.rs
++++ b/crates/felan-engine/src/lib.rs
+@@ -313,7 +313,9 @@
+             config.clock = c;
+         }
+         let clock = config.clock.clone();
++let span = std::time::Instant::now();
+         let project = prompt::project(&*o.runtime, clock.timestamp()).await;
++startup_span("engine-project", span);
+         let handle = o.actions.clone();
+         config.hooks = Arc::new(handle.clone());
+         let mut stream: Arc<dyn StreamFn> = models.clone();
+@@ -465,6 +467,7 @@
+             return;
+         };
+         self.runner.notify(&mut start, &self.context()).await;
++let span = std::time::Instant::now();
+         let paths = self
+             .runner
+             .resources(
+@@ -495,6 +498,7 @@
+                 .extend(resources.diagnostics);
+         }
+         self.refresh_tools();
++        startup_span("engine-resources-and-refresh-tools", span);
+     }
+     pub fn state(&self) -> AgentState {
+         let mut state = self.agent.state();
+@@ -883,3 +887,12 @@
+             .collect(),
+     )
+ }
++
++fn startup_span(name: &str, start: std::time::Instant) {
++    use std::io::Write;
++    if let Some(dir) = std::env::var_os("FELAN_PERF_ROOT") {
++        let path = std::path::PathBuf::from(dir).join("startup-spans");
++        let mut f = std::fs::OpenOptions::new().create(true).append(true).open(path).unwrap();
++        writeln!(f, "{name}\t{:.3}", start.elapsed().as_secs_f64() * 1000.0).unwrap();
++    }
++}
+--- a/crates/felan-extension/src/runner.rs
++++ b/crates/felan-extension/src/runner.rs
+@@ -144,7 +144,11 @@
+         ctx: &ExtensionContext,
+     ) {
+         for (g, f) in self.snapshot::<E>() {
++            let span = std::time::Instant::now();
+             self.call(&g, &*f, e, ctx).await;
++            if E::NAME == "session_start" {
++                startup_span(&format!("session_start/{}", g.path), span);
++            }
+         }
+     }
+     pub async fn notify_lazy<E: Hook<Reply = (), Ctx = ExtensionContext>>(
+@@ -534,3 +538,12 @@
+     out["timestamp"] = timestamp.unwrap_or(json!(0));
+     Some(out)
+ }
++
++fn startup_span(name: &str, start: std::time::Instant) {
++    use std::io::Write;
++    if let Some(dir) = std::env::var_os("FELAN_PERF_ROOT") {
++        let path = std::path::PathBuf::from(dir).join("startup-spans");
++        let mut f = std::fs::OpenOptions::new().create(true).append(true).open(path).unwrap();
++        writeln!(f, "{name}\t{:.3}", start.elapsed().as_secs_f64() * 1000.0).unwrap();
++    }
++}
+--- a/crates/felan-ext-memory/src/local/coordinator.rs
++++ b/crates/felan-ext-memory/src/local/coordinator.rs
+@@ -460,7 +460,10 @@
+     ) -> Result<()> {
+         let mut ready = project.initialize.lock().await;
+         if !ready.0 {
+-            if let Err(error) = store.initialize(self.now()).await {
++    let span = std::time::Instant::now();
++let initialized = store.initialize(self.now()).await;
++startup_span("memory/store-initialize", span);
++if let Err(error) = initialized {
+                 let current = store.read_current().await?;
+                 if !control_error(&error)
+                     || store.status().await?["memoryFingerprint"] != current.fingerprint
+@@ -482,8 +485,12 @@
+             .await
+             {
+                 Ok(Some(mut lease)) => {
+-                    let reconciled = self.reconcile(project, store, runtime, &lease).await;
+-                    let release = lease.release().await;
++                    let span = std::time::Instant::now();
++let reconciled = self.reconcile(project, store, runtime, &lease).await;
++startup_span("memory/reconcile", span);
++                    let span = std::time::Instant::now();
++let release = lease.release().await;
++startup_span("memory/recovery-lease-release", span);
+                     match reconciled.and(release) {
+                         Ok(()) => {
+                             ready.1 = true;
+@@ -835,7 +842,9 @@
+             if let Some(project) = resolved.get(cwd) {
+                 project.clone()
+             } else {
+-                let identity = resolve_local_memory_project(runtime.as_ref(), cwd).await;
++                let span = std::time::Instant::now();
++let identity = resolve_local_memory_project(runtime.as_ref(), cwd).await;
++startup_span("memory/resolve-project", span);
+                 let mut projects = lock(&this.projects);
+                 let project = projects
+                     .iter()
+@@ -857,7 +866,9 @@
+             }
+         };
+         let store = this.store(&project, runtime)?;
+-        this.initialize(&project, &self.0, &store).await?;
++        let span = std::time::Instant::now();
++this.initialize(&project, &self.0, &store).await?;
++startup_span("memory/initialize", span);
+         Ok((project, store))
+     }
+
+@@ -1061,7 +1072,9 @@
+
+     pub async fn read_current(&self, cwd: &Path, session_storage: &Path) -> Result<MemorySnapshot> {
+         let (project, store) = self.project(cwd).await?;
+-        let snapshot = store.read_current().await?;
++        let span = std::time::Instant::now();
++let snapshot = store.read_current().await?;
++startup_span("memory/read-current", span);
+         let key = (project.identity.key.clone(), session_storage.to_owned());
+         let mut projections = self.0.projections.lock().await;
+         if projections.get(&key) == Some(&snapshot.fingerprint) {
+@@ -1069,7 +1082,9 @@
+             return create_memory_projection_snapshot(snapshot, &path.to_string_lossy())
+                 .map_err(Error::message);
+         }
+-        let snapshot = store.project_to(session_storage, Some(snapshot)).await?;
++        let span = std::time::Instant::now();
++let snapshot = store.project_to(session_storage, Some(snapshot)).await?;
++startup_span("memory/project-to-session", span);
+         projections.insert(key, snapshot.fingerprint.clone());
+         Ok(snapshot)
+     }
+@@ -1213,3 +1228,12 @@
+         .to_string()
+         .starts_with("Local memory control is malformed or unsupported;")
+ }
++
++fn startup_span(name: &str, start: std::time::Instant) {
++    use std::io::Write;
++    if let Some(dir) = std::env::var_os("FELAN_PERF_ROOT") {
++        let path = std::path::PathBuf::from(dir).join("startup-spans");
++        let mut f = std::fs::OpenOptions::new().create(true).append(true).open(path).unwrap();
++        writeln!(f, "{name}\t{:.3}", start.elapsed().as_secs_f64() * 1000.0).unwrap();
++    }
++}
+--- a/crates/felan-ext-memory/src/local/store.rs
++++ b/crates/felan-ext-memory/src/local/store.rs
+@@ -200,9 +200,11 @@
+             Default::default(),
+         )
+         .await?;
++let span = std::time::Instant::now();
+         let initialize = self
+             .state_lock(self.initialize_locked(lease.as_ref(), now))
+             .await;
++startup_span("memory/initialize-state-lock", span);
+         if let Some(lease) = &mut lease {
+             lease.release().await?;
+         }
+@@ -254,8 +256,10 @@
+             )
+             .await?;
+         }
+-        let artifact =
++        let span = std::time::Instant::now();
++let artifact =
+             read_memory_directory(runtime, &self.current_directory, &self.read_options()).await?;
++startup_span("memory/initialize-read-artifact", span);
+         let fingerprint = memory_artifact_fingerprint(&artifact.files);
+         let existing = self.read_state().await?;
+         if existing
+@@ -643,3 +647,12 @@
+     remove_if_present(runtime, &temp, false).await?;
+     result
+ }
++
++fn startup_span(name: &str, start: std::time::Instant) {
++    use std::io::Write;
++    if let Some(dir) = std::env::var_os("FELAN_PERF_ROOT") {
++        let path = std::path::PathBuf::from(dir).join("startup-spans");
++        let mut f = std::fs::OpenOptions::new().create(true).append(true).open(path).unwrap();
++        writeln!(f, "{name}\t{:.3}", start.elapsed().as_secs_f64() * 1000.0).unwrap();
++    }
++}
+--- a/crates/felan-ext-memory/src/local/project.rs
++++ b/crates/felan-ext-memory/src/local/project.rs
+@@ -34,6 +34,7 @@
+     cwd: &Path,
+ ) -> LocalMemoryProject {
+     let cwd = canonical_path(runtime, cwd).await;
++let span = std::time::Instant::now();
+     let git_root = runtime
+         .exec(
+             "git",
+@@ -48,6 +49,7 @@
+         .ok()
+         .map(|r| js_trim(&r.stdout).to_owned())
+         .filter(|s| !s.is_empty());
++startup_span("memory/git-probe", span);
+     let canonical_root = canonical_path(
+         runtime,
+         git_root.as_deref().map_or(cwd.as_path(), Path::new),
+@@ -266,3 +268,12 @@
+     }
+     path
+ }
++
++fn startup_span(name: &str, start: std::time::Instant) {
++    use std::io::Write;
++    if let Some(dir) = std::env::var_os("FELAN_PERF_ROOT") {
++        let path = std::path::PathBuf::from(dir).join("startup-spans");
++        let mut f = std::fs::OpenOptions::new().create(true).append(true).open(path).unwrap();
++        writeln!(f, "{name}\t{:.3}", start.elapsed().as_secs_f64() * 1000.0).unwrap();
++    }
++}
