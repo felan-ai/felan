@@ -1,3 +1,4 @@
+import assert from "node:assert/strict";
 import { createServer } from "node:http";
 import { writeFile } from "node:fs/promises";
 import { once } from "node:events";
@@ -7,11 +8,13 @@ import {
 } from "../../../packages/agent-core/node_modules/@earendil-works/pi-ai/dist/api/openai-completions.js";
 import { normalizeContext } from "../../../packages/agent-core/node_modules/@earendil-works/pi-ai/dist/utils/transcript.js";
 import { EventStream } from "../../../packages/agent-core/node_modules/@earendil-works/pi-ai/dist/utils/event-stream.js";
+import { PI_AI_VERSION } from "../../../packages/agent-core/node_modules/@earendil-works/pi-ai/dist/utils/version.js";
 
 import {
   parsePiUsage,
   postJsonRequest,
 } from "../../../packages/agent-core/node_modules/@earendil-works/pi-ai/dist/api/json-request.js";
+assert.equal(PI_AI_VERSION, "1.8.0");
 for (
   const key of [
     "OPENAI_API_KEY",
@@ -310,6 +313,9 @@ add("explicit-header-key", { messages: [user("headers")] }, [ok], {
   timeoutMs: 12345,
   identity: { userAgent: { custom: "fixture-client" } },
 }, { headers: { "X-Remove": "old" } });
+add("identity-version-override", { messages: [] }, [ok], {
+  identity: { version: "fixture-version" },
+});
 add("missing-key-simple", { messages: [] }, [], { apiKey: undefined });
 add("missing-key-full", { messages: [] }, [], { apiKey: undefined });
 fixtures.at(-1).full = true;
@@ -412,6 +418,43 @@ add(
   {},
   { provider: "openrouter" },
 );
+for (const [name, reason, delta] of [
+  ["openrouter-native-other", "OTHER", { reasoning: "only" }],
+  ["openrouter-native-malformed-visible", "malformed_response", { content: "Visible" }],
+  ["openrouter-native-malformed-whitespace", "MALFORMED_RESPONSE", { content: "\ufeff" }],
+]) {
+  add(name, { messages: [] }, [sse(choice(delta, "stop", {
+    native_finish_reason: reason,
+  }))], {}, { provider: "openrouter" });
+}
+const reasoningModel = { provider: "openrouter", id: "anthropic/mock", reasoning: true };
+add("openrouter-reasoning-deltas", { messages: [user("first")] }, [sse(
+  choice({ reasoning_details: [
+    { type: "reasoning.text", text: "one", index: 0 },
+    { type: "reasoning.text", signature: "first", index: 0 },
+    { type: "reasoning.text", text: "two", index: 1 },
+    { type: "reasoning.text", text: " + more", signature: "" },
+  ] }),
+  choice({ reasoning_details: [
+    { type: "reasoning.text", text: null, signature: "third", index: 2 },
+    { type: "reasoning.summary", summary: "a", index: 0 },
+    { type: "reasoning.summary", summary: "b", index: 1, format: "" },
+    { type: "reasoning.summary", summary: " + c" },
+    { type: "reasoning.summary", summary: " + d", id: "last", format: "fixture" },
+    { type: "reasoning.summary", summary: "e", index: 2, id: null, format: "" },
+    { type: "reasoning.summary", summary: " + f" },
+  ], content: "Visible" }, "stop"),
+)], {}, reasoningModel);
+const streamedReasoning = fixtures.at(-1);
+add("openrouter-reasoning-deltas-replay", { messages: [] }, [ok], {}, reasoningModel);
+add("openrouter-stored-signature-only-ignored", { messages: [
+  assistant([{
+    type: "thinking",
+    thinking: "old",
+    thinkingSignature: JSON.stringify([{ type: "reasoning.text", signature: "old" }]),
+  }, text("old")], { provider: "openrouter", model: "anthropic/mock" }),
+  user("next"),
+] }, [ok], {}, reasoningModel);
 add("openrouter-billing-and-replay", {
   systemPrompt: "a",
   tools: [tool],
@@ -590,6 +633,10 @@ await once(server, "listening");
 try {
   for (const c of fixtures) {
     active = c;
+    if (c.name === "openrouter-reasoning-deltas-replay") {
+      assert.equal(streamedReasoning.final.stopReason, "stop");
+      c.context.messages = [user("first"), streamedReasoning.final, user("next")];
+    }
     c.requests = [];
     c.events = [];
     c.controller = new AbortController();
@@ -630,6 +677,10 @@ try {
         c.thrown = e.message;
       }}
     delete c.controller;
+    if (c.name === "openrouter-reasoning-deltas-replay") {
+      const replay = JSON.parse(c.requests[0].body).messages.find((m) => m.role === "assistant");
+      assert.deepEqual(replay.reasoning_details, JSON.parse(streamedReasoning.final.content[0].thinkingSignature));
+    }
     for (const req of c.requests) {
       req.headers.host = req.headers.host.replace(/:\d+$/, ":<port>");
     }

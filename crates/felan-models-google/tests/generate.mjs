@@ -16,12 +16,12 @@ const modules = await Promise.all([
   ...apis.map((api) => `api/${api}.js`), "utils/transcript.js", "utils/event-stream.js", "utils/version.js",
 ].map((path) => import(new URL(path, pi)))).catch((error) => {
   if (error.code !== "ERR_MODULE_NOT_FOUND") throw error;
-  console.error("Skipping regeneration: Pi 1.7.0 or a runtime dependency is missing.");
+  console.error("Skipping regeneration: Pi 1.8.0 or a runtime dependency is missing.");
   process.exit(0);
 });
 const [gemini, vertex, { normalizeContext }, { EventStream }, { PI_AI_VERSION }] = modules;
 assert.equal(process.version, "v22.23.4");
-assert.equal(PI_AI_VERSION, "1.7.0");
+assert.equal(PI_AI_VERSION, "1.8.0");
 const requirePi = createRequire(await realpath(new URL("api/google-vertex.js", pi)));
 const requireSdk = createRequire(requirePi.resolve("@google/genai"));
 const requireAuth = createRequire(requireSdk.resolve("google-auth-library"));
@@ -106,6 +106,12 @@ for (const api of apis) {
     user("First"), assistant(model, [thought("ignore me", "AAE="), text("visible", "AAE=")], { api: "openai-responses" }), user("Second"),
   ] }) });
   add(api, "signature-only", { responses: [wire(candidate([{ text: "", thoughtSignature: "AAE=" }], "STOP"))] });
+  add(api, "url-safe-signature-replay", { context: (model) => ({ messages: [
+    user("First"),
+    assistant(model, [thought("thought", "AB-_"), text("Answer", "A-8="), call("lookup-1", "lookup", "____")]),
+    result("lookup-1", [text("tea")]), user("Continue"),
+  ] }) });
+  add(api, "identity-version-override", { options: { identity: { version: "fixture-version" } } });
   add(api, "compound-stream", { responses: [complex] });
   add(api, "image-only-response", { responses: [wire(candidate([i(image)], "STOP"))] });
   add(api, "history", { context: history });

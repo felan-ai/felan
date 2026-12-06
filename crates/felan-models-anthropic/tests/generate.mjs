@@ -18,7 +18,7 @@ const modules = await Promise.all(
 ).catch((error) => {
   if (error.code !== "ERR_MODULE_NOT_FOUND") throw error;
   console.log(
-    "Skipping regeneration: built Pi 1.7.0 or a runtime dependency is missing.",
+    "Skipping regeneration: built Pi 1.8.0 or a runtime dependency is missing.",
   );
   process.exit(0);
 });
@@ -28,7 +28,7 @@ const [
   { EventStream },
   { PI_AI_VERSION },
 ] = modules;
-assert.equal(PI_AI_VERSION, "1.7.0");
+assert.equal(PI_AI_VERSION, "1.8.0");
 assert.equal(process.version, "v22.23.4");
 const model = {
   id: "claude-fixture",
@@ -374,6 +374,9 @@ add("OpenRouter session identity", {
 add("no affinity uncached", {
   options: { sessionId: "session", cacheRetention: "none" },
   override: { provider: "openrouter" },
+});
+add("identity version override", {
+  options: { identity: { userAgent: "detailed", version: "fixture-version" } },
 });
 add("Copilot vision headers", {
   options: { identity: { userAgent: "short" } },

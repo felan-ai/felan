@@ -11,10 +11,12 @@ try {
   await access(new URL("api/openai-responses.js", pi));
 } catch {
   console.error(
-    "Skipping regeneration: Pi 1.7.0 is not installed. Rust replay uses matrix.json.",
+    "Skipping regeneration: Pi 1.8.0 is not installed. Rust replay uses matrix.json.",
   );
   process.exit(0);
 }
+const { PI_AI_VERSION } = await import(new URL("utils/version.js", pi));
+assert.equal(PI_AI_VERSION, "1.8.0");
 const ids = [
   "openai-responses",
   "azure-openai-responses",
@@ -416,6 +418,9 @@ add(0, "headers", {
     identity: { userAgent: "short" },
     headers: { "X-Model": "override", "x-extra": "value" },
   },
+});
+add(0, "identity-version-override", {
+  options: { identity: { version: "fixture-version" } },
 });
 add(0, "hook-payload", {
   payloadOverride: { model: "override", stream: true, input: "different" },

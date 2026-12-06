@@ -73,10 +73,15 @@ pub(crate) fn s(v: &Value) -> &str {
 pub(crate) fn entries(v: &Value) -> impl Iterator<Item = (&String, &Value)> {
     v.as_object().into_iter().flatten()
 }
-pub(crate) fn valid_detail(d: &Value) -> bool {
-    (d["id"].is_null() || d["id"].is_string())
+fn valid_detail_fields(d: &Value) -> bool {
+    d.is_object()
+        && (d["id"].is_null() || d["id"].is_string())
         && d.get("format").is_none_or(Value::is_string)
         && d.get("index").is_none_or(Value::is_number)
+}
+
+pub(crate) fn valid_detail(d: &Value) -> bool {
+    valid_detail_fields(d)
         && match s(&d["type"]) {
             "reasoning.summary" => d["summary"].is_string(),
             "reasoning.encrypted" => d["data"].is_string(),
@@ -85,4 +90,29 @@ pub(crate) fn valid_detail(d: &Value) -> bool {
             }
             _ => false,
         }
+}
+
+pub(crate) struct StreamedDetail<'a> {
+    pub raw: &'a Value,
+    pub signature_only: bool,
+}
+
+pub(crate) fn parse_streamed_detail(d: &Value) -> Option<StreamedDetail<'_>> {
+    if valid_detail(d) {
+        return Some(StreamedDetail {
+            raw: d,
+            signature_only: false,
+        });
+    }
+    if valid_detail_fields(d)
+        && d["type"] == "reasoning.text"
+        && d["text"].is_null()
+        && d["signature"].as_str().is_some_and(|s| !s.is_empty())
+    {
+        return Some(StreamedDetail {
+            raw: d,
+            signature_only: true,
+        });
+    }
+    None
 }

@@ -203,7 +203,7 @@ pub async fn refresh_models(
     if signal.is_cancelled() {
         return Ok(());
     }
-    let router_autoload = catalog.iter().any(is_unloaded_preset)
+    let router_autoload = catalog.iter().any(is_unloaded)
         && client
             .props(None, signal)
             .await
@@ -250,15 +250,15 @@ pub async fn refresh_models(
     Ok(())
 }
 
-fn is_unloaded_preset(model: &Value) -> bool {
-    model["status"]["value"] == "unloaded" && model["source"] == "preset"
+fn is_unloaded(model: &Value) -> bool {
+    model["status"]["value"] == "unloaded"
 }
 
 pub fn is_selectable(model: &Value, router_autoload: bool) -> bool {
     matches!(
         model["status"]["value"].as_str(),
         Some("loaded" | "sleeping")
-    ) || router_autoload && is_unloaded_preset(model) && !truthy(&model["status"]["failed"])
+    ) || router_autoload && is_unloaded(model) && !truthy(&model["status"]["failed"])
 }
 
 #[derive(Clone, Copy)]
@@ -323,8 +323,14 @@ fn window(model: &Value, cached: Option<&Value>) -> Value {
     if let Some(cached) = cached.filter(|value| positive(value)) {
         return cached.clone();
     }
-    if positive(&model["meta"]["n_ctx_train"]) {
-        return model["meta"]["n_ctx_train"].clone();
+    let training = &model["meta"]["n_ctx_train"];
+    let training = if training.is_null() {
+        &model["context_length"]
+    } else {
+        training
+    };
+    if positive(training) {
+        return training.clone();
     }
     json!(128000)
 }

@@ -4,13 +4,13 @@
 
 `StreamFn::stream` applies the simple API's context limit and model thinking map. `stream_full` takes `MistralOptions` for explicit `prompt_mode` and `reasoning_effort` and does not apply the context limit. Both forms use `StreamOptions::tool_choice`, `temperature`, `session_id` and `cache_retention`. The payload hook sees Pi's parameters before conversion to snake case. The response and provider chunk hooks run before the adapter consumes those responses.
 
-Pi 1.7.0 sends `POST /v1/chat/completions` relative to the model's base URL with `fetch`, not a vendor SDK. It does not retry HTTP errors or interrupted streams. The Rust adapter also makes no retry based on `max_retries` or `max_retry_delay_ms`. Its timeout covers the wait for response headers. A session ID sets `prompt_cache_key` and `x-affinity` unless retention is `none`. An explicit affinity header, including a request override that removes it, wins over the generated header.
+Pi 1.8.0 sends `POST /v1/chat/completions` relative to the model's base URL with `fetch`, not a vendor SDK. It does not retry HTTP errors or interrupted streams. The Rust adapter also makes no retry based on `max_retries` or `max_retry_delay_ms`. Its timeout covers the wait for response headers. A session ID sets `prompt_cache_key` and `x-affinity` unless retention is `none`. An explicit affinity header, including a request override that removes it, wins over the generated header.
 
 ## Credentials
 
 The adapter needs a nonempty `StreamOptions::api_key`. It sets `Authorization: Bearer <key>`, then applies model headers and request headers. An authorization header can replace or remove the generated header, but on its own does not satisfy the key check. A missing key throws synchronously on the simple path and yields an error event on the full path. The original does not sign requests.
 
-The original adapter reads only the resolved key. In Pi 1.7.0 the built-in provider recognizes an explicit request key, a stored `api_key` credential, and `MISTRAL_API_KEY`. The login prompt writes the stored key. A request `env` entry takes precedence over the ambient environment. The built-in provider has no OAuth or file-discovery method of its own. See `pi-ai/dist/api/mistral-conversations.js:21-34,65-73,209-222`, `providers/mistral.js:5-12`, `models.js:435-462` and `auth/resolve.js:14-44`, `auth/helpers.js:7-29`, `auth/context.js:19-24` in the same distribution.
+The original adapter reads only the resolved key. In Pi 1.8.0 the built-in provider recognizes an explicit request key, a stored `api_key` credential, and `MISTRAL_API_KEY`. The login prompt writes the stored key. A request `env` entry takes precedence over the ambient environment. The built-in provider has no OAuth or file-discovery method of its own. See `pi-ai/dist/api/mistral-conversations.js:21-34,65-73,209-222`, `providers/mistral.js:5-12`, `models.js:435-462` and `auth/resolve.js:14-44`, `auth/helpers.js:7-29`, `auth/context.js:19-24` in the same distribution.
 
 The host owns storage and resolution. Pi coding agent also accepts a runtime key and a provider key from configuration or an extension. Configured or stored key values can use literals, environment templates or `!` commands. Extensions can supply their own OAuth implementation, but the built-in Mistral provider has none. See `pi-coding-agent/dist/core/model-runtime.js:424-429`, `auth-storage.js:217-224,377-384`, `provider-composer.js:226-228,245-253,285-315` and `resolve-config-value.js:116-129` in the same `core/` directory.
 
@@ -18,7 +18,7 @@ This crate does not open credential files, read `MISTRAL_API_KEY`, run a credent
 
 ## Record and check
 
-From the repository root, regenerate the fixtures with Node.js 22.23.4 and the installed Pi 1.7.0 package:
+From the repository root, regenerate the fixtures with Node.js 22.23.4 and the installed Pi 1.8.0 package:
 
 ```sh
 sh crates/felan-models-mistral/tests/regenerate.sh
@@ -36,9 +36,9 @@ cargo-clippy clippy -p felan-models-mistral --all-targets -- -D warnings
 cargo test -p felan-models-mistral -- --nocapture
 ```
 
-The matrix has 208 cases, 199 HTTP requests and 971 assistant events. It checks the method, path, headers and exact request body. It also checks payload, response and chunk hooks, every event at push time, and the final message or synchronous error. Timestamps, durations, the verified listener port, and the OS and architecture in Pi's standard user agent vary between runs. The request comparison omits the transport headers `connection`, `accept-language` and `sec-fetch-mode`.
+The matrix has 200 cases, 191 HTTP requests and 931 assistant events. `basic` checks the default detailed user agent. `identity NVIDIA` checks an explicit version with the default user agent mode. It checks the method, path, headers and exact request body. It also checks payload, response and chunk hooks, every event at push time, and the final message or synchronous error. Timestamps, durations, the verified listener port, and the OS and architecture in Pi's standard user agent vary between runs. The request comparison omits the transport headers `connection`, `accept-language` and `sec-fetch-mode`.
 
-The 118 catalog cases cover all 23 Mistral chat models. They use default thinking plus each explicit level for reasoning models. They pass image and tool input and use the catalog's context windows, output limits and effort maps. None of the 23 models has a `compat`, `promptCache`, `samplingParams` or `samplingParamsByThinkingLevel` field. Synthetic cases check `supportsStrictMode` and `supportsMidConvoSystemMessages`, system and tool updates, foreign model history, caching, header overrides, tool choice, invalid payloads, usage variants, SSE framing, malformed events, interruption and cancellation.
+The 110 catalog cases cover all 22 Mistral chat models. They use default thinking plus each explicit level for reasoning models. They pass image and tool input and use the catalog's context windows, output limits and effort maps. None of the 22 models has a `compat`, `promptCache`, `samplingParams` or `samplingParamsByThinkingLevel` field. Synthetic cases check `supportsStrictMode` and `supportsMidConvoSystemMessages`, system and tool updates, foreign model history, caching, header overrides, tool choice, invalid payloads, usage variants, SSE framing, malformed events, interruption and cancellation.
 
 ## Limits
 

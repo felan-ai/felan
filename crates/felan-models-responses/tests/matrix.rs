@@ -278,7 +278,7 @@ async fn codex_stream_options_reach_the_http_request() {
 }
 
 #[test]
-#[ignore = "regenerates matrix.json using Pi 1.7.0"]
+#[ignore = "regenerates the HTTP and WebSocket recordings using Pi 1.8.0"]
 fn regenerate_reference() {
     for script in ["generate.mjs", "generate-websocket.mjs"] {
         let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))

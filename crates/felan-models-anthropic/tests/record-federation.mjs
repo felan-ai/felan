@@ -33,7 +33,7 @@ try {
   console.log(`Anthropic federation: ${cases.length} cases, ${cases.flatMap(c => c.turns).length} turns, ${cases.reduce((n, c) => n + c.tokenRequests.length + c.messageRequests.length, 0)} requests, ${cases.flatMap(c => c.turns.flatMap(t => t.events)).length} events.`);
 } catch (error) {
   if (error.code !== 'ERR_MODULE_NOT_FOUND') throw error;
-  console.log('Skipping regeneration: Pi 1.7.0 or a runtime dependency is missing.');
+  console.log('Skipping regeneration: Pi 1.8.0 or a runtime dependency is missing.');
 } finally {
   server.closeAllConnections();
   await new Promise(resolve => server.close(resolve));
@@ -46,7 +46,7 @@ async function record(origin) {
   const [{ streamSimple }, { EventStream }, { PI_AI_VERSION }, { anthropicProvider }] = await Promise.all([
     load('api/anthropic-messages.js'), load('utils/event-stream.js'), load('utils/version.js'), load('providers/anthropic.js'),
   ]);
-  assert.equal(PI_AI_VERSION, '1.7.0');
+  assert.equal(PI_AI_VERSION, '1.8.0');
   const model = {
     id: 'claude-fixture', name: 'Claude fixture', api: 'anthropic-messages', provider: 'anthropic',
     baseUrl: '/proxy', reasoning: false, input: ['text'], maxTokens: 4096, contextWindow: 128000,

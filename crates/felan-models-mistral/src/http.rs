@@ -192,7 +192,7 @@ fn request_headers(
         "x86" => "ia32",
         other => other,
     };
-    let version = identity["version"].as_str().unwrap_or("1.7.0");
+    let version = identity["version"].as_str().unwrap_or("1.8.0");
     let agent = match &identity["userAgent"] {
         Value::String(mode) if mode == "short" => "pi".into(),
         Value::Object(object) => object

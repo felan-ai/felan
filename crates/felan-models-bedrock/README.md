@@ -17,7 +17,7 @@ SigV4 uses `ring` for SHA-256 and HMAC. `Bedrock::with_clock` supplies a clock f
 
 ## Record and check
 
-From this crate, run `node tests/generate.mjs` with Node 22.23.4 and the installed Pi 1.7.0 package. The script runs Pi's original adapter with synthetic credentials and temporary AWS profile files. Its loopback listener uses port `39597`. The SDK resolves and signs the original endpoint. The script changes the socket address to loopback after signing, so it captures the resolved host, path, body and signature without contacting AWS. The script fixes the date and SDK invocation ID. Do not edit the recording by hand.
+From this crate, run `node tests/generate.mjs` with Node 22.23.4 and the installed Pi 1.8.0 package. The script runs Pi's original adapter with synthetic credentials and temporary AWS profile files. Its loopback listener uses port `39597`. The SDK resolves and signs the original endpoint. The script changes the socket address to loopback after signing, so it captures the resolved host, path, body and signature without contacting AWS. The script fixes the date and SDK invocation ID. Do not edit the recording by hand.
 
 From the repository root, run:
 
@@ -29,7 +29,7 @@ cargo-clippy clippy -p felan-models-bedrock --offline --all-targets -- -D warnin
 cargo test -p felan-models-bedrock --offline -- --nocapture
 ```
 
-Replay does not invoke Node. The 318 cases include 204 catalog models, 317 HTTP requests and 809 assistant events. Replay compares the method, resolved host, path, signed headers and exact body bytes. It checks payload hook input and key order, response headers, provider chunks, push-time assistant events and the final message. Only elapsed time, the OS token in the unsigned `User-Agent` and reqwest's default `Accept: */*` differ in the comparison. The test checks that `Accept` has exactly that transport default when the original has no `Accept` header. An explicit `Accept` header remains part of the exact signed comparison.
+Replay does not invoke Node. The 321 cases include 206 catalog models, 320 HTTP requests and 818 assistant events. `basic` checks the default identity. `identity version override` checks the detailed version in both user agent headers and in the SigV4 signature. Replay compares the method, resolved host, path, signed headers and exact body bytes. It checks payload hook input and key order, response headers, provider chunks, push-time assistant events and the final message. Only elapsed time, the OS token in the unsigned `User-Agent` and reqwest's default `Accept: */*` differ in the comparison. The test checks that `Accept` has exactly that transport default when the original has no `Accept` header. An explicit `Accept` header remains part of the exact signed comparison.
 
 The cases cover transcript collapse and tool results, foreign history with synthetic missing results, user and tool-result images, Claude caching and thinking, GPT and gpt-oss effort, Kimi and GLM mappings, and both catalog compatibility flags. The response scripts cover parallel and unfinished tools, redacted reasoning, usage and pricing, stop reasons, malformed frames, disconnects, aborts, and pre-stream retries.
 

@@ -124,7 +124,7 @@ pub(crate) fn headers(
         s => s,
     };
     let identity = &o.identity["userAgent"];
-    let version = o.identity["version"].as_str().unwrap_or("1.7.0");
+    let version = o.identity["version"].as_str().unwrap_or("1.8.0");
     let agent = if oauth {
         "claude-cli/2.1.322".into()
     } else if identity == "short" {

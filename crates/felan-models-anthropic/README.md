@@ -14,7 +14,7 @@ The adapter and its clones share the exchange cache. The default token client re
 
 ## Reference tests
 
-`tests/matrix.rs::pi_matrix` runs a loopback HTTP server and replays `tests/matrix.json`. It compares the POST method, path, every header and exact UTF-8 request body. The 113 cases record 113 requests and 458 events. The test also checks payload hook arguments, response statuses, provider chunks, push-time assistant events and the final message. Only timestamps, durations, the verified listener port and platform-specific client identification vary between machines.
+`tests/matrix.rs::pi_matrix` runs a loopback HTTP server and replays `tests/matrix.json`. It compares the POST method, path, every header and exact UTF-8 request body. The 114 cases record 114 requests and 463 events. `plain UTF-8 text` checks the default detailed user agent. `identity version override` checks an explicit version in detailed mode. The test also checks payload hook arguments, response statuses, provider chunks, push-time assistant events and the final message. Only timestamps, durations, the verified listener port and platform-specific client identification vary between machines.
 
 The matrix includes:
 
@@ -25,7 +25,7 @@ The matrix includes:
 - Token usage on start and delta, one-hour cache writes, pricing tiers, fallback model pricing and stop reasons.
 - HTTP 400, 401, 429, 500 and overload errors, successful retry, excessive retry delay, streaming errors, malformed and repairable SSE, premature EOF, and cancellation before send and during a delta.
 
-From the repository root, run `/opt/homebrew/bin/cargo test -p felan-models-anthropic`. Replay does not invoke Node or contact a remote service. Regenerate with `sh crates/felan-models-anthropic/tests/regenerate.sh`. Regeneration requires Node 22.23.4 and the installed Pi 1.7.0 package. It runs the original adapter against a loopback server and records each event before Pi can mutate its message. It skips with a message if Node or the Pi package is missing. Do not edit the recorded output by hand.
+From the repository root, run `/opt/homebrew/bin/cargo test -p felan-models-anthropic`. Replay does not invoke Node or contact a remote service. Regenerate with `sh crates/felan-models-anthropic/tests/regenerate.sh`. Regeneration requires Node 22.23.4 and the installed Pi 1.8.0 package. It runs the original adapter against a loopback server and records each event before Pi can mutate its message. It skips with a message if Node or the Pi package is missing. Do not edit the recorded output by hand.
 
 `tests/federation.rs` replays nine cases with 17 turns, 22 requests and 59 stream events. It checks both endpoints on loopback, including the grant body, bearer and beta headers, file rotation, reuse, refresh, request failures and auth precedence. Run `node tests/record-federation.mjs` in this directory with Node 22.23.4 to check reproducibility. Add `--write` to regenerate the federation fixture. The script redirects no requests and deletes its temporary files.
 

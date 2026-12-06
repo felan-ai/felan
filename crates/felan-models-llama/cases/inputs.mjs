@@ -4,6 +4,8 @@ const sleeping = model('sleeping', 'sleeping', { meta: { n_ctx: 0, n_ctx_train: 
 const unloaded = model('unloaded-gguf', 'unloaded', { source: 'cache' });
 const preset = model('preset', 'unloaded', { source: 'preset', meta: { n_ctx_train: 32768 } }, { args: ['-ctx', '9007199254740992', '--ctx-size', '8.5'] });
 const failed = model('failed', 'unloaded', { source: 'preset' }, { failed: true, exit_code: 3 });
+const nonPreset = model('non-preset-with-context', 'unloaded', { source: 'cache', context_length: 16384 });
+const failedNonPreset = model('failed-non-preset', 'unloaded', { source: 'cache', context_length: 8192 }, { failed: true });
 const decision = model('decision', 'loaded', { architecture: { input_modalities: ['image'], output_modalities: ['decisions'] } });
 const hybrid = model('hybrid', 'sleeping', { architecture: { input_modalities: ['image'], output_modalities: ['decisions', 'text'] }, meta: { n_ctx_train: 750 } });
 const catalog = [loaded, sleeping, unloaded, preset, failed, decision, hybrid, model('loading', 'loading'), model('download', 'downloading')];
@@ -131,7 +133,11 @@ export const cases = [
   p('refresh-props-autoload-off', 'refresh', { credential, stored }, routerRoutes(reply({ models_autoload: false }), reply({ chat_template: 'enable tools only' }))),
   p('refresh-router-props-unavailable', 'refresh', { credential }, routerRoutes(status(404))),
   p('refresh-loaded-props-error', 'refresh', { credential, stored }, routerRoutes(reply({ models_autoload: true }), reply({ error: { message: 'model props error' } }, { status: 500 }))),
-  p('refresh-skips-router-props-without-presets', 'refresh', { credential }, { [`GET ${router}/models`]: [list([sleeping, decision])] }),
+  p('refresh-skips-router-props-without-unloaded', 'refresh', { credential }, { [`GET ${router}/models`]: [list([sleeping, decision])] }),
+  ...[true, false].map(models_autoload => p(`refresh-non-preset-autoload-${models_autoload}`, 'refresh', { credential }, {
+    [`GET ${router}/models`]: [list([nonPreset, failedNonPreset])],
+    [`GET ${router}/props`]: [reply({ models_autoload })],
+  })),
   p('refresh-offline-restores', 'refresh', { credential, stored, offline: true }),
   p('refresh-rejected-publication', 'refresh', { credential, stored, rejectRestore: true }),
   p('refresh-already-aborted', 'refresh', { credential, stored, aborted: true }),

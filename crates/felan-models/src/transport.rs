@@ -95,7 +95,7 @@ pub(crate) fn headers(
         "x86" => "x32",
         s => s,
     };
-    let vers = o.identity["version"].as_str().unwrap_or("1.7.0");
+    let vers = o.identity["version"].as_str().unwrap_or("1.8.0");
     let identity = &o.identity["userAgent"];
     let ua = if identity == "short" {
         "pi".into()

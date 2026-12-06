@@ -8,9 +8,9 @@ Request hooks run before serialization, after receipt of HTTP headers, and after
 
 ## Reference cases
 
-Run `node tests/generate.mjs` and `node tests/generate-registry.mjs` in this crate with the built Pi 1.7.0 dependencies and Node 22.23.4. The first script starts a loopback capture server. The second uses a temporary agent directory and disables model network access. Neither starts Felan. The Rust tests use the saved results and do not require Node.
+Run `node tests/generate.mjs` and `node tests/generate-registry.mjs` in this crate with the built Pi 1.8.0 dependencies and Node 22.23.4. The first script starts a loopback capture server. The second uses a temporary agent directory and disables model network access. Neither starts Felan. From the repository root, run `cargo test -p felan-models` to replay the saved results without Node.
 
-`tests/matrix.json` records 49 cases, including 47 HTTP requests and 194 assistant events. Some setup failures produce no request, and retries produce more than one. The tests compare the method, path, every header, UTF-8 body bytes, response-hook statuses, chunk-hook values, event sequence and final message.
+`tests/matrix.json` records 56 cases, including 54 HTTP requests and 231 assistant events. Some setup failures produce no request, and retries produce more than one. The tests compare the method, path, every header, UTF-8 body bytes, response-hook statuses, chunk-hook values, event sequence and final message. The OpenRouter fixtures replay a recorded reasoning signature in the next request and distinguish malformed empty stops from other native stop reasons.
 
 | Cases | What they compare |
 | --- | --- |
@@ -26,10 +26,12 @@ The host port differs between runs. The test verifies the actual host and port a
 
 `tests/registry.json` covers four models on three custom providers, a provider ID containing a slash, model overrides, defaults, key and header templates, stored credential rotation, exact reference resolution and setup errors. The registry generator also exports Pi's `ModelsConfigSchema`. `tests/pi-usage.json` covers the separate JSON POST helper's usage conversion.
 
+[Pi 1.8.0 recording changes](recording-changes.md) lists the case changes across the chat adapters.
+
 ## Scope and known differences
 
 - This crate implements custom chat completions. It has no OAuth, built-in catalogs, credential writes, virtual models, CLI fuzzy matching or scope patterns. It reads literal and environment-backed config values. It does not execute `!command` credentials or headers.
 - Pi's JavaScript partial messages are live objects. Rust emits owned snapshots taken at emission. The generator records Pi events at `push`, before later chunks can mutate them. Holding many updates can use more memory in Rust.
-- Rust uses reqwest, native TLS, SSE and a cancellation token instead of Node fetch and `AbortSignal`. The reference client identification headers describe Pi 1.7.0, OpenAI JS 7.59.0 and Node 22.23.4 for wire compatibility. Rust accepts an optional reqwest client. It does not load ambient OpenAI organization or project headers. Supply those as provider or request headers. By default Rust only follows same-origin redirects. OS connection and TLS error details and randomized backoff durations need not match Node.
+- Rust uses reqwest, native TLS, SSE and a cancellation token instead of Node fetch and `AbortSignal`. The reference client identification headers describe Pi 1.8.0, OpenAI JS 7.59.0 and Node 22.23.4 for wire compatibility. Rust accepts an optional reqwest client. It does not load ambient OpenAI organization or project headers. Supply those as provider or request headers. By default Rust only follows same-origin redirects. OS connection and TLS error details and randomized backoff durations need not match Node.
 - The registry validates against the exported schema. Invalid configuration diagnostics do not reproduce the TypeBox or V8 error wording. Credential reads do not participate in Pi's file locks. A failed parse retains the last valid credential snapshot.
 - The partial argument parser supports incomplete objects, arrays, strings and scalars. Some malformed argument syntax errors use serde rather than V8 wording. Rust strings cannot contain isolated UTF-16 surrogate code units, including a partial escaped surrogate pair. Rust JSON parsing also inherits `felan-json`'s limit on out-of-range numbers. The fixtures cover valid Unicode, malformed SSE, malformed tool arguments and repairable string escapes, not every malformed provider record.

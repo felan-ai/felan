@@ -2,7 +2,7 @@ use crate::{
     AssistantMessageEvent as E, AssistantMessageSnapshot as Msg, AssistantRole, ContentBlock as B,
     EventSender, Model, StopReason as R, Usage, UsageCost,
     arguments::Arguments,
-    compat::{arr, s, valid_detail},
+    compat::{StreamedDetail, arr, parse_streamed_detail, s},
 };
 use serde_json::{Value, json};
 use std::{
@@ -21,6 +21,7 @@ pub(crate) struct Response<'a> {
     ids: HashMap<String, usize>,
     calls: HashMap<usize, Call>,
     details: Vec<Value>,
+    undefined_detail_fields: u8,
     opaque: Option<String>,
     field: Option<String>,
     finish_seen: bool,
@@ -35,6 +36,14 @@ enum Call {
         started: bool,
     },
 }
+
+const DETAIL_FIELDS: [&str; 3] = ["id", "format", "index"];
+
+fn has_visible_text(s: &str) -> bool {
+    s.chars()
+        .any(|c| c != '\u{feff}' && (c == '\u{85}' || !c.is_whitespace()))
+}
+
 fn usage(raw: &Value, m: &Model, router: bool) -> Usage {
     let read = raw["prompt_tokens_details"]["cached_tokens"]
         .as_f64()
@@ -119,6 +128,7 @@ impl<'a> Response<'a> {
             ids: HashMap::new(),
             calls: HashMap::new(),
             details: vec![],
+            undefined_detail_fields: 0,
             opaque: None,
             field: None,
             finish_seen: false,
@@ -148,29 +158,66 @@ impl<'a> Response<'a> {
         });
         i
     }
-    fn detail(&mut self, d: &Value) {
+    fn detail(&mut self, detail: StreamedDetail<'_>) {
+        let d = detail.raw;
         self.thinking("");
-        if let Some(last) = self.details.last_mut().filter(|l| l["type"] == d["type"])
-            && let Some(key) = match s(&d["type"]) {
-                "reasoning.text" => Some("text"),
-                "reasoning.summary" => Some("summary"),
-                _ => None,
-            }
+        if let Some(last) = self.details.last_mut().filter(|l| {
+            l["type"] == d["type"]
+                && l["index"]
+                    .as_f64()
+                    .zip(d["index"].as_f64())
+                    .is_none_or(|(a, b)| a == b)
+        }) && let Some(key) = match s(&d["type"]) {
+            "reasoning.text" => Some("text"),
+            "reasoning.summary" => Some("summary"),
+            _ => None,
+        } && let Value::String(last_text) = &mut last[key]
         {
-            last[key] = format!("{}{}", s(&last[key]), s(&d[key])).into();
-            for k in ["signature", "id", "format", "index"] {
-                if (last[k].is_null() || matches!(k, "signature" | "format") && last[k] == "")
-                    && let Some(v) = d.get(k)
-                {
-                    last[k] = v.clone();
+            last_text.push_str(s(&d[key]));
+            if key == "text"
+                && (last["signature"].is_null() || last["signature"] == "")
+                && let Some(signature) = d["signature"].as_str().filter(|s| !s.is_empty())
+            {
+                last["signature"] = signature.into();
+            }
+            for (i, k) in DETAIL_FIELDS.into_iter().enumerate() {
+                if last[k].is_null() || k == "format" && last[k] == "" {
+                    if let Some(v) = d.get(k) {
+                        last[k] = v.clone();
+                        self.undefined_detail_fields &= !(1 << i);
+                    } else {
+                        last[k] = Value::Null;
+                        self.undefined_detail_fields |= 1 << i;
+                    }
                 }
             }
             return;
         }
-        self.details.push(d.clone())
+        self.finish_last_detail();
+        let mut entry = d.clone();
+        if detail.signature_only {
+            entry["text"] = "".into();
+        }
+        self.details.push(entry);
     }
+
+    fn finish_last_detail(&mut self) {
+        // Assigning undefined reserves a key's position in JavaScript but omits it from JSON.
+        if self.undefined_detail_fields != 0
+            && let Some(last) = self.details.last_mut().and_then(Value::as_object_mut)
+        {
+            for (i, k) in DETAIL_FIELDS.into_iter().enumerate() {
+                if self.undefined_detail_fields & (1 << i) != 0 {
+                    last.shift_remove(k);
+                }
+            }
+            self.undefined_detail_fields = 0;
+        }
+    }
+
     fn apply_signature(&mut self) {
         let Some(i) = self.thinking else { return };
+        self.finish_last_detail();
         let B::Thinking {
             thinking_signature, ..
         } = &mut self.output.content[i]
@@ -266,7 +313,7 @@ impl<'a> Response<'a> {
         }
         for detail in arr(&d["reasoning_details"])
             .iter()
-            .filter(|v| valid_detail(v))
+            .filter_map(parse_streamed_detail)
         {
             self.detail(detail);
         }
@@ -483,21 +530,10 @@ impl<'a> Response<'a> {
         }
         if self.output.stop_reason == R::Stop
             && let Some(n) = &self.native
-            && !matches!(
-                n.to_lowercase().as_str(),
-                "stop"
-                    | "end_turn"
-                    | "stop_sequence"
-                    | "eos"
-                    | "complete"
-                    | "completed"
-                    | "pause_turn"
-                    | "compaction"
-                    | "end_of_stream"
-            )
+            && n.eq_ignore_ascii_case("malformed_response")
             && !self.output.content.iter().any(|b| {
                 matches!(b, B::ToolCall { .. })
-                    || matches!(b,B::Text{text,..}if text.with_str(|s| !s.trim().is_empty()))
+                    || matches!(b, B::Text { text, .. } if text.with_str(has_visible_text))
             })
         {
             return Err(format!(

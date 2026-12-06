@@ -8,7 +8,7 @@ const load = (path) => import(new URL(path, pi));
 try {
   await access(new URL("api/mistral-conversations.js", pi));
 } catch {
-  console.log("Skipping regeneration: Pi 1.7.0 is not installed. Rust replay uses matrix.jsonl.");
+  console.log("Skipping regeneration: Pi 1.8.0 is not installed. Rust replay uses matrix.jsonl.");
   process.exit(0);
 }
 const [{ stream, streamSimple }, { normalizeContext }, { EventStream }, { PI_AI_VERSION },
@@ -16,7 +16,7 @@ const [{ stream, streamSimple }, { normalizeContext }, { EventStream }, { PI_AI_
   "api/mistral-conversations.js", "utils/transcript.js", "utils/event-stream.js", "utils/version.js",
   "auth/resolve.js", "providers/mistral.js",
 ].map(load));
-assert.equal(PI_AI_VERSION, "1.7.0");
+assert.equal(PI_AI_VERSION, "1.8.0");
 assert.equal(process.version, "v22.23.4");
 
 const base = {

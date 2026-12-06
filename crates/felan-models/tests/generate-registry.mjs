@@ -1,3 +1,4 @@
+import assert from "node:assert/strict";
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 const dir = await mkdtemp("/tmp/felan-model-registry-");
@@ -14,6 +15,10 @@ try {
   });
   const core =
     "../../../packages/agent-core/node_modules/@earendil-works/pi-coding-agent/dist/core/";
+  const { PI_AI_VERSION } = await import(
+    "../../../packages/agent-core/node_modules/@earendil-works/pi-ai/dist/utils/version.js"
+  );
+  assert.equal(PI_AI_VERSION, "1.8.0");
   const { ModelRuntime } = await import(core + "model-runtime.js");
   const { ModelRegistry } = await import(core + "model-registry.js");
   const { ModelsConfigSchema } = await import(core + "model-config.js");

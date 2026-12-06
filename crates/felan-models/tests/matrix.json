@@ -56,7 +56,7 @@
           "x-stainless-runtime": "node",
           "x-stainless-runtime-version": "v22.23.4",
           "authorization": "Bearer fixture-only",
-          "user-agent": "pi/1.7.0 (darwin; node/v22.23.4; arm64)",
+          "user-agent": "pi/1.8.0 (darwin; node/v22.23.4; arm64)",
           "content-type": "application/json",
           "accept-language": "*",
           "sec-fetch-mode": "cors",
@@ -439,7 +439,7 @@
           "x-stainless-runtime": "node",
           "x-stainless-runtime-version": "v22.23.4",
           "authorization": "Bearer fixture-only",
-          "user-agent": "pi/1.7.0 (darwin; node/v22.23.4; arm64)",
+          "user-agent": "pi/1.8.0 (darwin; node/v22.23.4; arm64)",
           "content-type": "application/json",
           "accept-language": "*",
           "sec-fetch-mode": "cors",
@@ -1185,7 +1185,7 @@
           "x-stainless-runtime": "node",
           "x-stainless-runtime-version": "v22.23.4",
           "authorization": "Bearer fixture-only",
-          "user-agent": "pi/1.7.0 (darwin; node/v22.23.4; arm64)",
+          "user-agent": "pi/1.8.0 (darwin; node/v22.23.4; arm64)",
           "content-type": "application/json",
           "accept-language": "*",
           "sec-fetch-mode": "cors",
@@ -1569,7 +1569,7 @@
           "x-stainless-runtime": "node",
           "x-stainless-runtime-version": "v22.23.4",
           "authorization": "Bearer fixture-only",
-          "user-agent": "pi/1.7.0 (darwin; node/v22.23.4; arm64)",
+          "user-agent": "pi/1.8.0 (darwin; node/v22.23.4; arm64)",
           "content-type": "application/json",
           "accept-language": "*",
           "sec-fetch-mode": "cors",
@@ -1923,7 +1923,7 @@
           "x-stainless-runtime": "node",
           "x-stainless-runtime-version": "v22.23.4",
           "authorization": "Bearer fixture-only",
-          "user-agent": "pi/1.7.0 (darwin; node/v22.23.4; arm64)",
+          "user-agent": "pi/1.8.0 (darwin; node/v22.23.4; arm64)",
           "x-model": "yes",
           "x-mode": "request",
           "session_id": "session-a",
@@ -2401,7 +2401,7 @@
           "x-stainless-runtime": "node",
           "x-stainless-runtime-version": "v22.23.4",
           "authorization": "Bearer fixture-only",
-          "user-agent": "pi/1.7.0 (darwin; node/v22.23.4; arm64)",
+          "user-agent": "pi/1.8.0 (darwin; node/v22.23.4; arm64)",
           "content-type": "application/json",
           "accept-language": "*",
           "sec-fetch-mode": "cors",
@@ -2676,7 +2676,7 @@
           "x-stainless-runtime": "node",
           "x-stainless-runtime-version": "v22.23.4",
           "authorization": "Bearer fixture-only",
-          "user-agent": "pi/1.7.0 (darwin; node/v22.23.4; arm64)",
+          "user-agent": "pi/1.8.0 (darwin; node/v22.23.4; arm64)",
           "content-type": "application/json",
           "accept-language": "*",
           "sec-fetch-mode": "cors",
@@ -2835,7 +2835,7 @@
           "x-stainless-runtime": "node",
           "x-stainless-runtime-version": "v22.23.4",
           "authorization": "Bearer fixture-only",
-          "user-agent": "pi/1.7.0 (darwin; node/v22.23.4; arm64)",
+          "user-agent": "pi/1.8.0 (darwin; node/v22.23.4; arm64)",
           "content-type": "application/json",
           "accept-language": "*",
           "sec-fetch-mode": "cors",
@@ -2994,7 +2994,7 @@
           "x-stainless-runtime": "node",
           "x-stainless-runtime-version": "v22.23.4",
           "authorization": "Bearer fixture-only",
-          "user-agent": "pi/1.7.0 (darwin; node/v22.23.4; arm64)",
+          "user-agent": "pi/1.8.0 (darwin; node/v22.23.4; arm64)",
           "content-type": "application/json",
           "accept-language": "*",
           "sec-fetch-mode": "cors",
@@ -3155,7 +3155,7 @@
           "x-stainless-runtime": "node",
           "x-stainless-runtime-version": "v22.23.4",
           "authorization": "Bearer fixture-only",
-          "user-agent": "pi/1.7.0 (darwin; node/v22.23.4; arm64)",
+          "user-agent": "pi/1.8.0 (darwin; node/v22.23.4; arm64)",
           "content-type": "application/json",
           "accept-language": "*",
           "sec-fetch-mode": "cors",
@@ -3316,7 +3316,7 @@
           "x-stainless-runtime": "node",
           "x-stainless-runtime-version": "v22.23.4",
           "authorization": "Bearer fixture-only",
-          "user-agent": "pi/1.7.0 (darwin; node/v22.23.4; arm64)",
+          "user-agent": "pi/1.8.0 (darwin; node/v22.23.4; arm64)",
           "content-type": "application/json",
           "accept-language": "*",
           "sec-fetch-mode": "cors",
@@ -3477,7 +3477,7 @@
           "x-stainless-runtime": "node",
           "x-stainless-runtime-version": "v22.23.4",
           "authorization": "Bearer fixture-only",
-          "user-agent": "pi/1.7.0 (darwin; node/v22.23.4; arm64)",
+          "user-agent": "pi/1.8.0 (darwin; node/v22.23.4; arm64)",
           "content-type": "application/json",
           "accept-language": "*",
           "sec-fetch-mode": "cors",
@@ -3752,7 +3752,7 @@
           "x-stainless-runtime": "node",
           "x-stainless-runtime-version": "v22.23.4",
           "authorization": "Bearer fixture-only",
-          "user-agent": "pi/1.7.0 (darwin; node/v22.23.4; arm64)",
+          "user-agent": "pi/1.8.0 (darwin; node/v22.23.4; arm64)",
           "content-type": "application/json",
           "accept-language": "*",
           "sec-fetch-mode": "cors",
@@ -4046,7 +4046,7 @@
           "x-stainless-runtime": "node",
           "x-stainless-runtime-version": "v22.23.4",
           "authorization": "Bearer fixture-only",
-          "user-agent": "pi/1.7.0 (darwin; node/v22.23.4; arm64)",
+          "user-agent": "pi/1.8.0 (darwin; node/v22.23.4; arm64)",
           "content-type": "application/json",
           "accept-language": "*",
           "sec-fetch-mode": "cors",
@@ -4284,7 +4284,7 @@
           "x-stainless-runtime": "node",
           "x-stainless-runtime-version": "v22.23.4",
           "authorization": "Bearer fixture-only",
-          "user-agent": "pi/1.7.0 (darwin; node/v22.23.4; arm64)",
+          "user-agent": "pi/1.8.0 (darwin; node/v22.23.4; arm64)",
           "content-type": "application/json",
           "accept-language": "*",
           "sec-fetch-mode": "cors",
@@ -4405,7 +4405,7 @@
           "x-stainless-runtime": "node",
           "x-stainless-runtime-version": "v22.23.4",
           "authorization": "Bearer fixture-only",
-          "user-agent": "pi/1.7.0 (darwin; node/v22.23.4; arm64)",
+          "user-agent": "pi/1.8.0 (darwin; node/v22.23.4; arm64)",
           "content-type": "application/json",
           "accept-language": "*",
           "sec-fetch-mode": "cors",
@@ -4526,7 +4526,7 @@
           "x-stainless-runtime": "node",
           "x-stainless-runtime-version": "v22.23.4",
           "authorization": "Bearer fixture-only",
-          "user-agent": "pi/1.7.0 (darwin; node/v22.23.4; arm64)",
+          "user-agent": "pi/1.8.0 (darwin; node/v22.23.4; arm64)",
           "content-type": "application/json",
           "accept-language": "*",
           "sec-fetch-mode": "cors",
@@ -4660,7 +4660,7 @@
           "x-stainless-runtime": "node",
           "x-stainless-runtime-version": "v22.23.4",
           "authorization": "Bearer fixture-only",
-          "user-agent": "pi/1.7.0 (darwin; node/v22.23.4; arm64)",
+          "user-agent": "pi/1.8.0 (darwin; node/v22.23.4; arm64)",
           "content-type": "application/json",
           "accept-language": "*",
           "sec-fetch-mode": "cors",
@@ -4684,7 +4684,7 @@
           "x-stainless-runtime": "node",
           "x-stainless-runtime-version": "v22.23.4",
           "authorization": "Bearer fixture-only",
-          "user-agent": "pi/1.7.0 (darwin; node/v22.23.4; arm64)",
+          "user-agent": "pi/1.8.0 (darwin; node/v22.23.4; arm64)",
           "content-type": "application/json",
           "accept-language": "*",
           "sec-fetch-mode": "cors",
@@ -5058,7 +5058,7 @@
           "x-stainless-runtime": "node",
           "x-stainless-runtime-version": "v22.23.4",
           "authorization": "Bearer fixture-only",
-          "user-agent": "pi/1.7.0 (darwin; node/v22.23.4; arm64)",
+          "user-agent": "pi/1.8.0 (darwin; node/v22.23.4; arm64)",
           "content-type": "application/json",
           "accept-language": "*",
           "sec-fetch-mode": "cors",
@@ -5232,6 +5232,284 @@
           "content-length": "168"
         },
         "body": "{\"model\":\"chat/test\",\"messages\":[{\"role\":\"user\",\"content\":\"headers\"}],\"stream\":true,\"stream_options\":{\"include_usage\":true},\"store\":false,\"max_completion_tokens\":16384}"
+      }
+    ],
+    "events": [
+      {
+        "type": "start",
+        "partial": {
+          "role": "assistant",
+          "content": [],
+          "api": "openai-completions",
+          "provider": "local",
+          "model": "chat/test",
+          "usage": {
+            "input": 0,
+            "output": 0,
+            "cacheRead": 0,
+            "cacheWrite": 0,
+            "totalTokens": 0,
+            "cost": {
+              "input": 0,
+              "output": 0,
+              "cacheRead": 0,
+              "cacheWrite": 0,
+              "total": 0
+            }
+          },
+          "stopReason": "pending",
+          "timestamp": 0
+        }
+      },
+      {
+        "type": "text_start",
+        "contentIndex": 0,
+        "partial": {
+          "role": "assistant",
+          "content": [
+            {
+              "type": "text",
+              "text": ""
+            }
+          ],
+          "api": "openai-completions",
+          "provider": "local",
+          "model": "chat/test",
+          "usage": {
+            "input": 0,
+            "output": 0,
+            "cacheRead": 0,
+            "cacheWrite": 0,
+            "totalTokens": 0,
+            "cost": {
+              "input": 0,
+              "output": 0,
+              "cacheRead": 0,
+              "cacheWrite": 0,
+              "total": 0
+            }
+          },
+          "stopReason": "stop",
+          "timestamp": 0,
+          "responseId": "resp-1",
+          "rawStopReason": "stop"
+        }
+      },
+      {
+        "type": "text_delta",
+        "contentIndex": 0,
+        "delta": "yes",
+        "partial": {
+          "role": "assistant",
+          "content": [
+            {
+              "type": "text",
+              "text": "yes"
+            }
+          ],
+          "api": "openai-completions",
+          "provider": "local",
+          "model": "chat/test",
+          "usage": {
+            "input": 0,
+            "output": 0,
+            "cacheRead": 0,
+            "cacheWrite": 0,
+            "totalTokens": 0,
+            "cost": {
+              "input": 0,
+              "output": 0,
+              "cacheRead": 0,
+              "cacheWrite": 0,
+              "total": 0
+            }
+          },
+          "stopReason": "stop",
+          "timestamp": 0,
+          "responseId": "resp-1",
+          "rawStopReason": "stop"
+        }
+      },
+      {
+        "type": "text_end",
+        "contentIndex": 0,
+        "content": "yes",
+        "partial": {
+          "role": "assistant",
+          "content": [
+            {
+              "type": "text",
+              "text": "yes"
+            }
+          ],
+          "api": "openai-completions",
+          "provider": "local",
+          "model": "chat/test",
+          "usage": {
+            "input": 0,
+            "output": 0,
+            "cacheRead": 0,
+            "cacheWrite": 0,
+            "totalTokens": 0,
+            "cost": {
+              "input": 0,
+              "output": 0,
+              "cacheRead": 0,
+              "cacheWrite": 0,
+              "total": 0
+            }
+          },
+          "stopReason": "stop",
+          "timestamp": 0,
+          "responseId": "resp-1",
+          "rawStopReason": "stop"
+        }
+      },
+      {
+        "type": "done",
+        "reason": "stop",
+        "message": {
+          "role": "assistant",
+          "content": [
+            {
+              "type": "text",
+              "text": "yes"
+            }
+          ],
+          "api": "openai-completions",
+          "provider": "local",
+          "model": "chat/test",
+          "usage": {
+            "input": 0,
+            "output": 0,
+            "cacheRead": 0,
+            "cacheWrite": 0,
+            "totalTokens": 0,
+            "cost": {
+              "input": 0,
+              "output": 0,
+              "cacheRead": 0,
+              "cacheWrite": 0,
+              "total": 0
+            }
+          },
+          "stopReason": "stop",
+          "timestamp": 0,
+          "responseId": "resp-1",
+          "rawStopReason": "stop",
+          "durationMs": 0
+        }
+      }
+    ],
+    "statuses": [
+      200
+    ],
+    "chunks": [
+      {
+        "id": "resp-1",
+        "choices": [
+          {
+            "delta": {
+              "content": "yes"
+            },
+            "finish_reason": "stop"
+          }
+        ]
+      }
+    ],
+    "final": {
+      "role": "assistant",
+      "content": [
+        {
+          "type": "text",
+          "text": "yes"
+        }
+      ],
+      "api": "openai-completions",
+      "provider": "local",
+      "model": "chat/test",
+      "usage": {
+        "input": 0,
+        "output": 0,
+        "cacheRead": 0,
+        "cacheWrite": 0,
+        "totalTokens": 0,
+        "cost": {
+          "input": 0,
+          "output": 0,
+          "cacheRead": 0,
+          "cacheWrite": 0,
+          "total": 0
+        }
+      },
+      "stopReason": "stop",
+      "timestamp": 0,
+      "responseId": "resp-1",
+      "rawStopReason": "stop",
+      "durationMs": 0
+    }
+  },
+  {
+    "name": "identity-version-override",
+    "model": {
+      "id": "chat/test",
+      "name": "Test",
+      "api": "openai-completions",
+      "provider": "local",
+      "input": [
+        "text"
+      ],
+      "reasoning": false,
+      "contextWindow": 128000,
+      "maxTokens": 16384,
+      "cost": {
+        "input": 1.75,
+        "output": 4.5,
+        "cacheRead": 0.25,
+        "cacheWrite": 2
+      },
+      "baseUrl": "http://localhost/v1"
+    },
+    "context": {
+      "messages": []
+    },
+    "options": {
+      "apiKey": "fixture-only",
+      "maxRetries": 0,
+      "identity": {
+        "version": "fixture-version"
+      }
+    },
+    "responses": [
+      {
+        "status": 200,
+        "body": "data: {\"id\":\"resp-1\",\"choices\":[{\"delta\":{\"content\":\"yes\"},\"finish_reason\":\"stop\"}]}\r\n\r\ndata: [DONE]\r\n\r\n"
+      }
+    ],
+    "requests": [
+      {
+        "method": "POST",
+        "path": "/v1/chat/completions",
+        "headers": {
+          "host": "127.0.0.1:<port>",
+          "connection": "keep-alive",
+          "accept": "application/json",
+          "x-stainless-retry-count": "0",
+          "x-stainless-lang": "js",
+          "x-stainless-package-version": "7.59.0",
+          "x-stainless-os": "MacOS",
+          "x-stainless-arch": "arm64",
+          "x-stainless-runtime": "node",
+          "x-stainless-runtime-version": "v22.23.4",
+          "authorization": "Bearer fixture-only",
+          "user-agent": "pi/fixture-version (darwin; node/v22.23.4; arm64)",
+          "content-type": "application/json",
+          "accept-language": "*",
+          "sec-fetch-mode": "cors",
+          "accept-encoding": "gzip, deflate",
+          "content-length": "133"
+        },
+        "body": "{\"model\":\"chat/test\",\"messages\":[],\"stream\":true,\"stream_options\":{\"include_usage\":true},\"store\":false,\"max_completion_tokens\":16384}"
       }
     ],
     "events": [
@@ -5630,7 +5908,7 @@
           "x-stainless-runtime": "node",
           "x-stainless-runtime-version": "v22.23.4",
           "authorization": "Bearer fixture-only",
-          "user-agent": "pi/1.7.0 (darwin; node/v22.23.4; arm64)",
+          "user-agent": "pi/1.8.0 (darwin; node/v22.23.4; arm64)",
           "content-type": "application/json",
           "accept-language": "*",
           "sec-fetch-mode": "cors",
@@ -5996,7 +6274,7 @@
           "x-stainless-runtime": "node",
           "x-stainless-runtime-version": "v22.23.4",
           "authorization": "Bearer fixture-only",
-          "user-agent": "pi/1.7.0 (darwin; node/v22.23.4; arm64)",
+          "user-agent": "pi/1.8.0 (darwin; node/v22.23.4; arm64)",
           "content-type": "application/json",
           "accept-language": "*",
           "sec-fetch-mode": "cors",
@@ -6338,7 +6616,7 @@
           "x-stainless-runtime": "node",
           "x-stainless-runtime-version": "v22.23.4",
           "authorization": "Bearer fixture-only",
-          "user-agent": "pi/1.7.0 (darwin; node/v22.23.4; arm64)",
+          "user-agent": "pi/1.8.0 (darwin; node/v22.23.4; arm64)",
           "content-type": "application/json",
           "accept-language": "*",
           "sec-fetch-mode": "cors",
@@ -6744,7 +7022,7 @@
           "x-stainless-runtime": "node",
           "x-stainless-runtime-version": "v22.23.4",
           "authorization": "Bearer fixture-only",
-          "user-agent": "pi/1.7.0 (darwin; node/v22.23.4; arm64)",
+          "user-agent": "pi/1.8.0 (darwin; node/v22.23.4; arm64)",
           "content-type": "application/json",
           "accept-language": "*",
           "sec-fetch-mode": "cors",
@@ -7051,7 +7329,7 @@
           "x-stainless-runtime": "node",
           "x-stainless-runtime-version": "v22.23.4",
           "authorization": "Bearer fixture-only",
-          "user-agent": "pi/1.7.0 (darwin; node/v22.23.4; arm64)",
+          "user-agent": "pi/1.8.0 (darwin; node/v22.23.4; arm64)",
           "content-type": "application/json",
           "accept-language": "*",
           "sec-fetch-mode": "cors",
@@ -7360,7 +7638,7 @@
           "x-stainless-runtime": "node",
           "x-stainless-runtime-version": "v22.23.4",
           "authorization": "Bearer fixture-only",
-          "user-agent": "pi/1.7.0 (darwin; node/v22.23.4; arm64)",
+          "user-agent": "pi/1.8.0 (darwin; node/v22.23.4; arm64)",
           "content-type": "application/json",
           "accept-language": "*",
           "sec-fetch-mode": "cors",
@@ -7666,7 +7944,7 @@
           "x-stainless-runtime": "node",
           "x-stainless-runtime-version": "v22.23.4",
           "authorization": "Bearer fixture-only",
-          "user-agent": "pi/1.7.0 (darwin; node/v22.23.4; arm64)",
+          "user-agent": "pi/1.8.0 (darwin; node/v22.23.4; arm64)",
           "content-type": "application/json",
           "accept-language": "*",
           "sec-fetch-mode": "cors",
@@ -7791,7 +8069,7 @@
           "x-stainless-runtime": "node",
           "x-stainless-runtime-version": "v22.23.4",
           "authorization": "Bearer fixture-only",
-          "user-agent": "pi/1.7.0 (darwin; node/v22.23.4; arm64)",
+          "user-agent": "pi/1.8.0 (darwin; node/v22.23.4; arm64)",
           "content-type": "application/json",
           "accept-language": "*",
           "sec-fetch-mode": "cors",
@@ -7912,7 +8190,7 @@
           "x-stainless-runtime": "node",
           "x-stainless-runtime-version": "v22.23.4",
           "authorization": "Bearer fixture-only",
-          "user-agent": "pi/1.7.0 (darwin; node/v22.23.4; arm64)",
+          "user-agent": "pi/1.8.0 (darwin; node/v22.23.4; arm64)",
           "content-type": "application/json",
           "accept-language": "*",
           "sec-fetch-mode": "cors",
@@ -8146,6 +8424,1929 @@
     }
   },
   {
+    "name": "openrouter-native-other",
+    "model": {
+      "id": "chat/test",
+      "name": "Test",
+      "api": "openai-completions",
+      "provider": "openrouter",
+      "input": [
+        "text"
+      ],
+      "reasoning": false,
+      "contextWindow": 128000,
+      "maxTokens": 16384,
+      "cost": {
+        "input": 1.75,
+        "output": 4.5,
+        "cacheRead": 0.25,
+        "cacheWrite": 2
+      },
+      "baseUrl": "http://localhost/v1"
+    },
+    "context": {
+      "messages": []
+    },
+    "options": {
+      "apiKey": "fixture-only",
+      "maxRetries": 0
+    },
+    "responses": [
+      {
+        "status": 200,
+        "body": "data: {\"id\":\"resp-1\",\"choices\":[{\"delta\":{\"reasoning\":\"only\"},\"finish_reason\":\"stop\",\"native_finish_reason\":\"OTHER\"}]}\r\n\r\ndata: [DONE]\r\n\r\n"
+      }
+    ],
+    "requests": [
+      {
+        "method": "POST",
+        "path": "/v1/chat/completions",
+        "headers": {
+          "host": "127.0.0.1:<port>",
+          "connection": "keep-alive",
+          "accept": "application/json",
+          "x-stainless-retry-count": "0",
+          "x-stainless-lang": "js",
+          "x-stainless-package-version": "7.59.0",
+          "x-stainless-os": "MacOS",
+          "x-stainless-arch": "arm64",
+          "x-stainless-runtime": "node",
+          "x-stainless-runtime-version": "v22.23.4",
+          "authorization": "Bearer fixture-only",
+          "user-agent": "pi/1.8.0 (darwin; node/v22.23.4; arm64)",
+          "content-type": "application/json",
+          "accept-language": "*",
+          "sec-fetch-mode": "cors",
+          "accept-encoding": "gzip, deflate",
+          "content-length": "133"
+        },
+        "body": "{\"model\":\"chat/test\",\"messages\":[],\"stream\":true,\"stream_options\":{\"include_usage\":true},\"store\":false,\"max_completion_tokens\":16384}"
+      }
+    ],
+    "events": [
+      {
+        "type": "start",
+        "partial": {
+          "role": "assistant",
+          "content": [],
+          "api": "openai-completions",
+          "provider": "openrouter",
+          "model": "chat/test",
+          "usage": {
+            "input": 0,
+            "output": 0,
+            "cacheRead": 0,
+            "cacheWrite": 0,
+            "totalTokens": 0,
+            "cost": {
+              "input": 0,
+              "output": 0,
+              "cacheRead": 0,
+              "cacheWrite": 0,
+              "total": 0
+            }
+          },
+          "stopReason": "pending",
+          "timestamp": 0
+        }
+      },
+      {
+        "type": "thinking_start",
+        "contentIndex": 0,
+        "partial": {
+          "role": "assistant",
+          "content": [
+            {
+              "type": "thinking",
+              "thinking": "",
+              "thinkingSignature": "reasoning"
+            }
+          ],
+          "api": "openai-completions",
+          "provider": "openrouter",
+          "model": "chat/test",
+          "usage": {
+            "input": 0,
+            "output": 0,
+            "cacheRead": 0,
+            "cacheWrite": 0,
+            "totalTokens": 0,
+            "cost": {
+              "input": 0,
+              "output": 0,
+              "cacheRead": 0,
+              "cacheWrite": 0,
+              "total": 0
+            }
+          },
+          "stopReason": "stop",
+          "timestamp": 0,
+          "responseId": "resp-1",
+          "rawStopReason": "stop.OTHER"
+        }
+      },
+      {
+        "type": "thinking_delta",
+        "contentIndex": 0,
+        "delta": "only",
+        "partial": {
+          "role": "assistant",
+          "content": [
+            {
+              "type": "thinking",
+              "thinking": "only",
+              "thinkingSignature": "reasoning"
+            }
+          ],
+          "api": "openai-completions",
+          "provider": "openrouter",
+          "model": "chat/test",
+          "usage": {
+            "input": 0,
+            "output": 0,
+            "cacheRead": 0,
+            "cacheWrite": 0,
+            "totalTokens": 0,
+            "cost": {
+              "input": 0,
+              "output": 0,
+              "cacheRead": 0,
+              "cacheWrite": 0,
+              "total": 0
+            }
+          },
+          "stopReason": "stop",
+          "timestamp": 0,
+          "responseId": "resp-1",
+          "rawStopReason": "stop.OTHER"
+        }
+      },
+      {
+        "type": "thinking_end",
+        "contentIndex": 0,
+        "content": "only",
+        "partial": {
+          "role": "assistant",
+          "content": [
+            {
+              "type": "thinking",
+              "thinking": "only",
+              "thinkingSignature": "reasoning"
+            }
+          ],
+          "api": "openai-completions",
+          "provider": "openrouter",
+          "model": "chat/test",
+          "usage": {
+            "input": 0,
+            "output": 0,
+            "cacheRead": 0,
+            "cacheWrite": 0,
+            "totalTokens": 0,
+            "cost": {
+              "input": 0,
+              "output": 0,
+              "cacheRead": 0,
+              "cacheWrite": 0,
+              "total": 0
+            }
+          },
+          "stopReason": "stop",
+          "timestamp": 0,
+          "responseId": "resp-1",
+          "rawStopReason": "stop.OTHER"
+        }
+      },
+      {
+        "type": "done",
+        "reason": "stop",
+        "message": {
+          "role": "assistant",
+          "content": [
+            {
+              "type": "thinking",
+              "thinking": "only",
+              "thinkingSignature": "reasoning"
+            }
+          ],
+          "api": "openai-completions",
+          "provider": "openrouter",
+          "model": "chat/test",
+          "usage": {
+            "input": 0,
+            "output": 0,
+            "cacheRead": 0,
+            "cacheWrite": 0,
+            "totalTokens": 0,
+            "cost": {
+              "input": 0,
+              "output": 0,
+              "cacheRead": 0,
+              "cacheWrite": 0,
+              "total": 0
+            }
+          },
+          "stopReason": "stop",
+          "timestamp": 0,
+          "responseId": "resp-1",
+          "rawStopReason": "stop.OTHER",
+          "durationMs": 0
+        }
+      }
+    ],
+    "statuses": [
+      200
+    ],
+    "chunks": [
+      {
+        "id": "resp-1",
+        "choices": [
+          {
+            "delta": {
+              "reasoning": "only"
+            },
+            "finish_reason": "stop",
+            "native_finish_reason": "OTHER"
+          }
+        ]
+      }
+    ],
+    "final": {
+      "role": "assistant",
+      "content": [
+        {
+          "type": "thinking",
+          "thinking": "only",
+          "thinkingSignature": "reasoning"
+        }
+      ],
+      "api": "openai-completions",
+      "provider": "openrouter",
+      "model": "chat/test",
+      "usage": {
+        "input": 0,
+        "output": 0,
+        "cacheRead": 0,
+        "cacheWrite": 0,
+        "totalTokens": 0,
+        "cost": {
+          "input": 0,
+          "output": 0,
+          "cacheRead": 0,
+          "cacheWrite": 0,
+          "total": 0
+        }
+      },
+      "stopReason": "stop",
+      "timestamp": 0,
+      "responseId": "resp-1",
+      "rawStopReason": "stop.OTHER",
+      "durationMs": 0
+    }
+  },
+  {
+    "name": "openrouter-native-malformed-visible",
+    "model": {
+      "id": "chat/test",
+      "name": "Test",
+      "api": "openai-completions",
+      "provider": "openrouter",
+      "input": [
+        "text"
+      ],
+      "reasoning": false,
+      "contextWindow": 128000,
+      "maxTokens": 16384,
+      "cost": {
+        "input": 1.75,
+        "output": 4.5,
+        "cacheRead": 0.25,
+        "cacheWrite": 2
+      },
+      "baseUrl": "http://localhost/v1"
+    },
+    "context": {
+      "messages": []
+    },
+    "options": {
+      "apiKey": "fixture-only",
+      "maxRetries": 0
+    },
+    "responses": [
+      {
+        "status": 200,
+        "body": "data: {\"id\":\"resp-1\",\"choices\":[{\"delta\":{\"content\":\"Visible\"},\"finish_reason\":\"stop\",\"native_finish_reason\":\"malformed_response\"}]}\r\n\r\ndata: [DONE]\r\n\r\n"
+      }
+    ],
+    "requests": [
+      {
+        "method": "POST",
+        "path": "/v1/chat/completions",
+        "headers": {
+          "host": "127.0.0.1:<port>",
+          "connection": "keep-alive",
+          "accept": "application/json",
+          "x-stainless-retry-count": "0",
+          "x-stainless-lang": "js",
+          "x-stainless-package-version": "7.59.0",
+          "x-stainless-os": "MacOS",
+          "x-stainless-arch": "arm64",
+          "x-stainless-runtime": "node",
+          "x-stainless-runtime-version": "v22.23.4",
+          "authorization": "Bearer fixture-only",
+          "user-agent": "pi/1.8.0 (darwin; node/v22.23.4; arm64)",
+          "content-type": "application/json",
+          "accept-language": "*",
+          "sec-fetch-mode": "cors",
+          "accept-encoding": "gzip, deflate",
+          "content-length": "133"
+        },
+        "body": "{\"model\":\"chat/test\",\"messages\":[],\"stream\":true,\"stream_options\":{\"include_usage\":true},\"store\":false,\"max_completion_tokens\":16384}"
+      }
+    ],
+    "events": [
+      {
+        "type": "start",
+        "partial": {
+          "role": "assistant",
+          "content": [],
+          "api": "openai-completions",
+          "provider": "openrouter",
+          "model": "chat/test",
+          "usage": {
+            "input": 0,
+            "output": 0,
+            "cacheRead": 0,
+            "cacheWrite": 0,
+            "totalTokens": 0,
+            "cost": {
+              "input": 0,
+              "output": 0,
+              "cacheRead": 0,
+              "cacheWrite": 0,
+              "total": 0
+            }
+          },
+          "stopReason": "pending",
+          "timestamp": 0
+        }
+      },
+      {
+        "type": "text_start",
+        "contentIndex": 0,
+        "partial": {
+          "role": "assistant",
+          "content": [
+            {
+              "type": "text",
+              "text": ""
+            }
+          ],
+          "api": "openai-completions",
+          "provider": "openrouter",
+          "model": "chat/test",
+          "usage": {
+            "input": 0,
+            "output": 0,
+            "cacheRead": 0,
+            "cacheWrite": 0,
+            "totalTokens": 0,
+            "cost": {
+              "input": 0,
+              "output": 0,
+              "cacheRead": 0,
+              "cacheWrite": 0,
+              "total": 0
+            }
+          },
+          "stopReason": "stop",
+          "timestamp": 0,
+          "responseId": "resp-1",
+          "rawStopReason": "stop.malformed_response"
+        }
+      },
+      {
+        "type": "text_delta",
+        "contentIndex": 0,
+        "delta": "Visible",
+        "partial": {
+          "role": "assistant",
+          "content": [
+            {
+              "type": "text",
+              "text": "Visible"
+            }
+          ],
+          "api": "openai-completions",
+          "provider": "openrouter",
+          "model": "chat/test",
+          "usage": {
+            "input": 0,
+            "output": 0,
+            "cacheRead": 0,
+            "cacheWrite": 0,
+            "totalTokens": 0,
+            "cost": {
+              "input": 0,
+              "output": 0,
+              "cacheRead": 0,
+              "cacheWrite": 0,
+              "total": 0
+            }
+          },
+          "stopReason": "stop",
+          "timestamp": 0,
+          "responseId": "resp-1",
+          "rawStopReason": "stop.malformed_response"
+        }
+      },
+      {
+        "type": "text_end",
+        "contentIndex": 0,
+        "content": "Visible",
+        "partial": {
+          "role": "assistant",
+          "content": [
+            {
+              "type": "text",
+              "text": "Visible"
+            }
+          ],
+          "api": "openai-completions",
+          "provider": "openrouter",
+          "model": "chat/test",
+          "usage": {
+            "input": 0,
+            "output": 0,
+            "cacheRead": 0,
+            "cacheWrite": 0,
+            "totalTokens": 0,
+            "cost": {
+              "input": 0,
+              "output": 0,
+              "cacheRead": 0,
+              "cacheWrite": 0,
+              "total": 0
+            }
+          },
+          "stopReason": "stop",
+          "timestamp": 0,
+          "responseId": "resp-1",
+          "rawStopReason": "stop.malformed_response"
+        }
+      },
+      {
+        "type": "done",
+        "reason": "stop",
+        "message": {
+          "role": "assistant",
+          "content": [
+            {
+              "type": "text",
+              "text": "Visible"
+            }
+          ],
+          "api": "openai-completions",
+          "provider": "openrouter",
+          "model": "chat/test",
+          "usage": {
+            "input": 0,
+            "output": 0,
+            "cacheRead": 0,
+            "cacheWrite": 0,
+            "totalTokens": 0,
+            "cost": {
+              "input": 0,
+              "output": 0,
+              "cacheRead": 0,
+              "cacheWrite": 0,
+              "total": 0
+            }
+          },
+          "stopReason": "stop",
+          "timestamp": 0,
+          "responseId": "resp-1",
+          "rawStopReason": "stop.malformed_response",
+          "durationMs": 0
+        }
+      }
+    ],
+    "statuses": [
+      200
+    ],
+    "chunks": [
+      {
+        "id": "resp-1",
+        "choices": [
+          {
+            "delta": {
+              "content": "Visible"
+            },
+            "finish_reason": "stop",
+            "native_finish_reason": "malformed_response"
+          }
+        ]
+      }
+    ],
+    "final": {
+      "role": "assistant",
+      "content": [
+        {
+          "type": "text",
+          "text": "Visible"
+        }
+      ],
+      "api": "openai-completions",
+      "provider": "openrouter",
+      "model": "chat/test",
+      "usage": {
+        "input": 0,
+        "output": 0,
+        "cacheRead": 0,
+        "cacheWrite": 0,
+        "totalTokens": 0,
+        "cost": {
+          "input": 0,
+          "output": 0,
+          "cacheRead": 0,
+          "cacheWrite": 0,
+          "total": 0
+        }
+      },
+      "stopReason": "stop",
+      "timestamp": 0,
+      "responseId": "resp-1",
+      "rawStopReason": "stop.malformed_response",
+      "durationMs": 0
+    }
+  },
+  {
+    "name": "openrouter-native-malformed-whitespace",
+    "model": {
+      "id": "chat/test",
+      "name": "Test",
+      "api": "openai-completions",
+      "provider": "openrouter",
+      "input": [
+        "text"
+      ],
+      "reasoning": false,
+      "contextWindow": 128000,
+      "maxTokens": 16384,
+      "cost": {
+        "input": 1.75,
+        "output": 4.5,
+        "cacheRead": 0.25,
+        "cacheWrite": 2
+      },
+      "baseUrl": "http://localhost/v1"
+    },
+    "context": {
+      "messages": []
+    },
+    "options": {
+      "apiKey": "fixture-only",
+      "maxRetries": 0
+    },
+    "responses": [
+      {
+        "status": 200,
+        "body": "data: {\"id\":\"resp-1\",\"choices\":[{\"delta\":{\"content\":\"﻿\"},\"finish_reason\":\"stop\",\"native_finish_reason\":\"MALFORMED_RESPONSE\"}]}\r\n\r\ndata: [DONE]\r\n\r\n"
+      }
+    ],
+    "requests": [
+      {
+        "method": "POST",
+        "path": "/v1/chat/completions",
+        "headers": {
+          "host": "127.0.0.1:<port>",
+          "connection": "keep-alive",
+          "accept": "application/json",
+          "x-stainless-retry-count": "0",
+          "x-stainless-lang": "js",
+          "x-stainless-package-version": "7.59.0",
+          "x-stainless-os": "MacOS",
+          "x-stainless-arch": "arm64",
+          "x-stainless-runtime": "node",
+          "x-stainless-runtime-version": "v22.23.4",
+          "authorization": "Bearer fixture-only",
+          "user-agent": "pi/1.8.0 (darwin; node/v22.23.4; arm64)",
+          "content-type": "application/json",
+          "accept-language": "*",
+          "sec-fetch-mode": "cors",
+          "accept-encoding": "gzip, deflate",
+          "content-length": "133"
+        },
+        "body": "{\"model\":\"chat/test\",\"messages\":[],\"stream\":true,\"stream_options\":{\"include_usage\":true},\"store\":false,\"max_completion_tokens\":16384}"
+      }
+    ],
+    "events": [
+      {
+        "type": "start",
+        "partial": {
+          "role": "assistant",
+          "content": [],
+          "api": "openai-completions",
+          "provider": "openrouter",
+          "model": "chat/test",
+          "usage": {
+            "input": 0,
+            "output": 0,
+            "cacheRead": 0,
+            "cacheWrite": 0,
+            "totalTokens": 0,
+            "cost": {
+              "input": 0,
+              "output": 0,
+              "cacheRead": 0,
+              "cacheWrite": 0,
+              "total": 0
+            }
+          },
+          "stopReason": "pending",
+          "timestamp": 0
+        }
+      },
+      {
+        "type": "text_start",
+        "contentIndex": 0,
+        "partial": {
+          "role": "assistant",
+          "content": [
+            {
+              "type": "text",
+              "text": ""
+            }
+          ],
+          "api": "openai-completions",
+          "provider": "openrouter",
+          "model": "chat/test",
+          "usage": {
+            "input": 0,
+            "output": 0,
+            "cacheRead": 0,
+            "cacheWrite": 0,
+            "totalTokens": 0,
+            "cost": {
+              "input": 0,
+              "output": 0,
+              "cacheRead": 0,
+              "cacheWrite": 0,
+              "total": 0
+            }
+          },
+          "stopReason": "stop",
+          "timestamp": 0,
+          "responseId": "resp-1",
+          "rawStopReason": "stop.MALFORMED_RESPONSE"
+        }
+      },
+      {
+        "type": "text_delta",
+        "contentIndex": 0,
+        "delta": "﻿",
+        "partial": {
+          "role": "assistant",
+          "content": [
+            {
+              "type": "text",
+              "text": "﻿"
+            }
+          ],
+          "api": "openai-completions",
+          "provider": "openrouter",
+          "model": "chat/test",
+          "usage": {
+            "input": 0,
+            "output": 0,
+            "cacheRead": 0,
+            "cacheWrite": 0,
+            "totalTokens": 0,
+            "cost": {
+              "input": 0,
+              "output": 0,
+              "cacheRead": 0,
+              "cacheWrite": 0,
+              "total": 0
+            }
+          },
+          "stopReason": "stop",
+          "timestamp": 0,
+          "responseId": "resp-1",
+          "rawStopReason": "stop.MALFORMED_RESPONSE"
+        }
+      },
+      {
+        "type": "text_end",
+        "contentIndex": 0,
+        "content": "﻿",
+        "partial": {
+          "role": "assistant",
+          "content": [
+            {
+              "type": "text",
+              "text": "﻿"
+            }
+          ],
+          "api": "openai-completions",
+          "provider": "openrouter",
+          "model": "chat/test",
+          "usage": {
+            "input": 0,
+            "output": 0,
+            "cacheRead": 0,
+            "cacheWrite": 0,
+            "totalTokens": 0,
+            "cost": {
+              "input": 0,
+              "output": 0,
+              "cacheRead": 0,
+              "cacheWrite": 0,
+              "total": 0
+            }
+          },
+          "stopReason": "stop",
+          "timestamp": 0,
+          "responseId": "resp-1",
+          "rawStopReason": "stop.MALFORMED_RESPONSE"
+        }
+      },
+      {
+        "type": "error",
+        "reason": "error",
+        "error": {
+          "role": "assistant",
+          "content": [
+            {
+              "type": "text",
+              "text": "﻿"
+            }
+          ],
+          "api": "openai-completions",
+          "provider": "openrouter",
+          "model": "chat/test",
+          "usage": {
+            "input": 0,
+            "output": 0,
+            "cacheRead": 0,
+            "cacheWrite": 0,
+            "totalTokens": 0,
+            "cost": {
+              "input": 0,
+              "output": 0,
+              "cacheRead": 0,
+              "cacheWrite": 0,
+              "total": 0
+            }
+          },
+          "stopReason": "error",
+          "timestamp": 0,
+          "responseId": "resp-1",
+          "rawStopReason": "stop.MALFORMED_RESPONSE",
+          "errorMessage": "OpenRouter returned an empty response (native_finish_reason: MALFORMED_RESPONSE)",
+          "durationMs": 0
+        }
+      }
+    ],
+    "statuses": [
+      200
+    ],
+    "chunks": [
+      {
+        "id": "resp-1",
+        "choices": [
+          {
+            "delta": {
+              "content": "﻿"
+            },
+            "finish_reason": "stop",
+            "native_finish_reason": "MALFORMED_RESPONSE"
+          }
+        ]
+      }
+    ],
+    "final": {
+      "role": "assistant",
+      "content": [
+        {
+          "type": "text",
+          "text": "﻿"
+        }
+      ],
+      "api": "openai-completions",
+      "provider": "openrouter",
+      "model": "chat/test",
+      "usage": {
+        "input": 0,
+        "output": 0,
+        "cacheRead": 0,
+        "cacheWrite": 0,
+        "totalTokens": 0,
+        "cost": {
+          "input": 0,
+          "output": 0,
+          "cacheRead": 0,
+          "cacheWrite": 0,
+          "total": 0
+        }
+      },
+      "stopReason": "error",
+      "timestamp": 0,
+      "responseId": "resp-1",
+      "rawStopReason": "stop.MALFORMED_RESPONSE",
+      "errorMessage": "OpenRouter returned an empty response (native_finish_reason: MALFORMED_RESPONSE)",
+      "durationMs": 0
+    }
+  },
+  {
+    "name": "openrouter-reasoning-deltas",
+    "model": {
+      "id": "anthropic/mock",
+      "name": "Test",
+      "api": "openai-completions",
+      "provider": "openrouter",
+      "input": [
+        "text"
+      ],
+      "reasoning": true,
+      "contextWindow": 128000,
+      "maxTokens": 16384,
+      "cost": {
+        "input": 1.75,
+        "output": 4.5,
+        "cacheRead": 0.25,
+        "cacheWrite": 2
+      },
+      "baseUrl": "http://localhost/v1"
+    },
+    "context": {
+      "messages": [
+        {
+          "role": "user",
+          "content": "first",
+          "timestamp": 12
+        }
+      ]
+    },
+    "options": {
+      "apiKey": "fixture-only",
+      "maxRetries": 0
+    },
+    "responses": [
+      {
+        "status": 200,
+        "body": "data: {\"id\":\"resp-1\",\"choices\":[{\"delta\":{\"reasoning_details\":[{\"type\":\"reasoning.text\",\"text\":\"one\",\"index\":0},{\"type\":\"reasoning.text\",\"signature\":\"first\",\"index\":0},{\"type\":\"reasoning.text\",\"text\":\"two\",\"index\":1},{\"type\":\"reasoning.text\",\"text\":\" + more\",\"signature\":\"\"}]}}]}\r\n\r\ndata: {\"id\":\"resp-1\",\"choices\":[{\"delta\":{\"reasoning_details\":[{\"type\":\"reasoning.text\",\"text\":null,\"signature\":\"third\",\"index\":2},{\"type\":\"reasoning.summary\",\"summary\":\"a\",\"index\":0},{\"type\":\"reasoning.summary\",\"summary\":\"b\",\"index\":1,\"format\":\"\"},{\"type\":\"reasoning.summary\",\"summary\":\" + c\"},{\"type\":\"reasoning.summary\",\"summary\":\" + d\",\"id\":\"last\",\"format\":\"fixture\"},{\"type\":\"reasoning.summary\",\"summary\":\"e\",\"index\":2,\"id\":null,\"format\":\"\"},{\"type\":\"reasoning.summary\",\"summary\":\" + f\"}],\"content\":\"Visible\"},\"finish_reason\":\"stop\"}]}\r\n\r\ndata: [DONE]\r\n\r\n"
+      }
+    ],
+    "requests": [
+      {
+        "method": "POST",
+        "path": "/v1/chat/completions",
+        "headers": {
+          "host": "127.0.0.1:<port>",
+          "connection": "keep-alive",
+          "accept": "application/json",
+          "x-stainless-retry-count": "0",
+          "x-stainless-lang": "js",
+          "x-stainless-package-version": "7.59.0",
+          "x-stainless-os": "MacOS",
+          "x-stainless-arch": "arm64",
+          "x-stainless-runtime": "node",
+          "x-stainless-runtime-version": "v22.23.4",
+          "authorization": "Bearer fixture-only",
+          "user-agent": "pi/1.8.0 (darwin; node/v22.23.4; arm64)",
+          "content-type": "application/json",
+          "accept-language": "*",
+          "sec-fetch-mode": "cors",
+          "accept-encoding": "gzip, deflate",
+          "content-length": "263"
+        },
+        "body": "{\"model\":\"anthropic/mock\",\"messages\":[{\"role\":\"user\",\"content\":[{\"type\":\"text\",\"text\":\"first\",\"cache_control\":{\"type\":\"ephemeral\"}}]}],\"stream\":true,\"stream_options\":{\"include_usage\":true},\"store\":false,\"max_completion_tokens\":16384,\"reasoning\":{\"effort\":\"none\"}}"
+      }
+    ],
+    "events": [
+      {
+        "type": "start",
+        "partial": {
+          "role": "assistant",
+          "content": [],
+          "api": "openai-completions",
+          "provider": "openrouter",
+          "model": "anthropic/mock",
+          "usage": {
+            "input": 0,
+            "output": 0,
+            "cacheRead": 0,
+            "cacheWrite": 0,
+            "totalTokens": 0,
+            "cost": {
+              "input": 0,
+              "output": 0,
+              "cacheRead": 0,
+              "cacheWrite": 0,
+              "total": 0
+            }
+          },
+          "stopReason": "pending",
+          "timestamp": 0
+        }
+      },
+      {
+        "type": "thinking_start",
+        "contentIndex": 0,
+        "partial": {
+          "role": "assistant",
+          "content": [
+            {
+              "type": "thinking",
+              "thinking": "",
+              "thinkingSignature": ""
+            }
+          ],
+          "api": "openai-completions",
+          "provider": "openrouter",
+          "model": "anthropic/mock",
+          "usage": {
+            "input": 0,
+            "output": 0,
+            "cacheRead": 0,
+            "cacheWrite": 0,
+            "totalTokens": 0,
+            "cost": {
+              "input": 0,
+              "output": 0,
+              "cacheRead": 0,
+              "cacheWrite": 0,
+              "total": 0
+            }
+          },
+          "stopReason": "pending",
+          "timestamp": 0,
+          "responseId": "resp-1"
+        }
+      },
+      {
+        "type": "text_start",
+        "contentIndex": 1,
+        "partial": {
+          "role": "assistant",
+          "content": [
+            {
+              "type": "thinking",
+              "thinking": "",
+              "thinkingSignature": ""
+            },
+            {
+              "type": "text",
+              "text": ""
+            }
+          ],
+          "api": "openai-completions",
+          "provider": "openrouter",
+          "model": "anthropic/mock",
+          "usage": {
+            "input": 0,
+            "output": 0,
+            "cacheRead": 0,
+            "cacheWrite": 0,
+            "totalTokens": 0,
+            "cost": {
+              "input": 0,
+              "output": 0,
+              "cacheRead": 0,
+              "cacheWrite": 0,
+              "total": 0
+            }
+          },
+          "stopReason": "stop",
+          "timestamp": 0,
+          "responseId": "resp-1",
+          "rawStopReason": "stop"
+        }
+      },
+      {
+        "type": "text_delta",
+        "contentIndex": 1,
+        "delta": "Visible",
+        "partial": {
+          "role": "assistant",
+          "content": [
+            {
+              "type": "thinking",
+              "thinking": "",
+              "thinkingSignature": ""
+            },
+            {
+              "type": "text",
+              "text": "Visible"
+            }
+          ],
+          "api": "openai-completions",
+          "provider": "openrouter",
+          "model": "anthropic/mock",
+          "usage": {
+            "input": 0,
+            "output": 0,
+            "cacheRead": 0,
+            "cacheWrite": 0,
+            "totalTokens": 0,
+            "cost": {
+              "input": 0,
+              "output": 0,
+              "cacheRead": 0,
+              "cacheWrite": 0,
+              "total": 0
+            }
+          },
+          "stopReason": "stop",
+          "timestamp": 0,
+          "responseId": "resp-1",
+          "rawStopReason": "stop"
+        }
+      },
+      {
+        "type": "thinking_end",
+        "contentIndex": 0,
+        "content": "",
+        "partial": {
+          "role": "assistant",
+          "content": [
+            {
+              "type": "thinking",
+              "thinking": "",
+              "thinkingSignature": "[{\"type\":\"reasoning.text\",\"text\":\"one\",\"index\":0,\"signature\":\"first\"},{\"type\":\"reasoning.text\",\"text\":\"two + more\",\"index\":1},{\"type\":\"reasoning.text\",\"text\":\"\",\"signature\":\"third\",\"index\":2},{\"type\":\"reasoning.summary\",\"summary\":\"a\",\"index\":0},{\"type\":\"reasoning.summary\",\"summary\":\"b + c + d\",\"index\":1,\"format\":\"fixture\",\"id\":\"last\"},{\"type\":\"reasoning.summary\",\"summary\":\"e + f\",\"index\":2}]"
+            },
+            {
+              "type": "text",
+              "text": "Visible"
+            }
+          ],
+          "api": "openai-completions",
+          "provider": "openrouter",
+          "model": "anthropic/mock",
+          "usage": {
+            "input": 0,
+            "output": 0,
+            "cacheRead": 0,
+            "cacheWrite": 0,
+            "totalTokens": 0,
+            "cost": {
+              "input": 0,
+              "output": 0,
+              "cacheRead": 0,
+              "cacheWrite": 0,
+              "total": 0
+            }
+          },
+          "stopReason": "stop",
+          "timestamp": 0,
+          "responseId": "resp-1",
+          "rawStopReason": "stop"
+        }
+      },
+      {
+        "type": "text_end",
+        "contentIndex": 1,
+        "content": "Visible",
+        "partial": {
+          "role": "assistant",
+          "content": [
+            {
+              "type": "thinking",
+              "thinking": "",
+              "thinkingSignature": "[{\"type\":\"reasoning.text\",\"text\":\"one\",\"index\":0,\"signature\":\"first\"},{\"type\":\"reasoning.text\",\"text\":\"two + more\",\"index\":1},{\"type\":\"reasoning.text\",\"text\":\"\",\"signature\":\"third\",\"index\":2},{\"type\":\"reasoning.summary\",\"summary\":\"a\",\"index\":0},{\"type\":\"reasoning.summary\",\"summary\":\"b + c + d\",\"index\":1,\"format\":\"fixture\",\"id\":\"last\"},{\"type\":\"reasoning.summary\",\"summary\":\"e + f\",\"index\":2}]"
+            },
+            {
+              "type": "text",
+              "text": "Visible"
+            }
+          ],
+          "api": "openai-completions",
+          "provider": "openrouter",
+          "model": "anthropic/mock",
+          "usage": {
+            "input": 0,
+            "output": 0,
+            "cacheRead": 0,
+            "cacheWrite": 0,
+            "totalTokens": 0,
+            "cost": {
+              "input": 0,
+              "output": 0,
+              "cacheRead": 0,
+              "cacheWrite": 0,
+              "total": 0
+            }
+          },
+          "stopReason": "stop",
+          "timestamp": 0,
+          "responseId": "resp-1",
+          "rawStopReason": "stop"
+        }
+      },
+      {
+        "type": "done",
+        "reason": "stop",
+        "message": {
+          "role": "assistant",
+          "content": [
+            {
+              "type": "thinking",
+              "thinking": "",
+              "thinkingSignature": "[{\"type\":\"reasoning.text\",\"text\":\"one\",\"index\":0,\"signature\":\"first\"},{\"type\":\"reasoning.text\",\"text\":\"two + more\",\"index\":1},{\"type\":\"reasoning.text\",\"text\":\"\",\"signature\":\"third\",\"index\":2},{\"type\":\"reasoning.summary\",\"summary\":\"a\",\"index\":0},{\"type\":\"reasoning.summary\",\"summary\":\"b + c + d\",\"index\":1,\"format\":\"fixture\",\"id\":\"last\"},{\"type\":\"reasoning.summary\",\"summary\":\"e + f\",\"index\":2}]"
+            },
+            {
+              "type": "text",
+              "text": "Visible"
+            }
+          ],
+          "api": "openai-completions",
+          "provider": "openrouter",
+          "model": "anthropic/mock",
+          "usage": {
+            "input": 0,
+            "output": 0,
+            "cacheRead": 0,
+            "cacheWrite": 0,
+            "totalTokens": 0,
+            "cost": {
+              "input": 0,
+              "output": 0,
+              "cacheRead": 0,
+              "cacheWrite": 0,
+              "total": 0
+            }
+          },
+          "stopReason": "stop",
+          "timestamp": 0,
+          "responseId": "resp-1",
+          "rawStopReason": "stop",
+          "durationMs": 0
+        }
+      }
+    ],
+    "statuses": [
+      200
+    ],
+    "chunks": [
+      {
+        "id": "resp-1",
+        "choices": [
+          {
+            "delta": {
+              "reasoning_details": [
+                {
+                  "type": "reasoning.text",
+                  "text": "one",
+                  "index": 0
+                },
+                {
+                  "type": "reasoning.text",
+                  "signature": "first",
+                  "index": 0
+                },
+                {
+                  "type": "reasoning.text",
+                  "text": "two",
+                  "index": 1
+                },
+                {
+                  "type": "reasoning.text",
+                  "text": " + more",
+                  "signature": ""
+                }
+              ]
+            },
+            "finish_reason": null
+          }
+        ]
+      },
+      {
+        "id": "resp-1",
+        "choices": [
+          {
+            "delta": {
+              "reasoning_details": [
+                {
+                  "type": "reasoning.text",
+                  "text": null,
+                  "signature": "third",
+                  "index": 2
+                },
+                {
+                  "type": "reasoning.summary",
+                  "summary": "a",
+                  "index": 0
+                },
+                {
+                  "type": "reasoning.summary",
+                  "summary": "b",
+                  "index": 1,
+                  "format": ""
+                },
+                {
+                  "type": "reasoning.summary",
+                  "summary": " + c"
+                },
+                {
+                  "type": "reasoning.summary",
+                  "summary": " + d",
+                  "id": "last",
+                  "format": "fixture"
+                },
+                {
+                  "type": "reasoning.summary",
+                  "summary": "e",
+                  "index": 2,
+                  "id": null,
+                  "format": ""
+                },
+                {
+                  "type": "reasoning.summary",
+                  "summary": " + f"
+                }
+              ],
+              "content": "Visible"
+            },
+            "finish_reason": "stop"
+          }
+        ]
+      }
+    ],
+    "final": {
+      "role": "assistant",
+      "content": [
+        {
+          "type": "thinking",
+          "thinking": "",
+          "thinkingSignature": "[{\"type\":\"reasoning.text\",\"text\":\"one\",\"index\":0,\"signature\":\"first\"},{\"type\":\"reasoning.text\",\"text\":\"two + more\",\"index\":1},{\"type\":\"reasoning.text\",\"text\":\"\",\"signature\":\"third\",\"index\":2},{\"type\":\"reasoning.summary\",\"summary\":\"a\",\"index\":0},{\"type\":\"reasoning.summary\",\"summary\":\"b + c + d\",\"index\":1,\"format\":\"fixture\",\"id\":\"last\"},{\"type\":\"reasoning.summary\",\"summary\":\"e + f\",\"index\":2}]"
+        },
+        {
+          "type": "text",
+          "text": "Visible"
+        }
+      ],
+      "api": "openai-completions",
+      "provider": "openrouter",
+      "model": "anthropic/mock",
+      "usage": {
+        "input": 0,
+        "output": 0,
+        "cacheRead": 0,
+        "cacheWrite": 0,
+        "totalTokens": 0,
+        "cost": {
+          "input": 0,
+          "output": 0,
+          "cacheRead": 0,
+          "cacheWrite": 0,
+          "total": 0
+        }
+      },
+      "stopReason": "stop",
+      "timestamp": 0,
+      "responseId": "resp-1",
+      "rawStopReason": "stop",
+      "durationMs": 0
+    }
+  },
+  {
+    "name": "openrouter-reasoning-deltas-replay",
+    "model": {
+      "id": "anthropic/mock",
+      "name": "Test",
+      "api": "openai-completions",
+      "provider": "openrouter",
+      "input": [
+        "text"
+      ],
+      "reasoning": true,
+      "contextWindow": 128000,
+      "maxTokens": 16384,
+      "cost": {
+        "input": 1.75,
+        "output": 4.5,
+        "cacheRead": 0.25,
+        "cacheWrite": 2
+      },
+      "baseUrl": "http://localhost/v1"
+    },
+    "context": {
+      "messages": [
+        {
+          "role": "user",
+          "content": "first",
+          "timestamp": 12
+        },
+        {
+          "role": "assistant",
+          "content": [
+            {
+              "type": "thinking",
+              "thinking": "",
+              "thinkingSignature": "[{\"type\":\"reasoning.text\",\"text\":\"one\",\"index\":0,\"signature\":\"first\"},{\"type\":\"reasoning.text\",\"text\":\"two + more\",\"index\":1},{\"type\":\"reasoning.text\",\"text\":\"\",\"signature\":\"third\",\"index\":2},{\"type\":\"reasoning.summary\",\"summary\":\"a\",\"index\":0},{\"type\":\"reasoning.summary\",\"summary\":\"b + c + d\",\"index\":1,\"format\":\"fixture\",\"id\":\"last\"},{\"type\":\"reasoning.summary\",\"summary\":\"e + f\",\"index\":2}]"
+            },
+            {
+              "type": "text",
+              "text": "Visible"
+            }
+          ],
+          "api": "openai-completions",
+          "provider": "openrouter",
+          "model": "anthropic/mock",
+          "usage": {
+            "input": 0,
+            "output": 0,
+            "cacheRead": 0,
+            "cacheWrite": 0,
+            "totalTokens": 0,
+            "cost": {
+              "input": 0,
+              "output": 0,
+              "cacheRead": 0,
+              "cacheWrite": 0,
+              "total": 0
+            }
+          },
+          "stopReason": "stop",
+          "timestamp": 0,
+          "responseId": "resp-1",
+          "rawStopReason": "stop",
+          "durationMs": 0
+        },
+        {
+          "role": "user",
+          "content": "next",
+          "timestamp": 12
+        }
+      ]
+    },
+    "options": {
+      "apiKey": "fixture-only",
+      "maxRetries": 0
+    },
+    "responses": [
+      {
+        "status": 200,
+        "body": "data: {\"id\":\"resp-1\",\"choices\":[{\"delta\":{\"content\":\"yes\"},\"finish_reason\":\"stop\"}]}\r\n\r\ndata: [DONE]\r\n\r\n"
+      }
+    ],
+    "requests": [
+      {
+        "method": "POST",
+        "path": "/v1/chat/completions",
+        "headers": {
+          "host": "127.0.0.1:<port>",
+          "connection": "keep-alive",
+          "accept": "application/json",
+          "x-stainless-retry-count": "0",
+          "x-stainless-lang": "js",
+          "x-stainless-package-version": "7.59.0",
+          "x-stainless-os": "MacOS",
+          "x-stainless-arch": "arm64",
+          "x-stainless-runtime": "node",
+          "x-stainless-runtime-version": "v22.23.4",
+          "authorization": "Bearer fixture-only",
+          "user-agent": "pi/1.8.0 (darwin; node/v22.23.4; arm64)",
+          "content-type": "application/json",
+          "accept-language": "*",
+          "sec-fetch-mode": "cors",
+          "accept-encoding": "gzip, deflate",
+          "content-length": "752"
+        },
+        "body": "{\"model\":\"anthropic/mock\",\"messages\":[{\"role\":\"user\",\"content\":\"first\"},{\"role\":\"assistant\",\"content\":\"Visible\",\"reasoning_details\":[{\"type\":\"reasoning.text\",\"text\":\"one\",\"index\":0,\"signature\":\"first\"},{\"type\":\"reasoning.text\",\"text\":\"two + more\",\"index\":1},{\"type\":\"reasoning.text\",\"text\":\"\",\"signature\":\"third\",\"index\":2},{\"type\":\"reasoning.summary\",\"summary\":\"a\",\"index\":0},{\"type\":\"reasoning.summary\",\"summary\":\"b + c + d\",\"index\":1,\"format\":\"fixture\",\"id\":\"last\"},{\"type\":\"reasoning.summary\",\"summary\":\"e + f\",\"index\":2}]},{\"role\":\"user\",\"content\":[{\"type\":\"text\",\"text\":\"next\",\"cache_control\":{\"type\":\"ephemeral\"}}]}],\"stream\":true,\"stream_options\":{\"include_usage\":true},\"store\":false,\"max_completion_tokens\":16384,\"reasoning\":{\"effort\":\"none\"}}"
+      }
+    ],
+    "events": [
+      {
+        "type": "start",
+        "partial": {
+          "role": "assistant",
+          "content": [],
+          "api": "openai-completions",
+          "provider": "openrouter",
+          "model": "anthropic/mock",
+          "usage": {
+            "input": 0,
+            "output": 0,
+            "cacheRead": 0,
+            "cacheWrite": 0,
+            "totalTokens": 0,
+            "cost": {
+              "input": 0,
+              "output": 0,
+              "cacheRead": 0,
+              "cacheWrite": 0,
+              "total": 0
+            }
+          },
+          "stopReason": "pending",
+          "timestamp": 0
+        }
+      },
+      {
+        "type": "text_start",
+        "contentIndex": 0,
+        "partial": {
+          "role": "assistant",
+          "content": [
+            {
+              "type": "text",
+              "text": ""
+            }
+          ],
+          "api": "openai-completions",
+          "provider": "openrouter",
+          "model": "anthropic/mock",
+          "usage": {
+            "input": 0,
+            "output": 0,
+            "cacheRead": 0,
+            "cacheWrite": 0,
+            "totalTokens": 0,
+            "cost": {
+              "input": 0,
+              "output": 0,
+              "cacheRead": 0,
+              "cacheWrite": 0,
+              "total": 0
+            }
+          },
+          "stopReason": "stop",
+          "timestamp": 0,
+          "responseId": "resp-1",
+          "rawStopReason": "stop"
+        }
+      },
+      {
+        "type": "text_delta",
+        "contentIndex": 0,
+        "delta": "yes",
+        "partial": {
+          "role": "assistant",
+          "content": [
+            {
+              "type": "text",
+              "text": "yes"
+            }
+          ],
+          "api": "openai-completions",
+          "provider": "openrouter",
+          "model": "anthropic/mock",
+          "usage": {
+            "input": 0,
+            "output": 0,
+            "cacheRead": 0,
+            "cacheWrite": 0,
+            "totalTokens": 0,
+            "cost": {
+              "input": 0,
+              "output": 0,
+              "cacheRead": 0,
+              "cacheWrite": 0,
+              "total": 0
+            }
+          },
+          "stopReason": "stop",
+          "timestamp": 0,
+          "responseId": "resp-1",
+          "rawStopReason": "stop"
+        }
+      },
+      {
+        "type": "text_end",
+        "contentIndex": 0,
+        "content": "yes",
+        "partial": {
+          "role": "assistant",
+          "content": [
+            {
+              "type": "text",
+              "text": "yes"
+            }
+          ],
+          "api": "openai-completions",
+          "provider": "openrouter",
+          "model": "anthropic/mock",
+          "usage": {
+            "input": 0,
+            "output": 0,
+            "cacheRead": 0,
+            "cacheWrite": 0,
+            "totalTokens": 0,
+            "cost": {
+              "input": 0,
+              "output": 0,
+              "cacheRead": 0,
+              "cacheWrite": 0,
+              "total": 0
+            }
+          },
+          "stopReason": "stop",
+          "timestamp": 0,
+          "responseId": "resp-1",
+          "rawStopReason": "stop"
+        }
+      },
+      {
+        "type": "done",
+        "reason": "stop",
+        "message": {
+          "role": "assistant",
+          "content": [
+            {
+              "type": "text",
+              "text": "yes"
+            }
+          ],
+          "api": "openai-completions",
+          "provider": "openrouter",
+          "model": "anthropic/mock",
+          "usage": {
+            "input": 0,
+            "output": 0,
+            "cacheRead": 0,
+            "cacheWrite": 0,
+            "totalTokens": 0,
+            "cost": {
+              "input": 0,
+              "output": 0,
+              "cacheRead": 0,
+              "cacheWrite": 0,
+              "total": 0
+            }
+          },
+          "stopReason": "stop",
+          "timestamp": 0,
+          "responseId": "resp-1",
+          "rawStopReason": "stop",
+          "durationMs": 0
+        }
+      }
+    ],
+    "statuses": [
+      200
+    ],
+    "chunks": [
+      {
+        "id": "resp-1",
+        "choices": [
+          {
+            "delta": {
+              "content": "yes"
+            },
+            "finish_reason": "stop"
+          }
+        ]
+      }
+    ],
+    "final": {
+      "role": "assistant",
+      "content": [
+        {
+          "type": "text",
+          "text": "yes"
+        }
+      ],
+      "api": "openai-completions",
+      "provider": "openrouter",
+      "model": "anthropic/mock",
+      "usage": {
+        "input": 0,
+        "output": 0,
+        "cacheRead": 0,
+        "cacheWrite": 0,
+        "totalTokens": 0,
+        "cost": {
+          "input": 0,
+          "output": 0,
+          "cacheRead": 0,
+          "cacheWrite": 0,
+          "total": 0
+        }
+      },
+      "stopReason": "stop",
+      "timestamp": 0,
+      "responseId": "resp-1",
+      "rawStopReason": "stop",
+      "durationMs": 0
+    }
+  },
+  {
+    "name": "openrouter-stored-signature-only-ignored",
+    "model": {
+      "id": "anthropic/mock",
+      "name": "Test",
+      "api": "openai-completions",
+      "provider": "openrouter",
+      "input": [
+        "text"
+      ],
+      "reasoning": true,
+      "contextWindow": 128000,
+      "maxTokens": 16384,
+      "cost": {
+        "input": 1.75,
+        "output": 4.5,
+        "cacheRead": 0.25,
+        "cacheWrite": 2
+      },
+      "baseUrl": "http://localhost/v1"
+    },
+    "context": {
+      "messages": [
+        {
+          "role": "assistant",
+          "content": [
+            {
+              "type": "thinking",
+              "thinking": "old",
+              "thinkingSignature": "[{\"type\":\"reasoning.text\",\"signature\":\"old\"}]"
+            },
+            {
+              "type": "text",
+              "text": "old"
+            }
+          ],
+          "api": "openai-completions",
+          "provider": "openrouter",
+          "model": "anthropic/mock",
+          "usage": {
+            "input": 0,
+            "output": 0,
+            "cacheRead": 0,
+            "cacheWrite": 0,
+            "totalTokens": 0,
+            "cost": {
+              "input": 0,
+              "output": 0,
+              "cacheRead": 0,
+              "cacheWrite": 0,
+              "total": 0
+            }
+          },
+          "stopReason": "stop",
+          "timestamp": 13
+        },
+        {
+          "role": "user",
+          "content": "next",
+          "timestamp": 12
+        }
+      ]
+    },
+    "options": {
+      "apiKey": "fixture-only",
+      "maxRetries": 0
+    },
+    "responses": [
+      {
+        "status": 200,
+        "body": "data: {\"id\":\"resp-1\",\"choices\":[{\"delta\":{\"content\":\"yes\"},\"finish_reason\":\"stop\"}]}\r\n\r\ndata: [DONE]\r\n\r\n"
+      }
+    ],
+    "requests": [
+      {
+        "method": "POST",
+        "path": "/v1/chat/completions",
+        "headers": {
+          "host": "127.0.0.1:<port>",
+          "connection": "keep-alive",
+          "accept": "application/json",
+          "x-stainless-retry-count": "0",
+          "x-stainless-lang": "js",
+          "x-stainless-package-version": "7.59.0",
+          "x-stainless-os": "MacOS",
+          "x-stainless-arch": "arm64",
+          "x-stainless-runtime": "node",
+          "x-stainless-runtime-version": "v22.23.4",
+          "authorization": "Bearer fixture-only",
+          "user-agent": "pi/1.8.0 (darwin; node/v22.23.4; arm64)",
+          "content-type": "application/json",
+          "accept-language": "*",
+          "sec-fetch-mode": "cors",
+          "accept-encoding": "gzip, deflate",
+          "content-length": "299"
+        },
+        "body": "{\"model\":\"anthropic/mock\",\"messages\":[{\"role\":\"assistant\",\"content\":\"old\"},{\"role\":\"user\",\"content\":[{\"type\":\"text\",\"text\":\"next\",\"cache_control\":{\"type\":\"ephemeral\"}}]}],\"stream\":true,\"stream_options\":{\"include_usage\":true},\"store\":false,\"max_completion_tokens\":16384,\"reasoning\":{\"effort\":\"none\"}}"
+      }
+    ],
+    "events": [
+      {
+        "type": "start",
+        "partial": {
+          "role": "assistant",
+          "content": [],
+          "api": "openai-completions",
+          "provider": "openrouter",
+          "model": "anthropic/mock",
+          "usage": {
+            "input": 0,
+            "output": 0,
+            "cacheRead": 0,
+            "cacheWrite": 0,
+            "totalTokens": 0,
+            "cost": {
+              "input": 0,
+              "output": 0,
+              "cacheRead": 0,
+              "cacheWrite": 0,
+              "total": 0
+            }
+          },
+          "stopReason": "pending",
+          "timestamp": 0
+        }
+      },
+      {
+        "type": "text_start",
+        "contentIndex": 0,
+        "partial": {
+          "role": "assistant",
+          "content": [
+            {
+              "type": "text",
+              "text": ""
+            }
+          ],
+          "api": "openai-completions",
+          "provider": "openrouter",
+          "model": "anthropic/mock",
+          "usage": {
+            "input": 0,
+            "output": 0,
+            "cacheRead": 0,
+            "cacheWrite": 0,
+            "totalTokens": 0,
+            "cost": {
+              "input": 0,
+              "output": 0,
+              "cacheRead": 0,
+              "cacheWrite": 0,
+              "total": 0
+            }
+          },
+          "stopReason": "stop",
+          "timestamp": 0,
+          "responseId": "resp-1",
+          "rawStopReason": "stop"
+        }
+      },
+      {
+        "type": "text_delta",
+        "contentIndex": 0,
+        "delta": "yes",
+        "partial": {
+          "role": "assistant",
+          "content": [
+            {
+              "type": "text",
+              "text": "yes"
+            }
+          ],
+          "api": "openai-completions",
+          "provider": "openrouter",
+          "model": "anthropic/mock",
+          "usage": {
+            "input": 0,
+            "output": 0,
+            "cacheRead": 0,
+            "cacheWrite": 0,
+            "totalTokens": 0,
+            "cost": {
+              "input": 0,
+              "output": 0,
+              "cacheRead": 0,
+              "cacheWrite": 0,
+              "total": 0
+            }
+          },
+          "stopReason": "stop",
+          "timestamp": 0,
+          "responseId": "resp-1",
+          "rawStopReason": "stop"
+        }
+      },
+      {
+        "type": "text_end",
+        "contentIndex": 0,
+        "content": "yes",
+        "partial": {
+          "role": "assistant",
+          "content": [
+            {
+              "type": "text",
+              "text": "yes"
+            }
+          ],
+          "api": "openai-completions",
+          "provider": "openrouter",
+          "model": "anthropic/mock",
+          "usage": {
+            "input": 0,
+            "output": 0,
+            "cacheRead": 0,
+            "cacheWrite": 0,
+            "totalTokens": 0,
+            "cost": {
+              "input": 0,
+              "output": 0,
+              "cacheRead": 0,
+              "cacheWrite": 0,
+              "total": 0
+            }
+          },
+          "stopReason": "stop",
+          "timestamp": 0,
+          "responseId": "resp-1",
+          "rawStopReason": "stop"
+        }
+      },
+      {
+        "type": "done",
+        "reason": "stop",
+        "message": {
+          "role": "assistant",
+          "content": [
+            {
+              "type": "text",
+              "text": "yes"
+            }
+          ],
+          "api": "openai-completions",
+          "provider": "openrouter",
+          "model": "anthropic/mock",
+          "usage": {
+            "input": 0,
+            "output": 0,
+            "cacheRead": 0,
+            "cacheWrite": 0,
+            "totalTokens": 0,
+            "cost": {
+              "input": 0,
+              "output": 0,
+              "cacheRead": 0,
+              "cacheWrite": 0,
+              "total": 0
+            }
+          },
+          "stopReason": "stop",
+          "timestamp": 0,
+          "responseId": "resp-1",
+          "rawStopReason": "stop",
+          "durationMs": 0
+        }
+      }
+    ],
+    "statuses": [
+      200
+    ],
+    "chunks": [
+      {
+        "id": "resp-1",
+        "choices": [
+          {
+            "delta": {
+              "content": "yes"
+            },
+            "finish_reason": "stop"
+          }
+        ]
+      }
+    ],
+    "final": {
+      "role": "assistant",
+      "content": [
+        {
+          "type": "text",
+          "text": "yes"
+        }
+      ],
+      "api": "openai-completions",
+      "provider": "openrouter",
+      "model": "anthropic/mock",
+      "usage": {
+        "input": 0,
+        "output": 0,
+        "cacheRead": 0,
+        "cacheWrite": 0,
+        "totalTokens": 0,
+        "cost": {
+          "input": 0,
+          "output": 0,
+          "cacheRead": 0,
+          "cacheWrite": 0,
+          "total": 0
+        }
+      },
+      "stopReason": "stop",
+      "timestamp": 0,
+      "responseId": "resp-1",
+      "rawStopReason": "stop",
+      "durationMs": 0
+    }
+  },
+  {
     "name": "openrouter-billing-and-replay",
     "model": {
       "id": "anthropic/mock",
@@ -8285,7 +10486,7 @@
           "x-stainless-runtime": "node",
           "x-stainless-runtime-version": "v22.23.4",
           "authorization": "Bearer fixture-only",
-          "user-agent": "pi/1.7.0 (darwin; node/v22.23.4; arm64)",
+          "user-agent": "pi/1.8.0 (darwin; node/v22.23.4; arm64)",
           "http-referer": "https://example.invalid/",
           "x-openrouter-title": "Fixture",
           "x-openrouter-categories": "test",
@@ -8707,7 +10908,7 @@
           "x-stainless-runtime": "node",
           "x-stainless-runtime-version": "v22.23.4",
           "authorization": "Bearer fixture-only",
-          "user-agent": "pi/1.7.0 (darwin; node/v22.23.4; arm64)",
+          "user-agent": "pi/1.8.0 (darwin; node/v22.23.4; arm64)",
           "content-type": "application/json",
           "accept-language": "*",
           "sec-fetch-mode": "cors",
@@ -9001,7 +11202,7 @@
           "x-stainless-runtime": "node",
           "x-stainless-runtime-version": "v22.23.4",
           "authorization": "Bearer fixture-only",
-          "user-agent": "pi/1.7.0 (darwin; node/v22.23.4; arm64)",
+          "user-agent": "pi/1.8.0 (darwin; node/v22.23.4; arm64)",
           "content-type": "application/json",
           "accept-language": "*",
           "sec-fetch-mode": "cors",
@@ -9295,7 +11496,7 @@
           "x-stainless-runtime": "node",
           "x-stainless-runtime-version": "v22.23.4",
           "authorization": "Bearer fixture-only",
-          "user-agent": "pi/1.7.0 (darwin; node/v22.23.4; arm64)",
+          "user-agent": "pi/1.8.0 (darwin; node/v22.23.4; arm64)",
           "content-type": "application/json",
           "accept-language": "*",
           "sec-fetch-mode": "cors",
@@ -9589,7 +11790,7 @@
           "x-stainless-runtime": "node",
           "x-stainless-runtime-version": "v22.23.4",
           "authorization": "Bearer fixture-only",
-          "user-agent": "pi/1.7.0 (darwin; node/v22.23.4; arm64)",
+          "user-agent": "pi/1.8.0 (darwin; node/v22.23.4; arm64)",
           "content-type": "application/json",
           "accept-language": "*",
           "sec-fetch-mode": "cors",
@@ -9883,7 +12084,7 @@
           "x-stainless-runtime": "node",
           "x-stainless-runtime-version": "v22.23.4",
           "authorization": "Bearer fixture-only",
-          "user-agent": "pi/1.7.0 (darwin; node/v22.23.4; arm64)",
+          "user-agent": "pi/1.8.0 (darwin; node/v22.23.4; arm64)",
           "content-type": "application/json",
           "accept-language": "*",
           "sec-fetch-mode": "cors",
@@ -10177,7 +12378,7 @@
           "x-stainless-runtime": "node",
           "x-stainless-runtime-version": "v22.23.4",
           "authorization": "Bearer fixture-only",
-          "user-agent": "pi/1.7.0 (darwin; node/v22.23.4; arm64)",
+          "user-agent": "pi/1.8.0 (darwin; node/v22.23.4; arm64)",
           "content-type": "application/json",
           "accept-language": "*",
           "sec-fetch-mode": "cors",
@@ -10471,7 +12672,7 @@
           "x-stainless-runtime": "node",
           "x-stainless-runtime-version": "v22.23.4",
           "authorization": "Bearer fixture-only",
-          "user-agent": "pi/1.7.0 (darwin; node/v22.23.4; arm64)",
+          "user-agent": "pi/1.8.0 (darwin; node/v22.23.4; arm64)",
           "content-type": "application/json",
           "accept-language": "*",
           "sec-fetch-mode": "cors",
@@ -10746,7 +12947,7 @@
           "x-stainless-runtime": "node",
           "x-stainless-runtime-version": "v22.23.4",
           "authorization": "Bearer fixture-only",
-          "user-agent": "pi/1.7.0 (darwin; node/v22.23.4; arm64)",
+          "user-agent": "pi/1.8.0 (darwin; node/v22.23.4; arm64)",
           "content-type": "application/json",
           "accept-language": "*",
           "sec-fetch-mode": "cors",
@@ -10932,7 +13133,7 @@
           "x-stainless-runtime": "node",
           "x-stainless-runtime-version": "v22.23.4",
           "authorization": "Bearer fixture-only",
-          "user-agent": "pi/1.7.0 (darwin; node/v22.23.4; arm64)",
+          "user-agent": "pi/1.8.0 (darwin; node/v22.23.4; arm64)",
           "content-type": "application/json",
           "accept-language": "*",
           "sec-fetch-mode": "cors",
@@ -11242,7 +13443,7 @@
           "x-stainless-runtime": "node",
           "x-stainless-runtime-version": "v22.23.4",
           "authorization": "Bearer fixture-only",
-          "user-agent": "pi/1.7.0 (darwin; node/v22.23.4; arm64)",
+          "user-agent": "pi/1.8.0 (darwin; node/v22.23.4; arm64)",
           "content-type": "application/json",
           "accept-language": "*",
           "sec-fetch-mode": "cors",
@@ -11519,7 +13720,7 @@
         "headers": {
           "host": "127.0.0.1:<port>",
           "connection": "keep-alive",
-          "user-agent": "pi/1.7.0 (darwin; node/v22.23.4; arm64)",
+          "user-agent": "pi/1.8.0 (darwin; node/v22.23.4; arm64)",
           "authorization": "Bearer fixture-only",
           "content-type": "application/json",
           "accept": "*/*",
@@ -11536,7 +13737,7 @@
         "headers": {
           "host": "127.0.0.1:<port>",
           "connection": "keep-alive",
-          "user-agent": "pi/1.7.0 (darwin; node/v22.23.4; arm64)",
+          "user-agent": "pi/1.8.0 (darwin; node/v22.23.4; arm64)",
           "authorization": "Bearer fixture-only",
           "content-type": "application/json",
           "accept": "*/*",
@@ -11622,7 +13823,7 @@
           "x-stainless-runtime": "node",
           "x-stainless-runtime-version": "v22.23.4",
           "authorization": "Bearer fixture-only",
-          "user-agent": "pi/1.7.0 (darwin; node/v22.23.4; arm64)",
+          "user-agent": "pi/1.8.0 (darwin; node/v22.23.4; arm64)",
           "x-model": "override",
           "content-type": "application/json",
           "accept-language": "*",
@@ -11900,7 +14101,7 @@
           "x-stainless-runtime": "node",
           "x-stainless-runtime-version": "v22.23.4",
           "authorization": "Bearer fixture-only",
-          "user-agent": "pi/1.7.0 (darwin; node/v22.23.4; arm64)",
+          "user-agent": "pi/1.8.0 (darwin; node/v22.23.4; arm64)",
           "content-type": "application/json",
           "accept-language": "*",
           "sec-fetch-mode": "cors",
@@ -12337,7 +14538,7 @@
           "x-stainless-runtime": "node",
           "x-stainless-runtime-version": "v22.23.4",
           "authorization": "Bearer fixture-only",
-          "user-agent": "pi/1.7.0 (darwin; node/v22.23.4; arm64)",
+          "user-agent": "pi/1.8.0 (darwin; node/v22.23.4; arm64)",
           "x-initiator": "agent",
           "openai-intent": "conversation-edits",
           "copilot-vision-request": "true",
@@ -12631,7 +14832,7 @@
           "x-stainless-runtime": "node",
           "x-stainless-runtime-version": "v22.23.4",
           "authorization": "Bearer fixture-only",
-          "user-agent": "pi/1.7.0 (darwin; node/v22.23.4; arm64)",
+          "user-agent": "pi/1.8.0 (darwin; node/v22.23.4; arm64)",
           "content-type": "application/json",
           "accept-language": "*",
           "sec-fetch-mode": "cors",

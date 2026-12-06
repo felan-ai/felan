@@ -8,13 +8,13 @@ const load = (path) => import(new URL(path, pi));
 try {
   await access(new URL("api/pi-messages.js", pi));
 } catch {
-  console.error("Skipping regeneration: Pi 1.7.0 is not installed. Rust replay uses matrix.jsonl.");
+  console.error("Skipping regeneration: Pi 1.8.0 is not installed. Rust replay uses matrix.jsonl.");
   process.exit(0);
 }
 const [{ radiusProvider }, { normalizeContext }, { EventStream }, { resolveProviderAuth }, { PI_AI_VERSION }] = await Promise.all([
   "providers/radius.js", "utils/transcript.js", "utils/event-stream.js", "auth/resolve.js", "utils/version.js",
 ].map(load));
-assert.equal(PI_AI_VERSION, "1.7.0");
+assert.equal(PI_AI_VERSION, "1.8.0");
 assert.equal(process.version, "v22.23.4");
 
 const base = {

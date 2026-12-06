@@ -20,7 +20,7 @@ The pinned Google Auth library ignores `token_uri` in standard service-account a
 
 ## Record and check
 
-Use Node 22.23.4 and the installed Pi 1.7.0 package. From the root of this worktree, run:
+Use Node 22.23.4 and the installed Pi 1.8.0 package. From the root of this worktree, run:
 
 ```sh
 scratch=$(mktemp -d /tmp/felan-google-record.XXXXXX)
@@ -42,9 +42,9 @@ env -u GOOGLE_APPLICATION_CREDENTIALS -u google_application_credentials \
   /opt/homebrew/bin/cargo test -p felan-models-google -- --nocapture
 ```
 
-Replay does not invoke Node or contact a remote server. It compares 534 cases, including 521 model requests, six token requests, 2,555 assistant events and 507 provider chunks. It compares the model URL, method, selected request headers and exact body bytes. It compares provider chunks and assistant events with the Felan JSON writer. Both record and replay normalize timing and generated tool call IDs. Replay separately verifies token assertions against the generated public key. It omits HTTP framing and date headers from the provider chunk comparison.
+Replay does not invoke Node or contact a remote server. It compares 514 cases, including 501 model requests, six token requests, 2,455 assistant events and 487 provider chunks. It compares the model URL, method, selected request headers and exact body bytes. It compares provider chunks and assistant events with the Felan JSON writer. Both record and replay normalize timing and generated tool call IDs. Replay separately verifies token assertions against the generated public key. It omits HTTP framing and date headers from the provider chunk comparison.
 
-The catalog cases exercise all 51 entries using these APIs, including the OpenCode and OpenCode Go entries. They cover each model's default and every simple thinking level. No catalog entry in this set has `compat` flags. Separate fixtures verify both `supportsStrictMode` overrides. Other fixtures cover cross-provider history, image inputs and results, tool choice, strict tool schemas, retention options, errors and retries. Pi ignores returned image parts in both Google streams, and Rust does too.
+The catalog cases exercise all 48 entries using these APIs, including the OpenCode and OpenCode Go entries. They cover each model's default and every simple thinking level. No catalog entry in this set has `compat` flags. Separate fixtures verify both `supportsStrictMode` overrides and the replay of URL-safe thought signatures on Gemini and Vertex. Other fixtures cover cross-provider history, image inputs and results, tool choice, strict tool schemas, retention options, errors and retries. Pi ignores returned image parts in both Google streams, and Rust does too.
 
 ## Differences outside the recording
 

@@ -225,7 +225,7 @@ fn valid_signature(s: &str) -> bool {
         && s.len() - unpadded.len() <= 2
         && unpadded
             .bytes()
-            .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'+' | b'/'))
+            .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'+' | b'/' | b'_' | b'-'))
 }
 
 fn inline(mime_type: &str, data: &str) -> Value {

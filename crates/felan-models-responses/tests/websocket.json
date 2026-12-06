@@ -1818,6 +1818,369 @@
     }
   },
   {
+    "name": "websocket-cached-4",
+    "model": {
+      "id": "codex-test",
+      "name": "Test",
+      "api": "openai-codex-responses",
+      "provider": "openai-codex",
+      "input": [
+        "text"
+      ],
+      "reasoning": false,
+      "contextWindow": 128000,
+      "maxTokens": 16384,
+      "cost": {
+        "input": 1.75,
+        "output": 4.5,
+        "cacheRead": 0.25,
+        "cacheWrite": 2
+      },
+      "baseUrl": "http://127.0.0.1/v1"
+    },
+    "options": {
+      "apiKey": "fixture.eyJodHRwczovL2FwaS5vcGVuYWkuY29tL2F1dGgiOnsiY2hhdGdwdF9hY2NvdW50X2lkIjoiZml4dHVyZS1hY2NvdW50In19.fixture",
+      "transport": "websocket-cached",
+      "sessionId": "case-websocket-cached",
+      "identity": {
+        "userAgent": "short"
+      },
+      "maxTokens": 704
+    },
+    "context": {
+      "messages": [
+        {
+          "role": "user",
+          "content": "first",
+          "timestamp": 12
+        },
+        {
+          "role": "assistant",
+          "content": [
+            {
+              "type": "text",
+              "text": "Hi",
+              "textSignature": "{\"v\":1,\"id\":\"msg-1\",\"phase\":\"final_answer\"}"
+            }
+          ],
+          "api": "openai-codex-responses",
+          "provider": "openai-codex",
+          "model": "codex-test",
+          "usage": {
+            "input": 0,
+            "output": 0,
+            "cacheRead": 0,
+            "cacheWrite": 0,
+            "totalTokens": 0,
+            "cost": {
+              "input": 0,
+              "output": 0,
+              "cacheRead": 0,
+              "cacheWrite": 0,
+              "total": 0,
+              "totalFromProvider": false
+            }
+          },
+          "stopReason": "stop",
+          "timestamp": 0,
+          "responseId": "r-1",
+          "endTurn": true,
+          "rawStopReason": "completed",
+          "durationMs": 0
+        },
+        {
+          "role": "user",
+          "content": "next-1",
+          "timestamp": 12
+        },
+        {
+          "role": "assistant",
+          "content": [
+            {
+              "type": "text",
+              "text": "Hi",
+              "textSignature": "{\"v\":1,\"id\":\"msg-2\",\"phase\":\"final_answer\"}"
+            }
+          ],
+          "api": "openai-codex-responses",
+          "provider": "openai-codex",
+          "model": "codex-test",
+          "usage": {
+            "input": 0,
+            "output": 0,
+            "cacheRead": 0,
+            "cacheWrite": 0,
+            "totalTokens": 0,
+            "cost": {
+              "input": 0,
+              "output": 0,
+              "cacheRead": 0,
+              "cacheWrite": 0,
+              "total": 0,
+              "totalFromProvider": false
+            }
+          },
+          "stopReason": "stop",
+          "timestamp": 0,
+          "responseId": "r-2",
+          "endTurn": true,
+          "rawStopReason": "completed",
+          "durationMs": 0
+        },
+        {
+          "role": "user",
+          "content": "next-2",
+          "timestamp": 12
+        },
+        {
+          "role": "assistant",
+          "content": [
+            {
+              "type": "text",
+              "text": "Hi",
+              "textSignature": "{\"v\":1,\"id\":\"msg-3\",\"phase\":\"final_answer\"}"
+            }
+          ],
+          "api": "openai-codex-responses",
+          "provider": "openai-codex",
+          "model": "codex-test",
+          "usage": {
+            "input": 0,
+            "output": 0,
+            "cacheRead": 0,
+            "cacheWrite": 0,
+            "totalTokens": 0,
+            "cost": {
+              "input": 0,
+              "output": 0,
+              "cacheRead": 0,
+              "cacheWrite": 0,
+              "total": 0,
+              "totalFromProvider": false
+            }
+          },
+          "stopReason": "stop",
+          "timestamp": 0,
+          "responseId": "r-3",
+          "endTurn": true,
+          "rawStopReason": "completed",
+          "durationMs": 0
+        },
+        {
+          "role": "user",
+          "content": "next-3",
+          "timestamp": 12
+        }
+      ]
+    },
+    "script": [
+      [
+        {
+          "type": "response.created",
+          "response": {
+            "id": "r-4"
+          }
+        },
+        {
+          "type": "response.output_item.done",
+          "output_index": 0,
+          "item": {
+            "type": "message",
+            "id": "msg-4",
+            "phase": "final_answer",
+            "content": [
+              {
+                "type": "output_text",
+                "text": "Hi"
+              }
+            ]
+          }
+        },
+        {
+          "type": "response.done",
+          "response": {
+            "status": "completed",
+            "id": "r-4",
+            "end_turn": true
+          }
+        }
+      ]
+    ],
+    "adapterHeaders": [],
+    "upgrades": [],
+    "frames": [
+      "{\"type\":\"response.create\",\"model\":\"codex-test\",\"store\":false,\"stream\":true,\"input\":[{\"role\":\"user\",\"content\":[{\"type\":\"input_text\",\"text\":\"next-3\"}]}],\"text\":{\"verbosity\":\"low\"},\"include\":[\"reasoning.encrypted_content\"],\"prompt_cache_key\":\"case-websocket-cached\",\"tool_choice\":\"auto\",\"parallel_tool_calls\":true,\"max_output_tokens\":704,\"previous_response_id\":\"r-3\"}"
+    ],
+    "events": [
+      {
+        "type": "start",
+        "partial": {
+          "role": "assistant",
+          "content": [],
+          "api": "openai-codex-responses",
+          "provider": "openai-codex",
+          "model": "codex-test",
+          "usage": {
+            "input": 0,
+            "output": 0,
+            "cacheRead": 0,
+            "cacheWrite": 0,
+            "totalTokens": 0,
+            "cost": {
+              "input": 0,
+              "output": 0,
+              "cacheRead": 0,
+              "cacheWrite": 0,
+              "total": 0
+            }
+          },
+          "stopReason": "pending",
+          "timestamp": 0
+        }
+      },
+      {
+        "type": "text_start",
+        "contentIndex": 0,
+        "partial": {
+          "role": "assistant",
+          "content": [
+            {
+              "type": "text",
+              "text": ""
+            }
+          ],
+          "api": "openai-codex-responses",
+          "provider": "openai-codex",
+          "model": "codex-test",
+          "usage": {
+            "input": 0,
+            "output": 0,
+            "cacheRead": 0,
+            "cacheWrite": 0,
+            "totalTokens": 0,
+            "cost": {
+              "input": 0,
+              "output": 0,
+              "cacheRead": 0,
+              "cacheWrite": 0,
+              "total": 0
+            }
+          },
+          "stopReason": "stop",
+          "timestamp": 0,
+          "responseId": "r-4"
+        }
+      },
+      {
+        "type": "text_end",
+        "contentIndex": 0,
+        "content": "Hi",
+        "partial": {
+          "role": "assistant",
+          "content": [
+            {
+              "type": "text",
+              "text": "Hi",
+              "textSignature": "{\"v\":1,\"id\":\"msg-4\",\"phase\":\"final_answer\"}"
+            }
+          ],
+          "api": "openai-codex-responses",
+          "provider": "openai-codex",
+          "model": "codex-test",
+          "usage": {
+            "input": 0,
+            "output": 0,
+            "cacheRead": 0,
+            "cacheWrite": 0,
+            "totalTokens": 0,
+            "cost": {
+              "input": 0,
+              "output": 0,
+              "cacheRead": 0,
+              "cacheWrite": 0,
+              "total": 0
+            }
+          },
+          "stopReason": "stop",
+          "timestamp": 0,
+          "responseId": "r-4"
+        }
+      },
+      {
+        "type": "done",
+        "reason": "stop",
+        "message": {
+          "role": "assistant",
+          "content": [
+            {
+              "type": "text",
+              "text": "Hi",
+              "textSignature": "{\"v\":1,\"id\":\"msg-4\",\"phase\":\"final_answer\"}"
+            }
+          ],
+          "api": "openai-codex-responses",
+          "provider": "openai-codex",
+          "model": "codex-test",
+          "usage": {
+            "input": 0,
+            "output": 0,
+            "cacheRead": 0,
+            "cacheWrite": 0,
+            "totalTokens": 0,
+            "cost": {
+              "input": 0,
+              "output": 0,
+              "cacheRead": 0,
+              "cacheWrite": 0,
+              "total": 0,
+              "totalFromProvider": false
+            }
+          },
+          "stopReason": "stop",
+          "timestamp": 0,
+          "responseId": "r-4",
+          "endTurn": true,
+          "rawStopReason": "completed",
+          "durationMs": 0
+        }
+      }
+    ],
+    "final": {
+      "role": "assistant",
+      "content": [
+        {
+          "type": "text",
+          "text": "Hi",
+          "textSignature": "{\"v\":1,\"id\":\"msg-4\",\"phase\":\"final_answer\"}"
+        }
+      ],
+      "api": "openai-codex-responses",
+      "provider": "openai-codex",
+      "model": "codex-test",
+      "usage": {
+        "input": 0,
+        "output": 0,
+        "cacheRead": 0,
+        "cacheWrite": 0,
+        "totalTokens": 0,
+        "cost": {
+          "input": 0,
+          "output": 0,
+          "cacheRead": 0,
+          "cacheWrite": 0,
+          "total": 0,
+          "totalFromProvider": false
+        }
+      },
+      "stopReason": "stop",
+      "timestamp": 0,
+      "responseId": "r-4",
+      "endTurn": true,
+      "rawStopReason": "completed",
+      "durationMs": 0
+    }
+  },
+  {
     "name": "auto-1",
     "model": {
       "id": "codex-test",

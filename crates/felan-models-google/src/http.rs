@@ -206,6 +206,6 @@ fn user_agent(identity: &Value) -> String {
         "x86" => "ia32",
         other => other,
     };
-    let version = identity["version"].as_str().unwrap_or("1.7.0");
+    let version = identity["version"].as_str().unwrap_or("1.8.0");
     format!("pi/{version} ({os}; node/v22.23.4; {arch})")
 }

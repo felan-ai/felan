@@ -72,7 +72,10 @@ fn headers_digest(req: &Request<'_>) -> [u8; 32] {
 fn settings(body: &Value) -> String {
     let mut b = serde_json::Map::new();
     for (k, v) in body.as_object().into_iter().flatten() {
-        if !matches!(k.as_str(), "input" | "previous_response_id") {
+        if !matches!(
+            k.as_str(),
+            "input" | "previous_response_id" | "max_output_tokens"
+        ) {
             b.insert(k.clone(), v.clone());
         }
     }

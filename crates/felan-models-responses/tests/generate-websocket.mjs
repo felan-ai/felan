@@ -12,10 +12,12 @@ try {
   await access(new URL("dist/api/openai-codex-responses.js", pi));
 } catch {
   console.error(
-    "Skipping WebSocket regeneration: Pi is not installed. Rust replay uses websocket.json.",
+    "Skipping WebSocket regeneration: Pi 1.8.0 is not installed. Rust replay uses websocket.json.",
   );
   process.exit(0);
 }
+const { PI_AI_VERSION } = await import(new URL("dist/utils/version.js", pi));
+assert.equal(PI_AI_VERSION, "1.8.0");
 const { WebSocketServer } = createRequire(
   await realpath(new URL("package.json", pi)),
 )("ws");
@@ -108,13 +110,14 @@ try {
   for (const transport of ["websocket", "websocket-cached", "auto"]) {
     const sessionId = `case-${transport}`;
     const context = { messages: [user("first")] };
-    const options = {
-      apiKey,
-      transport,
-      sessionId,
-      identity: { userAgent: "short" },
-    };
-    for (const n of [1, 2, 3]) {
+    for (const n of transport === "websocket-cached" ? [1, 2, 3, 4] : [1, 2, 3]) {
+      const options = {
+        apiKey,
+        transport,
+        sessionId,
+        identity: { userAgent: "short" },
+        ...(n === 4 ? { maxTokens: 704 } : {}),
+      };
       const retry = transport === "auto" && n === 2
         ? "previous_response_not_found"
         : transport === "websocket" && n === 1
@@ -151,6 +154,13 @@ try {
       ).result();
       assert.equal(active.final.stopReason, "stop", active.final.errorMessage);
       assert.equal(active.script.length, active.frames.length);
+      if (n === 4) {
+        const request = JSON.parse(active.frames[0]);
+        assert.equal(request.max_output_tokens, options.maxTokens);
+        assert.equal(request.previous_response_id, rows.at(-1).final.responseId);
+        assert.equal(request.input.length, 1);
+        assert.equal(request.input[0].content[0].text, context.messages.at(-1).content);
+      }
       context.messages.push(structuredClone(active.final), user(`next-${n}`));
       for (
         const m of [

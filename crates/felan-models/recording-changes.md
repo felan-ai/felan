@@ -1,0 +1,1816 @@
+# Pi 1.8.0 recording changes
+
+Each fixture below comes from the installed Pi 1.8.0 build under Node 22.23.4. Two recordings agreed byte for byte. This list names the new, removed and changed cases. Cases absent from the lists kept the same recording. The registry configuration, registry replay, plain JSON usage records and Anthropic federation replay did not change.
+
+## Completions
+
+`felan-models/tests/matrix.json` has 56 cases.
+
+New cases:
+
+- `identity-version-override`. Tests that an explicit version overrides the detailed identity default.
+- `openrouter-native-malformed-visible`. Visible text keeps a malformed native stop successful.
+- `openrouter-native-malformed-whitespace`. A BOM alone is not visible text by JavaScript trim rules.
+- `openrouter-native-other`. Other native reasons keep a thinking-only stop successful.
+- `openrouter-reasoning-deltas`. Records indexed text and summary deltas, signature-only text, empty signatures and metadata merges.
+- `openrouter-reasoning-deltas-replay`. Uses the preceding case's recorded final message as history and checks the next request body.
+- `openrouter-stored-signature-only-ignored`. A stored entry still needs a string text field.
+
+The request sends Pi 1.8.0 in the detailed user agent. 44 cases:
+
+- `abort-after-start`
+- `abort-during-text`
+- `case-insensitive-headers`
+- `context-window-margin`
+- `copilot-image-headers`
+- `empty-and-system-updates`
+- `finish-content_filter`
+- `finish-end`
+- `finish-function_call`
+- `finish-network_error`
+- `finish-unknown`
+- `full-request`
+- `grammar-tool`
+- `history-images-orphan`
+- `http-400`
+- `http-403`
+- `http-500`
+- `interleaved-tool-deltas`
+- `json-post`
+- `long-cross-model-id`
+- `malformed-sse`
+- `malformed-tool-args`
+- `mid-conversation-tools`
+- `missing-finish`
+- `no-finish-required`
+- `numeric-keys`
+- `openrouter-billing-and-replay`
+- `openrouter-native-error`
+- `payload-hook`
+- `reasoning-budget-cache`
+- `retry-after`
+- `retry-suppressed`
+- `retry-too-long`
+- `sse-error`
+- `strict-and-sampling`
+- `thinking-baseten`
+- `thinking-deepseek`
+- `thinking-qwen-chat-template`
+- `thinking-string-thinking`
+- `thinking-together`
+- `thinking-zai`
+- `tool-args-nonobject`
+- `tool-args-repair`
+- `unicode-text-usage`
+
+## Responses HTTP
+
+`felan-models-responses/tests/matrix.json` has 119 cases.
+
+New cases:
+
+- `openai-responses:identity-version-override`. Tests that an explicit version overrides the detailed identity default.
+
+The request sends Pi 1.8.0 in the detailed user agent. 107 cases:
+
+- `azure-openai-responses:azure-api-key-override`
+- `azure-openai-responses:cache-long`
+- `azure-openai-responses:cache-none`
+- `azure-openai-responses:cache-short`
+- `azure-openai-responses:deployment`
+- `azure-openai-responses:deployment-env`
+- `azure-openai-responses:effort-high`
+- `azure-openai-responses:effort-low`
+- `azure-openai-responses:effort-max`
+- `azure-openai-responses:effort-medium`
+- `azure-openai-responses:effort-minimal`
+- `azure-openai-responses:effort-off`
+- `azure-openai-responses:effort-xhigh`
+- `azure-openai-responses:full`
+- `azure-openai-responses:http-401`
+- `azure-openai-responses:image`
+- `azure-openai-responses:reasoning-signature`
+- `azure-openai-responses:retry-then-success`
+- `azure-openai-responses:strict-schema`
+- `azure-openai-responses:text-and-usage`
+- `azure-openai-responses:tools`
+- `openai-codex-responses:cache-long`
+- `openai-codex-responses:cache-none`
+- `openai-codex-responses:cache-short`
+- `openai-codex-responses:configuration-update`
+- `openai-codex-responses:default-tier-fallback`
+- `openai-codex-responses:effort-high`
+- `openai-codex-responses:effort-low`
+- `openai-codex-responses:effort-max`
+- `openai-codex-responses:effort-medium`
+- `openai-codex-responses:effort-minimal`
+- `openai-codex-responses:effort-off`
+- `openai-codex-responses:effort-xhigh`
+- `openai-codex-responses:eof-flush`
+- `openai-codex-responses:failed-event`
+- `openai-codex-responses:full`
+- `openai-codex-responses:http-401`
+- `openai-codex-responses:image`
+- `openai-codex-responses:malformed-sse`
+- `openai-codex-responses:mid-stream-error`
+- `openai-codex-responses:overload`
+- `openai-codex-responses:reasoning-signature`
+- `openai-codex-responses:retry-limit`
+- `openai-codex-responses:retry-then-success`
+- `openai-codex-responses:strict-schema`
+- `openai-codex-responses:text-and-usage`
+- `openai-codex-responses:tools`
+- `openai-codex-responses:usage-limit`
+- `openai-responses:abort-delta`
+- `openai-responses:affinity-none`
+- `openai-responses:affinity-openai`
+- `openai-responses:affinity-openrouter`
+- `openai-responses:auth-header`
+- `openai-responses:cache-long`
+- `openai-responses:cache-none`
+- `openai-responses:cache-short`
+- `openai-responses:configuration-update`
+- `openai-responses:copilot-dynamic-headers`
+- `openai-responses:effort-high`
+- `openai-responses:effort-low`
+- `openai-responses:effort-max`
+- `openai-responses:effort-medium`
+- `openai-responses:effort-minimal`
+- `openai-responses:effort-off`
+- `openai-responses:effort-xhigh`
+- `openai-responses:eof-flush`
+- `openai-responses:explicit-cache-false`
+- `openai-responses:explicit-cache-true`
+- `openai-responses:full`
+- `openai-responses:grammar-stream`
+- `openai-responses:hook-payload`
+- `openai-responses:http-400`
+- `openai-responses:http-401`
+- `openai-responses:http-500`
+- `openai-responses:image`
+- `openai-responses:image-downgrade`
+- `openai-responses:malformed-sse`
+- `openai-responses:mid-stream-error`
+- `openai-responses:no-terminal`
+- `openai-responses:openrouter-attribution`
+- `openai-responses:parallel-partial-arguments`
+- `openai-responses:reasoning-signature`
+- `openai-responses:refusal-deltas`
+- `openai-responses:replay-foreign`
+- `openai-responses:replay-native`
+- `openai-responses:response-failed`
+- `openai-responses:retry-limit`
+- `openai-responses:retry-then-success`
+- `openai-responses:sampling-overrides`
+- `openai-responses:stop-cancelled-undefined`
+- `openai-responses:stop-completed-undefined`
+- `openai-responses:stop-failed-undefined`
+- `openai-responses:stop-in_progress-undefined`
+- `openai-responses:stop-incomplete-content_filter`
+- `openai-responses:stop-incomplete-max_output_tokens`
+- `openai-responses:stop-incomplete-undefined`
+- `openai-responses:stop-queued-undefined`
+- `openai-responses:stop-undefined-undefined`
+- `openai-responses:stop-unknown-undefined`
+- `openai-responses:strict-schema`
+- `openai-responses:text-and-usage`
+- `openai-responses:tiered-priority-cost`
+- `openai-responses:tool-declaration-additions`
+- `openai-responses:tool-declaration-changes`
+- `openai-responses:tool-declaration-none`
+- `openai-responses:tools`
+- `openai-responses:unfinished-tool`
+
+## Codex WebSocket
+
+`felan-models-responses/tests/websocket.json` has 10 cases.
+
+New cases:
+
+- `websocket-cached-4`. Changes the output limit to 704 and verifies that the frame uses the preceding response ID and one new input item.
+
+## Google and Vertex
+
+`felan-models-google/tests/matrix.jsonl` has 514 cases.
+
+New cases:
+
+- `google-vertex:identity-version-override`. Tests that an explicit version overrides the detailed identity default.
+- `google-vertex:url-safe-signature-replay`. Replays URL-safe signatures on thinking, text and tool calls.
+- `google:identity-version-override`. Tests that an explicit version overrides the detailed identity default.
+- `google:url-safe-signature-replay`. Replays URL-safe signatures on thinking, text and tool calls.
+
+Pi 1.8.0 removed these models from the catalog:
+
+- `google-vertex:catalog-gemini-2.5-flash-default`
+- `google-vertex:catalog-gemini-2.5-flash-high`
+- `google-vertex:catalog-gemini-2.5-flash-lite-default`
+- `google-vertex:catalog-gemini-2.5-flash-lite-high`
+- `google-vertex:catalog-gemini-2.5-flash-lite-low`
+- `google-vertex:catalog-gemini-2.5-flash-lite-max`
+- `google-vertex:catalog-gemini-2.5-flash-lite-medium`
+- `google-vertex:catalog-gemini-2.5-flash-lite-minimal`
+- `google-vertex:catalog-gemini-2.5-flash-lite-off`
+- `google-vertex:catalog-gemini-2.5-flash-lite-xhigh`
+- `google-vertex:catalog-gemini-2.5-flash-low`
+- `google-vertex:catalog-gemini-2.5-flash-max`
+- `google-vertex:catalog-gemini-2.5-flash-medium`
+- `google-vertex:catalog-gemini-2.5-flash-minimal`
+- `google-vertex:catalog-gemini-2.5-flash-off`
+- `google-vertex:catalog-gemini-2.5-flash-xhigh`
+- `google-vertex:catalog-gemini-2.5-pro-default`
+- `google-vertex:catalog-gemini-2.5-pro-high`
+- `google-vertex:catalog-gemini-2.5-pro-low`
+- `google-vertex:catalog-gemini-2.5-pro-max`
+- `google-vertex:catalog-gemini-2.5-pro-medium`
+- `google-vertex:catalog-gemini-2.5-pro-minimal`
+- `google-vertex:catalog-gemini-2.5-pro-off`
+- `google-vertex:catalog-gemini-2.5-pro-xhigh`
+
+The request sends Pi 1.8.0 in the detailed user agent. 429 cases:
+
+- `google-vertex:abort-after-chunk`
+- `google-vertex:adc-project-location-full`
+- `google-vertex:adc-service-account`
+- `google-vertex:adc-user`
+- `google-vertex:adc-user-cloudsdk`
+- `google-vertex:adc-user-lowercase`
+- `google-vertex:adc-user-well-known`
+- `google-vertex:basic`
+- `google-vertex:cache-long`
+- `google-vertex:cache-none`
+- `google-vertex:cache-short`
+- `google-vertex:catalog-gemini-3-flash-preview-default`
+- `google-vertex:catalog-gemini-3-flash-preview-high`
+- `google-vertex:catalog-gemini-3-flash-preview-low`
+- `google-vertex:catalog-gemini-3-flash-preview-max`
+- `google-vertex:catalog-gemini-3-flash-preview-medium`
+- `google-vertex:catalog-gemini-3-flash-preview-minimal`
+- `google-vertex:catalog-gemini-3-flash-preview-off`
+- `google-vertex:catalog-gemini-3-flash-preview-xhigh`
+- `google-vertex:catalog-gemini-3.1-flash-lite-default`
+- `google-vertex:catalog-gemini-3.1-flash-lite-high`
+- `google-vertex:catalog-gemini-3.1-flash-lite-low`
+- `google-vertex:catalog-gemini-3.1-flash-lite-max`
+- `google-vertex:catalog-gemini-3.1-flash-lite-medium`
+- `google-vertex:catalog-gemini-3.1-flash-lite-minimal`
+- `google-vertex:catalog-gemini-3.1-flash-lite-off`
+- `google-vertex:catalog-gemini-3.1-flash-lite-xhigh`
+- `google-vertex:catalog-gemini-3.1-pro-preview-customtools-default`
+- `google-vertex:catalog-gemini-3.1-pro-preview-customtools-high`
+- `google-vertex:catalog-gemini-3.1-pro-preview-customtools-low`
+- `google-vertex:catalog-gemini-3.1-pro-preview-customtools-max`
+- `google-vertex:catalog-gemini-3.1-pro-preview-customtools-medium`
+- `google-vertex:catalog-gemini-3.1-pro-preview-customtools-minimal`
+- `google-vertex:catalog-gemini-3.1-pro-preview-customtools-off`
+- `google-vertex:catalog-gemini-3.1-pro-preview-customtools-xhigh`
+- `google-vertex:catalog-gemini-3.1-pro-preview-default`
+- `google-vertex:catalog-gemini-3.1-pro-preview-high`
+- `google-vertex:catalog-gemini-3.1-pro-preview-low`
+- `google-vertex:catalog-gemini-3.1-pro-preview-max`
+- `google-vertex:catalog-gemini-3.1-pro-preview-medium`
+- `google-vertex:catalog-gemini-3.1-pro-preview-minimal`
+- `google-vertex:catalog-gemini-3.1-pro-preview-off`
+- `google-vertex:catalog-gemini-3.1-pro-preview-xhigh`
+- `google-vertex:catalog-gemini-3.5-flash-default`
+- `google-vertex:catalog-gemini-3.5-flash-high`
+- `google-vertex:catalog-gemini-3.5-flash-lite-default`
+- `google-vertex:catalog-gemini-3.5-flash-lite-high`
+- `google-vertex:catalog-gemini-3.5-flash-lite-low`
+- `google-vertex:catalog-gemini-3.5-flash-lite-max`
+- `google-vertex:catalog-gemini-3.5-flash-lite-medium`
+- `google-vertex:catalog-gemini-3.5-flash-lite-minimal`
+- `google-vertex:catalog-gemini-3.5-flash-lite-off`
+- `google-vertex:catalog-gemini-3.5-flash-lite-xhigh`
+- `google-vertex:catalog-gemini-3.5-flash-low`
+- `google-vertex:catalog-gemini-3.5-flash-max`
+- `google-vertex:catalog-gemini-3.5-flash-medium`
+- `google-vertex:catalog-gemini-3.5-flash-minimal`
+- `google-vertex:catalog-gemini-3.5-flash-off`
+- `google-vertex:catalog-gemini-3.5-flash-xhigh`
+- `google-vertex:catalog-gemini-3.6-flash-default`
+- `google-vertex:catalog-gemini-3.6-flash-high`
+- `google-vertex:catalog-gemini-3.6-flash-low`
+- `google-vertex:catalog-gemini-3.6-flash-max`
+- `google-vertex:catalog-gemini-3.6-flash-medium`
+- `google-vertex:catalog-gemini-3.6-flash-minimal`
+- `google-vertex:catalog-gemini-3.6-flash-off`
+- `google-vertex:catalog-gemini-3.6-flash-xhigh`
+- `google-vertex:catalog-gemini-3.7-flash-default`
+- `google-vertex:catalog-gemini-3.7-flash-high`
+- `google-vertex:catalog-gemini-3.7-flash-low`
+- `google-vertex:catalog-gemini-3.7-flash-max`
+- `google-vertex:catalog-gemini-3.7-flash-medium`
+- `google-vertex:catalog-gemini-3.7-flash-minimal`
+- `google-vertex:catalog-gemini-3.7-flash-off`
+- `google-vertex:catalog-gemini-3.7-flash-xhigh`
+- `google-vertex:catalog-gemini-3.8-flash-default`
+- `google-vertex:catalog-gemini-3.8-flash-high`
+- `google-vertex:catalog-gemini-3.8-flash-low`
+- `google-vertex:catalog-gemini-3.8-flash-max`
+- `google-vertex:catalog-gemini-3.8-flash-medium`
+- `google-vertex:catalog-gemini-3.8-flash-minimal`
+- `google-vertex:catalog-gemini-3.8-flash-off`
+- `google-vertex:catalog-gemini-3.8-flash-xhigh`
+- `google-vertex:catalog-gemini-4-hydrogen-default`
+- `google-vertex:catalog-gemini-4-hydrogen-high`
+- `google-vertex:catalog-gemini-4-hydrogen-low`
+- `google-vertex:catalog-gemini-4-hydrogen-max`
+- `google-vertex:catalog-gemini-4-hydrogen-medium`
+- `google-vertex:catalog-gemini-4-hydrogen-minimal`
+- `google-vertex:catalog-gemini-4-hydrogen-off`
+- `google-vertex:catalog-gemini-4-hydrogen-xhigh`
+- `google-vertex:catalog-gemini-4-neon-default`
+- `google-vertex:catalog-gemini-4-neon-high`
+- `google-vertex:catalog-gemini-4-neon-low`
+- `google-vertex:catalog-gemini-4-neon-max`
+- `google-vertex:catalog-gemini-4-neon-medium`
+- `google-vertex:catalog-gemini-4-neon-minimal`
+- `google-vertex:catalog-gemini-4-neon-off`
+- `google-vertex:catalog-gemini-4-neon-xhigh`
+- `google-vertex:catalog-gemini-robotics-er-2-preview-default`
+- `google-vertex:catalog-gemini-robotics-er-2-preview-high`
+- `google-vertex:catalog-gemini-robotics-er-2-preview-low`
+- `google-vertex:catalog-gemini-robotics-er-2-preview-max`
+- `google-vertex:catalog-gemini-robotics-er-2-preview-medium`
+- `google-vertex:catalog-gemini-robotics-er-2-preview-minimal`
+- `google-vertex:catalog-gemini-robotics-er-2-preview-off`
+- `google-vertex:catalog-gemini-robotics-er-2-preview-xhigh`
+- `google-vertex:clean-eof`
+- `google-vertex:comment`
+- `google-vertex:compound-stream`
+- `google-vertex:config-only`
+- `google-vertex:context-cap`
+- `google-vertex:context-cap-usage`
+- `google-vertex:custom-budget`
+- `google-vertex:default-endpoint`
+- `google-vertex:done-sentinel`
+- `google-vertex:finish-CONTINUATION`
+- `google-vertex:finish-IMAGE_SAFETY`
+- `google-vertex:finish-MALFORMED_FUNCTION_CALL`
+- `google-vertex:finish-MAX_TOKENS`
+- `google-vertex:finish-SAFETY`
+- `google-vertex:finish-UNKNOWN_FUTURE_REASON`
+- `google-vertex:finish-no-candidate`
+- `google-vertex:foreign-thinking-with-same-model`
+- `google-vertex:full`
+- `google-vertex:full-payload-override`
+- `google-vertex:headers`
+- `google-vertex:history`
+- `google-vertex:http-error`
+- `google-vertex:image-only-response`
+- `google-vertex:interrupted-event`
+- `google-vertex:interrupted-socket`
+- `google-vertex:key-trimming`
+- `google-vertex:legacy-history`
+- `google-vertex:malformed-json`
+- `google-vertex:model-name-prefix`
+- `google-vertex:no-body`
+- `google-vertex:not-retried`
+- `google-vertex:ordered-sections`
+- `google-vertex:plain-http-error`
+- `google-vertex:prompt-block`
+- `google-vertex:provider-name-prefix`
+- `google-vertex:retry`
+- `google-vertex:retry-conflict`
+- `google-vertex:signature-only`
+- `google-vertex:stream-error`
+- `google-vertex:strict-invalid-preferred`
+- `google-vertex:strict-override-disabled`
+- `google-vertex:strict-override-enabled`
+- `google-vertex:text-only-history`
+- `google-vertex:tool-choice-any`
+- `google-vertex:tool-choice-auto`
+- `google-vertex:tool-choice-none`
+- `google-vertex:tool-choice-object`
+- `google:abort-after-chunk`
+- `google:basic`
+- `google:cache-long`
+- `google:cache-none`
+- `google:cache-short`
+- `google:catalog-deep-research-max-preview-04-2026-default`
+- `google:catalog-deep-research-max-preview-04-2026-high`
+- `google:catalog-deep-research-max-preview-04-2026-low`
+- `google:catalog-deep-research-max-preview-04-2026-max`
+- `google:catalog-deep-research-max-preview-04-2026-medium`
+- `google:catalog-deep-research-max-preview-04-2026-minimal`
+- `google:catalog-deep-research-max-preview-04-2026-off`
+- `google:catalog-deep-research-max-preview-04-2026-xhigh`
+- `google:catalog-deep-research-preview-04-2026-default`
+- `google:catalog-deep-research-preview-04-2026-high`
+- `google:catalog-deep-research-preview-04-2026-low`
+- `google:catalog-deep-research-preview-04-2026-max`
+- `google:catalog-deep-research-preview-04-2026-medium`
+- `google:catalog-deep-research-preview-04-2026-minimal`
+- `google:catalog-deep-research-preview-04-2026-off`
+- `google:catalog-deep-research-preview-04-2026-xhigh`
+- `google:catalog-gemini-2.5-flash-default`
+- `google:catalog-gemini-2.5-flash-high`
+- `google:catalog-gemini-2.5-flash-lite-default`
+- `google:catalog-gemini-2.5-flash-lite-high`
+- `google:catalog-gemini-2.5-flash-lite-low`
+- `google:catalog-gemini-2.5-flash-lite-max`
+- `google:catalog-gemini-2.5-flash-lite-medium`
+- `google:catalog-gemini-2.5-flash-lite-minimal`
+- `google:catalog-gemini-2.5-flash-lite-off`
+- `google:catalog-gemini-2.5-flash-lite-xhigh`
+- `google:catalog-gemini-2.5-flash-low`
+- `google:catalog-gemini-2.5-flash-max`
+- `google:catalog-gemini-2.5-flash-medium`
+- `google:catalog-gemini-2.5-flash-minimal`
+- `google:catalog-gemini-2.5-flash-off`
+- `google:catalog-gemini-2.5-flash-xhigh`
+- `google:catalog-gemini-3-flash-preview-default`
+- `google:catalog-gemini-3-flash-preview-high`
+- `google:catalog-gemini-3-flash-preview-low`
+- `google:catalog-gemini-3-flash-preview-max`
+- `google:catalog-gemini-3-flash-preview-medium`
+- `google:catalog-gemini-3-flash-preview-minimal`
+- `google:catalog-gemini-3-flash-preview-off`
+- `google:catalog-gemini-3-flash-preview-xhigh`
+- `google:catalog-gemini-3.1-flash-lite-default`
+- `google:catalog-gemini-3.1-flash-lite-high`
+- `google:catalog-gemini-3.1-flash-lite-low`
+- `google:catalog-gemini-3.1-flash-lite-max`
+- `google:catalog-gemini-3.1-flash-lite-medium`
+- `google:catalog-gemini-3.1-flash-lite-minimal`
+- `google:catalog-gemini-3.1-flash-lite-off`
+- `google:catalog-gemini-3.1-flash-lite-xhigh`
+- `google:catalog-gemini-3.1-pro-preview-customtools-default`
+- `google:catalog-gemini-3.1-pro-preview-customtools-high`
+- `google:catalog-gemini-3.1-pro-preview-customtools-low`
+- `google:catalog-gemini-3.1-pro-preview-customtools-max`
+- `google:catalog-gemini-3.1-pro-preview-customtools-medium`
+- `google:catalog-gemini-3.1-pro-preview-customtools-minimal`
+- `google:catalog-gemini-3.1-pro-preview-customtools-off`
+- `google:catalog-gemini-3.1-pro-preview-customtools-xhigh`
+- `google:catalog-gemini-3.1-pro-preview-default`
+- `google:catalog-gemini-3.1-pro-preview-high`
+- `google:catalog-gemini-3.1-pro-preview-low`
+- `google:catalog-gemini-3.1-pro-preview-max`
+- `google:catalog-gemini-3.1-pro-preview-medium`
+- `google:catalog-gemini-3.1-pro-preview-minimal`
+- `google:catalog-gemini-3.1-pro-preview-off`
+- `google:catalog-gemini-3.1-pro-preview-xhigh`
+- `google:catalog-gemini-3.5-flash-default`
+- `google:catalog-gemini-3.5-flash-high`
+- `google:catalog-gemini-3.5-flash-lite-default`
+- `google:catalog-gemini-3.5-flash-lite-high`
+- `google:catalog-gemini-3.5-flash-lite-low`
+- `google:catalog-gemini-3.5-flash-lite-max`
+- `google:catalog-gemini-3.5-flash-lite-medium`
+- `google:catalog-gemini-3.5-flash-lite-minimal`
+- `google:catalog-gemini-3.5-flash-lite-off`
+- `google:catalog-gemini-3.5-flash-lite-xhigh`
+- `google:catalog-gemini-3.5-flash-low`
+- `google:catalog-gemini-3.5-flash-max`
+- `google:catalog-gemini-3.5-flash-medium`
+- `google:catalog-gemini-3.5-flash-minimal`
+- `google:catalog-gemini-3.5-flash-off`
+- `google:catalog-gemini-3.5-flash-xhigh`
+- `google:catalog-gemini-3.6-flash-default`
+- `google:catalog-gemini-3.6-flash-high`
+- `google:catalog-gemini-3.6-flash-low`
+- `google:catalog-gemini-3.6-flash-max`
+- `google:catalog-gemini-3.6-flash-medium`
+- `google:catalog-gemini-3.6-flash-minimal`
+- `google:catalog-gemini-3.6-flash-off`
+- `google:catalog-gemini-3.6-flash-xhigh`
+- `google:catalog-gemini-3.7-flash-default`
+- `google:catalog-gemini-3.7-flash-high`
+- `google:catalog-gemini-3.7-flash-low`
+- `google:catalog-gemini-3.7-flash-max`
+- `google:catalog-gemini-3.7-flash-medium`
+- `google:catalog-gemini-3.7-flash-minimal`
+- `google:catalog-gemini-3.7-flash-off`
+- `google:catalog-gemini-3.7-flash-xhigh`
+- `google:catalog-gemini-3.8-flash-default`
+- `google:catalog-gemini-3.8-flash-high`
+- `google:catalog-gemini-3.8-flash-low`
+- `google:catalog-gemini-3.8-flash-max`
+- `google:catalog-gemini-3.8-flash-medium`
+- `google:catalog-gemini-3.8-flash-minimal`
+- `google:catalog-gemini-3.8-flash-off`
+- `google:catalog-gemini-3.8-flash-xhigh`
+- `google:catalog-gemini-4-hydrogen-default`
+- `google:catalog-gemini-4-hydrogen-high`
+- `google:catalog-gemini-4-hydrogen-low`
+- `google:catalog-gemini-4-hydrogen-max`
+- `google:catalog-gemini-4-hydrogen-medium`
+- `google:catalog-gemini-4-hydrogen-minimal`
+- `google:catalog-gemini-4-hydrogen-off`
+- `google:catalog-gemini-4-hydrogen-xhigh`
+- `google:catalog-gemini-4-neon-default`
+- `google:catalog-gemini-4-neon-high`
+- `google:catalog-gemini-4-neon-low`
+- `google:catalog-gemini-4-neon-max`
+- `google:catalog-gemini-4-neon-medium`
+- `google:catalog-gemini-4-neon-minimal`
+- `google:catalog-gemini-4-neon-off`
+- `google:catalog-gemini-4-neon-xhigh`
+- `google:catalog-gemini-flash-latest-default`
+- `google:catalog-gemini-flash-latest-high`
+- `google:catalog-gemini-flash-latest-low`
+- `google:catalog-gemini-flash-latest-max`
+- `google:catalog-gemini-flash-latest-medium`
+- `google:catalog-gemini-flash-latest-minimal`
+- `google:catalog-gemini-flash-latest-off`
+- `google:catalog-gemini-flash-latest-xhigh`
+- `google:catalog-gemini-flash-lite-latest-default`
+- `google:catalog-gemini-flash-lite-latest-high`
+- `google:catalog-gemini-flash-lite-latest-low`
+- `google:catalog-gemini-flash-lite-latest-max`
+- `google:catalog-gemini-flash-lite-latest-medium`
+- `google:catalog-gemini-flash-lite-latest-minimal`
+- `google:catalog-gemini-flash-lite-latest-off`
+- `google:catalog-gemini-flash-lite-latest-xhigh`
+- `google:catalog-gemini-pro-latest-default`
+- `google:catalog-gemini-pro-latest-high`
+- `google:catalog-gemini-pro-latest-low`
+- `google:catalog-gemini-pro-latest-max`
+- `google:catalog-gemini-pro-latest-medium`
+- `google:catalog-gemini-pro-latest-minimal`
+- `google:catalog-gemini-pro-latest-off`
+- `google:catalog-gemini-pro-latest-xhigh`
+- `google:catalog-gemini-robotics-er-2-preview-default`
+- `google:catalog-gemini-robotics-er-2-preview-high`
+- `google:catalog-gemini-robotics-er-2-preview-low`
+- `google:catalog-gemini-robotics-er-2-preview-max`
+- `google:catalog-gemini-robotics-er-2-preview-medium`
+- `google:catalog-gemini-robotics-er-2-preview-minimal`
+- `google:catalog-gemini-robotics-er-2-preview-off`
+- `google:catalog-gemini-robotics-er-2-preview-xhigh`
+- `google:catalog-gemma-4-26b-a4b-it-default`
+- `google:catalog-gemma-4-26b-a4b-it-high`
+- `google:catalog-gemma-4-26b-a4b-it-low`
+- `google:catalog-gemma-4-26b-a4b-it-max`
+- `google:catalog-gemma-4-26b-a4b-it-medium`
+- `google:catalog-gemma-4-26b-a4b-it-minimal`
+- `google:catalog-gemma-4-26b-a4b-it-off`
+- `google:catalog-gemma-4-26b-a4b-it-xhigh`
+- `google:catalog-gemma-4-31b-it-default`
+- `google:catalog-gemma-4-31b-it-high`
+- `google:catalog-gemma-4-31b-it-low`
+- `google:catalog-gemma-4-31b-it-max`
+- `google:catalog-gemma-4-31b-it-medium`
+- `google:catalog-gemma-4-31b-it-minimal`
+- `google:catalog-gemma-4-31b-it-off`
+- `google:catalog-gemma-4-31b-it-xhigh`
+- `google:clean-eof`
+- `google:comment`
+- `google:compound-stream`
+- `google:config-only`
+- `google:context-cap`
+- `google:context-cap-usage`
+- `google:custom-budget`
+- `google:default-endpoint`
+- `google:done-sentinel`
+- `google:finish-CONTINUATION`
+- `google:finish-IMAGE_SAFETY`
+- `google:finish-MALFORMED_FUNCTION_CALL`
+- `google:finish-MAX_TOKENS`
+- `google:finish-SAFETY`
+- `google:finish-UNKNOWN_FUTURE_REASON`
+- `google:finish-no-candidate`
+- `google:foreign-thinking-with-same-model`
+- `google:full`
+- `google:full-payload-override`
+- `google:headers`
+- `google:history`
+- `google:http-error`
+- `google:image-only-response`
+- `google:interrupted-event`
+- `google:interrupted-socket`
+- `google:legacy-history`
+- `google:malformed-json`
+- `google:model-name-prefix`
+- `google:no-body`
+- `google:not-retried`
+- `google:ordered-sections`
+- `google:plain-http-error`
+- `google:prompt-block`
+- `google:provider-name-prefix`
+- `google:retry`
+- `google:retry-conflict`
+- `google:signature-only`
+- `google:stream-error`
+- `google:strict-invalid-preferred`
+- `google:strict-override-disabled`
+- `google:strict-override-enabled`
+- `google:text-only-history`
+- `google:tool-choice-any`
+- `google:tool-choice-auto`
+- `google:tool-choice-none`
+- `google:tool-choice-object`
+- `opencode:catalog-gemini-3.5-flash-default`
+- `opencode:catalog-gemini-3.5-flash-high`
+- `opencode:catalog-gemini-3.5-flash-lite-default`
+- `opencode:catalog-gemini-3.5-flash-lite-high`
+- `opencode:catalog-gemini-3.5-flash-lite-low`
+- `opencode:catalog-gemini-3.5-flash-lite-max`
+- `opencode:catalog-gemini-3.5-flash-lite-medium`
+- `opencode:catalog-gemini-3.5-flash-lite-minimal`
+- `opencode:catalog-gemini-3.5-flash-lite-off`
+- `opencode:catalog-gemini-3.5-flash-lite-xhigh`
+- `opencode:catalog-gemini-3.5-flash-low`
+- `opencode:catalog-gemini-3.5-flash-max`
+- `opencode:catalog-gemini-3.5-flash-medium`
+- `opencode:catalog-gemini-3.5-flash-minimal`
+- `opencode:catalog-gemini-3.5-flash-off`
+- `opencode:catalog-gemini-3.5-flash-xhigh`
+- `opencode:catalog-gemini-3.6-flash-default`
+- `opencode:catalog-gemini-3.6-flash-high`
+- `opencode:catalog-gemini-3.6-flash-low`
+- `opencode:catalog-gemini-3.6-flash-max`
+- `opencode:catalog-gemini-3.6-flash-medium`
+- `opencode:catalog-gemini-3.6-flash-minimal`
+- `opencode:catalog-gemini-3.6-flash-off`
+- `opencode:catalog-gemini-3.6-flash-xhigh`
+- `opencode:catalog-gemini-3.7-flash-default`
+- `opencode:catalog-gemini-3.7-flash-high`
+- `opencode:catalog-gemini-3.7-flash-low`
+- `opencode:catalog-gemini-3.7-flash-max`
+- `opencode:catalog-gemini-3.7-flash-medium`
+- `opencode:catalog-gemini-3.7-flash-minimal`
+- `opencode:catalog-gemini-3.7-flash-off`
+- `opencode:catalog-gemini-3.7-flash-xhigh`
+- `opencode:catalog-gemini-3.8-flash-default`
+- `opencode:catalog-gemini-3.8-flash-high`
+- `opencode:catalog-gemini-3.8-flash-low`
+- `opencode:catalog-gemini-3.8-flash-max`
+- `opencode:catalog-gemini-3.8-flash-medium`
+- `opencode:catalog-gemini-3.8-flash-minimal`
+- `opencode:catalog-gemini-3.8-flash-off`
+- `opencode:catalog-gemini-3.8-flash-xhigh`
+- `opencode:catalog-gemini-4-hydrogen-default`
+- `opencode:catalog-gemini-4-hydrogen-high`
+- `opencode:catalog-gemini-4-hydrogen-low`
+- `opencode:catalog-gemini-4-hydrogen-max`
+- `opencode:catalog-gemini-4-hydrogen-medium`
+- `opencode:catalog-gemini-4-hydrogen-minimal`
+- `opencode:catalog-gemini-4-hydrogen-off`
+- `opencode:catalog-gemini-4-hydrogen-xhigh`
+- `opencode:catalog-gemini-4-neon-default`
+- `opencode:catalog-gemini-4-neon-high`
+- `opencode:catalog-gemini-4-neon-low`
+- `opencode:catalog-gemini-4-neon-max`
+- `opencode:catalog-gemini-4-neon-medium`
+- `opencode:catalog-gemini-4-neon-minimal`
+- `opencode:catalog-gemini-4-neon-off`
+- `opencode:catalog-gemini-4-neon-xhigh`
+
+The detailed user agent and the fixture model definition changed. No other adapter behavior changed. 64 cases:
+
+- `google-vertex:catalog-gemini-4-argon-default`
+- `google-vertex:catalog-gemini-4-argon-high`
+- `google-vertex:catalog-gemini-4-argon-low`
+- `google-vertex:catalog-gemini-4-argon-max`
+- `google-vertex:catalog-gemini-4-argon-medium`
+- `google-vertex:catalog-gemini-4-argon-minimal`
+- `google-vertex:catalog-gemini-4-argon-off`
+- `google-vertex:catalog-gemini-4-argon-xhigh`
+- `google-vertex:catalog-gemini-4-carbon-default`
+- `google-vertex:catalog-gemini-4-carbon-high`
+- `google-vertex:catalog-gemini-4-carbon-low`
+- `google-vertex:catalog-gemini-4-carbon-max`
+- `google-vertex:catalog-gemini-4-carbon-medium`
+- `google-vertex:catalog-gemini-4-carbon-minimal`
+- `google-vertex:catalog-gemini-4-carbon-off`
+- `google-vertex:catalog-gemini-4-carbon-xhigh`
+- `google:catalog-gemini-2.5-pro-default`
+- `google:catalog-gemini-2.5-pro-high`
+- `google:catalog-gemini-2.5-pro-low`
+- `google:catalog-gemini-2.5-pro-max`
+- `google:catalog-gemini-2.5-pro-medium`
+- `google:catalog-gemini-2.5-pro-minimal`
+- `google:catalog-gemini-2.5-pro-off`
+- `google:catalog-gemini-2.5-pro-xhigh`
+- `google:catalog-gemini-4-argon-default`
+- `google:catalog-gemini-4-argon-high`
+- `google:catalog-gemini-4-argon-low`
+- `google:catalog-gemini-4-argon-max`
+- `google:catalog-gemini-4-argon-medium`
+- `google:catalog-gemini-4-argon-minimal`
+- `google:catalog-gemini-4-argon-off`
+- `google:catalog-gemini-4-argon-xhigh`
+- `google:catalog-gemini-4-carbon-default`
+- `google:catalog-gemini-4-carbon-high`
+- `google:catalog-gemini-4-carbon-low`
+- `google:catalog-gemini-4-carbon-max`
+- `google:catalog-gemini-4-carbon-medium`
+- `google:catalog-gemini-4-carbon-minimal`
+- `google:catalog-gemini-4-carbon-off`
+- `google:catalog-gemini-4-carbon-xhigh`
+- `opencode-go:catalog-gemini-4-argon-default`
+- `opencode-go:catalog-gemini-4-argon-high`
+- `opencode-go:catalog-gemini-4-argon-low`
+- `opencode-go:catalog-gemini-4-argon-max`
+- `opencode-go:catalog-gemini-4-argon-medium`
+- `opencode-go:catalog-gemini-4-argon-minimal`
+- `opencode-go:catalog-gemini-4-argon-off`
+- `opencode-go:catalog-gemini-4-argon-xhigh`
+- `opencode:catalog-gemini-4-argon-default`
+- `opencode:catalog-gemini-4-argon-high`
+- `opencode:catalog-gemini-4-argon-low`
+- `opencode:catalog-gemini-4-argon-max`
+- `opencode:catalog-gemini-4-argon-medium`
+- `opencode:catalog-gemini-4-argon-minimal`
+- `opencode:catalog-gemini-4-argon-off`
+- `opencode:catalog-gemini-4-argon-xhigh`
+- `opencode:catalog-gemini-4-carbon-default`
+- `opencode:catalog-gemini-4-carbon-high`
+- `opencode:catalog-gemini-4-carbon-low`
+- `opencode:catalog-gemini-4-carbon-max`
+- `opencode:catalog-gemini-4-carbon-medium`
+- `opencode:catalog-gemini-4-carbon-minimal`
+- `opencode:catalog-gemini-4-carbon-off`
+- `opencode:catalog-gemini-4-carbon-xhigh`
+
+## Anthropic
+
+`felan-models-anthropic/tests/matrix.json` has 114 cases.
+
+New cases:
+
+- `identity version override`. Tests that an explicit version overrides the detailed identity default.
+
+The request sends Pi 1.8.0 in the detailed user agent. 105 cases:
+
+- `HTTP 400`
+- `HTTP 401`
+- `HTTP 429`
+- `HTTP 500`
+- `HTTP 529`
+- `OpenRouter BYOK cost`
+- `OpenRouter billed cost`
+- `OpenRouter reported cost`
+- `OpenRouter session identity`
+- `SDK payload headers`
+- `SSE final event no newline`
+- `abort during delta`
+- `adaptive high`
+- `adaptive low`
+- `adaptive max`
+- `adaptive medium`
+- `adaptive minimal`
+- `adaptive without explicit thinking`
+- `adaptive xhigh`
+- `beta header override`
+- `budget high`
+- `budget low`
+- `budget max`
+- `budget medium`
+- `budget minimal`
+- `budget xhigh`
+- `cache long`
+- `cache none`
+- `cache short`
+- `context-limited budget`
+- `diagnostic transformations`
+- `disable thinking`
+- `empty signature allowed`
+- `empty transcript`
+- `error with image`
+- `excessive retry delay`
+- `expired thread retries create`
+- `fallback model pricing`
+- `fine grained beta`
+- `full metadata`
+- `header-owned auth`
+- `ignored SSE and multiline data`
+- `incomplete final arguments`
+- `long cache not supported`
+- `long cache via environment`
+- `malformed SSE JSON`
+- `malformed SSE token`
+- `managed effort disabled`
+- `managed historical efforts`
+- `managed mandatory thinking`
+- `mid-output fallback`
+- `mid-stream error`
+- `missing message_stop`
+- `missing stop reason`
+- `multi-turn`
+- `native tool changes`
+- `no affinity uncached`
+- `no tool cache`
+- `non-object final arguments`
+- `nonvisual input`
+- `omit thinking display`
+- `orphan tool calls`
+- `other provider replay`
+- `parallel partial arguments`
+- `payload replacement`
+- `plain UTF-8 text`
+- `preferred strict schema`
+- `redacted thinking`
+- `refusal detail`
+- `repairable SSE JSON`
+- `repaired JSON escape`
+- `replay signed and redacted`
+- `replay unsigned`
+- `retry opt-out`
+- `retry then success`
+- `server requests retry`
+- `session affinity`
+- `several results`
+- `stop end_turn`
+- `stop max_tokens`
+- `stop pause_turn`
+- `stop refusal`
+- `stop sensitive`
+- `stop stop_sequence`
+- `stop tool_use`
+- `stop unknown`
+- `strict downgrade persists`
+- `strict fallback`
+- `temperature unsupported`
+- `temperature zero`
+- `thinking signature deltas`
+- `thread continue`
+- `thread create`
+- `thread disabled by caller`
+- `thread downgrade persists`
+- `thread unsupported`
+- `tiered pricing and null usage`
+- `tool choice any`
+- `tool choice auto`
+- `tool choice none`
+- `tool choice tool`
+- `tool image`
+- `unterminated SSE string`
+- `updated system prompts`
+- `user image`
+
+## Anthropic federation
+
+`felan-models-anthropic/tests/federation.json` has 9 cases.
+
+## Bedrock
+
+`felan-models-bedrock/tests/matrix.jsonl` has 321 cases.
+
+New cases:
+
+- `catalog global.amazon.ergo-1.0`. Pi 1.8.0 adds this model to the catalog.
+- `catalog us.amazon.ergo-1.0`. Pi 1.8.0 adds this model to the catalog.
+- `identity version override`. Tests that an explicit version overrides the detailed identity default.
+
+The request sends Pi 1.8.0 in the detailed user agent. 293 cases:
+
+- `HTTP forbidden with raw body`
+- `HTTP retry`
+- `HTTP retry exhausted`
+- `HTTP validation`
+- `abort after delta`
+- `adaptive high`
+- `adaptive low`
+- `adaptive max`
+- `adaptive medium`
+- `adaptive minimal`
+- `adaptive xhigh`
+- `ambient bearer`
+- `bad CRC`
+- `bad event JSON`
+- `bad prelude CRC`
+- `basic`
+- `bearer precedence`
+- `blank user`
+- `budget high`
+- `budget low`
+- `budget max`
+- `budget medium`
+- `budget minimal`
+- `budget xhigh`
+- `catalog amazon.nova-2-lite-v1:0`
+- `catalog amazon.nova-lite-v1:0`
+- `catalog amazon.nova-micro-v1:0`
+- `catalog amazon.nova-pro-v1:0`
+- `catalog anthropic.claude-fable-5`
+- `catalog anthropic.claude-fable-5-1`
+- `catalog anthropic.claude-fable-5-2`
+- `catalog anthropic.claude-haiku-4-5-20251001-v1:0`
+- `catalog anthropic.claude-haiku-5-5`
+- `catalog anthropic.claude-opus-4-1-20250805-v1:0`
+- `catalog anthropic.claude-opus-4-5-20251101-v1:0`
+- `catalog anthropic.claude-opus-4-6-v1`
+- `catalog anthropic.claude-opus-4-7`
+- `catalog anthropic.claude-opus-4-8`
+- `catalog anthropic.claude-opus-5-5`
+- `catalog anthropic.claude-sonnet-4-5-20250929-v1:0`
+- `catalog anthropic.claude-sonnet-4-6`
+- `catalog anthropic.claude-sonnet-5`
+- `catalog anthropic.claude-sonnet-5-5`
+- `catalog apac.amazon.nova-lite-v1:0`
+- `catalog apac.amazon.nova-micro-v1:0`
+- `catalog apac.amazon.nova-pro-v1:0`
+- `catalog au.anthropic.claude-haiku-4-5-20251001-v1:0`
+- `catalog au.anthropic.claude-haiku-5-5`
+- `catalog au.anthropic.claude-opus-4-6-v1`
+- `catalog au.anthropic.claude-opus-4-7`
+- `catalog au.anthropic.claude-opus-4-8`
+- `catalog au.anthropic.claude-opus-5`
+- `catalog au.anthropic.claude-opus-5-5`
+- `catalog au.anthropic.claude-sonnet-4-5-20250929-v1:0`
+- `catalog au.anthropic.claude-sonnet-4-6`
+- `catalog au.anthropic.claude-sonnet-5`
+- `catalog au.anthropic.claude-sonnet-5-5`
+- `catalog ca.amazon.nova-lite-v1:0`
+- `catalog ca.anthropic.claude-haiku-5-5`
+- `catalog ca.anthropic.claude-sonnet-5-5`
+- `catalog deepseek.v3-v1:0`
+- `catalog deepseek.v3.2`
+- `catalog eu.amazon.nova-2-lite-v1:0`
+- `catalog eu.amazon.nova-lite-v1:0`
+- `catalog eu.amazon.nova-micro-v1:0`
+- `catalog eu.amazon.nova-pro-v1:0`
+- `catalog eu.anthropic.claude-haiku-4-5-20251001-v1:0`
+- `catalog eu.anthropic.claude-haiku-5-5`
+- `catalog eu.anthropic.claude-opus-4-5-20251101-v1:0`
+- `catalog eu.anthropic.claude-opus-4-6-v1`
+- `catalog eu.anthropic.claude-opus-4-7`
+- `catalog eu.anthropic.claude-opus-4-8`
+- `catalog eu.anthropic.claude-opus-5`
+- `catalog eu.anthropic.claude-opus-5-5`
+- `catalog eu.anthropic.claude-sonnet-4-5-20250929-v1:0`
+- `catalog eu.anthropic.claude-sonnet-4-6`
+- `catalog eu.anthropic.claude-sonnet-5`
+- `catalog eu.anthropic.claude-sonnet-5-5`
+- `catalog eu.mistral.pixtral-large-2502-v1:0`
+- `catalog global.amazon.nova-2-lite-v1:0`
+- `catalog global.anthropic.claude-fable-5`
+- `catalog global.anthropic.claude-fable-5-1`
+- `catalog global.anthropic.claude-fable-5-2`
+- `catalog global.anthropic.claude-haiku-4-5-20251001-v1:0`
+- `catalog global.anthropic.claude-haiku-5-5`
+- `catalog global.anthropic.claude-opus-4-5-20251101-v1:0`
+- `catalog global.anthropic.claude-opus-4-6-v1`
+- `catalog global.anthropic.claude-opus-4-7`
+- `catalog global.anthropic.claude-opus-4-8`
+- `catalog global.anthropic.claude-opus-5`
+- `catalog global.anthropic.claude-opus-5-5`
+- `catalog global.anthropic.claude-sonnet-4-5-20250929-v1:0`
+- `catalog global.anthropic.claude-sonnet-4-6`
+- `catalog global.anthropic.claude-sonnet-5`
+- `catalog global.anthropic.claude-sonnet-5-5`
+- `catalog global.moonshotai.kimi-k3`
+- `catalog global.moonshotai.kimi-k3.1`
+- `catalog global.openai.gpt-5.6-luna`
+- `catalog global.openai.gpt-5.6-sol`
+- `catalog global.openai.gpt-5.6-terra`
+- `catalog global.openai.gpt-6-astra`
+- `catalog global.openai.gpt-6-luna`
+- `catalog global.openai.gpt-6-sol`
+- `catalog global.openai.gpt-6.1-sol`
+- `catalog global.openai.gpt-6.1-terra`
+- `catalog global.openai.gpt-6.2-astra`
+- `catalog global.openai.gpt-6.2-sol`
+- `catalog global.xai.grok-4.6`
+- `catalog global.xai.grok-4.7`
+- `catalog global.zai.glm-5.3`
+- `catalog google.gemma-4-26b-a4b`
+- `catalog google.gemma-4-31b`
+- `catalog google.gemma-4-e2b`
+- `catalog in.anthropic.claude-haiku-4-5-20251001-v1:0`
+- `catalog in.anthropic.claude-opus-5`
+- `catalog in.anthropic.claude-sonnet-5`
+- `catalog in.moonshotai.kimi-k3`
+- `catalog in.moonshotai.kimi-k3.1`
+- `catalog in.openai.gpt-5.6-luna`
+- `catalog in.openai.gpt-5.6-terra`
+- `catalog jp.amazon.nova-2-lite-v1:0`
+- `catalog jp.anthropic.claude-haiku-4-5-20251001-v1:0`
+- `catalog jp.anthropic.claude-haiku-5-5`
+- `catalog jp.anthropic.claude-opus-4-7`
+- `catalog jp.anthropic.claude-opus-4-8`
+- `catalog jp.anthropic.claude-opus-5-5`
+- `catalog jp.anthropic.claude-sonnet-4-5-20250929-v1:0`
+- `catalog jp.anthropic.claude-sonnet-4-6`
+- `catalog meta.llama3-1-70b-instruct-v1:0`
+- `catalog meta.llama3-1-8b-instruct-v1:0`
+- `catalog meta.llama3-3-70b-instruct-v1:0`
+- `catalog meta.llama4-maverick-17b-instruct-v1:0`
+- `catalog meta.llama4-scout-17b-instruct-v1:0`
+- `catalog minimax.minimax-m2`
+- `catalog minimax.minimax-m2.1`
+- `catalog minimax.minimax-m2.5`
+- `catalog mistral.devstral-2-123b`
+- `catalog mistral.magistral-small-2509`
+- `catalog mistral.ministral-3-14b-instruct`
+- `catalog mistral.ministral-3-3b-instruct`
+- `catalog mistral.ministral-3-8b-instruct`
+- `catalog mistral.mistral-large-3-675b-instruct`
+- `catalog mistral.pixtral-large-2502-v1:0`
+- `catalog mistral.voxtral-mini-3b-2507`
+- `catalog mistral.voxtral-small-24b-2507`
+- `catalog moonshot.kimi-k2-thinking`
+- `catalog moonshotai.kimi-k2.5`
+- `catalog nvidia.nemotron-nano-12b-v2`
+- `catalog nvidia.nemotron-nano-3-30b`
+- `catalog nvidia.nemotron-nano-9b-v2`
+- `catalog nvidia.nemotron-super-3-120b`
+- `catalog openai.gpt-5.4`
+- `catalog openai.gpt-5.5`
+- `catalog openai.gpt-5.6-luna`
+- `catalog openai.gpt-5.6-sol`
+- `catalog openai.gpt-5.6-terra`
+- `catalog openai.gpt-6-astra`
+- `catalog openai.gpt-6-luna`
+- `catalog openai.gpt-6-sol`
+- `catalog openai.gpt-6.1-sol`
+- `catalog openai.gpt-6.1-terra`
+- `catalog openai.gpt-6.2-astra`
+- `catalog openai.gpt-6.2-sol`
+- `catalog openai.gpt-oss-120b`
+- `catalog openai.gpt-oss-120b-1:0`
+- `catalog openai.gpt-oss-20b`
+- `catalog openai.gpt-oss-20b-1:0`
+- `catalog openai.gpt-oss-safeguard-120b`
+- `catalog openai.gpt-oss-safeguard-20b`
+- `catalog qwen.qwen3-235b-a22b-2507-v1:0`
+- `catalog qwen.qwen3-32b-v1:0`
+- `catalog qwen.qwen3-coder-30b-a3b-v1:0`
+- `catalog qwen.qwen3-coder-480b-a35b-v1:0`
+- `catalog qwen.qwen3-coder-next`
+- `catalog qwen.qwen3-next-80b-a3b`
+- `catalog qwen.qwen3-vl-235b-a22b`
+- `catalog us-gov.openai.gpt-oss-120b-1:0`
+- `catalog us-gov.openai.gpt-oss-20b-1:0`
+- `catalog us.amazon.nova-2-lite-v1:0`
+- `catalog us.amazon.nova-lite-v1:0`
+- `catalog us.amazon.nova-micro-v1:0`
+- `catalog us.amazon.nova-pro-v1:0`
+- `catalog us.anthropic.claude-fable-5`
+- `catalog us.anthropic.claude-fable-5-1`
+- `catalog us.anthropic.claude-fable-5-2`
+- `catalog us.anthropic.claude-haiku-4-5-20251001-v1:0`
+- `catalog us.anthropic.claude-haiku-5-5`
+- `catalog us.anthropic.claude-opus-4-1-20250805-v1:0`
+- `catalog us.anthropic.claude-opus-4-5-20251101-v1:0`
+- `catalog us.anthropic.claude-opus-4-6-v1`
+- `catalog us.anthropic.claude-opus-4-7`
+- `catalog us.anthropic.claude-opus-4-8`
+- `catalog us.anthropic.claude-opus-5`
+- `catalog us.anthropic.claude-opus-5-5`
+- `catalog us.anthropic.claude-sonnet-4-5-20250929-v1:0`
+- `catalog us.anthropic.claude-sonnet-4-6`
+- `catalog us.anthropic.claude-sonnet-5`
+- `catalog us.anthropic.claude-sonnet-5-5`
+- `catalog us.meta.llama3-1-70b-instruct-v1:0`
+- `catalog us.meta.llama3-1-8b-instruct-v1:0`
+- `catalog us.meta.llama3-3-70b-instruct-v1:0`
+- `catalog us.meta.llama4-maverick-17b-instruct-v1:0`
+- `catalog us.meta.llama4-scout-17b-instruct-v1:0`
+- `catalog us.mistral.pixtral-large-2502-v1:0`
+- `catalog us.moonshotai.kimi-k3`
+- `catalog us.moonshotai.kimi-k3.1`
+- `catalog us.openai.gpt-5.6-luna`
+- `catalog us.openai.gpt-5.6-sol`
+- `catalog us.openai.gpt-5.6-terra`
+- `catalog us.openai.gpt-6-astra`
+- `catalog us.openai.gpt-6-luna`
+- `catalog us.openai.gpt-6-sol`
+- `catalog us.openai.gpt-6.1-sol`
+- `catalog us.openai.gpt-6.1-terra`
+- `catalog us.openai.gpt-6.2-astra`
+- `catalog us.openai.gpt-6.2-sol`
+- `catalog us.writer.palmyra-x4-v1:0`
+- `catalog us.writer.palmyra-x5-v1:0`
+- `catalog us.xai.grok-4.6`
+- `catalog us.xai.grok-4.7`
+- `catalog us.zai.glm-5.3`
+- `catalog writer.palmyra-x4-v1:0`
+- `catalog writer.palmyra-x5-v1:0`
+- `catalog xai.grok-4.3`
+- `catalog xai.grok-4.6`
+- `catalog zai.glm-4.7`
+- `catalog zai.glm-4.7-flash`
+- `catalog zai.glm-5`
+- `cut frame`
+- `empty context`
+- `forced cache`
+- `full controls`
+- `global.moonshotai.kimi-k3 thinking high`
+- `global.moonshotai.kimi-k3 thinking low`
+- `global.moonshotai.kimi-k3 thinking max`
+- `global.moonshotai.kimi-k3 thinking medium`
+- `global.moonshotai.kimi-k3 thinking minimal`
+- `global.moonshotai.kimi-k3 thinking off`
+- `global.moonshotai.kimi-k3 thinking xhigh`
+- `global.moonshotai.kimi-k3.1 thinking high`
+- `global.moonshotai.kimi-k3.1 thinking low`
+- `global.moonshotai.kimi-k3.1 thinking max`
+- `global.moonshotai.kimi-k3.1 thinking medium`
+- `global.moonshotai.kimi-k3.1 thinking minimal`
+- `global.moonshotai.kimi-k3.1 thinking off`
+- `global.moonshotai.kimi-k3.1 thinking xhigh`
+- `global.zai.glm-5.3 thinking high`
+- `global.zai.glm-5.3 thinking low`
+- `global.zai.glm-5.3 thinking max`
+- `global.zai.glm-5.3 thinking medium`
+- `global.zai.glm-5.3 thinking minimal`
+- `global.zai.glm-5.3 thinking off`
+- `global.zai.glm-5.3 thinking xhigh`
+- `history long cache`
+- `history no cache no replay`
+- `history short cache`
+- `interrupted response`
+- `modeled stream error`
+- `no stop`
+- `non-Claude error images`
+- `non-vision history`
+- `openai.gpt-5.6-sol thinking high`
+- `openai.gpt-5.6-sol thinking low`
+- `openai.gpt-5.6-sol thinking max`
+- `openai.gpt-5.6-sol thinking medium`
+- `openai.gpt-5.6-sol thinking minimal`
+- `openai.gpt-5.6-sol thinking off`
+- `openai.gpt-5.6-sol thinking xhigh`
+- `openai.gpt-oss-120b thinking high`
+- `openai.gpt-oss-120b thinking low`
+- `openai.gpt-oss-120b thinking max`
+- `openai.gpt-oss-120b thinking medium`
+- `openai.gpt-oss-120b thinking minimal`
+- `openai.gpt-oss-120b thinking off`
+- `openai.gpt-oss-120b thinking xhigh`
+- `payload replacement`
+- `prefer strict fallback`
+- `redacted chunks and open block`
+- `session stays downgraded`
+- `socket closes mid-stream`
+- `stop content_filtered`
+- `stop future_reason`
+- `stop guardrail_intervened`
+- `stop max_tokens`
+- `stop model_context_window_exceeded`
+- `stop stop_sequence`
+- `streamed images stay in provider hook`
+- `thinking and parallel tools`
+- `tight context`
+- `unfinished tool call`
+- `unknown event`
+- `unmodeled stream error`
+- `wrong role`
+
+The two user agent headers changed. The signed `x-amz-user-agent` also changed the SigV4 digest. 16 cases:
+
+- `ambient keys over ambient profile`
+- `ambient profile region`
+- `config-only keys`
+- `default profile`
+- `dualstack FIPS endpoint`
+- `home default profile files`
+- `override standard region`
+- `profile over keys`
+- `profile regional endpoint`
+- `scoped profile`
+- `signed`
+- `signed ARN path`
+- `signed query endpoint`
+- `signed retry`
+- `signed standard Europe endpoint`
+- `skip auth signs dummy`
+
+## Mistral
+
+`felan-models-mistral/tests/matrix.jsonl` has 200 cases.
+
+New cases:
+
+- `catalog zai-glm-5-4 default`. Pi 1.8.0 adds this model to the catalog.
+- `catalog zai-glm-5-4 high`. Pi 1.8.0 adds this model to the catalog.
+- `catalog zai-glm-5-4 low`. Pi 1.8.0 adds this model to the catalog.
+- `catalog zai-glm-5-4 max`. Pi 1.8.0 adds this model to the catalog.
+- `catalog zai-glm-5-4 medium`. Pi 1.8.0 adds this model to the catalog.
+- `catalog zai-glm-5-4 minimal`. Pi 1.8.0 adds this model to the catalog.
+- `catalog zai-glm-5-4 off`. Pi 1.8.0 adds this model to the catalog.
+- `catalog zai-glm-5-4 xhigh`. Pi 1.8.0 adds this model to the catalog.
+
+Pi 1.8.0 removed these models from the catalog:
+
+- `catalog glm-5-2 default`
+- `catalog glm-5-2 high`
+- `catalog glm-5-2 low`
+- `catalog glm-5-2 max`
+- `catalog glm-5-2 medium`
+- `catalog glm-5-2 minimal`
+- `catalog glm-5-2 off`
+- `catalog glm-5-2 xhigh`
+- `catalog zai-glm-5-2 default`
+- `catalog zai-glm-5-2 high`
+- `catalog zai-glm-5-2 low`
+- `catalog zai-glm-5-2 max`
+- `catalog zai-glm-5-2 medium`
+- `catalog zai-glm-5-2 minimal`
+- `catalog zai-glm-5-2 off`
+- `catalog zai-glm-5-2 xhigh`
+
+The request sends Pi 1.8.0 in the detailed user agent. 175 cases:
+
+- `BOM, CR, CRLF, comments, multiple data lines and EOF`
+- `DONE stops parsing later garbage`
+- `DONE without a finish`
+- `HTTP 400 with body`
+- `HTTP 401 with empty body and custom status text`
+- `HTTP 429 does not retry`
+- `HTTP 500 with truncated Unicode body`
+- `HTTP 503 does not retry by default`
+- `abort while streaming`
+- `basic`
+- `cache default`
+- `cache long`
+- `cache none`
+- `cache short`
+- `cache without session`
+- `catalog codestral-2508 default`
+- `catalog codestral-2508 high`
+- `catalog codestral-latest default`
+- `catalog codestral-latest high`
+- `catalog deepseek-v4-1-flash-1017 default`
+- `catalog deepseek-v4-1-flash-1017 high`
+- `catalog deepseek-v4-1-flash-1017 low`
+- `catalog deepseek-v4-1-flash-1017 max`
+- `catalog deepseek-v4-1-flash-1017 medium`
+- `catalog deepseek-v4-1-flash-1017 minimal`
+- `catalog deepseek-v4-1-flash-1017 off`
+- `catalog deepseek-v4-1-flash-1017 xhigh`
+- `catalog magistral-medium-latest default`
+- `catalog magistral-medium-latest high`
+- `catalog magistral-medium-latest low`
+- `catalog magistral-medium-latest max`
+- `catalog magistral-medium-latest medium`
+- `catalog magistral-medium-latest minimal`
+- `catalog magistral-medium-latest off`
+- `catalog magistral-medium-latest xhigh`
+- `catalog ministral-14b-2512 default`
+- `catalog ministral-14b-2512 high`
+- `catalog ministral-14b-latest default`
+- `catalog ministral-14b-latest high`
+- `catalog ministral-3b-2512 default`
+- `catalog ministral-3b-2512 high`
+- `catalog ministral-3b-latest default`
+- `catalog ministral-3b-latest high`
+- `catalog ministral-8b-2512 default`
+- `catalog ministral-8b-2512 high`
+- `catalog ministral-8b-latest default`
+- `catalog ministral-8b-latest high`
+- `catalog mistral-large-2512 default`
+- `catalog mistral-large-2512 high`
+- `catalog mistral-large-4 default`
+- `catalog mistral-large-4 high`
+- `catalog mistral-large-4 low`
+- `catalog mistral-large-4 max`
+- `catalog mistral-large-4 medium`
+- `catalog mistral-large-4 minimal`
+- `catalog mistral-large-4 off`
+- `catalog mistral-large-4 xhigh`
+- `catalog mistral-large-latest default`
+- `catalog mistral-large-latest high`
+- `catalog mistral-large-latest low`
+- `catalog mistral-large-latest max`
+- `catalog mistral-large-latest medium`
+- `catalog mistral-large-latest minimal`
+- `catalog mistral-large-latest off`
+- `catalog mistral-large-latest xhigh`
+- `catalog mistral-medium-2604 default`
+- `catalog mistral-medium-2604 high`
+- `catalog mistral-medium-2604 low`
+- `catalog mistral-medium-2604 max`
+- `catalog mistral-medium-2604 medium`
+- `catalog mistral-medium-2604 minimal`
+- `catalog mistral-medium-2604 off`
+- `catalog mistral-medium-2604 xhigh`
+- `catalog mistral-medium-latest default`
+- `catalog mistral-medium-latest high`
+- `catalog mistral-medium-latest low`
+- `catalog mistral-medium-latest max`
+- `catalog mistral-medium-latest medium`
+- `catalog mistral-medium-latest minimal`
+- `catalog mistral-medium-latest off`
+- `catalog mistral-medium-latest xhigh`
+- `catalog mistral-small-2603 default`
+- `catalog mistral-small-2603 high`
+- `catalog mistral-small-2603 low`
+- `catalog mistral-small-2603 max`
+- `catalog mistral-small-2603 medium`
+- `catalog mistral-small-2603 minimal`
+- `catalog mistral-small-2603 off`
+- `catalog mistral-small-2603 xhigh`
+- `catalog mistral-small-latest default`
+- `catalog mistral-small-latest high`
+- `catalog mistral-small-latest low`
+- `catalog mistral-small-latest max`
+- `catalog mistral-small-latest medium`
+- `catalog mistral-small-latest minimal`
+- `catalog mistral-small-latest off`
+- `catalog mistral-small-latest xhigh`
+- `catalog zai-glm-5-3 default`
+- `catalog zai-glm-5-3 high`
+- `catalog zai-glm-5-3 low`
+- `catalog zai-glm-5-3 max`
+- `catalog zai-glm-5-3 medium`
+- `catalog zai-glm-5-3 minimal`
+- `catalog zai-glm-5-3 off`
+- `catalog zai-glm-5-3 xhigh`
+- `catalog zai-glm-5-3-flash default`
+- `catalog zai-glm-5-3-flash high`
+- `catalog zai-glm-5-3-flash low`
+- `catalog zai-glm-5-3-flash max`
+- `catalog zai-glm-5-3-flash medium`
+- `catalog zai-glm-5-3-flash minimal`
+- `catalog zai-glm-5-3-flash off`
+- `catalog zai-glm-5-3-flash xhigh`
+- `chunk callback error`
+- `collapse system updates`
+- `empty HTTP body`
+- `empty context`
+- `explicit affinity removal`
+- `explicit headers and affinity override`
+- `finish content_filter`
+- `finish error`
+- `finish length`
+- `finish model_length`
+- `finish null`
+- `finish stop`
+- `finish tool_calls`
+- `full defaults omit max tokens`
+- `full options bypass cap`
+- `grammar stays non-strict`
+- `header timeout`
+- `header values are trimmed Latin-1 bytes`
+- `interleaved and missing tool IDs`
+- `interrupted transport after a complete event`
+- `keep mid-conversation system updates`
+- `malformed SSE after start does not end open blocks`
+- `malformed SSE missing choices`
+- `malformed SSE missing delta`
+- `malformed SSE non-iterable content`
+- `malformed SSE token`
+- `malformed SSE truncated JSON`
+- `malformed and repaired tool arguments`
+- `model affinity retained`
+- `other model on same API loses thinking`
+- `payload hook replaces and remaps`
+- `positive window keeps requested zero`
+- `preferred strict supported`
+- `pricing tier and explicit totals`
+- `prior usage bounds max tokens`
+- `reasoning without map uses prompt mode`
+- `required strict supported`
+- `resolved credential: ambient key`
+- `resolved credential: explicit key wins`
+- `resolved credential: request environment wins`
+- `resolved credential: stored key wins`
+- `response callback error`
+- `root URL`
+- `same and foreign history with tools and images`
+- `small context limit`
+- `strict off by default`
+- `strict preferred unsupported schema`
+- `text-only image downgrade`
+- `thinking and text content switching`
+- `tool choice any`
+- `tool choice auto`
+- `tool choice function`
+- `tool choice none`
+- `tool choice required`
+- `usage flat camel negative`
+- `usage flat snake clipped`
+- `usage invalid value suppresses fallback`
+- `usage plural camel`
+- `usage plural snake`
+- `usage singular camel`
+- `usage singular snake`
+- `zero context window`
+
+The detailed user agent and the fixture model definition changed. No other adapter behavior changed. 4 cases:
+
+- `catalog voxtral-small-2507 default`
+- `catalog voxtral-small-2507 high`
+- `catalog voxtral-small-latest default`
+- `catalog voxtral-small-latest high`
+
+## Radius
+
+`felan-models-pi-messages/tests/matrix.jsonl` has 358 cases.
+
+New cases:
+
+- `catalog radius/gemini-4-neon-fast default`. Pi 1.8.0 adds this model to the catalog.
+- `catalog radius/gemini-4-neon-fast high`. Pi 1.8.0 adds this model to the catalog.
+- `catalog radius/gemini-4-neon-fast low`. Pi 1.8.0 adds this model to the catalog.
+- `catalog radius/gemini-4-neon-fast max`. Pi 1.8.0 adds this model to the catalog.
+- `catalog radius/gemini-4-neon-fast medium`. Pi 1.8.0 adds this model to the catalog.
+- `catalog radius/gemini-4-neon-fast minimal`. Pi 1.8.0 adds this model to the catalog.
+- `catalog radius/gemini-4-neon-fast off`. Pi 1.8.0 adds this model to the catalog.
+- `catalog radius/gemini-4-neon-fast xhigh`. Pi 1.8.0 adds this model to the catalog.
+- `catalog radius/glm-5.4 default`. Pi 1.8.0 adds this model to the catalog.
+- `catalog radius/glm-5.4 high`. Pi 1.8.0 adds this model to the catalog.
+- `catalog radius/glm-5.4 low`. Pi 1.8.0 adds this model to the catalog.
+- `catalog radius/glm-5.4 max`. Pi 1.8.0 adds this model to the catalog.
+- `catalog radius/glm-5.4 medium`. Pi 1.8.0 adds this model to the catalog.
+- `catalog radius/glm-5.4 minimal`. Pi 1.8.0 adds this model to the catalog.
+- `catalog radius/glm-5.4 off`. Pi 1.8.0 adds this model to the catalog.
+- `catalog radius/glm-5.4 xhigh`. Pi 1.8.0 adds this model to the catalog.
+
+Pi 1.8.0 removed these models from the catalog:
+
+- `catalog radius/claude-sonnet-4-5 default`
+
+The request sends Pi 1.8.0 in the detailed user agent. 286 cases:
+
+- `BOM comments multiline and no final newline`
+- `EOF without terminal discards partial`
+- `HTTP 503 is not retried`
+- `abort after provider delta`
+- `auth ambient`
+- `auth emptyStored`
+- `auth explicit`
+- `auth oauth`
+- `auth scoped`
+- `auth stored`
+- `basic`
+- `cache empty`
+- `cache env long`
+- `cache env short is ignored`
+- `cache long`
+- `cache none`
+- `cache short`
+- `catalog radius/balanced default`
+- `catalog radius/balanced high`
+- `catalog radius/balanced low`
+- `catalog radius/balanced max`
+- `catalog radius/balanced medium`
+- `catalog radius/balanced minimal`
+- `catalog radius/balanced off`
+- `catalog radius/balanced xhigh`
+- `catalog radius/cheap default`
+- `catalog radius/cheap high`
+- `catalog radius/cheap low`
+- `catalog radius/cheap max`
+- `catalog radius/cheap medium`
+- `catalog radius/cheap minimal`
+- `catalog radius/cheap off`
+- `catalog radius/cheap xhigh`
+- `catalog radius/claude-fable-5 default`
+- `catalog radius/claude-fable-5 max`
+- `catalog radius/claude-fable-5 off`
+- `catalog radius/claude-fable-5 xhigh`
+- `catalog radius/claude-fable-5-1 default`
+- `catalog radius/claude-fable-5-1 max`
+- `catalog radius/claude-fable-5-1 off`
+- `catalog radius/claude-fable-5-1 xhigh`
+- `catalog radius/claude-fable-5-2 default`
+- `catalog radius/claude-fable-5-2 max`
+- `catalog radius/claude-fable-5-2 off`
+- `catalog radius/claude-fable-5-2 xhigh`
+- `catalog radius/claude-haiku-4-5 default`
+- `catalog radius/claude-haiku-5-5 default`
+- `catalog radius/claude-haiku-5-5 high`
+- `catalog radius/claude-haiku-5-5 low`
+- `catalog radius/claude-haiku-5-5 max`
+- `catalog radius/claude-haiku-5-5 medium`
+- `catalog radius/claude-haiku-5-5 minimal`
+- `catalog radius/claude-haiku-5-5 xhigh`
+- `catalog radius/claude-opus-4-5 default`
+- `catalog radius/claude-opus-4-8 default`
+- `catalog radius/claude-opus-4-8 max`
+- `catalog radius/claude-opus-4-8 xhigh`
+- `catalog radius/claude-opus-5 default`
+- `catalog radius/claude-opus-5 max`
+- `catalog radius/claude-opus-5 xhigh`
+- `catalog radius/claude-opus-5-5 default`
+- `catalog radius/claude-opus-5-5 high`
+- `catalog radius/claude-opus-5-5 low`
+- `catalog radius/claude-opus-5-5 max`
+- `catalog radius/claude-opus-5-5 medium`
+- `catalog radius/claude-opus-5-5 minimal`
+- `catalog radius/claude-opus-5-5 off`
+- `catalog radius/claude-opus-5-5 xhigh`
+- `catalog radius/claude-sonnet-5 default`
+- `catalog radius/claude-sonnet-5 max`
+- `catalog radius/claude-sonnet-5 xhigh`
+- `catalog radius/claude-sonnet-5-5 default`
+- `catalog radius/claude-sonnet-5-5 high`
+- `catalog radius/claude-sonnet-5-5 low`
+- `catalog radius/claude-sonnet-5-5 max`
+- `catalog radius/claude-sonnet-5-5 medium`
+- `catalog radius/claude-sonnet-5-5 minimal`
+- `catalog radius/claude-sonnet-5-5 off`
+- `catalog radius/claude-sonnet-5-5 xhigh`
+- `catalog radius/deepseek-v4.1-flash default`
+- `catalog radius/deepseek-v4.1-flash high`
+- `catalog radius/deepseek-v4.1-flash low`
+- `catalog radius/deepseek-v4.1-flash max`
+- `catalog radius/deepseek-v4.1-flash medium`
+- `catalog radius/deepseek-v4.1-flash minimal`
+- `catalog radius/deepseek-v4.1-flash off`
+- `catalog radius/deepseek-v4.1-flash xhigh`
+- `catalog radius/gemini-3.8-flash default`
+- `catalog radius/gemini-3.8-flash high`
+- `catalog radius/gemini-3.8-flash low`
+- `catalog radius/gemini-3.8-flash max`
+- `catalog radius/gemini-3.8-flash medium`
+- `catalog radius/gemini-3.8-flash minimal`
+- `catalog radius/gemini-3.8-flash off`
+- `catalog radius/gemini-3.8-flash xhigh`
+- `catalog radius/gemini-4-hydrogen default`
+- `catalog radius/gemini-4-hydrogen high`
+- `catalog radius/gemini-4-hydrogen low`
+- `catalog radius/gemini-4-hydrogen max`
+- `catalog radius/gemini-4-hydrogen medium`
+- `catalog radius/gemini-4-hydrogen minimal`
+- `catalog radius/gemini-4-hydrogen off`
+- `catalog radius/gemini-4-hydrogen xhigh`
+- `catalog radius/gemini-4-neon default`
+- `catalog radius/gemini-4-neon high`
+- `catalog radius/gemini-4-neon low`
+- `catalog radius/gemini-4-neon max`
+- `catalog radius/gemini-4-neon medium`
+- `catalog radius/gemini-4-neon minimal`
+- `catalog radius/gemini-4-neon off`
+- `catalog radius/gemini-4-neon xhigh`
+- `catalog radius/glm-5.3 default`
+- `catalog radius/glm-5.3 high`
+- `catalog radius/glm-5.3 low`
+- `catalog radius/glm-5.3 max`
+- `catalog radius/glm-5.3 medium`
+- `catalog radius/glm-5.3 minimal`
+- `catalog radius/glm-5.3 off`
+- `catalog radius/glm-5.3 xhigh`
+- `catalog radius/gpt-5.6-luna default`
+- `catalog radius/gpt-5.6-luna high`
+- `catalog radius/gpt-5.6-luna low`
+- `catalog radius/gpt-5.6-luna max`
+- `catalog radius/gpt-5.6-luna medium`
+- `catalog radius/gpt-5.6-luna minimal`
+- `catalog radius/gpt-5.6-luna off`
+- `catalog radius/gpt-5.6-luna xhigh`
+- `catalog radius/gpt-5.6-terra default`
+- `catalog radius/gpt-5.6-terra high`
+- `catalog radius/gpt-5.6-terra low`
+- `catalog radius/gpt-5.6-terra max`
+- `catalog radius/gpt-5.6-terra medium`
+- `catalog radius/gpt-5.6-terra minimal`
+- `catalog radius/gpt-5.6-terra off`
+- `catalog radius/gpt-5.6-terra xhigh`
+- `catalog radius/gpt-6-astra default`
+- `catalog radius/gpt-6-astra high`
+- `catalog radius/gpt-6-astra low`
+- `catalog radius/gpt-6-astra max`
+- `catalog radius/gpt-6-astra medium`
+- `catalog radius/gpt-6-astra minimal`
+- `catalog radius/gpt-6-astra off`
+- `catalog radius/gpt-6-astra xhigh`
+- `catalog radius/gpt-6-luna default`
+- `catalog radius/gpt-6-luna high`
+- `catalog radius/gpt-6-luna low`
+- `catalog radius/gpt-6-luna max`
+- `catalog radius/gpt-6-luna medium`
+- `catalog radius/gpt-6-luna minimal`
+- `catalog radius/gpt-6-luna off`
+- `catalog radius/gpt-6-luna xhigh`
+- `catalog radius/gpt-6-sol default`
+- `catalog radius/gpt-6-sol high`
+- `catalog radius/gpt-6-sol low`
+- `catalog radius/gpt-6-sol max`
+- `catalog radius/gpt-6-sol medium`
+- `catalog radius/gpt-6-sol minimal`
+- `catalog radius/gpt-6-sol off`
+- `catalog radius/gpt-6-sol xhigh`
+- `catalog radius/gpt-6.1-sol default`
+- `catalog radius/gpt-6.1-sol high`
+- `catalog radius/gpt-6.1-sol low`
+- `catalog radius/gpt-6.1-sol max`
+- `catalog radius/gpt-6.1-sol medium`
+- `catalog radius/gpt-6.1-sol minimal`
+- `catalog radius/gpt-6.1-sol off`
+- `catalog radius/gpt-6.1-sol xhigh`
+- `catalog radius/gpt-6.1-terra default`
+- `catalog radius/gpt-6.1-terra high`
+- `catalog radius/gpt-6.1-terra low`
+- `catalog radius/gpt-6.1-terra max`
+- `catalog radius/gpt-6.1-terra medium`
+- `catalog radius/gpt-6.1-terra minimal`
+- `catalog radius/gpt-6.1-terra off`
+- `catalog radius/gpt-6.1-terra xhigh`
+- `catalog radius/gpt-6.2-astra default`
+- `catalog radius/gpt-6.2-astra high`
+- `catalog radius/gpt-6.2-astra low`
+- `catalog radius/gpt-6.2-astra max`
+- `catalog radius/gpt-6.2-astra medium`
+- `catalog radius/gpt-6.2-astra minimal`
+- `catalog radius/gpt-6.2-astra off`
+- `catalog radius/gpt-6.2-astra xhigh`
+- `catalog radius/gpt-6.2-sol default`
+- `catalog radius/gpt-6.2-sol high`
+- `catalog radius/gpt-6.2-sol low`
+- `catalog radius/gpt-6.2-sol max`
+- `catalog radius/gpt-6.2-sol medium`
+- `catalog radius/gpt-6.2-sol minimal`
+- `catalog radius/gpt-6.2-sol off`
+- `catalog radius/gpt-6.2-sol xhigh`
+- `catalog radius/grok-4.7 default`
+- `catalog radius/grok-4.7 high`
+- `catalog radius/grok-4.7 low`
+- `catalog radius/grok-4.7 max`
+- `catalog radius/grok-4.7 medium`
+- `catalog radius/grok-4.7 minimal`
+- `catalog radius/grok-4.7 off`
+- `catalog radius/grok-4.7 xhigh`
+- `catalog radius/kimi-k3 default`
+- `catalog radius/kimi-k3 high`
+- `catalog radius/kimi-k3 low`
+- `catalog radius/kimi-k3 max`
+- `catalog radius/kimi-k3 medium`
+- `catalog radius/kimi-k3 minimal`
+- `catalog radius/kimi-k3 off`
+- `catalog radius/kimi-k3 xhigh`
+- `catalog radius/kimi-k3.1-pro default`
+- `catalog radius/kimi-k3.1-pro high`
+- `catalog radius/kimi-k3.1-pro low`
+- `catalog radius/kimi-k3.1-pro max`
+- `catalog radius/kimi-k3.1-pro medium`
+- `catalog radius/kimi-k3.1-pro minimal`
+- `catalog radius/kimi-k3.1-pro off`
+- `catalog radius/kimi-k3.1-pro xhigh`
+- `catalog radius/minimax-m3 default`
+- `catalog radius/minimax-m3.1-flash default`
+- `catalog radius/minimax-m3.1-flash high`
+- `catalog radius/minimax-m3.1-flash low`
+- `catalog radius/minimax-m3.1-flash max`
+- `catalog radius/minimax-m3.1-flash medium`
+- `catalog radius/minimax-m3.1-flash minimal`
+- `catalog radius/minimax-m3.1-flash off`
+- `catalog radius/minimax-m3.1-flash xhigh`
+- `catalog radius/mistral-large-4 default`
+- `catalog radius/mistral-large-4 high`
+- `catalog radius/mistral-large-4 low`
+- `catalog radius/mistral-large-4 max`
+- `catalog radius/mistral-large-4 medium`
+- `catalog radius/mistral-large-4 minimal`
+- `catalog radius/mistral-large-4 off`
+- `catalog radius/mistral-large-4 xhigh`
+- `chunk hook failure`
+- `debug full and payload override`
+- `debug replaces duplicate options`
+- `delta without corresponding block`
+- `empty context`
+- `http JSON error and code`
+- `http parsed error without message`
+- `http plain body truncated only in diagnostics`
+- `image and foreign history remain unchanged`
+- `interleaved tools and authoritative arguments`
+- `known index can restart a block`
+- `malformed JSON after output`
+- `malformed bad JSON escape`
+- `malformed invalid literal`
+- `malformed trailing array comma`
+- `malformed trailing content`
+- `malformed trailing object comma with UTF-16 position`
+- `malformed undefined`
+- `malformed unescaped control character`
+- `malformed unterminated string`
+- `no response body`
+- `payload hook replaces with null`
+- `query and fragment preserve concatenation`
+- `rate limit is not retried`
+- `reasoning high without normalization`
+- `reasoning low without normalization`
+- `reasoning max without normalization`
+- `reasoning medium without normalization`
+- `reasoning minimal without normalization`
+- `reasoning off without normalization`
+- `reasoning xhigh without normalization`
+- `response hook failure`
+- `root URL and debug`
+- `same-origin 307 resends the original request`
+- `socket interrupted after a parsed event`
+- `start invalid index -1`
+- `start invalid index 0.25`
+- `start invalid index 4294967294`
+- `start invalid index __proto__`
+- `start invalid index null`
+- `terminal aborted keeps usage`
+- `terminal error keeps partial output`
+- `terminal ignores malformed following frames`
+- `text and signatures`
+- `thinking and redaction`
+- `tool choice auto`
+- `tool choice function`
+- `tool choice none`
+- `tool choice required`
+- `tools without a system prompt`
+- `truthy primitive is an invalid SSE event`
+- `unknown provider event is not representable`
+- `unterminated malformed JSON`
+- `zero bytes with a stream body`
+
+The detailed user agent and the fixture model definition changed. No other adapter behavior changed. 40 cases:
+
+- `catalog radius/gemini-4-argon default`
+- `catalog radius/gemini-4-argon high`
+- `catalog radius/gemini-4-argon low`
+- `catalog radius/gemini-4-argon max`
+- `catalog radius/gemini-4-argon medium`
+- `catalog radius/gemini-4-argon minimal`
+- `catalog radius/gemini-4-argon off`
+- `catalog radius/gemini-4-argon xhigh`
+- `catalog radius/glm-5.3-flash default`
+- `catalog radius/glm-5.3-flash high`
+- `catalog radius/glm-5.3-flash low`
+- `catalog radius/glm-5.3-flash max`
+- `catalog radius/glm-5.3-flash medium`
+- `catalog radius/glm-5.3-flash minimal`
+- `catalog radius/glm-5.3-flash off`
+- `catalog radius/glm-5.3-flash xhigh`
+- `catalog radius/gpt-5.6-sol default`
+- `catalog radius/gpt-5.6-sol high`
+- `catalog radius/gpt-5.6-sol low`
+- `catalog radius/gpt-5.6-sol max`
+- `catalog radius/gpt-5.6-sol medium`
+- `catalog radius/gpt-5.6-sol minimal`
+- `catalog radius/gpt-5.6-sol off`
+- `catalog radius/gpt-5.6-sol xhigh`
+- `catalog radius/precise default`
+- `catalog radius/precise high`
+- `catalog radius/precise low`
+- `catalog radius/precise max`
+- `catalog radius/precise medium`
+- `catalog radius/precise minimal`
+- `catalog radius/precise off`
+- `catalog radius/precise xhigh`
+- `catalog radius/recursive/flint default`
+- `catalog radius/recursive/flint high`
+- `catalog radius/recursive/flint low`
+- `catalog radius/recursive/flint max`
+- `catalog radius/recursive/flint medium`
+- `catalog radius/recursive/flint minimal`
+- `catalog radius/recursive/flint off`
+- `catalog radius/recursive/flint xhigh`
+
+## llama.cpp
+
+`felan-models-llama/cases/recorded.jsonl` has 91 cases.
+
+New cases:
+
+- `refresh-non-preset-autoload-false`. Does not list unloaded models when autoload is off.
+- `refresh-non-preset-autoload-true`. Lists a cached model at its reported context length and excludes a failed model.
+- `refresh-skips-router-props-without-unloaded`. Renames the old case to describe its inputs. No request or result changed.
+
+Removed cases:
+
+- `refresh-skips-router-props-without-presets`
+
+The result includes the unloaded non-preset model when router autoload is on. 2 cases:
+
+- `refresh-props-autoload-and-cache`
+- `set-catalog-autoload`
+
+## Existing Radius replay differences
+
+The 1.8.0 run matched all 351 requests byte for byte. Of 358 cases, 316 also matched every event byte for byte. The other 42 cases have the same declared differences as before the version change.
+
+The wire values and stop reasons agree in these 38 cases. Rust places `errorMessage` later in the serialized message:
+
+- `invalid model URL`
+- `payload hook failure`
+- `response hook failure`
+- `chunk hook failure`
+- `header non-Latin-1`
+- `invalid header name`
+- `invalid header value`
+- `missing key even with authorization header`
+- `empty key full stream`
+- `terminal error keeps partial output`
+- `start invalid index -1`
+- `start invalid index 0.25`
+- `start invalid index 4294967294`
+- `start invalid index __proto__`
+- `start invalid index null`
+- `delta without corresponding block`
+- `malformed JSON after output`
+- `unterminated malformed JSON`
+- `EOF without terminal discards partial`
+- `socket interrupted after a parsed event`
+- `malformed invalid literal`
+- `malformed undefined`
+- `malformed trailing array comma`
+- `malformed trailing object comma with UTF-16 position`
+- `malformed unterminated string`
+- `malformed bad JSON escape`
+- `malformed unescaped control character`
+- `malformed trailing content`
+- `truthy primitive is an invalid SSE event`
+- `abort before network`
+- `abort after provider delta`
+- `no response body`
+- `zero bytes with a stream body`
+- `http JSON error and code`
+- `http parsed error without message`
+- `http plain body truncated only in diagnostics`
+- `rate limit is not retried`
+- `HTTP 503 is not retried`
+
+The typed Rust records omit top-level gateway fields in `text and signatures`, `thinking and redaction` and `interleaved tools and authoritative arguments`. Replay checks those fields in the partial block instead. The last case differs in two events. Rust omits the unknown event in `unknown provider event is not representable`. The final messages match in all four cases.
