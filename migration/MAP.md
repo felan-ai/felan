@@ -217,7 +217,7 @@ The user tried the trial build and asked for three things: bring the fixes of ma
 | P13 | The model catalog of Pi 1.8.0 and the auth version gate | felan-catalog, felan-auth |  | leaf | done, `a3771264`. 43 providers, 1,666 chat models, 75 image models, 104 classifiers. The 14 new static Radius entries are in the raw catalog and not exposed |
 | P14 | The chat adapters follow Pi 1.8.0, llama.cpp included | felan-models, felan-models-responses, -google, -anthropic, -bedrock, -mistral, -pi-messages, -llama |  | leaf | open |
 | P15 | The classifier and image adapters follow Pi 1.8.0 | felan-models-classifiers |  | leaf | open |
-| P16 | Compaction follows Pi 1.8.0 | felan-compaction |  | leaf | done, `9390258a`. 161 recorded cases replay. The engine's own copy of the patterns is K28 |
+| P16 | Compaction follows Pi 1.8.0 | felan-compaction |  | leaf | done, `85d18b71`. 161 recorded cases replay. The engine's own copy of the patterns is K28 |
 | U8 | The terminal crates follow Pi 1.8.0, with coverage for ignored key releases | felan-tui-input, -editor, -markdown, -core, -screen, -widgets, -dialogs |  | leaf | done, `b3360093`. Seven behaviour changes of pi-tui with recorded cases; the screen and widget recordings did not change. The tmux catalogs run with G2 |
 | K27 | The daemon's model host, OAuth callbacks and HTML export template follow Pi 1.8.0 | named files of felan-daemon, k12 | P13, P15 | core | open |
 | K28 | The engine, session storage and the extension contract follow Pi 1.8.0 | felan-engine, felan-session, felan-extension | K23 | core | open |
