@@ -1,6 +1,10 @@
 use crate::{Error, Result, lifecycle::now, registry::Registry};
 use serde_json::Value;
-use std::{path::Path, sync::atomic::Ordering};
+use std::{
+    collections::HashSet,
+    path::Path,
+    sync::{Arc, atomic::Ordering},
+};
 
 fn conversation(row: &Value) -> bool {
     row["type"] == "message"
@@ -9,18 +13,62 @@ fn conversation(row: &Value) -> bool {
             Some("assistant" | "user" | "bashExecution")
         )
 }
+
+fn pending_executions(rows: &[Arc<Value>], id: &str, root: &str) -> bool {
+    let active = |row: &Value| {
+        row["root"] == root && row.get("deletedAt").is_none() && row["state"] == "open"
+    };
+    let mut branch = HashSet::from([id]);
+    loop {
+        let before = branch.len();
+        for row in rows.iter().filter(|r| active(r)) {
+            if let Some(parent) = row["parent"].as_str().filter(|p| branch.contains(p)) {
+                let execution = &row["execution"];
+                if execution.is_object()
+                    && (execution.get("completedAt").is_none()
+                        || parent == id && execution["completionPending"] == true)
+                {
+                    return true;
+                }
+                branch.insert(row["id"].as_str().unwrap());
+            }
+        }
+        if branch.len() == before {
+            return false;
+        }
+    }
+}
+
 impl Registry {
     pub(crate) async fn evict_idle(&self) -> Result<()> {
+        self.evict_idle_at(now).await
+    }
+
+    pub(crate) async fn evict_idle_at(&self, clock: impl FnOnce() -> u64) -> Result<()> {
         let _opening = self.opening.lock().await;
-        let at = now();
-        let rows = self.input.store.lock().unwrap().session_metadatas()?;
-        for (id, e) in self.residents() {
+        let at = clock();
+        let rows = self.input.store.lock().unwrap().snapshot()?.sessions;
+        let residents = self.residents();
+        let mut warm_children = HashSet::new();
+        for (id, entry) in &residents {
+            let root = entry.process_runtime.root_session();
+            if root != id {
+                warm_children.insert(root);
+            }
+        }
+        for (id, e) in &residents {
+            let id = id.as_str();
             if self.draining.load(Ordering::Acquire) {
                 break;
             }
             if at.saturating_sub(e.last_detached.load(Ordering::Acquire)) < 60_000
                 || !e.attachments.clients().is_empty()
                 || e.busy.load(Ordering::Acquire)
+                || e.closing.load(Ordering::Acquire)
+                || e.cancelling.load(Ordering::Acquire)
+                || !e.engine.is_idle()
+                || warm_children.contains(id)
+                || e.process_runtime.has_blocking_operations()
             {
                 continue;
             }
@@ -28,27 +76,29 @@ impl Registry {
             if !steer.is_empty() || !follow.is_empty() {
                 continue;
             }
+            let root = e.process_runtime.root_session();
+            let own = (root != id).then_some(id);
             let discard = {
                 let s = self.input.store.lock().unwrap();
-                let m = s.session_metadata(&id)?;
-                let root = m["root"].as_str().unwrap();
+                let m = s.session_metadata(id)?;
                 if matches!(
                     m["run"]["state"].as_str(),
                     Some("running" | "waiting" | "cancelling")
-                ) || rows
-                    .iter()
-                    .any(|r| r["parent"] == id && self.entry(r["id"].as_str().unwrap()).is_ok())
-                    || s.resources(Some(root))?
-                        .iter()
-                        .any(|r| matches!(r["state"].as_str(), Some("running" | "reconciling")))
+                ) || m["execution"]["completionPending"] == true
+                    || pending_executions(&rows, id, root)
+                    || self
+                        .processes
+                        .blocks_eviction(&s.resources(Some(root))?, own)
                 {
                     continue;
                 }
                 let pending = s.interactions()?;
-                if pending
-                    .iter()
-                    .any(|v| v["scope"]["root"] == root && v["state"] == "waiting")
-                {
+                if pending.iter().any(|v| {
+                    v["scope"]["kind"] == "session"
+                        && v["scope"]["root"] == root
+                        && own.is_none_or(|id| v["scope"]["session"] == id)
+                        && v["state"] == "waiting"
+                }) {
                     continue;
                 }
                 m["draft"] == true
@@ -62,15 +112,18 @@ impl Registry {
             };
             if !discard {
                 e.projection.with_state(|p, _, s| {
-                    if s.session_metadata(&id)?["draft"] == true {
+                    if s.session_metadata(id)?["draft"] == true {
                         p.materialize(s)?;
                     }
                     Ok(())
                 })?;
             }
-            self.close(&id, false).await?;
+            if own.is_some() {
+                self.dispose_child_processes(id, root).await?;
+            }
+            self.close(id, false).await?;
             if discard {
-                self.discard_idle_draft(&id)?;
+                self.discard_idle_draft(id)?;
             }
         }
         Ok(())

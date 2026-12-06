@@ -20,6 +20,9 @@ use std::{
 };
 use tokio::sync::{mpsc, oneshot};
 
+#[path = "session_directory.rs"]
+mod session_directory;
+
 fn unavailable(e: impl ToString) -> Error {
     Error::new("unavailable", e.to_string())
 }
@@ -267,6 +270,12 @@ impl Registry {
             _ => retained.as_ref(),
         };
         let execution = lineage.and_then(|row| row.get("execution"));
+        if matches!(
+            source,
+            OpenTarget::New(_) | OpenTarget::Child(_) | OpenTarget::Copy { before: None, .. }
+        ) {
+            session_directory::prepare(owner, &env.session_dir)?;
+        }
         let mut transcript = match source {
             OpenTarget::New(id) => Transcript::create_with(
                 &cwd,
@@ -367,6 +376,7 @@ impl Registry {
                 .mode(0o600)
                 .custom_flags(nix::libc::O_NOFOLLOW)
                 .open(&path)?;
+            owner.assert_current()?;
             transcript.write_to(&f)?;
             f.sync_all()?;
             felan_store::sync_owned_directory(owner, path.parent().unwrap())?;

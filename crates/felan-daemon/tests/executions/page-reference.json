@@ -1,0 +1,109 @@
+{
+  "original": [
+    {
+      "executionId": "a",
+      "sessionId": "a",
+      "parentSessionId": "root",
+      "status": "running",
+      "createdAt": "2026-08-24T00:01:00.000Z"
+    },
+    {
+      "executionId": "b",
+      "sessionId": "b",
+      "parentSessionId": "root",
+      "status": "running",
+      "createdAt": "2026-08-24T00:02:00.000Z"
+    },
+    {
+      "executionId": "c",
+      "sessionId": "c",
+      "parentSessionId": "root",
+      "status": "running",
+      "createdAt": "2026-08-24T00:03:00.000Z"
+    },
+    {
+      "executionId": "d",
+      "sessionId": "d",
+      "parentSessionId": "root",
+      "status": "running",
+      "createdAt": "2026-08-24T00:04:00.000Z"
+    }
+  ],
+  "changed": [
+    {
+      "executionId": "a",
+      "sessionId": "a",
+      "parentSessionId": "root",
+      "status": "running",
+      "createdAt": "2026-08-24T00:01:00.000Z"
+    },
+    {
+      "executionId": "b",
+      "sessionId": "b",
+      "parentSessionId": "root",
+      "status": "completed",
+      "createdAt": "2026-08-24T00:02:00.000Z",
+      "completedAt": "2026-08-24T00:06:00.000Z",
+      "usage": {
+        "input": 9,
+        "output": 9,
+        "cacheRead": 0,
+        "cacheWrite": 0,
+        "cacheWrite1h": 0,
+        "cost": 1
+      }
+    },
+    {
+      "executionId": "c",
+      "sessionId": "c",
+      "parentSessionId": "root",
+      "status": "running",
+      "createdAt": "2026-08-24T00:03:00.000Z"
+    },
+    {
+      "executionId": "d",
+      "sessionId": "d",
+      "parentSessionId": "root",
+      "status": "running",
+      "createdAt": "2026-08-24T00:04:00.000Z"
+    },
+    {
+      "executionId": "e",
+      "sessionId": "e",
+      "parentSessionId": "root",
+      "status": "running",
+      "createdAt": "2026-08-24T00:05:00.000Z"
+    }
+  ],
+  "expected": {
+    "first": {
+      "ids": [
+        "a",
+        "b"
+      ],
+      "hasMore": true
+    },
+    "second": {
+      "ids": [
+        "c",
+        "d"
+      ],
+      "hasMore": true
+    },
+    "third": {
+      "ids": [
+        "e"
+      ],
+      "hasMore": false
+    },
+    "wrongScope": {
+      "error": "invalid"
+    },
+    "tampered": {
+      "error": "invalid"
+    },
+    "missing": {
+      "error": "stale"
+    }
+  }
+}

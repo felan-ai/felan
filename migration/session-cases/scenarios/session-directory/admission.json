@@ -1,0 +1,8 @@
+{
+  "name": "Persist a fresh custom directory and reject a writable nearest parent",
+  "steps": [
+    {"send":{"op":"hello","params":{"clientVersion":"$version","protocol":1,"kind":"headless","interactionKinds":[],"capabilities":[],"target":"$target"}}},
+    {"send":{"op":"sessions.create","params":{"cwd":"$cwd","sessionDir":"$fresh"}}},
+    {"send":{"op":"sessions.create","params":{"cwd":"$cwd","sessionDir":"$unsafe"}},"indeterminate":true}
+  ]
+}

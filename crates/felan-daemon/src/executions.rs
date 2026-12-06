@@ -1,4 +1,7 @@
 mod records;
+#[cfg(test)]
+#[path = "../tests/executions/residency.rs"]
+mod residency_tests;
 
 use crate::{
     Error, Result,
@@ -68,6 +71,7 @@ pub(crate) struct Executions {
     jobs: Mutex<IndexMap<String, Job>>,
     listeners: Arc<Mutex<IndexMap<Uuid, (String, Listener)>>>,
     deliveries: Mutex<IndexMap<String, String>>,
+    summaries: records::Summaries,
     key: [u8; 32],
 }
 impl Default for Executions {
@@ -77,6 +81,7 @@ impl Default for Executions {
             jobs: Default::default(),
             listeners: Default::default(),
             deliveries: Default::default(),
+            summaries: Default::default(),
             key: rand::random(),
         }
     }
@@ -125,21 +130,20 @@ pub(super) fn check_signal(signal: Option<&CancellationToken>) -> SessionResult<
 impl Registry {
     fn execution_rows(&self, parent: &str, nested: bool) -> Result<Vec<Value>> {
         let store = self.input.store.lock().unwrap();
-        let root = store.session_metadata(parent)?["root"].clone();
+        let session = store.session_metadata(parent)?;
         let all: Vec<_> = store
-            .session_metadatas()?
+            .session_metadatas_for_root(text(&session["root"]))?
             .into_iter()
-            .filter(|r| {
-                r["root"] == root && r.get("execution").is_some() && r.get("deletedAt").is_none()
-            })
+            .filter(|r| r.get("execution").is_some() && r.get("deletedAt").is_none())
             .collect();
-        let mut ids = std::collections::HashSet::from([parent]);
+        let mut ids = std::collections::HashSet::from([parent.to_owned()]);
         if nested {
             loop {
                 let size = ids.len();
                 for r in &all {
-                    if ids.contains(text(&r["parent"])) {
-                        ids.insert(text(&r["id"]));
+                    let id = text(&r["id"]);
+                    if ids.contains(text(&r["parent"])) && !ids.contains(id) {
+                        ids.insert(id.to_owned());
                     }
                 }
                 if ids.len() == size {
@@ -148,9 +152,8 @@ impl Registry {
             }
         }
         let mut rows: Vec<_> = all
-            .iter()
-            .filter(|r| ids.contains(text(&r["parent"])))
-            .cloned()
+            .into_iter()
+            .filter(|row| ids.contains(text(&row["parent"])))
             .collect();
         rows.sort_by(|a, b| {
             text(&a["execution"]["createdAt"]).cmp(text(&b["execution"]["createdAt"]))
@@ -205,12 +208,9 @@ impl Registry {
         check_signal(opts.signal.as_ref())?;
         self.execution_entry(parent)?;
         let rows = self.execution_rows(parent, nested).map_err(unavailable)?;
-        records::page(
-            parent,
-            &self.executions.key,
-            rows.iter().map(|r| records::view(self, r)).collect(),
-            opts,
-        )
+        records::page(parent, &self.executions.key, nested, &rows, opts, |row| {
+            records::view(self, row)
+        })
     }
 
     pub(crate) fn execution_query(&self, req: &Value) -> Result<Value> {
@@ -823,7 +823,15 @@ impl Registry {
         for row in descendants.iter().rev() {
             let sid = text(&row["id"]);
             if self.entry(sid).is_ok() {
+                self.dispose_child_processes(sid, text(&row["root"]))
+                    .await?;
                 self.close(sid, true).await?;
+            }
+        }
+        if let Ok(entry) = self.entry(id) {
+            let root = entry.process_runtime.root_session();
+            if root != id {
+                self.dispose_child_processes(id, root).await?;
             }
         }
         self.close(id, true).await

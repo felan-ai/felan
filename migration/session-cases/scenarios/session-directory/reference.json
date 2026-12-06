@@ -1,0 +1,21 @@
+{
+  "accepted": "accepted",
+  "entries": [
+    "session",
+    "model_change",
+    "thinking_level_change"
+  ],
+  "matchingSessionId": true,
+  "modes": [
+    "700",
+    "700",
+    "600"
+  ],
+  "rejected": "indeterminate",
+  "error": {
+    "code": "indeterminate",
+    "message": "The operation started but its outcome is unknown. Inspect the current session before retrying.",
+    "retryable": false
+  },
+  "refusedParentEntries": []
+}

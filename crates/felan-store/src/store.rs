@@ -339,6 +339,17 @@ pub(crate) fn metadata_copy(s: &Value) -> Value {
             .collect(),
     )
 }
+fn collect_session_metadatas(
+    sessions: &[Arc<Value>],
+    root: Option<&str>,
+    mut copy: impl FnMut(&Value) -> Value,
+) -> Vec<Value> {
+    sessions
+        .iter()
+        .filter(|row| root.is_none_or(|id| row["root"] == id))
+        .map(|row| copy(row))
+        .collect()
+}
 pub(crate) fn written_at(p: &str) -> Option<i64> {
     let t = std::fs::metadata(p).ok()?.modified().ok()?;
     Some(match t.duration_since(UNIX_EPOCH) {
@@ -481,13 +492,18 @@ impl ControlStore {
         self.state.find(Table::Sessions, id).map(metadata_copy)
     }
     pub fn session_metadatas(&self) -> Result<Vec<Value>> {
+        self.collect_session_metadatas(None)
+    }
+    pub fn session_metadatas_for_root(&self, root: &str) -> Result<Vec<Value>> {
+        self.collect_session_metadatas(Some(root))
+    }
+    fn collect_session_metadatas(&self, root: Option<&str>) -> Result<Vec<Value>> {
         self.assert_current()?;
-        Ok(self
-            .state
-            .sessions
-            .iter()
-            .map(|r| metadata_copy(r))
-            .collect())
+        Ok(collect_session_metadatas(
+            &self.state.sessions,
+            root,
+            metadata_copy,
+        ))
     }
     pub fn find_session_metadata(&self, id: &str) -> Result<Option<Value>> {
         self.assert_current()?;
@@ -620,5 +636,28 @@ fn check_clock(now: i64) -> Result<()> {
         Err(invalid("Invalid clock."))
     } else {
         Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn execution_scope_filters_before_copying_metadata() {
+        let rows = [
+            Arc::new(json!({"id":"a","root":"a","projections":[{"large":"ignored"}]})),
+            Arc::new(json!({"id":"b","root":"b"})),
+            Arc::new(json!({"id":"child-b","root":"b","parent":"b"})),
+            Arc::new(json!({"id":"child-a","root":"a","parent":"a"})),
+        ];
+        let mut copied = Vec::new();
+        let result = collect_session_metadatas(&rows, Some("a"), |row| {
+            copied.push(row["id"].as_str().unwrap().to_owned());
+            metadata_copy(row)
+        });
+        assert_eq!(copied, ["a", "child-a"]);
+        assert_eq!(result.len(), 2);
+        assert!(result.iter().all(|row| row.get("projections").is_none()));
     }
 }

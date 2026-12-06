@@ -7,8 +7,22 @@ use felan_extension::services::{
 };
 use hmac::{Hmac, KeyInit, Mac};
 use serde_json::{Value, json};
-use sha2::{Digest, Sha256};
-use std::{fs::OpenOptions, io::Read, os::unix::fs::OpenOptionsExt, path::Path};
+use sha2::Sha256;
+use std::{
+    collections::HashMap,
+    fs::{self, OpenOptions},
+    io::Read,
+    os::unix::fs::{MetadataExt, OpenOptionsExt},
+    path::{Path, PathBuf},
+    sync::{Arc, Mutex},
+};
+
+const MAX_TRANSCRIPT_BYTES: u64 = 64 * 1024 * 1024;
+const MAX_RESULT_BYTES: usize = 64 * 1024;
+
+#[cfg(test)]
+#[path = "../../tests/executions/records.rs"]
+mod tests;
 
 pub(super) fn validate(i: &ExecutionInput) -> SessionResult<()> {
     let identifier =
@@ -118,7 +132,7 @@ pub(super) fn result_text(message: &Value) -> String {
 #[derive(Default)]
 struct Statistics {
     usage: [f64; 6],
-    result: Option<String>,
+    result: Option<(String, bool)>,
 }
 impl Statistics {
     fn add(&mut self, entry: &Value, completed: Option<&str>) -> Option<()> {
@@ -143,42 +157,146 @@ impl Statistics {
             return None;
         }
         if completed.is_some_and(|when| text(&entry["timestamp"]) <= when) {
-            self.result = Some(result_text(msg));
+            let result = result_text(msg);
+            let truncated = result.len() > MAX_RESULT_BYTES;
+            self.result = Some((
+                if truncated {
+                    prefix(&result, MAX_RESULT_BYTES).to_owned()
+                } else {
+                    result
+                },
+                truncated,
+            ));
         }
         Some(())
     }
 }
-fn stats(registry: &Registry, row: &Value) -> Option<Statistics> {
-    let id = text(&row["id"]);
-    let e = &row["execution"];
-    let completed = e["completedAt"]
+#[derive(PartialEq, Eq)]
+struct FileVersion {
+    size: u64,
+    modified: (i64, i64),
+    identity: (u64, u64),
+}
+impl FileVersion {
+    fn read(path: &Path) -> Option<Self> {
+        let meta = fs::symlink_metadata(path).ok()?;
+        Self::from_metadata(&meta)
+    }
+    fn from_metadata(meta: &fs::Metadata) -> Option<Self> {
+        (meta.is_file() && meta.len() <= MAX_TRANSCRIPT_BYTES).then(|| Self {
+            size: meta.len(),
+            modified: (meta.mtime(), meta.mtime_nsec()),
+            identity: (meta.dev(), meta.ino()),
+        })
+    }
+}
+
+struct Cached {
+    path: PathBuf,
+    version: FileVersion,
+    outcome: Option<String>,
+    completed: Option<String>,
+    stats: Option<Arc<Statistics>>,
+}
+
+#[derive(Default)]
+pub(super) struct Summaries {
+    cache: Mutex<HashMap<String, Cached>>,
+    #[cfg(test)]
+    opens: std::sync::atomic::AtomicUsize,
+}
+impl Summaries {
+    #[cfg(test)]
+    pub(super) fn opens(&self) -> usize {
+        self.opens.load(std::sync::atomic::Ordering::Relaxed)
+    }
+
+    fn retained(&self, row: &Value, path: Option<PathBuf>) -> Option<Arc<Statistics>> {
+        let id = text(&row["id"]);
+        let e = &row["execution"];
+        let outcome = e["outcome"].as_str();
+        let completed = e["completedAt"].as_str();
+        let mut cache = self.cache.lock().unwrap();
+        let Some((path, version)) = path.and_then(|path| {
+            let version = FileVersion::read(&path)?;
+            Some((path, version))
+        }) else {
+            cache.remove(id);
+            return None;
+        };
+        if let Some(hit) = cache.get(id)
+            && hit.path == path
+            && hit.version == version
+            && hit.outcome.as_deref() == outcome
+            && hit.completed.as_deref() == completed
+        {
+            return hit.stats.clone();
+        }
+        #[cfg(test)]
+        self.opens
+            .fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        let stats = read_statistics(&path, &version, id, result_time(e)).map(Arc::new);
+        cache.insert(
+            id.to_owned(),
+            Cached {
+                path,
+                version,
+                outcome: outcome.map(str::to_owned),
+                completed: completed.map(str::to_owned),
+                stats: stats.clone(),
+            },
+        );
+        stats
+    }
+}
+
+fn result_time(execution: &Value) -> Option<&str> {
+    execution["completedAt"]
         .as_str()
-        .filter(|_| e["outcome"] == "completed");
-    let mut stats = Statistics::default();
+        .filter(|_| execution["outcome"] == "completed")
+}
+
+fn stats(registry: &Registry, row: &Value) -> Option<Arc<Statistics>> {
+    let id = text(&row["id"]);
     if let Ok(entry) = registry.entry(id) {
+        let mut stats = Statistics::default();
+        let completed = result_time(&row["execution"]);
         entry.engine.read_transcript(|t| {
             t.entries()
                 .try_for_each(|entry| stats.add(entry, completed))
         })?;
-        return Some(stats);
+        return Some(Arc::new(stats));
     }
     let path = registry
         .input
         .owner
         .assert_owns_path(Path::new(text(&row["piPath"])))
-        .ok()?;
-    const MAX: u64 = 64 * 1024 * 1024;
+        .ok();
+    registry.executions.summaries.retained(row, path)
+}
+
+fn read_statistics(
+    path: &Path,
+    version: &FileVersion,
+    id: &str,
+    completed: Option<&str>,
+) -> Option<Statistics> {
     let f = OpenOptions::new()
         .read(true)
         .custom_flags(nix::libc::O_NOFOLLOW | nix::libc::O_NONBLOCK)
         .open(path)
         .ok()?;
-    let meta = f.metadata().ok()?;
-    if !meta.is_file() || meta.len() > MAX {
+    if FileVersion::from_metadata(&f.metadata().ok()?).as_ref() != Some(version) {
         return None;
     }
     let mut data = String::new();
-    if f.take(MAX + 1).read_to_string(&mut data).ok()? as u64 > MAX {
+    if (&f)
+        .take(MAX_TRANSCRIPT_BYTES + 1)
+        .read_to_string(&mut data)
+        .ok()? as u64
+        > MAX_TRANSCRIPT_BYTES
+        || FileVersion::from_metadata(&f.metadata().ok()?).as_ref() != Some(version)
+    {
         return None;
     }
     let mut lines = data.lines().filter(|s| !s.trim().is_empty());
@@ -189,6 +307,7 @@ fn stats(registry: &Registry, row: &Value) -> Option<Statistics> {
     {
         return None;
     }
+    let mut stats = Statistics::default();
     for line in lines {
         stats.add(&felan_json::parse(line).ok()?, completed)?;
     }
@@ -202,15 +321,14 @@ fn prefix(s: &str, max: usize) -> &str {
 pub(super) fn view(registry: &Registry, row: &Value) -> Execution {
     let e = &row["execution"];
     let stat = stats(registry, row);
-    let plain = stat.as_ref().and_then(|s| s.result.as_deref());
+    let plain = stat.as_ref().and_then(|s| s.result.as_ref());
     let err = e
         .get("error")
         .map(|e| format!("{}: {}", text(&e["code"]), text(&e["message"])));
     let result = if plain.is_some() || err.is_some() {
-        let text = plain.unwrap_or("");
         Some(ExecutionResult {
-            text: prefix(text, 64 * 1024).into(),
-            truncated: text.len() > 64 * 1024,
+            text: plain.map_or_else(String::new, |(text, _)| text.clone()),
+            truncated: plain.is_some_and(|(_, truncated)| *truncated),
             error: err.map(|s| prefix(&s, 4096).into()),
         })
     } else {
@@ -257,28 +375,16 @@ pub(super) fn view(registry: &Registry, row: &Value) -> Execution {
 pub(super) fn page(
     session: &str,
     key: &[u8; 32],
-    rows: Vec<Execution>,
+    descendants: bool,
+    rows: &[Value],
     opts: PageOptions,
+    mut view: impl FnMut(&Value) -> Execution,
 ) -> SessionResult<Page<Execution>> {
     let invalid = || error(Code::Invalid);
     let limit = opts.limit.unwrap_or(256);
     if !(1..=256).contains(&limit) {
         return Err(invalid());
     }
-    let docs: Vec<_> = rows
-        .iter()
-        .map(|r| felan_json::to_string(&wire(r)))
-        .collect();
-    let mut revision = Sha256::new();
-    revision.update(b"[");
-    for (i, doc) in docs.iter().enumerate() {
-        if i > 0 {
-            revision.update(b",");
-        }
-        revision.update(doc);
-    }
-    revision.update(b"]");
-    let revision = hex::encode(revision.finalize());
     let sign = |body: &[u8]| {
         let mut h = Hmac::<Sha256>::new_from_slice(key).expect("HMAC accepts a 32-byte key");
         h.update(session.as_bytes());
@@ -296,41 +402,39 @@ pub(super) fn page(
         sign(&body).verify_slice(&mac).map_err(|_| invalid())?;
         let raw = std::str::from_utf8(&body).map_err(|_| invalid())?;
         let cursor = felan_json::parse(raw).map_err(|_| invalid())?;
-        if cursor["revision"] != revision {
-            return Err(error(Code::Stale));
+        if cursor["descendants"].as_bool() != Some(descendants) {
+            return Err(invalid());
         }
-        cursor["offset"]
-            .as_u64()
-            .and_then(|n| usize::try_from(n).ok())
-            .filter(|n| *n <= rows.len())
-            .ok_or_else(invalid)?
+        let after = cursor["after"].as_str().ok_or_else(invalid)?;
+        rows.iter()
+            .position(|row| row["id"] == after)
+            .ok_or_else(|| error(Code::Stale))?
+            + 1
     } else {
         0
     };
     let mut bytes = 1024;
-    let end = start
-        + docs
-            .iter()
-            .skip(start)
-            .take(limit as usize)
-            .take_while(|doc| {
-                bytes += doc.len() + 1;
-                bytes <= 12 * 1024 * 1024
-            })
-            .count();
-    if start == end && end < rows.len() {
+    let mut items = Vec::new();
+    for row in rows.iter().skip(start).take(limit as usize) {
+        let item = view(row);
+        bytes += felan_json::to_string(&wire(&item)).len() + 1;
+        if bytes > 12 * 1024 * 1024 {
+            break;
+        }
+        items.push(item);
+    }
+    let end = start + items.len();
+    if items.is_empty() && end < rows.len() {
         return Err(error(Code::Oversize));
     }
     let next_cursor = (end < rows.len()).then(|| {
-        let body = felan_json::to_string(&json!({"revision":revision,"offset":end}));
+        let body =
+            felan_json::to_string(&json!({"after":rows[end - 1]["id"],"descendants":descendants}));
         format!(
             "{}.{}",
             B64.encode(&body),
             B64.encode(sign(body.as_bytes()).finalize().into_bytes())
         )
     });
-    Ok(Page {
-        items: rows.into_iter().skip(start).take(end - start).collect(),
-        next_cursor,
-    })
+    Ok(Page { items, next_cursor })
 }

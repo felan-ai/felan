@@ -8,7 +8,7 @@ The coordinating session adds an entry in the commit that fixes the defect or th
 
 | Group | Entries |
 | --- | ---: |
-| Defects of the Rust port | 98 |
+| Defects of the Rust port | 101 |
 | Bugs of the TypeScript original | 9 |
 | Defects of comparison tools, fixtures and recordings | 40 |
 
@@ -23,7 +23,7 @@ Counts by crate or tool are below. The shared WAL readiness check appears under 
 | `felan-catalog` | 2 | 0 | 0 |
 | `felan-cli` | 0 | 1 | 0 |
 | `felan-client` | 1 | 0 | 0 |
-| `felan-daemon` | 34 | 0 | 2 |
+| `felan-daemon` | 35 | 0 | 2 |
 | `felan-daemon-bin` | 3 | 0 | 0 |
 | `felan-engine` | 9 | 0 | 0 |
 | `felan-ext-claude-code` | 3 | 1 | 0 |
@@ -34,6 +34,7 @@ Counts by crate or tool are below. The shared WAL readiness check appears under 
 | `felan-ext-memory` | 4 | 2 | 2 |
 | `felan-ext-prewalk` | 1 | 0 | 0 |
 | `felan-extension` | 2 | 0 | 0 |
+| `felan-models` | 2 | 0 | 0 |
 | `felan-models-anthropic` | 1 | 0 | 0 |
 | `felan-models-google` | 0 | 0 | 1 |
 | `felan-models-responses` | 1 | 0 | 0 |
@@ -1129,6 +1130,39 @@ Counts by crate or tool are below. The shared WAL readiness check appears under 
 | Cause | The broker woke the child and yielded once before queuing the reply. The child could get through its turn and publish during that yield. This path now delivers the answer after queuing the reply. |
 | Fix | `631426a5` |
 | Held by | `child-question-answer` on `k18`. |
+
+### R-099 A child session's process was stored under the child as its root
+
+| Field | Record |
+| --- | --- |
+| Found | 2026-12-06. A new test for the eviction rules of main's `b644dff8` started a process in a child session and read the stored row. |
+| Where | `felan-daemon` |
+| Symptom | A process or stdio transport started by a child session, such as a subagent's MCP server, was recorded with the child's id in the place of the id of the root of its tree. A listing by root did not contain it, a root did not count it as work in its tree, and the store could refuse the launch as a root mismatch. |
+| Cause | The process runtime of a session used the session's own id as the root when it built the row. It now carries the root of the tree. |
+| Fix | The commit that adds this entry. |
+| Held by | `a_childs_stdio_transport_does_not_block_eviction` in `crates/felan-daemon/tests/executions/residency.rs`. |
+
+### R-100 A reply that was only a byte order mark counted as text
+
+| Field | Record |
+| --- | --- |
+| Found | 2026-12-06. Recording the Completions adapter again at Pi 1.8.0 added cases around empty replies, and one differed in the Rust replay. |
+| Where | `felan-models` |
+| Symptom | A provider reply that consisted of a byte order mark alone was treated as visible output. The original treats it as empty, because JavaScript's `trim` removes the mark. |
+| Cause | The Rust check for visible text used a trim that keeps U+FEFF. |
+| Fix | `b304c9f1` |
+| Held by | The recorded cases of `crates/felan-models`, named in `crates/felan-models/recording-changes.md`. |
+
+### R-101 The key order of a reasoning signature differed after a key was set to nothing
+
+| Field | Record |
+| --- | --- |
+| Found | 2026-12-06. Recording the Completions adapter again at Pi 1.8.0 for signature-only reasoning deltas. |
+| Where | `felan-models` |
+| Symptom | A stored reasoning signature had its keys in another order than the original's when a delta first assigned `undefined` to a key and a later delta gave it a value. The stored message differed byte for byte. |
+| Cause | In JavaScript an assignment of `undefined` creates the key and fixes its place. The Rust code skipped the absent value and placed the key at the later write. |
+| Fix | `b304c9f1` |
+| Held by | The recorded cases of `crates/felan-models`, named in `crates/felan-models/recording-changes.md`. |
 
 ## Bugs of the TypeScript original found while porting
 

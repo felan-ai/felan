@@ -6,13 +6,36 @@ use std::{
     path::{Path, PathBuf},
     sync::{
         Arc, Mutex, Weak,
-        atomic::{AtomicBool, Ordering},
+        atomic::{AtomicBool, AtomicUsize, Ordering},
     },
 };
 
 fn err(e: impl ToString) -> Error {
     Error::message(e.to_string())
 }
+
+tokio::task_local! { static PASSIVE: (); }
+
+#[derive(Default)]
+struct Operations {
+    active: AtomicUsize,
+}
+impl Operations {
+    fn begin(&self) -> Option<Operation<'_>> {
+        if PASSIVE.try_with(|_| ()).is_ok() {
+            return None;
+        }
+        self.active.fetch_add(1, Ordering::AcqRel);
+        Some(Operation(self))
+    }
+}
+struct Operation<'a>(&'a Operations);
+impl Drop for Operation<'_> {
+    fn drop(&mut self) {
+        self.0.active.fetch_sub(1, Ordering::AcqRel);
+    }
+}
+
 #[derive(Clone)]
 pub(crate) struct ProcessRuntime {
     registry: Weak<Registry>,
@@ -20,6 +43,8 @@ pub(crate) struct ProcessRuntime {
     root_session: String,
     raw: Arc<dyn AgentRuntime>,
     session_storage: ProcessStorage,
+    agent_storage: ProcessStorage,
+    operations: Arc<Operations>,
     logger: Option<Arc<dyn Logger>>,
     closed: Arc<AtomicBool>,
 }
@@ -30,19 +55,34 @@ impl ProcessRuntime {
         root: &str,
         raw: Arc<dyn AgentRuntime>,
     ) -> Arc<Self> {
+        let operations = Arc::new(Operations::default());
+        let session_storage = ProcessStorage {
+            registry: Arc::downgrade(registry),
+            session: session.into(),
+            raw: raw.clone(),
+            scope: StorageScope::Session,
+            operations: operations.clone(),
+        };
         Arc::new(Self {
             registry: Arc::downgrade(registry),
             session: session.into(),
             root_session: root.into(),
             logger: registry.agent_logs.logger(raw.clone()),
-            session_storage: ProcessStorage {
-                registry: Arc::downgrade(registry),
-                session: session.into(),
-                raw: raw.clone(),
+            agent_storage: ProcessStorage {
+                scope: StorageScope::Agent,
+                ..session_storage.clone()
             },
+            session_storage,
+            operations,
             raw,
             closed: Default::default(),
         })
+    }
+    pub(crate) fn root_session(&self) -> &str {
+        &self.root_session
+    }
+    pub(crate) fn has_blocking_operations(&self) -> bool {
+        self.operations.active.load(Ordering::Acquire) != 0
     }
     pub(crate) fn revoke(&self) {
         self.closed.store(true, Ordering::Release);
@@ -66,6 +106,7 @@ impl ProcessRuntime {
         transport: bool,
         start: impl Future<Output = Result<Arc<P>>> + Send,
     ) -> Result<Arc<Tracked<P>>> {
+        let _operation = self.operations.begin();
         let r = self.current()?;
         if r.draining.load(Ordering::Acquire) {
             return Err(err("Session runtime is closed to new work."));
@@ -80,7 +121,7 @@ impl ProcessRuntime {
         {
             return Err(err("Process identity is already registered."));
         }
-        let mut view = json!({"id":id,"session":self.session,"root":self.session,"kind":kind,"state":"running","command":bounded_text(cmd,16384),"startedAt":now(),"controllable":false,"outputOffset":0});
+        let mut view = json!({"id":id,"session":self.session,"root":self.root_session,"kind":kind,"state":"running","command":bounded_text(cmd,16384),"startedAt":now(),"controllable":false,"outputOffset":0});
         r.processes.update(&r, &view, true).map_err(err)?;
         let raw = match start.await {
             Ok(p) => p,
@@ -104,6 +145,7 @@ impl ProcessRuntime {
             view: Mutex::new(view),
             raw,
             id: id.into(),
+            transport,
             disposed: false.into(),
         });
         r.processes.register(id, process.clone(), transport);
@@ -114,10 +156,16 @@ struct Tracked<P: ?Sized> {
     owner: ProcessRuntime,
     view: Mutex<Value>,
     id: String,
+    transport: bool,
     disposed: AtomicBool,
     raw: Arc<P>,
 }
 impl<P: ?Sized> Tracked<P> {
+    fn read_operation(&self) -> Option<Operation<'_>> {
+        (!self.transport)
+            .then(|| self.owner.operations.begin())
+            .flatten()
+    }
     fn current(&self) -> Result<Arc<Registry>> {
         if self.disposed.load(Ordering::Acquire) {
             return Err(err("Process handle is disposed."));
@@ -154,6 +202,7 @@ impl<P: AgentRuntimeProcess + ?Sized> AgentRuntimeProcess for Tracked<P> {
         self.raw.pid()
     }
     async fn read(&self, offset: u64, o: &ProcessReadOptions) -> Result<ProcessSnapshot> {
+        let _operation = self.read_operation();
         let r = self.current()?;
         let snapshot = self.raw.read(offset, o).await?;
         self.current()?;
@@ -161,18 +210,22 @@ impl<P: AgentRuntimeProcess + ?Sized> AgentRuntimeProcess for Tracked<P> {
         Ok(snapshot)
     }
     async fn write(&self, data: &[u8]) -> Result<()> {
+        let _operation = self.owner.operations.begin();
         self.current()?;
         self.raw.write(data).await
     }
     async fn interrupt(&self) -> Result<()> {
+        let _operation = self.owner.operations.begin();
         self.current()?;
         self.raw.interrupt().await
     }
     async fn terminate(&self, signal: TerminationSignal) -> Result<()> {
+        let _operation = self.owner.operations.begin();
         self.current()?;
         self.raw.terminate(signal).await
     }
     async fn dispose(&self) -> Result<()> {
+        let _operation = self.owner.operations.begin();
         // A runtime may discard the exit state of a disposed handle, so it is read first.
         let unread = {
             let view = self.view.lock().unwrap();
@@ -211,6 +264,7 @@ impl<P: AgentRuntimeProcess + ?Sized> AgentRuntimeProcess for Tracked<P> {
 #[async_trait]
 impl AgentRuntimeStdioProcess for Tracked<dyn AgentRuntimeStdioProcess> {
     async fn read_stdout(&self, offset: u64, o: &ProcessReadOptions) -> Result<ProcessSnapshot> {
+        let _operation = self.read_operation();
         let r = self.current()?;
         let snapshot = self.raw.read_stdout(offset, o).await?;
         self.current()?;
@@ -218,6 +272,7 @@ impl AgentRuntimeStdioProcess for Tracked<dyn AgentRuntimeStdioProcess> {
         Ok(snapshot)
     }
     async fn read_stderr(&self, offset: u64, o: &ProcessReadOptions) -> Result<ProcessSnapshot> {
+        let _operation = self.read_operation();
         let r = self.current()?;
         let snapshot = self.raw.read_stderr(offset, o).await?;
         self.current()?;
@@ -225,6 +280,7 @@ impl AgentRuntimeStdioProcess for Tracked<dyn AgentRuntimeStdioProcess> {
         Ok(snapshot)
     }
     async fn close_input(&self) -> Result<()> {
+        let _operation = self.owner.operations.begin();
         if self.disposed.load(Ordering::Acquire) {
             return Ok(());
         }
@@ -259,7 +315,7 @@ impl AgentRuntimeTerminals for ProcessRuntime {
     fn attach(&self, id: &str) -> Option<Arc<dyn AgentRuntimeProcess>> {
         let r = self.current().ok()?;
         let row = r.input.store.lock().unwrap().resource(id).ok()??;
-        if row["root"] != self.session || row["kind"] != "pty" {
+        if row["session"] != self.session || row["kind"] != "pty" {
             return None;
         }
         r.processes.handle(id)
@@ -293,6 +349,7 @@ impl AgentRuntimeProcesses for ProcessRuntime {
         o: &StdioProcessOptions,
     ) -> Result<Arc<dyn AgentRuntimeStdioProcess>> {
         if o.unlisted {
+            let _operation = self.operations.begin();
             self.current()?;
             return self
                 .raw
@@ -344,10 +401,12 @@ impl AgentRuntime for ProcessRuntime {
         self.logger.as_deref().unwrap_or_else(|| self.raw.logger())
     }
     fn private_runtime(&self) -> Option<&dyn AgentRuntimePrivateRuntime> {
-        self.raw.private_runtime()
+        self.raw
+            .private_runtime()
+            .map(|_| self as &dyn AgentRuntimePrivateRuntime)
     }
     fn files(&self) -> Option<&dyn RuntimeFiles> {
-        self.raw.files()
+        self.raw.files().map(|_| self as &dyn RuntimeFiles)
     }
     fn tasks(&self) -> Option<&dyn AgentRuntimeTasks> {
         Some(self)
@@ -355,7 +414,7 @@ impl AgentRuntime for ProcessRuntime {
     fn storage(&self, scope: StorageScope) -> &dyn AgentRuntimeStorage {
         match scope {
             StorageScope::Session => &self.session_storage,
-            _ => self.raw.storage(scope),
+            StorageScope::Agent => &self.agent_storage,
         }
     }
     async fn exec(
@@ -364,12 +423,15 @@ impl AgentRuntime for ProcessRuntime {
         args: &[String],
         options: &ExecOptions,
     ) -> Result<ExecResult> {
+        let _operation = self.operations.begin();
         self.raw.exec(command, args, options).await
     }
     async fn shell(&self, command: &str, options: &ShellOptions) -> Result<ExecResult> {
+        let _operation = self.operations.begin();
         self.raw.shell(command, options).await
     }
     async fn read_file(&self, path: &Path, options: &FileReadOptions) -> Result<Vec<u8>> {
+        let _operation = self.operations.begin();
         self.raw.read_file(path, options).await
     }
     async fn write_file(
@@ -378,25 +440,30 @@ impl AgentRuntime for ProcessRuntime {
         content: &[u8],
         options: &FileWriteOptions,
     ) -> Result<()> {
+        let _operation = self.operations.begin();
         self.raw.write_file(path, content, options).await
     }
     async fn list_files(&self, path: &Path, options: &ListFilesOptions) -> Result<Vec<PathBuf>> {
+        let _operation = self.operations.begin();
         self.raw.list_files(path, options).await
     }
     async fn mkdir(&self, path: &Path, recursive: bool) -> Result<()> {
+        let _operation = self.operations.begin();
         self.raw.mkdir(path, recursive).await
     }
     async fn remove(&self, path: &Path, recursive: bool) -> Result<()> {
+        let _operation = self.operations.begin();
         self.raw.remove(path, recursive).await
     }
     async fn read_agent_file(&self, path: &Path) -> Result<Vec<u8>> {
+        let _operation = self.operations.begin();
         self.raw.read_agent_file(path).await
     }
     fn get_environment_variable(&self, name: &str) -> Result<Option<String>> {
         self.raw.get_environment_variable(name)
     }
     async fn passive(&self, operation: PassiveOperation<'_>) -> Result<()> {
-        self.raw.passive(operation).await
+        PASSIVE.scope((), self.raw.passive(operation)).await
     }
 }
 
@@ -431,30 +498,96 @@ impl AgentRuntimeTasks for ProcessRuntime {
     }
 }
 
+impl ProcessRuntime {
+    fn runtime_files(&self) -> Result<&dyn RuntimeFiles> {
+        self.raw
+            .files()
+            .ok_or_else(|| err("Runtime files unavailable"))
+    }
+}
+
+#[async_trait]
+impl RuntimeFiles for ProcessRuntime {
+    async fn inspect(&self, path: &Path) -> Result<RuntimeFileInfo> {
+        let _operation = self.operations.begin();
+        self.runtime_files()?.inspect(path).await
+    }
+    async fn canonical_path(&self, path: &Path) -> Result<PathBuf> {
+        let _operation = self.operations.begin();
+        self.runtime_files()?.canonical_path(path).await
+    }
+    async fn move_file(&self, source: &Path, target: &Path) -> Result<()> {
+        let _operation = self.operations.begin();
+        self.runtime_files()?.move_file(source, target).await
+    }
+    async fn remove_empty_directory(&self, path: &Path) -> Result<()> {
+        let _operation = self.operations.begin();
+        self.runtime_files()?.remove_empty_directory(path).await
+    }
+    async fn touch(&self, path: &Path, modified_at: f64) -> Result<()> {
+        let _operation = self.operations.begin();
+        self.runtime_files()?.touch(path, modified_at).await
+    }
+    async fn ensure_private_directory(&self, path: &Path, recursive: bool) -> Result<()> {
+        let _operation = self.operations.begin();
+        self.runtime_files()?
+            .ensure_private_directory(path, recursive)
+            .await
+    }
+    async fn snapshot(&self, path: &Path, max_bytes: usize) -> Result<RuntimeFileSnapshot> {
+        let _operation = self.operations.begin();
+        self.runtime_files()?.snapshot(path, max_bytes).await
+    }
+    async fn append(
+        &self,
+        path: &Path,
+        content: &[u8],
+        expected: Option<&RuntimeFileInfo>,
+    ) -> Result<()> {
+        let _operation = self.operations.begin();
+        self.runtime_files()?.append(path, content, expected).await
+    }
+}
+
+#[async_trait]
+impl AgentRuntimePrivateRuntime for ProcessRuntime {
+    async fn ensure_directory(&self, namespace: &str) -> Result<PathBuf> {
+        let _operation = self.operations.begin();
+        self.raw
+            .private_runtime()
+            .ok_or_else(|| err("Private runtime unavailable"))?
+            .ensure_directory(namespace)
+            .await
+    }
+}
+
 #[derive(Clone)]
 struct ProcessStorage {
     registry: Weak<Registry>,
     session: String,
     raw: Arc<dyn AgentRuntime>,
+    scope: StorageScope,
+    operations: Arc<Operations>,
 }
 
 #[async_trait]
 impl AgentRuntimeStorage for ProcessStorage {
     fn root(&self) -> &Path {
-        self.raw.storage(StorageScope::Session).root()
+        self.raw.storage(self.scope).root()
     }
     async fn read_file(&self, path: &Path, options: &FileReadOptions) -> Result<Vec<u8>> {
-        self.raw
-            .storage(StorageScope::Session)
-            .read_file(path, options)
-            .await
+        let _operation = self.operations.begin();
+        self.raw.storage(self.scope).read_file(path, options).await
     }
     async fn write_file(&self, path: &Path, content: &[u8]) -> Result<()> {
+        let _operation = self.operations.begin();
         self.raw
-            .storage(StorageScope::Session)
+            .storage(self.scope)
             .write_file(path, content)
             .await?;
-        if let Some(registry) = self.registry.upgrade() {
+        if matches!(self.scope, StorageScope::Session)
+            && let Some(registry) = self.registry.upgrade()
+        {
             registry
                 .observe_detached_process(&self.session, self.root(), path, content)
                 .map_err(err)?;
@@ -462,27 +595,54 @@ impl AgentRuntimeStorage for ProcessStorage {
         Ok(())
     }
     async fn append_file(&self, path: &Path, content: &[u8]) -> Result<()> {
+        let _operation = self.operations.begin();
         self.raw
-            .storage(StorageScope::Session)
+            .storage(self.scope)
             .append_file(path, content)
             .await
     }
     async fn list_files(&self, path: &Path, options: &ListFilesOptions) -> Result<Vec<PathBuf>> {
-        self.raw
-            .storage(StorageScope::Session)
-            .list_files(path, options)
-            .await
+        let _operation = self.operations.begin();
+        self.raw.storage(self.scope).list_files(path, options).await
     }
     async fn mkdir(&self, path: &Path, recursive: bool) -> Result<()> {
-        self.raw
-            .storage(StorageScope::Session)
-            .mkdir(path, recursive)
-            .await
+        let _operation = self.operations.begin();
+        self.raw.storage(self.scope).mkdir(path, recursive).await
     }
     async fn remove(&self, path: &Path, recursive: bool) -> Result<()> {
-        self.raw
-            .storage(StorageScope::Session)
-            .remove(path, recursive)
-            .await
+        let _operation = self.operations.begin();
+        self.raw.storage(self.scope).remove(path, recursive).await
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[tokio::test]
+    async fn operation_count_tracks_active_futures_but_not_passive_ones() {
+        use std::{
+            future::pending,
+            task::{Context, Waker},
+        };
+
+        let operations = Operations::default();
+        {
+            let mut work = std::pin::pin!(async {
+                let _guard = operations.begin();
+                pending::<()>().await;
+            });
+            assert!(
+                work.as_mut()
+                    .poll(&mut Context::from_waker(Waker::noop()))
+                    .is_pending()
+            );
+            assert_eq!(operations.active.load(Ordering::Acquire), 1);
+            PASSIVE
+                .scope((), async { assert!(operations.begin().is_none()) })
+                .await;
+            assert_eq!(operations.active.load(Ordering::Acquire), 1);
+        }
+        assert_eq!(operations.active.load(Ordering::Acquire), 0);
     }
 }

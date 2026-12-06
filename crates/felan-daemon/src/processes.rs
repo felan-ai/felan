@@ -165,6 +165,14 @@ impl Processes {
             .filter(|id| views.get(*id).is_some_and(|v| v["state"] == "running"))
             .count()
     }
+    pub(crate) fn blocks_eviction(&self, rows: &[Arc<Value>], session: Option<&str>) -> bool {
+        let transports = self.transports.lock().unwrap();
+        rows.iter().any(|row| {
+            session.is_none_or(|id| row["session"] == id)
+                && matches!(row["state"].as_str(), Some("running" | "reconciling"))
+                && !transports.contains(row["id"].as_str().unwrap())
+        })
+    }
     pub(crate) fn views(&self, rows: &[Arc<Value>]) -> Vec<Value> {
         let views = self.views.lock().unwrap();
         rows.iter()
@@ -178,6 +186,16 @@ impl Processes {
     }
 }
 impl Registry {
+    pub(crate) async fn dispose_child_processes(&self, session: &str, root: &str) -> Result<()> {
+        let rows = self.input.store.lock().unwrap().resources(Some(root))?;
+        for row in rows.iter().filter(|row| row["session"] == session) {
+            if let Some(process) = self.processes.handle(row["id"].as_str().unwrap()) {
+                process.dispose().await.map_err(unavailable)?;
+            }
+        }
+        Ok(())
+    }
+
     pub(crate) fn observe_detached_process(
         &self,
         sid: &str,
