@@ -274,7 +274,7 @@ async fn oauth(
                     let uri = Url::parse(&uri).map_err(|_| failed())?;
                     let (answer, stream) = wait_for_callback(
                         &mut session,
-                        &socket,
+                        socket,
                         &uri,
                         &prompt,
                         provider,
@@ -512,7 +512,7 @@ async fn bind_callback(uri: &str) -> felan_auth::Result<(TcpListener, String)> {
 
 async fn wait_for_callback(
     session: &mut LoginSession,
-    listener: &TcpListener,
+    listener: TcpListener,
     uri: &Url,
     request: &Value,
     provider: &str,
@@ -533,7 +533,7 @@ async fn wait_for_callback(
                 biased;
                 result = &mut answer => break Ok(Winner::Manual(result?)),
                 () = session.wait_for_answer_expiry() => break Ok(Winner::Expired),
-                result = next_request(listener, uri) => result?,
+                result = next_request(&listener, uri) => result?,
             };
             match session.submit_callback(&method, callback.as_str()) {
                 Ok(()) => {
@@ -746,6 +746,109 @@ fn escape_html(text: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[tokio::test]
+    async fn callback_shutdown_closes_spare_socket_and_releases_port() {
+        use super::super::JobState;
+        use felan_models::CancellationToken;
+        use std::{sync::Mutex, task::Poll};
+        use tokio::{sync::watch, time::timeout};
+
+        struct Offline;
+        #[async_trait::async_trait]
+        impl OAuthRuntime for Offline {
+            async fn request(
+                &self,
+                _: felan_auth::Request,
+            ) -> felan_auth::Result<felan_auth::Response> {
+                panic!("Callback test must not reach a provider");
+            }
+        }
+
+        let mut port = 0;
+        for manual in [true, false] {
+            let job = Arc::new(Job {
+                client: "fixture-client".into(),
+                signal: CancellationToken::new(),
+                state: Mutex::new(JobState {
+                    view: json!({"state":"running"}),
+                    answer: None,
+                }),
+                done: watch::channel(false).0,
+            });
+            let mut interaction = Interaction {
+                job: &job,
+                secrets: Vec::new(),
+                remaining: 8,
+            };
+            let mut session = LoginSession::start("openrouter", json!({}), Arc::new(Offline));
+            let LoginStep::PrepareCallback { uri } = session.advance(None).await.unwrap() else {
+                panic!("Expected a callback listener");
+            };
+            let mut uri = Url::parse(&uri).unwrap();
+            uri.set_port(Some(port)).unwrap();
+            let (listener, redirect) = bind_callback(uri.as_str()).await.unwrap();
+            let address = listener.local_addr().unwrap();
+            port = address.port();
+            let uri = Url::parse(&redirect).unwrap();
+            let mut step = session.advance(Some(Ok(redirect))).await.unwrap();
+            while let LoginStep::Notify(_) = step {
+                step = session.advance(None).await.unwrap();
+            }
+            let LoginStep::WaitForCallback { prompt, .. } = step else {
+                panic!("Expected a callback prompt");
+            };
+            let mut client = TcpStream::connect(address).await.unwrap();
+            let waiting = wait_for_callback(
+                &mut session,
+                listener,
+                &uri,
+                &prompt,
+                "openrouter",
+                &mut interaction,
+            );
+            tokio::pin!(waiting);
+            if manual {
+                assert!(matches!(futures::poll!(&mut waiting), Poll::Pending));
+                let prompt_id = job.state.lock().unwrap().view["prompt"]["id"]
+                    .as_str()
+                    .unwrap()
+                    .to_owned();
+                job.answer(&prompt_id, "fixture-manual-code".into())
+                    .unwrap();
+            } else {
+                client
+                    .write_all(
+                        format!(
+                            "GET {}?code=fixture-browser-code HTTP/1.1\r\nHost: {address}\r\n\r\n",
+                            uri.path()
+                        )
+                        .as_bytes(),
+                    )
+                    .await
+                    .unwrap();
+            }
+            let (answer, browser) = timeout(Duration::from_secs(8), waiting)
+                .await
+                .unwrap()
+                .unwrap();
+            if manual {
+                assert_eq!(answer.as_deref(), Some("fixture-manual-code"));
+                assert!(browser.is_none());
+                match timeout(Duration::from_secs(8), client.read(&mut [0]))
+                    .await
+                    .unwrap()
+                {
+                    Ok(0) => (),
+                    Err(error) if error.kind() == io::ErrorKind::ConnectionReset => (),
+                    response => panic!("Spare callback socket survived shutdown: {response:?}"),
+                }
+            } else {
+                assert!(answer.is_none());
+                assert!(browser.is_some());
+            }
+        }
+    }
 
     #[tokio::test]
     async fn callback_http_pages_match_pi_recording() {

@@ -1,5 +1,5 @@
 use super::*;
-use crate::test_support::Fixture;
+use crate::{provider::local::ImageModels, test_support::Fixture};
 use felan_extension::providers::ModelRuntime;
 use felan_runtime::{HostAgentRuntime, HostAgentRuntimeOptions};
 use std::{
@@ -98,6 +98,20 @@ async fn catalog_cache_window_and_failure_publication() {
         return;
     };
     let id = "deepseek";
+    let reference = felan_json::parse(include_str!(
+        "../../../../../../felan-catalog/tests/discovery.json"
+    ))
+    .unwrap();
+    let agent = reference["cases"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|case| case["name"] == "new array shard after a retry")
+        .unwrap()["requests"][0]["userAgent"]
+        .as_str()
+        .unwrap();
+    let version = agent.split_once(' ').unwrap().0;
+    let user_agent = format!("user-agent: {version} (");
     let (host, discovery, listener) = setup(&fixture, id, |_| json!({})).await;
     let path = "/api/models/providers/deepseek?types=chat%2Cimage%2Cclassifier";
     let store = FileModelsStore::new(host.agent_dir.join("models-store.json"));
@@ -105,12 +119,7 @@ async fn catalog_cache_window_and_failure_publication() {
     model["id"] = "fixture-catalog-model".into();
     let signal = CancellationToken::new();
     let (published, ()) = tokio::join!(discovery.refresh(&host, id, &signal), async {
-        let socket = request(
-            &listener,
-            path,
-            &["user-agent: pi/1.7.0", "accept: application/json"],
-        )
-        .await;
+        let socket = request(&listener, path, &[&user_agent, "accept: application/json"]).await;
         reply(
             socket,
             200,
@@ -215,16 +224,32 @@ async fn only_current_radius_refresh_can_publish() {
     .await;
     assert!(old.await.unwrap().is_err());
     drop(old_socket);
+    let catalog = builtin_catalog().provider_models("radius");
+    let typed = |kind| catalog.iter().find(|model| model["type"] == kind).unwrap();
+    let image = typed("image");
+    let classifier = typed("classifier");
     let latest = json!({"baseUrl":"https://fixture.invalid/v1","models":[{
         "id":"latest","name":"Latest","cost":{"input":0,"output":0,"cacheRead":0,"cacheWrite":0},"input":["text"],"contextWindow":10000,"maxTokens":2000,"reasoning":false,
-    }]});
+    }], "decision":[classifier], "images":[image]});
     let store = FileModelsStore::new(host.agent_dir.join("models-store.json"));
     assert!(discovery.current().find(id, "latest").is_none());
     reply(socket, 200, &latest, "").await;
     active.await.unwrap().unwrap();
     let saved = store.read(id).unwrap().unwrap();
     assert_eq!(saved["models"][0]["id"], "latest");
-    assert!(discovery.current().find(id, "latest").is_some());
+    let current = discovery.current();
+    assert!(current.find(id, "latest").is_some());
+    let images = current
+        .available_images(Some(id), &CancellationToken::new())
+        .await
+        .unwrap();
+    assert_eq!(images.len(), 1);
+    assert_eq!(images[0].id, image["id"]);
+    assert_eq!(images[0].api, image["api"]);
+    let reference = format!("{id}/{}", classifier["id"].as_str().unwrap());
+    let (selected, warnings) = current.classifier(&reference).await;
+    assert!(selected.is_some());
+    assert!(warnings.is_empty());
     let signal = CancellationToken::new();
     let last = launch(signal.clone());
     let socket = request(&listener, "/v1/config", &[]).await;

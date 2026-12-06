@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict';
+import { once } from 'node:events';
 import { writeFileSync } from 'node:fs';
+import { createConnection } from 'node:net';
 
 const dist = new URL('../../../packages/agent-core/node_modules/@earendil-works/pi-ai/dist/', import.meta.url);
 const { oauthSuccessHtml } = await import(new URL('utils/oauth-page.js', dist));
@@ -17,11 +19,33 @@ for (const [name, [path, status]] of Object.entries(cases)) {
     providerName: 'Anthropic', host: '127.0.0.1', port: 0, path: '/callback', state: 'expected',
     complete(code) { assert.equal(code, 'fixture-code'); return true; },
   });
+  const { port } = new URL(callback.redirectUri);
+  const spare = name === 'success' ? createConnection({ host: '127.0.0.1', port: Number(port) }) : undefined;
   try {
+    if (spare) await once(spare, 'connect', { signal: AbortSignal.timeout(8000) });
     const response = await fetch(new URL(path, callback.redirectUri));
     assert.equal(response.status, status);
     reference[name] = { path, status, contentType: response.headers.get('content-type'), body: await response.text() };
-  } finally { callback.close(); }
+    if (spare) {
+      assert.equal(spare.destroyed, false);
+      const closed = once(spare, 'close', { signal: AbortSignal.timeout(8000) });
+      callback.close();
+      assert.deepEqual(await closed, [false]);
+      const next = await startOAuthCallbackServer({
+        providerName: 'Anthropic', host: '127.0.0.1', port: Number(port), path: '/callback', state: 'next',
+        complete(code) { assert.equal(code, 'next-code'); return true; },
+      });
+      try {
+        const response = await fetch(new URL('/callback?state=next&code=next-code', next.redirectUri));
+        assert.equal(response.status, 200);
+        assert.equal(await next.wait(), true);
+        await response.arrayBuffer();
+      } finally { next.close(); }
+    }
+  } finally {
+    spare?.destroy();
+    callback.close();
+  }
 }
 writeFileSync(output, `${JSON.stringify(reference, null, 2)}\n`);
 

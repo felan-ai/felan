@@ -766,6 +766,17 @@ impl Models {
         Ok(authenticated)
     }
 
+    async fn image_models(
+        &self,
+        provider: Option<&str>,
+        signal: &CancellationToken,
+    ) -> std::result::Result<Vec<ProviderModel>, String> {
+        let authenticated = self
+            .authenticated_providers("image", provider, signal)
+            .await?;
+        Ok(available_image_models(&self.catalog, &authenticated))
+    }
+
     async fn typed_request(
         &self,
         model: &ProviderModel,
@@ -809,11 +820,10 @@ impl ImageModels for LocalModels {
         provider: Option<&str>,
         signal: &CancellationToken,
     ) -> felan_extension::Result<Vec<ImageModelInfo>> {
-        let authenticated = self
+        Ok(self
             .0
-            .authenticated_providers("image", provider, signal)
-            .await?;
-        Ok(available_image_models(&self.0.catalog, &authenticated)
+            .image_models(provider, signal)
+            .await?
             .iter()
             .map(ProviderModel::image_info)
             .collect())
@@ -827,10 +837,10 @@ impl ImageModels for LocalModels {
     ) -> felan_extension::Result<AssistantImages> {
         let model = self
             .0
-            .catalog
-            .find_of_type("image", &reference.provider, &reference.id)
-            .and_then(|raw| ProviderModel::deserialize(raw).ok())
-            .filter(|model| model.api == "openrouter-images")
+            .image_models(Some(&reference.provider), signal)
+            .await?
+            .into_iter()
+            .find(|model| model.id == reference.id)
             .ok_or("Requested image model is unavailable in this session.")?;
         let options = self
             .0

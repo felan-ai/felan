@@ -19,6 +19,8 @@ try {
   for (const name of ['system', 'dark', 'light']) {
     await exportSessionToHtml(manager, {}, { outputPath: file, themeName: name });
     const html = readFileSync(file, 'utf8');
+    assert.ok(html.includes('?!$&|:<=>@^~]'), 'Expected literal Highlight.js replacement');
+    assert.ok(html.includes('$${totalCost.toFixed(3)}'), 'Expected currency marker in cost expression');
     const css = html.match(/<style>([\s\S]*?)<\/style>/)[1];
     const data = Buffer.from(JSON.stringify({header:{},entries:[],leafId:null})).toString('base64');
     assert.ok(html.includes(`type="application/json">${data}</script>`));
