@@ -1,11 +1,16 @@
 # Handoff
 
-Written for a session that continues the port, last on 2026-12-05. It points to files and repeats little from them. Load the `ultracode` skill before continuing. `MAP.md` has every unit and its state under "Units of the last stage". `docs/rust/DECISIONS.md` has the reasons, `INCOMPATIBILITIES.md` every accepted difference. Paths in this file are relative to `migration/` unless they start with `crates/`, `contract/`, `docs/`, `apps/` or `packages/`.
+Written for a session that continues the port, last on 2026-12-06 during the sync with main. It points to files and repeats little from them. Load the `ultracode` skill before continuing. `MAP.md` has every unit and its state under "Units of the last stage". `docs/rust/DECISIONS.md` has the reasons, `INCOMPATIBILITIES.md` every accepted difference. Paths in this file are relative to `migration/` unless they start with `crates/`, `contract/`, `docs/`, `apps/` or `packages/`.
 
 Since 2026-12-05 the tree has a new layout (ADR-038): the Cargo workspace is at the repository root, and this directory, `migration/`, holds everything that needs the TypeScript original. `migration/README.md` lists what is where.
 
 ## What the user said last
 
+- 2026-12-06, after trying the trial build:
+  - It is fine to report a new session ready before the extensions finish their startup work, as a recorded incompatibility (unit K22).
+  - The browser permission dialog of the Rust TUI is "only text" and not what the TypeScript TUI shows. Not reproduced: both clients draw the same two screens in tmux. Asked once, the user answered that the original looks different, gave no description, and found the question about the terminal a stupid one (it is Herdr in WezTerm). Do not ask about the terminal again. Open as V10b.
+  - Bring the fixes of main into the port ("rebase maybe") and make sure each is addressed. Done as a merge (ADR-040), with two checklists under `research/`.
+  - Keep track of every bug found and fixed in the port: `BUGS.md`. Every unit reports its defects, and the coordinating session adds them in the commit of the fix.
 - 2026-12-05, after reading `docs/decision-report.html`:
   - Continue, and try the Rust client and daemon on real work first, in a separate home with its own login. The real store comes later (F1).
   - `codemode`: use a proven Rust JavaScript engine if one fits, otherwise the engine in use. None fits, so K15 uses `rquickjs` (`MAP.md`, K15).
@@ -58,14 +63,19 @@ Each comparison tool uses one fixed `/tmp` directory. Never run two runs of the 
 
 ## State
 
-Kept current by the coordinating session. Last written on 2026-12-05 in the evening. No unit is running and the worktree is clean. If this section is stale, `git log`, `git status` and the session task list say what happened since.
+Kept current by the coordinating session. Last written on 2026-12-06 in the morning, with the sync with main under way.
 
-Every unit of the last stage that is not on hold is committed. The reorganization (R1, ADR-038) moved every file and changed four things in the product: the default host configuration is a copy in `crates/felan-daemon-bin/src/host.json`, the versions of the TypeScript release are constants in `felan_protocol::release`, 141 tests carry the `migration` feature marker, and 33 compile-time reads of outside files in test code became run-time reads.
+Main is merged (`003a09a4`, tag `before-main-sync-2026-12-06` on the head before it). The TypeScript workspace is built at `@felan-ai/felan` 0.42.2, daemon 0.8.15, Pi 1.8.0. The session references were recorded again from that build (`13bb6fb9`) and the Rust build reports the new versions. The Rust daemon does not match all of them until the units below are done: after the bash and catalog units it matches everything except the cases that need Antigravity in the host (all of `packaged`, and the configuration frames in `m1`, `k4`, `k8`, `k18`), the HTML export and `k12/k12-image-list`.
 
-Checks of the reorganized tree are listed in the commit that made it and in `MAP.md`, R1. Build directories from before the move hold absolute paths of the old layout: cargo reused them without rebuilding and tests then failed on stale paths. Use a new `CARGO_TARGET_DIR` after any move.
+The table "Sync with main" in `MAP.md` has every unit and its state, and the session task list has the dependencies. `research/main-sync-felan.md` and `research/main-sync-pi.md` are the checklists; their State columns are still "open" and are filled at the end (G2). Prompts are in `prompts/` under the unit keys; `/tmp/ra-out/sync/mkprompt.py` built them from `_common.md` plus a block about the sync, which is in every one of them.
+
+If this session was interrupted: a unit whose files are uncommitted is unfinished. Read its task result, run format, lint and tests on its crates, and either commit or resume it. Units in the same crate run at the same time only when their files do not overlap, and each prompt names its files. The coordinating session gates from the git index, not from the worktree, so half-done files of a running unit stay out: `/tmp/ra-out/sync/gate-build.sh` exports the index, builds the release daemon into `/tmp/felan-verify-sync`, and `/tmp/ra-out/sync/rust-baseline.sh` then compares every host. Both are lost on a reboot; they are a dozen lines each.
+
+The trial binary on this machine is still from `631426a5`, before the merge. Do not install a build for the trial until G2 has passed.
 
 Open next, in this order:
 
+0. Finish the sync with main: the units in `MAP.md`, then K22, then G2.
 1. The user tries the trial: `felan-rs` is installed on this machine (`~/.local/bin/felan-rs`, binary in `~/.local/libexec/felan-rs`, home `~/.felan-rust-trial`, ADR-039, `TRIAL.md`). The installed binary is from `631426a5` and has the codemode tool. The user has to log in there. No provider has been run against a real account yet. Rebuild and reinstall the binary after changes the user should try.
 2. F1 after the trial, with the user's confirmation.
 
