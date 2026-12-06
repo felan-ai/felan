@@ -1,0 +1,95 @@
+{
+  "observations": [
+    {
+      "connection": "a",
+      "models": [
+        {
+          "provider": "antigravity",
+          "id": "gemini-fixture",
+          "label": "Fixture",
+          "thinking": [
+            "off",
+            "minimal",
+            "low",
+            "medium",
+            "high"
+          ]
+        }
+      ]
+    },
+    {
+      "connection": "b",
+      "models": [
+        {
+          "provider": "antigravity",
+          "id": "gemini-fixture",
+          "label": "Fixture",
+          "thinking": [
+            "off",
+            "minimal",
+            "low",
+            "medium",
+            "high"
+          ]
+        }
+      ]
+    },
+    {
+      "connection": "a",
+      "approval": "bash"
+    },
+    {
+      "connection": "b",
+      "approval": "bash"
+    },
+    {
+      "connection": "b",
+      "provider": "antigravity",
+      "model": "gemini-fixture",
+      "stopReason": "stop",
+      "text": "reject: denied"
+    },
+    {
+      "connection": "a",
+      "provider": "antigravity",
+      "model": "gemini-fixture",
+      "stopReason": "stop",
+      "text": "approve: allowed"
+    }
+  ],
+  "invocations": [
+    {
+      "probe": "version"
+    },
+    {
+      "probe": "models"
+    },
+    {
+      "launch": "gemini-fixture-low",
+      "resume": null
+    },
+    {
+      "prompt": "approve"
+    },
+    {
+      "launch": "gemini-fixture-low",
+      "resume": null
+    },
+    {
+      "prompt": "reject"
+    },
+    {
+      "tool": "reject",
+      "id": 7,
+      "isError": true
+    },
+    {
+      "tool": "approve",
+      "id": 7,
+      "isError": false
+    }
+  ],
+  "retainedSessions": 0,
+  "retainedEphemeral": 0,
+  "retainedSockets": 0
+}

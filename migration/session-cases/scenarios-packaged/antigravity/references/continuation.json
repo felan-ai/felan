@@ -1,0 +1,56 @@
+{
+  "observations": [
+    {
+      "connection": "a",
+      "models": [
+        {
+          "provider": "antigravity",
+          "id": "gemini-fixture",
+          "label": "Fixture",
+          "thinking": [
+            "off",
+            "minimal",
+            "low",
+            "medium",
+            "high"
+          ]
+        }
+      ]
+    },
+    {
+      "connection": "a",
+      "provider": "antigravity",
+      "model": "gemini-fixture",
+      "stopReason": "stop",
+      "text": "fixture first reply"
+    },
+    {
+      "connection": "a",
+      "provider": "antigravity",
+      "model": "gemini-fixture",
+      "stopReason": "stop",
+      "text": "fixture second reply"
+    }
+  ],
+  "invocations": [
+    {
+      "probe": "version"
+    },
+    {
+      "probe": "models"
+    },
+    {
+      "launch": "gemini-fixture-low",
+      "resume": null
+    },
+    {
+      "prompt": "first"
+    },
+    {
+      "prompt": "second"
+    }
+  ],
+  "retainedSessions": 0,
+  "retainedEphemeral": 0,
+  "retainedSockets": 0
+}

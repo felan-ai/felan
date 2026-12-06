@@ -11,6 +11,13 @@ use std::sync::{Arc, Mutex};
 pub trait SetupDependencies: Send + Sync {
     fn list(&self) -> &[SetupDependency];
     async fn check(&self, id: &str, runtime: &Arc<dyn AgentRuntime>) -> Result<Value>;
+    async fn additional_model_provider_ready(
+        &self,
+        _runtime: &dyn AgentRuntime,
+        _settings: &Value,
+    ) -> bool {
+        false
+    }
     async fn install(
         &self,
         id: &str,

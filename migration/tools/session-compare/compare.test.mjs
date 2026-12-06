@@ -267,7 +267,8 @@ test('Linux foreground shell launch times allow a same-millisecond pending and s
   const [pending, started, , exited] = processes;
   assert.notEqual(pending.startedAt, started.startedAt);
   pending.startedAt = started.startedAt;
-  const candidate = (platform) => ({ ...ref, 'fixture.json': jsonLine({ root: macFixture, uid: 501, platform }), [key]: rows.map(jsonLine).join('') });
+  const fixture = JSON.parse(ref['fixture.json']);
+  const candidate = (platform) => ({ ...ref, 'fixture.json': jsonLine({ ...fixture, platform }), [key]: rows.map(jsonLine).join('') });
   assert.deepEqual(differences(ref, candidate('linux')), []);
   assert.equal(differences(ref, candidate('darwin')).length, 1);
   exited.startedAt++;
@@ -387,14 +388,19 @@ test('K4 fixtures keep the packaged service and extension order', () => {
   const readJson = p => JSON.parse(readFileSync(new URL(p, import.meta.url), 'utf8'));
   const k4 = readJson('../../session-cases/tui/host.k4.json');
   const installed = readJson('../../../apps/felan/src/host.json');
-  assert.equal(installed.extensions.length, 26);
+  assert.equal(installed.extensions.length, 27);
+  assert.deepEqual(readJson('../../../crates/felan-daemon-bin/src/host.json'), installed);
   assert.deepEqual(k4.extensions, installed.extensions.filter(e => e.package !== '@felan-ai/ext-claude-code'));
   assert.deepEqual(k4.services, installed.services);
   assert.deepEqual(k4.policy, installed.policy);
   assert.deepEqual(k4, readJson('../../../crates/felan-daemon/src/provider/host.json'));
   // The k4 hosts were recorded before these extensions were registered. The k8 host has them.
   const later = ['mcp', 'web-access', 'browser', 'rtk-optimizer', 'codebase-memory', 'insights', 'memory'];
-  const hosts = { k4: ['powerline', 'session-title', ...later], 'k4-title': ['powerline', 'session-compaction', ...later], k8: ['powerline', 'session-title'] };
+  const hosts = {
+    k4: ['antigravity', 'powerline', 'session-title', ...later],
+    'k4-title': ['antigravity', 'powerline', 'session-compaction', ...later],
+    k8: ['antigravity', 'powerline', 'session-title'],
+  };
   for (const [host, excluded] of Object.entries(hosts)) {
     const packages = excluded.map(name => '@felan-ai/ext-' + name);
     assert.deepEqual(readJson(`../../session-cases/host.${host}.json`), {
@@ -572,12 +578,17 @@ test('a child session row and the row of its parent\'s streamed message compare 
     store.projections.find((row) => row.id === other.id).ord = child.ord;
     return { ...ref, [key]: JSON.stringify(store, null, 2) + '\n' };
   };
-  const streamed = recorded.projections.find((row) => row.ord === child.ord + 1);
-  const earlier = recorded.projections.find((row) => row.ord === child.ord - 1);
-  assert.equal(JSON.parse(streamed.id)[0], JSON.parse(child.data).parent);
-  assert.match(JSON.parse(streamed.id)[1], /^message:[0-9a-f-]{36}$/);
-  assert.match(JSON.parse(earlier.id)[1], /^message:[0-9a-f]{8}$/);
-  // The projection timer fired before the tool created the child session.
+  const parent = JSON.parse(child.data).parent;
+  const streamed = recorded.projections.find((row) => {
+    const [session, key] = JSON.parse(row.id);
+    return Math.abs(row.ord - child.ord) === 1 && session === parent && /^message:[0-9a-f-]{36}$/.test(key);
+  });
+  assert(streamed, 'The parent streamed message must be adjacent to the child session row');
+  const earlier = recorded.projections.find((row) => row.ord === Math.min(child.ord, streamed.ord) - 1);
+  assert(earlier, 'The transcript projection must precede the pair');
+  const [session, entryKey] = JSON.parse(earlier.id);
+  assert.equal(session, parent);
+  assert.match(entryKey, /^message:[0-9a-f]{8}$/);
   assert.notEqual(exchanged(streamed)[key], ref[key]);
   assert.equal(normalized(exchanged(streamed))[key], normalized(ref)[key]);
   // A row read from the transcript is not written by that timer, so its order still counts.

@@ -3,12 +3,14 @@ use felan_daemon::{
     Error, Result,
     provider::{SetupDependencies, SetupDependency},
 };
+use felan_ext_antigravity::{AntigravityExtension, PROVIDER_ID};
 use felan_ext_background_bash::inspect_background_bash_runtime;
 use felan_ext_browser::installer::{inspect as inspect_browser, install_managed_agent_browser};
 use felan_ext_claude_code::ClaudeCodeExtension;
 use felan_ext_codebase_memory::{inspect_codebase_memory_runtime, install_managed_codebase_memory};
 use felan_ext_markitdown::MarkitdownExtension;
 use felan_ext_rtk_optimizer::RtkOptimizerExtension;
+use felan_extension::Extension;
 use felan_runtime::{AgentRuntime, CancellationToken};
 use serde_json::{Value, json};
 use std::sync::Arc;
@@ -76,12 +78,37 @@ const DEFINITIONS: &[SetupDependency] = &[
     },
 ];
 
-pub(crate) struct HostDependencies;
+pub(crate) struct HostDependencies(pub AntigravityExtension);
 
 #[async_trait]
 impl SetupDependencies for HostDependencies {
     fn list(&self) -> &[SetupDependency] {
         DEFINITIONS
+    }
+
+    async fn additional_model_provider_ready(
+        &self,
+        runtime: &dyn AgentRuntime,
+        settings: &Value,
+    ) -> bool {
+        if settings["builtinExtensions"][PROVIDER_ID] == false {
+            return false;
+        }
+        let Some(definition) = self.0.config_definition() else {
+            return false;
+        };
+        let config = settings["extensionConfig"][PROVIDER_ID]
+            .as_object()
+            .into_iter()
+            .flatten()
+            .filter_map(|(name, value)| {
+                definition
+                    .validate_value(name, value, "Antigravity settings")
+                    .ok()
+                    .map(|value| (name.clone(), value))
+            })
+            .collect();
+        self.0.is_ready(runtime, &config).await
     }
 
     async fn check(&self, id: &str, runtime: &Arc<dyn AgentRuntime>) -> Result<Value> {
@@ -206,10 +233,8 @@ mod tests {
             )
             .unwrap(),
         );
-        let status = HostDependencies
-            .check("claude-code", &runtime)
-            .await
-            .unwrap();
+        let dependencies = HostDependencies(AntigravityExtension::default());
+        let status = dependencies.check("claude-code", &runtime).await.unwrap();
         assert_eq!(status["available"], false);
         assert!(
             status["reason"]
@@ -221,7 +246,7 @@ mod tests {
 
         let signal = CancellationToken::new();
         signal.cancel();
-        let err = HostDependencies
+        let err = dependencies
             .install("claude-code", &runtime, signal, &|_| {})
             .await
             .unwrap_err();

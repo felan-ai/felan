@@ -77,15 +77,6 @@ pub(crate) struct RemoteRequest {
 }
 impl Registry {
     pub(crate) async fn setup_model_ready(&self) -> bool {
-        if !self
-            .input
-            .config
-            .extensions()
-            .iter()
-            .any(|entry| entry["use"] == "@felan-ai/ext-claude-code")
-        {
-            return false;
-        }
         if let Some(setup) = self.host.get().and_then(|host| host.setup.as_ref()) {
             setup
                 .call("modelProviderReady", json!({}), Default::default())

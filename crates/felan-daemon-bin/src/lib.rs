@@ -18,6 +18,8 @@ mod secret_storage;
 mod setup_dependencies;
 
 #[cfg(unix)]
+use felan_ext_antigravity::AntigravityExtension;
+#[cfg(unix)]
 use felan_ext_claude_code::ClaudeCodeExtension;
 #[cfg(unix)]
 use std::sync::Arc;
@@ -25,6 +27,7 @@ use std::sync::Arc;
 struct Builtins {
     credentials: Arc<credentials::StoredCredentials>,
     claude_code: ClaudeCodeExtension,
+    antigravity: AntigravityExtension,
 }
 #[cfg(unix)]
 type Factory = fn(&Builtins) -> Box<dyn felan_extension::Extension>;
@@ -68,6 +71,9 @@ const EXTENSIONS: &[(&str, Factory)] = &[
     ("@felan-ai/ext-codex", |_| Box::new(codex::Codex)),
     ("@felan-ai/ext-claude-code", |builtins| {
         Box::new(builtins.claude_code.clone())
+    }),
+    ("@felan-ai/ext-antigravity", |builtins| {
+        Box::new(builtins.antigravity.clone())
     }),
     ("@felan-ai/ext-discretestack", |builtins| {
         Box::new(credentials::DiscreteStackSessionProvider(
@@ -179,6 +185,7 @@ async fn start(
     let builtins = Builtins {
         credentials: Arc::new(credentials::StoredCredentials::open(&agent)?),
         claude_code: ClaudeCodeExtension::default(),
+        antigravity: AntigravityExtension::default(),
     };
     let configs = EXTENSIONS
         .iter()
@@ -193,7 +200,9 @@ async fn start(
         EXTENSIONS.iter().map(|(name, _)| (*name).to_owned()),
         Default::default(),
         LocalSetupOptions {
-            dependencies: Some(Arc::new(setup_dependencies::HostDependencies)),
+            dependencies: Some(Arc::new(setup_dependencies::HostDependencies(
+                builtins.antigravity.clone(),
+            ))),
             http: Some(http.clone()),
             native_model_provider: Some(credentials::discretestack_host_provider(
                 builtins.credentials.clone(),
@@ -239,12 +248,16 @@ async fn start(
         felan_daemon::host_config::ReportedDigest::new(args.provider_digest.clone());
     manager.reported_config_digest =
         felan_daemon::host_config::ReportedDigest::new(args.config_digest.clone());
-    let work = SessionServer::new(Arc::new(move |package| {
-        EXTENSIONS
-            .iter()
-            .find(|(name, _)| *name == package)
-            .map(|(_, create)| create(&builtins))
-    }))
+    let antigravity = builtins.antigravity.clone();
+    let work = SessionServer::new_with_worker_extension(
+        Arc::new(move |package| {
+            EXTENSIONS
+                .iter()
+                .find(|(name, _)| *name == package)
+                .map(|(_, create)| create(&builtins))
+        }),
+        move |runtime| Box::new(antigravity.worker_for(runtime)),
+    )
     .with_session_extension(|settings| {
         use felan_ext_codemode::{CodemodeExtension, LocalCodemodeMode};
         let mode = LocalCodemodeMode::from_settings(settings)

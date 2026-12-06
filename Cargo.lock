@@ -813,6 +813,7 @@ dependencies = [
  "felan-auth",
  "felan-catalog",
  "felan-daemon",
+ "felan-ext-antigravity",
  "felan-ext-ask-user",
  "felan-ext-background-bash",
  "felan-ext-browser",

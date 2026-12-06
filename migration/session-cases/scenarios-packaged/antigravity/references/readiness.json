@@ -1,0 +1,25 @@
+{
+  "observations": [
+    {
+      "setupNeeds": []
+    },
+    {
+      "dependencies": [
+        "background-bash",
+        "agent-browser",
+        "claude-code",
+        "codebase-memory",
+        "markitdown",
+        "rtk"
+      ]
+    }
+  ],
+  "invocations": [
+    {
+      "probe": "version"
+    }
+  ],
+  "retainedSessions": 0,
+  "retainedEphemeral": 0,
+  "retainedSockets": 0
+}

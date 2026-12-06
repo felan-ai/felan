@@ -54,6 +54,7 @@ felan-ext-codebase-memory.workspace = true
 felan-ext-rtk-optimizer.workspace = true
 felan-ext-web-access.workspace = true
 felan-ext-claude-code.workspace = true
+felan-ext-antigravity = { path = "../felan-ext-antigravity" }
 felan-json.workspace = true
 felan-models.workspace = true
 felan-models-responses.workspace = true

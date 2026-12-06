@@ -500,7 +500,13 @@ impl ServicePort for Setup {
                         return Ok(json!(true));
                     }
                 }
-                Ok(json!(false))
+                let ready = if let Some(host) = &self.0.options.dependencies {
+                    host.additional_model_provider_ready(self.0.input.runtime.as_ref(), &settings)
+                        .await
+                } else {
+                    false
+                };
+                Ok(json!(ready))
             }
             "validateStart" => {
                 self.validate(&params, &self.0.jobs.lock().unwrap())?;

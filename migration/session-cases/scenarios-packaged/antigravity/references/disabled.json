@@ -1,0 +1,30 @@
+{
+  "observations": [
+    {
+      "setupNeeds": [
+        {
+          "code": "provider",
+          "message": "Configure a local model provider. A Felan account is not required."
+        }
+      ]
+    },
+    {
+      "dependencies": [
+        "background-bash",
+        "agent-browser",
+        "claude-code",
+        "codebase-memory",
+        "markitdown",
+        "rtk"
+      ]
+    },
+    {
+      "connection": "a",
+      "error": "authentication_required"
+    }
+  ],
+  "invocations": [],
+  "retainedSessions": 0,
+  "retainedEphemeral": 0,
+  "retainedSockets": 0
+}

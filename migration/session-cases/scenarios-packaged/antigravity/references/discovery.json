@@ -1,0 +1,58 @@
+{
+  "observations": [
+    {
+      "config": {
+        "id": "antigravity",
+        "title": "Antigravity",
+        "fields": [
+          {
+            "id": "enabled",
+            "label": "enabled",
+            "description": "Offer Antigravity models when the agy CLI is installed. They run under your agy sign-in",
+            "type": "boolean"
+          },
+          {
+            "id": "pathToAgyExecutable",
+            "label": "pathToAgyExecutable",
+            "description": "Absolute path to the agy executable instead of looking it up on PATH",
+            "type": "string"
+          },
+          {
+            "id": "contextWindow",
+            "label": "contextWindow",
+            "description": "Override the estimated context window in tokens for every Antigravity model",
+            "type": "number"
+          }
+        ]
+      }
+    },
+    {
+      "connection": "a",
+      "models": [
+        {
+          "provider": "antigravity",
+          "id": "gemini-fixture",
+          "label": "Fixture",
+          "thinking": [
+            "off",
+            "minimal",
+            "low",
+            "medium",
+            "high"
+          ]
+        }
+      ]
+    }
+  ],
+  "invocations": [
+    {
+      "probe": "version"
+    },
+    {
+      "probe": "models"
+    }
+  ],
+  "retainedSessions": 0,
+  "retainedEphemeral": 0,
+  "retainedSockets": 0
+}

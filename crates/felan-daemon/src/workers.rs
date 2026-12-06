@@ -1,13 +1,99 @@
-use crate::{Result as DaemonResult, provider::ServicePort, registry::Registry};
+use crate::{
+    Result as DaemonResult,
+    provider::ServicePort,
+    registry::{Entry, Extensions, Registry},
+    server::SessionServer,
+};
 use async_trait::async_trait;
 use felan_engine::{AgentSession, SessionOptions};
-use felan_extension::{Mode, Result, automation::Release, providers::SessionModels, services::*};
-use felan_models::{CancellationToken, ModelReference};
+use felan_extension::{
+    Extension, Init, Mode, Result,
+    automation::Release,
+    providers::{ModelRuntime, SessionModels},
+    services::*,
+};
+use felan_models::{
+    AssistantMessageEventStream, CancellationToken, Context, Model, ModelReference, RequestAuth,
+    StreamFn, StreamOptions,
+};
+use felan_runtime::AgentRuntime;
 use serde_json::Value;
 use std::{
     path::{Path, PathBuf},
     sync::{Arc, OnceLock, Weak, atomic::Ordering},
 };
+
+const WORKER_HOOKS: &str = "<worker-hooks>";
+
+type WorkerFactory = dyn Fn(&Arc<dyn AgentRuntime>) -> Box<dyn Extension> + Send + Sync;
+
+impl SessionServer {
+    pub fn new_with_worker_extension(
+        extensions: Extensions,
+        worker: impl Fn(&Arc<dyn AgentRuntime>) -> Box<dyn Extension> + Send + Sync + 'static,
+    ) -> Self {
+        let worker: Arc<WorkerFactory> = Arc::new(worker);
+        Self::new(Arc::new(move |package| {
+            if package == WORKER_HOOKS {
+                Some(Box::new(WorkerHooks(worker.clone())))
+            } else {
+                extensions(package)
+            }
+        }))
+    }
+}
+
+struct WorkerHooks(Arc<WorkerFactory>);
+
+#[async_trait]
+impl Extension for WorkerHooks {
+    fn name(&self) -> &str {
+        WORKER_HOOKS
+    }
+
+    async fn register(&self, init: &mut Init<'_>) -> Result<()> {
+        (self.0)(&init.api.runtime).register(init).await
+    }
+}
+
+struct WorkerModels {
+    available: Vec<Model>,
+    parent: Arc<SessionModels>,
+}
+
+impl StreamFn for WorkerModels {
+    fn stream(
+        &self,
+        model: &Model,
+        context: &Context,
+        options: StreamOptions,
+    ) -> Result<AssistantMessageEventStream> {
+        self.parent.stream(model, context, options)
+    }
+}
+
+#[async_trait]
+impl ModelRuntime for WorkerModels {
+    fn models(&self) -> Box<dyn Iterator<Item = &Model> + '_> {
+        Box::new(self.available.iter())
+    }
+
+    fn find(&self, provider: &str, id: &str) -> Option<&Model> {
+        self.models()
+            .find(|model| model.provider == provider && model.id == id)
+    }
+
+    async fn available_models(&self, provider: Option<&str>) -> Result<Vec<&Model>> {
+        Ok(self
+            .models()
+            .filter(|model| provider.is_none_or(|id| id == model.provider))
+            .collect())
+    }
+
+    async fn resolve_auth(&self, model: &Model, options: &StreamOptions) -> Result<RequestAuth> {
+        self.parent.get_api_key_and_headers(model, options).await
+    }
+}
 
 #[derive(Default)]
 pub(crate) struct Maintenance {
@@ -176,7 +262,7 @@ impl WorkerLauncher for SessionWorkers {
             .collect::<Vec<_>>();
         open(
             &registry,
-            Some(&self.1),
+            Some((&self.1, &entry)),
             (!allowed.is_empty()).then_some(allowed.as_slice()),
             options,
         )
@@ -196,7 +282,7 @@ fn check(registry: &Registry, signal: Option<&CancellationToken>) -> Result<()> 
 
 async fn open(
     registry: &Arc<Registry>,
-    parent: Option<&str>,
+    parent: Option<(&str, &Entry)>,
     allowed: Option<&[ModelReference]>,
     options: WorkerOptions,
 ) -> Result<Arc<dyn HostWorker>> {
@@ -223,7 +309,7 @@ async fn open(
             .session_file()
             .ok_or("Worker transcript must have a fresh identity.")?,
     )?;
-    let session_dir = if let Some(parent) = parent {
+    let session_dir = if let Some((parent, _)) = parent {
         let store = registry.input.store.lock().unwrap();
         let row = store.session_metadata(parent).map_err(|e| e.to_string())?;
         let root = store
@@ -262,7 +348,17 @@ async fn open(
     if allowed.is_some_and(|allowed| !allowed.contains(&options.model)) {
         return Err("Worker model is outside the current scope.".into());
     }
-    let models = registry.host_models();
+    let models: Arc<dyn ModelRuntime> = if let Some((_, entry)) = parent {
+        let parent = entry.model_registry.clone();
+        Arc::new(WorkerModels {
+            available: parent
+                .get_available_for(Some(&options.model.provider))
+                .await?,
+            parent,
+        })
+    } else {
+        registry.host_models()
+    };
     let model = models
         .available_models(Some(&options.model.provider))
         .await?
@@ -278,6 +374,16 @@ async fn open(
     session.skills = Some(vec![]);
     session.custom_tools = options.custom_tools;
     session.append_system_prompt = options.append_system_prompt;
+    if let Some(hooks) = (registry.extensions)(WORKER_HOOKS) {
+        // Provider hooks look up the registration by the runtime used to discover its models.
+        let runtime = parent.map_or_else(
+            || session.runtime.clone(),
+            |(_, entry)| entry.process_runtime.clone(),
+        );
+        let mut binding = session.actions.binding(runtime);
+        binding.agent_dir = agent.to_string_lossy().into_owned();
+        session.runner.load(hooks.as_ref(), &[], binding).await?;
+    }
     let engine = AgentSession::create(session).await?;
     engine.apply_tools(&options.allowed_tools);
     Ok(Arc::new(Worker {
@@ -367,5 +473,79 @@ impl HostWorker for Worker {
             .shutdown(felan_extension::hooks::ShutdownReason::Quit, None)
             .await;
         Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use felan_extension::hooks::{SessionShutdown, SessionStart};
+    use felan_runtime::{HostAgentRuntime, HostAgentRuntimeOptions};
+    use std::sync::atomic::AtomicUsize;
+
+    struct ObserveHooks(Arc<AtomicUsize>);
+
+    #[async_trait]
+    impl Extension for ObserveHooks {
+        fn name(&self) -> &str {
+            "observe-worker-hooks"
+        }
+
+        async fn register(&self, init: &mut Init<'_>) -> Result<()> {
+            let calls = self.0.clone();
+            init.api.registration.on::<SessionStart>(move |_, _| {
+                calls.fetch_add(1, Ordering::Relaxed);
+                Box::pin(async { Ok(None) })
+            })?;
+            let calls = self.0.clone();
+            init.api.registration.on::<SessionShutdown>(move |_, _| {
+                let calls = calls.clone();
+                Box::pin(async move {
+                    tokio::task::yield_now().await;
+                    calls.fetch_add(1, Ordering::Relaxed);
+                    Ok(None)
+                })
+            })?;
+            Ok(())
+        }
+    }
+
+    #[tokio::test]
+    async fn worker_hooks_receive_the_activation_runtime_and_finish_before_dispose_returns() {
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path();
+        let runtime: Arc<dyn AgentRuntime> = Arc::new(
+            HostAgentRuntime::new(
+                root,
+                HostAgentRuntimeOptions::new(root.join("session"), root.join("agent")),
+            )
+            .unwrap(),
+        );
+        let calls = Arc::new(AtomicUsize::new(0));
+        let hooks = WorkerHooks(Arc::new({
+            let calls = calls.clone();
+            let runtime = runtime.clone();
+            move |actual| {
+                assert!(Arc::ptr_eq(actual, &runtime));
+                Box::new(ObserveHooks(calls.clone()))
+            }
+        }));
+        let mut options = SessionOptions::new(
+            runtime.clone(),
+            felan_session::Transcript::in_memory(root).unwrap(),
+            Arc::new(felan_models::ModelRegistry::load(root)),
+        );
+        let binding = options.actions.binding(runtime);
+        options.runner.load(&hooks, &[], binding).await.unwrap();
+        let worker = Worker {
+            engine: AgentSession::create(options).await.unwrap(),
+            allowed: Vec::new(),
+            host: Default::default(),
+            signal: Default::default(),
+            registry: Weak::new(),
+        };
+        assert_eq!(calls.load(Ordering::Relaxed), 1);
+        worker.dispose().await.unwrap();
+        assert_eq!(calls.load(Ordering::Relaxed), 2);
     }
 }

@@ -138,6 +138,9 @@
       "package": "@felan-ai/ext-codex"
     },
     {
+      "package": "@felan-ai/ext-antigravity"
+    },
+    {
       "package": "@felan-ai/ext-discretestack"
     },
     {
