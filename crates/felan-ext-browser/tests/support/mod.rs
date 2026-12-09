@@ -44,6 +44,7 @@ impl AgentRuntimeStorage for Storage {
 }
 pub struct Fixture {
     pub mode: String,
+    host_message: Option<String>,
     pub session: Storage,
     pub agent: Storage,
     pub step: Mutex<Value>,
@@ -60,6 +61,7 @@ impl Fixture {
     pub fn new(c: &Value) -> Self {
         Self {
             mode: c["auth"].as_str().unwrap_or("").into(),
+            host_message: c["hostMessage"].as_str().map(str::to_owned),
             session: Storage("/session", Default::default()),
             agent: Storage("/agent", Default::default()),
             step: Default::default(),
@@ -331,7 +333,7 @@ impl BrowserAuthorizationService for Fixture {
             "throw" => return Err("host failed".into()),
             "spurious" => return Ok(HostOutcome::Authorized),
             "cancelled" => return Ok(HostOutcome::Cancelled),
-            "unavailable" => return Ok(HostOutcome::Unavailable),
+            "unavailable" => return Ok(HostOutcome::Unavailable(self.host_message.clone())),
             _ => {}
         }
         let sig = CancellationToken::new();
@@ -357,7 +359,7 @@ impl BrowserAuthorizationService for Fixture {
         Ok(if a.ready {
             HostOutcome::Authorized
         } else {
-            HostOutcome::Unavailable
+            HostOutcome::Unavailable(None)
         })
     }
 }

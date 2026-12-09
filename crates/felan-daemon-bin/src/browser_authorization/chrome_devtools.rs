@@ -15,6 +15,7 @@ const MAX_ACTIVE_PORT_BYTES: usize = 4096;
 const MAX_LOCAL_STATE_BYTES: usize = 2 * 1024 * 1024;
 const CHROME: &str = "Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
 const BROWSER_PATH: &str = "/devtools/browser";
+const OWNERSHIP_UNVERIFIED: &str = "Chrome process ownership could not be verified.";
 
 pub(super) enum Preflight {
     Ready(u64, Connection),
@@ -73,12 +74,26 @@ async fn inspect_local(
     run: &RunCommand<'_>,
 ) -> Result<Preflight, ()> {
     use Preflight::Unavailable;
-    let list = run(
-        "/bin/ps",
-        &["-ww", "-u", &uid.to_string(), "-o", "pid=,uid=,comm="],
+    let output = run(
+        "/usr/bin/pgrep",
+        &["-x", "-U", &uid.to_string(), "Google Chrome"],
         signal,
     )
     .await?;
+    let pids: Vec<_> = output.split('\n').filter(|id| !id.is_empty()).collect();
+    if pids.iter().any(|id| !digits(id) || id.starts_with('0')) {
+        return Ok(Unavailable(OWNERSHIP_UNVERIFIED));
+    }
+    let list = if pids.is_empty() {
+        String::new()
+    } else {
+        run(
+            "/bin/ps",
+            &["-ww", "-p", &pids.join(","), "-o", "pid=,uid=,comm="],
+            signal,
+        )
+        .await?
+    };
     let system = Path::new("/").join(CHROME);
     let personal = home.join(CHROME);
     let mut candidates = list.split('\n').filter_map(|line| {
@@ -102,9 +117,7 @@ async fn inspect_local(
         ));
     }
     let Ok(pid @ 1..=9_007_199_254_740_991) = pid.parse::<u64>() else {
-        return Ok(Unavailable(
-            "Chrome process ownership could not be verified.",
-        ));
+        return Ok(Unavailable(OWNERSHIP_UNVERIFIED));
     };
     let id = pid.to_string();
     let command = run("/bin/ps", &["-ww", "-p", &id, "-o", "command="], signal).await?;

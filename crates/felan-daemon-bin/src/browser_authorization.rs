@@ -263,7 +263,9 @@ async fn exec(
         return Err(());
     }
     if result.code == 0
-        || (command == "/usr/sbin/lsof" && result.code == 1 && result.stdout.is_empty())
+        || (matches!(command, "/usr/sbin/lsof" | "/usr/bin/pgrep")
+            && result.code == 1
+            && result.stdout.is_empty())
     {
         return Ok(result.stdout);
     }
@@ -298,11 +300,10 @@ impl BrowserAuthorizationService for Authorization {
             context: &request.context,
         };
         let result = host::authorize(&request, local, Some(&io)).await?;
-        // The attachment manager deliberately replaces the host's messages with public diagnostics.
         Ok(match result {
             Outcome::Authorized => HostOutcome::Authorized,
             Outcome::Cancelled(_message) => HostOutcome::Cancelled,
-            Outcome::Unavailable(_message) => HostOutcome::Unavailable,
+            Outcome::Unavailable(message) => HostOutcome::Unavailable(Some(message.into_owned())),
         })
     }
 }

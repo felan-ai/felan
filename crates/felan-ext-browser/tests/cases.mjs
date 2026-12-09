@@ -210,10 +210,20 @@ export const cases = [
       { ...run('close'), reply: { code: 1 } },
     ],
   },
+  ...[
+    ['host reason with a control character', 'Your regular Chrome is not running.\u0007'],
+    ['host reason with mixed controls and JavaScript whitespace', '\u2000No\u0007\u200d\u{e0001} Chrome\u202f'],
+    ['host reason of 501 UTF-16 units', 'x'.repeat(501)],
+    ['host reason of exactly 500 UTF-16 units', 'x'.repeat(500)],
+    ['host reason of exactly 500 UTF-16 units with an astral character', 'x'.repeat(498) + '😀'],
+    ['host reason of 501 UTF-16 units with 500 code points', 'x'.repeat(499) + '😀'],
+    ['host reason empty after cleaning', '\u00a0\u0000\u200e\u3000'],
+    ['host reason is not a string', 123],
+  ].map(([name, hostMessage]) => ({ name, hostMessage, auth: 'unavailable', steps: [authorize] })),
 ];
 
 export async function collect(extension, services, scenario) {
-  const { name, steps, auth, live, policy } = scenario;
+  const { name, steps, auth, live, policy, hostMessage } = scenario;
   const events = [], tools = new Map(), hooks = new Map(), capabilities = [];
   let step = {}, currentSession, lease, signal;
   const sessions = new Map();
@@ -336,6 +346,7 @@ export async function collect(extension, services, scenario) {
       if (['spurious', 'cancelled', 'unavailable', 'denied'].includes(auth)) {
         return {
           status: auth === 'spurious' ? 'authorized' : auth,
+          message: hostMessage,
         };
       }
       const controller = new AbortController();
@@ -441,5 +452,5 @@ export async function collect(extension, services, scenario) {
     }
     rows.push({ step, events: events.splice(0), ...outcome });
   }
-  return { registrations, scenario: { name, auth, live, policy, rows } };
+  return { registrations, scenario: { name, auth, live, policy, hostMessage, rows } };
 }

@@ -2,6 +2,7 @@ use super::{
     InvocationCache,
     cli::{self, CliResult, Options, Scope},
     installer::Invocation,
+    js_whitespace,
 };
 use async_trait::async_trait;
 use felan_extension::{ExtensionContext, services::ServiceContract};
@@ -10,6 +11,7 @@ use futures::{
     FutureExt,
     future::{BoxFuture, join_all},
 };
+use regex::Regex;
 use serde::Serialize;
 use serde_json::{Value, json};
 use std::{
@@ -38,7 +40,7 @@ pub trait BrowserAuthorizationService: Send + Sync {
 pub enum HostOutcome {
     Authorized,
     Cancelled,
-    Unavailable,
+    Unavailable(Option<String>),
 }
 pub struct Connection {
     pub port: i64,
@@ -83,6 +85,15 @@ impl Outcome {
         }
     }
 }
+fn host_message(value: &str) -> Option<String> {
+    static CONTROLS: LazyLock<Regex> =
+        LazyLock::new(|| Regex::new(r"[\p{Cc}\p{Cf}]+").expect("valid regex"));
+    let cleaned = CONTROLS.replace_all(value, " ");
+    let message = cleaned.trim_matches(js_whitespace);
+    (!message.is_empty() && message.encode_utf16().take(501).count() <= 500)
+        .then(|| message.to_owned())
+}
+
 #[derive(Copy, Clone, PartialEq, Default)]
 enum Phase {
     #[default]
@@ -325,10 +336,17 @@ impl Attachments {
                             Some("Chrome authorization could not be completed."),
                         )
                     } else {
-                        Outcome::new(
-                            "unavailable",
-                            Some("Chrome authorization did not complete a verified attachment."),
-                        )
+                        let message = match response {
+                            Some(HostOutcome::Unavailable(Some(message))) => host_message(&message),
+                            _ => None,
+                        };
+                        Outcome {
+                            message: Some(message.unwrap_or_else(|| {
+                                "Chrome authorization did not complete a verified attachment."
+                                    .into()
+                            })),
+                            ..Outcome::new("unavailable", None)
+                        }
                     }
                 };
                 att.answer.send_replace(Some(result));

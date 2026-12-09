@@ -152,6 +152,9 @@ function hostName(text) {
   }).join('\n');
 }
 
+const chromeToolOutput = message => JSON.stringify({ operation: 'authorize', state: 'unavailable', message });
+const portableChromeToolResult = chromeToolOutput('<fixture-chrome-unavailable>');
+
 function fixtureRules(files) {
   const { root, uid, platform = 'darwin', composition, portableComposition } = captureMetadata(files);
   assert(/^\/(?:[A-Za-z0-9._-]+\/)*felan-session-compare-m1$/.test(root) && Number.isSafeInteger(uid) && uid >= 0,
@@ -174,7 +177,8 @@ function fixtureRules(files) {
     darwin: 'This host cannot verify ownership of local Chrome.',
     linux: 'Existing-Chrome ownership verification is currently available only on macOS.',
   }[platform];
-  return { root, namespace, principal, project, rewritePath, composition, portableComposition, chromeUnavailable };
+  const chromeToolResult = typeof chromeUnavailable === 'string' ? chromeToolOutput(chromeUnavailable) : undefined;
+  return { root, namespace, principal, project, rewritePath, composition, portableComposition, chromeUnavailable, chromeToolResult };
 }
 
 function portableJsonPaths(text, { root, rewritePath }) {
@@ -193,6 +197,7 @@ export const comparisonNormalizationRules = [
   'normalization: Wall time numbers in codemode tool result text become <seconds>',
   'normalization: built-in llama command source must match the capture checkout, including the 128-byte limit',
   'normalization: refused and stalled Codex upgrade fallback byte counts must match the captured POST',
+  'normalization: Chrome ownership warnings and browser_authorize tool results must match the capture platform',
   'normalization: Linux foreground shell launch times distinguish the verified pending and started phases',
   'normalization: Powerline context estimates at attach must match the captured memory-only transcript before replacing its fixture path',
 ];
@@ -222,13 +227,40 @@ function codemodeProviderBody(body) {
   return JSON.stringify(request);
 }
 
+function chromeProviderBody(body, expected) {
+  let request;
+  try { request = JSON.parse(body); } catch { return body; }
+  if (!Array.isArray(request?.messages) || JSON.stringify(request) !== body) return body;
+  const calls = new Map();
+  let changed = false;
+  for (const message of request.messages) {
+    if (message?.role === 'assistant' && Array.isArray(message.tool_calls)) {
+      for (const call of message.tool_calls) {
+        if (typeof call?.id === 'string') calls.set(call.id, call.function?.name);
+      }
+    }
+    if (message?.role === 'tool' && calls.get(message.tool_call_id) === 'browser_authorize' && message.content === expected) {
+      message.content = portableChromeToolResult;
+      changed = true;
+    }
+  }
+  return changed ? JSON.stringify(request) : body;
+}
+
+function chromeToolContent(content, type, expected) {
+  return content.map(item => item?.type === type && item.text === expected
+    ? { ...item, text: portableChromeToolResult } : item);
+}
+
 function portableProvider(text, original, fixture) {
   const originals = original.split('\n');
   return text.split('\n').map((line, index) => {
-    if (!line.includes(fixture.root) && !line.includes('Wall time ')) return line;
+    const chrome = fixture.chromeToolResult !== undefined && line.includes(fixture.chromeUnavailable);
+    if (!chrome && !line.includes(fixture.root) && !line.includes('Wall time ')) return line;
     const row = JSON.parse(line);
     if (JSON.stringify(row) !== line || typeof row.body !== 'string') return line;
-    const body = codemodeProviderBody(portableJsonPaths(row.body, fixture));
+    let body = codemodeProviderBody(portableJsonPaths(row.body, fixture));
+    if (chrome && row.path === '/v1/chat/completions') body = chromeProviderBody(body, fixture.chromeToolResult);
     if (row.body === body) return line;
     if (row.bodyBase64 !== undefined) {
       // Check the exact compressed bytes before rewriting their fixture-dependent plaintext.
@@ -340,6 +372,14 @@ export function normalized(files, { portableShellTimes = false } = {}) {
     if (Array.isArray(o)) return o.map((x) => visit(x, '', o, file, scriptCalls));
     if (o !== null && typeof o === 'object') {
       if (file === 'server-frames.jsonl' && k === 'frame') scriptCalls = codemodeCalls.get(o.session ?? requests.get(o.re)?.session);
+      if (fixture.chromeToolResult && Array.isArray(o.content)) {
+        if (file.startsWith('transcripts/') && o.role === 'toolResult' && o.toolName === 'browser_authorize') {
+          o = { ...o, content: chromeToolContent(o.content, 'text', fixture.chromeToolResult) };
+        } else if (file === 'server-frames.jsonl' && o.role === 'tool' && o.details?.felanMessage?.kind === 'tool' &&
+          o.details.felanMessage.name === 'browser_authorize') {
+          o = { ...o, content: chromeToolContent(o.content, 'tool_result', fixture.chromeToolResult) };
+        }
+      }
       if (o.role === 'toolResult' && o.toolName === 'codemode' && Array.isArray(o.content)) {
         o = { ...o, content: codemodeContent(o.content) };
       }
@@ -392,6 +432,8 @@ export function normalized(files, { portableShellTimes = false } = {}) {
       parent.kind === 'notification' && parent.level === 'warning' && o === fixture.chromeUnavailable) {
       return '<fixture-chrome-unavailable>';
     }
+    if (file === 'server-frames.jsonl' && k === 'output' && parent?.name === 'browser_authorize' &&
+      parent.state === 'completed' && o === fixture.chromeToolResult) return portableChromeToolResult;
     const run = file === 'memory/run/manifest.json'
       ? [...memoryRuns.values()].find(run => run.id === parent?.sessionId)
       : memoryRuns.get(file);

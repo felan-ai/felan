@@ -163,6 +163,56 @@ test('Chrome ownership warnings only compare equal for the capture platform and 
   ]) assert.equal(differences(linux, candidate).length, 1);
 });
 
+test('Chrome authorization results compare across platforms only in the matching tool fields', options, () => {
+  const macReason = 'This host cannot verify ownership of local Chrome.';
+  const linuxReason = 'Existing-Chrome ownership verification is currently available only on macOS.';
+  const caseFiles = (root, uid, platform, message, override = {}) => {
+    const result = JSON.stringify({ operation: 'authorize', state: 'unavailable', message });
+    const name = override.name ?? 'browser_authorize';
+    const projection = {
+      role: 'tool', content: [{ type: 'tool_result', id: 'auth', text: result }],
+      details: { felanMessage: { kind: 'tool', name } },
+    };
+    const body = JSON.stringify({ messages: [
+      { role: 'assistant', tool_calls: [{ id: 'auth', function: { name } }] },
+      { role: 'tool', tool_call_id: override.callId ?? 'auth', content: result },
+    ] });
+    const compressed = zstdCompressSync(Buffer.from(body)).toString('base64');
+    return {
+      'fixture.json': jsonLine({ root, uid, platform }),
+      'server-frames.jsonl': [
+        { type: 'message.completed', message: projection },
+        { type: 'tool.updated', tool: { name, state: 'completed', output: result } },
+        { type: 'branch.updated', history: { entries: [projection] } },
+      ].map(change => jsonLine({ frame: { change } })).join(''),
+      'transcripts/1.jsonl': jsonLine({ message: {
+        role: 'toolResult', toolName: name, content: [{ type: 'text', text: result }],
+      } }),
+      'provider-requests.jsonl': jsonLine({ path: '/v1/chat/completions',
+        headers: { 'content-encoding': 'zstd' }, body, bodyBase64: override.compressed ?? compressed,
+      }),
+    };
+  };
+  const mac = caseFiles(macFixture, 501, undefined, macReason);
+  const linux = caseFiles(linuxFixture, 1000, 'linux', linuxReason);
+  assert.notEqual(Buffer.byteLength(JSON.parse(mac['provider-requests.jsonl']).body),
+    Buffer.byteLength(JSON.parse(linux['provider-requests.jsonl']).body));
+  assert.deepEqual(differences(mac, linux), []);
+  for (const invalid of [macReason, `${linuxReason} Retry later.`]) {
+    assert.equal(differences(mac, caseFiles(linuxFixture, 1000, 'linux', invalid)).length, 3);
+  }
+  assert.equal(differences(caseFiles(macFixture, 501, undefined, macReason, { name: 'browser' }),
+    caseFiles(linuxFixture, 1000, 'linux', linuxReason, { name: 'browser' })).length, 3);
+  for (const override of [
+    { callId: 'other' },
+    { compressed: JSON.parse(mac['provider-requests.jsonl']).bodyBase64 },
+  ]) {
+    const diff = differences(mac, caseFiles(linuxFixture, 1000, 'linux', linuxReason, override));
+    assert.equal(diff.length, 1);
+    assert.match(diff[0], /^provider-requests[.]jsonl:/);
+  }
+});
+
 test('only the fixture principal and path-derived namespace get identity tokens', options, () => {
   const mac = portableArtifacts(macFixture, 501);
   assert.deepEqual(differences(mac, portableArtifacts(linuxFixture, 1000)), []);

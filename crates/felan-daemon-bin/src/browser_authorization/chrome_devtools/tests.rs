@@ -1,11 +1,22 @@
 use super::*;
-use std::{fs, os::unix::fs::symlink, sync::Mutex};
+use crate::browser_authorization::exec;
+use async_trait::async_trait;
+use felan_runtime::{
+    AgentRuntime, AgentRuntimeStorage, ExecOptions, ExecResult, FileReadOptions, FileWriteOptions,
+    ListFilesOptions, Logger, Result as RuntimeResult, RuntimeKind, ShellOptions, StorageScope,
+};
+use std::{
+    fs,
+    os::unix::fs::symlink,
+    sync::{Arc, Mutex},
+};
 
 struct Fixture {
     root: PathBuf,
     home: tempfile::TempDir,
     uid: u32,
     list: String,
+    pids: Option<&'static str>,
     command: String,
     version: &'static str,
     listeners: &'static str,
@@ -25,6 +36,7 @@ impl Fixture {
             home,
             uid,
             list: format!("123 {uid} /{CHROME}"),
+            pids: None,
             command: format!("/{CHROME}"),
             version: "152.0.0.0",
             listeners: "p123\nn127.0.0.1:4141",
@@ -39,6 +51,34 @@ impl Fixture {
     }
 
     async fn inspect(&self) -> Preflight {
+        self.inspect_with(&|command, args, _| {
+            self.calls.lock().unwrap().push(command.into());
+            let output = match (command, args.last().copied()) {
+                ("/usr/bin/pgrep", _) => {
+                    assert_eq!(args, ["-x", "-U", &self.uid.to_string(), "Google Chrome"]);
+                    self.pids.map_or_else(
+                        || {
+                            self.list
+                                .lines()
+                                .filter_map(|line| word(line).map(|(pid, _)| pid))
+                                .collect::<Vec<_>>()
+                                .join("\n")
+                        },
+                        str::to_owned,
+                    )
+                }
+                ("/bin/ps", Some("pid=,uid=,comm=")) => self.list.clone(),
+                ("/bin/ps", Some("command=")) => self.command.clone(),
+                ("/usr/sbin/lsof", _) => self.listeners.into(),
+                ("/usr/bin/plutil", _) => self.version.into(),
+                _ => panic!("Unexpected discovery input: {command} {args:?}"),
+            };
+            Box::pin(async move { Ok(output) })
+        })
+        .await
+    }
+
+    async fn inspect_with(&self, run: &RunCommand<'_>) -> Preflight {
         inspect(
             &CancellationToken::new(),
             Discovery {
@@ -46,18 +86,7 @@ impl Fixture {
                 uid: Some(self.uid),
                 home: self.home.path(),
                 environment_keys: &[],
-                run: Some(&|command, args, _| {
-                    self.calls.lock().unwrap().push(command.into());
-                    let output = match (command, args.last().copied()) {
-                        ("/bin/ps", Some("pid=,uid=,comm=")) => &self.list,
-                        ("/bin/ps", Some("command=")) => &self.command,
-                        ("/usr/sbin/lsof", _) => self.listeners,
-                        ("/usr/bin/plutil", _) => self.version,
-                        _ => panic!("Unexpected discovery input: {command} {args:?}"),
-                    }
-                    .to_owned();
-                    Box::pin(async move { Ok(output) })
-                }),
+                run: Some(run),
             },
         )
         .await
@@ -109,7 +138,13 @@ async fn verified_listener_uses_only_matching_root_hint() {
     assert_ready(fixture.inspect().await, "/devtools/browser");
     assert_eq!(
         *fixture.calls.lock().unwrap(),
-        ["/bin/ps", "/bin/ps", "/usr/bin/plutil", "/usr/sbin/lsof"]
+        [
+            "/usr/bin/pgrep",
+            "/bin/ps",
+            "/bin/ps",
+            "/usr/bin/plutil",
+            "/usr/sbin/lsof"
+        ]
     );
     let hint = fixture.root.join("DevToolsActivePort");
     fs::write(&hint, "4141\n/devtools/browser/live\n").unwrap();
@@ -150,6 +185,21 @@ async fn validates_process_owner_command_and_version() {
     assert_unavailable(fixture.inspect().await, "not running");
     fixture.list = format!("{initial}\n{}", initial.replacen("123", "124", 1));
     assert_unavailable(fixture.inspect().await, "More than one");
+    for invalid in [
+        "123\nnot-a-pid",
+        "0",
+        "0123",
+        "+123",
+        "123\r\n",
+        "１２３",
+        " ",
+    ] {
+        fixture.pids = Some(invalid);
+        fixture.calls.lock().unwrap().clear();
+        assert_unavailable(fixture.inspect().await, "ownership");
+        assert_eq!(*fixture.calls.lock().unwrap(), ["/usr/bin/pgrep"]);
+    }
+    fixture.pids = None;
     fixture.list = format!("123 {} /{CHROME}", fixture.uid + 1);
     assert_unavailable(fixture.inspect().await, "not running");
     fixture.list = initial;
@@ -160,6 +210,156 @@ async fn validates_process_owner_command_and_version() {
     fixture.command = format!("/{CHROME}");
     fixture.version = "143.0.0.0";
     assert_unavailable(fixture.inspect().await, "144 or later");
+}
+
+struct ProcessTable {
+    rows: Vec<String>,
+    calls: Mutex<Vec<(String, Vec<String>)>>,
+}
+
+impl ProcessTable {
+    async fn inspect(self: &Arc<Self>, fixture: &Fixture) -> Preflight {
+        fixture
+            .inspect_with(&|command, args, signal| {
+                let runtime = self.clone();
+                let command = command.to_owned();
+                let args = args.iter().map(|arg| (*arg).into()).collect();
+                let signal = signal.clone();
+                Box::pin(async move {
+                    exec(runtime.as_ref(), &command, args, &signal, 3000, 65_536).await
+                })
+            })
+            .await
+    }
+}
+
+#[async_trait]
+impl AgentRuntime for ProcessTable {
+    fn kind(&self) -> RuntimeKind {
+        RuntimeKind::Host
+    }
+    fn cwd(&self) -> &Path {
+        unreachable!()
+    }
+    fn logger(&self) -> &dyn Logger {
+        unreachable!()
+    }
+    fn storage(&self, _: StorageScope) -> &dyn AgentRuntimeStorage {
+        unreachable!()
+    }
+    async fn exec(
+        &self,
+        command: &str,
+        args: &[String],
+        options: &ExecOptions,
+    ) -> RuntimeResult<ExecResult> {
+        self.calls
+            .lock()
+            .unwrap()
+            .push((command.into(), args.to_vec()));
+        let mut stdout = match command {
+            "/usr/bin/pgrep" => self
+                .rows
+                .iter()
+                .filter(|row| row.ends_with("/Google Chrome"))
+                .map(|row| row.split_once(' ').unwrap().0)
+                .collect::<Vec<_>>()
+                .join("\n"),
+            "/bin/ps" if args.iter().any(|arg| arg == "-u") => self.rows.join("\n"),
+            "/bin/ps" if args.last().is_some_and(|arg| arg == "command=") => format!("/{CHROME}"),
+            "/bin/ps" => self
+                .rows
+                .iter()
+                .filter(|row| {
+                    let (pid, _) = row.split_once(' ').unwrap();
+                    args[2].split(',').any(|id| id == pid)
+                })
+                .cloned()
+                .collect::<Vec<_>>()
+                .join("\n"),
+            "/usr/bin/plutil" => "152.0.0.0".into(),
+            "/usr/sbin/lsof" => "p123\nn127.0.0.1:4141".into(),
+            _ => panic!("Unexpected discovery input: {command} {args:?}"),
+        };
+        let code = i32::from(command == "/usr/bin/pgrep" && stdout.is_empty());
+        assert_eq!(options.max_output_bytes, Some(65_536));
+        let limit = options.max_output_bytes.unwrap();
+        let truncated = (stdout.len() > limit).then_some(true);
+        if truncated.is_some() {
+            stdout.truncate(limit);
+        }
+        Ok(ExecResult {
+            stdout,
+            stderr: String::new(),
+            code,
+            killed: false,
+            truncated,
+        })
+    }
+    async fn shell(&self, _: &str, _: &ShellOptions) -> RuntimeResult<ExecResult> {
+        unreachable!()
+    }
+    async fn read_file(&self, _: &Path, _: &FileReadOptions) -> RuntimeResult<Vec<u8>> {
+        unreachable!()
+    }
+    async fn write_file(&self, _: &Path, _: &[u8], _: &FileWriteOptions) -> RuntimeResult<()> {
+        unreachable!()
+    }
+    async fn list_files(&self, _: &Path, _: &ListFilesOptions) -> RuntimeResult<Vec<PathBuf>> {
+        unreachable!()
+    }
+    async fn mkdir(&self, _: &Path, _: bool) -> RuntimeResult<()> {
+        unreachable!()
+    }
+    async fn remove(&self, _: &Path, _: bool) -> RuntimeResult<()> {
+        unreachable!()
+    }
+    async fn read_agent_file(&self, _: &Path) -> RuntimeResult<Vec<u8>> {
+        unreachable!()
+    }
+    fn get_environment_variable(&self, _: &str) -> RuntimeResult<Option<String>> {
+        unreachable!()
+    }
+}
+
+#[tokio::test]
+async fn finds_chrome_without_exceeding_the_process_output_limit() {
+    let fixture = Fixture::new();
+    let uid = fixture.uid;
+    let helpers = (1_000..3_000).map(|pid| format!("{pid} {uid} /Applications/Google Chrome.app/Contents/Frameworks/Google Chrome Framework.framework/Versions/152.0.0.0/Helpers/Google Chrome Helper (Renderer).app/Contents/MacOS/Google Chrome Helper (Renderer)"));
+    let rows = std::iter::once(fixture.list.clone())
+        .chain(helpers)
+        .collect::<Vec<_>>();
+    assert!(rows.join("\n").len() > 65_536);
+    let runtime = Arc::new(ProcessTable {
+        rows,
+        calls: Mutex::default(),
+    });
+    assert_ready(runtime.inspect(&fixture).await, "/devtools/browser");
+    let calls = runtime.calls.lock().unwrap();
+    assert_eq!(calls.len(), 5);
+    assert_eq!(calls[0].0, "/usr/bin/pgrep");
+    assert_eq!(calls[0].1, ["-x", "-U", &uid.to_string(), "Google Chrome"]);
+    assert_eq!(calls[1].0, "/bin/ps");
+    assert_eq!(calls[1].1, ["-ww", "-p", "123", "-o", "pid=,uid=,comm="]);
+    assert!(
+        !calls
+            .iter()
+            .any(|(command, args)| command == "/bin/ps" && args.iter().any(|arg| arg == "-u"))
+    );
+}
+
+#[tokio::test]
+async fn no_matching_chrome_stops_after_pgrep() {
+    let fixture = Fixture::new();
+    let runtime = Arc::new(ProcessTable {
+        rows: Vec::new(),
+        calls: Mutex::default(),
+    });
+    assert_unavailable(runtime.inspect(&fixture).await, "not running");
+    let calls = runtime.calls.lock().unwrap();
+    assert_eq!(calls.len(), 1);
+    assert_eq!(calls[0].0, "/usr/bin/pgrep");
 }
 
 #[tokio::test]

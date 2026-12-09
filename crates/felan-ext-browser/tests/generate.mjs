@@ -8,8 +8,9 @@ const root = new URL('../../../packages/ext-browser/dist/', import.meta.url);
 const temp = await mkdtemp('/tmp/felan-browser-oracle-');
 const record = async (path, data) => {
   const file = new URL(path, import.meta.url), text = data + '\n';
-  if (process.argv.includes('--write')) await writeFile(file, text);
-  else if (await readFile(file, 'utf8') !== text) throw Error(`Stale fixture: ${path}`);
+  if (process.argv.includes('--write') || path === 'cases.jsonl' && process.argv.includes('--write-cases')) {
+    await writeFile(file, text);
+  } else if (await readFile(file, 'utf8') !== text) throw Error(`Stale fixture: ${path}`);
 };
 try {
   for (const key of ['HOME', 'TMPDIR', 'PI_CODING_AGENT_DIR', 'FELAN_AGENT_DIR']) {
