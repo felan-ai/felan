@@ -904,7 +904,6 @@ impl DaemonTuiScreen {
                 tui_commands(rows(commands)),
                 cwd,
                 std::env::var("HOME").unwrap_or_default(),
-                None,
                 Rc::new(RealAutocompleteIo),
             ))));
         *previous = Some((cwd.into(), commands.clone()));

@@ -16,11 +16,13 @@ felan-tui-core = { path = "../felan-tui-core" }
 felan-tui-input = { path = "../felan-tui-input" }
 felan-tui-widgets = { path = "../felan-tui-widgets" }
 regex.workspace = true
-futures.workspace = true
 icu_collator.workspace = true
+ignore.workspace = true
 tokio-util.workspace = true
-tokio = { workspace = true, features = ["io-util", "process", "rt"] }
+tokio = { workspace = true, features = ["rt"] }
 
 [dev-dependencies]
 felan-json.workspace = true
+futures.workspace = true
+tempfile.workspace = true
 serde_json.workspace = true

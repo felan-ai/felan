@@ -178,6 +178,9 @@ The original runs QuickJS-NG compiled to WebAssembly. The Rust build compiles th
 ### I-031 Page keys in the text of a form without its own renderer (`felan-tui-forms`)
 A form or presentation that no extension draws itself is shown as a page of text first, then as a list of its actions. The browser consent form (`Authorize existing Chrome?`) is one. The hint under the text reads `↑/↓ scroll · PgUp/PgDn page · Enter continue · Esc dismiss`. On the alternate screen the original sends Page Up and Page Down to the transcript behind the text, so the text does not page and a long text cannot be read to its end with those keys. The Rust client pages the text, as the hint says. Arrow keys, Enter and Escape are equal. The tmux scenario `v10-browser-scroll` compares the page keys only when `FELAN_TUI_BROWSER_PAGE_KEYS=1` is set, and then two checkpoints differ. In the original the component at `apps/felan/src/tui/generic-ui.ts:82` would have to set `capturesViewportInput`.
 
+### I-032 The `@` file search does not use `fd` (`felan-tui-editor`, `felan-tui`)
+The original runs `fd` for an `@` search and shows nothing when no `fd` is in `<agent directory>/bin` or on `PATH`. The Rust client walks the tree itself (ADR-042) and lists files on every machine. It applies the same filters as the original's `fd` arguments and the same ranking, so with `fd` 10.4.2 present the two list the same paths, as the test `lists_what_fd_lists` checks on request. Two things differ. The Rust client does not read `fd`'s global ignore file, `~/.config/fd/ignore`. And when a search matches more than 100 entries, which 100 are ranked depends on the order of a parallel walk in both clients, so the two can show different suggestions for a short query in a large tree.
+
 ## Small differences in diagnostics
 
 - Invalid model configuration and invalid JSON report the Rust parser's wording, not the TypeBox or V8 text. Error codes are equal.

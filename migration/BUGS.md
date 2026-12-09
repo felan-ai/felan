@@ -8,8 +8,8 @@ The coordinating session adds an entry in the commit that fixes the defect or th
 
 | Group | Entries |
 | --- | ---: |
-| Defects of the Rust port | 104 |
-| Bugs of the TypeScript original | 11 |
+| Defects of the Rust port | 105 |
+| Bugs of the TypeScript original | 12 |
 | Defects of comparison tools, fixtures and recordings | 44 |
 
 Counts by crate or tool are below. The shared WAL readiness check appears under both tools, but counts once in the group total.
@@ -40,7 +40,7 @@ Counts by crate or tool are below. The shared WAL readiness check appears under 
 | `felan-models-google` | 0 | 0 | 1 |
 | `felan-models-responses` | 1 | 0 | 0 |
 | `felan-runtime` | 1 | 0 | 0 |
-| `felan-tui` | 25 | 3 | 0 |
+| `felan-tui` | 26 | 4 | 0 |
 | `felan-tui-agents` | 0 | 1 | 0 |
 | `felan-tui-dialogs` | 0 | 2 | 0 |
 | `felan-tui-forms` | 0 | 1 | 0 |
@@ -1199,6 +1199,17 @@ Counts by crate or tool are below. The shared WAL readiness check appears under 
 | Fix | The commit that adds this entry. |
 | Held by | Three tests in `crates/felan-client/src/control.rs`, module `stop`: a listener that is still alive after `stopped`, a socket removed during the probe, and a replaced runtime directory, which must still fail. The case `relaunch` passed 30 of 30 on the TypeScript daemon under load. |
 
+### R-105 `@` in the editor never listed a file
+
+| Field | Record |
+| --- | --- |
+| Found | 2026-12-09. The user, in the trial installation: typing `@` and a name in the editor showed no suggestions. |
+| Where | `felan-tui`, `felan-tui-editor` |
+| Symptom | The fuzzy file search behind `@` returned nothing for every query, on every machine. Direct paths such as `./src/` and slash commands completed as before. |
+| Cause | The original asks Pi's tools manager for the path of `fd` and gives it to the completion provider. The Rust client built the provider with no path (`crates/felan-tui/src/screen.rs`), and the provider answers an `@` search with nothing when it has none. No comparison showed it: no tmux scenario types `@`, and the recorded editor cases give the provider a stand-in for `fd`. |
+| Fix | The commit that adds this entry. The client does not look for `fd`. The provider asks for a file search, and `RealAutocompleteIo` answers it by walking the tree with the `ignore` crate, the library `fd` is built on (ADR-042, I-032). |
+| Held by | `crates/felan-tui-editor/tests/file_search.rs`: the listing with ignore files, hidden files, symbolic links, the pattern's case rule, the limit of 100 and cancellation. Its test `lists_what_fd_lists` compares nine searches with a real `fd` and runs only with `FELAN_TEST_FD` set. No tmux scenario types `@`. |
+
 ## Bugs of the TypeScript original found while porting
 
 ### T-001 The original memory worker could read through a symlink outside staging
@@ -1321,6 +1332,17 @@ Counts by crate or tool are below. The shared WAL readiness check appears under 
 | Cause | As read from the fixture run and the source: the notification that the view is loading is delivered at once and re-enters the view update before the flag that marks the load as in progress is set, so every re-entry starts the same request. Not confirmed on a real installation. |
 | Fix | None in the original. The Rust client sends one request, which the root case checks. It was not reported upstream as far as the records show. |
 | Held by | nothing for the child's transcript. The count is checked for `/history` of a root session in `migration/tools/tui-compare/scenarios/history`. |
+
+### T-012 `@` lists files only on a machine that already has `fd`
+
+| Field | Record |
+| --- | --- |
+| Found | 2026-12-09. Read from the source while fixing R-105, and seen on the user's machine: no `fd` on `PATH`, and `~/.felan/bin/fd` dated March 2026. |
+| Where | `felan-tui`, original `apps/felan/src/tui/commands.ts` |
+| Symptom | In the TypeScript terminal client `@` shows no suggestions unless `fd` or `fdfind` is on `PATH` or a binary is at `<agent directory>/bin/fd`. Nothing tells the user why. |
+| Cause | `createCommandAutocomplete` calls `getToolPath('fd')` of Pi's tools manager, which only looks for the binary. Pi's own terminal client and its `find` tool download `fd` with `ensureTool`; Felan uses neither, so nothing in Felan installs it. A binary in `<agent directory>/bin` is there from an earlier version or from Pi. |
+| Fix | None in the original. The Rust client searches without `fd` (R-105). It was not reported upstream as far as the records show. |
+| Held by | nothing |
 
 ## Defects of comparison tools, fixtures and recordings
 

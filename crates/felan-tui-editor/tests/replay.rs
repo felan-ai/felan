@@ -15,9 +15,9 @@ use felan_tui_core::{
 use felan_tui_editor::{
     AutocompleteIo, AutocompleteItem, AutocompleteProvider, AutocompleteSuggestions,
     CancellationToken, CombinedAutocompleteProvider, Completion, CompletionFuture, Cursor,
-    DirectoryEntry, Editor, EditorComponent, EditorLines, EditorOptions, EditorTheme, Input,
-    InputOptions, SettingItem, SettingSubmenu, SettingsList, SettingsListTheme, SlashCommand,
-    SubmenuClose, apply_completion, word_wrap_line,
+    DirectoryEntry, Editor, EditorComponent, EditorLines, EditorOptions, EditorTheme, FileSearch,
+    Input, InputOptions, SettingItem, SettingSubmenu, SettingsList, SettingsListTheme,
+    SlashCommand, SubmenuClose, apply_completion, word_wrap_line,
 };
 use felan_tui_input::{KeybindingValue, KeybindingsConfig, get_keybindings};
 use futures::channel::oneshot;
@@ -100,38 +100,23 @@ impl AutocompleteIo for FixtureIo {
     fn is_directory(&self, path: &str) -> bool {
         self.entries(path).is_some()
     }
-    fn run_fd(
+    fn find_files(
         &self,
-        _: &str,
-        args: Vec<String>,
+        search: FileSearch,
         _: CancellationToken,
     ) -> CompletionFuture<io::Result<String>> {
         if self.missing {
             return Box::pin(ready(Err(io::ErrorKind::NotFound.into())));
         }
         let mut files = Vec::new();
-        let mut tail = &args[16..];
-        let depth = matches!(tail, [flag, max, ..] if flag == "--max-depth" && max == "1");
-        if depth {
-            tail = &tail[2..];
-        }
-        let full = tail.first().is_some_and(|arg| arg == "--full-path");
-        if full {
-            tail = &tail[1..];
-        }
-        let pattern = match tail {
-            [] => "",
-            [separator, pattern] if separator == "--" && !pattern.is_empty() => pattern,
-            _ => panic!("expected -- before fd pattern: {args:?}"),
-        };
-        let filter = regex::RegexBuilder::new(pattern)
+        let filter = regex::RegexBuilder::new(&search.pattern)
             .case_insensitive(true)
             .build()
             .unwrap();
-        self.walk(&args[1], "", depth, &mut files);
+        self.walk(&search.directory, "", search.shallow, &mut files);
         let output = files
             .into_iter()
-            .filter(|(path, name)| filter.is_match(if full { path } else { name }))
+            .filter(|(path, name)| filter.is_match(if search.full_path { path } else { name }))
             .map(|(path, _)| {
                 let prefix = if path.starts_with('-') { "./" } else { "" };
                 format!("{prefix}{path}\n")
@@ -167,10 +152,9 @@ fn file_provider(fixture: &Rc<Value>, mode: &str) -> Rc<dyn AutocompleteProvider
         commands,
         "/fixture",
         "/fixture/home",
-        (mode != "disabled").then(|| "fd".into()),
         Rc::new(FixtureIo {
             fixture: fixture.clone(),
-            missing: mode == "missing",
+            missing: matches!(mode, "missing" | "disabled"),
         }),
     ))
 }
@@ -665,40 +649,4 @@ fn recorded_completion_provider() {
         count += 1;
     }
     println!("{count} exact completion queries and their applied results");
-}
-
-#[cfg(unix)]
-#[test]
-fn real_process_output_exit_and_cancellation() {
-    use felan_tui_editor::RealAutocompleteIo;
-    let runtime = tokio::runtime::Builder::new_current_thread()
-        .enable_all()
-        .build()
-        .unwrap();
-    runtime.block_on(async {
-        let io = RealAutocompleteIo;
-        let shell = "/bin/sh";
-        let args = |script: &str| vec!["-c".into(), script.into()];
-        let output = io
-            .run_fd(shell, args("printf 'main.ts\\n'"), CancellationToken::new())
-            .await
-            .unwrap();
-        assert_eq!(output, "main.ts\n");
-        let output = io
-            .run_fd(
-                shell,
-                args("printf 'not a result\\n'; exit 2"),
-                CancellationToken::new(),
-            )
-            .await
-            .unwrap();
-        assert!(output.is_empty());
-        let cancel = CancellationToken::new();
-        cancel.cancel();
-        let output = io
-            .run_fd(shell, args("printf 'did not start\\n'"), cancel)
-            .await
-            .unwrap();
-        assert!(output.is_empty());
-    });
 }

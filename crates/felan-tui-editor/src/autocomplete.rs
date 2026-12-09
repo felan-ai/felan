@@ -1,15 +1,10 @@
-use std::{
-    collections::HashSet, future::Future, io, path::PathBuf, pin::Pin, process::Stdio, rc::Rc,
-    sync::LazyLock,
-};
+use std::{collections::HashSet, future::Future, io, pin::Pin, rc::Rc, sync::LazyLock};
 
 use felan_tui_core::{
     fuzzy::fuzzy_filter,
     utils::{autocomplete_boundary, autocomplete_separator},
 };
 pub use felan_tui_widgets::SelectItem as AutocompleteItem;
-use futures::future::{Either, select};
-use tokio::io::AsyncReadExt;
 pub use tokio_util::sync::CancellationToken;
 
 use crate::text::{byte, js_space, trim, units};
@@ -92,13 +87,25 @@ pub struct DirectoryEntry {
     pub is_directory: bool,
 }
 
+/// One listing of the entries below a directory, with the filters of `fd`.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct FileSearch {
+    pub directory: String,
+    /// List the directory's own entries only.
+    pub shallow: bool,
+    /// A regular expression. An empty one matches every entry.
+    pub pattern: String,
+    /// Match the absolute path, not the file name.
+    pub full_path: bool,
+}
+
 pub trait AutocompleteIo {
     fn read_dir(&self, directory: &str) -> io::Result<Vec<DirectoryEntry>>;
     fn is_directory(&self, path: &str) -> bool;
-    fn run_fd(
+    /// Paths relative to the directory, one per line, directories with a trailing slash.
+    fn find_files(
         &self,
-        executable: &str,
-        args: Vec<String>,
+        search: FileSearch,
         cancel: CancellationToken,
     ) -> CompletionFuture<io::Result<String>>;
 }
@@ -124,50 +131,17 @@ impl AutocompleteIo for RealAutocompleteIo {
         std::path::Path::new(path).is_dir()
     }
 
-    fn run_fd(
+    fn find_files(
         &self,
-        executable: &str,
-        args: Vec<String>,
+        search: FileSearch,
         cancel: CancellationToken,
     ) -> CompletionFuture<io::Result<String>> {
-        let executable = PathBuf::from(executable);
         Box::pin(async move {
-            if cancel.is_cancelled() {
-                return Ok(String::new());
-            }
             tokio::runtime::Handle::try_current()
-                .map_err(|_| io::Error::other("fd requires a Tokio runtime"))?;
-            let mut command = tokio::process::Command::new(executable);
-            command
-                .args(args)
-                .stdin(Stdio::null())
-                .stdout(Stdio::piped())
-                .stderr(Stdio::null())
-                .kill_on_drop(true);
-            let mut child = command.spawn()?;
-            let mut stdout = child
-                .stdout
-                .take()
-                .ok_or_else(|| io::Error::other("fd stdout is unavailable"))?;
-            let mut bytes = Vec::new();
-            let read = async {
-                stdout.read_to_end(&mut bytes).await?;
-                child.wait().await
-            };
-            let status = match select(Box::pin(read), Box::pin(cancel.cancelled())).await {
-                Either::Left((status, _)) => Some(status?),
-                Either::Right(_) => None,
-            };
-            if let Some(status) = status {
-                if status.success() {
-                    Ok(String::from_utf8_lossy(&bytes).into_owned())
-                } else {
-                    Ok(String::new())
-                }
-            } else {
-                child.kill().await?;
-                Ok(String::new())
-            }
+                .map_err(|_| io::Error::other("the file search requires a Tokio runtime"))?
+                .spawn_blocking(move || crate::file_search::run(&search, &cancel))
+                .await
+                .map_err(io::Error::other)?
         })
     }
 }
@@ -177,7 +151,6 @@ pub struct CombinedAutocompleteProvider {
     commands: Rc<[SlashCommand]>,
     base_path: Rc<str>,
     home: Rc<str>,
-    fd_path: Option<Rc<str>>,
     io: Rc<dyn AutocompleteIo>,
 }
 
@@ -186,14 +159,12 @@ impl CombinedAutocompleteProvider {
         commands: Vec<SlashCommand>,
         base_path: impl Into<Rc<str>>,
         home: impl Into<Rc<str>>,
-        fd_path: Option<String>,
         io: Rc<dyn AutocompleteIo>,
     ) -> Self {
         Self {
             commands: commands.into(),
             base_path: base_path.into(),
             home: home.into(),
-            fd_path: fd_path.filter(|s| !s.is_empty()).map(Rc::from),
             io,
         }
     }
@@ -307,9 +278,6 @@ impl CombinedAutocompleteProvider {
         quoted: bool,
         cancel: CancellationToken,
     ) -> Vec<AutocompleteItem> {
-        let Some(fd) = &self.fd_path else {
-            return Vec::new();
-        };
         let normalized = display_path(query);
         let scoped = normalized.rsplit_once('/').and_then(|(base, tail)| {
             let base = format!("{base}/");
@@ -332,12 +300,12 @@ impl CombinedAutocompleteProvider {
         let mut seen = HashSet::new();
         let mut entries = Vec::new();
         let lower = query.to_lowercase();
-        for depth in [true, false] {
+        for shallow in [true, false] {
             if cancel.is_cancelled() {
                 return Vec::new();
             }
-            let args = fd_args(dir, query, depth);
-            let Ok(output) = self.io.run_fd(fd, args, cancel.clone()).await else {
+            let search = file_search(dir, query, shallow);
+            let Ok(output) = self.io.find_files(search, cancel.clone()).await else {
                 continue;
             };
             for mut path in trim(&output)
@@ -651,59 +619,38 @@ fn compare(a: &str, b: &str) -> std::cmp::Ordering {
         .map_or_else(|| a.cmp(b), |c| c.compare(a, b))
 }
 
-fn fd_args(directory: &str, query: &str, depth: bool) -> Vec<String> {
-    let mut args: Vec<_> = [
-        "--base-directory",
-        directory,
-        "--max-results",
-        "100",
-        "--type",
-        "f",
-        "--type",
-        "d",
-        "--follow",
-        "--hidden",
-        "--exclude",
-        ".git",
-        "--exclude",
-        ".git/*",
-        "--exclude",
-        ".git/**",
-    ]
-    .map(str::to_owned)
-    .into();
-    if depth {
-        args.extend(["--max-depth".into(), "1".into()]);
-    }
+fn file_search(directory: &str, query: &str, shallow: bool) -> FileSearch {
     let query = display_path(query);
-    if !query.is_empty() {
-        let pattern = if query.contains('/') {
-            args.push("--full-path".into());
-            let trimmed = query.trim_matches('/');
-            if trimmed.is_empty() {
-                query
-            } else {
-                let separator = r"[\\/]";
-                let mut result = trimmed
-                    .split('/')
-                    .filter(|s| !s.is_empty())
-                    .map(fd_escape)
-                    .collect::<Vec<_>>()
-                    .join(separator);
-                if query.ends_with('/') {
-                    result.push_str(separator);
-                }
-                result
-            }
+    let full_path = query.contains('/');
+    let pattern = if full_path {
+        let trimmed = query.trim_matches('/');
+        if trimmed.is_empty() {
+            query
         } else {
-            fd_escape(&query)
-        };
-        args.extend(["--".into(), pattern]);
+            let separator = r"[\\/]";
+            let mut result = trimmed
+                .split('/')
+                .filter(|s| !s.is_empty())
+                .map(escape_regex)
+                .collect::<Vec<_>>()
+                .join(separator);
+            if query.ends_with('/') {
+                result.push_str(separator);
+            }
+            result
+        }
+    } else {
+        escape_regex(&query)
+    };
+    FileSearch {
+        directory: directory.into(),
+        shallow,
+        pattern,
+        full_path,
     }
-    args
 }
 
-fn fd_escape(s: &str) -> String {
+fn escape_regex(s: &str) -> String {
     let mut result = String::new();
     for c in s.chars() {
         if ".*+?^${}()|[]\\".contains(c) {

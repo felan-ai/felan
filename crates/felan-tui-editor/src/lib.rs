@@ -1,5 +1,6 @@
 mod autocomplete;
 mod editor;
+mod file_search;
 mod input;
 mod layout;
 mod settings_list;
