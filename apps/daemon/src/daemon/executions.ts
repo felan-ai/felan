@@ -67,12 +67,12 @@ export class RegistryExecutions {
   private readonly summaries = new Map<string, { readonly key: string; readonly summary: ExecutionSummary }>();
   private control = Promise.resolve();
   private draining = false;
-  private concurrency = 4;
+  private concurrency = 10;
   private maxDepth = 3;
   constructor(private readonly registry: SessionRegistry, readonly root: string) {}
 
   configure(settings: ExecutionSettings): void {
-    this.concurrency = bounded(settings.concurrency, 4, 32);
+    this.concurrency = bounded(settings.concurrency, 10, 32);
     this.maxDepth = bounded(settings.maxDepth, 3, 10);
   }
   activate(id: string): void { this.closed.delete(id); }

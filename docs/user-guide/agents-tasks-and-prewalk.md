@@ -120,7 +120,7 @@ Review the requested changes and report findings with file and line references.
 Definitions choose persona and model behavior; they do not grant a different
 tool policy.
 
-Local concurrency defaults to four children and maximum nesting depth defaults
+Local concurrency defaults to ten children and maximum nesting depth defaults
 to three. Configure them through `felanSubagents` in
 [`settings.json`](configuration.md#settings).
 
@@ -149,7 +149,7 @@ tracker or durable cross-session backlog.
 
 Prewalk is a same-session planner-to-implementer handoff. It can include a
 tool-driven plan-approval checkpoint before its first focused edit.
-Model-requested entry asks for user approval by default.
+Prewalk starts only from `/prewalk` by default; model-requested entry is denied unless you set `entryApproval` to `ask` or `allow`.
 
 For complex repository work that benefits from substantial exploration,
 coordinated multi-file changes, dependency-aware planning, or broad verification,
@@ -157,7 +157,7 @@ the model can call `enter_prewalk` for a new file-changing task. Conversation
 or repository activity from earlier requests does not prevent entry. The model
 should prefer to enter before exploring the current task; if its complexity
 becomes clear after read-only exploration, it can still enter before the
-task's first mutation. In a dialog-capable host, the default `ask` policy
+task's first mutation. In a dialog-capable host, the `ask` policy
 prompts before entering; a denial leaves the model on the regular path. JSON
 and print modes deny `ask` because interactive approval is unavailable. Small
 localized edits and routine one-file fixes should normally stay on the regular
@@ -229,18 +229,19 @@ Prewalk does not check whether `Agent`
 is available; the host must enable it for reviewer requests.
 
 The `extensionConfig.prewalk.entryApproval` setting accepts `ask`, `allow`, or
-`deny`. `ask` is the default; cloud or other unattended hosts can choose
-`allow`. Felan Code also exposes it as the generated
+`deny`. `deny` is the default, so only `/prewalk` starts Prewalk. Choose `ask` to
+approve each model request, or `allow` for cloud or other unattended hosts. Felan Code also exposes it as the generated
 `--prewalk-entry-approval` option and in `/settings`. This policy gates only
 model-called `enter_prewalk`, not explicit `/prewalk`.
 
 If a persisted value is no longer valid, the local host warns at startup and
-uses the default `ask` without rewriting `settings.json`.
+uses the default `deny` without rewriting `settings.json`.
 
 The `extensionConfig.prewalk.planReview` setting accepts `inherit`, `ask`, or
 `skip`. The default `inherit` asks for plan review when `entryApproval` is
-`ask`, and skips review otherwise. Explicit `ask` applies to every entry path,
-including `/prewalk`. During review, the planner calls `exit_plan_mode` with the
+`ask`, and skips review otherwise, so with the default `deny` policy `/prewalk`
+skips plan review. Explicit `ask` applies to every entry path, including
+`/prewalk`. During review, the planner calls `exit_plan_mode` with the
 complete concise plan. The tool displays that exact argument and lets the user
 approve, provide feedback, or cancel Prewalk. Approval returns to planning so
 the first focused mutation can trigger the configured handoff. Feedback keeps

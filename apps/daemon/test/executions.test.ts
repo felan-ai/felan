@@ -34,6 +34,24 @@ describe('registry-owned executions', () => {
     await expect(readFile(join(f.owner.target.agentDir, 'executions', f.root.sessionId, 'records.json'))).rejects.toMatchObject({ code: 'ENOENT' });
   });
 
+  it('runs ten children at once by default and queues the eleventh', async () => {
+    const gate = deferred(); let calls = 0;
+    const f = await realFixture(async () => { calls++; await gate.promise; });
+    f.releases.add(gate.resolve);
+    const host = f.registry.executionHost(f.root.sessionId); host.configure({});
+    const ids: string[] = [];
+    for (let index = 0; index < 11; index++) {
+      const spawned = await host.spawnSession(request(`child ${index}`));
+      if (!spawned.ok) throw new Error(spawned.error.message);
+      ids.push(spawned.value.executionId);
+    }
+    await vi.waitFor(() => expect(calls).toBe(10));
+    expect(host.getExecution(ids[10]!)?.status).toBe('queued');
+    gate.resolve();
+    for (const id of ids) await completed(host, id);
+    expect(calls).toBe(11);
+  });
+
   it('titles an untitled child from its description without blocking later renames', async () => {
     const f = await realFixture();
     const host = f.registry.executionHost(f.root.sessionId);

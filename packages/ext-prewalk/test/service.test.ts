@@ -21,6 +21,7 @@ describe('common-UI Prewalk root', () => {
   it('needs no feature service, reads only the optional session identity and preserves configuration metadata', async () => {
     expect(prewalkExtension.serviceRequirements).toEqual({ optional: [SESSIONS_SERVICE] });
     expect(getExtensionConfigDefinition(prewalkExtension)).toBe(PREWALK_CONFIG);
+    expect(PREWALK_CONFIG.fields.entryApproval.default).toBe('deny');
     const h = harness();
     expect([...h.tools.keys()]).toEqual(['enter_prewalk', 'exit_plan_mode']);
     expect(h.getService.mock.calls).toEqual([[SESSIONS_SERVICE]]);
