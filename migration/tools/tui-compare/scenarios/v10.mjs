@@ -42,7 +42,7 @@ function consent(id, steps, { long = false } = {}) {
     steps: [
       { resize: [76, 20] },
       { prompt: 'Request approval for the local browser fixture.' },
-      until(hint), settle(), screen('text'),
+      until(long ? hint : '→ Allow once'),
       ...steps,
       until(reply), until(cancelled), idle(20000), screen('transcript'),
     ],
@@ -51,21 +51,23 @@ function consent(id, steps, { long = false } = {}) {
 
 export default [
   consent('v10-browser-deny', [
-    keys('Enter'), until('→ 1. Allow once'), screen('actions'),
-    keys('Down'), until('→ 2. Always allow'), screen('arrow-down'),
-    keys('Up'), until('→ 1. Allow once'),
-    keys('3'), until('→ 3. Deny'), screen('filtered-deny'),
+    settle(), screen('dialog-76'),
+    { resize: [120, 40] }, settle(), screen('dialog-120'),
+    keys('Down'), until('→ Always allow'), screen('arrow-down'),
+    keys('Up'), until('→ Allow once'),
+    keys('d'), until('→ Deny'), screen('filtered-deny'),
     keys('Enter'),
   ]),
   consent('v10-browser-scroll', [
+    settle(), screen('text'),
     keys('3'), settle(), screen('ignored-digit'),
     keys('Down'), until('Check: No site outside the fixture is needed.'), screen('line-down'),
     keys('Up'), until('Authorize existing Chrome?'), screen('line-up'),
     ...pages,
     keys('Escape'),
   ], { long: true }),
-  consent('v10-browser-dismiss', [keys('Escape')]),
+  consent('v10-browser-dismiss', [settle(), screen('before-dismiss'), keys('Escape')]),
   consent('v10-browser-cancel-action', [
-    keys('Enter'), until('→ 1. Allow once'), screen('actions'), keys('Escape'),
+    keys('Down', 'Down'), until('→ Deny'), screen('cancel-action'), keys('Enter'),
   ]),
 ];

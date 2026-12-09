@@ -1,4 +1,4 @@
-use std::sync::Mutex;
+use std::{future::Future, sync::Mutex};
 
 use felan_client::{
     DaemonBuildMismatch, DaemonRecovery, Result,
@@ -33,6 +33,26 @@ impl GenericUiDriver for Driver<'_> {
         Ok(self.options["selection"].as_str().map(str::to_owned))
     }
 
+    fn decide(
+        &self,
+        title: &str,
+        message: &str,
+        options: &[Choice],
+        _: &CancellationToken,
+    ) -> Option<impl Future<Output = Result<Option<String>>> + Send> {
+        (self.options["decide"] == true).then_some(async move {
+            let options: Vec<_> = options
+                .iter()
+                .map(|o| json!({"id": o.id, "label": o.label}))
+                .collect();
+            self.calls
+                .lock()
+                .unwrap()
+                .push(json!(["decide", title, message, options]));
+            Ok(self.options["selection"].as_str().map(str::to_owned))
+        })
+    }
+
     async fn fields(
         &self,
         message: &str,
@@ -61,6 +81,7 @@ async fn helpers_match_the_typescript_reference() {
         let value = &record["value"];
         let args = &record["args"];
         let name = record["name"].as_str().unwrap();
+        let example = record["example"].as_str().unwrap_or(name);
         let expected = &record["expected"];
         let output = match name {
             "form" | "element" => {
@@ -87,7 +108,7 @@ async fn helpers_match_the_typescript_reference() {
                 assert_eq!(
                     json!(driver.calls.into_inner().unwrap()),
                     record["calls"],
-                    "{i} {name} driver calls"
+                    "{i} {example} driver calls"
                 );
                 result.map(|result| json!(result))
             }
@@ -138,12 +159,12 @@ async fn helpers_match_the_typescript_reference() {
             _ => panic!("Unknown helper {name}"),
         };
         if let Some(error) = record["error"].as_str() {
-            assert_eq!(output.unwrap_err().message, error, "{i} {name}");
+            assert_eq!(output.unwrap_err().message, error, "{i} {example}");
         } else {
             assert_eq!(
                 felan_json::to_string(&output.unwrap()),
                 felan_json::to_string(expected),
-                "{i} {name}"
+                "{i} {example}"
             );
         }
     }

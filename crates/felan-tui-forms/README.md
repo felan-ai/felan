@@ -1,6 +1,6 @@
 # Felan TUI forms
 
-The ask-user component renders one question or a wizard. The generic driver renders a scrollable Markdown document and uses the application's dialogs for actions and fields. Neither starts a daemon or waits for input on the terminal thread.
+The ask-user component renders one question or a wizard. The generic driver uses one selector for a short plain-text form with actions and no fields. Repeated action labels get numbers. Longer forms and forms with Markdown or fields still use the scrollable reader. Neither component starts a daemon or waits for input on the terminal thread.
 
 ## Record
 
@@ -16,6 +16,8 @@ env -i PATH="$PATH" HOME="$scratch/home" FELAN_AGENT_DIR="$scratch/agent" \
 ```
 
 The script uses the original `TuiDialogs`, `createPresentationUi` and pi-tui main screen with a fake terminal. It measures the custom component at widths 40, 80 and 120 rather than taking terminal screenshots. It records inline and overlay layouts, focus and hide changes, the answer, and wizard progress. The timeout case advances Node's test clock. Two cases read actual forms from the `s04` and `execution-steer` server frames. The script does not open a terminal, start a daemon or connect to a service.
+
+Pass `--decisions` to record only `cases/decisions.jsonl`. It covers one-selector decisions at the same widths and records Chrome consent using the original form with a stub port.
 
 The Rust replay compares raw custom component lines, including ANSI and cursor markers. For `select`, `input` and `editor`, the original key script drives the TypeScript dialogs and records each dialog call, its result and the original dialog lines in `hostRenders`. Rust verifies the calls and feeds those results into the driver. This crate does not compare the lines of the dialog components owned by the application. The transcript test reads the existing `execution-steer/final` recording directly. Edit the script to cover a new case rather than editing the recordings by hand.
 
@@ -51,7 +53,7 @@ consent --clients ts,rust --pair ts,ts
 FELAN_TUI_RUST_DAEMON=self consent --clients ts,rust --pair ts,rust
 ```
 
-Each run prints the directory containing the text and ANSI panes. The `.a` files are the TypeScript reference. The `.b` files are the second client. The cases use the full tool display so the transcript shows the actual `cancelled` result without comparing elapsed wall time. They never accept Chrome access. The fixture also disables Chrome discovery.
+Each run prints the directory containing the text and ANSI panes. The `.a` files are the TypeScript reference. The `.b` files are the second client. `v10-browser-deny` captures the selector at 76 and 120 columns, then checks the arrow keys and the filter before selecting Deny. The cases use the full tool display so the transcript shows the actual `cancelled` result without comparing elapsed wall time. They never accept Chrome access. The fixture also disables Chrome discovery.
 
 Set `FELAN_TUI_BROWSER_PAGE_KEYS=1` to also record the page keys in `v10-browser-scroll`. Those two checkpoints differ on the alternate screen because the original sends the keys to the transcript instead of the reader. `generic_reader_pages_on_the_alternate_screen` checks the Rust reader against the original's main-screen component recording, where it receives both keys.
 

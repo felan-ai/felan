@@ -397,7 +397,7 @@ async fn run(host: &RecordingHost) -> Vec<String> {
             .display(text(&spec["message"]), &signal)
             .await
             .map(|()| Value::Null),
-        "choose" => {
+        "choose" | "decide" => {
             let choices = array(&spec["choices"])
                 .iter()
                 .map(|choice| Choice {
@@ -405,10 +405,16 @@ async fn run(host: &RecordingHost) -> Vec<String> {
                     label: text(&choice["label"]).into(),
                 })
                 .collect::<Vec<_>>();
-            driver
-                .choose(text(&spec["message"]), &choices, &signal)
-                .await
-                .map(|value| json!(value))
+            let message = text(&spec["message"]);
+            let selected = if spec["kind"] == "decide" {
+                driver
+                    .decide(text(&spec["title"]), message, &choices, &signal)
+                    .unwrap()
+                    .await
+            } else {
+                driver.choose(message, &choices, &signal).await
+            };
+            selected.map(|value| json!(value))
         }
         "fields" => driver
             .fields(text(&spec["message"]), &spec["input"], &signal)
@@ -448,6 +454,7 @@ async fn forms_match_original() {
     for line in include_str!("../cases/forms.jsonl")
         .lines()
         .chain(include_str!("../cases/hyperlinks.jsonl").lines())
+        .chain(include_str!("../cases/decisions.jsonl").lines())
     {
         let spec = felan_json::parse(line).unwrap();
         let name = text(&spec["name"]).to_owned();

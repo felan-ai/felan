@@ -14,6 +14,8 @@ Construct `SessionClientOptions` with the target, client version and protocol `C
 
 `with_attachment` borrows the current attachment without cloning the snapshot. Its closure runs under a read lock. Do not reenter the client inside the closure. Use `get_attachment` when an owned copy is necessary. `subscribe` signals that the current state may have changed and can coalesce changes. Presentation events and diagnostics have separate bounded subscriptions. A broadcast subscriber receives a lag error if it falls behind.
 
+`present_ui_form` offers a short form without fields or Markdown to `GenericUiDriver::decide`. A driver leaves that method at its default or returns `None` to use `choose`. A decision future that returns `Ok(None)` dismisses the form.
+
 ## Record and check
 
 Run this from the checkout root with Node 22 and the built TypeScript packages:
@@ -21,6 +23,8 @@ Run this from the checkout root with Node 22 and the built TypeScript packages:
 ```sh
 node crates/felan-client/record.mjs
 ```
+
+Pass `--helpers` to record only the helper cases, including dialog selection, reader fallback and form answers.
 
 The recorder runs the original reducer and helpers. Each reducer step records a SHA-256 digest of the state, including the snapshot's JSON property order. Repeated strings in the size tests use a fill description to keep fixtures small. The socket recorder runs the original `SessionClient` against a private socket that replays server frames. It replaces only generated request IDs in the comparison. The Rust socket test records again in the same fresh fixture so the original and the port use the same path without normalizing paths. No test talks to a live provider.
 

@@ -1,4 +1,4 @@
-use std::rc::Rc;
+use std::{collections::HashSet, future::Future, rc::Rc};
 
 use felan_client::{
     Result,
@@ -153,6 +153,37 @@ async fn read_text(ui: &impl FormHost, message: &str, signal: &CancellationToken
     }
 }
 
+fn numbered(choices: &[Choice]) -> Vec<String> {
+    choices
+        .iter()
+        .enumerate()
+        .map(|(i, choice)| format!("{}. {}", i + 1, choice.label))
+        .collect()
+}
+
+impl<H: FormHost> GenericTuiDriver<'_, H> {
+    async fn pick(
+        &self,
+        title: &str,
+        choices: &[Choice],
+        labels: &[String],
+        signal: &CancellationToken,
+    ) -> Result<Option<String>> {
+        let selected = self
+            .0
+            .select(title, labels, DialogOptions::default(), signal)
+            .await?;
+        let Some(selected) = selected.filter(|_| !signal.is_cancelled()) else {
+            return Ok(None);
+        };
+        let index = labels
+            .iter()
+            .position(|label| *label == selected)
+            .ok_or_else(|| invalid("Unknown UI selection."))?;
+        Ok(Some(choices[index].id.clone()))
+    }
+}
+
 impl<H: FormHost> GenericUiDriver for GenericTuiDriver<'_, H> {
     async fn choose(
         &self,
@@ -163,28 +194,31 @@ impl<H: FormHost> GenericUiDriver for GenericTuiDriver<'_, H> {
         if !read_text(self.0, message, signal).await? {
             return Ok(None);
         }
-        let labels: Vec<_> = choices
-            .iter()
-            .enumerate()
-            .map(|(i, choice)| format!("{}. {}", i + 1, choice.label))
-            .collect();
-        let selected = self
-            .0
-            .select(
-                "Choose an action",
-                &labels,
-                DialogOptions::default(),
-                signal,
-            )
-            .await?;
-        let Some(selected) = selected.filter(|_| !signal.is_cancelled()) else {
-            return Ok(None);
-        };
-        let index = labels
-            .iter()
-            .position(|label| *label == selected)
-            .ok_or_else(|| invalid("Unknown UI selection."))?;
-        Ok(Some(choices[index].id.clone()))
+        self.pick("Choose an action", choices, &numbered(choices), signal)
+            .await
+    }
+
+    fn decide(
+        &self,
+        title: &str,
+        message: &str,
+        choices: &[Choice],
+        signal: &CancellationToken,
+    ) -> Option<impl Future<Output = Result<Option<String>>> + Send> {
+        Some(async move {
+            let heading = if message.is_empty() {
+                title.into()
+            } else {
+                format!("{title}\n\n{message}")
+            };
+            let mut seen = HashSet::new();
+            let labels = if choices.iter().all(|choice| seen.insert(&choice.label)) {
+                choices.iter().map(|choice| choice.label.clone()).collect()
+            } else {
+                numbered(choices)
+            };
+            self.pick(&heading, choices, &labels, signal).await
+        })
     }
 
     async fn display(&self, message: &str, signal: &CancellationToken) -> Result<()> {

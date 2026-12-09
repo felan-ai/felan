@@ -889,6 +889,918 @@
     "expected": null
   },
   {
+    "name": "form",
+    "example": "description",
+    "value": {
+      "title": "Pick",
+      "fallback": "Pick",
+      "input": {
+        "fields": []
+      },
+      "actions": [
+        {
+          "id": "send",
+          "label": "Send",
+          "target": "element",
+          "outcome": "submit"
+        },
+        {
+          "id": "cancel",
+          "label": "Cancel",
+          "target": "element",
+          "outcome": "cancel"
+        }
+      ],
+      "description": "Review *plain* text & choose."
+    },
+    "args": {
+      "selection": "send",
+      "fields": {},
+      "interactive": true,
+      "decide": true
+    },
+    "calls": [
+      [
+        "decide",
+        "Pick",
+        "Review *plain* text & choose.",
+        [
+          {
+            "id": "send",
+            "label": "Send"
+          },
+          {
+            "id": "cancel",
+            "label": "Cancel"
+          }
+        ]
+      ],
+      [
+        "fields",
+        "Pick",
+        {
+          "fields": []
+        }
+      ]
+    ],
+    "expected": {
+      "kind": "form",
+      "actionId": "send",
+      "outcome": "submit",
+      "values": {}
+    }
+  },
+  {
+    "name": "form",
+    "example": "fallback-only",
+    "value": {
+      "title": "Pick",
+      "fallback": "Read this before choosing.",
+      "input": {
+        "fields": []
+      },
+      "actions": [
+        {
+          "id": "send",
+          "label": "Send",
+          "target": "element",
+          "outcome": "submit"
+        },
+        {
+          "id": "cancel",
+          "label": "Cancel",
+          "target": "element",
+          "outcome": "cancel"
+        }
+      ]
+    },
+    "args": {
+      "selection": "send",
+      "fields": {},
+      "interactive": true,
+      "decide": true
+    },
+    "calls": [
+      [
+        "decide",
+        "Pick",
+        "Read this before choosing.",
+        [
+          {
+            "id": "send",
+            "label": "Send"
+          },
+          {
+            "id": "cancel",
+            "label": "Cancel"
+          }
+        ]
+      ],
+      [
+        "fields",
+        "Pick",
+        {
+          "fields": []
+        }
+      ]
+    ],
+    "expected": {
+      "kind": "form",
+      "actionId": "send",
+      "outcome": "submit",
+      "values": {}
+    }
+  },
+  {
+    "name": "form",
+    "example": "description-equals-title",
+    "value": {
+      "title": "Pick",
+      "fallback": "Only the fallback remains.",
+      "input": {
+        "fields": []
+      },
+      "actions": [
+        {
+          "id": "send",
+          "label": "Send",
+          "target": "element",
+          "outcome": "submit"
+        },
+        {
+          "id": "cancel",
+          "label": "Cancel",
+          "target": "element",
+          "outcome": "cancel"
+        }
+      ],
+      "description": "Pick"
+    },
+    "args": {
+      "selection": "cancel",
+      "fields": null,
+      "interactive": true,
+      "decide": true
+    },
+    "calls": [
+      [
+        "decide",
+        "Pick",
+        "Only the fallback remains.",
+        [
+          {
+            "id": "send",
+            "label": "Send"
+          },
+          {
+            "id": "cancel",
+            "label": "Cancel"
+          }
+        ]
+      ]
+    ],
+    "expected": {
+      "kind": "form",
+      "actionId": "cancel",
+      "outcome": "cancel",
+      "values": {}
+    }
+  },
+  {
+    "name": "form",
+    "example": "description-equals-fallback",
+    "value": {
+      "title": "Pick",
+      "fallback": "Details",
+      "input": {
+        "fields": []
+      },
+      "actions": [
+        {
+          "id": "send",
+          "label": "Send",
+          "target": "element",
+          "outcome": "submit"
+        },
+        {
+          "id": "cancel",
+          "label": "Cancel",
+          "target": "element",
+          "outcome": "cancel"
+        }
+      ],
+      "description": " Details "
+    },
+    "args": {
+      "selection": "cancel",
+      "fields": null,
+      "interactive": true,
+      "decide": true
+    },
+    "calls": [
+      [
+        "decide",
+        "Pick",
+        "Details",
+        [
+          {
+            "id": "send",
+            "label": "Send"
+          },
+          {
+            "id": "cancel",
+            "label": "Cancel"
+          }
+        ]
+      ]
+    ],
+    "expected": {
+      "kind": "form",
+      "actionId": "cancel",
+      "outcome": "cancel",
+      "values": {}
+    }
+  },
+  {
+    "name": "form",
+    "example": "ordered-parts",
+    "value": {
+      "title": "Pick",
+      "fallback": "Fallback second.",
+      "input": {
+        "fields": []
+      },
+      "actions": [
+        {
+          "id": "send",
+          "label": "Send",
+          "target": "element",
+          "outcome": "submit"
+        },
+        {
+          "id": "cancel",
+          "label": "Cancel",
+          "target": "element",
+          "outcome": "cancel"
+        }
+      ],
+      "description": "Details first."
+    },
+    "args": {
+      "selection": "cancel",
+      "fields": null,
+      "interactive": true,
+      "decide": true
+    },
+    "calls": [
+      [
+        "decide",
+        "Pick",
+        "Details first.\n\nFallback second.",
+        [
+          {
+            "id": "send",
+            "label": "Send"
+          },
+          {
+            "id": "cancel",
+            "label": "Cancel"
+          }
+        ]
+      ]
+    ],
+    "expected": {
+      "kind": "form",
+      "actionId": "cancel",
+      "outcome": "cancel",
+      "values": {}
+    }
+  },
+  {
+    "name": "form",
+    "example": "whitespace-in-title",
+    "value": {
+      "title": " ﻿\u001b[34mPick\u001b[0m \n",
+      "fallback": "Pick",
+      "input": {
+        "fields": []
+      },
+      "actions": [
+        {
+          "id": "send",
+          "label": "Send",
+          "target": "element",
+          "outcome": "submit"
+        },
+        {
+          "id": "cancel",
+          "label": "Cancel",
+          "target": "element",
+          "outcome": "cancel"
+        }
+      ],
+      "description": "\t Details ﻿"
+    },
+    "args": {
+      "selection": "cancel",
+      "fields": null,
+      "interactive": true,
+      "decide": true
+    },
+    "calls": [
+      [
+        "decide",
+        "Pick",
+        "Details",
+        [
+          {
+            "id": "send",
+            "label": "Send"
+          },
+          {
+            "id": "cancel",
+            "label": "Cancel"
+          }
+        ]
+      ]
+    ],
+    "expected": {
+      "kind": "form",
+      "actionId": "cancel",
+      "outcome": "cancel",
+      "values": {}
+    }
+  },
+  {
+    "name": "form",
+    "example": "empty-message",
+    "value": {
+      "title": "Pick",
+      "fallback": "Pick",
+      "input": {
+        "fields": []
+      },
+      "actions": [
+        {
+          "id": "send",
+          "label": "Send",
+          "target": "element",
+          "outcome": "submit"
+        },
+        {
+          "id": "cancel",
+          "label": "Cancel",
+          "target": "element",
+          "outcome": "cancel"
+        }
+      ]
+    },
+    "args": {
+      "selection": "cancel",
+      "fields": null,
+      "interactive": true,
+      "decide": true
+    },
+    "calls": [
+      [
+        "decide",
+        "Pick",
+        "",
+        [
+          {
+            "id": "send",
+            "label": "Send"
+          },
+          {
+            "id": "cancel",
+            "label": "Cancel"
+          }
+        ]
+      ]
+    ],
+    "expected": {
+      "kind": "form",
+      "actionId": "cancel",
+      "outcome": "cancel",
+      "values": {}
+    }
+  },
+  {
+    "name": "form",
+    "example": "markdown",
+    "value": {
+      "title": "Pick",
+      "fallback": "Pick",
+      "input": {
+        "fields": []
+      },
+      "actions": [
+        {
+          "id": "send",
+          "label": "Send",
+          "target": "element",
+          "outcome": "submit"
+        },
+        {
+          "id": "cancel",
+          "label": "Cancel",
+          "target": "element",
+          "outcome": "cancel"
+        }
+      ],
+      "markdown": "Full **context**"
+    },
+    "args": {
+      "selection": "cancel",
+      "fields": null,
+      "interactive": true,
+      "decide": true
+    },
+    "calls": [
+      [
+        "choose",
+        "Pick\n\nFull **context**\n\nPick",
+        [
+          {
+            "id": "send",
+            "label": "Send"
+          },
+          {
+            "id": "cancel",
+            "label": "Cancel"
+          }
+        ]
+      ]
+    ],
+    "expected": {
+      "kind": "form",
+      "actionId": "cancel",
+      "outcome": "cancel",
+      "values": {}
+    }
+  },
+  {
+    "name": "form",
+    "example": "fields",
+    "value": {
+      "title": "Pick",
+      "fallback": "Pick",
+      "input": {
+        "fields": [
+          {
+            "id": "answer",
+            "kind": "string",
+            "label": "Answer",
+            "required": true,
+            "maxLength": 30
+          }
+        ],
+        "defaults": {
+          "answer": "Draft"
+        }
+      },
+      "actions": [
+        {
+          "id": "send",
+          "label": "Send",
+          "target": "element",
+          "outcome": "submit"
+        },
+        {
+          "id": "cancel",
+          "label": "Cancel",
+          "target": "element",
+          "outcome": "cancel"
+        }
+      ]
+    },
+    "args": {
+      "selection": "send",
+      "fields": {
+        "answer": "Exact answer"
+      },
+      "interactive": true,
+      "decide": true
+    },
+    "calls": [
+      [
+        "choose",
+        "Pick\n\nPick",
+        [
+          {
+            "id": "send",
+            "label": "Send"
+          },
+          {
+            "id": "cancel",
+            "label": "Cancel"
+          }
+        ]
+      ],
+      [
+        "fields",
+        "Pick",
+        {
+          "fields": [
+            {
+              "id": "answer",
+              "kind": "string",
+              "label": "Answer",
+              "required": true,
+              "maxLength": 30
+            }
+          ],
+          "defaults": {
+            "answer": "Draft"
+          }
+        }
+      ]
+    ],
+    "expected": {
+      "kind": "form",
+      "actionId": "send",
+      "outcome": "submit",
+      "values": {
+        "answer": "Exact answer"
+      }
+    }
+  },
+  {
+    "name": "form",
+    "example": "1,000-units",
+    "value": {
+      "title": "Pick",
+      "fallback": "Pick",
+      "input": {
+        "fields": []
+      },
+      "actions": [
+        {
+          "id": "send",
+          "label": "Send",
+          "target": "element",
+          "outcome": "submit"
+        },
+        {
+          "id": "cancel",
+          "label": "Cancel",
+          "target": "element",
+          "outcome": "cancel"
+        }
+      ],
+      "description": "🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪"
+    },
+    "args": {
+      "selection": "cancel",
+      "fields": null,
+      "interactive": true,
+      "decide": true
+    },
+    "calls": [
+      [
+        "decide",
+        "Pick",
+        "🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪",
+        [
+          {
+            "id": "send",
+            "label": "Send"
+          },
+          {
+            "id": "cancel",
+            "label": "Cancel"
+          }
+        ]
+      ]
+    ],
+    "expected": {
+      "kind": "form",
+      "actionId": "cancel",
+      "outcome": "cancel",
+      "values": {}
+    }
+  },
+  {
+    "name": "form",
+    "example": "1,001-units",
+    "value": {
+      "title": "Pick",
+      "fallback": "Pick",
+      "input": {
+        "fields": []
+      },
+      "actions": [
+        {
+          "id": "send",
+          "label": "Send",
+          "target": "element",
+          "outcome": "submit"
+        },
+        {
+          "id": "cancel",
+          "label": "Cancel",
+          "target": "element",
+          "outcome": "cancel"
+        }
+      ],
+      "description": "🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪x"
+    },
+    "args": {
+      "selection": "cancel",
+      "fields": null,
+      "interactive": true,
+      "decide": true
+    },
+    "calls": [
+      [
+        "choose",
+        "Pick\n\n🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪🧪x\n\nPick",
+        [
+          {
+            "id": "send",
+            "label": "Send"
+          },
+          {
+            "id": "cancel",
+            "label": "Cancel"
+          }
+        ]
+      ]
+    ],
+    "expected": {
+      "kind": "form",
+      "actionId": "cancel",
+      "outcome": "cancel",
+      "values": {}
+    }
+  },
+  {
+    "name": "form",
+    "example": "16-lines",
+    "value": {
+      "title": "Pick",
+      "fallback": "Pick",
+      "input": {
+        "fields": []
+      },
+      "actions": [
+        {
+          "id": "send",
+          "label": "Send",
+          "target": "element",
+          "outcome": "submit"
+        },
+        {
+          "id": "cancel",
+          "label": "Cancel",
+          "target": "element",
+          "outcome": "cancel"
+        }
+      ],
+      "description": "Line 1\nLine 2\nLine 3\nLine 4\nLine 5\nLine 6\nLine 7\nLine 8\nLine 9\nLine 10\nLine 11\nLine 12\nLine 13\nLine 14"
+    },
+    "args": {
+      "selection": "cancel",
+      "fields": null,
+      "interactive": true,
+      "decide": true
+    },
+    "calls": [
+      [
+        "decide",
+        "Pick",
+        "Line 1\nLine 2\nLine 3\nLine 4\nLine 5\nLine 6\nLine 7\nLine 8\nLine 9\nLine 10\nLine 11\nLine 12\nLine 13\nLine 14",
+        [
+          {
+            "id": "send",
+            "label": "Send"
+          },
+          {
+            "id": "cancel",
+            "label": "Cancel"
+          }
+        ]
+      ]
+    ],
+    "expected": {
+      "kind": "form",
+      "actionId": "cancel",
+      "outcome": "cancel",
+      "values": {}
+    }
+  },
+  {
+    "name": "form",
+    "example": "17-lines",
+    "value": {
+      "title": "Pick",
+      "fallback": "Pick",
+      "input": {
+        "fields": []
+      },
+      "actions": [
+        {
+          "id": "send",
+          "label": "Send",
+          "target": "element",
+          "outcome": "submit"
+        },
+        {
+          "id": "cancel",
+          "label": "Cancel",
+          "target": "element",
+          "outcome": "cancel"
+        }
+      ],
+      "description": "Line 1\nLine 2\nLine 3\nLine 4\nLine 5\nLine 6\nLine 7\nLine 8\nLine 9\nLine 10\nLine 11\nLine 12\nLine 13\nLine 14\nLine 15"
+    },
+    "args": {
+      "selection": "cancel",
+      "fields": null,
+      "interactive": true,
+      "decide": true
+    },
+    "calls": [
+      [
+        "choose",
+        "Pick\n\nLine 1\nLine 2\nLine 3\nLine 4\nLine 5\nLine 6\nLine 7\nLine 8\nLine 9\nLine 10\nLine 11\nLine 12\nLine 13\nLine 14\nLine 15\n\nPick",
+        [
+          {
+            "id": "send",
+            "label": "Send"
+          },
+          {
+            "id": "cancel",
+            "label": "Cancel"
+          }
+        ]
+      ]
+    ],
+    "expected": {
+      "kind": "form",
+      "actionId": "cancel",
+      "outcome": "cancel",
+      "values": {}
+    }
+  },
+  {
+    "name": "form",
+    "example": "empty-message-counts-as-line",
+    "value": {
+      "title": "Line 1\nLine 2\nLine 3\nLine 4\nLine 5\nLine 6\nLine 7\nLine 8\nLine 9\nLine 10\nLine 11\nLine 12\nLine 13\nLine 14\nLine 15",
+      "fallback": "Line 1\nLine 2\nLine 3\nLine 4\nLine 5\nLine 6\nLine 7\nLine 8\nLine 9\nLine 10\nLine 11\nLine 12\nLine 13\nLine 14\nLine 15",
+      "input": {
+        "fields": []
+      },
+      "actions": [
+        {
+          "id": "send",
+          "label": "Send",
+          "target": "element",
+          "outcome": "submit"
+        },
+        {
+          "id": "cancel",
+          "label": "Cancel",
+          "target": "element",
+          "outcome": "cancel"
+        }
+      ]
+    },
+    "args": {
+      "selection": "cancel",
+      "fields": null,
+      "interactive": true,
+      "decide": true
+    },
+    "calls": [
+      [
+        "choose",
+        "Line 1\nLine 2\nLine 3\nLine 4\nLine 5\nLine 6\nLine 7\nLine 8\nLine 9\nLine 10\nLine 11\nLine 12\nLine 13\nLine 14\nLine 15\n\nLine 1\nLine 2\nLine 3\nLine 4\nLine 5\nLine 6\nLine 7\nLine 8\nLine 9\nLine 10\nLine 11\nLine 12\nLine 13\nLine 14\nLine 15",
+        [
+          {
+            "id": "send",
+            "label": "Send"
+          },
+          {
+            "id": "cancel",
+            "label": "Cancel"
+          }
+        ]
+      ]
+    ],
+    "expected": {
+      "kind": "form",
+      "actionId": "cancel",
+      "outcome": "cancel",
+      "values": {}
+    }
+  },
+  {
+    "name": "form",
+    "example": "driver-without-decide",
+    "value": {
+      "title": "Pick",
+      "fallback": "Pick",
+      "input": {
+        "fields": []
+      },
+      "actions": [
+        {
+          "id": "send",
+          "label": "Send",
+          "target": "element",
+          "outcome": "submit"
+        },
+        {
+          "id": "cancel",
+          "label": "Cancel",
+          "target": "element",
+          "outcome": "cancel"
+        }
+      ],
+      "description": "Review *plain* text & choose."
+    },
+    "args": {
+      "selection": "cancel",
+      "fields": null,
+      "interactive": true,
+      "decide": false
+    },
+    "calls": [
+      [
+        "choose",
+        "Pick\n\nReview \\*plain\\* text &amp; choose\\.\n\nPick",
+        [
+          {
+            "id": "send",
+            "label": "Send"
+          },
+          {
+            "id": "cancel",
+            "label": "Cancel"
+          }
+        ]
+      ]
+    ],
+    "expected": {
+      "kind": "form",
+      "actionId": "cancel",
+      "outcome": "cancel",
+      "values": {}
+    }
+  },
+  {
+    "name": "form",
+    "example": "dismissed-decision",
+    "value": {
+      "title": "Pick",
+      "fallback": "Pick",
+      "input": {
+        "fields": []
+      },
+      "actions": [
+        {
+          "id": "send",
+          "label": "Send",
+          "target": "element",
+          "outcome": "submit"
+        },
+        {
+          "id": "cancel",
+          "label": "Cancel",
+          "target": "element",
+          "outcome": "cancel"
+        }
+      ],
+      "description": "Choose or dismiss."
+    },
+    "args": {
+      "selection": null,
+      "fields": null,
+      "interactive": true,
+      "decide": true
+    },
+    "calls": [
+      [
+        "decide",
+        "Pick",
+        "Choose or dismiss.",
+        [
+          {
+            "id": "send",
+            "label": "Send"
+          },
+          {
+            "id": "cancel",
+            "label": "Cancel"
+          }
+        ]
+      ]
+    ],
+    "expected": null
+  },
+  {
     "name": "nativeMessage",
     "value": {
       "id": "516bb69b",

@@ -1,4 +1,7 @@
-use std::{future::Future, sync::LazyLock};
+use std::{
+    future::{Future, Ready},
+    sync::LazyLock,
+};
 
 use felan_protocol::{UiCapability, wire};
 use regex::Regex;
@@ -41,6 +44,15 @@ pub trait GenericUiDriver {
         options: &[Choice],
         cancellation: &CancellationToken,
     ) -> impl Future<Output = Result<Option<String>>> + Send;
+    fn decide(
+        &self,
+        _title: &str,
+        _message: &str,
+        _options: &[Choice],
+        _cancellation: &CancellationToken,
+    ) -> Option<impl Future<Output = Result<Option<String>>> + Send> {
+        None::<Ready<Result<Option<String>>>>
+    }
     fn fields(
         &self,
         message: &str,
@@ -197,22 +209,45 @@ async fn cancel<T>(
     tokio::select! { biased; () = signal.cancelled() => Ok(None), result = future => result.map(Some) }
 }
 
+fn dialog_text(form: &Value) -> Option<(String, String)> {
+    const MAX_DIALOG_TEXT: usize = 1_000;
+    const MAX_DIALOG_LINES: usize = 16;
+
+    fn trim(text: &str) -> &str {
+        text.trim_matches(|c: char| c == '\u{feff}' || (c != '\u{0085}' && c.is_whitespace()))
+    }
+
+    if !items(&form["input"]["fields"]).is_empty() || form.get("markdown").is_some() {
+        return None;
+    }
+    let title = ui_text(string(&form["title"]));
+    let title = trim(&title);
+    let description = ui_text(string(&form["description"]));
+    let description = trim(&description);
+    let fallback = ui_text(string(&form["fallback"]));
+    let fallback = trim(&fallback);
+    let message = [description, fallback]
+        .into_iter()
+        .enumerate()
+        .filter_map(|(i, part)| {
+            (!part.is_empty() && part != title && (i == 0 || part != description)).then_some(part)
+        })
+        .collect::<Vec<_>>()
+        .join("\n\n");
+    let units = title.encode_utf16().count() + 2 + message.encode_utf16().count();
+    let lines = title.split('\n').count() + 1 + message.split('\n').count();
+    (units <= MAX_DIALOG_TEXT && lines <= MAX_DIALOG_LINES).then(|| (title.into(), message))
+}
+
 pub async fn present_ui_form(
     value: &Value,
     driver: &impl GenericUiDriver,
     signal: &CancellationToken,
 ) -> Result<Option<Value>> {
     let form = wire::parse_ui_form(value)?;
-    let presentation = [
-        literal(string(&form["title"])),
-        literal(string(&form["description"])),
-        ui_text(string(&form["markdown"])),
-        literal(string(&form["fallback"])),
-    ]
-    .into_iter()
-    .filter(|s| !s.is_empty())
-    .collect::<Vec<_>>()
-    .join("\n\n");
+    if signal.is_cancelled() {
+        return Ok(None);
+    }
     let actions = items(&form["actions"]);
     let choices = actions
         .iter()
@@ -221,10 +256,26 @@ pub async fn present_ui_form(
             label: ui_text(string(&action["label"])),
         })
         .collect::<Vec<_>>();
-    let Some(id) = cancel(signal, driver.choose(&presentation, &choices, signal))
-        .await?
-        .flatten()
-    else {
+    let dialog = dialog_text(&form);
+    let decision = dialog
+        .as_ref()
+        .and_then(|(title, message)| driver.decide(title, message, &choices, signal));
+    let selected = if let Some(decision) = decision {
+        cancel(signal, decision).await?
+    } else {
+        let presentation = [
+            literal(string(&form["title"])),
+            literal(string(&form["description"])),
+            ui_text(string(&form["markdown"])),
+            literal(string(&form["fallback"])),
+        ]
+        .into_iter()
+        .filter(|s| !s.is_empty())
+        .collect::<Vec<_>>()
+        .join("\n\n");
+        cancel(signal, driver.choose(&presentation, &choices, signal)).await?
+    };
+    let Some(id) = selected.flatten().filter(|_| !signal.is_cancelled()) else {
         return Ok(None);
     };
     let action = actions

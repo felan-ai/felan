@@ -127,6 +127,7 @@ async function run(spec) {
       ask: () => createTuiAskUserPresenter(spec.config).present(spec.request, context),
       form: () => presentAskUserForm(spec.form, context, spec.config),
       choose: () => driver.choose(spec.message, spec.choices, abort.signal),
+      decide: () => driver.decide(spec.title, spec.message, spec.choices, abort.signal),
       display: () => driver.display(spec.message, abort.signal),
       fields: () => driver.fields(spec.message, spec.input, abort.signal),
     })[spec.kind]().then(value => {
@@ -155,6 +156,41 @@ async function run(spec) {
     dialogs.dispose();
     if (timed) mock.timers.reset();
   }
+}
+
+async function recordDecisions() {
+  const unique = [{ id: 'no', label: 'No' }, { id: 'yes', label: 'Yes' }];
+  const repeated = [{ id: 'first', label: 'Same' }, { id: 'second', label: 'Same' }];
+  for (const width of widths) {
+    for (const [name, title, message, choices, script] of [
+      ['move', 'Restart?', 'Work stops.', unique, [down, up, down, enter]],
+      ['filter', 'Restart?', 'Work stops.', unique, ['y', enter]],
+      ['repeated', 'Pick', '', repeated, [down, enter]],
+      ['empty', 'Pick', '', unique, [esc]],
+      ['multiline', 'Continue?', 'The fixture is running.\n\nReview the local settings before you continue.', unique, [esc]],
+    ]) {
+      await run({ name: `generic-decide-${name}-${width}`, kind: 'decide', title, message, choices, width, script });
+    }
+  }
+  const { createBrowserAuthorizationPresentation } = await load('providers/ui/extension-ui');
+  let chromeForm;
+  const browser = createBrowserAuthorizationPresentation({ openBrowserSetup: async () => {}, port: {
+    canPresent: () => true,
+    subscribeClients: () => () => {},
+    async request(value) {
+      chromeForm = value.form;
+      return { state: 'answered', answer: { kind: 'form', actionId: 'once', outcome: 'submit', values: {} } };
+    },
+  } })();
+  await browser.consent('https://example.com', 'Check the dashboard.', new AbortController().signal);
+  await run({ name: 'generic-form-chrome-consent', kind: 'form', form: chromeForm, width: 120, script: [enter] });
+}
+
+if (process.argv[2] === '--decisions') {
+  await recordDecisions();
+  writeFileSync(new URL('decisions.jsonl', here), rows.map(row => JSON.stringify(row)).join('\n') + '\n');
+  console.log(`Recorded ${rows.length} decision scripts and ${rows.reduce((n, row) => n + row.renders.length, 0)} render checkpoints.`);
+  process.exit(0);
 }
 
 const ask = (name, questions, script, settings = {}) => run({ name, kind: 'ask', request: { questions, ...settings.request }, script, ...Object.fromEntries(Object.entries(settings).filter(([key]) => key !== 'request')) });

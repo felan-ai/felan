@@ -222,6 +222,8 @@ async function recordHelpers() {
   const form = { title: 'Question', markdown: 'Full **context**', fallback: 'Answer or cancel', input, actions: [
     { id: 'send', label: 'Send', target: 'element', outcome: 'submit' }, { id: 'cancel', label: 'Cancel', target: 'element', outcome: 'cancel' },
   ] };
+  const actionOnly = { title: 'Pick', fallback: 'Pick', input: { fields: [] }, actions: form.actions };
+  const lines = count => Array.from({ length: count }, (_, i) => `Line ${i + 1}`).join('\n');
   const view = { id: 'view', kind: 'view', revision: 7, title: 'Tasks', fallback: 'Task list',
     fields: [{ id: 'name', label: 'Name', valueKind: 'text' }], items: [{ id: 'one', values: { name: 'First' }, fallback: 'First' }],
     query: { actionId: 'query', values: { answer: 'Current query' } }, paging: { nextActionId: 'next' },
@@ -241,19 +243,41 @@ async function recordHelpers() {
     { id: 'progress', kind: 'progress', revision: 1, label: 'Import', state: 'running', fraction: 0.505, fallback: 'Importing', actions: [] }, view, document, { ...document, markdown: '<script>bad</script>' }]) {
     record('presentationText', value, ui.presentationText);
   }
-  for (const [name, value, selection, fields, interactive, aborted] of [
+  for (const [name, value, selection, fields, interactive, aborted, example, decide] of [
     ['form', form, 'send', { answer: 'Exact answer' }, true], ['form', form, 'cancel', null, true],
     ['form', form, 'send', {}, true], ['form', form, 'nonexistent', null, true], ['form', form, 'send', {}, true, true],
     ['element', view, '0', { answer: 'Exact answer' }, true], ['element', view, '1', {}, true], ['element', view, '2', {}, true],
     ['element', document, null, null, false],
+    ...[
+      ['description', { description: 'Review *plain* text & choose.' }, true, 'send', {}],
+      ['fallback-only', { fallback: 'Read this before choosing.' }, true, 'send', {}],
+      ['description-equals-title', { description: 'Pick', fallback: 'Only the fallback remains.' }],
+      ['description-equals-fallback', { description: ' Details ', fallback: 'Details' }],
+      ['ordered-parts', { description: 'Details first.', fallback: 'Fallback second.' }],
+      ['whitespace-in-title', { title: ' \ufeff\x1b[34mPick\x1b[0m\u00a0\n', description: '\t Details \ufeff' }],
+      ['empty-message', {}],
+      ['markdown', { markdown: 'Full **context**' }],
+      ['fields', { input }, true, 'send', { answer: 'Exact answer' }],
+      ['1,000-units', { description: '🧪'.repeat(497) }],
+      ['1,001-units', { description: '🧪'.repeat(497) + 'x' }],
+      ['16-lines', { description: lines(14) }],
+      ['17-lines', { description: lines(15) }],
+      ['empty-message-counts-as-line', { title: lines(15), fallback: lines(15) }],
+      ['driver-without-decide', { description: 'Review *plain* text & choose.' }, false],
+      ['dismissed-decision', { description: 'Choose or dismiss.' }, true, null],
+    ].map(([example, overrides, decide = true, selection = 'cancel', fields = null]) =>
+      ['form', { ...actionOnly, ...overrides }, selection, fields, true, undefined, example, decide]),
   ]) {
     const calls = [];
     const driver = { async choose(message, choices) { calls.push(['choose', message, choices]); return selection ?? undefined; },
       async fields(message, input) { calls.push(['fields', message, input]); return fields ?? undefined; },
       async display(message) { calls.push(['display', message]); } };
+    if (decide) driver.decide = async (title, message, choices) => {
+      calls.push(['decide', title, message, choices]); return selection ?? undefined;
+    };
     const signal = new AbortController();
     if (aborted) signal.abort();
-    const test = { name, value, args: { selection, fields, interactive, aborted }, calls };
+    const test = { name, example, value, args: { selection, fields, interactive, aborted, decide }, calls };
     try { test.expected = (await (name === 'form' ? ui.presentUiForm(value, driver, signal.signal) : ui.presentUiElement(value, driver, signal.signal, interactive))) ?? null; }
     catch (error) { test.error = error.message; }
     helpers.push(test);
@@ -277,7 +301,11 @@ async function recordHelpers() {
 }
 
 const supplied = process.argv[2];
-if (supplied) {
+if (supplied === '--helpers') {
+  const helpers = await recordHelpers();
+  writeFileSync(new URL('helpers.json', output), `${JSON.stringify(helpers, null, 2)}\n`);
+  console.log(`Recorded ${helpers.length} helper cases.`);
+} else if (supplied) {
   const root = realpathSync(supplied);
   assert(root.startsWith(`${realpathSync('/tmp')}/c1-test-`) && dirname(root) === realpathSync('/tmp') && root === supplied);
   console.log(JSON.stringify(await recordFrames(root)));
