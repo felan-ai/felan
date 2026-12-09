@@ -5,7 +5,6 @@ use std::{
     os::unix::ffi::OsStrExt,
     path::PathBuf,
     pin::Pin,
-    process::Command,
     sync::Arc,
     task::{Context, Poll, ready},
     time::{Duration, Instant},
@@ -557,17 +556,17 @@ fn write_log_path() -> Option<PathBuf> {
     if !path.is_dir() {
         return Some(path);
     }
-    // The directory form uses local time. No clock conversion is needed for an explicit file path.
-    let now = Command::new("/bin/date")
-        .env("LC_ALL", "C")
-        .arg("+%Y-%m-%d_%H-%M-%S")
-        .output()
-        .ok()?;
-    if !now.status.success() {
-        return None;
-    }
-    let stamp = std::str::from_utf8(&now.stdout).ok()?.trim_end();
-    Some(path.join(format!("tui-{stamp}-{}.log", std::process::id())))
+    let now = jiff::tz::TimeZone::system().to_datetime(jiff::Timestamp::now());
+    Some(path.join(format!(
+        "tui-{}-{:02}-{:02}_{:02}-{:02}-{:02}-{}.log",
+        now.year(),
+        now.month(),
+        now.day(),
+        now.hour(),
+        now.minute(),
+        now.second(),
+        std::process::id()
+    )))
 }
 
 fn escape_timeout_ms() -> u64 {
@@ -616,6 +615,8 @@ fn dimensions(output: &io::Stdout) -> (usize, usize) {
 
 #[cfg(test)]
 mod tests {
+    use std::process::Command;
+
     use std::{
         os::{fd::OwnedFd, unix::net::UnixStream},
         sync::atomic::{AtomicUsize, Ordering},
