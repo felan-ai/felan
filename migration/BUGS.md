@@ -8,7 +8,7 @@ The coordinating session adds an entry in the commit that fixes the defect or th
 
 | Group | Entries |
 | --- | ---: |
-| Defects of the Rust port | 105 |
+| Defects of the Rust port | 108 |
 | Bugs of the TypeScript original | 14 |
 | Defects of comparison tools, fixtures and recordings | 45 |
 
@@ -40,7 +40,7 @@ Counts by crate or tool are below. The shared WAL readiness check appears under 
 | `felan-models-google` | 0 | 0 | 1 |
 | `felan-models-responses` | 1 | 0 | 0 |
 | `felan-runtime` | 1 | 0 | 0 |
-| `felan-tui` | 26 | 4 | 0 |
+| `felan-tui` | 29 | 4 | 0 |
 | `felan-tui-agents` | 0 | 1 | 0 |
 | `felan-tui-dialogs` | 0 | 2 | 0 |
 | `felan-tui-forms` | 0 | 2 | 0 |
@@ -1209,6 +1209,39 @@ Counts by crate or tool are below. The shared WAL readiness check appears under 
 | Cause | The original asks Pi's tools manager for the path of `fd` and gives it to the completion provider. The Rust client built the provider with no path (`crates/felan-tui/src/screen.rs`), and the provider answers an `@` search with nothing when it has none. No comparison showed it: no tmux scenario types `@`, and the recorded editor cases give the provider a stand-in for `fd`. |
 | Fix | The commit that adds this entry. The client does not look for `fd`. The provider asks for a file search, and `RealAutocompleteIo` answers it by walking the tree with the `ignore` crate, the library `fd` is built on (ADR-042, I-032). |
 | Held by | `crates/felan-tui-editor/tests/file_search.rs`: the listing with ignore files, hidden files, symbolic links, the pattern's case rule, the limit of 100 and cancellation. Its test `lists_what_fd_lists` compares nine searches with a real `fd` and runs only with `FELAN_TEST_FD` set. No tmux scenario types `@`. |
+
+### R-106 The copy key of /tree always answered that the clipboard is unavailable
+
+| Field | Record |
+| --- | --- |
+| Found | 2026-12-09. Audit A5 (`migration/research/tui-untested-surface.md`), by reading the composition root after the user met R-105. |
+| Where | `felan-tui` |
+| Symptom | In `/tree`, the copy key (Ctrl+X) reported `Clipboard unavailable.` on every machine and copied nothing. |
+| Cause | `crates/felan-tui/src/commands.rs` built the tree navigator with a copy callback that always reported failure. The original passes the clipboard helper of Pi. The component's tests supply a stand-in clipboard, and no tmux scenario pressed the key. |
+| Fix | `725096fb`. Pi's helper is ported as `crates/felan-tui/src/clipboard.rs` and wired. The original tries a native pasteboard module before the command; the port starts with the command (I-028). |
+| Held by | `clipboard_matches_recorded_pi_commands_and_osc52` (21 cases recorded from the original) and the tmux scenario `v12a-tree-copy`, which runs only with the fixture its file describes. |
+
+### R-107 Label times in /tree never appeared
+
+| Field | Record |
+| --- | --- |
+| Found | 2026-12-09. Audit A5, by reading the composition root. |
+| Where | `felan-tui` |
+| Symptom | Shift+T in `/tree` toggled the flag and no label showed its time. |
+| Cause | `crates/felan-tui/src/commands.rs` passed a date conversion that always returned nothing. The component's tests supply dates. |
+| Fix | `725096fb`. The conversion uses the system time zone. |
+| Held by | `label_dates_match_javascript_across_dst_and_date_boundaries` (six cases recorded from the original) and the tmux scenario `v12a-tree-label-time`. |
+
+### R-108 /tasks, /processes and /savings lost their place when the panel was drawn again
+
+| Field | Record |
+| --- | --- |
+| Found | 2026-12-09. Audit A5, by reading the composition root. |
+| Where | `felan-tui` |
+| Symptom | After a refresh the selection of `/tasks` and `/processes` jumped to the first row, also after returning from a process's output. `/savings` returned to its first tab and default period after a refresh. |
+| Cause | `crates/felan-tui/src/panels.rs` mounted the panels with default navigation and with no saved state. The original saves the state per presentation id and restores it on the next mount. The panels could restore a state; nothing kept one. The existing scenarios opened the panels and did not move in them. |
+| Fix | `1b8cc200`. `/fusion-models` has the same defect and is left as it is: the user deferred fusion on 2026-12-09. |
+| Held by | The tmux scenarios `v12b-task-navigation`, `v12b-process-navigation` and `v12b-savings-navigation`, and nine recordings of the original's panels under `crates/felan-tui-panels/tests/navigation`. |
 
 ## Bugs of the TypeScript original found while porting
 
