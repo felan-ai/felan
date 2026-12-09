@@ -11,8 +11,9 @@ use std::{
 };
 
 use felan_client::{
-    ConnectionStatus, ControlOperation, DaemonRecovery, Error, SessionClient, format_host_blocked,
-    host_blocked_rejection, wait_for_daemon_stop, watch_daemon_build_mismatch,
+    ConnectionStatus, ControlOperation, DaemonRecovery, Error, SessionClient,
+    diagnostics::ClientDiagnosticsLog, format_host_blocked, host_blocked_rejection,
+    wait_for_daemon_stop, watch_daemon_build_mismatch,
 };
 use felan_protocol::{ControlResponseOutcome, DaemonIdentity, HostMode, Operation};
 use felan_tui_core::{terminal_colors::TerminalColors, terminal_image::get_terminal_color_mode};
@@ -32,7 +33,7 @@ use felan_tui_view::{
 use serde_json::{Value, json};
 use tokio::{
     signal::unix::{SignalKind, signal},
-    sync::mpsc,
+    sync::{broadcast::error::RecvError, mpsc},
     task::LocalSet,
     time::{Instant, sleep_until},
 };
@@ -79,7 +80,46 @@ pub async fn run_daemon_terminal(
     client: SessionClient,
     options: TerminalOptions,
 ) -> std::result::Result<TerminalExit, String> {
-    LocalSet::new().run_until(run(client, options)).await
+    let root = options.config_root.clone().unwrap_or_else(|| {
+        if options.trial {
+            client.target().agent_dir().to_owned()
+        } else {
+            client.target().directory().join("client")
+        }
+    });
+    let log = ClientDiagnosticsLog::new(root.join("storage/agent/logs"), None);
+    let mut diagnostics = client.subscribe_diagnostics();
+    let finished = CancellationToken::new();
+    let (result, ()) = tokio::join!(
+        async {
+            let result = LocalSet::new().run_until(run(client, options)).await;
+            finished.cancel();
+            result
+        },
+        async {
+            loop {
+                let event = tokio::select! {
+                    biased;
+                    () = finished.cancelled() => {
+                        while !diagnostics.is_empty() {
+                            if let Ok(event) = diagnostics.try_recv() {
+                                log.write(event).await;
+                            }
+                        }
+                        break;
+                    }
+                    event = diagnostics.recv() => event,
+                };
+                match event {
+                    Ok(event) => log.write(event).await,
+                    Err(RecvError::Lagged(_)) => continue,
+                    Err(RecvError::Closed) => break,
+                }
+            }
+            log.flush().await;
+        }
+    );
+    result
 }
 
 async fn run(
@@ -827,10 +867,15 @@ async fn startup(context: &CommandContext, message: Option<&str>) -> Result<bool
         controller.set_notice(error.message);
     }
     if blocked || needs_provider {
-        if let Some(message) = message
-            && context.screen.draft().is_empty()
-        {
-            context.screen.set_draft(message);
+        let draft = context.screen.draft();
+        if !draft.is_empty() {
+            context.screen.remember_input(&draft);
+        }
+        if let Some(message) = message.filter(|message| !message.is_empty() && *message != draft) {
+            context.screen.remember_input(message);
+            if draft.is_empty() {
+                context.screen.set_draft(message);
+            }
         }
         let notice = if blocked {
             let info = status

@@ -1,0 +1,23 @@
+# Launch history and client logs
+
+Run from the Rust worktree on macOS with Node.js 22.23.4, the built TypeScript workspace and tmux. Wait for any other migration comparison to finish first. The runner creates fresh fixtures under `/tmp`. It denies access to the account home and allows only the fixture's Unix sockets. No model request is expected.
+
+Record the original files:
+
+```sh
+node migration/tools/tui-compare/scenarios/logs/run.mjs --pair ts,ts --record
+node migration/tools/tui-compare/scenarios/logs/record-terminal.mjs
+```
+
+Compare the launch history, diagnostic records after a clean exit, and behavior when the diagnostic directory cannot be created:
+
+```sh
+node migration/tools/tui-compare/scenarios/logs/run.mjs --pair ts,ts
+export FELAN_TUI_RUST_CLIENT=/tmp/felan-rust-target/v12c/release/felan
+node migration/tools/tui-compare/scenarios/logs/run.mjs --clients ts,rust --pair ts,ts
+node migration/tools/tui-compare/scenarios/logs/run.mjs --clients ts,rust --pair ts,rust
+```
+
+Use `--scenario v12c-launch-history`, `--scenario client-log` or `--scenario client-log-unwritable` to select one case. The launch history case uses this runner because the catalog runner waits for a session attachment before it sends keys. A client with no model cannot attach.
+
+The diagnostic comparison replaces timestamps, process and session IDs, daemon instance IDs and the elapsed attach time. It checks the rest of the records, their order, and the file and directory modes. `write_log_matches_original` in `felan-tui-screen` compares the exact bytes that pi-tui writes for a short script. Run it with `cargo test -p felan-tui-screen write_log_matches_original`.

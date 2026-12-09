@@ -1,15 +1,18 @@
 use std::{
     ffi::OsStr,
-    fs::File,
+    fs::{File, OpenOptions},
     io::{self, IsTerminal, Read, Write},
     os::unix::ffi::OsStrExt,
+    path::PathBuf,
     pin::Pin,
+    process::Command,
     sync::Arc,
     task::{Context, Poll, ready},
     time::{Duration, Instant},
 };
 
 use async_io::{Async, ReadableOwned};
+use felan_tui_core::utils::replace_control_characters;
 use felan_tui_input::{
     BRACKETED_PASTE_END, BRACKETED_PASTE_START, InputEvent, StdinBuffer, StdinBufferOptions,
     set_kitty_protocol_active,
@@ -86,6 +89,7 @@ impl AsyncRead for UnixInput {
 pub struct ProcessTerminal {
     input: io::Stdin,
     output: io::Stdout,
+    write_log: Option<PathBuf>,
     original_mode: Option<Termios>,
     running: bool,
     columns: usize,
@@ -117,6 +121,7 @@ impl ProcessTerminal {
         Self {
             input: io::stdin(),
             output,
+            write_log: write_log_path(),
             original_mode: None,
             running: false,
             columns,
@@ -144,6 +149,12 @@ impl ProcessTerminal {
         self.modify_other_keys
     }
 
+    fn write_direct(&self, data: &str) -> io::Result<()> {
+        let mut output = self.output.lock();
+        output.write_all(data.as_bytes())?;
+        output.flush()
+    }
+
     fn start_inner(&mut self) -> io::Result<()> {
         if self.input.is_terminal() {
             let original = termios::tcgetattr(&self.input)?;
@@ -167,7 +178,7 @@ impl ProcessTerminal {
             self.original_mode = Some(original);
         }
         self.running = true;
-        self.write("\x1b[?2004h")?;
+        self.write_direct("\x1b[?2004h")?;
         self.resize()?;
         self.buffer = StdinBuffer::new(StdinBufferOptions {
             escape_timeout_ms: escape_timeout_ms(),
@@ -184,7 +195,7 @@ impl ProcessTerminal {
         } else {
             ""
         };
-        self.write(&format!("\x1b[>7u\x1b[?u{query}\x1b[c"))?;
+        self.write_direct(&format!("\x1b[>7u\x1b[?u{query}\x1b[c"))?;
         self.write_status()
     }
 
@@ -192,7 +203,7 @@ impl ProcessTerminal {
         if self.status_supported
             && let Some(status) = &self.status
         {
-            self.write(&format_program_status(status))?;
+            self.write_direct(&format_program_status(status))?;
         }
         Ok(())
     }
@@ -200,7 +211,7 @@ impl ProcessTerminal {
     fn set_modify_other_keys(&mut self, enabled: bool) -> io::Result<()> {
         if self.modify_other_keys != enabled {
             self.modify_other_keys = enabled;
-            self.write(if enabled { "\x1b[>4;2m" } else { "\x1b[>4;0m" })?;
+            self.write_direct(if enabled { "\x1b[>4;2m" } else { "\x1b[>4;0m" })?;
         }
         Ok(())
     }
@@ -211,7 +222,7 @@ impl ProcessTerminal {
             self.pushed_keyboard = false;
             self.kitty = false;
             set_kitty_protocol_active(false);
-            self.write("\x1b[<u")
+            self.write_direct("\x1b[<u")
         } else {
             Ok(())
         };
@@ -354,12 +365,12 @@ impl Terminal for ProcessTerminal {
         }
         self.running = false;
         let progress = if self.progress_deadline.take().is_some() {
-            self.write(PROGRESS_CLEAR)
+            self.write_direct(PROGRESS_CLEAR)
         } else {
             Ok(())
         };
         let status = if self.status_supported && self.status.is_some() {
-            self.write(&format_program_status(&ProgramStatus::new(
+            self.write_direct(&format_program_status(&ProgramStatus::new(
                 ProgramState::Clear,
             )))
         } else {
@@ -367,7 +378,7 @@ impl Terminal for ProcessTerminal {
         };
         self.status_supported = false;
         self.status_query_pending = false;
-        let paste = self.write("\x1b[?2004l");
+        let paste = self.write_direct("\x1b[?2004l");
         let keyboard = self.disable_keyboard();
         self.buffer.clear();
         self.buffer_deadline = None;
@@ -386,9 +397,48 @@ impl Terminal for ProcessTerminal {
     }
 
     fn write(&mut self, data: &str) -> io::Result<()> {
-        let mut output = self.output.lock();
-        output.write_all(data.as_bytes())?;
-        output.flush()
+        self.write_direct(data)?;
+        if let Some(path) = &self.write_log {
+            let _ = OpenOptions::new()
+                .create(true)
+                .append(true)
+                .open(path)
+                .and_then(|mut file| file.write_all(data.as_bytes()));
+        }
+        Ok(())
+    }
+
+    fn move_by(&mut self, lines: isize) -> io::Result<()> {
+        if lines > 0 {
+            self.write_direct(&format!("\x1b[{lines}B"))?;
+        } else if lines < 0 {
+            self.write_direct(&format!("\x1b[{}A", lines.unsigned_abs()))?;
+        }
+        Ok(())
+    }
+
+    fn hide_cursor(&mut self) -> io::Result<()> {
+        self.write_direct("\x1b[?25l")
+    }
+
+    fn show_cursor(&mut self) -> io::Result<()> {
+        self.write_direct("\x1b[?25h")
+    }
+
+    fn clear_line(&mut self) -> io::Result<()> {
+        self.write_direct("\x1b[K")
+    }
+
+    fn clear_from_cursor(&mut self) -> io::Result<()> {
+        self.write_direct("\x1b[J")
+    }
+
+    fn clear_screen(&mut self) -> io::Result<()> {
+        self.write_direct("\x1b[2J\x1b[H")
+    }
+
+    fn set_title(&mut self, title: &str) -> io::Result<()> {
+        self.write_direct(&format!("\x1b]0;{}\x07", replace_control_characters(title)))
     }
 
     fn columns(&self) -> usize {
@@ -458,7 +508,7 @@ impl Terminal for ProcessTerminal {
         }
         if due(self.progress_deadline) {
             self.progress_deadline = Some(now + PROGRESS_INTERVAL);
-            self.write(PROGRESS_ACTIVE)?;
+            self.write_direct(PROGRESS_ACTIVE)?;
         }
         Ok(output)
     }
@@ -469,7 +519,7 @@ impl Terminal for ProcessTerminal {
             .then(|| format_program_status(&status));
         self.status = (status.state != ProgramState::Clear).then_some(status);
         if let Some(report) = report {
-            self.write(&report)?;
+            self.write_direct(&report)?;
         }
         Ok(())
     }
@@ -478,10 +528,10 @@ impl Terminal for ProcessTerminal {
         if active {
             self.progress_deadline
                 .get_or_insert_with(|| Instant::now() + PROGRESS_INTERVAL);
-            self.write(PROGRESS_ACTIVE)
+            self.write_direct(PROGRESS_ACTIVE)
         } else {
             self.progress_deadline = None;
-            self.write(PROGRESS_CLEAR)
+            self.write_direct(PROGRESS_CLEAR)
         }
     }
 }
@@ -500,6 +550,24 @@ fn negotiation_prefix(data: &str) -> bool {
         || data
             .strip_prefix("\x1b[?")
             .is_some_and(|data| data.bytes().all(|b| b.is_ascii_digit() || b == b';'))
+}
+
+fn write_log_path() -> Option<PathBuf> {
+    let path = PathBuf::from(std::env::var_os("PI_TUI_WRITE_LOG").filter(|path| !path.is_empty())?);
+    if !path.is_dir() {
+        return Some(path);
+    }
+    // The directory form uses local time. No clock conversion is needed for an explicit file path.
+    let now = Command::new("/bin/date")
+        .env("LC_ALL", "C")
+        .arg("+%Y-%m-%d_%H-%M-%S")
+        .output()
+        .ok()?;
+    if !now.status.success() {
+        return None;
+    }
+    let stamp = std::str::from_utf8(&now.stdout).ok()?.trim_end();
+    Some(path.join(format!("tui-{stamp}-{}.log", std::process::id())))
 }
 
 fn escape_timeout_ms() -> u64 {
@@ -555,6 +623,106 @@ mod tests {
     };
 
     use super::*;
+
+    #[test]
+    fn write_log_matches_original() {
+        use std::{fs, os::unix::fs::DirBuilderExt, time::SystemTime};
+
+        let script_env = "FELAN_TEST_TERMINAL_WRITE_SCRIPT";
+        if let Some(script) = std::env::var_os(script_env) {
+            let cwd = std::env::current_dir().unwrap();
+            assert_eq!(cwd.parent().unwrap(), fs::canonicalize("/tmp").unwrap());
+            assert!(
+                cwd.file_name()
+                    .unwrap()
+                    .to_string_lossy()
+                    .starts_with("felan-write-log-")
+            );
+            assert!(
+                ["client.log", "logs", "missing/client.log", ""]
+                    .iter()
+                    .any(|path| script == *path)
+            );
+            assert_eq!(std::env::var_os("PI_TUI_WRITE_LOG").unwrap(), script);
+            let mut terminal = ProcessTerminal::new();
+            terminal.start().unwrap();
+            terminal.hide_cursor().unwrap();
+            terminal.set_title("fixture title").unwrap();
+            terminal.set_progress(true).unwrap();
+            terminal.write("first\n").unwrap();
+            terminal.move_by(3).unwrap();
+            terminal.move_by(-2).unwrap();
+            terminal.clear_line().unwrap();
+            terminal.clear_from_cursor().unwrap();
+            terminal.clear_screen().unwrap();
+            if script == "client.log" {
+                fs::write("second.log", "replacement bytes\n").unwrap();
+                fs::rename("second.log", "client.log").unwrap();
+            }
+            terminal.write("\x1b[32mblue ✓\x1b[0m").unwrap();
+            terminal.show_cursor().unwrap();
+            terminal.set_progress(false).unwrap();
+            terminal.stop().unwrap();
+            return;
+        }
+
+        struct Scratch(PathBuf);
+        impl Drop for Scratch {
+            fn drop(&mut self) {
+                let _ = fs::remove_dir_all(&self.0);
+            }
+        }
+        let now = SystemTime::UNIX_EPOCH.elapsed().unwrap().as_nanos();
+        let path = PathBuf::from(format!("/tmp/felan-write-log-{}-{now}", std::process::id()));
+        fs::DirBuilder::new().mode(0o700).create(&path).unwrap();
+        let root = Scratch(path);
+        fs::create_dir(root.0.join("logs")).unwrap();
+        let expected = hex::decode(include_str!("write-log.original.hex").trim()).unwrap();
+        let filename =
+            regex::Regex::new(r"^tui-\d{4}-\d{2}-\d{2}_\d{2}-\d{2}-\d{2}-\d+\.log$").unwrap();
+        for path in ["client.log", "logs", "missing/client.log", ""] {
+            if path == "client.log" {
+                fs::write(root.0.join(path), "previous bytes\n").unwrap();
+            }
+            let output = Command::new(std::env::current_exe().unwrap())
+                .args([
+                    "--exact",
+                    "terminal::unix::tests::write_log_matches_original",
+                    "--nocapture",
+                ])
+                .current_dir(&root.0)
+                .env_clear()
+                .env("HOME", &root.0)
+                .env("FELAN_AGENT_DIR", &root.0)
+                .env("TMPDIR", &root.0)
+                .env("TZ", "America/New_York")
+                .env("PI_PROGRAM_STATUS", "0")
+                .env("PI_TUI_WRITE_LOG", path)
+                .env(script_env, path)
+                .output()
+                .unwrap();
+            assert!(output.status.success(), "{output:?}");
+            assert!(String::from_utf8_lossy(&output.stdout).contains("blue ✓"));
+            match path {
+                "client.log" => {
+                    let mut replaced = b"replacement bytes\n".to_vec();
+                    replaced.extend_from_slice(&expected[b"first\n".len()..]);
+                    assert_eq!(fs::read(root.0.join(path)).unwrap(), replaced);
+                }
+                "logs" => {
+                    let mut logs = fs::read_dir(root.0.join(path)).unwrap();
+                    let log = logs.next().unwrap().unwrap();
+                    assert!(logs.next().is_none());
+                    let name = log.file_name();
+                    let name = name.to_str().unwrap();
+                    assert!(filename.is_match(name), "{name}");
+                    assert_eq!(fs::read(log.path()).unwrap(), expected);
+                }
+                "missing/client.log" => assert!(!root.0.join("missing").exists()),
+                _ => assert_eq!(fs::read_dir(&root.0).unwrap().count(), 2),
+            }
+        }
+    }
 
     #[test]
     fn empty_input_does_not_wake_a_previous_read_poll() {

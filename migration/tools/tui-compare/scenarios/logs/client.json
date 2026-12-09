@@ -1,0 +1,33 @@
+{
+  "fileMode": 384,
+  "directoryMode": 448,
+  "records": [
+    {
+      "time": "<time>",
+      "pid": "<pid>",
+      "event": "connection.ready",
+      "daemonVersion": "0.8.15",
+      "instanceId": "<instance>"
+    },
+    {
+      "time": "<time>",
+      "pid": "<pid>",
+      "event": "attachment.attached",
+      "session": "<session>",
+      "trigger": "attach",
+      "outcome": "accepted",
+      "durationMs": "<duration>",
+      "revision": 4,
+      "snapshotBytes": 18306,
+      "counts": {
+        "history": 0,
+        "tools": 0,
+        "processes": 0,
+        "children": 0,
+        "interactions": 0,
+        "presentation": 0,
+        "activeStreams": 0
+      }
+    }
+  ]
+}
