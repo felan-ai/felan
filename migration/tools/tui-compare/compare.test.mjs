@@ -120,7 +120,7 @@ test('host selection adds M3 only on the packaged host', () => {
     const packaged = validate(scenariosForHost('packaged'));
     assert.equal(scenariosForHost(hostConfig().kind), catalog);
     assert.deepEqual(k4Catalog, [...catalog, ...k4, ...k6]);
-    assert.deepEqual(packaged.map(({ id }) => id), [...k4Catalog, ...m3].map(({ id }) => id).concat('m3-dependencies-cancel'));
+    assert.deepEqual(packaged.map(({ id }) => id), [...k4Catalog, ...m3].map(({ id }) => id).concat('m3-dependencies-cancel', 'v12b-savings-navigation'));
     const checkpoints = (scenarios, id) => scenarios.find(scenario => scenario.id === id).steps.flatMap(step => step.checkpoint ? [step.checkpoint] : []);
     assert(checkpoints(packaged, 'k7b-dependencies').includes('installed'));
     assert.deepEqual(checkpoints(packaged, 'm3-dependencies-cancel'), ['first-launch', 'navigated', 'dismissed', 'checked', 'confirmation', 'cancelled']);

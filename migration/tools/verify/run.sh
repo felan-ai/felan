@@ -107,6 +107,8 @@ if has extra; then
   x acp-live-history-ts-client node migration/acp-cases/live-history/run.mjs compare ts $D
   x tui-history-root-ts-daemon node migration/tools/tui-compare/scenarios/history/run.mjs compare $C ts
   x tui-history-root-rust-daemon node migration/tools/tui-compare/scenarios/history/run.mjs compare $C $D
+  x tui-logs-ts-daemon env FELAN_TUI_RUST_CLIENT=$C node migration/tools/tui-compare/scenarios/logs/run.mjs --clients ts,rust --pair ts,ts
+  x tui-logs-own-daemon env FELAN_TUI_RUST_CLIENT=$C node migration/tools/tui-compare/scenarios/logs/run.mjs --clients ts,rust --pair ts,rust
   echo "cases with their own runner: $xfail failed"
 fi
 
