@@ -6,6 +6,9 @@ Since 2026-12-05 the tree has a new layout (ADR-038): the Cargo workspace is at 
 
 ## What the user said last
 
+- 2026-12-09, after more sessions in the trial:
+  - It "seems to work". One defect reported: `@` in the editor completed nothing. Fixed in `2ffbce8f` (R-105, ADR-042).
+  - The user asked what is left to complete the port, and for the order: first a complete replacement of the local agent, then the cloud on the new build, with the cloud's daemon launcher and configuration sync probably ported too. The cloud is "not for now", and felan-platform stays untouched. The answer given is the list "Toward replacing the local agent" under "State". The user has not chosen yet.
 - 2026-12-06, after trying the trial build:
   - It is fine to report a new session ready before the extensions finish their startup work, as a recorded incompatibility (unit K22).
   - The browser permission dialog of the Rust TUI is "only text" and not what the TypeScript TUI shows. Not reproduced: both clients draw the same two screens in tmux. Asked once, the user answered that the original looks different, gave no description, and found the question about the terminal a stupid one (it is Herdr in WezTerm). Do not ask about the terminal again. Open as V10b.
@@ -72,6 +75,19 @@ Kept current by the coordinating session. Last written on 2026-12-06 after the s
 Main is merged (`003a09a4`, tag `before-main-sync-2026-12-06` on the head before it). The TypeScript workspace is built at `@felan-ai/felan` 0.42.2, daemon 0.8.15, Pi 1.8.0. Every reference was recorded again from that build, every port unit for main's changes is committed, and the whole verification passed on `e924dfd6`. One defect it found was fixed after it, in `c932070e` (a restart from the Rust client, R-104), with the static checks, the cases with their own runners, the command-line and the ACP comparisons run again; the tmux catalogs, the Linux check and the performance comparison were not run again for that one change. The paragraph "State on 2026-12-06" under the table "Sync with main" in `MAP.md` has every count. `research/main-sync-felan.md` and `research/main-sync-pi.md` have one row per change of main with its state and proof. K22 closed without a change (ADR-041): the cost it was to remove was the benchmark's.
 
 The trial: the user was working in it when the sync ended (a trial daemon from the build `631426a5` with a running session), so the new binary was not put in its place. It is beside the installed one, `~/.local/libexec/felan-rs/felan-next`, built from `c932070e`. The user swaps it in at a moment of their choosing: `felan-rs daemon stop`, then `mv ~/.local/libexec/felan-rs/felan-next ~/.local/libexec/felan-rs/felan`. Do not replace the binary under a running trial session.
+
+On 2026-12-09 the user had swapped in the build of `c932070e` and was running a trial daemon and two clients on it. The build with the `@` fix (`2ffbce8f`) is beside it as `felan-next` again, to be swapped the same way.
+
+Toward replacing the local agent, the order proposed to the user on 2026-12-09. Nothing of it is started:
+
+1. Find what the scripted comparisons do not type. `@` was missed because no scenario types it and the editor recordings use a stand-in for `fd`. Go through the original's editor features, key bindings and slash commands one by one and give each a scenario or a manual check in the built client.
+2. Close the gaps a daily user meets: `felan update` and the update notice (`packaging/update.md`), a run of each provider the user uses against a real account, existing-browser authorization against a real Chrome, V10b, and the open rows of the sync with main.
+3. Prove the real store on a copy: run the Rust daemon on a copy of `~/.felan`, open every session, compare with what the original shows, then open the copy with the original again. Needs the user's consent, because it reads their real sessions.
+4. F1: the switch that opens the production target, off by default, with a backup and the way back. Needs the user's confirmation.
+5. The user works on the real store with the Rust build. The decision to make it the default follows from that.
+6. Distribution: the npm name, publishing, the updater, the Linux TLS decision (L1d).
+7. Windows (W1). It can run beside steps 2 to 6. Nothing was ever run on Windows.
+8. The cloud, last: D0 first, a read-only note on felan-platform, which also says whether its daemon launcher and configuration sync should be ported.
 
 `tools/verify/run.sh` is the one gate. It takes about two hours, needs a quiet machine for its `perf` stage, and must not be edited while it runs, because the shell reads the script as it goes.
 
