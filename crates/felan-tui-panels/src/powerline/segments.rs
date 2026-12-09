@@ -1,6 +1,7 @@
-use std::sync::LazyLock;
+use std::{rc::Rc, sync::LazyLock};
 
-use felan_tui_view::client::powerline_presenter::PowerlineInputs;
+use felan_tui_core::Lines;
+use felan_tui_view::{client::powerline_presenter::PowerlineInputs, theme::Theme};
 use regex::Regex;
 use serde_json::Value;
 use time::{Date, OffsetDateTime, PrimitiveDateTime, format_description::well_known::Rfc3339};
@@ -8,9 +9,38 @@ use time::{Date, OffsetDateTime, PrimitiveDateTime, format_description::well_kno
 use crate::{fixed, items, text, whitespace};
 
 use super::{
-    Config,
+    Config, PowerlineFooter,
     symbols::{Symbols, symbols},
 };
+
+const VERSION_PREFIX: &str = "Felan ";
+
+impl PowerlineFooter {
+    pub fn update_for_trial(
+        &mut self,
+        revision: u64,
+        config: &Config,
+        inputs: Option<&PowerlineInputs>,
+        theme: Rc<Theme>,
+        now_ms: i64,
+        extra_rows: Lines,
+    ) {
+        if self.revision == Some(revision) {
+            return;
+        }
+        self.update(revision, config, inputs, theme, now_ms, extra_rows);
+        if let Some(frame) = &mut self.frame {
+            for version in frame
+                .segments
+                .iter_mut()
+                .flatten()
+                .filter(|s| s.name == "version")
+            {
+                version.text.insert_str(VERSION_PREFIX.len(), "RS ");
+            }
+        }
+    }
+}
 
 #[derive(Debug)]
 pub struct RenderedSegment {
@@ -193,7 +223,7 @@ fn format_segment<'a>(
             if version.is_empty() {
                 String::new()
             } else {
-                format!("Felan {}", plain(version))
+                format!("{VERSION_PREFIX}{}", plain(version))
             }
         }
         _ => String::new(),
@@ -461,4 +491,74 @@ fn reset_time(s: &str, now_ms: i64) -> Option<String> {
         _ if minutes / 60 % 24 != 0 => format!("{}d{}h", minutes / 1440, minutes / 60 % 24),
         _ => format!("{}d", minutes / 1440),
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use felan_tui_core::{
+        Component,
+        colors::TerminalColorMode,
+        utils::{strip_terminal_sequences, visible_width},
+    };
+    use felan_tui_view::{
+        client::powerline_presenter::PowerlineSegment,
+        theme::{ThemeOptions, default_client_theme},
+    };
+    use serde_json::json;
+
+    use super::{super::Display, *};
+
+    #[test]
+    fn trial_version_segment_uses_the_same_fit_rules() {
+        let config = Config::new(
+            Display {
+                padding: 0,
+                ..Display::default()
+            },
+            &json!([{"segments": {"version": {}}}]),
+        )
+        .unwrap();
+        let inputs = PowerlineInputs {
+            segments: vec![PowerlineSegment {
+                name: "version".into(),
+                color_key: "version".into(),
+                values: json!({"version": "0.42.0"}),
+            }],
+            statuses: vec![],
+        };
+        let theme = Rc::new(
+            default_client_theme(ThemeOptions {
+                mode: TerminalColorMode::TrueColor,
+                attributes: false,
+            })
+            .unwrap(),
+        );
+        let mut standard = PowerlineFooter::default();
+        standard.update(
+            1,
+            &config,
+            Some(&inputs),
+            theme.clone(),
+            0,
+            Lines::default(),
+        );
+        let mut trial = PowerlineFooter::default();
+        trial.update_for_trial(1, &config, Some(&inputs), theme, 0, Lines::default());
+
+        assert_eq!(
+            strip_terminal_sequences(&standard.render(15)[0]),
+            "Felan 0.42.0"
+        );
+        assert_eq!(
+            strip_terminal_sequences(&trial.render(15)[0]),
+            "Felan RS 0.42.0"
+        );
+        assert_eq!(
+            strip_terminal_sequences(&standard.render(12)[0]),
+            "Felan 0.42.0"
+        );
+        let trial_narrow = trial.render(12);
+        assert_eq!(strip_terminal_sequences(&trial_narrow[0]), "Felan RS 0.…");
+        assert_eq!(visible_width(&trial_narrow[0]), 12);
+    }
 }

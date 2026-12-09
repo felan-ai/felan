@@ -17,7 +17,8 @@ pub async fn run(options: crate::TuiOptions) -> Result<u8, String> {
 
     let runtime = options.daemon_runtime.as_deref();
     let target = crate::daemon_target(runtime)?;
-    let config_root = if target.is_trial() {
+    let trial = target.is_trial();
+    let config_root = if trial {
         Some(
             felan_client::ResolvedDaemonTarget::resolve(target.clone())
                 .map_err(|error| error.message)?
@@ -69,6 +70,7 @@ pub async fn run(options: crate::TuiOptions) -> Result<u8, String> {
             },
             initial_message: options.initial_message,
             version: crate::config::version().into(),
+            trial,
             config_root,
             presentation: options.presentation,
             verbose: options.verbose,

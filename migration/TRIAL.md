@@ -27,6 +27,8 @@ The `unset` line keeps a relocated production agent directory out of the trial w
 
 Run `felan-rs login` to configure a model provider in the trial. It uses the same terminal setup as `felan acp login`. Then change to your project and run `felan-rs`. The client starts its own copy of the daemon. Use `felan-rs daemon status` and `felan-rs daemon stop` for this daemon. Run the wrapper for all trial commands so the target does not depend on which shell you opened.
 
+In the trial, the Powerline version segment in the status bar reads `Felan RS <version>` and the startup header shows `◉  Felan Code RS v<version>`. An explicit `--daemon-runtime` keeps the standard labels, even if `FELAN_RUST_TRIAL_HOME` is set.
+
 The Rust binary still refuses the production target. An explicit `--daemon-runtime` selects the existing temporary fixture mode instead of the trial. The TypeScript client uses `FELAN_AGENT_DIR` to relocate its agent directory. The trial uses that same layout but selects it only through `FELAN_RUST_TRIAL_HOME`. Do not reuse a directory a production installation selected through `FELAN_AGENT_DIR`.
 
 ## What the two installations share

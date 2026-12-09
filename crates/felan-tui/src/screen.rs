@@ -27,7 +27,7 @@ use felan_tui_screen::{InputAction, SharedTui, WheelScrollLines};
 use felan_tui_view::{
     client::powerline_presenter::{is_powerline_presentation, powerline_inputs, process_status},
     renderers::tools::terminal_tool_presentation,
-    startup_header::{StartupQuiet, startup_header},
+    startup_header::{StartupQuiet, startup_header_with_trial_label},
     subagents::{
         agent_transcript::AgentTranscript,
         transcript_components::TranscriptStyle,
@@ -135,6 +135,7 @@ pub struct DaemonTuiScreen {
     progress_active: Cell<bool>,
     startup: Cell<bool>,
     input_enabled: Rc<Cell<bool>>,
+    trial: bool,
     draft_cwd: String,
 }
 
@@ -154,6 +155,7 @@ impl DaemonTuiScreen {
         keys: SharedKeybindings,
         version: Rc<str>,
         cwd: String,
+        trial: bool,
     ) -> (Self, mpsc::UnboundedReceiver<Input>) {
         let wake = Rc::new(Notify::new());
         let (send, receive) = mpsc::unbounded_channel();
@@ -454,6 +456,7 @@ impl DaemonTuiScreen {
                 progress_active: Cell::default(),
                 startup: Cell::new(true),
                 input_enabled,
+                trial,
                 draft_cwd: cwd,
             },
             receive,
@@ -570,17 +573,20 @@ impl DaemonTuiScreen {
             Value::String(value) if value == "header" => StartupQuiet::Header,
             _ => StartupQuiet::Off,
         };
-        self.header.borrow_mut().set_text(startup_header(
-            &theme,
-            &self
-                .dialogs
-                .keys
-                .read()
-                .unwrap_or_else(std::sync::PoisonError::into_inner),
-            &self.dialogs.version,
-            expanded,
-            quiet,
-        ));
+        self.header
+            .borrow_mut()
+            .set_text(startup_header_with_trial_label(
+                &theme,
+                &self
+                    .dialogs
+                    .keys
+                    .read()
+                    .unwrap_or_else(std::sync::PoisonError::into_inner),
+                &self.dialogs.version,
+                expanded,
+                quiet,
+                self.trial,
+            ));
         let connection = self.controller.client.status();
         let connection_error = self.controller.client.connection_error();
         let connecting = self.controller.client.reconnection().is_some()
@@ -871,7 +877,13 @@ impl DaemonTuiScreen {
                 .unwrap_or_default();
             let revision = self.footer_revision.get().wrapping_add(1);
             self.footer_revision.set(revision);
-            self.footer.borrow_mut().update(
+            let update = if self.trial {
+                PowerlineFooter::update_for_trial
+            } else {
+                PowerlineFooter::update
+            };
+            update(
+                &mut self.footer.borrow_mut(),
                 revision,
                 &config,
                 inputs.as_ref(),

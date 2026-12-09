@@ -61,6 +61,7 @@ pub struct TerminalOptions {
     pub initial_message: Option<String>,
     pub initial_draft: String,
     pub version: String,
+    pub trial: bool,
     pub config_root: Option<PathBuf>,
     pub presentation: Value,
     pub verbose: bool,
@@ -154,6 +155,7 @@ async fn run(
         keys,
         options.version.into(),
         options.session.cwd.clone(),
+        options.trial,
     );
     let screen = Rc::new(screen);
     let (form_sender, forms) = mpsc::unbounded_channel();
