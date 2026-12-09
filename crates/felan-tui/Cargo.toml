@@ -12,6 +12,7 @@ publish.workspace = true
 workspace = true
 
 [dependencies]
+base64.workspace = true
 felan-client = { path = "../felan-client" }
 felan-json.workspace = true
 felan-protocol.workspace = true
@@ -27,6 +28,7 @@ felan-tui-mermaid = { path = "../felan-tui-mermaid" }
 felan-tui-view = { path = "../felan-tui-view" }
 felan-tui-widgets = { path = "../felan-tui-widgets" }
 indexmap.workspace = true
+jiff = "1.1"
 serde_json.workspace = true
 tempfile.workspace = true
 tokio = { workspace = true, features = ["fs", "io-util", "net", "process", "rt", "signal", "sync", "time"] }

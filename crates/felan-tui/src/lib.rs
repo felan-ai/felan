@@ -1,4 +1,5 @@
 pub mod browser;
+mod clipboard;
 pub mod commands;
 pub mod controller;
 pub mod herdr;

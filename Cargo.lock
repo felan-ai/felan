@@ -1767,6 +1767,7 @@ dependencies = [
 name = "felan-tui"
 version = "0.0.0"
 dependencies = [
+ "base64",
  "felan-client",
  "felan-json",
  "felan-protocol",
@@ -1782,6 +1783,7 @@ dependencies = [
  "felan-tui-view",
  "felan-tui-widgets",
  "indexmap",
+ "jiff",
  "nix 0.32.0",
  "serde_json",
  "tempfile",

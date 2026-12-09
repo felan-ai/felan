@@ -787,6 +787,9 @@ impl CommandContext {
     }
 
     async fn navigate_tree(&self, session: String) -> Result<bool> {
+        static ZONE: std::sync::LazyLock<jiff::tz::TimeZone> =
+            std::sync::LazyLock::new(jiff::tz::TimeZone::system);
+
         let mut view = TreeViewState::default();
         let mut selected = None;
         let local = self.dialogs();
@@ -802,8 +805,12 @@ impl CommandContext {
                 view: view.clone(),
                 height: viewport(local),
                 now_millis: Rc::new(|| now_ms() as u64),
-                local_date: Rc::new(|_| None),
-                copy: Rc::new(|_, done| done(false)),
+                local_date: Rc::new(|ms| tree_label_date(&ZONE, ms)),
+                copy: Rc::new(|text, done| {
+                    tokio::task::spawn_local(async move {
+                        done(crate::clipboard::copy(&text).await.is_ok());
+                    });
+                }),
                 request_render: Rc::new({
                     let host = local.tui.borrow().host();
                     move || host.request_render()
@@ -1188,6 +1195,21 @@ fn draft_for(controller: &TuiSessionController, id: &str) -> Option<String> {
     })
 }
 
+fn tree_label_date(
+    zone: &jiff::tz::TimeZone,
+    millis: u64,
+) -> Option<felan_tui_dialogs::tree_navigator::LabelDate> {
+    let timestamp = jiff::Timestamp::from_millisecond(i64::try_from(millis).ok()?).ok()?;
+    let date = zone.to_datetime(timestamp);
+    Some(felan_tui_dialogs::tree_navigator::LabelDate {
+        year: date.year().into(),
+        month: date.month() as u8,
+        day: date.day() as u8,
+        hour: date.hour() as u8,
+        minute: date.minute() as u8,
+    })
+}
+
 async fn tree(controller: &TuiSessionController, session: &str) -> Result<TreePage> {
     for _ in 0..3 {
         let mut entries = Vec::new();
@@ -1234,4 +1256,35 @@ async fn tree(controller: &TuiSessionController, session: &str) -> Result<TreePa
     Err(error(
         "Session tree changed while loading. Try again after the turn settles.",
     ))
+}
+
+#[cfg(test)]
+mod tree_label_date_tests {
+    use super::tree_label_date;
+    use jiff::tz::TimeZone;
+    use serde_json::json;
+
+    const RECORDING: &str = r#"
+["America/New_York",1741496340000,2025,3,8,23,59]
+["America/New_York",1741503540000,2025,3,9,1,59]
+["America/New_York",1741503600000,2025,3,9,3,0]
+["America/New_York",1762061400000,2025,11,2,1,30]
+["America/New_York",1762065000000,2025,11,2,1,30]
+["Asia/Kathmandu",1767225540000,2026,1,1,5,44]
+"#;
+
+    #[test]
+    fn label_dates_match_javascript_across_dst_and_date_boundaries() {
+        for line in RECORDING.lines().filter(|line| !line.is_empty()) {
+            let case = felan_json::parse(line).unwrap();
+            let zone = TimeZone::get(case[0].as_str().unwrap()).unwrap();
+            let millis = case[1].as_u64().unwrap();
+            let date = tree_label_date(&zone, millis).unwrap();
+            assert_eq!(
+                json!([date.year, date.month, date.day, date.hour, date.minute]),
+                json!(case.as_array().unwrap()[2..]),
+                "{line}"
+            );
+        }
+    }
 }
