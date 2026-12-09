@@ -77,9 +77,14 @@ Each comparison tool uses one fixed `/tmp` directory. Never run two runs of the 
 
 ## State
 
-Kept current by the coordinating session. Last written on 2026-12-09 while units ran. The table "After the sync: the trial and the user's fixes" in `MAP.md` has the state of every unit of this stage, and its last paragraph the counts of the last gate.
+Kept current by the coordinating session. Last written on 2026-12-09 in the evening. No unit is running and the worktree is clean. The table "After the sync: the trial and the user's fixes" in `MAP.md` has every unit of this stage, and the two state paragraphs under it the counts of the two gates of that day.
 
-Running on 2026-12-09: K30, V14, V12a and V12b (subagents, `openai-codex/gpt-6.2-sol`). Queued: V12c (after V14, same files) and V13. Their prompts are under `prompts/`. A unit whose files are uncommitted is unfinished: read its task result, gate its crates, then commit or resume it. Then G5: one run of `tools/verify/run.sh` without `perf` and `package`, review of the combined diff by the coordinating session, the ledger, push, and `felan-next`.
+Do first after a restart:
+1. One tmux run that the sleeping laptop invalidated: the original host's catalog with the Rust client on its own daemon (the command is in `MAP.md`, second state paragraph). Expect 51 of 51.
+2. K31 (task T-9A0712, see `MAP.md`): the trial tests leave daemons running, and a daemon whose directory is gone does not stop on SIGTERM. Check with `ps` for `--internal-daemon` under `/private/tmp/t1-` after any `cargo test -p felan-cli`.
+3. Compare the user's working tree in the main checkout with the snapshots again, and merge main when the user has committed.
+
+A verification that runs for an hour needs the machine awake: the lid closed on battery stops it (`pmset -g log | grep Clamshell`). Start long runs under `caffeinate -i` and say so to the user.
 
 The TypeScript sources of this worktree hold two commits that main does not have yet: `d6ab6f46` and `4f1e006d`, copies of the user's uncommitted changes in the main checkout (without their version bumps: felan 0.42.3, daemon 0.8.16, ext-browser 0.17.1, ext-prewalk 0.17.1). `/tmp/ra-out/at/main-wip-s4.patch` and `main-wip-s5.patch` are the snapshots. When main has them, merge main, take main's version of those files, and record again what the version bump changes. Before a gate, compare the user's working tree with the snapshots again: the user was still editing.
 
@@ -87,7 +92,7 @@ Main is merged (`003a09a4`, tag `before-main-sync-2026-12-06` on the head before
 
 The trial: the user was working in it when the sync ended (a trial daemon from the build `631426a5` with a running session), so the new binary was not put in its place. It is beside the installed one, `~/.local/libexec/felan-rs/felan-next`, built from `c932070e`. The user swaps it in at a moment of their choosing: `felan-rs daemon stop`, then `mv ~/.local/libexec/felan-rs/felan-next ~/.local/libexec/felan-rs/felan`. Do not replace the binary under a running trial session.
 
-On 2026-12-09 the user had swapped in the build of `c932070e` and was running a trial daemon and two clients on it. `felan-next` beside it is built from `3299b4d0` (the `@` fix, the browser fix, the one-dialog form), to be swapped the same way. Build it again after G5.
+On 2026-12-09 the user had swapped in the build of `c932070e` and was running a trial daemon and two clients on it. `felan-next` beside it is built from the head of 2026-12-09 evening (everything of this stage: `@`, the browser fix, the one-dialog form, the new defaults, the label Felan RS, `/tree`, the panels, the launch message and the logs), to be swapped the same way.
 
 Toward replacing the local agent, the order proposed to the user on 2026-12-09. Nothing of it is started:
 

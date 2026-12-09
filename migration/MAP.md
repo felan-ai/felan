@@ -257,13 +257,14 @@ The user worked in the trial build, reported that `@` completion did not work, a
 | A5 | Audit: what of the terminal client's interactive surface no comparison exercises | migration/research/tui-untested-surface.md | | leaf, read only | done, `9096f5dc`. 213 items, 107 without an end-to-end scenario, nine suspected defects at the composition root |
 | G4 | Gate, review and push of K29 and V10b | repository | K29, V10b | coordinating session | done, pushed at `3299b4d0`. See the state below |
 | S5 | The user's new defaults, copied from the main checkout | TypeScript sources | G4 | coordinating session | done, `4f1e006d` |
-| K30 | Ten subagents at once by default, Prewalk entry denied by default | felan-daemon, felan-ext-prewalk, references that hold the defaults | S5 | leaf | running |
-| V14 | The trial build says "Felan RS" in the status bar and the header | felan-tui-panels, felan-tui-view, felan-tui, felan-cli | | leaf | running. Asked by the user: both builds showed the same version line |
-| V12a | `/tree` copies to the clipboard and shows label times (A5, rows 1 and 4) | felan-tui commands, a clipboard module, felan-tui-dialogs | A5 | leaf | running |
-| V12b | `/tasks`, `/processes` and `/savings` keep their place (A5, rows 2, 3 and 5) | felan-tui panels, felan-tui-panels | A5 | leaf | running |
-| V12c | The launch message in editor history, the client log, `PI_TUI_WRITE_LOG` (A5, rows 7 to 9) | felan-tui run, felan-cli, felan-tui-screen | V14 | leaf | waits for V14, which edits the same two files |
-| V13 | tmux scenarios for the most used features that none exercises (A5, "Untested but apparently wired") | one scenario file | A5 | leaf | queued behind the limit of four |
-| G5 | Gate, review and push of the units above; trial binary | repository | all of the above | coordinating session | open |
+| K30 | Ten subagents at once by default, Prewalk entry denied by default | felan-daemon, felan-ext-prewalk, references that hold the defaults | S5 | leaf | done, `223086a4`. The default also lives in a table of the daemon recorded from the TypeScript packages, which the coordinating session changed |
+| V14 | The trial build says "Felan RS" in the status bar and the header | felan-tui-panels, felan-tui-view, felan-tui, felan-cli | | leaf | done, `80a76194`. The label shows in the trial target only, so that the comparisons with the original still compare equal screens (I-029) |
+| V12a | `/tree` copies to the clipboard and shows label times (A5, rows 1 and 4) | felan-tui commands, a clipboard module, felan-tui-dialogs | A5 | leaf | done, `725096fb` (R-106, R-107) |
+| V12b | `/tasks`, `/processes` and `/savings` keep their place (A5, rows 2, 3 and 5) | felan-tui panels, felan-tui-panels | A5 | leaf | done, `1b8cc200` (R-108) |
+| V12c | The launch message in editor history, the client log, `PI_TUI_WRITE_LOG` (A5, rows 7 to 9) | felan-tui run, felan-cli, felan-tui-screen | V14 | leaf | done, `afd9424e` and `e4485e8c` (R-109 to R-111). The headless and ACP clients of the original mount no client log either |
+| V13 | tmux scenarios for the most used features that none exercises (A5, "Untested but apparently wired") | one scenario file | A5 | leaf | done, `4a409cc4` and `9ab5ebf2`. Ten scenarios with 61 checkpoints; nine in the catalogs (two of them on the original host only, C-046), one held back: `v13-ask-user-overlay` catches the working indicator at another animation frame with the Rust client on its own daemon |
+| G5 | Gate, review and push of the units above; trial binary | repository | all of the above | coordinating session | done, see the second state below |
+| K31 | Test daemons are stopped, and a daemon whose directory is gone stops | felan-cli tests, felan-daemon | | core | open, task T-9A0712. Found when the confirmation run stalled |
 
 Left out on the user's word of 2026-12-09: `/fusion-models` (A5, row 6) with everything else of fusion, Windows until the local replacement on macOS is ready, and JavaScript Pi extensions.
 
@@ -277,6 +278,20 @@ State on 2026-12-09 at `9096f5dc`, from one run of `tools/verify/run.sh` on the 
 - tmux: 39, 68 and 94 scenarios pass with the Rust client on the TypeScript daemon, and again with the Rust client on its own daemon.
 - Linux container: exit 0, every host pair agrees.
 - Not run: the performance comparison and the package stage. Neither unit changes a measured path or the package.
+
+State on 2026-12-09 at `8a63903e`, from one run of `tools/verify/run.sh` on a clean worktree (stages build, static, tools, session, extra, cli, acp, tmux, linux), with K30, V14, V12a, V12b, V12c and V13:
+
+- Format and lint clean, with and without the `migration` feature. 766 tests pass without Node, 913 with the feature.
+- Tool tests pass. Ten tracked files name the home directory, the known ones, and none the host name.
+- Session recordings: 210 of 210 on the Rust daemon. 209 of 210 on the TypeScript daemon: `google-generative-ai` of host k7 differed once in the order of two frames, against the original's own recording, and matched in four runs after. It had matched in both gates earlier that day.
+- Cases with a runner of their own: 20 of 20 runs, with the two new runs of the launch message and the client log.
+- Command line: 156 of 156 and 151 of 151. ACP: 52 of 52 on each daemon.
+- tmux: 51 of 51 on the original host with the Rust client on the TypeScript daemon and on its own. 79 of 81 on the K4 host and 106 of 108 on the packaged host, on both: the two failing ones were `v13-session-tree-views` and `v13-mouse-input`, which hold on the original host only (C-046) and were moved after the run.
+- Linux container: exit 0, every host pair agrees.
+
+After that run two commits followed, `9ab5ebf2` (the two scenarios) and `e4485e8c` (the write log's file name). Checked for them: format, lint, 36 tests in the three crates, the 13 tests of the tmux tool, and the original host's catalog with the Rust client on the TypeScript daemon, 51 of 51. The same catalog with the Rust client on its own daemon was started and is not a result: the laptop's lid was closed four minutes into it (`Clamshell Sleep` at 18:50:14 in `pmset -g log`), and the machine slept until the next day's work. Run it once before the next unit: `FELAN_TUI_RUST_CLIENT=<felan> FELAN_TUI_RUST_DAEMON=self node migration/tools/tui-compare/run.mjs --clients ts,rust --pair ts,rust`.
+
+Found on the way and open (unit K31): the trial tests of `crates/felan-cli/tests/trial.rs` leave the daemons they start running, and a Rust daemon whose directory has been removed neither exits nor stops on SIGTERM. Fifty-seven of them, up to four days old, were killed on 2026-12-09.
 
 ## State after M7 (2026-12-04)
 

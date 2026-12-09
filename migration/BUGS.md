@@ -8,9 +8,9 @@ The coordinating session adds an entry in the commit that fixes the defect or th
 
 | Group | Entries |
 | --- | ---: |
-| Defects of the Rust port | 108 |
+| Defects of the Rust port | 111 |
 | Bugs of the TypeScript original | 14 |
-| Defects of comparison tools, fixtures and recordings | 45 |
+| Defects of comparison tools, fixtures and recordings | 46 |
 
 Counts by crate or tool are below. The shared WAL readiness check appears under both tools, but counts once in the group total.
 
@@ -40,18 +40,18 @@ Counts by crate or tool are below. The shared WAL readiness check appears under 
 | `felan-models-google` | 0 | 0 | 1 |
 | `felan-models-responses` | 1 | 0 | 0 |
 | `felan-runtime` | 1 | 0 | 0 |
-| `felan-tui` | 29 | 4 | 0 |
+| `felan-tui` | 31 | 4 | 0 |
 | `felan-tui-agents` | 0 | 1 | 0 |
 | `felan-tui-dialogs` | 0 | 2 | 0 |
 | `felan-tui-forms` | 0 | 2 | 0 |
 | `felan-tui-markdown` | 1 | 0 | 0 |
-| `felan-tui-screen` | 2 | 0 | 0 |
+| `felan-tui-screen` | 3 | 0 | 0 |
 | `felan-tui-view` | 2 | 0 | 0 |
 | `linux-check` | 0 | 0 | 3 |
 | `packaging` | 0 | 0 | 1 |
 | `perf-compare` | 0 | 0 | 2 |
 | `session-compare` | 0 | 0 | 21 |
-| `tui-compare` | 0 | 0 | 5 |
+| `tui-compare` | 0 | 0 | 6 |
 
 ## Defects of the Rust port
 
@@ -1243,6 +1243,39 @@ Counts by crate or tool are below. The shared WAL readiness check appears under 
 | Fix | `1b8cc200`. `/fusion-models` has the same defect and is left as it is: the user deferred fusion on 2026-12-09. |
 | Held by | The tmux scenarios `v12b-task-navigation`, `v12b-process-navigation` and `v12b-savings-navigation`, and nine recordings of the original's panels under `crates/felan-tui-panels/tests/navigation`. |
 
+### R-109 A message given at launch was not in editor history when startup deferred
+
+| Field | Record |
+| --- | --- |
+| Found | 2026-12-09. Audit A5, by reading the composition root. |
+| Where | `felan-tui` |
+| Symptom | Started with a message while no model was available, the client showed the message as a draft and the notice "Your input is retained in the editor/history". After Ctrl+C, Up recalled nothing. |
+| Cause | `crates/felan-tui/src/run.rs` set the draft and did not add the draft and the message to the editor's history, as `apps/felan/src/tui/run.ts` does. No scenario started a client without a model, because the catalog runner waits for an attachment. |
+| Fix | `afd9424e` |
+| Held by | The case `v12c-launch-history` of the runner `migration/tools/tui-compare/scenarios/logs/run.mjs`, which the `extra` stage of the verification runs on both daemons. |
+
+### R-110 The terminal client wrote no client log
+
+| Field | Record |
+| --- | --- |
+| Found | 2026-12-09. Audit A5, by reading the composition root. |
+| Where | `felan-tui` |
+| Symptom | The Rust terminal client left no `client.jsonl` in its log directory. An attach, a failed connection or a restart of the daemon could not be read back afterwards. |
+| Cause | The diagnostic stream and its writer existed in `felan-client`, and neither `crates/felan-cli/src/tui.rs` nor `crates/felan-tui/src/run.rs` connected them, as `apps/felan/src/client-application.ts` does. The writer's test builds the writer directly. |
+| Fix | `afd9424e` |
+| Held by | The cases `client-log` and `client-log-unwritable` of the same runner: the records after a clean exit, their order, and the modes of the file and the directory. |
+
+### R-111 PI_TUI_WRITE_LOG was not read
+
+| Field | Record |
+| --- | --- |
+| Found | 2026-12-09. Audit A5, by reading the composition root. |
+| Where | `felan-tui-screen` |
+| Symptom | With `PI_TUI_WRITE_LOG` set, the original appends what it writes to the terminal to that file or into that directory. The Rust client drew the screens and wrote no file. |
+| Cause | The variable was not ported with the terminal driver. |
+| Fix | `afd9424e`, and `e4485e8c` for the file name in a directory, which the port first took from `/bin/date`. |
+| Held by | `write_log_matches_original` in `crates/felan-tui-screen/src/terminal/unix.rs`, against 23 bytes recorded from pi-tui. |
+
 ## Bugs of the TypeScript original found while porting
 
 ### T-001 The original memory worker could read through a symlink outside staging
@@ -1897,6 +1930,17 @@ False matches come first. The other entries follow by date.
 | Cause | The recorder wrote the checkout into every `fixture.json`, a field added for the Linux check after the first cleanup, and stored platform requests as the daemon sent them. The cleanup of 2026-12-05 had changed the files and not the recorder, so recording every reference again for the sync brought both back. The script that builds unit prompts wrote the path in place of the template's placeholder. |
 | Fix | `b5b02a11`. The recorder leaves the checkout out when it is the legacy one, which the comparator assumes, and stores the neutral host name `felan-host.test`. The files were changed to match. |
 | Held by | The `tools` stage of `migration/tools/verify/run.sh` prints how many tracked files name the home directory or the machine; ten are known and listed in its README. |
+
+### C-046 Two new scenarios waited for rows that only the original host has
+
+| Field | Record |
+| --- | --- |
+| Found | 2026-12-09. The full verification on `8a63903e`, the first run of the scenarios of unit V13 on the K4 host and the packaged host. |
+| Where | `tui-compare` |
+| Symptom | `v13-session-tree-views` and `v13-mouse-input` failed on the two larger hosts, in both clients alike: every checkpoint matched and the scenarios' own waits timed out. |
+| Cause | The two scenarios wait for text at fixed rows and send mouse events to fixed cells. The larger hosts add entries to the tree and lines to the footer. The unit ran its scenarios on the original host only, and its file put them into the list of every host. |
+| Fix | `9ab5ebf2`. The catalog has a list for the original host, and the two scenarios are in it. |
+| Held by | The catalog test of `migration/tools/tui-compare/compare.test.mjs` and the three catalogs of the verification. |
 
 ## What this ledger does not cover
 
