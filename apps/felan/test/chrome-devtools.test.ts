@@ -1,6 +1,7 @@
 import { link, mkdir, mkdtemp, readFile, rename, rm, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import type { AgentRuntime } from '@felan-ai/agent-core';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { inspectChromeRemoteDebugging, parseDevToolsActivePort } from '../src/providers/browser/chrome-devtools.js';
 
@@ -24,13 +25,13 @@ describe('Chrome debugging preflight', () => {
     const fixture = await setup();
     await writeFile(fixture.portFile, '4141\n/devtools/browser/live\n');
     await expect(fixture.inspect()).resolves.toEqual({ state: 'ready', processId: 123, connection: { port: 4141, webSocketPath: '/devtools/browser/live' } });
-    expect(fixture.run).toHaveBeenCalledTimes(4);
+    expect(fixture.run).toHaveBeenCalledTimes(5);
   });
 
   it('uses the sole verified listener when the port file is missing, without probing it', async () => {
     const fixture = await setup();
     await expect(fixture.inspect()).resolves.toEqual({ state: 'ready', processId: 123, connection: { port: 4141, webSocketPath: '/devtools/browser' } });
-    expect(fixture.run.mock.calls.every(([command]) => ['/bin/ps', '/usr/sbin/lsof', '/usr/bin/plutil'].includes(command))).toBe(true);
+    expect(fixture.run.mock.calls.every(([command]) => ['/usr/bin/pgrep', '/bin/ps', '/usr/sbin/lsof', '/usr/bin/plutil'].includes(command))).toBe(true);
   });
 
   it('ignores stale root and profile-level port hints without deleting them', async () => {
@@ -73,6 +74,9 @@ describe('Chrome debugging preflight', () => {
     await expect(fixture.inspect()).resolves.toMatchObject({ state: 'unavailable' });
     fixture.state.processes = `${initial}\n${initial.replace('123 ', '124 ')}`;
     await expect(fixture.inspect()).resolves.toMatchObject({ state: 'unavailable' });
+    fixture.state.pids = '123\nnot-a-pid';
+    await expect(fixture.inspect()).resolves.toMatchObject({ state: 'unavailable', reason: expect.stringContaining('ownership') });
+    fixture.state.pids = undefined;
     fixture.state.processes = `123 ${fixture.uid + 1} ${CHROME}`;
     await expect(fixture.inspect()).resolves.toMatchObject({ state: 'unavailable' });
     fixture.state.processes = initial;
@@ -136,6 +140,39 @@ describe('Chrome debugging preflight', () => {
     expect(JSON.stringify(outcome)).not.toContain(fixture.home);
   });
 
+  it('finds Chrome on a busy machine whose full process table exceeds the inspection output limit', async () => {
+    const fixture = await setup();
+    const uid = fixture.uid;
+    const helpers = Array.from({ length: 2_000 }, (_, index) =>
+      `${1_000 + index} ${uid} /Applications/Google Chrome.app/Contents/Frameworks/Google Chrome Framework.framework/Versions/152.0.0.0/Helpers/Google Chrome Helper (Renderer).app/Contents/MacOS/Google Chrome Helper (Renderer)`);
+    const table = [`123 ${uid} ${CHROME}`, ...helpers];
+    const exec = vi.fn(async (command: string, args: readonly string[], options: { maxOutputBytes?: number }) => {
+      let stdout = '';
+      if (command === '/usr/bin/pgrep') stdout = table.filter(line => line.endsWith('/Google Chrome')).map(line => line.split(' ')[0]).join('\n');
+      else if (command === '/bin/ps' && args.includes('-u')) stdout = table.join('\n');
+      else if (command === '/bin/ps' && args.includes('command=')) stdout = CHROME;
+      else if (command === '/bin/ps') stdout = table.filter(line => args[args.indexOf('-p') + 1]!.split(',').includes(line.split(' ')[0]!)).join('\n');
+      else if (command === '/usr/bin/plutil') stdout = '152.0.0.0';
+      else if (command === '/usr/sbin/lsof') stdout = 'p123\nn127.0.0.1:4141';
+      const limit = options.maxOutputBytes ?? Number.POSITIVE_INFINITY;
+      const truncated = Buffer.byteLength(stdout) > limit;
+      return { stdout: truncated ? stdout.slice(0, limit) : stdout, stderr: '', code: 0, killed: false, ...(truncated ? { truncated } : {}) };
+    });
+    expect(Buffer.byteLength(table.join('\n'))).toBeGreaterThan(65_536);
+    const runtime = { kind: 'host', exec } as unknown as AgentRuntime;
+    const { run: _run, ...options } = fixture.options;
+    await expect(inspectChromeRemoteDebugging(new AbortController().signal, { ...options, runtime }))
+      .resolves.toEqual({ state: 'ready', processId: 123, connection: { port: 4141, webSocketPath: '/devtools/browser' } });
+    expect(exec.mock.calls.some(([command, args]) => command === '/bin/ps' && args.includes('-u'))).toBe(false);
+  });
+
+  it('treats no matching Chrome process as not running', async () => {
+    const fixture = await setup();
+    fixture.state.processes = '';
+    await expect(fixture.inspect()).resolves.toMatchObject({ state: 'unavailable', reason: expect.stringContaining('not running') });
+    expect(fixture.run.mock.calls.map(([command]) => command)).toEqual(['/usr/bin/pgrep']);
+  });
+
   it('respects policy and rejects ambient agent-browser configuration before inspection', async () => {
     const fixture = await setup();
     await writeFile(join(fixture.root, 'Local State'), '{"devtools":{"remote_debugging":{"allowed":false,"user-enabled":true}}}');
@@ -169,8 +206,9 @@ async function setup() {
   const root = join(home, 'Library', 'Application Support', 'Google', 'Chrome');
   await mkdir(root, { recursive: true });
   const uid = process.getuid?.() ?? 0;
-  const state = { processes: `123 ${uid} ${CHROME}`, command: CHROME, version: '152.0.0.0', listeners: 'p123\nn127.0.0.1:4141' };
+  const state: { processes: string; pids?: string; command: string; version: string; listeners: string } = { processes: `123 ${uid} ${CHROME}`, command: CHROME, version: '152.0.0.0', listeners: 'p123\nn127.0.0.1:4141' };
   const run = vi.fn(async (command: string, args: readonly string[], _signal: AbortSignal) => {
+    if (command === '/usr/bin/pgrep') return state.pids ?? state.processes.split('\n').map(line => line.trim().split(/\s+/u)[0]).filter(Boolean).join('\n');
     if (command === '/usr/sbin/lsof') return state.listeners;
     if (command === '/usr/bin/plutil') return state.version;
     return args.includes('command=') ? state.command : state.processes;

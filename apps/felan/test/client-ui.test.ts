@@ -106,6 +106,36 @@ describe('generic client UI vocabulary', () => {
       answer: { kind: 'form', actionId: 'send', outcome: 'submit', values: { answer: 'Typed' } } });
     expect(custom).toHaveBeenCalledOnce();
   });
+
+  it('asks a short action-only form in one dialog and keeps the reader for markdown, fields and long text', async () => {
+    const ui = { ...driver(), decide: vi.fn(async () => 'send') };
+    vi.mocked(ui.fields).mockImplementation(async (_message, fields) => fields.fields.length ? { answer: 'Exact answer' } : {});
+    const actionOnly: UiForm = { title: 'Open report', description: 'The report is ready.', fallback: 'Open report', input: { fields: [] }, actions: form.actions };
+    expect(await presentUiForm(actionOnly, ui, signal())).toEqual({ kind: 'form', actionId: 'send', outcome: 'submit', values: {} });
+    expect(ui.decide).toHaveBeenCalledWith('Open report', 'The report is ready.', [{ id: 'send', label: 'Send' }, { id: 'cancel', label: 'Cancel' }], expect.any(AbortSignal));
+    await presentUiForm({ title: 'Open memory directory', fallback: 'Open /tmp/memory on this host?', input: { fields: [] }, actions: form.actions }, ui, signal());
+    expect(ui.decide).toHaveBeenLastCalledWith('Open memory directory', 'Open /tmp/memory on this host?', expect.any(Array), expect.any(AbortSignal));
+    expect(ui.choose).not.toHaveBeenCalled();
+
+    for (const other of [form, { ...actionOnly, markdown: 'Full **context**' }, { ...actionOnly, description: 'x'.repeat(1_000) },
+      { ...actionOnly, description: Array.from({ length: 15 }, () => 'line').join('\n') }]) {
+      vi.mocked(ui.choose).mockClear();
+      await presentUiForm(other, ui, signal());
+      expect(ui.choose).toHaveBeenCalledOnce();
+    }
+    expect(ui.decide).toHaveBeenCalledTimes(2);
+  });
+
+  it('shows a TUI decision as one selector, numbering only repeated labels', async () => {
+    const select = vi.fn(async (_title: string, labels: readonly string[]) => labels[1]);
+    const custom = vi.fn();
+    const tui = createGenericTuiDriver({ select, custom, notify: vi.fn() } as unknown as InteractionPresenterUi);
+    expect(await tui.decide!('Restart?', 'Work stops.', [{ id: 'no', label: 'No' }, { id: 'yes', label: 'Yes' }], signal())).toBe('yes');
+    expect(select).toHaveBeenLastCalledWith('Restart?\n\nWork stops.', ['No', 'Yes'], expect.any(Object));
+    expect(await tui.decide!('Pick', '', [{ id: 'a', label: 'Same' }, { id: 'b', label: 'Same' }], signal())).toBe('b');
+    expect(select).toHaveBeenLastCalledWith('Pick', ['1. Same', '2. Same'], expect.any(Object));
+    expect(custom).not.toHaveBeenCalled();
+  });
 });
 
 

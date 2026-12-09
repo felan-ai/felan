@@ -140,9 +140,12 @@ export class BrowserAttachments {
         return { state: 'authorized' };
       }
       await this.invalidate(attempt);
-      return outcome.status === 'cancelled'
-        ? { state: 'cancelled', message: 'Existing-browser authorization was cancelled.' }
-        : { state: 'unavailable', message: 'Chrome authorization did not complete a verified attachment.' };
+      if (outcome.status === 'cancelled') return { state: 'cancelled', message: 'Existing-browser authorization was cancelled.' };
+      return {
+        state: 'unavailable',
+        message: (outcome.status === 'unavailable' ? hostMessage(outcome.message) : undefined)
+          ?? 'Chrome authorization did not complete a verified attachment.',
+      };
     } catch {
       const cancelled = signal?.aborted || this.#closed || attempt.state === 'revoked';
       await this.invalidate(attempt);
@@ -353,6 +356,12 @@ function validateConnection(connection: BrowserAuthorizationConnection): string 
     throw new Error('Chrome authorization returned an invalid connection.');
   }
   return `ws://127.0.0.1:${port}${webSocketPath}`;
+}
+
+function hostMessage(value: unknown): string | undefined {
+  if (typeof value !== 'string') return undefined;
+  const message = value.replace(/[\p{Cc}\p{Cf}]+/gu, ' ').trim();
+  return message && message.length <= 500 ? message : undefined;
 }
 
 function scopeKey(scope: BrowserSessionScope): string {

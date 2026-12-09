@@ -8,8 +8,14 @@ import type { UiHintRenderers } from './hint-renderers.js';
 
 export const GENERIC_UI_CAPABILITIES = ['ui.document', 'ui.view', 'ui.progress', 'ui.status', 'ui.action'] as const;
 
+// Longer text keeps the scrollable reader so a single dialog cannot push its actions off screen.
+const MAX_DIALOG_TEXT = 1_000;
+const MAX_DIALOG_LINES = 16;
+
 export interface GenericUiDriver {
   choose(message: string, options: readonly { id: string; label: string }[], signal: AbortSignal): Promise<string | undefined>;
+  /** Asks a short plain-text question with its actions in one dialog; drivers without it use `choose`. */
+  decide?(title: string, message: string, options: readonly { id: string; label: string }[], signal: AbortSignal): Promise<string | undefined>;
   fields(message: string, input: UiInput, signal: AbortSignal): Promise<UiValues | undefined>;
   display(message: string, signal: AbortSignal): Promise<void>;
 }
@@ -47,6 +53,15 @@ function formText(form: UiForm): string {
   return [literal(form.title), form.description && literal(form.description), form.markdown && uiText(form.markdown), literal(form.fallback)].filter(Boolean).join('\n\n');
 }
 
+function dialogMessage(form: UiForm): string | undefined {
+  if (form.input.fields.length || form.markdown !== undefined) return undefined;
+  const title = uiText(form.title).trim();
+  const message = [...new Set([form.description ?? '', form.fallback].map(part => uiText(part).trim()))]
+    .filter(part => part && part !== title).join('\n\n');
+  const text = `${title}\n\n${message}`;
+  return text.length <= MAX_DIALOG_TEXT && text.split('\n').length <= MAX_DIALOG_LINES ? message : undefined;
+}
+
 export function statusText(source: UiStatus): string {
   const value = source.value;
   if (value.kind === 'text') return uiText(value.text);
@@ -75,7 +90,11 @@ export async function presentUiForm(value: UiForm, driver: GenericUiDriver, sign
     const answer = await renderer(structuredClone(form), signal);
     return signal.aborted || answer === undefined ? undefined : validateUiFormAnswer(form, answer);
   }
-  const id = await driver.choose(formText(form), form.actions.map(action => ({ id: action.id, label: uiText(action.label) })), signal);
+  const choices = form.actions.map(action => ({ id: action.id, label: uiText(action.label) }));
+  const message = driver.decide ? dialogMessage(form) : undefined;
+  const id = driver.decide && message !== undefined
+    ? await driver.decide(uiText(form.title).trim(), message, choices, signal)
+    : await driver.choose(formText(form), choices, signal);
   if (signal.aborted || id === undefined) return undefined;
   const action = form.actions.find(action => action.id === id);
   if (!action) throw new Error('Unknown form action.');

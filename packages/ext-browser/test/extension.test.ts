@@ -409,6 +409,24 @@ describe('browser extension', () => {
     expect(harness.runtime.calls.some((call) => call.args[0] === 'open')).toBe(false);
   });
 
+  it('reports the host reason when authorization is unavailable', async () => {
+    const harness = await createHarness({
+      authorizationHost: { authorize: vi.fn(async () => ({ status: 'unavailable' as const, message: 'Your regular Chrome is not running.\u0007' })) },
+    });
+    const result = await harness.tools.get('browser_authorize').execute('authorize', { operation: 'authorize', origin: 'https://example.com', reason: 'Use the existing authenticated browser session for this task.' }, undefined, undefined, harness.context);
+
+    expect(JSON.parse(result.content[0].text)).toEqual({ operation: 'authorize', state: 'unavailable', message: 'Your regular Chrome is not running.' });
+  });
+
+  it('falls back to a generic reason when the host reason is unusable', async () => {
+    const harness = await createHarness({
+      authorizationHost: { authorize: vi.fn(async () => ({ status: 'unavailable' as const, message: 'x'.repeat(501) })) },
+    });
+    const result = await harness.tools.get('browser_authorize').execute('authorize', { operation: 'authorize', origin: 'https://example.com', reason: 'Use the existing authenticated browser session for this task.' }, undefined, undefined, harness.context);
+
+    expect(JSON.parse(result.content[0].text)).toMatchObject({ state: 'unavailable', message: 'Chrome authorization did not complete a verified attachment.' });
+  });
+
   it('does not invoke native attachment commands with an already aborted lease', async () => {
     const lease = createLease();
     lease.controller.abort();

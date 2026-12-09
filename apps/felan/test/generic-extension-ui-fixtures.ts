@@ -182,7 +182,8 @@ export function clientRoute(kind: 'tui' | 'acp', initial: Source, capabilities: 
       return true;
     }), notify: report,
     select: vi.fn(async (title: string, options: readonly string[], optionsSignal: { signal: AbortSignal }) => {
-      if (title === 'Choose an action') { const index = await choice(optionsSignal.signal); return index === undefined ? undefined : options[index]; }
+      const singleDialog = !('kind' in source) && !source.input.fields.length && title.startsWith(source.title);
+      if (title === 'Choose an action' || singleDialog) { const index = await choice(optionsSignal.signal); return index === undefined ? undefined : options[index]; }
       const { field, value } = fieldValue(title);
       if (options.includes('Omit this field')) return value === undefined ? 'Omit this field' : 'Enter a value';
       if (field.kind === 'enum') return options[field.options.findIndex(option => option.id === value)];
