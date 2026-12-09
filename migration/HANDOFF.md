@@ -6,6 +6,12 @@ Since 2026-12-05 the tree has a new layout (ADR-038): the Cargo workspace is at 
 
 ## What the user said last
 
+- 2026-12-09, later the same day:
+  - The browser consent does look the same in the TypeScript client, and should not: it should look like the other dialogs (the user showed the confirmation of `/daemon restart`: title, text, a list of actions). The user fixed the original, and also fixed Chrome discovery in the browser extension, both uncommitted in the main checkout at the time. Both were copied into this worktree (`d6ab6f46`) and are ported by units K29 and V10b. When main has them, merge main and take main's version of those files.
+  - Pushing is allowed ("You can push the commits to the branch"). Pushed on 2026-12-09 after the home path and host name were taken out of the tree again (`b5b02a11`). Before every push run the count the `tools` stage prints (`migration/tools/verify/README.md`): ten files are known.
+  - Windows comes after the local replacement on macOS is ready, and then with test runs on the Windows runner of GitHub, in a session of its own.
+  - JavaScript Pi extensions stay on hold. The user may bring them back later as separate processes (I-002).
+  - Use subagents as the ultracode skill says: a task graph, implementation by `openai-codex/gpt-6.2-sol` subagents on disjoint files, review by the coordinating session.
 - 2026-12-09, after more sessions in the trial:
   - It "seems to work". One defect reported: `@` in the editor completed nothing. Fixed in `2ffbce8f` (R-105, ADR-042).
   - The user asked what is left to complete the port, and for the order: first a complete replacement of the local agent, then the cloud on the new build, with the cloud's daemon launcher and configuration sync probably ported too. The cloud is "not for now", and felan-platform stays untouched. The answer given is the list "Toward replacing the local agent" under "State". The user has not chosen yet.
