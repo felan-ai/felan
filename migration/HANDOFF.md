@@ -11,6 +11,7 @@ Since 2026-12-05 the tree has a new layout (ADR-038): the Cargo workspace is at 
   - Pushing is allowed ("You can push the commits to the branch"). Pushed on 2026-12-09 after the home path and host name were taken out of the tree again (`b5b02a11`). Before every push run the count the `tools` stage prints (`migration/tools/verify/README.md`): ten files are known.
   - Windows comes after the local replacement on macOS is ready, and then with test runs on the Windows runner of GitHub, in a session of its own.
   - JavaScript Pi extensions stay on hold. The user may bring them back later as separate processes (I-002).
+  - `/fusion` is deferred as well (said when the audit A5 listed that `/fusion-models` loses its highlighted row after a change). Do not fix or extend fusion in the Rust client until the user asks.
   - Use subagents as the ultracode skill says: a task graph, implementation by `openai-codex/gpt-6.2-sol` subagents on disjoint files, review by the coordinating session.
 - 2026-12-09, after more sessions in the trial:
   - It "seems to work". One defect reported: `@` in the editor completed nothing. Fixed in `2ffbce8f` (R-105, ADR-042).

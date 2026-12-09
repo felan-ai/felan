@@ -13,12 +13,17 @@ import mermaid from './mermaid.mjs';
 import shortcuts from './shortcuts.mjs';
 import v8 from './v8.mjs';
 import { root as liveRootHistory } from './history/catalog.mjs';
+import * as v12a from './v12a.mjs';
+import * as v12b from './v12b.mjs';
+import * as v12c from './v12c.mjs';
+import * as v13 from './v13.mjs';
 
-const original = [...m1, ...k2, ...k3, ...k5, ...k7, ...k7b, ...mermaid, ...shortcuts, ...v8, liveRootHistory];
+const later = kind => [v12a, v12b, v12c, v13].flatMap(group => group[kind]);
+const original = [...m1, ...k2, ...k3, ...k5, ...k7, ...k7b, ...mermaid, ...shortcuts, ...v8, liveRootHistory, ...later('original')];
 export default original;
 
 export function scenariosForHost(kind) {
   if (kind === 'm1') return original;
-  if (kind === 'k4') return [...original, ...k4, ...k6];
-  return [...original, ...k4, ...k6, ...m3, dependencyNavigation];
+  if (kind === 'k4') return [...original, ...k4, ...k6, ...later('k4')];
+  return [...original, ...k4, ...k6, ...later('k4'), ...m3, dependencyNavigation, ...later('full')];
 }
