@@ -50,6 +50,14 @@ fn choices(events: &Events) -> ActionSink {
     Rc::new(move |id, item| events.borrow_mut().push(json!([id, item])))
 }
 
+fn prime_navigation(panel: &mut impl Component, seed: &Value, width: usize) {
+    panel.render(width);
+    for key in array(&seed["keys"]) {
+        panel.handle_input(text(key));
+        panel.render(width);
+    }
+}
+
 fn make_component(
     case: &Value,
     theme: Rc<Theme>,
@@ -59,6 +67,8 @@ fn make_component(
     let input = &case["input"];
     let settings = &case["settings"];
     let overlay = settings["overlay"] == true;
+    let seed = &settings["seedNavigation"];
+    let width = number(&case["width"]);
     let host = Rc::new(Host(settings["rows"].as_u64().unwrap_or(18) as usize));
     let e = events.clone();
     Ok(match panel {
@@ -92,13 +102,27 @@ fn make_component(
             );
             Box::new(footer)
         }
-        "tasks" => Box::new(TasksPanel::from_element(
-            input,
-            theme,
-            overlay,
-            Default::default(),
-            choices(events),
-        )?),
+        "tasks" => {
+            let mut navigation = Default::default();
+            if seed.is_object() {
+                let mut previous = TasksPanel::from_element(
+                    &seed["input"],
+                    theme.clone(),
+                    overlay,
+                    Default::default(),
+                    Rc::new(|_, _| {}),
+                )?;
+                prime_navigation(&mut previous, seed, width);
+                navigation = previous.navigation();
+            }
+            Box::new(TasksPanel::from_element(
+                input,
+                theme,
+                overlay,
+                navigation,
+                choices(events),
+            )?)
+        }
         "tasks-local" => {
             let mut panel = TasksPanel::local(
                 theme,
@@ -110,12 +134,25 @@ fn make_component(
             panel.update_local(parse_task_state(input)?, true, String::new());
             Box::new(panel)
         }
-        "process" => Box::new(ProcessesPanel::from_element(
-            input,
-            theme,
-            Default::default(),
-            choices(events),
-        )?),
+        "process" => {
+            let mut navigation = Default::default();
+            if seed.is_object() {
+                let mut previous = ProcessesPanel::from_element(
+                    &seed["input"],
+                    theme.clone(),
+                    Default::default(),
+                    Rc::new(|_, _| {}),
+                )?;
+                prime_navigation(&mut previous, seed, width);
+                navigation = previous.navigation();
+            }
+            Box::new(ProcessesPanel::from_element(
+                input,
+                theme,
+                navigation,
+                choices(events),
+            )?)
+        }
         "process-local" => Box::new(ProcessesPanel::local(
             input,
             theme,
@@ -222,13 +259,27 @@ fn make_component(
                 })
             }),
         )?),
-        "savings" => Box::new(SavingsPanel::new(
-            input,
-            None,
-            theme,
-            host,
-            Rc::new(move |value| e.borrow_mut().push(json!(value))),
-        )?),
+        "savings" => {
+            let mut state = None;
+            if seed.is_object() {
+                let mut previous = SavingsPanel::new(
+                    &seed["input"],
+                    None,
+                    theme.clone(),
+                    host.clone(),
+                    Rc::new(|_| {}),
+                )?;
+                prime_navigation(&mut previous, seed, width);
+                state = Some(previous.state().clone());
+            }
+            Box::new(SavingsPanel::new(
+                input,
+                state,
+                theme,
+                host,
+                Rc::new(move |value| e.borrow_mut().push(json!(value))),
+            )?)
+        }
         _ => return Err(format!("Unknown panel {panel}")),
     })
 }
@@ -321,7 +372,10 @@ fn replay(panel: &str) {
     let mut failures = Vec::new();
     let mut count = 0;
     let mut frames = 0;
-    for row in include_str!("../cases/panels.jsonl").lines() {
+    let recordings = include_str!("../cases/panels.jsonl")
+        .lines()
+        .chain(include_str!("navigation/frames.jsonl").lines());
+    for row in recordings {
         let row: Value = felan_json::parse(row).unwrap();
         if row["panel"] != panel {
             continue;

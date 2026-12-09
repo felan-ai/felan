@@ -1,5 +1,6 @@
 use std::{
     cell::RefCell,
+    collections::HashMap,
     io,
     rc::{Rc, Weak},
 };
@@ -16,10 +17,10 @@ use felan_tui_input::matches_key;
 use felan_tui_panels::{
     ActionSink,
     insights::{InsightsOutcome, InsightsPanel, InsightsState},
-    processes::ProcessesPanel,
+    processes::{ProcessNavigation, ProcessesPanel},
     prompt_history::{PromptHistoryPicker, PromptNavigation, PromptOptions, format_date_utc},
-    savings::SavingsPanel,
-    tasks::TasksPanel,
+    savings::{SavingsPanel, SavingsState},
+    tasks::{TasksNavigation, TasksPanel},
 };
 use felan_tui_screen::{OverlayAnchor, OverlayMargin, OverlayOptions, SizeValue};
 use felan_tui_view::{
@@ -54,6 +55,9 @@ pub(crate) struct PanelState {
     history_pages: RefCell<PromptHistoryPages>,
     insights: RefCell<ElementNavigation<InsightsState>>,
     memory: RefCell<ElementNavigation<(Option<String>, usize)>>,
+    tasks: RefCell<ElementNavigation<TasksNavigation>>,
+    processes: RefCell<ElementNavigation<ProcessNavigation>>,
+    savings: RefCell<HashMap<String, SavingsState>>,
 }
 
 pub(crate) struct ActiveElement {
@@ -225,6 +229,10 @@ pub(crate) async fn present_active(
             let overlay = hint == "felan.tasks"
                 && context.preferences.borrow().values()["presentation"]["tasks"]["displayMode"]
                     == "overlay";
+            let tasks = &context.panel_state.tasks;
+            let processes = &context.panel_state.processes;
+            let tasks_panel = RefCell::new(None);
+            let processes_panel = RefCell::new(None);
             let selected = local
                 .run(signal, |dialogs, tui, done| {
                     let overlay_options = overlay.then(|| {
@@ -257,36 +265,52 @@ pub(crate) async fn present_active(
                                                     .any(|row| row["id"].as_str() == item))
                                     })
                                 }) {
+                                    active_route.processes.take();
                                     finish(Some((id.map(str::to_owned), item.map(str::to_owned))));
                                 }
                             });
                             if hint == "felan.tasks" {
-                                TasksPanel::from_element(
+                                let navigation = tasks.borrow().get(&active.id).cloned();
+                                let panel = TasksPanel::from_element(
                                     source,
                                     theme,
                                     overlay,
-                                    Default::default(),
+                                    navigation.unwrap_or_default(),
                                     action,
                                 )
-                                .map(|panel| erase_component(&component_handle(panel)))
-                                .map_err(io::Error::other)
+                                .map(component_handle)
+                                .map_err(io::Error::other)?;
+                                tasks_panel.replace(Some(panel.clone()));
+                                Ok(erase_component(&panel))
                             } else {
+                                let navigation = processes.borrow().get(&active.id).cloned();
                                 let panel = ProcessesPanel::from_element(
                                     source,
                                     theme,
-                                    Default::default(),
+                                    navigation.unwrap_or_default(),
                                     action,
                                 )
                                 .map(component_handle)
                                 .map_err(io::Error::other)?;
                                 active.processes.replace(Rc::downgrade(&panel));
+                                processes_panel.replace(Some(panel.clone()));
                                 Ok(erase_component(&panel))
                             }
                         },
                     )
                 })
-                .await?;
-            let Some((id, item)) = selected else {
+                .await;
+            if let Some(panel) = tasks_panel.into_inner() {
+                tasks
+                    .borrow_mut()
+                    .set(active.id.clone(), panel.borrow().navigation());
+            }
+            if let Some(panel) = processes_panel.into_inner() {
+                processes
+                    .borrow_mut()
+                    .set(active.id.clone(), panel.borrow().navigation());
+            }
+            let Some((id, item)) = selected? else {
                 return Ok(());
             };
             let source = active.source.borrow().clone();
@@ -315,20 +339,35 @@ pub(crate) async fn present_active(
             }
         }
         "felan.savings-dashboard" => {
-            local
+            let states = &context.panel_state.savings;
+            let previous = states.borrow().get(&active.id).cloned();
+            let panel = RefCell::new(None);
+            let result = local
                 .run(signal, |dialogs, tui, done| {
                     let host = tui.host();
                     dialogs.try_custom(tui, false, None, fullscreen(), done, |finish| {
-                        SavingsPanel::new(source, None, theme, host, finish)
-                            .map(|panel| {
-                                erase_component(&component_handle(
-                                    panel.with_terminal_images(images),
-                                ))
-                            })
-                            .map_err(io::Error::other)
+                        let view = SavingsPanel::new(source, previous, theme, host, finish)
+                            .map(|view| component_handle(view.with_terminal_images(images)))
+                            .map_err(io::Error::other)?;
+                        panel.replace(Some(view.clone()));
+                        Ok(erase_component(&view))
                     })
                 })
-                .await?
+                .await;
+            let discard = !signal.is_cancelled()
+                && result.as_ref().is_ok_and(|outcome| {
+                    outcome
+                        .as_ref()
+                        .is_none_or(|action| action["actionId"] == "close")
+                });
+            if discard {
+                states.borrow_mut().remove(&active.id);
+            } else if let Some(view) = panel.into_inner() {
+                states
+                    .borrow_mut()
+                    .insert(active.id.clone(), view.borrow().state().clone());
+            }
+            result?
         }
         "felan.insights-report" => {
             let states = &context.panel_state.insights;
