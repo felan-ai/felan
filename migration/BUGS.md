@@ -9,8 +9,8 @@ The coordinating session adds an entry in the commit that fixes the defect or th
 | Group | Entries |
 | --- | ---: |
 | Defects of the Rust port | 105 |
-| Bugs of the TypeScript original | 12 |
-| Defects of comparison tools, fixtures and recordings | 44 |
+| Bugs of the TypeScript original | 14 |
+| Defects of comparison tools, fixtures and recordings | 45 |
 
 Counts by crate or tool are below. The shared WAL readiness check appears under both tools, but counts once in the group total.
 
@@ -24,7 +24,7 @@ Counts by crate or tool are below. The shared WAL readiness check appears under 
 | `felan-cli` | 0 | 1 | 0 |
 | `felan-client` | 2 | 0 | 0 |
 | `felan-daemon` | 35 | 0 | 2 |
-| `felan-daemon-bin` | 4 | 0 | 0 |
+| `felan-daemon-bin` | 4 | 1 | 0 |
 | `felan-engine` | 10 | 0 | 0 |
 | `felan-ext-claude-code` | 3 | 1 | 0 |
 | `felan-ext-codemode` | 1 | 0 | 0 |
@@ -43,14 +43,14 @@ Counts by crate or tool are below. The shared WAL readiness check appears under 
 | `felan-tui` | 26 | 4 | 0 |
 | `felan-tui-agents` | 0 | 1 | 0 |
 | `felan-tui-dialogs` | 0 | 2 | 0 |
-| `felan-tui-forms` | 0 | 1 | 0 |
+| `felan-tui-forms` | 0 | 2 | 0 |
 | `felan-tui-markdown` | 1 | 0 | 0 |
 | `felan-tui-screen` | 2 | 0 | 0 |
 | `felan-tui-view` | 2 | 0 | 0 |
 | `linux-check` | 0 | 0 | 3 |
 | `packaging` | 0 | 0 | 1 |
 | `perf-compare` | 0 | 0 | 2 |
-| `session-compare` | 0 | 0 | 20 |
+| `session-compare` | 0 | 0 | 21 |
 | `tui-compare` | 0 | 0 | 5 |
 
 ## Defects of the Rust port
@@ -1344,6 +1344,28 @@ Counts by crate or tool are below. The shared WAL readiness check appears under 
 | Fix | None in the original. The Rust client searches without `fd` (R-105). It was not reported upstream as far as the records show. |
 | Held by | nothing |
 
+### T-013 Chrome was not found on a busy machine, and the tool result hid the reason
+
+| Field | Record |
+| --- | --- |
+| Found | 2026-12-09. The user, in daily use of the original, who fixed it there. The fix was not committed on main yet when it was ported. |
+| Where | `felan-daemon-bin`, `felan-ext-browser`, original `apps/felan/src/providers/browser/chrome-devtools.ts` and `packages/ext-browser/src/attachment.ts` |
+| Symptom | `browser_authorize` answered that Chrome authorization did not complete a verified attachment, on a machine where Chrome was running and set up. The result gave no reason, also when the host knew one, such as "Your regular Chrome is not running." |
+| Cause | The host listed every process of the user with `ps -u`. With many processes the list is longer than the 65,536 bytes the inspection may read, the command counts as interrupted, and discovery fails. And the extension replaced every reason of the host with one generic sentence. The Rust port copied both. |
+| Fix | In the original by the user, copied into this worktree as `d6ab6f46`. In the Rust port by `39d8e9ad`: `pgrep` finds the processes named Google Chrome and `ps` reads those ids only, and the host's reason reaches the tool result after control and format characters are removed, when it has 1 to 500 UTF-16 units. |
+| Held by | `finds_chrome_without_exceeding_the_process_output_limit` and `no_matching_chrome_stops_after_pgrep` in `crates/felan-daemon-bin/src/browser_authorization/chrome_devtools/tests.rs`; eight recorded cases named `host reason ...` in `crates/felan-ext-browser/tests/cases.jsonl`; the session case `browser-authorize-always` of host k8, recorded again. |
+
+### T-014 The browser consent was a page of text followed by a separate list
+
+| Field | Record |
+| --- | --- |
+| Found | 2026-12-06. The user, in the trial of the Rust client: the request to authorize Chrome is "only text". Both clients drew the same (unit V10), so it was not a defect of the port. On 2026-12-09 the user confirmed that the original looks the same and should not, and changed the original. |
+| Where | `felan-tui-forms`, `felan-client`, original `apps/felan/src/client/ui.ts` and `apps/felan/src/tui/generic-ui.ts` |
+| Symptom | A form that no extension draws itself, such as "Authorize existing Chrome?", opened as a scrollable page of text with the hint `Enter continue`. Its actions came on a second screen titled `Choose an action`, numbered. Other questions of the client are one dialog with a title, a text and a list. |
+| Cause | The generic driver had one path for every form: the reader, then the list. |
+| Fix | In the original by the user (`d6ab6f46`): a form with no fields, no markdown, at most 1,000 characters and 16 lines is asked in one selector. In the Rust port by `4edf090a`. Longer forms keep the reader. |
+| Held by | 16 recorded cases in `crates/felan-client/recordings/helpers.json` (which path a form takes), `crates/felan-tui-forms/cases/decisions.jsonl` (the selector, with the Chrome consent of the original), and the tmux scenarios `v10-browser-deny`, `-dismiss`, `-cancel-action` and `-scroll`. |
+
 ## Defects of comparison tools, fixtures and recordings
 
 False matches come first. The other entries follow by date.
@@ -1831,6 +1853,17 @@ False matches come first. The other entries follow by date.
 | Cause | `packaging/reference.json` is a recording of the original's command line, and it was not recorded again with the other references. The verification script also packed with a fixed version. |
 | Fix | The commit that adds this entry. The reference is recorded from the merged build, and the script takes the version from the original's manifest. |
 | Held by | The package stage of `migration/tools/verify/run.sh`. |
+
+### C-045 Recording again put the home directory and the host name back into the references
+
+| Field | Record |
+| --- | --- |
+| Found | 2026-12-09. A check of what a push would publish, before pushing the commits of the sync with main. |
+| Where | `session-compare` |
+| Symptom | 210 `fixture.json` files held the absolute path of the checkout, and seven recordings of platform requests held the machine's host name. Both had been taken out of the tree before the first push on 2026-12-05. Thirty unit prompts named the worktree by its absolute path. |
+| Cause | The recorder wrote the checkout into every `fixture.json`, a field added for the Linux check after the first cleanup, and stored platform requests as the daemon sent them. The cleanup of 2026-12-05 had changed the files and not the recorder, so recording every reference again for the sync brought both back. The script that builds unit prompts wrote the path in place of the template's placeholder. |
+| Fix | `b5b02a11`. The recorder leaves the checkout out when it is the legacy one, which the comparator assumes, and stores the neutral host name `felan-host.test`. The files were changed to match. |
+| Held by | The `tools` stage of `migration/tools/verify/run.sh` prints how many tracked files name the home directory or the machine; ten are known and listed in its README. |
 
 ## What this ledger does not cover
 
