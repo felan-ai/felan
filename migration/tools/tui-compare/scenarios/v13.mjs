@@ -223,9 +223,9 @@ const mouseInput = {
   ],
 };
 
-export const original = [
-  fileCompletion, pathCompletion, slashCompletion, editing, pasting, sessionPicker, sessionTree, queuedMessages, mouseInput,
-];
+export const original = [fileCompletion, pathCompletion, slashCompletion, editing, pasting, sessionPicker, queuedMessages];
+// These two name rows and cells of the screen. The larger hosts add tree entries and footer lines, so they hold on the original host only.
+export const m1 = [sessionTree, mouseInput];
 export const k4 = [];
 export const full = [];
 // The Working spinner can differ at question-reopened even when the overlay matches.
