@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { copyFileSync, existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, realpathSync, utimesSync, writeFileSync } from 'node:fs';
+import { hostname } from 'node:os';
 import { dirname, join, relative } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { cases, cleanup, daemon, isolate, scenarioDirectories, skillFixturePath } from './isolation.mjs';
@@ -12,6 +13,8 @@ import { platformFixture } from './platform-fixture.mjs';
 import { fixtureMetadata } from './fixture-metadata.mjs';
 
 const jsonl = (rows) => rows.map((r) => JSON.stringify(r) + '\n').join('');
+// A stored platform request does not name the machine that recorded it. The comparison ignores the name.
+const neutralHost = (rows) => JSON.parse(JSON.stringify(rows, (key, value) => key === 'name' && value === hostname() ? 'felan-host.test' : value));
 function seedLegacyTranscript(i, name) {
   assert(/^[a-z0-9-]+$/.test(name));
   const data = readFileSync(join(cases, 'fixtures', name + '.jsonl'), 'utf8');
@@ -170,7 +173,7 @@ export async function captureScenario(scenario, cmd, host, includeFixture = fals
     };
     if (platform) {
       platform.verify();
-      files['platform-http.jsonl'] = jsonl(platform.requests);
+      files['platform-http.jsonl'] = jsonl(neutralHost(platform.requests));
       files['platform-websocket.jsonl'] = jsonl(platform.frames);
     }
     if (art.output !== undefined) files['cli-output.jsonl'] = art.output;

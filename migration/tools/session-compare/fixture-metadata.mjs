@@ -26,7 +26,9 @@ function providerUrl(specifier) {
 }
 
 export async function fixtureMetadata(i, startupFailure) {
-  const fixture = { root: i.root, uid: process.getuid(), platform: process.platform, checkout: resolve(fileURLToPath(checkout)) };
+  const path = resolve(fileURLToPath(checkout));
+  // The comparator assumes the legacy checkout, so a reference recorded there does not repeat the recorder's home directory.
+  const fixture = { root: i.root, uid: process.getuid(), platform: process.platform, ...(path !== rules.legacyCheckout && { checkout: path }) };
   if (startupFailure) return fixture;
   const config = await loadHostConfig({ agentDir: i.agent, explicitPath: i.host });
   async function digests(base) {

@@ -1,4 +1,4 @@
-You are working on unit S1a of the Rust port of Felan. Work only in the git worktree /Users/milkoslavov/workspace/felan-ai/felan-rust (not in the sibling directory `felan`). Read migration/AGENTS.md, migration/RULES.md, docs/rust/GLOSSARY.md and migration/README.md first. They are binding.
+You are working on unit S1a of the Rust port of Felan. Work only in the git worktree <worktree> (not in the sibling directory `felan`). Read migration/AGENTS.md, migration/RULES.md, docs/rust/GLOSSARY.md and migration/README.md first. They are binding.
 
 Claim session task T-0EB28A first (TaskUpdate, status in_progress). At the end complete it with your verified result, or set it to blocked with the exact reason. Do not ask questions. Pick the most reasonable option, keep going, and record each assumption in the task result.
 
