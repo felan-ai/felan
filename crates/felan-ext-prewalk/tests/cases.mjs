@@ -309,9 +309,17 @@ export async function collect(load, record) {
     status = ["command", "status"];
   for (
     const [label, overrides, actions, answers, child = false, mode = "tui"] of [
-      ["default", {}, [enter], [unsupported]],
+      ["default", {}, [
+        enter,
+        ["before", "Complex request"],
+        ["command", ""],
+        status,
+        ["before", "Complex request"],
+        review,
+        ["command", "off"],
+      ], []],
       ["deny", { entryApproval: "deny" }, [enter], []],
-      ["approved", {}, [enter, review, review], [
+      ["approved", { entryApproval: "ask" }, [enter, review, review], [
         answer("enter"),
         answer("approve"),
       ]],
@@ -339,14 +347,14 @@ export async function collect(load, record) {
       ...["print", "json"].map(
         (mode) => [
           "headless-" + mode,
-          {},
+          { entryApproval: "ask" },
           [enter, review],
           [answer("enter"), answer("approve")],
           false,
           mode,
         ],
       ),
-      ["unavailable-print", {}, [enter], [unsupported], false, "print"],
+      ["unavailable-print", { entryApproval: "ask" }, [enter], [unsupported], false, "print"],
       ["form-limits", { entryApproval: "allow", planReview: "ask" }, [
         enter,
         ...[
@@ -378,7 +386,7 @@ export async function collect(load, record) {
         status,
         ["hold"],
       ], []],
-      ["entry-route", {}, [["before", "Complex request"]], []],
+      ["entry-route", { entryApproval: "ask" }, [["before", "Complex request"]], []],
       ["subagent", {}, [enter], [], true],
       ["selection", { entryApproval: "allow" }, [
         status,

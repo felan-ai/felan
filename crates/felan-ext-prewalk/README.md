@@ -11,7 +11,7 @@ Entry requires a mutation tool and a planning model on the current provider that
 | `targetModel` | `low` | Select this tier on the planner's provider, or use an exact `provider/model-id` in scope. |
 | `targetThinking` | `medium` | Request this implementation effort, clamped to the target model's supported levels. |
 | `restorePlanner` | `true` | Restore the pre-entry model and effort when the run finishes or the session shuts down. |
-| `entryApproval` | `ask` | Ask on model-requested entry, allow entry, or deny it. |
+| `entryApproval` | `deny` | Reject model-requested entry. Use `/prewalk` to enter, or set `ask` to approve each model request or `allow` to enter without asking. |
 | `planReview` | `inherit` | Ask for review if `entryApproval` is `ask`. Explicit `ask` and `skip` override this. |
 
 When bound, turn classification supplies entry guidance and the planner profile. The runtime classifier supplies exploration depth, advisory implementation recommendations and completion checks. A `done` answer still requires evidence of successful verification after the last mutation. There is no shell command, network client or classifier provider in this crate. Classification during a run reads the session transcript projection. Model and thinking changes use `update_default: false`. Bind selection automation to support session-only changes. The extension releases its selection claim on exit.

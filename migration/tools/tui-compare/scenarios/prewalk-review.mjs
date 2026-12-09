@@ -16,7 +16,7 @@ const decisions = {
   cancel: [keys('Down', 'Down', 'Enter'), until('Exit Plan Mode · Cancel Prewalk')],
 };
 
-export default Object.entries(decisions).map(([decision, input]) => ({
+const reviews = Object.entries(decisions).map(([decision, input]) => ({
   id: `prewalk-review-${decision}`,
   legacy: {
     id: '01900000-0000-7000-8000-012345678900',
@@ -26,7 +26,7 @@ export default Object.entries(decisions).map(([decision, input]) => ({
   taskFixture: true,
   fixtureCredential: true,
   tools: { git: { script: 'exit 128' } },
-  model: { modelId: 'gpt-6-sol', reasoning: true },
+  model: { modelId: 'gpt-6-sol', reasoning: true, settings: { extensionConfig: { prewalk: { entryApproval: 'ask' } } } },
   provider: [
     entryReply,
     call('TaskCreate', { title: 'Compare the notebook and index' }),
@@ -46,3 +46,15 @@ export default Object.entries(decisions).map(([decision, input]) => ({
     idle(), { prompt: '/prewalk status' }, until(decision === 'feedback' ? 'Prewalk: planning' : 'Prewalk: idle'),
   ],
 }));
+
+export default [...reviews, {
+  id: 'prewalk-entry-denied',
+  tools: { git: { script: 'exit 128' } },
+  model: { modelId: 'gpt-6-sol', reasoning: true },
+  provider: [entryReply, reply('Continuing without Prewalk.')],
+  steps: [
+    { prompt: 'Plan the violet notebook review.' }, { release: 'enter-prewalk' },
+    until('Continuing without Prewalk.'), idle(), keys('C-o'),
+    until('Model-requested Prewalk entry is disabled.'), settle(), screen('denied'),
+  ],
+}];

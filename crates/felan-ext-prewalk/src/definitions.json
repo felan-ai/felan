@@ -28,7 +28,7 @@
       },
       "entryApproval": {
         "type": "string",
-        "default": "ask",
+        "default": "deny",
         "description": "Approval policy for model-entered Prewalk",
         "values": [
           "ask",

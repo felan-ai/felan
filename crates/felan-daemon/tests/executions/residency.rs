@@ -12,6 +12,10 @@ use crate::{
 use felan_runtime::AgentRuntime;
 use felan_store::{ControlStore, StoreOptions};
 use std::{fs, os::unix::fs::PermissionsExt, path::PathBuf};
+use tokio::{
+    io::{AsyncReadExt, AsyncWriteExt},
+    net::{TcpListener, TcpStream},
+};
 
 struct Fixture {
     registry: Arc<Registry>,
@@ -182,13 +186,112 @@ async fn pending_completion(evict_child_directly: bool) -> Result<()> {
     Ok(())
 }
 
+async fn respond_to_model(stream: &mut TcpStream, answer: &str) {
+    let mut request = Vec::new();
+    let mut buffer = [0; 1024];
+    let (headers, body_len) = loop {
+        let count = stream.read(&mut buffer).await.unwrap();
+        assert!(count > 0 && request.len() <= 64 * 1024);
+        request.extend_from_slice(&buffer[..count]);
+        if let Some(end) = request.windows(4).position(|bytes| bytes == b"\r\n\r\n") {
+            let headers = std::str::from_utf8(&request[..end]).unwrap();
+            assert!(headers.starts_with("POST /v1/chat/completions HTTP/1.1"));
+            let len = headers
+                .lines()
+                .find_map(|line| {
+                    let (name, value) = line.split_once(':')?;
+                    name.eq_ignore_ascii_case("content-length")
+                        .then(|| value.trim().parse::<usize>().unwrap())
+                })
+                .unwrap();
+            break (end + 4, len);
+        }
+    };
+    while request.len() < headers + body_len {
+        let count = stream.read(&mut buffer).await.unwrap();
+        assert_ne!(count, 0);
+        request.extend_from_slice(&buffer[..count]);
+    }
+    let chunk = json!({"id":"fixture","object":"chat.completion.chunk","created":1,"model":"fixture","choices":[{"index":0,"delta":{"role":"assistant","content":answer},"finish_reason":null}]});
+    let done = json!({"id":"fixture","object":"chat.completion.chunk","created":1,"model":"fixture","choices":[{"index":0,"delta":{},"finish_reason":"stop"}],"usage":{"prompt_tokens":12,"completion_tokens":3,"total_tokens":15}});
+    let body = format!(
+        "data: {}\n\ndata: {}\n\ndata: [DONE]\n\n",
+        felan_json::to_string(&chunk),
+        felan_json::to_string(&done)
+    );
+    let response = format!(
+        "HTTP/1.1 200 OK\r\nContent-Type: text/event-stream\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
+        body.len()
+    );
+    stream.write_all(response.as_bytes()).await.unwrap();
+}
+
+#[tokio::test]
+async fn runs_ten_children_at_once_by_default_and_queues_the_eleventh() -> Result<()> {
+    let listener = TcpListener::bind("127.0.0.1:0").await?;
+    let f = Fixture::with_model_endpoint(&format!("http://{}/v1", listener.local_addr()?)).await?;
+    let r = &f.registry;
+    let root = f.root().await?;
+    let mut ids = Vec::new();
+    for index in 0..11 {
+        let child = r
+            .create_execution(
+                &root,
+                ExecutionInput {
+                    prompt: "Work".into(),
+                    description: format!("Child {index}"),
+                    append_system_prompt: None,
+                    model: None,
+                    thinking: None,
+                    max_turns: None,
+                    timeout_ms: None,
+                    label: None,
+                    allow_children: None,
+                    excluded_tools: None,
+                    notify_on_completion: Some(false),
+                },
+                None,
+            )
+            .await
+            .map_err(command_error)?;
+        ids.push(child.id);
+    }
+    let status = |id| r.execution_read(&root, id, false).map_err(command_error);
+    for id in &ids[..10] {
+        assert!(matches!(status(id)?.state, ExecutionState::Running));
+    }
+    assert!(matches!(status(&ids[10])?.state, ExecutionState::Queued));
+
+    tokio::time::timeout(Duration::from_secs(10), async {
+        let mut running = Vec::new();
+        for _ in 0..10 {
+            running.push(listener.accept().await?.0);
+        }
+        respond_to_model(&mut running.pop().unwrap(), "Done.").await;
+        let (mut queued, _) = listener.accept().await?;
+        assert!(matches!(status(&ids[10])?.state, ExecutionState::Running));
+        respond_to_model(&mut queued, "Done.").await;
+        for mut stream in running {
+            respond_to_model(&mut stream, "Done.").await;
+        }
+        for id in &ids {
+            let entry = r.entry(id)?;
+            entry
+                .run_done
+                .subscribe()
+                .wait_for(|done| *done)
+                .await
+                .unwrap();
+            assert!(matches!(status(id)?.state, ExecutionState::Completed));
+        }
+        Ok(())
+    })
+    .await
+    .expect("the eleven executions did not start and finish")
+}
+
 #[tokio::test]
 async fn execution_list_reuses_retained_usage_and_result_after_continuation() -> Result<()> {
-    use tokio::{
-        io::{AsyncReadExt, AsyncWriteExt},
-        net::TcpListener,
-    };
-
     let listener = TcpListener::bind("127.0.0.1:0").await?;
     let f = Fixture::with_model_endpoint(&format!("http://{}/v1", listener.local_addr()?)).await?;
     let r = &f.registry;
@@ -197,43 +300,7 @@ async fn execution_list_reuses_retained_usage_and_result_after_continuation() ->
     let serve = tokio::spawn(async move {
         for answer in ["First result.", "Continued result."] {
             let (mut stream, _) = listener.accept().await.unwrap();
-            let mut request = Vec::new();
-            let mut buffer = [0; 1024];
-            let (headers, body_len) = loop {
-                let count = stream.read(&mut buffer).await.unwrap();
-                assert!(count > 0 && request.len() <= 64 * 1024);
-                request.extend_from_slice(&buffer[..count]);
-                if let Some(end) = request.windows(4).position(|bytes| bytes == b"\r\n\r\n") {
-                    let headers = std::str::from_utf8(&request[..end]).unwrap();
-                    assert!(headers.starts_with("POST /v1/chat/completions HTTP/1.1"));
-                    let len = headers
-                        .lines()
-                        .find_map(|line| {
-                            let (name, value) = line.split_once(':')?;
-                            name.eq_ignore_ascii_case("content-length")
-                                .then(|| value.trim().parse::<usize>().unwrap())
-                        })
-                        .unwrap();
-                    break (end + 4, len);
-                }
-            };
-            while request.len() < headers + body_len {
-                let count = stream.read(&mut buffer).await.unwrap();
-                assert_ne!(count, 0);
-                request.extend_from_slice(&buffer[..count]);
-            }
-            let chunk = json!({"id":"fixture","object":"chat.completion.chunk","created":1,"model":"fixture","choices":[{"index":0,"delta":{"role":"assistant","content":answer},"finish_reason":null}]});
-            let done = json!({"id":"fixture","object":"chat.completion.chunk","created":1,"model":"fixture","choices":[{"index":0,"delta":{},"finish_reason":"stop"}],"usage":{"prompt_tokens":12,"completion_tokens":3,"total_tokens":15}});
-            let body = format!(
-                "data: {}\n\ndata: {}\n\ndata: [DONE]\n\n",
-                felan_json::to_string(&chunk),
-                felan_json::to_string(&done)
-            );
-            let response = format!(
-                "HTTP/1.1 200 OK\r\nContent-Type: text/event-stream\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
-                body.len()
-            );
-            stream.write_all(response.as_bytes()).await.unwrap();
+            respond_to_model(&mut stream, answer).await;
         }
     });
     for (index, answer) in ["First result.", "Continued result."]

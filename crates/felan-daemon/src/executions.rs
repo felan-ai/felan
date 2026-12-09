@@ -48,7 +48,7 @@ impl Limits {
                 .map_or(fallback, |n| n.clamp(1., max) as usize)
         };
         Self {
-            concurrency: bounded("concurrency", 4, 32.),
+            concurrency: bounded("concurrency", 10, 32.),
             depth: bounded("maxDepth", 3, 10.),
         }
     }

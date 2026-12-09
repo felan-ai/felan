@@ -9,14 +9,36 @@
         "tool",
         "enter_prewalk",
         {}
+      ],
+      [
+        "before",
+        "Complex request"
+      ],
+      [
+        "command",
+        ""
+      ],
+      [
+        "command",
+        "status"
+      ],
+      [
+        "before",
+        "Complex request"
+      ],
+      [
+        "tool",
+        "exit_plan_mode",
+        {
+          "plan": "Review <item> & [test]\n\u001b"
+        }
+      ],
+      [
+        "command",
+        "off"
       ]
     ],
-    "answers": [
-      {
-        "state": "cancelled",
-        "reason": "unsupported"
-      }
-    ],
+    "answers": [],
     "trace": [
       [
         "status",
@@ -24,37 +46,62 @@
         null
       ],
       [
-        "request",
-        {
-          "hint": {
-            "id": "prewalk.plan-review",
-            "version": "1"
-          },
-          "title": "Enter Prewalk?",
-          "description": "The model wants to enter Prewalk for this task. Prewalk will establish a capable same-provider planner at high effort or above, then use the configured low target at medium thinking for implementation.",
-          "fallback": "Prewalk entry requires explicit approval.",
-          "input": {
-            "fields": []
-          },
-          "actions": [
-            {
-              "id": "enter",
-              "label": "Enter Prewalk",
-              "target": "element",
-              "outcome": "submit"
-            },
-            {
-              "id": "cancel",
-              "label": "Continue without Prewalk",
-              "target": "element",
-              "outcome": "cancel"
-            }
-          ]
-        }
+        "error",
+        "Model-requested Prewalk entry is disabled. Continue the current task without Prewalk."
+      ],
+      [
+        "before",
+        []
+      ],
+      [
+        "status",
+        "prewalk",
+        "Prewalk armed"
+      ],
+      [
+        "notify",
+        "Prewalk armed. The next task will plan, initialize Tasks when both task tools are active, make one mutation, then hand off to low at medium thinking.",
+        "info"
+      ],
+      [
+        "notify",
+        "Prewalk: armed | target low | target thinking medium | restore planner on | model entry deny | plan review inherit (skip)",
+        "info"
+      ],
+      [
+        "status",
+        "prewalk",
+        "Prewalk planning"
+      ],
+      [
+        "before",
+        []
       ],
       [
         "error",
-        "Prewalk entry was not approved. Continue the current task without Prewalk."
+        "Plan review is disabled for the active Prewalk run. Continue the configured focused-mutation flow."
+      ],
+      [
+        "status",
+        "prewalk",
+        "Prewalk restoring"
+      ],
+      [
+        "thinking",
+        "high",
+        {
+          "updateDefault": false
+        }
+      ],
+      [
+        "status",
+        "prewalk",
+        null
+      ],
+      [
+        "notify",
+        "Prewalk is off and the planner model has been restored.",
+        "info"
       ]
     ]
   },
@@ -87,7 +134,9 @@
   },
   {
     "label": "approved",
-    "overrides": {},
+    "overrides": {
+      "entryApproval": "ask"
+    },
     "child": false,
     "mode": "tui",
     "actions": [
@@ -1262,7 +1311,9 @@
   },
   {
     "label": "headless-print",
-    "overrides": {},
+    "overrides": {
+      "entryApproval": "ask"
+    },
     "child": false,
     "mode": "print",
     "actions": [
@@ -1446,7 +1497,9 @@
   },
   {
     "label": "headless-json",
-    "overrides": {},
+    "overrides": {
+      "entryApproval": "ask"
+    },
     "child": false,
     "mode": "json",
     "actions": [
@@ -1630,7 +1683,9 @@
   },
   {
     "label": "unavailable-print",
-    "overrides": {},
+    "overrides": {
+      "entryApproval": "ask"
+    },
     "child": false,
     "mode": "print",
     "actions": [
@@ -2069,7 +2124,7 @@
       ],
       [
         "notify",
-        "Prewalk armed. The next task will plan, initialize Tasks when both task tools are active, review the plan with you, make one mutation, then hand off to low at medium thinking.",
+        "Prewalk armed. The next task will plan, initialize Tasks when both task tools are active, make one mutation, then hand off to low at medium thinking.",
         "info"
       ],
       [
@@ -2097,8 +2152,8 @@
           },
           {
             "role": "custom",
-            "customType": "pi-prewalk:plan-review",
-            "content": "Determine the complete work required for the user's request without modifying the repository. Build on findings already in the conversation and inspect only what is still missing.\n\nFollow this order:\n1. Inspect the relevant source, tests, configuration, documentation, and constraints that the conversation does not already cover.\n2. Determine the full implementation scope, affected files and symbols, risks, and verification required.\n3. Use TaskCreate to record a concise graph of no more than 9 outcome-oriented tasks. Put concrete validation in each task's acceptance criteria, using a dedicated validation task only when it covers multiple changes. Link tasks with blocked_by dependencies that encode the required implementation and validation order, so the next ready task is unambiguous at each step.\n4. Use TaskUpdate to claim the first ready task by setting it in_progress.\n5. Call exit_plan_mode with the concise numbered plan as its plan argument. Call it as the only tool in the response and do not print the plan separately. The tool will present the plan and collect approval, feedback, or cancellation. Do not edit files or otherwise mutate the repository before approval.\n\nKeep the plan focused on the requested scope and revise the task graph when repository evidence changes the plan.",
+            "customType": "pi-prewalk:planning",
+            "content": "Determine the complete work required for the user's request. Build on findings already in the conversation and inspect only what is still missing.\n\nFollow this order:\n1. Inspect the relevant source, tests, configuration, documentation, and constraints that the conversation does not already cover.\n2. Determine the full implementation scope, affected files and symbols, risks, and verification required.\n3. Use TaskCreate to record a concise graph of no more than 9 outcome-oriented tasks. Put concrete validation in each task's acceptance criteria, using a dedicated validation task only when it covers multiple changes. Link tasks with blocked_by dependencies that encode the required implementation and validation order, so the next ready task is unambiguous at each step.\n4. Use TaskUpdate to claim the first ready task by setting it in_progress.\n5. Start implementing immediately with one focused change. Work through ready tasks in dependency order, keep task statuses current, record verified results when completing them, and continue until the request is complete.\n\nKeep the implementation focused on the requested scope and revise the task graph when repository evidence changes the plan.",
             "display": false,
             "timestamp": 0
           }
@@ -2114,8 +2169,8 @@
           },
           {
             "role": "custom",
-            "customType": "pi-prewalk:plan-review",
-            "content": "Determine the complete work required for the user's request without modifying the repository. Build on findings already in the conversation and inspect only what is still missing.\n\nFollow this order:\n1. Inspect the relevant source, tests, configuration, documentation, and constraints that the conversation does not already cover.\n2. Determine the full implementation scope, affected files and symbols, risks, and verification required.\n3. Use TaskCreate to record a concise graph of no more than 9 outcome-oriented tasks. Put concrete validation in each task's acceptance criteria, using a dedicated validation task only when it covers multiple changes. Link tasks with blocked_by dependencies that encode the required implementation and validation order, so the next ready task is unambiguous at each step.\n4. Use TaskUpdate to claim the first ready task by setting it in_progress.\n5. Call exit_plan_mode with the concise numbered plan as its plan argument. Call it as the only tool in the response and do not print the plan separately. The tool will present the plan and collect approval, feedback, or cancellation. Do not edit files or otherwise mutate the repository before approval.\n\nKeep the plan focused on the requested scope and revise the task graph when repository evidence changes the plan.",
+            "customType": "pi-prewalk:planning",
+            "content": "Determine the complete work required for the user's request. Build on findings already in the conversation and inspect only what is still missing.\n\nFollow this order:\n1. Inspect the relevant source, tests, configuration, documentation, and constraints that the conversation does not already cover.\n2. Determine the full implementation scope, affected files and symbols, risks, and verification required.\n3. Use TaskCreate to record a concise graph of no more than 9 outcome-oriented tasks. Put concrete validation in each task's acceptance criteria, using a dedicated validation task only when it covers multiple changes. Link tasks with blocked_by dependencies that encode the required implementation and validation order, so the next ready task is unambiguous at each step.\n4. Use TaskUpdate to claim the first ready task by setting it in_progress.\n5. Start implementing immediately with one focused change. Work through ready tasks in dependency order, keep task statuses current, record verified results when completing them, and continue until the request is complete.\n\nKeep the implementation focused on the requested scope and revise the task graph when repository evidence changes the plan.",
             "display": false,
             "timestamp": 0
           },
@@ -2130,12 +2185,6 @@
               }
             ]
           }
-        ]
-      ],
-      [
-        "hold",
-        [
-          "Prewalk is active and keeps its phase in memory."
         ]
       ],
       [
@@ -2157,7 +2206,16 @@
       ],
       [
         "notify",
-        "Prewalk is off and the planner model has been restored.",
+        "Prewalk ended before a qualifying first mutation.",
+        "warning"
+      ],
+      [
+        "hold",
+        []
+      ],
+      [
+        "notify",
+        "Prewalk is already off.",
         "info"
       ],
       [
@@ -2279,7 +2337,9 @@
   },
   {
     "label": "entry-route",
-    "overrides": {},
+    "overrides": {
+      "entryApproval": "ask"
+    },
     "child": false,
     "mode": "tui",
     "actions": [
@@ -2718,12 +2778,12 @@
       ],
       [
         "notify",
-        "Prewalk armed. The next task will plan, initialize Tasks when both task tools are active, review the plan with you, make one mutation, then hand off to low at medium thinking.",
+        "Prewalk armed. The next task will plan, initialize Tasks when both task tools are active, make one mutation, then hand off to low at medium thinking.",
         "info"
       ],
       [
         "notify",
-        "Prewalk: armed | target low | target thinking medium | restore planner on | model entry ask | plan review inherit (ask)",
+        "Prewalk: armed | target low | target thinking medium | restore planner on | model entry deny | plan review inherit (skip)",
         "info"
       ],
       [
