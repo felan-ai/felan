@@ -77,13 +77,17 @@ Each comparison tool uses one fixed `/tmp` directory. Never run two runs of the 
 
 ## State
 
-Kept current by the coordinating session. Last written on 2026-12-06 after the sync with main. No unit is running and the worktree is clean.
+Kept current by the coordinating session. Last written on 2026-12-09 while units ran. The table "After the sync: the trial and the user's fixes" in `MAP.md` has the state of every unit of this stage, and its last paragraph the counts of the last gate.
+
+Running on 2026-12-09: K30, V14, V12a and V12b (subagents, `openai-codex/gpt-6.2-sol`). Queued: V12c (after V14, same files) and V13. Their prompts are under `prompts/`. A unit whose files are uncommitted is unfinished: read its task result, gate its crates, then commit or resume it. Then G5: one run of `tools/verify/run.sh` without `perf` and `package`, review of the combined diff by the coordinating session, the ledger, push, and `felan-next`.
+
+The TypeScript sources of this worktree hold two commits that main does not have yet: `d6ab6f46` and `4f1e006d`, copies of the user's uncommitted changes in the main checkout (without their version bumps: felan 0.42.3, daemon 0.8.16, ext-browser 0.17.1, ext-prewalk 0.17.1). `/tmp/ra-out/at/main-wip-s4.patch` and `main-wip-s5.patch` are the snapshots. When main has them, merge main, take main's version of those files, and record again what the version bump changes. Before a gate, compare the user's working tree with the snapshots again: the user was still editing.
 
 Main is merged (`003a09a4`, tag `before-main-sync-2026-12-06` on the head before it). The TypeScript workspace is built at `@felan-ai/felan` 0.42.2, daemon 0.8.15, Pi 1.8.0. Every reference was recorded again from that build, every port unit for main's changes is committed, and the whole verification passed on `e924dfd6`. One defect it found was fixed after it, in `c932070e` (a restart from the Rust client, R-104), with the static checks, the cases with their own runners, the command-line and the ACP comparisons run again; the tmux catalogs, the Linux check and the performance comparison were not run again for that one change. The paragraph "State on 2026-12-06" under the table "Sync with main" in `MAP.md` has every count. `research/main-sync-felan.md` and `research/main-sync-pi.md` have one row per change of main with its state and proof. K22 closed without a change (ADR-041): the cost it was to remove was the benchmark's.
 
 The trial: the user was working in it when the sync ended (a trial daemon from the build `631426a5` with a running session), so the new binary was not put in its place. It is beside the installed one, `~/.local/libexec/felan-rs/felan-next`, built from `c932070e`. The user swaps it in at a moment of their choosing: `felan-rs daemon stop`, then `mv ~/.local/libexec/felan-rs/felan-next ~/.local/libexec/felan-rs/felan`. Do not replace the binary under a running trial session.
 
-On 2026-12-09 the user had swapped in the build of `c932070e` and was running a trial daemon and two clients on it. The build with the `@` fix (`2ffbce8f`) is beside it as `felan-next` again, to be swapped the same way.
+On 2026-12-09 the user had swapped in the build of `c932070e` and was running a trial daemon and two clients on it. `felan-next` beside it is built from `3299b4d0` (the `@` fix, the browser fix, the one-dialog form), to be swapped the same way. Build it again after G5.
 
 Toward replacing the local agent, the order proposed to the user on 2026-12-09. Nothing of it is started:
 

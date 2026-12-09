@@ -243,6 +243,41 @@ State on 2026-12-06 at `e924dfd6`, the last commit that changes Rust code, from 
 - Open from the sync: the Windows rows (W1), cancellation of savings compaction at provider shutdown, a native adapter for copying from the tree view, a mid-turn cancellation of a Claude Code worker, a recorded case for a child session's Powerline, and the user's report about the browser dialog (V10b).
 - Found in the original and not fixed there, all seen in fixtures only (`BUGS.md`): the terminal client stays on Reconnecting after an in-place restart with a held run (T-010), it repeats the request for a child's older history (T-011), page keys do not page the text of a generic form (T-009), and the ACP exchange `permission-allow` differed once between two runs.
 
+## After the sync: the trial and the user's fixes (2026-12-09)
+
+The user worked in the trial build, reported that `@` completion did not work, asked what is left before the Rust build replaces the TypeScript one for local use, and then changed the original in four places while this stage ran: Chrome discovery, the browser consent as one dialog, ten subagents at once, and Prewalk entered by the user. Those changes were not committed on main yet. They are copied into this worktree (S4, S5) so that the port can be compared with the original it copies, and the next merge of main replaces them. The subagents follow the ultracode skill: one task per unit, disjoint files, review and gate by the coordinating session.
+
+| Key | Unit | Scope | Needs | Kind | State |
+| --- | --- | --- | --- | --- | --- |
+| V11 | `@` in the editor lists files | felan-tui-editor, felan-tui | | coordinating session | done, `2ffbce8f`. The client searches itself and runs no `fd` (ADR-042, I-032, R-105) |
+| G3 | The home path and the host name out of the tree again, and the branch pushed | recordings, prompts, session-compare | | coordinating session | done, `b5b02a11`, pushed. Recording again for the sync had brought both back (C-045) |
+| S4 | The user's fixes of the browser extension and of the generic form, copied from the main checkout | TypeScript sources | G3 | coordinating session | done, `d6ab6f46` |
+| K29 | Chrome discovery by pgrep and the host's reason in the tool result | felan-daemon-bin, felan-ext-browser, one session reference | S4 | leaf | done, `39d8e9ad` (T-013) |
+| V10b | A short form with actions only is one dialog | felan-client, felan-tui-forms, tmux scenarios | S4 | leaf | done, `4edf090a` (T-014). The browser consent now looks like the other dialogs in both clients |
+| A5 | Audit: what of the terminal client's interactive surface no comparison exercises | migration/research/tui-untested-surface.md | | leaf, read only | done, `9096f5dc`. 213 items, 107 without an end-to-end scenario, nine suspected defects at the composition root |
+| G4 | Gate, review and push of K29 and V10b | repository | K29, V10b | coordinating session | done, pushed at `3299b4d0`. See the state below |
+| S5 | The user's new defaults, copied from the main checkout | TypeScript sources | G4 | coordinating session | done, `4f1e006d` |
+| K30 | Ten subagents at once by default, Prewalk entry denied by default | felan-daemon, felan-ext-prewalk, references that hold the defaults | S5 | leaf | running |
+| V14 | The trial build says "Felan RS" in the status bar and the header | felan-tui-panels, felan-tui-view, felan-tui, felan-cli | | leaf | running. Asked by the user: both builds showed the same version line |
+| V12a | `/tree` copies to the clipboard and shows label times (A5, rows 1 and 4) | felan-tui commands, a clipboard module, felan-tui-dialogs | A5 | leaf | running |
+| V12b | `/tasks`, `/processes` and `/savings` keep their place (A5, rows 2, 3 and 5) | felan-tui panels, felan-tui-panels | A5 | leaf | running |
+| V12c | The launch message in editor history, the client log, `PI_TUI_WRITE_LOG` (A5, rows 7 to 9) | felan-tui run, felan-cli, felan-tui-screen | V14 | leaf | waits for V14, which edits the same two files |
+| V13 | tmux scenarios for the most used features that none exercises (A5, "Untested but apparently wired") | one scenario file | A5 | leaf | queued behind the limit of four |
+| G5 | Gate, review and push of the units above; trial binary | repository | all of the above | coordinating session | open |
+
+Left out on the user's word of 2026-12-09: `/fusion-models` (A5, row 6) with everything else of fusion, Windows until the local replacement on macOS is ready, and JavaScript Pi extensions.
+
+State on 2026-12-09 at `9096f5dc`, from one run of `tools/verify/run.sh` on the tree with K29 and V10b (stages build, static, tools, session, extra, cli, acp, tmux), and the `linux` stage after the commits, because it needs committed references:
+
+- Format and lint clean, with and without the `migration` feature. 760 tests pass without Node, 907 with the feature.
+- Tool tests pass, 38 in the session comparison. Ten tracked files name the home directory, the known ones, and none the host name.
+- Session recordings: 210 of 210 on the Rust daemon and 210 of 210 on the TypeScript daemon.
+- Cases with a runner of their own: 18 of 18 runs.
+- Command line: 156 of 156 on the TypeScript daemon, 151 of 151 on the Rust daemon. ACP: 52 of 52 on each.
+- tmux: 39, 68 and 94 scenarios pass with the Rust client on the TypeScript daemon, and again with the Rust client on its own daemon.
+- Linux container: exit 0, every host pair agrees.
+- Not run: the performance comparison and the package stage. Neither unit changes a measured path or the package.
+
 ## State after M7 (2026-12-04)
 
 Measured by the coordinating session on `a2be8234`, each command run alone at a load average of 2 to 5, with one `felan` binary and one `felan-daemon` built from that commit. Both link system libraries only. The workspace has 64 crates and about 247,000 lines in `src`.
