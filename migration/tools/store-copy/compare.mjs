@@ -93,10 +93,13 @@ export async function compare(dirs, output, selected, comparisons = pairs, input
       const file = join(dir, 'run.json');
       const stats = existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : { phase: 'skipped' };
       complete.set(run, stats.phase === 'complete');
-      const { phase, storage, elapsedMs, peakKiB, sessions, listed, discovered, read, rejected, partial, error, timeout, workspaces, extensions } = stats;
+      const { phase, storage, elapsedMs, peakKiB, sessions, listed, discovered, read, rejected, partial, error, timeout, workspaces, extensions, daemonEnv, daemonExit, paceMs } = stats;
       report(`- ${run} on ${base}: ${phase}${elapsedMs === undefined ? '' : `, ${elapsedMs} ms, peak daemon RSS ${peakKiB ?? 'unavailable'} KiB`}${storage ? `, ${storage}` : ''}.`);
       if (sessions !== undefined) report(`  ${sessions} attempted, ${listed} listed, ${discovered} found via a parent, ${read} read, ${partial} partial, ${rejected} rejected, ${error} errors, ${timeout} timeouts.`);
       if (workspaces) report(`  ${workspaces.named} working directories named by session rows, ${workspaces.created} of them outside the store created empty.${extensions ? ` ${extensions} extension files outside the store replaced by an extension that does nothing.` : ''}`);
+      if (daemonEnv) report(`  The daemon ran with ${daemonEnv.join(' ')}.`);
+      if (paceMs) report(`  The driver waited ${paceMs} ms after each session.`);
+      if (daemonExit && daemonExit.code !== 0) report(`  The daemon ended with ${daemonExit.signal ? `signal ${daemonExit.signal}` : `code ${daemonExit.code}`}.`);
       if (phase !== 'complete') failed = true;
     }
     for (const [left, right] of comparisons) {

@@ -50,7 +50,9 @@ export function memory(pid) {
   try {
     const status = readFileSync(`/proc/${pid}/status`, 'utf8');
     const kb = field => Number(new RegExp(`^${field}:\\s*(\\d+) kB`, 'm').exec(status)?.[1]) || null;
-    return { rssKiB: kb('VmRSS'), peakKiB: kb('VmHWM') };
+    let availableKiB = null;
+    try { availableKiB = Number(/^MemAvailable:\s*(\d+) kB/m.exec(readFileSync('/proc/meminfo', 'utf8'))?.[1]) || null; } catch { /* Not Linux. */ }
+    return { rssKiB: kb('VmRSS'), peakKiB: kb('VmHWM'), availableKiB };
   } catch { return { rssKiB: null, peakKiB: null }; }
 }
 
@@ -197,7 +199,7 @@ export async function inspect(socket, dir, pid, timeoutMs, limit = Infinity) {
     const discover = (session, info) => {
       if (!rows.has(session)) rows.set(session, { ...info, session, source: 'parent' });
     };
-    const listed = rows.size, roots = new Set();
+    const listed = rows.size, roots = new Set(), pace = Number(process.env.SESSION_PACE_MS) || 0;
     let count = 0;
     for (const [id, row] of rows) {
       if (count++ >= limit) break;
@@ -206,6 +208,7 @@ export async function inspect(socket, dir, pid, timeoutMs, limit = Infinity) {
       const status = await session(socket, records, row, timeoutMs, discover, roots);
       statuses[status]++;
       writeSync(timing, `${JSON.stringify({ session: sessionLabel(id), status, ms: Math.round(performance.now() - start), ...memory(pid) })}\n`);
+      if (pace) await sleep(pace);
     }
     return { sessions: Math.min(rows.size, limit), listed, discovered: rows.size - listed, ...statuses };
   } finally {

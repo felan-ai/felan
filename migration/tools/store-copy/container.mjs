@@ -116,6 +116,11 @@ async function run(kind, timeout, preserve, limit) {
       PATH: '/usr/local/bin:/usr/bin:/bin', LANG: 'en_US.UTF-8', TZ: 'UTC', HOME: home, TMPDIR: '/tmp',
       FELAN_AGENT_DIR: agent, PI_CODING_AGENT_DIR: agent,
     };
+    // An experiment may set variables for the Rust daemon only, for instance the allocator's tunables.
+    const extra = kind === 'rust' ? (process.env.RUST_DAEMON_ENV ?? '').split(' ').filter(Boolean) : [];
+    for (const pair of extra) env[pair.slice(0, pair.indexOf('='))] = pair.slice(pair.indexOf('=') + 1);
+    if (extra.length) stats.daemonEnv = extra;
+    if (Number(process.env.SESSION_PACE_MS)) stats.paceMs = Number(process.env.SESSION_PACE_MS);
     const log = openSync(join(output, 'daemon.log'), 'w', 0o600);
     let daemon;
     try {
@@ -151,6 +156,8 @@ async function run(kind, timeout, preserve, limit) {
       clearInterval(sampler);
       daemon.unref();
     }
+    // How the daemon ended says whether it stopped, failed or was killed, for instance for memory.
+    stats.daemonExit = stopped;
     if (stopped.code !== 0) throw new Error('Daemon did not exit cleanly');
     stats.phase = 'snapshot';
     await snapshot(agent);

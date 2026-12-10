@@ -7,6 +7,8 @@ usage() {
     echo '       run.sh --pristine-from PREFIX [--take RUN=PREFIX] --output /tmp/NEW-DIRECTORY [the options above]' >&2
     echo '       run.sh --synthetic --output /tmp/NEW-DIRECTORY [--timeout SECONDS] [--keep-volumes] [--show SESSION VIEW]' >&2
     echo '       run.sh --reuse PREFIX --output /tmp/NEW-DIRECTORY [--show SESSION VIEW]' >&2
+    echo '       --pace MILLISECONDS waits that long after each session, so that a fast daemon does not hold every session loaded at once.' >&2
+    echo '       --rust-env NAME=VALUE sets a variable for the Rust daemon only, for an experiment. The report names it.' >&2
     echo '       run.sh --remove PREFIX' >&2
     exit 2
 }
@@ -17,6 +19,8 @@ cache_path=/tmp/felan-rust-target/l0
 program=/work/migration/tools/store-copy/container.mjs
 input= output= synthetic=0 timeout=300 keep_cache=0 keep_volumes=0 reuse= remove= pristine_from= limit= only=
 taken=()
+rust_env=()
+pace=0
 selected=()
 while (($#)); do
     case $1 in
@@ -30,6 +34,8 @@ while (($#)); do
         --limit) (($# >= 2)) || usage; limit=$2; shift ;;
         --only) (($# >= 2)) || usage; only=$2; shift ;;
         --take) (($# >= 2)) || usage; taken+=("$2"); shift ;;
+        --rust-env) (($# >= 2)) || usage; rust_env+=("$2"); shift ;;
+        --pace) (($# >= 2)) || usage; pace=$2; shift ;;
         --show) (($# >= 3)) || usage; selected=("$2" "$3"); shift 2 ;;
         --synthetic) synthetic=1 ;;
         -*) usage ;;
@@ -47,8 +53,10 @@ if [[ -n $remove ]]; then
     exit 0
 fi
 [[ -z $limit || $limit =~ ^[1-9][0-9]{0,6}$ ]] || usage
+[[ $pace =~ ^[0-9]{1,6}$ ]] || usage
 [[ -z $only || $only =~ ^[a-z0-9,-]+$ ]] || usage
 for pair in ${taken[@]+"${taken[@]}"}; do [[ ${pair%%=*} =~ ^[a-z0-9-]+$ && ${pair#*=} =~ $kept ]] || usage; done
+for pair in ${rust_env[@]+"${rust_env[@]}"}; do [[ $pair =~ ^[A-Z_][A-Z0-9_]*=[A-Za-z0-9_.:,/-]*$ ]] || usage; done
 if [[ -n $reuse ]]; then [[ $reuse =~ $kept && -z $input && ( -z $pristine_from || $pristine_from =~ $kept ) ]] && ((!synthetic)) || usage
 elif [[ -n $pristine_from ]]; then [[ $pristine_from =~ $kept && -z $input ]] && ((!synthetic)) || usage
 elif ((synthetic)); then [[ -z $input ]] || usage; else [[ -n $input ]] || usage; fi
@@ -201,7 +209,7 @@ run_one() {
         return 0
     fi
     [[ -z $only || ,$only, == *,$name,* ]] || return 1
-    private_run --mount "type=volume,source=$source,target=/base,readonly" \
+    private_run -e "RUST_DAEMON_ENV=${rust_env[*]-}" -e "SESSION_PACE_MS=$pace" --mount "type=volume,source=$source,target=/base,readonly" \
         --mount "type=volume,source=$prefix-$name,target=/out" "$image" bash -euc \
         'chmod 700 /out; exec node "$@"' bash "$program" run "$kind" "$((timeout * 1000))" "$persist" $limit
 }
