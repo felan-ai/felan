@@ -14,4 +14,4 @@ The tree case opens an existing transcript. It holds a foreground command open s
 
 The process case starts jobs on the TypeScript daemon before killing it, then starts the selected daemon against that fixture store. It lists every resource, checks the list order, and reads each resource through the output offset in the list. It reads once even if the offset is zero, as the store comparison does. The recording uses commands and creator roles to identify resources because resource and session IDs differ between runs.
 
-The TypeScript daemon verifies the running detached job when it restores the root. Until Rust does the same, this case reports a state and controllability difference even when the output bytes match.
+The process case checks that a detached job is still running and controllable when the root is restored. The store row and adapter must identify the same job. The case does not signal the job.

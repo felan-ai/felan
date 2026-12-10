@@ -103,17 +103,17 @@ pub(crate) struct Presentation {
     ids: Vec<String>,
 }
 impl Presentation {
-    pub(crate) async fn publish(
+    pub(crate) async fn publish_view(
         &mut self,
         ui: &dyn ExtensionUi,
         segments: Vec<Value>,
         session: Value,
         context: Value,
         signal: &CancellationToken,
-    ) -> Result<()> {
+    ) -> Result<Option<Vec<Value>>> {
         let signature = json!([segments, session, context]);
         if self.signature.as_ref() == Some(&signature) || signal.is_cancelled() {
-            return Ok(());
+            return Ok(None);
         }
         self.rev += 1;
         let element = view(&segments, self.rev)?;
@@ -133,27 +133,49 @@ impl Presentation {
                 .map_err(err)?,
             )
         }
-        let mut next = vec![];
-        for status in statuses(&session, &context) {
+        self.signature = Some(signature);
+        Ok(Some(statuses(&session, &context)))
+    }
+
+    pub(crate) async fn publish_status(
+        &mut self,
+        ui: &dyn ExtensionUi,
+        status: Value,
+    ) -> Result<()> {
+        let id = status["id"].as_str().unwrap().to_owned();
+        if !self.ids.contains(&id) {
+            self.ids.push(id);
+        }
+        ui.status(serde_json::from_value(status).map_err(|e| e.to_string())?)
+            .await
+            .map_err(|_| "Powerline data publication failed.".into())
+    }
+
+    pub(crate) async fn publish_statuses(
+        &mut self,
+        ui: &dyn ExtensionUi,
+        statuses: Vec<Value>,
+        published: usize,
+        signal: &CancellationToken,
+    ) -> Result<()> {
+        let next = statuses
+            .iter()
+            .map(|status| status["id"].as_str().unwrap().to_owned())
+            .collect::<Vec<_>>();
+        for status in statuses.into_iter().skip(published) {
             if signal.is_cancelled() {
                 return Ok(());
             }
-            let id = status["id"].as_str().unwrap().to_owned();
-            if !self.ids.contains(&id) {
-                self.ids.push(id.clone())
-            }
-            next.push(id);
-            ui.status(serde_json::from_value(status).map_err(|e| e.to_string())?)
-                .await
-                .map_err(err)?;
+            self.publish_status(ui, status).await?;
         }
         for id in &self.ids {
             if !next.contains(id) {
-                ui.remove_status(id).await.map_err(err)?
+                ui.remove_status(id)
+                    .await
+                    .map_err(|_| "Powerline data publication failed.")?;
             }
         }
         self.ids = next;
-        self.signature = Some(signature);
         Ok(())
     }
     pub(crate) async fn clear(&mut self, ui: &dyn ExtensionUi) -> Result<()> {

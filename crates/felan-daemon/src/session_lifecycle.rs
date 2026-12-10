@@ -485,7 +485,13 @@ impl Registry {
                 entry: slot.clone(),
                 session: id.clone(),
             });
-            let ui = crate::ui_vocabulary::UiVocabulary::new(port.clone());
+            let restored = matches!(source, OpenTarget::Resume { registered: true, .. });
+            let restoring_ui = restored.then(|| crate::context_ui::RestoringUi::new(port.clone()));
+            let callbacks: Arc<dyn crate::ui_vocabulary::UiCallbacks> = match &restoring_ui {
+                Some(ui) => ui.clone(),
+                None => port.clone(),
+            };
+            let ui = crate::ui_vocabulary::UiVocabulary::new(callbacks);
             let mut opts = SessionOptions::new(runtime.clone(), transcript, models.clone());
             opts.settings = crate::configuration::read_engine_settings(&dir.join("settings.json"))?;
             let session_extension = self.session_extension
@@ -802,13 +808,41 @@ impl Registry {
             slot.set(Arc::downgrade(&entry))
                 .map_err(|_| unavailable("Duplicate session binding."))?;
             scope.lock().await.activate().await?;
-            engine.activate().await;
-            entry.projection.with_state(|p, v, s| p.refresh(v, s))?;
-            entry.flush().await?;
-            self.entries.lock().unwrap().insert(id.clone(), entry.clone());
-            self.bind_execution_events(&identity, &entry);
+            if restored {
+                // Startup services use the registry to read the session and its executions.
+                self.entries.lock().unwrap().insert(id.clone(), entry.clone());
+                self.bind_execution_events(&identity, &entry);
+            }
+            let activated = async {
+                if let Some(ui) = &restoring_ui {
+                    ui.activate(engine.activate()).await;
+                } else {
+                    engine.activate().await;
+                }
+                if restored && identity.parent.is_none()
+                    && let Err(error) = self.refresh_processes(&id, runtime).await
+                {
+                    self.fenced.store(true, Ordering::Release);
+                    return Err(error);
+                }
+                entry.projection.with_state(|p, v, s| p.refresh(v, s))?;
+                entry.flush().await
+            }.await;
+            if let Err(error) = activated {
+                if restored {
+                    self.entries.lock().unwrap().shift_remove(&id);
+                }
+                return Err(error);
+            }
+            if !restored {
+                self.entries.lock().unwrap().insert(id.clone(), entry.clone());
+                self.bind_execution_events(&identity, &entry);
+            }
             if let Some(remote) = self.remote.get() {
                 remote.resident(id.clone());
+            }
+            if let Some(ui) = restoring_ui {
+                ui.release();
             }
             Ok(())
         }.await;

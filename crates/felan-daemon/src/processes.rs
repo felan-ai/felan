@@ -250,12 +250,12 @@ impl Registry {
         }
         if let Some(code) = p.exit_code.filter(|_| state == "exited") {
             row["exitCode"] = code.into();
+        } else if state != "exited" {
+            row.as_object_mut().unwrap().shift_remove("exitCode");
         }
+        let mut view = resource_view(&row);
+        view["controllable"] = (controllable && state == "running").into();
         let commit = store.put_resource(&row)?;
-        let mut view = json!({"id":p.id,"session":sid,"root":root,"kind":"detached","state":state,"command":command,"startedAt":p.started_at,"controllable":controllable && state == "running","outputOffset":0});
-        if let Some(code) = row.get("exitCode") {
-            view["exitCode"] = code.clone();
-        }
         let mut views = self.processes.views.lock().unwrap();
         if commit.revisions.is_empty() && views.get(&p.id) == Some(&view) {
             return Ok(());
@@ -276,13 +276,12 @@ impl Registry {
     async fn detached_info(
         &self,
         row: &Value,
-        runtime_session: &str,
-    ) -> Result<(Arc<dyn AgentRuntime>, PathBuf, DetachedProcess)> {
+        runtime: &dyn AgentRuntime,
+    ) -> Result<(PathBuf, DetachedProcess)> {
         let changed = || unavailable("Detached output identity changed.");
         let start = row["startIdentity"]
             .as_str()
             .ok_or_else(|| unavailable("Detached output identity is unavailable."))?;
-        let runtime = self.entry(runtime_session)?.process_runtime.clone();
         let storage = runtime.storage(StorageScope::Session);
         let reference = PathBuf::from(row["reference"].as_str().ok_or_else(changed)?);
         let adapter = self.process_adapter.as_ref().ok_or_else(changed)?;
@@ -302,25 +301,100 @@ impl Registry {
             .describe(storage.root(), &reference, &bytes)?
             .filter(|p| row["id"] == p.id && p.start_identity.as_deref() == Some(start))
             .ok_or_else(changed)?;
-        Ok((runtime, reference, info))
+        Ok((reference, info))
     }
 
-    async fn refresh_detached(&self, row: &Value) -> Result<bool> {
+    fn detached_runtime(&self, row: &Value) -> Result<Arc<dyn AgentRuntime>> {
+        Ok(self
+            .entry(row["session"].as_str().unwrap())
+            .or_else(|_| self.entry(row["root"].as_str().unwrap()))?
+            .process_runtime
+            .clone())
+    }
+
+    pub(crate) async fn refresh_processes(
+        &self,
+        root: &str,
+        runtime: Arc<dyn AgentRuntime>,
+    ) -> Result<()> {
+        let rows = self.input.store.lock().unwrap().resources(Some(root))?;
+        for row in rows {
+            let id = row["id"].as_str().unwrap();
+            if let Some(process) = self.processes.handle(id) {
+                let offset = self
+                    .processes
+                    .views
+                    .lock()
+                    .unwrap()
+                    .get(id)
+                    .and_then(|view| view["outputOffset"].as_u64())
+                    .unwrap_or_default();
+                let _ = process
+                    .read(
+                        offset,
+                        &ProcessReadOptions {
+                            max_bytes: Some(0),
+                            ..Default::default()
+                        },
+                    )
+                    .await;
+                self.check()?;
+            } else if row["kind"] == "detached" {
+                let creator = row["session"].as_str().unwrap();
+                let runtime = self
+                    .entry(creator)
+                    .map_or_else(|_| runtime.clone(), |entry| entry.process_runtime.clone());
+                self.refresh_detached(&row, runtime).await?;
+            } else if row["state"] == "running" {
+                self.check()?;
+                let mut view = resource_view(&row);
+                view["state"] = "interrupted".into();
+                self.processes.update(self, &view, true)?;
+            }
+        }
+        Ok(())
+    }
+
+    async fn refresh_detached(&self, row: &Value, runtime: Arc<dyn AgentRuntime>) -> Result<bool> {
         if row["state"] == "exited"
             || row["startIdentity"].as_str().is_none()
-            || self.process_adapter.is_none()
+            || row["reference"].as_str().is_none()
         {
             return Ok(false);
         }
         let creator = row["session"].as_str().unwrap();
-        let (runtime, reference, mut p) = self.detached_info(row, creator).await?;
-        let adapter = self.process_adapter.as_ref().unwrap();
-        let verified = p.state == "running" && adapter.verified(runtime, &p.id).await?;
-        if p.state == "running" && !verified {
-            let (_, _, info) = self.detached_info(row, creator).await?;
-            p = info;
+        let record = self.detached_info(row, runtime.as_ref()).await;
+        self.check()?;
+        let Ok((reference, mut info)) = record else {
+            if row["state"] != "missing" {
+                let mut view = resource_view(row);
+                view["state"] = "missing".into();
+                self.processes.update(self, &view, true)?;
+            }
+            return Ok(false);
+        };
+        let mut verified = false;
+        if info.state == "running" {
+            let Some(adapter) = &self.process_adapter else {
+                return Ok(false);
+            };
+            let inspection = adapter.verified(runtime.clone(), &info.id).await;
+            self.check()?;
+            let Ok(identity_verified) = inspection else {
+                return Ok(false);
+            };
+            let record = self.detached_info(row, runtime.as_ref()).await;
+            self.check()?;
+            let Ok((_, current)) = record else {
+                return Ok(false);
+            };
+            info = current;
+            verified = info.state == "running" && identity_verified;
+            if info.state == "running" && !verified {
+                info.state = "reconciling";
+            }
         }
-        self.store_detached_process(creator, &reference, p, verified)?;
+        self.store_detached_process(creator, &reference, info, verified)?;
         Ok(verified)
     }
 
@@ -407,9 +481,11 @@ impl Registry {
             }
         } else {
             if row["kind"] == "detached" {
-                let (_, _, info) = self
-                    .detached_info(&row, row["root"].as_str().unwrap())
-                    .await?;
+                let runtime = self
+                    .entry(row["root"].as_str().unwrap())?
+                    .process_runtime
+                    .clone();
+                let (_, info) = self.detached_info(&row, runtime.as_ref()).await?;
                 let current = self.process_row(sid, id)?;
                 if current["reference"] != row["reference"]
                     || current["startIdentity"] != row["startIdentity"]
@@ -476,7 +552,10 @@ impl Registry {
             return Err(unavailable("Process stdin is unavailable."));
         }
         let detached = !writing && process.is_none() && row["kind"] == "detached";
-        let verified = detached && self.refresh_detached(&row).await?;
+        let verified = detached
+            && self
+                .refresh_detached(&row, self.detached_runtime(&row)?)
+                .await?;
         let row = if detached {
             self.process_row(sid, id)?
         } else {
@@ -495,9 +574,8 @@ impl Registry {
             Ok(json!({"writtenBytes":data.len()}))
         } else {
             if verified {
-                let (runtime, _, _) = self
-                    .detached_info(&row, row["session"].as_str().unwrap())
-                    .await?;
+                let runtime = self.detached_runtime(&row)?;
+                self.detached_info(&row, runtime.as_ref()).await?;
                 let signal = if p["signal"] == "SIGKILL" {
                     "SIGKILL"
                 } else {
@@ -506,9 +584,10 @@ impl Registry {
                 self.process_adapter
                     .as_ref()
                     .unwrap()
-                    .stop(runtime, id, signal)
+                    .stop(runtime.clone(), id, signal)
                     .await?;
-                self.refresh_detached(&self.process_row(sid, id)?).await?;
+                self.refresh_detached(&self.process_row(sid, id)?, runtime)
+                    .await?;
             }
             if let Some(process) = process {
                 let signal = if p["signal"] == "SIGKILL" {

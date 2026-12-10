@@ -12,7 +12,9 @@ use presentation::{Presentation, segment};
 use serde_json::{Value, json};
 use std::{
     collections::HashSet,
+    future::{Future, poll_fn},
     sync::{Arc, Mutex},
+    task::Poll,
     time::{Duration, SystemTime, UNIX_EPOCH},
 };
 use tokio::sync::watch;
@@ -103,12 +105,61 @@ impl Extension for PowerlineExtension {
         let (tx, rx) = watch::channel(Request::default());
         let tx = Arc::new(tx);
         let shutdown = CancellationToken::new();
-        let signals = shutdown.clone();
-        let updates = Arc::downgrade(&tx);
+        let worker = Arc::new(Mutex::new(None));
+        let start = Mutex::new(Some((services, rx)));
+        let channel = tx.clone();
         let api2 = api.clone();
-        let worker = Arc::new(Mutex::new(Some(tokio::spawn(async move {
-            run(api2, services, rx, updates, signals).await
-        }))));
+        let signal = shutdown.clone();
+        let job = worker.clone();
+        api.registration.on::<SessionStart>(move |_, ctx| {
+            let start = start.lock().unwrap().take();
+            let ctx = ctx.clone();
+            let channel = channel.clone();
+            let api = api2.clone();
+            let signal = signal.clone();
+            let job = job.clone();
+            Box::pin(async move {
+                if let Some((sources, rx)) = start {
+                    let mut worker = Worker::new(&api, &sources);
+                    worker.refresh_shared(&api, &sources, &ctx, &signal, false);
+                    worker.refresh_executions(0, sources.sessions.as_ref(), &signal);
+                    let providers = provider_count(&ctx).await;
+                    let mut initial = Box::pin({
+                        let api = api.clone();
+                        let ctx = ctx.clone();
+                        let signal = signal.clone();
+                        let shared = sources.shared;
+                        async move {
+                            let result = worker
+                                .publish_initial(&api, &ctx, &signal, shared, providers)
+                                .await;
+                            (worker, result)
+                        }
+                    });
+                    // A ready view belongs in the attach snapshot. A host that needs to wait
+                    // for UI I/O must leave activation free to return and shutdown free to cancel.
+                    let polled = tokio::task::unconstrained(poll_fn(|cx| {
+                        Poll::Ready(initial.as_mut().poll(cx))
+                    }))
+                    .await;
+                    let updates = Arc::downgrade(&channel);
+                    channel.send_modify(|req| req.ctx = Some(ctx));
+                    *job.lock().unwrap() = Some(tokio::spawn(async move {
+                        let (worker, statuses) = match polled {
+                            Poll::Ready(result) => result,
+                            Poll::Pending => initial.await,
+                        };
+                        run(api, sources, rx, updates, signal, worker, statuses).await
+                    }));
+                } else {
+                    channel.send_modify(|req| {
+                        req.ctx = Some(ctx);
+                        req.refresh += 1;
+                    });
+                }
+                Ok(None)
+            })
+        })?;
         macro_rules! hook {
             ($ty:ty,$force:expr) => {{
                 let tx = tx.clone();
@@ -122,7 +173,6 @@ impl Extension for PowerlineExtension {
                 })?;
             }};
         }
-        hook!(SessionStart, false);
         hook!(AgentStart, false);
         hook!(AgentEnd, false);
         hook!(TurnEnd, false);
@@ -212,6 +262,19 @@ async fn executions(service: &dyn SessionsService, signal: &CancellationToken) -
         }
     }
 }
+async fn provider_count(ctx: &ExtensionContext) -> Result<usize> {
+    match &ctx.model_registry {
+        None => Ok(0),
+        Some(registry) => Ok(registry
+            .get_available()
+            .await?
+            .into_iter()
+            .map(|model| model.provider)
+            .collect::<HashSet<_>>()
+            .len()),
+    }
+}
+
 struct Projection {
     git: Option<Value>,
     sub: subscription::Subscription,
@@ -221,12 +284,13 @@ struct Projection {
     view: Presentation,
 }
 impl Projection {
-    async fn publish(
+    async fn publish_view(
         &mut self,
         api: &ExtensionApi,
         ctx: &ExtensionContext,
         signal: &CancellationToken,
-    ) -> Result<()> {
+        providers: usize,
+    ) -> Result<Option<Vec<Value>>> {
         let mut sum = self.additional;
         let mut context = Value::Null;
         if let Some(session) = &ctx.session_access {
@@ -258,16 +322,7 @@ impl Projection {
         if let Some(t) = ctx.thinking_level.as_ref().filter(|s| !s.is_empty()) {
             m["thinkingLevel"] = json!(t)
         }
-        m["providerCount"] = json!(match &ctx.model_registry {
-            None => 0,
-            Some(r) => r
-                .get_available()
-                .await?
-                .into_iter()
-                .map(|m| m.provider)
-                .collect::<HashSet<_>>()
-                .len(),
-        });
+        m["providerCount"] = json!(providers);
         let mut segments = vec![
             segment("directory", json!({"cwd":ctx.cwd})),
             segment("model", m),
@@ -295,8 +350,24 @@ impl Projection {
             segments.push(segment("version", json!({"version":host.version})));
         }
         self.view
-            .publish(api.ui.as_ref(), segments, session, context, signal)
+            .publish_view(api.ui.as_ref(), segments, session, context, signal)
             .await
+    }
+    async fn publish(
+        &mut self,
+        api: &ExtensionApi,
+        ctx: &ExtensionContext,
+        signal: &CancellationToken,
+    ) -> Result<()> {
+        if let Some(statuses) = self
+            .publish_view(api, ctx, signal, provider_count(ctx).await?)
+            .await?
+        {
+            self.view
+                .publish_statuses(api.ui.as_ref(), statuses, 0, signal)
+                .await?;
+        }
+        Ok(())
     }
 }
 enum Update {
@@ -306,6 +377,8 @@ enum Update {
     Subscription(&'static str, u64, Result<Option<SubscriptionUsage>>),
 }
 struct Worker {
+    projection: Projection,
+    max_windows: usize,
     git_busy: bool,
     savings_busy: bool,
     executions_busy: bool,
@@ -313,7 +386,111 @@ struct Worker {
     jobs: tokio::task::JoinSet<Update>,
 }
 impl Worker {
-    fn apply(&mut self, result: Update, projection: &mut Projection, max: usize) -> bool {
+    fn new(api: &ExtensionApi, sources: &Sources) -> Self {
+        let number = |key, default| {
+            api.config
+                .get(key)
+                .and_then(Value::as_f64)
+                .unwrap_or(default)
+        };
+        Self {
+            projection: Projection {
+                git: None,
+                sub: Default::default(),
+                savings: sources.usage.as_ref().map(|_| json!({"loading":true})),
+                additional: [0.; 5],
+                period: number("periodDays", 7.) as i64,
+                view: Default::default(),
+            },
+            max_windows: number("maxWindows", 3.) as usize,
+            git_busy: false,
+            savings_busy: false,
+            executions_busy: false,
+            seen_executions: None,
+            jobs: Default::default(),
+        }
+    }
+    async fn publish_initial(
+        &mut self,
+        api: &ExtensionApi,
+        ctx: &ExtensionContext,
+        signal: &CancellationToken,
+        shared: bool,
+        providers: Result<usize>,
+    ) -> Result<(Vec<Value>, usize)> {
+        let statuses = self
+            .projection
+            .publish_view(api, ctx, signal, providers?)
+            .await?
+            .unwrap_or_default();
+        let mut published = 0;
+        if shared
+            && !signal.is_cancelled()
+            && let Some(status) = statuses.first()
+        {
+            self.projection
+                .view
+                .publish_status(api.ui.as_ref(), status.clone())
+                .await?;
+            published = 1;
+        }
+        Ok((statuses, published))
+    }
+
+    fn refresh_shared(
+        &mut self,
+        api: &ExtensionApi,
+        sources: &Sources,
+        ctx: &ExtensionContext,
+        signal: &CancellationToken,
+        force: bool,
+    ) {
+        if !sources.shared {
+            return;
+        }
+        if !self.git_busy {
+            let api = api.clone();
+            let cwd = ctx.cwd.clone();
+            let signal = signal.clone();
+            let prior = self.projection.git.clone();
+            self.git_busy = true;
+            self.jobs.spawn(async move {
+                Update::Git(git::refresh(&api, &cwd, &signal, prior.as_ref()).await)
+            });
+        }
+        if !self.savings_busy
+            && let Some(usage) = sources.usage.clone()
+        {
+            let signal = signal.clone();
+            let period = self.projection.period;
+            self.savings_busy = true;
+            self.projection.savings.as_mut().unwrap()["loading"] = json!(true);
+            self.jobs.spawn(async move {
+                let to = now();
+                let from = to.div_euclid(86_400_000) * 86_400_000 - (period - 1) * 86_400_000;
+                Update::Savings(usage.query_savings(from, to, Some(&signal)).await.ok())
+            });
+        }
+        if let Some(request) = self.projection.sub.prepare(
+            ctx.model.as_ref(),
+            sources.models.is_some(),
+            signal,
+            force,
+            self.max_windows,
+            now(),
+        ) && let Some(models) = sources.models.clone()
+        {
+            self.jobs.spawn(async move {
+                Update::Subscription(
+                    request.provider,
+                    request.id,
+                    request.run(models.as_ref()).await,
+                )
+            });
+        }
+    }
+    fn apply(&mut self, result: Update) -> bool {
+        let projection = &mut self.projection;
         match result {
             Update::Git(git) => {
                 self.git_busy = false;
@@ -335,7 +512,9 @@ impl Worker {
                 }
             }
             Update::Subscription(p, id, result) => {
-                return projection.sub.commit(p, id, result, max, now());
+                return projection
+                    .sub
+                    .commit(p, id, result, self.max_windows, now());
             }
         }
         false
@@ -365,33 +544,10 @@ async fn run(
     mut rx: watch::Receiver<Request>,
     updates: std::sync::Weak<watch::Sender<Request>>,
     signal: CancellationToken,
+    mut worker: Worker,
+    initial_statuses: Result<(Vec<Value>, usize)>,
 ) -> Result<()> {
     let mut unsubscribe = None;
-    let period = api
-        .config
-        .get("periodDays")
-        .and_then(Value::as_f64)
-        .unwrap_or(7.) as i64;
-    let max = api
-        .config
-        .get("maxWindows")
-        .and_then(Value::as_f64)
-        .unwrap_or(3.) as usize;
-    let mut projection = Projection {
-        git: None,
-        sub: Default::default(),
-        savings: s.usage.as_ref().map(|_| json!({"loading":true})),
-        additional: [0.; 5],
-        period,
-        view: Default::default(),
-    };
-    let mut worker = Worker {
-        git_busy: false,
-        savings_busy: false,
-        executions_busy: false,
-        seen_executions: None,
-        jobs: Default::default(),
-    };
     let mut current = Request::default();
     let mut timer = s.shared.then(|| {
         let period = Duration::from_secs(60);
@@ -400,6 +556,8 @@ async fn run(
         timer
     });
     let result=async {
+        let (statuses, published) = initial_statuses?;
+        worker.projection.view.publish_statuses(api.ui.as_ref(), statuses, published, &signal).await?;
         loop {
             let mut refresh=false;let mut force=false;let mut finish_subscription=false;
             tokio::select! {
@@ -418,35 +576,22 @@ async fn run(
                         }
                     }
                     refresh=next.refresh!=current.refresh;force=next.force!=current.force;
-                    if next.response!=current.response {projection.sub.headers(&next.headers,max);}
+                    if next.response!=current.response {worker.projection.sub.headers(&next.headers,worker.max_windows);}
                     current=next;
                 }
                 _=async { if let Some(timer) = &mut timer { timer.tick().await; } },if current.ctx.is_some() && s.shared=>refresh=true,
                 Some(job)=worker.jobs.join_next(),if !worker.jobs.is_empty()=>{
-                    finish_subscription |= worker.apply(job.map_err(|e|e.to_string())?,&mut projection,max);
-                    while let Some(job)=worker.jobs.try_join_next(){finish_subscription |= worker.apply(job.map_err(|e|e.to_string())?,&mut projection,max);}
+                    finish_subscription |= worker.apply(job.map_err(|e|e.to_string())?);
+                    while let Some(job)=worker.jobs.try_join_next(){finish_subscription |= worker.apply(job.map_err(|e|e.to_string())?);}
                 }
             }
             let Some(ctx)=current.ctx.as_ref()else{continue};
             worker.refresh_executions(current.executions,s.sessions.as_ref(),&signal);
-            if refresh && s.shared {
-                if !worker.git_busy {
-                    let api=api.clone();let cwd=ctx.cwd.clone();let sig=signal.clone();let prev=projection.git.clone();worker.git_busy=true;
-                    worker.jobs.spawn(async move{Update::Git(git::refresh(&api,&cwd,&sig,prev.as_ref()).await)});
-                }
-                if !worker.savings_busy && let Some(usage)=s.usage.clone(){
-                    worker.savings_busy=true;let sig=signal.clone();projection.savings.as_mut().unwrap()["loading"]=json!(true);
-                    worker.jobs.spawn(async move{
-                        let to=now();let from=to.div_euclid(86_400_000)*86_400_000-(period-1)*86_400_000;
-                        Update::Savings(usage.query_savings(from,to,Some(&sig)).await.ok())
-                    });
-                }
-                if let Some(request)=projection.sub.prepare(ctx.model.as_ref(),s.models.is_some(),&signal,force,max,now()) && let Some(models)=s.models.clone(){
-                    worker.jobs.spawn(async move{Update::Subscription(request.provider,request.id,request.run(models.as_ref()).await)});
-                }
+            if refresh {
+                worker.refresh_shared(&api, &s, ctx, &signal, force);
             }
-            projection.publish(&api,ctx,&signal).await?;
-            if finish_subscription && let Some(v)=&mut projection.sub.values {v["loading"]=json!(false);projection.publish(&api,ctx,&signal).await?;}
+            worker.projection.publish(&api,ctx,&signal).await?;
+            if finish_subscription && let Some(v)=&mut worker.projection.sub.values {v["loading"]=json!(false);worker.projection.publish(&api,ctx,&signal).await?;}
         }
         Ok(())
     }.await;
@@ -455,7 +600,7 @@ async fn run(
         f()
     }
     while worker.jobs.join_next().await.is_some() {}
-    let cleanup = projection.view.clear(api.ui.as_ref()).await;
+    let cleanup = worker.projection.view.clear(api.ui.as_ref()).await;
     if result.is_err() || cleanup.is_err() {
         let mut fields = serde_json::Map::new();
         fields.insert("component".into(), json!("powerline"));

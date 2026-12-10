@@ -8,7 +8,79 @@ use felan_extension::{Result, automation::Release, ui::*};
 use felan_models::CancellationToken;
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
-use std::sync::{Arc, LazyLock, Mutex, OnceLock, Weak};
+use std::{
+    future::Future,
+    sync::{Arc, LazyLock, Mutex, OnceLock, Weak, atomic::Ordering},
+};
+
+tokio::task_local! {
+    static ACTIVATING_UI: usize;
+}
+
+pub(crate) struct RestoringUi {
+    port: Arc<SessionUi>,
+    pending: Mutex<Option<Vec<Value>>>,
+    ready: CancellationToken,
+}
+impl RestoringUi {
+    pub(crate) fn new(port: Arc<SessionUi>) -> Arc<Self> {
+        Arc::new(Self {
+            port,
+            pending: Mutex::new(Some(Vec::new())),
+            ready: Default::default(),
+        })
+    }
+
+    pub(crate) async fn activate(&self, activation: impl Future<Output = ()>) {
+        ACTIVATING_UI
+            .scope(self as *const Self as usize, activation)
+            .await;
+    }
+
+    pub(crate) fn release(self: Arc<Self>) {
+        // The socket task takes the attach snapshot and queues its reply before yielding again.
+        tokio::spawn(async move {
+            let pending = self.pending.lock().unwrap().take().unwrap_or_default();
+            for value in pending {
+                if self.port.publish(value).await.is_err() {
+                    if let Some(registry) = self.port.registry.upgrade() {
+                        registry.fenced.store(true, Ordering::Release);
+                    }
+                    break;
+                }
+            }
+            self.ready.cancel();
+        });
+    }
+}
+#[async_trait]
+impl UiCallbacks for RestoringUi {
+    fn can_request(&self, form: &UiForm, audience: Audience) -> bool {
+        self.port.can_request(form, audience)
+    }
+
+    async fn request(
+        &self,
+        form: UiForm,
+        options: VocabularyRequest,
+    ) -> crate::Result<UiRequestResult> {
+        self.port.request(form, options).await
+    }
+
+    async fn publish(&self, update: Value) -> crate::Result<()> {
+        if self.ready.is_cancelled()
+            || ACTIVATING_UI.try_with(|active| *active == self as *const Self as usize) == Ok(true)
+        {
+            return self.port.publish(update).await;
+        }
+        if let Some(pending) = self.pending.lock().unwrap().as_mut() {
+            pending.push(update);
+            return Ok(());
+        }
+        self.ready.cancelled().await;
+        self.port.publish(update).await
+    }
+}
 
 pub(crate) fn plain(text: &str) -> String {
     static CONTROL: LazyLock<regex::Regex> = LazyLock::new(|| {
