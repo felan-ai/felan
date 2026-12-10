@@ -1,0 +1,171 @@
+{
+  "label": "general",
+  "allowChildren": true,
+  "excludedTools": [],
+  "initialRequest": [
+    "Agent",
+    "TaskCreate",
+    "TaskGet",
+    "TaskList",
+    "TaskUpdate",
+    "apply_patch",
+    "ask_user",
+    "bash",
+    "browser",
+    "browser_authorize",
+    "cancel_subagent",
+    "classify",
+    "fetch_content",
+    "find",
+    "get_subagent_result",
+    "grep",
+    "list_background_bash",
+    "list_subagents",
+    "ls",
+    "read",
+    "read_background_bash",
+    "session_recall",
+    "steer_subagent",
+    "stop_background_bash",
+    "wait_background_bash",
+    "web_search",
+    "write_background_bash"
+  ],
+  "catalog": [
+    {
+      "name": "Agent",
+      "active": false
+    },
+    {
+      "name": "apply_patch",
+      "active": false
+    },
+    {
+      "name": "ask_user",
+      "active": false
+    },
+    {
+      "name": "bash",
+      "active": false
+    },
+    {
+      "name": "browser",
+      "active": false
+    },
+    {
+      "name": "browser_authorize",
+      "active": false
+    },
+    {
+      "name": "cancel_subagent",
+      "active": false
+    },
+    {
+      "name": "classify",
+      "active": false
+    },
+    {
+      "name": "edit",
+      "active": true
+    },
+    {
+      "name": "enter_prewalk",
+      "active": false
+    },
+    {
+      "name": "exit_plan_mode",
+      "active": false
+    },
+    {
+      "name": "fetch_content",
+      "active": false
+    },
+    {
+      "name": "find",
+      "active": false
+    },
+    {
+      "name": "get_subagent_result",
+      "active": false
+    },
+    {
+      "name": "grep",
+      "active": true
+    },
+    {
+      "name": "list_background_bash",
+      "active": false
+    },
+    {
+      "name": "list_subagents",
+      "active": false
+    },
+    {
+      "name": "ls",
+      "active": true
+    },
+    {
+      "name": "powershell",
+      "active": false
+    },
+    {
+      "name": "read",
+      "active": true
+    },
+    {
+      "name": "read_background_bash",
+      "active": false
+    },
+    {
+      "name": "session_recall",
+      "active": false
+    },
+    {
+      "name": "steer_subagent",
+      "active": false
+    },
+    {
+      "name": "stop_background_bash",
+      "active": false
+    },
+    {
+      "name": "TaskCreate",
+      "active": false
+    },
+    {
+      "name": "TaskGet",
+      "active": false
+    },
+    {
+      "name": "TaskList",
+      "active": false
+    },
+    {
+      "name": "TaskUpdate",
+      "active": false
+    },
+    {
+      "name": "wait_background_bash",
+      "active": false
+    },
+    {
+      "name": "web_search",
+      "active": false
+    },
+    {
+      "name": "write",
+      "active": true
+    },
+    {
+      "name": "write_background_bash",
+      "active": false
+    }
+  ],
+  "restoredRequest": [
+    "edit",
+    "grep",
+    "ls",
+    "read",
+    "write"
+  ]
+}

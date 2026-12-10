@@ -894,6 +894,16 @@ impl Registry {
                 } else {
                     engine.activate().await;
                 }
+                if let Some(allowed) = params["profile"]["allowedTools"].as_array() {
+                    let available = engine.registered_tool_names();
+                    let names = allowed.iter().filter_map(Value::as_str)
+                        .filter(|name| available.iter().any(|tool| tool == name))
+                        .map(str::to_owned).collect::<Vec<_>>();
+                    engine.apply_tools(&names);
+                    if engine.active_tools().len() != names.len() {
+                        return Err(unavailable("Worker tool restrictions could not be installed."));
+                    }
+                }
                 if restored && identity.parent.is_none()
                     && let Err(error) = self.refresh_processes(&id, runtime).await
                 {

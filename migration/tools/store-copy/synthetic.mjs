@@ -33,6 +33,11 @@ const backgroundCommand = "printf 'synthetic background output\\n'; i=0; " +
   `while [ "$i" -lt 120 ]; do [ -f ${backgroundRelease} ] && exit 0; i=$((i + 1)); sleep 1; done; exit 1`;
 const priorAnswer = 'Synthetic session ready for a second turn.';
 const partialAnswer = 'Synthetic reply interrupted by the daemon exit.';
+const reopenModel = 'gpt-5.5-sol-store-fixture';
+const reopenChildren = [
+  { type: 'general', call: 'call_allowed_child', description: 'Closed child with a stored allow-list', close: true },
+  { type: 'reviewer', call: 'call_review_child', description: 'Completed reviewer after a tool call' },
+];
 
 const reply = (text, model = 'script') => ({ model, parts: [{ text }] });
 const tool = (id, name, args) => ({ id, tool: name, args });
@@ -45,6 +50,16 @@ const scripts = [
   reply(parentAnswer),
   { ...reply(childAnswer, 'fixture-child'), startAfter: 'release-child' },
   reply(childNoticeAnswer),
+  ...reopenChildren.flatMap(({ type, call, description }) => [
+    calls(tool(call, 'Agent', { prompt: 'Return a synthetic child result.', description, subagent_type: type,
+      ...(type === 'reviewer' ? { max_turns: 2 } : { model: `openai/${reopenModel}` }) })),
+    reply(parentAnswer),
+    ...(type === 'reviewer' ? [
+      { model: reopenModel, startAfter: call, parts: [tool('call_child_read', 'read', { path: 'fixture.txt' })], finish: 'tool_calls', offeredTools: ['read'] },
+      { ...reply(childAnswer, reopenModel), absentTools: ['read'] },
+    ] : [{ ...reply(childAnswer, reopenModel), startAfter: call }]),
+    reply(childNoticeAnswer),
+  ]),
   calls(tool('call_background', 'bash', { command: backgroundCommand, background: true })),
   reply(backgroundAnswer),
   reply(backgroundNoticeAnswer),
@@ -95,6 +110,16 @@ function seedMissingRoot(agent, cwd, root) {
   const known = join(agent, 'daemon-store-roots.json');
   const roots = existsSync(known) ? JSON.parse(readFileSync(known, 'utf8')) : [];
   writeFileSync(known, JSON.stringify([...roots, root]), { mode: 0o600 });
+}
+
+function seedClosedChildProfile(agent, id) {
+  const db = new DatabaseSync(join(agent, 'daemon-control/control.sqlite'));
+  try {
+    const { execution, ...row } = JSON.parse(db.prepare('SELECT data FROM sessions WHERE id = ?').get(id).data);
+    assert(row.parent && row.state === 'closed' && execution.completedAt && !execution.completionPending);
+    row.profile = { allowedTools: ['read', 'ls', 'grep', 'edit', 'write', 'remove_memory_page'] };
+    assert.equal(db.prepare('UPDATE sessions SET data = ? WHERE id = ?').run(JSON.stringify(row), id).changes, 1);
+  } finally { db.close(); }
 }
 
 function seedLongImport(path, cwd) {
@@ -242,6 +267,8 @@ async function until(label, read, abort) {
 async function populate({ resolved }, cwd, importPath, daemon, fixture, abort) {
   const expected = await daemon.ready;
   const sessions = new Map([[legacyId, 'legacy transcript']]);
+  const children = new Set();
+  let closedChild;
   const useClient = run => withClient(resolved, abort, run);
   async function useSession(label, run, existing) {
     try {
@@ -304,7 +331,33 @@ async function populate({ resolved }, cwd, importPath, daemon, fixture, abort) {
     const completed = await session.request('executions.read', { executionId: child.id });
     assert.equal(completed.result.text, childAnswer);
     sessions.set(child.session.id, 'child execution transcript');
+    children.add(child.session.id);
     await completionNotice(session, [runId], childNoticeAnswer);
+  });
+
+  for (const { type, call, description, close } of reopenChildren) await useSession(`${description} parent`, async session => {
+    const runId = await prompt(session, 'Start a synthetic child session.');
+    await toolCompleted(session, call);
+    await completion(session, runId, parentAnswer);
+    fixture.release(call);
+    const child = await until('the child execution to finish', async () => {
+      const { items } = await session.request('executions.list', {});
+      return items.find(item => item.state === 'completed');
+    }, abort);
+    const completed = await session.request('executions.read', { executionId: child.id });
+    assert.equal(completed.result.text, childAnswer);
+    assert.equal(child.label, type);
+    const id = child.session.id;
+    sessions.set(id, description);
+    children.add(id);
+    await completionNotice(session, [runId], childNoticeAnswer);
+    if (close) {
+      await useClient(async client => {
+        await client.request('attach', { expected }, id);
+        await client.request('close', {}, id);
+      });
+      closedChild = id;
+    }
   });
 
   await useSession('background process and process output', async session => {
@@ -362,7 +415,7 @@ async function populate({ resolved }, cwd, importPath, daemon, fixture, abort) {
       });
       const ids = new Set(listed.map(entry => entry.session));
       for (const [id, label] of sessions) {
-        if (label === 'child execution transcript') continue;
+        if (children.has(id)) continue;
         assert(ids.has(id), `Synthetic ${label} is not in the ${ids.size} listed sessions.`);
       }
       assert.equal(listed.find(entry => entry.session === session.id)?.run.state, 'running');
@@ -373,7 +426,7 @@ async function populate({ resolved }, cwd, importPath, daemon, fixture, abort) {
       assert.equal((await daemon.done).signal, 'SIGKILL');
     });
   });
-  return sessions.size;
+  return { count: sessions.size, closedChild };
 }
 
 async function main(args) {
@@ -403,10 +456,13 @@ async function main(args) {
     seedLongImport(importPath, dirs.project);
     fixture = await provider({ agent: store.agent, env }, scripts, [], 'packaged', [], {
       extraModels: [{ id: 'fixture-child', name: 'Fixture child model' }],
-      settings: { builtinExtensions: { powerline: false, memory: false, codebaseMemory: false, rtkOptimizer: false, sessionTitle: false } },
+      extraProviders: { openai: { api: 'openai-completions', models: [{ id: reopenModel }] } },
+      settings: { enabledModels: ['m1/script', 'm1/fixture-child', `openai/${reopenModel}`],
+        builtinExtensions: { powerline: false, memory: false, codebaseMemory: false, rtkOptimizer: false, sessionTitle: false } },
     });
     daemon = launch(store, dirs.project, env);
-    const count = await populate(store, dirs.project, importPath, daemon, fixture, abort.signal);
+    const { count, closedChild } = await populate(store, dirs.project, importPath, daemon, fixture, abort.signal);
+    seedClosedChildProfile(store.agent, closedChild);
     seedMissingRoot(store.agent, dirs.project, join(scratch, 'missing-root'));
     console.log(`Created ${count + 1} synthetic sessions, including ${historyLength} history messages in one session. The fixture daemon exited by SIGKILL.`);
   } finally {

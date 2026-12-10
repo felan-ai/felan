@@ -363,8 +363,8 @@ impl AgentSession {
         let tool_approval = o.tool_approval.map(|config| {
             tool_approval::ToolApprovals::new(config, &registry, &runtime_tools, &o.custom_tools)
         });
-        let names = transcript_tools(&o.transcript, || defaults(&registry))
-            .unwrap_or_else(|| defaults(&registry));
+        // Felan supplies its own tools, so Pi does not replay the transcript's loadout at startup.
+        let names = defaults(&registry);
         let addendum = format_capabilities(o.runner.capabilities())
             .into_iter()
             .chain(
