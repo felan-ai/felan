@@ -5,7 +5,10 @@ use std::{
     rc::Rc,
 };
 
-use felan_client::{DaemonRecovery, Error, describe_host_blocked, format_host_blocked};
+use felan_client::{
+    ConnectionStatus, DaemonRecovery, Error, describe_host_blocked, diagnostics::ClientDiagnostic,
+    format_host_blocked, reducer::SessionStatus,
+};
 use felan_protocol::{Operation, SessionSummary, TreePage, limits};
 use felan_tui_core::{component_handle, erase_component};
 use felan_tui_dialogs::{
@@ -792,9 +795,13 @@ impl CommandContext {
 
         let mut view = TreeViewState::default();
         let mut selected = None;
+        let mut refreshed = None;
         let local = self.dialogs();
         while self.controller().session_id().as_deref() == Some(&session) {
-            let tree = tree(self.controller(), &session).await?;
+            let tree = match refreshed.take() {
+                Some(tree) => tree,
+                None => tree(self.controller(), &session).await?,
+            };
             if tree.entries.is_empty() {
                 self.controller().set_notice("No entries in session");
                 return Ok(true);
@@ -840,6 +847,8 @@ impl CommandContext {
                         .await?;
                     selected = Some(entry_id);
                     view = next;
+                    refreshed =
+                        Some(tree_after_label(self.controller(), &session, &self.signal).await?);
                 }
                 TreeSelection::Select { entry_id } => {
                     if entry_id == branch {
@@ -1210,6 +1219,53 @@ fn tree_label_date(
     })
 }
 
+async fn tree_after_label(
+    controller: &TuiSessionController,
+    session: &str,
+    signal: &CancellationToken,
+) -> Result<TreePage> {
+    let client = &controller.client;
+    let mut changes = client.subscribe();
+    let mut diagnostics = client.subscribe_diagnostics();
+    let binding = client.with_attachment(session, |a| a.and_then(|a| a.binding.clone()));
+    let failure = match tree(controller, session).await {
+        Err(error) if error.code == "unavailable" => error,
+        result => return result,
+    };
+    let delivery_failed = matches!(
+        failure.message.as_str(),
+        "Rejected: Daemon is not connected" | "Outcome uncertain: Request could not be delivered"
+    );
+
+    // The label is already saved. Only the read can be retried if the daemon closed the old attachment first.
+    loop {
+        if controller.session_id().as_deref() != Some(session) {
+            return Err(error("Session selection changed."));
+        }
+        let status = client.status();
+        let (live, rebound) = client.with_attachment(session, |a| {
+            a.map_or((false, false), |a| {
+                (a.state.status == SessionStatus::Live, a.binding != binding)
+            })
+        });
+        match status {
+            ConnectionStatus::Ready if live && rebound => return tree(controller, session).await,
+            ConnectionStatus::Ready if live && delivery_failed => (),
+            ConnectionStatus::Connecting => (),
+            ConnectionStatus::Disconnected if client.reconnection().is_some() => (),
+            _ => return Err(failure),
+        }
+        tokio::select! {
+            () = signal.cancelled() => return Err(failure),
+            result = changes.changed() => if result.is_err() { return Err(failure); },
+            event = diagnostics.recv() => match event {
+                Ok(ClientDiagnostic::ConnectionFailed { .. }) | Err(_) => return Err(failure),
+                _ => (),
+            },
+        }
+    }
+}
+
 async fn tree(controller: &TuiSessionController, session: &str) -> Result<TreePage> {
     for _ in 0..3 {
         let mut entries = Vec::new();
@@ -1257,6 +1313,10 @@ async fn tree(controller: &TuiSessionController, session: &str) -> Result<TreePa
         "Session tree changed while loading. Try again after the turn settles.",
     ))
 }
+
+#[cfg(all(test, unix))]
+#[path = "tree_reconnect_tests.rs"]
+mod tree_reconnect_tests;
 
 #[cfg(test)]
 mod tree_label_date_tests {
