@@ -10,6 +10,8 @@ pub enum TargetKind {
     #[default]
     Isolated,
     Trial,
+    #[cfg(feature = "production-target")]
+    Production,
 }
 
 #[derive(Clone, Debug)]
@@ -35,6 +37,9 @@ impl DaemonTarget {
     pub fn parse(v: &Value) -> Result<Self> {
         let kind = &v["kind"];
         if kind == "production" {
+            #[cfg(feature = "production-target")]
+            return Self::parse_production(v);
+            #[cfg(not(feature = "production-target"))]
             return Err(invalid(
                 "Production daemon targets are disabled before cutover. Use an explicit isolated target.",
             ));
@@ -63,25 +68,48 @@ impl DaemonTarget {
         }) {
             return Err(invalid("Invalid daemon target fields."));
         }
-        let roots = match v.get("storeRoots") {
-            None => None,
-            Some(a) => Some(
-                a.as_array()
-                    .and_then(|a| {
-                        a.iter()
-                            .map(|v| v.as_str().map(PathBuf::from))
-                            .collect::<Option<Vec<_>>>()
-                    })
-                    .ok_or_else(|| invalid("Store roots must be an array of absolute paths."))?,
-            ),
-        };
         Ok(Self {
             kind: TargetKind::Isolated,
             directory: v["directory"].as_str().unwrap_or_default().into(),
             namespace_id: v["namespaceId"].as_str().unwrap_or_default().into(),
-            store_roots: roots,
+            store_roots: parse_store_roots(v)?,
         })
     }
+
+    #[cfg(feature = "production-target")]
+    fn parse_production(v: &Value) -> Result<Self> {
+        if v.as_object().is_some_and(|o| {
+            o.keys()
+                .any(|k| !matches!(k.as_str(), "kind" | "agentDir" | "storeRoots"))
+        }) {
+            return Err(invalid("Invalid daemon target fields."));
+        }
+        if !v["storeRoots"].is_array() {
+            return Err(invalid(
+                "Production targets require an explicit store-root array.",
+            ));
+        }
+        Ok(Self {
+            kind: TargetKind::Production,
+            directory: v["agentDir"].as_str().unwrap_or_default().into(),
+            namespace_id: "production".into(),
+            store_roots: parse_store_roots(v)?,
+        })
+    }
+}
+
+fn parse_store_roots(v: &Value) -> Result<Option<Vec<PathBuf>>> {
+    v.get("storeRoots")
+        .map(|a| {
+            a.as_array()
+                .and_then(|a| {
+                    a.iter()
+                        .map(|v| v.as_str().map(PathBuf::from))
+                        .collect::<Option<Vec<_>>>()
+                })
+                .ok_or_else(|| invalid("Store roots must be an array of absolute paths."))
+        })
+        .transpose()
 }
 #[derive(Clone, Debug)]
 pub struct LaunchArgs {
@@ -262,6 +290,10 @@ mod unix {
             }
         }
         pub fn protocol_target(&self) -> Value {
+            #[cfg(feature = "production-target")]
+            if self.namespace_id == "production" {
+                return serde_json::json!({"kind":"production"});
+            }
             serde_json::json!({"kind":"isolated","runtimeDir":self.runtime,"fixtureRoot":self.directory})
         }
         pub fn identity(&self, id: &str) -> DaemonIdentity {
@@ -317,6 +349,10 @@ mod unix {
                 .join(path.file_name().ok_or_else(|| invalid(LEAVES_FIXTURE))?))
         }
         pub fn canonical(&self, path: &Path) -> Result<PathBuf> {
+            #[cfg(feature = "production-target")]
+            if self.namespace_id == "production" {
+                return canonical_prospective(path);
+            }
             if let Some(trial) = &self.trial {
                 trial.within(&self.directory, path)
             } else {
@@ -473,6 +509,13 @@ mod unix {
             return resolve_trial_target(&t.directory);
         }
         let uid = account_uid()?;
+        #[cfg(feature = "production-target")]
+        if t.kind == TargetKind::Production {
+            let coord = Path::new("/tmp")
+                .canonicalize()?
+                .join(format!("felan-{uid}-daemon-v1"));
+            return resolve_production(t, coord, uid);
+        }
         let ns = t.namespace_id.as_bytes();
         if ns.is_empty()
             || ns.len() > 64
@@ -547,18 +590,7 @@ mod unix {
             }
             all.push(root);
         }
-        all.sort_by(|a, b| {
-            a.to_str()
-                .unwrap()
-                .encode_utf16()
-                .cmp(b.to_str().unwrap().encode_utf16())
-        });
-        all.dedup();
-        let roots: Vec<_> = all
-            .iter()
-            .filter(|r| !all.iter().any(|a| a != *r && r.starts_with(a)))
-            .cloned()
-            .collect();
+        let roots = reduce_roots(all);
         if roots.iter().any(|r| overlap(r, &coord)) {
             return Err(invalid(
                 "Store roots cannot overlap the account coordinator.",
@@ -572,15 +604,7 @@ mod unix {
         for r in &roots {
             p.extend(pins(nearest(r)?, None)?);
         }
-        let endpoint = runtime.join("ipc.sock");
-        if endpoint.as_os_str().len() > SOCKET_LIMIT {
-            return Err(Error::new(
-                "invalid_endpoint",
-                format!(
-                    "Use a shorter explicit runtime directory: endpoint exceeds {SOCKET_LIMIT} bytes."
-                ),
-            ));
-        }
+        let endpoint = endpoint(&runtime)?;
         Ok(ResolvedDaemonTarget {
             namespace_id: t.namespace_id.clone(),
             uid,
@@ -595,6 +619,124 @@ mod unix {
             trial: None,
         })
     }
+    fn reduce_roots(mut all: Vec<PathBuf>) -> Vec<PathBuf> {
+        all.sort_by(|a, b| {
+            a.to_str()
+                .unwrap()
+                .encode_utf16()
+                .cmp(b.to_str().unwrap().encode_utf16())
+        });
+        all.dedup();
+        all.iter()
+            .filter(|r| !all.iter().any(|a| a != *r && r.starts_with(a)))
+            .cloned()
+            .collect()
+    }
+
+    fn endpoint(runtime: &Path) -> Result<PathBuf> {
+        let endpoint = runtime.join("ipc.sock");
+        if endpoint.as_os_str().len() > SOCKET_LIMIT {
+            return Err(Error::new(
+                "invalid_endpoint",
+                format!(
+                    "Use a shorter explicit runtime directory: endpoint exceeds {SOCKET_LIMIT} bytes."
+                ),
+            ));
+        }
+        Ok(endpoint)
+    }
+
+    #[cfg(feature = "production-target")]
+    fn canonical_prospective(path: &Path) -> Result<PathBuf> {
+        let path = normalize(path)?;
+        let existing = nearest(&path)?;
+        let canonical = existing.canonicalize()?;
+        Ok(match path.strip_prefix(existing) {
+            Ok(suffix) if !suffix.as_os_str().is_empty() => canonical.join(suffix),
+            _ => canonical,
+        })
+    }
+
+    #[cfg(feature = "production-target")]
+    fn resolve_production(
+        t: &DaemonTarget,
+        coord: PathBuf,
+        uid: u32,
+    ) -> Result<ResolvedDaemonTarget> {
+        let explicit = t
+            .store_roots
+            .as_ref()
+            .ok_or_else(|| invalid("Production targets require an explicit store-root array."))?;
+        let agent = canonical_prospective(&t.directory)?;
+        let mut all = vec![agent.clone()];
+        for path in explicit {
+            all.push(canonical_prospective(path)?);
+        }
+        let roots = reduce_roots(all);
+        let runtime = canonical_prospective(&coord.join("production"))?;
+        if !runtime.starts_with(&coord) {
+            return Err(invalid(
+                "Production runtime cannot be redirected outside the account coordinator.",
+            ));
+        }
+        if roots.iter().any(|r| overlap(r, &coord)) {
+            return Err(invalid(
+                "Store roots cannot overlap the account coordinator.",
+            ));
+        }
+        if exists(&runtime)? {
+            assert_private(&runtime.symlink_metadata()?, uid, true)?;
+        }
+        let mut p = pins(nearest(&runtime)?, Some(uid))?;
+        for root in &roots {
+            p.extend(pins(nearest(root)?, None)?);
+        }
+        let endpoint = endpoint(&runtime)?;
+        Ok(ResolvedDaemonTarget {
+            namespace_id: "production".into(),
+            uid,
+            coordinator: coord,
+            directory: agent.clone(),
+            runtime,
+            agent: agent.clone(),
+            endpoint,
+            roots: std::sync::Arc::new(std::sync::RwLock::new(roots)),
+            pins: p,
+            fixture: agent,
+            trial: None,
+        })
+    }
+
+    #[cfg(all(test, feature = "production-target"))]
+    #[test]
+    fn production_roots_stay_distinct_from_the_account_coordinator() {
+        let temp = tempfile::tempdir_in("/tmp").unwrap();
+        let fixture = temp.path().canonicalize().unwrap();
+        let coord = fixture.join("account");
+        let agent = fixture.join("agent");
+        let extra = fixture.join("external");
+        let mut target = DaemonTarget::parse(&serde_json::json!({
+            "kind": "production", "agentDir": agent,
+            "storeRoots": [extra.join("child"), agent.join("storage"), extra, extra]
+        }))
+        .unwrap();
+        let uid = account_uid().unwrap();
+        let resolved = resolve_production(&target, coord.clone(), uid).unwrap();
+        assert_eq!(resolved.agent_dir(), agent);
+        assert_eq!(resolved.endpoint(), coord.join("production/ipc.sock"));
+        assert_eq!(resolved.root_set(), [agent, extra]);
+        assert_eq!(
+            resolved.protocol_target(),
+            serde_json::json!({"kind": "production"})
+        );
+        target.store_roots = Some(vec![coord.clone()]);
+        let error = resolve_production(&target, coord, uid).unwrap_err();
+        assert_eq!(
+            error.message,
+            "Store roots cannot overlap the account coordinator."
+        );
+    }
+
     pub(crate) fn prepare(t: &mut ResolvedDaemonTarget) -> Result<()> {
         check(&t.pins)?;
         if t.is_trial() {

@@ -11,6 +11,9 @@ publish.workspace = true
 [lints]
 workspace = true
 
+[features]
+production-target = ["felan-daemon-bin/production-target"]
+
 [dependencies]
 felan-acp = { path = "../felan-acp" }
 felan-client = { path = "../felan-client", features = ["trial"] }

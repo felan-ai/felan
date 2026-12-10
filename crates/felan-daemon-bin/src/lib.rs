@@ -139,6 +139,42 @@ const EXTENSIONS: &[(&str, Factory)] = &[
     }),
 ];
 #[cfg(unix)]
+/// ADR-027: the variable replaces OS-level host I/O with a fixture's. A production target never takes it.
+fn fixture_host_io(production: bool, value: Option<&std::ffi::OsStr>) -> bool {
+    !production && value.is_some_and(|s| s == "1")
+}
+
+/// The agent directory and the coordinator of a production target, or `None` for another target.
+#[cfg(feature = "production-target")]
+fn production_paths(
+    args: &felan_daemon::target::LaunchArgs,
+) -> felan_daemon::Result<Option<(std::path::PathBuf, std::path::PathBuf)>> {
+    if args.target.kind != felan_daemon::target::TargetKind::Production {
+        return Ok(None);
+    }
+    // The feature exists for the store check, which runs in a Linux container. On the user's
+    // system a production store stays closed until cutover, also in a build that has the feature.
+    if !cfg!(target_os = "linux") {
+        return Err(felan_daemon::Error::new(
+            "invalid_target",
+            "Production daemon targets are disabled before cutover. Use an explicit isolated target.",
+        ));
+    }
+    let resolved =
+        felan_daemon::target::resolve_daemon_target(&args.target, std::path::Path::new(""))?;
+    Ok(Some((
+        resolved.agent_dir().to_owned(),
+        resolved.coordinator().to_owned(),
+    )))
+}
+
+#[cfg(not(feature = "production-target"))]
+fn production_paths(
+    _: &felan_daemon::target::LaunchArgs,
+) -> felan_daemon::Result<Option<(std::path::PathBuf, std::path::PathBuf)>> {
+    Ok(None)
+}
+
 async fn start(
     mut args: felan_daemon::target::LaunchArgs,
 ) -> felan_daemon::Result<felan_daemon::lifecycle::DaemonService> {
@@ -155,9 +191,11 @@ async fn start(
             "The daemon requires an isolated runtime, home and agent directory inside a temporary fixture.",
         )
     };
-    let (agent, coordinator, trial_namespace) = if args.target.kind
-        == felan_daemon::target::TargetKind::Trial
-    {
+    let production = production_paths(&args)?;
+    let is_production = production.is_some();
+    let (agent, coordinator, trial_namespace) = if let Some((agent, coordinator)) = production {
+        (agent, coordinator, None)
+    } else if args.target.kind == felan_daemon::target::TargetKind::Trial {
         let resolved = felan_daemon::target::resolve_trial_target(&args.target.directory)?;
         resolved.assert_trial_environment()?;
         resolved.check_trial_data_paths()?;
@@ -199,7 +237,10 @@ async fn start(
         }
         (dir.join("agent"), sibling_coordinator(&dir)?, None)
     };
-    let fixture = std::env::var_os("FELAN_DAEMON_FIXTURE_HOST_IO").is_some_and(|s| s == "1");
+    let fixture = fixture_host_io(
+        is_production,
+        std::env::var_os("FELAN_DAEMON_FIXTURE_HOST_IO").as_deref(),
+    );
     let http = Arc::new(felan_daemon::network::HttpSettings::load(&agent));
     let builtins = Builtins {
         credentials: Arc::new(credentials::StoredCredentials::open(&agent)?),
@@ -319,6 +360,16 @@ async fn start(
 #[cfg(all(test, unix))]
 mod tests {
     use super::{DEFAULT_HOST, EXTENSIONS};
+
+    #[test]
+    fn a_production_target_ignores_the_fixture_host_io_variable() {
+        use std::ffi::OsStr;
+        let io = super::fixture_host_io;
+        assert!(io(false, Some(OsStr::new("1"))));
+        assert!(!io(false, Some(OsStr::new("0"))));
+        assert!(!io(false, None));
+        assert!(!io(true, Some(OsStr::new("1"))));
+    }
 
     #[test]
     fn default_host_lists_the_registered_extensions_in_order() {

@@ -80,5 +80,6 @@ tempfile.workspace = true
 tokio = { workspace = true, features = ["io-util", "net", "sync", "time"] }
 
 [features]
+production-target = ["felan-daemon/production-target"]
 # Enables the tests that run the TypeScript original. See crates/AGENTS.md.
 migration = []

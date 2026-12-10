@@ -1,6 +1,9 @@
 // ADR-027: FELAN_DAEMON_FIXTURE_HOST_IO replaces OS-level host I/O for every target the binary
-// accepts. That is safe only while this refusal holds. A change that accepts a production target
-// must make it ignore the variable and test that.
+// accepts except a production target, which ignores the variable (`fixture_host_io` in
+// src/lib.rs, with its test). Without the feature `production-target` the binary refuses a
+// production target. With it the binary accepts one on Linux only, for the store check in a
+// container, so this refusal holds on every other system in both builds.
+#[cfg(any(not(feature = "production-target"), not(target_os = "linux")))]
 #[test]
 fn rejects_production_before_accessing_a_runtime() {
     let root = tempfile::Builder::new()
@@ -13,8 +16,8 @@ fn rejects_production_before_accessing_a_runtime() {
     std::fs::create_dir(&home).unwrap();
     std::fs::create_dir_all(&agent).unwrap();
     let target = format!(
-        r#"{{"kind":"production","directory":"{}"}}"#,
-        runtime.display()
+        r#"{{"kind":"production","agentDir":"{}","storeRoots":[]}}"#,
+        agent.display()
     );
     let output = std::process::Command::new(env!("CARGO_BIN_EXE_felan-daemon"))
         .env_clear()
@@ -27,6 +30,41 @@ fn rejects_production_before_accessing_a_runtime() {
     assert!(!output.status.success());
     assert!(!runtime.join("runtime").exists());
     assert!(!root.path().join("coordinator").exists());
+}
+
+#[cfg(feature = "production-target")]
+#[test]
+fn parses_only_the_original_production_target_fields() {
+    use felan_daemon::target::{DaemonTarget, TargetKind};
+    use serde_json::json;
+
+    let valid = json!({"kind":"production","agentDir":"/synthetic/agent","storeRoots":["/synthetic/extra"]});
+    let target = DaemonTarget::parse(&valid).unwrap();
+    assert_eq!(target.kind, TargetKind::Production);
+    assert_eq!(target.namespace_id, "production");
+    assert_eq!(target.directory, std::path::Path::new("/synthetic/agent"));
+    assert_eq!(
+        target.store_roots.unwrap(),
+        [std::path::PathBuf::from("/synthetic/extra")]
+    );
+    for (fields, message) in [
+        (
+            json!({"kind":"production","agentDir":"/synthetic/agent"}),
+            "Production targets require an explicit store-root array.",
+        ),
+        (
+            json!({"kind":"production","agentDir":"/synthetic/agent","storeRoots":[1]}),
+            "Store roots must be an array of absolute paths.",
+        ),
+        (
+            json!({"kind":"production","directory":"/synthetic/agent","storeRoots":[]}),
+            "Invalid daemon target fields.",
+        ),
+    ] {
+        let error = DaemonTarget::parse(&fields).unwrap_err();
+        assert_eq!(error.code, "invalid_target");
+        assert_eq!(error.message, message);
+    }
 }
 
 #[cfg(unix)]
