@@ -1,0 +1,537 @@
+{
+  "isolated-known": {
+    "before": {
+      "roots": [
+        "$fixture/isolated-known/external/sessions"
+      ],
+      "directoryExists": false,
+      "sessions": [
+        {
+          "id": "insights-blue",
+          "ord": 1,
+          "data": {
+            "id": "insights-blue",
+            "root": "insights-blue",
+            "cwd": "$fixture/isolated-known/project",
+            "piPath": "$fixture/isolated-known/external/sessions/insights-blue.jsonl",
+            "title": "",
+            "state": "open",
+            "residency": "evicted",
+            "run": {
+              "state": "idle"
+            },
+            "policy": {
+              "effective": "host-default",
+              "generation": 0
+            },
+            "branch": "ab12bc36",
+            "observedTip": "ab12bc36",
+            "model": {
+              "provider": "m1",
+              "id": "script"
+            },
+            "thinking": "off",
+            "revision": 1,
+            "updatedAt": 1680000000000,
+            "activityAt": 1680000000000
+          }
+        }
+      ]
+    },
+    "afterStop": {
+      "roots": [
+        "$fixture/isolated-known/external/sessions"
+      ],
+      "directoryExists": false,
+      "sessions": [
+        {
+          "id": "insights-blue",
+          "ord": 1,
+          "data": {
+            "id": "insights-blue",
+            "root": "insights-blue",
+            "cwd": "$fixture/isolated-known/project",
+            "piPath": "$fixture/isolated-known/external/sessions/insights-blue.jsonl",
+            "title": "",
+            "state": "open",
+            "residency": "evicted",
+            "run": {
+              "state": "idle"
+            },
+            "policy": {
+              "effective": "host-default",
+              "generation": 0
+            },
+            "branch": "ab12bc36",
+            "observedTip": "ab12bc36",
+            "model": {
+              "provider": "m1",
+              "id": "script"
+            },
+            "thinking": "off",
+            "revision": 1,
+            "updatedAt": 1680000000000,
+            "activityAt": 1680000000000
+          }
+        }
+      ]
+    },
+    "attach": {
+      "outcome": "rejected",
+      "error": {
+        "code": "unavailable",
+        "message": "ENOENT: no such file or directory, realpath '$fixture/isolated-known/external/sessions/insights-blue.jsonl'",
+        "retryable": false
+      }
+    },
+    "afterAttach": {
+      "roots": [
+        "$fixture/isolated-known/external/sessions"
+      ],
+      "directoryExists": true,
+      "sessions": [
+        {
+          "id": "insights-blue",
+          "ord": 1,
+          "data": {
+            "id": "insights-blue",
+            "root": "insights-blue",
+            "cwd": "$fixture/isolated-known/project",
+            "piPath": "$fixture/isolated-known/external/sessions/insights-blue.jsonl",
+            "title": "",
+            "state": "open",
+            "residency": "evicted",
+            "run": {
+              "state": "idle"
+            },
+            "policy": {
+              "effective": "host-default",
+              "generation": 0
+            },
+            "branch": "ab12bc36",
+            "observedTip": "ab12bc36",
+            "model": {
+              "provider": "m1",
+              "id": "script"
+            },
+            "thinking": "off",
+            "revision": 1,
+            "updatedAt": 1680000000000,
+            "activityAt": 1680000000000
+          }
+        }
+      ]
+    }
+  },
+  "isolated-unknown": {
+    "before": {
+      "roots": [],
+      "directoryExists": false,
+      "sessions": [
+        {
+          "id": "insights-blue",
+          "ord": 1,
+          "data": {
+            "id": "insights-blue",
+            "root": "insights-blue",
+            "cwd": "$fixture/isolated-unknown/project",
+            "piPath": "$fixture/isolated-unknown/external/sessions/insights-blue.jsonl",
+            "title": "",
+            "state": "open",
+            "residency": "evicted",
+            "run": {
+              "state": "idle"
+            },
+            "policy": {
+              "effective": "host-default",
+              "generation": 0
+            },
+            "branch": "ab12bc36",
+            "observedTip": "ab12bc36",
+            "model": {
+              "provider": "m1",
+              "id": "script"
+            },
+            "thinking": "off",
+            "revision": 1,
+            "updatedAt": 1680000000000,
+            "activityAt": 1680000000000
+          }
+        }
+      ]
+    },
+    "afterStop": {
+      "roots": [],
+      "directoryExists": false,
+      "sessions": []
+    },
+    "attach": {
+      "outcome": "rejected",
+      "error": {
+        "code": "not_found",
+        "message": "Session is not registered.",
+        "retryable": false
+      }
+    },
+    "afterAttach": {
+      "roots": [],
+      "directoryExists": false,
+      "sessions": []
+    }
+  },
+  "production-known": {
+    "before": {
+      "roots": [
+        "$fixture/production-known/external/sessions"
+      ],
+      "directoryExists": false,
+      "sessions": [
+        {
+          "id": "insights-blue",
+          "ord": 1,
+          "data": {
+            "id": "insights-blue",
+            "root": "insights-blue",
+            "cwd": "$fixture/production-known/project",
+            "piPath": "$fixture/production-known/external/sessions/insights-blue.jsonl",
+            "title": "",
+            "state": "open",
+            "residency": "evicted",
+            "run": {
+              "state": "idle"
+            },
+            "policy": {
+              "effective": "host-default",
+              "generation": 0
+            },
+            "branch": "ab12bc36",
+            "observedTip": "ab12bc36",
+            "model": {
+              "provider": "m1",
+              "id": "script"
+            },
+            "thinking": "off",
+            "revision": 1,
+            "updatedAt": 1680000000000,
+            "activityAt": 1680000000000
+          }
+        }
+      ]
+    },
+    "afterStop": {
+      "roots": [
+        "$fixture/production-known/external/sessions"
+      ],
+      "directoryExists": false,
+      "sessions": [
+        {
+          "id": "insights-blue",
+          "ord": 1,
+          "data": {
+            "id": "insights-blue",
+            "root": "insights-blue",
+            "cwd": "$fixture/production-known/project",
+            "piPath": "$fixture/production-known/external/sessions/insights-blue.jsonl",
+            "title": "",
+            "state": "open",
+            "residency": "evicted",
+            "run": {
+              "state": "idle"
+            },
+            "policy": {
+              "effective": "host-default",
+              "generation": 0
+            },
+            "branch": "ab12bc36",
+            "observedTip": "ab12bc36",
+            "model": {
+              "provider": "m1",
+              "id": "script"
+            },
+            "thinking": "off",
+            "revision": 1,
+            "updatedAt": 1680000000000,
+            "activityAt": 1680000000000
+          }
+        }
+      ]
+    }
+  },
+  "production-unknown": {
+    "before": {
+      "roots": [],
+      "directoryExists": false,
+      "sessions": [
+        {
+          "id": "insights-blue",
+          "ord": 1,
+          "data": {
+            "id": "insights-blue",
+            "root": "insights-blue",
+            "cwd": "$fixture/production-unknown/project",
+            "piPath": "$fixture/production-unknown/external/sessions/insights-blue.jsonl",
+            "title": "",
+            "state": "open",
+            "residency": "evicted",
+            "run": {
+              "state": "idle"
+            },
+            "policy": {
+              "effective": "host-default",
+              "generation": 0
+            },
+            "branch": "ab12bc36",
+            "observedTip": "ab12bc36",
+            "model": {
+              "provider": "m1",
+              "id": "script"
+            },
+            "thinking": "off",
+            "revision": 1,
+            "updatedAt": 1680000000000,
+            "activityAt": 1680000000000
+          }
+        }
+      ]
+    },
+    "afterStop": {
+      "roots": [],
+      "directoryExists": false,
+      "sessions": []
+    }
+  },
+  "reopen": {
+    "before": {
+      "v": 1,
+      "outcome": "accepted",
+      "result": {
+        "entries": [
+          {
+            "session": "insights-blue",
+            "root": "insights-blue",
+            "cwd": "$fixture/reopen/project",
+            "revision": 9,
+            "state": "closed",
+            "residency": "evicted",
+            "title": "",
+            "model": {
+              "provider": "m1",
+              "id": "script"
+            },
+            "lastActivity": 1680000000000,
+            "run": {
+              "state": "idle"
+            },
+            "policy": {
+              "effective": "host-default",
+              "generation": 0
+            },
+            "preview": "What color was the second bicycle?"
+          }
+        ]
+      }
+    },
+    "attach": {
+      "outcome": "accepted",
+      "revision": 15
+    },
+    "after": {
+      "v": 1,
+      "outcome": "accepted",
+      "result": {
+        "entries": [
+          {
+            "session": "insights-blue",
+            "root": "insights-blue",
+            "cwd": "$fixture/reopen/project",
+            "revision": 15,
+            "state": "open",
+            "residency": "warm",
+            "title": "",
+            "model": {
+              "provider": "m1",
+              "id": "script"
+            },
+            "lastActivity": 1680000000000,
+            "run": {
+              "state": "idle"
+            },
+            "policy": {
+              "effective": "host-default",
+              "generation": 0
+            },
+            "preview": "What color was the second bicycle?"
+          }
+        ]
+      }
+    },
+    "commits": [
+      {
+        "state": "open",
+        "residency": "evicted"
+      },
+      {
+        "state": "open",
+        "residency": "warm"
+      }
+    ]
+  },
+  "reopen-failed": {
+    "before": {
+      "v": 1,
+      "outcome": "accepted",
+      "result": {
+        "entries": [
+          {
+            "session": "insights-blue",
+            "root": "insights-blue",
+            "cwd": "$fixture/reopen-failed/project",
+            "revision": 9,
+            "state": "closed",
+            "residency": "evicted",
+            "title": "",
+            "model": {
+              "provider": "m1",
+              "id": "script"
+            },
+            "lastActivity": 1680000000000,
+            "run": {
+              "state": "idle"
+            },
+            "policy": {
+              "effective": "host-default",
+              "generation": 0
+            },
+            "preview": "What color was the second bicycle?"
+          }
+        ]
+      }
+    },
+    "attach": {
+      "outcome": "rejected",
+      "error": {
+        "code": "unavailable",
+        "message": "EACCES: permission denied, open '$fixture/reopen-failed/agent/sessions/insights-blue.jsonl'",
+        "retryable": false
+      }
+    },
+    "after": {
+      "v": 1,
+      "outcome": "accepted",
+      "result": {
+        "entries": [
+          {
+            "session": "insights-blue",
+            "root": "insights-blue",
+            "cwd": "$fixture/reopen-failed/project",
+            "revision": 11,
+            "state": "closed",
+            "residency": "evicted",
+            "title": "",
+            "model": {
+              "provider": "m1",
+              "id": "script"
+            },
+            "lastActivity": 1680000000000,
+            "run": {
+              "state": "idle"
+            },
+            "policy": {
+              "effective": "host-default",
+              "generation": 0
+            },
+            "preview": "What color was the second bicycle?"
+          }
+        ]
+      }
+    },
+    "commits": [
+      {
+        "state": "open",
+        "residency": "evicted"
+      },
+      {
+        "state": "closed",
+        "residency": "evicted"
+      }
+    ]
+  },
+  "reopen-failed-no-preview": {
+    "before": {
+      "v": 1,
+      "outcome": "accepted",
+      "result": {
+        "entries": [
+          {
+            "session": "insights-blue",
+            "root": "insights-blue",
+            "cwd": "$fixture/reopen-failed-no-preview/project",
+            "revision": 9,
+            "state": "closed",
+            "residency": "evicted",
+            "title": "",
+            "model": {
+              "provider": "m1",
+              "id": "script"
+            },
+            "lastActivity": 1680000000000,
+            "run": {
+              "state": "idle"
+            },
+            "policy": {
+              "effective": "host-default",
+              "generation": 0
+            }
+          }
+        ]
+      }
+    },
+    "attach": {
+      "outcome": "rejected",
+      "error": {
+        "code": "unavailable",
+        "message": "EACCES: permission denied, open '$fixture/reopen-failed-no-preview/agent/sessions/insights-blue.jsonl'",
+        "retryable": false
+      }
+    },
+    "after": {
+      "v": 1,
+      "outcome": "accepted",
+      "result": {
+        "entries": [
+          {
+            "session": "insights-blue",
+            "root": "insights-blue",
+            "cwd": "$fixture/reopen-failed-no-preview/project",
+            "revision": 11,
+            "state": "closed",
+            "residency": "evicted",
+            "title": "",
+            "model": {
+              "provider": "m1",
+              "id": "script"
+            },
+            "lastActivity": 1680000000000,
+            "run": {
+              "state": "idle"
+            },
+            "policy": {
+              "effective": "host-default",
+              "generation": 0
+            }
+          }
+        ]
+      }
+    },
+    "commits": [
+      {
+        "state": "open",
+        "residency": "evicted"
+      },
+      {
+        "state": "closed",
+        "residency": "evicted"
+      }
+    ]
+  }
+}

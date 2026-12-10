@@ -33,3 +33,33 @@ fn advisory_probe_and_hourly_refresh() -> Result<()> {
     join.join().unwrap()?;
     Ok(())
 }
+
+#[cfg(feature = "production-target")]
+#[test]
+fn production_loads_a_missing_known_root_outside_the_agent_directory() -> Result<()> {
+    let Some(f) = support::isolated(
+        "ownership::tests::production_loads_a_missing_known_root_outside_the_agent_directory",
+    ) else {
+        return Ok(());
+    };
+    let mut input = f.input();
+    input.store_roots = Some(vec![]);
+    let owner = DaemonOwnership::acquire(&input, &f.coord())?;
+    let mut production = owner.target().clone();
+    production.namespace_id = "production".into();
+    production.directory = production.agent.clone();
+    let missing = f.0.join("missing/sessions");
+    let roots = json!([missing, production.coordinator, production.runtime]);
+    fs::write(production.agent.join(KNOWN), felan_json::to_string(&roots))?;
+    let locked = production.root_set();
+    load_known_roots(owner.target(), &locked);
+    assert_eq!(owner.roots(), locked);
+    load_known_roots(&production, &locked);
+    assert_eq!(
+        production.root_set(),
+        [locked, vec![missing.clone()]].concat()
+    );
+    assert!(!missing.exists());
+    assert_eq!(read_json(&production.agent.join(KNOWN)), Some(roots));
+    owner.release()
+}

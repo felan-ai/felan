@@ -122,6 +122,7 @@ impl Registry {
         require_strict: bool,
     ) -> Result<Arc<Entry>> {
         let _opening = self.opening.lock().await;
+        self.check()?;
         if let Ok(e) = self.entry(id) {
             e.last_detached
                 .store(crate::lifecycle::now(), Ordering::Release);
@@ -141,24 +142,65 @@ impl Registry {
         if row.get("deletedAt").is_some() {
             return Err(Error::new("not_found", "Session was deleted."));
         }
-        let path = self
-            .input
-            .owner
-            .assert_owns_path(Path::new(row["piPath"].as_str().unwrap()))?;
-        let mut params =
-            json!({"cwd":row["cwd"],"sessionDir":path.parent(),"profile":row["profile"]});
-        if !registered && require_strict {
-            params["requirePolicy"] = json!("acp-strict");
+        let reopening = registered && row["state"] == "closed";
+        if reopening {
+            self.input
+                .store
+                .lock()
+                .unwrap()
+                .update_session(id, json!({"state":"open"}))?;
         }
-        self.open(
-            &params,
-            OpenTarget::Resume {
-                id,
-                path: &path,
-                registered,
-            },
-        )
-        .await?;
+        let opened = async {
+            let owner = &self.input.owner;
+            let path = owner.assert_owns_path(Path::new(row["piPath"].as_str().unwrap()))?;
+            if let Some(directory) = path.parent() {
+                // A remembered root is addressable before this daemon locks it.
+                owner.own_root(directory)?;
+            }
+            if !path.try_exists()? {
+                return Err(unavailable(format!(
+                    "ENOENT: no such file or directory, realpath '{}'",
+                    path.display()
+                )));
+            }
+            let mut params =
+                json!({"cwd":row["cwd"],"sessionDir":path.parent(),"profile":row["profile"]});
+            if !registered && require_strict {
+                params["requirePolicy"] = json!("acp-strict");
+            }
+            self.open(
+                &params,
+                OpenTarget::Resume {
+                    id,
+                    path: &path,
+                    registered,
+                },
+            )
+            .await
+            .map_err(|error| {
+                if error.code == "EACCES"
+                    && nix::unistd::access(&path, nix::unistd::AccessFlags::R_OK)
+                        == Err(nix::errno::Errno::EACCES)
+                {
+                    unavailable(format!(
+                        "EACCES: permission denied, open '{}'",
+                        path.display()
+                    ))
+                } else {
+                    error
+                }
+            })
+        }
+        .await;
+        if let Err(error) = opened {
+            if reopening && self.check().is_ok() && self.entry(id).is_err() {
+                let mut store = self.input.store.lock().unwrap();
+                if store.session_metadata(id)?["state"] == "open" {
+                    store.transition_session_for_safety(id, "closed")?;
+                }
+            }
+            return Err(error);
+        }
         self.entry(id)
     }
     pub(crate) async fn open(
@@ -642,7 +684,7 @@ impl Registry {
                     .store
                     .lock()
                     .unwrap()
-                    .update_session(&id, json!({"state":"open","residency":"warm"}))?;
+                    .update_session(&id, json!({"residency":"warm"}))?;
             } else {
                 let mut row = json!({"id":id,"root":identity.root});
                 if let OpenTarget::Child(child) = source {

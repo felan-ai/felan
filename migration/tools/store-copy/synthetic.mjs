@@ -6,6 +6,7 @@ import { existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSyn
 import { networkInterfaces } from 'node:os';
 import { dirname, isAbsolute, join, normalize } from 'node:path';
 import { createInterface } from 'node:readline';
+import { DatabaseSync } from 'node:sqlite';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
 import { connectLocalIpc, probeDaemon, readControlFrame } from '../../../apps/daemon/dist/daemon/ipc.js';
@@ -77,6 +78,23 @@ function seedLegacy(agent, cwd) {
   const directory = join(agent, 'sessions', `--${cwd.slice(1).replaceAll('/', '-')}--`);
   mkdirSync(directory, { recursive: true, mode: 0o700 });
   writeFileSync(join(directory, `${legacyId}.jsonl`), JSON.stringify({ ...header, cwd }) + fixture.slice(end), { flag: 'wx' });
+}
+
+function seedMissingRoot(agent, cwd, root) {
+  assert(!existsSync(root));
+  const id = randomUUID();
+  const now = Date.now();
+  const row = { id, root: id, cwd, piPath: join(root, `${id}.jsonl`), title: 'Synthetic missing store root',
+    state: 'open', residency: 'evicted', run: { state: 'idle' }, policy: { effective: 'host-default', generation: 0 },
+    branch: id, revision: 1, updatedAt: now, activityAt: now };
+  const db = new DatabaseSync(join(agent, 'daemon-control/control.sqlite'));
+  try {
+    db.prepare('INSERT INTO sessions (id, ord, data) SELECT ?, COALESCE(MAX(ord), 0) + 1, ? FROM sessions')
+      .run(id, JSON.stringify(row));
+  } finally { db.close(); }
+  const known = join(agent, 'daemon-store-roots.json');
+  const roots = existsSync(known) ? JSON.parse(readFileSync(known, 'utf8')) : [];
+  writeFileSync(known, JSON.stringify([...roots, root]), { mode: 0o600 });
 }
 
 function seedLongImport(path, cwd) {
@@ -389,7 +407,8 @@ async function main(args) {
     });
     daemon = launch(store, dirs.project, env);
     const count = await populate(store, dirs.project, importPath, daemon, fixture, abort.signal);
-    console.log(`Created ${count} synthetic sessions, including ${historyLength} history messages in one session. The fixture daemon exited by SIGKILL.`);
+    seedMissingRoot(store.agent, dirs.project, join(scratch, 'missing-root'));
+    console.log(`Created ${count + 1} synthetic sessions, including ${historyLength} history messages in one session. The fixture daemon exited by SIGKILL.`);
   } finally {
     try { await stop(daemon); }
     finally {

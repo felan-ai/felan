@@ -203,7 +203,22 @@ fn lock_root(root: &Path) -> Result<File> {
     })
 }
 fn allowed(t: &ResolvedDaemonTarget, p: &Path) -> bool {
-    p.starts_with(&t.directory) && !overlap(p, &t.runtime) && !overlap(p, &t.coordinator)
+    (t.namespace_id() == "production" || p.starts_with(&t.directory))
+        && !overlap(p, &t.runtime)
+        && !overlap(p, &t.coordinator)
+}
+fn load_known_roots(t: &ResolvedDaemonTarget, locked: &[PathBuf]) {
+    if let Some(Value::Array(known)) = read_json(&t.agent.join(KNOWN)) {
+        for v in known {
+            if let Some(s) = v.as_str()
+                && let Ok(p) = t.canonical(Path::new(s))
+                && allowed(t, &p)
+                && !locked.iter().any(|r| p.starts_with(r))
+            {
+                t.add_root(p);
+            }
+        }
+    }
 }
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum OwnershipStatus {
@@ -373,17 +388,7 @@ impl DaemonOwnership {
         for r in &locked {
             all_pins.push(PathIdentity::read(&r.join(STORE_LOCK))?);
         }
-        if let Some(Value::Array(known)) = read_json(&t.agent.join(KNOWN)) {
-            for v in known {
-                if let Some(s) = v.as_str()
-                    && let Ok(p) = t.canonical(Path::new(s))
-                    && allowed(&t, &p)
-                    && !locked.iter().any(|r| p.starts_with(r))
-                {
-                    t.add_root(p);
-                }
-            }
-        }
+        load_known_roots(&t, &locked);
         all_pins.sort_by_key(|pin| pin.path.components().count());
         let state = State {
             held,
