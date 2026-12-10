@@ -8,16 +8,28 @@ const clockFields = new Set([
   'expiresAt', 'publishedAt', 'completedAt', 'queuedAt', 'availableAt',
 ]);
 
-export function canonical(value, mode, key) {
+const uuids = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/g;
+
+/**
+ * `names` belongs to one view. It numbers the identifiers that a daemon generates for the interface of an
+ * attachment, in the order they appear, so that two daemons agree when they show the same items in the same order.
+ */
+export function canonical(value, mode, key, names) {
   if (value == null || typeof value !== 'object') {
     if (mode === 'view' && (key === 'cursor' || key === 'nextCursor') && typeof value === 'string') return '<cursor>';
+    if (mode === 'view' && names && key === 'id' && typeof value === 'string' && value.startsWith('ui:')) {
+      return value.replace(uuids, id => {
+        if (!names.has(id)) names.set(id, names.size);
+        return `<ui-${names.get(id)}>`;
+      });
+    }
     if (mode === 'row' && clockFields.has(key) && typeof value === 'number' && value >= 1e12 && value < 1e14) return '<clock>';
     return typeof value === 'bigint' ? { sqliteInteger: value.toString() } : value;
   }
   if (ArrayBuffer.isView(value)) return { sqliteBlob: Buffer.from(value).toString('base64') };
-  if (Array.isArray(value)) return value.map(item => canonical(item, mode));
+  if (Array.isArray(value)) return value.map(item => canonical(item, mode, undefined, names));
   if (mode === 'view' && (key === 'details' || key === 'data' || key === 'values' || key === 'extensions')) return canonical(value);
-  return Object.fromEntries(Object.keys(value).sort().map(key => [key, canonical(value[key], mode, key)]));
+  return Object.fromEntries(Object.keys(value).sort().map(key => [key, canonical(value[key], mode, key, names)]));
 }
 
 export function rowData(row) {

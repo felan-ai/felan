@@ -3,7 +3,8 @@ set -euo pipefail
 umask 077
 
 usage() {
-    echo 'Usage: run.sh COPY --output /tmp/NEW-DIRECTORY [--timeout SECONDS] [--keep-cache] [--keep-volumes] [--show SESSION VIEW]' >&2
+    echo 'Usage: run.sh COPY --output /tmp/NEW-DIRECTORY [--timeout SECONDS] [--keep-cache] [--keep-volumes] [--limit SESSIONS] [--only RUN,RUN] [--show SESSION VIEW]' >&2
+    echo '       run.sh --pristine-from PREFIX --output /tmp/NEW-DIRECTORY [the options above]' >&2
     echo '       run.sh --synthetic --output /tmp/NEW-DIRECTORY [--timeout SECONDS] [--keep-volumes] [--show SESSION VIEW]' >&2
     echo '       run.sh --reuse PREFIX --output /tmp/NEW-DIRECTORY [--show SESSION VIEW]' >&2
     echo '       run.sh --remove PREFIX' >&2
@@ -14,7 +15,7 @@ image=felan-linux-check:rust1.100.0-node22.23.4
 cache=felan-linux-check-cargo
 cache_path=/tmp/felan-rust-target/l0
 program=/work/migration/tools/store-copy/container.mjs
-input= output= synthetic=0 timeout=300 keep_cache=0 keep_volumes=0 reuse= remove=
+input= output= synthetic=0 timeout=300 keep_cache=0 keep_volumes=0 reuse= remove= pristine_from= limit= only=
 selected=()
 while (($#)); do
     case $1 in
@@ -24,6 +25,9 @@ while (($#)); do
         --keep-volumes) keep_volumes=1 ;;
         --reuse) (($# >= 2)) || usage; reuse=$2; keep_volumes=1; shift ;;
         --remove) (($# >= 2)) || usage; remove=$2; shift ;;
+        --pristine-from) (($# >= 2)) || usage; pristine_from=$2; shift ;;
+        --limit) (($# >= 2)) || usage; limit=$2; shift ;;
+        --only) (($# >= 2)) || usage; only=$2; shift ;;
         --show) (($# >= 3)) || usage; selected=("$2" "$3"); shift 2 ;;
         --synthetic) synthetic=1 ;;
         -*) usage ;;
@@ -40,7 +44,10 @@ if [[ -n $remove ]]; then
     [[ -z $(docker volume ls -q --filter "name=$remove-") ]] || exit 2
     exit 0
 fi
-if [[ -n $reuse ]]; then [[ $reuse =~ $kept && -z $input ]] && ((!synthetic)) || usage
+[[ -z $limit || $limit =~ ^[1-9][0-9]{0,6}$ ]] || usage
+[[ -z $only || $only =~ ^[a-z0-9,-]+$ ]] || usage
+if [[ -n $reuse ]]; then [[ $reuse =~ $kept && -z $input && ( -z $pristine_from || $pristine_from =~ $kept ) ]] && ((!synthetic)) || usage
+elif [[ -n $pristine_from ]]; then [[ $pristine_from =~ $kept && -z $input ]] && ((!synthetic)) || usage
 elif ((synthetic)); then [[ -z $input ]] || usage; else [[ -n $input ]] || usage; fi
 [[ $output == /* && ! -e $output && ! -L $output ]] || usage
 name=$(basename -- "$output")
@@ -106,8 +113,10 @@ private_run() {
 
 runs=(pristine ts-1 rust-1 ts-after-ts ts-after-rust rust-after-ts)
 mode=plain
+pristine=${pristine_from:-$prefix}-pristine
 if [[ -n $reuse ]]; then
-    for name in work "${runs[@]}"; do docker volume inspect "$prefix-$name" >/dev/null 2>&1 || { echo "No kept volume $prefix-$name" >&2; exit 2; }; done
+    docker volume inspect "$pristine" >/dev/null 2>&1 || { echo "No kept volume $pristine" >&2; exit 2; }
+    for name in work "${runs[@]:1}"; do docker volume inspect "$prefix-$name" >/dev/null 2>&1 || { echo "No kept volume $prefix-$name" >&2; exit 2; }; done
     if docker volume inspect "$prefix-ts-planted" >/dev/null 2>&1; then mode=planted; runs+=(planted ts-planted); fi
     docker volume rm "$prefix-report" >/dev/null 2>&1 || :
 else
@@ -132,10 +141,16 @@ docker run "${base_run[@]}" --network none --mount "$mount_work" --mount "$mount
     install -m 755 "$CARGO_TARGET_DIR/release/felan-daemon" /work/felan-daemon
 ' >&2
 
-new_volume pristine
-mount_pristine="type=volume,source=$prefix-pristine,target=/out"
+if [[ -n $pristine_from ]]; then
+    docker volume inspect "$pristine" >/dev/null 2>&1 || { echo "No kept volume $pristine" >&2; exit 2; }
+else
+    new_volume pristine
+fi
+mount_pristine="type=volume,source=$pristine,target=/out"
 unpack='chmod 700 /out; install -d -m 700 /out/store; tar -x --no-same-owner --keep-old-files -C /out/store; chown -hR 1000:1000 /out/store'
-if ((synthetic)); then
+if [[ -n $pristine_from ]]; then
+    :
+elif ((synthetic)); then
     private_run --mount "$mount_pristine" "$image" bash -euo pipefail -c '
         install -d -o 1000 -g 1000 -m 700 /home/store-fixture
         runuser -u checker -- env HOME=/home/store-fixture node /work/migration/tools/store-copy/synthetic.mjs /home/store-fixture/.felan >&2
@@ -150,21 +165,29 @@ else
     # database, so rows that are not in the main file yet count as well.
     scratch=$(mktemp -d /tmp/felan-store-copy-meta.XXXXXX)
     cp "$input/daemon-control/control.sqlite" "$scratch/" && { cp "$input/daemon-control/control.sqlite-wal" "$scratch/" 2>/dev/null || :; }
+    list='let s = ""; process.stdin.on("data", d => s += d).on("end", () => process.stdout.write(JSON.stringify(s.split("\0").filter(Boolean))))'
     existing=$(sqlite3 "$scratch/control.sqlite" "select distinct json_extract(data, '\$.cwd') from sessions" | while IFS= read -r cwd; do
         if [[ -d $cwd ]]; then printf '%s\0' "$cwd"; fi
-    done | node -e 'let s = ""; process.stdin.on("data", d => s += d).on("end", () => process.stdout.write(JSON.stringify(s.split("\0").filter(Boolean))))')
+    done | node -e "$list")
+    # The extension files that session profiles name and that exist on this machine. Only their existence is read.
+    extensions=$(sqlite3 "$scratch/control.sqlite" "select distinct e.value from sessions, json_each(json_extract(sessions.data, '\$.profile.extensionPaths')) e" | while IFS= read -r file; do
+        if [[ -f $file ]]; then printf '%s\0' "$file"; fi
+    done | node -e "$list")
     rm -rf "$scratch"
-    [[ $existing == \[* ]] || { echo 'Could not read the working directories of the copy.' >&2; exit 2; }
+    [[ $existing == \[* && $extensions == \[* ]] || { echo 'Could not read the working directories of the copy.' >&2; exit 2; }
     COPYFILE_DISABLE=1 tar -c -f - "${exclusions[@]}" -C "$input" . 2>/dev/null |
-        private_run -i -e "EXISTING_DIRECTORIES=$existing" --mount "$mount_pristine" "$image" bash -euc "$unpack"'; printf %s "$EXISTING_DIRECTORIES" > /out/existing-directories.json' >/dev/null 2>&1
+        private_run -i -e "EXISTING_DIRECTORIES=$existing" -e "EXISTING_EXTENSIONS=$extensions" --mount "$mount_pristine" "$image" bash -euc "$unpack"'; printf %s "$EXISTING_DIRECTORIES" > /out/existing-directories.json; printf %s "$EXISTING_EXTENSIONS" > /out/existing-extension-files.json' >/dev/null 2>&1
 fi
-private_run --mount "$mount_pristine" "$image" node "$program" baseline
+[[ -n $pristine_from ]] || private_run --mount "$mount_pristine" "$image" node "$program" baseline
 
 run_one() {
     local name=$1 base=$2 kind=$3 persist=${4:-discard}
-    private_run --mount "type=volume,source=$prefix-$base,target=/base,readonly" \
+    local source=$prefix-$base
+    [[ $base != pristine ]] || source=$pristine
+    [[ -z $only || ,$only, == *,$name,* ]] || return 1
+    private_run --mount "type=volume,source=$source,target=/base,readonly" \
         --mount "type=volume,source=$prefix-$name,target=/out" "$image" bash -euc \
-        'chmod 700 /out; exec node "$@"' bash "$program" run "$kind" "$((timeout * 1000))" "$persist"
+        'chmod 700 /out; exec node "$@"' bash "$program" run "$kind" "$((timeout * 1000))" "$persist" $limit
 }
 
 for name in "${runs[@]:1}"; do new_volume "$name"; done
@@ -180,7 +203,7 @@ if ((synthetic)); then
     new_volume planted
     new_volume ts-planted
     runs+=(planted ts-planted)
-    if private_run --mount "type=volume,source=$prefix-pristine,target=/base,readonly" \
+    if private_run --mount "type=volume,source=$pristine,target=/base,readonly" \
         --mount "type=volume,source=$prefix-planted,target=/out" "$image" bash -euc '
         chmod 700 /out; cp -a --reflink=auto /base/store /out/store
         node /work/migration/tools/store-copy/plant.mjs /out/store
@@ -195,7 +218,11 @@ fi
 new_volume report
 mount_report="type=volume,source=$prefix-report,target=/out"
 mounts=()
-for name in "${runs[@]}"; do mounts+=(--mount "type=volume,source=$prefix-$name,target=/inputs/$name,readonly"); done
+for name in "${runs[@]}"; do
+    source=$prefix-$name
+    [[ $name != pristine ]] || source=$pristine
+    mounts+=(--mount "type=volume,source=$source,target=/inputs/$name,readonly")
+done
 status=0
 private_run --mount "$mount_report" "${mounts[@]}" "$image" node "$program" compare "$mode" ${selected[@]+"${selected[@]}"} || status=$?
 private_run --mount "$mount_report,readonly" "$image" bash -euc '

@@ -67,7 +67,11 @@ all pages of `session.tree`, including branch entries outside that history. It
 reads settings with `config.get` for the session, project and global scopes. It
 uses `executions.list` with descendants and `executions.read` for each result.
 It reads `processes.list` and uses `processes.read` through each listed output
-offset. The `tasks` view captures the task status in the attachment. The protocol
+offset, once per root: the process panel belongs to the root, and reading it again
+for each of a root's sessions took most of the time on a real store. The newest
+page of `session.history` is asked for the revision the session has after the
+events that followed the attachment, and repeated up to 20 times while the
+daemon answers `resync_required`. The `tasks` view captures the task status in the attachment. The protocol
 has no task-graph read. The `/tasks` command opens an interactive graph with
 mutation controls, so the driver does not invoke it. Task files still appear in
 the filesystem comparison.
@@ -98,7 +102,10 @@ The canonical JSON sorts object keys and preserves array order. It drops
 transport reply identifiers and the new attachment identifier because a reader
 generates new ones on every connection. It masks opaque `cursor` and
 `nextCursor` tokens, but their presence, page order, and contents still matter.
-It leaves cursor-like fields in extension and user payloads alone. Only named
+It leaves cursor-like fields in extension and user payloads alone. An `id` that starts with `ui:`
+holds identifiers that a daemon generates for the interface of an attachment. They
+are numbered in the order they appear in a view, so two daemons agree when they
+show the same items in the same order. Only named
 millisecond clock fields in stored rows are masked. Message timestamps, IDs,
 revision numbers, ordinals, model names, content and paths stay in the
 comparison. Unlike `session-compare/normalize.mjs`, this tool does not replace

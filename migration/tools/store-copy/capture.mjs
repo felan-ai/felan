@@ -16,9 +16,10 @@ export function capture(dir) {
       const fd = openSync(viewPath(dir, session, view), 'wx', 0o600);
       const hash = createHash('sha256').update('[');
       let count = 0;
+      const names = new Map();
       return {
         add(value) {
-          const json = JSON.stringify(canonical(value, 'view'));
+          const json = JSON.stringify(canonical(value, 'view', undefined, names));
           if (count++) hash.update(',');
           hash.update(json);
           writeSync(fd, `${json}\n`);

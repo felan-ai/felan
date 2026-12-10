@@ -1,5 +1,6 @@
 import { closeSync, openSync, readFileSync, writeSync } from 'node:fs';
 import { join } from 'node:path';
+import { setTimeout as sleep } from 'node:timers/promises';
 import { FELAN_VERSION } from '../../../apps/felan/dist/version.js';
 import { capture } from './capture.mjs';
 import { connect } from './client.mjs';
@@ -58,13 +59,16 @@ function usingView(records, id, name, fn) {
   return Promise.resolve().then(() => fn(view.add)).finally(() => view.close());
 }
 
-async function session(socket, records, row, ms, discover) {
+async function session(socket, records, row, ms, discover, roots) {
   const signal = AbortSignal.timeout(ms);
   const notifications = records.view(row.session, 'notifications');
-  let client, attachmentId, status = 'read', viewName = 'attach';
+  let client, attachmentId, status = 'read', viewName = 'attach', revision, arrived = () => {};
   try {
     await usingView(records, row.session, 'attach', async add => {
-      client = await connect(socket, signal, frame => notifications.add(frame));
+      client = await connect(socket, signal, frame => {
+        notifications.add(frame);
+        if (frame.session === row.session && Number.isSafeInteger(frame.rev)) { revision = frame.rev; arrived(); }
+      });
       const { identity: expected } = await hello(client);
       const reply = await client.request('attach', { expected }, row.session);
       attachmentId = reply.result?.attachmentId;
@@ -103,7 +107,21 @@ async function session(socket, records, row, ms, discover) {
         add(reply ? observed(frame) : frame);
       }));
     }
-    await read('history', add => list('session.history', { branch: snapshot.history.branch, revision: snapshot.history.revision }, add));
+    // The daemon answers the newest page only for the revision the session has now. Events that follow the
+    // attachment advance it, as they do for a client, so the request follows them and is repeated a few times.
+    revision ??= snapshot.history.revision;
+    await read('history', async add => {
+      for (let attempt = 0; ; attempt++) {
+        const replies = [];
+        const complete = await list('session.history', { branch: snapshot.history.branch, revision }, frame => replies.push(frame));
+        const stale = !complete && replies.length === 1 && replies[0].error?.code === 'resync_required';
+        if (!stale || attempt === 20) {
+          for (const frame of replies) add(frame);
+          return;
+        }
+        await Promise.race([new Promise(resolve => { arrived = resolve; }), sleep(250, undefined, { signal })]);
+      }
+    });
     await read('tree', add => list('session.tree', {}, add));
     await read('settings', async add => {
       for (const scope of ['session', 'project', 'global']) add(await ask('config.get', { scope }));
@@ -124,6 +142,10 @@ async function session(socket, records, row, ms, discover) {
     await read('execution-details', async add => {
       for (const entry of executions) add(await ask('executions.read', { executionId: entry.id }));
     });
+    // The process panel belongs to the root, so every session of a root lists the same resources. One reading per
+    // root is kept, under the first session of that root that opens.
+    if (roots.has(snapshot.root)) return;
+    roots.add(snapshot.root);
     const resources = [];
     await read('processes', add => list('processes.list', { root: snapshot.root }, frame => {
       add(frame);
@@ -144,7 +166,7 @@ async function session(socket, records, row, ms, discover) {
   }
 }
 
-export async function inspect(socket, dir, pid, timeoutMs) {
+export async function inspect(socket, dir, pid, timeoutMs, limit = Infinity) {
   const records = capture(dir), timing = openSync(join(dir, 'timing.jsonl'), 'w', 0o600);
   const rows = new Map();
   const statuses = { read: 0, rejected: 0, partial: 0, error: 0, timeout: 0 };
@@ -164,15 +186,17 @@ export async function inspect(socket, dir, pid, timeoutMs) {
     const discover = (session, info) => {
       if (!rows.has(session)) rows.set(session, { ...info, session, source: 'parent' });
     };
-    const listed = rows.size;
+    const listed = rows.size, roots = new Set();
+    let count = 0;
     for (const [id, row] of rows) {
+      if (count++ >= limit) break;
       const start = performance.now();
       await usingView(records, id, 'listing', add => add(row));
-      const status = await session(socket, records, row, timeoutMs, discover);
+      const status = await session(socket, records, row, timeoutMs, discover, roots);
       statuses[status]++;
       writeSync(timing, `${JSON.stringify({ session: sessionLabel(id), status, ms: Math.round(performance.now() - start), ...memory(pid) })}\n`);
     }
-    return { sessions: rows.size, listed, discovered: rows.size - listed, ...statuses };
+    return { sessions: Math.min(rows.size, limit), listed, discovered: rows.size - listed, ...statuses };
   } finally {
     listing?.close();
     records.close();

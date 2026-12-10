@@ -61,7 +61,7 @@ async function snapshot(agent) {
   await files(agent, join(output, 'files.jsonl'));
 }
 
-async function run(kind, timeout, preserve) {
+async function run(kind, timeout, preserve, limit) {
   const stats = { phase: 'preparation', peakKiB: null };
   const start = performance.now();
   let overlay = false, agent;
@@ -89,6 +89,18 @@ async function run(kind, timeout, preserve) {
         mkdirSync(cwd, { recursive: true });
         command('chown', [`${uid}:${gid}`, cwd]);
       } else if (!lstatSync(cwd).isDirectory()) throw new Error('Working directory not a directory');
+    }
+    // Sessions name extension files outside the store. Those that exist where the copy was taken get an
+    // extension that does nothing, so the original can open the session. The Rust daemon loads none (I-002).
+    const extensions = '/base/existing-extension-files.json';
+    stats.extensions = 0;
+    if (existsSync(extensions)) {
+      for (const file of JSON.parse(readFileSync(extensions, 'utf8'))) {
+        if (file.startsWith(agent + '/') || existsSync(file)) continue;
+        mkdirSync(dirname(file), { recursive: true });
+        writeFileSync(file, 'export default function () {}\n', { mode: 0o644 });
+        stats.extensions++;
+      }
     }
     mkdirSync(agent, { mode: 0o700 });
     const upper = '/tmp/f0-upper', overlayWork = '/tmp/f0-overlay-work';
@@ -128,7 +140,7 @@ async function run(kind, timeout, preserve) {
       }
       stats.phase = 'read';
       const broker = socketBroker();
-      try { Object.assign(stats, await inspect(broker.connect, output, daemon.pid, timeout)); }
+      try { Object.assign(stats, await inspect(broker.connect, output, daemon.pid, timeout, limit)); }
       finally { broker.close(); }
       stats.phase = 'stop';
     } finally {
@@ -174,7 +186,7 @@ try {
     metadata(join(output, 'store'));
     await snapshot(join(output, 'store'));
   } else if (action === 'run') {
-    process.exitCode = await run(args[0], Number(args[1]), args[2] === 'preserve');
+    process.exitCode = await run(args[0], Number(args[1]), args[2] === 'preserve', args[3] ? Number(args[3]) : Infinity);
   } else if (action === 'compare') {
     process.exitCode = await exportReport(args.length > 1 ? args.slice(1) : undefined, args[0] === 'planted');
   } else throw new Error('Unknown action');
