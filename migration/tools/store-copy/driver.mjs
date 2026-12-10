@@ -122,7 +122,18 @@ async function session(socket, records, row, ms, discover, roots) {
         await Promise.race([new Promise(resolve => { arrived = resolve; }), sleep(250, undefined, { signal })]);
       }
     });
-    await read('tree', add => list('session.tree', {}, add));
+    await read('tree', async add => {
+      for (let attempt = 0; ; attempt++) {
+        const replies = [];
+        const complete = await list('session.tree', {}, frame => replies.push(frame));
+        const stale = !complete && replies.at(-1)?.error?.code === 'resync_required';
+        if (!stale || attempt === 5) {
+          for (const frame of replies) add(frame);
+          return;
+        }
+        await Promise.race([new Promise(resolve => { arrived = resolve; }), sleep(250, undefined, { signal })]);
+      }
+    });
     await read('settings', async add => {
       for (const scope of ['session', 'project', 'global']) add(await ask('config.get', { scope }));
     });

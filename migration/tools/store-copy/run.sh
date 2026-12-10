@@ -4,7 +4,7 @@ umask 077
 
 usage() {
     echo 'Usage: run.sh COPY --output /tmp/NEW-DIRECTORY [--timeout SECONDS] [--keep-cache] [--keep-volumes] [--limit SESSIONS] [--only RUN,RUN] [--show SESSION VIEW]' >&2
-    echo '       run.sh --pristine-from PREFIX --output /tmp/NEW-DIRECTORY [the options above]' >&2
+    echo '       run.sh --pristine-from PREFIX [--take RUN=PREFIX] --output /tmp/NEW-DIRECTORY [the options above]' >&2
     echo '       run.sh --synthetic --output /tmp/NEW-DIRECTORY [--timeout SECONDS] [--keep-volumes] [--show SESSION VIEW]' >&2
     echo '       run.sh --reuse PREFIX --output /tmp/NEW-DIRECTORY [--show SESSION VIEW]' >&2
     echo '       run.sh --remove PREFIX' >&2
@@ -16,6 +16,7 @@ cache=felan-linux-check-cargo
 cache_path=/tmp/felan-rust-target/l0
 program=/work/migration/tools/store-copy/container.mjs
 input= output= synthetic=0 timeout=300 keep_cache=0 keep_volumes=0 reuse= remove= pristine_from= limit= only=
+taken=()
 selected=()
 while (($#)); do
     case $1 in
@@ -28,6 +29,7 @@ while (($#)); do
         --pristine-from) (($# >= 2)) || usage; pristine_from=$2; shift ;;
         --limit) (($# >= 2)) || usage; limit=$2; shift ;;
         --only) (($# >= 2)) || usage; only=$2; shift ;;
+        --take) (($# >= 2)) || usage; taken+=("$2"); shift ;;
         --show) (($# >= 3)) || usage; selected=("$2" "$3"); shift 2 ;;
         --synthetic) synthetic=1 ;;
         -*) usage ;;
@@ -46,6 +48,7 @@ if [[ -n $remove ]]; then
 fi
 [[ -z $limit || $limit =~ ^[1-9][0-9]{0,6}$ ]] || usage
 [[ -z $only || $only =~ ^[a-z0-9,-]+$ ]] || usage
+for pair in ${taken[@]+"${taken[@]}"}; do [[ ${pair%%=*} =~ ^[a-z0-9-]+$ && ${pair#*=} =~ $kept ]] || usage; done
 if [[ -n $reuse ]]; then [[ $reuse =~ $kept && -z $input && ( -z $pristine_from || $pristine_from =~ $kept ) ]] && ((!synthetic)) || usage
 elif [[ -n $pristine_from ]]; then [[ $pristine_from =~ $kept && -z $input ]] && ((!synthetic)) || usage
 elif ((synthetic)); then [[ -z $input ]] || usage; else [[ -n $input ]] || usage; fi
@@ -113,6 +116,15 @@ private_run() {
 
 runs=(pristine ts-1 rust-1 ts-after-ts ts-after-rust rust-after-ts)
 mode=plain
+# The volume that holds a run: this run's own, or with --take the one of an earlier run that kept its volumes.
+volume_of() {
+    local name=$1 pair
+    if [[ $name == pristine ]]; then echo "$pristine"; return; fi
+    for pair in ${taken[@]+"${taken[@]}"}; do
+        if [[ ${pair%%=*} == "$name" ]]; then echo "${pair#*=}-$name"; return; fi
+    done
+    echo "$prefix-$name"
+}
 pristine=${pristine_from:-$prefix}-pristine
 if [[ -n $reuse ]]; then
     docker volume inspect "$pristine" >/dev/null 2>&1 || { echo "No kept volume $pristine" >&2; exit 2; }
@@ -182,8 +194,12 @@ fi
 
 run_one() {
     local name=$1 base=$2 kind=$3 persist=${4:-discard}
-    local source=$prefix-$base
-    [[ $base != pristine ]] || source=$pristine
+    local source
+    source=$(volume_of "$base")
+    if [[ $(volume_of "$name") != "$prefix-$name" ]]; then
+        docker volume inspect "$(volume_of "$name")" >/dev/null 2>&1 || { echo "No kept volume for $name" >&2; return 1; }
+        return 0
+    fi
     [[ -z $only || ,$only, == *,$name,* ]] || return 1
     private_run --mount "type=volume,source=$source,target=/base,readonly" \
         --mount "type=volume,source=$prefix-$name,target=/out" "$image" bash -euc \
@@ -219,9 +235,7 @@ new_volume report
 mount_report="type=volume,source=$prefix-report,target=/out"
 mounts=()
 for name in "${runs[@]}"; do
-    source=$prefix-$name
-    [[ $name != pristine ]] || source=$pristine
-    mounts+=(--mount "type=volume,source=$source,target=/inputs/$name,readonly")
+    mounts+=(--mount "type=volume,source=$(volume_of "$name"),target=/inputs/$name,readonly")
 done
 status=0
 private_run --mount "$mount_report" "${mounts[@]}" "$image" node "$program" compare "$mode" ${selected[@]+"${selected[@]}"} || status=$?

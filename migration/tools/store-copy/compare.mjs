@@ -49,6 +49,25 @@ export function differenceLine(session, view, diff, additional = '') {
 }
 
 function keys(a, b) { return new Set([...a.keys(), ...b.keys()]); }
+
+/**
+ * `ord` is the store's write counter, so one write more or less moves it for every later row. What a reader
+ * depends on is the order of a session's rows, and of the sessions themselves. The counter is replaced by that rank.
+ */
+function ranked(rows) {
+  const groups = new Map();
+  for (const row of rows.values()) {
+    const ord = row.value?.ord?.sqliteInteger ?? row.value?.ord;
+    if (ord === undefined || row.id === '$schema') continue;
+    const group = `${row.table}\0${row.table === 'sessions' ? '' : row.session ?? ''}`;
+    if (!groups.has(group)) groups.set(group, []);
+    groups.get(group).push([BigInt(ord), row]);
+  }
+  for (const members of groups.values()) {
+    members.sort((p, q) => p[0] < q[0] ? -1 : p[0] > q[0] ? 1 : 0);
+    members.forEach(([, row], rank) => { row.value = { ...row.value, ord: { rank } }; });
+  }
+}
 function viewKey(row) { return `${row.session}\0${row.view}`; }
 function rowKey(row) { return `${row.table}\0${row.id}`; }
 
@@ -127,6 +146,7 @@ export async function compare(dirs, output, selected, comparisons = pairs, input
     const af = join(dirs[left], 'rows.jsonl'), bf = join(dirs[right], 'rows.jsonl');
     if (!existsSync(af) || !existsSync(bf)) { report('SQLite row comparison could not run.'); return 0; }
     const [a, b] = await Promise.all([map(af, rowKey), map(bf, rowKey)]);
+    ranked(a); ranked(b);
     let matched = 0, differed = 0;
     for (const key of keys(a, b)) {
       const x = a.get(key), y = b.get(key);

@@ -26,6 +26,12 @@ remove them when you are done: `run.sh --remove PREFIX`. With kept volumes
 `run.sh --reuse PREFIX --output /tmp/NEW-DIRECTORY` compares again without
 running a daemon, which is how `--show` is used after a long run.
 
+`--pristine-from PREFIX` takes the unpacked store of an earlier run that kept its
+volumes, so the copy is not sent again. `--take RUN=PREFIX` takes one run of an
+earlier run, for instance `--take ts-1=PREFIX --only rust-1` after a change to the
+Rust daemon: the original's hours on a large store are not repeated. `--limit N`
+reads the first N sessions only, and `--only RUN,RUN` makes only those runs.
+
 The tool takes a worktree snapshot with `linux-check`, builds the TypeScript copy
 and the Linux Rust daemon, and uses `felan-linux-check-cargo` for Cargo's registry
 and build outputs. The snapshot uses linux-check's digest-based source times to
@@ -71,7 +77,8 @@ offset, once per root: the process panel belongs to the root, and reading it aga
 for each of a root's sessions took most of the time on a real store. The newest
 page of `session.history` is asked for the revision the session has after the
 events that followed the attachment, and repeated up to 20 times while the
-daemon answers `resync_required`. The `tasks` view captures the task status in the attachment. The protocol
+daemon answers `resync_required`. A tree whose later page is answered with
+`resync_required` is read again from the start, up to five times. The `tasks` view captures the task status in the attachment. The protocol
 has no task-graph read. The `/tasks` command opens an interactive graph with
 mutation controls, so the driver does not invoke it. Task files still appear in
 the filesystem comparison.
@@ -94,7 +101,10 @@ second daemon later reverses. File changes compare mode, type, content digest an
 link target digest. Modification time, owner, extended attributes and inode
 numbers are not file contents and do not enter that comparison. Paths use a
 hash of the relative name. SQLite tables use the declared primary key, or the
-scan position for a table without one. Rows are decoded without rounding SQLite
+scan position for a table without one. The column `ord` is the store's write
+counter, which one write more or less moves for every later row. It is replaced by
+the row's rank among the rows of its session, and for the table `sessions` among
+all sessions, which is the order a reader depends on. Rows are decoded without rounding SQLite
 64-bit integers. Row JSON in the `data` column is parsed so a changed member gets
 its own pointer. The schema also gets a digest.
 
