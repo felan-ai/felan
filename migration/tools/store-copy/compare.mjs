@@ -1,0 +1,166 @@
+import { closeSync, createReadStream, existsSync, openSync, readFileSync, writeSync } from 'node:fs';
+import { join } from 'node:path';
+import { createInterface } from 'node:readline';
+import { differences, digest, firstDifference, pointerKind, summary } from './canonical.mjs';
+import { viewPath } from './capture.mjs';
+
+export const pairs = [
+  ['ts-1', 'rust-1'], ['ts-after-ts', 'ts-after-rust'], ['rust-after-ts', 'rust-1'],
+];
+export const baselines = {
+  'ts-1': 'pristine', 'rust-1': 'pristine', 'ts-after-ts': 'ts-1', 'ts-after-rust': 'rust-1', 'rust-after-ts': 'ts-1',
+};
+const tables = new Set(['meta', 'sessions', 'requests', 'interactions', 'continuations', 'resources', 'projections', 'remote_records', 'remote_outbox', 'held_runs']);
+const tableLabel = table => tables.has(table) ? table : `table-${digest(table).slice(0, 12)}`;
+const fileChange = (left, right) => left === undefined ? 'created' : right === undefined ? 'removed' : 'changed';
+
+async function* lines(file) {
+  const input = createReadStream(file);
+  const reader = createInterface({ input, crlfDelay: Infinity });
+  try { for await (const line of reader) yield JSON.parse(line); }
+  finally { reader.close(); input.destroy(); }
+}
+
+async function map(file, key) {
+  const entries = new Map();
+  for await (const row of lines(file)) entries.set(key(row), row);
+  return entries;
+}
+
+/** One line of the report names the first difference of a view. The others, up to this many, follow it. */
+const perView = 40;
+
+async function viewDiff(left, right) {
+  const a = left ? lines(left)[Symbol.asyncIterator]() : undefined;
+  const b = right ? lines(right)[Symbol.asyncIterator]() : undefined;
+  const found = [];
+  try {
+    for (let index = 0; found.length < perView; index++) {
+      const [x, y] = await Promise.all([a?.next(), b?.next()]);
+      if ((x?.done ?? true) && (y?.done ?? true)) break;
+      differences(x?.value, y?.value, `/${index}`, found, perView);
+    }
+  } finally { await Promise.all([a?.return(), b?.return()]); }
+  return found;
+}
+
+export function differenceLine(session, view, diff, additional = '') {
+  return `- Session \`${session}\`, view \`${view}\`, pointer \`${diff.pointer || '(root)'}\`: ${summary(diff.left)} vs ${summary(diff.right)}${additional}.`;
+}
+
+function keys(a, b) { return new Set([...a.keys(), ...b.keys()]); }
+function viewKey(row) { return `${row.session}\0${row.view}`; }
+function rowKey(row) { return `${row.table}\0${row.id}`; }
+
+export async function compare(dirs, output, selected, comparisons = pairs, inputs = baselines) {
+  const fd = openSync(output, 'w', 0o600);
+  const report = line => writeSync(fd, `${line}\n`);
+  const complete = new Map();
+  let different = false, failed = false, shown = false;
+  function difference(session, view, diff, additional) {
+    report(differenceLine(session, view, diff, additional));
+    if (!shown && selected?.[0] === session && selected?.[1] === view) {
+      const shownSide = value => value === undefined ? { missing: true } : { value };
+      process.stdout.write(`${JSON.stringify({ session, view, pointer: diff.pointer, left: shownSide(diff.left), right: shownSide(diff.right) })}\n`);
+      shown = true;
+    }
+  }
+  try {
+    report('# Production store comparison');
+    report('\nDifferences show type, length, and the first eight SHA-256 characters. Unknown pointer keys, row keys, and file names use digests.');
+    report('\n## Runs\n');
+    for (const [run, base] of Object.entries(inputs)) {
+      const dir = dirs[run];
+      const file = join(dir, 'run.json');
+      const stats = existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : { phase: 'skipped' };
+      complete.set(run, stats.phase === 'complete');
+      const { phase, storage, elapsedMs, peakKiB, sessions, listed, discovered, read, rejected, partial, error, timeout, workspaces } = stats;
+      report(`- ${run} on ${base}: ${phase}${elapsedMs === undefined ? '' : `, ${elapsedMs} ms, peak daemon RSS ${peakKiB ?? 'unavailable'} KiB`}${storage ? `, ${storage}` : ''}.`);
+      if (sessions !== undefined) report(`  ${sessions} attempted, ${listed} listed, ${discovered} found via a parent, ${read} read, ${partial} partial, ${rejected} rejected, ${error} errors, ${timeout} timeouts.`);
+      if (workspaces) report(`  ${workspaces.named} working directories named by session rows, ${workspaces.created} of them outside the store created empty.`);
+      if (phase !== 'complete') failed = true;
+    }
+    for (const [left, right] of comparisons) {
+      report(`\n## ${left} vs ${right}\n`);
+      if (!complete.get(left) || !complete.get(right)) { report('This pair could not run.'); continue; }
+      const [a, b] = await Promise.all([left, right].map(run => map(join(dirs[run], 'digests.jsonl'), viewKey)));
+      let matched = 0, differed = 0;
+      // Per view and kind of pointer: the views that have it, and the views that differ in nothing else.
+      const kinds = new Map();
+      for (const key of keys(a, b)) {
+        const x = a.get(key), y = b.get(key);
+        if (x?.sha256 === y?.sha256 && x?.count === y?.count) { matched++; continue; }
+        const { session, view } = x ?? y;
+        const found = await viewDiff(x && viewPath(dirs[left], session, view), y && viewPath(dirs[right], session, view));
+        if (!found.length) found.push({ pointer: '', left: x?.count, right: y?.count });
+        difference(session, view, found[0], found.length > 1 ? `, and ${found.length - 1}${found.length === perView ? ' or more' : ''} further` : '');
+        for (const diff of found.slice(1)) report(`  - \`${diff.pointer}\`: ${summary(diff.left)} vs ${summary(diff.right)}.`);
+        const seen = new Set(found.map(diff => `${view} ${pointerKind(diff.pointer) || '(root)'}`));
+        for (const kind of seen) {
+          const count = kinds.get(kind) ?? { views: 0, alone: 0 };
+          count.views++;
+          if (seen.size === 1) count.alone++;
+          kinds.set(kind, count);
+        }
+        differed++;
+      }
+      report(`\n${matched} views match. ${differed} views differ.`);
+      if (kinds.size) {
+        report('\nBy view and kind of pointer, with the number of views that differ there and of those that differ nowhere else:\n');
+        for (const [kind, { views, alone }] of [...kinds].sort((p, q) => q[1].views - p[1].views || (p[0] < q[0] ? -1 : 1))) report(`- \`${kind}\`: ${views}, ${alone}`);
+      }
+      const rowDiff = await rows(left, right, false);
+      const fileDiff = await files(left, right, false);
+      different ||= differed > 0 || rowDiff > 0 || fileDiff > 0;
+    }
+    report('\n## Store changes in each run\n');
+    for (const [run, base] of Object.entries(inputs)) {
+      if (!existsSync(join(dirs[run], 'files.jsonl'))) continue;
+      report(`\n### ${run} on ${base}\n`);
+      await files(base, run, true);
+      await rows(base, run, true);
+    }
+    return failed ? 2 : different ? 1 : 0;
+  } finally { closeSync(fd); }
+
+  async function rows(left, right, effects) {
+    const af = join(dirs[left], 'rows.jsonl'), bf = join(dirs[right], 'rows.jsonl');
+    if (!existsSync(af) || !existsSync(bf)) { report('SQLite row comparison could not run.'); return 0; }
+    const [a, b] = await Promise.all([map(af, rowKey), map(bf, rowKey)]);
+    let matched = 0, differed = 0;
+    for (const key of keys(a, b)) {
+      const x = a.get(key), y = b.get(key);
+      const diff = firstDifference(x?.value, y?.value);
+      if (!diff) { matched++; continue; }
+      differed++;
+      const { table, id, session } = x ?? y;
+      const label = id === '$schema' ? 'schema' : `row ${id.slice(0, 16)}`;
+      const extra = `, ${effects ? fileChange(x, y) + ' ' : ''}${label}`;
+      if (effects) report(differenceLine(session ?? '_', `database.${tableLabel(table)}`, diff, extra));
+      else difference(session ?? '_', `database.${tableLabel(table)}`, diff, extra);
+    }
+    report(`\n${matched} SQLite rows or schemas match. ${differed} differ.`);
+    return differed;
+  }
+
+  async function files(left, right, effects) {
+    const af = join(dirs[left], 'files.jsonl'), bf = join(dirs[right], 'files.jsonl');
+    if (!existsSync(af) || !existsSync(bf)) { report('File digest comparison could not run.'); return 0; }
+    const [a, b] = await Promise.all([map(af, row => row.id), map(bf, row => row.id)]);
+    let matched = 0;
+    const counts = { created: 0, changed: 0, removed: 0 };
+    for (const key of keys(a, b)) {
+      const x = a.get(key), y = b.get(key);
+      const diff = firstDifference(x?.value, y?.value);
+      if (!diff) { matched++; continue; }
+      const change = fileChange(x, y);
+      counts[change]++;
+      const extra = `, ${change} entry ${key.slice(0, 16)}`;
+      if (effects) report(differenceLine((x ?? y).session, 'files', diff, extra));
+      else difference((x ?? y).session, 'files', diff, extra);
+    }
+    const { created, changed, removed } = counts;
+    report(`\n${matched} filesystem entries match. ${created} created, ${changed} changed, ${removed} removed on the right.`);
+    return created + changed + removed;
+  }
+}
