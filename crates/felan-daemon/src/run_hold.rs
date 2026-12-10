@@ -14,16 +14,59 @@ impl Registry {
             }
         }
         let mut records = Vec::new();
-        let result=async {
-            for (id,e,mut hold,mut done) in waiting {
-                tokio::select! { biased; _=signal.cancelled()=>return Err(reject("busy")), r=done.wait_for(|d|*d)=>{r.map_err(|_|reject("unavailable"))?;continue},r=hold.wait_for(|s|*s==StepState::Parked)=>{r.map_err(|_|reject("unavailable"))?;}}
-                let record=e.projection.with_state(|p,v,s|{let row=s.session_metadata(id)?;let mut run=row["run"].clone();run.as_object_mut().unwrap().remove("state");let queue=p.held_input().ok_or_else(||reject("busy"))?;let leaf=v.leaf.as_deref().ok_or_else(||reject("busy"))?;Ok(json!({"version":1,"session":id,"root":row["root"],"run":run,"leaf":leaf,"queue":queue}))})?;records.push((e.clone(),record));
+        let result = async {
+            for (id, e, mut hold, mut done) in waiting {
+                tokio::select! { biased;
+                    _ = signal.cancelled() => return Err(reject("busy")),
+                    r = done.wait_for(|done| *done) => {
+                        r.map_err(|_| reject("unavailable"))?;
+                        continue;
+                    }
+                    r = hold.wait_for(|s| *s == StepState::Parked) => {
+                        r.map_err(|_| reject("unavailable"))?;
+                    }
+                }
+                let turns = self.held_execution_turns(id);
+                let record = e.projection.with_state(|p, v, s| {
+                    let row = s.session_metadata(id)?;
+                    let old_run = &row["run"];
+                    let run_id = old_run["id"].as_str().ok_or_else(|| reject("busy"))?;
+                    let queue = p.held_input().ok_or_else(|| reject("busy"))?;
+                    let leaf = v.leaf.as_deref().ok_or_else(|| reject("busy"))?;
+                    let mut run = json!({"id":run_id});
+                    for key in ["origin", "turnId"] {
+                        if let Some(value) = old_run.get(key) {
+                            run[key] = value.clone();
+                        }
+                    }
+                    let mut record = json!({"version":1,"session":id,"root":row["root"]});
+                    if let Some(parent) = row.get("parent") {
+                        record["parent"] = parent.clone();
+                    }
+                    record["run"] = run;
+                    record["leaf"] = leaf.into();
+                    record["queue"] = json!(queue);
+                    if let Some(turns) = turns {
+                        record["turns"] = turns.into();
+                    }
+                    Ok(record)
+                })?;
+                records.push((e.clone(), record));
             }
-            if signal.is_cancelled() || self.input.providers.busy().await || self.processes.live_count()!=0{return Err(reject("busy"));}
-            let values:Vec<_>=records.iter_mut().map(|(_,r)|r.take()).collect();self.input.store.lock().unwrap().put_held_runs(&values)?;
-            for (e,_) in &records {e.held.store(true,Ordering::Release);}
+            if signal.is_cancelled()
+                || self.input.providers.busy().await
+                || self.processes.live_count() != 0
+            {
+                return Err(reject("busy"));
+            }
+            let values: Vec<_> = records.iter_mut().map(|(_, r)| r.take()).collect();
+            self.input.store.lock().unwrap().put_held_runs(&values)?;
+            for (e, _) in &records {
+                e.held.store(true, Ordering::Release);
+            }
             Ok(records.len() as u64)
-        }.await;
+        }
+        .await;
         for (_, e) in entries {
             if !e.held.load(Ordering::Acquire) {
                 e.engine.step_hold.release();
@@ -57,12 +100,22 @@ impl Registry {
                     .lock()
                     .unwrap()
                     .interrupt_session_run(sid, run)?;
-                eprintln!("Held run interrupted: {}", err.message);
+                self.abandon_held_execution(sid)?;
+                eprintln!(
+                    "Held run interrupted: {}",
+                    crate::admission::diagnostic_message(&err.message)
+                );
             }
         }
         for id in plan.restore_sessions {
-            if !self.draining.load(Ordering::Acquire) {
-                self.restore(&id).await?;
+            if self.draining.load(Ordering::Acquire) {
+                break;
+            }
+            if let Err(err) = self.restore(&id).await {
+                eprintln!(
+                    "Session restore failed: {}",
+                    crate::admission::diagnostic_message(&err.message)
+                );
             }
         }
         Ok(())
@@ -72,7 +125,25 @@ impl Registry {
             return Err(reject("busy"));
         }
         let sid = record["session"].as_str().unwrap();
+        let (ancestors, is_execution) = {
+            let store = self.input.store.lock().unwrap();
+            let mut row = store.session_metadata(sid)?;
+            let is_execution = row.get("execution").is_some();
+            let mut ancestors = Vec::new();
+            while let Some(parent) = row["parent"].as_str() {
+                ancestors.push(parent.to_owned());
+                row = store.session_metadata(parent)?;
+            }
+            (ancestors, is_execution)
+        };
+        for ancestor in ancestors.iter().rev() {
+            self.restore(ancestor).await?;
+        }
         let e = self.restore(sid).await?;
+        // A completion can start a turn as soon as the parent is restored. That turn takes the held run's place.
+        if !is_execution && self.delivering_execution_completion(sid)? {
+            return Ok(());
+        }
         if !e
             .engine
             .read_transcript(|t| t.leaf_id() == record["leaf"].as_str())
@@ -98,6 +169,9 @@ impl Registry {
             }
             p.clear_interrupted_queue(s)
         })?;
+        if is_execution {
+            return self.resume_held_execution(sid, e, record["turns"].as_u64().unwrap_or(0));
+        }
         let id = record["run"]["id"].as_str().unwrap().to_owned();
         let sid = sid.to_owned();
         e.busy.store(true, Ordering::Release);

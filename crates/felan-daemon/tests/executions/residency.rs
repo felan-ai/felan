@@ -128,6 +128,45 @@ async fn parent_delivers_a_retained_completion_once_without_the_child() -> Resul
     pending_completion(true).await
 }
 
+#[tokio::test]
+async fn restoring_parent_starts_the_owed_completion_without_a_prompt() -> Result<()> {
+    let f = Fixture::new().await?;
+    let registry = &f.registry;
+    let root = f.root().await?;
+    let child = f.child(&root, true).await?;
+    registry.close(&root, false).await?;
+    registry.finish_execution(&f.row(&child)?, "completed", None)?;
+    registry.close(&child, false).await?;
+    assert_eq!(f.row(&child)?["execution"]["completionPending"], true);
+
+    let parent = registry.restore(&root).await?;
+    tokio::time::timeout(Duration::from_secs(5), async {
+        while f.row(&child)?["execution"]["completionPending"] == true {
+            tokio::time::sleep(Duration::from_millis(10)).await;
+        }
+        Ok::<(), Error>(())
+    })
+    .await
+    .expect("restored parent did not acknowledge the completion")?;
+    parent.engine.wait_for_idle().await;
+    registry.close(&root, false).await?;
+    let child_row = f.row(&child)?;
+    let mut execution = child_row["execution"].clone();
+    execution["completionPending"] = true.into();
+    registry.update_execution(&child_row, execution)?;
+    let restored = registry.restore(&root).await?;
+    assert_eq!(f.row(&child)?["execution"]["completionPending"], false);
+    assert_eq!(
+        restored.engine.read_transcript(|t| t
+            .entries()
+            .filter(|row| row["customType"] == COMPLETION)
+            .count()),
+        1
+    );
+    assert!(registry.entry(&child).is_err());
+    Ok(())
+}
+
 async fn pending_completion(evict_child_directly: bool) -> Result<()> {
     let f = Fixture::new().await?;
     let r = &f.registry;

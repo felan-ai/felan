@@ -1,0 +1,125 @@
+{
+  "root": {
+    "priorRevision": 4097,
+    "attachmentRevision": 4132,
+    "advance": 35,
+    "state": "idle",
+    "keptRunId": true,
+    "entries": [
+      {
+        "type": "message",
+        "role": "system"
+      },
+      {
+        "type": "felan-execution-completion",
+        "notices": [
+          {
+            "child": "finished",
+            "status": "completed",
+            "summary": "Finished before restart."
+          }
+        ]
+      },
+      {
+        "type": "message",
+        "role": "assistant",
+        "stopReason": "stop",
+        "text": [
+          "Root first reply after restart."
+        ]
+      },
+      {
+        "type": "message",
+        "role": "system"
+      },
+      {
+        "type": "felan-background-bash-completion",
+        "job": "finished",
+        "status": "completed"
+      },
+      {
+        "type": "message",
+        "role": "assistant",
+        "stopReason": "stop",
+        "text": [
+          "Root second reply after restart."
+        ]
+      },
+      {
+        "type": "felan-execution-completion",
+        "notices": [
+          {
+            "child": "running",
+            "status": "completed",
+            "summary": "Child finished after restart."
+          }
+        ]
+      },
+      {
+        "type": "message",
+        "role": "assistant",
+        "stopReason": "stop",
+        "text": [
+          "Root third reply after restart."
+        ]
+      }
+    ],
+    "history": [
+      {
+        "role": "system"
+      },
+      {
+        "role": "custom",
+        "customType": "felan-execution-completion"
+      },
+      {
+        "role": "assistant"
+      },
+      {
+        "role": "system"
+      },
+      {
+        "role": "custom",
+        "customType": "felan-background-bash-completion"
+      },
+      {
+        "role": "assistant"
+      },
+      {
+        "role": "custom",
+        "customType": "felan-execution-completion"
+      },
+      {
+        "role": "assistant"
+      }
+    ]
+  },
+  "child": {
+    "priorRevision": 4097,
+    "finalRevision": 8196,
+    "status": "completed",
+    "entries": [
+      {
+        "type": "felan-daemon-run-continued"
+      },
+      {
+        "type": "message",
+        "role": "assistant",
+        "stopReason": "stop",
+        "text": [
+          "Child finished after restart."
+        ]
+      }
+    ]
+  },
+  "requests": [
+    "script",
+    "finished",
+    "script",
+    "running",
+    "script",
+    "running",
+    "script",
+    "script"
+  ]
+}

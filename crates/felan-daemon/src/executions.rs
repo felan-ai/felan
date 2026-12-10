@@ -26,6 +26,7 @@ use std::{
     sync::{Arc, Mutex, atomic::Ordering},
     time::Duration,
 };
+use time::{OffsetDateTime, format_description::well_known::Rfc3339};
 use tokio::sync::{Mutex as AsyncMutex, watch};
 use uuid::Uuid;
 
@@ -64,6 +65,13 @@ struct Job {
     root: String,
     stop: CancellationToken,
     done: watch::Receiver<bool>,
+    turns: u64,
+}
+
+#[derive(Clone, Copy)]
+enum ExecutionStart {
+    Queued { concurrency: usize },
+    Held { turns: u64 },
 }
 
 pub(crate) struct Executions {
@@ -453,7 +461,7 @@ impl Registry {
         let rows = self.execution_rows(root, true)?;
         for row in rows {
             let id = text(&row["id"]);
-            let mut execution = row["execution"].clone();
+            let execution = &row["execution"];
             if execution.get("startedAt").is_some() || execution.get("completedAt").is_some() {
                 continue;
             }
@@ -464,47 +472,115 @@ impl Registry {
                 continue;
             }
             let Ok(entry) = self.entry(id) else { continue };
-            let stop = CancellationToken::new();
-            let (done, receiver) = watch::channel(false);
-            {
-                let mut jobs = self.executions.jobs.lock().unwrap();
-                if jobs.values().filter(|job| job.root == root).count() >= concurrency {
-                    break;
-                }
-                if jobs.contains_key(id) {
-                    continue;
-                }
-                jobs.insert(
-                    id.into(),
-                    Job {
-                        root: root.into(),
-                        stop: stop.clone(),
-                        done: receiver,
-                    },
-                );
+            self.spawn_execution(&row, entry, ExecutionStart::Queued { concurrency })?;
+        }
+        Ok(())
+    }
+
+    pub(crate) fn held_execution_turns(&self, id: &str) -> Option<u64> {
+        self.executions
+            .jobs
+            .lock()
+            .unwrap()
+            .get(id)
+            .map(|job| job.turns + 1)
+    }
+
+    pub(crate) fn resume_held_execution(
+        self: &Arc<Self>,
+        id: &str,
+        entry: Arc<Entry>,
+        turns: u64,
+    ) -> Result<()> {
+        let row = self.input.store.lock().unwrap().session_metadata(id)?;
+        self.spawn_execution(&row, entry, ExecutionStart::Held { turns })
+    }
+
+    pub(crate) fn abandon_held_execution(&self, id: &str) -> Result<()> {
+        let row = self.input.store.lock().unwrap().session_metadata(id)?;
+        if row
+            .get("execution")
+            .is_some_and(|e| e.get("completedAt").is_none())
+            && !self.executions.jobs.lock().unwrap().contains_key(id)
+        {
+            self.finish_execution(
+                &row,
+                "cancelled",
+                Some((
+                    "host_shutdown",
+                    "Execution was interrupted by daemon restart.",
+                )),
+            )?;
+        }
+        Ok(())
+    }
+
+    fn spawn_execution(
+        self: &Arc<Self>,
+        row: &Value,
+        entry: Arc<Entry>,
+        start: ExecutionStart,
+    ) -> Result<()> {
+        let id = text(&row["id"]);
+        let root = text(&row["root"]);
+        let held_turns = match start {
+            ExecutionStart::Held { turns } => Some(turns),
+            ExecutionStart::Queued { .. } => None,
+        };
+        let stop = CancellationToken::new();
+        let (done, receiver) = watch::channel(false);
+        {
+            let mut jobs = self.executions.jobs.lock().unwrap();
+            if jobs.contains_key(id) {
+                return if held_turns.is_some() {
+                    Err(Error::new("busy", "Execution is already running."))
+                } else {
+                    Ok(())
+                };
             }
+            if let ExecutionStart::Queued { concurrency } = start
+                && jobs.values().filter(|job| job.root == root).count() >= concurrency
+            {
+                return Ok(());
+            }
+            jobs.insert(
+                id.into(),
+                Job {
+                    root: root.into(),
+                    stop: stop.clone(),
+                    done: receiver,
+                    turns: held_turns.unwrap_or(0),
+                },
+            );
+        }
+        let mut execution = row["execution"].clone();
+        if held_turns.is_none() {
             execution["startedAt"] = stamp().into();
-            if let Err(e) = self.update_execution(&row, execution.clone()) {
+            if let Err(e) = self.update_execution(row, execution.clone()) {
                 self.executions.jobs.lock().unwrap().shift_remove(id);
                 return Err(e);
             }
-            let registry = self.clone();
-            let id = id.to_owned();
-            entry.busy.store(true, Ordering::Release);
-            entry.run_done.send_replace(false);
-            tokio::spawn(async move {
-                if let Err(e) = registry.run_execution(&id, &entry, &execution, stop).await {
-                    registry.fenced.store(true, Ordering::Release);
-                    eprintln!(
-                        "Execution failed to settle: {}",
-                        crate::admission::diagnostic_message(&e.message)
-                    );
-                }
-                registry.executions.jobs.lock().unwrap().shift_remove(&id);
-                done.send_replace(true);
-                entry.run_done.send_replace(true);
-            });
         }
+        let registry = self.clone();
+        let id = id.to_owned();
+        let root = root.to_owned();
+        entry.busy.store(true, Ordering::Release);
+        entry.run_done.send_replace(false);
+        tokio::spawn(async move {
+            let result = registry
+                .run_execution(&id, &entry, &execution, stop, held_turns)
+                .await;
+            registry.executions.jobs.lock().unwrap().shift_remove(&id);
+            done.send_replace(true);
+            entry.run_done.send_replace(true);
+            if let Err(e) = result.and_then(|()| registry.start_queued(&root)) {
+                registry.fenced.store(true, Ordering::Release);
+                eprintln!(
+                    "Execution failed to settle: {}",
+                    crate::admission::diagnostic_message(&e.message)
+                );
+            }
+        });
         Ok(())
     }
 
@@ -514,6 +590,7 @@ impl Registry {
         entry: &Arc<Entry>,
         execution: &Value,
         stop: CancellationToken,
+        held_turns: Option<u64>,
     ) -> Result<()> {
         let engine = &entry.engine;
         let request = &execution["request"];
@@ -523,10 +600,25 @@ impl Registry {
             .to_owned();
         let old_tools = engine.active_tools();
         let max_turns = request["maxTurns"].as_u64();
-        if max_turns == Some(1) {
+        let reached_limit = held_turns
+            .zip(max_turns)
+            .is_some_and(|(turns, max)| turns >= max);
+        let last_turn = held_turns
+            .zip(max_turns)
+            .is_some_and(|(turns, max)| turns == max.saturating_sub(1) && turns < max);
+        if last_turn || held_turns.is_none() && max_turns == Some(1) {
             engine.apply_tools(&[]);
-            prompt.push_str("\n\n");
-            prompt.push_str(SYNTHESIS);
+            if last_turn {
+                let message = json!({"role":"user","content":[{"type":"text","text":SYNTHESIS}],"timestamp":crate::lifecycle::now()});
+                entry.projection.with_state(|p, _, _| {
+                    p.observe_enqueue(&message, "steer", None);
+                    Ok(())
+                })?;
+                engine.restore_queued_message(false, message);
+            } else {
+                prompt.push_str("\n\n");
+                prompt.push_str(SYNTHESIS);
+            }
         } else if let Some(excluded) = request["excludedTools"].as_array() {
             engine.apply_tools(
                 &old_tools
@@ -543,12 +635,33 @@ impl Registry {
         })?;
         let timer = async {
             match request["timeoutMs"].as_u64() {
-                Some(ms) => tokio::time::sleep(Duration::from_millis(ms)).await,
+                Some(ms) => {
+                    let elapsed = held_turns
+                        .and_then(|_| {
+                            OffsetDateTime::parse(text(&execution["startedAt"]), &Rfc3339).ok()
+                        })
+                        .map_or(0, |started| {
+                            (OffsetDateTime::now_utc() - started)
+                                .whole_milliseconds()
+                                .clamp(0, i128::from(ms)) as u64
+                        });
+                    tokio::time::sleep(Duration::from_millis(ms.saturating_sub(elapsed).max(1)))
+                        .await;
+                }
                 None => std::future::pending().await,
             }
         };
-        let mut run = std::pin::pin!(engine.prompt(&prompt));
-        let result = if stop.is_cancelled() {
+        let mut run = std::pin::pin!(async {
+            if held_turns.is_some() {
+                engine
+                    .continue_held_run()
+                    .await
+                    .map(|()| felan_engine::Submission::Handled)
+            } else {
+                engine.prompt(&prompt).await
+            }
+        });
+        let result = if reached_limit || stop.is_cancelled() {
             Ok(felan_engine::Submission::Handled)
         } else {
             tokio::select! { biased;
@@ -567,8 +680,17 @@ impl Registry {
         if stop.is_cancelled() {
             engine.clear_queue();
         }
+        if held_turns.is_some() && result.is_err() {
+            let mut store = self.input.store.lock().unwrap();
+            let row = store.session_metadata(id)?;
+            if let Some(run) = row["run"]["id"].as_str() {
+                store.interrupt_session_run(id, run)?;
+            }
+        }
         entry.projection.with_state(|p, v, s| {
-            p.settle_run(s, v, s.session_metadata(id)?["run"]["id"].as_str())?;
+            if !entry.held.load(Ordering::Acquire) {
+                p.settle_run(s, v, s.session_metadata(id)?["run"]["id"].as_str())?;
+            }
             p.refresh(v, s)
         })?;
         let row = self.input.store.lock().unwrap().session_metadata(id)?;
@@ -581,6 +703,15 @@ impl Registry {
                     .map(|r| r["message"].clone())
             });
             match response.as_ref() {
+                _ if reached_limit => {
+                    let message =
+                        format!("Execution reached its {} turn limit", request["maxTurns"]);
+                    self.finish_execution(
+                        &row,
+                        "cancelled",
+                        Some(("turn_limit_reached", &message)),
+                    )?;
+                }
                 _ if result.is_err() => self.finish_execution(
                     &row,
                     "failed",
@@ -868,6 +999,7 @@ impl Registry {
 
     pub(crate) fn bind_execution_events(self: &Arc<Self>, identity: &SessionRef, entry: &Entry) {
         let registry = Arc::downgrade(self);
+        let parent = &identity.id;
         let identity = identity.clone();
         entry.engine.subscribe_events(Arc::new(move |event| {
             let felan_engine::SessionEvent::Json(event) = event else {
@@ -887,6 +1019,9 @@ impl Registry {
                     && r.entry(&identity.id)
                         .is_ok_and(|e| !e.held.load(Ordering::Acquire))
                 {
+                    if let Some(job) = r.executions.jobs.lock().unwrap().get_mut(&identity.id) {
+                        job.turns += 1;
+                    }
                     r.publish_executions(&identity.root, &identity.id)?;
                 }
                 if settled {
@@ -916,6 +1051,22 @@ impl Registry {
                 });
             }
         }));
+        if let Err(err) = self.deliver_completions(parent, false) {
+            eprintln!(
+                "Execution completion restore failed: {}",
+                crate::admission::diagnostic_message(&err.message)
+            );
+        }
+    }
+
+    pub(crate) fn delivering_execution_completion(&self, parent: &str) -> Result<bool> {
+        let rows = self.execution_rows(parent, false)?;
+        let deliveries = self.executions.deliveries.lock().unwrap();
+        Ok(rows.iter().any(|row| {
+            deliveries
+                .get(text(&row["id"]))
+                .is_some_and(|delivery| row["execution"]["deliveryId"] == delivery.as_str())
+        }))
     }
 
     fn deliver_completions(&self, parent: &str, at_turn_end: bool) -> Result<()> {
