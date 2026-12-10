@@ -8,7 +8,7 @@ The coordinating session adds an entry in the commit that fixes the defect or th
 
 | Group | Entries |
 | --- | ---: |
-| Defects of the Rust port | 111 |
+| Defects of the Rust port | 115 |
 | Bugs of the TypeScript original | 15 |
 | Defects of comparison tools, fixtures and recordings | 47 |
 
@@ -23,7 +23,7 @@ Counts by crate or tool are below. The shared WAL readiness check appears under 
 | `felan-catalog` | 2 | 0 | 0 |
 | `felan-cli` | 0 | 1 | 1 |
 | `felan-client` | 2 | 0 | 0 |
-| `felan-daemon` | 35 | 1 | 2 |
+| `felan-daemon` | 39 | 1 | 2 |
 | `felan-daemon-bin` | 4 | 1 | 0 |
 | `felan-engine` | 10 | 0 | 0 |
 | `felan-ext-claude-code` | 3 | 1 | 0 |
@@ -1275,6 +1275,50 @@ Counts by crate or tool are below. The shared WAL readiness check appears under 
 | Cause | The variable was not ported with the terminal driver. |
 | Fix | `afd9424e`, and `e4485e8c` for the file name in a directory, which the port first took from `/bin/date`. |
 | Held by | `write_log_matches_original` in `crates/felan-tui-screen/src/terminal/unix.rs`, against 23 bytes recorded from pi-tui. |
+
+### R-112 A production target dropped the row of a session whose store root is gone
+
+| Field | Record |
+| --- | --- |
+| Found | 2026-12-10. The store check (`migration/tools/store-copy`) on a copy of the user's store: after a start and a stop the original had 2,590 session rows and the Rust daemon 2,589. |
+| Where | `felan-daemon` |
+| Symptom | The user's `daemon-store-roots.json` names a root outside the agent directory that no longer exists, and one session has its file there. The Rust daemon deleted that session's row from the control database at start. The original keeps it. |
+| Cause | `allowed` in `crates/felan-daemon/src/ownership.rs` accepted a remembered root only inside the target's directory. That is the original's rule for an isolated target. For a production target the original accepts any root outside the runtime and the coordinator. The production target exists in the port only since `0dd4ba43`, behind a build feature, so no shipped build had the defect. |
+| Fix | `ce162b5f` |
+| Held by | The cases `production-known` and `production-unknown` of `migration/session-cases/store-reopen`, and the test `production_loads_a_missing_known_root_outside_the_agent_directory`, which runs with the feature `production-target`. |
+
+### R-113 Reopening a closed session wrote the store once
+
+| Field | Record |
+| --- | --- |
+| Found | 2026-12-10. The store check, first on its synthetic store: the four closed sessions had a revision one lower in the Rust daemon. |
+| Where | `felan-daemon` |
+| Symptom | A client that lists sessions saw one change where the original sends two, and the session's revision was one lower afterwards. A reopening that failed was never visible, where the original shows the session open and then closed again. |
+| Cause | `restore_from` in `crates/felan-daemon/src/session_lifecycle.rs` wrote `open` and `warm` in one update after the load. The original writes `open` before the load and `warm` after it (`apps/daemon/src/daemon/registry.ts` near line 609). |
+| Fix | `ce162b5f` |
+| Held by | The cases `reopen` and `reopen-failed-no-preview` of `migration/session-cases/store-reopen`. |
+
+### R-114 The codemode tool was ninth in the tool catalog
+
+| Field | Record |
+| --- | --- |
+| Found | 2026-12-10. The store check on a copy of the user's store: every one of 150 sessions listed the same 31 tools in both daemons in another order. |
+| Where | `felan-daemon` |
+| Symptom | With codemode on in the packaged host the Rust daemon listed `codemode` after `ls`, the original last. In a provider request it was 25th of 30, so the prompt cache prefix differed from the original's. |
+| Cause | The session's own extension was loaded before the configured extensions. The original loads it after them (`packages/agent-core/src/session.ts`). The scenarios of host `k15` have few extensions and did not show it. |
+| Fix | `b713bbe5` |
+| Held by | The cases `packaged-codemode-on` and `packaged-codemode-only` of `migration/session-cases/k33`. |
+
+### R-115 The output of a process of an earlier daemon was not found
+
+| Field | Record |
+| --- | --- |
+| Found | 2026-12-10. The store check on a copy of the user's store: for two roots `processes.read` answered `not_found` for resources that `processes.list` names. |
+| Where | `felan-daemon` |
+| Symptom | After a restart the process panel listed a finished background job of a child session and could not show its output. |
+| Cause | `detached_info` in `crates/felan-daemon/src/processes.rs` looked for the runtime of the session that started the job. A child session is not loaded after a restart. The log is in the root's storage, and the original reads it through the root. |
+| Fix | `63077f52` |
+| Held by | The case `restored-processes` of `migration/session-cases/restored-reads`. It still fails on the Rust daemon for another reason: a job that is still running is `interrupted` there (unit K36b). |
 
 ## Bugs of the TypeScript original found while porting
 
