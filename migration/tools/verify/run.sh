@@ -56,7 +56,7 @@ if has tools; then
   for t in migration/tools/*/*.test.mjs packaging/*.test.mjs; do printf "%s: " $t; node --test $t 2>&1 | /usr/bin/grep -E "^# (pass|fail|skipped)" | tr '\n' ' '; echo; done
   for d in $D ts; do printf "live-process tests, %s daemon: " $(basename $d); FELAN_TEST_DAEMON=$d node --test migration/tools/session-compare/live-process.test.mjs 2>&1 | /usr/bin/grep -E "^# (pass|fail|skipped)" | tr '\n' ' '; echo; done
   # The branch is public. README.md beside this file lists the ten files that may name the home directory.
-  echo "tracked files that name the home directory or this machine: $(/usr/bin/git grep -l -e "$HOME" -e "$(hostname -s)" -- . | wc -l | tr -d ' ') (10 are known)"
+  echo "tracked files that name the home directory or this machine: $(/usr/bin/git grep -l -e "$HOME" -e "$(scutil --get LocalHostName)" -e "Mac\.localdomain" -- . | wc -l | tr -d ' ') (10 are known)"
 fi
 
 if has session; then
