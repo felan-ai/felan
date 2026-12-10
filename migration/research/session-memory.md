@@ -1,0 +1,115 @@
+# Loaded-session memory and eviction
+
+Start by freeing the projected history cache when the last attachment detaches. The scratch change removed 78.1 MiB of live allocations across eight 10 MiB sessions, or 9.8 MiB each. Sharing immutable message content between the transcript and the agent would save more for a long history, but touches the path that builds model requests. The same daemon can keep a high RSS after eviction even when it has freed most of the live session allocations.
+
+## Method
+
+The Rust release build came from an archive of `6eea422e`. The reference ran under Node 22.23.4. Both used the packaged host, including codemode, with the Powerline footer off. The generator made version 3 Pi JSONL root sessions with 16 KiB unescaped ASCII text blocks in alternating user and assistant messages. It seeded the model and thinking entries. It ran a loopback scripted provider with no allowed requests. No real store, model, credentials or other fixture runs entered the measurement.
+
+Each size got a new daemon. The driver sampled RSS after readiness, after a cold `sessions.list`, and after attach and a complete paginated walk of `session.history` and `session.tree`. It waited 350 ms before each sample. It confirmed the seed entries and warm residency before measuring a loaded case. For eviction it held all eight attachments through the loaded sample, then detached and waited for `sessions.list` to report `evicted` for all eight. It did the same thing twice. A separate diagnostic used eight new sessions in round two. It read Darwin allocator counters or glibc `mallinfo2`, tested allocator reclamation after eviction, and asked V8 to collect in the TypeScript daemon. `malloc_history`, `heap` and `vmmap` on a separate Rust run identify live allocation stacks.
+
+All rows below are single runs, including each side of an A/B pair. Numbers are MiB unless labelled otherwise. Mac RSS is `ps` RSS and Linux RSS is `VmRSS`. RSS includes resident allocator pages that do not contain live objects, and it can fall under compression or memory pressure without a free. Other builds and Docker were active. The report does not draw conclusions from run time. Live allocator bytes are a better guide to attribution than small RSS differences. These are independent root sessions, not a reconstruction of the earlier child-session-heavy store run. Transcript byte count is not a universal predictor for tool results, images, branch-heavy transcripts, or projects with large context files. The earlier coordinator run reported 1,664 MiB of original RSS and 3,451 MiB of Rust RSS after 150 sessions. Those supplied single-run numbers are not a baseline for this experiment. Eviction timing can account for part of that gap, but the same-cohort macOS result also shows a difference in RSS after both daemons evict.
+
+## 1. What one loaded session costs
+
+Subtract the listed baseline to get the marginal RSS of opening and paging one session. This includes the effects of parse and response allocations that the allocator may keep after the response. It is not a count of the session's heap objects.
+
+| JSONL size | macOS original, listed to loaded | macOS Rust, listed to loaded | macOS original delta | macOS Rust delta |
+| --- | ---: | ---: | ---: | ---: |
+| 100 KiB | 195.0 to 201.7 | 56.4 to 75.1 | 6.7 | 18.8 |
+| 1 MiB | 195.6 to 205.0 | 56.4 to 79.0 | 9.4 | 22.6 |
+| 10 MiB | 199.3 to 256.4 | 55.9 to 144.5 | 57.1 | 88.6 |
+| 50 MiB | 196.2 to 320.7 | 57.0 to 339.3 | 124.5 | 282.3 |
+
+Linux ran in an arm64 Docker container with glibc 2.36 and networking disabled apart from loopback. The Rust probe was loaded, but did not call `malloc_trim` in a one-session case.
+
+| JSONL size | glibc original | glibc Rust, listed to loaded | glibc Rust delta |
+| --- | --- | ---: | ---: |
+| 100 KiB | Not measured | 59.2 to 76.0 | 16.8 |
+| 1 MiB | Not measured | 59.7 to 82.5 | 22.8 |
+| 10 MiB | Not measured | 59.7 to 130.6 | 70.9 |
+| 50 MiB | Not measured | 59.7 to 271.6 | 211.9 |
+
+The available build of the original had the macOS Koffi binary. The original Linux daemon could not start without its Linux binary. An offline build of the pinned Koffi source failed on `napi_float16_array` and `Napi::Value` errors. No install or TypeScript build ran, and no glibc numbers were inferred for the original.
+
+## 2. What eviction gives back
+
+The ordinary macOS run used eight 10 MiB transcripts and replayed the same eight in round two. There was no forced collection or allocator reclaim in this run.
+
+| Daemon | Listed | Loaded 1 | Evicted 1 | Loaded 2 | Evicted 2 | RSS drop in rounds 1 and 2 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Original | 197.8 | 336.4 | 117.1 | 339.5 | 114.6 | 219.3 and 224.9 |
+| Rust | 56.2 | 448.0 | 324.5 | 430.7 | 329.2 | 123.6 and 101.6 |
+
+The Rust daemon did not return to startup RSS. It did return to roughly the same level after both evictions. That observation alone does not distinguish an allocator that keeps pages from a live cache or leak. Compare the live allocator samples below before interpreting the RSS. The original dropped below the initial RSS, so the drop cannot be assigned entirely to the eight sessions.
+
+The probe run below opened a disjoint second cohort with the same transcript sizes. It used the loaded and evicted samples to measure what remained live. V8 numbers are after forced GC. Darwin native numbers are in-use malloc bytes, not VM reservations. V8 and native numbers measure different allocator views. Do not add them to estimate RSS.
+
+| macOS diagnostic | Ready | Loaded 1 | Evicted 1 | Loaded 2 | Evicted 2 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Original V8 live | 71.6 | 164.0 | 74.3 | 165.8 | 76.7 |
+| Original native live | 12.2 | 35.3 | 11.3 | 35.6 | 11.7 |
+| Rust native live | 21.7 | 335.0 | 27.5 | 341.1 | 31.9 |
+| Rust native reserved | 62.4 | 405.6 | 374.4 | 411.3 | 378.4 |
+| Rust RSS before reclaim | 55.8 | 452.3 | 394.7 | 452.9 | 376.9 |
+
+Rust freed 307.5 MiB and 309.1 MiB of live allocations at the two evictions. At least 374.4 MiB of native allocator space remained reserved. The Darwin pressure-relief call returned zero at both Rust checkpoints and did not move RSS there. In the original, V8 still reported 165.5 and 168.8 MiB in use at the two eviction checkpoints before explicit GC. After collection it reported 74.3 and 76.7 MiB. The Rust gap between reserved and live bytes is allocator retention, not another live copy of all eight transcripts. These two rounds do not prove the absence of a smaller leak.
+
+The glibc run repeated the same eight sessions. `malloc_trim` ran only after the evicted RSS sample. The TypeScript glibc comparison was unavailable for the reason above.
+
+| glibc Rust | Listed or ready | Loaded 1 | Evicted 1 | Loaded 2 | Evicted 2 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| RSS before trim | 59.7 | 419.7 | 419.0 | 417.9 | 416.6 |
+| RSS after trim | Not called | Not called | 86.6 | Not called | 87.5 |
+| Native live bytes | 26.0 | 353.5 | 32.4 | 353.5 | 32.4 |
+
+Before trim, RSS barely moved although the allocator reported about 321 MiB fewer live bytes after each eviction. Trimming returned 332.4 MiB and 329.0 MiB of RSS in the two rounds. The second round returned to the first round's live and post-trim RSS levels. That separates page retention from a leak of the released session payload in this fixture. It does not show that calling `malloc_trim` on each eviction is a good shipping policy.
+
+## 3. What the session holds
+
+The macOS Rust stack profile used one 10 MiB transcript. `malloc_history -callTree` reported 22.6 MiB live at readiness and 68.9 MiB after the walk. `vmmap` reported physical footprint of 38.8 and 142.0 MiB. The native counter measured 22.6 and 68.9 MiB. Stack logging was active for most of the run and changes RSS. A separate normal Rust allocation probe gave 21.7 to 60.6 MiB. Use the stack samples to identify owners, not as exact allocator-independent costs.
+
+| Held data | Original | Rust on one 10 MiB fixture |
+| --- | --- | --- |
+| Parsed transcript | Pi `SessionManager` keeps entries and a by-ID map in `core/session-manager.js`. | About 14.8 MiB under `Transcript::open_with` and `load_entries`. `felan-session/src/transcript.rs` keeps `file_entries`, `entries`, an ID index and labels. The two vectors share entry allocations. `SessionView::read_transcript` shares the visible `Arc<Vec<Arc<Value>>>`. |
+| Agent message context | In Pi, the ordinary message projection keeps `entry.message` references. Edited and synthesized messages can differ. The V8 probe measured 71.1 MiB at startup and 85.1 MiB live after full GC with the session attached. It did not break that 14.1 MiB increase down by type. | About 14.0 MiB under `MemoryContext::hook` through `AgentSession::append_custom` and `build_session_context`. `felan-session/src/context.rs` creates owned `Value`s. `felan-agent/src/contract.rs` stores `Vec<AgentMessage>` and `AgentMessage` is `Value`. Composition sets it in `felan-engine/src/lib.rs`; appending the memory message replaces it in `felan-engine/src/run.rs`. This is a second message representation, not a second `Transcript`. |
+| Wire history and tree | `apps/daemon/src/daemon/projection.ts` holds a per-session message cache and builds a page from the current branch. Tree queries are separate from that cache. | About 11.6 MiB attributed to `SessionProjection::message` under the two history paths. `crates/felan-daemon/src/projection.rs` keeps `Cached` projected `Value`s, with an encoded cap of 12 MiB and a count cap of twice the page limit. `projection/snapshot.rs` constructs pages on demand. `session_tree.rs` walks a temporary tree and renders a page. The profile did not show a retained copy of that tree. Its transient work can still grow RSS. |
+| Tool, command and model descriptions | `projection.ts` caches a serialized catalog, its digest and the parsed value per projection. The fixture returned 31 tools, 16 commands and one model. | About 206 KiB in the catalog build stack, before other tool and model state. `session_lifecycle.rs` keeps an `Arc<Value>` per session plus registered descriptions and sources, command values, a watched `Arc<Vec<Value>>` of available models, and model and skill generation state. `felan-engine/src/tools.rs` and `felan-extension/src/runner.rs` separately hold executable tools and hooks. The process-wide `BuiltinCatalog` was already 17.3 MiB at readiness and is shared. |
+| System prompt and context files | The fixture had no project instructions or skills. It still got the packaged memory context at startup. | `PromptOptions` in `felan-engine/src/lib.rs` holds the preamble, paths, skill metadata and the append text. The built-in preamble is 2,555 bytes. Prompt assembly in `felan-engine/src/prompt.rs` and per-turn project data are not an extra persistent copy of transcript messages. The fixture had zero project context files. There is no measured saving for sharing variable instructions or skills. |
+| Extension state | The same packaged extensions ran. The startup memory context adds one custom tree entry per opening in the measured fresh cases. The experiment did not take a per-extension V8 heap snapshot. | `registry::Entry` keeps scoped services, `AgentSession`, process runtime and UI. Each session loads the runner and registrations in `session_lifecycle.rs`. `ext-context` owns its session state, `ext-mcp` owns a lifecycle and server config, `ext-insights` owns a session view and queue, and `ext-prompt-history` owns presentation state. `ext-subagents` binds tool handlers to session services. `ext-codemode` installs declarations and execution closures. We did not invoke those tools. `ext-powerline` did not start its footer worker. The memory extension's 14.0 MiB stack is nearly all the agent context rebuild above, not 14.0 MiB of its own state. The remaining extension bytes were not isolated from registrations and other session state. |
+| SQLite and store | `DaemonControlStore` retains the committed object rows and serialized persistence records, including after eviction. Its JavaScript rows are part of the V8 heap, not native `malloc` bytes. | `ControlStore` owns one SQLite connection and global `ControlState` and `Rows`. The exported SQLite allocator counter was 595,344 bytes ready, 667,024 bytes with one session warm, and 1,179,024 bytes with eight warm in the scratch control. These are process totals. `ControlState` and `Rows` use Rust allocations outside that counter. |
+
+For a finer view of extensions, the table below groups inclusive live allocation stacks by the first resolved `felan_ext_*` frame on each branch of the same macOS profile. It excludes descendants of an already counted frame. A state allocation can be attributed to the caller, a generic registration or an inlined function, so these one-run numbers describe stack attribution, not sizes of extension structs.
+
+| Rust extension stacks | Attributed live KiB |
+| --- | --- |
+| Memory | 14,431, almost all the agent context rebuild |
+| Subagents, RTK optimizer | 341, 317 |
+| Background bash, tasks, web access, ask user, Prewalk, browser | 79, 72, 57, 48, 42, 35 |
+| Codex, session compaction, Claude Code, fusion | 21, 18, 13, 6 |
+| Codebase Memory, DiscreteStack, MCP, MarkItDown, context, output style | 5.4, 4.2, 3.4, 3.3, 3.0, 2.8 |
+| Context view, prompt history, insights, Antigravity, model tools, session title | 2.1, 1.9, 1.8, 1.5, 1.2, 1.0 |
+| Felan API, codemode, Powerline | No distinct attributable stack. This does not imply zero bytes. |
+
+The other call stacks include per-session providers and services, projection IDs and indexes, request and socket state, and allocations without an identified owner. The named buckets are rounded inclusive stack totals. They are not exhaustive object accounting, and nested labels in the same stack must not be added twice. The extension service cache in `session_history.rs` is not the `session.history` wire operation. Its `Loaded` entries are bounded to 32 entries and 64 MiB with a 30-second idle timer, per service instance. The fixture did not call it.
+
+## 4. What survives a session
+
+| State after opening | Original | Rust |
+| --- | --- | --- |
+| Control rows | `apps/daemon/src/daemon/control-store.ts` keeps `state` and `PersistedRows` for the daemon lifetime. Rows do not disappear on ordinary eviction. | `felan-store/src/store.rs` keeps `ControlState.sessions`, including committed projections. `felan-store/src/rows.rs` keeps serialized `Cached.data` and row identity separately to avoid rewriting unchanged rows. The eight-session scratch control had 8 session rows, 2,048 projection rows, and 280,192 bytes of serialized row data in those two tables. There were no durable requests, interactions, continuations, or resources in this fixture. |
+| Legacy discovery and previews | `registry.ts` retains previews by session ID and deletes them on deletion or discarded drafts. Its legacy lookup may allocate while finding unregistered files. | `legacy.rs` builds its listing from owned headers on demand. It does not keep a parsed legacy transcript cache. Execution `Summaries` in `executions/records.rs` is separate and does not populate from this root-only walk. |
+| Logs, processes and remote state | The fixture had no commands, resumed executions, or remote session publication. | `agent_logs.rs` sends log items through bounded subscriber queues and reads files on demand. Registry `Executions`, processes and remote indexes may hold state for their own lifetimes. The fixture does not exercise those paths. |
+
+The distinct-cohort diagnostic left 4.4 MiB more Rust native allocations live after opening eight new sessions in round two. SQLite accounted for 599,040 more bytes of live native allocations. The original left 2.4 MiB more post-GC V8 heap live and 0.4 MiB more native heap live. This is a net difference between checkpoints. It includes metadata, caches and other daemon state, and does not assign all remaining bytes to store rows. The glibc Rust repeat kept 8 session rows and 2,048 projection rows after both evictions. Their serialized data totalled 280,024 bytes each time. The small control rows show why freeing the loaded registry entry does not restore a new daemon byte for byte. They do not account for hundreds of MiB of persistent Rust RSS in this fixture. A store with many rich projections or pending requests can retain more. The experiment does not bound cold memory for all such stores.
+
+## 5. What to share or free first
+
+| Rank | Change and files | Scratch result, one run per side | Behavior risk and check |
+| --- | --- | --- | --- |
+| 1 | Drop `SessionProjection::cache` on the last detach in `felan-daemon/src/registry.rs` and `projection/live.rs`. Also consider a total byte budget for warm sessions if many clients remain attached. | 78.1 MiB fewer live bytes across eight 10 MiB sessions after detach, or 9.8 MiB per session. In that run the variant's own RSS fell from 451.5 to 408.6 MiB on detach. The 32-session 100 KiB case saved 3.7 MiB live, about 118 KiB per session. | Low for idle detached sessions. Rebuilding must use the same source, message ID, origin, projector and byte counts. An active detached run can repopulate the cache. Record reconnects, projection edits and streamed frames before shipping. |
+| 2 | Share immutable text and content between `felan-session/src/context.rs`, the `AgentContext` in `felan-agent`, and `felan-engine/src/{lib,run}.rs`. Keep per-branch edited messages and per-request hook mutations separate. | Omitting the agent history in a diagnostic build removed 11.5 MiB live at 10 MiB and 57.2 MiB at 50 MiB. It removed 91.7 MiB across eight 10 MiB sessions. Omitting messages is not a usable fix. | High. Keep the same compaction boundaries, extension context, model request bytes and native event bytes. Use an owned copy only where a hook changes the message. Prove this against the model request recordings, including edits and compaction. |
+| 3 | Share identical rendered catalogs across sessions using weak references in `felan-daemon/src/session_lifecycle.rs`. The fixture catalog is 30,428 wire bytes in both daemons. | Sharing by ordered serialized bytes removed 5.7 MiB live across 32 sessions with the same catalog, about 183 KiB per session across the cohort. The eight-session case saved 1.2 MiB. | Low for the final immutable JSON if equality includes key and list order. Keep invalidation for tool names, skill generation, and available models. The scratch build interns the rendered value only. Tool and command handlers still belong to the session. |
+| 4 | Share static schema and prompt fragments after the above changes. Consider `Arc` or static references for built-in declarations and the preamble. | No separate schema or prompt A/B. The 2,555-byte preamble is the maximum raw text saving from sharing that preamble per additional session. | Do not pool whole prompts by root ID alone. Model and tool selection, skills, settings, working directory, child instructions and context edits may differ. Do not share tool executors, UI registrations or mutable extension state. |
+
+The scratch comparisons matched 90 session scans for the three probes. They matched the full ordered seeded history and tree entries, counts and catalog hashes. They did not compare unsolicited frames or execute model requests. The 20 initial macOS pairs also matched across the seeded entries and catalog. The initial raw reports differed on `tree.extra` because the runtime-generated memory summaries named different fixture directories. Replacing only those directory prefixes for analysis gave 20 of 20 identical extra summaries. This is not a product difference. No production code change is proposed as proven wire-compatible by this benchmark alone.

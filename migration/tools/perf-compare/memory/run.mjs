@@ -1,0 +1,300 @@
+import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
+import { existsSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
+import { networkInterfaces, userInfo } from 'node:os';
+import { isAbsolute, join } from 'node:path';
+import { setTimeout as delay } from 'node:timers/promises';
+import { fileURLToPath } from 'node:url';
+import { parseArgs } from 'node:util';
+import { provider as scriptedProvider } from '../../session-compare/provider.mjs';
+import { openClient, readiness } from './wire.mjs';
+import { bounded, cleanup, isolate, sandboxProfile, startChild } from '../isolation.mjs';
+import { seed } from './fixture.mjs';
+
+const { values } = parseArgs({ options: {
+  rust: { type: 'string' }, engine: { type: 'string', default: 'both' },
+  host: { type: 'string', default: 'packaged' }, output: { type: 'string' },
+  sizes: { type: 'string', default: '100,1024,10240,51200' },
+  cohort: { type: 'string', default: '8' }, 'cohort-size': { type: 'string', default: '10240' },
+  payload: { type: 'string', default: '16384' }, profile: { type: 'string' },
+  probe: { type: 'string' }, gc: { type: 'boolean' }, reclaim: { type: 'boolean' },
+  variant: { type: 'string' }, 'one-round': { type: 'boolean' }, 'fresh-second': { type: 'boolean' }, 'store-stats': { type: 'boolean' },
+} });
+const engines = values.engine === 'both' ? ['ts', 'rust'] : [values.engine];
+assert(engines.every(e => ['ts', 'rust'].includes(e)));
+assert(!engines.includes('rust') || (values.rust && isAbsolute(values.rust)));
+assert(values.output && isAbsolute(values.output));
+assert(['darwin', 'linux'].includes(process.platform));
+if (process.platform === 'linux') {
+  const addresses = Object.values(networkInterfaces()).flat();
+  const routes = readFileSync('/proc/net/route', 'utf8').trim().split('\n').slice(1);
+  assert(existsSync('/.dockerenv') && addresses.length && addresses.every(addr => addr.internal)
+    && routes.every(line => /^lo\s/.test(line)), 'Use a container with --network none.');
+}
+assert(!values.profile || (process.platform === 'darwin' && isAbsolute(values.profile)));
+assert(!values.probe || isAbsolute(values.probe));
+assert(!values.variant || (values.engine === 'rust' && ['omit-agent-history', 'clear-page-cache', 'share-catalog'].includes(values.variant)));
+assert(!(values.gc || values.reclaim) || values.probe, 'GC and reclaim need the allocator probe');
+assert(!(values['fresh-second'] && values['one-round']));
+assert.equal(process.versions.node, '22.23.4');
+const integer = (text, min, max) => {
+  const n = Number(text);
+  assert(Number.isSafeInteger(n) && n >= min && n <= max, `Invalid number: ${text}`);
+  return n;
+};
+const sizes = values.sizes === '' ? [] : values.sizes.split(',').map(n => integer(n, 32, 51200));
+const cohort = integer(values.cohort, 0, 100), cohortSize = integer(values['cohort-size'], 32, 51200);
+const payload = integer(values.payload, 1024, 65536);
+const importPath = relative => fileURLToPath(new URL(relative, import.meta.url));
+const signaler = new AbortController();
+const { signal } = signaler;
+for (const name of ['SIGINT', 'SIGTERM']) process.once(name, () => signaler.abort(new Error(name)));
+
+async function launch(fixture, engine, port) {
+  const executable = engine === 'rust' ? [values.rust] : [
+    process.execPath, '--import', importPath('../target-hook.mjs'),
+    ...(values.probe ? ['--expose-gc', '--import', importPath('./v8-probe.mjs')] : []),
+    importPath('../../../../apps/felan/dist/daemon-host.js'),
+  ];
+  const env = [];
+  if (values.profile) env.push('MallocStackLogging=lite');
+  if (values.variant) env.push(`FELAN_MEMORY_VARIANT=${values.variant}`);
+  if (values.probe) {
+    env.push(`FELAN_MEMORY_PROBE=${join(fixture.root, 'sample')}`, `FELAN_MEMORY_GC=${Number(values.gc ?? false)}`,
+      `${process.platform === 'darwin' ? 'DYLD_INSERT_LIBRARIES' : 'LD_PRELOAD'}=${values.probe}`);
+  }
+  const macSandbox = () => sandboxProfile(fixture, port) + `
+(deny file-read* file-write*
+  (subpath ${JSON.stringify(join(userInfo().homedir, '.felan-rust-trial'))})
+  (regex #"^/(private/)?tmp/felan-store-copy[^/]*(/|$)"))`;
+  const [file, ...args] = [
+    ...(process.platform === 'darwin' ? ['/usr/bin/sandbox-exec', '-p', macSandbox()] : []),
+    '/usr/bin/env', ...env, ...executable, JSON.stringify(fixture.target), '--host-config', fixture.hostConfig,
+  ];
+  const child = startChild(fixture, file, args, ['ignore', 'ignore', 'pipe', 'pipe']);
+  let stderr = '';
+  child.stderr.setEncoding('utf8').on('data', data => { stderr = (stderr + data).slice(-4096); });
+  const channel = child.stdio[3];
+  channel.on('error', () => {});
+  try {
+    const ready = await Promise.race([bounded(readiness(channel), 20_000, 'Daemon readiness'), child.done.then(exit => {
+      throw new Error(`Launcher exited: ${JSON.stringify(exit)}`);
+    })]);
+    assert.equal(ready.re, 'launch');
+    assert.equal(ready.state, 'ready');
+    assert.equal(ready.outcome, 'accepted');
+    assert.equal(ready.identity.agentDir, fixture.agent);
+    assert.equal(ready.identity.namespaceId, fixture.target.namespaceId);
+    assert.deepEqual(ready.identity.rootSet, [fixture.directory]);
+    const client = await openClient(fixture, ready.identity, signal);
+    await new Promise((resolve, reject) => channel.write(Buffer.from([1]), error => error ? reject(error) : resolve()));
+    channel.end();
+    return { child, client, identity: ready.identity, async stop() {
+      client.close();
+      assert(child.kill('SIGTERM'), 'The fixture daemon exited before teardown');
+      const exit = await bounded(child.done, 8000, 'Daemon stop');
+      assert.equal(exit.code, 0, `Daemon stop ${JSON.stringify(exit)}: ${stderr}`);
+    } };
+  } catch (error) {
+    channel.destroy();
+    let log = '';
+    try { log = readFileSync(join(fixture.directory, 'runtime/stderr.log'), 'utf8').slice(-4000); }
+    catch (e) { if (e.code !== 'ENOENT') throw e; }
+    throw new Error(`${error.message}: ${stderr} ${log}`, { cause: error });
+  }
+}
+
+function rss(pid) {
+  const kb = process.platform === 'darwin' ? execFileSync('/bin/ps', ['-o', 'rss=', '-p', String(pid)], { encoding: 'utf8' }).trim()
+    : readFileSync(`/proc/${pid}/status`, 'utf8').match(/^VmRSS:\s+(\d+) kB$/m)?.[1];
+  assert.match(kb, /^\d+$/);
+  return Number(kb) * 1024;
+}
+
+async function awaitFile(path, tag) {
+  const end = performance.now() + 5000;
+  for (;;) {
+    try {
+      const sample = JSON.parse(readFileSync(path, 'utf8'));
+      if (sample.tag === tag) return sample;
+    } catch (error) { if (error.code !== 'ENOENT') throw error; }
+    assert(performance.now() < end, `Probe did not write ${path}`);
+    await delay(50, undefined, { signal });
+  }
+}
+
+async function storeStats(fixture) {
+  const { DatabaseSync } = await import('node:sqlite');
+  const db = new DatabaseSync(join(fixture.agent, 'daemon-control/control.sqlite'), { readOnly: true });
+  try {
+    return Object.fromEntries(['sessions', 'projections', 'requests', 'interactions', 'continuations', 'resources'].map(name => [name,
+      db.prepare(`SELECT count(*) AS rows, coalesce(sum(length(CAST(data AS BLOB))), 0) AS bytes FROM ${name}`).get(),
+    ]));
+  } finally { db.close(); }
+}
+
+async function sample(fixture, daemon, engine, label, phase, extended = true) {
+  await delay(350, undefined, { signal });
+  const pid = daemon.child.pid;
+  assert.equal(daemon.child.exitCode, null, 'Fixture daemon is no longer running');
+  const out = { rss: rss(pid) };
+  if (extended && values.probe) {
+    const path = join(fixture.root, 'sample');
+    const tag = `${values.reclaim && phase.startsWith('evicted') ? 'trim:' : ''}${label}:${phase}`;
+    writeFileSync(`${path}.request`, tag);
+    renameSync(`${path}.request`, path);
+    out.native = await awaitFile(`${path}.native`, tag);
+    if (engine === 'ts') out.v8 = await awaitFile(`${path}.v8`, tag);
+    out.rssAfterProbe = rss(pid);
+  }
+  if (extended && values.profile) {
+    for (const [tool, args] of [['vmmap', ['-summary', String(pid)]], ['heap', ['-s', String(pid)]],
+      ...(engine === 'rust' ? [['malloc_history', [String(pid), '-callTree']]] : [])]) {
+      const path = `${values.profile}-${engine}-${label}-${phase}-${tool}.txt`;
+      try {
+        const stdout = execFileSync(`/usr/bin/${tool}`, args, { timeout: 45_000, maxBuffer: 64 * 1024 * 1024, encoding: 'utf8' });
+        writeFileSync(path, stdout);
+      } catch (error) {
+        writeFileSync(path, `${error.message}\n${error.stdout ?? ''}\n${error.stderr ?? ''}`);
+        (out.profileErrors ??= []).push(tool);
+      }
+    }
+  }
+  if (values['store-stats']) out.store = await storeStats(fixture);
+  return out;
+}
+
+async function list(client) {
+  let cursor;
+  const out = new Map();
+  do {
+    const { result } = await client.request('sessions.list', { limit: 256, ...(cursor ? { cursor } : {}) });
+    assert(!cursor || cursor !== result.cursor, 'Repeated sessions.list cursor');
+    for (const row of result.entries) {
+      assert(!out.has(row.session), `Listed twice: ${row.session}`);
+      out.set(row.session, row.residency);
+    }
+    cursor = result.cursor;
+  } while (cursor);
+  return out;
+}
+
+async function scan(client, op, params, session, seeded) {
+  let cursor, pages = 0, entries = 0;
+  const digest = createHash('sha256'), fullDigest = createHash('sha256');
+  const seen = new Set(), extra = [];
+  do {
+    const { result } = await client.request(op, { ...params, ...(cursor ? { cursor } : {}) }, session);
+    assert(!cursor || cursor !== result.cursor, `${op}: repeated cursor`);
+    pages++;
+    for (const entry of result.entries) {
+      const id = op === 'session.history' ? entry.entryId : entry.id;
+      assert(!seen.has(id), `${op}: repeated entry ${id}`);
+      seen.add(id);
+      const value = op === 'session.history' ? [id, entry.role, entry.content] : [id, entry.parent ?? null, entry.kind];
+      if (seeded.has(id)) {
+        digest.update(JSON.stringify(value) + '\n');
+        fullDigest.update(JSON.stringify(entry) + '\n');
+      } else extra.push({ kind: entry.kind, role: entry.role });
+      entries++;
+    }
+    cursor = result.cursor;
+  } while (cursor);
+  assert([...seeded].every(id => seen.has(id)), `${op}: missing seed entries`);
+  return { pages, entries, extra, digest: digest.digest('hex'), fullDigest: fullDigest.digest('hex') };
+}
+
+async function load(daemon, fixtureRow, attached) {
+  const { client, identity } = daemon;
+  const { name, messages, entries } = fixtureRow;
+  const { result } = await client.request('attach', { expected: identity }, name);
+  attached.set(name, result.attachmentId);
+  const snapshot = result.snapshot;
+  const ids = Array.from({ length: entries }, (_, i) => (i + 1).toString(16).padStart(8, '0'));
+  const history = await scan(client, 'session.history', { branch: snapshot.branch, revision: snapshot.revision }, name, new Set(ids.slice(-messages)));
+  const tree = await scan(client, 'session.tree', {}, name, new Set(ids));
+  assert.equal(history.entries, messages, `${name}: incomplete history`);
+  return { seededEntries: entries, history, tree, catalog: {
+    tools: snapshot.catalog.tools?.length, bytes: Buffer.byteLength(JSON.stringify(snapshot.catalog)), commands: snapshot.catalog.commands?.length, models: snapshot.catalog.models?.length,
+    digest: createHash('sha256').update(JSON.stringify(snapshot.catalog)).digest('hex'),
+  } };
+}
+
+async function waitCold(client, names) {
+  const end = performance.now() + 100_000;
+  for (;;) {
+    signal.throwIfAborted();
+    const rows = await list(client);
+    const states = names.map(name => rows.get(name));
+    if (states.every(state => state === 'evicted')) return states.length;
+    assert(states.every(state => state === 'warm' || state === 'evicted'), `Unexpected residency: ${JSON.stringify(states)}`);
+    assert(performance.now() < end, 'Not every session became evicted in 100 seconds');
+    await delay(2000, undefined, { signal });
+  }
+}
+
+const report = { platform: process.platform, arch: process.arch, node: process.version,
+  glibc: process.report.getReport().header.glibcVersionRuntime, host: values.host, payload, variant: values.variant, freshSecond: values['fresh-second'] ?? false, cases: [] };
+function record(row) {
+  report.cases.push(row);
+  writeFileSync(values.output, JSON.stringify(report, null, 2) + '\n');
+  console.log(JSON.stringify({ engine: row.engine, name: row.name, error: row.error,
+    measurements: Object.fromEntries(Object.entries(row.samples).map(([key, value]) => [key, value.rss])) }));
+}
+
+async function runCase(engine, name, count, kib, eviction) {
+  let fixture, provider, daemon;
+  const row = { engine, name, count, kib, samples: {}, rounds: [] };
+  try {
+    fixture = isolate(values.host);
+    const fresh = eviction && values['fresh-second'];
+    const seeds = Array.from({ length: fresh ? 2 * count : count }, (_, i) => seed(fixture, `memory-${i}`, kib * 1024, payload));
+    provider = await scriptedProvider(fixture, [], [], values.host, [], { settings: { builtinExtensions: { powerline: false } } });
+    const url = new URL(JSON.parse(readFileSync(join(fixture.agent, 'models.json'), 'utf8')).providers.m1.baseUrl);
+    assert.equal(url.hostname, '127.0.0.1');
+    daemon = await launch(fixture, engine, Number(url.port));
+    const measure = (phase, extended) => sample(fixture, daemon, engine, name, phase, extended);
+    row.samples.ready = await measure('ready');
+    const initial = await list(daemon.client);
+    assert.equal(initial.size, seeds.length, 'Not every generated session is listed');
+    assert(seeds.every(item => initial.get(item.name) === 'evicted'));
+    row.samples.listed = await measure('listed', false);
+    const waitForEviction = eviction && !values['one-round'];
+    for (let round = 1; round <= (waitForEviction ? 2 : 1); round++) {
+      const group = seeds.slice(fresh && round === 2 ? count : 0, fresh && round === 2 ? 2 * count : count);
+      const attached = new Map(), scans = [];
+      for (const input of group) scans.push(await load(daemon, input, attached));
+      const warm = await list(daemon.client);
+      assert(group.every(item => warm.get(item.name) === 'warm'));
+      row.samples[`loaded${round}`] = await measure(`loaded${round}`);
+      for (const [session, attachmentId] of attached) await daemon.client.request('detach', { attachmentId }, session);
+      row.samples[`detached${round}`] = await measure(`detached${round}`, !values.profile);
+      const cold = waitForEviction ? await waitCold(daemon.client, seeds.map(item => item.name)) : null;
+      if (waitForEviction) row.samples[`evicted${round}`] = await measure(`evicted${round}`);
+      row.rounds.push({ scans, cold });
+    }
+    provider.verify();
+    row.peakRss = process.platform === 'linux' ? Number(readFileSync(`/proc/${daemon.child.pid}/status`, 'utf8').match(/^VmHWM:\s+(\d+) kB$/m)[1]) * 1024 : undefined;
+    await daemon.stop();
+  } catch (error) {
+    row.error = error.message.replaceAll(fixture?.root ?? '\0', '<fixture>');
+  } finally {
+    daemon?.client.close();
+    provider?.close();
+    if (fixture) await cleanup(fixture);
+    record(row);
+  }
+}
+
+for (const engine of engines) {
+  for (const kib of sizes) {
+    signal.throwIfAborted();
+    await runCase(engine, `${kib}KiB`, 1, kib, false);
+  }
+  if (cohort) {
+    signal.throwIfAborted();
+    await runCase(engine, 'eviction', cohort, cohortSize, true);
+  }
+}
+if (report.cases.some(row => row.error || Object.values(row.samples).some(s => s.profileErrors?.length))) process.exitCode = 1;
