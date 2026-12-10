@@ -1,0 +1,82 @@
+[
+  {
+    "command": "printf child-first",
+    "kind": "detached",
+    "creator": "child",
+    "state": "exited",
+    "outputOffset": 0,
+    "exitCode": 0,
+    "controllable": false,
+    "reads": [
+      {
+        "outcome": "accepted",
+        "result": {
+          "data": "Yw==",
+          "offset": 0,
+          "nextOffset": 1,
+          "state": "exited",
+          "exitCode": 0
+        }
+      }
+    ]
+  },
+  {
+    "command": "printf child-second; exit 7",
+    "kind": "detached",
+    "creator": "child",
+    "state": "exited",
+    "outputOffset": 0,
+    "exitCode": 7,
+    "controllable": false,
+    "reads": [
+      {
+        "outcome": "accepted",
+        "result": {
+          "data": "Yw==",
+          "offset": 0,
+          "nextOffset": 1,
+          "state": "exited",
+          "exitCode": 7
+        }
+      }
+    ]
+  },
+  {
+    "command": "printf foreground; for ((i=0; i<200; i++)); do [ ! -f release-foreground ] || break; sleep 0.1; done; touch foreground-done",
+    "kind": "foreground",
+    "creator": "root",
+    "state": "missing",
+    "outputOffset": 0,
+    "controllable": false,
+    "reads": [
+      {
+        "outcome": "accepted",
+        "result": {
+          "data": "",
+          "offset": 0,
+          "nextOffset": 0,
+          "state": "missing"
+        }
+      }
+    ]
+  },
+  {
+    "command": "printf still-running; for ((i=0; i<200; i++)); do [ ! -f release-running ] || break; sleep 0.1; done; touch running-done",
+    "kind": "detached",
+    "creator": "child",
+    "state": "running",
+    "outputOffset": 0,
+    "controllable": true,
+    "reads": [
+      {
+        "outcome": "accepted",
+        "result": {
+          "data": "cw==",
+          "offset": 0,
+          "nextOffset": 1,
+          "state": "running"
+        }
+      }
+    ]
+  }
+]

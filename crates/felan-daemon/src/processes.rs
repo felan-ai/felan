@@ -276,13 +276,13 @@ impl Registry {
     async fn detached_info(
         &self,
         row: &Value,
+        runtime_session: &str,
     ) -> Result<(Arc<dyn AgentRuntime>, PathBuf, DetachedProcess)> {
         let changed = || unavailable("Detached output identity changed.");
         let start = row["startIdentity"]
             .as_str()
             .ok_or_else(|| unavailable("Detached output identity is unavailable."))?;
-        let sid = row["session"].as_str().ok_or_else(changed)?;
-        let runtime = self.entry(sid)?.process_runtime.clone();
+        let runtime = self.entry(runtime_session)?.process_runtime.clone();
         let storage = runtime.storage(StorageScope::Session);
         let reference = PathBuf::from(row["reference"].as_str().ok_or_else(changed)?);
         let adapter = self.process_adapter.as_ref().ok_or_else(changed)?;
@@ -312,14 +312,15 @@ impl Registry {
         {
             return Ok(false);
         }
-        let (runtime, reference, mut p) = self.detached_info(row).await?;
+        let creator = row["session"].as_str().unwrap();
+        let (runtime, reference, mut p) = self.detached_info(row, creator).await?;
         let adapter = self.process_adapter.as_ref().unwrap();
         let verified = p.state == "running" && adapter.verified(runtime, &p.id).await?;
         if p.state == "running" && !verified {
-            let (_, _, info) = self.detached_info(row).await?;
+            let (_, _, info) = self.detached_info(row, creator).await?;
             p = info;
         }
-        self.store_detached_process(row["session"].as_str().unwrap(), &reference, p, verified)?;
+        self.store_detached_process(creator, &reference, p, verified)?;
         Ok(verified)
     }
 
@@ -406,7 +407,9 @@ impl Registry {
             }
         } else {
             if row["kind"] == "detached" {
-                let (_, _, info) = self.detached_info(&row).await?;
+                let (_, _, info) = self
+                    .detached_info(&row, row["root"].as_str().unwrap())
+                    .await?;
                 let current = self.process_row(sid, id)?;
                 if current["reference"] != row["reference"]
                     || current["startIdentity"] != row["startIdentity"]
@@ -492,7 +495,9 @@ impl Registry {
             Ok(json!({"writtenBytes":data.len()}))
         } else {
             if verified {
-                let (runtime, _, _) = self.detached_info(&row).await?;
+                let (runtime, _, _) = self
+                    .detached_info(&row, row["session"].as_str().unwrap())
+                    .await?;
                 let signal = if p["signal"] == "SIGKILL" {
                     "SIGKILL"
                 } else {

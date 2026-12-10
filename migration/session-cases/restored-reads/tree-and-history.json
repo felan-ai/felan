@@ -1,0 +1,61 @@
+{
+  "sameBranch": true,
+  "revisionAdvanced": true,
+  "treeCursor": {
+    "outcome": "rejected",
+    "error": {
+      "code": "resync_required",
+      "message": "Operation unavailable or rejected.",
+      "retryable": false
+    }
+  },
+  "newestHistory": {
+    "outcome": "rejected",
+    "error": {
+      "code": "resync_required",
+      "message": "Operation unavailable or rejected.",
+      "retryable": false
+    }
+  },
+  "historyCursor": {
+    "revisionAdvanced": true,
+    "ids": [
+      "ab12bc34"
+    ]
+  },
+  "firstPage": [
+    {
+      "id": "ab12bc34",
+      "kind": "message",
+      "role": "user",
+      "summary": "What color was the second bicycle?",
+      "timestamp": 1641179046000
+    }
+  ],
+  "freshPages": [
+    {
+      "id": "ab12bc34",
+      "kind": "message",
+      "role": "user",
+      "summary": "What color was the second bicycle?",
+      "timestamp": 1641179046000
+    },
+    {
+      "id": "ab12bc35",
+      "parent": "ab12bc34",
+      "kind": "message",
+      "role": "assistant",
+      "summary": "It was blue.",
+      "timestamp": 1641179047000,
+      "stopReason": "stop"
+    },
+    {
+      "id": "ab12bc36",
+      "parent": "ab12bc35",
+      "kind": "thinking_level_change",
+      "title": "thinking: off",
+      "summary": "",
+      "timestamp": 1641179048000
+    }
+  ]
+}
