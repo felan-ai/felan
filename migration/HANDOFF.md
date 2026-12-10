@@ -80,9 +80,9 @@ Each comparison tool uses one fixed `/tmp` directory. Never run two runs of the 
 Kept current by the coordinating session. Last written on 2026-12-09 in the evening. No unit is running and the worktree is clean. The table "After the sync: the trial and the user's fixes" in `MAP.md` has every unit of this stage, and the two state paragraphs under it the counts of the two gates of that day.
 
 Do first after a restart:
-1. One tmux run that the sleeping laptop invalidated: the original host's catalog with the Rust client on its own daemon (the command is in `MAP.md`, second state paragraph). Expect 51 of 51.
-2. K31 (task T-9A0712, see `MAP.md`): the trial tests leave daemons running, and a daemon whose directory is gone does not stop on SIGTERM. Check with `ps` for `--internal-daemon` under `/private/tmp/t1-` after any `cargo test -p felan-cli`.
-3. Compare the user's working tree in the main checkout with the snapshots again, and merge main when the user has committed.
+1. K31 (task T-9A0712, see `MAP.md`): the trial tests leave daemons running, and a daemon whose directory is gone does not stop on SIGTERM. Check with `ps` for `--internal-daemon` under `/private/tmp/t1-` after any `cargo test -p felan-cli`, and kill what is left.
+2. Compare the user's working tree in the main checkout with the snapshots again, and merge main when the user has committed.
+3. The scenario `v13-ask-user-overlay` is held back in `migration/tools/tui-compare/scenarios/v13.mjs`: find out whether the working indicator's frame at that checkpoint is timing or a difference.
 
 A verification that runs for an hour needs the machine awake: the lid closed on battery stops it (`pmset -g log | grep Clamshell`). Start long runs under `caffeinate -i` and say so to the user.
 
