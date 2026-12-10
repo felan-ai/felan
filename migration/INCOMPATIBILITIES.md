@@ -191,6 +191,9 @@ The command catalog of a session names where each command comes from. For `llama
 ### I-035 The tree is read again after a label is saved, also across the reconnect (`felan-tui`)
 Saving a label makes the daemon close the attached connections after its reply. The original terminal client starts to read the tree again at once, and a request made while it is disconnected is refused. The Rust client waits for its own reattachment when the read meets the closed connection, and repeats the read, so the tree stays open with the same entry, filter, search and folds. The label is sent once in both.
 
+### I-036 The title of a `read` result in the tree when the offset or limit is no integer (`felan-daemon`)
+The tree gives a `read` call the title `read: <file>:<first>-<last>`. The original computes it from the arguments as the model sent them, so a null limit gives `:14-13` and an offset sent as a string gives `:200-200559` (T-017). The Rust daemon takes an offset or limit that is no integer as absent: `:14` and `:1`. Titles with integer arguments are equal. Seen in 33 entries of 14 sessions of the user's store.
+
 ## Small differences in diagnostics
 
 - Invalid model configuration and invalid JSON report the Rust parser's wording, not the TypeBox or V8 text. Error codes are equal.

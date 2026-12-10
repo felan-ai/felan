@@ -9,8 +9,8 @@ The coordinating session adds an entry in the commit that fixes the defect or th
 | Group | Entries |
 | --- | ---: |
 | Defects of the Rust port | 123 |
-| Bugs of the TypeScript original | 16 |
-| Defects of comparison tools, fixtures and recordings | 47 |
+| Bugs of the TypeScript original | 17 |
+| Defects of comparison tools, fixtures and recordings | 48 |
 
 Counts by crate or tool are below. The shared WAL readiness check appears under both tools, but counts once in the group total.
 
@@ -23,7 +23,7 @@ Counts by crate or tool are below. The shared WAL readiness check appears under 
 | `felan-catalog` | 2 | 0 | 0 |
 | `felan-cli` | 0 | 1 | 1 |
 | `felan-client` | 2 | 0 | 0 |
-| `felan-daemon` | 44 | 2 | 2 |
+| `felan-daemon` | 44 | 3 | 2 |
 | `felan-daemon-bin` | 4 | 1 | 0 |
 | `felan-engine` | 11 | 0 | 0 |
 | `felan-ext-claude-code` | 3 | 1 | 0 |
@@ -51,6 +51,7 @@ Counts by crate or tool are below. The shared WAL readiness check appears under 
 | `packaging` | 0 | 0 | 1 |
 | `perf-compare` | 0 | 0 | 2 |
 | `session-compare` | 0 | 0 | 21 |
+| `store-copy` | 0 | 0 | 1 |
 | `tui-compare` | 0 | 0 | 6 |
 
 ## Defects of the Rust port
@@ -1586,6 +1587,17 @@ Counts by crate or tool are below. The shared WAL readiness check appears under 
 | Fix | Not fixed in the original. The Rust daemon does the same since `9a9ff208`, so that the two agree. |
 | Held by | The case `reviewer-finished-after-tool` of `migration/session-cases/k40` records it: 23 tools on the first request, 27 after reopening. |
 
+### T-017 The tree shows a range that ends before it starts for a `read` with a null limit
+
+| Field | Record |
+| --- | --- |
+| Found | 2026-12-11. The store check on a copy of the user's store: the titles of 33 tool results in the tree of 14 sessions differ between the daemons. |
+| Where | `felan-daemon`, original `apps/daemon/src/daemon/tree.ts` near lines 109 to 115 |
+| Symptom | A `read` call with `offset: 14` and `limit: null` has the title `read: <file>:14-13`. One with the offset as the string `"200"` and a limit of 560 has `read: <file>:200-200559`. |
+| Cause | The title is built with `start + limit - 1` on the arguments as the model sent them, with no check of their type. `14 + null - 1` is 13, and `"200" + 560 - 1` is 200559. |
+| Fix | Not fixed in the original. The Rust daemon takes an offset or limit that is no integer as absent and shows `read: <file>:14` and `read: <file>:1` (I-036). |
+| Held by | nothing. |
+
 ## Defects of comparison tools, fixtures and recordings
 
 False matches come first. The other entries follow by date.
@@ -2106,6 +2118,17 @@ False matches come first. The other entries follow by date.
 | Cause | The cleanup of a test ran a `stop --force` command from `Drop` and ignored its result. Some of these commands lacked the environment of the test and addressed no daemon. Two tests of `felan-client` stopped their daemon only on the path without a failure. |
 | Fix | `0fd92fa7`. A guard (`crates/felan-cli/tests/daemon_guard`) finds the daemon by the test's executable, launch arguments and exact directory, sends SIGTERM, waits, sends SIGKILL to what is left, and fails the test when a process remains. |
 | Held by | The guard itself: six tests use it, and a test whose daemon survives fails. Checked once with a test made to panic. |
+
+### C-048 The store check compared two runs that started ten hours apart
+
+| Field | Record |
+| --- | --- |
+| Found | 2026-12-11. The Rust run on the copy removed 49 rows of finished processes at start where the same build had removed 26 a day earlier, and the original 18. |
+| Where | `migration/tools/store-copy` |
+| Symptom | The report counted rows that one daemon removed and the other kept as a difference of the daemons (unit K43), and with them the process lists of 258 attachment snapshots, the message identifiers of six sessions and about 100 projection rows on each side. |
+| Cause | Both daemons remove finished process rows and message rows seven days after their last update, when they start. With `--take` the tool compares a new run with a kept one, here ten hours older, and the rows that turned seven days old in between are gone in the later run only. Every one of the 31 rows was between six and seven days old. |
+| Fix | Open. Until then the two daemons are started back to back. To do: the start time of each run in `run.json`, and a line in the report for rows that expired between the two starts. |
+| Held by | nothing. |
 
 ## What this ledger does not cover
 
