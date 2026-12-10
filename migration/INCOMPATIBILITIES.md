@@ -185,6 +185,9 @@ The original runs `fd` for an `@` search and shows nothing when no `fd` is in `<
 ### I-033 A daemon whose runtime directory is removed exits (`felan-daemon`)
 The original keeps running after its runtime directory is removed and refuses SIGTERM from then on (T-015 in `BUGS.md`). The Rust daemon of an isolated or a trial target that was ready drains, closes its sessions and providers without writing to the fenced store, releases its claims and exits with code 1, and writes "Daemon runtime directory was removed. Local work settled; the daemon is stopping." to standard error. When that cleanup fails it keeps its claims and stays, as the original does. A replaced directory, a missing socket and every other loss of ownership block the daemon as in the original. A production target, which only the store check builds, keeps the original's behavior. The recorded cases are in `crates/felan-daemon-bin/tests/shutdown`. Not covered by a test: a daemon with a running turn when the directory disappears, and the path where cleanup fails.
 
+### I-034 The source of the `/llama` command (`felan-daemon`)
+The command catalog of a session names where each command comes from. For `llama` the original gives the path of the JavaScript file of its provider extension inside the installation (`<installation>/apps/felan/dist/providers/llama/extension.js`), and the Rust daemon gives `<inline:@felan-ai/felan/providers/llama>`, because the provider is part of the binary. A client that shows the source of a command shows another text. Seen in 897 of 3,167 sessions of the store check on 2026-12-10; the recorded hosts do not enable the provider.
+
 ## Small differences in diagnostics
 
 - Invalid model configuration and invalid JSON report the Rust parser's wording, not the TypeBox or V8 text. Error codes are equal.
