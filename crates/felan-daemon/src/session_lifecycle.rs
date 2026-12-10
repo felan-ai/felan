@@ -562,11 +562,6 @@ impl Registry {
                 let ext = crate::provider::local::llama::LlamaExtension::new(router, slot.clone(), Arc::new(owner.clone()));
                 opts.runner.load(&ext, &[], opts.actions.binding(runtime.clone())).await.map_err(unavailable)?;
             }
-            if let Some(ext) = session_extension {
-                let mut binding = opts.actions.binding(runtime.clone());
-                binding.actions = actions.clone();
-                opts.runner.load(ext.as_ref(), &[], binding).await.map_err(unavailable)?;
-            }
             for package in &comp.packages {
                 let ext = (self.extensions)(package)
                     .ok_or_else(|| unavailable(format!("Extension {package} is unavailable.")))?;
@@ -584,6 +579,13 @@ impl Registry {
                 ) {
                     return Err(unavailable(format!("Missing service for {package}.")));
                 }
+            }
+            // The session's own extension loads after the configured ones, as in the original, so its tool is last
+            // in the catalog and in a provider request.
+            if let Some(ext) = session_extension {
+                let mut binding = opts.actions.binding(runtime.clone());
+                binding.actions = actions.clone();
+                opts.runner.load(ext.as_ref(), &[], binding).await.map_err(unavailable)?;
             }
             if comp.packages.iter().any(|name| name == "@felan-ai/ext-claude-code")
                 && let Some(ext) = self.host.get().and_then(|host| host.subscriptions.as_ref()).and_then(|port| port.session_extension())
