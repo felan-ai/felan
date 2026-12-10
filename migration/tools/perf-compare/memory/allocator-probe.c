@@ -5,6 +5,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <time.h>
 #include <unistd.h>
 
 #ifdef __APPLE__
@@ -55,12 +56,20 @@ static void *poll_samples(void *input) {
         if (size > 0 && strcmp(tag, previous) != 0) {
             strcpy(previous, tag);
             struct sample before = measure();
-            size_t released = strncmp(tag, "trim:", 5) == 0 ? reclaim() : 0;
+            size_t released = 0;
+            double reclaim_ms = 0;
+            if (strncmp(tag, "trim:", 5) == 0) {
+                struct timespec start, end;
+                clock_gettime(CLOCK_MONOTONIC, &start);
+                released = reclaim();
+                clock_gettime(CLOCK_MONOTONIC, &end);
+                reclaim_ms = (end.tv_sec - start.tv_sec) * 1000.0 + (end.tv_nsec - start.tv_nsec) / 1000000.0;
+            }
             struct sample after = measure();
             FILE *file = fopen(tmp, "w");
             if (file != NULL) {
-                fprintf(file, "{\"tag\":\"%s\",\"live\":%zu,\"reserved\":%zu,\"afterLive\":%zu,\"afterReserved\":%zu,\"reclaimResult\":%zu,\"sqliteLive\":%lld}\n",
-                        tag, before.live, before.reserved, after.live, after.reserved, released, sqlite_memory());
+                fprintf(file, "{\"tag\":\"%s\",\"live\":%zu,\"reserved\":%zu,\"afterLive\":%zu,\"afterReserved\":%zu,\"reclaimResult\":%zu,\"reclaimMs\":%.3f,\"sqliteLive\":%lld}\n",
+                        tag, before.live, before.reserved, after.live, after.reserved, released, reclaim_ms, sqlite_memory());
                 if (fclose(file) == 0) rename(tmp, output);
             }
         }

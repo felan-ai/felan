@@ -181,9 +181,13 @@ impl Entry {
         let _ = self.shells.subscribe().wait_for(|s| s.is_empty()).await;
     }
     pub fn detach(&self, id: &str) {
-        if self.attachments.detach(id) {
+        let last = self.attachments.detach(id);
+        if last {
             self.last_detached
                 .store(crate::lifecycle::now(), Ordering::Release);
+        }
+        if last || self.attachments.clients().is_empty() {
+            self.projection.clear_history_cache();
         }
     }
     pub fn publish(&self, frame: Value) {

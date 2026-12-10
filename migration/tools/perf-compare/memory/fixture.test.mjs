@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict';
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
 import { test } from 'node:test';
-import { seed } from './fixture.mjs';
+import { registerChildren, seed } from './fixture.mjs';
 
 for (const [kib, payload] of [[32, 65536], [100, 16384], [1024, 1024], [51200, 16384]]) {
   test(`writes exactly ${kib} KiB with valid ordered transcript IDs`, () => {
@@ -26,3 +27,26 @@ for (const [kib, payload] of [[32, 65536], [100, 16384], [1024, 1024], [51200, 1
     } finally { rmSync(root, { recursive: true }); }
   });
 }
+
+test('registers children against the same root in the transcript and control store', async () => {
+  const scratch = mkdtempSync('/tmp/pf5-fixture-');
+  const fixture = { agent: join(scratch, 'agent'), work: join(scratch, 'work') };
+  try {
+    const root = seed(fixture, 'root', 32768, 4096);
+    const child = seed(fixture, 'child', 32768, 4096, root);
+    const control = join(fixture.agent, 'daemon-control');
+    mkdirSync(control);
+    const db = new DatabaseSync(join(control, 'control.sqlite'));
+    try {
+      db.exec('CREATE TABLE sessions (id TEXT PRIMARY KEY, ord INTEGER NOT NULL, data TEXT NOT NULL) STRICT');
+      await registerChildren(fixture, root, [child]);
+      const rows = db.prepare('SELECT data FROM sessions ORDER BY ord').all().map(row => JSON.parse(row.data));
+      const header = JSON.parse(readFileSync(child.path, 'utf8').split('\n', 1)[0]);
+      assert.equal(rows.length, 2);
+      assert.equal(rows[1].parent, rows[0].id);
+      assert.equal(rows[1].root, rows[0].root);
+      assert.equal(rows[1].piPath, child.path);
+      assert.equal(header.parentSession, rows[0].piPath);
+    } finally { db.close(); }
+  } finally { rmSync(scratch, { recursive: true }); }
+});

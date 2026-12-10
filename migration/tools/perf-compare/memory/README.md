@@ -22,6 +22,8 @@ node --test "$bench/fixture.test.mjs"
 
 The report stores resident set size in bytes. Compare the `listed` and `loaded1` samples to estimate the cost of the warm session and its read workload. Compare each `loaded` and `evicted` pair to see the drop after detaching. Use `--engine ts` or `--engine rust` to run one daemon, `--sizes ''` to skip single-session cases, `--cohort 0` to skip the cohort, or `--one-round` to stop the cohort after detaching without waiting for eviction. `--fresh-second` uses a disjoint second cohort. `--store-stats` queries row counts and serialized payload lengths in the generated control database. These are storage sizes, not heap sizes.
 
+Use `--sizes '' --cohort 0 --sweep 200` to register 200 completed children of one synthetic root. The runner first creates the control database using the selected daemon. It stops that daemon before it writes the synthetic rows. The timed daemon starts with every transcript evicted. The runner starts one attachment every 500 ms, walks history and tree, then detaches before the next attachment. It samples RSS after each walk and records the peak and elapsed time per round. It waits for eviction before the second round. On Linux the report also records the lifetime RSS high-water mark. Use `--reclaim` only in a diagnostic run because it changes the next round's starting memory.
+
 `compare.mjs` compares page counts, entry counts, the ordered seeded results and the catalog. It hashes whole seeded entries as well as a reduced digest of IDs and content. For entries added by startup hooks, it records the kind and role without the generated IDs or paths. It does not compare unsolicited frames or opaque cursors. For scratch comparisons, pass the one-engine control report first and the candidate reports after it.
 
 ## Sample live allocations
@@ -34,7 +36,7 @@ node "$bench/run.mjs" --engine rust --rust "$scratch/baseline" --sizes 10240 --c
   --probe "$scratch/probe.dylib" --profile "$scratch/heap" --output "$scratch/profile.json"
 ```
 
-The probe reads the allocator's live and reserved bytes. The TypeScript probe reads V8 heap statistics. `--gc` also asks V8 to collect and records the post-collection heap. `--reclaim` calls `malloc_zone_pressure_relief` on macOS or `malloc_trim` on glibc at the eviction samples. The probe records RSS before and after the requested work. `reclaimResult` is bytes on macOS and the `malloc_trim` status on glibc. SQLite heap usage appears as `sqliteLive` if the executable exports that function. The profiler enables `MallocStackLogging` and saves `vmmap`, `heap` and Rust `malloc_history` output. Do not compare RSS with stack logging enabled to an uninstrumented run.
+The probe reads the allocator's live and reserved bytes, including at the listed checkpoint when stack logging is off. The TypeScript probe reads V8 heap statistics. `--gc` also asks V8 to collect and records the post-collection heap. `--reclaim` calls `malloc_zone_pressure_relief` on macOS or `malloc_trim` on glibc at the eviction samples. The probe records RSS before and after the requested work. `reclaimResult` is bytes on macOS and the `malloc_trim` status on glibc. `reclaimMs` measures the call on the probe's thread, not the delay of a concurrent turn. SQLite heap usage appears as `sqliteLive` if the executable exports that function. The profiler enables `MallocStackLogging` and saves `vmmap`, `heap` and Rust `malloc_history` output. Do not compare RSS with stack logging enabled to an uninstrumented run.
 
 ## Run in Linux
 

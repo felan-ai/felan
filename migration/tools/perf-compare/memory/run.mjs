@@ -10,13 +10,14 @@ import { parseArgs } from 'node:util';
 import { provider as scriptedProvider } from '../../session-compare/provider.mjs';
 import { openClient, readiness } from './wire.mjs';
 import { bounded, cleanup, isolate, sandboxProfile, startChild } from '../isolation.mjs';
-import { seed } from './fixture.mjs';
+import { registerChildren, seed } from './fixture.mjs';
 
 const { values } = parseArgs({ options: {
   rust: { type: 'string' }, engine: { type: 'string', default: 'both' },
   host: { type: 'string', default: 'packaged' }, output: { type: 'string' },
   sizes: { type: 'string', default: '100,1024,10240,51200' },
   cohort: { type: 'string', default: '8' }, 'cohort-size': { type: 'string', default: '10240' },
+  sweep: { type: 'string', default: '0' },
   payload: { type: 'string', default: '16384' }, profile: { type: 'string' },
   probe: { type: 'string' }, gc: { type: 'boolean' }, reclaim: { type: 'boolean' },
   variant: { type: 'string' }, 'one-round': { type: 'boolean' }, 'fresh-second': { type: 'boolean' }, 'store-stats': { type: 'boolean' },
@@ -45,6 +46,7 @@ const integer = (text, min, max) => {
 };
 const sizes = values.sizes === '' ? [] : values.sizes.split(',').map(n => integer(n, 32, 51200));
 const cohort = integer(values.cohort, 0, 100), cohortSize = integer(values['cohort-size'], 32, 51200);
+const sweep = integer(values.sweep, 0, 200);
 const payload = integer(values.payload, 1024, 65536);
 const importPath = relative => fileURLToPath(new URL(relative, import.meta.url));
 const signaler = new AbortController();
@@ -243,42 +245,62 @@ function record(row) {
     measurements: Object.fromEntries(Object.entries(row.samples).map(([key, value]) => [key, value.rss])) }));
 }
 
-async function runCase(engine, name, count, kib, eviction) {
+async function runCase(engine, name, count, kib, eviction, paced = false) {
   let fixture, provider, daemon;
   const row = { engine, name, count, kib, samples: {}, rounds: [] };
   try {
     fixture = isolate(values.host);
     const fresh = eviction && values['fresh-second'];
-    const seeds = Array.from({ length: fresh ? 2 * count : count }, (_, i) => seed(fixture, `memory-${i}`, kib * 1024, payload));
+    const root = paced ? seed(fixture, 'memory-root', kib * 1024, payload) : undefined;
+    const seeds = Array.from({ length: fresh ? 2 * count : count }, (_, i) => seed(fixture, `memory-${i}`, kib * 1024, payload, root));
     provider = await scriptedProvider(fixture, [], [], values.host, [], { settings: { builtinExtensions: { powerline: false } } });
     const url = new URL(JSON.parse(readFileSync(join(fixture.agent, 'models.json'), 'utf8')).providers.m1.baseUrl);
     assert.equal(url.hostname, '127.0.0.1');
+    if (root) {
+      daemon = await launch(fixture, engine, Number(url.port));
+      await daemon.stop();
+      await registerChildren(fixture, root, seeds);
+    }
     daemon = await launch(fixture, engine, Number(url.port));
     const measure = (phase, extended) => sample(fixture, daemon, engine, name, phase, extended);
     row.samples.ready = await measure('ready');
     const initial = await list(daemon.client);
-    assert.equal(initial.size, seeds.length, 'Not every generated session is listed');
-    assert(seeds.every(item => initial.get(item.name) === 'evicted'));
-    row.samples.listed = await measure('listed', false);
+    const all = root ? [root, ...seeds] : seeds;
+    assert.equal(initial.size, all.length, 'Not every generated session is listed');
+    assert(all.every(item => initial.get(item.name) === 'evicted'));
+    row.samples.listed = await measure('listed', !values.profile);
     const waitForEviction = eviction && !values['one-round'];
     for (let round = 1; round <= (waitForEviction ? 2 : 1); round++) {
       const group = seeds.slice(fresh && round === 2 ? count : 0, fresh && round === 2 ? 2 * count : count);
       const attached = new Map(), scans = [];
-      for (const input of group) scans.push(await load(daemon, input, attached));
+      let peak = 0;
+      const start = performance.now();
+      for (const [index, input] of group.entries()) {
+        if (paced) await delay(Math.max(0, start + index * 500 - performance.now()), undefined, { signal });
+        scans.push(await load(daemon, input, attached));
+        if (paced) {
+          peak = Math.max(peak, rss(daemon.child.pid));
+          await daemon.client.request('detach', { attachmentId: attached.get(input.name) }, input.name);
+          attached.delete(input.name);
+        }
+      }
+      const sweepMs = Math.round(performance.now() - start);
       const warm = await list(daemon.client);
-      assert(group.every(item => warm.get(item.name) === 'warm'));
+      if (paced) assert.equal(warm.get(group.at(-1).name), 'warm');
+      else assert(group.every(item => warm.get(item.name) === 'warm'));
       row.samples[`loaded${round}`] = await measure(`loaded${round}`);
       for (const [session, attachmentId] of attached) await daemon.client.request('detach', { attachmentId }, session);
       row.samples[`detached${round}`] = await measure(`detached${round}`, !values.profile);
       const cold = waitForEviction ? await waitCold(daemon.client, seeds.map(item => item.name)) : null;
       if (waitForEviction) row.samples[`evicted${round}`] = await measure(`evicted${round}`);
-      row.rounds.push({ scans, cold });
+      row.rounds.push({ scans, cold, ...(paced ? { peakSampledRss: peak, sweepMs } : {}) });
     }
     provider.verify();
     row.peakRss = process.platform === 'linux' ? Number(readFileSync(`/proc/${daemon.child.pid}/status`, 'utf8').match(/^VmHWM:\s+(\d+) kB$/m)[1]) * 1024 : undefined;
     await daemon.stop();
   } catch (error) {
     row.error = error.message.replaceAll(fixture?.root ?? '\0', '<fixture>');
+    row.errorStack = error.stack?.replaceAll(fixture?.root ?? '\0', '<fixture>');
   } finally {
     daemon?.client.close();
     provider?.close();
@@ -295,6 +317,10 @@ for (const engine of engines) {
   if (cohort) {
     signal.throwIfAborted();
     await runCase(engine, 'eviction', cohort, cohortSize, true);
+  }
+  if (sweep) {
+    signal.throwIfAborted();
+    await runCase(engine, 'child-sweep', sweep, 100, true, true);
   }
 }
 if (report.cases.some(row => row.error || Object.values(row.samples).some(s => s.profileErrors?.length))) process.exitCode = 1;

@@ -266,7 +266,7 @@ impl LocalModels {
             native.apply_overlays(&catalog);
         }
         Self(Arc::new(Models {
-            catalog,
+            catalog: Arc::new(catalog),
             llama: models.llama,
             native,
             storage: models.storage.clone(),

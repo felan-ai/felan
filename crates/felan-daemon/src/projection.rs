@@ -3,6 +3,8 @@ mod live;
 mod message;
 pub use catalog::{CatalogInputs, profile_policy};
 pub use live::{LiveProjection, ViewReader};
+#[cfg(all(test, unix))]
+mod history_cache_tests;
 mod queue;
 mod snapshot;
 pub(crate) use message::timestamp;
@@ -241,7 +243,10 @@ impl SessionProjection {
     }
     pub fn set_projector(&mut self, project: Option<Arc<Projector>>) {
         self.project = project;
-        self.cache.clear();
+        self.clear_history_cache();
+    }
+    fn clear_history_cache(&mut self) {
+        self.cache = IndexMap::new();
         self.cache_bytes = 0;
     }
     pub fn set_origin(&mut self, origin: Value) {

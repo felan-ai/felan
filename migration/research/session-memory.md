@@ -113,3 +113,33 @@ The distinct-cohort diagnostic left 4.4 MiB more Rust native allocations live af
 | 4 | Share static schema and prompt fragments after the above changes. Consider `Arc` or static references for built-in declarations and the preamble. | No separate schema or prompt A/B. The 2,555-byte preamble is the maximum raw text saving from sharing that preamble per additional session. | Do not pool whole prompts by root ID alone. Model and tool selection, skills, settings, working directory, child instructions and context edits may differ. Do not share tool executors, UI registrations or mutable extension state. |
 
 The scratch comparisons matched 90 session scans for the three probes. They matched the full ordered seeded history and tree entries, counts and catalog hashes. They did not compare unsolicited frames or execute model requests. The 20 initial macOS pairs also matched across the seeded entries and catalog. The initial raw reports differed on `tree.extra` because the runtime-generated memory summaries named different fixture directories. Replacing only those directory prefixes for analysis gave 20 of 20 identical extra summaries. This is not a product difference. No production code change is proposed as proven wire-compatible by this benchmark alone.
+
+## Shared model catalogs and detached history
+
+The before build for this follow-up was `1c71fe30`. The macOS profile of one 100 KiB transcript went from 22.6 to 27.9 MiB of live malloc allocations and from 39.0 to 49.9 MiB of physical footprint. Its largest session-owned stack was a new local `ModelRegistry`, 2,683 KiB. The process already had its own registry and the shared built-in catalog. The extension stack total grew by about 1,238 KiB. The largest stacks were RTK optimizer at 305 KiB, subagents at 283 KiB and memory at 216 KiB, which includes the context rebuilt for the startup custom entry. Registration and runner functions had 37 KiB of identifiable stack allocations. Codemode had no distinct stack. Tool declarations, UI state and buffers also appear under their generic registration and projection callers, so this profile does not give separate totals for them. The 100 KiB run without stack logging grew RSS by 17.8 MiB but added 5.0 MiB of live malloc bytes. These counters do not assign the other 12.8 MiB to objects. They include allocator pages left resident by temporary work and other resident mappings.
+
+The local model provider now shares an immutable registry when the configuration file and parsed discovery cache match. It still reads the inputs at each open. Session-local llama catalogs and loads that import legacy Radius records do not share. The discovery publication path can still replace the host catalog without changing a session's snapshot. Extension registrations and tool executors still belong to their sessions.
+
+On the last detach, the registry drops the projection's history cache without resetting message IDs, revisions or the pending frame queue. The next history request builds pages again. A detached run can still refresh the projection on an event. No transcript or engine state changes.
+
+All memory values below are MiB. Each row or before/after pair comes from one run per build. The TypeScript columns use Node 22.23.4. The V8 delta uses post-GC samples. The native delta uses the allocator counter before the collection asked for at that checkpoint. Do not add these columns. RSS uses the sample before the probe at that checkpoint. Some builds and Docker work ran on the same host.
+
+| Transcript | macOS original RSS listed to loaded | Original V8 / native live delta | macOS Rust RSS before / after, listed to loaded | Rust live delta before / after | Rust live drop on detach, before / after |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 100 KiB | 199.4 to 203.5 | 3.3 / 0.9 | 56.6 to 74.4 / 56.3 to 70.7 | 5.0 / 2.4 | 0.0 / 0.1 |
+| 1 MiB | 200.8 to 216.2 | 4.4 / 6.2 | 56.7 to 82.0 / 56.1 to 77.3 | 8.4 / 5.8 | 0.0 / 1.2 |
+| 10 MiB | 199.1 to 247.0 | 14.1 / 28.2 | 56.7 to 145.1 / 56.1 to 139.4 | 39.0 / 36.3 | 0.0 / 9.8 |
+
+The 100 KiB intermediate build with only model catalog sharing added 2.4 MiB live and 13.5 MiB RSS, against 5.0 and 17.8 MiB before. This confirms that the catalog accounts for about half the marginal live allocations in this fixture. The combined build still added 14.4 MiB RSS, above the 6.7 MiB target. At 10 MiB, dropping 9.8 MiB live on detach did not change the sampled macOS RSS.
+
+Each sweep round opened 200 completed children of one root and took 99.6 seconds on macOS. The original, the Rust baseline and the combined build all evicted all 200 children in both rounds. The sweep sampled RSS after each history and tree walk, rather than taking an operating system high-water mark. The two Rust captures matched the original in all 800 scan comparisons. These compare ordered seeded history and tree data and catalogs, not unsolicited frames.
+
+| macOS sweep, one run per daemon | RSS peak after walks, round 1 / 2 | RSS after eviction, round 1 / 2 | Native live at end of sweep, round 1 / 2 | Native live after eviction, round 1 / 2 |
+| --- | ---: | ---: | ---: | ---: |
+| Original | 355.1 / 325.0 | 321.6 / 313.6 | 14.0 / 12.2 | 12.6 / 12.1 |
+| Rust before | 442.5 / 414.9 | 327.5 / 278.1 | 538.6 / 549.3 | 30.2 / 30.3 |
+| Rust after | 189.4 / 203.9 | 200.1 / 202.7 | 154.5 / 157.0 | 30.2 / 30.3 |
+
+The original's V8 heap went from 185.3 to 79.7 MiB live in round one and 186.2 to 80.6 MiB in round two, measured after forced collection at the checkpoints. The Rust after build stayed below the original's sampled peak in both rounds. In the Rust after build, the allocator still reserved 202.4 MiB at both eviction checkpoints. Darwin pressure relief returned zero bytes and did not move RSS at any of the four Rust sweep eviction checkpoints. Compression and process residency can make RSS lower than malloc's live bytes, as in the before sweep.
+
+The follow-up did not share the transcript's message content with the agent. The model request path would need separate storage for branch edits and mutable request hooks, plus a byte-for-byte proof for compaction. The changes here do not enter that path. No allocator call was added to the daemon. The workspace forbids new unsafe code, and neither of its existing system crates provides a safe `malloc_trim` wrapper. The probe can call it in a fixture and measure the call itself, but that does not measure a concurrent turn's delay.

@@ -9,7 +9,7 @@ use felan_auth::{
 };
 use felan_catalog::{
     account_allows_model,
-    host::FileModelsStore,
+    host::{FileModelsStore, ModelsCache},
     registry::{ModelRegistry, RequestAuth as CatalogAuth, RequestAuthInput},
 };
 use felan_extension::{
@@ -35,16 +35,18 @@ use futures::StreamExt;
 use indexmap::{IndexMap, IndexSet};
 use serde::Deserialize;
 use serde_json::Value;
+use sha2::{Digest, Sha256};
 use std::{
-    path::Path,
-    sync::{Arc, Mutex, OnceLock},
+    fs, io,
+    path::{Path, PathBuf},
+    sync::{Arc, Mutex, OnceLock, Weak},
 };
 
 #[derive(Clone)]
 pub(super) struct LocalModels(Arc<Models>);
 
 struct Models {
-    catalog: ModelRegistry,
+    catalog: Arc<ModelRegistry>,
     native: Option<NativeProvider>,
     llama: bool,
     storage: Arc<AuthStorage>,
@@ -64,14 +66,65 @@ pub(super) struct Adapters {
     pub(super) http: Option<Arc<crate::network::HttpSettings>>,
     stream_client: Arc<OnceLock<std::result::Result<reqwest::Client, String>>>,
     typed: Arc<OnceLock<std::result::Result<ModelsClient, String>>>,
+    catalogs: Option<Arc<Mutex<Option<CachedCatalog>>>>,
+}
+
+struct CachedCatalog {
+    path: PathBuf,
+    config: Option<[u8; 32]>,
+    store: Option<[u8; 32]>,
+    catalog: Weak<ModelRegistry>,
 }
 
 impl Adapters {
     pub(super) fn new(http: Option<Arc<crate::network::HttpSettings>>) -> Self {
         Self {
             http,
+            catalogs: Some(Arc::default()),
             ..Self::default()
         }
+    }
+
+    pub(super) fn with_private_catalog(mut self) -> Self {
+        self.catalogs = None;
+        self
+    }
+
+    fn catalog(&self, path: &Path, store: Option<&ModelsCache>) -> Arc<ModelRegistry> {
+        let Some(catalogs) = &self.catalogs else {
+            return Arc::new(ModelRegistry::load_with_store(path, store));
+        };
+        let bytes = match fs::read(path) {
+            Ok(bytes) => Some(bytes),
+            Err(error) if error.kind() == io::ErrorKind::NotFound && store.is_none() => None,
+            Err(_) => return Arc::new(ModelRegistry::load_with_store(path, store)),
+        };
+        let config = bytes.as_ref().map(|bytes| Sha256::digest(bytes).into());
+        let store_digest = store
+            .cloned()
+            .map(|store| Sha256::digest(store.into_json()).into());
+        let mut cached = catalogs.lock().unwrap();
+        if let Some(previous) = &*cached
+            && previous.path == path
+            && previous.config == config
+            && previous.store == store_digest
+            && let Some(catalog) = previous.catalog.upgrade()
+        {
+            return catalog;
+        }
+        let catalog = Arc::new(match bytes {
+            Some(bytes) => {
+                ModelRegistry::from_json_with_store(&String::from_utf8_lossy(&bytes), path, store)
+            }
+            None => ModelRegistry::default(),
+        });
+        *cached = Some(CachedCatalog {
+            path: path.into(),
+            config,
+            store: store_digest,
+            catalog: Arc::downgrade(&catalog),
+        });
+        catalog
     }
 }
 
@@ -165,7 +218,9 @@ impl LocalModels {
             })
             .flatten();
         let restored = discovery::restore_llama(stored.as_ref());
-        models.catalog.insert_session_provider(
+        let catalog = Arc::get_mut(&mut models.catalog)
+            .ok_or_else(|| fail("Model catalog is already in use."))?;
+        catalog.insert_session_provider(
             super::llama::ID,
             serde_json::json!({"id":super::llama::ID,"name":"llama.cpp", "auth":{"apiKey":{"name":"llama.cpp server"}}}),
             restored.chat.into_iter().chain(restored.classifiers).collect(),
@@ -214,7 +269,7 @@ impl LocalModels {
         let models_path = agent_dir.join("models.json");
         let legacy = storage.legacy_radius_configs().unwrap_or_default();
         let catalog = if legacy.is_empty() {
-            ModelRegistry::load_with_store(models_path, cache.as_ref())
+            adapters.catalog(&models_path, cache.as_ref())
         } else {
             let (catalog, imports) = ModelRegistry::load_with_legacy_radius(
                 models_path,
@@ -225,7 +280,7 @@ impl LocalModels {
             if !imports.is_empty() && local_models_store_path(agent_dir, &store_path) {
                 let _ = store.write_missing(imports);
             }
-            catalog
+            Arc::new(catalog)
         };
         let native = native.map(|native| {
             let provider = (native.create)(runtime.clone());
@@ -1044,6 +1099,39 @@ mod tests {
     use felan_runtime::{HostAgentRuntime, HostAgentRuntimeOptions};
     use serde_json::json;
     use std::sync::atomic::{AtomicI64, AtomicU32, Ordering};
+
+    #[test]
+    fn shared_catalog_tracks_config_and_store_versions() {
+        let fixture = tempfile::tempdir().unwrap();
+        let path = fixture.path().join("models.json");
+        let adapters = Adapters::new(None);
+        let boot = adapters.catalog(&path, None);
+        assert_eq!(boot.diagnostics(), ModelRegistry::load(&path).diagnostics());
+        assert!(Arc::ptr_eq(&boot, &adapters.catalog(&path, None)));
+        assert!(!Arc::ptr_eq(
+            &boot,
+            &adapters.clone().with_private_catalog().catalog(&path, None)
+        ));
+
+        fs::write(&path, b"{").unwrap();
+        let changed = adapters.catalog(&path, None);
+        assert_ne!(changed.diagnostics(), boot.diagnostics());
+        assert_eq!(
+            changed.diagnostics(),
+            ModelRegistry::load(&path).diagnostics()
+        );
+        assert!(Arc::ptr_eq(&changed, &adapters.catalog(&path, None)));
+        let store = ModelsCache::default();
+        let discovered = adapters.catalog(&path, Some(&store));
+        assert!(!Arc::ptr_eq(&changed, &discovered));
+        assert!(Arc::ptr_eq(
+            &discovered,
+            &adapters.catalog(&path, Some(&store))
+        ));
+        let weak = Arc::downgrade(&discovered);
+        drop(discovered);
+        assert!(weak.upgrade().is_none());
+    }
 
     struct NativeFixture {
         models: Vec<Model>,

@@ -224,7 +224,12 @@ pub(crate) fn mkdir_private(path: &Path) -> Result<()> {
     Ok(())
 }
 impl LocalSessionRuntime {
-    fn load_models(&self, agent_dir: &Path, host: bool) -> Result<models::LocalModels> {
+    fn load_models(
+        &self,
+        agent_dir: &Path,
+        host: bool,
+        llama: bool,
+    ) -> Result<models::LocalModels> {
         self.initialize(agent_dir)?;
         let cwd = std::env::current_dir()?;
         let runtime = self.runtime.create_runtime(RuntimeRequest {
@@ -241,7 +246,11 @@ impl LocalSessionRuntime {
         } else {
             None
         };
-        models::LocalModels::load(agent_dir, runtime, provider, self.adapters.clone())
+        let mut adapters = self.adapters.clone();
+        if llama {
+            adapters = adapters.with_private_catalog();
+        }
+        models::LocalModels::load(agent_dir, runtime, provider, adapters)
     }
     fn initialize(&self, dir: &Path) -> Result<()> {
         if self.initialized.get_or_init(|| dir.to_owned()) != dir {
@@ -309,11 +318,11 @@ impl SessionRuntimeProvider for LocalSessionRuntime {
     }
 
     fn create_model_runtime(&self, agent_dir: &Path) -> Result<Arc<dyn ModelRuntime>> {
-        Ok(Arc::new(self.load_models(agent_dir, false)?))
+        Ok(Arc::new(self.load_models(agent_dir, false, false)?))
     }
 
     fn create_host_model_runtime(&self, agent_dir: &Path) -> Result<Arc<dyn ModelRuntime>> {
-        let models = self.load_models(agent_dir, true)?;
+        let models = self.load_models(agent_dir, true, false)?;
         let _ = self.models.set(models.clone());
         Ok(Arc::new(models))
     }
@@ -474,9 +483,10 @@ impl SessionRuntimeProvider for LocalSessionRuntime {
         let storage = env.session_storage_base.join(segment);
         mkdir_private(&storage)?;
         mkdir_private(&env.agent_storage_root)?;
-        let mut models = self.load_models(&env.agent_dir, false)?;
+        let llama_enabled = r.parent_id.is_none() && settings["piExtensions"]["llamaCpp"] == true;
+        let mut models = self.load_models(&env.agent_dir, false, llama_enabled)?;
         models.set_websocket_timeout(&settings)?;
-        let llama = if r.parent_id.is_none() && settings["piExtensions"]["llamaCpp"] == true {
+        let llama = if llama_enabled {
             models.enable_llama(&env.agent_dir)?;
             Some(llama::Router::new(
                 env.agent_dir.clone(),

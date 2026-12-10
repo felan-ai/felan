@@ -146,6 +146,9 @@ impl LiveProjection {
         let b = &self.bound;
         b.apply(|p| apply(p, &(b.view)(&b.engine)?, &mut b.store.lock().unwrap()))
     }
+    pub(crate) fn clear_history_cache(&self) {
+        self.bound.state.lock().unwrap().clear_history_cache();
+    }
 }
 impl Drop for LiveProjection {
     fn drop(&mut self) {

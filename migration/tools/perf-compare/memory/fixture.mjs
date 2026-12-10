@@ -4,10 +4,11 @@ import { join } from 'node:path';
 
 const epoch = 1_700_000_000_000;
 
-export function seed(fixture, name, bytes, payloadBytes) {
+export function seed(fixture, name, bytes, payloadBytes, parent) {
   const folder = join(fixture.agent, 'sessions', `--${fixture.work.slice(1).replaceAll('/', '-')}--`);
   mkdirSync(folder, { recursive: true, mode: 0o700 });
-  const file = openSync(join(folder, `${name}.jsonl`), 'wx', 0o600);
+  const path = join(folder, `${name}.jsonl`);
+  const file = openSync(path, 'wx', 0o600);
   let length = 0, parentId = null, entries = 0, messages = 0;
   const put = text => { length += writeSync(file, text); };
   const encode = row => JSON.stringify(row) + '\n';
@@ -21,7 +22,8 @@ export function seed(fixture, name, bytes, payloadBytes) {
     entries++;
   }
   try {
-    put(encode({ type: 'session', id: name, version: 3, timestamp: stamp(), cwd: fixture.work }));
+    put(encode({ type: 'session', id: name, version: 3, timestamp: stamp(), cwd: fixture.work,
+      ...(parent ? { parentSession: parent.path } : {}) }));
     add(row('model_change', { provider: 'm1', modelId: 'script' }));
     add(row('thinking_level_change', { thinkingLevel: 'off' }));
     const text = 'The violet bicycle went up the hill. '.repeat(Math.ceil((payloadBytes + 1024) / 36));
@@ -44,5 +46,29 @@ export function seed(fixture, name, bytes, payloadBytes) {
     closeSync(file);
   }
   assert.equal(length, bytes);
-  return { name, bytes, messages, entries, branch: parentId };
+  return { name, path, bytes, messages, entries, branch: parentId };
+}
+
+export async function registerChildren(fixture, root, children) {
+  const { DatabaseSync } = await import('node:sqlite');
+  const db = new DatabaseSync(join(fixture.agent, 'daemon-control/control.sqlite'));
+  try {
+    db.exec('BEGIN');
+    const insert = db.prepare('INSERT INTO sessions(id, ord, data) VALUES (?, ?, ?)');
+    for (const [index, item] of [root, ...children].entries()) {
+      const { name: id, path: piPath, branch } = item;
+      insert.run(id, index + 1, JSON.stringify({
+        id, root: root.name, ...(item === root ? {} : { parent: root.name,
+          execution: { request: { prompt: 'Read the fixture.', description: 'Read the fixture' },
+            createdAt: new Date(epoch).toISOString(), startedAt: new Date(epoch).toISOString(),
+            completedAt: new Date(epoch + 1).toISOString(), outcome: 'completed',
+            deliveryId: `delivery-${id}`, completionPending: false } }),
+        cwd: fixture.work, piPath, revision: 0, updatedAt: epoch, activityAt: epoch,
+        state: 'open', residency: 'evicted', run: { state: 'idle' },
+        policy: { effective: 'host-default', generation: 0 }, title: '', branch, observedTip: branch,
+        model: { provider: 'm1', id: 'script' }, thinking: 'off',
+      }));
+    }
+    db.exec('COMMIT');
+  } finally { db.close(); }
 }
