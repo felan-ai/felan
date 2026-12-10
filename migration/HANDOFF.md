@@ -87,11 +87,12 @@ The store check. The user allowed on 2026-12-10 that a copy of their real `~/.fe
 - The user's sessions name Pi extensions (`~/.pi/agent/extensions/confirm-push.ts` in 2,382 of 2,590 rows, two project extensions in 143). The Rust daemon loads none (I-002). The user was told on 2026-12-10 that their push confirmation would not run under the Rust daemon.
 
 Do first after a restart:
-1. If `docker volume ls` still shows volumes of the store check and no analysis is running, finish the analysis from them or remove them.
-2. The units K32 to K38 and PF4, K38 first, because it removes a row from the store. Each needs a reproduction that a subagent can run without the copy.
-3. After they are fixed, the full run of the store check again, with the three later runs (`ts-after-ts`, `ts-after-rust`, `rust-after-ts`), which have not been made on the copy yet.
-4. Compare the user's working tree in the main checkout with the snapshots again, and merge main when the user has committed.
-5. The scenario `v13-ask-user-overlay` is held back in `migration/tools/tui-compare/scenarios/v13.mjs`: find out whether the working indicator's frame at that checkpoint is timing or a difference.
+1. `git status` in the worktree. On 2026-12-10 in the evening two units were uncommitted there: K37b (`session_lifecycle.rs`, `executions.rs`, `run_hold.rs`, `commands.rs` of felan-daemon, the recorder of `migration/session-cases/k37`) and PF5b (`projection.rs`, `projection/snapshot.rs`, `crates/felan-daemon-bin/src/credentials.rs`, the memory tool and its note). Their combined gate passed but for the tmux scenario `v13-session-tree-views`, which failed about every second run with K37b's files and once in four with PF5b's alone. Find the base rate on HEAD first (eight runs), then the cause. Commit neither before.
+2. The full comparison of the store check is in the paragraph "The store check on a copy of the user's store" of `MAP.md`. Next there: find the one store update that the Rust daemon does not make before an attachment (compare the notifications and the row of one session in the kept volumes; `/tmp/ra-out/f0/an*.mjs` were the scripts, lost on a reboot, a dozen lines each), then the catalog fields, the presentation items and the process list.
+3. Run the Rust half again without pacing after PF5 (`run.sh --pristine-from <prefix> --take ts-1=<prefix> --only rust-1 --keep-volumes`) to see whether the daemon still dies for memory.
+4. Ask the user: a second exception to ADR-018 for `malloc_trim` or `mallopt`, or an allocator crate, or neither (PF5b). And whether the copy and its volumes may stay until the analysis is done.
+5. When the analysis is done: `run.sh --remove <prefix>` for every kept prefix, and remove `/private/tmp/felan-store-copy-20261210`.
+6. Compare the user's working tree in the main checkout with the snapshots again, and merge main when the user has committed.
 
 A verification that runs for an hour needs the machine awake: the lid closed on battery stops it (`pmset -g log | grep Clamshell`). Start long runs under `caffeinate -i` and say so to the user.
 
