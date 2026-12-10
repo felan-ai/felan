@@ -1,0 +1,91 @@
+{
+  "observationMs": 3000,
+  "cases": [
+    {
+      "name": "term_idle",
+      "afterRemovalMs": null,
+      "sentTerm": true,
+      "afterTermMs": 63,
+      "exit": {
+        "code": 0,
+        "signal": null
+      },
+      "stdout": "Felan daemon 0.8.15: ready\n",
+      "stderr": "",
+      "runtimeStdout": [
+        {
+          "level": "info",
+          "message": "Daemon is ready."
+        },
+        {
+          "level": "info",
+          "message": "Explicit daemon stop requested."
+        },
+        {
+          "level": "info",
+          "message": "Owned work settled; releasing daemon ownership."
+        }
+      ],
+      "runtimeStderr": []
+    },
+    {
+      "name": "remove_runtime_idle",
+      "afterRemovalMs": null,
+      "sentTerm": false,
+      "afterTermMs": null,
+      "exit": null,
+      "stdout": "Felan daemon 0.8.15: ready\n",
+      "stderr": "",
+      "runtimeStdout": [
+        {
+          "level": "info",
+          "message": "Daemon is ready."
+        }
+      ],
+      "runtimeStderr": []
+    },
+    {
+      "name": "term_after_runtime_removal",
+      "afterRemovalMs": null,
+      "sentTerm": true,
+      "afterTermMs": null,
+      "exit": null,
+      "stdout": "Felan daemon 0.8.15: ready\n",
+      "stderr": "Daemon shutdown is blocked. Inspect status and use explicit force only when appropriate.\n",
+      "runtimeStdout": [
+        {
+          "level": "info",
+          "message": "Daemon is ready."
+        }
+      ],
+      "runtimeStderr": []
+    },
+    {
+      "name": "term_attached_idle",
+      "afterRemovalMs": null,
+      "sentTerm": true,
+      "afterTermMs": 62,
+      "exit": {
+        "code": 0,
+        "signal": null
+      },
+      "stdout": "Felan daemon 0.8.15: ready\n",
+      "stderr": "",
+      "runtimeStdout": [
+        {
+          "level": "info",
+          "message": "Daemon is ready."
+        },
+        {
+          "level": "info",
+          "message": "Explicit daemon stop requested."
+        },
+        {
+          "level": "info",
+          "message": "Owned work settled; releasing daemon ownership."
+        }
+      ],
+      "runtimeStderr": []
+    }
+  ]
+}

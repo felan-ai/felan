@@ -1,5 +1,8 @@
 #![cfg(unix)]
 
+mod daemon_guard;
+
+use daemon_guard::DetachedDaemon;
 use std::{
     fs,
     os::unix::fs::{MetadataExt, PermissionsExt, symlink},
@@ -87,11 +90,12 @@ impl Drop for Environment {
     }
 }
 
-struct StopDaemon(Command);
-impl Drop for StopDaemon {
-    fn drop(&mut self) {
-        let _ = self.0.output();
-    }
+fn guard(directory: &Path) -> DetachedDaemon {
+    DetachedDaemon::new(
+        directory,
+        Path::new(EXE),
+        &[felan_cli::DAEMON_ENTRY_ARG.into()],
+    )
 }
 
 fn assert_success(result: &Output) -> String {
@@ -193,9 +197,7 @@ fn explicit_fixture_target_takes_precedence_over_the_trial_variable() {
         command
     };
     let text = runtime.to_str().unwrap();
-    let mut cleanup = command();
-    cleanup.args(["stop", "--force", "--daemon-runtime", text]);
-    let _stop = StopDaemon(cleanup);
+    let _daemon = guard(&runtime);
     assert_success(
         &command()
             .args(["start", "--daemon-runtime", text])
@@ -219,9 +221,7 @@ fn daemon_creates_a_missing_trial_home_with_private_permissions() {
         cmd.arg("daemon");
         cmd
     };
-    let mut cleanup = command();
-    cleanup.args(["stop", "--force"]);
-    let _stop = StopDaemon(cleanup);
+    let _daemon = guard(&env.trial);
     assert_success(&command().arg("start").output().unwrap());
     assert_eq!(env.trial.metadata().unwrap().mode() & 0o777, 0o700);
     assert_eq!(status(&mut command())["running"], true);
@@ -231,9 +231,7 @@ fn daemon_creates_a_missing_trial_home_with_private_permissions() {
 #[test]
 fn login_opens_the_trial_setup_menu_without_a_provider_account() {
     let env = Environment::new();
-    let mut cleanup = env.command(&env.trial);
-    cleanup.args(["daemon", "stop", "--force"]);
-    let _stop = StopDaemon(cleanup);
+    let _daemon = guard(&env.trial);
     let login = env.command(&env.trial).arg("login").output().unwrap();
     assert_eq!(login.status.code(), Some(1), "{login:?}");
     let menu = String::from_utf8_lossy(&login.stdout);
@@ -303,9 +301,7 @@ async fn trial_starts_detaches_reattaches_and_stops_without_reading_production()
             .env("FELAN_DAEMON_COMMAND", "/usr/bin/false");
         command
     };
-    let mut cleanup = command();
-    cleanup.args(["daemon", "stop", "--force"]);
-    let _stop = StopDaemon(cleanup);
+    let _daemon = guard(&env.trial);
     let sentinel_before = env.sentinel.symlink_metadata().unwrap();
     if !nix::unistd::getuid().is_root() {
         assert_eq!(

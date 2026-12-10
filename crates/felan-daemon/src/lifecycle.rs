@@ -182,6 +182,17 @@ impl HostLifecycle {
     pub fn block(&self, error: Error, step: &str) {
         self.block_locked(&mut self.inner.lock().unwrap(), error, step, false);
     }
+    fn block_for_ownership_loss(&self) -> bool {
+        let mut inner = self.inner.lock().unwrap();
+        let was_ready = inner.state == "ready";
+        self.block_locked(
+            &mut inner,
+            Error::new("ownership_lost", "Daemon ownership was lost."),
+            "ownership-lost",
+            false,
+        );
+        was_ready
+    }
     fn blocked_error(&self, b: &Value, work: bool) -> Error {
         let recovery = if b["recoverable"] == true {
             if work {

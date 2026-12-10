@@ -9,7 +9,7 @@ use crate::{
         RuntimeRequest, SESSION_RUNTIME, Service, ServicePort, mkdir_private,
     },
     supervisor::{BoundedDaemonLogs, LogStream, acquire_for_launch},
-    target::LaunchArgs,
+    target::{LaunchArgs, TargetKind},
 };
 use felan_extension::providers::ModelRuntime;
 use felan_protocol::DaemonIdentity;
@@ -90,6 +90,7 @@ pub struct DaemonService {
     pub host_config: HostConfig,
     config_path: Option<PathBuf>,
     manager: HostManager,
+    resources: Arc<Resources>,
 }
 impl DaemonService {
     pub fn current_composition(&self) -> Result<HostComposition> {
@@ -114,6 +115,22 @@ impl DaemonService {
             .after_response(&id, response["outcome"] == "accepted");
         Ok(response)
     }
+    pub(crate) async fn retire_removed_runtime(&self) {
+        let r = &self.resources;
+        r.runtime_removed.cancelled().await;
+        // The store is fenced. If cleanup needs to write to it, keep the claims held.
+        let result = async {
+            r.work.drain_setup().await?;
+            r.providers.settle(Mode::Drain).await?;
+            r.close().await
+        }
+        .await;
+        if result.is_err() {
+            eprintln!("Daemon runtime directory was removed, but local work could not be settled.");
+            std::future::pending::<()>().await;
+        }
+        let _ = self.owner.release();
+    }
 }
 struct Resources {
     owner: DaemonOwnership,
@@ -123,8 +140,32 @@ struct Resources {
     work: Arc<dyn DaemonWork>,
     listener: tokio::sync::Mutex<Option<LocalIpcListener>>,
     stop: CancellationToken,
+    runtime_removed: CancellationToken,
     jobs: Mutex<Vec<JoinHandle<()>>>,
     admission: OrderedAdmission,
+}
+impl Resources {
+    async fn close(&self) -> Result<()> {
+        self.stop.cancel();
+        let jobs = std::mem::take(&mut *self.jobs.lock().unwrap());
+        for job in jobs {
+            job.await
+                .map_err(|_| Error::new("unavailable", "Daemon background work failed."))?;
+        }
+        self.work.seal_commands();
+        self.admission.settle().await;
+        self.work.settle_commands().await?;
+        self.work.dispose_sessions().await?;
+        // The connector outlives the sessions: it records their eviction in the outbox for the next start to publish.
+        self.work.stop_remote().await;
+        self.providers.dispose().await?;
+        if let Some(l) = self.listener.lock().await.take() {
+            l.close().await;
+        }
+        self.store.lock().unwrap().close();
+        self.logs.lock().unwrap().close();
+        Ok(())
+    }
 }
 #[async_trait]
 impl LifecycleHost for Resources {
@@ -220,24 +261,7 @@ impl LifecycleHost for Resources {
         self.providers.settle(mode).await
     }
     async fn complete(&self, _: Action) -> Result<()> {
-        self.stop.cancel();
-        let jobs = std::mem::take(&mut *self.jobs.lock().unwrap());
-        for job in jobs {
-            job.await
-                .map_err(|_| Error::new("unavailable", "Daemon background work failed."))?;
-        }
-        self.work.seal_commands();
-        self.admission.settle().await;
-        self.work.settle_commands().await?;
-        self.work.dispose_sessions().await?;
-        // The connector outlives the sessions: it records their eviction in the outbox for the next start to publish.
-        self.work.stop_remote().await;
-        self.providers.dispose().await?;
-        if let Some(l) = self.listener.lock().await.take() {
-            l.close().await;
-        }
-        self.store.lock().unwrap().close();
-        self.logs.lock().unwrap().close();
+        self.close().await?;
         self.owner.release()
     }
 }
@@ -335,6 +359,7 @@ pub async fn start_service(
             work: work.clone(),
             listener: Default::default(),
             stop: CancellationToken::new(),
+            runtime_removed: CancellationToken::new(),
             jobs: Default::default(),
             admission: admission.clone(),
         });
@@ -344,7 +369,6 @@ pub async fn start_service(
         let a = admission.clone();
         let l = lifecycle.clone();
         let w = work.clone();
-        let loss = owner.subscribe();
         work.start_remote(admission.clone()).await;
         let listen = listen_local_ipc(owner.clone(), move |c| {
             let (l, a, w) = (l.clone(), a.clone(), w.clone());
@@ -353,12 +377,8 @@ pub async fn start_service(
         .await?;
         *r.listener.lock().await = Some(listen);
         r.record("started")?;
-        let monitor = tokio::spawn(monitor(
-            lifecycle.clone(),
-            work.clone(),
-            r.stop.clone(),
-            loss,
-        ));
+        let isolated = matches!(args.target.kind, TargetKind::Isolated | TargetKind::Trial);
+        let monitor = tokio::spawn(monitor(lifecycle.clone(), r.clone(), isolated));
         let rr = r.clone();
         let warm = tokio::spawn(async move {
             if rr.work.warm_legacy(rr.stop.clone()).await.is_err() && !rr.stop.is_cancelled() {
@@ -378,6 +398,7 @@ pub async fn start_service(
             host_config: cfg,
             manager: options.manager,
             config_path: args.host_config,
+            resources: r,
         })
     }
     .await;
@@ -434,28 +455,28 @@ pub fn sibling_coordinator(target_directory: &Path) -> Result<PathBuf> {
         .ok_or_else(|| Error::new("invalid_target", "Invalid isolated coordinator directory."))
 }
 
-async fn monitor(
-    lifecycle: HostLifecycle,
-    work: Arc<dyn DaemonWork>,
-    stop: CancellationToken,
-    mut loss: watch::Receiver<OwnershipStatus>,
-) {
+async fn monitor(lifecycle: HostLifecycle, r: Arc<Resources>, isolated: bool) {
+    let mut loss = r.owner.subscribe();
     let every = Duration::from_secs(15);
     let mut idle = tokio::time::interval_at(tokio::time::Instant::now() + every, every);
     loop {
         tokio::select! {
-            _ = stop.cancelled() => break,
-            changed = loss.changed() => {
-                if changed.is_err() { break; }
-                if *loss.borrow_and_update() == OwnershipStatus::Lost {
-                    lifecycle.block(Error::new("ownership_lost", "Daemon ownership was lost."), "ownership-lost");
-                    stop.cancel();
-                    work.ownership_lost().await;
-                    break;
+            _ = r.stop.cancelled() => break,
+            lost = async { loss.wait_for(|s| *s != OwnershipStatus::Current).await.is_ok_and(|s| *s == OwnershipStatus::Lost) } => {
+                if lost {
+                    let was_ready = lifecycle.block_for_ownership_loss();
+                    r.stop.cancel();
+                    let retire = was_ready && isolated
+                        && r.owner.runtime_removed() && r.work.begin_drain().is_ok();
+                    r.work.ownership_lost().await;
+                    if retire {
+                        r.runtime_removed.cancel();
+                    }
                 }
+                break;
             }
             _ = idle.tick() => {
-                if lifecycle.state() == "ready" && let Err(e) = work.evict_idle().await { lifecycle.block(e, "idle-eviction"); }
+                if lifecycle.state() == "ready" && let Err(e) = r.work.evict_idle().await { lifecycle.block(e, "idle-eviction"); }
             }
         }
     }

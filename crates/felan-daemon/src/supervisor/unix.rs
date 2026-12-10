@@ -70,6 +70,8 @@ pub async fn run_process(service: DaemonService, channel: Option<StdStream>) -> 
         }
     };
     tokio::pin!(readiness);
+    let retire = service.retire_removed_runtime();
+    tokio::pin!(retire);
     let mut published = false;
     loop {
         if stop {
@@ -93,6 +95,10 @@ pub async fn run_process(service: DaemonService, channel: Option<StdStream>) -> 
             _ = interrupt.recv() => stop = true,
             _ = term.recv() => stop = true,
             _ = service.lifecycle.stopped(), if published => return Ok(!failed),
+            _ = &mut retire => {
+                eprintln!("Daemon runtime directory was removed. Local work settled; the daemon is stopping.");
+                return Ok(false);
+            }
         }
     }
 }

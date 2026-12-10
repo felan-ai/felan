@@ -229,6 +229,7 @@ struct State {
     extra: HashMap<Uuid, PathIdentity>,
     locked: Vec<PathBuf>,
     status: OwnershipStatus,
+    runtime_removed: bool,
     refreshed: Option<SystemTime>,
 }
 struct Inner {
@@ -262,6 +263,11 @@ fn inspect(inner: &Inner, s: &mut State) -> Result<()> {
         .any(|p| p.check().is_err())
         || s.held.0.iter().any(|f| !try_lock(f).unwrap_or(false))
     {
+        s.runtime_removed = inner
+            .target
+            .runtime_directory()
+            .symlink_metadata()
+            .is_err_and(|e| e.kind() == std::io::ErrorKind::NotFound);
         s.status = OwnershipStatus::Lost;
         inner.signal.send_replace(s.status);
         return Err(lost());
@@ -386,6 +392,7 @@ impl DaemonOwnership {
             extra: HashMap::new(),
             locked,
             status: OwnershipStatus::Current,
+            runtime_removed: false,
             refreshed: None,
         };
         let inner = Arc::new(Inner {
@@ -421,6 +428,9 @@ impl DaemonOwnership {
     }
     pub fn subscribe(&self) -> watch::Receiver<OwnershipStatus> {
         self.0.signal.subscribe()
+    }
+    pub(crate) fn runtime_removed(&self) -> bool {
+        self.0.state.lock().unwrap().runtime_removed
     }
     pub fn assert_current(&self) -> Result<()> {
         inspect(&self.0, &mut self.0.state.lock().unwrap())

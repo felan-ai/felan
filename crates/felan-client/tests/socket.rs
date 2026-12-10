@@ -1,5 +1,9 @@
 #![cfg(unix)]
 
+#[path = "../../felan-cli/tests/daemon_guard/mod.rs"]
+mod daemon_guard;
+
+use daemon_guard::DetachedDaemon;
 use std::{
     fs,
     io::ErrorKind,
@@ -270,6 +274,7 @@ async fn exercise_daemon(mut command: LaunchCommand) {
     ]);
     let mut config = options(&directory);
     let target = ResolvedDaemonTarget::resolve(config.target.clone()).unwrap();
+    let _daemon = DetachedDaemon::new(&directory, &command.program, &command.args);
     let mut receipt = launch_daemon(&target, &command).await.unwrap();
     config.expected = Some(receipt.identity.clone());
     let client = SessionClient::new(config).unwrap();
