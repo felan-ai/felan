@@ -8,6 +8,33 @@ fn fixture() -> tempfile::TempDir {
         .unwrap()
 }
 
+#[test]
+fn session_catalog_skips_unrelated_json_and_preserves_overlays() {
+    use felan_ext_discretestack::data::DISCRETESTACK_MODELS;
+
+    let root = fixture();
+    let path = root.path().join("models.json");
+    assert!(overlay_catalog(&path).is_none());
+    fs::write(&path, r#"{"providers":{}}"#).unwrap();
+    assert!(overlay_catalog(&path).is_none());
+    for config in [
+        r#"{"providers":{"discret\u0065stack":{"modelOverrides":{"discretestack-max":{"name":"Fixture"}}}}}"#,
+        r#"{"providers":{"discretestack":{"modelOverrides":{"discretestack-max":{"name":"Fixture",}}}}}"#,
+    ] {
+        fs::write(&path, config).unwrap();
+        let models = |catalog: ModelRegistry| {
+            catalog
+                .overlay_native_models(DISCRETESTACK_PROVIDER_ID, &*DISCRETESTACK_MODELS)
+                .unwrap()
+                .unwrap()
+        };
+        assert_eq!(
+            models(overlay_catalog(&path).unwrap()),
+            models(ModelRegistry::load(&path))
+        );
+    }
+}
+
 #[tokio::test]
 async fn only_looks_up_discretestack_from_the_isolated_agent_directory() {
     let root = fixture();

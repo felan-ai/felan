@@ -15,7 +15,7 @@ use nix::{
 };
 use serde_json::Value;
 use std::{
-    fs::{File, OpenOptions},
+    fs::{self, File, OpenOptions},
     io::{self, Read},
     os::unix::fs::{MetadataExt, OpenOptionsExt},
     path::Path,
@@ -41,15 +41,27 @@ impl Extension for DiscreteStackSessionProvider {
     }
 
     async fn register(&self, init: &mut Init<'_>) -> Result<()> {
-        let catalog = ModelRegistry::load_with_store(
-            Path::new(&init.api.agent_dir).join("models.json"),
-            None,
-        );
         let mut provider =
             create_discrete_stack_provider(init.api.runtime.clone(), Some(self.0.clone()));
-        let _ = provider.apply_model_overlays(&catalog);
+        if let Some(catalog) = overlay_catalog(&Path::new(&init.api.agent_dir).join("models.json"))
+        {
+            let _ = provider.apply_model_overlays(&catalog);
+        }
         init.api.registration.register_provider(Arc::new(provider))
     }
+}
+
+fn overlay_catalog(path: &Path) -> Option<ModelRegistry> {
+    let bytes = fs::read(path).ok()?;
+    let text = String::from_utf8_lossy(&bytes);
+    let plain = text.strip_prefix('\u{feff}').unwrap_or(&text);
+    // The full loader also accepts comments and trailing commas. A failed parse cannot rule out an overlay.
+    if felan_json::parse(plain)
+        .is_ok_and(|config| config["providers"].get(DISCRETESTACK_PROVIDER_ID).is_none())
+    {
+        return None;
+    }
+    Some(ModelRegistry::from_json(&text, path))
 }
 
 pub(crate) fn discretestack_host_provider(

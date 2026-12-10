@@ -442,8 +442,12 @@ impl SessionProjection {
             return id.clone();
         }
         let id = if e["type"] == "message" && e["message"]["role"] == "assistant" {
-            let key = digest(&e["message"]);
-            let index = self.completed.iter().position(|(m, _)| m == &key);
+            let index = if self.completed.is_empty() {
+                None
+            } else {
+                let key = digest(&e["message"]);
+                self.completed.iter().position(|(m, _)| m == &key)
+            };
             index
                 .and_then(|i| self.completed.remove(i))
                 .map(|(_, id)| id)

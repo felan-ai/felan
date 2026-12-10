@@ -74,7 +74,8 @@ impl SessionProjection {
             end -= 1;
         }
         page.reverse();
-        let mut h = json!({"revision":revision,"branch":branch,"entries":page});
+        let mut h = json!({"revision":revision,"branch":branch});
+        h["entries"] = Value::Array(page);
         if end > 0 {
             h["cursor"] = json!(encode_history_cursor(&self.id, s(&entries[end - 1]["id"])));
         }
@@ -126,7 +127,14 @@ impl SessionProjection {
         }
         v["activeStreams"]=Value::Array(self.streams.iter().map(|(id,st)|json!({"id":id,"message":st.message,"kind":st.kind,"text":st.text,"offset":st.offset})).collect());
         v["completionOnlyStreams"] = json!(self.completion.values().collect::<Vec<_>>());
-        bound_snapshot(wire::trim_snapshot_lists(&v)?, limits::PAGE_BYTES / 2)
+        if ["tools", "processes", "children"].into_iter().any(|key| {
+            v[key]
+                .as_array()
+                .is_none_or(|rows| rows.len() > limits::PAGE_ENTRIES)
+        }) {
+            v = wire::trim_snapshot_lists(&v)?;
+        }
+        bound_snapshot(v, limits::PAGE_BYTES / 2)
     }
 }
 pub fn bound_snapshot(mut v: Value, budget: usize) -> Result<Value> {

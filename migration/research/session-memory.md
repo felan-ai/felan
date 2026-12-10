@@ -143,3 +143,36 @@ Each sweep round opened 200 completed children of one root and took 99.6 seconds
 The original's V8 heap went from 185.3 to 79.7 MiB live in round one and 186.2 to 80.6 MiB in round two, measured after forced collection at the checkpoints. The Rust after build stayed below the original's sampled peak in both rounds. In the Rust after build, the allocator still reserved 202.4 MiB at both eviction checkpoints. Darwin pressure relief returned zero bytes and did not move RSS at any of the four Rust sweep eviction checkpoints. Compression and process residency can make RSS lower than malloc's live bytes, as in the before sweep.
 
 The follow-up did not share the transcript's message content with the agent. The model request path would need separate storage for branch edits and mutable request hooks, plus a byte-for-byte proof for compaction. The changes here do not enter that path. No allocator call was added to the daemon. The workspace forbids new unsafe code, and neither of its existing system crates provides a safe `malloc_trim` wrapper. The probe can call it in a fixture and measure the call itself, but that does not measure a concurrent turn's delay.
+
+## Temporary work during session open
+
+The before build was `a23903ec`, with PF5 already applied. The after build added only the changes below. Both were release builds from the same archived source. The packaged-host fixtures used isolated synthetic stores and a loopback provider that accepted no requests.
+
+On macOS, the `--high-water` probe recorded malloc allocation and free stacks through the 100 KiB history and tree walk. All profile numbers come from one run per build. The heap peaks at readiness were 19.9 MiB in both. The peak through the walk fell from 23.0 to 22.7 MiB. Cumulative allocations through the walk fell from 79.8 to 71.0 MiB, or from 29.3 to 20.5 MiB after subtracting the 50.5 MiB allocated through readiness in each build. Cumulative allocations count a byte again if a later allocation reuses it. They do not predict RSS.
+
+The before peak occurred during extension registration. The second model registry accounted for 2.57 MiB on the DiscreteStack registration stack, in addition to the host's registry. The transcript open stack accounted for about 123 KiB, including the parsed entries. The after peak occurred later. It included 121 KiB under the agent context rebuild and 141 KiB of history projection. In the loaded samples the agent context still accounted for 124 KiB and the cached history for 145 KiB on both builds. The system prompt did not have a separately attributable stack at the before peak. The fixture supplied no project context files. These are inclusive stack sizes, not separate peaks for every stage.
+
+DiscreteStack no longer builds the full registry when `models.json` is unreadable or is ordinary JSON with no DiscreteStack overlay. It still uses the original Rust loader for overlays and for inputs that might be JSON with comments or trailing commas. The history page now moves the projected entries into the result, and a snapshot within the list limits bypasses the list trim that copied the whole snapshot. The projection only hashes an assistant message to match a completed message when it has completed IDs to check. Transcript parsing already reuses a line buffer and did not need a change.
+
+Each RSS and live-allocation value below is from a single run per build and size, without stack logging. The columns are in MiB. The RSS delta is `loaded1` minus `listed`. The TypeScript reference used Node 22.23.4.
+
+| Transcript | TypeScript RSS delta | Rust RSS delta before / after | Rust live delta before / after |
+| --- | ---: | ---: | ---: |
+| 100 KiB | 6.53 | 13.62 / 12.19 | 2.44 / 2.43 |
+| 1 MiB | 18.17 | 21.45 / 19.59 | 5.79 / 5.78 |
+| 10 MiB | 48.08 | 86.94 / 85.12 | 36.33 / 36.31 |
+
+The 100 KiB session still adds 9.76 MiB more RSS than live allocations in the after run. The profile finds temporary work but does not explain that entire gap. All three size scans matched the original for ordered history and tree entries and the catalog.
+
+The large-history check ran the maintained 300-turn `attach.long`, `fork.large`, and `resume.large` workloads. It warmed each daemon with one create and empty attach. The check used ten trials per Rust build and host after one discarded warm-up, alternating build order. The checked outcomes matched one TypeScript reference run per host. Times below are medians in milliseconds.
+
+| Host | Attach before / after | Fork before / after | Reload before / after | Attach after reload before / after |
+| --- | ---: | ---: | ---: | ---: |
+| `m1` | 30.41 / 29.23 | 28.54 / 27.78 | 28.57 / 28.31 | 6.12 / 5.48 |
+| `packaged` | 55.98 / 52.04 | 56.37 / 55.07 | 49.19 / 51.61 | 6.23 / 5.89 |
+
+Packaged reload was 2.42 ms slower at the median. Its maximum fell from 288.78 to 72.64 ms. This set did not isolate the cause of the reload variance.
+
+The release build matched 166 existing session cases, including all seven native compaction cases, both restored Powerline cases, both restored read cases and both Codemode order cases. The `agent-environment` case was not run on `m1` or `k4` because it requires reading a `.env` file. No recording or comparison rule changed.
+
+ADR-018 requires a new exception for direct allocator calls. No safe `malloc_trim` or `mallopt` wrapper is available in the existing dependencies, so the daemon does not call either. The earlier macOS pressure relief returned zero. There is no new trim timing or concurrent-turn result. The private networkless Linux build stopped because the offline registry cache lacked `openssl-probe v0.2.2`. This run did not mount the store-check build cache. There are no new glibc size, sweep or two-round eviction numbers. The 419.0 to 86.6 MiB glibc drop above remains the earlier single-run PF4 diagnostic, not a result of these changes. Transcript and agent message sharing was left alone.

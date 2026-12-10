@@ -19,6 +19,7 @@ const { values } = parseArgs({ options: {
   cohort: { type: 'string', default: '8' }, 'cohort-size': { type: 'string', default: '10240' },
   sweep: { type: 'string', default: '0' },
   payload: { type: 'string', default: '16384' }, profile: { type: 'string' },
+  'high-water': { type: 'boolean' },
   probe: { type: 'string' }, gc: { type: 'boolean' }, reclaim: { type: 'boolean' },
   variant: { type: 'string' }, 'one-round': { type: 'boolean' }, 'fresh-second': { type: 'boolean' }, 'store-stats': { type: 'boolean' },
 } });
@@ -34,6 +35,7 @@ if (process.platform === 'linux') {
     && routes.every(line => /^lo\s/.test(line)), 'Use a container with --network none.');
 }
 assert(!values.profile || (process.platform === 'darwin' && isAbsolute(values.profile)));
+assert(!values['high-water'] || (values.profile && values.engine === 'rust'), 'Use --high-water with --engine rust and --profile');
 assert(!values.probe || isAbsolute(values.probe));
 assert(!values.variant || (values.engine === 'rust' && ['omit-agent-history', 'clear-page-cache', 'share-catalog'].includes(values.variant)));
 assert(!(values.gc || values.reclaim) || values.probe, 'GC and reclaim need the allocator probe');
@@ -60,7 +62,8 @@ async function launch(fixture, engine, port) {
     importPath('../../../../apps/felan/dist/daemon-host.js'),
   ];
   const env = [];
-  if (values.profile) env.push('MallocStackLogging=lite');
+  if (values.profile) env.push(`MallocStackLogging=${values['high-water'] ? 'malloc' : 'lite'}`,
+    `MallocStackLoggingDirectory=${fixture.env.TMPDIR}`);
   if (values.variant) env.push(`FELAN_MEMORY_VARIANT=${values.variant}`);
   if (values.probe) {
     env.push(`FELAN_MEMORY_PROBE=${join(fixture.root, 'sample')}`, `FELAN_MEMORY_GC=${Number(values.gc ?? false)}`,
@@ -151,15 +154,16 @@ async function sample(fixture, daemon, engine, label, phase, extended = true) {
     out.rssAfterProbe = rss(pid);
   }
   if (extended && values.profile) {
-    for (const [tool, args] of [['vmmap', ['-summary', String(pid)]], ['heap', ['-s', String(pid)]],
-      ...(engine === 'rust' ? [['malloc_history', [String(pid), '-callTree']]] : [])]) {
-      const path = `${values.profile}-${engine}-${label}-${phase}-${tool}.txt`;
+    for (const [name, tool, args] of [['vmmap', 'vmmap', ['-summary', String(pid)]], ['heap', 'heap', ['-s', String(pid)]],
+      ...(engine === 'rust' ? [['malloc_history', 'malloc_history', [String(pid), '-callTree']]] : []),
+      ...(values['high-water'] ? [['high-water', 'malloc_history', [String(pid), '-callTree', '-highWaterMark']]] : [])]) {
+      const path = `${values.profile}-${engine}-${label}-${phase}-${name}.txt`;
       try {
         const stdout = execFileSync(`/usr/bin/${tool}`, args, { timeout: 45_000, maxBuffer: 64 * 1024 * 1024, encoding: 'utf8' });
         writeFileSync(path, stdout);
       } catch (error) {
         writeFileSync(path, `${error.message}\n${error.stdout ?? ''}\n${error.stderr ?? ''}`);
-        (out.profileErrors ??= []).push(tool);
+        (out.profileErrors ??= []).push(name);
       }
     }
   }
