@@ -8,7 +8,7 @@ The coordinating session adds an entry in the commit that fixes the defect or th
 
 | Group | Entries |
 | --- | ---: |
-| Defects of the Rust port | 115 |
+| Defects of the Rust port | 119 |
 | Bugs of the TypeScript original | 15 |
 | Defects of comparison tools, fixtures and recordings | 47 |
 
@@ -23,7 +23,7 @@ Counts by crate or tool are below. The shared WAL readiness check appears under 
 | `felan-catalog` | 2 | 0 | 0 |
 | `felan-cli` | 0 | 1 | 1 |
 | `felan-client` | 2 | 0 | 0 |
-| `felan-daemon` | 39 | 1 | 2 |
+| `felan-daemon` | 42 | 1 | 2 |
 | `felan-daemon-bin` | 4 | 1 | 0 |
 | `felan-engine` | 10 | 0 | 0 |
 | `felan-ext-claude-code` | 3 | 1 | 0 |
@@ -32,7 +32,7 @@ Counts by crate or tool are below. The shared WAL readiness check appears under 
 | `felan-ext-insights` | 1 | 0 | 0 |
 | `felan-ext-mcp` | 2 | 0 | 0 |
 | `felan-ext-memory` | 4 | 2 | 2 |
-| `felan-ext-powerline` | 0 | 0 | 1 |
+| `felan-ext-powerline` | 1 | 0 | 1 |
 | `felan-ext-prewalk` | 1 | 0 | 0 |
 | `felan-extension` | 2 | 0 | 0 |
 | `felan-models` | 2 | 0 | 0 |
@@ -1319,6 +1319,50 @@ Counts by crate or tool are below. The shared WAL readiness check appears under 
 | Cause | `detached_info` in `crates/felan-daemon/src/processes.rs` looked for the runtime of the session that started the job. A child session is not loaded after a restart. The log is in the root's storage, and the original reads it through the root. |
 | Fix | `63077f52` |
 | Held by | The case `restored-processes` of `migration/session-cases/restored-reads`. It still fails on the Rust daemon for another reason: a job that is still running is `interrupted` there (unit K36b). |
+
+### R-116 The Powerline view of a restored session came after the attach reply
+
+| Field | Record |
+| --- | --- |
+| Found | 2026-12-10. The store check on a copy of the user's store: in 149 of 150 sessions the notifications after the attachment differed. |
+| Where | `felan-ext-powerline`, `felan-daemon` |
+| Symptom | A client that attached to a stored session got a snapshot without the Powerline view and the view as the first notification after it. The original has the view in the snapshot. The eight status values were the same. |
+| Cause | The extension published its first view from its worker task, after activation had returned. The original publishes it while the session starts. The size of the transcript does not matter: a restored child of five entries shows it. No recorded scenario attached to a session that an earlier daemon had left, with Powerline on. |
+| Fix | `07638c6d` |
+| Held by | The cases `restored-child` and `restored-root` of `migration/session-cases/restored-powerline`, and the two shutdown tests of `crates/felan-ext-powerline/tests/parity.rs`, which a first version of the fix broke. |
+
+### R-117 A child run on hold when the daemon died never settled
+
+| Field | Record |
+| --- | --- |
+| Found | 2026-12-10. The store check: the two sessions that were active when the copy was taken ended with other entries in the two daemons. The unit's first recorded crash case then timed out on the Rust daemon. |
+| Where | `felan-daemon` |
+| Symptom | After a crash and a restart a subagent that had been held mid-run was resumed, and its parent never received its result. |
+| Cause | `run_hold.rs` resumed a held child through the settlement of a root run, which left the child's execution row unfinished. The original resumes it as an execution (`apps/daemon/src/daemon/executions.ts`). |
+| Fix | `a417aced` |
+| Held by | The test `restoring_parent_starts_the_owed_completion_without_a_prompt` and the case `held-work-resumes` of `migration/session-cases/k37`, as far as the notices and the child's result go. The case still fails on the root's revision (unit K37b). |
+
+### R-118 Completion delivery was bound after a restored session was activated
+
+| Field | Record |
+| --- | --- |
+| Found | 2026-12-10. The case `held-work-resumes`: the Rust daemon delivered the notice of a background process before the notice of a finished child. |
+| Where | `felan-daemon` |
+| Symptom | After a restart the notices a root receives came in another order than in the original, and the turn they start saw them in that order. |
+| Cause | `session_lifecycle.rs` activated the engine before it bound execution events, so the background process extension could start its recovery turn first. The original binds delivery before activation (`apps/felan/src/providers/execution-services.ts`). |
+| Fix | `07638c6d` |
+| Held by | The case `held-work-resumes` of `migration/session-cases/k37`, in the order of its notices. |
+
+### R-119 A job still running after a restart was shown as interrupted
+
+| Field | Record |
+| --- | --- |
+| Found | 2026-12-10. The case `restored-processes`, recorded for R-115. |
+| Where | `felan-daemon` |
+| Symptom | A background job that outlived its daemon was `interrupted` and not controllable in the process panel of the new daemon. In the original it is `running` and can be stopped. |
+| Cause | A restored root did not look for the detached processes of its tree again. The original does before it refreshes the projection (`apps/daemon/src/daemon/registry.ts` near line 1491). |
+| Fix | `07638c6d` |
+| Held by | The case `restored-processes` of `migration/session-cases/restored-reads`, which now matches on both daemons. |
 
 ## Bugs of the TypeScript original found while porting
 
