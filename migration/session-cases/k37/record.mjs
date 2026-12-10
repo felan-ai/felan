@@ -201,6 +201,7 @@ async function capture(unreachable) {
       model.release('after-restart');
       model.release('finish-root');
     }
+    let settlement;
     const after = await until('both runs and the detached completion to settle', () => {
       const rows = sessionRows(i, 'sessions');
       const p = rows.find(row => row.id === root);
@@ -208,12 +209,21 @@ async function capture(unreachable) {
       const f = rows.find(row => row.id === finished.id);
       const resources = sessionRows(i, 'resources');
       const finishedJob = resources.find(row => row.command === finishedCommand);
+      settlement = { root: p.run.state, child: {
+        state: child.run.state, residency: child.residency, outcome: child.execution.outcome,
+        completionPending: child.execution.completionPending,
+      }, finishedChildPending: f.execution.completionPending,
+      finishedJob: { state: finishedJob?.state, notice: finishedJob?.notice },
+      runningJob: resources.find(row => row.command === runningCommand)?.state };
       if (p.run.state === 'idle' && child.execution.completedAt && !child.execution.completionPending &&
           !f.execution.completionPending && finishedJob?.state === 'exited' && !finishedJob.notice &&
           resources.some(row => row.command === runningCommand && row.state === 'running') &&
           entriesAfter(transcript(p), rootLeaf).some(entry => entry.customType === bashNotice)) {
         return { parent: p, child };
       }
+    }).catch(error => {
+      error.message += `. Last settlement state: ${JSON.stringify(settlement)}`;
+      throw error;
     });
     const { snapshot } = await client.send('attach', { expected: second.identity }, root);
     const reply = await client.send('session.history', { revision: snapshot.revision, branch: snapshot.branch, limit: 100 }, root);

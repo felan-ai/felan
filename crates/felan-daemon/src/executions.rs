@@ -22,6 +22,7 @@ use indexmap::IndexMap;
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 use std::{
+    collections::HashMap,
     path::Path,
     sync::{Arc, Mutex, atomic::Ordering},
     time::Duration,
@@ -80,6 +81,7 @@ pub(crate) struct Executions {
     listeners: Arc<Mutex<IndexMap<Uuid, (String, Listener)>>>,
     deliveries: Mutex<IndexMap<String, String>>,
     summaries: records::Summaries,
+    pub(crate) previews: Mutex<HashMap<String, String>>,
     key: [u8; 32],
 }
 impl Default for Executions {
@@ -90,6 +92,7 @@ impl Default for Executions {
             listeners: Default::default(),
             deliveries: Default::default(),
             summaries: Default::default(),
+            previews: Default::default(),
             key: rand::random(),
         }
     }
@@ -1176,9 +1179,7 @@ impl Registry {
                 )
             };
             entry
-                .actions
-                .handle
-                .send_message_observed(
+                .send_projected_message(
                     CustomMessage {
                         custom_type: COMPLETION.into(),
                         content: felan_models::InputContent::Text(content),
@@ -1188,15 +1189,6 @@ impl Registry {
                     MessageOptions {
                         trigger_turn: Some(true),
                         deliver_as: Some(Delivery::Steer),
-                    },
-                    |message, kind| {
-                        entry
-                            .projection
-                            .with_state(|p, _, _| {
-                                p.observe_enqueue(message, kind, None);
-                                Ok(())
-                            })
-                            .map_err(|e| e.message)
                     },
                 )
                 .map_err(|e| Error::new("unavailable", e))?;

@@ -26,7 +26,6 @@ reserved revision ceiling as if it were the live revision. The replies carry
 the live revision.
 
 The `reopen-failed` case also checks the listing preview after the transcript
-becomes unreadable. The original keeps its cached preview. Rust drops the
-preview, so the full comparison reports that difference. The
+becomes unreadable. The listing keeps its cached preview. The
 `reopen-failed-no-preview` case checks the full replies when neither daemon
 has a preview to return.

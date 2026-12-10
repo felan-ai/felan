@@ -5,10 +5,13 @@ use crate::{
         EnvironmentRequest, SESSION_RUNTIME, Service, SessionCompositionRequest, SessionInputs,
     },
     registry::{Entry, Registry},
-    session_services::ports,
+    session_services::{OpeningActions, ports},
 };
 use felan_engine::{AgentSession, SessionOptions};
-use felan_extension::{LoadResult, config::ConfigOverride};
+use felan_extension::{
+    ExtensionContext, HostActions, LoadResult, MessageOptions, config::ConfigOverride,
+    hooks::CustomMessage,
+};
 use felan_session::Transcript;
 use serde_json::{Value, json};
 use std::{
@@ -26,6 +29,74 @@ mod session_directory;
 fn unavailable(e: impl ToString) -> Error {
     Error::new("unavailable", e.to_string())
 }
+
+struct ProjectedActions {
+    inner: Arc<OpeningActions>,
+    entry: Arc<OnceLock<Weak<Entry>>>,
+}
+
+#[async_trait::async_trait]
+impl HostActions for ProjectedActions {
+    fn context(&self) -> ExtensionContext {
+        self.inner.context()
+    }
+
+    fn send_message(
+        &self,
+        message: CustomMessage,
+        options: MessageOptions,
+    ) -> felan_extension::Result<()> {
+        if let Some(entry) = self.entry.get().and_then(Weak::upgrade) {
+            entry.send_projected_message(message, options)
+        } else {
+            self.inner.send_message(message, options)
+        }
+    }
+
+    fn get_active_tools(&self) -> felan_extension::Result<Vec<String>> {
+        self.inner.get_active_tools()
+    }
+
+    fn set_active_tools(&self, tools: Vec<String>) -> felan_extension::Result<()> {
+        self.inner.set_active_tools(tools)
+    }
+
+    fn refresh_tools(&self) -> felan_extension::Result<()> {
+        self.inner.refresh_tools()
+    }
+
+    async fn set_model(
+        &self,
+        model: felan_models::Model,
+        update_default: bool,
+    ) -> felan_extension::Result<bool> {
+        self.inner.set_model(model, update_default).await
+    }
+
+    fn set_thinking_level(&self, level: &str, update_default: bool) -> felan_extension::Result<()> {
+        self.inner.set_thinking_level(level, update_default)
+    }
+}
+
+impl Entry {
+    pub(crate) fn send_projected_message(
+        &self,
+        message: CustomMessage,
+        options: MessageOptions,
+    ) -> felan_extension::Result<()> {
+        self.actions
+            .handle
+            .send_message_observed(message, options, |message, kind| {
+                self.projection
+                    .with_state(|p, _, _| {
+                        p.observe_enqueue(message, kind, None);
+                        Ok(())
+                    })
+                    .map_err(|error| error.message)
+            })
+    }
+}
+
 const BUILTINS: [&str; 8] = [
     "read",
     "bash",
@@ -556,9 +627,13 @@ impl Registry {
                     source: v["source"].as_str().unwrap_or_default().into(),
                 })
                 .collect::<Vec<_>>();
-            let actions = Arc::new(crate::session_services::OpeningActions {
+            let actions = Arc::new(OpeningActions {
                 handle: opts.actions.clone(),
                 registering: true.into(),
+            });
+            let projected_actions = Arc::new(ProjectedActions {
+                inner: actions.clone(),
+                entry: slot.clone(),
             });
             let services=felan_extension::services::Services::default();
             scope.lock().await.bind_extension_services(&services)?;
@@ -574,7 +649,7 @@ impl Registry {
                 let mut binding = opts.actions.binding(runtime.clone());
                 binding.ui = ui.create_extension_ui(package)?;
                 binding.services=services.clone();
-                binding.actions = actions.clone();
+                binding.actions = projected_actions.clone();
                 binding.agent_dir = dir.to_string_lossy().into_owned();
                 if !matches!(
                     opts.runner
@@ -590,7 +665,7 @@ impl Registry {
             // in the catalog and in a provider request.
             if let Some(ext) = session_extension {
                 let mut binding = opts.actions.binding(runtime.clone());
-                binding.actions = actions.clone();
+                binding.actions = projected_actions;
                 opts.runner.load(ext.as_ref(), &[], binding).await.map_err(unavailable)?;
             }
             if comp.packages.iter().any(|name| name == "@felan-ai/ext-claude-code")

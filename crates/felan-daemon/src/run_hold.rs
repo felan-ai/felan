@@ -92,19 +92,21 @@ impl Registry {
         let plan = std::mem::take(&mut *self.recovery.lock().unwrap());
         for record in plan.continue_runs {
             let sid = record["session"].as_str().unwrap();
-            let run = record["run"]["id"].as_str().unwrap();
-            let resumed = self.restore_run(&record).await;
-            if let Err(err) = resumed {
-                self.input
-                    .store
-                    .lock()
-                    .unwrap()
-                    .interrupt_session_run(sid, run)?;
-                self.abandon_held_execution(sid)?;
+            if let Err(err) = self.restore_run(&record).await {
                 eprintln!(
-                    "Held run interrupted: {}",
+                    "Held run could not continue: {}",
                     crate::admission::diagnostic_message(&err.message)
                 );
+                let run = record["run"]["id"].as_str().unwrap();
+                if let Err(err) = self
+                    .interrupt_held_run(sid, run)
+                    .and_then(|()| self.abandon_held_execution(sid))
+                {
+                    eprintln!(
+                        "Held run cleanup failed: {}",
+                        crate::admission::diagnostic_message(&err.message)
+                    );
+                }
             }
         }
         for id in plan.restore_sessions {
@@ -117,6 +119,35 @@ impl Registry {
                     crate::admission::diagnostic_message(&err.message)
                 );
             }
+        }
+        Ok(())
+    }
+    fn interrupt_held_run(&self, sid: &str, held_run: &str) -> Result<()> {
+        let entry = self.entry(sid).ok();
+        let commit = {
+            let mut store = self.input.store.lock().unwrap();
+            let Some(row) = store.find_session_metadata(sid)? else {
+                return Ok(());
+            };
+            let run = &row["run"];
+            let id = if entry.is_some() {
+                if !matches!(
+                    run["state"].as_str(),
+                    Some("running" | "waiting" | "cancelling")
+                ) {
+                    return Ok(());
+                }
+                run["id"].as_str().unwrap()
+            } else {
+                held_run
+            };
+            store.interrupt_session_run(sid, id)?
+        };
+        if let Some(entry) = entry
+            && let Some(rev) = commit.revisions.get(sid)
+        {
+            entry.publish_queued()?;
+            entry.publish(json!({"v":1,"session":sid,"rev":rev,"change":{"type":"run.updated","run":commit.value["run"]}}));
         }
         Ok(())
     }

@@ -604,7 +604,9 @@ impl Registry {
                         json!({})
                     }
                     Some("session.delete") => {
-                        r.delete(cmd, session).await?;
+                        let deleted = r.delete(cmd, session).await;
+                        r.forget_deleted_previews(session);
+                        deleted?;
                         json!({})
                     }
                     Some("session.reload") => {
@@ -684,6 +686,58 @@ pub(crate) fn snippet(text: &str) -> String {
     }
 }
 impl Registry {
+    fn forget_deleted_previews(&self, id: &str) {
+        if self.executions.previews.lock().unwrap().is_empty() {
+            return;
+        }
+        let rows = {
+            let store = self.input.store.lock().unwrap();
+            let Ok(row) = store.session_metadata(id) else {
+                return;
+            };
+            if row.get("deletedAt").is_none() {
+                return;
+            }
+            store.session_metadatas_for_root(row["root"].as_str().unwrap())
+        };
+        if let Ok(rows) = rows {
+            let mut previews = self.executions.previews.lock().unwrap();
+            for row in rows.iter().filter(|row| row.get("deletedAt").is_some()) {
+                previews.remove(row["id"].as_str().unwrap());
+            }
+        }
+    }
+
+    fn list_preview(&self, row: &Value, id: &str, item: &mut Value) -> Result<String> {
+        let legacy = row["legacy"] == true;
+        if !legacy && let Some(text) = self.executions.previews.lock().unwrap().get(id) {
+            return Ok(text.clone());
+        }
+        let text = if let Ok(e) = self.entry(id) {
+            e.engine.read_transcript(|t| preview(t.entries()))
+        } else {
+            let path = self
+                .input
+                .owner
+                .assert_owns_path(std::path::Path::new(row["piPath"].as_str().unwrap()))?;
+            let (title, text) =
+                crate::legacy::summary(&path, id, self.input.owner.target().uid(), legacy)
+                    .unwrap_or_default();
+            if legacy {
+                item["title"] = json!(title);
+            }
+            text
+        };
+        if !legacy && !text.is_empty() {
+            self.executions
+                .previews
+                .lock()
+                .unwrap()
+                .insert(id.into(), text.clone());
+        }
+        Ok(text)
+    }
+
     pub(crate) fn list(&self, params: &Value) -> Result<Value> {
         use base64::{Engine as _, engine::general_purpose::URL_SAFE_NO_PAD};
         let scope = felan_json::to_string(&json!(["sessions", params["cwd"], params["root"]]));
@@ -770,22 +824,7 @@ impl Registry {
                 ]))));
                 break;
             }
-            let text = if let Ok(e) = self.entry(id) {
-                e.engine.read_transcript(|t| preview(t.entries()))
-            } else {
-                let path = self
-                    .input
-                    .owner
-                    .assert_owns_path(std::path::Path::new(r["piPath"].as_str().unwrap()))?;
-                let legacy = r["legacy"] == true;
-                let (title, preview) =
-                    crate::legacy::summary(&path, id, self.input.owner.target().uid(), legacy)
-                        .unwrap_or_default();
-                if legacy {
-                    item["title"] = json!(title);
-                }
-                preview
-            };
+            let text = self.list_preview(&r, id, &mut item)?;
             if !text.is_empty() {
                 item["preview"] = json!(text);
             }
