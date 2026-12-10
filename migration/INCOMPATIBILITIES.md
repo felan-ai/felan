@@ -188,6 +188,9 @@ The original keeps running after its runtime directory is removed and refuses SI
 ### I-034 The source of the `/llama` command (`felan-daemon`)
 The command catalog of a session names where each command comes from. For `llama` the original gives the path of the JavaScript file of its provider extension inside the installation (`<installation>/apps/felan/dist/providers/llama/extension.js`), and the Rust daemon gives `<inline:@felan-ai/felan/providers/llama>`, because the provider is part of the binary. A client that shows the source of a command shows another text. Seen in 897 of 3,167 sessions of the store check on 2026-12-10; the recorded hosts do not enable the provider.
 
+### I-035 The tree is read again after a label is saved, also across the reconnect (`felan-tui`)
+Saving a label makes the daemon close the attached connections after its reply. The original terminal client starts to read the tree again at once, and a request made while it is disconnected is refused. The Rust client waits for its own reattachment when the read meets the closed connection, and repeats the read, so the tree stays open with the same entry, filter, search and folds. The label is sent once in both.
+
 ## Small differences in diagnostics
 
 - Invalid model configuration and invalid JSON report the Rust parser's wording, not the TypeBox or V8 text. Error codes are equal.

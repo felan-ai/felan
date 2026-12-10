@@ -8,8 +8,8 @@ The coordinating session adds an entry in the commit that fixes the defect or th
 
 | Group | Entries |
 | --- | ---: |
-| Defects of the Rust port | 119 |
-| Bugs of the TypeScript original | 15 |
+| Defects of the Rust port | 124 |
+| Bugs of the TypeScript original | 16 |
 | Defects of comparison tools, fixtures and recordings | 47 |
 
 Counts by crate or tool are below. The shared WAL readiness check appears under both tools, but counts once in the group total.
@@ -23,9 +23,9 @@ Counts by crate or tool are below. The shared WAL readiness check appears under 
 | `felan-catalog` | 2 | 0 | 0 |
 | `felan-cli` | 0 | 1 | 1 |
 | `felan-client` | 2 | 0 | 0 |
-| `felan-daemon` | 42 | 1 | 2 |
+| `felan-daemon` | 45 | 2 | 2 |
 | `felan-daemon-bin` | 4 | 1 | 0 |
-| `felan-engine` | 10 | 0 | 0 |
+| `felan-engine` | 11 | 0 | 0 |
 | `felan-ext-claude-code` | 3 | 1 | 0 |
 | `felan-ext-codemode` | 1 | 0 | 0 |
 | `felan-ext-discretestack` | 1 | 0 | 0 |
@@ -40,7 +40,7 @@ Counts by crate or tool are below. The shared WAL readiness check appears under 
 | `felan-models-google` | 0 | 0 | 1 |
 | `felan-models-responses` | 1 | 0 | 0 |
 | `felan-runtime` | 1 | 0 | 0 |
-| `felan-tui` | 31 | 4 | 0 |
+| `felan-tui` | 32 | 4 | 0 |
 | `felan-tui-agents` | 0 | 1 | 0 |
 | `felan-tui-dialogs` | 0 | 2 | 0 |
 | `felan-tui-forms` | 0 | 2 | 0 |
@@ -1364,6 +1364,50 @@ Counts by crate or tool are below. The shared WAL readiness check appears under 
 | Fix | `07638c6d` |
 | Held by | The case `restored-processes` of `migration/session-cases/restored-reads`, which now matches on both daemons. |
 
+### R-120 A stored allow-list of tools was not applied to a restored session
+
+| Field | Record |
+| --- | --- |
+| Found | 2026-12-10. The store check on a copy of the user's store: 157 child sessions restricted to five file tools had 28 active tools in the Rust daemon's attachment snapshot. |
+| Where | `felan-daemon` |
+| Symptom | A session whose stored profile allows `read`, `ls`, `grep`, `edit`, `write` and a memory tool came back from a restart with the shell, subagents, the browser and the web tools. A safety matter: the restriction that the session was created with was gone. |
+| Cause | `session_lifecycle.rs` passed `profile.allowedTools` on and nothing installed it. The original restricts the active tools when it reopens a session (`apps/daemon/src/daemon/session-lifecycle.ts` near line 218). No recorded scenario restored a session with a stored allow-list. |
+| Fix | `9a9ff208` |
+| Held by | The cases `allowed-openai` and `allowed-edit-write` of `migration/session-cases/k40`, in the catalog and in the tools of a provider request. |
+
+### R-121 A restored session started with the last tool set of its transcript
+
+| Field | Record |
+| --- | --- |
+| Found | 2026-12-10. The store check: 170 child sessions had nine active tools in the Rust daemon where the original has 28. |
+| Where | `felan-engine` |
+| Symptom | A subagent session that was reopened after it had finished had almost no tools: only those that extensions activate at start. |
+| Cause | `AgentSession` took its starting tools from the transcript's last recorded set. An execution clears its tools for its last turn. The original does not replay the transcript's tools at start (`packages/agent-core/src/session.ts` near line 226). |
+| Fix | `9a9ff208` |
+| Held by | The cases `reviewer-finished-after-tool` and `general-finished-after-tool` of `migration/session-cases/k40`. |
+
+### R-122 The three recorded cases of a crash and of a failed reopening
+
+| Field | Record |
+| --- | --- |
+| Found | 2026-12-10. The cases that the units K32 and K37 recorded from the original and left failing. |
+| Where | `felan-daemon` |
+| Symptom | After a crash the root's revision advanced by 31 where the original's advances by 35. With the provider unreachable after the restart a held child never resumed. After a failed reopening the listing had no preview of the session. |
+| Cause | A background completion was not observed as queued input, so two queue updates and a run update were left out. Cleanup of held runs stopped at the first conflict. The listing read the transcript again instead of keeping the preview it had. |
+| Fix | `eb8881f0` |
+| Held by | `held-work-resumes` and `held-work-provider-unreachable` of `migration/session-cases/k37`, `reopen-failed` of `migration/session-cases/store-reopen`. |
+
+### R-123 The tree left with "Daemon is not connected" after a label was saved
+
+| Field | Record |
+| --- | --- |
+| Found | 2026-12-10. The gate of another unit: the tmux scenario `v13-session-tree-views` failed, and then three times in eight on the commit before it. |
+| Where | `felan-tui` |
+| Symptom | After a label was saved in `/tree` the Rust terminal client showed `Rejected: Daemon is not connected` and the tree was gone. |
+| Cause | Saving a label makes the daemon close the attached connections after its reply, in both daemons. `commands.rs` read the tree again at once and returned the error of the closed connection. The scenario had passed every gate since `4a409cc4`, each of which ran it once. |
+| Fix | `b4eba289` |
+| Held by | The test `label_refresh_waits_for_reattach_without_resending`, and the scenario, which a gate now runs eight times. |
+
 ## Bugs of the TypeScript original found while porting
 
 ### T-001 The original memory worker could read through a symlink outside staging
@@ -1530,6 +1574,17 @@ Counts by crate or tool are below. The shared WAL readiness check appears under 
 | Cause | Losing ownership blocks the daemon, and a blocked daemon refuses the drain that SIGTERM asks for, so that it never writes to a store it may no longer own. That holds for a replaced directory. For a removed one the claims it keeps are locks on unlinked files, which protect nothing. |
 | Fix | Not fixed in the original. The Rust daemon of an isolated or trial target exits in that case since `0fd92fa7` (I-033). |
 | Held by | The tests `remove_runtime_idle`, `term_after_runtime_removal` and `remove_fixture_and_coordinator_idle` of `crates/felan-daemon-bin/tests/shutdown.rs`. |
+
+### T-016 A finished subagent has the tools it was denied when it is prompted again
+
+| Field | Record |
+| --- | --- |
+| Found | 2026-12-10. Unit K40, while recording what the original does with a restored child session. |
+| Where | `felan-daemon`, original `apps/daemon/src/daemon/executions.ts` |
+| Symptom | A reviewer subagent runs without the tools its type excludes, 23 of 27 in the recorded case. After its execution has finished, a prompt sent to its session, at once or after a restart, has all 27, with the shell and the patch tool. |
+| Cause | The original applies the exclusions when the execution starts (near line 280) and restores the previous set when it ends (near line 325). Nothing keeps them for the session afterwards. `allowChildren: false` is checked when a child is spawned and removes no tool. |
+| Fix | Not fixed in the original. The Rust daemon does the same since `9a9ff208`, so that the two agree. |
+| Held by | The case `reviewer-finished-after-tool` of `migration/session-cases/k40` records it: 23 tools on the first request, 27 after reopening. |
 
 ## Defects of comparison tools, fixtures and recordings
 
