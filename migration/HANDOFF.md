@@ -77,12 +77,21 @@ Each comparison tool uses one fixed `/tmp` directory. Never run two runs of the 
 
 ## State
 
-Kept current by the coordinating session. Last written on 2026-12-09 in the evening. No unit is running and the worktree is clean. The table "After the sync: the trial and the user's fixes" in `MAP.md` has every unit of this stage, and the two state paragraphs under it the counts of the two gates of that day.
+Kept current by the coordinating session. Last written on 2026-12-10. The table "After the sync: the trial and the user's fixes" in `MAP.md` has every unit of this stage.
+
+The store check. The user allowed on 2026-12-10 that a copy of their real `~/.felan` is opened by both daemons, with the real directory untouched. `migration/tools/store-copy` does it in a Linux container without network (unit F0, its README has every option). What the first 150 sessions of the copy showed is in the rows K32 to K38 and PF4 of `MAP.md`. Rules for it:
+- Subagents never read the copy, the real directory or the volumes of a run. They reproduce a finding on the synthetic store (`run.sh --synthetic`) or in a recorded scenario. The coordinating session runs the tool on the copy and prints structure, counts and names of fields, never transcript text.
+- The copy is a copy-on-write clone under `/private/tmp/felan-store-copy-<date>/agent`, taken with the database first and the session files after it. It holds the user's `auth.json`. `/tmp/ra-out/f0/clone.sh` made it and is lost on a reboot; the tool's README says what a consistent copy needs.
+- A run with `--keep-volumes` leaves the copied store in Docker volumes named `felan-store-copy-<uuid>-*`. Remove them with `run.sh --remove <prefix>` when the analysis is done, and remove the clone. Check with `docker volume ls | grep felan-store-copy`.
+- A daemon that opens a store resumes the runs that were interrupted and calls the provider. In the container the request fails. Never run a daemon on a copy of a real store where it has network or can reach the user's processes.
+- The user's sessions name Pi extensions (`~/.pi/agent/extensions/confirm-push.ts` in 2,382 of 2,590 rows, two project extensions in 143). The Rust daemon loads none (I-002). The user was told on 2026-12-10 that their push confirmation would not run under the Rust daemon.
 
 Do first after a restart:
-1. K31 (task T-9A0712, see `MAP.md`): the trial tests leave daemons running, and a daemon whose directory is gone does not stop on SIGTERM. Check with `ps` for `--internal-daemon` under `/private/tmp/t1-` after any `cargo test -p felan-cli`, and kill what is left.
-2. Compare the user's working tree in the main checkout with the snapshots again, and merge main when the user has committed.
-3. The scenario `v13-ask-user-overlay` is held back in `migration/tools/tui-compare/scenarios/v13.mjs`: find out whether the working indicator's frame at that checkpoint is timing or a difference.
+1. If `docker volume ls` still shows volumes of the store check and no analysis is running, finish the analysis from them or remove them.
+2. The units K32 to K38 and PF4, K38 first, because it removes a row from the store. Each needs a reproduction that a subagent can run without the copy.
+3. After they are fixed, the full run of the store check again, with the three later runs (`ts-after-ts`, `ts-after-rust`, `rust-after-ts`), which have not been made on the copy yet.
+4. Compare the user's working tree in the main checkout with the snapshots again, and merge main when the user has committed.
+5. The scenario `v13-ask-user-overlay` is held back in `migration/tools/tui-compare/scenarios/v13.mjs`: find out whether the working indicator's frame at that checkpoint is timing or a difference.
 
 A verification that runs for an hour needs the machine awake: the lid closed on battery stops it (`pmset -g log | grep Clamshell`). Start long runs under `caffeinate -i` and say so to the user.
 

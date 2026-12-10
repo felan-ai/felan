@@ -9,8 +9,8 @@ The coordinating session adds an entry in the commit that fixes the defect or th
 | Group | Entries |
 | --- | ---: |
 | Defects of the Rust port | 111 |
-| Bugs of the TypeScript original | 14 |
-| Defects of comparison tools, fixtures and recordings | 46 |
+| Bugs of the TypeScript original | 15 |
+| Defects of comparison tools, fixtures and recordings | 47 |
 
 Counts by crate or tool are below. The shared WAL readiness check appears under both tools, but counts once in the group total.
 
@@ -21,9 +21,9 @@ Counts by crate or tool are below. The shared WAL readiness check appears under 
 | `client-perf` | 0 | 0 | 2 |
 | `felan-auth` | 1 | 0 | 0 |
 | `felan-catalog` | 2 | 0 | 0 |
-| `felan-cli` | 0 | 1 | 0 |
+| `felan-cli` | 0 | 1 | 1 |
 | `felan-client` | 2 | 0 | 0 |
-| `felan-daemon` | 35 | 0 | 2 |
+| `felan-daemon` | 35 | 1 | 2 |
 | `felan-daemon-bin` | 4 | 1 | 0 |
 | `felan-engine` | 10 | 0 | 0 |
 | `felan-ext-claude-code` | 3 | 1 | 0 |
@@ -1432,6 +1432,17 @@ Counts by crate or tool are below. The shared WAL readiness check appears under 
 | Fix | In the original by the user (`d6ab6f46`): a form with no fields, no markdown, at most 1,000 characters and 16 lines is asked in one selector. In the Rust port by `4edf090a`. Longer forms keep the reader. |
 | Held by | 16 recorded cases in `crates/felan-client/recordings/helpers.json` (which path a form takes), `crates/felan-tui-forms/cases/decisions.jsonl` (the selector, with the Chrome consent of the original), and the tmux scenarios `v10-browser-deny`, `-dismiss`, `-cancel-action` and `-scroll`. |
 
+### T-015 A daemon whose runtime directory was removed never exits and refuses SIGTERM
+
+| Field | Record |
+| --- | --- |
+| Found | 2026-12-09. Fifty-seven Rust daemons of test runs were still running, the oldest four days old, and none stopped on SIGTERM. The port had copied the behavior: a recording of the original on 2026-12-10 (`crates/felan-daemon-bin/tests/shutdown/original.json`) shows the same in the cases `remove_runtime_idle` and `term_after_runtime_removal`. |
+| Where | `felan-daemon`, original `apps/daemon/src/daemon/lifecycle.ts` and `ownership.ts` |
+| Symptom | After its runtime directory is removed an idle daemon keeps running. No client can reach it, because the socket is gone. SIGTERM writes "Daemon shutdown is blocked." and the daemon stays. Only SIGKILL ends it. |
+| Cause | Losing ownership blocks the daemon, and a blocked daemon refuses the drain that SIGTERM asks for, so that it never writes to a store it may no longer own. That holds for a replaced directory. For a removed one the claims it keeps are locks on unlinked files, which protect nothing. |
+| Fix | Not fixed in the original. The Rust daemon of an isolated or trial target exits in that case since `0fd92fa7` (I-033). |
+| Held by | The tests `remove_runtime_idle`, `term_after_runtime_removal` and `remove_fixture_and_coordinator_idle` of `crates/felan-daemon-bin/tests/shutdown.rs`. |
+
 ## Defects of comparison tools, fixtures and recordings
 
 False matches come first. The other entries follow by date.
@@ -1941,6 +1952,17 @@ False matches come first. The other entries follow by date.
 | Cause | The two scenarios wait for text at fixed rows and send mouse events to fixed cells. The larger hosts add entries to the tree and lines to the footer. The unit ran its scenarios on the original host only, and its file put them into the list of every host. |
 | Fix | `9ab5ebf2`. The catalog has a list for the original host, and the two scenarios are in it. |
 | Held by | The catalog test of `migration/tools/tui-compare/compare.test.mjs` and the three catalogs of the verification. |
+
+### C-047 Tests left the daemons they started running
+
+| Field | Record |
+| --- | --- |
+| Found | 2026-12-09. A tmux run stalled, and `ps` showed 57 daemons with `--internal-daemon` and directories `/private/tmp/t1-*`, the prefix of `crates/felan-cli/tests/trial.rs`. They held 310 MiB together. |
+| Where | `felan-cli`, `felan-client` (tests) |
+| Symptom | Every run of the trial tests left its detached daemons behind, and their directories were removed under them (T-015), so they could not be stopped with SIGTERM either. |
+| Cause | The cleanup of a test ran a `stop --force` command from `Drop` and ignored its result. Some of these commands lacked the environment of the test and addressed no daemon. Two tests of `felan-client` stopped their daemon only on the path without a failure. |
+| Fix | `0fd92fa7`. A guard (`crates/felan-cli/tests/daemon_guard`) finds the daemon by the test's executable, launch arguments and exact directory, sends SIGTERM, waits, sends SIGKILL to what is left, and fails the test when a process remains. |
+| Held by | The guard itself: six tests use it, and a test whose daemon survives fails. Checked once with a test made to panic. |
 
 ## What this ledger does not cover
 
