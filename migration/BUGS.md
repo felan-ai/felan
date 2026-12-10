@@ -8,7 +8,7 @@ The coordinating session adds an entry in the commit that fixes the defect or th
 
 | Group | Entries |
 | --- | ---: |
-| Defects of the Rust port | 124 |
+| Defects of the Rust port | 123 |
 | Bugs of the TypeScript original | 16 |
 | Defects of comparison tools, fixtures and recordings | 47 |
 
@@ -23,7 +23,7 @@ Counts by crate or tool are below. The shared WAL readiness check appears under 
 | `felan-catalog` | 2 | 0 | 0 |
 | `felan-cli` | 0 | 1 | 1 |
 | `felan-client` | 2 | 0 | 0 |
-| `felan-daemon` | 45 | 2 | 2 |
+| `felan-daemon` | 44 | 2 | 2 |
 | `felan-daemon-bin` | 4 | 1 | 0 |
 | `felan-engine` | 11 | 0 | 0 |
 | `felan-ext-claude-code` | 3 | 1 | 0 |
