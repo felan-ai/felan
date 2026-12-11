@@ -8,7 +8,7 @@ The coordinating session adds an entry in the commit that fixes the defect or th
 
 | Group | Entries |
 | --- | ---: |
-| Defects of the Rust port | 129 |
+| Defects of the Rust port | 133 |
 | Bugs of the TypeScript original | 18 |
 | Defects of comparison tools, fixtures and recordings | 50 |
 
@@ -23,7 +23,7 @@ Counts by crate or tool are below. The shared WAL readiness check appears under 
 | `felan-catalog` | 2 | 0 | 0 |
 | `felan-cli` | 0 | 1 | 1 |
 | `felan-client` | 2 | 0 | 0 |
-| `felan-daemon` | 48 | 3 | 2 |
+| `felan-daemon` | 52 | 3 | 2 |
 | `felan-daemon-bin` | 5 | 1 | 0 |
 | `felan-engine` | 11 | 0 | 0 |
 | `felan-ext-background-bash` | 1 | 1 | 0 |
@@ -1473,8 +1473,52 @@ Counts by crate or tool are below. The shared WAL readiness check appears under 
 | Where | `felan-daemon` |
 | Symptom | Resident memory grew by about 18 MiB for each session opened, to 3.3 GiB within two minutes. |
 | Cause | A session without a client stays loaded for 60 s, as in the original. The Rust daemon opens 1.6 sessions a second where the original opens one in 0.4 s to several seconds, so about 100 were loaded at once. The first two attempts (`beca04b6`, `89133186`) measured small synthetic sessions and addressed the size of one session. |
-| Fix | `ef4c21f9`: at most eight sessions stay loaded without a client (ADR-043, I-037). Peak on 400 synthetic sessions of the real size: 1,603 to 321 MiB on macOS, 2,612 to 246 MiB on Linux. Not yet run on the copy. |
+| Fix | `ef4c21f9`: at most eight sessions stay loaded without a client (ADR-043, I-037). Peak on 400 synthetic sessions of the real size: 1,603 to 321 MiB on macOS, 2,612 to 246 MiB on Linux. On the copy, without a pause: all 3,167 sessions, peak 1,681 MiB, where the original peaked at 3,276 MiB. |
 | Held by | The test `more_than_eight_detached_sessions_evict_the_longest_detached_at_once`, and the sweep of `migration/tools/perf-compare/memory`, which is run on request. |
+
+### R-130 With codemode on, a starting session published one catalog update fewer
+
+| Field | Record |
+| --- | --- |
+| Found | 2026-12-10. The store check on a copy of the user's store: the snapshot revision of every one of 3,072 sessions was one lower in the Rust daemon, and the snapshots were equal otherwise. The synthetic store, with default settings, did not show it. |
+| Where | `felan-daemon` |
+| Symptom | A client that compares revisions saw the Rust daemon one update behind the original at every attachment. Of 38,943 compared views about 12,000 differed in that number and nowhere else. |
+| Cause | Activating codemode changes the active tools while the session starts. The original publishes the catalog before that change and again after it (`apps/felan/src/providers/codemode.ts` near line 11, `projection.ts` near line 273). The Rust daemon published the final catalog only. The user's settings have `codemode.mode: "on"`. |
+| Fix | `9e73d9b9` |
+| Held by | The cases `codemode-root`, `codemode-child` and `codemode-legacy` of `migration/session-cases/k44`. |
+
+### R-131 The snapshot of a legacy session file held all eight Powerline statuses
+
+| Field | Record |
+| --- | --- |
+| Found | 2026-12-10. The store check: for about 550 session files without a row the Rust daemon's snapshot had eight status items and a revision six higher, and the original's had one item. |
+| Where | `felan-daemon` |
+| Symptom | The first screen of a legacy session got the whole footer in the snapshot where the original sends seven of its values as notifications after it. |
+| Cause | Since K34 the statuses of a restored session pass before the snapshot, which is right for a stored session. For a session file without a row the original holds the statuses of the Powerline view back (`packages/ext-powerline/src/generic.ts` near line 93). |
+| Fix | `9e73d9b9` |
+| Held by | The cases `default-legacy` and `codemode-legacy` of `migration/session-cases/k44`. |
+
+### R-132 A startup notice stood before the Powerline view
+
+| Field | Record |
+| --- | --- |
+| Found | 2026-12-11. The store check: 378 snapshots of roots and legacy files had a warning notice and the Powerline view in the other order. |
+| Where | `felan-daemon` |
+| Symptom | The presentation items of a snapshot were in another order than the original's. |
+| Cause | In the original a notice that an extension raises right after its status is queued behind that status, so the next view is published first (`ui-vocabulary.ts` near line 100). The Rust daemon published in the order of the calls. |
+| Fix | `9e73d9b9` |
+| Held by | The cases `warning-root` and `warning-legacy` of `migration/session-cases/k44`. The original did not reproduce its own order in two recordings of `warning-legacy` until the memory extension had finished its recovery, so the recorder waits for that. |
+
+### R-133 The session of a memory run had no row in the control store
+
+| Field | Record |
+| --- | --- |
+| Found | 2026-12-10. The store check: after the sweep of the user's copy the original had three session rows more, closed children with a title and six allowed tools. |
+| Where | `felan-daemon` |
+| Symptom | A memory run did not appear in `sessions.list` or among the children of its root, and nothing in the control store named its session file. |
+| Cause | `workers.rs` built the engine of a worker without a registry entry. The original opens a worker that a session starts through the registry, as a child without an execution, and closes it through the registry (`worker.ts` near line 43, `registry.ts` near line 442). |
+| Fix | `65d1eca4` |
+| Held by | The cases `provider-reachable` of `migration/session-cases/k42` and the four cases of its `lifecycle.mjs`. `provider-unreachable` still fails on the text of a refused connection. |
 
 ## Bugs of the TypeScript original found while porting
 
