@@ -15,3 +15,17 @@ The first daemon records one scripted turn in each of six roots with memory disa
 `provider-reachable` and `provider-unreachable` attach to the sixth root. The memory extension discovers the five older roots. In the first case, the provider waits for the recorder to observe the processing notification before replying. In the second case, the fixture closes its listener before restart. Both runs leave the same closed, evicted child on TypeScript. `host-startup` seeds the project metadata before restart and does not attach until the run ends. TypeScript runs it through host maintenance and leaves a journal but no session row.
 
 The recordings keep the session row fields relevant to the run, the root-scoped session list, the parent's child list and the execution list. They also keep journal entry types and phases, the provider request's transport, model, reasoning, input and tool names, and the notifications received while the run was in progress. The recorder replaces generated identities, the workspace path and the loopback port with fixture labels. It does not filter out missing children or extra notifications.
+
+## Closing, deleting and restarting during a run
+
+Run the lifecycle cases separately. Check `ps` for other comparison runners before starting. The cases use the same isolated runtime directory as the automatic memory comparisons and must run one at a time.
+
+```sh
+node migration/session-cases/k42/lifecycle.mjs record ts
+node migration/session-cases/k42/lifecycle.mjs compare ts
+node migration/session-cases/k42/lifecycle.mjs compare /path/to/release/felan-daemon
+```
+
+The provider holds the memory worker's reply until the fixture has seen an open, warm, running child. `parent-close` checks that closing the parent closes and evicts the child without deleting its transcript. `parent-delete` checks both tombstones and the removal of both transcripts. `shutdown-restart` starts draining while the worker is running, then releases the provider reply. The worker exits and closes before shutdown finishes. `crash-restart` kills only the fixture daemon. The worker row remains open after recovery, but recovery evicts it and marks its run interrupted. Both restart cases check that `sessions.list` still includes the child.
+
+As with `record.mjs`, `FELAN_COMPARE_ONLY` selects cases, `inspect` prints results, and `record ts` checks two TypeScript runs before it writes a new reference.

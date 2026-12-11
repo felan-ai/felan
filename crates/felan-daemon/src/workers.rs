@@ -1,8 +1,11 @@
 use crate::{
     Result as DaemonResult,
+    process_runtime::ProcessRuntime,
+    projection::{LiveProjection, SessionView, ViewReader},
     provider::ServicePort,
     registry::{Entry, Extensions, Registry},
     server::SessionServer,
+    session_services::OpeningActions,
 };
 use async_trait::async_trait;
 use felan_engine::{AgentSession, SessionOptions};
@@ -17,11 +20,13 @@ use felan_models::{
     StreamFn, StreamOptions,
 };
 use felan_runtime::AgentRuntime;
-use serde_json::Value;
+use serde_json::{Value, json};
 use std::{
     path::{Path, PathBuf},
-    sync::{Arc, OnceLock, Weak, atomic::Ordering},
+    sync::{Arc, Mutex, OnceLock, Weak, atomic::Ordering},
 };
+
+use tokio::sync::{mpsc, oneshot};
 
 const WORKER_HOOKS: &str = "<worker-hooks>";
 
@@ -217,6 +222,15 @@ impl HostWork {
             session.request_abort();
         }
     }
+    fn owns(&self, id: &str) -> bool {
+        self.state
+            .lock()
+            .unwrap()
+            .1
+            .iter()
+            .filter_map(Weak::upgrade)
+            .any(|engine| engine.read_transcript(|transcript| transcript.session_id() == id))
+    }
     fn admit(&self, session: &Arc<AgentSession>) -> CancellationToken {
         let mut state = self.state.lock().unwrap();
         state.1.retain(|session| session.strong_count() > 0);
@@ -251,6 +265,7 @@ impl WorkerLauncher for SessionWorkers {
             .upgrade()
             .ok_or("Session operation is unavailable.")?;
         let entry = registry.entry(&self.1).map_err(|error| error.message)?;
+        check_parent(&registry, &self.1, &entry)?;
         let allowed = entry
             .engine
             .scoped_models()
@@ -273,9 +288,43 @@ impl WorkerLauncher for SessionWorkers {
 fn check(registry: &Registry, signal: Option<&CancellationToken>) -> Result<()> {
     registry.check().map_err(|error| error.message)?;
     if registry.draining.load(Ordering::Acquire)
+        || registry.stopping.load(Ordering::Acquire)
         || signal.is_some_and(CancellationToken::is_cancelled)
     {
         return Err("Worker startup was interrupted.".into());
+    }
+    Ok(())
+}
+
+fn check_parent(registry: &Registry, parent: &str, expected: &Entry) -> Result<()> {
+    let entry = registry.entry(parent).map_err(|error| error.message)?;
+    if !std::ptr::eq(entry.as_ref(), expected) || entry.closing.load(Ordering::Acquire) {
+        return Err("Session is closing.".into());
+    }
+    let root = registry
+        .entry(entry.process_runtime.root_session())
+        .map_err(|error| error.message)?;
+    if root.closing.load(Ordering::Acquire) {
+        return Err("Session is closing.".into());
+    }
+    Ok(())
+}
+
+fn assert_fresh(registry: &Registry, id: &str) -> Result<()> {
+    if id.is_empty()
+        || matches!(id, "." | "..")
+        || id.contains('\0')
+        || registry.host_workers.owns(id)
+        || registry
+            .input
+            .store
+            .lock()
+            .unwrap()
+            .find_session_metadata(id)
+            .map_err(|error| error.to_string())?
+            .is_some()
+    {
+        return Err("Worker transcript must have a fresh identity.".into());
     }
     Ok(())
 }
@@ -298,27 +347,23 @@ async fn open(
     {
         return Err("Worker workspace is outside managed staging storage.".into());
     }
-    let id = options.transcript.session_id();
-    if id.is_empty() || matches!(id, "." | "..") || id.contains('\0') || registry.entry(id).is_ok()
-    {
-        return Err("Worker transcript must have a fresh identity.".into());
-    }
+    let id = options.transcript.session_id().to_owned();
+    assert_fresh(registry, &id)?;
     let path = owned(
         options
             .transcript
             .session_file()
             .ok_or("Worker transcript must have a fresh identity.")?,
     )?;
-    let session_dir = if let Some((parent, _)) = parent {
-        let store = registry.input.store.lock().unwrap();
-        let row = store.session_metadata(parent).map_err(|e| e.to_string())?;
-        let root = store
-            .session_metadata(
-                row["root"]
-                    .as_str()
-                    .ok_or("Worker root session is unavailable.")?,
-            )
-            .map_err(|e| e.to_string())?;
+    let session_dir = if let Some((parent, entry)) = parent {
+        check_parent(registry, parent, entry)?;
+        let root = registry
+            .input
+            .store
+            .lock()
+            .unwrap()
+            .session_metadata(entry.process_runtime.root_session())
+            .map_err(|error| error.to_string())?;
         Path::new(
             root["piPath"]
                 .as_str()
@@ -330,7 +375,7 @@ async fn open(
     } else {
         agent.join("sessions")
     };
-    if !path.starts_with(session_dir) || options.transcript.is_persisted() {
+    if path == session_dir || !path.starts_with(session_dir) || options.transcript.is_persisted() {
         return Err("Worker transcript is outside the host session directory.".into());
     }
     if options.allowed_tools.is_empty()
@@ -367,7 +412,19 @@ async fn open(
         .cloned()
         .ok_or("Worker model is unavailable.")?;
     check(registry, options.signal.as_ref())?;
-    let mut session = SessionOptions::new(options.runtime, options.transcript, models);
+    let process_runtime = parent.map(|(_, entry)| {
+        ProcessRuntime::new(
+            registry,
+            &id,
+            entry.process_runtime.root_session(),
+            options.runtime.clone(),
+        )
+    });
+    let runtime = process_runtime
+        .as_ref()
+        .map_or_else(|| options.runtime.clone(), |runtime| runtime.clone());
+    let mut session = SessionOptions::new(runtime, options.transcript, models);
+
     session.model = Some(model);
     session.thinking_level = options.thinking_level;
     session.settings = options.settings;
@@ -384,16 +441,259 @@ async fn open(
         binding.agent_dir = agent.to_string_lossy().into_owned();
         session.runner.load(hooks.as_ref(), &[], binding).await?;
     }
-    let engine = AgentSession::create(session).await?;
+    let actions = session.actions.clone();
+    let engine = AgentSession::compose(session).await?;
+    let signal = options.signal.unwrap_or_default();
+    let (host, registration) = {
+        let _opening = registry.opening.lock().await;
+        check(registry, Some(&signal))?;
+        assert_fresh(registry, &id)?;
+        if let (Some((parent, entry)), Some(runtime)) = (parent, process_runtime) {
+            check_parent(registry, parent, entry)?;
+            let worker = WorkerRegistration {
+                id,
+                parent: parent.into(),
+            };
+            let args = WorkerEntry {
+                path,
+                runtime: options.runtime,
+                process_runtime: runtime,
+                actions,
+                allowed: &options.allowed_tools,
+                engine: engine.clone(),
+                parent: entry,
+            };
+            install(registry, &worker, args).map_err(|error| error.message)?;
+            (CancellationToken::new(), Some(worker))
+        } else {
+            (registry.host_workers.admit(&engine), None)
+        }
+    };
+    engine.activate().await;
     engine.apply_tools(&options.allowed_tools);
+    if let Some(worker) = &registration {
+        if signal.is_cancelled() {
+            registry
+                .close_registered_worker(&worker.id)
+                .await
+                .map_err(|error| error.message)?;
+            return Err(ABORTED.into());
+        }
+        let active = engine.active_tools();
+        if active.len() != options.allowed_tools.len()
+            || options
+                .allowed_tools
+                .iter()
+                .any(|name| !active.contains(name))
+        {
+            registry
+                .close_registered_worker(&worker.id)
+                .await
+                .map_err(|error| error.message)?;
+            return Err("Worker tool restrictions could not be installed.".into());
+        }
+    }
     Ok(Arc::new(Worker {
-        host: registry.host_workers.admit(&engine),
+        host,
+        registration,
         engine,
         allowed: options.allowed_tools,
-        signal: options.signal.unwrap_or_default(),
+        signal,
         registry: Arc::downgrade(registry),
     }))
 }
+
+struct WorkerRegistration {
+    id: String,
+    parent: String,
+}
+
+struct WorkerEntry<'a> {
+    path: PathBuf,
+    runtime: Arc<dyn AgentRuntime>,
+    process_runtime: Arc<ProcessRuntime>,
+    actions: felan_engine::SessionHandle,
+    allowed: &'a [String],
+    engine: Arc<AgentSession>,
+    parent: &'a Entry,
+}
+
+fn install(
+    registry: &Arc<Registry>,
+    worker: &WorkerRegistration,
+    args: WorkerEntry<'_>,
+) -> DaemonResult<()> {
+    let WorkerEntry {
+        path,
+        runtime,
+        process_runtime,
+        actions,
+        allowed,
+        engine,
+        parent,
+    } = args;
+    let id = &worker.id;
+    let root = process_runtime.root_session();
+    let cwd = engine.read_transcript(|transcript| {
+        transcript
+            .header()
+            .and_then(|header| header["cwd"].as_str())
+            .map(PathBuf::from)
+            .unwrap_or_else(|| transcript.cwd().to_owned())
+    });
+    let owner = &registry.input.owner;
+    let cwd = owner.target().canonical_cwd(&cwd)?;
+    if owner.assert_owns_path(&path)? != path {
+        return Err(crate::Error::new(
+            "forbidden",
+            "Worker transcript changed its canonical destination.",
+        ));
+    }
+    if !path.try_exists()? {
+        use std::os::unix::fs::OpenOptionsExt;
+        let guard = felan_store::guard_owned_paths(owner, &[&path])?;
+        let file = std::fs::OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .mode(0o600)
+            .custom_flags(nix::libc::O_NOFOLLOW)
+            .open(&path)?;
+        engine.read_transcript(|transcript| transcript.write_to(&file))?;
+        file.sync_all()?;
+        felan_store::sync_owned_directory(
+            owner,
+            path.parent().ok_or_else(|| {
+                crate::Error::new("invalid_request", "Worker transcript has no directory.")
+            })?,
+        )?;
+        guard()?;
+    }
+    let catalog_models =
+        Arc::new(tokio::sync::watch::channel(parent.catalog_models.borrow().clone()).0);
+    let models = catalog_models.clone();
+    let reader: ViewReader = Arc::new(move |engine| {
+        let catalog = crate::session_lifecycle::catalog(
+            engine,
+            &[],
+            &models.borrow(),
+            &Default::default(),
+            true,
+        )?;
+        Ok(SessionView::from_engine(engine, Arc::new(catalog)))
+    });
+    let view = reader(&engine)?;
+    {
+        let _policy = registry.policy_lane.lock().unwrap();
+        let mut store = registry.input.store.lock().unwrap();
+        let current = store.session_metadata(root)?;
+        let mut profile = json!({"allowedTools":allowed});
+        if let Some(paths) = current["profile"]["extensionPaths"]
+            .as_array()
+            .filter(|paths| !paths.is_empty())
+        {
+            profile["extensionPaths"] = json!(paths);
+        }
+        store.create_session(json!({
+            "id":id,"root":root,"parent":worker.parent,"cwd":cwd,"piPath":path,"title":view.title,
+            "state":"open","residency":"warm","run":{"state":"idle"},"policy":current["policy"],
+            "branch":view.leaf.as_deref().unwrap_or(id),
+            "observedTip":view.entries.last().map_or_else(||json!(id),|row|row["id"].clone()),
+            "model":view.model,"thinking":view.thinking,"profile":profile
+        }))?;
+    }
+    let (projection, frames) =
+        LiveProjection::bind(id, engine.clone(), registry.input.store.clone(), reader)?;
+    let slot = Arc::new(OnceLock::new());
+    let port = Arc::new(crate::broker::SessionUi {
+        entry: slot.clone(),
+        registry: Arc::downgrade(registry),
+        session: id.clone(),
+    });
+    let (barrier, mut sync) = mpsc::channel::<oneshot::Sender<()>>(8);
+    let frames = Arc::new(Mutex::new(frames));
+    let entry = Arc::new(Entry {
+        last_detached: crate::lifecycle::now().into(),
+        continuation_lane: Default::default(),
+        title_lane: Default::default(),
+        ui: crate::ui_vocabulary::UiVocabulary::new(port.clone()),
+        services: Default::default(),
+        context_ui: Arc::new(crate::context_ui::DaemonUi::new(port, slot.clone())),
+        engine,
+        execution_limits: parent.execution_limits,
+        dynamic_savings: None,
+        actions: Arc::new(OpeningActions {
+            handle: actions,
+            registering: false.into(),
+        }),
+        process_runtime,
+        runtime,
+        shells: tokio::sync::watch::channel(Default::default()).0,
+        projection,
+        model_registry: parent.model_registry.clone(),
+        catalog_models,
+        llama: None,
+        scope: None,
+        worker: Some(Default::default()),
+        run_done: tokio::sync::watch::channel(true).0,
+        held: false.into(),
+        cancelling: false.into(),
+        closing: false.into(),
+        busy: Default::default(),
+        attachments: Default::default(),
+        frames: frames.clone(),
+        barrier,
+        remote: registry.remote.get().cloned(),
+    });
+    let weak = Arc::downgrade(&entry);
+    let _ = slot.set(weak.clone());
+    let native = entry.attachments.native_flag();
+    let live = weak.clone();
+    let session = id.clone();
+    entry.engine.subscribe_events(Arc::new(move |event| {
+        if !native.load(Ordering::Acquire) {
+            return;
+        }
+        let Some(entry) = live.upgrade() else { return };
+        let _ = entry.publish_queued();
+        let data = crate::server::native::event(event);
+        entry.attachments.retain(|(out, seq)| {
+            let Some(n) = seq else { return true };
+            let sent = data.as_ref().is_ok_and(|data| {
+                out.send(&crate::server::native::frame(&session, *n, data))
+                    .is_ok()
+            });
+            *n += 1;
+            if !sent {
+                out.closed.cancel();
+            }
+            sent
+        });
+    }));
+    let registry_weak = Arc::downgrade(registry);
+    tokio::spawn(async move {
+        loop {
+            tokio::select! { biased;
+                frame = std::future::poll_fn(|cx| frames.lock().unwrap().poll_recv(cx)) => match (weak.upgrade(), frame) {
+                    (Some(entry), Some(Ok(frame))) => entry.publish(frame),
+                    (_, Some(Err(_))) => {
+                        if let Some(registry) = registry_weak.upgrade() {
+                            registry.fenced.store(true, Ordering::Release);
+                        }
+                        break;
+                    }
+                    _ => break,
+                },
+                ack = sync.recv() => match ack { Some(ack) => { let _ = ack.send(()); }, None => break },
+            }
+        }
+    });
+    registry.entries.lock().unwrap().insert(id.clone(), entry);
+    if let Some(remote) = registry.remote.get() {
+        remote.resident(id.clone());
+    }
+    Ok(())
+}
+
 /// The text of the error an aborted signal without a reason throws in the original.
 const ABORTED: &str = "This operation was aborted";
 struct Worker {
@@ -402,6 +702,7 @@ struct Worker {
     signal: CancellationToken,
     host: CancellationToken,
     registry: Weak<Registry>,
+    registration: Option<WorkerRegistration>,
 }
 #[async_trait]
 impl HostWorker for Worker {
@@ -440,6 +741,23 @@ impl HostWorker for Worker {
         if !self.engine.is_idle() {
             return Err("Worker is already running.".into());
         }
+        if let Some(worker) = &self.registration {
+            let parent = registry
+                .entry(&worker.parent)
+                .map_err(|error| error.message)?;
+            check_parent(&registry, &worker.parent, &parent)?;
+            let entry = registry.entry(&worker.id).map_err(|error| error.message)?;
+            if entry.closing.load(Ordering::Acquire) {
+                return Err("Session is closing.".into());
+            }
+            entry
+                .projection
+                .with_state(|p, _, _| {
+                    p.set_origin(json!({"kind":"automation","source":"worker"}));
+                    Ok(())
+                })
+                .map_err(|error| error.message)?;
+        }
         let operation = self.engine.prompt(prompt);
         tokio::pin!(operation);
         let result = tokio::select! {
@@ -468,6 +786,15 @@ impl HostWorker for Worker {
         }))
     }
     async fn dispose(&self) -> Result<()> {
+        if let Some(worker) = &self.registration {
+            return self
+                .registry
+                .upgrade()
+                .ok_or("Session operation is unavailable.")?
+                .close_registered_worker(&worker.id)
+                .await
+                .map_err(|error| error.message);
+        }
         self.engine.request_close();
         self.engine
             .shutdown(felan_extension::hooks::ShutdownReason::Quit, None)
@@ -543,6 +870,7 @@ mod tests {
             host: Default::default(),
             signal: Default::default(),
             registry: Weak::new(),
+            registration: None,
         };
         assert_eq!(calls.load(Ordering::Relaxed), 1);
         worker.dispose().await.unwrap();

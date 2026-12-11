@@ -102,7 +102,8 @@ pub(crate) struct Entry {
     pub model_registry: Arc<felan_extension::providers::SessionModels>,
     pub catalog_models: Arc<tokio::sync::watch::Sender<Arc<Vec<Value>>>>,
     pub llama: Option<LlamaUi>,
-    pub scope: uuid::Uuid,
+    pub scope: Option<uuid::Uuid>,
+    pub worker: Option<tokio::sync::Mutex<()>>,
     pub run_done: tokio::sync::watch::Sender<bool>,
     pub held: AtomicBool,
     pub cancelling: AtomicBool,
@@ -370,7 +371,93 @@ impl Registry {
             .collect()
     }
     pub async fn close(&self, id: &str, closed: bool) -> Result<()> {
-        let e = self.entry(id)?;
+        let e = match self.entry(id) {
+            Ok(entry) => entry,
+            Err(error) => {
+                let store = self.input.store.lock().unwrap();
+                if !closed
+                    && store.find_session_metadata(id)?.is_some_and(|row| {
+                        row.get("parent").is_some()
+                            && row.get("execution").is_none()
+                            && row["residency"] == "evicted"
+                    })
+                {
+                    return Ok(());
+                }
+                return Err(error);
+            }
+        };
+        if e.worker.is_some() {
+            return self.close_worker_entry(id, &e, closed).await;
+        }
+        if closed {
+            let children = {
+                let root = e.process_runtime.root_session();
+                let store = self.input.store.lock().unwrap();
+                self.residents()
+                    .into_iter()
+                    .filter(|(child, entry)| {
+                        if child == id
+                            || entry.worker.is_none()
+                            || entry.process_runtime.root_session() != root
+                        {
+                            return false;
+                        }
+                        let mut ancestor = child.clone();
+                        while let Ok(row) = store.session_metadata(&ancestor) {
+                            let Some(parent) = row["parent"].as_str() else {
+                                break;
+                            };
+                            if parent == id {
+                                return true;
+                            }
+                            ancestor = parent.into();
+                        }
+                        false
+                    })
+                    .collect::<Vec<_>>()
+            };
+            for (child, entry) in children.into_iter().rev() {
+                self.close_worker_entry(&child, &entry, true).await?;
+            }
+        }
+        self.close_entry(id, &e, closed).await
+    }
+
+    pub(crate) async fn close_registered_worker(&self, id: &str) -> Result<()> {
+        if let Ok(entry) = self.entry(id) {
+            return self.close_worker_entry(id, &entry, true).await;
+        }
+        self.close_evicted_worker(id)
+    }
+
+    fn close_evicted_worker(&self, id: &str) -> Result<()> {
+        let mut store = self.input.store.lock().unwrap();
+        let row = store.session_metadata(id)?;
+        if row["state"] != "closed" && row.get("deletedAt").is_none() {
+            store.transition_session_for_safety(id, "closed")?;
+        }
+        Ok(())
+    }
+
+    async fn close_worker_entry(&self, id: &str, entry: &Entry, closed: bool) -> Result<()> {
+        let lane = entry
+            .worker
+            .as_ref()
+            .ok_or_else(|| Error::new("unavailable", "Session is not a worker."))?;
+        let _closing = lane.lock().await;
+        if self.entry(id).is_err() {
+            if closed {
+                self.close_evicted_worker(id)?;
+            }
+            return Ok(());
+        }
+        entry.closing.store(true, Ordering::Release);
+        entry.engine.request_close();
+        self.close_entry(id, entry, closed).await
+    }
+
+    async fn close_entry(&self, id: &str, e: &Entry, closed: bool) -> Result<()> {
         e.engine.suspend_cache_warming(true);
         e.context_ui.cancel_dialogs();
         e.cancel_views().await?;
@@ -414,7 +501,9 @@ impl Registry {
             p.transition_for_safety(s, if closed { "closed" } else { "evicted" }, None)
         })?;
         e.flush().await?;
-        self.input.providers.close_session(e.scope).await?;
+        if let Some(scope) = e.scope {
+            self.input.providers.close_session(scope).await?;
+        }
         self.entries.lock().unwrap().shift_remove(id);
         Ok(())
     }

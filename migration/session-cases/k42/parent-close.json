@@ -1,0 +1,25 @@
+{
+  "before": {
+    "state": "open",
+    "residency": "warm",
+    "run": "running",
+    "deleted": false,
+    "transcript": true
+  },
+  "after": {
+    "root": {
+      "state": "closed",
+      "residency": "evicted",
+      "run": "idle",
+      "deleted": false,
+      "transcript": true
+    },
+    "child": {
+      "state": "closed",
+      "residency": "evicted",
+      "run": "idle",
+      "deleted": false,
+      "transcript": true
+    }
+  }
+}

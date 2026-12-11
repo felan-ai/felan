@@ -1,0 +1,42 @@
+{
+  "before": {
+    "state": "open",
+    "residency": "warm",
+    "run": "running",
+    "deleted": false,
+    "transcript": true
+  },
+  "after": {
+    "root": {
+      "state": "open",
+      "residency": "warm",
+      "run": "idle",
+      "deleted": false,
+      "transcript": true
+    },
+    "child": {
+      "state": "open",
+      "residency": "warm",
+      "run": "running",
+      "deleted": false,
+      "transcript": true
+    }
+  },
+  "restarted": {
+    "root": {
+      "state": "open",
+      "residency": "evicted",
+      "run": "idle",
+      "deleted": false,
+      "transcript": true
+    },
+    "child": {
+      "state": "open",
+      "residency": "evicted",
+      "run": "interrupted",
+      "deleted": false,
+      "transcript": true
+    }
+  },
+  "listed": true
+}

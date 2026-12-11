@@ -20,6 +20,9 @@ use std::{
 
 #[async_trait]
 pub trait HistoryReader: Send + Sync {
+    fn list_scope(&self, scope: HistoryScope) -> HistoryScope {
+        scope
+    }
     fn generation(&self) -> String;
     async fn inventory(&self, signal: Option<&CancellationToken>) -> Result<Vec<Value>>;
     async fn refresh(
@@ -551,6 +554,7 @@ impl SessionsHistory for SessionHistoryBackend {
     }
     async fn list(&self, scope: HistoryScope, o: PageOptions) -> Result<Page<HistoryInfo>> {
         opts(&o)?;
+        let scope = self.reader.list_scope(scope);
         let name = match scope {
             HistoryScope::Root => "root",
             HistoryScope::Visible => "visible",

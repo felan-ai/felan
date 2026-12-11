@@ -119,7 +119,7 @@ const BUILTINS: [&str; 8] = [
     "find",
     "ls",
 ];
-fn catalog(
+pub(crate) fn catalog(
     engine: &AgentSession,
     commands: &[Value],
     models: &[Value],
@@ -867,7 +867,8 @@ impl Registry {
                 model_registry: registry,
                 catalog_models,
                 llama: llama_enabled.then(Default::default),
-                scope: scope_id,
+                scope: Some(scope_id),
+                worker: None,
                 busy,
                 attachments: Default::default(),
                 frames: frames.clone(),

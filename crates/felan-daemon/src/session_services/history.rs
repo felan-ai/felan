@@ -5,7 +5,7 @@ use crate::{
 };
 use async_trait::async_trait;
 use felan_extension::services::{
-    SessionError, SessionErrorCode as Code, SessionRef, SessionResult,
+    HistoryScope, SessionError, SessionErrorCode as Code, SessionRef, SessionResult,
 };
 use felan_models::CancellationToken;
 use serde_json::{Value, json};
@@ -86,6 +86,13 @@ impl Reader {
 }
 #[async_trait]
 impl HistoryReader for Reader {
+    fn list_scope(&self, scope: HistoryScope) -> HistoryScope {
+        if self.session.is_none() {
+            HistoryScope::Visible
+        } else {
+            scope
+        }
+    }
     fn generation(&self) -> String {
         let Ok(r) = self.registry() else {
             return String::new();
