@@ -1560,7 +1560,7 @@ Counts by crate or tool are below. The shared WAL readiness check appears under 
 | Found | 2026-12-11. One failure of the test `remove_fixture_and_coordinator_idle` in a gate under a load of 15, and two more in a unit's runs. |
 | Where | `felan-daemon` |
 | Symptom | An isolated daemon stayed running for good, fenced and silent, after its directory was deleted. A removal in one go stopped it at once. Reproduced by deleting the files of the directory, waiting 3 s and deleting the directory. |
-| Cause | Since `0fd92fa7` (R-108, the leaked test daemons) a daemon retires when its runtime directory is gone. `ownership.rs` decided that once, when a pinned file first failed its check, which is within 25 ms. A recursive removal deletes the lock file before the directory. |
+| Cause | Since `0fd92fa7` (T-015 and C-047, the leaked test daemons) a daemon retires when its runtime directory is gone. `ownership.rs` decided that once, when a pinned file first failed its check, which is within 25 ms. A recursive removal deletes the lock file before the directory. |
 | Fix | `62ef9d8a`. After the loss the ownership thread keeps looking for the directory to disappear, and the lifecycle monitor retires the daemon when it does. |
 | Held by | The test `remove_runtime_in_two_steps_idle` in `crates/felan-daemon-bin/tests/shutdown.rs`. |
 
