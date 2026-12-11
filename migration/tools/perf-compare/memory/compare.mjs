@@ -18,8 +18,16 @@ for (const row of candidates) {
     continue;
   }
   for (const [round, result] of row.rounds.entries()) {
+    const expectedRound = ref.rounds[round];
+    if (result.scans.length !== expectedRound.scans.length ||
+        JSON.stringify(result.sessions?.map(({ name, kib }) => [name, kib])) !==
+        JSON.stringify(expectedRound.sessions?.map(({ name, kib }) => [name, kib]))) {
+      console.log(`${key} round ${round + 1}: scan count or listing order differs`);
+      differed++;
+      continue;
+    }
     for (const [session, scan] of result.scans.entries()) {
-      const exp = ref.rounds[round].scans[session];
+      const exp = expectedRound.scans[session];
       try {
         assert.deepEqual(scan, exp);
         matched++;

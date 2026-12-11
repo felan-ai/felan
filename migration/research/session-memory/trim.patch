@@ -1,0 +1,65 @@
+diff --git a/Cargo.lock b/Cargo.lock
+--- a/Cargo.lock
++++ b/Cargo.lock
+@@ -790,6 +790,7 @@
+  "hmac",
+  "icu_collator",
+  "indexmap",
++ "libc",
+  "nix 0.32.0",
+  "rand",
+  "regex",
+diff --git a/crates/felan-daemon/Cargo.toml b/crates/felan-daemon/Cargo.toml
+--- a/crates/felan-daemon/Cargo.toml
++++ b/crates/felan-daemon/Cargo.toml
+@@ -58,6 +58,9 @@
+ [target.'cfg(unix)'.dependencies]
+ nix = { workspace = true, features = ["fs", "socket", "user", "uio", "hostname"] }
+ 
++[target.'cfg(all(target_os = "linux", target_env = "gnu"))'.dependencies]
++libc = "0.2"
++
+ [dev-dependencies]
+ tempfile.workspace = true
+ 
+diff --git a/crates/felan-daemon/src/eviction.rs b/crates/felan-daemon/src/eviction.rs
+--- a/crates/felan-daemon/src/eviction.rs
++++ b/crates/felan-daemon/src/eviction.rs
+@@ -45,6 +45,7 @@
+     }
+ 
+     pub(crate) async fn evict_idle_at(&self, clock: impl FnOnce() -> u64) -> Result<()> {
++        let mut trim = TrimAfterEviction::default();
+         let _opening = self.opening.lock().await;
+         let at = clock();
+         let rows = self.input.store.lock().unwrap().snapshot()?.sessions;
+@@ -122,6 +123,7 @@
+                 self.dispose_child_processes(id, root).await?;
+             }
+             self.close(id, false).await?;
++            trim.evicted = true;
+             if discard {
+                 self.discard_idle_draft(id)?;
+             }
+@@ -156,3 +158,21 @@
+         Ok(())
+     }
+ }
++
++#[derive(Default)]
++struct TrimAfterEviction {
++    evicted: bool,
++}
++
++impl Drop for TrimAfterEviction {
++    fn drop(&mut self) {
++        #[cfg(all(target_os = "linux", target_env = "gnu"))]
++        if self.evicted {
++            #[expect(unsafe_code, reason = "glibc has no safe malloc_trim wrapper")]
++            // SAFETY: malloc_trim takes no pointers, accepts zero padding and locks its own arenas.
++            unsafe {
++                libc::malloc_trim(0);
++            }
++        }
++    }
++}

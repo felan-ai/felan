@@ -50,20 +50,40 @@ export function seed(fixture, name, bytes, payloadBytes, parent) {
 }
 
 export async function registerChildren(fixture, root, children) {
+  await register(fixture, [root, ...children], root);
+}
+
+export const fastSweepSizes = () => {
+  const sizes = [...Array(280).fill(300), ...Array(100).fill(2048), ...Array(20).fill(10240)];
+  let state = 0x5e5510;
+  for (let i = sizes.length - 1; i > 0; i--) {
+    state = (Math.imul(state, 1664525) + 1013904223) >>> 0;
+    const j = state % (i + 1);
+    [sizes[i], sizes[j]] = [sizes[j], sizes[i]];
+  }
+  return sizes;
+};
+
+export async function registerRoots(fixture, roots) {
+  await register(fixture, roots);
+}
+
+async function register(fixture, sessions, root) {
   const { DatabaseSync } = await import('node:sqlite');
   const db = new DatabaseSync(join(fixture.agent, 'daemon-control/control.sqlite'));
   try {
     db.exec('BEGIN');
     const insert = db.prepare('INSERT INTO sessions(id, ord, data) VALUES (?, ?, ?)');
-    for (const [index, item] of [root, ...children].entries()) {
+    for (const [index, item] of sessions.entries()) {
       const { name: id, path: piPath, branch } = item;
+      const activityAt = root ? epoch : epoch + sessions.length - index;
       insert.run(id, index + 1, JSON.stringify({
-        id, root: root.name, ...(item === root ? {} : { parent: root.name,
+        id, root: root?.name ?? id, ...(!root || item === root ? {} : { parent: root.name,
           execution: { request: { prompt: 'Read the fixture.', description: 'Read the fixture' },
             createdAt: new Date(epoch).toISOString(), startedAt: new Date(epoch).toISOString(),
             completedAt: new Date(epoch + 1).toISOString(), outcome: 'completed',
             deliveryId: `delivery-${id}`, completionPending: false } }),
-        cwd: fixture.work, piPath, revision: 0, updatedAt: epoch, activityAt: epoch,
+        cwd: fixture.work, piPath, revision: 0, updatedAt: activityAt, activityAt,
         state: 'open', residency: 'evicted', run: { state: 'idle' },
         policy: { effective: 'host-default', generation: 0 }, title: '', branch, observedTip: branch,
         model: { provider: 'm1', id: 'script' }, thinking: 'off',

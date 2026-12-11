@@ -10,7 +10,7 @@ import { parseArgs } from 'node:util';
 import { provider as scriptedProvider } from '../../session-compare/provider.mjs';
 import { openClient, readiness } from './wire.mjs';
 import { bounded, cleanup, isolate, sandboxProfile, startChild } from '../isolation.mjs';
-import { registerChildren, seed } from './fixture.mjs';
+import { fastSweepSizes, registerChildren, registerRoots, seed } from './fixture.mjs';
 
 const { values } = parseArgs({ options: {
   rust: { type: 'string' }, engine: { type: 'string', default: 'both' },
@@ -18,6 +18,7 @@ const { values } = parseArgs({ options: {
   sizes: { type: 'string', default: '100,1024,10240,51200' },
   cohort: { type: 'string', default: '8' }, 'cohort-size': { type: 'string', default: '10240' },
   sweep: { type: 'string', default: '0' },
+  'fast-sweep': { type: 'boolean' }, 'jemalloc-decay-ms': { type: 'string' },
   payload: { type: 'string', default: '16384' }, profile: { type: 'string' },
   'high-water': { type: 'boolean' },
   probe: { type: 'string' }, gc: { type: 'boolean' }, reclaim: { type: 'boolean' },
@@ -49,6 +50,11 @@ const integer = (text, min, max) => {
 const sizes = values.sizes === '' ? [] : values.sizes.split(',').map(n => integer(n, 32, 51200));
 const cohort = integer(values.cohort, 0, 100), cohortSize = integer(values['cohort-size'], 32, 51200);
 const sweep = integer(values.sweep, 0, 200);
+const fast = values['fast-sweep'];
+const jemallocDecay = values['jemalloc-decay-ms'] === undefined ? undefined : integer(values['jemalloc-decay-ms'], 0, 120_000);
+assert(jemallocDecay === undefined || (fast && values.engine === 'rust'), 'Decay is for a Rust jemalloc fast sweep');
+assert(!fast || !(sweep || values.probe || values.profile || values['one-round'] || values['fresh-second'] || values['store-stats']),
+  'The fast sweep runs without pacing, probes or diagnostic options');
 const payload = integer(values.payload, 1024, 65536);
 const importPath = relative => fileURLToPath(new URL(relative, import.meta.url));
 const signaler = new AbortController();
@@ -65,6 +71,7 @@ async function launch(fixture, engine, port) {
   if (values.profile) env.push(`MallocStackLogging=${values['high-water'] ? 'malloc' : 'lite'}`,
     `MallocStackLoggingDirectory=${fixture.env.TMPDIR}`);
   if (values.variant) env.push(`FELAN_MEMORY_VARIANT=${values.variant}`);
+  if (jemallocDecay !== undefined) env.push(`_RJEM_MALLOC_CONF=dirty_decay_ms:${jemallocDecay},muzzy_decay_ms:${jemallocDecay}`);
   if (values.probe) {
     env.push(`FELAN_MEMORY_PROBE=${join(fixture.root, 'sample')}`, `FELAN_MEMORY_GC=${Number(values.gc ?? false)}`,
       `${process.platform === 'darwin' ? 'DYLD_INSERT_LIBRARIES' : 'LD_PRELOAD'}=${values.probe}`);
@@ -111,7 +118,7 @@ async function launch(fixture, engine, port) {
 }
 
 function rss(pid) {
-  const kb = process.platform === 'darwin' ? execFileSync('/bin/ps', ['-o', 'rss=', '-p', String(pid)], { encoding: 'utf8' }).trim()
+  const kb = process.platform === 'darwin' ? execFileSync('/bin/ps', ['-o', 'rss=', '-p', String(pid)], { encoding: 'utf8', timeout: 5000 }).trim()
     : readFileSync(`/proc/${pid}/status`, 'utf8').match(/^VmRSS:\s+(\d+) kB$/m)?.[1];
   assert.match(kb, /^\d+$/);
   return Number(kb) * 1024;
@@ -241,7 +248,8 @@ async function waitCold(client, names) {
 }
 
 const report = { platform: process.platform, arch: process.arch, node: process.version,
-  glibc: process.report.getReport().header.glibcVersionRuntime, host: values.host, payload, variant: values.variant, freshSecond: values['fresh-second'] ?? false, cases: [] };
+  glibc: process.report.getReport().header.glibcVersionRuntime, host: values.host, payload, variant: values.variant, jemallocDecay,
+  freshSecond: values['fresh-second'] ?? false, cases: [] };
 function record(row) {
   report.cases.push(row);
   writeFileSync(values.output, JSON.stringify(report, null, 2) + '\n');
@@ -313,7 +321,117 @@ async function runCase(engine, name, count, kib, eviction, paced = false) {
   }
 }
 
+function oomKills() {
+  if (process.platform !== 'linux') return;
+  const path = '/sys/fs/cgroup/memory.events';
+  if (!existsSync(path)) return;
+  const kills = readFileSync(path, 'utf8').match(/^oom_kill (\d+)$/m)?.[1];
+  if (kills !== undefined) return Number(kills);
+}
+
+async function fastRound(daemon, group, round) {
+  const attached = new Map(), start = performance.now();
+  try {
+    for (const [index, input] of group.entries()) {
+      round.attempted = index + 1;
+      const startSession = performance.now();
+      const scanResult = await load(daemon, input, attached);
+      await daemon.client.request('detach', { attachmentId: attached.get(input.name) }, input.name);
+      attached.delete(input.name);
+      const ms = performance.now() - startSession;
+      const resident = rss(daemon.child.pid);
+      round.scans.push(scanResult);
+      round.sessions.push({ name: input.name, kib: input.bytes / 1024, rss: resident, ms });
+      console.log(JSON.stringify({ pass: round.pass, completed: index + 1, session: input.name, rss: resident, ms }));
+    }
+  } finally {
+    round.sweepMs = performance.now() - start;
+    const times = round.sessions.map(session => session.ms).sort((a, b) => a - b);
+    if (times.length) {
+      round.peakSampledRss = Math.max(...round.sessions.map(session => session.rss));
+      round.lastRss = round.sessions.at(-1).rss;
+      round.medianMs = (times[Math.floor((times.length - 1) / 2)] + times[Math.floor(times.length / 2)]) / 2;
+      round.p90Ms = times[Math.ceil(times.length * 0.9) - 1];
+    }
+  }
+}
+
+async function countCold(client, names) {
+  const states = await list(client);
+  let cold = 0;
+  for (const name of names) {
+    const state = states.get(name);
+    assert(state === 'evicted' || state === 'warm', `${name}: unexpected residency ${state}`);
+    if (state === 'evicted') cold++;
+  }
+  return cold;
+}
+
+async function runFastSweep(engine) {
+  let fixture, provider, daemon;
+  const startKills = oomKills();
+  const sizes = fastSweepSizes();
+  const row = { engine, name: 'fast-sweep', count: sizes.length, samples: {}, rounds: [] };
+  try {
+    fixture = isolate(values.host);
+    const seeds = sizes.map((kib, i) => seed(fixture, `memory-${String(i).padStart(3, '0')}`, kib * 1024, payload));
+    provider = await scriptedProvider(fixture, [], [], values.host, [], { settings: { builtinExtensions: { powerline: false } } });
+    const url = new URL(JSON.parse(readFileSync(join(fixture.agent, 'models.json'), 'utf8')).providers.m1.baseUrl);
+    assert.equal(url.hostname, '127.0.0.1');
+    daemon = await launch(fixture, engine, Number(url.port));
+    await daemon.stop();
+    daemon = undefined;
+    await registerRoots(fixture, seeds);
+    daemon = await launch(fixture, engine, Number(url.port));
+    const initial = await list(daemon.client);
+    assert.deepEqual([...initial.keys()], seeds.map(input => input.name), 'Unexpected initial listing order');
+    assert([...initial.values()].every(state => state === 'evicted'), 'A seeded root was initially warm');
+    const seedsByName = new Map(seeds.map(input => [input.name, input]));
+    const group = [...initial.keys()].map(name => seedsByName.get(name));
+    row.samples.listed = { rss: rss(daemon.child.pid) };
+    const first = { pass: 1, scans: [], sessions: [] };
+    row.rounds.push(first);
+    await fastRound(daemon, group, first);
+    row.samples.last = { rss: first.lastRss };
+    const until = performance.now() + 90_000;
+    first.cold = await countCold(daemon.client, initial.keys());
+    await delay(Math.max(0, until - performance.now()), undefined, { signal });
+    row.samples.idle90 = { rss: rss(daemon.child.pid) };
+    row.samples.idle90.cold = await countCold(daemon.client, initial.keys());
+    assert.equal(row.samples.idle90.cold, group.length, 'Not every session was evicted after 90 seconds');
+    const second = { pass: 2, scans: [], sessions: [] };
+    row.rounds.push(second);
+    const replay = group.slice(0, 50);
+    await fastRound(daemon, replay, second);
+    row.samples.replay = { rss: second.lastRss };
+    second.cold = await countCold(daemon.client, replay.map(input => input.name));
+    provider.verify();
+    if (process.platform === 'linux') {
+      const status = readFileSync(`/proc/${daemon.child.pid}/status`, 'utf8');
+      row.peakRss = Number(status.match(/^VmHWM:\s+(\d+) kB$/m)[1]) * 1024;
+    }
+    await daemon.stop();
+  } catch (error) {
+    row.error = error.message.replaceAll(fixture?.root ?? '\0', '<fixture>');
+    if (daemon && (daemon.child.exitCode !== null || daemon.child.signalCode !== null)) {
+      row.daemonExit = { code: daemon.child.exitCode, signal: daemon.child.signalCode };
+    }
+  } finally {
+    const endKills = oomKills();
+    if (startKills !== undefined && endKills !== undefined) row.oomKills = endKills - startKills;
+    daemon?.client.close();
+    provider?.close();
+    if (fixture) await cleanup(fixture);
+    record(row);
+  }
+}
+
 for (const engine of engines) {
+  if (fast) {
+    signal.throwIfAborted();
+    await runFastSweep(engine);
+    continue;
+  }
   for (const kib of sizes) {
     signal.throwIfAborted();
     await runCase(engine, `${kib}KiB`, 1, kib, false);

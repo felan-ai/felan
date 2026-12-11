@@ -1,6 +1,6 @@
 # Loaded-session memory and eviction
 
-Start by freeing the projected history cache when the last attachment detaches. The scratch change removed 78.1 MiB of live allocations across eight 10 MiB sessions, or 9.8 MiB each. Sharing immutable message content between the transcript and the agent would save more for a long history, but touches the path that builds model requests. The same daemon can keep a high RSS after eviction even when it has freed most of the live session allocations.
+The largest effect measured here is a limit on how many sessions stay loaded without a client: with a limit of eight, opening 400 sessions quickly peaks at 321 MiB where it peaked at 1,603 MiB (the last section, shipped as ADR-043). The sections before it are about the size of one session. Start by freeing the projected history cache when the last attachment detaches. The scratch change removed 78.1 MiB of live allocations across eight 10 MiB sessions, or 9.8 MiB each. Sharing immutable message content between the transcript and the agent would save more for a long history, but touches the path that builds model requests. The same daemon can keep a high RSS after eviction even when it has freed most of the live session allocations.
 
 ## Method
 
@@ -176,3 +176,57 @@ Packaged reload was 2.42 ms slower at the median. Its maximum fell from 288.78 t
 The release build matched 166 existing session cases, including all seven native compaction cases, both restored Powerline cases, both restored read cases and both Codemode order cases. The `agent-environment` case was not run on `m1` or `k4` because it requires reading a `.env` file. No recording or comparison rule changed.
 
 ADR-018 requires a new exception for direct allocator calls. No safe `malloc_trim` or `mallopt` wrapper is available in the existing dependencies, so the daemon does not call either. The earlier macOS pressure relief returned zero. There is no new trim timing or concurrent-turn result. The private networkless Linux build stopped because the offline registry cache lacked `openssl-probe v0.2.2`. This run did not mount the store-check build cache. There are no new glibc size, sweep or two-round eviction numbers. The 419.0 to 86.6 MiB glibc drop above remains the earlier single-run PF4 diagnostic, not a result of these changes. Transcript and agent message sharing was left alone.
+
+## A fast sweep of many sessions
+
+This test uses the packaged host with Powerline off and no model requests. The driver registers 400 cold version 3 root sessions in a private control database. There are 280 transcripts of 300 KiB, 100 of 2 MiB and 20 of 10 MiB. Their mean is 1,234 KiB. Unique activity times put the fixed shuffled mix in the same listing order for each daemon. No real store or credentials enter the test.
+
+For each listed session the driver attaches, walks every history and tree page, detaches and samples daemon RSS. It does not pause between sessions. It samples again after 90 seconds, then replays the first 50. The median and p90 measure one attach through detach, before sampling RSS. Sweep time includes the samples. Peak RSS means the largest post-detach sample across both passes, not the allocator's live bytes or the kernel's high-water mark. The eviction counts come from `sessions.list` at the end of each pass. They count previously opened sessions that are cold at that point, whether the 60-second timeout or the bound evicted them.
+
+Each Rust build uses a separate copy of `79ed55bd`. The [patches](session-memory/README.md) do not change product source in the worktree. The original uses the built TypeScript workspace and Node 22.23.4. The Linux configuration uses the arm64 `linux-check` image with glibc 2.36, networking disabled apart from loopback and a 3,400 MiB container limit without swap. The limit covers the Node driver and file cache too. This is a fixed synthetic workload. It does not reproduce the mix of state, content and tools in the 3,167-session store that prompted the test.
+
+The bound runs on the last explicit detach or socket disconnect and on the 15-second idle pass. It picks the oldest detach among candidates that meet the existing eviction checks. Sessions that become eligible later without a detach still wait for the idle pass. Trim calls glibc after an eviction pass that closed a session, once the pass has dropped its resident references. The allocator patches change the Rust global allocator in `felan-daemon`, not every allocation in a native dependency. The zero-decay jemalloc variant sets both dirty and muzzy decay to 0 ms and leaves the other defaults alone.
+
+### Results
+
+RSS is in MiB. The last RSS is the last sample of the first pass. An incomplete pass reports its last successful sample.
+
+| Variant | Opened first + replay | Peak sampled RSS | Last RSS | RSS after 90 s | Replay RSS | First sweep s | Median / p90 ms | Evictions first / replay |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| macOS TypeScript original | 400 + 50 | 1209.7 | 1203.5 | 1107.6 | 1140.1 | 39.5 | 63.5 / 143.3 | 0 / 0 |
+| macOS HEAD | 400 + 50 | 1603.0 | 1603.0 | 836.7 | 906.1 | 68.5 | 146.9 / 253.1 | 0 / 0 |
+| macOS HEAD repeat | 400 + 50 | 1644.3 | 1641.4 | 1499.6 | 1033.5 | 57.4 | 130.8 / 224.4 | 0 / 0 |
+| macOS Bound 8 | 400 + 50 | 321.3 | 321.3 | 262.3 | 281.5 | 26.1 | 51.0 / 81.0 | 392 / 42 |
+| macOS Bound 8 repeat | 400 + 50 | 307.4 | 307.4 | 246.4 | 265.6 | 26.3 | 51.2 / 81.9 | 392 / 42 |
+| macOS Bound 32 | 400 + 50 | 386.5 | 386.5 | 321.1 | 345.4 | 30.4 | 63.2 / 94.8 | 368 / 18 |
+| macOS, the shipped build (`ef4c21f9`, bound 8) | 400 + 50 | 292.7 | 292.7 | 235.9 | 246.5 | 28.1 | 55.6 / 87.7 | 392 / 42 |
+| Linux HEAD | 400 + 50 | 2611.7 | 2611.7 | 2606.1 | 2606.1 | 76.4 | 185.2 / 266.9 | 123 / 0 |
+| Linux HEAD repeat | 400 + 50 | 2615.3 | 2614.2 | 2615.3 | 2614.9 | 73.5 | 174.7 / 257.9 | 0 / 0 |
+| Linux Bound 8 | 400 + 50 | 246.0 | 245.8 | 245.9 | 246.0 | 53.2 | 127.0 / 156.4 | 392 / 42 |
+| Linux Bound 8 repeat | 400 + 50 | 245.7 | 245.5 | 245.7 | 245.7 | 53.1 | 126.7 / 156.2 | 392 / 42 |
+| Linux Bound 32 | 400 + 50 | 418.6 | 418.4 | 418.5 | 418.6 | 51.2 | 117.8 / 149.8 | 368 / 18 |
+| Linux Trim | 400 + 50 | 2619.4 | 2619.4 | 358.6 | 581.4 | 70.6 | 163.7 / 251.1 | 0 / 0 |
+| Linux Bound 8 + trim | 400 + 50 | 220.0 | 198.2 | 166.7 | 198.6 | 53.8 | 127.7 / 159.6 | 392 / 42 |
+| macOS mimalloc | Not run | n/a | n/a | n/a | n/a | n/a | n/a | n/a |
+| macOS jemalloc | Not run | n/a | n/a | n/a | n/a | n/a | n/a | n/a |
+| macOS jemalloc, 0 ms decay | Not run | n/a | n/a | n/a | n/a | n/a | n/a | n/a |
+| macOS Bound 8 + mimalloc | Not run | n/a | n/a | n/a | n/a | n/a | n/a | n/a |
+| Linux mimalloc | Not run | n/a | n/a | n/a | n/a | n/a | n/a | n/a |
+| Linux jemalloc | Not run | n/a | n/a | n/a | n/a | n/a | n/a | n/a |
+| Linux jemalloc, 0 ms decay | Not run | n/a | n/a | n/a | n/a | n/a | n/a | n/a |
+| Linux Bound 8 + mimalloc | Not run | n/a | n/a | n/a | n/a | n/a | n/a | n/a |
+| Linux TypeScript original | No Linux Koffi binary | n/a | n/a | n/a | n/a | n/a | n/a | n/a |
+
+Two runs of the same build differ by 41 MiB of peak for HEAD and 14 MiB for the bound of 8 on macOS, and by 4 MiB and 0.3 MiB on Linux. The sweep time differs by 11 s and 0.2 s on macOS and by 3 s and 0.1 s on Linux. The 90-second sample of macOS HEAD differs by 663 MiB between its two runs, so it says nothing. No run was killed: the synthetic roots did not reproduce the kill of the real store, where a session also has extensions with state and a root has hundreds of children.
+
+The bounded builds of 8 and of 32 each matched all 41 eligible `m1` cases. The runner used the existing `provider-digest` and `streaming-usage` rules. The `agent-environment` case was not run because it needs a `.env` file.
+
+### What a client can see of the bound
+
+`sessions.list` reports such a session as `evicted`, with the revision of the eviction, before the 60 s are over. The next `attach` restores the session from its file instead of reusing it. The sweep compares history and tree after each attachment and found them equal to the original's in all 900 scans. It does not compare every request between a detach and the next attachment.
+
+### Recommendation and what was shipped
+
+The bound of 8 lowers the sampled peak by about 80 percent on macOS and 91 percent on Linux and makes the sweep faster, with no dependency and no `unsafe` call. `malloc_trim` alone leaves the peak where it was, because the peak is reached while the sessions are loaded. On top of the bound it lowers the peak by 26 MiB and the size after 90 s by 79 MiB on Linux, for an `unsafe` call. The allocator crates were fetched (`mimalloc` 0.1.52 with `libmimalloc-sys` 0.1.49, `tikv-jemallocator` 0.6.1 with `tikv-jemalloc-sys` 0.6.1) and their patches apply, but no run of them finished, so they are not ranked. The original did not start in the Linux container because the prepared dependencies hold no Koffi binary for it.
+
+The bound of 8 was shipped as `ef4c21f9` (ADR-043, I-037), with two changes to the scratch patch: a detach does not wait for a session that is being opened when nothing can be over the limit, and a failed eviction does not fail the detach. The row "the shipped build" is that commit, measured while two other builds ran on the machine.

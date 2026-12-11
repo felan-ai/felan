@@ -8,9 +8,9 @@ The coordinating session adds an entry in the commit that fixes the defect or th
 
 | Group | Entries |
 | --- | ---: |
-| Defects of the Rust port | 123 |
-| Bugs of the TypeScript original | 17 |
-| Defects of comparison tools, fixtures and recordings | 48 |
+| Defects of the Rust port | 129 |
+| Bugs of the TypeScript original | 18 |
+| Defects of comparison tools, fixtures and recordings | 50 |
 
 Counts by crate or tool are below. The shared WAL readiness check appears under both tools, but counts once in the group total.
 
@@ -23,9 +23,10 @@ Counts by crate or tool are below. The shared WAL readiness check appears under 
 | `felan-catalog` | 2 | 0 | 0 |
 | `felan-cli` | 0 | 1 | 1 |
 | `felan-client` | 2 | 0 | 0 |
-| `felan-daemon` | 44 | 3 | 2 |
-| `felan-daemon-bin` | 4 | 1 | 0 |
+| `felan-daemon` | 48 | 3 | 2 |
+| `felan-daemon-bin` | 5 | 1 | 0 |
 | `felan-engine` | 11 | 0 | 0 |
+| `felan-ext-background-bash` | 1 | 1 | 0 |
 | `felan-ext-claude-code` | 3 | 1 | 0 |
 | `felan-ext-codemode` | 1 | 0 | 0 |
 | `felan-ext-discretestack` | 1 | 0 | 0 |
@@ -49,8 +50,8 @@ Counts by crate or tool are below. The shared WAL readiness check appears under 
 | `felan-tui-view` | 2 | 0 | 0 |
 | `linux-check` | 0 | 0 | 3 |
 | `packaging` | 0 | 0 | 1 |
-| `perf-compare` | 0 | 0 | 2 |
-| `session-compare` | 0 | 0 | 21 |
+| `perf-compare` | 0 | 0 | 3 |
+| `session-compare` | 0 | 0 | 22 |
 | `store-copy` | 0 | 0 | 1 |
 | `tui-compare` | 0 | 0 | 6 |
 
@@ -1409,6 +1410,72 @@ Counts by crate or tool are below. The shared WAL readiness check appears under 
 | Fix | `b4eba289` |
 | Held by | The test `label_refresh_waits_for_reattach_without_resending`, and the scenario, which a gate now runs eight times. |
 
+### R-124 The memory scheduler found no session when the daemon started
+
+| Field | Record |
+| --- | --- |
+| Found | 2026-12-11. Unit K42, while looking for why three memory runs of the user's copy had a session row in the original only. |
+| Where | `felan-daemon-bin`, cause in the host reader of `felan-daemon` |
+| Symptom | After a start the Rust memory scheduler recovered no checkpoint of an existing project until a client attached to a session of it. |
+| Cause | The scheduler lists sessions through the host's maintenance reader with the scope of a project. The Rust reader compared each session's directory with an empty project path and returned none. The original answers every scope of that reader as visible (`createHostSessionsHistory`, `apps/daemon/src/daemon/session-services.ts` near line 79). |
+| Fix | `2a68b960`, as a wrapper in the memory provider. Unit K42b moves it into the host reader. |
+| Held by | The case `host-startup` of `migration/session-cases/k42`. |
+
+### R-125 Completions that were owed when the daemon stopped were not delivered to a child that is a parent
+
+| Field | Record |
+| --- | --- |
+| Found | 2026-12-11. The store check on a copy of the user's store: after a start the original had resumed a child with two running children of its own, and the Rust daemon left it interrupted with `completionPending` set on both grandchildren. |
+| Where | `felan-daemon` |
+| Symptom | A subagent that had subagents of its own never heard that the restart had cancelled them, and did not continue. |
+| Cause | `executions.rs` did not deliver a completion of an execution whose outcome was `cancelled` unless the run had been aborted by a client. An execution that the host's shutdown cancelled has that outcome too, and the original delivers it. |
+| Fix | `3ae09e15` |
+| Held by | The cases `interrupted-tree` and `interrupted-tree-unreachable` of `migration/session-cases/k45`. |
+
+### R-126 A restored child got the instructions of its execution at every reopening
+
+| Field | Record |
+| --- | --- |
+| Found | 2026-12-11. Unit K45, in the provider requests of its recorded cases. |
+| Where | `felan-daemon` |
+| Symptom | A child session that a client attached to after a restart sent the system instructions of its finished execution with the next request. |
+| Cause | `session_lifecycle.rs` added `request.appendSystemPrompt` whenever a stored session had an execution. The original adds it only when the execution itself continues: a retained execution that is steered, or a held one that resumes. |
+| Fix | `3ae09e15` |
+| Held by | The provider requests in the cases of `migration/session-cases/k45`. |
+
+### R-127 `executions.changed` for a turn of a session without an execution
+
+| Field | Record |
+| --- | --- |
+| Found | 2026-12-11. The store check: a child that both daemons resumed after a restart got `executions.changed` twice from the Rust daemon and never from the original. |
+| Where | `felan-daemon` |
+| Symptom | A client was told that the executions had changed when a turn ended in a session that is no execution. |
+| Cause | `executions.rs` published the notification after every settled turn. The original publishes it for the turn of an execution. |
+| Fix | `3ae09e15` |
+| Held by | The notification order in the cases of `migration/session-cases/k45`. |
+
+### R-128 The background jobs extension waited for the write of a finish notice in two hooks
+
+| Field | Record |
+| --- | --- |
+| Found | 2026-12-11. Unit K45: its two tree cases failed on the order of two notifications. |
+| Where | `felan-ext-background-bash` |
+| Symptom | The Rust daemon published the `process.updated` that clears a job's notice before `run.updated` reported the run idle. The original publishes it after. |
+| Cause | The hooks for the start of a message and the end of a run awaited the write. The original starts it there and tracks it (`packages/ext-background-bash/src/index.ts` near line 581). |
+| Fix | `cbff9238` |
+| Held by | The two tree cases of `migration/session-cases/k45`, and the test `notice_hooks_start_writes_and_shutdown_drains_them`. |
+
+### R-129 The daemon was killed for memory when a client opened many sessions quickly
+
+| Field | Record |
+| --- | --- |
+| Found | 2026-12-10. The store check on a copy of the user's store: the kernel killed the Rust daemon at session 141 of 3,167, and at session 160 after two changes that made a session smaller. The original read all of them. |
+| Where | `felan-daemon` |
+| Symptom | Resident memory grew by about 18 MiB for each session opened, to 3.3 GiB within two minutes. |
+| Cause | A session without a client stays loaded for 60 s, as in the original. The Rust daemon opens 1.6 sessions a second where the original opens one in 0.4 s to several seconds, so about 100 were loaded at once. The first two attempts (`beca04b6`, `89133186`) measured small synthetic sessions and addressed the size of one session. |
+| Fix | `ef4c21f9`: at most eight sessions stay loaded without a client (ADR-043, I-037). Peak on 400 synthetic sessions of the real size: 1,603 to 321 MiB on macOS, 2,612 to 246 MiB on Linux. Not yet run on the copy. |
+| Held by | The test `more_than_eight_detached_sessions_evict_the_longest_detached_at_once`, and the sweep of `migration/tools/perf-compare/memory`, which is run on request. |
+
 ## Bugs of the TypeScript original found while porting
 
 ### T-001 The original memory worker could read through a symlink outside staging
@@ -1597,6 +1664,17 @@ Counts by crate or tool are below. The shared WAL readiness check appears under 
 | Cause | The title is built with `start + limit - 1` on the arguments as the model sent them, with no check of their type. `14 + null - 1` is 13, and `"200" + 560 - 1` is 200559. |
 | Fix | Not fixed in the original. The Rust daemon takes an offset or limit that is no integer as absent and shows `read: <file>:14` and `read: <file>:1` (I-036). |
 | Held by | nothing. |
+
+### T-018 A background job's record is rewritten in place and can be read empty
+
+| Field | Record |
+| --- | --- |
+| Found | 2026-12-11. A recorded case timed out once in a gate and once in sixteen runs on both daemons. At the failure the job's `info.json` had 0 bytes. |
+| Where | `felan-ext-background-bash` and the process adapter, original `packages/ext-background-bash` and `apps/felan/src/providers/process-adapter.ts` |
+| Symptom | When the daemon is killed while it rewrites a job's record, the record is left empty. After the restart the job cannot be read (`Invalid background job record.`), its finish notice is never delivered and stays owed, and the session's run stays interrupted. A read that overlaps a write sees the same for a moment. |
+| Cause | The record is truncated and written again in the same file. Nothing writes a new file and renames it over the old one. |
+| Fix | Not fixed in the original. The Rust port writes the record the same way and has the same defect. Open as unit K47: write the record to a new file and rename it. |
+| Held by | nothing. The recorder of `migration/session-cases/k45` avoids the state (C-049). |
 
 ## Defects of comparison tools, fixtures and recordings
 
@@ -2129,6 +2207,28 @@ False matches come first. The other entries follow by date.
 | Cause | Both daemons remove finished process rows and message rows seven days after their last update, when they start. With `--take` the tool compares a new run with a kept one, here ten hours older, and the rows that turned seven days old in between are gone in the later run only. Every one of the 31 rows was between six and seven days old. |
 | Fix | Open. Until then the two daemons are started back to back. To do: the start time of each run in `run.json`, and a line in the report for rows that expired between the two starts. |
 | Held by | nothing. |
+
+### C-049 The recorder of the K45 cases killed the daemon while it wrote a job's record
+
+| Field | Record |
+| --- | --- |
+| Found | 2026-12-11. The combined gate of two units: `finish-notice-unreachable` timed out once. Alone it passed 40 of 40. |
+| Where | `migration/session-cases/k45/record.mjs` |
+| Symptom | The two cases with a finished background job failed about once in sixteen runs when they ran one after the other, on the original as on the Rust daemon. The message named a timeout and held no diagnostics. |
+| Cause | The recorder killed the first daemon as soon as the control store showed the job as exited, which can fall into the rewrite of the job's record (T-018). And it built the text of a timeout before it waited, so the daemon's output in it was always empty. |
+| Fix | `c67986d8`. The recorder waits until every job record is valid and has stopped changing, and builds the message when the time is up, with the runs, the process rows and the state of each job file. |
+| Held by | 96 runs after the change without a timeout. |
+
+### C-050 The comparison of two memory sweeps accepted a scan that was cut short
+
+| Field | Record |
+| --- | --- |
+| Found | 2026-12-11. Unit PF5c, while adding the sweep of many sessions to the memory tool. |
+| Where | `migration/tools/perf-compare/memory/compare.mjs` |
+| Symptom | A sweep that stopped early compared as equal to a complete one when the sessions it had read matched. |
+| Cause | The comparison walked the shorter list. |
+| Fix | In the commit that adds the sweep. A test covers a scan that is cut short and a listing in another order. |
+| Held by | `migration/tools/perf-compare/memory/fixture.test.mjs`. |
 
 ## What this ledger does not cover
 
