@@ -15,6 +15,11 @@ use std::{
 /// The original keeps every such session for 60 s. A client that opens sessions quickly then has all of the
 /// last minute loaded at once, at about 20 MiB for a transcript of 1 MiB.
 const DETACHED_LIMIT: usize = 8;
+const DETACHED_IDLE_MS: u64 = 60_000;
+
+fn open_evicted(row: &Value) -> bool {
+    row["state"] == "open" && row["residency"] == "evicted" && row.get("deletedAt").is_none()
+}
 
 fn conversation(row: &Value) -> bool {
     row["type"] == "message"
@@ -54,6 +59,26 @@ impl Registry {
         self.evict_idle_at(now).await
     }
 
+    /// At a drain the original settles the interrupted run of every session it still has loaded. The limit
+    /// evicted these sessions before the original would have, so their rows get the same transition here.
+    pub(crate) async fn settle_early_evictions(&self, at: u64) -> Result<()> {
+        let _opening = self.opening.lock().await;
+        let mut store = self.input.store.lock().unwrap();
+        let mut entries = self.entries.lock().unwrap();
+        for (id, detached) in &entries.early_evictions {
+            if at.saturating_sub(*detached) < DETACHED_IDLE_MS
+                && let Some(row) = store.find_session_metadata(id)?
+                && open_evicted(&row)
+                && row["run"]["state"] == "interrupted"
+                && row["run"]["id"].is_string()
+            {
+                store.transition_session_for_safety(id, "idle")?;
+            }
+        }
+        entries.early_evictions.clear();
+        Ok(())
+    }
+
     pub(crate) async fn evict_idle_at(&self, clock: impl FnOnce() -> u64) -> Result<()> {
         self.evict_detached(clock, true).await
     }
@@ -71,6 +96,16 @@ impl Registry {
         let residents = self.residents();
         let at = clock();
         let rows = self.input.store.lock().unwrap().snapshot()?.sessions;
+        if expire_idle {
+            let mut entries = self.entries.lock().unwrap();
+            let early = &mut entries.early_evictions;
+            early.retain(|_, detached| at.saturating_sub(*detached) < DETACHED_IDLE_MS);
+            if !early.is_empty() {
+                for row in rows.iter().filter(|row| !open_evicted(row)) {
+                    early.swap_remove(row["id"].as_str().unwrap());
+                }
+            }
+        }
         let mut warm_children = HashSet::new();
         for (id, entry) in &residents {
             let root = entry.process_runtime.root_session();
@@ -90,12 +125,20 @@ impl Registry {
         let excess = eligible.len().saturating_sub(DETACHED_LIMIT);
         eligible.sort_unstable_by_key(|(at, id, _)| (*at, *id));
         for (index, (detached, id, entry)) in eligible.into_iter().enumerate() {
-            if index >= excess && !(expire_idle && at.saturating_sub(detached) >= 60_000) {
+            let expired = at.saturating_sub(detached) >= DETACHED_IDLE_MS;
+            if index >= excess && !(expire_idle && expired) {
                 break;
             }
             // Closing a session can yield, so check the other eviction rules again before closing the next one.
             if let Some(discard) = self.idle_candidate(id, entry, &rows, &warm_children)? {
                 self.evict_candidate(id, entry, discard).await?;
+                if !discard && !expired {
+                    self.entries
+                        .lock()
+                        .unwrap()
+                        .early_evictions
+                        .insert(id.clone(), detached);
+                }
             }
         }
         Ok(())

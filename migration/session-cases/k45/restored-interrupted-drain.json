@@ -1,0 +1,138 @@
+{
+  "before": [
+    {
+      "name": "plain",
+      "state": "open",
+      "run": "running",
+      "residency": "warm"
+    },
+    {
+      "name": "jobs",
+      "state": "open",
+      "run": "running",
+      "residency": "warm"
+    }
+  ],
+  "beforeResources": [
+    {
+      "kind": "foreground",
+      "state": "exited",
+      "pending": false
+    },
+    {
+      "kind": "detached",
+      "state": "exited",
+      "pending": false
+    },
+    {
+      "kind": "detached",
+      "state": "exited",
+      "pending": false
+    }
+  ],
+  "snapshots": [
+    {
+      "name": "plain",
+      "run": "interrupted",
+      "history": [
+        "system",
+        "user",
+        "assistant",
+        "user"
+      ],
+      "treeOnHistoryBranch": true,
+      "executions": 0,
+      "processes": []
+    },
+    {
+      "name": "jobs",
+      "run": "interrupted",
+      "history": [
+        "bashExecution",
+        "system",
+        "user",
+        "assistant",
+        "tool",
+        "tool",
+        "assistant",
+        "felan-background-bash-completion",
+        "assistant",
+        "felan-background-bash-completion",
+        "assistant",
+        "user"
+      ],
+      "treeOnHistoryBranch": true,
+      "executions": 0,
+      "processes": [
+        {
+          "state": "exited",
+          "data": ""
+        },
+        {
+          "state": "exited",
+          "data": "first-job"
+        },
+        {
+          "state": "exited",
+          "data": "second-job"
+        }
+      ]
+    }
+  ],
+  "notifications": [],
+  "beforeStop": {
+    "plain": {
+      "state": "open",
+      "run": "interrupted",
+      "residency": "warm",
+      "runIdKept": true
+    },
+    "jobs": {
+      "state": "open",
+      "run": "interrupted",
+      "residency": "warm",
+      "runIdKept": true
+    }
+  },
+  "afterStop": {
+    "plain": {
+      "state": "open",
+      "run": "idle",
+      "residency": "evicted",
+      "runIdKept": true
+    },
+    "jobs": {
+      "state": "open",
+      "run": "idle",
+      "residency": "evicted",
+      "runIdKept": true
+    }
+  },
+  "resources": [
+    {
+      "kind": "foreground",
+      "state": "exited",
+      "pending": false
+    },
+    {
+      "kind": "detached",
+      "state": "exited",
+      "pending": false
+    },
+    {
+      "kind": "detached",
+      "state": "exited",
+      "pending": false
+    }
+  ],
+  "appended": [
+    {
+      "name": "plain",
+      "entries": []
+    },
+    {
+      "name": "jobs",
+      "entries": []
+    }
+  ]
+}

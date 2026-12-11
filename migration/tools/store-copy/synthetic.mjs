@@ -31,6 +31,8 @@ const backgroundNoticeAnswer = 'Synthetic background process finished.';
 const backgroundRelease = 'release-background';
 const backgroundCommand = "printf 'synthetic background output\\n'; i=0; " +
   `while [ "$i" -lt 120 ]; do [ -f ${backgroundRelease} ] && exit 0; i=$((i + 1)); sleep 1; done; exit 1`;
+const pendingBackgroundRelease = 'release-pending-background';
+const pendingBackgroundCommand = backgroundCommand.replace(backgroundRelease, pendingBackgroundRelease);
 const priorAnswer = 'Synthetic session ready for a second turn.';
 const partialAnswer = 'Synthetic reply interrupted by the daemon exit.';
 const reopenModel = 'gpt-5.5-sol-store-fixture';
@@ -63,6 +65,8 @@ const scripts = [
   calls(tool('call_background', 'bash', { command: backgroundCommand, background: true })),
   reply(backgroundAnswer),
   reply(backgroundNoticeAnswer),
+  calls(tool('call_pending_background', 'bash', { command: pendingBackgroundCommand, background: true, tty: false })),
+  { ...reply(backgroundAnswer), startAfter: 'never-release-background-turn' },
   calls(tool('call_question', 'ask_user', { question: 'Which color should the synthetic bicycle be?' })),
   reply(priorAnswer),
   { model: 'script', parts: [{ text: partialAnswer }, { after: 'never-release-crash', text: 'Unreachable.' }] },
@@ -110,6 +114,25 @@ function seedMissingRoot(agent, cwd, root) {
   const known = join(agent, 'daemon-store-roots.json');
   const roots = existsSync(known) ? JSON.parse(readFileSync(known, 'utf8')) : [];
   writeFileSync(known, JSON.stringify([...roots, root]), { mode: 0o600 });
+}
+
+function seedUnacknowledgedChild(agent, id) {
+  const db = new DatabaseSync(join(agent, 'daemon-control/control.sqlite'));
+  try {
+    const read = db.prepare('SELECT data FROM sessions WHERE id = ?');
+    const update = db.prepare('UPDATE sessions SET data = ? WHERE id = ?');
+    const child = JSON.parse(read.get(id).data);
+    const parent = JSON.parse(read.get(child.parent).data);
+    assert(child.execution.request.notifyOnCompletion && child.execution.completedAt && !child.execution.completionPending);
+    assert(parent.state === 'open' && parent.run.state === 'idle');
+    const entries = readFileSync(parent.piPath, 'utf8').trimEnd().split('\n').map(JSON.parse);
+    assert(entries.some(entry => entry.customType === 'felan-execution-completion' &&
+      entry.details.notice?.deliveryId === child.execution.deliveryId));
+    child.execution.completionPending = true;
+    parent.residency = 'evicted';
+    assert.equal(update.run(JSON.stringify(child), child.id).changes, 1);
+    assert.equal(update.run(JSON.stringify(parent), parent.id).changes, 1);
+  } finally { db.close(); }
 }
 
 function seedClosedChildProfile(agent, id) {
@@ -264,11 +287,11 @@ async function until(label, read, abort) {
   throw new Error(`Timed out waiting for ${label}.`);
 }
 
-async function populate({ resolved }, cwd, importPath, daemon, fixture, abort) {
+async function populate({ agent, resolved }, cwd, importPath, daemon, fixture, abort) {
   const expected = await daemon.ready;
   const sessions = new Map([[legacyId, 'legacy transcript']]);
   const children = new Set();
-  let closedChild;
+  let closedChild, finishedChild;
   const useClient = run => withClient(resolved, abort, run);
   async function useSession(label, run, existing) {
     try {
@@ -333,6 +356,7 @@ async function populate({ resolved }, cwd, importPath, daemon, fixture, abort) {
     sessions.set(child.session.id, 'child execution transcript');
     children.add(child.session.id);
     await completionNotice(session, [runId], childNoticeAnswer);
+    finishedChild = child.id;
   });
 
   for (const { type, call, description, close } of reopenChildren) await useSession(`${description} parent`, async session => {
@@ -393,6 +417,21 @@ async function populate({ resolved }, cwd, importPath, daemon, fixture, abort) {
     assert.equal(entries.size, historyLength);
   }, long);
 
+  await useSession('exited background process with a pending notice', async session => {
+    await prompt(session, 'Start a background process and keep the turn open.');
+    assert.match((await toolCompleted(session, 'call_pending_background')).text, /^Started background process\./);
+    writeFileSync(join(cwd, pendingBackgroundRelease), '', { flag: 'wx' });
+    const store = new DatabaseSync(join(agent, 'daemon-control/control.sqlite'), { readOnly: true });
+    try {
+      const resources = store.prepare('SELECT data FROM resources');
+      await until('an exit with a pending notice', () => resources.all().some(({ data }) => {
+        const row = JSON.parse(data);
+        return row.session === session.id && row.command === pendingBackgroundCommand &&
+          row.state === 'exited' && row.exitCode === 0 && row.notice === 'pending';
+      }), abort);
+    } finally { store.close(); }
+  });
+
   await useSession('pending question', async question => {
     await prompt(question, 'Ask a synthetic question and wait for an answer.');
     const frame = await question.wait('waiting form', ({ change }) => change?.type === 'interaction.requested' &&
@@ -426,7 +465,7 @@ async function populate({ resolved }, cwd, importPath, daemon, fixture, abort) {
       assert.equal((await daemon.done).signal, 'SIGKILL');
     });
   });
-  return { count: sessions.size, closedChild };
+  return { count: sessions.size, closedChild, finishedChild };
 }
 
 async function main(args) {
@@ -461,8 +500,9 @@ async function main(args) {
         builtinExtensions: { powerline: false, memory: false, codebaseMemory: false, rtkOptimizer: false, sessionTitle: false } },
     });
     daemon = launch(store, dirs.project, env);
-    const { count, closedChild } = await populate(store, dirs.project, importPath, daemon, fixture, abort.signal);
+    const { count, closedChild, finishedChild } = await populate(store, dirs.project, importPath, daemon, fixture, abort.signal);
     seedClosedChildProfile(store.agent, closedChild);
+    seedUnacknowledgedChild(store.agent, finishedChild);
     seedMissingRoot(store.agent, dirs.project, join(scratch, 'missing-root'));
     console.log(`Created ${count + 1} synthetic sessions, including ${historyLength} history messages in one session. The fixture daemon exited by SIGKILL.`);
   } finally {

@@ -60,6 +60,8 @@ pub trait DaemonWork: Send + Sync {
     async fn settle_commands(&self) -> Result<()>;
     async fn dispose_sessions(&self) -> Result<()>;
     async fn evict_idle(&self) -> Result<()>;
+    /// Settles the interrupted runs of sessions that the limit on detached sessions evicted in the last minute.
+    async fn settle_early_evictions(&self) -> Result<()>;
     async fn warm_legacy(&self, signal: CancellationToken) -> Result<()>;
     async fn restore_recovered(&self) -> Result<()>;
     async fn ownership_lost(&self);
@@ -122,7 +124,7 @@ impl DaemonService {
         let result = async {
             r.work.drain_setup().await?;
             r.providers.settle(Mode::Drain).await?;
-            r.close().await
+            r.close(false).await
         }
         .await;
         if result.is_err() {
@@ -145,7 +147,7 @@ struct Resources {
     admission: OrderedAdmission,
 }
 impl Resources {
-    async fn close(&self) -> Result<()> {
+    async fn close(&self, settle_evicted: bool) -> Result<()> {
         self.stop.cancel();
         let jobs = std::mem::take(&mut *self.jobs.lock().unwrap());
         for job in jobs {
@@ -155,6 +157,10 @@ impl Resources {
         self.work.seal_commands();
         self.admission.settle().await;
         self.work.settle_commands().await?;
+        if settle_evicted {
+            // Not earlier: until here the drain can still fail or be cancelled, and the runs would stay settled.
+            self.work.settle_early_evictions().await?;
+        }
         self.work.dispose_sessions().await?;
         // The connector outlives the sessions: it records their eviction in the outbox for the next start to publish.
         self.work.stop_remote().await;
@@ -261,7 +267,7 @@ impl LifecycleHost for Resources {
         self.providers.settle(mode).await
     }
     async fn complete(&self, _: Action) -> Result<()> {
-        self.close().await?;
+        self.close(true).await?;
         self.owner.release()
     }
 }

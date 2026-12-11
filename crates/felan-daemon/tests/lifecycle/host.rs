@@ -159,6 +159,9 @@ impl DaemonWork for FixtureHost {
     async fn evict_idle(&self) -> Result<()> {
         Ok(())
     }
+    async fn settle_early_evictions(&self) -> Result<()> {
+        Ok(())
+    }
     async fn warm_legacy(&self, _: CancellationToken) -> Result<()> {
         Ok(())
     }

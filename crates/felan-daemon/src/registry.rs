@@ -224,6 +224,23 @@ impl Entry {
     }
 }
 
+#[derive(Default)]
+pub(crate) struct Entries {
+    resident: IndexMap<String, Arc<Entry>>,
+    pub(crate) early_evictions: IndexMap<String, u64>,
+}
+impl Entries {
+    pub(crate) fn insert(&mut self, id: String, entry: Arc<Entry>) {
+        self.early_evictions.swap_remove(&id);
+        self.resident.insert(id, entry);
+    }
+
+    pub(crate) fn shift_remove(&mut self, id: &str) {
+        self.early_evictions.swap_remove(id);
+        self.resident.shift_remove(id);
+    }
+}
+
 pub(crate) struct Registry {
     pub recovery: Mutex<felan_store::RecoveryPlan>,
     pub restoring: AtomicBool,
@@ -239,7 +256,7 @@ pub(crate) struct Registry {
     pub extensions: Extensions,
     pub session_extension: Option<crate::server::SessionExtensionFactory>,
     pub projector: Option<Arc<crate::projection::Projector>>,
-    pub entries: Mutex<IndexMap<String, Arc<Entry>>>,
+    pub entries: Mutex<Entries>,
     pub opening: tokio::sync::Mutex<()>,
     pub policy_lane: Mutex<()>,
     pub draining: AtomicBool,
@@ -299,6 +316,7 @@ impl Registry {
         self.entries
             .lock()
             .unwrap()
+            .resident
             .get(id)
             .cloned()
             .ok_or_else(|| Error::new("not_found", "not_found"))
@@ -366,6 +384,7 @@ impl Registry {
         self.entries
             .lock()
             .unwrap()
+            .resident
             .iter()
             .map(|(k, v)| (k.clone(), v.clone()))
             .collect()
@@ -437,6 +456,7 @@ impl Registry {
         if row["state"] != "closed" && row.get("deletedAt").is_none() {
             store.transition_session_for_safety(id, "closed")?;
         }
+        self.entries.lock().unwrap().early_evictions.swap_remove(id);
         Ok(())
     }
 

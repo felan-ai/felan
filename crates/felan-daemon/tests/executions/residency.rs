@@ -480,6 +480,59 @@ async fn more_than_eight_detached_sessions_evict_the_longest_detached_at_once() 
 }
 
 #[tokio::test]
+async fn drain_settles_only_unexpired_early_evictions_that_stay_evicted() -> Result<()> {
+    let f = Fixture::new().await?;
+    let r = &f.registry;
+    let mut roots = Vec::new();
+    for detached in 1..=12u64 {
+        let id = f.root().await?;
+        r.entry(&id)?
+            .last_detached
+            .store(detached, Ordering::Release);
+        let run = json!({"state":"interrupted","id":Uuid::new_v4().to_string()});
+        r.input
+            .store
+            .lock()
+            .unwrap()
+            .update_session(&id, json!({"draft":false,"run":run}))?;
+        roots.push(id);
+    }
+    let [expired, recent, restored, closed] = &roots[..4] else {
+        unreachable!()
+    };
+    r.evict_idle_at(|| 100).await?;
+    for id in &roots[..4] {
+        assert_eq!(f.row(id)?["residency"], "evicted");
+        assert_eq!(f.row(id)?["run"]["state"], "interrupted");
+    }
+    let restored_run = f.row(restored)?["run"].clone();
+    r.restore(restored).await?;
+    assert_eq!(f.row(restored)?["residency"], "warm");
+    assert!(
+        !r.entries
+            .lock()
+            .unwrap()
+            .early_evictions
+            .contains_key(restored)
+    );
+    r.input
+        .store
+        .lock()
+        .unwrap()
+        .transition_session_for_safety(closed, "closed")?;
+    let closed_row = f.row(closed)?;
+
+    r.settle_early_evictions(60_001).await?;
+
+    assert_eq!(f.row(expired)?["run"]["state"], "interrupted");
+    assert_eq!(f.row(recent)?["run"]["state"], "idle");
+    assert_eq!(f.row(restored)?["run"], restored_run);
+    assert_eq!(f.row(closed)?, closed_row);
+    assert!(r.entries.lock().unwrap().early_evictions.is_empty());
+    Ok(())
+}
+
+#[tokio::test]
 async fn a_childs_stdio_transport_does_not_block_eviction() -> Result<()> {
     let f = Fixture::new().await?;
     let r = &f.registry;

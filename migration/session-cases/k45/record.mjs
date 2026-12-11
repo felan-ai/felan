@@ -6,7 +6,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { FELAN_VERSION } from '../../../apps/felan/dist/version.js';
 import { protocolTarget } from '../../../apps/daemon/dist/daemon/target.js';
-import { cleanup, daemon, isolate } from '../../tools/session-compare/isolation.mjs';
+import { cleanup, daemon, isolate, stop } from '../../tools/session-compare/isolation.mjs';
 import { provider } from '../../tools/session-compare/provider.mjs';
 import { connect } from '../../tools/store-copy/client.mjs';
 
@@ -30,6 +30,10 @@ const scenarios = [
   { name: 'interrupted-tree-unreachable', kind: 'tree', unreachable: true },
   { name: 'finish-notice', kind: 'process' },
   { name: 'finish-notice-unreachable', kind: 'process', unreachable: true },
+  { name: 'restored-interrupted-drain', end: 'drain' },
+  { name: 'restored-interrupted-idle-eviction', end: 'idle' },
+  { name: 'restored-interrupted-detached-limit', end: 'limit' },
+  { name: 'restored-interrupted-detached-limit-expired', end: 'limit-expired' },
 ];
 
 async function waitForRequests(requests, count, daemon, i) {
@@ -103,13 +107,13 @@ function entry(row, names) {
   }
   return out;
 }
-async function until(description, check) {
-  const deadline = performance.now() + 12000;
+async function until(description, check, timeout = 12000, interval = 20) {
+  const deadline = performance.now() + timeout;
   for (;;) {
     const result = await check();
     if (result) return result;
     assert(performance.now() < deadline, `Timed out waiting for ${typeof description === 'function' ? description() : description}`);
-    await sleep(20);
+    await sleep(interval);
   }
 }
 async function peer(i, d, notify) {
@@ -166,7 +170,6 @@ async function waitForComparisonSlot() {
 }
 
 async function capture({ kind, unreachable }) {
-  await waitForComparisonSlot();
   const i = isolate('jsonl', 'm1', {});
   let fixture, client;
   try {
@@ -325,20 +328,179 @@ async function capture({ kind, unreachable }) {
   }
 }
 
+async function seedInterrupted(i, limit) {
+  const requests = [];
+  const fixture = await provider(i, [
+    answer('script', 'Plain root is ready.'),
+    toolCall('script', job('first-job'), job('second-job')),
+    answer('script', 'Started both jobs.'),
+    answer('script', 'First job acknowledged.'),
+    answer('script', 'Second job acknowledged.'),
+    answer('script', 'Unfinished plain turn.', 'before-restart'),
+    answer('script', 'Unfinished job-owning turn.', 'before-restart'),
+    ...(limit ? [answer('script', 'Unfinished unvisited turn.', 'before-restart')] : []),
+  ], requests, 'm1', [], {
+    settings: { retry: { enabled: false }, builtinExtensions: { powerline: false, sessionTitle: false } },
+  });
+  let client;
+  try {
+    const first = await daemon(i);
+    client = await peer(i, first);
+    const create = async () => (await client.get('sessions.create', { cwd: i.work })).sessionId;
+    const plain = await create(), jobs = await create();
+    const sessionRow = id => rows(i).find(row => row.id === id);
+    const prompt = (id, text) => client.get('prompt', { text }, id);
+    const waitIdle = id => until(() => `the seeded root to settle. ${stored(i)}`, () => sessionRow(id).run.state === 'idle');
+    await client.get('attach', { expected: first.identity }, plain);
+    await client.get('attach', { expected: first.identity }, jobs);
+    await client.get('shell.execute', { command: 'printf foreground', includeInContext: true }, jobs);
+    await waitIdle(jobs);
+    await prompt(plain, 'Prepare a plain root.');
+    await fixture.waitForRequests(1);
+    await waitIdle(plain);
+    await prompt(jobs, 'Prepare an interrupted root with processes.');
+    await fixture.waitForRequests(3);
+    await waitIdle(jobs);
+    const jobRow = name => rows(i, 'resources').find(row => row.command === command(name));
+    for (const [index, name] of ['first-job', 'second-job'].entries()) {
+      writeFileSync(join(i.work, `release-${name}`), '');
+      await fixture.waitForRequests(4 + index);
+      await waitIdle(jobs);
+      await until(() => `${name} job to be acknowledged. ${stored(i)}`, () => {
+        const row = jobRow(name);
+        return row?.state === 'exited' && !row.notice && JSON.parse(readFileSync(row.reference, 'utf8')).notice === 'delivered';
+      });
+    }
+    const fillers = [];
+    const createListed = async () => {
+      const id = await create();
+      await client.get('attach', { expected: first.identity }, id);
+      await client.get('shell.execute', { command: 'printf listed', includeInContext: true }, id);
+      await waitIdle(id);
+      return id;
+    };
+    if (limit) for (let n = 0; n < 9; n++) fillers.push(await createListed());
+    const unvisited = limit ? await createListed() : undefined;
+    for (const [index, id] of [plain, jobs, ...(unvisited ? [unvisited] : [])].entries()) {
+      await prompt(id, 'Leave this turn running.');
+      await fixture.waitForRequests(6 + index);
+      assert.equal(sessionRow(id).run.state, 'running');
+    }
+    fixture.verify();
+    client.close();
+    await crash(first.child);
+    const store = db(i);
+    try {
+      const byId = new Map(rows(i).map(row => [row.id, row]));
+      const order = limit ? [fillers[0], plain, jobs, ...fillers.slice(1), unvisited] : [plain, jobs];
+      assert.equal(order.length, byId.size);
+      const update = store.prepare('UPDATE sessions SET data = ? WHERE id = ?');
+      for (const [index, id] of order.entries()) {
+        const row = byId.get(id);
+        row.activityAt = Date.UTC(2026, 0, 1) - index;
+        assert.equal(update.run(JSON.stringify(row), id).changes, 1);
+      }
+    } finally { store.close(); }
+    return { plain, jobs, fillers, unvisited };
+  } finally {
+    client?.close();
+    fixture.close();
+  }
+}
+
+async function captureInterrupted({ end }) {
+  const i = isolate('jsonl', 'm1', {});
+  let client;
+  try {
+    const sweep = end === 'limit' || end === 'limit-expired';
+    const { plain, jobs, fillers, unvisited } = await seedInterrupted(i, sweep);
+    const labels = new Map([[plain, 'plain'], [jobs, 'jobs'], ...fillers.map((id, n) => [id, `filler-${n + 1}`])]);
+    if (unvisited) labels.set(unvisited, 'unvisited');
+    const tracked = () => rows(i).filter(row => [plain, jobs, unvisited].includes(row.id));
+    const state = () => Object.fromEntries(tracked().map(row => [labels.get(row.id), {
+      state: row.state, run: row.run.state, residency: row.residency, runIdKept: row.run.id === runIds.get(row.id),
+    }]));
+    const before = tracked().map(row => ({ name: labels.get(row.id), state: row.state, run: row.run.state, residency: row.residency }));
+    const runIds = new Map(tracked().map(row => [row.id, row.run.id]));
+    const lengths = new Map(tracked().map(row => [row.id, transcript(row).length]));
+    assert(tracked().every(row => row.state === 'open' && row.residency === 'warm' && row.run.state === 'running' && row.run.id && !row.execution));
+    const resourceState = () => rows(i, 'resources').filter(row => row.session === jobs)
+      .map(row => ({ kind: row.kind, state: row.state, pending: row.notice === 'pending' }));
+    const beforeResources = resourceState();
+    assert.equal(beforeResources.length, 3);
+
+    const second = await daemon(i, binary);
+    const frames = [];
+    client = await peer(i, second, frame => frames.push(frame));
+    const { entries } = await client.get('sessions.list', { cwd: i.work });
+    assert.deepEqual(entries.map(row => row.session), sweep
+      ? [fillers[0], plain, jobs, ...fillers.slice(1), unvisited] : [plain, jobs]);
+    const snapshots = [];
+    for (const { session: id } of entries) {
+      if (id === unvisited) continue;
+      const ask = (op, params) => client.get(op, params, id);
+      const { attachmentId, snapshot } = await ask('attach', { expected: second.identity });
+      const history = await ask('session.history', { branch: snapshot.history.branch, revision: snapshot.history.revision, limit: 100 });
+      const tree = await ask('session.tree', { limit: 100 });
+      for (const scope of ['session', 'project', 'global']) await ask('config.get', { scope });
+      const { items } = await ask('executions.list', { includeDescendants: true });
+      const { entries: processes } = await ask('processes.list', { root: id });
+      const output = [];
+      for (const p of processes) {
+        const read = await ask('processes.read', { root: id, resourceId: p.id, offset: 0, limit: 4096 });
+        output.push({ state: read.state, data: Buffer.from(read.data, 'base64').toString() });
+      }
+      if (id === plain || id === jobs) snapshots.push({ name: labels.get(id), run: snapshot.run.state,
+        history: history.entries.map(e => e.customType ?? e.role), treeOnHistoryBranch: tree.branch === snapshot.history.branch,
+        executions: items.length, processes: output.sort((a, b) => a.data.localeCompare(b.data)) });
+      await ask('detach', { attachmentId });
+    }
+    client.close();
+    const afterSweep = end === 'limit-expired' ? state() : undefined;
+    if (end === 'idle' || end === 'limit-expired') {
+      const expiry = performance.now() + (end === 'limit-expired' ? 60000 : 0);
+      await until(() => `the detached roots to expire. ${JSON.stringify(state())}`,
+        () => performance.now() >= expiry && tracked().every(row => row.residency === 'evicted'), 82000, 250);
+    }
+    const beforeStop = state();
+    await stop(second.child);
+    return {
+      before, beforeResources, snapshots, notifications: frames.map(f => ({ name: labels.get(f.session), type: f.change?.type ?? `stream.${f.stream.kind}` })),
+      ...(afterSweep && { afterSweep }),
+      beforeStop, afterStop: state(), resources: resourceState(),
+      appended: tracked().map(row => ({ name: labels.get(row.id), entries: transcript(row).slice(lengths.get(row.id)).map(e => entry(e, labels)) })),
+    };
+  } finally {
+    client?.close();
+    await cleanup(i);
+  }
+}
+
 let matches = 0;
 const only = process.env.FELAN_COMPARE_ONLY?.split(',');
 const cases = scenarios.filter(scenario => !only || only.includes(scenario.name));
 assert(cases.length, 'Unknown case.');
+await waitForComparisonSlot();
 for (const scenario of cases) {
   const path = new URL(`${scenario.name}.json`, import.meta.url);
   try {
-    const actual = await capture(scenario);
+    const run = scenario.end ? captureInterrupted : capture;
+    const actual = await run(scenario);
     if (mode === 'record') {
-      assert.deepEqual(await capture(scenario), actual, 'The original did not reproduce its first result.');
+      assert.deepEqual(await run(scenario), actual, 'The original did not reproduce its first result.');
       writeFileSync(path, `${JSON.stringify(actual, null, 2)}\n`, { flag: 'wx' });
     } else {
       const expected = JSON.parse(readFileSync(path, 'utf8'));
-      try { assert.deepEqual(actual, expected); }
+      try {
+        if ((scenario.end === 'limit' || scenario.end === 'limit-expired') && binary) {
+          assert.deepEqual(actual.afterStop, expected.afterStop, 'Rows after SIGTERM');
+          const checkpoint = scenario.end === 'limit' ? 'beforeStop' : 'afterSweep';
+          const early = Object.fromEntries(Object.entries(expected[checkpoint]).map(([name, row]) =>
+            [name, { ...row, residency: expected.afterStop[name].residency }]));
+          assert.deepEqual(actual, { ...expected, [checkpoint]: early }, 'Only early residency differs under the Rust limit.');
+          console.log(`${scenario.name}: early residency difference (ADR-043)`);
+        } else assert.deepEqual(actual, expected);
+      }
       catch (error) {
         console.error(`${scenario.name} actual notifications: ${JSON.stringify(actual.notifications)}`);
         console.error(`${scenario.name} recorded notifications: ${JSON.stringify(expected.notifications)}`);

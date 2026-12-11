@@ -1,4 +1,4 @@
-# Pending completions after restart
+# Pending completions and run state after restart
 
 Use Node 22.23.4, the existing TypeScript build and a release build of `felan-daemon`. Run one comparison at a time from the worktree root. The recorder uses an isolated runtime and a loopback provider.
 
@@ -17,3 +17,7 @@ The interrupted-tree cases crash a running root, two children and two grandchild
 The finish-notice cases finish a detached job while the root is busy. The pre-restart store has its exit code and pending notice, and no held run. The reachable case attaches while the provider holds the next reply. The unreachable case attaches after the failed turn settles, so it checks the persisted notice rather than a race with attachment.
 
 The recordings keep run states, completion flags and outcomes, snapshot history roles, execution list and read results, ordered notification types, appended transcript entries and final process flags. Session IDs, timestamps, revision numbers and transport error diagnostics are omitted. The recorder does not run the store-copy sweep.
+
+The four `restored-interrupted-*` cases crash two open roots during a provider request and close the provider before restart. One root has an exited foreground process and two exited detached jobs. Their notices are already acknowledged so the cases isolate eviction from notice delivery. The earlier finish-notice cases test the pending flag and delivery.
+
+`restored-interrupted-drain` attaches, reads and detaches both roots, then sends SIGTERM. `restored-interrupted-idle-eviction` waits for the real 60-second inactivity window and the next idle pass before SIGTERM. `restored-interrupted-detached-limit` reads eleven roots in listing order so the Rust daemon evicts both interrupted roots before SIGTERM. A twelfth root is never attached after restart. Its interrupted run must stay interrupted. Residency before SIGTERM is the only declared difference in this case, under ADR-043. Both daemons keep the swept runs interrupted until drain, then settle them to idle. `restored-interrupted-detached-limit-expired` repeats the sweep but waits more than 60 seconds before SIGTERM. Both daemons keep the runs interrupted.

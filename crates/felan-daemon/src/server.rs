@@ -912,6 +912,11 @@ mod local {
         async fn evict_idle(&self) -> Result<()> {
             self.reg().evict_idle().await
         }
+        async fn settle_early_evictions(&self) -> Result<()> {
+            self.reg()
+                .settle_early_evictions(crate::lifecycle::now())
+                .await
+        }
         async fn warm_legacy(&self, signal: CancellationToken) -> Result<()> {
             self.reg().clone().warm_legacy(signal).await
         }
