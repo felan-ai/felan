@@ -139,7 +139,7 @@ The comparison's `legacyCheckout` in `session-cases/normalization.json` and eigh
 
 Waiting for the user:
 1. ADR-017: confirm or revoke the two remaining declared differences (`provider-digest`, `client-build-probe`). The report `docs/decision-report.html` recommends confirming.
-2. Whether session start may change its first frames to become faster (`research/compat-vs-performance.md`, the first cost in "State on 2026-12-04").
+2. Closed, no decision needed: whether session start may change its first frames to become faster. The cost it was about was the benchmark's own (ADR-041), and the user was told on 2026-12-11.
 3. Shift+Enter in Apple Terminal (I-026).
 4. Units on hold: PF3 (sessions on several threads), W1 (Windows, work list in `tools/windows-check/WORKLIST.md`), D0, D1 and M6 (cloud host, felan-platform is not to be touched), F1.
 
