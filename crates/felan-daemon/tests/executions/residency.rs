@@ -446,6 +446,40 @@ async fn eviction_keeps_scoped_blockers_and_the_root_but_not_the_idle_sibling() 
 }
 
 #[tokio::test]
+async fn more_than_eight_detached_sessions_evict_the_longest_detached_at_once() -> Result<()> {
+    let f = Fixture::new().await?;
+    let r = &f.registry;
+    let mut roots = Vec::new();
+    for detached in 1..=11u64 {
+        let root = f.root().await?;
+        r.entry(&root)?
+            .last_detached
+            .store(detached, Ordering::Release);
+        roots.push(root);
+    }
+    // The session detached longest ago is at work, so the limit passes it over.
+    r.entry(&roots[0])?.busy.store(true, Ordering::Release);
+
+    r.evict_excess_detached().await?;
+
+    assert!(r.entry(&roots[0]).is_ok());
+    for root in &roots[1..3] {
+        assert_eq!(f.row(root)?["residency"], "evicted");
+    }
+    for root in &roots[3..] {
+        assert!(r.entry(root).is_ok(), "one of the eight newest was evicted");
+    }
+
+    // Eight sessions without a client are within the limit, and none of them is 60 s old on this clock.
+    r.entry(&roots[0])?.busy.store(false, Ordering::Release);
+    r.evict_excess_detached().await?;
+    assert_eq!(f.row(&roots[0])?["residency"], "evicted");
+    r.evict_idle_at(|| 60_000).await?;
+    assert_eq!(r.residents().len(), 8);
+    Ok(())
+}
+
+#[tokio::test]
 async fn a_childs_stdio_transport_does_not_block_eviction() -> Result<()> {
     let f = Fixture::new().await?;
     let r = &f.registry;

@@ -180,7 +180,7 @@ impl Entry {
     pub async fn wait_shells(&self) {
         let _ = self.shells.subscribe().wait_for(|s| s.is_empty()).await;
     }
-    pub fn detach(&self, id: &str) {
+    pub fn detach(&self, id: &str) -> bool {
         let last = self.attachments.detach(id);
         if last {
             self.last_detached
@@ -189,6 +189,7 @@ impl Entry {
         if last || self.attachments.clients().is_empty() {
             self.projection.clear_history_cache();
         }
+        last
     }
     pub fn publish(&self, frame: Value) {
         let mut encoded = None;

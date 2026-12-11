@@ -194,6 +194,9 @@ Saving a label makes the daemon close the attached connections after its reply. 
 ### I-036 The title of a `read` result in the tree when the offset or limit is no integer (`felan-daemon`)
 The tree gives a `read` call the title `read: <file>:<first>-<last>`. The original computes it from the arguments as the model sent them, so a null limit gives `:14-13` and an offset sent as a string gives `:200-200559` (T-017). The Rust daemon takes an offset or limit that is no integer as absent: `:14` and `:1`. Titles with integer arguments are equal. Seen in 33 entries of 14 sessions of the user's store.
 
+### I-037 A session without a client is evicted before 60 s when more than eight are loaded (`felan-daemon`)
+The original keeps a session that no client is attached to loaded for 60 s. The Rust daemon does the same for up to eight such sessions. When there are more, it evicts the one detached longest ago at once (ADR-043). `sessions.list` then shows that session as `evicted` with the revision of the eviction, and the next attachment restores it from its file. Sessions with a client, a run, pending work, a waiting question or a blocking process are not affected. No recorded scenario differs.
+
 ## Small differences in diagnostics
 
 - Invalid model configuration and invalid JSON report the Rust parser's wording, not the TypeBox or V8 text. Error codes are equal.

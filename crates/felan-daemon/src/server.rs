@@ -499,11 +499,14 @@ mod local {
                     if &params["attachmentId"] != id {
                         return Err(reject("forbidden"));
                     }
-                    if let Ok(e) = self.entry(sid) {
-                        e.detach(id);
-                    }
+                    let last = self.entry(sid).is_ok_and(|e| e.detach(id));
                     self.detached(id)?;
                     client.attachments.remove(sid);
+                    // The detach itself has succeeded, so a failed eviction does not fail the request.
+                    if last && let Err(error) = self.evict_excess_detached().await {
+                        self.fenced.store(true, Ordering::Release);
+                        eprintln!("Detached session eviction failed: {error}");
+                    }
                     Ok(accepted(&req, json!({})))
                 }
                 _ => {
@@ -738,14 +741,17 @@ mod local {
                 self.reg().fenced.store(true, Ordering::Release);
                 eprintln!("Interaction disconnect failed: {error}");
             }
+            let mut last = false;
             for (sid, id) in client.attachments {
-                if let Ok(e) = self.reg().entry(&sid) {
-                    e.detach(&id);
-                }
+                last |= self.reg().entry(&sid).is_ok_and(|e| e.detach(&id));
                 if let Err(error) = self.reg().detached(&id) {
                     self.reg().fenced.store(true, Ordering::Release);
                     eprintln!("Interaction detach failed: {error}");
                 }
+            }
+            if last && let Err(error) = self.reg().evict_excess_detached().await {
+                self.reg().fenced.store(true, Ordering::Release);
+                eprintln!("Detached session eviction failed: {error}");
             }
         }
         fn begin_drain(&self) -> Result<()> {

@@ -1,10 +1,20 @@
-use crate::{Error, Result, lifecycle::now, registry::Registry};
+use crate::{
+    Error, Result,
+    lifecycle::now,
+    registry::{Entry, Registry},
+};
 use serde_json::Value;
 use std::{
     collections::HashSet,
     path::Path,
     sync::{Arc, atomic::Ordering},
 };
+
+/// How many sessions stay loaded without a client before the one detached longest ago is evicted.
+///
+/// The original keeps every such session for 60 s. A client that opens sessions quickly then has all of the
+/// last minute loaded at once, at about 20 MiB for a transcript of 1 MiB.
+const DETACHED_LIMIT: usize = 8;
 
 fn conversation(row: &Value) -> bool {
     row["type"] == "message"
@@ -45,10 +55,22 @@ impl Registry {
     }
 
     pub(crate) async fn evict_idle_at(&self, clock: impl FnOnce() -> u64) -> Result<()> {
+        self.evict_detached(clock, true).await
+    }
+
+    pub(crate) async fn evict_excess_detached(&self) -> Result<()> {
+        self.evict_detached(now, false).await
+    }
+
+    async fn evict_detached(&self, clock: impl FnOnce() -> u64, expire_idle: bool) -> Result<()> {
+        // A detach must not wait for a session that is being opened when nothing can be over the limit.
+        if !expire_idle && self.residents().len() <= DETACHED_LIMIT {
+            return Ok(());
+        }
         let _opening = self.opening.lock().await;
+        let residents = self.residents();
         let at = clock();
         let rows = self.input.store.lock().unwrap().snapshot()?.sessions;
-        let residents = self.residents();
         let mut warm_children = HashSet::new();
         for (id, entry) in &residents {
             let root = entry.process_runtime.root_session();
@@ -56,78 +78,108 @@ impl Registry {
                 warm_children.insert(root);
             }
         }
-        for (id, e) in &residents {
-            let id = id.as_str();
-            if self.draining.load(Ordering::Acquire) {
+        let mut eligible = Vec::new();
+        for (id, entry) in &residents {
+            if self
+                .idle_candidate(id, entry, &rows, &warm_children)?
+                .is_some()
+            {
+                eligible.push((entry.last_detached.load(Ordering::Acquire), id, entry));
+            }
+        }
+        let excess = eligible.len().saturating_sub(DETACHED_LIMIT);
+        eligible.sort_unstable_by_key(|(at, id, _)| (*at, *id));
+        for (index, (detached, id, entry)) in eligible.into_iter().enumerate() {
+            if index >= excess && !(expire_idle && at.saturating_sub(detached) >= 60_000) {
                 break;
             }
-            if at.saturating_sub(e.last_detached.load(Ordering::Acquire)) < 60_000
-                || !e.attachments.clients().is_empty()
-                || e.busy.load(Ordering::Acquire)
-                || e.closing.load(Ordering::Acquire)
-                || e.cancelling.load(Ordering::Acquire)
-                || !e.engine.is_idle()
-                || warm_children.contains(id)
-                || e.process_runtime.has_blocking_operations()
-            {
-                continue;
-            }
-            let (steer, follow) = e.engine.queues();
-            if !steer.is_empty() || !follow.is_empty() {
-                continue;
-            }
-            let root = e.process_runtime.root_session();
-            let own = (root != id).then_some(id);
-            let discard = {
-                let s = self.input.store.lock().unwrap();
-                let m = s.session_metadata(id)?;
-                if matches!(
-                    m["run"]["state"].as_str(),
-                    Some("running" | "waiting" | "cancelling")
-                ) || m["execution"]["completionPending"] == true
-                    || pending_executions(&rows, id, root)
-                    || self
-                        .processes
-                        .blocks_eviction(&s.resources(Some(root))?, own)
-                {
-                    continue;
-                }
-                let pending = s.interactions()?;
-                if pending.iter().any(|v| {
-                    v["scope"]["kind"] == "session"
-                        && v["scope"]["root"] == root
-                        && own.is_none_or(|id| v["scope"]["session"] == id)
-                        && v["state"] == "waiting"
-                }) {
-                    continue;
-                }
-                m["draft"] == true
-                    && !rows
-                        .iter()
-                        .any(|r| r["parent"] == id && r.get("deletedAt").is_none())
-                    && !pending
-                        .iter()
-                        .any(|v| v["scope"]["session"] == id && v["state"] == "deferred")
-                    && !e.engine.read_transcript(|t| t.entries().any(conversation))
-            };
-            if !discard {
-                e.projection.with_state(|p, _, s| {
-                    if s.session_metadata(id)?["draft"] == true {
-                        p.materialize(s)?;
-                    }
-                    Ok(())
-                })?;
-            }
-            if own.is_some() {
-                self.dispose_child_processes(id, root).await?;
-            }
-            self.close(id, false).await?;
-            if discard {
-                self.discard_idle_draft(id)?;
+            // Closing a session can yield, so check the other eviction rules again before closing the next one.
+            if let Some(discard) = self.idle_candidate(id, entry, &rows, &warm_children)? {
+                self.evict_candidate(id, entry, discard).await?;
             }
         }
         Ok(())
     }
+
+    fn idle_candidate(
+        &self,
+        id: &str,
+        e: &Entry,
+        rows: &[Arc<Value>],
+        warm_children: &HashSet<&str>,
+    ) -> Result<Option<bool>> {
+        if self.draining.load(Ordering::Acquire)
+            || !e.attachments.clients().is_empty()
+            || e.busy.load(Ordering::Acquire)
+            || e.closing.load(Ordering::Acquire)
+            || e.cancelling.load(Ordering::Acquire)
+            || !e.engine.is_idle()
+            || warm_children.contains(id)
+            || e.process_runtime.has_blocking_operations()
+        {
+            return Ok(None);
+        }
+        let (steer, follow) = e.engine.queues();
+        if !steer.is_empty() || !follow.is_empty() {
+            return Ok(None);
+        }
+        let root = e.process_runtime.root_session();
+        let own = (root != id).then_some(id);
+        let discard = {
+            let s = self.input.store.lock().unwrap();
+            let m = s.session_metadata(id)?;
+            if matches!(
+                m["run"]["state"].as_str(),
+                Some("running" | "waiting" | "cancelling")
+            ) || m["execution"]["completionPending"] == true
+                || pending_executions(rows, id, root)
+                || self
+                    .processes
+                    .blocks_eviction(&s.resources(Some(root))?, own)
+            {
+                return Ok(None);
+            }
+            let pending = s.interactions()?;
+            if pending.iter().any(|v| {
+                v["scope"]["kind"] == "session"
+                    && v["scope"]["root"] == root
+                    && own.is_none_or(|id| v["scope"]["session"] == id)
+                    && v["state"] == "waiting"
+            }) {
+                return Ok(None);
+            }
+            m["draft"] == true
+                && !rows
+                    .iter()
+                    .any(|r| r["parent"] == id && r.get("deletedAt").is_none())
+                && !pending
+                    .iter()
+                    .any(|v| v["scope"]["session"] == id && v["state"] == "deferred")
+                && !e.engine.read_transcript(|t| t.entries().any(conversation))
+        };
+        Ok(Some(discard))
+    }
+
+    async fn evict_candidate(&self, id: &str, e: &Entry, discard: bool) -> Result<()> {
+        let root = e.process_runtime.root_session();
+        if !discard {
+            e.projection.with_state(|p, _, s| {
+                if s.session_metadata(id)?["draft"] == true {
+                    p.materialize(s)?;
+                }
+                Ok(())
+            })?;
+        }
+        if root != id {
+            self.dispose_child_processes(id, root).await?;
+        }
+        self.close(id, false).await?;
+        if discard {
+            self.discard_idle_draft(id)?;
+        }
+        Ok(())
+    }
+
     fn discard_idle_draft(&self, id: &str) -> Result<()> {
         let owner = &self.input.owner;
         let mut s = self.input.store.lock().unwrap();
