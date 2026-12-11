@@ -165,4 +165,22 @@ mod tests {
             assert_eq!(error.message, "Invalid background job identity.");
         }
     }
+
+    #[test]
+    fn ignores_job_files_left_before_rename() {
+        let root = Path::new("/tmp/example/storage");
+        let (path, _) = job(root);
+        for name in [
+            "completion.json.launch.0123456789abcdef.tmp",
+            "completion.json.123.1800000000000.tmp",
+            "runner-heartbeat.123.1800000000.tmp",
+        ] {
+            assert!(
+                LocalProcessAdapter
+                    .describe(root, &path.with_file_name(name), b"partial json")
+                    .unwrap()
+                    .is_none()
+            );
+        }
+    }
 }

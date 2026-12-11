@@ -3,15 +3,14 @@ heartbeat_pid=
 
 write_heartbeat() {
   timestamp=$(date +%s)
-  tmp_path="$marker_path.$$.$timestamp.tmp"
-  printf '%s\n%s\n%s\n%s\n' "$job_id" "$process_token" "$$" "$timestamp" > "$tmp_path"
-  mv "$tmp_path" "$marker_path"
+  publish_job_file "$marker_path" "$marker_path.$$.$timestamp.tmp" \
+    printf '%s\n%s\n%s\n%s\n' "$job_id" "$process_token" "$$" "$timestamp"
 }
 
 heartbeat() {
   trap '' TERM INT HUP
   while kill -0 "$$" 2>/dev/null; do
-    write_heartbeat || rm -f "$tmp_path" 2>/dev/null
+    write_heartbeat
     sleep 1
   done
 }
@@ -34,8 +33,7 @@ write_completion() {
   else
     signal_json="\"$signal_name\""
   fi
-  tmp_path="$completion_path.$$.$completed_at.tmp"
-  cat > "$tmp_path" <<EOF
+  publish_job_file "$completion_path" "$completion_path.$$.$completed_at.tmp" cat <<EOF
 {
   "id": "$job_id",
   "status": "$status",
@@ -47,7 +45,6 @@ write_completion() {
   "completedAt": $completed_at
 }
 EOF
-  mv "$tmp_path" "$completion_path"
 }
 
 terminate() {
