@@ -8,7 +8,7 @@ The coordinating session adds an entry in the commit that fixes the defect or th
 
 | Group | Entries |
 | --- | ---: |
-| Defects of the Rust port | 141 |
+| Defects of the Rust port | 142 |
 | Bugs of the TypeScript original | 19 |
 | Defects of comparison tools, fixtures and recordings | 51 |
 
@@ -25,7 +25,7 @@ Counts by crate or tool are below. The shared WAL readiness check appears under 
 | `felan-client` | 2 | 0 | 0 |
 | `felan-daemon` | 57 | 4 | 2 |
 | `felan-daemon-bin` | 5 | 1 | 0 |
-| `felan-engine` | 11 | 0 | 0 |
+| `felan-engine` | 12 | 0 | 0 |
 | `felan-ext-background-bash` | 1 | 1 | 0 |
 | `felan-ext-claude-code` | 3 | 1 | 0 |
 | `felan-ext-codemode` | 1 | 0 | 0 |
@@ -1607,6 +1607,17 @@ Counts by crate or tool are below. The shared WAL readiness check appears under 
 | Cause | The startup hook `warm_legacy` did nothing, and `legacy.rs` had no cache. |
 | Fix | `a76ebfa6`. The cache and its warm-up are ported. The warm-up starts after the listener and does not delay readiness: 56.2 ms before and 53.7 ms after with 500 legacy files, two builds alternating, ten runs each. |
 | Held by | Nine cases `legacy-cache*` of `migration/session-cases/k46`, one for each reason the original rejects a hint. |
+
+### R-142 A session without a transport setting did not continue on its WebSocket
+
+| Field | Record |
+| --- | --- |
+| Found | 2026-12-11. Unit K42d saw a memory run fall back from the Codex WebSocket to HTTP in the Rust daemon only; unit K42e found why. |
+| Where | `felan-engine` |
+| Symptom | After its first turn a worker sent the whole conversation again where the original sends only the new tool result with `previous_response_id`. Against a real provider every later turn would have paid for the whole context again. The recorded provider refused the frame, and the daemon fell back to HTTP with a diagnostic and no notice. |
+| Cause | Pi's settings manager gives every session the transport `auto` when the settings name none. The Rust engine passed no transport, and a worker's settings name none, so the adapter opened a socket and did not keep the response for the next request. |
+| Fix | `75e6c77a`. The engine applies the default. The unit's first fix put it into the adapter, which would also have changed calls that are not a session's. |
+| Held by | The case `journal-identity-websocket` of `migration/session-cases/k42`, and two recorded turns in `crates/felan-models-responses/tests/websocket-worker.json`. |
 
 ## Bugs of the TypeScript original found while porting
 
