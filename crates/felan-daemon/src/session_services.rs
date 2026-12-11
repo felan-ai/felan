@@ -6,13 +6,13 @@ use felan_models::CancellationToken;
 use indexmap::IndexMap;
 use serde_json::{Value, json};
 use std::sync::{Arc, Mutex, Weak};
-use tokio::{sync::Notify, task::AbortHandle};
+use tokio::{sync::mpsc, task::AbortHandle};
 use uuid::Uuid;
 
 type Listener = Arc<dyn Fn(SessionsEvent) + Send + Sync>;
 
 struct HistorySubscription {
-    changed: Arc<Notify>,
+    sender: mpsc::UnboundedSender<()>,
     worker: AbortHandle,
 }
 impl Drop for HistorySubscription {
@@ -26,15 +26,11 @@ pub(crate) struct HistoryListeners(Mutex<IndexMap<String, IndexMap<Uuid, History
 impl HistoryListeners {
     fn subscribe(self: &Arc<Self>, id: String, listener: Listener) -> impl Fn() + use<> {
         let token = Uuid::new_v4();
-        let changed = Arc::new(Notify::new());
-        let signal = changed.clone();
+        let (sender, mut receiver) = mpsc::unbounded_channel();
         let session = id.clone();
         // Some publishers still hold the store lock. A listener may read history or unsubscribe.
-        // A frame costs one stored permit here: the frames of a stream that arrive before the listener
-        // has run are one notification, where the original calls the listener for each (I-038).
         let worker = tokio::spawn(async move {
-            loop {
-                signal.notified().await;
+            while receiver.recv().await.is_some() {
                 let _ = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
                     listener(SessionsEvent::History(session.clone()));
                 }));
@@ -48,7 +44,7 @@ impl HistoryListeners {
             .insert(
                 token,
                 HistorySubscription {
-                    changed,
+                    sender,
                     worker: worker.abort_handle(),
                 },
             );
@@ -71,7 +67,7 @@ impl HistoryListeners {
             && let Some(listeners) = self.0.lock().unwrap().get(id)
         {
             for listener in listeners.values() {
-                listener.changed.notify_one();
+                let _ = listener.sender.send(());
             }
         }
     }

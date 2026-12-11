@@ -1671,7 +1671,7 @@ Counts by crate or tool are below. The shared WAL readiness check appears under 
 | Where | `felan-daemon` |
 | Symptom | None today: Powerline and the explore savings of the subagents are the only subscribers, and both ignore the notification in both daemons. An extension that acted on it would never have run. |
 | Cause | The subscription of the sessions service registered the execution listener only. The original also registers a listener on the session and reports `history` for every update the session publishes. |
-| Fix | `5e930555`, with one declared difference (I-038): updates that arrive before the extension has run are one call. |
+| Fix | `5e930555`. That commit made one call for a burst of updates and declared it as a difference; a measurement showed no gain (`migration/tools/perf-compare/README.md`), so the commit after it calls the extension for every update, as the original does. |
 | Held by | The test `sessions_subscription_notifies_only_its_session_after_commit` of the daemon. |
 
 ## Bugs of the TypeScript original found while porting

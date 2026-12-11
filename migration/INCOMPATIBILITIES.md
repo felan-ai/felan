@@ -197,9 +197,6 @@ The tree gives a `read` call the title `read: <file>:<first>-<last>`. The origin
 ### I-037 A session without a client is evicted before 60 s when more than eight are loaded (`felan-daemon`)
 The original keeps a session that no client is attached to loaded for 60 s. The Rust daemon does the same for up to eight such sessions. When there are more, it evicts the one detached longest ago at once (ADR-043). `sessions.list` then shows that session as `evicted` with the revision of the eviction, and the next attachment restores it from its file. Sessions with a client, a run, pending work, a waiting question or a blocking process are not affected. No recorded scenario differs.
 
-### I-038 An extension is told of a session's changes once for a burst (`felan-daemon`)
-An extension that subscribes to a session through the sessions service is told `history` when the session publishes an update. The original calls the extension for every published update, also for each piece of streamed text, inside the publication. The Rust daemon notes that the session changed and calls the extension from a task of its own: the updates that arrive before that task has run are one call. An extension that reads the history when it is told sees the same state; one that counts its calls counts fewer. The two extensions that subscribe today, Powerline and the explore savings of the subagents, ignore `history` in both daemons. Chosen for the streaming path, where a reply of 20,000 pieces would otherwise queue 20,000 calls for each subscriber. The test `sessions_subscription_notifies_only_its_session_after_commit` covers the notification, not the count.
-
 ## Small differences in diagnostics
 
 - Invalid model configuration and invalid JSON report the Rust parser's wording, not the TypeBox or V8 text. Error codes are equal.
