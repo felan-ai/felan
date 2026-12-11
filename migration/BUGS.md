@@ -8,7 +8,7 @@ The coordinating session adds an entry in the commit that fixes the defect or th
 
 | Group | Entries |
 | --- | ---: |
-| Defects of the Rust port | 144 |
+| Defects of the Rust port | 145 |
 | Bugs of the TypeScript original | 19 |
 | Defects of comparison tools, fixtures and recordings | 52 |
 
@@ -23,7 +23,7 @@ Counts by crate or tool are below. The shared WAL readiness check appears under 
 | `felan-catalog` | 2 | 0 | 0 |
 | `felan-cli` | 0 | 1 | 1 |
 | `felan-client` | 2 | 0 | 0 |
-| `felan-daemon` | 58 | 4 | 2 |
+| `felan-daemon` | 59 | 4 | 2 |
 | `felan-daemon-bin` | 5 | 1 | 0 |
 | `felan-engine` | 12 | 0 | 0 |
 | `felan-ext-background-bash` | 1 | 1 | 0 |
@@ -1628,7 +1628,7 @@ Counts by crate or tool are below. The shared WAL readiness check appears under 
 | Symptom | A client that attached to a child whose root was not loaded got a child bound to services of its own: its savings were written nowhere, and its execution limits and pricing came from the child's settings. A client that attached to the root afterwards was sent 16 notifications where the original sends none, because the original's root was already loaded and had its updates in the snapshot. |
 | Cause | The original restores the root when it binds a child's execution services. The Rust daemon looked for a loaded root and went on without one. |
 | Fix | `1c77a880`. The root is restored first, under the opening lock of the child's restore. |
-| Held by | `explore-receipt-child-first` of `migration/session-cases/k46`, and the three `*-root-after-child` cases of `migration/session-cases/k44`. Open: the root's stored revision after that is one lower than the original's (case `child-first-listing`, unit K46d). |
+| Held by | `explore-receipt-child-first` of `migration/session-cases/k46`, and the three `*-root-after-child` cases of `migration/session-cases/k44`. The root's stored revision after that was one lower than the original's, which is R-145. |
 
 ### R-144 A detached memory attachment stayed in the coordinator's list
 
@@ -1640,6 +1640,17 @@ Counts by crate or tool are below. The shared WAL readiness check appears under 
 | Cause | The detach removed the attachment from its projects and not from the coordinator's own list, which was only cleaned when the memory state changed. The original deletes it in the detach. |
 | Fix | `72ebd815` |
 | Held by | nothing but the counts of the diagnostic patch (`migration/tools/perf-compare/memory/retention.patch`): the list is private, and no test can see it without a test-only accessor. |
+
+### R-145 The stored revision of a root with a saved title was one lower
+
+| Field | Record |
+| --- | --- |
+| Found | 2026-12-11. The case `child-first-listing` of `migration/session-cases/k46`, recorded by unit K46c. |
+| Where | `felan-daemon` |
+| Symptom | After a root whose control row has no title was restored, the control store held revision 4099 where the original holds 4100. The next daemon starts from that number, so the two then numbered the session's updates differently. |
+| Cause | When an extension subscribes to a session, the original refreshes the projection, which stores the transcript's title as one durable update before the first transient revision is reserved. The Rust daemon did not refresh at a subscription. |
+| Fix | `4978f794` |
+| Held by | `child-first-listing`. The same order holds for a direct attachment to such a root, which was captured once and matched and is not recorded as a case. |
 
 ## Bugs of the TypeScript original found while porting
 
