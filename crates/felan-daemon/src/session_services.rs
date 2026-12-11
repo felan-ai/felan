@@ -193,7 +193,21 @@ impl SessionsService for SessionServices {
         let Ok(registry) = self.registry() else {
             return Box::new(|| {});
         };
-        registry.subscribe_executions(&self.current().id, listener)
+        let id = self.current().id;
+        let Ok(entry) = registry.entry(&id) else {
+            return Box::new(|| {});
+        };
+        let release = registry.subscribe_executions(&id, listener);
+        // The original refreshes the projection before registering its history listener.
+        if entry
+            .projection
+            .with_state(|p, v, s| p.refresh(v, s))
+            .is_err()
+        {
+            release();
+            return Box::new(|| {});
+        }
+        release
     }
 }
 pub(crate) struct Unavailable;
