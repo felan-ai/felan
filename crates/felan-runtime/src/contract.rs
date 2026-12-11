@@ -222,6 +222,17 @@ pub trait AgentRuntimeStorage: Send + Sync {
     fn root(&self) -> &Path;
     async fn read_file(&self, path: &Path, options: &FileReadOptions) -> Result<Vec<u8>>;
     async fn write_file(&self, path: &Path, content: &[u8]) -> Result<()>;
+    /// Publishes a whole file. The local host uses a same-directory rename, not a disk sync.
+    /// `temporary_prefix` is a single filename component for temporary files left after a kill.
+    /// The default calls `write_file` and does not guarantee atomic replacement.
+    async fn replace_file(
+        &self,
+        path: &Path,
+        content: &[u8],
+        _temporary_prefix: &str,
+    ) -> Result<()> {
+        self.write_file(path, content).await
+    }
     async fn append_file(&self, path: &Path, content: &[u8]) -> Result<()>;
     async fn list_files(&self, path: &Path, options: &ListFilesOptions) -> Result<Vec<PathBuf>>;
     async fn mkdir(&self, path: &Path, recursive: bool) -> Result<()>;

@@ -12,13 +12,14 @@ use std::{
     cmp::Ordering,
     collections::{BinaryHeap, VecDeque},
     ffi::OsString,
-    fs::{Metadata, Permissions},
-    io::ErrorKind,
+    fs::{self as stdfs, Metadata, Permissions},
+    io::{ErrorKind, Write},
     os::unix::{
         ffi::OsStrExt,
-        fs::{MetadataExt, PermissionsExt},
+        fs::{MetadataExt, OpenOptionsExt, PermissionsExt},
     },
     path::{Component, Path, PathBuf},
+    sync::atomic::{AtomicU64, Ordering as AtomicOrdering},
     time::UNIX_EPOCH,
 };
 use tokio::{
@@ -117,6 +118,16 @@ pub(crate) async fn contained(
     allow_root: bool,
     excluded: Option<&Path>,
 ) -> Result<PathBuf> {
+    contained_paths(root, path, allow_root, excluded)
+        .await
+        .map(|(path, _)| path)
+}
+async fn contained_paths(
+    root: &Path,
+    path: &Path,
+    allow_root: bool,
+    excluded: Option<&Path>,
+) -> Result<(PathBuf, PathBuf)> {
     let normalized;
     let root = if root.is_absolute() {
         root
@@ -163,7 +174,7 @@ pub(crate) async fn contained(
         }
     }
     assert_contained(&real, &current, allow_root, excluded.as_deref())?;
-    Ok(path)
+    Ok((path, current))
 }
 pub(crate) async fn read(path: &Path, opt: &FileReadOptions) -> Result<Vec<u8>> {
     bound("maxBytes", opt.max_bytes)?;
@@ -231,6 +242,84 @@ pub(crate) async fn write(path: &Path, content: &[u8], opt: &FileWriteOptions) -
     }
     f.write_all(content).await?;
     Ok(f.flush().await?)
+}
+
+struct TemporaryFile(PathBuf);
+impl TemporaryFile {
+    fn create(target: &Path, prefix: &str, mode: u32) -> Result<(Self, stdfs::File)> {
+        static NEXT: AtomicU64 = AtomicU64::new(0);
+        let parent = target.parent().unwrap_or(target);
+        loop {
+            let id = NEXT.fetch_add(1, AtomicOrdering::Relaxed);
+            let path = parent.join(format!("{prefix}.{}.{id}.tmp", std::process::id()));
+            if path == target {
+                continue;
+            }
+            match stdfs::OpenOptions::new()
+                .write(true)
+                .create_new(true)
+                .mode(mode)
+                .open(&path)
+            {
+                Ok(file) => return Ok((Self(path), file)),
+                Err(e) if e.kind() == ErrorKind::AlreadyExists => continue,
+                Err(e) => return Err(e).at("open", &path),
+            }
+        }
+    }
+}
+impl Drop for TemporaryFile {
+    fn drop(&mut self) {
+        if !self.0.as_os_str().is_empty() {
+            let _ = stdfs::remove_file(&self.0);
+        }
+    }
+}
+
+pub(crate) async fn replace(root: &Path, path: &Path, content: &[u8], prefix: &str) -> Result<()> {
+    if prefix.contains(['/', '\0'])
+        || !matches!(
+            Path::new(prefix).components().next(),
+            Some(Component::Normal(_))
+        )
+    {
+        return Err(Error::message("Temporary file prefix must be a filename"));
+    }
+    let (_, target) = contained_paths(root, path, true, None).await?;
+    let content = content.to_vec();
+    let prefix = prefix.to_owned();
+    tokio::task::spawn_blocking(move || {
+        let permissions = match stdfs::symlink_metadata(&target) {
+            Ok(metadata) if metadata.is_file() || metadata.is_dir() => {
+                let existing = stdfs::OpenOptions::new()
+                    .write(true)
+                    .custom_flags(NO_FOLLOW)
+                    .open(&target)
+                    .at("open", &target)?;
+                let metadata = existing.metadata().at("fstat", &target)?;
+                if !metadata.is_file() {
+                    return Err(Error::message("Expected a regular file"));
+                }
+                metadata.permissions()
+            }
+            Ok(_) => return Err(Error::message("Expected a regular file")),
+            Err(e) if e.kind() == ErrorKind::NotFound => {
+                // An empty probe gets the normal creation mode without changing the process umask.
+                let (probe, file) = TemporaryFile::create(&target, &prefix, 0o666)?;
+                file.metadata().at("fstat", &probe.0)?.permissions()
+            }
+            Err(e) => return Err(e).at("lstat", &target),
+        };
+        let (mut temporary, mut file) = TemporaryFile::create(&target, &prefix, 0o600)?;
+        file.write_all(&content).at("write", &temporary.0)?;
+        file.set_permissions(permissions)
+            .at("chmod", &temporary.0)?;
+        stdfs::rename(&temporary.0, &target).at("rename", &target)?;
+        temporary.0.clear();
+        Ok(())
+    })
+    .await
+    .map_err(|error| Error::message(error.to_string()))?
 }
 fn utf16_chars(s: &str) -> String {
     s.encode_utf16()

@@ -31,6 +31,9 @@ impl AgentRuntimeStorage for LocalRuntimeStorage {
         )
         .await
     }
+    async fn replace_file(&self, p: &Path, c: &[u8], temporary_prefix: &str) -> Result<()> {
+        files::replace(&self.root, p, c, temporary_prefix).await
+    }
     async fn append_file(&self, p: &Path, c: &[u8]) -> Result<()> {
         let p = contained(&self.root, p, true, None).await?;
         let mut f = fs::OpenOptions::new()

@@ -171,6 +171,7 @@ mod tests {
         let root = Path::new("/tmp/example/storage");
         let (path, _) = job(root);
         for name in [
+            "completion.json.daemon.123.0.tmp",
             "completion.json.launch.0123456789abcdef.tmp",
             "completion.json.123.1800000000000.tmp",
             "runner-heartbeat.123.1800000000.tmp",

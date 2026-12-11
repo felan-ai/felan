@@ -569,6 +569,18 @@ struct ProcessStorage {
     scope: StorageScope,
     operations: Arc<Operations>,
 }
+impl ProcessStorage {
+    fn observe_write(&self, path: &Path, content: &[u8]) -> Result<()> {
+        if matches!(self.scope, StorageScope::Session)
+            && let Some(registry) = self.registry.upgrade()
+        {
+            registry
+                .observe_detached_process(&self.session, self.root(), path, content)
+                .map_err(err)?;
+        }
+        Ok(())
+    }
+}
 
 #[async_trait]
 impl AgentRuntimeStorage for ProcessStorage {
@@ -585,14 +597,20 @@ impl AgentRuntimeStorage for ProcessStorage {
             .storage(self.scope)
             .write_file(path, content)
             .await?;
-        if matches!(self.scope, StorageScope::Session)
-            && let Some(registry) = self.registry.upgrade()
-        {
-            registry
-                .observe_detached_process(&self.session, self.root(), path, content)
-                .map_err(err)?;
-        }
-        Ok(())
+        self.observe_write(path, content)
+    }
+    async fn replace_file(
+        &self,
+        path: &Path,
+        content: &[u8],
+        temporary_prefix: &str,
+    ) -> Result<()> {
+        let _operation = self.operations.begin();
+        self.raw
+            .storage(self.scope)
+            .replace_file(path, content, temporary_prefix)
+            .await?;
+        self.observe_write(path, content)
     }
     async fn append_file(&self, path: &Path, content: &[u8]) -> Result<()> {
         let _operation = self.operations.begin();

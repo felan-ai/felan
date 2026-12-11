@@ -225,9 +225,11 @@ impl Store {
     }
     async fn write(&self, path: &Path, v: &Value) -> Result<()> {
         self.storage()
-            .write_file(
+            .replace_file(
                 path,
                 format!("{}\n", felan_json::to_string_pretty(v)).as_bytes(),
+                // Retention recognizes this prefix even when replacing info.json.
+                "completion.json.daemon",
             )
             .await
     }
