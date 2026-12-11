@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { existsSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { setTimeout as sleep } from 'node:timers/promises';
@@ -32,8 +32,34 @@ const scenarios = [
   { name: 'finish-notice-unreachable', kind: 'process', unreachable: true },
 ];
 
-async function waitForRequests(requests, count, daemon) {
-  await until(`${count} provider requests. Last daemon diagnostics: ${daemon.child.stderrText}`, () => requests.length >= count);
+async function waitForRequests(requests, count, daemon, i) {
+  await until(() => `${count} provider requests, got ${requests.length}. ${i ? stored(i) : ''} Daemon diagnostics: ${daemon.child.stderrText}`,
+    () => requests.length >= count);
+}
+function jobFiles(i) {
+  const files = [];
+  const walk = dir => {
+    for (const entry of readdirSync(dir, { withFileTypes: true })) {
+      const path = join(dir, entry.name);
+      if (entry.isDirectory()) walk(path);
+      else if (entry.name === 'info.json' || entry.name === 'completion.json') {
+        const text = readFileSync(path, 'utf8');
+        let valid = true;
+        try { JSON.parse(text); } catch { valid = false; }
+        files.push({ name: entry.name, text, valid });
+      }
+    }
+  };
+  walk(i.agent);
+  return files;
+}
+// What a timeout reports: the runs, the process rows, and whether each job file can be read.
+function stored(i) {
+  let files;
+  try { files = jobFiles(i).map(file => `${file.name} ${file.text.length} bytes ${file.valid ? 'valid' : 'not valid JSON'}`); }
+  catch (error) { files = [String(error.code ?? error.message)]; }
+  return `Runs: ${rows(i).map(row => row.run.state).join(', ')}. Process rows: ${rows(i, 'resources').map(row =>
+    `${row.state} notice ${row.notice ?? 'none'} exit ${row.exitCode ?? 'none'}`).join(', ')}. Job files: ${files.join('; ') || 'none'}.`;
 }
 
 function db(i, readOnly = false) {
@@ -82,7 +108,7 @@ async function until(description, check) {
   for (;;) {
     const result = await check();
     if (result) return result;
-    assert(performance.now() < deadline, `Timed out waiting for ${description}`);
+    assert(performance.now() < deadline, `Timed out waiting for ${typeof description === 'function' ? description() : description}`);
     await sleep(20);
   }
 }
@@ -171,6 +197,14 @@ async function capture({ kind, unreachable }) {
       writeFileSync(join(i.work, 'release-root'), '');
       await until('the job to exit before its notice can persist', () => rows(i, 'resources')
         .some(r => r.command === command('root') && r.state === 'exited' && r.notice === 'pending'));
+      // The daemon rewrites a job's record in place. A kill between the truncation and the write leaves an empty
+      // record, and then neither daemon delivers the notice after the restart.
+      await until(() => `the job's record to be written completely. ${stored(i)}`, async () => {
+        const before = jobFiles(i);
+        if (!before.some(file => file.name === 'info.json') || before.some(file => !file.valid)) return false;
+        await sleep(200);
+        return JSON.stringify(jobFiles(i)) === JSON.stringify(before);
+      });
     }
     client.close();
     await crash(first.child);
@@ -207,9 +241,9 @@ async function capture({ kind, unreachable }) {
       const row = before.find(r => role(r) === name);
       if (!row) continue;
       if (kind === 'process') {
-        if (unreachable) await until('the unavailable-provider run and notice to settle', () =>
+        if (unreachable) await until(() => `the unavailable-provider run and notice to settle. ${stored(i)} Daemon diagnostics: ${second.child.stderrText}`, () =>
           rows(i).find(r => r.id === row.id).run.state === 'idle' && rows(i, 'resources').every(r => !r.notice));
-        else await waitForRequests(requests, count + 1, second);
+        else await waitForRequests(requests, count + 1, second, i);
       }
       const ask = (op, params) => client.get(op, params, row.id);
       if (kind === 'tree' && ['root', 'middle'].includes(name)) {
