@@ -8,7 +8,7 @@ The coordinating session adds an entry in the commit that fixes the defect or th
 
 | Group | Entries |
 | --- | ---: |
-| Defects of the Rust port | 142 |
+| Defects of the Rust port | 143 |
 | Bugs of the TypeScript original | 19 |
 | Defects of comparison tools, fixtures and recordings | 51 |
 
@@ -23,7 +23,7 @@ Counts by crate or tool are below. The shared WAL readiness check appears under 
 | `felan-catalog` | 2 | 0 | 0 |
 | `felan-cli` | 0 | 1 | 1 |
 | `felan-client` | 2 | 0 | 0 |
-| `felan-daemon` | 57 | 4 | 2 |
+| `felan-daemon` | 58 | 4 | 2 |
 | `felan-daemon-bin` | 5 | 1 | 0 |
 | `felan-engine` | 12 | 0 | 0 |
 | `felan-ext-background-bash` | 1 | 1 | 0 |
@@ -1583,7 +1583,7 @@ Counts by crate or tool are below. The shared WAL readiness check appears under 
 | Where | `felan-daemon` |
 | Symptom | The savings of explore routing were not recorded, so the savings views undercount. |
 | Cause | The tracker exists in `felan-ext-subagents`, but the daemon bound no savings reporter to an extension, so the tracker never registered. |
-| Fix | `a76ebfa6`. Open: when a child is attached before its root the original restores the root first and the Rust daemon does not, so that one receipt is still missing (case `explore-receipt-child-first`). |
+| Fix | `a76ebfa6`, and `1c77a880` for a child that is attached before its root (R-143). |
 | Held by | The cases `explore-receipt` and `explore-receipt-no-rtk` of `migration/session-cases/k46`. |
 
 ### R-140 The savings store kept the directory of a writer it had emptied
@@ -1618,6 +1618,17 @@ Counts by crate or tool are below. The shared WAL readiness check appears under 
 | Cause | Pi's settings manager gives every session the transport `auto` when the settings name none. The Rust engine passed no transport, and a worker's settings name none, so the adapter opened a socket and did not keep the response for the next request. |
 | Fix | `75e6c77a`. The engine applies the default. The unit's first fix put it into the adapter, which would also have changed calls that are not a session's. |
 | Held by | The case `journal-identity-websocket` of `migration/session-cases/k42`, and two recorded turns in `crates/felan-models-responses/tests/websocket-worker.json`. |
+
+### R-143 A child that was attached before its root left the root evicted
+
+| Field | Record |
+| --- | --- |
+| Found | 2026-12-11. Unit K46b, with a case it added to see what its own assumption was worth: `explore-receipt-child-first`. |
+| Where | `felan-daemon` |
+| Symptom | A client that attached to a child whose root was not loaded got a child bound to services of its own: its savings were written nowhere, and its execution limits and pricing came from the child's settings. A client that attached to the root afterwards was sent 16 notifications where the original sends none, because the original's root was already loaded and had its updates in the snapshot. |
+| Cause | The original restores the root when it binds a child's execution services. The Rust daemon looked for a loaded root and went on without one. |
+| Fix | `1c77a880`. The root is restored first, under the opening lock of the child's restore. |
+| Held by | `explore-receipt-child-first` of `migration/session-cases/k46`, and the three `*-root-after-child` cases of `migration/session-cases/k44`. Open: the root's stored revision after that is one lower than the original's (case `child-first-listing`, unit K46d). |
 
 ## Bugs of the TypeScript original found while porting
 
