@@ -127,6 +127,14 @@ async fn pi_websocket_turns() {
 }
 
 #[tokio::test]
+async fn pi_websocket_tool_result_continues_on_the_socket() {
+    let rows = felan_json::parse(include_str!("websocket-worker.json")).unwrap();
+    tokio::time::timeout(Duration::from_secs(30), replay(rows.as_array().unwrap()))
+        .await
+        .expect("worker WebSocket replay timed out");
+}
+
+#[tokio::test]
 async fn credential_rotation_opens_a_new_socket() {
     let cases = felan_json::parse(include_str!("websocket.json")).unwrap();
     let row = cases

@@ -1,0 +1,603 @@
+[
+  {
+    "name": "worker-1",
+    "model": {
+      "id": "codex-test",
+      "name": "Test",
+      "api": "openai-codex-responses",
+      "provider": "openai-codex",
+      "input": [
+        "text"
+      ],
+      "reasoning": false,
+      "contextWindow": 128000,
+      "maxTokens": 16384,
+      "cost": {
+        "input": 1.75,
+        "output": 4.5,
+        "cacheRead": 0.25,
+        "cacheWrite": 2
+      },
+      "baseUrl": "http://127.0.0.1/v1"
+    },
+    "options": {
+      "apiKey": "fixture.eyJodHRwczovL2FwaS5vcGVuYWkuY29tL2F1dGgiOnsiY2hhdGdwdF9hY2NvdW50X2lkIjoiZml4dHVyZS1hY2NvdW50In19.fixture",
+      "transport": "auto",
+      "sessionId": "case-worker",
+      "identity": {
+        "userAgent": "short"
+      }
+    },
+    "context": {
+      "messages": [
+        {
+          "role": "user",
+          "content": "first",
+          "timestamp": 12
+        }
+      ]
+    },
+    "script": [
+      [
+        {
+          "type": "response.created",
+          "response": {
+            "id": "r-1"
+          }
+        },
+        {
+          "type": "response.output_item.added",
+          "output_index": 0,
+          "item": {
+            "type": "function_call",
+            "id": "fc_1",
+            "call_id": "call_read",
+            "name": "read",
+            "arguments": ""
+          }
+        },
+        {
+          "type": "response.output_item.done",
+          "output_index": 0,
+          "item": {
+            "type": "function_call",
+            "id": "fc_1",
+            "call_id": "call_read",
+            "name": "read",
+            "arguments": "{\"path\":\"manifest.json\"}"
+          }
+        },
+        {
+          "type": "response.done",
+          "response": {
+            "status": "completed",
+            "id": "r-1",
+            "end_turn": false
+          }
+        }
+      ]
+    ],
+    "adapterHeaders": [
+      {
+        "authorization": "Bearer fixture.eyJodHRwczovL2FwaS5vcGVuYWkuY29tL2F1dGgiOnsiY2hhdGdwdF9hY2NvdW50X2lkIjoiZml4dHVyZS1hY2NvdW50In19.fixture",
+        "chatgpt-account-id": "fixture-account",
+        "openai-beta": "responses_websockets=2026-02-06",
+        "originator": "pi",
+        "session-id": "case-worker",
+        "user-agent": "pi",
+        "x-client-request-id": "case-worker"
+      }
+    ],
+    "upgrades": [
+      {
+        "method": "GET",
+        "path": "/v1/codex/responses",
+        "headers": {
+          "host": "127.0.0.1:<port>",
+          "connection": "upgrade",
+          "upgrade": "websocket",
+          "authorization": "Bearer fixture.eyJodHRwczovL2FwaS5vcGVuYWkuY29tL2F1dGgiOnsiY2hhdGdwdF9hY2NvdW50X2lkIjoiZml4dHVyZS1hY2NvdW50In19.fixture",
+          "chatgpt-account-id": "fixture-account",
+          "openai-beta": "responses_websockets=2026-02-06",
+          "originator": "pi",
+          "session-id": "case-worker",
+          "user-agent": "pi",
+          "x-client-request-id": "case-worker",
+          "sec-websocket-key": "<nonce>",
+          "sec-websocket-version": "13",
+          "sec-websocket-extensions": "permessage-deflate; client_max_window_bits",
+          "accept": "*/*",
+          "accept-language": "*",
+          "sec-fetch-mode": "websocket",
+          "pragma": "no-cache",
+          "cache-control": "no-cache",
+          "accept-encoding": "gzip, deflate"
+        }
+      }
+    ],
+    "frames": [
+      "{\"type\":\"response.create\",\"model\":\"codex-test\",\"store\":false,\"stream\":true,\"input\":[{\"role\":\"user\",\"content\":[{\"type\":\"input_text\",\"text\":\"first\"}]}],\"text\":{\"verbosity\":\"low\"},\"include\":[\"reasoning.encrypted_content\"],\"prompt_cache_key\":\"case-worker\",\"tool_choice\":\"auto\",\"parallel_tool_calls\":true,\"max_output_tokens\":16384}"
+    ],
+    "events": [
+      {
+        "type": "start",
+        "partial": {
+          "role": "assistant",
+          "content": [],
+          "api": "openai-codex-responses",
+          "provider": "openai-codex",
+          "model": "codex-test",
+          "usage": {
+            "input": 0,
+            "output": 0,
+            "cacheRead": 0,
+            "cacheWrite": 0,
+            "totalTokens": 0,
+            "cost": {
+              "input": 0,
+              "output": 0,
+              "cacheRead": 0,
+              "cacheWrite": 0,
+              "total": 0
+            }
+          },
+          "stopReason": "pending",
+          "timestamp": 0
+        }
+      },
+      {
+        "type": "toolcall_start",
+        "contentIndex": 0,
+        "partial": {
+          "role": "assistant",
+          "content": [
+            {
+              "type": "toolCall",
+              "id": "call_read|fc_1",
+              "name": "read",
+              "arguments": {}
+            }
+          ],
+          "api": "openai-codex-responses",
+          "provider": "openai-codex",
+          "model": "codex-test",
+          "usage": {
+            "input": 0,
+            "output": 0,
+            "cacheRead": 0,
+            "cacheWrite": 0,
+            "totalTokens": 0,
+            "cost": {
+              "input": 0,
+              "output": 0,
+              "cacheRead": 0,
+              "cacheWrite": 0,
+              "total": 0
+            }
+          },
+          "stopReason": "pending",
+          "timestamp": 0,
+          "responseId": "r-1"
+        }
+      },
+      {
+        "type": "toolcall_end",
+        "contentIndex": 0,
+        "toolCall": {
+          "type": "toolCall",
+          "id": "call_read|fc_1",
+          "name": "read",
+          "arguments": {
+            "path": "manifest.json"
+          }
+        },
+        "partial": {
+          "role": "assistant",
+          "content": [
+            {
+              "type": "toolCall",
+              "id": "call_read|fc_1",
+              "name": "read",
+              "arguments": {
+                "path": "manifest.json"
+              }
+            }
+          ],
+          "api": "openai-codex-responses",
+          "provider": "openai-codex",
+          "model": "codex-test",
+          "usage": {
+            "input": 0,
+            "output": 0,
+            "cacheRead": 0,
+            "cacheWrite": 0,
+            "totalTokens": 0,
+            "cost": {
+              "input": 0,
+              "output": 0,
+              "cacheRead": 0,
+              "cacheWrite": 0,
+              "total": 0
+            }
+          },
+          "stopReason": "pending",
+          "timestamp": 0,
+          "responseId": "r-1"
+        }
+      },
+      {
+        "type": "done",
+        "reason": "toolUse",
+        "message": {
+          "role": "assistant",
+          "content": [
+            {
+              "type": "toolCall",
+              "id": "call_read|fc_1",
+              "name": "read",
+              "arguments": {
+                "path": "manifest.json"
+              }
+            }
+          ],
+          "api": "openai-codex-responses",
+          "provider": "openai-codex",
+          "model": "codex-test",
+          "usage": {
+            "input": 0,
+            "output": 0,
+            "cacheRead": 0,
+            "cacheWrite": 0,
+            "totalTokens": 0,
+            "cost": {
+              "input": 0,
+              "output": 0,
+              "cacheRead": 0,
+              "cacheWrite": 0,
+              "total": 0,
+              "totalFromProvider": false
+            }
+          },
+          "stopReason": "toolUse",
+          "timestamp": 0,
+          "responseId": "r-1",
+          "endTurn": false,
+          "rawStopReason": "completed",
+          "durationMs": 0
+        }
+      }
+    ],
+    "final": {
+      "role": "assistant",
+      "content": [
+        {
+          "type": "toolCall",
+          "id": "call_read|fc_1",
+          "name": "read",
+          "arguments": {
+            "path": "manifest.json"
+          }
+        }
+      ],
+      "api": "openai-codex-responses",
+      "provider": "openai-codex",
+      "model": "codex-test",
+      "usage": {
+        "input": 0,
+        "output": 0,
+        "cacheRead": 0,
+        "cacheWrite": 0,
+        "totalTokens": 0,
+        "cost": {
+          "input": 0,
+          "output": 0,
+          "cacheRead": 0,
+          "cacheWrite": 0,
+          "total": 0,
+          "totalFromProvider": false
+        }
+      },
+      "stopReason": "toolUse",
+      "timestamp": 0,
+      "responseId": "r-1",
+      "endTurn": false,
+      "rawStopReason": "completed",
+      "durationMs": 0
+    }
+  },
+  {
+    "name": "worker-2",
+    "model": {
+      "id": "codex-test",
+      "name": "Test",
+      "api": "openai-codex-responses",
+      "provider": "openai-codex",
+      "input": [
+        "text"
+      ],
+      "reasoning": false,
+      "contextWindow": 128000,
+      "maxTokens": 16384,
+      "cost": {
+        "input": 1.75,
+        "output": 4.5,
+        "cacheRead": 0.25,
+        "cacheWrite": 2
+      },
+      "baseUrl": "http://127.0.0.1/v1"
+    },
+    "options": {
+      "apiKey": "fixture.eyJodHRwczovL2FwaS5vcGVuYWkuY29tL2F1dGgiOnsiY2hhdGdwdF9hY2NvdW50X2lkIjoiZml4dHVyZS1hY2NvdW50In19.fixture",
+      "transport": "auto",
+      "sessionId": "case-worker",
+      "identity": {
+        "userAgent": "short"
+      }
+    },
+    "context": {
+      "messages": [
+        {
+          "role": "user",
+          "content": "first",
+          "timestamp": 12
+        },
+        {
+          "role": "assistant",
+          "content": [
+            {
+              "type": "toolCall",
+              "id": "call_read|fc_1",
+              "name": "read",
+              "arguments": {
+                "path": "manifest.json"
+              }
+            }
+          ],
+          "api": "openai-codex-responses",
+          "provider": "openai-codex",
+          "model": "codex-test",
+          "usage": {
+            "input": 0,
+            "output": 0,
+            "cacheRead": 0,
+            "cacheWrite": 0,
+            "totalTokens": 0,
+            "cost": {
+              "input": 0,
+              "output": 0,
+              "cacheRead": 0,
+              "cacheWrite": 0,
+              "total": 0,
+              "totalFromProvider": false
+            }
+          },
+          "stopReason": "toolUse",
+          "timestamp": 0,
+          "responseId": "r-1",
+          "endTurn": false,
+          "rawStopReason": "completed",
+          "durationMs": 0
+        },
+        {
+          "role": "toolResult",
+          "toolCallId": "call_read|fc_1",
+          "toolName": "read",
+          "content": [
+            {
+              "type": "text",
+              "text": "{}"
+            }
+          ],
+          "isError": false,
+          "timestamp": 13
+        }
+      ]
+    },
+    "script": [
+      [
+        {
+          "type": "response.created",
+          "response": {
+            "id": "r-2"
+          }
+        },
+        {
+          "type": "response.output_item.done",
+          "output_index": 0,
+          "item": {
+            "type": "message",
+            "id": "msg-2",
+            "phase": "final_answer",
+            "content": [
+              {
+                "type": "output_text",
+                "text": "Hi"
+              }
+            ]
+          }
+        },
+        {
+          "type": "response.done",
+          "response": {
+            "status": "completed",
+            "id": "r-2",
+            "end_turn": true
+          }
+        }
+      ]
+    ],
+    "adapterHeaders": [],
+    "upgrades": [],
+    "frames": [
+      "{\"type\":\"response.create\",\"model\":\"codex-test\",\"store\":false,\"stream\":true,\"input\":[{\"type\":\"function_call_output\",\"call_id\":\"call_read\",\"output\":\"{}\"}],\"text\":{\"verbosity\":\"low\"},\"include\":[\"reasoning.encrypted_content\"],\"prompt_cache_key\":\"case-worker\",\"tool_choice\":\"auto\",\"parallel_tool_calls\":true,\"max_output_tokens\":16384,\"previous_response_id\":\"r-1\"}"
+    ],
+    "events": [
+      {
+        "type": "start",
+        "partial": {
+          "role": "assistant",
+          "content": [],
+          "api": "openai-codex-responses",
+          "provider": "openai-codex",
+          "model": "codex-test",
+          "usage": {
+            "input": 0,
+            "output": 0,
+            "cacheRead": 0,
+            "cacheWrite": 0,
+            "totalTokens": 0,
+            "cost": {
+              "input": 0,
+              "output": 0,
+              "cacheRead": 0,
+              "cacheWrite": 0,
+              "total": 0
+            }
+          },
+          "stopReason": "pending",
+          "timestamp": 0
+        }
+      },
+      {
+        "type": "text_start",
+        "contentIndex": 0,
+        "partial": {
+          "role": "assistant",
+          "content": [
+            {
+              "type": "text",
+              "text": ""
+            }
+          ],
+          "api": "openai-codex-responses",
+          "provider": "openai-codex",
+          "model": "codex-test",
+          "usage": {
+            "input": 0,
+            "output": 0,
+            "cacheRead": 0,
+            "cacheWrite": 0,
+            "totalTokens": 0,
+            "cost": {
+              "input": 0,
+              "output": 0,
+              "cacheRead": 0,
+              "cacheWrite": 0,
+              "total": 0
+            }
+          },
+          "stopReason": "stop",
+          "timestamp": 0,
+          "responseId": "r-2"
+        }
+      },
+      {
+        "type": "text_end",
+        "contentIndex": 0,
+        "content": "Hi",
+        "partial": {
+          "role": "assistant",
+          "content": [
+            {
+              "type": "text",
+              "text": "Hi",
+              "textSignature": "{\"v\":1,\"id\":\"msg-2\",\"phase\":\"final_answer\"}"
+            }
+          ],
+          "api": "openai-codex-responses",
+          "provider": "openai-codex",
+          "model": "codex-test",
+          "usage": {
+            "input": 0,
+            "output": 0,
+            "cacheRead": 0,
+            "cacheWrite": 0,
+            "totalTokens": 0,
+            "cost": {
+              "input": 0,
+              "output": 0,
+              "cacheRead": 0,
+              "cacheWrite": 0,
+              "total": 0
+            }
+          },
+          "stopReason": "stop",
+          "timestamp": 0,
+          "responseId": "r-2"
+        }
+      },
+      {
+        "type": "done",
+        "reason": "stop",
+        "message": {
+          "role": "assistant",
+          "content": [
+            {
+              "type": "text",
+              "text": "Hi",
+              "textSignature": "{\"v\":1,\"id\":\"msg-2\",\"phase\":\"final_answer\"}"
+            }
+          ],
+          "api": "openai-codex-responses",
+          "provider": "openai-codex",
+          "model": "codex-test",
+          "usage": {
+            "input": 0,
+            "output": 0,
+            "cacheRead": 0,
+            "cacheWrite": 0,
+            "totalTokens": 0,
+            "cost": {
+              "input": 0,
+              "output": 0,
+              "cacheRead": 0,
+              "cacheWrite": 0,
+              "total": 0,
+              "totalFromProvider": false
+            }
+          },
+          "stopReason": "stop",
+          "timestamp": 0,
+          "responseId": "r-2",
+          "endTurn": true,
+          "rawStopReason": "completed",
+          "durationMs": 0
+        }
+      }
+    ],
+    "final": {
+      "role": "assistant",
+      "content": [
+        {
+          "type": "text",
+          "text": "Hi",
+          "textSignature": "{\"v\":1,\"id\":\"msg-2\",\"phase\":\"final_answer\"}"
+        }
+      ],
+      "api": "openai-codex-responses",
+      "provider": "openai-codex",
+      "model": "codex-test",
+      "usage": {
+        "input": 0,
+        "output": 0,
+        "cacheRead": 0,
+        "cacheWrite": 0,
+        "totalTokens": 0,
+        "cost": {
+          "input": 0,
+          "output": 0,
+          "cacheRead": 0,
+          "cacheWrite": 0,
+          "total": 0,
+          "totalFromProvider": false
+        }
+      },
+      "stopReason": "stop",
+      "timestamp": 0,
+      "responseId": "r-2",
+      "endTurn": true,
+      "rawStopReason": "completed",
+      "durationMs": 0
+    }
+  }
+]

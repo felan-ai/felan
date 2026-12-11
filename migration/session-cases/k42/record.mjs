@@ -18,7 +18,7 @@ assert.equal(process.versions.node, '22.23.4');
 const binary = selected === 'ts' ? undefined : realpathSync(selected);
 const model = 'gpt-6-luna';
 const evidenceCount = 5;
-const cases = ['provider-reachable', 'provider-unreachable', 'host-startup', 'journal-identity'].filter(name =>
+const cases = ['provider-reachable', 'provider-unreachable', 'host-startup', 'journal-identity', 'journal-identity-websocket'].filter(name =>
   !process.env.FELAN_COMPARE_ONLY || process.env.FELAN_COMPARE_ONLY.split(',').includes(name));
 assert(cases.length, 'Unknown case.');
 
@@ -121,20 +121,23 @@ async function capture(name) {
   try {
     const offline = name === 'provider-unreachable';
     const startup = name === 'host-startup';
-    const identity = name === 'journal-identity';
+    const websocket = name === 'journal-identity-websocket';
+    const identity = name === 'journal-identity' || websocket;
     const cwd = join(i.work, 'bikes');
     mkdirSync(cwd);
     const requests = [];
     const setup = Array.from({ length: evidenceCount + 1 }, (_, index) => ({
       model: 'script', startDelay: 100, parts: [{ text: `Fixture answer ${index + 1}.` }],
     }));
-    const finish = { model, startAfter: 'answer', parts: [{ text: 'I reviewed the synthetic evidence.' }] };
+    const finish = { model, startAfter: 'answer', parts: [{ text: 'I reviewed the synthetic evidence.' }],
+      ...(websocket && { connection: 1, previousResponse: `resp_fixture_${setup.length + 1}` }) };
     const replies = identity ? [
-      { model, finish: 'tool_calls', parts: [{ tool: 'read', args: { path: '.dreaming/input/manifest.json' }, id: 'call_evidence' }] },
+      { model, finish: 'tool_calls', parts: [{ tool: 'read', args: { path: '.dreaming/input/manifest.json' }, id: 'call_evidence' }],
+        ...(websocket && { connection: 1 }) },
       finish,
     ] : offline ? [] : [{ ...finish, connection: 1 }];
     fixture = await provider(i, [...setup, ...replies], requests, 'packaged', [], {
-      ...(identity ? { extraModels: [{ id: model }] } : {
+      ...(identity && !websocket ? { extraModels: [{ id: model }] } : {
         extraProviders: { 'openai-codex': { api: 'openai-codex-responses', models: [{ id: model, reasoning: true }] } },
       }),
       settings: { sessionCompaction: { method: 'classifier' }, codemode: { mode: 'on' },
@@ -218,7 +221,13 @@ async function capture(name) {
       client.close();
       await stop(second.child);
       if (mode !== 'inspect') fixture.verify();
-      return captureIdentity(live, midRun, journalEntries(readFileSync(journalPath, 'utf8')));
+      const capture = captureIdentity(live, midRun, journalEntries(readFileSync(journalPath, 'utf8')));
+      if (!websocket) return capture;
+      return { ...capture, requests: requests.slice(setup.length).map(({ method, path, connection, body }) => {
+        const request = body === undefined ? undefined : JSON.parse(body);
+        return { method, path, connection, type: request?.type, previousResponse: request?.previous_response_id,
+          input: request?.input.map(item => item.type ?? item.role) };
+      }) };
     }
     if (offline) await until('the backoff notification', () => notifications.some(frame =>
       frame.change?.presentation?.fallback?.startsWith('Memory: backoff')));

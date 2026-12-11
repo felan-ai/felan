@@ -18,6 +18,16 @@ try {
 }
 const { PI_AI_VERSION } = await import(new URL("dist/utils/version.js", pi));
 assert.equal(PI_AI_VERSION, "1.8.0");
+assert.equal(process.versions.node, "22.23.4");
+const worker = process.argv.includes("--worker");
+let workerTransport;
+if (worker) {
+  const { SettingsManager } = await import(new URL(
+    "../../../packages/agent-core/node_modules/@earendil-works/pi-coding-agent/dist/core/settings-manager.js",
+    import.meta.url,
+  ));
+  workerTransport = SettingsManager.inMemory().getTransport();
+}
 const { WebSocketServer } = createRequire(
   await realpath(new URL("package.json", pi)),
 )("ws");
@@ -62,6 +72,19 @@ const success = (
   type: "response.done",
   response: { status: "completed", id: `r-${n}`, end_turn: true },
 }];
+const toolCall = {
+  type: "function_call",
+  id: "fc_1",
+  call_id: "call_read",
+  name: "read",
+  arguments: '{"path":"manifest.json"}',
+};
+const toolReply = [
+  { type: "response.created", response: { id: "r-1" } },
+  { type: "response.output_item.added", output_index: 0, item: { ...toolCall, arguments: "" } },
+  { type: "response.output_item.done", output_index: 0, item: toolCall },
+  { type: "response.done", response: { status: "completed", id: "r-1", end_turn: false } },
+];
 let active;
 const NativeWebSocket = globalThis.WebSocket;
 globalThis.WebSocket = class extends NativeWebSocket {
@@ -107,10 +130,10 @@ http.listen(0, "127.0.0.1");
 await once(http, "listening");
 const rows = [];
 try {
-  for (const transport of ["websocket", "websocket-cached", "auto"]) {
-    const sessionId = `case-${transport}`;
+  for (const transport of worker ? [workerTransport] : ["websocket", "websocket-cached", "auto"]) {
+    const sessionId = worker ? "case-worker" : `case-${transport}`;
     const context = { messages: [user("first")] };
-    for (const n of transport === "websocket-cached" ? [1, 2, 3, 4] : [1, 2, 3]) {
+    for (const n of worker ? [1, 2] : transport === "websocket-cached" ? [1, 2, 3, 4] : [1, 2, 3]) {
       const options = {
         apiKey,
         transport,
@@ -118,13 +141,13 @@ try {
         identity: { userAgent: "short" },
         ...(n === 4 ? { maxTokens: 704 } : {}),
       };
-      const retry = transport === "auto" && n === 2
+      const retry = !worker && transport === "auto" && n === 2
         ? "previous_response_not_found"
         : transport === "websocket" && n === 1
         ? "websocket_connection_limit_reached"
         : undefined;
       active = {
-        name: `${transport}-${n}`,
+        name: `${worker ? "worker" : transport}-${n}`,
         model,
         options,
         context: structuredClone(context),
@@ -136,7 +159,7 @@ try {
               message: "retry on a new socket",
             }]]
             : []),
-          success(n),
+          worker && n === 1 ? toolReply : success(n),
         ],
         adapterHeaders: [],
         upgrades: [],
@@ -152,7 +175,7 @@ try {
         normalizeContext(context),
         options,
       ).result();
-      assert.equal(active.final.stopReason, "stop", active.final.errorMessage);
+      assert.equal(active.final.stopReason, worker && n === 1 ? "toolUse" : "stop", active.final.errorMessage);
       assert.equal(active.script.length, active.frames.length);
       if (n === 4) {
         const request = JSON.parse(active.frames[0]);
@@ -161,7 +184,16 @@ try {
         assert.equal(request.input.length, 1);
         assert.equal(request.input[0].content[0].text, context.messages.at(-1).content);
       }
-      context.messages.push(structuredClone(active.final), user(`next-${n}`));
+      if (worker && n === 2) {
+        const request = JSON.parse(active.frames[0]);
+        assert.equal(active.upgrades.length, 0);
+        assert.equal(request.previous_response_id, rows.at(-1).final.responseId);
+        assert.deepEqual(request.input.map(item => item.type), ["function_call_output"]);
+      }
+      context.messages.push(structuredClone(active.final), worker && n === 1
+        ? { role: "toolResult", toolCallId: active.final.content[0].id,
+            toolName: "read", content: [{ type: "text", text: "{}" }], isError: false, timestamp: 13 }
+        : user(`next-${n}`));
       for (
         const m of [
           ...active.context.messages,
@@ -178,11 +210,11 @@ try {
     }
     closeOpenAICodexWebSocketSessions(sessionId);
   }
-  const file = new URL("websocket.json", import.meta.url);
+  const file = new URL(worker ? "websocket-worker.json" : "websocket.json", import.meta.url);
   const contents = JSON.stringify(rows, null, 2) + "\n";
   const check = process.argv.includes("--check");
   if (check) assert.equal(await readFile(file, "utf8"), contents);
-  else await writeFile(file, contents);
+  else await writeFile(file, contents, worker ? { flag: "wx" } : undefined);
   console.log(`${check ? "Checked" : "Recorded"} ${rows.length} Pi WebSocket turns.`);
 } finally {
   closeOpenAICodexWebSocketSessions();

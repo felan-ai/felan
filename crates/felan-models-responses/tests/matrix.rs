@@ -280,10 +280,11 @@ async fn codex_stream_options_reach_the_http_request() {
 #[test]
 #[ignore = "checks the recordings against Pi 1.8.0 and Node 22.23.4"]
 fn references_match_live_pi() {
-    for script in [
-        "generate.mjs",
-        "generate-websocket.mjs",
-        "generate-connection-errors.mjs",
+    for (script, args) in [
+        ("generate.mjs", &[][..]),
+        ("generate-websocket.mjs", &[][..]),
+        ("generate-websocket.mjs", &["--worker"][..]),
+        ("generate-connection-errors.mjs", &[][..]),
     ] {
         let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
             .join("tests")
@@ -291,6 +292,7 @@ fn references_match_live_pi() {
         match std::process::Command::new("node")
             .arg(path)
             .arg("--check")
+            .args(args)
             .status()
         {
             Ok(status) => assert!(status.success(), "Pi recording check failed: {status}"),

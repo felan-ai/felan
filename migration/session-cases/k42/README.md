@@ -18,6 +18,8 @@ The recordings keep the session row fields relevant to the run, the root-scoped 
 
 `journal-identity` holds the worker's second provider reply. It reads the live session tree and the journal after the first tool result, then releases the reply and reads the finished journal. The case uses the same labels for an identifier wherever it appears. It checks which entries and parents the live tree and journal share, and where the final run markers attach.
 
+`journal-identity-websocket` runs that sequence against loopback Codex with the worker's default transport. The recording checks that both requests use the same WebSocket. The second request names the first response and sends only the tool result.
+
 ## Closing, deleting and restarting during a run
 
 Run the lifecycle cases separately. Check `ps` for other comparison runners before starting. The cases use the same isolated runtime directory as the automatic memory comparisons and must run one at a time.

@@ -334,7 +334,13 @@ impl AgentSession {
         opts.http_client = Some(felan_models::OpenAiCompletions::session_http_client()?);
         opts.reasoning = Some(level);
         opts.session_id = Some(o.transcript.session_id().into());
-        opts.transport = o.settings["transport"].as_str().map(str::to_owned);
+        // Pi's settings manager gives every session this default, a worker's session too.
+        opts.transport = Some(
+            o.settings["transport"]
+                .as_str()
+                .unwrap_or("auto")
+                .to_owned(),
+        );
         opts.thinking_budgets =
             serde_json::from_value(o.settings["thinkingBudgets"].clone()).unwrap_or_default();
         let retry = &o.settings["retry"]["provider"];
