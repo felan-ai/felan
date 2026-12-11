@@ -1,0 +1,523 @@
+{
+  "entries": 4099,
+  "bytes": 2218936,
+  "snapshotRevisionDelta": 12,
+  "presentation": [
+    {
+      "id": "status:085154084c7427596104bc42f51f59f6d3ffd3d5f49f098210c20449fb7b2c71",
+      "kind": "status",
+      "key": "tasks",
+      "value": {
+        "kind": "text",
+        "text": "Tasks 1 · 0 · 0"
+      },
+      "fallback": "Tasks 1 · 0 · 0"
+    },
+    {
+      "id": "notification:warning",
+      "kind": "notification",
+      "level": "warning",
+      "text": "RTK optimizer: rtk is unavailable; command rewriting is bypassed (managed: spawn $agent/storage/agent/rtk-optimizer/bin/rtk ENOENT; path: spawn rtk ENOENT)."
+    },
+    {
+      "id": "notification:info",
+      "kind": "notification",
+      "level": "info",
+      "text": "Codebase Memory is unavailable. Run /codebase-memory install to install the reviewed binary."
+    },
+    {
+      "id": "ui:1",
+      "kind": "view",
+      "revision": 1,
+      "title": "Powerline",
+      "hint": {
+        "id": "felan.powerline",
+        "version": "3.0.0"
+      },
+      "fields": [
+        {
+          "id": "segment",
+          "label": "Segment",
+          "valueKind": "text"
+        },
+        {
+          "id": "data",
+          "label": "Values",
+          "valueKind": "text"
+        },
+        {
+          "id": "color",
+          "label": "Color role",
+          "valueKind": "text"
+        }
+      ],
+      "items": [
+        {
+          "id": "directory",
+          "values": {
+            "segment": "directory",
+            "data": "{\"cwd\":\"$cwd\"}",
+            "color": "directory"
+          },
+          "fallback": "directory values"
+        },
+        {
+          "id": "model",
+          "values": {
+            "segment": "model",
+            "data": "{\"id\":\"script\",\"provider\":\"m1\",\"reasoning\":false,\"thinkingLevel\":\"off\",\"providerCount\":1}",
+            "color": "model"
+          },
+          "fallback": "model values"
+        },
+        {
+          "id": "session",
+          "values": {
+            "segment": "session",
+            "data": "{\"input\":24576,\"output\":6144,\"cacheRead\":8192,\"cacheWrite\":10240,\"cost\":0}",
+            "color": "session"
+          },
+          "fallback": "session values"
+        },
+        {
+          "id": "subscription",
+          "values": {
+            "segment": "subscription",
+            "data": "{\"loading\":false,\"windows\":[]}",
+            "color": "subscription"
+          },
+          "fallback": "subscription values"
+        },
+        {
+          "id": "savings",
+          "values": {
+            "segment": "savings",
+            "data": "{\"loading\":true,\"periodDays\":7}",
+            "color": "savings"
+          },
+          "fallback": "savings values"
+        },
+        {
+          "id": "context",
+          "values": {
+            "segment": "context",
+            "data": "{\"tokens\":1907,\"percent\":1.48984375,\"contextWindow\":128000}",
+            "color": "context"
+          },
+          "fallback": "context values"
+        }
+      ],
+      "actions": [],
+      "fallback": "Powerline segment values"
+    },
+    {
+      "id": "ui:2",
+      "kind": "status",
+      "key": "powerline-session-input",
+      "hint": {
+        "id": "felan.powerline",
+        "version": "3.0.0"
+      },
+      "value": {
+        "kind": "tokens",
+        "value": 24576
+      },
+      "fallback": "Input: 24576 tokens"
+    }
+  ],
+  "notifications": [
+    {
+      "revisionDelta": 1,
+      "change": {
+        "type": "presentation.updated",
+        "presentation": {
+          "id": "ui:3",
+          "kind": "status",
+          "key": "powerline-session-output",
+          "hint": {
+            "id": "felan.powerline",
+            "version": "3.0.0"
+          },
+          "value": {
+            "kind": "tokens",
+            "value": 6144
+          },
+          "fallback": "Output: 6144 tokens"
+        }
+      }
+    },
+    {
+      "revisionDelta": 2,
+      "change": {
+        "type": "presentation.updated",
+        "presentation": {
+          "id": "ui:4",
+          "kind": "status",
+          "key": "powerline-session-cache-read",
+          "hint": {
+            "id": "felan.powerline",
+            "version": "3.0.0"
+          },
+          "value": {
+            "kind": "tokens",
+            "value": 8192
+          },
+          "fallback": "Cache read: 8192 tokens"
+        }
+      }
+    },
+    {
+      "revisionDelta": 3,
+      "change": {
+        "type": "presentation.updated",
+        "presentation": {
+          "id": "ui:5",
+          "kind": "status",
+          "key": "powerline-session-cache-write",
+          "hint": {
+            "id": "felan.powerline",
+            "version": "3.0.0"
+          },
+          "value": {
+            "kind": "tokens",
+            "value": 10240
+          },
+          "fallback": "Cache write: 10240 tokens"
+        }
+      }
+    },
+    {
+      "revisionDelta": 4,
+      "change": {
+        "type": "presentation.updated",
+        "presentation": {
+          "id": "ui:6",
+          "kind": "status",
+          "key": "powerline-session-cost",
+          "hint": {
+            "id": "felan.powerline",
+            "version": "3.0.0"
+          },
+          "value": {
+            "kind": "money",
+            "value": 0,
+            "currency": "USD"
+          },
+          "fallback": "Session cost: 0 USD"
+        }
+      }
+    },
+    {
+      "revisionDelta": 5,
+      "change": {
+        "type": "presentation.updated",
+        "presentation": {
+          "id": "ui:7",
+          "kind": "status",
+          "key": "powerline-context-tokens",
+          "hint": {
+            "id": "felan.powerline",
+            "version": "3.0.0"
+          },
+          "value": {
+            "kind": "tokens",
+            "value": 1907
+          },
+          "fallback": "Context: 1907 tokens"
+        }
+      }
+    },
+    {
+      "revisionDelta": 6,
+      "change": {
+        "type": "presentation.updated",
+        "presentation": {
+          "id": "ui:8",
+          "kind": "status",
+          "key": "powerline-context-window",
+          "hint": {
+            "id": "felan.powerline",
+            "version": "3.0.0"
+          },
+          "value": {
+            "kind": "tokens",
+            "value": 128000
+          },
+          "fallback": "Context window: 128000 tokens"
+        }
+      }
+    },
+    {
+      "revisionDelta": 7,
+      "change": {
+        "type": "presentation.updated",
+        "presentation": {
+          "id": "ui:9",
+          "kind": "status",
+          "key": "powerline-context-percent",
+          "hint": {
+            "id": "felan.powerline",
+            "version": "3.0.0"
+          },
+          "value": {
+            "kind": "percent",
+            "value": 1.48984375
+          },
+          "fallback": "Context used: 1.48984375%"
+        }
+      }
+    },
+    {
+      "revisionDelta": 8,
+      "change": {
+        "type": "presentation.updated",
+        "presentation": {
+          "id": "ui:1",
+          "kind": "view",
+          "revision": 2,
+          "title": "Powerline",
+          "hint": {
+            "id": "felan.powerline",
+            "version": "3.0.0"
+          },
+          "fields": [
+            {
+              "id": "segment",
+              "label": "Segment",
+              "valueKind": "text"
+            },
+            {
+              "id": "data",
+              "label": "Values",
+              "valueKind": "text"
+            },
+            {
+              "id": "color",
+              "label": "Color role",
+              "valueKind": "text"
+            }
+          ],
+          "items": [
+            {
+              "id": "directory",
+              "values": {
+                "segment": "directory",
+                "data": "{\"cwd\":\"$cwd\"}",
+                "color": "directory"
+              },
+              "fallback": "directory values"
+            },
+            {
+              "id": "model",
+              "values": {
+                "segment": "model",
+                "data": "{\"id\":\"script\",\"provider\":\"m1\",\"reasoning\":false,\"thinkingLevel\":\"off\",\"providerCount\":1}",
+                "color": "model"
+              },
+              "fallback": "model values"
+            },
+            {
+              "id": "session",
+              "values": {
+                "segment": "session",
+                "data": "{\"input\":24576,\"output\":6144,\"cacheRead\":8192,\"cacheWrite\":10240,\"cost\":0}",
+                "color": "session"
+              },
+              "fallback": "session values"
+            },
+            {
+              "id": "subscription",
+              "values": {
+                "segment": "subscription",
+                "data": "{\"loading\":false,\"windows\":[]}",
+                "color": "subscription"
+              },
+              "fallback": "subscription values"
+            },
+            {
+              "id": "savings",
+              "values": {
+                "segment": "savings",
+                "data": "{\"loading\":false,\"result\":{\"savedCostUsd\":0,\"hasUnpricedMeasurements\":false},\"periodDays\":7}",
+                "color": "savings"
+              },
+              "fallback": "savings values"
+            },
+            {
+              "id": "context",
+              "values": {
+                "segment": "context",
+                "data": "{\"tokens\":1907,\"percent\":1.48984375,\"contextWindow\":128000}",
+                "color": "context"
+              },
+              "fallback": "context values"
+            }
+          ],
+          "actions": [],
+          "fallback": "Powerline segment values"
+        }
+      }
+    },
+    {
+      "revisionDelta": 9,
+      "change": {
+        "type": "presentation.updated",
+        "presentation": {
+          "id": "ui:2",
+          "kind": "status",
+          "key": "powerline-session-input",
+          "hint": {
+            "id": "felan.powerline",
+            "version": "3.0.0"
+          },
+          "value": {
+            "kind": "tokens",
+            "value": 24576
+          },
+          "fallback": "Input: 24576 tokens"
+        }
+      }
+    },
+    {
+      "revisionDelta": 10,
+      "change": {
+        "type": "presentation.updated",
+        "presentation": {
+          "id": "ui:3",
+          "kind": "status",
+          "key": "powerline-session-output",
+          "hint": {
+            "id": "felan.powerline",
+            "version": "3.0.0"
+          },
+          "value": {
+            "kind": "tokens",
+            "value": 6144
+          },
+          "fallback": "Output: 6144 tokens"
+        }
+      }
+    },
+    {
+      "revisionDelta": 11,
+      "change": {
+        "type": "presentation.updated",
+        "presentation": {
+          "id": "ui:4",
+          "kind": "status",
+          "key": "powerline-session-cache-read",
+          "hint": {
+            "id": "felan.powerline",
+            "version": "3.0.0"
+          },
+          "value": {
+            "kind": "tokens",
+            "value": 8192
+          },
+          "fallback": "Cache read: 8192 tokens"
+        }
+      }
+    },
+    {
+      "revisionDelta": 12,
+      "change": {
+        "type": "presentation.updated",
+        "presentation": {
+          "id": "ui:5",
+          "kind": "status",
+          "key": "powerline-session-cache-write",
+          "hint": {
+            "id": "felan.powerline",
+            "version": "3.0.0"
+          },
+          "value": {
+            "kind": "tokens",
+            "value": 10240
+          },
+          "fallback": "Cache write: 10240 tokens"
+        }
+      }
+    },
+    {
+      "revisionDelta": 13,
+      "change": {
+        "type": "presentation.updated",
+        "presentation": {
+          "id": "ui:6",
+          "kind": "status",
+          "key": "powerline-session-cost",
+          "hint": {
+            "id": "felan.powerline",
+            "version": "3.0.0"
+          },
+          "value": {
+            "kind": "money",
+            "value": 0,
+            "currency": "USD"
+          },
+          "fallback": "Session cost: 0 USD"
+        }
+      }
+    },
+    {
+      "revisionDelta": 14,
+      "change": {
+        "type": "presentation.updated",
+        "presentation": {
+          "id": "ui:7",
+          "kind": "status",
+          "key": "powerline-context-tokens",
+          "hint": {
+            "id": "felan.powerline",
+            "version": "3.0.0"
+          },
+          "value": {
+            "kind": "tokens",
+            "value": 1907
+          },
+          "fallback": "Context: 1907 tokens"
+        }
+      }
+    },
+    {
+      "revisionDelta": 15,
+      "change": {
+        "type": "presentation.updated",
+        "presentation": {
+          "id": "ui:8",
+          "kind": "status",
+          "key": "powerline-context-window",
+          "hint": {
+            "id": "felan.powerline",
+            "version": "3.0.0"
+          },
+          "value": {
+            "kind": "tokens",
+            "value": 128000
+          },
+          "fallback": "Context window: 128000 tokens"
+        }
+      }
+    },
+    {
+      "revisionDelta": 16,
+      "change": {
+        "type": "presentation.updated",
+        "presentation": {
+          "id": "ui:9",
+          "kind": "status",
+          "key": "powerline-context-percent",
+          "hint": {
+            "id": "felan.powerline",
+            "version": "3.0.0"
+          },
+          "value": {
+            "kind": "percent",
+            "value": 1.48984375
+          },
+          "fallback": "Context used: 1.48984375%"
+        }
+      }
+    }
+  ]
+}

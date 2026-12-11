@@ -919,7 +919,19 @@ impl SessionProjection {
             )?;
         }
         self.sync_cursor(view, store)?;
-        let catalog = wire::parse_named("CatalogSchema", &view.catalog)?;
+        self.refresh_catalog(&view.catalog, store)?;
+        self.sync_command_state(view.idle, store)?;
+        if let Some(hook) = self.on_refresh.clone() {
+            hook(self, view, store)?;
+        }
+        Ok(())
+    }
+    pub(crate) fn refresh_catalog(
+        &mut self,
+        catalog: &Value,
+        store: &mut ControlStore,
+    ) -> Result<()> {
+        let catalog = wire::parse_named("CatalogSchema", catalog)?;
         let key = digest(&catalog);
         if key != self.catalog {
             self.publish(
@@ -928,10 +940,6 @@ impl SessionProjection {
                 None,
             )?;
             self.catalog = key;
-        }
-        self.sync_command_state(view.idle, store)?;
-        if let Some(hook) = self.on_refresh.clone() {
-            hook(self, view, store)?;
         }
         Ok(())
     }

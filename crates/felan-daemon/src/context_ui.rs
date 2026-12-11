@@ -20,21 +20,46 @@ tokio::task_local! {
 pub(crate) struct RestoringUi {
     port: Arc<SessionUi>,
     pending: Mutex<Option<Vec<Value>>>,
+    startup: Mutex<StartupUi>,
+    defer_view_status: bool,
     ready: CancellationToken,
 }
+
+#[derive(Default)]
+struct StartupUi {
+    notices: Vec<Value>,
+    last_status_binding: Option<String>,
+    view_binding: Option<String>,
+}
+
 impl RestoringUi {
-    pub(crate) fn new(port: Arc<SessionUi>) -> Arc<Self> {
+    pub(crate) fn new(port: Arc<SessionUi>, defer_view_status: bool) -> Arc<Self> {
         Arc::new(Self {
             port,
             pending: Mutex::new(Some(Vec::new())),
+            startup: Mutex::default(),
+            defer_view_status,
             ready: Default::default(),
         })
     }
 
-    pub(crate) async fn activate(&self, activation: impl Future<Output = ()>) {
+    pub(crate) async fn activate(&self, activation: impl Future<Output = ()>) -> crate::Result<()> {
         ACTIVATING_UI
             .scope(self as *const Self as usize, activation)
             .await;
+        self.flush_startup_notices().await
+    }
+
+    pub(crate) fn is_activating(&self) -> bool {
+        ACTIVATING_UI.try_with(|active| *active == self as *const Self as usize) == Ok(true)
+    }
+
+    async fn flush_startup_notices(&self) -> crate::Result<()> {
+        let notices = std::mem::take(&mut self.startup.lock().unwrap().notices);
+        for notice in notices {
+            self.port.publish(notice).await?;
+        }
+        Ok(())
     }
 
     pub(crate) fn release(self: Arc<Self>) {
@@ -68,10 +93,41 @@ impl UiCallbacks for RestoringUi {
     }
 
     async fn publish(&self, update: Value) -> crate::Result<()> {
-        if self.ready.is_cancelled()
-            || ACTIVATING_UI.try_with(|active| *active == self as *const Self as usize) == Ok(true)
-        {
+        if self.ready.is_cancelled() {
             return self.port.publish(update).await;
+        }
+        if self.is_activating() {
+            let view = update["kind"] == "view";
+            let defer = {
+                let id = update["id"].as_str().unwrap_or_default();
+                let binding = |part| id.split_once(part).map(|(binding, _)| binding);
+                let mut startup = self.startup.lock().unwrap();
+                if update["kind"] == "notification"
+                    && startup
+                        .last_status_binding
+                        .as_deref()
+                        .is_some_and(|last| binding(":notice:") == Some(last))
+                {
+                    // A notice queued behind an extension's status does not block the next startup view.
+                    startup.notices.push(update);
+                    return Ok(());
+                }
+                let status = (update["kind"] == "status")
+                    .then(|| binding(":status:"))
+                    .flatten();
+                startup.last_status_binding = status.map(str::to_owned);
+                if view && self.defer_view_status {
+                    startup.view_binding = binding(":element:").map(str::to_owned);
+                }
+                status.is_some() && status == startup.view_binding.as_deref()
+            };
+            if !defer {
+                self.port.publish(update).await?;
+                if view {
+                    self.flush_startup_notices().await?;
+                }
+                return Ok(());
+            }
         }
         if let Some(pending) = self.pending.lock().unwrap().as_mut() {
             pending.push(update);

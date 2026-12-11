@@ -33,6 +33,7 @@ fn unavailable(e: impl ToString) -> Error {
 struct ProjectedActions {
     inner: Arc<OpeningActions>,
     entry: Arc<OnceLock<Weak<Entry>>>,
+    restoring_ui: Option<Arc<crate::context_ui::RestoringUi>>,
 }
 
 #[async_trait::async_trait]
@@ -58,6 +59,17 @@ impl HostActions for ProjectedActions {
     }
 
     fn set_active_tools(&self, tools: Vec<String>) -> felan_extension::Result<()> {
+        if self
+            .restoring_ui
+            .as_ref()
+            .is_some_and(|ui| ui.is_activating())
+            && let Some(entry) = self.entry.get().and_then(Weak::upgrade)
+        {
+            entry
+                .projection
+                .with_state(|p, view, store| p.refresh_catalog(&view.catalog, store))
+                .map_err(|error| error.message)?;
+        }
         self.inner.set_active_tools(tools)
     }
 
@@ -574,16 +586,17 @@ impl Registry {
                 session: id.clone(),
             });
             let restored = matches!(source, OpenTarget::Resume { registered: true, .. });
-            let restoring_ui = restored.then(|| crate::context_ui::RestoringUi::new(port.clone()));
+            let mut opts = SessionOptions::new(runtime.clone(), transcript, models.clone());
+            opts.settings = crate::configuration::read_engine_settings(&dir.join("settings.json"))?;
+            let session_extension = self.session_extension
+                .map(|create| create(&opts.settings)).transpose()?.flatten();
+            let restoring_ui = matches!(source, OpenTarget::Resume { .. })
+                .then(|| crate::context_ui::RestoringUi::new(port.clone(), !restored && session_extension.is_none()));
             let callbacks: Arc<dyn crate::ui_vocabulary::UiCallbacks> = match &restoring_ui {
                 Some(ui) => ui.clone(),
                 None => port.clone(),
             };
             let ui = crate::ui_vocabulary::UiVocabulary::new(callbacks);
-            let mut opts = SessionOptions::new(runtime.clone(), transcript, models.clone());
-            opts.settings = crate::configuration::read_engine_settings(&dir.join("settings.json"))?;
-            let session_extension = self.session_extension
-                .map(|create| create(&opts.settings)).transpose()?.flatten();
             let mut trusted_inline_paths = comp.trusted_inline_paths;
             if let Some(ext) = &session_extension {
                 trusted_inline_paths.push(format!("<inline:{}>", ext.name()));
@@ -653,6 +666,7 @@ impl Registry {
             let projected_actions = Arc::new(ProjectedActions {
                 inner: actions.clone(),
                 entry: slot.clone(),
+                restoring_ui: None,
             });
             let services=felan_extension::services::Services::default();
             scope.lock().await.bind_extension_services(&services)?;
@@ -684,7 +698,11 @@ impl Registry {
             // in the catalog and in a provider request.
             if let Some(ext) = session_extension {
                 let mut binding = opts.actions.binding(runtime.clone());
-                binding.actions = projected_actions;
+                binding.actions = Arc::new(ProjectedActions {
+                    inner: actions.clone(),
+                    entry: slot.clone(),
+                    restoring_ui: restoring_ui.clone(),
+                });
                 opts.runner.load(ext.as_ref(), &[], binding).await.map_err(unavailable)?;
             }
             if comp.packages.iter().any(|name| name == "@felan-ai/ext-claude-code")
@@ -909,7 +927,7 @@ impl Registry {
             }
             let activated = async {
                 if let Some(ui) = &restoring_ui {
-                    ui.activate(engine.activate()).await;
+                    ui.activate(engine.activate()).await?;
                 } else {
                     engine.activate().await;
                 }
