@@ -1,0 +1,99 @@
+{
+  "storage/agent/savings/v1": {
+    "archive": "directory",
+    "archive/2022-01-03_2022-01-03_<archive>.json": {
+      "version": 1,
+      "kind": "archive",
+      "createdAt": "<timestamp>",
+      "writers": [
+        {
+          "writerId": "expired",
+          "sequence": 2,
+          "updatedAt": "2022-01-03T00:00:00.000Z",
+          "buckets": [
+            {
+              "day": "2022-01-03",
+              "sessionId": "<root>",
+              "projectKey": "fixture-project",
+              "producerId": "optimizer",
+              "category": "other",
+              "basis": {
+                "kind": "observed-comparison",
+                "method": "fixture"
+              },
+              "calls": 1,
+              "baseline": {
+                "costUsd": 1,
+                "priceSource": "producer-reported"
+              },
+              "actual": {
+                "costUsd": 0,
+                "priceSource": "producer-reported"
+              }
+            }
+          ]
+        },
+        {
+          "writerId": "with-sidecar",
+          "sequence": 1,
+          "updatedAt": "2022-01-03T00:00:00.000Z",
+          "buckets": [
+            {
+              "day": "2022-01-03",
+              "sessionId": "<root>",
+              "projectKey": "fixture-project",
+              "producerId": "optimizer",
+              "category": "other",
+              "basis": {
+                "kind": "observed-comparison",
+                "method": "fixture"
+              },
+              "calls": 1,
+              "baseline": {
+                "costUsd": 1,
+                "priceSource": "producer-reported"
+              },
+              "actual": {
+                "costUsd": 0,
+                "priceSource": "producer-reported"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    "writers": "directory",
+    "writers/empty-directory": "directory",
+    "writers/live": "directory",
+    "writers/live/1.json": {
+      "version": 1,
+      "writerId": "live",
+      "sequence": 1,
+      "updatedAt": "2099-01-03T00:00:00.000Z",
+      "buckets": [
+        {
+          "day": "2022-01-03",
+          "sessionId": "<root>",
+          "projectKey": "fixture-project",
+          "producerId": "optimizer",
+          "category": "other",
+          "basis": {
+            "kind": "observed-comparison",
+            "method": "fixture"
+          },
+          "calls": 1,
+          "baseline": {
+            "costUsd": 1,
+            "priceSource": "producer-reported"
+          },
+          "actual": {
+            "costUsd": 0,
+            "priceSource": "producer-reported"
+          }
+        }
+      ]
+    },
+    "writers/with-sidecar": "directory",
+    "writers/with-sidecar/note.txt": "Keep this file.\n"
+  }
+}
