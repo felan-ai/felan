@@ -4,11 +4,17 @@ use serde_json::{Value, json};
 use std::{
     path::{Path, PathBuf},
     sync::{
-        Mutex,
+        Arc, Mutex,
         atomic::{AtomicUsize, Ordering},
     },
 };
+use tokio::sync::Notify;
 tokio::task_local!(static PASSIVE: bool);
+#[derive(Default)]
+pub struct NoticeWriteGate {
+    pub started: Notify,
+    pub resume: Notify,
+}
 pub struct Runtime {
     shared: Mutex<std::collections::BTreeMap<String, std::sync::Arc<dyn AgentRuntimeProcess>>>,
     host: HostAgentRuntime,
@@ -16,6 +22,7 @@ pub struct Runtime {
     pub calls: AtomicUsize,
     pub writes: AtomicUsize,
     pub passive_calls: AtomicUsize,
+    pub notice_write_gate: Mutex<Option<Arc<NoticeWriteGate>>>,
 }
 impl Runtime {
     pub fn new(host: HostAgentRuntime) -> Self {
@@ -26,6 +33,7 @@ impl Runtime {
             calls: AtomicUsize::new(0),
             writes: AtomicUsize::new(0),
             passive_calls: Default::default(),
+            notice_write_gate: Default::default(),
         }
     }
     pub fn reset(&self) {
@@ -74,6 +82,13 @@ impl AgentRuntimeStorage for Runtime {
                     .to_string();
                 *f = Value::Null;
                 return Err(Error::message(msg));
+            }
+        }
+        if p.ends_with("info.json") {
+            let gate = self.notice_write_gate.lock().unwrap().take();
+            if let Some(gate) = gate {
+                gate.started.notify_one();
+                gate.resume.notified().await;
             }
         }
         self.session().write_file(p, b).await

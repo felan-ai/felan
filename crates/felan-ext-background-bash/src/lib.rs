@@ -26,7 +26,7 @@ use store::*;
 pub use store::{valid_id, workspace_key};
 use tokio::{
     sync::{Notify, OnceCell},
-    task::JoinHandle,
+    task::{JoinHandle, JoinSet},
 };
 pub const COMPLETION_MESSAGE_TYPE: &str = "felan-background-bash-completion";
 static DEFINITIONS: LazyLock<Value> = LazyLock::new(|| {
@@ -54,6 +54,7 @@ struct State {
     wake: Arc<Notify>,
     end: CancellationToken,
     poller: Mutex<Option<JoinHandle<()>>>,
+    notice_writes: Mutex<JoinSet<()>>,
 }
 impl Drop for State {
     fn drop(&mut self) {
@@ -207,13 +208,28 @@ impl State {
         }
         Ok(())
     }
-    async fn settle(&self) {
+    fn settle(&self) {
         let (ids, session) = {
             let mut w = self.watches.lock().unwrap();
-            (std::mem::take(&mut w.stored), w.session.clone())
+            if w.stored.is_empty() {
+                return;
+            }
+            (
+                std::mem::take(&mut w.stored),
+                Arc::<str>::from(w.session.as_str()),
+            )
         };
+        let mut writes = self.notice_writes.lock().unwrap();
+        if self.end.is_cancelled() {
+            return;
+        }
+        while writes.try_join_next().is_some() {}
         for id in ids {
-            let _ = self.manager.store.settle(&id, &session).await;
+            let manager = self.manager.clone();
+            let session = session.clone();
+            writes.spawn(async move {
+                let _ = manager.store.settle(&id, &session).await;
+            });
         }
     }
     async fn show(&self) -> Result<()> {
@@ -489,6 +505,7 @@ impl Extension for BackgroundBashExtension {
             wake: Arc::new(Notify::new()),
             end: CancellationToken::new(),
             poller: Default::default(),
+            notice_writes: Default::default(),
         });
         let reg = &init.api.registration;
         let s = state.clone();
@@ -564,7 +581,7 @@ impl Extension for BackgroundBashExtension {
         reg.on::<MessageStart>(move |_, _| {
             let s = s.clone();
             Box::pin(async move {
-                s.settle().await;
+                s.settle();
                 Ok(None)
             })
         })?;
@@ -572,7 +589,7 @@ impl Extension for BackgroundBashExtension {
         reg.on::<AgentEnd>(move |_, _| {
             let s = s.clone();
             Box::pin(async move {
-                s.settle().await;
+                s.settle();
                 Ok(None)
             })
         })?;
@@ -587,6 +604,8 @@ impl Extension for BackgroundBashExtension {
                     let _ = p.await;
                 }
                 s.watches.lock().unwrap().watched.clear();
+                let mut writes = std::mem::take(&mut *s.notice_writes.lock().unwrap());
+                while writes.join_next().await.is_some() {}
                 let closed = s.view.dispose().await;
                 if e.reason != ShutdownReason::Reload {
                     s.manager.shutdown().await.map_err(|e| e.to_string())?

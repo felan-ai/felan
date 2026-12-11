@@ -12,13 +12,14 @@ use felan_extension::{hooks::*, *};
 use felan_models::Model;
 use felan_runtime::AgentRuntime;
 use felan_runtime::{CancellationToken, HostAgentRuntime, HostAgentRuntimeOptions};
-use runtime::Runtime;
+use runtime::{NoticeWriteGate, Runtime};
 use serde_json::{Value, json};
 use std::{
     io::Write,
     path::{Path, PathBuf},
     process::{Command, Stdio},
     sync::{Arc, Mutex},
+    time::Duration,
 };
 use tempfile::TempDir;
 
@@ -339,16 +340,7 @@ impl Fixture {
                 }
             }
             "$storeNotice" => {
-                let mut msg = self.h.messages.lock().unwrap().last().unwrap()["m"].clone();
-                msg["role"] = json!("custom");
-                self.r
-                    .message_end(
-                        MessageEnd {
-                            message: msg.clone(),
-                        },
-                        &self.h.context(),
-                    )
-                    .await;
+                let msg = self.store_notice().await;
                 self.r
                     .notify(
                         &mut MessageStart {
@@ -357,10 +349,15 @@ impl Fixture {
                         &self.h.context(),
                     )
                     .await;
-                Ok(m.get(msg["details"]["job"]["id"].as_str().unwrap())
-                    .await
-                    .unwrap()["info"]["notice"]
-                    .clone())
+                let id = msg["details"]["job"]["id"].as_str().unwrap();
+                let deadline = tokio::time::Instant::now() + Duration::from_secs(10);
+                loop {
+                    let value = m.get(id).await.unwrap()["info"]["notice"].clone();
+                    if value != "pending" || tokio::time::Instant::now() >= deadline {
+                        break Ok(value);
+                    }
+                    tokio::time::sleep(Duration::from_millis(20)).await;
+                }
             }
             "$open" => {
                 (self.r.commands()[0].command.handler)("", &self.h.context()).await?;
@@ -473,6 +470,19 @@ impl Fixture {
             }
             _ => Ok(self.call(name, a).await),
         }
+    }
+    async fn store_notice(&self) -> Value {
+        let mut message = self.h.messages.lock().unwrap().last().unwrap()["m"].clone();
+        message["role"] = json!("custom");
+        self.r
+            .message_end(
+                MessageEnd {
+                    message: message.clone(),
+                },
+                &self.h.context(),
+            )
+            .await;
+        message
     }
     async fn shutdown(&self) {
         self.r
@@ -787,6 +797,49 @@ fn fixed(n: usize) -> String {
 }
 fn record(n: usize) -> Value {
     json!({"id":fixed(n),"info":{"command":format!("command {n}"),"cwd":"$cwd","startedAt":100+n,"updatedAt":200+n,"completedAt":200+n,"status":"completed","exitCode":0}})
+}
+#[tokio::test]
+async fn notice_hooks_start_writes_and_shutdown_drains_them() {
+    for agent_end in [false, true] {
+        let mut f = Fixture::new().await;
+        let mut row = record(1);
+        row["marker"] = json!(true);
+        row["info"]["notice"] = json!("pending");
+        row["info"]["noticeSession"] = json!("session-1");
+        f.step("$seed", json!({"rows":[row]})).await.unwrap();
+        f.step("$sessionStart", Value::Null).await.unwrap();
+        assert!(!f.step("$notice", Value::Null).await.unwrap().is_null());
+        let message = f.store_notice().await;
+        let gate = Arc::new(NoticeWriteGate::default());
+        *f.rt.notice_write_gate.lock().unwrap() = Some(gate.clone());
+        let ctx = f.h.context();
+        let time_limit = Duration::from_secs(10);
+        tokio::time::timeout(time_limit, async {
+            if agent_end {
+                f.r.notify(&mut AgentEnd { messages: vec![] }, &ctx).await;
+            } else {
+                f.r.notify(&mut MessageStart { message }, &ctx).await;
+            }
+            gate.started.notified().await;
+        })
+        .await
+        .expect("the hook must return while the notice write is blocked");
+
+        let shutdown = f.shutdown();
+        tokio::pin!(shutdown);
+        tokio::select! {
+            biased;
+            _ = &mut shutdown => panic!("shutdown returned while the write was blocked"),
+            _ = tokio::time::sleep(Duration::from_millis(100)) => gate.resume.notify_one(),
+        }
+        tokio::time::timeout(time_limit, shutdown).await.unwrap();
+        let key = workspace_key(f.rt.cwd());
+        let root = f._dir.path().join("session/background-bash").join(key);
+        let id = fixed(1);
+        let raw = std::fs::read_to_string(root.join("jobs").join(&id).join("info.json")).unwrap();
+        assert_eq!(felan_json::parse(&raw).unwrap()["notice"], "delivered");
+        assert!(!root.join("notices").join(id).exists());
+    }
 }
 #[tokio::test]
 #[cfg_attr(not(feature = "migration"), ignore = "needs the TypeScript original")]
