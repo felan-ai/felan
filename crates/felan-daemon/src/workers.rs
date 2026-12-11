@@ -643,6 +643,7 @@ fn install(
         closing: false.into(),
         busy: Default::default(),
         attachments: Default::default(),
+        history_listeners: registry.history_listeners.clone(),
         frames: frames.clone(),
         barrier,
         remote: registry.remote.get().cloned(),

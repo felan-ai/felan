@@ -901,6 +901,7 @@ impl Registry {
                 worker: None,
                 busy,
                 attachments: Default::default(),
+                history_listeners: self.history_listeners.clone(),
                 frames: frames.clone(),
                 barrier,
                 remote: self.remote.get().cloned(),

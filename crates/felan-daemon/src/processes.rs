@@ -111,9 +111,22 @@ impl Processes {
         let sid = view["session"].as_str().unwrap();
         let mut s = r.input.store.lock().unwrap();
         let mut views = self.views.lock().unwrap();
-        let same = views.get(id) == Some(view);
+        let cached = views.get(id);
+        let prior = if persist || cached.is_none() {
+            s.resource(id)?
+        } else {
+            None
+        };
+        let same = cached.map_or_else(
+            || {
+                prior
+                    .as_ref()
+                    .is_some_and(|row| resource_view(row) == *view)
+            },
+            |previous| previous == view,
+        );
         let persisted = if persist {
-            let mut row=s.resource(id)?.unwrap_or_else(||json!({"id":id,"session":sid,"root":view["root"],"kind":view["kind"],"state":view["state"],"updatedAt":now()}));
+            let mut row=prior.unwrap_or_else(||json!({"id":id,"session":sid,"root":view["root"],"kind":view["kind"],"state":view["state"],"updatedAt":now()}));
             for k in ["state", "command", "startedAt"] {
                 row[k] = view[k].clone();
             }
@@ -232,6 +245,13 @@ impl Registry {
         }
         let state = p.state;
         let command = crate::projection::bounded_text(&p.command, 16384);
+        let mut views = self.processes.views.lock().unwrap();
+        let previous = views.get(&p.id);
+        let fallback = if previous.is_none() {
+            prior.as_ref().map(resource_view)
+        } else {
+            None
+        };
         let mut row = prior.unwrap_or_else(|| {
             let mut row = json!({"id":p.id,"session":sid,"root":root,"kind":"detached","state":state,"reference":path});
             if let Some(identity) = p.start_identity {
@@ -256,8 +276,7 @@ impl Registry {
         let mut view = resource_view(&row);
         view["controllable"] = (controllable && state == "running").into();
         let commit = store.put_resource(&row)?;
-        let mut views = self.processes.views.lock().unwrap();
-        if commit.revisions.is_empty() && views.get(&p.id) == Some(&view) {
+        if commit.revisions.is_empty() && previous.or(fallback.as_ref()) == Some(&view) {
             return Ok(());
         }
         let rev = match commit.revisions.get(sid) {

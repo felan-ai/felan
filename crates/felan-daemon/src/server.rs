@@ -933,6 +933,103 @@ mod local {
             }
         }
     }
+
+    #[cfg(test)]
+    mod tests {
+        use super::*;
+        use crate::{
+            lifecycle::{ServiceOptions, start_service},
+            provider::local::local_installation,
+            target::LaunchArgs,
+            test_support::isolated,
+        };
+        use felan_extension::services::{SESSIONS_SERVICE, SessionsEvent};
+        use tokio::{sync::mpsc, time::timeout};
+
+        #[tokio::test]
+        async fn sessions_subscription_notifies_only_its_session_after_commit() {
+            let Some(fixture) = isolated(
+                "server::local::tests::sessions_subscription_notifies_only_its_session_after_commit",
+            ) else {
+                return;
+            };
+            let limit = Duration::from_secs(5);
+            let target = fixture.input();
+            let host = fixture.0.join("host.json");
+            let services = [
+                ("runtime", "runtime"),
+                ("session-runtime", "session-runtime"),
+                ("models", "models"),
+                ("sessions", "sessions"),
+                ("sessions.history", "sessions"),
+                ("host.workers", "sessions"),
+                ("runtime.lifetime", "sessions"),
+            ];
+            let services = services.map(|(id, name)| json!({"id":format!("felan.{id}"),"major":1,"use":format!("@felan-ai/felan/providers/{name}")}));
+            std::fs::write(
+                &host,
+                felan_json::to_string(&json!({"version":1,"services":services,"extensions":[]})),
+            )
+            .unwrap();
+            let agent = target.directory.join("agent");
+            std::fs::create_dir_all(&agent).unwrap();
+            std::fs::write(agent.join("models.json"), br#"{"providers":{"fixture":{"baseUrl":"http://127.0.0.1:1/v1","api":"openai-completions","apiKey":"fixture","models":[{"id":"fixture"}]}}}"#).unwrap();
+            let (manager, factories) = local_installation([], Default::default()).unwrap();
+            let server = Arc::new(SessionServer::new(Arc::new(|_| None)));
+            let daemon = start_service(
+                LaunchArgs {
+                    target,
+                    foreground: true,
+                    host_config: Some(host),
+                    replacing: None,
+                    provider_digest: None,
+                    config_digest: None,
+                },
+                ServiceOptions::new(manager, factories, fixture.coord()),
+                server.clone(),
+            )
+            .await
+            .unwrap();
+            let registry = server.reg();
+            let params = json!({"cwd":fixture.0});
+            let sid = registry.create_with_id(&params, None).await.unwrap();
+            let entry = registry.entry(&sid).unwrap();
+            let sessions = entry.services.get(&SESSIONS_SERVICE).unwrap().unwrap();
+            let (tx, mut rx) = mpsc::unbounded_channel();
+            let store = registry.input.store.clone();
+            let release = sessions.subscribe(Arc::new(move |event| {
+                if let SessionsEvent::History(id) = event {
+                    let row = store.lock().unwrap().session_metadata(&id).unwrap();
+                    let _ = tx.send((id, row["title"].clone()));
+                }
+            }));
+
+            let other = registry.create_with_id(&params, None).await.unwrap();
+            let stream = |id: &str| json!({"v":1,"session":id,"stream":{"id":"test","message":"msg","kind":"assistant","offset":0},"text":"text"});
+            registry.entry(&other).unwrap().publish(stream(&other));
+            entry.projection.with_state(|p, _, s| {
+                p.publish(s, json!({"type":"metadata.updated","title":"Changed","state":"open","residency":"warm"}), Some(json!({"title":"Changed"})))
+            }).unwrap();
+            entry.flush().await.unwrap();
+            assert_eq!(
+                timeout(limit, rx.recv()).await.unwrap(),
+                Some((sid.clone(), json!("Changed")))
+            );
+            entry.publish(stream(&sid));
+            assert_eq!(
+                timeout(limit, rx.recv()).await.unwrap(),
+                Some((sid.clone(), json!("Changed")))
+            );
+            assert!(rx.try_recv().is_err());
+
+            release();
+            release();
+            entry.publish(stream(&sid));
+            assert_eq!(timeout(limit, rx.recv()).await.unwrap(), None);
+            assert_eq!(daemon.request_stop().await.unwrap()["outcome"], "accepted");
+            timeout(limit, daemon.lifecycle.stopped()).await.unwrap();
+        }
+    }
 }
 #[cfg(unix)]
 pub use local::SessionServer;

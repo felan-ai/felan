@@ -110,6 +110,7 @@ pub(crate) struct Entry {
     pub closing: AtomicBool,
     pub busy: Arc<AtomicBool>,
     pub attachments: Attachments,
+    pub history_listeners: Arc<crate::session_services::HistoryListeners>,
     pub frames: Arc<Mutex<mpsc::UnboundedReceiver<Result<Value>>>>,
     pub barrier: mpsc::Sender<oneshot::Sender<()>>,
     pub remote: Option<crate::remote::Remote>,
@@ -193,6 +194,7 @@ impl Entry {
         last
     }
     pub fn publish(&self, frame: Value) {
+        self.history_listeners.publish(&frame);
         let mut encoded = None;
         self.attachments.retain(|(out, _)| {
             match encoded.get_or_insert_with(|| crate::server::output::Frame::new(&frame)) {
@@ -247,6 +249,7 @@ pub(crate) struct Registry {
     pub processes: crate::processes::Processes,
     pub process_adapter: Option<Arc<dyn crate::processes::DetachedProcessAdapter>>,
     pub executions: crate::executions::Executions,
+    pub history_listeners: Arc<crate::session_services::HistoryListeners>,
     pub broker: crate::broker::Broker,
     pub remote: std::sync::OnceLock<crate::remote::Remote>,
     pub remote_tasks: Mutex<IndexMap<String, Value>>,
@@ -295,6 +298,7 @@ impl Registry {
             processes: Default::default(),
             process_adapter,
             executions: Default::default(),
+            history_listeners: Default::default(),
             broker: Default::default(),
             remote: Default::default(),
             remote_tasks: Default::default(),
@@ -390,6 +394,14 @@ impl Registry {
             .collect()
     }
     pub async fn close(&self, id: &str, closed: bool) -> Result<()> {
+        self.dispose(id, closed, false).await
+    }
+
+    pub(crate) async fn close_for_reload(&self, id: &str) -> Result<()> {
+        self.dispose(id, false, true).await
+    }
+
+    async fn dispose(&self, id: &str, closed: bool, preserve_view: bool) -> Result<()> {
         let e = match self.entry(id) {
             Ok(entry) => entry,
             Err(error) => {
@@ -440,7 +452,7 @@ impl Registry {
                 self.close_worker_entry(&child, &entry, true).await?;
             }
         }
-        self.close_entry(id, &e, closed).await
+        self.close_entry(id, &e, closed, preserve_view).await
     }
 
     pub(crate) async fn close_registered_worker(&self, id: &str) -> Result<()> {
@@ -474,10 +486,16 @@ impl Registry {
         }
         entry.closing.store(true, Ordering::Release);
         entry.engine.request_close();
-        self.close_entry(id, entry, closed).await
+        self.close_entry(id, entry, closed, false).await
     }
 
-    async fn close_entry(&self, id: &str, e: &Entry, closed: bool) -> Result<()> {
+    async fn close_entry(
+        &self,
+        id: &str,
+        e: &Entry,
+        closed: bool,
+        preserve_view: bool,
+    ) -> Result<()> {
         e.engine.suspend_cache_warming(true);
         e.context_ui.cancel_dialogs();
         e.cancel_views().await?;
@@ -525,6 +543,9 @@ impl Registry {
             self.input.providers.close_session(scope).await?;
         }
         self.entries.lock().unwrap().shift_remove(id);
+        if !preserve_view {
+            self.history_listeners.clear(id);
+        }
         Ok(())
     }
 }

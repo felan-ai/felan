@@ -3,8 +3,83 @@ use crate::{Error, Result, executions::check_signal, provider::ServicePort, regi
 use async_trait::async_trait;
 use felan_extension::services::*;
 use felan_models::CancellationToken;
+use indexmap::IndexMap;
 use serde_json::{Value, json};
-use std::sync::{Arc, Weak};
+use std::sync::{Arc, Mutex, Weak};
+use tokio::{sync::Notify, task::AbortHandle};
+use uuid::Uuid;
+
+type Listener = Arc<dyn Fn(SessionsEvent) + Send + Sync>;
+
+struct HistorySubscription {
+    changed: Arc<Notify>,
+    worker: AbortHandle,
+}
+impl Drop for HistorySubscription {
+    fn drop(&mut self) {
+        self.worker.abort();
+    }
+}
+
+#[derive(Default)]
+pub(crate) struct HistoryListeners(Mutex<IndexMap<String, IndexMap<Uuid, HistorySubscription>>>);
+impl HistoryListeners {
+    fn subscribe(self: &Arc<Self>, id: String, listener: Listener) -> impl Fn() + use<> {
+        let token = Uuid::new_v4();
+        let changed = Arc::new(Notify::new());
+        let signal = changed.clone();
+        let session = id.clone();
+        // Some publishers still hold the store lock. A listener may read history or unsubscribe.
+        // A frame costs one stored permit here: the frames of a stream that arrive before the listener
+        // has run are one notification, where the original calls the listener for each (I-038).
+        let worker = tokio::spawn(async move {
+            loop {
+                signal.notified().await;
+                let _ = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+                    listener(SessionsEvent::History(session.clone()));
+                }));
+            }
+        });
+        self.0
+            .lock()
+            .unwrap()
+            .entry(id.clone())
+            .or_default()
+            .insert(
+                token,
+                HistorySubscription {
+                    changed,
+                    worker: worker.abort_handle(),
+                },
+            );
+        let listeners = Arc::downgrade(self);
+        move || {
+            if let Some(listeners) = listeners.upgrade() {
+                let mut all = listeners.0.lock().unwrap();
+                if let Some(session) = all.get_mut(&id) {
+                    session.shift_remove(&token);
+                    if session.is_empty() {
+                        all.shift_remove(&id);
+                    }
+                }
+            }
+        }
+    }
+
+    pub(crate) fn publish(&self, frame: &Value) {
+        if let Some(id) = frame["session"].as_str()
+            && let Some(listeners) = self.0.lock().unwrap().get(id)
+        {
+            for listener in listeners.values() {
+                listener.changed.notify_one();
+            }
+        }
+    }
+
+    pub(crate) fn clear(&self, id: &str) {
+        self.0.lock().unwrap().shift_remove(id);
+    }
+}
 
 struct SessionServices {
     registry: Weak<Registry>,
@@ -197,7 +272,7 @@ impl SessionsService for SessionServices {
         let Ok(entry) = registry.entry(&id) else {
             return Box::new(|| {});
         };
-        let release = registry.subscribe_executions(&id, listener);
+        let release = registry.subscribe_executions(&id, listener.clone());
         // The original refreshes the projection before registering its history listener.
         if entry
             .projection
@@ -207,7 +282,18 @@ impl SessionsService for SessionServices {
             release();
             return Box::new(|| {});
         }
-        release
+        if entry.publish_queued().is_err() {
+            registry
+                .fenced
+                .store(true, std::sync::atomic::Ordering::Release);
+            release();
+            return Box::new(|| {});
+        }
+        let stop_history = registry.history_listeners.subscribe(id, listener);
+        Box::new(move || {
+            release();
+            stop_history();
+        })
     }
 }
 pub(crate) struct Unavailable;

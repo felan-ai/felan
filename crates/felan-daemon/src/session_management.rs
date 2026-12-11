@@ -121,7 +121,7 @@ impl Registry {
         }
         if let Some(e) = &entry {
             self.commit(cmd, id)?;
-            self.close(id, false).await?;
+            self.close_for_reload(id).await?;
             let clients = e.attachments.take();
             let new = self.restore(id).await?;
             for (out, _) in clients.values() {

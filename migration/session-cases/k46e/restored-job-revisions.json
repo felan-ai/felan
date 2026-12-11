@@ -1,0 +1,47 @@
+{
+  "attachRevision": 7,
+  "treeRevision": 10,
+  "processes": [
+    {
+      "job": "finished",
+      "state": "exited",
+      "controllable": false,
+      "outputOffset": 0,
+      "exitCode": 0
+    },
+    {
+      "job": "missing",
+      "state": "missing",
+      "controllable": false,
+      "outputOffset": 0
+    },
+    {
+      "job": "running",
+      "state": "running",
+      "controllable": true,
+      "outputOffset": 0
+    }
+  ],
+  "stop": {
+    "outcome": "rejected",
+    "error": {
+      "code": "unavailable",
+      "message": "Process identity is missing or unverified.",
+      "retryable": false
+    }
+  },
+  "notifications": [
+    {
+      "revision": 8,
+      "type": "run.updated"
+    },
+    {
+      "revision": 9,
+      "type": "metadata.updated"
+    },
+    {
+      "revision": 10,
+      "type": "branch.updated"
+    }
+  ]
+}
