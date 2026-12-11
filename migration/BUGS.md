@@ -8,7 +8,7 @@ The coordinating session adds an entry in the commit that fixes the defect or th
 
 | Group | Entries |
 | --- | ---: |
-| Defects of the Rust port | 133 |
+| Defects of the Rust port | 135 |
 | Bugs of the TypeScript original | 18 |
 | Defects of comparison tools, fixtures and recordings | 50 |
 
@@ -32,14 +32,14 @@ Counts by crate or tool are below. The shared WAL readiness check appears under 
 | `felan-ext-discretestack` | 1 | 0 | 0 |
 | `felan-ext-insights` | 1 | 0 | 0 |
 | `felan-ext-mcp` | 2 | 0 | 0 |
-| `felan-ext-memory` | 4 | 2 | 2 |
+| `felan-ext-memory` | 5 | 2 | 2 |
 | `felan-ext-powerline` | 1 | 0 | 1 |
 | `felan-ext-prewalk` | 1 | 0 | 0 |
 | `felan-extension` | 2 | 0 | 0 |
 | `felan-models` | 2 | 0 | 0 |
 | `felan-models-anthropic` | 1 | 0 | 0 |
 | `felan-models-google` | 0 | 0 | 1 |
-| `felan-models-responses` | 1 | 0 | 0 |
+| `felan-models-responses` | 2 | 0 | 0 |
 | `felan-runtime` | 1 | 0 | 0 |
 | `felan-tui` | 32 | 4 | 0 |
 | `felan-tui-agents` | 0 | 1 | 0 |
@@ -1520,6 +1520,28 @@ Counts by crate or tool are below. The shared WAL readiness check appears under 
 | Fix | `65d1eca4` |
 | Held by | The cases `provider-reachable` of `migration/session-cases/k42` and the four cases of its `lifecycle.mjs`. `provider-unreachable` still fails on the text of a refused connection. |
 
+### R-134 A refused connection was reported in the HTTP library's words
+
+| Field | Record |
+| --- | --- |
+| Found | 2026-12-11. The recorded case `provider-unreachable` of `migration/session-cases/k42`. |
+| Where | `felan-models-responses` |
+| Symptom | With no provider reachable a session recorded `fetch failed: error sending request` where the original records `fetch failed: connect ECONNREFUSED 127.0.0.1:<port>`. The text is shown to the user and stored in the transcript. |
+| Cause | The adapter formatted the outer error of the HTTP library and did not look at its cause. The original appends the cause of Node's fetch. |
+| Fix | `719ea2d9`. A refused connection to a literal address, a reset before the headers and a header timeout have the original's text, for the three adapters. A DNS failure and a TCP connect timeout keep the library's words. |
+| Held by | Nine expected values recorded from Pi 1.8.0 (`crates/felan-models-responses/tests/connection-errors.json`), and the case `provider-unreachable`. |
+
+### R-135 Memory recovery reported pending work before it scheduled it
+
+| Field | Record |
+| --- | --- |
+| Found | 2026-12-11. The recorded cases `provider-reachable` and `provider-unreachable` of `migration/session-cases/k42`. |
+| Where | `felan-ext-memory` |
+| Symptom | One notification `Memory: 5 pending` more than the original at the start of a daemon that has memory work to recover. |
+| Cause | Recovery published its status and then scheduled the pending work. The original schedules first (`packages/ext-memory/src/local/coordinator.ts`), and work that is already due starts without a timer. |
+| Fix | `719ea2d9` |
+| Held by | The seven cases of `migration/session-cases/k42`, which all match on both daemons. |
+
 ## Bugs of the TypeScript original found while porting
 
 ### T-001 The original memory worker could read through a symlink outside staging
@@ -1717,8 +1739,8 @@ Counts by crate or tool are below. The shared WAL readiness check appears under 
 | Where | `felan-ext-background-bash` and the process adapter, original `packages/ext-background-bash` and `apps/felan/src/providers/process-adapter.ts` |
 | Symptom | When the daemon is killed while it rewrites a job's record, the record is left empty. After the restart the job cannot be read (`Invalid background job record.`), its finish notice is never delivered and stays owed, and the session's run stays interrupted. A read that overlaps a write sees the same for a moment. |
 | Cause | The record is truncated and written again in the same file. Nothing writes a new file and renames it over the old one. |
-| Fix | Not fixed in the original. The Rust port writes the record the same way and has the same defect. Open as unit K47: write the record to a new file and rename it. |
-| Held by | nothing. The recorder of `migration/session-cases/k45` avoids the state (C-049). |
+| Fix | Not fixed in the original. In the Rust port in two parts. `604dd7be` (unit K47): the shell that launches a job and the job's runner publish `completion.json`, the heartbeat and the first `info.json` by writing a new file beside the target and renaming it. Open as unit K47b: the daemon's own rewrites of `info.json` and `completion.json`, which go through the runtime's storage, and that has no write that renames. |
+| Held by | For the first part a test in `crates/felan-ext-background-bash/src/foreground.rs` that rewrites a record 3,000 times beside a reader. The recorder of `migration/session-cases/k45` still avoids the state (C-049). |
 
 ## Defects of comparison tools, fixtures and recordings
 
