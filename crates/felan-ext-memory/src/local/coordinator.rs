@@ -995,6 +995,8 @@ impl LocalMemoryAttachment {
         for project in self.0.coordinator.projects() {
             lock(&project.members).retain(|member| !member.ptr_eq(&weak));
         }
+        // Otherwise the entry stays until the next change of the memory state, which may never come.
+        lock(&self.0.coordinator.attachments).retain(|member| !member.ptr_eq(&weak));
         self.0.resolved.lock().await.clear();
         self.0.projections.lock().await.clear();
         result
