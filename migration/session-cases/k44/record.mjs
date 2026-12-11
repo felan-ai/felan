@@ -4,7 +4,9 @@ import { existsSync, mkdirSync, readFileSync, realpathSync, writeFileSync } from
 import { dirname, join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { setTimeout as sleep } from 'node:timers/promises';
+import { fileURLToPath } from 'node:url';
 import { FELAN_VERSION } from '../../../apps/felan/dist/version.js';
+import { applyDeclared } from '../../tools/session-compare/normalize.mjs';
 import { provider } from '../../tools/session-compare/provider.mjs';
 import { connect } from '../../tools/store-copy/client.mjs';
 
@@ -18,6 +20,10 @@ await import('./isolation-root.mjs');
 const { cleanup, daemon, isolate, stop } = await import('../../tools/session-compare/isolation.mjs');
 const { protocolTarget } = await import('../../../apps/daemon/dist/daemon/target.js');
 const count = 4096;
+const checkout = realpathSync(fileURLToPath(new URL('../../../', import.meta.url)));
+const declared = JSON.parse(readFileSync(new URL('../declared-differences.json', import.meta.url), 'utf8'));
+const llamaRule = { serverFrames: declared.serverFrames.filter(row => row.name === 'llama-command-source') };
+const used = new Set();
 const root = 'e9d47b12-56da-409c-889e-5fff6d841008';
 const child = '53b7f422-50c6-479a-b7c3-70326763a079';
 const warm = '7710ae8e-e409-409d-a854-46b855381a93';
@@ -146,6 +152,7 @@ async function run(kind, stage) {
   i.env.NODE_OPTIONS = `--import=${new URL('./isolation-root.mjs', import.meta.url).href} ${i.env.NODE_OPTIONS}`;
   const session = kind === 'child' ? child : root;
   const legacy = kind === 'legacy';
+  const childFirst = kind === 'root-after-child';
   let c, scripted;
   try {
     const config = settings(i, stage);
@@ -153,6 +160,7 @@ async function run(kind, stage) {
     await stop((await daemon(i)).child);
     if (kind === 'child') seed(i, root, 0);
     const piPath = seed(i, session, count, { legacy, extension: config.extensions?.[0] });
+    if (childFirst) seed(i, child, 0);
     const warmMemory = kind !== 'child' && stages.indexOf(stage) >= stages.indexOf('warning');
     if (warmMemory) seed(i, warm, 0);
     const tasks = join(i.agent, 'storage', 'sessions', root, 'tasks');
@@ -179,18 +187,26 @@ async function run(kind, stage) {
       last = performance.now();
     });
     await hello(i, d, c);
-    if (warmMemory) {
-      const { attachmentId } = await get(c, 'attach', { expected: d.identity }, warm);
+    async function quiet() {
       last = performance.now();
       while (performance.now() - last < 500) await sleep(50);
+    }
+    if (warmMemory) {
+      const { attachmentId } = await get(c, 'attach', { expected: d.identity }, warm);
+      await quiet();
       await get(c, 'detach', { attachmentId }, warm);
+      notifications.length = 0;
+    }
+    if (childFirst) {
+      const { attachmentId } = await get(c, 'attach', { expected: d.identity }, child);
+      await quiet();
+      await get(c, 'detach', { attachmentId }, child);
       notifications.length = 0;
     }
     const { attachmentId, snapshot } = await get(c, 'attach', {
       expected: d.identity, ...(legacy ? { sessionDir: dirname(piPath) } : {}),
     }, session);
-    last = performance.now();
-    while (performance.now() - last < 500) await sleep(50);
+    await quiet();
     await get(c, 'detach', { attachmentId }, session);
     scripted.verify();
     const ids = new Map();
@@ -206,7 +222,23 @@ async function run(kind, stage) {
       presentation: snapshot.presentation, notifications: notifications.map(frame => ({
         revisionDelta: frame.rev - snapshot.revision, change: frame.change,
       })) };
-    return JSON.stringify(result, (_, value) => normalize(value), 2) + '\n';
+    if (childFirst) {
+      const { 'server-frames.jsonl': frames } = applyDeclared({
+        'fixture.json': JSON.stringify({ checkout }),
+        'server-frames.jsonl': JSON.stringify({ frame: { outcome: 'accepted', result: { snapshot } } }),
+      }, llamaRule, used);
+      const { revision: _, presentation: __, history, ...fields } = JSON.parse(frames).frame.result.snapshot;
+      const historyDigest = createHash('sha256').update(JSON.stringify(history.entries, (_, value) => normalize(value))).digest('hex');
+      const transcript = readFileSync(piPath, 'utf8').trimEnd().split('\n').map(line => JSON.parse(line));
+      const branch = id => {
+        const index = transcript.findIndex(entry => entry.id === id);
+        return index > count + 2 ? `<entry-${index}>` : id;
+      };
+      result.snapshot = { ...fields, branch: branch(fields.branch), history: { ...history, branch: branch(history.branch),
+        entries: history.entries.length, digest: historyDigest } };
+    }
+    return JSON.stringify(result, (key, value) => childFirst && key === 'cursor' && typeof value === 'string'
+      ? '<cursor>' : normalize(value), 2) + '\n';
   } finally {
     c?.close();
     scripted?.close();
@@ -215,7 +247,8 @@ async function run(kind, stage) {
 }
 
 const kinds = ['root', 'child', 'legacy'];
-const cases = stages.flatMap(stage => kinds.map(kind => ({ name: `${stage}-${kind}`, stage, kind })));
+const cases = stages.flatMap(stage => (['default', 'codemode', 'warning'].includes(stage)
+  ? [...kinds, 'root-after-child'] : kinds).map(kind => ({ name: `${stage}-${kind}`, stage, kind })));
 const chosen = cases.filter(({ name }) => !only.length || only.includes(name));
 assert(!only.length || chosen.length === new Set(only).size, `Unknown case: ${only}`);
 let matches = 0;
@@ -226,7 +259,7 @@ for (const { name, stage, kind } of chosen) {
   if (mode === 'capture') {
     console.log(JSON.stringify({ name, ...JSON.parse(actual) }));
   } else if (mode === 'record') {
-    assert.equal(await run(kind, stage), actual, `${name} did not reproduce on TypeScript`);
+    assert.deepEqual(JSON.parse(await run(kind, stage)), JSON.parse(actual), `${name} did not reproduce on TypeScript`);
     if (!existsSync(file)) writeFileSync(file, actual, { flag: 'wx' });
     else assert.equal(actual, readFileSync(file, 'utf8'), name);
     console.log(`${name} recorded and reproduced on TypeScript`);
@@ -238,3 +271,4 @@ for (const { name, stage, kind } of chosen) {
 }
 assert(matches > 0, 'No cases selected');
 console.log(`${matches} cases ${mode === 'capture' ? 'captured' : mode === 'record' ? 'recorded twice' : 'matched'}`);
+if (used.size) console.log(`Declared difference: ${[...used].join(', ')}`);

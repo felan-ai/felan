@@ -13,6 +13,7 @@ Recording runs each case twice against TypeScript and refuses to replace an exis
 - `explore-receipt` attaches to a registered parent with a completed `explore` child and no existing receipt. It checks that the daemon sees the child's usage, then records the parent's savings directory after detach and stop.
 - `explore-receipt-no-rtk` disables RTK savings and seeds an explore receipt with the parent model saved at spawn. It records both the updated receipt and the savings snapshot repriced against the model catalog.
 - `explore-receipt-child-first` attaches directly to a completed child without attaching to its root. It records the root residency and receipt to check whether the daemon restores the root and runs its tracker.
+- `child-first-listing` records the listing and the persisted root row's residency and revision before attaching to a child, after attach and after detach. The listing reports live revisions. The database row can hold a higher number reserved for crash recovery.
 - `writer-compaction` attaches to a session with Powerline enabled so the initial savings query triggers compaction. It records the archive and all remaining writers, including an independently empty writer directory and an expired writer with a sidecar. Snapshot ages are far from the seven-day cutoff.
 - `legacy-cache` seeds an unregistered transcript and a cache from another namespace. It checks for a rewrite before the first attach, then checks that the attach registered the session and records the final cache.
 

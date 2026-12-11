@@ -241,6 +241,37 @@ impl Registry {
         if row.get("deletedAt").is_some() {
             return Err(Error::new("not_found", "Session was deleted."));
         }
+        if let Some(root) = row["root"].as_str().filter(|root| *root != id)
+            && registered
+            && self.entry(root).is_err()
+        {
+            // Hold the opening lock until the child is resident so eviction cannot remove its root during binding.
+            let root_row = self
+                .input
+                .store
+                .lock()
+                .unwrap()
+                .find_session_metadata(root)?;
+            let root_row =
+                root_row.ok_or_else(|| Error::new("not_found", "Session is not registered."))?;
+            if root_row.get("deletedAt").is_some() {
+                return Err(Error::new("not_found", "Session was deleted."));
+            }
+            self.restore_row(root, &root_row, true, false, false)
+                .await?;
+        }
+        self.restore_row(id, &row, registered, require_strict, execution_instructions)
+            .await
+    }
+
+    async fn restore_row(
+        self: &Arc<Self>,
+        id: &str,
+        row: &Value,
+        registered: bool,
+        require_strict: bool,
+        execution_instructions: bool,
+    ) -> Result<Arc<Entry>> {
         let reopening = registered && row["state"] == "closed";
         if reopening {
             self.input
@@ -612,14 +643,11 @@ impl Registry {
                     })
                 }),
             });
-            let execution_limits = if identity.root == id {
-                crate::executions::Limits::from_settings(&opts.settings)
-            } else {
-                self.entry(&identity.root).map_or_else(
-                    |_| crate::executions::Limits::from_settings(&opts.settings),
-                    |entry| entry.execution_limits,
-                )
-            };
+            let root = (identity.root != id).then(|| self.entry(&identity.root)).transpose()?;
+            let execution_limits = root.as_ref().map_or_else(
+                || crate::executions::Limits::from_settings(&opts.settings),
+                |entry| entry.execution_limits,
+            );
             opts.thinking_level = comp.thinking_level;
             opts.dynamic_thinking = comp.dynamic_thinking;
             if opts.runtime.classifier().is_some() && (identity.parent.is_none() || opts.dynamic_thinking) {
@@ -668,11 +696,15 @@ impl Registry {
                 let ext = crate::provider::local::llama::LlamaExtension::new(router, slot.clone(), Arc::new(owner.clone()));
                 opts.runner.load(&ext, &[], opts.actions.binding(runtime.clone())).await.map_err(unavailable)?;
             }
-            let dynamic_savings = Some(crate::provider::usage::bind_savings(
-                self, &identity.root, opts.runtime.clone(), models.clone(),
-            ));
+            let dynamic_savings = if let Some(root) = &root {
+                root.dynamic_savings.clone().ok_or_else(|| unavailable("Root execution services are unavailable."))?
+            } else {
+                Arc::new(crate::provider::usage::DynamicThinkingReporter::new(
+                    opts.runtime.clone(), identity.root.clone(), models.clone(),
+                ))
+            };
             if opts.dynamic_thinking {
-                opts.dynamic_thinking_savings = dynamic_savings.clone().map(|reporter| reporter as _);
+                opts.dynamic_thinking_savings = Some(dynamic_savings.clone());
             }
             for package in &comp.packages {
                 let ext = (self.extensions)(package)
@@ -680,9 +712,7 @@ impl Registry {
                 let mut binding = opts.actions.binding(runtime.clone());
                 binding.ui = ui.create_extension_ui(package)?;
                 binding.services=services.clone();
-                binding.automation.savings = dynamic_savings
-                    .as_ref()
-                    .map(|writer| writer.for_extension(package));
+                binding.automation.savings = Some(dynamic_savings.for_extension(package));
                 binding.actions = projected_actions.clone();
                 binding.agent_dir = dir.to_string_lossy().into_owned();
                 if !matches!(
@@ -725,7 +755,6 @@ impl Registry {
                 .iter()
                 .any(|r| r["use"] == "@felan-ai/felan/providers/savings")
             {
-                let root = self.entry(&identity.root).ok();
                 let project = root.as_ref().map_or(cwd.as_path(), |entry| entry.runtime.cwd());
                 let ext = crate::savings_command::SavingsExtension::new(identity.root.clone(), project);
                 let mut binding = opts.actions.binding(runtime.clone());
@@ -862,7 +891,7 @@ impl Registry {
                 services,
                 engine: engine.clone(),
                 execution_limits,
-                dynamic_savings,
+                dynamic_savings: Some(dynamic_savings),
                 actions,
                 projection,
                 model_registry: registry,

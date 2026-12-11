@@ -842,53 +842,6 @@ use felan_extension::{
     providers::ModelRuntime,
 };
 
-#[cfg(unix)]
-pub(crate) fn bind_savings(
-    registry: &crate::registry::Registry,
-    root: &str,
-    runtime: Arc<dyn AgentRuntime>,
-    models: Arc<dyn ModelRuntime>,
-) -> Arc<DynamicThinkingReporter> {
-    use std::sync::Weak;
-    type Writers = HashMap<(String, String), Weak<DynamicThinkingReporter>>;
-    static WRITERS: LazyLock<Mutex<Writers>> = LazyLock::new(Mutex::default);
-
-    if let Some(writer) = registry
-        .entry(root)
-        .ok()
-        .and_then(|entry| entry.dynamic_savings.clone())
-    {
-        return writer;
-    }
-    let key = (
-        registry.input.owner.identity().instance_id.clone(),
-        root.to_owned(),
-    );
-    let mut writers = WRITERS.lock().unwrap();
-    writers.retain(|_, writer| writer.strong_count() > 0);
-    if let Some(writer) = writers.get(&key).and_then(Weak::upgrade) {
-        return writer;
-    }
-    // A client can attach to a child before its root is resident.
-    let project = registry
-        .input
-        .store
-        .lock()
-        .unwrap()
-        .find_session_metadata(root)
-        .ok()
-        .flatten()
-        .and_then(|row| row["cwd"].as_str().map(PathBuf::from));
-    let writer = Arc::new(DynamicThinkingReporter::new(
-        runtime,
-        root.to_owned(),
-        models,
-        project.as_deref(),
-    ));
-    writers.insert(key, Arc::downgrade(&writer));
-    writer
-}
-
 pub(crate) struct DynamicThinkingReporter {
     runtime: Arc<dyn AgentRuntime>,
     models: Arc<dyn ModelRuntime>,
@@ -910,18 +863,12 @@ struct ExtensionReporter {
 }
 
 impl DynamicThinkingReporter {
-    fn new(
+    pub(crate) fn new(
         runtime: Arc<dyn AgentRuntime>,
         root_id: String,
         models: Arc<dyn ModelRuntime>,
-        project: Option<&Path>,
     ) -> Self {
-        let project_key = hash(
-            project
-                .unwrap_or_else(|| runtime.cwd())
-                .to_string_lossy()
-                .as_bytes(),
-        );
+        let project_key = hash(runtime.cwd().to_string_lossy().as_bytes());
         Self {
             runtime,
             models,

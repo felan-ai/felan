@@ -117,6 +117,14 @@ function exploreFiles(i) {
   }));
 }
 
+function rootState(i) {
+  const db = new DatabaseSync(join(i.agent, 'daemon-control/control.sqlite'), { readOnly: true });
+  try {
+    const { residency, revision } = JSON.parse(db.prepare('SELECT data FROM sessions WHERE id = ?').get(root).data);
+    return { residency, revision };
+  } finally { db.close(); }
+}
+
 function writerFiles(i) {
   const files = tree(join(i.agent, savingsRoot), file => file.endsWith('.json') ? JSON.parse(readFileSync(file, 'utf8')) : readFileSync(file, 'utf8'));
   function entry(row) {
@@ -247,7 +255,8 @@ async function capture(name, kind) {
   let fixture, peer;
   try {
     const withoutRtk = name === 'explore-receipt-no-rtk';
-    const childFirst = name === 'explore-receipt-child-first';
+    const recordListing = name === 'child-first-listing';
+    const childFirst = name === 'explore-receipt-child-first' || recordListing;
     const extensionConfig = { rtkOptimizer: { trackSavings: !withoutRtk } };
     const builtinExtensions = { rtkOptimizer: true, powerline: name === 'writer-compaction',
       memory: false, codebaseMemory: false, sessionTitle: false };
@@ -281,11 +290,19 @@ async function capture(name, kind) {
     }
     await send('hello', { clientVersion: FELAN_VERSION, protocol: 1, kind: 'headless',
       interactionKinds: ['form'], capabilities: [], target: protocolTarget(i.resolved) });
+    const listingNames = new Map([[root, '<root>'], [child, '<child>'], [i.work, '<cwd>']]);
+    async function residency() {
+      const { entries } = await send('sessions.list', { cwd: i.work });
+      const listing = JSON.parse(JSON.stringify(entries, (_, value) => listingNames.get(value) ?? value));
+      return { root: rootState(i), listing };
+    }
+    const beforeAttach = recordListing && await residency();
     const listed = kind && (await send('sessions.list', { cwd: i.work })).entries.find(row => row.session === root);
     const late = 'late-legacy';
     const attaching = childFirst ? child : kind === 'attach-does-not-save' ? late : root;
     if (attaching === late) transcript(i, late, { legacy: true });
     const { attachmentId } = await send('attach', { expected: live.identity }, attaching);
+    const afterAttach = recordListing && await residency();
     if (name === 'explore-receipt' || withoutRtk) {
       const { items } = await send('executions.list', {}, root);
       assert.equal(items.length, 1);
@@ -293,14 +310,17 @@ async function capture(name, kind) {
       assert.equal(items[0].state, 'completed');
       assert(items[0].usage?.input > 0);
     }
-    const rootResidency = childFirst && (await send('sessions.list', { root })).entries.find(row => row.session === root)?.residency;
+    const rootResidency = name === 'explore-receipt-child-first'
+      && (await send('sessions.list', { root })).entries.find(row => row.session === root)?.residency;
     if (name === 'writer-compaction') assert(await until(() => !existsSync(join(i.agent, savingsRoot,
       'writers', writers.expired, '1.json')) && !existsSync(join(i.agent, savingsRoot, 'writers', writers['with-sidecar'], '1.json')), 5000),
     'The usage refresh did not compact expired generations.');
     await send('detach', { attachmentId }, attaching);
+    const afterDetach = recordListing && await residency();
     peer.close();
     await stop(live.child);
     fixture.verify();
+    if (recordListing) return { beforeAttach, afterAttach, afterDetach };
     if (childFirst) return { 'storage/sessions/<root>/savings': exploreFiles(i), rootResidency };
     if (name === 'explore-receipt' || withoutRtk) {
       const files = { 'storage/sessions/<root>/savings': exploreFiles(i) };
@@ -346,7 +366,7 @@ async function capture(name, kind) {
   }
 }
 
-const cases = ['explore-receipt', 'explore-receipt-no-rtk', 'explore-receipt-child-first', 'writer-compaction', 'legacy-cache', ...Object.keys(hintGroups)];
+const cases = ['explore-receipt', 'explore-receipt-no-rtk', 'explore-receipt-child-first', 'child-first-listing', 'writer-compaction', 'legacy-cache', ...Object.keys(hintGroups)];
 const only = process.env.FELAN_COMPARE_ONLY?.split(',') ?? cases;
 assert(only.length > 0 && only.every(name => cases.includes(name)));
 await waitForComparisonSlot();

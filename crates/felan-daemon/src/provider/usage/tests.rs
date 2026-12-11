@@ -247,7 +247,6 @@ async fn savings_reporters_share_one_writer_and_keep_distinct_producers() {
         Arc::new(runtime),
         "root".into(),
         Arc::new(felan_models::ModelRegistry::load(root.clone())),
-        None,
     ));
     let measurement = || {
         let outcome = || SavingsOutcome {

@@ -1,0 +1,161 @@
+{
+  "beforeAttach": {
+    "root": {
+      "residency": "evicted",
+      "revision": 1
+    },
+    "listing": [
+      {
+        "session": "<child>",
+        "root": "<root>",
+        "parent": "<root>",
+        "cwd": "<cwd>",
+        "revision": 1,
+        "state": "open",
+        "residency": "evicted",
+        "title": "",
+        "model": {
+          "provider": "m1",
+          "id": "script"
+        },
+        "lastActivity": 1641168000000,
+        "run": {
+          "state": "idle"
+        },
+        "policy": {
+          "effective": "host-default",
+          "generation": 0
+        },
+        "preview": "Inspect the violet bicycle."
+      },
+      {
+        "session": "<root>",
+        "root": "<root>",
+        "cwd": "<cwd>",
+        "revision": 1,
+        "state": "open",
+        "residency": "evicted",
+        "title": "",
+        "model": {
+          "provider": "m1",
+          "id": "script"
+        },
+        "lastActivity": 1641168000000,
+        "run": {
+          "state": "idle"
+        },
+        "policy": {
+          "effective": "host-default",
+          "generation": 0
+        },
+        "preview": "Inspect the violet bicycle."
+      }
+    ]
+  },
+  "afterAttach": {
+    "root": {
+      "residency": "warm",
+      "revision": 4100
+    },
+    "listing": [
+      {
+        "session": "<child>",
+        "root": "<root>",
+        "parent": "<root>",
+        "cwd": "<cwd>",
+        "revision": 10,
+        "state": "open",
+        "residency": "warm",
+        "title": "Fixture child",
+        "model": {
+          "provider": "m1",
+          "id": "script"
+        },
+        "lastActivity": 1641168000000,
+        "run": {
+          "state": "idle"
+        },
+        "policy": {
+          "effective": "host-default",
+          "generation": 0
+        },
+        "preview": "Inspect the violet bicycle."
+      },
+      {
+        "session": "<root>",
+        "root": "<root>",
+        "cwd": "<cwd>",
+        "revision": 10,
+        "state": "open",
+        "residency": "warm",
+        "title": "Fixture bicycle",
+        "model": {
+          "provider": "m1",
+          "id": "script"
+        },
+        "lastActivity": 1641168000000,
+        "run": {
+          "state": "idle"
+        },
+        "policy": {
+          "effective": "host-default",
+          "generation": 0
+        },
+        "preview": "Inspect the violet bicycle."
+      }
+    ]
+  },
+  "afterDetach": {
+    "root": {
+      "residency": "warm",
+      "revision": 4100
+    },
+    "listing": [
+      {
+        "session": "<child>",
+        "root": "<root>",
+        "parent": "<root>",
+        "cwd": "<cwd>",
+        "revision": 10,
+        "state": "open",
+        "residency": "warm",
+        "title": "Fixture child",
+        "model": {
+          "provider": "m1",
+          "id": "script"
+        },
+        "lastActivity": 1641168000000,
+        "run": {
+          "state": "idle"
+        },
+        "policy": {
+          "effective": "host-default",
+          "generation": 0
+        },
+        "preview": "Inspect the violet bicycle."
+      },
+      {
+        "session": "<root>",
+        "root": "<root>",
+        "cwd": "<cwd>",
+        "revision": 10,
+        "state": "open",
+        "residency": "warm",
+        "title": "Fixture bicycle",
+        "model": {
+          "provider": "m1",
+          "id": "script"
+        },
+        "lastActivity": 1641168000000,
+        "run": {
+          "state": "idle"
+        },
+        "policy": {
+          "effective": "host-default",
+          "generation": 0
+        },
+        "preview": "Inspect the violet bicycle."
+      }
+    ]
+  }
+}
