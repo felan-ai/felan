@@ -1,0 +1,56 @@
+[
+  {
+    "name": "openai-responses",
+    "kind": "refused",
+    "timeoutMs": 5000,
+    "errorMessage": "Connection error.: connect ECONNREFUSED 127.0.0.1:<port>"
+  },
+  {
+    "name": "openai-responses",
+    "kind": "reset",
+    "timeoutMs": 5000,
+    "errorMessage": "Connection error.: read ECONNRESET"
+  },
+  {
+    "name": "openai-responses",
+    "kind": "headers-timeout",
+    "timeoutMs": 200,
+    "errorMessage": "Request timed out.: This operation was aborted (20)"
+  },
+  {
+    "name": "azure-openai-responses",
+    "kind": "refused",
+    "timeoutMs": 5000,
+    "errorMessage": "Connection error.: connect ECONNREFUSED 127.0.0.1:<port>"
+  },
+  {
+    "name": "azure-openai-responses",
+    "kind": "reset",
+    "timeoutMs": 5000,
+    "errorMessage": "Connection error.: read ECONNRESET"
+  },
+  {
+    "name": "azure-openai-responses",
+    "kind": "headers-timeout",
+    "timeoutMs": 200,
+    "errorMessage": "Request timed out.: This operation was aborted (20)"
+  },
+  {
+    "name": "openai-codex-responses",
+    "kind": "refused",
+    "timeoutMs": 5000,
+    "errorMessage": "fetch failed: connect ECONNREFUSED 127.0.0.1:<port>"
+  },
+  {
+    "name": "openai-codex-responses",
+    "kind": "reset",
+    "timeoutMs": 5000,
+    "errorMessage": "fetch failed: read ECONNRESET"
+  },
+  {
+    "name": "openai-codex-responses",
+    "kind": "headers-timeout",
+    "timeoutMs": 200,
+    "errorMessage": "Codex SSE response headers timed out after 200ms"
+  }
+]

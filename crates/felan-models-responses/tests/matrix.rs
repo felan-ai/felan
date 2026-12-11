@@ -278,17 +278,25 @@ async fn codex_stream_options_reach_the_http_request() {
 }
 
 #[test]
-#[ignore = "regenerates the HTTP and WebSocket recordings using Pi 1.8.0"]
-fn regenerate_reference() {
-    for script in ["generate.mjs", "generate-websocket.mjs"] {
+#[ignore = "checks the recordings against Pi 1.8.0 and Node 22.23.4"]
+fn references_match_live_pi() {
+    for script in [
+        "generate.mjs",
+        "generate-websocket.mjs",
+        "generate-connection-errors.mjs",
+    ] {
         let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
             .join("tests")
             .join(script);
-        match std::process::Command::new("node").arg(path).status() {
-            Ok(status) => assert!(status.success(), "Pi recording failed: {status}"),
+        match std::process::Command::new("node")
+            .arg(path)
+            .arg("--check")
+            .status()
+        {
+            Ok(status) => assert!(status.success(), "Pi recording check failed: {status}"),
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
                 eprintln!(
-                    "Skipping regeneration: Node is not installed. Rust replay uses checked-in recordings."
+                    "Skipping recording checks: Node is not installed. Rust replay uses checked-in recordings."
                 );
                 break;
             }

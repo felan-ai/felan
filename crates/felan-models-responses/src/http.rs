@@ -9,6 +9,9 @@ use futures::StreamExt;
 use reqwest::{Client, Url, header::HeaderMap};
 use serde_json::Value;
 use std::{
+    error::Error as _,
+    io::{self, ErrorKind},
+    net::IpAddr,
     sync::LazyLock,
     time::{Duration, SystemTime, UNIX_EPOCH},
 };
@@ -253,6 +256,33 @@ fn delay(
     });
     Ok(Duration::from_millis(ms.clamp(0., i32::MAX as f64) as u64))
 }
+
+fn connection_error(error: reqwest::Error, codex: bool) -> String {
+    let prefix = if codex {
+        "fetch failed"
+    } else {
+        "Connection error."
+    };
+    let kind = std::iter::successors(error.source(), |&cause| cause.source())
+        .filter_map(|cause| cause.downcast_ref::<io::Error>())
+        .map(io::Error::kind)
+        .last();
+    match kind {
+        Some(ErrorKind::ConnectionRefused)
+            if let Some(url) = error.url()
+                && let Some(host) = url.host_str()
+                && let Ok(ip) = host.trim_matches(['[', ']']).parse::<IpAddr>()
+                && let Some(port) = url.port_or_known_default() =>
+        {
+            format!("{prefix}: connect ECONNREFUSED {ip}:{port}")
+        }
+        Some(ErrorKind::ConnectionReset) if !error.is_connect() => {
+            format!("{prefix}: read ECONNRESET")
+        }
+        _ => format!("{prefix}: {}", error.without_url()),
+    }
+}
+
 async fn send(
     m: &Model,
     o: &ResponsesOptions,
@@ -288,18 +318,12 @@ async fn send(
                         if codex {
                             format!("Codex SSE response headers timed out after {ms}ms")
                         } else {
-                            "Request timed out.".into()
+                            "Request timed out.: This operation was aborted (20)".into()
                         }
                     })?,
                 None => send.await,
             }
-            .map_err(|e| {
-                if codex {
-                    format!("fetch failed: {}", e.without_url())
-                } else {
-                    format!("Connection error.: {}", e.without_url())
-                }
-            })
+            .map_err(|e| connection_error(e, codex))
         };
         let resp = tokio::select! {biased;_=o.signal.cancelled()=>return Err(aborted.into()),r=wait_headers=>r};
         let (headers, raw) = match resp {

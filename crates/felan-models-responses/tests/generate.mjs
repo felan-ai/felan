@@ -1,6 +1,6 @@
 import { createServer } from "node:http";
 import { once } from "node:events";
-import { access, writeFile } from "node:fs/promises";
+import { access, readFile, writeFile } from "node:fs/promises";
 import assert from "node:assert/strict";
 
 const pi = new URL(
@@ -17,6 +17,12 @@ try {
 }
 const { PI_AI_VERSION } = await import(new URL("utils/version.js", pi));
 assert.equal(PI_AI_VERSION, "1.8.0");
+const check = process.argv.includes("--check");
+async function save(name, contents) {
+  const file = new URL(name, import.meta.url);
+  if (check) assert.equal(await readFile(file, "utf8"), contents, name);
+  else await writeFile(file, contents);
+}
 const ids = [
   "openai-responses",
   "azure-openai-responses",
@@ -697,15 +703,15 @@ try {
     }
     assert.equal(c.requests.length, c.responses.length, c.name);
   }
-  await writeFile(
-    new URL("platform.json", import.meta.url),
+  await save(
+    "platform.json",
     JSON.stringify({ platform: process.platform, arch: process.arch }) + "\n",
   );
-  await writeFile(
-    new URL("matrix.json", import.meta.url),
+  await save(
+    "matrix.json",
     JSON.stringify(fixtures, null, 2) + "\n",
   );
-  console.log(`Recorded ${fixtures.length} Pi cases.`);
+  console.log(`${check ? "Checked" : "Recorded"} ${fixtures.length} Pi cases.`);
 } finally {
   server.closeAllConnections();
   server.close();

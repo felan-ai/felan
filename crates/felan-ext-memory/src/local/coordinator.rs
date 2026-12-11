@@ -594,7 +594,12 @@ impl LocalMemoryCoordinator {
                         .map(|date| date + self.options.debounce)
                 })
                 .unwrap_or_else(|| self.now());
-            self.start_timer(project, at, false);
+            if at <= self.now() {
+                project.cancel_timer(false);
+                self.launch(project, false, None);
+            } else {
+                self.start_timer(project, at, false);
+            }
         } else {
             project.cancel_timer(false);
             let mut details = lock(&project.details);
@@ -745,8 +750,9 @@ impl LocalMemoryCoordinator {
                 }
             }
             work.done.cancel();
+            this.start_recovery(&project);
+            this.schedule_pending(&project).await;
             this.changed();
-            this.kick(project);
         });
     }
 

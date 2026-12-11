@@ -17,7 +17,7 @@ Keep the adapter or a clone across turns. It retains idle sockets for five minut
 
 ## Reference tests
 
-`cargo test -p felan-models-responses` replays the saved data without Node, credentials or remote servers. To regenerate, run `node tests/generate.mjs` and `node tests/generate-websocket.mjs` from this crate with Node 22.23.4 and the installed Pi 1.8.0 package. The ignored `regenerate_reference` test runs both generators. Only regeneration skips when Node or Pi is missing.
+`cargo test -p felan-models-responses` replays the saved data without Node, credentials or remote servers. Run `cargo test -p felan-models-responses -- --include-ignored` to check the recordings against Pi 1.8.0 on Node 22.23.4. The live check does not rewrite the recordings. To regenerate the matrix and WebSocket recordings, run `node tests/generate.mjs` and `node tests/generate-websocket.mjs` from this crate.
 
 `tests/matrix.json` records 119 HTTP cases, 112 requests and 468 assistant events. The Rust test checks each method, path, header and body, including compressed bytes. The recording uses base64 so the comparison does not have to decode and recompress a Codex request. It also checks the provider chunk hook, HTTP response status hook, assistant events and the final message or synchronous exception. Both peers verify the actual listener address before replacing its ephemeral port. OS and architecture identifiers change on a different platform. The comparison normalizes message timestamps and durations.
 
@@ -31,6 +31,8 @@ Keep the adapter or a clone across turns. It retains idle sockets for five minut
 | Routing | Azure deployment and version overrides, Codex account extraction, OpenAI and Copilot headers, OpenRouter attribution and payload replacement |
 
 `tests/websocket.json` records ten turns on a loopback WebSocket server. The replay compares 12 outgoing frame payloads byte for byte, the five upgrade paths and adapter-supplied headers, all 40 assistant events and each final message. It exercises full-context reuse, cached deltas across an output-token limit change, a connection limit retry and resending the full transcript after the server loses the continuation. A separate regression test verifies that changing credentials requires another handshake. No replay connects to a real provider.
+
+`tests/connection-errors.json` records nine loopback failures. Each adapter exercises a refused connection, a TCP reset before HTTP headers and a response header timeout. Run `node tests/generate-connection-errors.mjs --check` to compare against Pi, or omit `--check` to write a new recording when the file does not exist.
 
 ## Limits and differences
 

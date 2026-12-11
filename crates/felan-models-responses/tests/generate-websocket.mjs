@@ -1,6 +1,6 @@
 import { createServer } from "node:http";
 import { once } from "node:events";
-import { access, realpath, writeFile } from "node:fs/promises";
+import { access, readFile, realpath, writeFile } from "node:fs/promises";
 import { createRequire } from "node:module";
 import assert from "node:assert/strict";
 
@@ -178,11 +178,12 @@ try {
     }
     closeOpenAICodexWebSocketSessions(sessionId);
   }
-  await writeFile(
-    new URL("websocket.json", import.meta.url),
-    JSON.stringify(rows, null, 2) + "\n",
-  );
-  console.log(`Recorded ${rows.length} Pi WebSocket turns.`);
+  const file = new URL("websocket.json", import.meta.url);
+  const contents = JSON.stringify(rows, null, 2) + "\n";
+  const check = process.argv.includes("--check");
+  if (check) assert.equal(await readFile(file, "utf8"), contents);
+  else await writeFile(file, contents);
+  console.log(`${check ? "Checked" : "Recorded"} ${rows.length} Pi WebSocket turns.`);
 } finally {
   closeOpenAICodexWebSocketSessions();
   for (const socket of ws.clients) socket.terminate();
