@@ -1,0 +1,82 @@
+{
+  "before": [
+    {
+      "name": "root",
+      "run": "idle",
+      "residency": "evicted"
+    },
+    {
+      "name": "finished",
+      "run": "idle",
+      "residency": "warm",
+      "outcome": "completed",
+      "completed": true,
+      "pending": true
+    }
+  ],
+  "resourceBefore": [],
+  "snapshots": [
+    {
+      "name": "root",
+      "run": "idle",
+      "model": "script",
+      "history": [
+        "system",
+        "user",
+        "assistant",
+        "tool",
+        "assistant",
+        "felan-execution-completion",
+        "assistant"
+      ],
+      "treeOnHistoryBranch": true,
+      "executions": [
+        {
+          "name": "finished",
+          "status": "completed",
+          "completionPending": false
+        }
+      ],
+      "reads": [
+        {
+          "name": "finished",
+          "status": "completed",
+          "completionPending": false
+        }
+      ]
+    },
+    {
+      "name": "finished",
+      "run": "idle",
+      "model": "finished",
+      "history": [
+        "system",
+        "user",
+        "assistant"
+      ],
+      "treeOnHistoryBranch": true,
+      "executions": [],
+      "reads": []
+    }
+  ],
+  "processList": [],
+  "notifications": [],
+  "after": [
+    {
+      "name": "root",
+      "run": "idle",
+      "residency": "warm",
+      "entries": []
+    },
+    {
+      "name": "finished",
+      "run": "idle",
+      "residency": "warm",
+      "outcome": "completed",
+      "completed": true,
+      "pending": false,
+      "entries": []
+    }
+  ],
+  "resources": []
+}

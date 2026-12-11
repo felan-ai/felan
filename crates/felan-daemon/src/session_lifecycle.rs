@@ -167,6 +167,7 @@ pub(crate) enum OpenTarget<'a> {
         id: &'a str,
         path: &'a Path,
         registered: bool,
+        execution_instructions: bool,
     },
     Copy {
         session: &'a str,
@@ -186,11 +187,26 @@ impl Registry {
     pub async fn restore(self: &Arc<Self>, id: &str) -> Result<Arc<Entry>> {
         self.restore_from(id, None, false).await
     }
+    pub(crate) async fn restore_execution(self: &Arc<Self>, id: &str) -> Result<Arc<Entry>> {
+        self.restore_inner(id, None, false, true).await
+    }
+
     pub(crate) async fn restore_from(
         self: &Arc<Self>,
         id: &str,
         directory: Option<&Path>,
         require_strict: bool,
+    ) -> Result<Arc<Entry>> {
+        self.restore_inner(id, directory, require_strict, false)
+            .await
+    }
+
+    async fn restore_inner(
+        self: &Arc<Self>,
+        id: &str,
+        directory: Option<&Path>,
+        require_strict: bool,
+        execution_instructions: bool,
     ) -> Result<Arc<Entry>> {
         let _opening = self.opening.lock().await;
         self.check()?;
@@ -245,6 +261,7 @@ impl Registry {
                     id,
                     path: &path,
                     registered,
+                    execution_instructions,
                 },
             )
             .await
@@ -614,7 +631,9 @@ impl Registry {
             if let Some(s) = params["instructions"].as_str().or(params["profile"]["instructions"].as_str()) {
                 opts.append_system_prompt.push(s.into());
             }
-            opts.child_instructions = execution.and_then(|v| v["request"]["appendSystemPrompt"].as_str()).filter(|s| !s.is_empty()).map(str::to_owned);
+            if matches!(source, OpenTarget::Child(_) | OpenTarget::Resume { execution_instructions: true, .. }) {
+                opts.child_instructions = execution.and_then(|v| v["request"]["appendSystemPrompt"].as_str()).filter(|s| !s.is_empty()).map(str::to_owned);
+            }
             if let OpenTarget::Child(child) = source {
                 opts.initial_name = child["execution"]["request"]["description"].as_str().map(|s| s.split_whitespace().collect::<Vec<_>>().join(" "));
             }

@@ -1,0 +1,355 @@
+{
+  "before": [
+    {
+      "name": "root",
+      "run": "running",
+      "residency": "warm"
+    },
+    {
+      "name": "middle",
+      "run": "running",
+      "residency": "warm",
+      "completed": false,
+      "pending": false
+    },
+    {
+      "name": "sibling",
+      "run": "running",
+      "residency": "warm",
+      "completed": false,
+      "pending": false
+    },
+    {
+      "name": "first",
+      "run": "running",
+      "residency": "warm",
+      "completed": false,
+      "pending": false
+    },
+    {
+      "name": "second",
+      "run": "running",
+      "residency": "warm",
+      "completed": false,
+      "pending": false
+    }
+  ],
+  "resourceBefore": [
+    {
+      "state": "running",
+      "notice": "pending"
+    }
+  ],
+  "snapshots": [
+    {
+      "name": "root",
+      "run": "idle",
+      "model": "script",
+      "history": [
+        "system",
+        "user",
+        "assistant",
+        "tool",
+        "tool",
+        "system",
+        "felan-execution-completion",
+        "assistant"
+      ],
+      "treeOnHistoryBranch": true,
+      "executions": [
+        {
+          "name": "middle",
+          "status": "cancelled",
+          "completionPending": false
+        },
+        {
+          "name": "sibling",
+          "status": "cancelled",
+          "completionPending": false
+        },
+        {
+          "name": "first",
+          "status": "cancelled",
+          "completionPending": true
+        },
+        {
+          "name": "second",
+          "status": "cancelled",
+          "completionPending": true
+        }
+      ],
+      "reads": [
+        {
+          "name": "middle",
+          "status": "cancelled",
+          "completionPending": false
+        },
+        {
+          "name": "sibling",
+          "status": "cancelled",
+          "completionPending": false
+        }
+      ]
+    },
+    {
+      "name": "middle",
+      "run": "idle",
+      "model": "middle",
+      "history": [
+        "system",
+        "user",
+        "assistant",
+        "tool",
+        "tool",
+        "system",
+        "felan-execution-completion",
+        "assistant"
+      ],
+      "treeOnHistoryBranch": true,
+      "executions": [
+        {
+          "name": "first",
+          "status": "cancelled",
+          "completionPending": false
+        },
+        {
+          "name": "second",
+          "status": "cancelled",
+          "completionPending": false
+        }
+      ],
+      "reads": [
+        {
+          "name": "first",
+          "status": "cancelled",
+          "completionPending": false
+        },
+        {
+          "name": "second",
+          "status": "cancelled",
+          "completionPending": false
+        }
+      ]
+    },
+    {
+      "name": "first",
+      "run": "interrupted",
+      "model": "first",
+      "history": [
+        "system",
+        "user"
+      ],
+      "treeOnHistoryBranch": true,
+      "executions": [],
+      "reads": []
+    },
+    {
+      "name": "second",
+      "run": "interrupted",
+      "model": "second",
+      "history": [
+        "system",
+        "user"
+      ],
+      "treeOnHistoryBranch": true,
+      "executions": [],
+      "reads": []
+    },
+    {
+      "name": "sibling",
+      "run": "interrupted",
+      "model": "sibling",
+      "history": [
+        "system",
+        "user",
+        "assistant",
+        "tool"
+      ],
+      "treeOnHistoryBranch": true,
+      "executions": [],
+      "reads": []
+    }
+  ],
+  "processList": [
+    {
+      "name": "sibling",
+      "state": "running"
+    }
+  ],
+  "notifications": [
+    {
+      "name": "sibling",
+      "type": "process.updated",
+      "state": "exited"
+    },
+    {
+      "name": "sibling",
+      "type": "run.updated",
+      "state": "running"
+    },
+    {
+      "name": "sibling",
+      "type": "branch.updated"
+    },
+    {
+      "name": "sibling",
+      "type": "presentation.updated"
+    },
+    {
+      "name": "sibling",
+      "type": "run.updated",
+      "state": "idle"
+    },
+    {
+      "name": "sibling",
+      "type": "process.updated",
+      "state": "exited"
+    },
+    {
+      "name": "sibling",
+      "type": "message.completed",
+      "role": "system"
+    },
+    {
+      "name": "sibling",
+      "type": "message.completed",
+      "role": "custom",
+      "customType": "felan-background-bash-completion"
+    },
+    {
+      "name": "sibling",
+      "type": "message.completed",
+      "role": "assistant"
+    },
+    {
+      "name": "sibling",
+      "type": "presentation.removed"
+    },
+    {
+      "name": "sibling",
+      "type": "branch.updated"
+    }
+  ],
+  "after": [
+    {
+      "name": "root",
+      "run": "idle",
+      "residency": "warm",
+      "entries": [
+        {
+          "type": "message",
+          "role": "system"
+        },
+        {
+          "type": "felan-execution-completion",
+          "notices": [
+            {
+              "name": "middle",
+              "status": "cancelled",
+              "errorCode": "host_shutdown"
+            },
+            {
+              "name": "sibling",
+              "status": "cancelled",
+              "errorCode": "host_shutdown"
+            }
+          ]
+        },
+        {
+          "type": "message",
+          "role": "assistant",
+          "stopReason": "error",
+          "text": []
+        }
+      ]
+    },
+    {
+      "name": "middle",
+      "run": "idle",
+      "residency": "warm",
+      "outcome": "cancelled",
+      "completed": true,
+      "pending": false,
+      "entries": [
+        {
+          "type": "message",
+          "role": "system",
+          "childInstructions": "removed"
+        },
+        {
+          "type": "felan-execution-completion",
+          "notices": [
+            {
+              "name": "first",
+              "status": "cancelled",
+              "errorCode": "host_shutdown"
+            },
+            {
+              "name": "second",
+              "status": "cancelled",
+              "errorCode": "host_shutdown"
+            }
+          ]
+        },
+        {
+          "type": "message",
+          "role": "assistant",
+          "stopReason": "error",
+          "text": []
+        }
+      ]
+    },
+    {
+      "name": "sibling",
+      "run": "idle",
+      "residency": "warm",
+      "outcome": "cancelled",
+      "completed": true,
+      "pending": false,
+      "entries": [
+        {
+          "type": "message",
+          "role": "system",
+          "childInstructions": "removed"
+        },
+        {
+          "type": "felan-background-bash-completion",
+          "job": {
+            "command": "while [ ! -f release-sibling ]; do sleep 0.05; done; printf sibling",
+            "status": "completed"
+          }
+        },
+        {
+          "type": "message",
+          "role": "assistant",
+          "stopReason": "error",
+          "text": []
+        }
+      ]
+    },
+    {
+      "name": "first",
+      "run": "interrupted",
+      "residency": "warm",
+      "outcome": "cancelled",
+      "completed": true,
+      "pending": false,
+      "entries": []
+    },
+    {
+      "name": "second",
+      "run": "interrupted",
+      "residency": "warm",
+      "outcome": "cancelled",
+      "completed": true,
+      "pending": false,
+      "entries": []
+    }
+  ],
+  "resources": [
+    {
+      "state": "exited",
+      "exitCode": 0
+    }
+  ]
+}

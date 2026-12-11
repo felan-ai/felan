@@ -1,0 +1,70 @@
+{
+  "before": [
+    {
+      "name": "root",
+      "run": "running",
+      "residency": "warm"
+    }
+  ],
+  "resourceBefore": [
+    {
+      "state": "exited",
+      "notice": "pending",
+      "exitCode": 0
+    }
+  ],
+  "snapshots": [
+    {
+      "name": "root",
+      "run": "running",
+      "model": "script",
+      "history": [
+        "system",
+        "user",
+        "assistant",
+        "tool",
+        "felan-background-bash-completion"
+      ],
+      "treeOnHistoryBranch": true,
+      "executions": [],
+      "reads": []
+    }
+  ],
+  "processList": [
+    {
+      "name": "root",
+      "state": "exited"
+    }
+  ],
+  "notifications": [],
+  "after": [
+    {
+      "name": "root",
+      "run": "idle",
+      "residency": "warm",
+      "entries": [
+        {
+          "type": "felan-background-bash-completion",
+          "job": {
+            "command": "while [ ! -f release-root ]; do sleep 0.05; done; printf root",
+            "status": "completed"
+          }
+        },
+        {
+          "type": "message",
+          "role": "assistant",
+          "stopReason": "stop",
+          "text": [
+            "Root read process notice."
+          ]
+        }
+      ]
+    }
+  ],
+  "resources": [
+    {
+      "state": "exited",
+      "exitCode": 0
+    }
+  ]
+}

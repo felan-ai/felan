@@ -170,7 +170,11 @@ impl Registry {
         for ancestor in ancestors.iter().rev() {
             self.restore(ancestor).await?;
         }
-        let e = self.restore(sid).await?;
+        let e = if is_execution {
+            self.restore_execution(sid).await?
+        } else {
+            self.restore(sid).await?
+        };
         // A completion can start a turn as soon as the parent is restored. That turn takes the held run's place.
         if !is_execution && self.delivering_execution_completion(sid)? {
             return Ok(());

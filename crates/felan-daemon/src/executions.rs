@@ -811,7 +811,7 @@ impl Registry {
                     "Only retained completed or recoverable executions can be continued",
                 ));
             }
-            self.restore(id).await.map_err(|_| {
+            self.restore_execution(id).await.map_err(|_| {
                 failure(
                     Code::Stale,
                     "not_steerable",
@@ -1022,10 +1022,17 @@ impl Registry {
                     && r.entry(&identity.id)
                         .is_ok_and(|e| !e.held.load(Ordering::Acquire))
                 {
-                    if let Some(job) = r.executions.jobs.lock().unwrap().get_mut(&identity.id) {
-                        job.turns += 1;
+                    let is_execution_turn = r
+                        .executions
+                        .jobs
+                        .lock()
+                        .unwrap()
+                        .get_mut(&identity.id)
+                        .map(|job| job.turns += 1)
+                        .is_some();
+                    if is_execution_turn {
+                        r.publish_executions(&identity.root, &identity.id)?;
                     }
-                    r.publish_executions(&identity.root, &identity.id)?;
                 }
                 if settled {
                     r.start_queued(&identity.root)?;
@@ -1083,13 +1090,17 @@ impl Registry {
         let active = entry.engine.is_streaming();
         let closing = entry.closing.load(Ordering::Acquire);
         let rows = self.execution_rows(parent, false)?;
-        if rows.is_empty()
-            || !aborted
-                && matches!(
-                self.input.store.lock().unwrap().session_metadata(parent)?["execution"]["outcome"]
-                    .as_str(),
+        if rows.is_empty() {
+            return Ok(());
+        }
+        let parent_row = self.input.store.lock().unwrap().session_metadata(parent)?;
+        let execution = &parent_row["execution"];
+        if !aborted
+            && matches!(
+                execution["outcome"].as_str(),
                 Some("cancelled" | "timed_out")
             )
+            && execution["error"]["code"] != "host_shutdown"
         {
             return Ok(());
         }
