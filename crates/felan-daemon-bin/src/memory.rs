@@ -12,8 +12,13 @@ use felan_ext_memory::{
     daemon_provider::{MemoryScheduler, MemorySchedulerOptions},
     local::dreamer::{MemoryWorkerFactory, MemoryWorkerRequest},
 };
-use felan_extension::services::*;
-use std::sync::{Arc, OnceLock};
+use felan_extension::{providers::SessionModels, services::*};
+use felan_models::ModelReference;
+use felan_runtime::CancellationToken;
+use std::{
+    path::Path,
+    sync::{Arc, OnceLock},
+};
 
 pub(crate) const SPEC: &str = "@felan-ai/ext-memory/daemon";
 pub(crate) const IDENTITY: &str = "felan-daemon-bin/memory/v1";
@@ -99,6 +104,69 @@ impl ProviderFactory for Factory {
 fn unavailable_service(message: String) -> Error {
     Error::new("unavailable", message)
 }
+
+struct Maintenance(Arc<dyn HostMaintenance>);
+
+#[async_trait]
+impl HostMaintenance for Maintenance {
+    fn agent_dir(&self) -> &Path {
+        self.0.agent_dir()
+    }
+    fn model_runtime(&self) -> &SessionModels {
+        self.0.model_runtime()
+    }
+    fn signal(&self) -> CancellationToken {
+        self.0.signal()
+    }
+    async fn allowed_models(
+        &self,
+        signal: Option<&CancellationToken>,
+    ) -> felan_extension::Result<Option<Vec<ModelReference>>> {
+        self.0.allowed_models(signal).await
+    }
+    fn sessions(
+        &self,
+        selector: SessionsSelector,
+    ) -> felan_extension::Result<Arc<dyn SessionsHistory>> {
+        Ok(Arc::new(MaintenanceHistory(self.0.sessions(selector)?)))
+    }
+    fn workers(&self) -> &dyn WorkerLauncher {
+        self.0.workers()
+    }
+}
+
+struct MaintenanceHistory(Arc<dyn SessionsHistory>);
+
+#[async_trait]
+impl SessionsHistory for MaintenanceHistory {
+    fn current(&self) -> SessionRef {
+        self.0.current()
+    }
+    async fn list(
+        &self,
+        _: HistoryScope,
+        options: PageOptions,
+    ) -> SessionResult<Page<HistoryInfo>> {
+        // A maintenance reader has no current session. Its selector sets visibility.
+        self.0.list(HistoryScope::Visible, options).await
+    }
+    async fn history(
+        &self,
+        id: &str,
+        at: Option<&Revision>,
+        options: PageOptions,
+    ) -> SessionResult<HistoryPage> {
+        self.0.history(id, at, options).await
+    }
+    async fn checkpoint(
+        &self,
+        id: &str,
+        signal: Option<&CancellationToken>,
+    ) -> SessionResult<Checkpoint> {
+        self.0.checkpoint(id, signal).await
+    }
+}
+
 #[derive(Default)]
 struct Scheduler(OnceLock<Arc<MemoryScheduler>>);
 #[async_trait]
@@ -133,7 +201,7 @@ impl ProviderHooks for Hooks {
                 unavailable_service("Memory scheduler requires host maintenance".into())
             })?;
         let scheduler = MemoryScheduler::new(
-            maintenance,
+            Arc::new(Maintenance(maintenance)),
             self.models.clone(),
             MemorySchedulerOptions {
                 worker_factory: Some(Arc::new(Worker)),

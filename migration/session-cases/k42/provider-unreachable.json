@@ -1,0 +1,258 @@
+{
+  "views": {
+    "list": [
+      {
+        "session": "$root",
+        "root": "$root",
+        "title": "",
+        "state": "open",
+        "run": "idle"
+      },
+      {
+        "session": "$run",
+        "parent": "$root",
+        "root": "$root",
+        "title": "Memory: bikes",
+        "state": "closed",
+        "run": "idle"
+      }
+    ],
+    "children": [
+      {
+        "session": "$run",
+        "parent": "$root",
+        "root": "$root",
+        "title": "Memory: bikes",
+        "state": "closed",
+        "run": "idle"
+      }
+    ],
+    "executions": []
+  },
+  "rows": [
+    {
+      "id": "$evidence1",
+      "root": "$evidence1",
+      "cwd": "$cwd",
+      "title": "",
+      "state": "open",
+      "residency": "evicted",
+      "run": "idle",
+      "model": {
+        "provider": "m1",
+        "id": "script"
+      },
+      "thinking": "off",
+      "hasExecution": false
+    },
+    {
+      "id": "$evidence2",
+      "root": "$evidence2",
+      "cwd": "$cwd",
+      "title": "",
+      "state": "open",
+      "residency": "evicted",
+      "run": "idle",
+      "model": {
+        "provider": "m1",
+        "id": "script"
+      },
+      "thinking": "off",
+      "hasExecution": false
+    },
+    {
+      "id": "$evidence3",
+      "root": "$evidence3",
+      "cwd": "$cwd",
+      "title": "",
+      "state": "open",
+      "residency": "evicted",
+      "run": "idle",
+      "model": {
+        "provider": "m1",
+        "id": "script"
+      },
+      "thinking": "off",
+      "hasExecution": false
+    },
+    {
+      "id": "$evidence4",
+      "root": "$evidence4",
+      "cwd": "$cwd",
+      "title": "",
+      "state": "open",
+      "residency": "evicted",
+      "run": "idle",
+      "model": {
+        "provider": "m1",
+        "id": "script"
+      },
+      "thinking": "off",
+      "hasExecution": false
+    },
+    {
+      "id": "$evidence5",
+      "root": "$evidence5",
+      "cwd": "$cwd",
+      "title": "",
+      "state": "open",
+      "residency": "evicted",
+      "run": "idle",
+      "model": {
+        "provider": "m1",
+        "id": "script"
+      },
+      "thinking": "off",
+      "hasExecution": false
+    },
+    {
+      "id": "$root",
+      "root": "$root",
+      "cwd": "$cwd",
+      "title": "",
+      "state": "open",
+      "residency": "evicted",
+      "run": "idle",
+      "model": {
+        "provider": "m1",
+        "id": "script"
+      },
+      "thinking": "off",
+      "hasExecution": false
+    },
+    {
+      "id": "$run",
+      "root": "$root",
+      "parent": "$root",
+      "cwd": "$cwd",
+      "title": "Memory: bikes",
+      "state": "closed",
+      "residency": "evicted",
+      "run": "idle",
+      "model": {
+        "provider": "openai-codex",
+        "id": "gpt-6-luna"
+      },
+      "thinking": "medium",
+      "profile": {
+        "allowedTools": [
+          "read",
+          "ls",
+          "grep",
+          "edit",
+          "write",
+          "remove_memory_page"
+        ]
+      },
+      "hasExecution": false
+    }
+  ],
+  "retainedRun": {
+    "status": "failed",
+    "phase": "model",
+    "model": {
+      "provider": "openai-codex",
+      "id": "gpt-6-luna",
+      "thinking": "medium"
+    },
+    "error": "fetch failed: connect ECONNREFUSED 127.0.0.1:$port",
+    "checkpoints": [
+      "$evidence1",
+      "$evidence2",
+      "$evidence3",
+      "$evidence4",
+      "$evidence5"
+    ]
+  },
+  "entries": [
+    {
+      "type": "session"
+    },
+    {
+      "type": "session_info"
+    },
+    {
+      "type": "custom",
+      "customType": "felan-memory-run",
+      "phase": "materialize",
+      "status": "started"
+    },
+    {
+      "type": "custom",
+      "customType": "felan-memory-run",
+      "phase": "model",
+      "status": "started"
+    },
+    {
+      "type": "custom",
+      "customType": "felan-memory-run",
+      "phase": "model",
+      "status": "started"
+    },
+    {
+      "type": "custom",
+      "customType": "felan-memory-run",
+      "phase": "model",
+      "status": "started"
+    },
+    {
+      "type": "model_change"
+    },
+    {
+      "type": "thinking_level_change"
+    },
+    {
+      "type": "custom",
+      "customType": "felan-memory-run",
+      "phase": "model",
+      "status": "started"
+    },
+    {
+      "type": "message",
+      "role": "system"
+    },
+    {
+      "type": "message",
+      "role": "user",
+      "textBytes": 2228
+    },
+    {
+      "type": "message",
+      "role": "assistant",
+      "stopReason": "error"
+    },
+    {
+      "type": "custom",
+      "customType": "felan-memory-run",
+      "phase": "model",
+      "status": "started"
+    },
+    {
+      "type": "custom",
+      "customType": "felan-memory-run",
+      "phase": "model",
+      "status": "failed"
+    }
+  ],
+  "requests": [],
+  "notifications": [
+    {
+      "session": "$root",
+      "change": "presentation.updated",
+      "presentation": "memory",
+      "text": "Memory: processing · 5 pending"
+    },
+    {
+      "session": "$root",
+      "change": "presentation.updated",
+      "presentation": "memory",
+      "text": "Memory: processing · 5 pending"
+    },
+    {
+      "session": "$root",
+      "change": "presentation.updated",
+      "presentation": "memory",
+      "text": "Memory: backoff · 5 pending"
+    }
+  ]
+}

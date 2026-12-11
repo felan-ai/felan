@@ -1,0 +1,17 @@
+# Automatic memory runs after restart
+
+Use Node 22.23.4, the built TypeScript workspace and a release build of `felan-daemon`. Run one comparison at a time from the worktree root. The recorder waits for the other comparison runners and gives each case an isolated runtime and a loopback provider.
+
+```sh
+node migration/session-cases/k42/record.mjs record ts
+node migration/session-cases/k42/record.mjs compare ts
+node migration/session-cases/k42/record.mjs compare /path/to/release/felan-daemon
+```
+
+`record ts` captures each case twice and refuses to replace an existing recording. Both comparison commands use TypeScript to create the state before restart. Set `FELAN_COMPARE_ONLY` to a comma-separated list of case names without `.json` to check a subset. Replace `compare` with `inspect` to print the capture without comparing it.
+
+The first daemon records one scripted turn in each of six roots with memory disabled. The recorder ages five roots by changing the stored update time and transcript modification time while the daemon is stopped. It restores the default memory setting before restart. No client sends a prompt after restart.
+
+`provider-reachable` and `provider-unreachable` attach to the sixth root. The memory extension discovers the five older roots. In the first case, the provider waits for the recorder to observe the processing notification before replying. In the second case, the fixture closes its listener before restart. Both runs leave the same closed, evicted child on TypeScript. `host-startup` seeds the project metadata before restart and does not attach until the run ends. TypeScript runs it through host maintenance and leaves a journal but no session row.
+
+The recordings keep the session row fields relevant to the run, the root-scoped session list, the parent's child list and the execution list. They also keep journal entry types and phases, the provider request's transport, model, reasoning, input and tool names, and the notifications received while the run was in progress. The recorder replaces generated identities, the workspace path and the loopback port with fixture labels. It does not filter out missing children or extra notifications.
