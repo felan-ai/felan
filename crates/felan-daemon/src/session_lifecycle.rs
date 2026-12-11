@@ -622,16 +622,8 @@ impl Registry {
             };
             opts.thinking_level = comp.thinking_level;
             opts.dynamic_thinking = comp.dynamic_thinking;
-            let dynamic_savings = if opts.runtime.classifier().is_some() {
-                if identity.parent.is_none() || opts.dynamic_thinking {
-                    opts.actions.enable_turn_classification(identity.parent.is_none());
-                }
-                self.entry(&identity.root).ok().and_then(|root| root.dynamic_savings.clone()).or_else(|| {
-                    Some(Arc::new(crate::provider::usage::DynamicThinkingReporter::new(opts.runtime.clone(), identity.root.clone())))
-                })
-            } else { None };
-            if opts.dynamic_thinking {
-                opts.dynamic_thinking_savings = dynamic_savings.clone().map(|reporter| reporter as _);
+            if opts.runtime.classifier().is_some() && (identity.parent.is_none() || opts.dynamic_thinking) {
+                opts.actions.enable_turn_classification(identity.parent.is_none());
             }
             opts.skill_paths = comp.skill_paths;
             use felan_engine::resources::LocalSkillScope;
@@ -676,12 +668,21 @@ impl Registry {
                 let ext = crate::provider::local::llama::LlamaExtension::new(router, slot.clone(), Arc::new(owner.clone()));
                 opts.runner.load(&ext, &[], opts.actions.binding(runtime.clone())).await.map_err(unavailable)?;
             }
+            let dynamic_savings = Some(crate::provider::usage::bind_savings(
+                self, &identity.root, opts.runtime.clone(), models.clone(),
+            ));
+            if opts.dynamic_thinking {
+                opts.dynamic_thinking_savings = dynamic_savings.clone().map(|reporter| reporter as _);
+            }
             for package in &comp.packages {
                 let ext = (self.extensions)(package)
                     .ok_or_else(|| unavailable(format!("Extension {package} is unavailable.")))?;
                 let mut binding = opts.actions.binding(runtime.clone());
                 binding.ui = ui.create_extension_ui(package)?;
                 binding.services=services.clone();
+                binding.automation.savings = dynamic_savings
+                    .as_ref()
+                    .map(|writer| writer.for_extension(package));
                 binding.actions = projected_actions.clone();
                 binding.agent_dir = dir.to_string_lossy().into_owned();
                 if !matches!(

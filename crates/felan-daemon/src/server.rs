@@ -912,8 +912,8 @@ mod local {
         async fn evict_idle(&self) -> Result<()> {
             self.reg().evict_idle().await
         }
-        async fn warm_legacy(&self, _: CancellationToken) -> Result<()> {
-            Ok(())
+        async fn warm_legacy(&self, signal: CancellationToken) -> Result<()> {
+            self.reg().clone().warm_legacy(signal).await
         }
         async fn restore_recovered(&self) -> Result<()> {
             let result = self.reg().restore_runs().await;

@@ -1,0 +1,28 @@
+{
+  "attach-does-not-save": {
+    "startupRewroteCache": true,
+    "rewritten": true,
+    "rewrittenAfterWarmup": false,
+    "listed": {
+      "title": "Fixture bicycle",
+      "preview": "Inspect the violet bicycle."
+    },
+    "symlink": false,
+    "legacy-session-summaries.json": {
+      "format": 1,
+      "namespace": "<namespace>",
+      "agentDir": "<agent>",
+      "entries": [
+        {
+          "key": "<path-hash>",
+          "version": "<file-version>",
+          "id": "<root>",
+          "summary": {
+            "title": "Fixture bicycle",
+            "preview": "Inspect the violet bicycle."
+          }
+        }
+      ]
+    }
+  }
+}

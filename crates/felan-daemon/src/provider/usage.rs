@@ -63,50 +63,46 @@ fn outcome(v: &Value) -> bool {
 }
 fn valid(v: &Value, archived: bool) -> bool {
     static WRITER: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^[a-f0-9-]{36}$").unwrap());
-    static PRODUCER: LazyLock<Regex> =
-        LazyLock::new(|| Regex::new(r"^[A-Za-z0-9@][A-Za-z0-9@._/-]{0,127}$").unwrap());
     (archived || v["version"] == 1)
         && v["writerId"].as_str().is_some_and(|s| WRITER.is_match(s))
         && v["sequence"]
             .as_u64()
             .is_some_and(|n| (1..=9_007_199_254_740_991).contains(&n))
         && v["updatedAt"].is_string()
-        && v["buckets"].as_array().is_some_and(|a| {
-            a.len() <= 2000
-                && a.iter().all(|b| {
-                    slug(&b["day"], 10)
-                        && slug(&b["sessionId"], 128)
-                        && slug(&b["projectKey"], 128)
-                        && b["producerId"]
-                            .as_str()
-                            .is_some_and(|s| PRODUCER.is_match(s))
-                        && matches!(
-                            b["category"].as_str(),
-                            Some(
-                                "output-optimization"
-                                    | "model-routing"
-                                    | "context-management"
-                                    | "other"
-                            )
-                        )
-                        && matches!(
-                            b["basis"]["kind"].as_str(),
-                            Some("observed-comparison" | "estimated-baseline")
-                        )
-                        && slug(&b["basis"]["method"], 128)
-                        && b.get("operation").is_none_or(|v| slug(v, 64))
-                        && b.get("tool").is_none_or(|v| slug(v, 64))
-                        && b.get("techniques").is_none_or(|v| {
-                            v.as_array()
-                                .is_some_and(|a| a.len() <= 16 && a.iter().all(|s| slug(s, 64)))
-                        })
-                        && b.get("calls")
-                            .is_none_or(|v| v.as_u64().is_some_and(|n| (1..=10000).contains(&n)))
-                        && outcome(&b["baseline"])
-                        && outcome(&b["actual"])
-                })
-        })
+        && v["buckets"]
+            .as_array()
+            .is_some_and(|a| a.len() <= 2000 && a.iter().all(valid_bucket))
 }
+fn valid_bucket(b: &Value) -> bool {
+    static PRODUCER: LazyLock<Regex> =
+        LazyLock::new(|| Regex::new(r"^[A-Za-z0-9@][A-Za-z0-9@._/-]{0,127}$").unwrap());
+    slug(&b["day"], 10)
+        && slug(&b["sessionId"], 128)
+        && slug(&b["projectKey"], 128)
+        && b["producerId"]
+            .as_str()
+            .is_some_and(|s| PRODUCER.is_match(s))
+        && matches!(
+            b["category"].as_str(),
+            Some("output-optimization" | "model-routing" | "context-management" | "other")
+        )
+        && matches!(
+            b["basis"]["kind"].as_str(),
+            Some("observed-comparison" | "estimated-baseline")
+        )
+        && slug(&b["basis"]["method"], 128)
+        && b.get("operation").is_none_or(|v| slug(v, 64))
+        && b.get("tool").is_none_or(|v| slug(v, 64))
+        && b.get("techniques").is_none_or(|v| {
+            v.as_array()
+                .is_some_and(|a| a.len() <= 16 && a.iter().all(|s| slug(s, 64)))
+        })
+        && b.get("calls")
+            .is_none_or(|v| v.as_u64().is_some_and(|n| (1..=10000).contains(&n)))
+        && outcome(&b["baseline"])
+        && outcome(&b["actual"])
+}
+
 pub(super) async fn query(
     runtime: &dyn AgentRuntime,
     p: &Value,
@@ -720,22 +716,65 @@ async fn compact_storage(
             );
             entries.push((bounds, entry));
         }
-        remove.extend(generations.into_iter().map(|(_, path)| path));
+        remove.push((writer_id, generations));
     }
     let changed = !remove.is_empty();
     if !entries.is_empty() {
         entries.sort_by(|(a, _), (b, _)| a.1.cmp(&b.1).then(a.0.cmp(&b.0)));
         write_archives(storage, now, entries, signal).await?;
     }
-    for path in remove {
-        cancelled(signal)?;
-        match storage.remove(&path, false).await {
-            Ok(()) => {}
-            Err(felan_runtime::Error::System { code, .. }) if code == "ENOENT" => {}
-            Err(error) => return Err(fail(error.to_string())),
+    for (writer, generations) in remove {
+        for (_, path) in generations {
+            cancelled(signal)?;
+            match storage.remove(&path, false).await {
+                Ok(()) => {}
+                Err(felan_runtime::Error::System { code, .. }) if code == "ENOENT" => {}
+                Err(error) => return Err(fail(error.to_string())),
+            }
         }
+        cancelled(signal)?;
+        let root = storage.root().to_path_buf();
+        tokio::task::spawn_blocking(move || remove_empty_writer(&root, &writer))
+            .await
+            .map_err(|error| fail(error.to_string()))??;
     }
     Ok(changed)
+}
+
+#[cfg(unix)]
+fn remove_empty_writer(root: &Path, writer: &str) -> Result<()> {
+    use nix::{
+        errno::Errno,
+        fcntl::{OFlag, open, openat},
+        sys::stat::Mode,
+        unistd::{UnlinkatFlags, unlinkat},
+    };
+    // Scoped storage has no rmdir. Pin the native directories without following links.
+    let flags = OFlag::O_RDONLY | OFlag::O_DIRECTORY | OFlag::O_NOFOLLOW | OFlag::O_CLOEXEC;
+    let attempt = || {
+        use std::path::Component;
+        if !root.is_absolute() {
+            return Err(Errno::ENOTDIR);
+        }
+        let mut dir = open(Path::new("/"), flags, Mode::empty())?;
+        for component in root.components().skip(1) {
+            let Component::Normal(name) = component else {
+                return Err(Errno::ENOTDIR);
+            };
+            dir = openat(&dir, name, flags, Mode::empty())?;
+        }
+        for component in ["savings", "v1", "writers"] {
+            dir = openat(&dir, component, flags, Mode::empty())?;
+        }
+        unlinkat(&dir, writer, UnlinkatFlags::RemoveDir)
+    };
+    match attempt() {
+        Ok(())
+        | Err(Errno::ENOENT | Errno::ENOTEMPTY | Errno::EEXIST | Errno::ENOTDIR | Errno::ELOOP) => {
+            Ok(())
+        }
+        Err(error) => Err(fail(error.to_string())),
+    }
 }
 
 #[cfg(unix)]
@@ -796,8 +835,63 @@ fn timestamp(now: OffsetDateTime) -> String {
     )
 }
 
+use felan_extension::{
+    automation::{
+        ComparisonKind, SavingsCategory, SavingsMeasurement, SavingsOutcome, SavingsReporter,
+    },
+    providers::ModelRuntime,
+};
+
+#[cfg(unix)]
+pub(crate) fn bind_savings(
+    registry: &crate::registry::Registry,
+    root: &str,
+    runtime: Arc<dyn AgentRuntime>,
+    models: Arc<dyn ModelRuntime>,
+) -> Arc<DynamicThinkingReporter> {
+    use std::sync::Weak;
+    type Writers = HashMap<(String, String), Weak<DynamicThinkingReporter>>;
+    static WRITERS: LazyLock<Mutex<Writers>> = LazyLock::new(Mutex::default);
+
+    if let Some(writer) = registry
+        .entry(root)
+        .ok()
+        .and_then(|entry| entry.dynamic_savings.clone())
+    {
+        return writer;
+    }
+    let key = (
+        registry.input.owner.identity().instance_id.clone(),
+        root.to_owned(),
+    );
+    let mut writers = WRITERS.lock().unwrap();
+    writers.retain(|_, writer| writer.strong_count() > 0);
+    if let Some(writer) = writers.get(&key).and_then(Weak::upgrade) {
+        return writer;
+    }
+    // A client can attach to a child before its root is resident.
+    let project = registry
+        .input
+        .store
+        .lock()
+        .unwrap()
+        .find_session_metadata(root)
+        .ok()
+        .flatten()
+        .and_then(|row| row["cwd"].as_str().map(PathBuf::from));
+    let writer = Arc::new(DynamicThinkingReporter::new(
+        runtime,
+        root.to_owned(),
+        models,
+        project.as_deref(),
+    ));
+    writers.insert(key, Arc::downgrade(&writer));
+    writer
+}
+
 pub(crate) struct DynamicThinkingReporter {
-    runtime: Arc<dyn felan_runtime::AgentRuntime>,
+    runtime: Arc<dyn AgentRuntime>,
+    models: Arc<dyn ModelRuntime>,
     root_id: String,
     project_key: String,
     writer: tokio::sync::Mutex<Writer>,
@@ -810,42 +904,74 @@ struct Writer {
     buckets: IndexMap<String, Value>,
 }
 
+struct ExtensionReporter {
+    writer: Arc<DynamicThinkingReporter>,
+    producer: String,
+}
+
 impl DynamicThinkingReporter {
-    pub(crate) fn new(runtime: Arc<dyn felan_runtime::AgentRuntime>, root_id: String) -> Self {
-        use sha2::{Digest, Sha256};
-        let project_key = hex::encode(Sha256::digest(runtime.cwd().to_string_lossy().as_bytes()));
+    fn new(
+        runtime: Arc<dyn AgentRuntime>,
+        root_id: String,
+        models: Arc<dyn ModelRuntime>,
+        project: Option<&Path>,
+    ) -> Self {
+        let project_key = hash(
+            project
+                .unwrap_or_else(|| runtime.cwd())
+                .to_string_lossy()
+                .as_bytes(),
+        );
         Self {
             runtime,
+            models,
             root_id,
             project_key,
             writer: Default::default(),
         }
     }
-}
 
-#[async_trait::async_trait]
-impl felan_extension::automation::SavingsReporter for DynamicThinkingReporter {
-    async fn report(
-        &self,
-        measurement: felan_extension::automation::SavingsMeasurement,
-    ) -> felan_extension::Result<()> {
-        use felan_extension::automation::SavingsOutcome;
-        let now = time::OffsetDateTime::now_utc();
-        let day = now.date().to_string();
-        let updated_at = timestamp(now);
-        let outcome = |value: SavingsOutcome| {
-            let tokens = value.tokens.map(|t| json!({"input":t.input as u64,"output":t.output as u64,"cacheRead":t.cache_read.unwrap_or(0.0) as u64,
-                "cacheWrite":t.cache_write.unwrap_or(0.0) as u64,"cacheWrite1h":t.cache_write_1h.unwrap_or(0.0) as u64}));
-            json!({"costUsd":value.cost_usd,"model":value.model,"tokens":tokens,"priceSource":"producer-reported"})
+    pub(crate) fn for_extension(self: &Arc<Self>, producer: &str) -> Arc<dyn SavingsReporter> {
+        Arc::new(ExtensionReporter {
+            writer: self.clone(),
+            producer: producer.into(),
+        })
+    }
+
+    async fn record(&self, producer: &str, m: SavingsMeasurement) -> felan_extension::Result<()> {
+        let invalid = || "Invalid savings measurement".to_owned();
+        let category = match m.category {
+            SavingsCategory::OutputOptimization => "output-optimization",
+            SavingsCategory::ModelRouting => "model-routing",
+            SavingsCategory::ContextManagement => "context-management",
+            SavingsCategory::Other => "other",
         };
-        let bucket = json!({"day":day,"sessionId":self.root_id,"projectKey":self.project_key,
-            "producerId":"@felan-ai/agent-core/dynamic-thinking","category":"output-optimization",
-            "operation":measurement.operation,"basis":{"kind":"estimated-baseline","method":measurement.method},
-            "calls":1,"baseline":outcome(measurement.baseline),"actual":outcome(measurement.actual)});
-        if !outcome_valid(&bucket) {
-            return Err("Invalid dynamic thinking savings measurement".into());
-        }
+        let kind = match m.kind {
+            ComparisonKind::ObservedComparison => "observed-comparison",
+            ComparisonKind::EstimatedBaseline => "estimated-baseline",
+        };
+        let baseline = self.resolve_outcome(m.baseline).ok_or_else(invalid)?;
+        let actual = self.resolve_outcome(m.actual).ok_or_else(invalid)?;
         let mut writer = self.writer.lock().await;
+        let now = OffsetDateTime::now_utc();
+        let mut bucket = json!({"day":now.date().to_string(),"sessionId":self.root_id,
+            "projectKey":self.project_key,"producerId":producer,"category":category});
+        if let Some(operation) = m.operation {
+            bucket["operation"] = json!(operation);
+        }
+        bucket["basis"] = json!({"kind":kind,"method":m.method});
+        if let Some(tool) = m.tool {
+            bucket["tool"] = json!(tool);
+        }
+        if let Some(techniques) = m.techniques {
+            bucket["techniques"] = json!(techniques);
+        }
+        bucket["calls"] = json!(m.calls.unwrap_or(1));
+        bucket["baseline"] = baseline;
+        bucket["actual"] = actual;
+        if !valid_bucket(&bucket) {
+            return Err(invalid());
+        }
         let k = key(&bucket);
         if let Some(previous) = writer.buckets.get_mut(&k) {
             merge(previous, &bucket);
@@ -855,26 +981,105 @@ impl felan_extension::automation::SavingsReporter for DynamicThinkingReporter {
                 writer.buckets.shift_remove_index(0);
             }
         }
+        if let Err(error) = self.persist(&mut writer, now).await {
+            self.runtime.logger().warn(
+                [("error".into(), json!(error.to_string()))]
+                    .into_iter()
+                    .collect(),
+                Some("Savings snapshot write failed."),
+            );
+        }
+        Ok(())
+    }
+
+    fn resolve_outcome(&self, value: SavingsOutcome) -> Option<Value> {
+        let mut result = json!({});
+        if let Some(cost) = value.cost_usd {
+            if !cost.is_finite() || cost < 0.0 {
+                return None;
+            }
+            result["costUsd"] = json!(cost);
+        }
+        if let Some(model) = &value.model {
+            result["model"] = json!(model);
+        }
+        if let Some(t) = value.tokens {
+            let read = t.cache_read.unwrap_or_default();
+            let write = t.cache_write.unwrap_or_default();
+            let long = t.cache_write_1h.unwrap_or_default();
+            if ![t.input, t.output, read, write, long]
+                .iter()
+                .all(|n| n.fract() == 0.0 && (0.0..=9_007_199_254_740_991.0).contains(n))
+            {
+                return None;
+            }
+            result["tokens"] = json!({"input":t.input as u64,"output":t.output as u64,
+                "cacheRead":read as u64,"cacheWrite":write as u64,"cacheWrite1h":long as u64});
+            if value.cost_usd.is_none()
+                && let Some(model) = value
+                    .model
+                    .and_then(|m| self.models.find(&m.provider, &m.id))
+            {
+                let c = &model.cost;
+                let input = t.input + read + write;
+                let (i, o, r, w) = c
+                    .tiers
+                    .iter()
+                    .flatten()
+                    .filter(|tier| {
+                        input > tier.input_tokens_above && tier.input_tokens_above >= 0.0
+                    })
+                    .reduce(|first, next| {
+                        if next.input_tokens_above > first.input_tokens_above {
+                            next
+                        } else {
+                            first
+                        }
+                    })
+                    .map_or((c.input, c.output, c.cache_read, c.cache_write), |tier| {
+                        (tier.input, tier.output, tier.cache_read, tier.cache_write)
+                    });
+                let cost = i * t.input / 1e6
+                    + o * t.output / 1e6
+                    + r * read / 1e6
+                    + (w * (write - long) + i * 2.0 * long) / 1e6;
+                return Some(
+                    json!({"costUsd":cost,"model":result["model"],"tokens":result["tokens"],
+                    "priceSource":"model-catalog","priceFingerprint":hash(felan_json::to_string(&json!(c)).as_bytes())}),
+                );
+            }
+        } else if value.cost_usd.is_none() {
+            return None;
+        }
+        result["priceSource"] = json!(if value.cost_usd.is_some() {
+            "producer-reported"
+        } else {
+            "unavailable"
+        });
+        Some(result)
+    }
+
+    async fn persist(&self, writer: &mut Writer, now: OffsetDateTime) -> Result<()> {
         let id = *writer.id.get_or_insert_with(uuid::Uuid::new_v4);
         writer.sequence += 1;
         let seq = writer.sequence;
         let bytes = felan_json::to_string(
-            &json!({"version":1,"writerId":id.to_string(),"sequence":seq,"updatedAt":updated_at,
+            &json!({"version":1,"writerId":id.to_string(),"sequence":seq,"updatedAt":timestamp(now),
             "buckets":writer.buckets.values().collect::<Vec<_>>()}),
         );
         if bytes.len() > MAX_SNAPSHOT_BYTES {
-            return Err("Savings snapshot exceeds size limit".into());
+            return Err(fail("Savings snapshot exceeds size limit"));
         }
         let directory = Path::new(ROOT).join("writers").join(id.to_string());
         let storage = self.runtime.storage(StorageScope::Agent);
         storage
             .mkdir(&directory, true)
             .await
-            .map_err(|e| e.to_string())?;
+            .map_err(|e| fail(e.to_string()))?;
         storage
             .write_file(&directory.join(format!("{seq}.json")), bytes.as_bytes())
             .await
-            .map_err(|e| e.to_string())?;
+            .map_err(|e| fail(e.to_string()))?;
         if seq > 4 {
             let _ = storage
                 .remove(&directory.join(format!("{}.json", seq - 4)), false)
@@ -884,8 +1089,24 @@ impl felan_extension::automation::SavingsReporter for DynamicThinkingReporter {
     }
 }
 
-fn outcome_valid(bucket: &Value) -> bool {
-    outcome(&bucket["baseline"]) && outcome(&bucket["actual"])
+fn hash(bytes: &[u8]) -> String {
+    use sha2::{Digest, Sha256};
+    hex::encode(Sha256::digest(bytes))
+}
+
+#[async_trait::async_trait]
+impl SavingsReporter for DynamicThinkingReporter {
+    async fn report(&self, measurement: SavingsMeasurement) -> felan_extension::Result<()> {
+        self.record("@felan-ai/agent-core/dynamic-thinking", measurement)
+            .await
+    }
+}
+
+#[async_trait::async_trait]
+impl SavingsReporter for ExtensionReporter {
+    async fn report(&self, measurement: SavingsMeasurement) -> felan_extension::Result<()> {
+        self.writer.record(&self.producer, measurement).await
+    }
 }
 
 #[cfg(all(test, unix))]

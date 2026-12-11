@@ -720,13 +720,14 @@ impl Registry {
                 .input
                 .owner
                 .assert_owns_path(std::path::Path::new(row["piPath"].as_str().unwrap()))?;
-            let (title, text) =
-                crate::legacy::summary(&path, id, self.input.owner.target().uid(), legacy)
-                    .unwrap_or_default();
             if legacy {
+                let (title, text) = self.legacy_summary(&path, id).unwrap_or_default();
                 item["title"] = json!(title);
+                text
+            } else {
+                crate::legacy::summary(&path, id, self.input.owner.target().uid(), false)
+                    .map_or_else(String::new, |(_, text)| text)
             }
-            text
         };
         if !legacy && !text.is_empty() {
             self.executions

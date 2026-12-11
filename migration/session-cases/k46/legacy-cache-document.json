@@ -1,0 +1,132 @@
+{
+  "json": {
+    "startupRewroteCache": true,
+    "rewritten": true,
+    "rewrittenAfterWarmup": false,
+    "listed": {
+      "title": "Fixture bicycle",
+      "preview": "Inspect the violet bicycle."
+    },
+    "symlink": false,
+    "legacy-session-summaries.json": {
+      "format": 1,
+      "namespace": "<namespace>",
+      "agentDir": "<agent>",
+      "entries": [
+        {
+          "key": "<path-hash>",
+          "version": "<file-version>",
+          "id": "<root>",
+          "summary": {
+            "title": "Fixture bicycle",
+            "preview": "Inspect the violet bicycle."
+          }
+        }
+      ]
+    }
+  },
+  "shape": {
+    "startupRewroteCache": true,
+    "rewritten": true,
+    "rewrittenAfterWarmup": false,
+    "listed": {
+      "title": "Fixture bicycle",
+      "preview": "Inspect the violet bicycle."
+    },
+    "symlink": false,
+    "legacy-session-summaries.json": {
+      "format": 1,
+      "namespace": "<namespace>",
+      "agentDir": "<agent>",
+      "entries": [
+        {
+          "key": "<path-hash>",
+          "version": "<file-version>",
+          "id": "<root>",
+          "summary": {
+            "title": "Fixture bicycle",
+            "preview": "Inspect the violet bicycle."
+          }
+        }
+      ]
+    }
+  },
+  "format": {
+    "startupRewroteCache": true,
+    "rewritten": true,
+    "rewrittenAfterWarmup": false,
+    "listed": {
+      "title": "Fixture bicycle",
+      "preview": "Inspect the violet bicycle."
+    },
+    "symlink": false,
+    "legacy-session-summaries.json": {
+      "format": 1,
+      "namespace": "<namespace>",
+      "agentDir": "<agent>",
+      "entries": [
+        {
+          "key": "<path-hash>",
+          "version": "<file-version>",
+          "id": "<root>",
+          "summary": {
+            "title": "Fixture bicycle",
+            "preview": "Inspect the violet bicycle."
+          }
+        }
+      ]
+    }
+  },
+  "agent-dir": {
+    "startupRewroteCache": true,
+    "rewritten": true,
+    "rewrittenAfterWarmup": false,
+    "listed": {
+      "title": "Fixture bicycle",
+      "preview": "Inspect the violet bicycle."
+    },
+    "symlink": false,
+    "legacy-session-summaries.json": {
+      "format": 1,
+      "namespace": "<namespace>",
+      "agentDir": "<agent>",
+      "entries": [
+        {
+          "key": "<path-hash>",
+          "version": "<file-version>",
+          "id": "<root>",
+          "summary": {
+            "title": "Fixture bicycle",
+            "preview": "Inspect the violet bicycle."
+          }
+        }
+      ]
+    }
+  },
+  "entries": {
+    "startupRewroteCache": true,
+    "rewritten": true,
+    "rewrittenAfterWarmup": false,
+    "listed": {
+      "title": "Fixture bicycle",
+      "preview": "Inspect the violet bicycle."
+    },
+    "symlink": false,
+    "legacy-session-summaries.json": {
+      "format": 1,
+      "namespace": "<namespace>",
+      "agentDir": "<agent>",
+      "entries": [
+        {
+          "key": "<path-hash>",
+          "version": "<file-version>",
+          "id": "<root>",
+          "summary": {
+            "title": "Fixture bicycle",
+            "preview": "Inspect the violet bicycle."
+          }
+        }
+      ]
+    }
+  }
+}

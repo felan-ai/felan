@@ -1,0 +1,80 @@
+{
+  "valid-orphan": {
+    "startupRewroteCache": false,
+    "rewritten": false,
+    "rewrittenAfterWarmup": false,
+    "listed": {
+      "title": "Cached title",
+      "preview": "Cached preview"
+    },
+    "symlink": false,
+    "legacy-session-summaries.json": {
+      "format": 1,
+      "namespace": "<namespace>",
+      "agentDir": "<agent>",
+      "entries": [
+        {
+          "key": "<path-hash>",
+          "version": "<file-version>",
+          "id": "<root>",
+          "summary": {
+            "title": "Cached title",
+            "preview": "Cached preview"
+          }
+        },
+        {
+          "key": "88f6811ab5d8fc6d3177f9b7609ae0fcebfda187e5046b62d38bb539e88b74d7",
+          "version": "1:2:3:4",
+          "id": "old-one",
+          "summary": {
+            "title": "Other entry",
+            "preview": ""
+          }
+        }
+      ]
+    }
+  },
+  "duplicate-key": {
+    "startupRewroteCache": false,
+    "rewritten": false,
+    "rewrittenAfterWarmup": false,
+    "listed": {
+      "title": "Last hint"
+    },
+    "symlink": false,
+    "legacy-session-summaries.json": {
+      "format": 1,
+      "namespace": "<namespace>",
+      "agentDir": "<agent>",
+      "entries": [
+        {
+          "key": "<path-hash>",
+          "version": "<file-version>",
+          "id": "<root>",
+          "summary": {
+            "title": "Cached title",
+            "preview": "Cached preview"
+          }
+        },
+        {
+          "key": "88f6811ab5d8fc6d3177f9b7609ae0fcebfda187e5046b62d38bb539e88b74d7",
+          "version": "1:2:3:4",
+          "id": "old-one",
+          "summary": {
+            "title": "Other entry",
+            "preview": ""
+          }
+        },
+        {
+          "key": "<path-hash>",
+          "version": "<file-version>",
+          "id": "<root>",
+          "summary": {
+            "title": "Last hint",
+            "preview": ""
+          }
+        }
+      ]
+    }
+  }
+}

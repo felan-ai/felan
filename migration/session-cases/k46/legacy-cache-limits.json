@@ -1,0 +1,86 @@
+{
+  "entry-limit": {
+    "startupRewroteCache": true,
+    "rewritten": true,
+    "rewrittenAfterWarmup": false,
+    "listed": {
+      "title": "Fixture bicycle",
+      "preview": "Inspect the violet bicycle."
+    },
+    "symlink": false,
+    "legacy-session-summaries.json": {
+      "format": 1,
+      "namespace": "<namespace>",
+      "agentDir": "<agent>",
+      "entries": [
+        {
+          "key": "<path-hash>",
+          "version": "<file-version>",
+          "id": "<root>",
+          "summary": {
+            "title": "Fixture bicycle",
+            "preview": "Inspect the violet bicycle."
+          }
+        }
+      ]
+    }
+  },
+  "byte-limit": {
+    "startupRewroteCache": true,
+    "rewritten": true,
+    "rewrittenAfterWarmup": false,
+    "listed": {
+      "title": "Fixture bicycle",
+      "preview": "Inspect the violet bicycle."
+    },
+    "symlink": false,
+    "legacy-session-summaries.json": {
+      "format": 1,
+      "namespace": "<namespace>",
+      "agentDir": "<agent>",
+      "entries": [
+        {
+          "key": "<path-hash>",
+          "version": "<file-version>",
+          "id": "<root>",
+          "summary": {
+            "title": "Fixture bicycle",
+            "preview": "Inspect the violet bicycle."
+          }
+        }
+      ]
+    }
+  },
+  "capacity-eviction": {
+    "startupRewroteCache": true,
+    "rewritten": true,
+    "rewrittenAfterWarmup": false,
+    "listed": {
+      "title": "Fixture bicycle",
+      "preview": "Inspect the violet bicycle."
+    },
+    "symlink": false,
+    "legacy-session-summaries.json": {
+      "count": 2048,
+      "keptFirstHint": false,
+      "oldest": {
+        "key": "6e5ce21b890d910182927df96f381312b70fef7f5bf877093857e05529c627b8",
+        "version": "1:2:3:4",
+        "id": "old-one",
+        "summary": {
+          "title": "Other entry",
+          "preview": ""
+        }
+      },
+      "newest": {
+        "key": "<path-hash>",
+        "version": "<file-version>",
+        "id": "<root>",
+        "summary": {
+          "title": "Fixture bicycle",
+          "preview": "Inspect the violet bicycle."
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,82 @@
+{
+  "storage/sessions/<root>/savings": {
+    "explore-routing": "directory",
+    "explore-routing/<child>.json": {
+      "version": 1,
+      "entry": {
+        "executionId": "<child>",
+        "parentModel": {
+          "provider": "m1",
+          "id": "large-script"
+        },
+        "usage": {
+          "input": 12,
+          "output": 3,
+          "cacheRead": 4,
+          "cacheWrite": 5,
+          "cacheWrite1h": 0,
+          "cost": 0
+        }
+      }
+    }
+  },
+  "storage/agent/savings/v1": [
+    {
+      "version": 1,
+      "writerId": "<writer>",
+      "sequence": 1,
+      "updatedAt": "<timestamp>",
+      "buckets": [
+        {
+          "day": "<today>",
+          "sessionId": "<root>",
+          "projectKey": "<project>",
+          "producerId": "@felan-ai/ext-subagents",
+          "category": "model-routing",
+          "operation": "explore-child",
+          "basis": {
+            "kind": "estimated-baseline",
+            "method": "parent-model-reprice-observed-child-usage-v1"
+          },
+          "techniques": [
+            "explore",
+            "same-usage-reprice"
+          ],
+          "calls": 1,
+          "baseline": {
+            "costUsd": 0.00022100000000000003,
+            "model": {
+              "provider": "m1",
+              "id": "large-script"
+            },
+            "tokens": {
+              "input": 12,
+              "output": 3,
+              "cacheRead": 4,
+              "cacheWrite": 5,
+              "cacheWrite1h": 0
+            },
+            "priceSource": "model-catalog",
+            "priceFingerprint": "9d9d0f395257e161872607460b7af074cb64c32e84d79cbb202dbe99eb9e9d4d"
+          },
+          "actual": {
+            "costUsd": 0,
+            "model": {
+              "provider": "m1",
+              "id": "script"
+            },
+            "tokens": {
+              "input": 12,
+              "output": 3,
+              "cacheRead": 4,
+              "cacheWrite": 5,
+              "cacheWrite1h": 0
+            },
+            "priceSource": "model-catalog",
+            "priceFingerprint": "fa5bf59f97aef039c1118de071790cdb005871d441d7f84f2ef7b76c4be68351"
+          }
+        }
+      ]
+    }
+  ]
+}

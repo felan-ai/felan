@@ -18,7 +18,7 @@ fn assert_usage(totals: Totals, reference: &Value) {
 
 fn store(files: &Value) -> (TempDir, LocalRuntimeStorage) {
     let scratch = tempfile::tempdir_in("/tmp").unwrap();
-    let root = scratch.path();
+    let root = scratch.path().canonicalize().unwrap();
     for (name, bytes) in files.as_object().unwrap() {
         let path = root.join(ROOT).join(name);
         std::fs::create_dir_all(path.parent().unwrap()).unwrap();
@@ -213,6 +213,85 @@ async fn compaction_matches_original_archive_and_live_generations() {
         }
         assert_eq!(Value::Object(actual), expected["files"]);
     }
+}
+
+#[test]
+fn removing_writer_directory_keeps_a_new_generation() {
+    let scratch = tempfile::tempdir_in("/tmp").unwrap();
+    let id = "a0000000-0000-4000-8000-000000000001";
+    let root = scratch.path().canonicalize().unwrap();
+    let writer = root.join(ROOT).join("writers").join(id);
+    std::fs::create_dir_all(&writer).unwrap();
+    let generation = writer.join("2.json");
+    std::fs::write(&generation, b"new generation").unwrap();
+    remove_empty_writer(&root, id).unwrap();
+    assert!(generation.is_file());
+    std::fs::remove_file(generation).unwrap();
+    remove_empty_writer(&root, id).unwrap();
+    assert!(!writer.exists());
+}
+
+#[tokio::test]
+async fn savings_reporters_share_one_writer_and_keep_distinct_producers() {
+    use felan_runtime::{HostAgentRuntime, HostAgentRuntimeOptions};
+    let scratch = tempfile::tempdir_in("/tmp").unwrap();
+    let root = scratch.path().canonicalize().unwrap();
+    std::fs::create_dir(root.join("storage")).unwrap();
+
+    let runtime = HostAgentRuntime::new(
+        &root,
+        HostAgentRuntimeOptions::new(root.join("session"), root.join("storage")),
+    )
+    .unwrap();
+    let writer = Arc::new(DynamicThinkingReporter::new(
+        Arc::new(runtime),
+        "root".into(),
+        Arc::new(felan_models::ModelRegistry::load(root.clone())),
+        None,
+    ));
+    let measurement = || {
+        let outcome = || SavingsOutcome {
+            cost_usd: Some(0.10),
+            model: None,
+            tokens: None,
+        };
+        SavingsMeasurement {
+            category: SavingsCategory::OutputOptimization,
+            operation: None,
+            baseline: outcome(),
+            actual: outcome(),
+            kind: ComparisonKind::EstimatedBaseline,
+            method: "fixture".into(),
+            calls: None,
+            tool: None,
+            techniques: None,
+        }
+    };
+    writer.report(measurement()).await.unwrap();
+    writer
+        .for_extension("@felan-ai/ext-subagents")
+        .report(measurement())
+        .await
+        .unwrap();
+    let storage = create_local_runtime_storage(root.join("storage"));
+    let indexed = index_files(&list(&storage, &CancellationToken::new()).await.unwrap());
+    assert_eq!(indexed.writers.len(), 1);
+    let generations = indexed.writers.values().next().unwrap();
+    assert_eq!(generations.len(), 2);
+    let report = read_report(&storage, &CancellationToken::new(), None, |_| true)
+        .await
+        .unwrap();
+    assert_eq!(
+        report
+            .buckets
+            .iter()
+            .map(|b| b["producerId"].as_str().unwrap())
+            .collect::<Vec<_>>(),
+        [
+            "@felan-ai/agent-core/dynamic-thinking",
+            "@felan-ai/ext-subagents"
+        ]
+    );
 }
 
 #[tokio::test]
