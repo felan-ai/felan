@@ -42,6 +42,24 @@ Use a wall-clock limit such as `gtimeout` on macOS or `timeout` on Linux. For a 
 
 The report includes the peak of the per-session RSS samples, the last RSS of each pass, the 90-second sample and the duration of each pass. The per-session timer measures attach through detach, before sampling RSS. The full-pass timer includes the samples. The `cold` counts come from `sessions.list` outside the timed walks. They count sessions that the pass opened and that no longer appear warm, regardless of which eviction rule applied. On Linux, `peakRss` is the kernel's lifetime RSS high-water mark if the daemon survives. If a daemon dies, use the completed and attempted counts in the partial report. Each completed session also prints a progress line so a container kill need not erase every result.
 
+## Run the mixed sweep
+
+`--mixed-sweep 4000` opens a deterministic mix of registered roots and completed children, plus roots that have a transcript but no control row. Each block of 40 includes seven transcript-only roots. Most transcripts are 100 KiB. The larger transcripts bring the mean near 1.2 MiB, and the first is 50 MiB. The runner opens every generated ID in fixture order after it checks that listing returns them all. For each session it reads the history page from the attach snapshot, follows its older cursors, walks the tree, and detaches. Sampling occurs after the first detach and each checkpoint through the final detach. This is not a continuous peak measurement. The final sample follows a 75-second idle period and a check that every session is evicted. `--one-round` omits this final sample for a smoke run.
+
+Build the release daemon and the allocator probe as below. Use the same `--mixed-sweep` count and `--payload` for both reports. Smaller counts generate a smaller mix, not a prefix of the 4,000-session run. Wait for other comparison runners before each command.
+
+```sh
+gtimeout -k 15s 45m node "$bench/run.mjs" --engine rust --rust "$scratch/baseline" \
+  --mixed-sweep 4000 --payload 65536 --probe "$scratch/probe.dylib" --store-stats \
+  --output "$scratch/mixed-rust.json"
+gtimeout -k 15s 45m node "$bench/run.mjs" --engine ts \
+  --mixed-sweep 4000 --payload 65536 --probe "$scratch/probe.dylib" --store-stats \
+  --output "$scratch/mixed-ts.json"
+gtimeout 30s node "$bench/compare.mjs" "$scratch/mixed-ts.json" "$scratch/mixed-rust.json"
+```
+
+For scratch counts and terminal attribution, apply `retention.patch` only to an archive of `7b9fe2e4`, then rebuild the release daemon. Add `--diagnostic-counts` and point `--rust` at that binary. The scratch build counts daemon-owned entries at each probe checkpoint. After eviction it samples again after clearing the prepared statement cache, releasing SQLite pages, and dropping the in-memory control rows. Check `--store-stats` to confirm that the three terminal probes did not change database rows. Never run this binary against a real store. To test removing the memory extension's weak attachment entry during detach, run the same diagnostic binary with `--variant prune-memory-attachments`. Compare scan reports without changing the comparison rules.
+
 ## Sample live allocations
 
 ```sh

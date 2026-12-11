@@ -8,9 +8,9 @@ The coordinating session adds an entry in the commit that fixes the defect or th
 
 | Group | Entries |
 | --- | ---: |
-| Defects of the Rust port | 143 |
+| Defects of the Rust port | 144 |
 | Bugs of the TypeScript original | 19 |
-| Defects of comparison tools, fixtures and recordings | 51 |
+| Defects of comparison tools, fixtures and recordings | 52 |
 
 Counts by crate or tool are below. The shared WAL readiness check appears under both tools, but counts once in the group total.
 
@@ -32,7 +32,7 @@ Counts by crate or tool are below. The shared WAL readiness check appears under 
 | `felan-ext-discretestack` | 1 | 0 | 0 |
 | `felan-ext-insights` | 1 | 0 | 0 |
 | `felan-ext-mcp` | 2 | 0 | 0 |
-| `felan-ext-memory` | 6 | 2 | 2 |
+| `felan-ext-memory` | 7 | 2 | 2 |
 | `felan-ext-powerline` | 1 | 0 | 1 |
 | `felan-ext-prewalk` | 1 | 0 | 0 |
 | `felan-extension` | 2 | 0 | 0 |
@@ -50,7 +50,7 @@ Counts by crate or tool are below. The shared WAL readiness check appears under 
 | `felan-tui-view` | 2 | 0 | 0 |
 | `linux-check` | 0 | 0 | 3 |
 | `packaging` | 0 | 0 | 1 |
-| `perf-compare` | 0 | 0 | 3 |
+| `perf-compare` | 0 | 0 | 4 |
 | `session-compare` | 0 | 0 | 23 |
 | `store-copy` | 0 | 0 | 1 |
 | `tui-compare` | 0 | 0 | 6 |
@@ -1630,6 +1630,17 @@ Counts by crate or tool are below. The shared WAL readiness check appears under 
 | Fix | `1c77a880`. The root is restored first, under the opening lock of the child's restore. |
 | Held by | `explore-receipt-child-first` of `migration/session-cases/k46`, and the three `*-root-after-child` cases of `migration/session-cases/k44`. Open: the root's stored revision after that is one lower than the original's (case `child-first-listing`, unit K46d). |
 
+### R-144 A detached memory attachment stayed in the coordinator's list
+
+| Field | Record |
+| --- | --- |
+| Found | 2026-12-11. Unit PF5e, counting the entries of every per-session collection in a diagnostic build after a sweep. |
+| Where | `felan-ext-memory` |
+| Symptom | Each session that was opened and closed left a dead weak reference and an allocation of 432 bytes behind, for as long as the memory state did not change: 1,992 after 2,000 sessions, 0.82 MiB. |
+| Cause | The detach removed the attachment from its projects and not from the coordinator's own list, which was only cleaned when the memory state changed. The original deletes it in the detach. |
+| Fix | `72ebd815` |
+| Held by | nothing but the counts of the diagnostic patch (`migration/tools/perf-compare/memory/retention.patch`): the list is private, and no test can see it without a test-only accessor. |
+
 ## Bugs of the TypeScript original found while porting
 
 ### T-001 The original memory worker could read through a symlink outside staging
@@ -2405,6 +2416,17 @@ False matches come first. The other entries follow by date.
 | Cause | The value in memory had `preview: undefined`, and the recording, read back from JSON, had no such key. The comparison was by keys. |
 | Fix | `a76ebfa6`. The recorder also waits up to 20 minutes for other comparisons, where it gave up after 60 s. |
 | Held by | The thirteen cases of the directory, which match on the original. |
+
+### C-052 The memory sweep asked for the newest history page a second time
+
+| Field | Record |
+| --- | --- |
+| Found | 2026-12-11. Unit PF5e: the original stopped a sweep at session 711 with `resync_required`. |
+| Where | `migration/tools/perf-compare/memory/run.mjs` |
+| Symptom | A sweep of many sessions failed on the original, at a session whose revision advanced right after the attachment. |
+| Cause | The driver threw away the history page of the attach snapshot and requested it again without a cursor, at the revision of the attachment. Both daemons reject that when the revision has moved. |
+| Fix | In the commit that adds the mixed sweep: the driver uses the page of the snapshot and follows its older cursors. |
+| Held by | A test of the attach history in `migration/tools/perf-compare/memory/fixture.test.mjs`. |
 
 ## What this ledger does not cover
 

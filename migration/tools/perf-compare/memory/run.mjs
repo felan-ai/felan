@@ -10,7 +10,8 @@ import { parseArgs } from 'node:util';
 import { provider as scriptedProvider } from '../../session-compare/provider.mjs';
 import { openClient, readiness } from './wire.mjs';
 import { bounded, cleanup, isolate, sandboxProfile, startChild } from '../isolation.mjs';
-import { fastSweepSizes, registerChildren, registerRoots, seed } from './fixture.mjs';
+import { fastSweepSizes, mixedSweepCheckpoints, mixedSweepPlan, registerChildren, registerMixed, registerRoots, seed } from './fixture.mjs';
+import { scan } from './scan.mjs';
 
 const { values } = parseArgs({ options: {
   rust: { type: 'string' }, engine: { type: 'string', default: 'both' },
@@ -18,7 +19,8 @@ const { values } = parseArgs({ options: {
   sizes: { type: 'string', default: '100,1024,10240,51200' },
   cohort: { type: 'string', default: '8' }, 'cohort-size': { type: 'string', default: '10240' },
   sweep: { type: 'string', default: '0' },
-  'fast-sweep': { type: 'boolean' }, 'jemalloc-decay-ms': { type: 'string' },
+  'fast-sweep': { type: 'boolean' }, 'mixed-sweep': { type: 'string' },
+  'diagnostic-counts': { type: 'boolean' }, 'jemalloc-decay-ms': { type: 'string' },
   payload: { type: 'string', default: '16384' }, profile: { type: 'string' },
   'high-water': { type: 'boolean' },
   probe: { type: 'string' }, gc: { type: 'boolean' }, reclaim: { type: 'boolean' },
@@ -38,7 +40,8 @@ if (process.platform === 'linux') {
 assert(!values.profile || (process.platform === 'darwin' && isAbsolute(values.profile)));
 assert(!values['high-water'] || (values.profile && values.engine === 'rust'), 'Use --high-water with --engine rust and --profile');
 assert(!values.probe || isAbsolute(values.probe));
-assert(!values.variant || (values.engine === 'rust' && ['omit-agent-history', 'clear-page-cache', 'share-catalog'].includes(values.variant)));
+assert(!values.variant || (values.engine === 'rust' && ['omit-agent-history', 'clear-page-cache', 'share-catalog',
+  'prune-memory-attachments'].includes(values.variant)));
 assert(!(values.gc || values.reclaim) || values.probe, 'GC and reclaim need the allocator probe');
 assert(!(values['fresh-second'] && values['one-round']));
 assert.equal(process.versions.node, '22.23.4');
@@ -51,10 +54,15 @@ const sizes = values.sizes === '' ? [] : values.sizes.split(',').map(n => intege
 const cohort = integer(values.cohort, 0, 100), cohortSize = integer(values['cohort-size'], 32, 51200);
 const sweep = integer(values.sweep, 0, 200);
 const fast = values['fast-sweep'];
+const mixed = values['mixed-sweep'] === undefined ? 0 : integer(values['mixed-sweep'], 1, 4000);
 const jemallocDecay = values['jemalloc-decay-ms'] === undefined ? undefined : integer(values['jemalloc-decay-ms'], 0, 120_000);
 assert(jemallocDecay === undefined || (fast && values.engine === 'rust'), 'Decay is for a Rust jemalloc fast sweep');
 assert(!fast || !(sweep || values.probe || values.profile || values['one-round'] || values['fresh-second'] || values['store-stats']),
   'The fast sweep runs without pacing, probes or diagnostic options');
+assert(!mixed || !(fast || sweep || values.profile || values.reclaim || values['fresh-second']),
+  'The mixed sweep replaces size, cohort and other sweep cases and does not request reclaim');
+assert(!values['diagnostic-counts'] || (mixed && values.engine === 'rust' && values.probe),
+  'Diagnostic counts need the instrumented Rust binary and the probe');
 const payload = integer(values.payload, 1024, 65536);
 const importPath = relative => fileURLToPath(new URL(relative, import.meta.url));
 const signaler = new AbortController();
@@ -175,7 +183,17 @@ async function sample(fixture, daemon, engine, label, phase, extended = true) {
     }
   }
   if (values['store-stats']) out.store = await storeStats(fixture);
+  if (values['diagnostic-counts']) {
+    out.counts = await diagnosticStage(fixture, daemon, 1);
+  }
   return out;
+}
+
+async function diagnosticStage(fixture, daemon, stage) {
+  await daemon.client.request('sessions.list', { limit: stage });
+  const counts = JSON.parse(readFileSync(join(fixture.root, 'sample.counts'), 'utf8'));
+  assert.equal(counts.stage, stage);
+  return counts;
 }
 
 async function list(client) {
@@ -193,31 +211,6 @@ async function list(client) {
   return out;
 }
 
-async function scan(client, op, params, session, seeded) {
-  let cursor, pages = 0, entries = 0;
-  const digest = createHash('sha256'), fullDigest = createHash('sha256');
-  const seen = new Set(), extra = [];
-  do {
-    const { result } = await client.request(op, { ...params, ...(cursor ? { cursor } : {}) }, session);
-    assert(!cursor || cursor !== result.cursor, `${op}: repeated cursor`);
-    pages++;
-    for (const entry of result.entries) {
-      const id = op === 'session.history' ? entry.entryId : entry.id;
-      assert(!seen.has(id), `${op}: repeated entry ${id}`);
-      seen.add(id);
-      const value = op === 'session.history' ? [id, entry.role, entry.content] : [id, entry.parent ?? null, entry.kind];
-      if (seeded.has(id)) {
-        digest.update(JSON.stringify(value) + '\n');
-        fullDigest.update(JSON.stringify(entry) + '\n');
-      } else extra.push({ kind: entry.kind, role: entry.role });
-      entries++;
-    }
-    cursor = result.cursor;
-  } while (cursor);
-  assert([...seeded].every(id => seen.has(id)), `${op}: missing seed entries`);
-  return { pages, entries, extra, digest: digest.digest('hex'), fullDigest: fullDigest.digest('hex') };
-}
-
 async function load(daemon, fixtureRow, attached) {
   const { client, identity } = daemon;
   const { name, messages, entries } = fixtureRow;
@@ -225,7 +218,8 @@ async function load(daemon, fixtureRow, attached) {
   attached.set(name, result.attachmentId);
   const snapshot = result.snapshot;
   const ids = Array.from({ length: entries }, (_, i) => (i + 1).toString(16).padStart(8, '0'));
-  const history = await scan(client, 'session.history', { branch: snapshot.branch, revision: snapshot.revision }, name, new Set(ids.slice(-messages)));
+  const history = await scan(client, 'session.history', { branch: snapshot.branch, revision: snapshot.revision },
+    name, new Set(ids.slice(-messages)), snapshot.history);
   const tree = await scan(client, 'session.tree', {}, name, new Set(ids));
   assert.equal(history.entries, messages, `${name}: incomplete history`);
   return { seededEntries: entries, history, tree, catalog: {
@@ -329,7 +323,7 @@ function oomKills() {
   if (kills !== undefined) return Number(kills);
 }
 
-async function fastRound(daemon, group, round) {
+async function fastRound(daemon, group, round, checkpoint) {
   const attached = new Map(), start = performance.now();
   try {
     for (const [index, input] of group.entries()) {
@@ -339,16 +333,21 @@ async function fastRound(daemon, group, round) {
       await daemon.client.request('detach', { attachmentId: attached.get(input.name) }, input.name);
       attached.delete(input.name);
       const ms = performance.now() - startSession;
-      const resident = rss(daemon.child.pid);
       round.scans.push(scanResult);
-      round.sessions.push({ name: input.name, kib: input.bytes / 1024, rss: resident, ms });
-      console.log(JSON.stringify({ pass: round.pass, completed: index + 1, session: input.name, rss: resident, ms }));
+      const session = { name: input.name, kib: input.bytes / 1024, ms };
+      round.sessions.push(session);
+      const resident = checkpoint ? await checkpoint(index + 1) : rss(daemon.child.pid);
+      if (resident !== undefined) session.rss = resident;
+      if (!checkpoint || resident !== undefined) {
+        console.log(JSON.stringify({ pass: round.pass, completed: index + 1, session: input.name, rss: resident, ms }));
+      }
     }
   } finally {
     round.sweepMs = performance.now() - start;
     const times = round.sessions.map(session => session.ms).sort((a, b) => a - b);
     if (times.length) {
-      round.peakSampledRss = Math.max(...round.sessions.map(session => session.rss));
+      const samples = round.sessions.flatMap(session => session.rss === undefined ? [] : [session.rss]);
+      if (samples.length) round.peakSampledRss = Math.max(...samples);
       round.lastRss = round.sessions.at(-1).rss;
       round.medianMs = (times[Math.floor((times.length - 1) / 2)] + times[Math.floor(times.length / 2)]) / 2;
       round.p90Ms = times[Math.ceil(times.length * 0.9) - 1];
@@ -426,7 +425,77 @@ async function runFastSweep(engine) {
   }
 }
 
+async function runMixedSweep(engine) {
+  let fixture, provider, daemon;
+  const row = { engine, name: 'mixed-sweep', count: mixed, samples: {}, rounds: [] };
+  try {
+    fixture = isolate(values.host);
+    provider = await scriptedProvider(fixture, [], [], values.host, [], { settings: { builtinExtensions: { powerline: false } } });
+    const url = new URL(JSON.parse(readFileSync(join(fixture.agent, 'models.json'), 'utf8')).providers.m1.baseUrl);
+    assert.equal(url.hostname, '127.0.0.1');
+    daemon = await launch(fixture, engine, Number(url.port));
+    await daemon.stop();
+    daemon = undefined;
+    const seeds = [];
+    for (const [index, item] of mixedSweepPlan(mixed).entries()) {
+      signal.throwIfAborted();
+      const parent = item.parent === null ? undefined : seeds[item.parent];
+      const name = `memory-${String(index).padStart(4, '0')}`;
+      seeds.push({ ...seed(fixture, name, item.kib * 1024, payload, parent), parent, legacy: item.legacy });
+    }
+    row.fixture = { roots: seeds.filter(item => !item.parent && !item.legacy).length,
+      children: seeds.filter(item => item.parent).length, legacy: seeds.filter(item => item.legacy).length,
+      bytes: seeds.reduce((sum, item) => sum + item.bytes, 0), messages: seeds.reduce((sum, item) => sum + item.messages, 0) };
+    await registerMixed(fixture, seeds);
+    daemon = await launch(fixture, engine, Number(url.port));
+    const measure = phase => sample(fixture, daemon, engine, row.name, phase);
+    row.samples.ready = await measure('ready');
+    const initial = await list(daemon.client);
+    assert.equal(initial.size, seeds.length, 'Not every generated session is listed');
+    assert(seeds.every(item => initial.get(item.name) === 'evicted'), 'A seeded session was missing or initially warm');
+    row.samples.listed = await measure('listed');
+    const first = { pass: 1, scans: [], sessions: [] };
+    row.rounds.push(first);
+    const checkpoints = new Set(mixedSweepCheckpoints(mixed));
+    await fastRound(daemon, seeds, first, async index => {
+      if (!checkpoints.has(index)) return;
+      return (row.samples[`opened${index}`] = await measure(`opened${index}`)).rss;
+    });
+    if (values['store-stats']) {
+      assert.equal(row.samples.listed.store.sessions.rows, seeds.length - row.fixture.legacy);
+      assert.equal(row.samples[`opened${mixed}`].store.sessions.rows, seeds.length, 'Some legacy files were not registered');
+    }
+    if (!values['one-round']) {
+      await delay(75_000, undefined, { signal });
+      row.cold = await waitCold(daemon.client, seeds.map(item => item.name));
+      row.samples.evicted = await measure('evicted');
+      if (values['diagnostic-counts']) {
+        for (const [phase, stage] of [['noStatements', 2], ['noPages', 3], ['noRows', 4]]) {
+          await diagnosticStage(fixture, daemon, stage);
+          row.samples[phase] = await measure(phase);
+          if (values['store-stats']) assert.deepEqual(row.samples[phase].store, row.samples.evicted.store);
+        }
+      }
+    }
+    provider.verify();
+    await daemon.stop();
+  } catch (error) {
+    row.error = error.message.replaceAll(fixture?.root ?? '\0', '<fixture>');
+    row.errorStack = error.stack?.replaceAll(fixture?.root ?? '\0', '<fixture>');
+  } finally {
+    daemon?.client.close();
+    provider?.close();
+    if (fixture) await cleanup(fixture);
+    record(row);
+  }
+}
+
 for (const engine of engines) {
+  if (mixed) {
+    signal.throwIfAborted();
+    await runMixedSweep(engine);
+    continue;
+  }
   if (fast) {
     signal.throwIfAborted();
     await runFastSweep(engine);

@@ -5,7 +5,8 @@ import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { fastSweepSizes, registerChildren, registerRoots, seed } from './fixture.mjs';
+import { fastSweepSizes, mixedSweepCheckpoints, mixedSweepPlan, registerChildren, registerMixed, registerRoots, seed } from './fixture.mjs';
+import { scan } from './scan.mjs';
 
 for (const [kib, payload] of [[32, 65536], [100, 16384], [1024, 1024], [51200, 16384]]) {
   test(`writes exactly ${kib} KiB with valid ordered transcript IDs`, () => {
@@ -89,6 +90,59 @@ test('registers independent version 3 roots in descending activity order', async
       }
     } finally { db.close(); }
   } finally { rmSync(scratch, { recursive: true }); }
+});
+
+test('plans 4,000 sessions with a small median and seven transcript-only roots per block', () => {
+  const plan = mixedSweepPlan(4000);
+  assert.deepEqual(plan, mixedSweepPlan(4000));
+  assert.deepEqual(mixedSweepCheckpoints(plan.length), [1, 100, 500, 1000, 2000, 4000]);
+  assert.deepEqual(mixedSweepCheckpoints(100), [1, 100]);
+  assert.equal(plan.filter(item => item.legacy).length, 700);
+  assert.equal(plan.filter(item => item.parent !== null).length, 2000);
+  assert(plan.filter(item => item.kib === 100).length > plan.length / 2);
+  assert.equal(plan[0].kib, 51200);
+  for (const [index, item] of plan.entries()) {
+    if (item.parent === null) continue;
+    assert(!item.legacy && item.parent < index);
+    assert.deepEqual([plan[item.parent].parent, plan[item.parent].legacy], [null, false]);
+  }
+});
+
+test('registers a mixed cohort without inserting the transcript-only roots', async () => {
+  const scratch = mkdtempSync('/tmp/mixed-sweep-fixture-');
+  const fixture = { agent: join(scratch, 'agent'), work: join(scratch, 'work') };
+  try {
+    const root = seed(fixture, 'root', 32768, 4096);
+    const sessions = [root, { ...seed(fixture, 'child', 32768, 4096, root), parent: root },
+      { ...seed(fixture, 'legacy', 32768, 4096), legacy: true }];
+    const control = join(fixture.agent, 'daemon-control');
+    mkdirSync(control);
+    const db = new DatabaseSync(join(control, 'control.sqlite'));
+    try {
+      db.exec('CREATE TABLE sessions (id TEXT PRIMARY KEY, ord INTEGER NOT NULL, data TEXT NOT NULL) STRICT');
+      await registerMixed(fixture, sessions);
+      const rows = db.prepare('SELECT data FROM sessions ORDER BY ord').all().map(row => JSON.parse(row.data));
+      assert.deepEqual(rows.map(row => row.id), ['root', 'child']);
+      assert.equal(rows[1].parent, rows[0].id);
+      assert.equal(rows[1].root, rows[0].id);
+      assert.equal(JSON.parse(readFileSync(sessions[2].path, 'utf8').split('\n', 1)[0]).id, 'legacy');
+    } finally { db.close(); }
+  } finally { rmSync(scratch, { recursive: true }); }
+});
+
+test('starts history at the attach snapshot without requesting its revision again', async () => {
+  const params = { branch: 'tip', revision: 1 };
+  const calls = [];
+  const client = { async request(op, input, session) {
+    calls.push({ op, input, session });
+    assert.equal(input.cursor, 'older');
+    return { result: { revision: 2, entries: [{ entryId: 'old', role: 'user', content: [] }] } };
+  } };
+  const page = { ...params, cursor: 'older', entries: [{ entryId: 'tip', role: 'assistant', content: [] }] };
+  const history = await scan(client, 'session.history', params, 'fixture', new Set(['old', 'tip']), page);
+  assert.equal(history.entries, 2);
+  assert.equal(history.pages, 2);
+  assert.equal(calls.length, 1);
 });
 
 test('rejects short scans and a reordered listing even when compared digests match', () => {

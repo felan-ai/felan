@@ -1,0 +1,381 @@
+--- a/crates/felan-daemon-bin/src/lib.rs
++++ b/crates/felan-daemon-bin/src/lib.rs
+@@ -349,6 +349,8 @@
+             presentation::for_entry(entry).map_err(|s| Error::new("unavailable", s))?;
+         Ok(Some(message))
+     }));
++    let _ = felan_daemon::server::MEMORY_COUNTS
++        .set(felan_ext_memory::local::coordinator::memory_counts);
+     start_service(
+         args,
+         ServiceOptions::new(manager, factories, coordinator),
+--- a/crates/felan-daemon/src/admission.rs
++++ b/crates/felan-daemon/src/admission.rs
+@@ -229,6 +229,13 @@
+ }
+ #[derive(Clone)]
+ pub struct OrderedAdmission(Arc<Inner>);
++impl OrderedAdmission {
++    pub(crate) fn memory_counts(&self) -> Value {
++        let state = self.0.state.lock().unwrap();
++        json!({"pending": state.pending.len(), "lanes": state.lanes.len(), "bytes": state.bytes})
++    }
++}
++
+ impl OrderedAdmission {
+     pub fn new(store: Arc<Mutex<ControlStore>>, options: Options) -> Result<Self> {
+         if !(2..=limits::INFLIGHT_REQUESTS).contains(&options.max_pending)
+--- a/crates/felan-daemon/src/broker.rs
++++ b/crates/felan-daemon/src/broker.rs
+@@ -29,6 +29,16 @@
+     listeners: Mutex<IndexMap<u64, ClientListener>>,
+     next_listener: AtomicU64,
+ }
++impl Broker {
++    pub(crate) fn memory_counts(&self) -> Value {
++        json!({"waiters": self.waiters.lock().unwrap().len(),
++               "attachments": self.attachments.lock().unwrap().len(),
++               "consoles": self.consoles.lock().unwrap().len(),
++               "transient": self.transient.lock().unwrap().len(),
++               "listeners": self.listeners.lock().unwrap().len()})
++    }
++}
++
+ pub(crate) type ClientListener = Arc<dyn Fn() + Send + Sync>;
+ struct SessionAttachment {
+     kinds: Vec<&'static str>,
+--- a/crates/felan-daemon/src/executions.rs
++++ b/crates/felan-daemon/src/executions.rs
+@@ -84,6 +84,16 @@
+     pub(crate) previews: Mutex<HashMap<String, String>>,
+     key: [u8; 32],
+ }
++impl Executions {
++    pub(crate) fn memory_counts(&self) -> Value {
++        json!({"jobs": self.jobs.lock().unwrap().len(),
++               "listeners": self.listeners.lock().unwrap().len(),
++               "deliveries": self.deliveries.lock().unwrap().len(),
++               "summaries": self.summaries.len(),
++               "previews": self.previews.lock().unwrap().len()})
++    }
++}
++
+ impl Default for Executions {
+     fn default() -> Self {
+         Self {
+--- a/crates/felan-daemon/src/executions/records.rs
++++ b/crates/felan-daemon/src/executions/records.rs
+@@ -205,6 +205,12 @@
+     #[cfg(test)]
+     opens: std::sync::atomic::AtomicUsize,
+ }
++impl Summaries {
++    pub(super) fn len(&self) -> usize {
++        self.cache.lock().unwrap().len()
++    }
++}
++
+ impl Summaries {
+     #[cfg(test)]
+     pub(super) fn opens(&self) -> usize {
+--- a/crates/felan-daemon/src/legacy.rs
++++ b/crates/felan-daemon/src/legacy.rs
+@@ -31,6 +31,16 @@
+         let cache = Arc::new(Mutex::new(Cache::default()));
+         caches.push((store, cache.clone()));
+         cache
++    }
++
++    pub(crate) fn memory_legacy_counts(&self) -> usize {
++        let store = Arc::downgrade(&self.input.store);
++        CACHES
++            .lock()
++            .unwrap()
++            .iter()
++            .find(|(owner, _)| owner.ptr_eq(&store))
++            .map_or(0, |(_, cache)| cache.lock().unwrap().len())
+     }
+ 
+     pub(crate) async fn warm_legacy(self: Arc<Self>, signal: CancellationToken) -> Result<()> {
+--- a/crates/felan-daemon/src/legacy_summary_cache.rs
++++ b/crates/felan-daemon/src/legacy_summary_cache.rs
+@@ -20,6 +20,12 @@
+     entries: IndexMap<String, Value>,
+     loaded: bool,
+     dirty: bool,
++}
++
++impl Cache {
++    pub(super) fn len(&self) -> usize {
++        self.entries.len()
++    }
+ }
+ 
+ impl Cache {
+--- a/crates/felan-daemon/src/ownership.rs
++++ b/crates/felan-daemon/src/ownership.rs
+@@ -565,6 +565,13 @@
+         result
+     }
+ }
++impl DaemonOwnership {
++    pub(crate) fn memory_counts(&self) -> serde_json::Value {
++        let state = self.0.state.lock().unwrap();
++        serde_json::json!({"pins": state.pins.len(), "watches": state.extra.len(), "locks": state.locked.len()})
++    }
++}
++
+ pub struct PathWatch {
+     inner: Weak<Inner>,
+     id: Uuid,
+--- a/crates/felan-daemon/src/processes.rs
++++ b/crates/felan-daemon/src/processes.rs
+@@ -40,6 +40,7 @@
+ }
+ 
+ #[derive(Default)]
++
+ pub(crate) struct Processes {
+     views: Mutex<IndexMap<String, Value>>,
+     handles: Mutex<IndexMap<String, Arc<dyn AgentRuntimeProcess>>>,
+@@ -670,3 +671,9 @@
+     }
+     Ok(response)
+ }
++
++impl Processes {
++    pub(crate) fn memory_counts(&self) -> Value {
++        serde_json::json!({"views": self.views.lock().unwrap().len(), "handles": self.handles.lock().unwrap().len()})
++    }
++}
+--- a/crates/felan-daemon/src/projection/live.rs
++++ b/crates/felan-daemon/src/projection/live.rs
+@@ -71,6 +71,24 @@
+     subscription: u64,
+     worker: JoinHandle<()>,
+ }
++static LIVE: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
++impl LiveProjection {
++    pub(crate) fn live_count() -> usize {
++        LIVE.load(std::sync::atomic::Ordering::Relaxed)
++    }
++    pub(crate) fn memory_counts(&self) -> [usize; 6] {
++        let state = self.bound.state.lock().unwrap();
++        [
++            state.seen.len(),
++            state.ids.len(),
++            state.origins.len(),
++            state.cache.len(),
++            state.cache_bytes,
++            state.frames.len(),
++        ]
++    }
++}
++
+ impl LiveProjection {
+     pub fn bind(
+         id: &str,
+@@ -130,6 +148,7 @@
+                 }
+             }
+         });
++        LIVE.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+         Ok((
+             Self {
+                 bound,
+@@ -152,6 +171,7 @@
+ }
+ impl Drop for LiveProjection {
+     fn drop(&mut self) {
++        LIVE.fetch_sub(1, std::sync::atomic::Ordering::Relaxed);
+         self.bound.engine.unsubscribe(self.subscription);
+         self.bound.state.lock().unwrap().dispose();
+         self.worker.abort();
+--- a/crates/felan-daemon/src/registry.rs
++++ b/crates/felan-daemon/src/registry.rs
+@@ -380,6 +380,27 @@
+         futures::future::join_all(work).await.into_iter().collect()
+     }
+ 
++    pub(crate) fn memory_counts(&self) -> Value {
++        let resident = self.residents();
++        let mut projection = [0; 6];
++        for (_, entry) in &resident {
++            for (sum, n) in projection.iter_mut().zip(entry.projection.memory_counts()) {
++                *sum += n;
++            }
++        }
++        json!({"resident": resident.len(),
++               "earlyEvictions": self.entries.lock().unwrap().early_evictions.len(),
++               "attachments": resident.iter().map(|(_, e)| e.attachments.clients().len()).sum::<usize>(),
++               "liveProjections": crate::projection::LiveProjection::live_count(),
++               "projectionSeen": projection[0], "projectionIds": projection[1],
++               "projectionOrigins": projection[2], "projectionPages": projection[3],
++               "projectionPageBytes": projection[4], "projectionFrames": projection[5],
++               "broker": self.broker.memory_counts(), "executions": self.executions.memory_counts(),
++               "processes": self.processes.memory_counts(), "legacySummaries": self.memory_legacy_counts(),
++               "remoteTasks": self.remote_tasks.lock().unwrap().len(),
++               "ownership": self.input.owner.memory_counts()})
++    }
++
+     pub fn residents(&self) -> Vec<(String, Arc<Entry>)> {
+         self.entries
+             .lock()
+--- a/crates/felan-daemon/src/server.rs
++++ b/crates/felan-daemon/src/server.rs
+@@ -5,6 +5,11 @@
+ pub(crate) mod native;
+ #[cfg(unix)]
+ pub(crate) mod output;
++#[cfg(unix)]
++#[allow(clippy::type_complexity)]
++pub static MEMORY_COUNTS: std::sync::OnceLock<fn(&std::path::Path) -> serde_json::Value> =
++    std::sync::OnceLock::new();
++
+ #[cfg(unix)]
+ mod local {
+     use crate::{
+@@ -540,6 +545,25 @@
+                         return Ok(accepted(&req, self.configuration(&req).await?));
+                     }
+                     if op == "sessions.list" {
++                        if let Some(path) = std::env::var_os("FELAN_MEMORY_PROBE")
++                            && let Some(stage @ 1..=4) = params["limit"].as_u64()
++                        {
++                            let disk = format!("{}.counts", std::path::Path::new(&path).display());
++                            let store = {
++                                let mut store = self.input.store.lock().unwrap();
++                                store.memory_release(stage)?;
++                                store.memory_counts()
++                            };
++                            let external = super::MEMORY_COUNTS
++                                .get()
++                                .map(|read| read(self.input.owner.target().agent_dir()));
++                            let counts = json!({"stage": stage, "store": store, "registry": self.memory_counts(),
++                                "clientAttachments": client.attachments.len(), "admission": admission.memory_counts(), "memory": external});
++                            std::fs::write(disk, felan_json::to_string(&counts)).map_err(
++                                |error| crate::Error::new("unavailable", error.to_string()),
++                            )?;
++                            return Ok(accepted(&req, json!({"entries": []})));
++                        }
+                         return Ok(accepted(&req, self.list(params)?));
+                     }
+                     if op == "session.tree" {
+--- a/crates/felan-ext-memory/src/local/coordinator.rs
++++ b/crates/felan-ext-memory/src/local/coordinator.rs
+@@ -115,6 +115,24 @@
+     changes: Mutex<Option<watch::Sender<u64>>>,
+     resolved: AsyncMutex<HashMap<PathBuf, Arc<Project>>>,
+     projections: AsyncMutex<HashMap<(String, PathBuf), String>>,
++}
++
++static SHARED: LazyLock<Mutex<HashMap<PathBuf, Weak<LocalMemoryCoordinator>>>> =
++    LazyLock::new(Mutex::default);
++
++pub fn memory_counts(agent: &Path) -> Value {
++    let coordinator = lock(&SHARED).get(agent).and_then(Weak::upgrade);
++    let (slots, live, projects) = coordinator.map_or((0, 0, 0), |c| {
++        let projects = c.projects().len();
++        let attachments = lock(&c.attachments);
++        (
++            attachments.len(),
++            attachments.iter().filter(|w| w.strong_count() > 0).count(),
++            projects,
++        )
++    });
++    serde_json::json!({"slots": slots, "live": live, "projects": projects,
++                       "attachmentSize": std::mem::size_of::<Attachment>()})
+ }
+ 
+ pub struct LocalMemoryCoordinator {
+@@ -245,8 +263,6 @@
+     }
+ 
+     pub fn shared(agent_dir: PathBuf) -> Result<Arc<Self>> {
+-        static SHARED: LazyLock<Mutex<HashMap<PathBuf, Weak<LocalMemoryCoordinator>>>> =
+-            LazyLock::new(Mutex::default);
+         let mut resolved = PathBuf::new();
+         for component in std::path::absolute(&agent_dir)?.components() {
+             match component {
+@@ -992,6 +1008,9 @@
+         self.0.detached.store(true, Ordering::Release);
+         lock(&self.0.changes).take();
+         let weak = Arc::downgrade(&self.0);
++        if std::env::var("FELAN_MEMORY_VARIANT").as_deref() == Ok("prune-memory-attachments") {
++            lock(&self.0.coordinator.attachments).retain(|member| !member.ptr_eq(&weak));
++        }
+         for project in self.0.coordinator.projects() {
+             lock(&project.members).retain(|member| !member.ptr_eq(&weak));
+         }
+--- a/crates/felan-store/src/database.rs
++++ b/crates/felan-store/src/database.rs
+@@ -609,6 +609,16 @@
+             Ok(())
+         })
+     }
++    pub(crate) fn memory_release(&self, pages: bool) -> Result<()> {
++        let db = self.conn()?;
++        if pages {
++            db.release_memory()?;
++        } else {
++            db.flush_prepared_statement_cache();
++        }
++        Ok(())
++    }
++
+     #[cfg(test)]
+     pub(crate) fn connection(&self) -> &Connection {
+         self.conn().unwrap()
+--- a/crates/felan-store/src/rows.rs
++++ b/crates/felan-store/src/rows.rs
+@@ -20,6 +20,15 @@
+     initialized: bool,
+ }
+ impl Rows {
++    pub(crate) fn memory_counts(&self) -> Value {
++        json!({"tables": self.tables.iter().map(|(table, rows)| (table.name(), rows.len()))
++                   .collect::<std::collections::BTreeMap<_, _>>(),
++               "projectionSessions": self.projection_keys.len(),
++               "orphanProjections": self.orphan_projections.len(),
++               "serializedBytes": self.tables.values().flat_map(|table| table.values())
++                   .map(|row| row.data.capacity()).sum::<usize>()})
++    }
++
+     pub(crate) fn load(stored: &StoredControl) -> Result<Self> {
+         let mut out = Self {
+             initialized: true,
+--- a/crates/felan-store/src/store.rs
++++ b/crates/felan-store/src/store.rs
+@@ -479,6 +479,32 @@
+     pub fn needs_recovery(&self) -> bool {
+         self.recovery_required
+     }
++    pub fn memory_counts(&self) -> Value {
++        json!({"sessions": self.state.sessions.len(), "sessionsCapacity": self.state.sessions.capacity(),
++               "requests": self.state.requests.len(), "interactions": self.state.interactions.len(),
++               "continuations": self.state.continuations.len(), "resources": self.state.resources.len(),
++               "ceilings": self.ceilings.len(), "unowned": self.unowned.len(), "rows": self.rows.memory_counts(),
++               "projections": self.state.sessions.iter().filter_map(|row| row["projections"].as_array())
++                   .map(Vec::len).sum::<usize>()})
++    }
++    pub fn memory_release(&mut self, stage: u64) -> Result<()> {
++        match stage {
++            2 => self.file.memory_release(false)?,
++            3 => self.file.memory_release(true)?,
++            4 => {
++                self.rows = Rows::default();
++                self.ceilings = HashMap::new();
++                self.state.sessions = Vec::new();
++                self.state.requests = Vec::new();
++                self.state.interactions = Vec::new();
++                self.state.continuations = Vec::new();
++                self.state.resources = Vec::new();
++            }
++            _ => {}
++        }
++        Ok(())
++    }
++
+     pub fn snapshot(&self) -> Result<ControlState> {
+         self.assert_current()?;
+         Ok(self.state.clone())

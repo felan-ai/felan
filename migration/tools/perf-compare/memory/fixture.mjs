@@ -50,11 +50,15 @@ export function seed(fixture, name, bytes, payloadBytes, parent) {
 }
 
 export async function registerChildren(fixture, root, children) {
-  await register(fixture, [root, ...children], root);
+  await register(fixture, [root, ...children], item => item === root ? undefined : root, true);
 }
 
 export const fastSweepSizes = () => {
   const sizes = [...Array(280).fill(300), ...Array(100).fill(2048), ...Array(20).fill(10240)];
+  return shuffle(sizes);
+};
+
+function shuffle(sizes) {
   let state = 0x5e5510;
   for (let i = sizes.length - 1; i > 0; i--) {
     state = (Math.imul(state, 1664525) + 1013904223) >>> 0;
@@ -62,13 +66,32 @@ export const fastSweepSizes = () => {
     [sizes[i], sizes[j]] = [sizes[j], sizes[i]];
   }
   return sizes;
-};
+}
+
+export function mixedSweepPlan(count) {
+  const blocks = Math.ceil(count / 40);
+  const sizes = shuffle([...Array(28 * blocks).fill(100), ...Array(10 * blocks).fill(2048),
+    ...Array(2 * blocks).fill(12288)]);
+  return sizes.slice(0, count).map((size, index) => {
+    const position = index % 40;
+    return { kib: index === 0 ? 51200 : size, legacy: position >= 33,
+      parent: position >= 1 && position <= 20 ? index - position : null };
+  });
+}
+
+export function mixedSweepCheckpoints(count) {
+  return [...new Set([1, 100, 500, 1000, 2000, count].filter(point => point <= count))];
+}
+
+export async function registerMixed(fixture, sessions) {
+  await register(fixture, sessions.filter(item => !item.legacy), item => item.parent);
+}
 
 export async function registerRoots(fixture, roots) {
   await register(fixture, roots);
 }
 
-async function register(fixture, sessions, root) {
+async function register(fixture, sessions, parent = () => undefined, sameActivity = false) {
   const { DatabaseSync } = await import('node:sqlite');
   const db = new DatabaseSync(join(fixture.agent, 'daemon-control/control.sqlite'));
   try {
@@ -76,13 +99,14 @@ async function register(fixture, sessions, root) {
     const insert = db.prepare('INSERT INTO sessions(id, ord, data) VALUES (?, ?, ?)');
     for (const [index, item] of sessions.entries()) {
       const { name: id, path: piPath, branch } = item;
-      const activityAt = root ? epoch : epoch + sessions.length - index;
+      const root = parent(item);
+      const activityAt = sameActivity ? epoch : epoch + sessions.length - index;
       insert.run(id, index + 1, JSON.stringify({
-        id, root: root?.name ?? id, ...(!root || item === root ? {} : { parent: root.name,
+        id, root: root?.name ?? id, ...(root ? { parent: root.name,
           execution: { request: { prompt: 'Read the fixture.', description: 'Read the fixture' },
             createdAt: new Date(epoch).toISOString(), startedAt: new Date(epoch).toISOString(),
             completedAt: new Date(epoch + 1).toISOString(), outcome: 'completed',
-            deliveryId: `delivery-${id}`, completionPending: false } }),
+            deliveryId: `delivery-${id}`, completionPending: false } } : {}),
         cwd: fixture.work, piPath, revision: 0, updatedAt: activityAt, activityAt,
         state: 'open', residency: 'evicted', run: { state: 'idle' },
         policy: { effective: 'host-default', generation: 0 }, title: '', branch, observedTip: branch,

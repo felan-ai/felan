@@ -230,3 +230,55 @@ The bounded builds of 8 and of 32 each matched all 41 eligible `m1` cases. The r
 The bound of 8 lowers the sampled peak by about 80 percent on macOS and 91 percent on Linux and makes the sweep faster, with no dependency and no `unsafe` call. `malloc_trim` alone leaves the peak where it was, because the peak is reached while the sessions are loaded. On top of the bound it lowers the peak by 26 MiB and the size after 90 s by 79 MiB on Linux, for an `unsafe` call. The allocator crates were fetched (`mimalloc` 0.1.52 with `libmimalloc-sys` 0.1.49, `tikv-jemallocator` 0.6.1 with `tikv-jemalloc-sys` 0.6.1) and their patches apply, but no run of them finished, so they are not ranked. The original did not start in the Linux container because the prepared dependencies hold no Koffi binary for it.
 
 The bound of 8 was shipped as `ef4c21f9` (ADR-043, I-037), with two changes to the scratch patch: a detach does not wait for a session that is being opened when nothing can be over the limit, and a failed eviction does not fail the detach. The row "the shipped build" is that commit, measured while two other builds ran on the machine.
+
+## Memory after thousands of different attachments
+
+The earlier Linux store sweep reported Rust at 803, 993, 1,098 and 1,673 MiB at 1, 100, 1,000 and 3,167 opens. The last two points differ by 0.265 MiB per open. The original grew by 0.393 MiB per open between those same points, from 1,951 to 2,803 MiB. The Linux figures are RSS, not live allocations. The store already held 2,590 session rows and about 35,000 message rows. About 550 files lacked session rows. The macOS run below does not use that store.
+
+The 4,000-session synthetic store uses 1,300 registered roots, 2,000 completed children and 700 transcript-only roots. It starts with 3,300 session rows and no projection rows. It has 76,795 transcript messages and 4,952,780,800 transcript bytes, or 1.18 MiB per session. The median is 100 KiB and the first file is 50 MiB. All transcripts use version 3 and plain text with a target payload of 65,536 bytes per message. The fixture does not attempt to reproduce the real transcript versions, turns, branch shapes, project paths, or extension storage. The allocator is Darwin malloc rather than glibc. A cold `sessions.list` checks the inventory before the sweep and can populate caches before the first attach. Every timed attach uses the packaged host with Powerline off. The provider has no allowed calls.
+
+The TypeScript reconnaissance run used Node 22.23.4. It completed 711 scans and stopped at `memory-0711` with `session.history: rejected` and `resync_required`. The driver had thrown away the newest history page from attach and requested it again with the attachment revision. A newer revision invalidates that cursorless request by design in `apps/daemon/src/daemon/commands.ts:130`. The driver now consumes the snapshot page and starts network history requests at its older cursor. It still checks that every seeded history and tree entry appears once. These measurements precede that driver fix. V8 reports heap bytes in use without a forced collection. Neither its heap size nor its native malloc counter is a measure of how much V8 could free.
+
+| Original reconnaissance checkpoint | RSS MiB | Native live MiB | V8 used MiB | Session rows | Projection rows |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Ready | 246.13 | 12.67 | 114.79 | 3,300 | 0 |
+| Listed | 580.16 | 91.91 | 287.89 | 3,300 | 0 |
+| 1 | 1,653.34 | 19.97 | 1,342.15 | 3,300 | 256 |
+| 100 | 1,981.33 | 18.73 | 741.08 | 3,314 | 2,104 |
+| 500 | 2,779.45 | 24.03 | 1,882.05 | 3,384 | 7,144 |
+
+The unmodified Rust release from `7b9fe2e4` opened 2,542 sessions before the combined run hit its 1,180-second deadline. Its own sweep took 814 seconds before cancellation. It did not reach the 4,000 or final idle checkpoints. From 1,000 to 2,000 opens, RSS fell by 59.18 MiB while live malloc bytes rose by 65.68 MiB. The RSS in that interval did not follow the Linux store slope. The 2,000 point includes any payload still held by the eight recently detached sessions. SQLite heap stayed near 5.17 MiB after listing. Serialized control row data rose by 2.15 MiB in that interval. That number does not include parsed rows, keys or other allocations.
+
+| Rust baseline checkpoint | RSS MiB | Live MiB | Reserved MiB | SQLite live MiB | Session rows | Projection rows |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Ready | 115.20 | 74.15 | 114.42 | 5.16 | 3,300 | 0 |
+| Listed | 138.34 | 54.48 | 146.42 | 5.16 | 3,300 | 0 |
+| 1 | 459.41 | 172.27 | 346.42 | 5.17 | 3,300 | 256 |
+| 100 | 617.80 | 92.20 | 366.42 | 5.17 | 3,314 | 2,104 |
+| 500 | 445.42 | 77.10 | 370.42 | 5.17 | 3,384 | 7,144 |
+| 1,000 | 430.56 | 92.83 | 410.42 | 5.17 | 3,475 | 15,054 |
+| 2,000 | 371.38 | 158.51 | 450.42 | 5.17 | 3,650 | 31,144 |
+
+The scratch counts build used the corrected driver and the same 4,000-session plan. It completed 3,795 scans before its 1,800-second deadline, so neither large run has a 4,000-session or all-evicted point. RSS rose 47.94 MiB from 1,000 to 2,000 opens in the counts run and fell 59.18 MiB in the unmodified run. Both slopes are below 0.265 MiB per open over that interval. The paired live counts agree much more closely. The two runs do not establish that RSS has reached a limit. At 2,000 the eight warm projections covered 290 transcript entries, compared with 40 entries at 1,000. The post-detach samples alone cannot assign the whole 65.71 MiB live increase to retained cold state.
+
+| Scratch counts checkpoint | RSS MiB | Live MiB | Reserved MiB | Residents | Early eviction entries | Dead memory attachments | Child summaries / task snapshots |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Ready | 109.41 | 74.18 | 106.42 | 0 | 0 | 0 | 0 / 0 |
+| Listed | 134.97 | 54.53 | 134.42 | 0 | 0 | 0 | 0 / 0 |
+| 1 | 439.55 | 172.28 | 342.42 | 1 | 0 | 0 | 20 / 1 |
+| 100 | 571.75 | 92.21 | 362.42 | 9 | 91 | 91 | 60 / 41 |
+| 500 | 481.09 | 77.13 | 374.42 | 9 | 358 | 491 | 260 / 241 |
+| 1,000 | 307.84 | 92.87 | 406.42 | 8 | 249 | 992 | 500 / 500 |
+| 2,000 | 355.78 | 158.58 | 462.47 | 8 | 173 | 1,992 | 1,000 / 1,000 |
+
+At both samples with nine residents, one parent stayed warm with a warm child. The bound applies to eligible sessions and excludes such a parent. At every measured detach checkpoint the client and the broker had no session attachments, and the projections had no cached pages or queued frames. Ownership watches stayed at two after launch. The scratch store counts agreed with the baseline row counts at each shared point. It also kept one revision ceiling per opened session and 700 legacy summaries after listing. The request, orphan-projection, process, and broker wait queues did not grow in this sweep.
+
+### Where retained objects come from
+
+The scratch counters do not alter the attach, paging or teardown code unless a variant is selected. `registry.rs` counts resident entries and early evictions. `eviction.rs:101` prunes the early-eviction index at the 60-second horizon on the idle pass. `server.rs:504` discards the connection's attachment, `broker.rs:110` removes the broker attachment, and `projection/live.rs:155` unsubscribes its engine listener when the projection drops. After 40 opens the scratch control had eight residents and eight live projections, no client attachments, zero cached history pages and zero pending admission lanes. After idle, the residents, live projections, and early-eviction index were empty. One broker console belonged to the driver connection.
+
+`commands.rs:737` retains previews for registered sessions. Listing warmed that cache before the first attach, so its growth in this run reflects listing and adoption rather than an attachment left in the registry. `legacy_summary_cache.rs:15` bounds the legacy summaries to 2,048 entries. The execution summary cache at `executions/records.rs:204` filled with 20 child summaries when the parent opened and still held them after idle. The summaries can be reused on the next child query. `process_runtime.rs:481` also kept 20 root task snapshots. `remote.rs:268` reads them when it constructs publication resources. The original keeps a corresponding `taskGraphs` map in `apps/daemon/src/daemon/registry.ts:176`. This fixture did not publish to a platform or exercise pending work. Those reusable maps should not be counted as leaked session engines.
+
+The scratch control exposed a smaller leak in the local memory coordinator. At `crates/felan-ext-memory/src/local/coordinator.rs:286`, each attachment pushes a `Weak<Attachment>` into the coordinator's vector. `detach` at line 990 drops the change sender and removes the project's weak reference but leaves the coordinator's reference until some other operation calls `changed`. At the 40-session idle checkpoint, 41 vector slots held just one live attachment. The other 40 kept their Arc allocations alive even though their fields had dropped. `Attachment` is 432 bytes in this build. The 1,992 dead entries at 2,000 opens account for at least 0.82 MiB, before Arc headers, allocator rounding and the vector. The original removes the attachment immediately at `packages/ext-memory/src/local/coordinator.ts:452`. Removing the matching coordinator entry in Rust `detach` is the proposed fix. Do not clear the whole vector, since other sessions and the scheduler still subscribe. Fixed in `72ebd815`: the detach removes the reference, as the original does.
+
+`felan-store/src/store.rs:482` clones a vector of `Arc<Value>` in `snapshot()` rather than retaining a new deep copy per attachment. The live owners are `ControlStore.state`, the serialized `Rows` tables and indexes, and the per-session revision ceilings. `database.rs:298` caps prepared statements at 48 on the connection. In the 40-session scratch control, clearing prepared statements freed 0.07 MiB of native live allocation and releasing the SQLite page cache freed another 0.42 MiB. Dropping the parsed and serialized in-memory rows freed a further 2.17 MiB. None of those probes moved sampled RSS, and SQLite still held all 40 session rows and 1,014 projection rows on disk. The statement and page figures come from the same process, after the last eviction. They do not include SQLite in the driver.
