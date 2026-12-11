@@ -8,9 +8,9 @@ The coordinating session adds an entry in the commit that fixes the defect or th
 
 | Group | Entries |
 | --- | ---: |
-| Defects of the Rust port | 135 |
-| Bugs of the TypeScript original | 18 |
-| Defects of comparison tools, fixtures and recordings | 50 |
+| Defects of the Rust port | 141 |
+| Bugs of the TypeScript original | 19 |
+| Defects of comparison tools, fixtures and recordings | 51 |
 
 Counts by crate or tool are below. The shared WAL readiness check appears under both tools, but counts once in the group total.
 
@@ -23,7 +23,7 @@ Counts by crate or tool are below. The shared WAL readiness check appears under 
 | `felan-catalog` | 2 | 0 | 0 |
 | `felan-cli` | 0 | 1 | 1 |
 | `felan-client` | 2 | 0 | 0 |
-| `felan-daemon` | 52 | 3 | 2 |
+| `felan-daemon` | 57 | 4 | 2 |
 | `felan-daemon-bin` | 5 | 1 | 0 |
 | `felan-engine` | 11 | 0 | 0 |
 | `felan-ext-background-bash` | 1 | 1 | 0 |
@@ -32,7 +32,7 @@ Counts by crate or tool are below. The shared WAL readiness check appears under 
 | `felan-ext-discretestack` | 1 | 0 | 0 |
 | `felan-ext-insights` | 1 | 0 | 0 |
 | `felan-ext-mcp` | 2 | 0 | 0 |
-| `felan-ext-memory` | 5 | 2 | 2 |
+| `felan-ext-memory` | 6 | 2 | 2 |
 | `felan-ext-powerline` | 1 | 0 | 1 |
 | `felan-ext-prewalk` | 1 | 0 | 0 |
 | `felan-extension` | 2 | 0 | 0 |
@@ -51,7 +51,7 @@ Counts by crate or tool are below. The shared WAL readiness check appears under 
 | `linux-check` | 0 | 0 | 3 |
 | `packaging` | 0 | 0 | 1 |
 | `perf-compare` | 0 | 0 | 3 |
-| `session-compare` | 0 | 0 | 22 |
+| `session-compare` | 0 | 0 | 23 |
 | `store-copy` | 0 | 0 | 1 |
 | `tui-compare` | 0 | 0 | 6 |
 
@@ -1542,6 +1542,72 @@ Counts by crate or tool are below. The shared WAL readiness check appears under 
 | Fix | `719ea2d9` |
 | Held by | The seven cases of `migration/session-cases/k42`, which all match on both daemons. |
 
+### R-136 A crashed session that the limit on loaded sessions evicted kept `interrupted` through a drain
+
+| Field | Record |
+| --- | --- |
+| Found | 2026-12-11. The synthetic store of the store check, with two shapes more: after a sweep and a stop two roots ended with run `idle` in the original and `interrupted` in the Rust daemon. |
+| Where | `felan-daemon` |
+| Symptom | The stored run state of a session differed after a stop that followed its detach within a minute. |
+| Cause | The original settles the interrupted run of every session that is loaded at a drain. Since ADR-043 the Rust daemon evicts the session detached longest ago when more than eight are loaded without a client, so its drain no longer visited these sessions. |
+| Fix | `f75047cd`. The eviction by the limit keeps `interrupted`, as the eviction after 60 s does. The registry remembers the sessions the limit evicted, and the end of a drain settles their stored rows if less than 60 s passed since the detach. A first fix settled the run at the eviction; it was rejected, because a client that attached again would then have seen `idle` where the original shows `interrupted`. |
+| Held by | Four cases of `migration/session-cases/k45` (`restored-interrupted-*`) and the test `drain_settles_only_unexpired_early_evictions_that_stay_evicted`. Not equal: the original looks for expired sessions every 15 s, so a drain between the 60 s and that pass can differ. |
+
+### R-137 A daemon whose runtime directory was removed in more than one step never stopped
+
+| Field | Record |
+| --- | --- |
+| Found | 2026-12-11. One failure of the test `remove_fixture_and_coordinator_idle` in a gate under a load of 15, and two more in a unit's runs. |
+| Where | `felan-daemon` |
+| Symptom | An isolated daemon stayed running for good, fenced and silent, after its directory was deleted. A removal in one go stopped it at once. Reproduced by deleting the files of the directory, waiting 3 s and deleting the directory. |
+| Cause | Since `0fd92fa7` (R-108, the leaked test daemons) a daemon retires when its runtime directory is gone. `ownership.rs` decided that once, when a pinned file first failed its check, which is within 25 ms. A recursive removal deletes the lock file before the directory. |
+| Fix | `62ef9d8a`. After the loss the ownership thread keeps looking for the directory to disappear, and the lifecycle monitor retires the daemon when it does. |
+| Held by | The test `remove_runtime_in_two_steps_idle` in `crates/felan-daemon-bin/tests/shutdown.rs`. |
+
+### R-138 The journal of a memory run had identifiers of its own
+
+| Field | Record |
+| --- | --- |
+| Found | 2026-12-11. Unit K42b, reading the journal beside the worker's session. No recorded case compared the two. |
+| Where | `felan-ext-memory`, with the worker interface of `felan-extension` |
+| Symptom | A journal entry and the session entry it stands for had different `id` and `parentId`, so nothing could follow one into the other. |
+| Cause | The worker interface gave the extension the bodies of the messages, and the journal made new identifiers. The original flushes the entries of the worker's own session. |
+| Fix | `5ddad04a` |
+| Held by | The case `journal-identity` of `migration/session-cases/k42`, which the build before the fix fails at `$.journal[5].id`. |
+
+### R-139 No savings receipt was written for a finished explore child
+
+| Field | Record |
+| --- | --- |
+| Found | 2026-12-11. The store check on a copy of the user's store: the original wrote 29 files `savings/explore-routing/<id>.json` during the sweep, the Rust daemon none. |
+| Where | `felan-daemon` |
+| Symptom | The savings of explore routing were not recorded, so the savings views undercount. |
+| Cause | The tracker exists in `felan-ext-subagents`, but the daemon bound no savings reporter to an extension, so the tracker never registered. |
+| Fix | `a76ebfa6`. Open: when a child is attached before its root the original restores the root first and the Rust daemon does not, so that one receipt is still missing (case `explore-receipt-child-first`). |
+| Held by | The cases `explore-receipt` and `explore-receipt-no-rtk` of `migration/session-cases/k46`. |
+
+### R-140 The savings store kept the directory of a writer it had emptied
+
+| Field | Record |
+| --- | --- |
+| Found | 2026-12-11. The store check on the copy: the original removed ten directories `savings/v1/writers/<id>` that the Rust daemon kept. |
+| Where | `felan-daemon` |
+| Symptom | Empty directories accumulate in the savings store. |
+| Cause | The compaction after a savings query archived an inactive writer and removed its generations, and stopped there. |
+| Fix | `a76ebfa6`. The directory is removed only if it is empty, with a removal that fails otherwise. |
+| Held by | The case `writer-compaction` of `migration/session-cases/k46` and the test `removing_writer_directory_keeps_a_new_generation`. |
+
+### R-141 The cache of legacy session summaries was never read or written
+
+| Field | Record |
+| --- | --- |
+| Found | 2026-12-11. The store check on the copy: the original rewrote `legacy-session-summaries.json`, the Rust daemon left it. |
+| Where | `felan-daemon` |
+| Symptom | The listing of legacy session files read every file again at each start, and stale hints stayed in the cache. |
+| Cause | The startup hook `warm_legacy` did nothing, and `legacy.rs` had no cache. |
+| Fix | `a76ebfa6`. The cache and its warm-up are ported. The warm-up starts after the listener and does not delay readiness: 56.2 ms before and 53.7 ms after with 500 legacy files, two builds alternating, ten runs each. |
+| Held by | Nine cases `legacy-cache*` of `migration/session-cases/k46`, one for each reason the original rejects a hint. |
+
 ## Bugs of the TypeScript original found while porting
 
 ### T-001 The original memory worker could read through a symlink outside staging
@@ -1739,8 +1805,19 @@ Counts by crate or tool are below. The shared WAL readiness check appears under 
 | Where | `felan-ext-background-bash` and the process adapter, original `packages/ext-background-bash` and `apps/felan/src/providers/process-adapter.ts` |
 | Symptom | When the daemon is killed while it rewrites a job's record, the record is left empty. After the restart the job cannot be read (`Invalid background job record.`), its finish notice is never delivered and stays owed, and the session's run stays interrupted. A read that overlaps a write sees the same for a moment. |
 | Cause | The record is truncated and written again in the same file. Nothing writes a new file and renames it over the old one. |
-| Fix | Not fixed in the original. In the Rust port in two parts. `604dd7be` (unit K47): the shell that launches a job and the job's runner publish `completion.json`, the heartbeat and the first `info.json` by writing a new file beside the target and renaming it. Open as unit K47b: the daemon's own rewrites of `info.json` and `completion.json`, which go through the runtime's storage, and that has no write that renames. |
-| Held by | For the first part a test in `crates/felan-ext-background-bash/src/foreground.rs` that rewrites a record 3,000 times beside a reader. The recorder of `migration/session-cases/k45` still avoids the state (C-049). |
+| Fix | Not fixed in the original. In the Rust port in two parts. `604dd7be` (unit K47): the shell that launches a job and the job's runner publish `completion.json`, the heartbeat and the first `info.json` by writing a new file beside the target and renaming it. `b857bb21` (unit K47b): the daemon's own rewrites of `info.json` and `completion.json` go through a new write of the runtime's storage, `replace_file`, which renames a whole new file over the old one. A store the Rust daemon wrote is read by the original, with both records equal byte for byte. |
+| Held by | A test in `crates/felan-ext-background-bash/src/foreground.rs` that rewrites a record 3,000 times beside a reader, and `crates/felan-runtime/tests/storage_replace.rs`. The recorder of `migration/session-cases/k45` still waits for the record (C-049), because the original needs it. |
+
+### T-019 Removing an emptied savings writer can delete a generation written in between
+
+| Field | Record |
+| --- | --- |
+| Found | 2026-12-11. Unit K46b, porting the cleanup of the savings store. |
+| Where | Original `apps/felan/src/providers/savings.ts`, in the Rust port `crates/felan-daemon/src/provider/usage.rs` |
+| Symptom | A savings record of a writer that becomes active again during a compaction can be lost. Not observed; read from the code. |
+| Cause | The original lists the writer's directory and, if the listing is empty, removes the directory recursively. A generation written between the two steps goes with it. |
+| Fix | Not fixed in the original. The Rust port removes the directory with a removal that fails on a directory that is not empty (`a76ebfa6`). |
+| Held by | The test `removing_writer_directory_keeps_a_new_generation`. |
 
 ## Defects of comparison tools, fixtures and recordings
 
@@ -2295,6 +2372,17 @@ False matches come first. The other entries follow by date.
 | Cause | The comparison walked the shorter list. |
 | Fix | In the commit that adds the sweep. A test covers a scan that is cut short and a listing in another order. |
 | Held by | `migration/tools/perf-compare/memory/fixture.test.mjs`. |
+
+### C-051 The recorder of the file cases took a missing field for a difference
+
+| Field | Record |
+| --- | --- |
+| Found | 2026-12-11. Unit K46b, comparing the legacy cache cases. |
+| Where | `migration/session-cases/k46/record.mjs` |
+| Symptom | A comparison failed on `preview` although both sides had no preview. |
+| Cause | The value in memory had `preview: undefined`, and the recording, read back from JSON, had no such key. The comparison was by keys. |
+| Fix | `a76ebfa6`. The recorder also waits up to 20 minutes for other comparisons, where it gave up after 60 s. |
+| Held by | The thirteen cases of the directory, which match on the original. |
 
 ## What this ledger does not cover
 
