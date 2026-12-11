@@ -1,0 +1,254 @@
+{
+  "live": [
+    {
+      "id": "$entry1",
+      "parent": null,
+      "type": "session_info"
+    },
+    {
+      "id": "$entry2",
+      "parent": "$entry1",
+      "type": "custom"
+    },
+    {
+      "id": "$entry3",
+      "parent": "$entry2",
+      "type": "custom"
+    },
+    {
+      "id": "$entry4",
+      "parent": "$entry3",
+      "type": "custom"
+    },
+    {
+      "id": "$entry5",
+      "parent": "$entry4",
+      "type": "custom"
+    },
+    {
+      "id": "$entry6",
+      "parent": "$entry5",
+      "type": "model_change"
+    },
+    {
+      "id": "$entry7",
+      "parent": "$entry6",
+      "type": "thinking_level_change"
+    },
+    {
+      "id": "$entry8",
+      "parent": "$entry7",
+      "type": "custom"
+    },
+    {
+      "id": "$entry9",
+      "parent": "$entry8",
+      "type": "message",
+      "role": "system"
+    },
+    {
+      "id": "$entry10",
+      "parent": "$entry9",
+      "type": "message",
+      "role": "user"
+    },
+    {
+      "id": "$entry11",
+      "parent": "$entry10",
+      "type": "message",
+      "role": "assistant"
+    },
+    {
+      "id": "$entry12",
+      "parent": "$entry11",
+      "type": "message",
+      "role": "toolResult"
+    }
+  ],
+  "midRun": [
+    {
+      "id": "$entry1",
+      "parent": null,
+      "type": "session_info"
+    },
+    {
+      "id": "$entry2",
+      "parent": "$entry1",
+      "type": "custom",
+      "phase": "materialize",
+      "status": "started"
+    },
+    {
+      "id": "$entry3",
+      "parent": "$entry2",
+      "type": "custom",
+      "phase": "model",
+      "status": "started"
+    },
+    {
+      "id": "$entry4",
+      "parent": "$entry3",
+      "type": "custom",
+      "phase": "model",
+      "status": "started"
+    },
+    {
+      "id": "$entry5",
+      "parent": "$entry4",
+      "type": "custom",
+      "phase": "model",
+      "status": "started"
+    },
+    {
+      "id": "$entry6",
+      "parent": "$entry5",
+      "type": "model_change"
+    },
+    {
+      "id": "$entry7",
+      "parent": "$entry6",
+      "type": "thinking_level_change"
+    },
+    {
+      "id": "$entry8",
+      "parent": "$entry7",
+      "type": "custom",
+      "phase": "model",
+      "status": "started"
+    },
+    {
+      "id": "$entry9",
+      "parent": "$entry8",
+      "type": "message",
+      "role": "system"
+    },
+    {
+      "id": "$entry10",
+      "parent": "$entry9",
+      "type": "message",
+      "role": "user"
+    },
+    {
+      "id": "$entry11",
+      "parent": "$entry10",
+      "type": "message",
+      "role": "assistant"
+    },
+    {
+      "id": "$entry12",
+      "parent": "$entry11",
+      "type": "message",
+      "role": "toolResult"
+    }
+  ],
+  "journal": [
+    {
+      "id": "$entry1",
+      "parent": null,
+      "type": "session_info"
+    },
+    {
+      "id": "$entry2",
+      "parent": "$entry1",
+      "type": "custom",
+      "phase": "materialize",
+      "status": "started"
+    },
+    {
+      "id": "$entry3",
+      "parent": "$entry2",
+      "type": "custom",
+      "phase": "model",
+      "status": "started"
+    },
+    {
+      "id": "$entry4",
+      "parent": "$entry3",
+      "type": "custom",
+      "phase": "model",
+      "status": "started"
+    },
+    {
+      "id": "$entry5",
+      "parent": "$entry4",
+      "type": "custom",
+      "phase": "model",
+      "status": "started"
+    },
+    {
+      "id": "$entry6",
+      "parent": "$entry5",
+      "type": "model_change"
+    },
+    {
+      "id": "$entry7",
+      "parent": "$entry6",
+      "type": "thinking_level_change"
+    },
+    {
+      "id": "$entry8",
+      "parent": "$entry7",
+      "type": "custom",
+      "phase": "model",
+      "status": "started"
+    },
+    {
+      "id": "$entry9",
+      "parent": "$entry8",
+      "type": "message",
+      "role": "system"
+    },
+    {
+      "id": "$entry10",
+      "parent": "$entry9",
+      "type": "message",
+      "role": "user"
+    },
+    {
+      "id": "$entry11",
+      "parent": "$entry10",
+      "type": "message",
+      "role": "assistant"
+    },
+    {
+      "id": "$entry12",
+      "parent": "$entry11",
+      "type": "message",
+      "role": "toolResult"
+    },
+    {
+      "id": "$journal13",
+      "parent": "$entry12",
+      "type": "message",
+      "role": "assistant"
+    },
+    {
+      "id": "$journal14",
+      "parent": "$journal13",
+      "type": "custom",
+      "phase": "model",
+      "status": "worker_completed"
+    },
+    {
+      "id": "$journal15",
+      "parent": "$journal14",
+      "type": "custom",
+      "phase": "validate",
+      "status": "worker_completed"
+    },
+    {
+      "id": "$journal16",
+      "parent": "$journal15",
+      "type": "custom",
+      "phase": "publish",
+      "status": "worker_completed"
+    },
+    {
+      "id": "$journal17",
+      "parent": "$journal16",
+      "type": "custom",
+      "phase": "publish",
+      "status": "completed"
+    }
+  ]
+}

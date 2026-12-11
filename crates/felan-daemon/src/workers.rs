@@ -8,18 +8,20 @@ use crate::{
     session_services::OpeningActions,
 };
 use async_trait::async_trait;
-use felan_engine::{AgentSession, SessionOptions};
+use felan_engine::{AgentSession, SessionHandle, SessionOptions};
 use felan_extension::{
     Extension, Init, Mode, Result,
     automation::Release,
     providers::{ModelRuntime, SessionModels},
     services::*,
+    session::SessionAccess,
 };
 use felan_models::{
     AssistantMessageEventStream, CancellationToken, Context, Model, ModelReference, RequestAuth,
     StreamFn, StreamOptions,
 };
 use felan_runtime::AgentRuntime;
+use felan_session::{SessionEntry, Transcript};
 use serde_json::{Value, json};
 use std::{
     path::{Path, PathBuf},
@@ -458,7 +460,7 @@ async fn open(
                 path,
                 runtime: options.runtime,
                 process_runtime: runtime,
-                actions,
+                actions: actions.clone(),
                 allowed: &options.allowed_tools,
                 engine: engine.clone(),
                 parent: entry,
@@ -497,6 +499,7 @@ async fn open(
         host,
         registration,
         engine,
+        actions,
         allowed: options.allowed_tools,
         signal,
         registry: Arc::downgrade(registry),
@@ -698,6 +701,7 @@ fn install(
 const ABORTED: &str = "This operation was aborted";
 struct Worker {
     engine: Arc<AgentSession>,
+    actions: SessionHandle,
     allowed: Vec<String>,
     signal: CancellationToken,
     host: CancellationToken,
@@ -725,6 +729,12 @@ impl HostWorker for Worker {
     }
     fn messages(&self) -> Result<Vec<Value>> {
         Ok(self.engine.state().context.messages)
+    }
+    fn transcript_entries(&self) -> Result<Arc<Vec<Arc<SessionEntry>>>> {
+        Ok(self.engine.read_transcript(Transcript::shared_entries))
+    }
+    fn append_custom_entry(&self, custom_type: &str, data: Option<Value>) -> Result<()> {
+        self.actions.append_entry(custom_type, data)
     }
     fn thinking_level(&self) -> Result<String> {
         Ok(self.engine.state().thinking_level)
@@ -864,8 +874,10 @@ mod tests {
         );
         let binding = options.actions.binding(runtime);
         options.runner.load(&hooks, &[], binding).await.unwrap();
+        let actions = options.actions.clone();
         let worker = Worker {
             engine: AgentSession::create(options).await.unwrap(),
+            actions,
             allowed: Vec::new(),
             host: Default::default(),
             signal: Default::default(),

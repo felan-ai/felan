@@ -239,12 +239,14 @@ impl MemoryWorkerFactory for WritableFactory {
         _: &dyn WorkerLauncher,
         request: MemoryWorkerRequest,
     ) -> Result<Arc<dyn HostWorker>> {
+        let transcript = TestTranscript::new(&request, "medium", now);
         let first = {
             let mut calls = self.input.calls.lock().unwrap();
             calls.workers.push(request.model);
             calls.workers.len() == 1
         };
         Ok(Arc::new(WritableWorker {
+            transcript,
             input: self.input.clone(),
             runtime: request.runtime,
             behavior: self.script.behavior,
@@ -257,6 +259,7 @@ impl MemoryWorkerFactory for WritableFactory {
 }
 
 struct WritableWorker {
+    transcript: TestTranscript,
     input: Arc<Input>,
     runtime: Arc<dyn AgentRuntime>,
     behavior: WorkerBehavior,
@@ -294,6 +297,12 @@ impl HostWorker for WritableWorker {
     fn thinking_level(&self) -> Result<String> {
         Ok("medium".into())
     }
+    fn transcript_entries(&self) -> Result<Arc<Vec<Arc<Value>>>> {
+        self.transcript.entries()
+    }
+    fn append_custom_entry(&self, custom_type: &str, data: Option<Value>) -> Result<()> {
+        self.transcript.append_custom(custom_type, data)
+    }
     async fn prompt(&self, _: &str) -> Result<()> {
         self.entered.cancel();
         if matches!(
@@ -301,6 +310,9 @@ impl HostWorker for WritableWorker {
             WorkerBehavior::Hold | WorkerBehavior::InterruptOnRelease
         ) {
             self.release.cancelled().await;
+        }
+        for message in self.messages()? {
+            self.transcript.append_message(message);
         }
         if (self.behavior == WorkerBehavior::InterruptOnce && self.first)
             || self.behavior == WorkerBehavior::InterruptOnRelease

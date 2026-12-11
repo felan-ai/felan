@@ -1,6 +1,6 @@
 # Automatic memory runs after restart
 
-Use Node 22.23.4, the built TypeScript workspace and a release build of `felan-daemon`. Run one comparison at a time from the worktree root. The recorder waits for the other comparison runners and gives each case an isolated runtime and a loopback provider.
+Use Node 22.23.4, the built TypeScript workspace and a release build of `felan-daemon`. Run one comparison at a time from the worktree root. Before the batch starts, `record.mjs` waits up to 20 minutes for the other comparison runners. Each capture has its own 60-second limit, isolated runtime, and loopback provider.
 
 ```sh
 node migration/session-cases/k42/record.mjs record ts
@@ -15,6 +15,8 @@ The first daemon records one scripted turn in each of six roots with memory disa
 `provider-reachable` and `provider-unreachable` attach to the sixth root. The memory extension discovers the five older roots. In the first case, the provider waits for the recorder to observe the processing notification before replying. In the second case, the fixture closes its listener before restart. Both runs leave the same closed, evicted child on TypeScript. `host-startup` seeds the project metadata before restart and does not attach until the run ends. TypeScript runs it through host maintenance and leaves a journal but no session row.
 
 The recordings keep the session row fields relevant to the run, the root-scoped session list, the parent's child list and the execution list. They also keep journal entry types and phases, the provider request's transport, model, reasoning, input and tool names, and the notifications received while the run was in progress. The recorder replaces generated identities, the workspace path and the loopback port with fixture labels. It does not filter out missing children or extra notifications.
+
+`journal-identity` holds the worker's second provider reply. It reads the live session tree and the journal after the first tool result, then releases the reply and reads the finished journal. The case uses the same labels for an identifier wherever it appears. It checks which entries and parents the live tree and journal share, and where the final run markers attach.
 
 ## Closing, deleting and restarting during a run
 

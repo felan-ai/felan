@@ -2,6 +2,7 @@
 
 #[path = "process_recovery/worker.rs"]
 mod worker;
+mod worker_support;
 
 use std::{env, io, process::Command};
 

@@ -15,31 +15,30 @@ const [mode, selected] = process.argv.slice(2);
 assert((mode === 'record' || mode === 'inspect') && selected === 'ts' || ['compare', 'inspect'].includes(mode) && selected,
   'Use record ts, compare ts|<binary>, or inspect ts|<binary>.');
 assert.equal(process.versions.node, '22.23.4');
-setTimeout(() => process.exit(124), 215000).unref();
 const binary = selected === 'ts' ? undefined : realpathSync(selected);
 const model = 'gpt-6-luna';
 const evidenceCount = 5;
-const cases = ['provider-reachable', 'provider-unreachable', 'host-startup'].filter(name =>
+const cases = ['provider-reachable', 'provider-unreachable', 'host-startup', 'journal-identity'].filter(name =>
   !process.env.FELAN_COMPARE_ONLY || process.env.FELAN_COMPARE_ONLY.split(',').includes(name));
 assert(cases.length, 'Unknown case.');
 
-async function until(label, read, timeout = 10000) {
+async function until(label, read, timeout = 10000, interval = 30) {
   const deadline = performance.now() + timeout;
   for (;;) {
     const value = await read();
     if (value) return value;
     assert(performance.now() < deadline, `Timed out waiting for ${label}.`);
-    await sleep(30);
+    await sleep(interval);
   }
 }
 
 async function waitForComparisonSlot() {
   await until('other comparisons to finish', () => {
-    const ps = execFileSync('/bin/ps', ['-Aww', '-o', 'pid=,comm=,args='], { encoding: 'utf8' });
-    const runner = /^\s*(\d+)\s+\S*(?:node|bash)\s+.*migration\/(?:session-cases\/\S+\.mjs|tools\/(?:(?:session|cli|acp|tui)-compare\/run\.mjs|(?:verify|linux-check)\/run\.sh))(?:\s|$)/gm;
+    const ps = execFileSync('/bin/ps', ['-Aww', '-o', 'pid=,command='], { encoding: 'utf8' });
+    const runner = /^\s*(\d+)\s+(?:\S*\/)?(?:node|(?:ba)?sh)\s+(?:-\S+\s+)*(?:\S*\/)?migration\/(?:session-cases\/\S+\.mjs|tools\/(?:(?:session|cli|acp|tui)-compare\/run\.mjs|(?:verify|linux-check)\/run\.sh))(?:\s|$)/gm;
     return !Array.from(ps.matchAll(runner)).some(([, pid]) => Number(pid) !== process.pid) &&
       !existsSync('/tmp/felan-session-compare-m1');
-  }, 90000);
+  }, 20 * 60 * 1000, 1000);
 }
 
 function sessionDb(i, readOnly, run) {
@@ -88,22 +87,56 @@ function captureRequests(requests, workspace) {
   });
 }
 
+function journalEntries(text) {
+  return text.trimEnd().split('\n').slice(1).map(line => JSON.parse(line));
+}
+
+function captureIdentity(live, midRun, journal) {
+  const ids = new Map(live.map((entry, index) => [entry.id, `$entry${index + 1}`]));
+  for (const [index, entry] of journal.entries()) {
+    if (!ids.has(entry.id)) ids.set(entry.id, `$journal${index + 1}`);
+  }
+  let unknown = 0;
+  const alias = id => {
+    if (id == null) return null;
+    if (!ids.has(id)) ids.set(id, `$unknown${++unknown}`);
+    return ids.get(id);
+  };
+  const summarize = (entry, parent, type) => ({ id: alias(entry.id), parent: alias(parent), type,
+    role: entry.role ?? entry.message?.role, phase: entry.data?.phase, status: entry.data?.status });
+  return {
+    live: live.map(entry => summarize(entry, entry.parent, entry.kind)),
+    midRun: midRun.map(entry => summarize(entry, entry.parentId, entry.type)),
+    journal: journal.map(entry => summarize(entry, entry.parentId, entry.type)),
+  };
+}
+
 async function capture(name) {
-  await waitForComparisonSlot();
   const i = isolate('jsonl', 'packaged', { git: { script: 'exit 1' } });
+  const deadline = setTimeout(() => {
+    console.error(`${name}: capture exceeded 60 seconds.`);
+    process.exit(124);
+  }, 60000).unref();
   let fixture, client, observer;
   try {
     const offline = name === 'provider-unreachable';
     const startup = name === 'host-startup';
+    const identity = name === 'journal-identity';
     const cwd = join(i.work, 'bikes');
     mkdirSync(cwd);
     const requests = [];
     const setup = Array.from({ length: evidenceCount + 1 }, (_, index) => ({
       model: 'script', startDelay: 100, parts: [{ text: `Fixture answer ${index + 1}.` }],
     }));
-    fixture = await provider(i, [...setup, ...(offline ? [] : [{ model, connection: 1, startAfter: 'answer',
-      parts: [{ text: 'I reviewed the synthetic evidence.' }] }])], requests, 'packaged', [], {
-      extraProviders: { 'openai-codex': { api: 'openai-codex-responses', models: [{ id: model, reasoning: true }] } },
+    const finish = { model, startAfter: 'answer', parts: [{ text: 'I reviewed the synthetic evidence.' }] };
+    const replies = identity ? [
+      { model, finish: 'tool_calls', parts: [{ tool: 'read', args: { path: '.dreaming/input/manifest.json' }, id: 'call_evidence' }] },
+      finish,
+    ] : offline ? [] : [{ ...finish, connection: 1 }];
+    fixture = await provider(i, [...setup, ...replies], requests, 'packaged', [], {
+      ...(identity ? { extraModels: [{ id: model }] } : {
+        extraProviders: { 'openai-codex': { api: 'openai-codex-responses', models: [{ id: model, reasoning: true }] } },
+      }),
       settings: { sessionCompaction: { method: 'classifier' }, codemode: { mode: 'on' },
         builtinExtensions: { backgroundBash: true, browser: true, codebaseMemory: true, markitdown: true,
           rtkOptimizer: true, claudeCode: true, prewalk: false, powerline: false, sessionTitle: false, memory: false } },
@@ -139,12 +172,34 @@ async function capture(name) {
     const second = await daemon(i, binary);
     const notifications = [];
     client = await peer(i, notifications);
-    let attachmentId;
+    let attachmentId, live, midRun;
     if (!startup) {
       assert(!existsSync(project), 'No memory project should exist before attach.');
       ({ attachmentId } = await client.send('attach', { expected: second.identity }, root));
     }
-    if (!offline) {
+    if (identity) {
+      await fixture.waitForRequests(setup.length + 2);
+      fixture.verify();
+      const child = rows(i).find(row => row.parent === root && row.run.state === 'running');
+      assert(child, 'Expected a running memory worker.');
+      const { attachmentId: workerAttachment } = await client.send('attach', { expected: second.identity }, child.id);
+      const tree = await client.send('session.tree', {}, child.id);
+      midRun = await until('the first worker turn to be journaled', () => {
+        const entries = journalEntries(readFileSync(child.piPath, 'utf8'));
+        return entries.some(entry => entry.message?.role === 'toolResult') && entries;
+      }).catch(error => {
+        const messages = journalEntries(readFileSync(child.piPath, 'utf8')).filter(entry => entry.message)
+          .map(({ message }) => [message.role, message.stopReason, message.errorMessage]);
+        const liveMessages = tree.entries.filter(entry => entry.role).map(entry => [entry.role, entry.stopReason, entry.errorMessage]);
+        const routes = requests.map(({ path, body }) => [path, body && JSON.parse(body).model]);
+        throw new Error(`${error.message} Journal messages: ${JSON.stringify(messages)}. Live messages: ${JSON.stringify(liveMessages)}. Provider routes: ${JSON.stringify(routes)}.`, { cause: error });
+      });
+      await client.send('detach', { attachmentId: workerAttachment }, child.id);
+      assert(!tree.cursor, 'Expected the entire worker tree in one page.');
+      assert(tree.entries.some(entry => entry.role === 'toolResult'), 'The live worker did not record its first tool result.');
+      live = tree.entries;
+      fixture.release('answer');
+    } else if (!offline) {
       await until('the provider request', () => requests.slice(setup.length).some(({ body }) => body));
       if (!startup) await until('the processing notification', () => notifications.some(frame =>
         frame.change?.presentation?.fallback?.startsWith('Memory: processing')));
@@ -157,6 +212,14 @@ async function capture(name) {
       const current = JSON.parse(text);
       if (['completed', 'failed', 'blocked', 'cancelled'].includes(current.status)) return current;
     });
+    const journalPath = join(i.agent, 'sessions/memory', manifest.sessionFile);
+    if (identity) {
+      await client.send('detach', { attachmentId }, root);
+      client.close();
+      await stop(second.child);
+      if (mode !== 'inspect') fixture.verify();
+      return captureIdentity(live, midRun, journalEntries(readFileSync(journalPath, 'utf8')));
+    }
     if (offline) await until('the backoff notification', () => notifications.some(frame =>
       frame.change?.presentation?.fallback?.startsWith('Memory: backoff')));
     else if (!startup) await until('the status removal', () => notifications.some(frame => frame.change?.type === 'presentation.removed'));
@@ -170,7 +233,7 @@ async function capture(name) {
     if (attachmentId) await client.send('detach', { attachmentId }, root);
     client.close();
     await stop(second.child);
-    const runJournal = readFileSync(join(i.agent, 'sessions/memory', manifest.sessionFile), 'utf8');
+    const runJournal = readFileSync(journalPath, 'utf8');
     const allRows = rows(i);
     const child = allRows.find(row => row.id === manifest.sessionId);
     const names = new Map(ids.map((id, index) => [id, id === root ? '$root' : `$evidence${index + 1}`]));
@@ -201,10 +264,11 @@ async function capture(name) {
     client?.close();
     observer?.close();
     fixture?.close();
-    await cleanup(i);
+    try { await cleanup(i); } finally { clearTimeout(deadline); }
   }
 }
 
+await waitForComparisonSlot();
 let matches = 0;
 for (const name of cases) {
   try {

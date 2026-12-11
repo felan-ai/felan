@@ -660,6 +660,13 @@ pub trait HostWorker: Send + Sync {
     fn active_tools(&self) -> Result<Vec<String>>;
     fn set_active_tools(&self, names: Vec<String>) -> Result<()>;
     fn messages(&self) -> Result<Vec<Value>>;
+    /// Entries in append order, including identifiers and parents, without the header.
+    fn transcript_entries(&self) -> Result<Arc<Vec<Arc<SessionEntry>>>> {
+        Err("Worker transcript is unavailable.".into())
+    }
+    fn append_custom_entry(&self, _custom_type: &str, _data: Option<Value>) -> Result<()> {
+        Err("Worker transcript is unavailable.".into())
+    }
     fn thinking_level(&self) -> Result<String>;
     async fn prompt(&self, prompt: &str) -> Result<()>;
     fn subscribe(

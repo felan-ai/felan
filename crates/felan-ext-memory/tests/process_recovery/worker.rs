@@ -6,6 +6,7 @@ use std::{
     sync::{Arc, Mutex, OnceLock},
 };
 
+use super::worker_support::TestTranscript;
 use async_trait::async_trait;
 use felan_ext_memory::{
     contracts::{MemoryProcessingState, SessionCheckpoint},
@@ -266,6 +267,7 @@ impl MemoryWorkerFactory for Input {
         request: MemoryWorkerRequest,
     ) -> Result<Arc<dyn HostWorker>> {
         Ok(Arc::new(Worker {
+            transcript: TestTranscript::new(&request, "off", now),
             request,
             summary: self.summary.clone(),
             model: self.model.clone(),
@@ -279,6 +281,7 @@ impl MemoryWorkerFactory for Input {
 type Listener = Arc<dyn Fn(&Value) + Send + Sync>;
 
 struct Worker {
+    transcript: TestTranscript,
     request: MemoryWorkerRequest,
     summary: String,
     model: Model,
@@ -305,6 +308,12 @@ impl HostWorker for Worker {
     fn messages(&self) -> Result<Vec<Value>> {
         Ok(self.messages.lock().unwrap().clone())
     }
+    fn transcript_entries(&self) -> Result<Arc<Vec<Arc<Value>>>> {
+        self.transcript.entries()
+    }
+    fn append_custom_entry(&self, custom_type: &str, data: Option<Value>) -> Result<()> {
+        self.transcript.append_custom(custom_type, data)
+    }
     fn thinking_level(&self) -> Result<String> {
         Ok("off".into())
     }
@@ -316,18 +325,19 @@ impl HostWorker for Worker {
             return Err("Fixture model request failed".into());
         }
         let millis = now().unix_timestamp() * 1000;
-        self.messages
-            .lock()
-            .unwrap()
-            .push(json!({"role":"user","content":prompt,"timestamp":millis}));
+        let user = json!({"role":"user","content":prompt,"timestamp":millis});
+        self.transcript.append_message(user.clone());
+        self.messages.lock().unwrap().push(user);
         for text in [FIRST_TURN, SECOND_TURN] {
-            self.messages.lock().unwrap().push(json!({
+            let response = json!({
                 "role":"assistant", "content":[{"type":"text","text":text}],
                 "api":self.model.api, "provider":self.model.provider, "model":self.model.id,
                 "usage": {"input":0,"output":0,"cacheRead":0,"cacheWrite":0,"totalTokens":0,
                     "cost":{"input":0,"output":0,"cacheRead":0,"cacheWrite":0,"total":0}},
                 "stopReason":"stop", "timestamp":millis,
-            }));
+            });
+            self.transcript.append_message(response.clone());
+            self.messages.lock().unwrap().push(response);
             let listener = self.listener.lock().unwrap().clone().unwrap();
             listener(&json!({"type":"turn_end"}));
             tokio::task::yield_now().await;

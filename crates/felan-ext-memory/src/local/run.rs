@@ -4,8 +4,9 @@ use std::{
     sync::Arc,
 };
 
+use felan_extension::services::HostWorker;
 use felan_runtime::{AgentRuntime, Error, FileKind, FileWriteOptions, ListFilesOptions, Result};
-use felan_session::{Sources, SystemSources};
+use felan_session::{SessionEntry, Sources, SystemSources, Transcript};
 use serde_json::{Value, json};
 use time::OffsetDateTime;
 use uuid::Uuid;
@@ -40,11 +41,25 @@ pub struct LocalMemoryRun {
     location: RunLocation,
     metadata: Value,
     checkpoints: Vec<SessionCheckpoint>,
-    parent: Option<String>,
-    entry_ids: HashSet<String>,
+    transcript: Transcript,
     journal_error: Option<String>,
-    worker_messages: usize,
-    now: fn() -> OffsetDateTime,
+    appended: usize,
+    sources: RunSources,
+}
+
+#[derive(Clone, Copy)]
+struct RunSources(fn() -> OffsetDateTime);
+
+impl Sources for RunSources {
+    fn session_id(&mut self) -> std::io::Result<String> {
+        SystemSources.session_id()
+    }
+    fn entry_uuid(&mut self) -> String {
+        SystemSources.entry_uuid()
+    }
+    fn now_ms(&mut self) -> i64 {
+        ((self.0)().unix_timestamp_nanos() / 1_000_000) as i64
+    }
 }
 
 impl LocalMemoryRun {
@@ -66,18 +81,24 @@ impl LocalMemoryRun {
             fs.ensure_private_directory(path, true).await?;
         }
         prune_memory_runs(runtime.as_ref(), &location, 50).await?;
-        let id = SystemSources
-            .session_id()
-            .map_err(|error| Error::message(error.to_string()))?;
-        let time = timestamp(now())?;
+        let sources = RunSources(now);
+        let transcript = Transcript::in_memory_with(
+            project_root,
+            Default::default(),
+            vec![],
+            Box::new(sources),
+        )?;
+        let id = transcript.session_id().to_owned();
+        let header = transcript
+            .header()
+            .ok_or_else(|| Error::message("Missing memory run transcript header"))?;
+        let time = header["timestamp"].as_str().unwrap_or_default();
         let filename = format!("{}_{}.jsonl", time.replace([':', '.'], "-"), id);
         let session_path = location.session_directory.join(&filename);
-        let header =
-            json!({"type":"session","version":3,"id":id,"timestamp":time,"cwd":project_root});
         write_new(
             runtime.as_ref(),
             &session_path,
-            &(felan_json::to_string(&header) + "\n"),
+            &(felan_json::to_string(header) + "\n"),
         )
         .await?;
         let directory = runs.join(&id);
@@ -94,11 +115,10 @@ impl LocalMemoryRun {
             location,
             metadata,
             checkpoints,
-            parent: None,
-            entry_ids: HashSet::new(),
+            transcript,
             journal_error: None,
-            worker_messages: 0,
-            now,
+            appended: 0,
+            sources,
         };
         let name = format!(
             "Memory: {}",
@@ -107,8 +127,8 @@ impl LocalMemoryRun {
                 .unwrap_or_default()
                 .to_string_lossy()
         );
-        let title = run.entry(json!({"type":"session_info"}), json!({"name":name}))?;
-        run.record_with_prefix(json!({}), Some(title)).await?;
+        run.transcript.append_session_info(&name)?;
+        run.record(json!({})).await?;
         Ok(run)
     }
 
@@ -123,39 +143,18 @@ impl LocalMemoryRun {
     }
 
     pub async fn record(&mut self, update: Value) -> Result<()> {
-        self.record_with_prefix(update, None).await
+        self.record_entry(update, None).await
     }
 
-    pub(super) async fn record_worker_model(
+    pub(super) async fn record_worker(
         &mut self,
-        provider: &str,
-        model_id: &str,
-        thinking: &str,
-    ) -> Result<()> {
-        let model_change = self.entry(
-            json!({"type":"model_change"}),
-            json!({"provider":provider,"modelId":model_id}),
-        )?;
-        let thinking_change = self.entry(
-            json!({"type":"thinking_level_change"}),
-            json!({"thinkingLevel":thinking}),
-        )?;
-        let mut model = json!({"provider":provider,"id":model_id});
-        if !thinking.is_empty() {
-            model["thinking"] = thinking.into();
-        }
-        self.record_with_prefix(
-            json!({"phase":"model","model":model}),
-            [model_change, thinking_change],
-        )
-        .await
-    }
-
-    async fn record_with_prefix(
-        &mut self,
+        worker: &dyn HostWorker,
         update: Value,
-        prefix: impl IntoIterator<Item = Value>,
     ) -> Result<()> {
+        self.record_entry(update, Some(worker)).await
+    }
+
+    async fn record_entry(&mut self, update: Value, worker: Option<&dyn HostWorker>) -> Result<()> {
         if let Some(error) = &self.journal_error {
             return Err(Error::message(error));
         }
@@ -168,22 +167,17 @@ impl LocalMemoryRun {
                 next[key] = value.clone();
             }
         }
-        let marker = self.entry(
-            json!({"type":"custom","customType":MEMORY_RUN_ENTRY,"data":next}),
-            Value::Null,
-        )?;
-        let journal = prefix
-            .into_iter()
-            .chain([marker])
-            .map(|entry| felan_json::to_string(&entry) + "\n")
-            .collect::<String>();
-        if let Err(error) = files(self.runtime.as_ref())?
-            .append(&self.session_path, journal.as_bytes(), None)
-            .await
-        {
-            self.journal_error = Some(error.to_string());
-            return Err(error);
-        }
+        let entries = if let Some(worker) = worker {
+            worker
+                .append_custom_entry(MEMORY_RUN_ENTRY, Some(next.clone()))
+                .map_err(Error::message)?;
+            worker.transcript_entries().map_err(Error::message)?
+        } else {
+            self.transcript
+                .append_custom_entry(MEMORY_RUN_ENTRY, Some(next.clone()))?;
+            self.transcript.shared_entries()
+        };
+        self.flush_entries(&entries).await?;
         write_manifest(self.runtime.as_ref(), &self.directory, &next, false).await?;
         if let Some(checkpoints) = update.get("checkpoints") {
             self.checkpoints = serde_json::from_value(checkpoints.clone())
@@ -193,28 +187,47 @@ impl LocalMemoryRun {
         Ok(())
     }
 
-    pub(super) async fn flush_worker_messages(&mut self, messages: Vec<Value>) -> Result<()> {
+    pub(super) async fn flush_worker(&mut self, worker: &dyn HostWorker) -> Result<()> {
+        let entries = worker.transcript_entries().map_err(Error::message)?;
+        self.flush_entries(&entries).await
+    }
+
+    pub(super) async fn resume_worker_transcript(&mut self, worker: &dyn HostWorker) -> Result<()> {
+        let entries = worker.transcript_entries().map_err(Error::message)?;
+        // The worker closes before validation and publication record their results.
+        let file = self
+            .transcript
+            .header()
+            .into_iter()
+            .chain(entries.iter().map(Arc::as_ref))
+            .cloned()
+            .collect();
+        self.transcript = Transcript::in_memory_with(
+            self.transcript.cwd(),
+            Default::default(),
+            file,
+            Box::new(self.sources),
+        )?;
+        self.flush_entries(&entries).await
+    }
+
+    async fn flush_entries(&mut self, entries: &[Arc<SessionEntry>]) -> Result<()> {
         if let Some(error) = &self.journal_error {
             return Err(Error::message(error));
         }
         let mut text = String::new();
-        let end = messages.len();
-        for mut message in messages.into_iter().skip(self.worker_messages) {
-            if !matches!(
-                message["role"].as_str(),
-                Some("system" | "user" | "assistant" | "toolResult")
-            ) {
-                continue;
-            }
-            if message["role"] == "assistant"
+        for entry in entries.iter().skip(self.appended) {
+            let message = &entry["message"];
+            if entry["type"] == "message"
+                && message["role"] == "assistant"
                 && let Some(error) = message["errorMessage"].as_str().filter(|s| !s.is_empty())
             {
-                message["errorMessage"] = sanitize_diagnostic(error).into();
+                let mut sanitized = entry.as_ref().clone();
+                sanitized["message"]["errorMessage"] = sanitize_diagnostic(error).into();
+                text.push_str(&felan_json::to_string(&sanitized));
+            } else {
+                text.push_str(&felan_json::to_string(entry));
             }
-            let mut fields = serde_json::Map::new();
-            fields.insert("message".into(), message);
-            let entry = self.entry(json!({"type":"message"}), Value::Object(fields))?;
-            text.push_str(&felan_json::to_string(&entry));
             text.push('\n');
         }
         if !text.is_empty()
@@ -225,27 +238,8 @@ impl LocalMemoryRun {
             self.journal_error = Some(error.to_string());
             return Err(error);
         }
-        self.worker_messages = self.worker_messages.max(end);
+        self.appended = entries.len();
         Ok(())
-    }
-
-    fn entry(&mut self, mut prefix: Value, fields: Value) -> Result<Value> {
-        let id = loop {
-            let id = Uuid::new_v4().simple().to_string()[..8].to_owned();
-            if self.entry_ids.insert(id.clone()) {
-                break id;
-            }
-        };
-        prefix["id"] = json!(id);
-        prefix["parentId"] = json!(self.parent);
-        prefix["timestamp"] = json!(timestamp((self.now)())?);
-        if let Value::Object(fields) = fields {
-            for (key, value) in fields {
-                prefix[key] = value;
-            }
-        }
-        self.parent = Some(id);
-        Ok(prefix)
     }
 
     pub async fn finish(
@@ -616,7 +610,11 @@ fn inspect_transcript(text: &str, id: &str, metadata: &Value) -> Result<(Option<
 }
 
 pub fn memory_run_usage(entries: &[Value]) -> Option<Value> {
-    sum_usage(entries.iter().filter_map(|entry| {
+    transcript_usage(entries.iter())
+}
+
+pub(super) fn transcript_usage<'a>(entries: impl Iterator<Item = &'a Value>) -> Option<Value> {
+    sum_usage(entries.filter_map(|entry| {
         if entry["type"] == "compaction" {
             Some(&entry["usage"])
         } else if entry["type"] == "message" {
@@ -625,10 +623,6 @@ pub fn memory_run_usage(entries: &[Value]) -> Option<Value> {
             None
         }
     }))
-}
-
-pub(super) fn worker_usage(messages: &[Value]) -> Option<Value> {
-    sum_usage(messages.iter().filter_map(assistant_usage))
 }
 
 fn assistant_usage(message: &Value) -> Option<&Value> {

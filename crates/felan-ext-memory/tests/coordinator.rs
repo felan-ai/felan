@@ -1,3 +1,5 @@
+mod worker_support;
+
 use std::{
     collections::{HashMap, HashSet},
     fs,
@@ -40,6 +42,7 @@ use felan_runtime::{
 use serde_json::{Value, json};
 use time::OffsetDateTime;
 use tokio::sync::oneshot;
+use worker_support::TestTranscript;
 
 const SUMMARY: &[u8] = b"# Memory summary\n\nProcessed evidence.\n";
 const TIMESTAMP: &str = "2026-01-02T03:04:05.000Z";
@@ -303,6 +306,9 @@ impl MemoryWorkerFactory for WorkerFactory {
         request: MemoryWorkerRequest,
     ) -> Result<Arc<dyn HostWorker>> {
         Ok(Arc::new(Worker {
+            transcript: TestTranscript::new(&request, "medium", || {
+                OffsetDateTime::from_unix_timestamp(MILLIS / 1000).unwrap()
+            }),
             request,
             workers: self.workers.clone(),
             selected: self.selected,
@@ -313,6 +319,7 @@ impl MemoryWorkerFactory for WorkerFactory {
     }
 }
 struct Worker {
+    transcript: TestTranscript,
     request: MemoryWorkerRequest,
     workers: Arc<Workers>,
     selected: bool,
@@ -345,6 +352,12 @@ impl HostWorker for Worker {
             json!({"role":"assistant","content":[{"type":"text","text":"Ready."}],"timestamp":MILLIS,
             "api":"openai-completions","provider":"openai","model":self.request.model.id,"stopReason":if self.interrupted() { "aborted" } else { "stop" }}),
         ])
+    }
+    fn transcript_entries(&self) -> Result<Arc<Vec<Arc<Value>>>> {
+        self.transcript.entries()
+    }
+    fn append_custom_entry(&self, custom_type: &str, data: Option<Value>) -> Result<()> {
+        self.transcript.append_custom(custom_type, data)
     }
     fn thinking_level(&self) -> Result<String> {
         Ok("medium".into())
@@ -385,6 +398,11 @@ impl HostWorker for Worker {
         let outcome = tokio::select! { biased; _ = entered.signal.cancelled() => "cancel", value = release => value.unwrap() };
         *entered.outcome.lock().unwrap() = Some(outcome);
         *self.outcome.lock().unwrap() = Some(outcome);
+        if matches!(outcome, "success" | "interrupted") {
+            for message in self.messages()? {
+                self.transcript.append_message(message);
+            }
+        }
         match outcome {
             "success" => self
                 .request

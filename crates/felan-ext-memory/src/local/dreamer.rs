@@ -25,7 +25,7 @@ use tokio::sync::mpsc;
 use super::{
     lease::timestamp,
     lock::files,
-    run::{LocalMemoryRun, worker_usage},
+    run::{LocalMemoryRun, transcript_usage},
 };
 use crate::{
     contracts::{MemoryInputManifest, MemoryInputSession, MemorySnapshot, SessionCheckpoint},
@@ -261,9 +261,13 @@ pub(super) async fn run_dreamer(input: DreamInput<'_>) -> Result<()> {
     }).await.map_err(Error::message)?;
     let result = async {
         let thinking = worker.thinking_level().map_err(Error::message)?;
+        let mut model = json!({"provider":model.provider,"id":model.id});
+        if !thinking.is_empty() {
+            model["thinking"] = thinking.into();
+        }
         input
             .run
-            .record_worker_model(&model.provider, &model.id, &thinking)
+            .record_worker(worker.as_ref(), json!({"phase":"model","model":model}))
             .await?;
         worker
             .bind_extensions(Mode::Print)
@@ -288,12 +292,13 @@ pub(super) async fn run_dreamer(input: DreamInput<'_>) -> Result<()> {
         } else {
             include_str!("dreamer/prompt.txt")
         };
-        run_worker_with_journal(&worker, input.run, input.signal, prompt).await
+        run_worker_with_journal(worker.as_ref(), input.run, input.signal, prompt).await
     }
     .await;
-    let result = finish_worker_run(&worker, input.run, result).await;
+    let result = finish_worker_run(worker.as_ref(), input.run, result).await;
+    let resumed = input.run.resume_worker_transcript(worker.as_ref()).await;
     let disposed = worker.dispose().await.map_err(Error::message);
-    result.and(disposed)
+    result.and(resumed).and(disposed)
 }
 
 /// A host that interrupts its workers reports the prompt with the text of an abort without a
@@ -311,19 +316,16 @@ fn worker_error(message: String) -> Error {
 }
 
 async fn run_worker_with_journal(
-    worker: &Arc<dyn HostWorker>,
+    worker: &dyn HostWorker,
     run: &mut LocalMemoryRun,
     signal: &CancellationToken,
     text: &str,
 ) -> Result<()> {
-    let (send, mut turns) = mpsc::unbounded_channel();
-    let source = Arc::downgrade(worker);
+    let (send, mut turns) = mpsc::channel(1);
     let unsubscribe = worker
         .subscribe(Arc::new(move |event| {
-            if event["type"] == "turn_end"
-                && let Some(worker) = source.upgrade()
-            {
-                let _ = send.send(worker.messages().map_err(Error::message));
+            if event["type"] == "turn_end" {
+                let _ = send.try_send(());
             }
         }))
         .map_err(Error::message)?;
@@ -344,33 +346,27 @@ async fn run_worker_with_journal(
     let response = loop {
         tokio::select! {
             biased;
-            Some(turn) = turns.recv() => {
+            Some(()) = turns.recv() => {
                 if journal.is_ok() {
-                    journal = match turn {
-                        Ok(messages) => run.flush_worker_messages(messages).await,
-                        Err(error) => Err(error),
-                    };
+                    journal = run.flush_worker(worker).await;
                 }
             }
             result = &mut prompt => break result,
         }
     };
     unsubscribe();
-    while let Ok(turn) = turns.try_recv() {
-        journal?;
-        run.flush_worker_messages(turn?).await?;
-        journal = Ok(());
-    }
     response.and(journal)
 }
 
 async fn finish_worker_run(
-    worker: &Arc<dyn HostWorker>,
+    worker: &dyn HostWorker,
     run: &mut LocalMemoryRun,
     result: Result<()>,
 ) -> Result<()> {
     let messages = worker.messages().map_err(Error::message)?;
-    let usage = worker_usage(&messages);
+    let entries = worker.transcript_entries().map_err(Error::message)?;
+    let usage = transcript_usage(entries.iter().map(Arc::as_ref));
+    drop(entries);
     let inferred = result.and_then(|()| {
         let assistant = messages
             .iter()
@@ -393,7 +389,6 @@ async fn finish_worker_run(
             _ => Ok(()),
         }
     });
-    run.flush_worker_messages(messages).await?;
     let mut update = json!({});
     if inferred.is_ok() {
         update["status"] = "worker_completed".into();
@@ -402,7 +397,7 @@ async fn finish_worker_run(
         update["usage"] = usage;
     }
     if inferred.is_ok() || update.get("usage").is_some() {
-        run.record(update).await?;
+        run.record_worker(worker, update).await?;
     }
     inferred
 }

@@ -4,6 +4,7 @@
 mod control;
 #[path = "processing/scheduler.rs"]
 mod scheduler;
+mod worker_support;
 
 use std::{
     collections::HashMap,
@@ -47,6 +48,7 @@ use felan_runtime::{
 };
 use serde_json::{Value, json};
 use time::{OffsetDateTime, macros::datetime};
+use worker_support::TestTranscript;
 
 fn now() -> OffsetDateTime {
     datetime!(2026-01-02 03:04:05 UTC)
@@ -784,6 +786,7 @@ impl MemoryWorkerFactory for Factory {
                 .clone(),
             );
         Ok(Arc::new(Worker {
+            transcript: TestTranscript::new(&req, "off", now),
             req,
             model: self.model.clone(),
             active: Mutex::default(),
@@ -795,6 +798,7 @@ impl MemoryWorkerFactory for Factory {
 type Listener = Arc<dyn Fn(&Value) + Send + Sync>;
 
 struct Worker {
+    transcript: TestTranscript,
     req: MemoryWorkerRequest,
     model: Arc<ScriptedModel>,
     active: Mutex<Vec<String>>,
@@ -820,6 +824,12 @@ impl HostWorker for Worker {
     }
     fn messages(&self) -> Result<Vec<Value>> {
         Ok(self.messages.lock().unwrap().clone())
+    }
+    fn transcript_entries(&self) -> Result<Arc<Vec<Arc<Value>>>> {
+        self.transcript.entries()
+    }
+    fn append_custom_entry(&self, custom_type: &str, data: Option<Value>) -> Result<()> {
+        self.transcript.append_custom(custom_type, data)
     }
     fn thinking_level(&self) -> Result<String> {
         Ok("off".into())
@@ -852,7 +862,10 @@ impl HostWorker for Worker {
         };
         let system = json!({"role":"system","content":self.req.append_system_prompt.join("\n"),
             "timestamp":millis(),"toolsAdded":self.req.custom_tools.iter().map(|t| t.tool.declaration()).collect::<Vec<_>>()});
-        self.messages.lock().unwrap().extend([system, json!(user)]);
+        let user = json!(user);
+        self.transcript.append_message(system.clone());
+        self.transcript.append_message(user.clone());
+        self.messages.lock().unwrap().extend([system, user]);
         let response = self
             .model
             .stream(&self.model.model, &ctx, StreamOptions::default())?
@@ -905,7 +918,9 @@ impl HostWorker for Worker {
 
 impl Worker {
     fn turn(&self, response: &AssistantMessage) {
-        self.messages.lock().unwrap().push(json!(response));
+        let response = json!(response);
+        self.transcript.append_message(response.clone());
+        self.messages.lock().unwrap().push(response);
         let listener = self.listener.lock().unwrap().clone().unwrap();
         listener(&json!({"type":"turn_end"}));
     }
