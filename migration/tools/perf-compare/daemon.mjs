@@ -10,6 +10,7 @@ import { readControlFrame } from '../../../apps/daemon/dist/daemon/ipc.js';
 import { FELAN_VERSION } from '../../../apps/felan/dist/version.js';
 import { JsonLineDecoder } from '../../../packages/session-protocol/dist/index.js';
 import { bounded, check, daemonPid, sandboxProfile, startChild } from './isolation.mjs';
+import { nowMs } from './provider.mjs';
 
 const entry = fileURLToPath(new URL('../../../apps/felan/dist/daemon-host.js', import.meta.url));
 const hook = fileURLToPath(new URL('./target-hook.mjs', import.meta.url));
@@ -115,11 +116,13 @@ export async function openClient(fixture, identity, signal) {
   signal.throwIfAborted();
   const socket = connect(fixture.endpoint), decoder = new JsonLineDecoder();
   const pending = new Map(), listeners = new Set();
-  let failure;
+  let failure, backlog, replayTimer, replayedAt, countedBytes = 0;
   const fail = (error) => {
     failure ??= error;
     for (const { reject } of pending.values()) reject(failure);
     for (const listener of listeners) listener.reject(failure);
+    clearTimeout(replayTimer);
+    backlog = undefined;
     socket.destroy();
   };
   const abort = () => fail(signal.reason);
@@ -129,18 +132,50 @@ export async function openClient(fixture, identity, signal) {
     signal.removeEventListener('abort', abort);
     fail(new Error('Daemon socket closed'));
   });
-  socket.on('data', (data) => {
+  function decode(data, at, deferred) {
     try {
       for (const frame of decoder.push(data)) {
         if (frame.re) pending.get(frame.re)?.resolve(frame);
-        else for (const listener of listeners) listener.frame(frame);
+        else for (const listener of listeners) listener.frame(frame, at, deferred);
       }
     } catch (error) {
       fail(error);
     }
+  }
+  const quietMs = 100;
+  function replay() {
+    const remaining = quietMs - (nowMs() - (backlog.at(-1)?.at ?? -Infinity));
+    if (remaining > 0) {
+      replayTimer = setTimeout(replay, Math.ceil(remaining));
+      return;
+    }
+    const captured = backlog;
+    backlog = undefined;
+    replayedAt = nowMs();
+    for (const { data, at } of captured) {
+      if (failure) break;
+      decode(data, at, true);
+    }
+  }
+  socket.on('data', (data) => {
+    const at = nowMs();
+    if (!backlog) decode(data, at, false);
+    else {
+      countedBytes += data.length;
+      backlog.push({ data, at });
+    }
   });
   const client = {
     close: () => socket.destroy(),
+    countBytes(until) {
+      assert(!backlog && replayedAt === undefined, 'Already capturing socket bytes');
+      backlog = [];
+      void until.then(() => {
+        // A coalesced final frame can arrive well after the provider finishes.
+        if (backlog) replayTimer = setTimeout(replay, 500);
+      }, fail);
+    },
+    byteCapture: () => ({ bytes: countedBytes, replayedAt }),
     onFrame(listener) {
       if (failure) listener.reject(failure);
       listeners.add(listener);

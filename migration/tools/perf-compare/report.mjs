@@ -9,14 +9,16 @@ export function statistics(values) {
   return { n, median, p95: sorted[Math.ceil(n * 0.95) - 1], min, max, spread: max - min };
 }
 
+const groupName = ({ host, pace }) => pace ? `${host}/${pace}` : host;
+
 export function summarize(trials) {
   const groups = new Map();
   for (const trial of trials) {
     if (trial.warmup) continue;
     for (const row of trial.cases) {
       for (const [metric, { value, unit }] of Object.entries(row.metrics ?? {})) {
-        const key = `${trial.host}/${row.name}.${metric}/${trial.engine}`;
-        if (!groups.has(key)) groups.set(key, { host: trial.host, engine: trial.engine, name: `${row.name}.${metric}`, unit, samples: [] });
+        const key = `${groupName(trial)}/${row.name}.${metric}/${trial.engine}`;
+        if (!groups.has(key)) groups.set(key, { host: trial.host, pace: trial.pace, engine: trial.engine, name: `${row.name}.${metric}`, unit, samples: [] });
         const item = groups.get(key);
         assert.equal(item.unit, unit, `Unit changed for ${key}`);
         item.samples.push(value);
@@ -32,7 +34,7 @@ export function checkCases(trials) {
     if (trial.engine === 'typescript' && !trial.warmup) {
       for (const row of trial.cases) {
         if (row.status === 'ok') {
-          const key = `${trial.host}/${row.name}`;
+          const key = `${groupName(trial)}/${row.name}`;
           if (!Object.hasOwn(references, key)) references[key] = row.check;
         }
       }
@@ -43,10 +45,11 @@ export function checkCases(trials) {
     if (!trial.warmup) {
       for (const row of trial.cases) {
         if (row.status === 'ok') {
-          const key = `${trial.host}/${row.name}`;
+          const key = `${groupName(trial)}/${row.name}`;
           if (!Object.hasOwn(references, key) || !isDeepStrictEqual(row.check, references[key])) {
             differences.push({
               host: trial.host,
+              pace: trial.pace,
               trial: trial.trial,
               engine: trial.engine,
               name: row.name,
@@ -63,7 +66,7 @@ export function checkCases(trials) {
 
 const escape = (text) => String(text).replaceAll('|', '\\|').replaceAll('\n', ' ');
 const num = (value, unit) =>
-  unit === 'bytes' ? (value / 2 ** 20).toFixed(2) : ['B', 'frames'].includes(unit) ? String(value) : value.toFixed(3);
+  unit === 'bytes' ? (value / 2 ** 20).toFixed(2) : ['B', 'frames', 'count'].includes(unit) ? String(value) : value.toFixed(3);
 const cell = (row, unit) => row ? `${num(row.median, unit)} / ${num(row.p95, unit)} / ${num(row.spread, unit)} [${row.n}]` : 'n/a';
 const delta = (before, after) =>
   before?.unit === after?.unit && before?.median ? `${((after.median / before.median - 1) * 100).toFixed(1)}%` : 'n/a';
@@ -80,12 +83,33 @@ function table(before, after, key, left, right) {
   ].join('\n');
 }
 
+function trialLoads(trials) {
+  const groups = new Map();
+  for (const trial of trials) {
+    if (trial.warmup || !trial.load) continue;
+    const key = `${groupName(trial)}/${trial.engine}/${trial.cases.some(({ name }) => name === 'idle') ? 'idle' : 'active'}`;
+    if (!groups.has(key)) groups.set(key, []);
+    groups.get(key).push(trial.load[0]);
+  }
+  if (!groups.size) return [];
+  return [
+    '## Load before trials',
+    '',
+    'One-minute load average before each measured trial, in run order.',
+    '',
+    '| Host, mode, daemon and workload | Load |',
+    '| --- | --- |',
+    ...[...groups].map(([key, values]) => `| ${escape(key)} | ${values.map((n) => n.toFixed(2)).join(', ')} |`),
+    '',
+  ];
+}
+
 export function markdown(report) {
   const { summary, machine, loadStart, loadEnd, size, profiles, checks, trials } = report;
   const failures = trials.flatMap((trial) => trial.cases.filter((row) => row.status !== 'ok').map((row) => ({ ...trial, ...row })));
   const notes = new Map();
   for (const row of [...failures, ...checks.differences, ...profiles.filter((row) => row.status !== 'ok')]) {
-    const message = `${row.host}/${row.engine ?? 'rust'}/${row.name}: ${row.reason}`;
+    const message = `${groupName(row)}/${row.engine ?? 'rust'}/${row.name}: ${row.reason}`;
     notes.set(message, (notes.get(message) ?? 0) + 1);
   }
   const load = (vals) => vals.map((n) => n.toFixed(2)).join(', ');
@@ -99,15 +123,17 @@ export function markdown(report) {
     ...(report.runError ? [`Run did not complete: ${escape(report.runError)}.`, ''] : []),
     'Cells show median / p95 / spread [successful measured samples]. Spread is max minus min. Each daemon and host drops its first trial.',
     'Frame counts are separate observations. Stream checks require contiguous offsets and identical complete text, not identical frame boundaries.',
+    'Paced stream wall time ends at the later of run idle and message completion. Provider-to-client timings use the socket receipt of the chunk that completes the frame.',
     '',
     table(
       summary.filter((row) => row.engine === 'typescript'),
       summary.filter((row) => row.engine === 'rust'),
-      (row) => `${row.host}/${row.name}`,
+      (row) => `${groupName(row)}/${row.name}`,
       'TypeScript',
       'Rust',
     ),
     '',
+    ...trialLoads(trials),
     '## Install size',
     '',
     size
@@ -135,6 +161,7 @@ export function markdown(report) {
       row.status !== 'ok' ? [`- ${row.host}/${row.name}: ${escape(row.reason)}`] : [
         `### ${row.host}/${row.name}`,
         '',
+        ...(row.load ? [`Load averages before profiling: ${load(row.load)}.`, ''] : []),
         `${row.selfSamples} working samples, ${row.waiting} known wait samples. Raw profile: [${row.raw}](${row.raw}).`,
         '',
         '| Subsystem | Self samples | Share |',
@@ -156,6 +183,8 @@ export function compare(before, after) {
   const differences = ['machine', 'config', 'idleMs', 'idleConcurrency', 'repeats'].filter((key) =>
     !isDeepStrictEqual(before[key], after[key])
   );
+  if (Boolean(before.pacedOnly) !== Boolean(after.pacedOnly)) differences.push('pacedOnly');
+  if (!isDeepStrictEqual(before.paces ?? ['shared'], after.paces ?? ['shared'])) differences.push('paces');
   const warnings = differences.length ? [`Warning: these results differ in ${differences.join(', ')}.`, ''] : [];
   const outcomes = (report) => {
     const failures = report.trials.flatMap((trial) => trial.cases.filter((row) => row.status !== 'ok'));
@@ -174,6 +203,6 @@ export function compare(before, after) {
     '',
     'Cells show median / p95 / spread [successful measured samples].',
     '',
-    table(before.summary, after.summary, (row) => `${row.host}/${row.engine}/${row.name}`, 'Before', 'After'),
+    table(before.summary, after.summary, (row) => `${groupName(row)}/${row.engine}/${row.name}`, 'Before', 'After'),
   ].join('\n') + '\n';
 }

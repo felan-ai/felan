@@ -6,11 +6,12 @@ import { transcript } from '../../../perf/fixtures.mjs';
 import { provider } from '../session-compare/provider.mjs';
 import { openClient, resources } from './daemon.mjs';
 import { bounded } from './isolation.mjs';
+import { burstSize, makeProvider, nowMs, providerName } from './provider.mjs';
 import { statistics } from './report.mjs';
+import { pacedTiming } from './timing.mjs';
 
 export const full = { turns: 300, deltas: 20_000, concurrentDeltas: 1600, fanout: 4, tools: 32, shortDeltas: 40 };
 export const smoke = { turns: 40, deltas: 1000, concurrentDeltas: 256, fanout: 4, tools: 4, shortDeltas: 12 };
-const providerName = 'm1';
 const compaction = JSON.parse(
   readFileSync(new URL('../../session-cases/scenarios-native-compaction/compact-manual.json', import.meta.url), 'utf8'),
 );
@@ -78,64 +79,27 @@ function seed(fixture, name, turns) {
   return { name, branch: parentId, forkEntry };
 }
 
-export async function makeFixtureProvider(fixture, host, config, profile) {
-  const scripts = [], models = new Set(), shortStamps = [], overlaps = {};
-  const reply = (model, parts, finish, completionTokens = 3) => {
-    if (model !== 'script') models.add(model);
-    scripts.push({
-      model,
-      parts,
-      finish,
+export function makeFixtureProvider(fixture, host, config, profile, pace = 'shared') {
+  const scripts = [];
+  const reply = (model, parts, finish, completionTokens = 3, short) => {
+    scripts.push({ model, parts, finish, short,
       usage: { prompt_tokens: 12, completion_tokens: completionTokens, total_tokens: 12 + completionTokens },
     });
   };
   function stream(model, deltas, sessions = 1, pause = 1) {
-    let inFlight = 0, peak = 0, arrived = 0;
-    Object.defineProperty(overlaps, model, { get: () => peak });
     for (let run = 0; run < sessions; run++) {
-      let waiting = false;
-      reply(
-        model,
-        Array.from({ length: deltas }, (_, index) => ({
-          ...(pause && index && index % 64 === 0 ? { delay: pause } : {}),
-          get after() {
-            if (index !== 0 || sessions === 1) return undefined;
-            if (!waiting) {
-              waiting = true;
-              if (++arrived === sessions) queueMicrotask(() => instance.release(model));
-            }
-            return model;
-          },
-          get text() {
-            if (index === 0) peak = Math.max(peak, ++inFlight);
-            if (index === deltas - 1) inFlight--;
-            return 'x';
-          },
-        })),
-        undefined,
-        deltas,
-      );
+      reply(model, [], undefined, deltas);
+      scripts.at(-1).stream = { deltas, sessions, pause, timed: model === 'long' || model === 'fanout' };
     }
   }
-  if (!profile || profile === 'long') stream('long', config.deltas);
+  if (!profile || profile === 'long' || profile === 'paced') stream('long', config.deltas);
+  if (!profile || profile === 'paced') stream('fanout', config.deltas);
   if (!profile) {
     for (let turn = 0; turn < 3; turn++) {
-      const stamps = [];
-      shortStamps.push(stamps);
-      reply(
-        'script',
-        Array.from({ length: config.shortDeltas }, (_, index) => ({
-          delay: 5,
-          get text() {
-            stamps[index] = performance.now();
-            return `zz${String(index).padStart(5, '0')}zz `;
-          },
-        })),
-        undefined,
-        config.shortDeltas,
-      );
+      reply('script', Array.from({ length: config.shortDeltas }, (_, index) => ({
+        delay: 5, text: `zz${String(index).padStart(5, '0')}zz `,
+      })), undefined, config.shortDeltas, turn);
     }
-    stream('fanout', config.deltas);
     stream('burst', config.deltas, 1, 0);
     reply(
       'tools',
@@ -146,21 +110,7 @@ export async function makeFixtureProvider(fixture, host, config, profile) {
     for (const text of compactionReplies) reply('compaction', [{ text }]);
   }
   for (const n of profile === 'concurrent-16' ? [16] : profile ? [] : counts) stream(`concurrent-${n}`, config.concurrentDeltas, n);
-  const records = [];
-  const instance = await provider(fixture, scripts, records, host, [], {
-    providerName,
-    extraModels: [...models].map((id) => ({ id, maxTokens: 32_000 })),
-    settings: { builtinExtensions: { powerline: false }, compaction: { enabled: false, keepRecentTokens: 20 } },
-  });
-  try {
-    const url = new URL(JSON.parse(readFileSync(join(fixture.agent, 'models.json'), 'utf8')).providers[providerName].baseUrl);
-    assert.equal(url.hostname, '127.0.0.1');
-    assert.equal(url.protocol, 'http:');
-    return { ...instance, port: Number(url.port), shortStamps, overlaps, requests: () => records.length };
-  } catch (error) {
-    instance.close();
-    throw error;
-  }
+  return makeProvider(fixture, host, scripts, pace);
 }
 
 export async function makeIdleProvider(fixture, host) {
@@ -183,11 +133,12 @@ export function create(fixture, client, model) {
   });
 }
 
-function observe(client, session, { expected, runOp, markers, tools }) {
+function observe(client, session, { expected, runOp, markers, tools, paced }) {
   const hashes = new Map(), pendingIdle = new Map();
   const expectedHash = sha256(expected);
-  let started, first, completed, run, end, frameCount = 0, offsetGaps = 0, completeOnly = 0;
-  const toolIds = new Set(), markerLatencies = [];
+  let started, first, completed, run, end, wireEnd, frameCount = 0, offsetGaps = 0, completeOnly = 0;
+  const toolIds = new Set(), markerLatencies = [], textFrames = [];
+  let nextPacedMark = 1;
   let resolve, reject;
   const finished = new Promise((ok, error) => {
     resolve = ok;
@@ -196,32 +147,39 @@ function observe(client, session, { expected, runOp, markers, tools }) {
   finished.catch(() => {});
   const finish = () => {
     if (!pendingIdle.has(run) || !completed) return;
-    end = Math.max(pendingIdle.get(run), completed.at);
+    const idle = pendingIdle.get(run);
+    end = Math.max(idle.at, completed.at);
+    wireEnd = Math.max(idle.receivedAt, completed.receivedAt);
     resolve();
   };
   const unsubscribe = client.onFrame({
     reject,
-    frame(frame) {
+    frame(frame, receivedAt, deferred) {
       if (frame.session !== session) return;
       try {
-        const at = performance.now(), change = frame.change;
+        const at = deferred ? receivedAt : nowMs(), change = frame.change;
         if (frame.event === 'resync_required' || frame.type === 'resync_required' || frame.resync) {
           throw new Error('Client received resync_required');
         }
         if (frame.stream?.kind === 'assistant' && frame.text) {
           first ??= at;
+          const end = frame.stream.offset + frame.text.length;
+          if (paced && end >= nextPacedMark) {
+            textFrames.push({ end, at: receivedAt });
+            nextPacedMark = end === expected.length ? Infinity : Math.min(expected.length, (Math.floor(end / burstSize) + 1) * burstSize);
+          }
           frameCount++;
           const id = frame.stream.message;
           let state = hashes.get(id);
           if (!state) hashes.set(id, state = { hash: createHash('sha256'), length: 0 });
           if (state.length !== frame.stream.offset) offsetGaps++;
-          state.length = frame.stream.offset + frame.text.length;
+          state.length = end;
           state.hash.update(frame.text);
           if (markers) {
             for (const match of frame.text.matchAll(/zz(\d{5})zz /g)) markerLatencies.push(at - markers[Number(match[1])]);
           }
         } else if (change?.type === 'run.updated' && change.run.state === 'idle' && change.run.id) {
-          pendingIdle.set(change.run.id, at);
+          pendingIdle.set(change.run.id, { at, receivedAt });
         } else if (change?.type === 'stream.completion_only') completeOnly++;
         else if (change?.type === 'message.completed') {
           const message = change.message;
@@ -235,7 +193,7 @@ function observe(client, session, { expected, runOp, markers, tools }) {
           if (runOp === 'compact' ? message.customType === 'felan.compaction.v1' : message.role === 'assistant') {
             const text = message.content.filter((part) => part.type === 'text').map((part) => part.text).join('');
             if (text) {
-              completed = { at, hash: sha256(text), id: message.id, ...(runOp === 'compact' && { text, method: message.details?.method }) };
+              completed = { at, receivedAt, hash: sha256(text), id: message.id, ...(runOp === 'compact' && { text, method: message.details?.method }) };
             }
           }
         }
@@ -276,22 +234,24 @@ function observe(client, session, { expected, runOp, markers, tools }) {
       }
       return {
         end,
+        wireEnd,
         firstMs: first === undefined ? undefined : first - started,
         frames: frameCount,
         textHash: completed.hash,
         method: completed.method,
         tools: toolIds.size,
         markerLatencies,
+        textFrames,
       };
     },
     unsubscribe,
   };
 }
 
-async function runGroup(daemon, groups, { label, text, op = 'prompt', expected, markers, tools }) {
-  const observers = groups.map(({ clients, session }) => clients.map((c) => observe(c, session, { expected, runOp: op, markers, tools })));
+async function runGroup(daemon, groups, { label, text, op = 'prompt', expected, markers, tools, paced }) {
+  const observers = groups.map(({ clients, session }) => clients.map((c) => observe(c, session, { expected, runOp: op, markers, tools, paced })));
   const cpu = resources(daemon.pid).cpu;
-  const start = performance.now();
+  const start = nowMs();
   observers.flat().forEach((observer) => observer.start(start));
   try {
     const replies = await Promise.all(groups.map(async ({ clients, session }, index) => {
@@ -301,6 +261,7 @@ async function runGroup(daemon, groups, { label, text, op = 'prompt', expected, 
     }));
     const readings = replies.flatMap((reply) => reply.observers);
     return {
+      start,
       wallMs: Math.max(...readings.map((reading) => reading.end)) - start,
       cpuSeconds: resources(daemon.pid).cpu - cpu,
       replies,
@@ -311,7 +272,8 @@ async function runGroup(daemon, groups, { label, text, op = 'prompt', expected, 
   }
 }
 
-export async function streamWorkload({ fixture, daemon, signal, config, fake }, label, before) {
+export async function streamWorkload({ fixture, daemon, signal, config, fake, pace }, label, before) {
+  const paced = label === 'long' || label === 'fanout';
   const concurrent = label.startsWith('concurrent-');
   const sessions = concurrent ? Number(label.slice('concurrent-'.length)) : 1;
   const clients = label === 'fanout' ? config.fanout : 1;
@@ -331,9 +293,20 @@ export async function streamWorkload({ fixture, daemon, signal, config, fake }, 
       }
     }
     await before?.();
-    const stream = await runGroup(daemon, groups, { label, expected: 'x'.repeat(deltaCount) });
-    const peak = fake.overlaps[label];
+    if (paced && pace === 'bytes') for (const client of opened) client.countBytes(fake.waitForStream(label));
+    const stream = await runGroup(daemon, groups, { label, expected: 'x'.repeat(deltaCount), paced });
+    const { peak, trace } = await fake.read(label);
     assert.equal(peak, sessions, `${label} reached only ${peak} of ${sessions} concurrent provider streams`);
+    if (paced) {
+      stream.timing = pacedTiming(trace, stream.readings.map(({ textFrames, wireEnd }) => ({ frames: textFrames, end: wireEnd })), deltaCount);
+      if (pace === 'bytes') {
+        stream.timing.bytes = [...opened].map((client, i) => {
+          const { bytes, replayedAt } = client.byteCapture();
+          assert(bytes > 0 && stream.readings[i].wireEnd <= replayedAt, 'Replay began before the last workload frame arrived');
+          return bytes;
+        });
+      }
+    }
     return stream;
   } finally {
     for (const client of opened) client.close();
@@ -373,6 +346,21 @@ export const caseNames = [
   'provider.verify',
   'daemon.peak-rss',
 ];
+
+export async function measureStream(context, label) {
+  const result = await streamWorkload(context, label);
+  return {
+    metrics: {
+      wall: metric(result.wallMs),
+      ...(context.pace !== 'bytes' && { cpu: metric(result.cpuSeconds, 's') }),
+      frames: metric(result.readings.reduce((sum, item) => sum + item.frames, 0), 'frames'),
+      ...(label === 'long' && { rss: metric(resources(context.daemon.pid).rss, 'bytes') }),
+      ...result.timing?.metrics,
+    },
+    ...(result.timing && { timing: { start: result.start, ...result.timing.raw, ...result.timing.bytes && { bytes: result.timing.bytes } } }),
+    check: result.readings.map((reading) => reading.textHash),
+  };
+}
 
 export async function exercise(context, record) {
   const { fixture, daemon, signal, config, fake } = context;
@@ -453,18 +441,7 @@ export async function exercise(context, record) {
     }
   });
   for (const label of ['long', 'fanout', 'burst', ...counts.map((n) => `concurrent-${n}`)]) {
-    await record(`stream.${label}`, async () => {
-      const result = await streamWorkload(context, label);
-      return {
-        metrics: {
-          wall: metric(result.wallMs),
-          cpu: metric(result.cpuSeconds, 's'),
-          frames: metric(result.readings.reduce((sum, item) => sum + item.frames, 0), 'frames'),
-          ...(label === 'long' && { rss: metric(resources(daemon.pid).rss, 'bytes') }),
-        },
-        check: result.readings.map((reading) => reading.textHash),
-      };
-    });
+    await record(`stream.${label}`, () => measureStream(context, label));
   }
   await record('tools.many', async () => {
     const { result } = await create(fixture, client, 'tools');
@@ -533,8 +510,8 @@ export async function exercise(context, record) {
       check: { hash: run.readings[0].textHash, method: run.readings[0].method ?? null },
     };
   });
-  await record('provider.verify', () => {
-    fake.verify();
+  await record('provider.verify', async () => {
+    await fake.verify();
     return { metrics: {}, check: 'all scripted requests consumed' };
   });
 }

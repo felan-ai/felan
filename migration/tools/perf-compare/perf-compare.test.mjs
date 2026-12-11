@@ -1,12 +1,16 @@
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
-import { existsSync, renameSync, symlinkSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, renameSync, symlinkSync } from 'node:fs';
 import { createServer } from 'node:net';
 import { join } from 'node:path';
 import { test } from 'node:test';
+import { provider } from '../session-compare/provider.mjs';
+import { openClient } from './daemon.mjs';
 import { bounded, check, cleanup, isolate, sandboxProfile, startChild, validateTarget } from './isolation.mjs';
 import { summarizeSample } from './profile.mjs';
-import { checkCases, compare, statistics, summarize } from './report.mjs';
+import { makeProvider, nowMs } from './provider.mjs';
+import { checkCases, compare, markdown, statistics, summarize } from './report.mjs';
+import { pacedTiming } from './timing.mjs';
 
 const sample = (name, value, check = 'ok') => ({ name, status: 'ok', metrics: { wall: { value, unit: 'ms' } }, check });
 const trial = (engine, cases, warmup = false) => ({ host: 'm1', engine, trial: +!warmup, warmup, cases });
@@ -47,11 +51,131 @@ test('checks use a measured TypeScript recording, report drift, and count succes
 test('comparison flags a changed setup and keeps metrics missing from either report', () => {
   const empty = { format: 1, checks: { differences: [] }, trials: [], profiles: [] };
   const before = { ...empty, machine: 'old', summary: summarize([trial('rust', [sample('hello', 12)])]) };
-  const after = { ...empty, machine: 'new', summary: summarize([trial('rust', [sample('attach', 20)])]) };
+  const after = { ...empty, machine: 'new', pacedOnly: false, paces: ['shared'], summary: summarize([trial('rust', [sample('attach', 20)])]) };
   const result = compare(before, after);
-  assert.match(result, /Warning: these results differ in machine/);
+  assert.match(result, /Warning: these results differ in machine\./);
   assert.match(result, /hello.wall .*n\/a/);
   assert.match(result, /attach.wall .*n\/a/);
+});
+
+test('paced timings separate pauses, coalesced text frames, and final client completion', () => {
+  const provider = {
+    writes: [{ end: 1, at: 100 }, { end: 64, at: 104 }, { end: 65, at: 107 }],
+    pauses: [2], yieldMs: 0, writeFalse: 0, blockedAtPauseEnd: 0, drainMs: 0,
+  };
+  const clients = [
+    { frames: [{ end: 64, at: 105 }, { end: 65, at: 110 }], end: 113 },
+    { frames: [{ end: 65, at: 111 }], end: 115 },
+  ];
+  const { metrics, raw } = pacedTiming(provider, clients, 65);
+  assert.deepEqual(raw, { provider, clients });
+  const values = Object.fromEntries(Object.entries(metrics).map(([key, { value }]) => [key, value]));
+  assert.equal(values['provider-span'], 7);
+  assert.equal(values['pause-total'], 2);
+  assert.equal(values['pause-median'], 2);
+  assert.equal(values['pause-p95'], 2);
+  assert.equal(values['pause-max'], 2);
+  assert.equal(values['last-write-to-last-text'], 4);
+  assert.equal(values['last-write-to-last-frame'], 8);
+  assert.equal(values['write-to-text-p95'], 11);
+  assert.throws(() => pacedTiming({ ...provider, pauses: [] }, clients, 65));
+});
+
+test('reports keep paced variants and their trial loads separate', () => {
+  const trials = ['shared', 'process'].flatMap((pace, i) => ['typescript', 'rust'].map((engine) => ({
+    ...trial(engine, [sample('stream.long', 100 + i, `outcome-${pace}`)]), pace, load: [2.4 + i, 3, 3],
+  })));
+  const summary = summarize(trials), checks = checkCases(trials);
+  assert.equal(summary.length, 4);
+  assert.equal(checks.matched, 2);
+  const result = markdown({ summary, checks, trials, profiles: [], machine: {}, loadStart: [2], loadEnd: [3] });
+  assert.match(result, /m1\/process\/stream.long.wall/);
+  assert.match(result, /m1\/shared\/rust\/active \| 2\.40/);
+  assert.match(result, /m1\/process\/typescript\/active \| 3\.40/);
+});
+
+test('paced providers reproduce the original wire reply and share a monotonic clock', async () => {
+  const fixtures = ['original', 'shared', 'process'].map(() => isolate('m1'));
+  const cleanupProviders = [];
+  const script = { model: 'long', stream: { deltas: 65, sessions: 1, pause: 1, timed: true },
+    usage: { prompt_tokens: 12, completion_tokens: 65, total_tokens: 77 } };
+  const payload = JSON.stringify({ model: 'long', messages: [] });
+  const fetchReply = async (url) => {
+    const response = await fetch(url, { method: 'POST', body: payload, signal: AbortSignal.timeout(5000) });
+    assert.equal(response.status, 200);
+    return response.text();
+  };
+  try {
+    const original = await provider(fixtures[0], [{
+      model: script.model, usage: script.usage,
+      parts: Array.from({ length: 65 }, (_, i) => ({ text: 'x', ...(i === 64 && { delay: 1 }) })),
+    }], [], 'm1', [], { extraModels: [{ id: 'long' }] });
+    cleanupProviders.push(original.close);
+    const { providers } = JSON.parse(readFileSync(join(fixtures[0].agent, 'models.json'), 'utf8'));
+    const expected = await fetchReply(`${providers.m1.baseUrl}/chat/completions`);
+    original.verify();
+    for (const [fixture, pace] of [[fixtures[1], 'shared'], [fixtures[2], 'process']]) {
+      const fake = await makeProvider(fixture, 'm1', [script], pace);
+      if (fake.close) cleanupProviders.push(fake.close);
+      const before = nowMs();
+      assert.equal(await fetchReply(`http://127.0.0.1:${fake.port}/v1/chat/completions`), expected);
+      const after = nowMs();
+      const { peak, trace } = await fake.read('long');
+      assert.equal(peak, 1);
+      assert.equal(trace.pauses.length, 1);
+      assert.deepEqual(trace.writes.map(({ end }) => end), [1, 64, 65]);
+      assert(before <= trace.writes[0].at && trace.writes.at(-1).at <= after);
+      await fake.verify();
+    }
+  } finally {
+    for (const close of cleanupProviders) close();
+    for (const fixture of fixtures) await cleanup(fixture);
+  }
+  for (const fixture of fixtures) assert(!existsSync(fixture.root), 'Fixture directory leaked');
+});
+
+test('byte capture waits for provider completion and replays frames with their receive timestamps', async () => {
+  const fixture = isolate('m1');
+  const identity = { namespaceId: fixture.target.namespaceId };
+  const providerDone = Promise.withResolvers(), notification = Promise.withResolvers();
+  let peer, client;
+  const server = createServer((socket) => {
+    peer = socket;
+    socket.once('data', (data) => {
+      const { id } = JSON.parse(data);
+      socket.write(JSON.stringify({ re: id, outcome: 'accepted', result: { identity } }) + '\n');
+    });
+  });
+  try {
+    mkdirSync(join(fixture.directory, 'runtime'));
+    server.listen(fixture.endpoint);
+    await once(server, 'listening');
+    client = await openClient(fixture, identity, AbortSignal.timeout(5000));
+    client.onFrame({ frame: (frame, at, deferred) => notification.resolve({ frame, at, deferred }), reject: notification.reject });
+    notification.promise.catch(() => {});
+    client.countBytes(providerDone.promise);
+    const line = '{"event":"synthetic"}\n';
+    const sentAt = nowMs();
+    peer.write(line.slice(0, -1));
+    peer.write(line.slice(-1));
+    const captureDeadline = AbortSignal.timeout(3000);
+    while (client.byteCapture().bytes < Buffer.byteLength(line)) {
+      captureDeadline.throwIfAborted();
+      await new Promise(setImmediate);
+    }
+    const beforeReplay = nowMs();
+    assert.equal(client.byteCapture().replayedAt, undefined);
+    providerDone.resolve();
+    const { frame, at, deferred } = await bounded(notification.promise, 3000, 'Replay');
+    assert.deepEqual(frame, JSON.parse(line));
+    assert.equal(deferred, true);
+    assert(sentAt <= at && at <= beforeReplay && beforeReplay <= client.byteCapture().replayedAt);
+  } finally {
+    client?.close();
+    peer?.destroy();
+    server.close();
+    await cleanup(fixture);
+  }
 });
 
 test('sample parser attributes leaf self counts once and excludes known waiting stacks', () => {
