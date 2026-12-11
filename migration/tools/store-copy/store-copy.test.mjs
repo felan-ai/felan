@@ -47,12 +47,12 @@ test('first difference keeps public pointer fields and masks unknown keys', () =
   assert.match(sessionLabel(path), /^id-[0-9a-f]{16}$/);
 });
 
-function simulate(dir, text, data) {
+function simulate(dir, text, data, startedAt) {
   const records = capture(dir), view = records.view(session, 'history');
   view.add({ result: { entries: [{ content: [{ text }] }] } });
   view.close();
   records.close();
-  writeFileSync(join(dir, 'run.json'), JSON.stringify({ phase: 'complete' }));
+  writeFileSync(join(dir, 'run.json'), JSON.stringify({ phase: 'complete', startedAt }));
   writeFileSync(join(dir, 'rows.jsonl'), `${JSON.stringify({ table: 'sessions', id: digest(session), session, value: { data } })}\n`);
   writeFileSync(join(dir, 'files.jsonl'), '');
 }
@@ -77,6 +77,18 @@ test('equal captures exit zero and failed or skipped captures exit two', async t
   assert.equal(await check(), 0);
   rmSync(join(dirs.second, 'run.json'));
   assert.equal(await check(), 2);
+});
+
+test('report says when two runs started far apart, because retention then differs', async t => {
+  const root = scratch(t), dirs = { first: join(root, 'first'), second: join(root, 'second') }, report = join(root, 'report.md');
+  simulate(dirs.first, 'same', {}, '2026-12-10T12:18:54.000Z');
+  simulate(dirs.second, 'same', {}, '2026-12-10T21:47:22.000Z');
+  const check = () => compare(dirs, report, undefined, [['first', 'second']], { first: 'first', second: 'first' });
+  assert.equal(await check(), 0);
+  assert.ok(readFileSync(report, 'utf8').includes('These two runs started 9 h 28 min apart.'));
+  writeFileSync(join(dirs.second, 'run.json'), JSON.stringify({ phase: 'complete', startedAt: '2026-12-10T12:40:00.000Z' }));
+  assert.equal(await check(), 0);
+  assert.ok(!readFileSync(report, 'utf8').includes('apart'));
 });
 
 test('reading SQLite preserves the source and includes committed WAL rows', t => {

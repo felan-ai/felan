@@ -62,7 +62,7 @@ async function snapshot(agent) {
 }
 
 async function run(kind, timeout, preserve, limit) {
-  const stats = { phase: 'preparation', peakKiB: null };
+  const stats = { phase: 'preparation', peakKiB: null, startedAt: new Date().toISOString() };
   const start = performance.now();
   let overlay = false, agent;
   try {

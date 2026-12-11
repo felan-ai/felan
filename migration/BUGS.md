@@ -2249,8 +2249,8 @@ False matches come first. The other entries follow by date.
 | Where | `migration/tools/store-copy` |
 | Symptom | The report counted rows that one daemon removed and the other kept as a difference of the daemons (unit K43), and with them the process lists of 258 attachment snapshots, the message identifiers of six sessions and about 100 projection rows on each side. |
 | Cause | Both daemons remove finished process rows and message rows seven days after their last update, when they start. With `--take` the tool compares a new run with a kept one, here ten hours older, and the rows that turned seven days old in between are gone in the later run only. Every one of the 31 rows was between six and seven days old. |
-| Fix | Open. Until then the two daemons are started back to back. To do: the start time of each run in `run.json`, and a line in the report for rows that expired between the two starts. |
-| Held by | nothing. |
+| Fix | In the commit after `cef5fcd4`: each run records when it started, and the report says so when two compared runs started more than half an hour apart. The rows that expired in between are not listed one by one; the two daemons are started back to back for figures that count. |
+| Held by | A test of the report in `migration/tools/store-copy/store-copy.test.mjs`. |
 
 ### C-049 The recorder of the K45 cases killed the daemon while it wrote a job's record
 

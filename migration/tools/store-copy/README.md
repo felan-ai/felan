@@ -29,7 +29,11 @@ running a daemon, which is how `--show` is used after a long run.
 `--pristine-from PREFIX` takes the unpacked store of an earlier run that kept its
 volumes, so the copy is not sent again. `--take RUN=PREFIX` takes one run of an
 earlier run, for instance `--take ts-1=PREFIX --only rust-1` after a change to the
-Rust daemon: the original's hours on a large store are not repeated. `--limit N`
+Rust daemon: the original's hours on a large store are not repeated. A run taken
+that way started hours before the new one. Both daemons drop rows seven days after
+their last update when they start, so the later run drops more, and the report
+says so when two compared runs started more than half an hour apart. For the
+figures that count, make both runs in one go. `--limit N`
 reads the first N sessions only, and `--only RUN,RUN` makes only those runs.
 
 The tool takes a worktree snapshot with `linux-check`, builds the TypeScript copy

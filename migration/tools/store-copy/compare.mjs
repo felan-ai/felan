@@ -87,14 +87,16 @@ export async function compare(dirs, output, selected, comparisons = pairs, input
   try {
     report('# Production store comparison');
     report('\nDifferences show type, length, and the first eight SHA-256 characters. Unknown pointer keys, row keys, and file names use digests.');
+    const started = new Map();
     report('\n## Runs\n');
     for (const [run, base] of Object.entries(inputs)) {
       const dir = dirs[run];
       const file = join(dir, 'run.json');
       const stats = existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : { phase: 'skipped' };
       complete.set(run, stats.phase === 'complete');
-      const { phase, storage, elapsedMs, peakKiB, sessions, listed, discovered, read, rejected, partial, error, timeout, workspaces, extensions, daemonEnv, daemonExit, paceMs } = stats;
-      report(`- ${run} on ${base}: ${phase}${elapsedMs === undefined ? '' : `, ${elapsedMs} ms, peak daemon RSS ${peakKiB ?? 'unavailable'} KiB`}${storage ? `, ${storage}` : ''}.`);
+      const { phase, storage, elapsedMs, peakKiB, sessions, listed, discovered, read, rejected, partial, error, timeout, workspaces, extensions, daemonEnv, daemonExit, paceMs, startedAt } = stats;
+      if (startedAt) started.set(run, Date.parse(startedAt));
+      report(`- ${run} on ${base}: ${phase}${startedAt ? `, started ${startedAt}` : ''}${elapsedMs === undefined ? '' : `, ${elapsedMs} ms, peak daemon RSS ${peakKiB ?? 'unavailable'} KiB`}${storage ? `, ${storage}` : ''}.`);
       if (sessions !== undefined) report(`  ${sessions} attempted, ${listed} listed, ${discovered} found via a parent, ${read} read, ${partial} partial, ${rejected} rejected, ${error} errors, ${timeout} timeouts.`);
       if (workspaces) report(`  ${workspaces.named} working directories named by session rows, ${workspaces.created} of them outside the store created empty.${extensions ? ` ${extensions} extension files outside the store replaced by an extension that does nothing.` : ''}`);
       if (daemonEnv) report(`  The daemon ran with ${daemonEnv.join(' ')}.`);
@@ -105,6 +107,11 @@ export async function compare(dirs, output, selected, comparisons = pairs, input
     for (const [left, right] of comparisons) {
       report(`\n## ${left} vs ${right}\n`);
       if (!complete.get(left) || !complete.get(right)) { report('This pair could not run.'); continue; }
+      // Both daemons drop rows seven days after their last update when they start, so a later run drops more.
+      const apart = Math.abs(started.get(left) - started.get(right));
+      if (apart >= 30 * 60_000) {
+        report(`These two runs started ${Math.floor(apart / 3_600_000)} h ${Math.round(apart % 3_600_000 / 60_000)} min apart. Rows of finished processes, message identifiers and savings records that turned seven days old in between are gone in the later run only, and with them entries of process lists and message identifiers in the views.\n`);
+      }
       const [a, b] = await Promise.all([left, right].map(run => map(join(dirs[run], 'digests.jsonl'), viewKey)));
       let matched = 0, differed = 0;
       // Per view and kind of pointer: the views that have it, and the views that differ in nothing else.
