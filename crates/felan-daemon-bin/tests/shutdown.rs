@@ -213,6 +213,16 @@ fn remove_fixture_and_coordinator_idle() {
 }
 
 #[test]
+fn remove_runtime_in_two_steps_idle() {
+    let mut fixture = Fixture::start();
+    fs::remove_file(fixture.directory.join(".felan-store.lock")).unwrap();
+    // Longer than the 25 ms between two ownership checks, so the loss is seen before the directory goes.
+    thread::sleep(Duration::from_millis(500));
+    fs::remove_dir_all(fixture.directory.join("runtime")).unwrap();
+    fixture.check_lost_runtime(&original("remove_runtime_idle"));
+}
+
+#[test]
 fn term_attached_idle() {
     let mut fixture = Fixture::start();
     let directory = &fixture.directory;

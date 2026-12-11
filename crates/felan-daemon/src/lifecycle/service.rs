@@ -466,10 +466,15 @@ async fn monitor(lifecycle: HostLifecycle, r: Arc<Resources>, isolated: bool) {
                 if lost {
                     let was_ready = lifecycle.block_for_ownership_loss();
                     r.stop.cancel();
-                    let retire = was_ready && isolated
-                        && r.owner.runtime_removed() && r.work.begin_drain().is_ok();
+                    let watched = was_ready && isolated;
+                    let retire = watched && r.owner.runtime_removed() && r.work.begin_drain().is_ok();
                     r.work.ownership_lost().await;
-                    if retire {
+                    let mut removal = r.owner.runtime_removal();
+                    if retire
+                        || watched
+                            && removal.wait_for(|gone| *gone).await.is_ok()
+                            && r.work.begin_drain().is_ok()
+                    {
                         r.runtime_removed.cancel();
                     }
                 }

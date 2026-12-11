@@ -252,6 +252,14 @@ struct Inner {
     identity: DaemonIdentity,
     state: Mutex<State>,
     signal: watch::Sender<OwnershipStatus>,
+    removed: watch::Sender<bool>,
+}
+fn runtime_gone(inner: &Inner) -> bool {
+    inner
+        .target
+        .runtime_directory()
+        .symlink_metadata()
+        .is_err_and(|e| e.kind() == std::io::ErrorKind::NotFound)
 }
 #[derive(Clone)]
 pub struct DaemonOwnership(Arc<Inner>);
@@ -278,11 +286,8 @@ fn inspect(inner: &Inner, s: &mut State) -> Result<()> {
         .any(|p| p.check().is_err())
         || s.held.0.iter().any(|f| !try_lock(f).unwrap_or(false))
     {
-        s.runtime_removed = inner
-            .target
-            .runtime_directory()
-            .symlink_metadata()
-            .is_err_and(|e| e.kind() == std::io::ErrorKind::NotFound);
+        s.runtime_removed = runtime_gone(inner);
+        inner.removed.send_replace(s.runtime_removed);
         s.status = OwnershipStatus::Lost;
         inner.signal.send_replace(s.status);
         return Err(lost());
@@ -405,6 +410,7 @@ impl DaemonOwnership {
             target: t,
             state: Mutex::new(state),
             signal: watch::channel(OwnershipStatus::Current).0,
+            removed: watch::channel(false).0,
         });
         let weak = Arc::downgrade(&inner);
         thread::Builder::new()
@@ -415,9 +421,23 @@ impl DaemonOwnership {
                     let Some(i) = weak.upgrade() else { break };
                     let mut s = i.state.lock().unwrap();
                     if inspect(&i, &mut s).is_err() {
+                        if s.status != OwnershipStatus::Lost || s.runtime_removed {
+                            return;
+                        }
                         break;
                     }
                     let _ = refresh_timestamps(&i.target, &mut s, SystemTime::now());
+                }
+                // A recursive removal deletes a pinned file before the runtime directory, so the
+                // directory can still exist at the moment ownership is lost.
+                loop {
+                    thread::sleep(Duration::from_millis(25));
+                    let Some(i) = weak.upgrade() else { break };
+                    if runtime_gone(&i) {
+                        i.state.lock().unwrap().runtime_removed = true;
+                        i.removed.send_replace(true);
+                        break;
+                    }
                 }
             })?;
         Ok(Self(inner))
@@ -436,6 +456,10 @@ impl DaemonOwnership {
     }
     pub(crate) fn runtime_removed(&self) -> bool {
         self.0.state.lock().unwrap().runtime_removed
+    }
+    /// Turns true when the runtime directory disappears at or after the loss of ownership.
+    pub(crate) fn runtime_removal(&self) -> watch::Receiver<bool> {
+        self.0.removed.subscribe()
     }
     pub fn assert_current(&self) -> Result<()> {
         inspect(&self.0, &mut self.0.state.lock().unwrap())
