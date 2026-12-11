@@ -8,7 +8,7 @@ The coordinating session adds an entry in the commit that fixes the defect or th
 
 | Group | Entries |
 | --- | ---: |
-| Defects of the Rust port | 145 |
+| Defects of the Rust port | 147 |
 | Bugs of the TypeScript original | 19 |
 | Defects of comparison tools, fixtures and recordings | 52 |
 
@@ -23,7 +23,7 @@ Counts by crate or tool are below. The shared WAL readiness check appears under 
 | `felan-catalog` | 2 | 0 | 0 |
 | `felan-cli` | 0 | 1 | 1 |
 | `felan-client` | 2 | 0 | 0 |
-| `felan-daemon` | 59 | 4 | 2 |
+| `felan-daemon` | 61 | 4 | 2 |
 | `felan-daemon-bin` | 5 | 1 | 0 |
 | `felan-engine` | 12 | 0 | 0 |
 | `felan-ext-background-bash` | 1 | 1 | 0 |
@@ -1651,6 +1651,28 @@ Counts by crate or tool are below. The shared WAL readiness check appears under 
 | Cause | When an extension subscribes to a session, the original refreshes the projection, which stores the transcript's title as one durable update before the first transient revision is reserved. The Rust daemon did not refresh at a subscription. |
 | Fix | `4978f794` |
 | Held by | `child-first-listing`. The same order holds for a direct attachment to such a root, which was captured once and matched and is not recorded as a case. |
+
+### R-146 A restored process whose row was already right cost a revision
+
+| Field | Record |
+| --- | --- |
+| Found | 2026-12-11. Unit K46d read it from the code; unit K46e recorded it. |
+| Where | `felan-daemon` |
+| Symptom | After a restart, a session with a background job whose file and stored row agreed was at revision 8 at the attachment where the original is at 7, and every later notification was one higher. |
+| Cause | The Rust daemon compared a process's new view with its cached view only, and with no cached view took the process for new. The original takes the default view of the stored resource as the previous one, so an update that changes nothing publishes nothing. |
+| Fix | `5e930555` |
+| Held by | The case `restored-job-revisions` of `migration/session-cases/k46e`. |
+
+### R-147 An extension was not told when a session's history changed
+
+| Field | Record |
+| --- | --- |
+| Found | 2026-12-11. Unit K46d, reading the sessions service against the original. |
+| Where | `felan-daemon` |
+| Symptom | None today: Powerline and the explore savings of the subagents are the only subscribers, and both ignore the notification in both daemons. An extension that acted on it would never have run. |
+| Cause | The subscription of the sessions service registered the execution listener only. The original also registers a listener on the session and reports `history` for every update the session publishes. |
+| Fix | `5e930555`, with one declared difference (I-038): updates that arrive before the extension has run are one call. |
+| Held by | The test `sessions_subscription_notifies_only_its_session_after_commit` of the daemon. |
 
 ## Bugs of the TypeScript original found while porting
 
