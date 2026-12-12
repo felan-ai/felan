@@ -10,9 +10,19 @@ function isLegacySession(session) {
     && (session.timestamp === undefined || timestamp(session.timestamp));
 }
 
+export function initialArguments(scenario, resume) {
+  if (resume === 'picker') return ['--resume'];
+  if (resume) return resume === 'fresh' ? [] : ['--continue'];
+  return scenario.initialMessage === undefined ? [] : ['--', scenario.initialMessage];
+}
+
+export function launchReady(screen, marker, hasSession) {
+  return !hasSession && screen.includes(marker);
+}
+
 export function validate(catalog) {
   const ids = new Set();
-  for (const { id, steps, provider = [], files = {}, legacy, taskFixture, fixtureCredential } of catalog) {
+  for (const { id, steps, provider = [], files = {}, legacy, taskFixture, fixtureCredential, initialMessage, readyBeforeSession, fakeMarkitdown } of catalog) {
     assert(name(id) && !ids.has(id), 'Invalid or duplicate scenario ID');
     ids.add(id);
     assert(Array.isArray(provider) && provider.every(reply => Array.isArray(reply.parts)), 'Expected scripted replies');
@@ -25,6 +35,10 @@ export function validate(catalog) {
     }
     if (taskFixture !== undefined) assert(taskFixture === true && name(legacy?.id), 'Task fixture needs a fixed legacy session ID');
     assert(fixtureCredential === undefined || fixtureCredential === true, 'Invalid fixture flag');
+    assert(initialMessage === undefined || text(initialMessage), 'Invalid initial message');
+    assert(readyBeforeSession === undefined || text(readyBeforeSession), 'Invalid pre-session readiness marker');
+    assert(readyBeforeSession === undefined || !fixtureCredential, 'Pre-session readiness needs an unsigned-in fixture');
+    assert(fakeMarkitdown === undefined || fakeMarkitdown === true, 'Invalid fake MarkItDown flag');
     assert(Array.isArray(steps));
     const checkpoints = new Set();
     for (const step of steps) {

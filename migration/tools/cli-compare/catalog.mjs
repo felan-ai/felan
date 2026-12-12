@@ -109,15 +109,14 @@ export const attached = {
   'daemon-blocked-stop': { ...running(daemon('stop')), blocked: true },
   'tui-dependency-defer': { steps: [{ args: daemon('start') }, {
     args: ['--daemon-runtime', starter, '--verbose'], terminal: true, terminalActions: [
-      { when: 'Escape decides later.', send: '\u001b' },
       { when: 'Daemon 0.', signal: 'SIGTERM' },
     ],
   }] },
   'tui-dependency-confirm-decline': { steps: [{ args: daemon('start') }, {
-    args: ['--daemon-runtime', starter], terminal: true, terminalActions: [
-      { when: 'Escape decides later.', send: '\r' },
-      { when: 'Apply extension changes?', send: '\u001b' },
-      { when: 'get the job done', signal: 'SIGTERM' },
+    args: ['--daemon-runtime', starter, '--verbose'], terminal: true, terminalActions: [
+      { when: 'Daemon 0.', send: '/dependencies\r' },
+      { when: 'Esc close', send: '\u001b' },
+      { when: '──────────', signal: 'SIGTERM' },
     ],
   }] },
   'tui-resume-picker-cancel': { legacy: 'default', steps: [{ args: daemon('start') }, {

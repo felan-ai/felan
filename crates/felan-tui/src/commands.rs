@@ -141,6 +141,7 @@ pub struct CommandContext {
     pub screen: Rc<DaemonTuiScreen>,
     pub options: TuiSessionOptions,
     pub setup: TerminalSetup,
+    pub(crate) startup_login_draft: RefCell<Option<String>>,
     pub signal: CancellationToken,
     pub form_host: TerminalFormHost,
     pub preferences: Rc<RefCell<ClientPreferences>>,
@@ -151,6 +152,30 @@ pub struct CommandContext {
 }
 
 impl CommandContext {
+    pub(crate) async fn setup_action(&self, action: &str, provider: &str) -> bool {
+        let controller = self.controller();
+        let deferred_login = action == "login"
+            && self.startup_login_draft.borrow().is_some()
+            && !controller.has_session()
+            && !self.setup.busy();
+        let completed = self.setup.run(action, provider).await;
+        if deferred_login && !controller.has_session() && !self.signal.is_cancelled() {
+            if self.screen.draft().is_empty()
+                && let Some(draft) = self.startup_login_draft.borrow().as_ref()
+            {
+                self.screen.set_draft(draft);
+            }
+            if completed {
+                if let Err(error) = Box::pin(self.submit("/new")).await {
+                    controller.set_notice(error.message);
+                }
+            } else {
+                controller.set_notice("No model is available. Use /login, then /new. Your input is retained in the editor/history and was not sent.");
+            }
+        }
+        completed
+    }
+
     fn controller(&self) -> &TuiSessionController {
         &self.screen.controller
     }
@@ -225,7 +250,7 @@ impl CommandContext {
                 return Ok(Outcome::Accepted);
             }
             "login" | "logout" | "dependencies" if name == "login" || argument.is_empty() => {
-                return Ok(outcome(self.setup.run(name, argument, false).await?));
+                return Ok(outcome(self.setup_action(name, argument).await));
             }
             "daemon" | "restart" => return self.daemon(name, argument).await,
             "new" | "cwd" => {
@@ -257,6 +282,7 @@ impl CommandContext {
                     })
                     .await?;
                 if name == "new" {
+                    self.startup_login_draft.replace(None);
                     controller.set_notice("✓ New session started");
                 }
                 return Ok(Outcome::Accepted);

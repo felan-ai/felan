@@ -110,7 +110,10 @@ export function stage(rustClient) {
   try {
     const profile = join(base, 'isolated.sb');
     const denied = [home, join(tmp, `felan-${process.getuid()}-daemon-v1`)];
-    writeFileSync(profile, `(version 1) (allow default) (deny file-read* file-write* ${denied.map(p => `(subpath ${JSON.stringify(p)})`).join(' ')})`);
+    writeFileSync(profile, `(version 1) (allow default) (deny file-read* file-write* ${denied.map(p => `(subpath ${JSON.stringify(p)})`).join(' ')})
+(deny network-outbound (remote ip))
+(allow network-outbound (remote ip "localhost:*"))
+`);
     copyFileSync(process.execPath, join(base, 'node'), constants.COPYFILE_FICLONE);
     copy(join(repo, 'node_modules'), join(base, 'node_modules'));
     for (const group of ['apps', 'packages']) for (const pkg of readdirSync(join(repo, group))) {
@@ -202,6 +205,7 @@ export async function fixture(saved, runtime, build, scenario, binary, host, cli
     env.PATH = `${bin}:${env.PATH}`;
   }
   if (scenario.fakeMarkitdown) {
+    env.FELAN_DEPENDENCY_INSTALLS = 'ask';
     const bin = join(root, 'fake-bin');
     if (!existsSync(bin)) {
       mkdirSync(bin, { mode: 0o700 });
@@ -211,7 +215,7 @@ export async function fixture(saved, runtime, build, scenario, binary, host, cli
 case "$*" in
   --version) echo 'Python 3.12.0' ;;
   '-m venv '*) mkdir -p "$3/bin"; cp -- "$0" "$3/bin/python" ;;
-  '-m pip install '*) printf 'installed\n' > "\${0%/*}/markitdown.installed" ;;
+  '-m pip install '*) /bin/sleep 4; printf 'installed\n' > "\${0%/*}/markitdown.installed" ;;
   '-m markitdown --version') test -f "\${0%/*}/markitdown.installed" && echo 'markitdown 0.1.7' ;;
   '-m markitdown -o '*) test -f "\${0%/*}/markitdown.installed" && printf 'Felan MarkItDown PDF probe\n' > "$4" ;;
   *) exit 1 ;;
@@ -252,5 +256,11 @@ esac
     writeFileSync(join(workspace, file), contents, { flag: 'wx' });
   }
   const requests = [], model = await provider({ agent }, scenario.provider ?? [], requests, host.kind, scenario.titles, scenario.model);
-  return { ...saved, root, workspace, profile: build.profile, rt, agent, env, client: launch.argv, model, requests, port: new URL(JSON.parse(readFileSync(join(agent, 'models.json'))).providers.m1.baseUrl).port, side: basename(root).at(-1) };
+  const modelPath = join(agent, 'models.json');
+  const models = JSON.parse(readFileSync(modelPath, 'utf8'));
+  if (scenario.readyBeforeSession) {
+    delete models.providers.m1.apiKey;
+    writeFileSync(modelPath, JSON.stringify(models));
+  }
+  return { ...saved, root, workspace, profile: build.profile, rt, agent, env, client: launch.argv, model, requests, port: new URL(models.providers.m1.baseUrl).port, side: basename(root).at(-1) };
 }

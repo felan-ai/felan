@@ -36,6 +36,8 @@ struct Clipboard {
     windows_terminal: bool,
     path: Option<PathBuf>,
     temp_dir: PathBuf,
+    command_timeout: Duration,
+    wslpath_timeout: Duration,
 }
 
 pub(crate) async fn copy(text: &str) -> Result<(), &'static str> {
@@ -70,6 +72,8 @@ impl Clipboard {
             windows_terminal: set("WT_SESSION"),
             path: env("PATH").map(PathBuf::from),
             temp_dir,
+            command_timeout: COMMAND_TIMEOUT,
+            wslpath_timeout: WSLPATH_TIMEOUT,
         }
     }
 
@@ -86,7 +90,7 @@ impl Clipboard {
         let mut copied = false;
         for (command, args) in self.commands() {
             if self
-                .run(command, args, Some(text), COMMAND_TIMEOUT)
+                .run(command, args, Some(text), self.command_timeout)
                 .await
                 .is_some()
             {
@@ -160,7 +164,7 @@ impl Clipboard {
         file.write_all(text.as_bytes()).ok()?;
         let path = file.path().to_str()?;
         let windows_path = self
-            .run("wslpath", &["-w", path], None, WSLPATH_TIMEOUT)
+            .run("wslpath", &["-w", path], None, self.wslpath_timeout)
             .await?;
         let windows_path = String::from_utf8_lossy(&windows_path);
         let windows_path = windows_path
@@ -176,7 +180,7 @@ impl Clipboard {
             "powershell.exe",
             &["-NoProfile", "-Command", &script],
             None,
-            COMMAND_TIMEOUT,
+            self.command_timeout,
         )
         .await
         .map(|_| ())
@@ -197,6 +201,8 @@ impl Clipboard {
         command.process_group(0);
         #[cfg(windows)]
         command.creation_flags(0x0800_0000); // CREATE_NO_WINDOW
+        #[cfg(test)]
+        let started = std::time::Instant::now();
         let mut child = command
             .args(args)
             .current_dir(Path::new("/"))
@@ -209,6 +215,10 @@ impl Clipboard {
             .stderr(Stdio::null())
             .kill_on_drop(true)
             .spawn()
+            .inspect_err(|_error| {
+                #[cfg(test)]
+                eprintln!("Clipboard {program} could not start: {_error}");
+            })
             .ok()?;
         let stdin = child.stdin.take();
         let stdout = child.stdout.take();
@@ -233,6 +243,13 @@ impl Clipboard {
             status.success().then_some(output)
         })
         .await
+        .inspect_err(|_error| {
+            #[cfg(test)]
+            eprintln!(
+                "Clipboard {program} did not finish in {:?}: {_error}",
+                started.elapsed()
+            );
+        })
         .ok()?
     }
 }
@@ -241,7 +258,10 @@ impl Clipboard {
 mod tests {
     use super::*;
     use serde_json::json;
-    use std::{fs, os::unix::fs::PermissionsExt};
+    use std::{
+        fs,
+        os::unix::fs::{PermissionsExt, symlink},
+    };
 
     const PROGRAMS: &[&str] = &[
         "pbcopy",
@@ -270,7 +290,7 @@ name=${0##*/}
     esac | /usr/bin/tr -d ' \n'
     printf '\n'
 } >> "$dir/calls"
-test ! -e "$dir/slow-$name" || exec /bin/sleep 15
+test ! -e "$dir/slow-$name" || exec /bin/sleep 60
 test -e "$dir/ok-$name" || exit 1
 if [ "$name" = wslpath ]; then printf "  C:\\\\path's\\\\clip.txt\n"; fi
 "#;
@@ -301,14 +321,16 @@ if [ "$name" = wslpath ]; then printf "  C:\\\\path's\\\\clip.txt\n"; fi
 
     #[tokio::test]
     async fn clipboard_matches_recorded_pi_commands_and_osc52() {
+        let root = tempfile::tempdir().unwrap();
+        let stub = root.path().join("clipboard-stub");
+        fs::write(&stub, TEST_COMMAND).unwrap();
+        fs::set_permissions(&stub, fs::Permissions::from_mode(0o700)).unwrap();
         for line in RECORDING.lines().filter(|line| !line.is_empty()) {
             let case = felan_json::parse(line).unwrap();
             let name = case["name"].as_str().unwrap();
-            let dir = tempfile::tempdir().unwrap();
+            let dir = tempfile::tempdir_in(root.path()).unwrap();
             for program in PROGRAMS {
-                let path = dir.path().join(program);
-                fs::write(&path, TEST_COMMAND).unwrap();
-                fs::set_permissions(path, fs::Permissions::from_mode(0o700)).unwrap();
+                symlink(&stub, dir.path().join(program)).unwrap();
             }
             for (key, prefix) in [("ok", "ok-"), ("slow", "slow-")] {
                 for program in case[key].as_array().into_iter().flatten() {
@@ -334,7 +356,10 @@ if [ "$name" = wslpath ]; then printf "  C:\\\\path's\\\\clip.txt\n"; fi
                     case["env"][key].as_str().map(OsString::from)
                 }
             };
-            let clipboard = Clipboard::new(platform, env, dir.path().to_owned());
+            let mut clipboard = Clipboard::new(platform, env, dir.path().to_owned());
+            // These cases compare the commands and fallback order, not how long the OS takes to start a child.
+            clipboard.command_timeout = Duration::from_secs(15);
+            clipboard.wslpath_timeout = Duration::from_secs(15);
             let kernel_version = dir.path().join("kernel-version");
             fs::write(&kernel_version, case["kernel"].as_str().unwrap()).unwrap();
             let text = case["text"]

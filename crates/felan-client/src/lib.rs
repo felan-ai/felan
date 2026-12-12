@@ -28,3 +28,6 @@ pub mod ui;
 
 pub mod agent_host;
 pub mod application;
+
+mod setup;
+pub use setup::{setup_status_operation, validate_setup_status};

@@ -11,20 +11,21 @@
     {
       "args": [
         "--daemon-runtime",
-        "@runtime@"
+        "@runtime@",
+        "--verbose"
       ],
       "terminal": true,
       "terminalActions": [
         {
-          "when": "Escape decides later.",
-          "send": "\r"
+          "when": "Daemon 0.",
+          "send": "/dependencies\r"
         },
         {
-          "when": "Apply extension changes?",
+          "when": "Esc close",
           "send": "\u001b"
         },
         {
-          "when": "get the job done",
+          "when": "──────────",
           "signal": "SIGTERM"
         }
       ]

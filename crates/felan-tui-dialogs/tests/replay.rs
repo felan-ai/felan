@@ -7,7 +7,7 @@ use std::{
     time::Duration,
 };
 
-use felan_protocol::{SessionSummary, SetupJob, TreePage};
+use felan_protocol::{SessionSummary, SetupJob, SetupStatus, TreePage};
 use felan_tui_core::{
     Component, Lines, colors::TerminalColorMode, component_handle, erase_component,
 };
@@ -24,7 +24,7 @@ use felan_tui_dialogs::{
     },
     settings_menu::{SettingsEntry, SettingsSaved},
     setup_ui::{
-        DependencyInstallOption, LoginOptions, ProgressDialog, ProviderOptions,
+        DependenciesDialog, DependenciesOptions, LoginOptions, ProgressDialog, ProviderOptions,
         SetupProgressAction, TerminalSetupUi,
     },
     theme_picker::{ThemeAppearance, ThemePicker, ThemePickerCallbacks, ThemePreview},
@@ -158,6 +158,7 @@ struct Fixture {
     timers: BTreeMap<DialogId, Duration>,
     pending: Option<PendingDialog<String>>,
     progress: Option<ProgressDialog>,
+    addons: Option<DependenciesDialog>,
     session: Option<SessionPicker>,
 }
 
@@ -232,6 +233,7 @@ impl Fixture {
             timers: BTreeMap::new(),
             pending: None,
             progress: None,
+            addons: None,
             session: None,
         }
     }
@@ -436,27 +438,31 @@ impl Fixture {
                 },
                 done(completed, |x: String| json!(x)),
             ),
-            "checklist" => {
-                let deps = if options["choices"] == "empty" {
-                    Vec::new()
-                } else {
-                    array(&inputs["deps"])
-                        .iter()
-                        .map(|entry| DependencyInstallOption {
-                            id: string(&entry["id"]).into(),
-                            label: string(&entry["label"]).into(),
-                            description: string(&entry["description"]).into(),
-                            checked: !flag(&options["unchecked"]) && flag(&entry["checked"]),
-                        })
-                        .collect()
-                };
-                setup.checklist(
-                    &mut self.dialogs,
-                    &mut self.tui,
-                    deps,
-                    aborted,
-                    done(completed, |x: Vec<String>| json!(x)),
-                )
+            "dependencies" => {
+                let mut status = json!({
+                    "providers": [], "credentials": [],
+                    "dependencies": if options["choices"] == "empty" { json!([]) } else { inputs["deps"].clone() },
+                });
+                if let Some(policy) = options.get("policy") {
+                    status["dependencyInstalls"] = policy.clone();
+                }
+                let height = self.dialogs.viewport_height(&self.tui);
+                let addons = setup
+                    .dependencies(
+                        &mut self.dialogs,
+                        &mut self.tui,
+                        DependenciesOptions {
+                            status: serde_json::from_value(status).unwrap(),
+                            selected_id: options["selected"].as_str(),
+                            viewport_height: Some(height),
+                            aborted,
+                        },
+                        done(completed, |x| json!(x)),
+                    )
+                    .unwrap();
+                let id = addons.id;
+                self.addons = Some(addons);
+                Ok(id)
             }
             "progress" => {
                 let progress = setup
@@ -654,6 +660,16 @@ impl Fixture {
                 Err("\x1b[31mSave failed\x1b[0m".into())
             }),
             "clipboard" => self.copied.borrow_mut().take().unwrap()(flag(arg)),
+            "refresh" => {
+                let deps = &inputs["deps"];
+                let mut running = deps[0].clone();
+                running["installing"] = json!(true);
+                let status: SetupStatus = serde_json::from_value(json!({
+                    "providers": [], "credentials": [], "dependencies": [deps[2], deps[1], running],
+                }))
+                .unwrap();
+                self.addons.as_ref().unwrap().update(status);
+            }
             "tick" => {
                 let p = self.progress.as_ref().unwrap();
                 if let Some(timer) = p.timer() {

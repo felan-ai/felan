@@ -1,10 +1,17 @@
-use std::{cell::Cell, collections::HashSet, rc::Rc, time::Duration};
+use std::{
+    cell::{Cell, RefCell},
+    collections::HashSet,
+    rc::Rc,
+    time::Duration,
+};
 
-use felan_client::Error;
-use felan_protocol::{Operation, SetupJob, SetupJobKind, SetupJobState, SetupPrompt};
+use felan_client::{Error, setup_status_operation, validate_setup_status};
+use felan_protocol::{
+    Operation, SetupJob, SetupJobKind, SetupJobState, SetupPrompt, SetupStatus, parse_named,
+};
 use felan_tui_dialogs::{
     dialogs::DialogOptions,
-    setup_ui::{DependencyInstallOption, LoginOptions, ProviderOptions, TerminalSetupUi},
+    setup_ui::{DependenciesOptions, LoginOptions, ProviderOptions, TerminalSetupUi},
 };
 use serde_json::{Value, json};
 use tokio::time::{Instant, sleep, sleep_until};
@@ -14,6 +21,7 @@ use crate::{
     browser::open_in_browser,
     controller::{Result, TuiSessionController, rows, string},
     interactions::{LocalDialogs, choice},
+    screen::DaemonTuiScreen,
 };
 
 pub struct TerminalSetup {
@@ -43,11 +51,17 @@ fn prompt_id(prompt: &SetupPrompt) -> &str {
 }
 
 impl TerminalSetup {
-    pub fn new(controller: Rc<TuiSessionController>, dialogs: LocalDialogs) -> Self {
+    pub fn new(controller: Rc<TuiSessionController>, screen: &Rc<DaemonTuiScreen>) -> Self {
+        let dialogs = screen.dialogs.clone();
+        let screen = Rc::downgrade(screen);
         let ui = TerminalSetupUi::new(
             dialogs.theme.clone(),
             dialogs.keys.clone(),
-            Box::new(|| true),
+            Box::new(move || {
+                screen
+                    .upgrade()
+                    .is_some_and(|screen| screen.focus_is_editor())
+            }),
         );
         Self {
             controller,
@@ -61,32 +75,80 @@ impl TerminalSetup {
     pub fn busy(&self) -> bool {
         self.busy.get()
     }
+
     pub fn dispose(&self) {
         self.signal.cancel();
     }
 
-    pub async fn run(&self, action: &str, provider: &str, automatic: bool) -> Result<bool> {
-        if self.busy.replace(true) {
-            return Ok(false);
-        }
-        let result = self.flow(action, provider, automatic).await;
-        self.busy.set(false);
-        result
+    fn is_idle(&self) -> bool {
+        self.ui.is_idle(&self.dialogs.tui.borrow())
     }
 
-    async fn flow(&self, action: &str, provider: &str, automatic: bool) -> Result<bool> {
-        if !self
+    pub async fn run(&self, action: &str, provider: &str) -> bool {
+        if self.signal.is_cancelled() {
+            return false;
+        }
+        if self.busy() {
+            self.controller
+                .set_notice("A setup dialog is already open. Finish or cancel it first.");
+            return false;
+        }
+        if !self.is_idle() {
+            self.controller
+                .set_notice("Finish the current dialog before starting setup.");
+            return false;
+        }
+        if [
+            Operation::HostSetupCatalog,
+            Operation::HostSetupStart,
+            Operation::HostSetupRead,
+            Operation::HostSetupAnswer,
+            Operation::HostSetupCancel,
+        ]
+        .into_iter()
+        .any(|op| !self.controller.supports(op))
+        {
+            self.controller.set_notice("This daemon does not support interactive setup. Upgrade or restart it before using /login or /dependencies.");
+            return false;
+        }
+        self.busy.set(true);
+        let result = if action == "dependencies" {
+            self.dependencies().await
+        } else {
+            self.flow(action, provider).await
+        };
+        self.busy.set(false);
+        match result {
+            Ok(completed) => completed,
+            Err(_) => {
+                if !self.signal.is_cancelled() {
+                    self.controller
+                        .set_notice("Setup could not be completed. Retry /login or /dependencies.");
+                }
+                false
+            }
+        }
+    }
+
+    async fn read_status(&self) -> Result<std::sync::Arc<Value>> {
+        let op = self
             .controller
             .client
             .capabilities()
-            .is_some_and(|hello| hello.operations.iter().any(|op| op == "host.setup.catalog"))
-        {
+            .as_ref()
+            .map_or(Operation::HostSetupCatalog, |hello| {
+                setup_status_operation(&hello.operations)
+            });
+        let reply = self.controller.request(op, json!({}), None).await?;
+        validate_setup_status(&reply["result"])?;
+        Ok(reply)
+    }
+
+    async fn flow(&self, action: &str, provider: &str) -> Result<bool> {
+        let reply = self.read_status().await?;
+        if self.signal.is_cancelled() || !self.is_idle() {
             return Ok(false);
         }
-        let reply = self
-            .controller
-            .request(Operation::HostSetupCatalog, json!({}), None)
-            .await?;
         let catalog = &reply["result"];
         let (params, label) = match action {
             "logout" => {
@@ -135,78 +197,6 @@ impl TerminalSetup {
                 };
                 (json!({"kind":"logout","provider":id}), String::new())
             }
-            "dependencies" => {
-                let deps = rows(&catalog["dependencies"])
-                    .iter()
-                    .filter(|dep| !automatic || dep["needsSetup"] == true)
-                    .collect::<Vec<_>>();
-                if deps.is_empty() {
-                    if !automatic {
-                        self.controller
-                            .set_notice("No optional dependencies require configuration.");
-                    }
-                    return Ok(false);
-                }
-                if automatic && !self.ui.is_idle(&self.dialogs.tui.borrow()) {
-                    return Ok(false);
-                }
-                let options = deps.iter().map(|dep| {
-                    let operation = dependency_action(dep);
-                    let action = dependency_label(dep);
-                    let label = format!("{action}: {}", dependency_name(dep));
-                    let name = string(&dep["label"]);
-                    let description = match operation {
-                        "install" => string(&dep["description"]).into(),
-                        "disable" => format!("Disable {name}; installed software is kept."),
-                        "enable" => format!("Enable the installed {name} extension."),
-                        _ => format!("No changes are available for {name}."),
-                    };
-                    let reason = dep["reason"].as_str().map_or_else(String::new,|reason|format!(" {reason}"));
-                    DependencyInstallOption { id:string(&dep["id"]).into(), label, description:format!("{description}{reason} Checked: {action}. Unchecked: leave unchanged."), checked:automatic && matches!(operation,"install"|"enable") }
-                }).collect::<Vec<_>>();
-                let Some(selected) = self
-                    .dialogs
-                    .run(&self.signal, |dialogs, tui, done| {
-                        self.ui.checklist(dialogs, tui, options, false, done)
-                    })
-                    .await?
-                else {
-                    return Ok(false);
-                };
-                let chosen = |dep: &Value| selected.iter().any(|id| dep["id"] == *id);
-                let summary = deps
-                    .iter()
-                    .map(|dep| {
-                        format!(
-                            "{}: {}",
-                            if chosen(dep) {
-                                dependency_label(dep)
-                            } else {
-                                "unchanged"
-                            },
-                            dependency_name(dep)
-                        )
-                    })
-                    .collect::<Vec<_>>()
-                    .join("\n");
-                if !self
-                    .dialogs
-                    .confirm(
-                        "Apply extension changes?",
-                        &summary,
-                        DialogOptions::default(),
-                        &self.signal,
-                    )
-                    .await?
-                {
-                    return Ok(false);
-                }
-                let choices: Vec<_> = deps.iter().map(|dep| json!({"id":dep["id"],"action":if chosen(dep) { dependency_action(dep) } else { "skip" }})).collect();
-                (
-                    json!({"kind":"dependencies","choices":choices}),
-                    String::new(),
-                )
-            }
             "login" => {
                 let Some((provider, method, label)) = self.choose_login(catalog, provider).await?
                 else {
@@ -219,15 +209,129 @@ impl TerminalSetup {
             }
             _ => return Ok(false),
         };
-        let reply = self
-            .controller
-            .perform(Operation::HostSetupStart, params, None)
-            .await?;
-        let job = serde_json::from_value(reply["result"].clone())?;
-        self.monitor(job, &label).await
+        let kind = if action == "login" {
+            SetupJobKind::Login
+        } else {
+            SetupJobKind::Logout
+        };
+        self.start(params, kind, &label).await
     }
 
-    async fn monitor(&self, mut job: SetupJob, label: &str) -> Result<bool> {
+    async fn dependencies(&self) -> Result<bool> {
+        let mut selected_id: Option<String> = None;
+        let mut completed = false;
+        while !self.signal.is_cancelled() {
+            let reply = self.read_status().await?;
+            let status: SetupStatus = serde_json::from_value(reply["result"].clone())?;
+            if status.dependencies.is_empty() {
+                self.controller.set_notice("No add-ons are available.");
+                break;
+            }
+            if self.signal.is_cancelled() || !self.is_idle() {
+                break;
+            }
+            let Some(choice) = self
+                .view_dependencies(status, selected_id.as_deref())
+                .await?
+            else {
+                break;
+            };
+            selected_id = Some(choice.id.clone());
+            match self
+                .start(
+                    json!({"kind":"dependencies","choices":[choice]}),
+                    SetupJobKind::Dependencies,
+                    "",
+                )
+                .await
+            {
+                Ok(done) => completed |= done,
+                Err(_) if !self.signal.is_cancelled() => self
+                    .controller
+                    .set_notice("Add-on setup could not be completed."),
+                Err(_) => break,
+            }
+        }
+        Ok(completed)
+    }
+
+    async fn view_dependencies(
+        &self,
+        status: SetupStatus,
+        selected_id: Option<&str>,
+    ) -> Result<Option<felan_protocol::SetupStartDependenciesChoicesItem>> {
+        let mut installing = status
+            .dependencies
+            .iter()
+            .any(|row| row.installing == Some(true));
+        let signal = self.signal.child_token();
+        let dialog = RefCell::new(None);
+        let view = self.dialogs.run(&signal, |dialogs, tui, done| {
+            let handle = self.ui.dependencies(
+                dialogs,
+                tui,
+                DependenciesOptions {
+                    status,
+                    selected_id,
+                    viewport_height: None,
+                    aborted: false,
+                },
+                done,
+            )?;
+            let id = handle.id;
+            dialog.replace(Some(handle));
+            Ok(id)
+        });
+        tokio::pin!(view);
+        let refresh = async {
+            while installing {
+                sleep(Duration::from_secs(2)).await;
+                let reply = self.read_status().await?;
+                let next: SetupStatus = serde_json::from_value(reply["result"].clone())?;
+                installing = next
+                    .dependencies
+                    .iter()
+                    .any(|row| row.installing == Some(true));
+                if let Some(dialog) = dialog.borrow().as_ref() {
+                    dialog.update(next);
+                    self.dialogs.wake.notify_one();
+                }
+            }
+            std::future::pending::<Result<()>>().await
+        };
+        tokio::select! {
+            biased;
+            result = &mut view => result,
+            result = refresh => {
+                signal.cancel();
+                let _ = view.await;
+                result.map(|()| None)
+            }
+        }
+    }
+
+    async fn start(&self, params: Value, kind: SetupJobKind, label: &str) -> Result<bool> {
+        let reply = self
+            .controller
+            .request(Operation::HostSetupStart, params, None)
+            .await?;
+        let mut job: SetupJob =
+            serde_json::from_value(parse_named("SetupJobSchema", &reply["result"])?)?;
+        let result = if job.kind == kind {
+            self.monitor(&mut job, label).await
+        } else {
+            Err(Error::new("invalid_request", "Setup job kind changed."))
+        };
+        if !matches!(
+            job.state,
+            SetupJobState::Completed | SetupJobState::Cancelled | SetupJobState::Failed
+        ) {
+            self.cancel_job(&job).await;
+        }
+        result
+    }
+
+    async fn monitor(&self, job: &mut SetupJob, label: &str) -> Result<bool> {
         let deadline = Instant::now() + Duration::from_secs(10 * 60);
         let mut opened = HashSet::new();
         let mut answered = None::<String>;
@@ -247,7 +351,7 @@ impl TerminalSetup {
                         SetupJobKind::Dependencies => {
                             format!("Dependency setup {}.\n{}", job.state.as_str(), job.message)
                         }
-                        SetupJobKind::Logout => job.message,
+                        SetupJobKind::Logout => job.message.clone(),
                     };
                     self.controller.set_notice(message);
                     return Ok(job.state == SetupJobState::Completed);
@@ -269,11 +373,11 @@ impl TerminalSetup {
                 .filter(|prompt| Some(prompt_id(prompt)) != answered.as_deref());
             let event = {
                 let signal = self.signal.child_token();
-                let view = self.present_job(&job, prompt, label, &signal);
+                let view = self.present_job(job, prompt, label, &signal);
                 tokio::pin!(view);
                 tokio::select! {
                     action = &mut view => SetupEvent::Action(action),
-                    update = self.read_job_change(&job) => {
+                    update = self.read_job_change(job) => {
                         signal.cancel();
                         let _ = view.await;
                         SetupEvent::Updated(update)
@@ -291,11 +395,10 @@ impl TerminalSetup {
             let action = match event {
                 SetupEvent::Action(action) => action?,
                 SetupEvent::Updated(update) => {
-                    job = update?;
+                    *job = update?;
                     continue;
                 }
                 SetupEvent::TimedOut => {
-                    self.cancel_job(&job).await;
                     self.controller.set_notice("Setup cancelled or timed out.");
                     return Ok(false);
                 }
@@ -303,7 +406,6 @@ impl TerminalSetup {
             match action {
                 None => {
                     self.controller.set_notice("Setup cancellation requested.");
-                    self.cancel_job(&job).await;
                     return Ok(false);
                 }
                 Some(SetupAction::Link(index)) => {
@@ -345,7 +447,8 @@ impl TerminalSetup {
                 .controller
                 .request(Operation::HostSetupRead, json!({"jobId":job.id}), None)
                 .await?;
-            let updated: SetupJob = serde_json::from_value(response["result"].clone())?;
+            let updated: SetupJob =
+                serde_json::from_value(parse_named("SetupJobSchema", &response["result"])?)?;
             if updated.id != job.id || updated.kind != job.kind {
                 return Err(Error::new("invalid_request", "Setup job identity changed."));
             }
@@ -360,15 +463,13 @@ impl TerminalSetup {
     }
 
     async fn cancel_job(&self, job: &SetupJob) {
-        if !matches!(
-            tokio::time::timeout(
-                Duration::from_millis(1500),
-                self.controller
-                    .request(Operation::HostSetupCancel, json!({"jobId":job.id}), None,)
-            )
-            .await,
-            Ok(Ok(_))
-        ) {
+        let result = tokio::time::timeout(
+            Duration::from_millis(1500),
+            self.controller
+                .request(Operation::HostSetupCancel, json!({"jobId":job.id}), None),
+        )
+        .await;
+        if !matches!(result, Ok(Ok(_))) && !self.signal.is_cancelled() {
             self.controller.set_notice("Setup cancellation could not be confirmed. The daemon will also cancel it when this client disconnects.");
         }
     }
@@ -402,9 +503,40 @@ impl TerminalSetup {
                 .await?;
             return Ok(prompt.and(value).map(SetupAction::Answer));
         }
+        let links = job.links.as_ref().filter(|links| {
+            !links.is_empty() && self.controller.supports(Operation::HostSetupOpenLink)
+        });
         if job.state == SetupJobState::Waiting
             && let Some(prompt) = prompt
         {
+            if let Some(links) = links {
+                let mut choices = vec![choice("respond", "Enter the requested response", None)];
+                choices.extend(links.iter().enumerate().map(|(index, link)| {
+                    choice(
+                        &index.to_string(),
+                        &format!("Open {}", link.label),
+                        Some(&link.url),
+                    )
+                }));
+                choices.push(choice("cancel", "Cancel setup", None));
+                let title = if job.message.is_empty() {
+                    "Login authorization"
+                } else {
+                    &job.message
+                };
+                match self
+                    .dialogs
+                    .select(title, &choices, DialogOptions::default(), signal)
+                    .await?
+                {
+                    Some(value) if value == "respond" => (),
+                    value => {
+                        return Ok(value
+                            .and_then(|index| index.parse::<usize>().ok())
+                            .map(SetupAction::Link));
+                    }
+                }
+            }
             let value = match prompt {
                 SetupPrompt::Input(prompt) => {
                     self.dialogs
@@ -433,24 +565,36 @@ impl TerminalSetup {
             };
             return Ok(value.map(SetupAction::Answer));
         }
-        let can_open = self.controller.client.capabilities().is_some_and(|hello| {
-            hello
-                .operations
-                .iter()
-                .any(|op| op == "host.setup.open_link")
-        });
         let mut shown = job.clone();
-        if !can_open {
+        if links.is_none() {
             shown.links = None;
         }
-        let progress = self
-            .dialogs
-            .run(signal, |dialogs, tui, done| {
-                self.ui
-                    .progress(dialogs, tui, &shown, false, done)
-                    .map(|view| view.id)
-            })
-            .await?;
+        let dialog = RefCell::new(None);
+        let progress = self.dialogs.run(signal, |dialogs, tui, done| {
+            let handle = self.ui.progress(dialogs, tui, &shown, false, done)?;
+            let id = handle.id;
+            dialog.replace(Some(handle));
+            Ok(id)
+        });
+        let animation = async {
+            loop {
+                let timer = dialog.borrow().as_ref().and_then(|view| view.timer());
+                let Some(timer) = timer else {
+                    std::future::pending::<()>().await;
+                    break;
+                };
+                sleep(Duration::from_millis(timer.interval_ms)).await;
+                if let Some(view) = dialog.borrow().as_ref() {
+                    view.tick(timer.revision);
+                    self.dialogs.wake.notify_one();
+                }
+            }
+        };
+        let progress = tokio::select! {
+            biased;
+            result = progress => result?,
+            () = animation => None,
+        };
         if progress.is_none() {
             return Ok(None);
         }
@@ -662,30 +806,7 @@ fn provider_status(provider: &Value, kind: &str) -> String {
         format!(" ✓ {source}")
     }
 }
-fn dependency_action(dep: &Value) -> &str {
-    if dep["available"] == false && dep["installable"] == true {
-        "install"
-    } else if dep["available"] == true && dep["enabled"] == false {
-        "enable"
-    } else if dep["enabled"] == true {
-        "disable"
-    } else {
-        "skip"
-    }
-}
-fn dependency_label(dep: &Value) -> &str {
-    if dependency_action(dep) == "install" && dep["version"].is_string() {
-        "update"
-    } else {
-        dependency_action(dep)
-    }
-}
-fn dependency_name(dep: &Value) -> String {
-    format!(
-        "{}{}",
-        string(&dep["label"]),
-        dep["version"]
-            .as_str()
-            .map_or_else(String::new, |version| format!(" ({version})"))
-    )
-}
+
+#[cfg(test)]
+#[path = "setup_tests.rs"]
+mod tests;

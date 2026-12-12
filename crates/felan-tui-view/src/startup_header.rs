@@ -1,3 +1,4 @@
+use felan_tui_core::utils::truncate_to_width;
 use felan_tui_input::KeybindingsManager;
 
 use crate::theme::{Theme, ThemeColor};
@@ -8,6 +9,26 @@ pub enum StartupQuiet {
     Off,
     Header,
     All,
+}
+
+pub fn startup_prompts(theme: &Theme, width: usize, quiet: StartupQuiet) -> Vec<String> {
+    if quiet != StartupQuiet::Off || width == 0 {
+        return Vec::new();
+    }
+    [
+        format!(
+            "  {}  explain how this project is built and tested",
+            theme.fg(ThemeColor::Muted, "Try")
+        ),
+        "       find and fix the failing test".into(),
+        format!(
+            "       {}",
+            theme.fg(ThemeColor::Muted, "/help for commands")
+        ),
+    ]
+    .into_iter()
+    .map(|line| truncate_to_width(&line, width, "…", false))
+    .collect()
 }
 
 pub fn startup_header(
@@ -73,10 +94,77 @@ pub fn startup_header_with_trial_label(
 #[cfg(test)]
 mod tests {
     use felan_tui_core::{Component, colors::TerminalColorMode, utils::visible_width};
+    use felan_tui_input::{KeybindingDefinition, KeybindingValue};
     use felan_tui_widgets::Text;
+    use serde_json::Value;
 
     use super::*;
-    use crate::theme::{ThemeOptions, default_client_theme};
+    use crate::theme::{ThemeOptions, bundled_client_themes, default_client_theme};
+
+    #[test]
+    fn recorded_startup_headers_and_prompts_match_original() {
+        let cases: Vec<Value> =
+            serde_json::from_str(include_str!("../cases/startup-header.json")).unwrap();
+        let bindings: Value =
+            serde_json::from_str(include_str!("../cases/keybindings.json")).unwrap();
+        let definitions = bindings
+            .as_object()
+            .unwrap()
+            .iter()
+            .map(|(key, values)| {
+                (
+                    key.clone(),
+                    KeybindingDefinition {
+                        default_keys: KeybindingValue::Many(
+                            values
+                                .as_array()
+                                .unwrap()
+                                .iter()
+                                .map(|value| value.as_str().unwrap().to_owned())
+                                .collect(),
+                        ),
+                        description: None,
+                    },
+                )
+            })
+            .collect();
+        let keys = KeybindingsManager::new(definitions, Default::default());
+        for case in cases {
+            let mode = if case["mode"] == "truecolor" {
+                TerminalColorMode::TrueColor
+            } else {
+                TerminalColorMode::Ansi256
+            };
+            let theme = bundled_client_themes(ThemeOptions {
+                mode,
+                attributes: true,
+            })
+            .unwrap()
+            .remove(case["theme"].as_str().unwrap())
+            .unwrap();
+            let quiet = match &case["quiet"] {
+                Value::Bool(true) => StartupQuiet::All,
+                Value::String(_) => StartupQuiet::Header,
+                _ => StartupQuiet::Off,
+            };
+            let actual = if case["kind"] == "header" {
+                serde_json::json!(startup_header(
+                    &theme,
+                    &keys,
+                    case["version"].as_str().unwrap(),
+                    case["expanded"] == true,
+                    quiet
+                ))
+            } else {
+                serde_json::json!(startup_prompts(
+                    &theme,
+                    case["width"].as_u64().unwrap() as usize,
+                    quiet
+                ))
+            };
+            assert_eq!(actual, case["expected"], "{case}");
+        }
+    }
 
     #[test]
     fn trial_startup_header_uses_the_same_wrap_rules() {

@@ -17,10 +17,6 @@
       "terminal": true,
       "terminalActions": [
         {
-          "when": "Escape decides later.",
-          "send": "\u001b"
-        },
-        {
           "when": "Daemon 0.",
           "signal": "SIGTERM"
         }

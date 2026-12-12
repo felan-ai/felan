@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { compare, normalize } from './normalize.mjs';
 import { clientLaunch, hostConfig, rustClientPath, tmp } from './fixture.mjs';
-import { validate } from './validate.mjs';
+import { initialArguments, launchReady, validate } from './validate.mjs';
 import catalog, { scenariosForHost } from './scenarios/catalog.mjs';
 import k4 from './scenarios/k4.mjs';
 import k6 from './scenarios/k6.mjs';
@@ -123,8 +123,8 @@ test('host selection adds M3 only on the packaged host', () => {
     assert.deepEqual(k4Catalog, [...catalog, ...k4, ...k6]);
     assert.deepEqual(packaged.map(({ id }) => id), [...k4Catalog, ...m3].map(({ id }) => id).concat('m3-dependencies-cancel', 'v12b-savings-navigation'));
     const checkpoints = (scenarios, id) => scenarios.find(scenario => scenario.id === id).steps.flatMap(step => step.checkpoint ? [step.checkpoint] : []);
-    assert(checkpoints(packaged, 'k7b-dependencies').includes('installed'));
-    assert.deepEqual(checkpoints(packaged, 'm3-dependencies-cancel'), ['first-launch', 'navigated', 'dismissed', 'checked', 'confirmation', 'cancelled']);
+    assert(checkpoints(packaged, 'k7b-dependencies-install').includes('installed'));
+    assert.deepEqual(checkpoints(packaged, 'm3-dependencies-cancel'), ['first-launch', 'add-ons', 'wrap-up', 'wrap-down', 'closed']);
     writeFileSync(file, '[]');
     assert.throws(() => hostConfig(file), /Invalid host config/);
   } finally { rmSync(dir, { recursive: true }); }
@@ -138,6 +138,21 @@ test('rejects ambiguous steps, unbounded waits, traversal and duplicate checkpoi
   assert.throws(() => validate([{ id: 'test', steps: [check], files: { '../host.json': '' } }]));
   assert.throws(() => validate([{ id: 'test', steps: [check], legacy: { id: '../oops', title: 'Legacy', prompt: 'Old note' } }]));
   assert.throws(() => validate([catalog[0], catalog[0]]));
+});
+
+test('pre-session readiness requires its marker and does not forward the initial draft on resume', () => {
+  const scenario = { id: 'setup', initialMessage: '--draft with spaces', readyBeforeSession: 'Log in', steps: [{ checkpoint: 'first-launch' }] };
+  validate([scenario]);
+  assert.deepEqual(initialArguments(scenario), ['--', scenario.initialMessage]);
+  assert.deepEqual(initialArguments(scenario, true), ['--continue']);
+  assert.deepEqual(initialArguments(scenario, 'picker'), ['--resume']);
+  assert.deepEqual(initialArguments(scenario, 'fresh'), []);
+  assert(launchReady('Banner\nLog in', scenario.readyBeforeSession, false));
+  assert(!launchReady('Banner', scenario.readyBeforeSession, false));
+  assert(!launchReady('Log in', scenario.readyBeforeSession, true));
+  for (const bad of [{ initialMessage: '' }, { initialMessage: ['--resume'] }, { readyBeforeSession: '' }, { fixtureCredential: true }]) {
+    assert.throws(() => validate([{ ...scenario, ...bad }]));
+  }
 });
 
 test('validates multiple legacy files and requires a fixed transcript ID for task state', () => {

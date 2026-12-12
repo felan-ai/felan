@@ -9,8 +9,8 @@ if (!process.env.FELAN_AGENT_DIR?.startsWith('/tmp/') || !process.env.HOME?.star
 }
 const dist = new URL('../../../apps/felan/dist/', import.meta.url);
 const pi = new URL('../node_modules/@earendil-works/pi-tui/dist/index.js', dist);
-if (JSON.parse(readFileSync(new URL('../package.json', pi), 'utf8')).version !== '1.8.0') {
-  throw new Error('Use the Felan build linked to pi-tui 1.8.0');
+if (JSON.parse(readFileSync(new URL('../package.json', pi), 'utf8')).version !== '1.10.0') {
+  throw new Error('Use the Felan build linked to pi-tui 1.10.0');
 }
 const { TuiMainScreen: TUI, Text, setCapabilities, setKeybindings } = await import(pi);
 const load = name => import(new URL(`tui/${name}.js`, dist));
@@ -22,7 +22,6 @@ const { ThemePicker } = await load('theme-picker');
 const { createSetupUi } = await load('setup-ui');
 const { pickSession } = await load('session-navigator');
 const { TreeNavigator } = await load('tree-navigator');
-await import(new URL('dependency-onboarding.js', dist));
 setCapabilities({ images: null, trueColor: false, hyperlinks: false });
 
 const original = {
@@ -62,7 +61,7 @@ async function record(scenario, width, themeName) {
   const themes = bundledClientThemes();
   let colors = themes.get(themeName);
   const theme = () => colors;
-  let current, completed = false, value, posted, mount, pages, clipboard;
+  let current, completed = false, value, posted, mount, pages, clipboard, addons;
   let events = [];
   const preview = value => {
     events.push(['preview', value ?? null]);
@@ -151,7 +150,11 @@ async function record(scenario, width, themeName) {
       case 'settings': return dialogs.settings(inputs.settings.map(setting));
       case 'providers': return setup.providers('Provider', inputs.providers, options.initialSearch, abort.signal);
       case 'login': return setup.login(inputs.jobs[options.job], 'Provider', abort.signal);
-      case 'checklist': return setup.checklist(options.choices === 'empty' ? [] : inputs.deps.map(dep => ({ ...dep, checked: options.unchecked ? false : dep.checked })), abort.signal);
+      case 'dependencies': {
+        addons = setup.dependencies({ providers: [], credentials: [], dependencies: options.choices === 'empty' ? [] : inputs.deps,
+          ...(options.policy ? { dependencyInstalls: options.policy } : {}) }, options.selected, abort.signal);
+        return addons.result;
+      }
       case 'progress': return setup.progress(inputs.jobs[options.job], abort.signal);
       case 'session': {
         pages = options.pages ? pageSource() : undefined;
@@ -179,6 +182,8 @@ async function record(scenario, width, themeName) {
         case 'mount': mount(arg); break;
         case 'save': posted[arg ? 0 : 1](); break;
         case 'clipboard': clipboard[arg ? 0 : 1](); break;
+        case 'refresh': addons.update({ providers: [], credentials: [], dependencies: [inputs.deps[2], inputs.deps[1],
+          { ...inputs.deps[0], installing: true }] }); break;
         case 'tick': for (const fire of intervals.values()) fire(); break;
         case 'page': pages.page(inputs.sessionData.page); break;
         case 'finishPages': pages.finish(arg); pages = undefined; break;
@@ -220,14 +225,19 @@ const bindingCases = [
   Object.fromEntries(Array.from({ length: 256 }, (_, i) => [`action.${i}`, ['a'.repeat(128), 'b'.repeat(128)]])),
 ];
 
+const setupOnly = process.argv.includes('--setup');
+const isSetup = scenario => ['dependencies', 'progress', 'login', 'providers'].includes(scenario.kind);
+const retained = setupOnly ? readFileSync(new URL('recordings.jsonl', import.meta.url), 'utf8').trimEnd().split('\n')
+  .map(JSON.parse).filter(row => !/^(?:checklist|add-ons|progress|login|providers)-/.test(row.case)) : [];
 const allRows = [];
 startTimers();
 try {
-  for (const scenario of cases) for (const width of [40, 80, 120]) for (const theme of ['felan-dark', 'felan-light']) {
+  for (const scenario of cases.filter(scenario => !setupOnly || isSetup(scenario))) for (const width of [40, 80, 120]) for (const theme of ['felan-dark', 'felan-light']) {
     allRows.push(await record(scenario, width, theme));
   }
 } finally { Object.assign(globalThis, original); }
 writeJson('inputs.json', { ...inputs, cases, now, darwin: process.platform === 'darwin' });
-writeRows('recordings.jsonl', allRows);
-writeRows('bindings.jsonl', bindingCases.map(bindings));
-console.log(`Recorded ${allRows.length} UI runs and ${bindingCases.length} binding cases at ${new baseDate(now).toISOString()}.`);
+const ordered = new Map(cases.map(({ name }, index) => [name, index]));
+writeRows('recordings.jsonl', [...retained, ...allRows].sort((a, b) => ordered.get(a.case) - ordered.get(b.case)));
+if (!setupOnly) writeRows('bindings.jsonl', bindingCases.map(bindings));
+console.log(`Recorded ${allRows.length} UI runs and ${setupOnly ? 0 : bindingCases.length} binding cases at ${new baseDate(now).toISOString()}.`);

@@ -10,7 +10,11 @@ const completed = (text, marker) => [{ prompt: text }, until(marker), idle()];
 const scenario = (id, steps, provider = [], files = {}) => ({ id, steps, provider, files });
 
 export default [
-  scenario('startup', [screen('first-launch'), screen('startup')]),
+  scenario('startup', [screen('first-launch'), screen('startup'),
+    { resize: [40, 24] }, settle(), screen('narrow'),
+    { resize: [120, 40] }, settle(), screen('wide'),
+    ...completed('Explain the project.', 'Startup fixture response.'), screen('after-first-prompt')],
+  [reply('Startup fixture response.')]),
   scenario('slash-list', [{ text: '/' }, settle(), screen('commands')]),
   scenario('greeting', [...completed('Say hello.', 'Hello from the fixture.'), screen('greeting')], [reply('Hello from the fixture.')]),
   scenario('tool', [...completed('Read note.txt.', 'Read the note.'), screen('collapsed'), keys('C-o'), settle(), screen('expanded')],

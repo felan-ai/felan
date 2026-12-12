@@ -33,10 +33,18 @@ const settings = [
   { id: 'theme', label: 'Theme', description: 'Preview an appearance', currentValue: 'felan-dark',
     choices: ['system', 'felan-dark', 'felan-light'].map(value => ({ value, label: value })), change: 'echo', preview: true },
 ];
+const addon = (id, label, purpose, flags = {}) => ({
+  id, label, purpose, description: '', enabled: true, available: false, installable: true, needsSetup: false, ...flags,
+});
 const deps = [
-  { id: 'mermaid', label: 'Mermaid', description: 'Install the optional render helper.', checked: true },
-  { id: 'other', label: '\x1b[31mTools\x1b[0m', description: 'Enable\ttool output\nwith controls\x01 and 表🧩.' },
-  { id: 'third', label: 'Extra', description: 'Disable the extension without uninstalling it.' },
+  addon('managed', 'Mermaid', 'Show diagrams', { available: true, source: 'managed', version: '2.1' }),
+  addon('failed', '\x1b[31mTools\x1b[0m', 'Enable\ttool output\nwith controls\x01 and 表🧩.', { failure: 'Missing\n\x1b[31mfile\x1b[0m' }),
+  addon('path', 'PDF', 'Read PDFs', { available: true, source: 'path', version: '1.2' }),
+  addon('running', 'Browser', 'Open sites', { installing: true }),
+  addon('off', 'Extra', 'Change settings', { enabled: false }),
+  addon('timed', 'Search', 'Index files', { timing: 'first-use' }),
+  addon('no-install', 'Fixed', 'Read files', { installable: false, available: true }),
+  addon('unavailable', 'Missing', undefined, { installable: false, reason: 'Unsupported OS' }),
 ];
 const link = { label: 'Open in browser', url: 'https://example.test/device' };
 const job = (state, kind, message, extras = {}) => ({ id: 'setup-01', state, kind, message, ...extras });
@@ -48,7 +56,7 @@ const jobs = {
   select: waiting('select'), secret: waiting('input', true), open: waiting('input', false),
   waiting: job('waiting', 'login', '', { links: [link] }),
   ...Object.fromEntries(['running', 'waiting', 'cancelling', 'completed', 'cancelled', 'failed'].map(state => [`progress-${state}`, job(state, 'dependencies',
-    state === 'running' ? 'Mermaid: ready\nTools: installing\nExtra: waiting' : state === 'waiting' ? '' : `Dependencies ${state}`, state === 'running' ? { links: [link] } : {})])),
+    state === 'running' ? 'Mermaid: ready\n\x1b[31mTools: installing\x1b[0m\nExtra: waiting' : state === 'waiting' ? '' : `Dependencies ${state}`, state === 'running' ? { links: [link] } : {})])),
 };
 
 const realLists = prior?.sessionData.real ?? [...frames('reference/session-files'), ...frames('reference/s07'), ...frames('reference-k4-title/generated-title')].flatMap(result => result.entries).filter(row => row.session);
@@ -152,9 +160,12 @@ export const cases = [
   item('login-input', 'login', k('code', enter), { job: 'open' }),
   item('login-secret', 'login', k('🇧🇬', 'secret', enter), { job: 'secret' }),
   item('login-no-prompt', 'login', k('abc', enter, esc), { job: 'waiting' }),
-  item('checklist-recommended', 'checklist', k(up, ' ', down, ' ', down, ' ', enter)),
-  item('checklist-unchecked', 'checklist', k(' ', down, esc), { unchecked: true }),
-  item('checklist-empty', 'checklist', k(down, enter, esc), { choices: 'empty' }),
+  item('add-ons-navigation', 'dependencies', k(up, down, 'x', down, 'i'), { height: 5 }),
+  item('add-ons-retry', 'dependencies', k('r'), { selected: 'failed', policy: 'ask' }),
+  item('add-ons-disable', 'dependencies', k('i', 'd'), { policy: 'allow' }),
+  item('add-ons-enable', 'dependencies', k('e'), { selected: 'off', policy: 'deny' }),
+  item('add-ons-update', 'dependencies', [...k(down), ['refresh'], ...k(esc)], { selected: 'failed', height: 5 }),
+  item('add-ons-empty', 'dependencies', k(down, enter, esc), { choices: 'empty' }),
   ...['running', 'waiting', 'cancelling', 'completed', 'cancelled', 'failed'].map(state => item(`progress-${state}`, 'progress',
     [['tick'], ['tick'], ...k('x', state === 'running' ? 'L' : esc)], { job: `progress-${state}` })),
   item('sessions-empty', 'session', k(c('n'), '\t', c('n'), esc), { list: 'empty' }),

@@ -8,7 +8,7 @@ use std::{
 
 use felan_client::{
     LaunchCommand, RequestOptions, SessionClient, SessionClientOptions,
-    application::client_daemon_target,
+    application::client_daemon_target, setup_status_operation, validate_setup_status,
 };
 use felan_protocol::{ClientKind, Operation};
 use regex::Regex;
@@ -362,19 +362,12 @@ async fn run<I: AsyncBufRead + Unpin, O: AsyncWrite + Unpin>(
     client: &SessionClient,
     terminal: &mut Terminal<I, O>,
 ) -> Result<(), LoginError> {
-    let catalog = request(client, Operation::HostSetupCatalog, json!({})).await?;
+    let operation = setup_operation(client.capabilities().as_deref().map(|h| h.operations.as_slice()))
+        .ok_or_else(|| failed("This daemon does not support interactive setup. Upgrade or restart it before using /login or /dependencies."))?;
+    let catalog = validate_status(request(client, operation, json!({})).await?)?;
     let providers = catalog["providers"]
         .as_array()
         .ok_or_else(|| failed("Setup could not be completed. Retry /login or /dependencies."))?;
-    let mut ids = HashSet::new();
-    if providers
-        .iter()
-        .any(|p| !ids.insert(p["id"].as_str().unwrap_or("")))
-    {
-        return Err(failed(
-            "Setup could not be completed. Retry /login or /dependencies.",
-        ));
-    }
     let mut options = providers
         .iter()
         .flat_map(|p| {
@@ -493,6 +486,29 @@ async fn run<I: AsyncBufRead + Unpin, O: AsyncWrite + Unpin>(
             Flow::Back => {}
         }
     }
+}
+
+fn setup_operation(operations: Option<&[String]>) -> Option<Operation> {
+    let operations = operations?;
+    if [
+        "host.setup.catalog",
+        "host.setup.start",
+        "host.setup.read",
+        "host.setup.answer",
+        "host.setup.cancel",
+    ]
+    .iter()
+    .any(|required| !operations.iter().any(|op| op == required))
+    {
+        return None;
+    }
+    Some(setup_status_operation(operations))
+}
+
+fn validate_status(status: Value) -> Result<Value, LoginError> {
+    let invalid = || failed("Setup could not be completed. Retry /login or /dependencies.");
+    validate_setup_status(&status).map_err(|_| invalid())?;
+    Ok(status)
 }
 
 fn text(value: &Value) -> &str {
@@ -725,6 +741,62 @@ async fn present<I: AsyncBufRead + Unpin, O: AsyncWrite + Unpin>(
 mod tests {
     use super::*;
     use std::io::Cursor;
+
+    #[test]
+    fn setup_operation_prefers_status_and_falls_back_to_catalog() {
+        let mut operations = [
+            "host.setup.catalog",
+            "host.setup.start",
+            "host.setup.read",
+            "host.setup.answer",
+            "host.setup.cancel",
+        ]
+        .map(str::to_owned)
+        .to_vec();
+        assert_eq!(
+            setup_operation(Some(&operations)),
+            Some(Operation::HostSetupCatalog)
+        );
+        operations.push("host.setup.status".into());
+        assert_eq!(
+            setup_operation(Some(&operations)),
+            Some(Operation::HostSetupStatus)
+        );
+        operations.retain(|op| op != "host.setup.catalog");
+        assert_eq!(setup_operation(Some(&operations)), None);
+        assert_eq!(setup_operation(None), None);
+    }
+
+    #[test]
+    fn setup_status_validates_schema_and_unique_ids() {
+        let provider = json!({
+            "id": "example", "label": "Example", "configured": false,
+            "subscription": false, "apiKeyLogin": true, "methods": ["api_key"]
+        });
+        let dependency = json!({
+            "id": "tool", "label": "Tool", "description": "", "enabled": true,
+            "available": false, "installable": true, "needsSetup": false,
+            "installing": true
+        });
+        let status =
+            json!({"providers": [provider], "credentials": [], "dependencies": [dependency]});
+        assert!(validate_status(status.clone()).is_ok());
+        let mut duplicate_provider = status.clone();
+        duplicate_provider["providers"]
+            .as_array_mut()
+            .unwrap()
+            .push(status["providers"][0].clone());
+        assert!(validate_status(duplicate_provider).is_err());
+        let mut duplicate_dependency = status.clone();
+        duplicate_dependency["dependencies"]
+            .as_array_mut()
+            .unwrap()
+            .push(status["dependencies"][0].clone());
+        assert!(validate_status(duplicate_dependency).is_err());
+        let mut malformed = status;
+        malformed["dependencies"][0]["installing"] = json!("yes");
+        assert!(validate_status(malformed).is_err());
+    }
 
     async fn menu(input: &[u8]) -> Vec<u8> {
         let mut terminal = Terminal {

@@ -201,7 +201,8 @@ async fn run(
     let (form_sender, forms) = mpsc::unbounded_channel();
     let signal = CancellationToken::new();
     let context = Rc::new(CommandContext {
-        setup: TerminalSetup::new(controller.clone(), screen.dialogs.clone()),
+        setup: TerminalSetup::new(controller.clone(), &screen),
+        startup_login_draft: RefCell::default(),
         screen: screen.clone(),
         options: options.session,
         signal: signal.clone(),
@@ -296,7 +297,7 @@ async fn finish(
 }
 
 enum Event {
-    Startup(Result<bool>),
+    Startup(Result<StartupOutcome>),
     Interaction(bool),
     Element,
     Submitted(String, Submission, Result<Outcome>),
@@ -450,8 +451,9 @@ async fn event_loop(
                         startup_running=false;
                         screen.set_startup_complete();
                         match result {
-                            Ok(false)=>break,
-                            Ok(_)=>{
+                            Ok(StartupOutcome::Exit)=>break,
+                            Ok(StartupOutcome::Deferred)=>(),
+                            Ok(StartupOutcome::Ready)=>{
                                 if verbose{controller.set_notice(format!("Daemon {} · {}",controller.client.capabilities().as_ref().map_or("unavailable",|hello|hello.daemon_version.as_str()),controller.session_id().as_deref().unwrap_or("no session")));}
                             }
                             Err(err)=>return Err(err.message),
@@ -826,7 +828,13 @@ fn restore_editor(screen: &DaemonTuiScreen, result: &Value) {
         .set_notice(format!("Restored {count} queued message{suffix} to editor"));
 }
 
-async fn startup(context: &CommandContext, message: Option<&str>) -> Result<bool> {
+enum StartupOutcome {
+    Exit,
+    Deferred,
+    Ready,
+}
+
+async fn startup(context: &CommandContext, message: Option<&str>) -> Result<StartupOutcome> {
     let controller = &context.screen.controller;
     let client = &controller.client;
     if let Err(error) = client.connect().await {
@@ -844,15 +852,21 @@ async fn startup(context: &CommandContext, message: Option<&str>) -> Result<bool
             )
             .await?
         {
-            return Ok(false);
+            return Ok(StartupOutcome::Exit);
         }
         let identity = stop_daemon(controller, DaemonAction::Restart, true, false).await?;
         client.connect_replacing(Some(identity)).await?;
     }
-    let host = controller
-        .request(Operation::HostStatus, json!({}), None)
-        .await?;
-    let status = &host["result"];
+    let host = if controller.supports(Operation::HostStatus) {
+        Some(
+            controller
+                .request(Operation::HostStatus, json!({}), None)
+                .await?,
+        )
+    } else {
+        None
+    };
+    let status = host.as_ref().map_or(&Value::Null, |reply| &reply["result"]);
     for need in rows(&status["setupNeeds"])
         .iter()
         .filter(|need| need["code"] == "remote")
@@ -863,9 +877,6 @@ async fn startup(context: &CommandContext, message: Option<&str>) -> Result<bool
     let needs_provider = rows(&status["setupNeeds"])
         .iter()
         .any(|need| need["code"] == "provider");
-    if !blocked && let Err(error) = context.setup.run("dependencies", "", true).await {
-        controller.set_notice(error.message);
-    }
     if blocked || needs_provider {
         let draft = context.screen.draft();
         if !draft.is_empty() {
@@ -877,26 +888,32 @@ async fn startup(context: &CommandContext, message: Option<&str>) -> Result<bool
                 context.screen.set_draft(message);
             }
         }
-        let notice = if blocked {
+        if blocked {
             let info = status
                 .get("blocked")
                 .and_then(|v| serde_json::from_value(v.clone()).ok());
-            format_host_blocked(
+            controller.set_notice(format_host_blocked(
                 info.as_ref(),
                 DaemonRecovery {
                     tui: true,
                     ..Default::default()
                 },
-            )
-        } else {
-            "No model is available. Use /login, then /new. Your input is retained in the editor/history and was not sent.".into()
-        };
-        controller.set_notice(notice);
-        return Ok(true);
+            ));
+        } else if !controller.has_session() {
+            context
+                .startup_login_draft
+                .replace(Some(if draft.is_empty() {
+                    message.unwrap_or_default().into()
+                } else {
+                    draft
+                }));
+            context.setup_action("login", "").await;
+        }
+        return Ok(StartupOutcome::Deferred);
     }
     if context.options.resume {
         if !context.sessions(false).await? {
-            return Ok(false);
+            return Ok(StartupOutcome::Exit);
         }
         controller.apply_resume_options(&context.options).await?;
     } else {
@@ -905,7 +922,7 @@ async fn startup(context: &CommandContext, message: Option<&str>) -> Result<bool
     if let Some(message) = message {
         context.submit(message).await?;
     }
-    Ok(true)
+    Ok(StartupOutcome::Ready)
 }
 
 async fn lifecycle(

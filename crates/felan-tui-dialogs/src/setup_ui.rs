@@ -1,16 +1,19 @@
 use std::{
     cell::RefCell,
-    collections::HashSet,
     io,
     rc::{Rc, Weak},
 };
 
-use felan_protocol::{SetupJob, SetupJobKind, SetupJobState, SetupPrompt};
+use felan_protocol::{
+    DependencyInstalls, DependencySource, DependencyTiming, SetupJob, SetupJobKind, SetupJobState,
+    SetupPrompt, SetupStartDependenciesChoicesItem, SetupStartDependenciesChoicesItemAction,
+    SetupStatus, SetupStatusDependency,
+};
 use felan_tui_core::{
     Component, Focusable, Lines, TuiHostHandle, component_handle, erase_component,
     fuzzy::fuzzy_filter,
     lines,
-    utils::{strip_terminal_sequences, truncate_to_width, wrap_text_with_ansi},
+    utils::{strip_terminal_sequences, truncate_to_width, visible_width, wrap_text_with_ansi},
 };
 use felan_tui_editor::{Input, InputOptions};
 use felan_tui_input::{Key, SharedKeybindings, matches_key};
@@ -117,31 +120,34 @@ impl TerminalSetupUi {
         )
     }
 
-    pub fn checklist(
+    pub fn dependencies(
         &self,
         dialogs: &mut TuiDialogs,
         tui: &mut Tui,
-        options: Vec<DependencyInstallOption>,
-        aborted: bool,
-        done: DialogCallback<Vec<String>>,
-    ) -> io::Result<DialogId> {
+        options: DependenciesOptions<'_>,
+        done: DialogCallback<SetupStartDependenciesChoicesItem>,
+    ) -> io::Result<DependenciesDialog> {
         let host = tui.host();
-        dialogs.custom(
+        let mut component = Weak::new();
+        let id = dialogs.custom(
             tui,
-            aborted,
+            options.aborted,
             None,
             CustomOptions::default(),
             done,
             |finish| {
-                erase_component(&component_handle(DependencyInstallationChecklist::new(
+                let view = component_handle(DependencyStatusView::new(
                     host,
-                    (self.theme)(),
+                    self.theme.clone(),
                     self.keys.clone(),
                     options,
                     finish,
-                )))
+                ));
+                component = Rc::downgrade(&view);
+                erase_component(&view)
             },
-        )
+        )?;
+        Ok(DependenciesDialog { id, component })
     }
 
     pub fn progress(
@@ -509,63 +515,154 @@ impl Component for Login {
     }
 }
 
-pub struct DependencyInstallOption {
-    pub id: String,
-    pub label: String,
-    pub description: String,
-    pub checked: bool,
+pub struct DependenciesOptions<'a> {
+    pub status: SetupStatus,
+    pub selected_id: Option<&'a str>,
+    pub viewport_height: Option<usize>,
+    pub aborted: bool,
 }
 
-pub struct DependencyInstallationChecklist {
-    host: TuiHostHandle,
-    theme: Rc<Theme>,
-    keys: SharedKeybindings,
-    options: Vec<DependencyInstallOption>,
-    checked: Vec<bool>,
-    recommended: bool,
-    selected: usize,
-    closed: bool,
-    done: DialogFinish<Vec<String>>,
+pub struct DependenciesDialog {
+    pub id: DialogId,
+    component: Weak<RefCell<DependencyStatusView>>,
 }
 
-impl DependencyInstallationChecklist {
-    pub fn new(
-        host: TuiHostHandle,
-        theme: Rc<Theme>,
-        keys: SharedKeybindings,
-        mut options: Vec<DependencyInstallOption>,
-        done: DialogFinish<Vec<String>>,
-    ) -> Self {
-        let ids: HashSet<_> = options
-            .iter()
-            .filter(|option| option.checked)
-            .map(|option| option.id.as_str())
-            .collect();
-        let recommended = !ids.is_empty();
-        let checked = options
-            .iter()
-            .map(|option| ids.contains(option.id.as_str()))
-            .collect();
-        for option in &mut options {
-            option.label = inline_text(&option.label);
-            option.description = inline_text(&option.description);
+impl DependenciesDialog {
+    pub fn update(&self, status: SetupStatus) {
+        if let Some(view) = self.component.upgrade() {
+            view.borrow_mut().update(status);
         }
+    }
+}
+
+struct DependencyStatusView {
+    host: TuiHostHandle,
+    theme: ThemeSource,
+    keys: SharedKeybindings,
+    status: SetupStatus,
+    viewport_height: Option<usize>,
+    selected: usize,
+    offset: usize,
+    finish: DialogFinish<SetupStartDependenciesChoicesItem>,
+}
+
+impl DependencyStatusView {
+    fn new(
+        host: TuiHostHandle,
+        theme: ThemeSource,
+        keys: SharedKeybindings,
+        options: DependenciesOptions<'_>,
+        finish: DialogFinish<SetupStartDependenciesChoicesItem>,
+    ) -> Self {
+        let selected = dependency_index(&options.status, options.selected_id);
         Self {
             host,
             theme,
             keys,
-            options,
-            checked,
-            recommended,
-            selected: 0,
-            closed: false,
-            done,
+            status: options.status,
+            viewport_height: options.viewport_height,
+            selected,
+            offset: 0,
+            finish,
         }
     }
-    fn finish(&mut self, value: Option<Vec<String>>) {
-        self.closed = true;
-        (self.done)(value);
+
+    fn update(&mut self, status: SetupStatus) {
+        let id = self
+            .status
+            .dependencies
+            .get(self.selected)
+            .map(|row| row.id.as_str());
+        self.selected = dependency_index(&status, id);
+        self.status = status;
+        self.host.request_render();
     }
+}
+
+fn dependency_index(status: &SetupStatus, id: Option<&str>) -> usize {
+    status
+        .dependencies
+        .iter()
+        .position(|row| Some(row.id.as_str()) == id)
+        .unwrap_or_default()
+}
+
+fn dependency_status(
+    row: &SetupStatusDependency,
+    policy: Option<DependencyInstalls>,
+) -> (&'static str, ThemeColor, String) {
+    let pending = |text| ("○", ThemeColor::Muted, text);
+    let ready = |text: &str| ("✓", ThemeColor::Success, text.to_owned());
+    if !row.enabled {
+        ("–", ThemeColor::Muted, "turned off".into())
+    } else if row.installing == Some(true) {
+        ("…", ThemeColor::Accent, "installing…".into())
+    } else if row.available {
+        ready(match row.source {
+            Some(DependencySource::Managed) => "installed by Felan",
+            Some(DependencySource::Path) => "found on PATH",
+            None if !row.installable => "nothing to install",
+            None => "ready",
+        })
+    } else if let Some(failure) = &row.failure {
+        ("!", ThemeColor::Warning, failure.clone())
+    } else if policy == Some(DependencyInstalls::Deny) && row.timing.is_some() {
+        pending("not installed; installs are turned off for this host".into())
+    } else if !row.installable {
+        pending(
+            row.reason
+                .as_ref()
+                .filter(|reason| !reason.is_empty())
+                .map_or_else(
+                    || "unavailable".into(),
+                    |reason| format!("unavailable: {reason}"),
+                ),
+        )
+    } else {
+        pending(
+            match (policy, row.timing) {
+                (Some(DependencyInstalls::Ask), _) => "asks before installing",
+                (Some(DependencyInstalls::Allow), Some(DependencyTiming::FirstUse)) => {
+                    "installs on first use"
+                }
+                (Some(DependencyInstalls::Allow), Some(DependencyTiming::Start)) => {
+                    "installs when Felan starts"
+                }
+                _ => "not installed",
+            }
+            .into(),
+        )
+    }
+}
+
+fn dependency_actions(
+    row: &SetupStatusDependency,
+) -> impl Iterator<
+    Item = (
+        &'static str,
+        &'static str,
+        SetupStartDependenciesChoicesItemAction,
+    ),
+> {
+    use SetupStartDependenciesChoicesItemAction::{Disable, Enable, Install};
+    [
+        (
+            "i",
+            "i install now",
+            Install,
+            row.installable && !row.available && row.installing != Some(true),
+        ),
+        (
+            "r",
+            "r retry",
+            Install,
+            row.failure.is_some() && row.installable,
+        ),
+        ("d", "d turn off", Disable, row.enabled),
+        ("e", "e turn on", Enable, !row.enabled),
+    ]
+    .into_iter()
+    .filter_map(|(key, label, action, valid)| valid.then_some((key, label, action)))
 }
 
 fn inline_text(text: &str) -> String {
@@ -573,124 +670,125 @@ fn inline_text(text: &str) -> String {
         .filter(|s| !s.is_empty()).collect::<Vec<_>>().join(" ")
 }
 
-impl Component for DependencyInstallationChecklist {
+impl Component for DependencyStatusView {
     fn render(&mut self, width: usize) -> Lines {
-        let width = width.max(1);
-        let t = &self.theme;
-        let mut out = vec![
-            t.fg(ThemeColor::Accent, &t.bold("Manage optional extensions")),
-            t.fg(
-                ThemeColor::Text,
-                "Check an extension to apply its listed operation: install, enable, or disable.",
-            ),
-        ];
-        if self.recommended {
-            out.push(t.fg(
-                ThemeColor::Text,
-                "Recommended extensions are preselected. Space unchecks any you do not want.",
-            ));
+        if width == 0 {
+            return lines(Vec::<String>::new());
         }
-        out.extend([
-            t.fg(
-                ThemeColor::Muted,
-                "Unchecked extensions remain unchanged. Escape decides later.",
-            ),
-            String::new(),
-        ]);
-        for (index, option) in self.options.iter().enumerate() {
-            let active = index == self.selected;
-            let pointer = if active {
-                t.fg(ThemeColor::Accent, "→")
-            } else {
-                " ".into()
-            };
-            let checkbox = if self.checked[index] {
-                t.fg(ThemeColor::Success, "[✓]")
-            } else {
-                t.fg(ThemeColor::Dim, "[ ]")
-            };
-            let label = t.fg(
-                if active {
-                    ThemeColor::Accent
+        let theme = (self.theme)();
+        let rows = &self.status.dependencies;
+        let selected = rows.get(self.selected);
+        let footer = selected
+            .into_iter()
+            .flat_map(dependency_actions)
+            .map(|(_, label, _)| label)
+            .chain((rows.len() > 1).then_some("↑↓ move"))
+            .chain(["Esc close"])
+            .collect::<Vec<_>>()
+            .join(" · ");
+        let footer = wrap_text_with_ansi(&theme.fg(ThemeColor::Muted, &footer), width);
+        let mut output = vec![theme.fg(ThemeColor::Accent, &theme.bold("Add-ons"))];
+        if selected.is_none() {
+            output.push(theme.fg(ThemeColor::Muted, "No add-ons are available."));
+        } else {
+            let columns = rows
+                .iter()
+                .map(|row| {
+                    let purpose = inline_text(row.purpose.as_deref().unwrap_or(&row.label));
+                    let name = match row.version.as_deref().filter(|v| !v.is_empty()) {
+                        Some(version) => inline_text(&format!("{} {version}", row.label)),
+                        None => inline_text(&row.label),
+                    };
+                    (purpose, name)
+                })
+                .collect::<Vec<_>>();
+            let space = width.saturating_sub(8);
+            let purpose_width = columns
+                .iter()
+                .map(|(purpose, _)| visible_width(purpose))
+                .max()
+                .unwrap_or(0)
+                .min(space * 4 / 10);
+            let name_width = columns
+                .iter()
+                .map(|(_, name)| visible_width(name))
+                .max()
+                .unwrap_or(0)
+                .min(space * 3 / 10);
+            let height = self
+                .viewport_height
+                .unwrap_or_else(|| self.host.terminal_rows() * 85 / 100);
+            let count = height.saturating_sub(footer.len() + 1).max(1);
+            self.offset = self
+                .offset
+                .min(self.selected)
+                .min(rows.len().saturating_sub(count))
+                .max((self.selected + 1).saturating_sub(count));
+            for (index, ((purpose, name), row)) in columns
+                .iter()
+                .zip(rows)
+                .enumerate()
+                .skip(self.offset)
+                .take(count)
+            {
+                let active = index == self.selected;
+                let pointer = if active {
+                    theme.fg(ThemeColor::Accent, "→")
                 } else {
-                    ThemeColor::Text
-                },
-                &t.bold(&option.label),
-            );
-            out.push(truncate_to_width(
-                &format!("{pointer} {checkbox} {label}"),
-                width,
-                "",
-                false,
-            ));
-            out.extend(
-                wrap_text_with_ansi(&option.description, width.saturating_sub(4).max(1))
-                    .iter()
-                    .map(|line| {
-                        truncate_to_width(
-                            &format!("    {}", t.fg(ThemeColor::Muted, line)),
-                            width,
-                            "",
-                            false,
-                        )
-                    }),
-            );
+                    " ".into()
+                };
+                let (glyph, color, status) =
+                    dependency_status(row, self.status.dependency_installs);
+                let purpose = theme.fg(
+                    if active {
+                        ThemeColor::Accent
+                    } else {
+                        ThemeColor::Text
+                    },
+                    &truncate_to_width(purpose, purpose_width, "…", true),
+                );
+                let name = truncate_to_width(name, name_width, "…", true);
+                output.push(format!(
+                    "{pointer} {} {purpose}  {name}  {}",
+                    theme.fg(color, glyph),
+                    theme.fg(ThemeColor::Muted, &inline_text(&status))
+                ));
+            }
         }
-        out.extend([
-            String::new(),
-            t.fg(
-                ThemeColor::Dim,
-                "Space toggle • ↑↓ navigate • Enter continue • Esc decide later",
-            ),
-        ]);
+        output.extend(footer);
         lines(
-            out.iter()
-                .map(|line| truncate_to_width(line, width, "", true)),
+            output
+                .iter()
+                .map(|line| truncate_to_width(line, width, "…", false)),
         )
     }
+
     fn handle_input(&mut self, data: &str) {
-        if self.closed {
-            return;
-        }
         if cancel(&self.keys, data) {
-            self.finish(None);
+            (self.finish)(None);
             return;
         }
-        let count = self.options.len();
-        if count == 0 {
+        let rows = &self.status.dependencies;
+        let Some(row) = rows.get(self.selected) else {
             return;
-        }
+        };
         if bound(&self.keys, data, "tui.select.up") || raw(data, Key::UP) {
-            self.selected = (self.selected + count - 1) % count;
+            self.selected = (self.selected + rows.len() - 1) % rows.len();
         } else if bound(&self.keys, data, "tui.select.down") || raw(data, Key::DOWN) {
-            self.selected = (self.selected + 1) % count;
-        } else if raw(data, Key::SPACE) {
-            let id = &self.options[self.selected].id;
-            let next = !self.checked[self.selected];
-            for (index, option) in self.options.iter().enumerate() {
-                if &option.id == id {
-                    self.checked[index] = next;
-                }
-            }
-        } else if bound(&self.keys, data, "tui.select.confirm")
-            || bound(&self.keys, data, "tui.input.submit")
-            || raw(data, Key::ENTER)
-            || raw(data, Key::RETURN)
-        {
-            self.finish(Some(
-                self.options
-                    .iter()
-                    .zip(&self.checked)
-                    .filter(|(_, checked)| **checked)
-                    .map(|(option, _)| option.id.clone())
-                    .collect(),
-            ));
-            return;
+            self.selected = (self.selected + 1) % rows.len();
         } else {
+            if let Some((_, _, action)) = dependency_actions(row).find(|(key, _, _)| raw(data, key))
+            {
+                (self.finish)(Some(SetupStartDependenciesChoicesItem {
+                    id: row.id.clone(),
+                    action,
+                }));
+            }
             return;
         }
         self.host.request_render();
     }
+
     fn handles_input(&self) -> bool {
         true
     }
@@ -750,7 +848,7 @@ impl DependencyProgress {
         });
         let has_list = job.kind == SetupJobKind::Dependencies && message.contains('\n');
         let loader_message = if has_list {
-            "Setting up extensions…".into()
+            "Setting up add-ons…".into()
         } else {
             message.replace('\n', " ")
         };

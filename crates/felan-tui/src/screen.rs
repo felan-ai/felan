@@ -27,7 +27,7 @@ use felan_tui_screen::{InputAction, SharedTui, WheelScrollLines};
 use felan_tui_view::{
     client::powerline_presenter::{is_powerline_presentation, powerline_inputs, process_status},
     renderers::tools::terminal_tool_presentation,
-    startup_header::{StartupQuiet, startup_header_with_trial_label},
+    startup_header::{StartupQuiet, startup_header_with_trial_label, startup_prompts},
     subagents::{
         agent_transcript::AgentTranscript,
         transcript_components::TranscriptStyle,
@@ -120,6 +120,7 @@ pub struct DaemonTuiScreen {
     pub scroll: Rc<RefCell<ScrollView>>,
     root: Rc<RefCell<VStack>>,
     header: Rc<RefCell<Text>>,
+    startup_quiet: Rc<Cell<StartupQuiet>>,
     notices: Rc<RefCell<Container>>,
     queue: Rc<RefCell<Container>>,
     activity: Rc<RefCell<WorkingIndicator>>,
@@ -241,9 +242,16 @@ impl DaemonTuiScreen {
             transcript.set_message_presentation(Some(completion_presentation()));
         }
         let header = component_handle(Text::new("", 1, 1, None));
+        let startup_quiet = Rc::new(Cell::new(StartupQuiet::Off));
+        let prompts = component_handle(StartupPrompts {
+            controller: controller.clone(),
+            theme: theme.clone(),
+            quiet: startup_quiet.clone(),
+        });
         let notices = component_handle(Container::default());
         let content = component_handle(Container::default());
         content.borrow_mut().add_child(erase_component(&header));
+        content.borrow_mut().add_child(erase_component(&prompts));
         content.borrow_mut().add_child(erase_component(&transcript));
         content.borrow_mut().add_child(erase_component(&notices));
         let scroll = component_handle(ScrollView::new(
@@ -441,6 +449,7 @@ impl DaemonTuiScreen {
                 scroll,
                 root,
                 header,
+                startup_quiet,
                 notices,
                 queue,
                 activity,
@@ -573,6 +582,7 @@ impl DaemonTuiScreen {
             Value::String(value) if value == "header" => StartupQuiet::Header,
             _ => StartupQuiet::Off,
         };
+        self.startup_quiet.set(quiet);
         self.header
             .borrow_mut()
             .set_text(startup_header_with_trial_label(
@@ -919,6 +929,55 @@ impl DaemonTuiScreen {
                 Rc::new(RealAutocompleteIo),
             ))));
         *previous = Some((cwd.into(), commands.clone()));
+    }
+}
+
+fn show_startup_prompts(snapshot: Option<&Value>, history_empty: bool, echoes_empty: bool) -> bool {
+    history_empty
+        && echoes_empty
+        && snapshot.is_none_or(|snapshot| rows(&snapshot["history"]["entries"]).is_empty())
+}
+
+struct StartupPrompts {
+    controller: Rc<TuiSessionController>,
+    theme: ThemeSource,
+    quiet: Rc<Cell<StartupQuiet>>,
+}
+
+impl Component for StartupPrompts {
+    fn render(&mut self, width: usize) -> Lines {
+        let visible = self.controller.with_snapshot(|snapshot| {
+            self.controller.with_transcript(|history, _, echoes| {
+                show_startup_prompts(snapshot, history.is_empty(), echoes.is_empty())
+            })
+        });
+        if !visible {
+            return Lines::default();
+        }
+        lines(startup_prompts(&(self.theme)(), width, self.quiet.get()))
+    }
+}
+
+#[cfg(test)]
+mod startup_prompt_tests {
+    use super::show_startup_prompts;
+    use serde_json::json;
+
+    #[test]
+    fn examples_disappear_for_history_or_first_prompt_echo() {
+        assert!(show_startup_prompts(None, true, true));
+        assert!(show_startup_prompts(
+            Some(&json!({"history": {"entries": []}})),
+            true,
+            true
+        ));
+        assert!(!show_startup_prompts(None, false, true));
+        assert!(!show_startup_prompts(None, true, false));
+        assert!(!show_startup_prompts(
+            Some(&json!({"history": {"entries": [{}]}})),
+            true,
+            true
+        ));
     }
 }
 

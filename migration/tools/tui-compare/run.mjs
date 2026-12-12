@@ -9,7 +9,7 @@ import { mcpFixture } from '../session-compare/mcp-fixture.mjs';
 import { webFixture } from '../session-compare/web-fixture.mjs';
 import { compare, strip } from './normalize.mjs';
 import { fixture, hostConfig, reserve, roots, rustClientPath, safe, stage, tmp, walMode } from './fixture.mjs';
-import { validate } from './validate.mjs';
+import { initialArguments, launchReady, validate } from './validate.mjs';
 import { scenariosForHost } from './scenarios/catalog.mjs';
 
 const exec = promisify(execFile), tmux = '/opt/homebrew/bin/tmux';
@@ -28,7 +28,7 @@ const capture = s => mux(s, 'capture-pane', '-p', '-e', '-t', s.pane);
 const send = (s, ...keys) => mux(s, 'send-keys', '-t', s.pane, '--', ...keys);
 async function launch(s, resume = false) {
   const name = `client${s.clientNumber = (s.clientNumber ?? 0) + 1}`;
-  const args = resume === 'picker' ? ['--resume'] : resume && resume !== 'fresh' ? ['--continue'] : [];
+  const args = initialArguments(s.scenario, resume);
   s.pane = `${name}:0.0`;
   await mux(s, 'new-session', '-d', '-x', '120', '-y', '40', '-s', name, '-c', s.workspace, '--', '/usr/bin/env', '-i',
     ...Object.entries(s.env).map(([k, v]) => `${k}=${v}`), ...s.client, '--daemon-runtime', s.rt, ...args);
@@ -64,7 +64,7 @@ const daemonStatus = async s => JSON.parse(await daemonCommand(s, ['status', '--
 // The daemon stores the session row before the client has attached to it. Input sent in between reaches a client
 // without a session: its command list has no extension commands and a prompt is not submitted. A first client also
 // waits until the daemon reports no active work, because session creation counts as work in `/daemon status`.
-async function ready(s, attachedBefore) {
+async function ready(s, attachedBefore, marker) {
   const end = performance.now() + 12000;
   let status;
   do {
@@ -72,10 +72,15 @@ async function ready(s, attachedBefore) {
     const frame = await capture(s), screen = strip(frame);
     note(s, screen);
     if (screen.includes('Pane is dead') && (await mux(s, 'display-message', '-p', '-t', s.pane, '#{pane_dead}')).trim() === '1') break;
-    if (onboarding(screen)) {
+    if (marker && launchReady(screen, marker, hasSession(s))) {
+      assert.equal(s.requests.length, 0, 'Client sent a model request before setup');
+      s.firstLaunch = frame;
+      return;
+    }
+    if (!marker && onboarding(screen)) {
       s.firstLaunch ??= frame;
       await send(s, 'Escape');
-    } else if (screen.includes('Felan Code') && hasSession(s)) {
+    } else if (!marker && screen.includes('Felan Code') && hasSession(s)) {
       status = await daemonStatus(s);
       if (attachedBefore === undefined ? status.attachments > 0 && status.activeTasks === 0 : status.attachments > attachedBefore) {
         await wait(s, { settle: true, timeoutMs: 3000 });
@@ -87,6 +92,10 @@ async function ready(s, attachedBefore) {
   } while (performance.now() < end);
   s.firstLaunch ??= await capture(s);
   s.startFailed = true;
+  if (marker) {
+    s.issues.push(`Client did not show ${JSON.stringify(marker)} before creating a session; no scenario input was sent.`);
+    return;
+  }
   s.issues.push(`Client did not attach to a session; no scenario input was sent. Last daemon status: ${JSON.stringify(status)}`);
 }
 async function wait(s, condition) {
@@ -200,12 +209,12 @@ async function run(scenario, pair, clients, build, out, keep, binary, host) {
     for (const root of roots) reserved.push(reserve(root));
     for (const [index, saved] of reserved.entries()) {
       const s = await fixture(saved, pair[index], build, scenario, binary, host, clients[index]);
-      s.processes = new Map(); s.executions = new Map(); s.artifacts = dir; s.waits = []; s.issues = []; s.started = performance.now(); sides.push(s);
+      s.scenario = scenario; s.processes = new Map(); s.executions = new Map(); s.artifacts = dir; s.waits = []; s.issues = []; s.started = performance.now(); sides.push(s);
     }
     await both(sides, async s => {
       s.launched = true;
       await launch(s);
-      await ready(s);
+      await ready(s, undefined, scenario.readyBeforeSession);
     });
     for (const action of scenario.steps) {
       checkSignal();
@@ -215,6 +224,7 @@ async function run(scenario, pair, clients, build, out, keep, binary, host) {
           const prefix = join(dir, `${action.checkpoint}.${sides[i].side}`);
           writeFileSync(prefix + '.ansi', frame); writeFileSync(prefix + '.txt', strip(frame));
         }
+        for (const s of sides) if (!s.sessionId) hasSession(s);
         const entry = { checkpoint: action.checkpoint, ...compare(...frames, ...sides) };
         json(join(dir, action.checkpoint + '.json'), entry); result.checkpoints.push(entry);
       } else await both(sides, s => step(s, action));
