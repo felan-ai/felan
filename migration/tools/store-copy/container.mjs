@@ -162,6 +162,10 @@ async function run(kind, timeout, preserve, limit) {
     stats.phase = 'snapshot';
     await snapshot(agent);
     if (preserve) command('cp', ['-a', '--reflink=auto', agent, join(output, 'store')]);
+    // A later run on this store needs the same working directories and extension files as this one had.
+    if (preserve) {
+      for (const list of [listed, extensions]) if (existsSync(list)) command('cp', ['-a', list, output]);
+    }
     stats.phase = 'complete';
   } catch (error) {
     writeFileSync(join(output, 'private-error.log'), String(error.stack ?? error), { mode: 0o600 });

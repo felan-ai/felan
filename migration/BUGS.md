@@ -10,7 +10,7 @@ The coordinating session adds an entry in the commit that fixes the defect or th
 | --- | ---: |
 | Defects of the Rust port | 148 |
 | Bugs of the TypeScript original | 19 |
-| Defects of comparison tools, fixtures and recordings | 52 |
+| Defects of comparison tools, fixtures and recordings | 54 |
 
 Counts by crate or tool are below. The shared WAL readiness check appears under both tools, but counts once in the group total.
 
@@ -51,9 +51,9 @@ Counts by crate or tool are below. The shared WAL readiness check appears under 
 | `felan-tui-view` | 2 | 0 | 0 |
 | `linux-check` | 0 | 0 | 3 |
 | `packaging` | 0 | 0 | 1 |
-| `perf-compare` | 0 | 0 | 4 |
+| `perf-compare` | 0 | 0 | 5 |
 | `session-compare` | 0 | 0 | 23 |
-| `store-copy` | 0 | 0 | 1 |
+| `store-copy` | 0 | 0 | 2 |
 | `tui-compare` | 0 | 0 | 6 |
 
 ## Defects of the Rust port
@@ -2472,6 +2472,28 @@ False matches come first. The other entries follow by date.
 | Cause | The driver threw away the history page of the attach snapshot and requested it again without a cursor, at the revision of the attachment. Both daemons reject that when the revision has moved. |
 | Fix | In the commit that adds the mixed sweep: the driver uses the page of the snapshot and follows its older cursors. |
 | Held by | A test of the attach history in `migration/tools/perf-compare/memory/fixture.test.mjs`. |
+
+### C-053 The stress run counted a reopened session's revisions as going back
+
+| Field | Record |
+| --- | --- |
+| Found | 2026-12-12. The coordinating session, reading the result of the prototype's stress run: 320 backward revisions in 10 rounds, with one thread exactly as with eight. |
+| Where | `migration/tools/perf-compare/stress.mjs` |
+| Symptom | Every child session was reported with a revision that went back, so the tool's result said nothing about the daemon. |
+| Cause | The check ran over all frames of a session as one sequence. A revision that was never stored is gone when a session is closed and reopened, in both daemons, so the first frames after a reopening carry lower revisions than the last before the close. The tool also had no run of the original to compare with. |
+| Fix | `8b2cdc42` (unit PF3s). The check starts at each attach snapshot and requires every frame of that attachment to advance the revision by one, and the original runs the same script as the reference. |
+| Held by | `migration/tools/perf-compare/stress.test.mjs`: a revision that goes back inside one attachment is reported, a reopening at a lower revision is not. |
+
+### C-054 The later passes of the store check ran without the user's extension files
+
+| Field | Record |
+| --- | --- |
+| Found | 2026-12-12. The first full run of the later passes: the original rejected 2,617 of 3,170 attachments as `unavailable` within milliseconds, on its own store and on the Rust daemon's alike. `--rejection-sample`, added for this, gave the message: `ENOENT ... realpath` of an extension file of the user. |
+| Where | `migration/tools/store-copy/container.mjs` |
+| Symptom | The two passes of the original over an already opened store read 553 sessions each, so they did not show whether the original reads a store that the Rust daemon wrote. The Rust daemon read the same sessions, because it loads no user extension (I-002), which looked like a difference between the daemons. |
+| Cause | The lists of the working directories and extension files that exist on the user's machine are in the volume of the unpacked copy. A later pass takes the store of an earlier pass as its base, and that volume did not have the lists: the pass created every working directory and no stand-in for an extension file. |
+| Fix | In the commit of this entry: a pass that keeps its store copies the two lists beside it. |
+| Held by | Nothing automatic: the synthetic store names no extension file. The report of a run says for each pass how many working directories were created and how many extension files replaced, and the later passes must say the same as the first. |
 
 ## What this ledger does not cover
 
