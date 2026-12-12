@@ -8,7 +8,7 @@ The coordinating session adds an entry in the commit that fixes the defect or th
 
 | Group | Entries |
 | --- | ---: |
-| Defects of the Rust port | 150 |
+| Defects of the Rust port | 155 |
 | Bugs of the TypeScript original | 19 |
 | Defects of comparison tools, fixtures and recordings | 54 |
 
@@ -26,15 +26,18 @@ Counts by crate or tool are below. The shared WAL readiness check appears under 
 | `felan-daemon` | 62 | 4 | 2 |
 | `felan-daemon-bin` | 5 | 1 | 0 |
 | `felan-engine` | 12 | 0 | 0 |
-| `felan-ext-background-bash` | 1 | 1 | 0 |
+| `felan-ext-background-bash` | 2 | 1 | 0 |
+| `felan-ext-browser` | 1 | 0 | 0 |
 | `felan-ext-claude-code` | 3 | 1 | 0 |
+| `felan-ext-codebase-memory` | 1 | 0 | 0 |
 | `felan-ext-codemode` | 1 | 0 | 0 |
 | `felan-ext-discretestack` | 1 | 0 | 0 |
 | `felan-ext-insights` | 1 | 0 | 0 |
 | `felan-ext-mcp` | 2 | 0 | 0 |
-| `felan-ext-memory` | 7 | 2 | 2 |
+| `felan-ext-memory` | 8 | 2 | 2 |
 | `felan-ext-powerline` | 1 | 0 | 1 |
 | `felan-ext-prewalk` | 1 | 0 | 0 |
+| `felan-ext-tasks` | 1 | 0 | 0 |
 | `felan-extension` | 2 | 0 | 0 |
 | `felan-models` | 2 | 0 | 0 |
 | `felan-models-anthropic` | 1 | 0 | 0 |
@@ -1707,6 +1710,61 @@ Counts by crate or tool are below. The shared WAL readiness check appears under 
 | Cause | Without certificates of its own to give, the builder left the trust to reqwest, whose verifier for the platform reads the system's bundle when a client is built and fails when it finds none. The daemon builds a client at its start. The same verifier read the bundle again for every client, and the WebSocket library read it again for every connection. |
 | Fix | In the commit of this entry. `felan-tls` reads the system's certificates once for the process and gives them to every HTTP client and every WebSocket connection. An empty list builds a client whose HTTPS requests fail on the certificate (I-038). |
 | Held by | The same stage of `tls.sh`, which now refuses a smoke image that has a bundle, and the probe's new case with an empty certificate file for HTTPS and for `wss`: 10 checks on rustls. |
+
+### R-151 A memory run started on the thread of the session that submitted evidence
+
+| Field | Record |
+| --- | --- |
+| Found | 2026-12-12. Unit PF3g1, a test with two runtimes on two threads that attach to one project. Only with several session threads (ADR-045). |
+| Where | `crates/felan-ext-memory/src/local/coordinator.rs`, `src/local/coordinator/processing.rs` |
+| Symptom | With two roots of one project on two threads, the run that processes evidence, and the recovery at start, ran on the thread of whichever session called the coordinator, and from there called the history and worker services of the session chosen as the driver, in parallel with that session's own code. |
+| Cause | The coordinator started the work with `tokio::spawn`, which takes the runtime of the caller. With one runtime the caller's runtime is the driver's. |
+| Fix | `8cf23f15` (unit PF3g1). An attachment keeps the handle of the runtime it was made on, and processing and recovery are spawned there. With one runtime nothing changes. |
+| Held by | `concurrent_project_attachments_use_the_selected_drivers_runtime` in `crates/felan-ext-memory/tests/coordinator.rs`, which failed before the fix. |
+
+### R-152 The Codebase Memory client hung after the thread that opened its frontend stopped
+
+| Field | Record |
+| --- | --- |
+| Found | 2026-12-12. Unit PF3g1, a test that uses the cached client from a second runtime after the first has stopped: it ran into its limit of 30 s. Only with several session threads. |
+| Where | `crates/felan-ext-codebase-memory/src/client.rs` |
+| Symptom | A call through the shared client never returned once the runtime that had opened the frontend process was gone, and every later call waited behind it. |
+| Cause | The task that reads and writes the frontend's pipes belongs to the runtime that opened it. When that runtime stopped, the task was dropped without marking the frontend as stopped, so the client kept it as usable and its pending calls were never answered. |
+| Fix | `8cf23f15` (unit PF3g1). Dropping the task fails the pending calls with `Codebase Memory frontend runtime stopped` and marks the frontend, and the next call opens a new one on a live runtime. The recovery monitor starts again with it. |
+| Held by | `cached_client_survives_frontend_runtime_shutdown` in `crates/felan-ext-codebase-memory/tests/client/stdio.rs`. |
+
+### R-153 A subscriber of the task store saw updates of another thread before its first state
+
+| Field | Record |
+| --- | --- |
+| Found | 2026-12-12. Unit PF3g1, a test that holds a subscriber's first callback while another runtime writes twice: it observed the revisions 1, 2, 0, 3, the first two on the writer's thread. Only with several session threads. |
+| Where | `crates/felan-ext-tasks/src/store.rs` |
+| Symptom | Two sessions that share a task list on two threads: the one that subscribes could be called with newer states before the state its subscription starts with, and on the thread of the other session. |
+| Cause | A subscription installs its callback under the cache's lock and sends the first state after unlocking, and an update calls every listener inline in the task that updates. |
+| Fix | `8cf23f15` (unit PF3g1). A listener remembers the runtime it subscribed on. An update from another runtime goes through one ordered mailbox on the subscriber's runtime; an update from the same runtime is delivered inline as before, unless earlier ones are still queued. |
+| Held by | `subscription_delivers_initial_and_foreign_updates_in_order_on_its_runtime` in `crates/felan-ext-tasks/tests/lifecycle.rs`. |
+
+### R-154 A second launch of a background job on the same path cleared the first one's pending state
+
+| Field | Record |
+| --- | --- |
+| Found | 2026-12-12. Unit PF3g2, a test in which a second launch with the same job path ends on another runtime while the first is still starting. |
+| Where | `crates/felan-ext-background-bash/src/launches.rs` |
+| Symptom | A waiter for the first launch was released and the job no longer counted as pending, although its process had not started. It needs two launches that collide on one path, which the generated job ids make rare. |
+| Cause | The map of launches for the process kept one watch for each path. A second launch replaced it, and whichever guard was dropped first removed the path. |
+| Fix | `6f8518d4` (unit PF3g2). One counted slot for each path, released when the last guard is dropped. |
+| Held by | `colliding_launch_cannot_clear_another_runtimes_pending_job` in the same file, which failed before the fix. |
+
+### R-155 A browser attachment ran on the thread of another session
+
+| Field | Record |
+| --- | --- |
+| Found | 2026-12-12. Unit PF3g2, a test that polls the attachment callback from a second runtime and reads the runtime id inside it. Only with several session threads. |
+| Where | `crates/felan-ext-browser/src/attachment.rs` |
+| Symptom | When the host called the attachment callback from another worker, the setup of the browser CLI and the watcher of the lease ran on that worker, in parallel with the session that had asked for the browser. |
+| Cause | The callback ran wherever it was polled. |
+| Fix | `6f8518d4` (unit PF3g2). The callback keeps the handle of the runtime that requested the attachment and runs there when it is polled from another one. If that runtime is gone it denies the attachment and closes the lease. On the same runtime it runs inline as before. |
+| Held by | `foreign_runtime_attachment_runs_on_the_requesting_session_runtime` and `foreign_runtime_attachment_releases_a_lease_after_the_owner_runtime_stops` in `crates/felan-ext-browser/src/races.rs`. |
 
 ## Bugs of the TypeScript original found while porting
 

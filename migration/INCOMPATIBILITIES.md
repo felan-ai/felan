@@ -200,6 +200,9 @@ The original keeps a session that no client is attached to loaded for 60 s. The 
 ### I-038 Which certificate authorities are trusted (`felan-tls`)
 The original trusts the list of authorities that Node carries, Mozilla's, and the certificates of `NODE_EXTRA_CA_CERTS`. It does not read the system's store. The Rust build trusts the system's store, which is the Keychain on macOS and the distribution's bundle on Linux, and the certificates of `NODE_EXTRA_CA_CERTS`; on Linux `SSL_CERT_FILE` and `SSL_CERT_DIR` replace the system's locations (ADR-044). Two consequences. An authority that an administrator installed in the system's store is trusted without the variable. And on a Linux system without a certificate bundle, such as the images `debian:bookworm-slim` and `node:22-slim`, every HTTPS request and every `wss` connection fails on the certificate where the original works; the daemon and the clients start, and plain HTTP to a local provider works. Installing the package `ca-certificates` or setting `SSL_CERT_FILE` ends it.
 
+### I-039 Extensions with several session threads (`felan-ext-tasks`, `felan-ext-codebase-memory`, `felan-ext-background-bash`)
+Only with `FELAN_DAEMON_THREADS` above 1 (ADR-045), which the original has no counterpart of. A task list that two root sessions share notifies a subscriber on another thread through a queue on the subscriber's thread, so that notice arrives after the update returns and not during it. A call to Codebase Memory that is interrupted because the thread that drove the frontend stopped fails with `Codebase Memory frontend runtime stopped`. And on every build: when two launches of a background job collide on one job path, the path stays pending until both have ended, where the original follows the later one only.
+
 ## Small differences in diagnostics
 
 - Invalid model configuration and invalid JSON report the Rust parser's wording, not the TypeBox or V8 text. Error codes are equal.
