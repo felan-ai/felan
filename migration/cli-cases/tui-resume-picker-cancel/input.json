@@ -18,10 +18,6 @@
       "terminal": true,
       "terminalActions": [
         {
-          "when": "Escape decides later.",
-          "send": "\u001b"
-        },
-        {
           "when": "Resume Session",
           "send": "\u001b"
         }

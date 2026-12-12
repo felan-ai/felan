@@ -51,7 +51,7 @@ Options:
   --claude-code-force-two-hundred-k <json>  Model IDs to limit to 200K context, without the provider prefix or [1m] suffix
   --claude-code-strict-mcp-config  Block local Claude Code MCP configurations; use only Felan tools
   --claude-code-auto-memory-enabled  Enable Claude Code auto-memory in addition to Felan memory
-  --claude-code-path-to-claude-code-executable <string>  Absolute path to a Claude Code executable instead of the SDK-bundled binary
+  --claude-code-path-to-claude-code-executable <string>  Absolute path to a Claude Code executable instead of looking on PATH
   --claude-code-inherit-anthropic-environment  Inherit exported ANTHROPIC_API_KEY, ANTHROPIC_AUTH_TOKEN and ANTHROPIC_BASE_URL; otherwise remove them from Claude Code’s environment to use the Claude plan login
   --antigravity-enabled  Offer Antigravity models when the agy CLI is installed. They run under your agy sign-in
   --antigravity-path-to-agy-executable <string>  Absolute path to the agy executable instead of looking it up on PATH
@@ -80,9 +80,6 @@ Options:
   --rtk-optimizer-aggregate-linter-output  Aggregate linter output
   --rtk-optimizer-group-search-output  Group search output
   --rtk-optimizer-track-savings  Track output savings
-  --codebase-memory-mode <curated|direct|proxy>  Model-facing Codebase Memory tool surface
-  --codebase-memory-auto-index-path <string>  Absolute directory to index at session startup; empty uses the Git root or runtime cwd
-  --codebase-memory-max-cache-bytes <number>  Maximum bytes retained by the Codebase Memory LRU cache; 0 uses the runtime default
   --powerline-show-working-tree  Collect Git working-tree changes
   --powerline-show-stash-count  Collect Git stash count
   --powerline-period-days <number>  Savings query period in days

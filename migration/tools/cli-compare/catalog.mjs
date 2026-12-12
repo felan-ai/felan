@@ -121,13 +121,11 @@ export const attached = {
   }] },
   'tui-resume-picker-cancel': { legacy: 'default', steps: [{ args: daemon('start') }, {
     args: ['--daemon-runtime', starter, '--resume'], terminal: true, terminalActions: [
-      { when: 'Escape decides later.', send: '\u001b' },
       { when: 'Resume Session', send: '\u001b' },
     ],
   }] },
   'tui-extension-local': { extension: true, steps: [{ args: daemon('start') }, {
     args: ['--daemon-runtime', starter, '-e', './fixture-extension.mjs', '--verbose'], terminal: true, terminalActions: [
-      { when: 'Escape decides later.', send: '\u001b' },
       { when: 'Daemon 0.', signal: 'SIGTERM' },
     ],
   }] },
