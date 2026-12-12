@@ -41,10 +41,15 @@ fallback.
 > The local host uses the current user's filesystem and process permissions. It
 > is not a sandbox.
 
-Felan Code uses Pi 1.8.0 for its agent, provider, and TUI runtime. Pi's model
-catalog and terminal color detection are available through that runtime.
-Pi-native MCP, codemode, and tool search are not automatically loaded in Felan:
-MCP remains the explicit OAuth-only HTTP gateway described in
+Felan Code uses Pi 1.10.0 for its agent, provider, and TUI runtime. Its model
+catalog includes GPT-6.3 Astra (`gpt-6.3-astra`) on `openai` and `openai-codex`.
+That model does not support turning reasoning off. Pi also retired Radius's
+`balanced` model; if you selected it explicitly, choose another Radius model.
+Felan now defaults to `deepseek-v4.1-flash` for Radius.
+
+[Code mode](../../docs/user-guide/configuration.md#code-mode) is opt-in.
+Pi-native MCP and tool search are not automatically loaded in Felan. MCP
+remains the explicit OAuth-only HTTP gateway described in
 [Remote MCP](../../docs/user-guide/web-mcp-and-browser.md#remote-mcp).
 Pi's native stdio servers, bearer tokens, custom headers, and direct MCP tools
 are not supported by Felan's built-in gateway.

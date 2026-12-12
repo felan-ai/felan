@@ -97,8 +97,11 @@ packed lock for mixed Pi versions before release.
 Agent Core 0.18 adopts Pi 1.8's session storage behavior. Callers that use
 `SessionManager.open(path)` and want subsequent sessions in the opened file's
 directory must pass that directory explicitly as `sessionDir`. Felan's daemon
-already passes its own session directory. Extensions use the Core 0.18
-compatible-minor peer range.
+already passes its own session directory.
+
+Agent Core 0.19 adopts Pi 1.10's extension API and Code mode behavior. Extensions
+use the Core 0.19 compatible-minor peer range. See the [Code mode migration
+guidance](../user-guide/configuration.md#code-mode) for late tool registration.
 
 ## Bootstrap a new npm package
 
