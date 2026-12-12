@@ -42,7 +42,7 @@ Since 2026-12-05 the tree has a new layout (ADR-038): the Cargo workspace is at 
 
 ## How the session runs subagents
 
-- The session admits four running subagents and two queued ones. A call that starts a seventh blocks until a place is free, so start at most as many as there are free places.
+- At most four subagents run at a time: that is the user's limit, and the session does not hold it for you. On 2026-12-12 a fifth and a sixth call were answered with `queued` and ran at once beside the four; both were cancelled within a minute. Count the running ones with `list_subagents` before every start and start no more than the free places.
 - Each unit prompt is the preamble in `prompts/_common.md` followed by the unit's own text. `prompts/` keeps the prompt of every unit of the last stage. Prompts written before 2026-12-05 describe the old layout in places.
 - A subagent does not commit. The coordinating session runs format, lint and tests for the crate itself, reads the listed differences, commits, and marks the unit in `MAP.md`.
 
