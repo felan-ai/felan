@@ -10,7 +10,7 @@ import { launch, openClient } from './daemon.mjs';
 import { bounded, cleanup, isolate } from './isolation.mjs';
 import { create } from './workloads.mjs';
 
-const slots = Array.from({ length: 32 }, (_, i) => i);
+let slots = Array.from({ length: 32 }, (_, i) => i);
 const parentModel = (i) => `parent-${i}`, childModel = (i) => `child-${i}`;
 const key = (round, slot) => `${round}-${slot}`;
 const firstText = (tag) => `Started the child for ${tag}.`;
@@ -284,7 +284,7 @@ async function main() {
   const { values } = parseArgs({ options: {
     typescript: { type: 'boolean' }, rust: { type: 'string' }, threads: { type: 'string' }, out: { type: 'string' },
     rounds: { type: 'string' }, 'start-round': { type: 'string' }, reference: { type: 'string', multiple: true },
-    'round-timeout-ms': { type: 'string' }, 'run-timeout-ms': { type: 'string' },
+    'round-timeout-ms': { type: 'string' }, 'run-timeout-ms': { type: 'string' }, roots: { type: 'string' },
   } });
   const { rust, out, reference = [] } = values;
   const startRound = Number(values['start-round'] ?? 0), rounds = Number(values.rounds ?? 20 - startRound);
@@ -294,6 +294,9 @@ async function main() {
     'Pass --typescript or an absolute --rust path and --threads 1 or 8');
   assert(Number.isInteger(startRound) && startRound >= 0 && Number.isInteger(rounds) && rounds >= 1 && startRound + rounds <= 20,
     'Expected 1 to 20 rounds within the range starting at 0');
+  const rootCount = Number(values.roots ?? slots.length);
+  assert(Number.isInteger(rootCount) && rootCount >= 1 && rootCount <= slots.length, 'Expected 1 to 32 roots');
+  slots = slots.slice(0, rootCount);
   assert.equal(process.platform, 'darwin');
   assert.equal(process.versions.node, '22.23.4');
   const roundMs = timeoutOption(values['round-timeout-ms'], 25_000), runMs = timeoutOption(values['run-timeout-ms'], 150_000);
