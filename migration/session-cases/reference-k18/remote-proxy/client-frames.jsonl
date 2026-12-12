@@ -1,3 +1,3 @@
-{"connection":"a","frame":{"v":1,"id":"01a24987-ff3d-77a7-8243-208ce82d015c","op":"hello","params":{"clientVersion":"0.42.2","protocol":1,"kind":"headless","interactionKinds":["form"],"capabilities":[],"target":{"kind":"isolated","runtimeDir":"/private/tmp/felan-session-compare-m1/rt/runtime","fixtureRoot":"/private/tmp/felan-session-compare-m1/rt"}}}}
-{"connection":"a","frame":{"v":1,"id":"01a24987-ff40-792b-97a3-c65ec0a72119","op":"remote.configure","params":{"action":"login","apiUrl":"http://127.0.0.1:39179"}}}
-{"connection":"a","frame":{"v":1,"id":"01a24988-0341-7487-9bd4-a534b82bc5ee","op":"remote.status","params":{}}}
+{"connection":"a","frame":{"v":1,"id":"01a26bfc-3646-7a46-b34a-02f300dd9861","op":"hello","params":{"clientVersion":"0.43.1","protocol":1,"kind":"headless","interactionKinds":["form"],"capabilities":[],"target":{"kind":"isolated","runtimeDir":"/private/tmp/felan-session-compare-m1/rt/runtime","fixtureRoot":"/private/tmp/felan-session-compare-m1/rt"}}}}
+{"connection":"a","frame":{"v":1,"id":"01a26bfc-3649-74c2-a97c-873c70e8b00e","op":"remote.configure","params":{"action":"login","apiUrl":"http://127.0.0.1:39179"}}}
+{"connection":"a","frame":{"v":1,"id":"01a26bfc-3a4f-762a-8e30-cf81cb632f15","op":"remote.status","params":{}}}
