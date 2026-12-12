@@ -19,7 +19,9 @@ use felan_extension::{
     Extension, ExtensionTool, Init, Result, ToolMetadata,
     config::{ConfigDefinition, ConfigField, FieldType},
     hooks::SessionShutdown,
-    services::Requirements,
+    services::{
+        InstallResult, RUNTIME_DEPENDENCIES_SERVICE, Requirements, RuntimeDependenciesService,
+    },
 };
 use felan_models::Tool;
 use felan_runtime::{AgentRuntime, CancellationToken};
@@ -59,6 +61,7 @@ struct InvocationCache {
     runtime: Arc<dyn AgentRuntime>,
     host: Option<Arc<dyn BrowserAuthorizationService>>,
     invocation: OnceCell<Invocation>,
+    dependencies: Option<Arc<dyn RuntimeDependenciesService>>,
 }
 impl InvocationCache {
     async fn guard(&self) -> Result<()> {
@@ -67,12 +70,63 @@ impl InvocationCache {
         }
         Ok(())
     }
-    async fn get(&self, signal: Option<&CancellationToken>) -> Result<Invocation> {
+    async fn get(
+        &self,
+        signal: &CancellationToken,
+        on_install: impl AsyncFnOnce() -> Result<()>,
+    ) -> std::result::Result<Invocation, InvocationError> {
         self.guard().await?;
+        let check = || {
+            if signal.is_cancelled() {
+                Err("This operation was aborted".to_owned())
+            } else {
+                Ok(())
+            }
+        };
+        check()?;
         self.invocation
-            .get_or_try_init(|| installer::inspect(&self.runtime, signal.cloned()))
+            .get_or_try_init(|| async {
+                let mut detected = installer::inspect(&self.runtime, Some(signal.clone())).await;
+                if detected.is_err() && let Some(dependencies) = &self.dependencies {
+                    check()?;
+                    on_install().await?;
+                    let outcome = dependencies.install("agent-browser", Some(signal)).await;
+                    check()?;
+                    match outcome? {
+                        InstallResult::Installed => {
+                            installer::invalidate_agent_browser_runtime_cache(&self.runtime);
+                            detected = installer::inspect(&self.runtime, Some(signal.clone())).await;
+                        }
+                        InstallResult::Unavailable(message) | InstallResult::Cancelled(message) => {
+                            let message = attachment::strip_controls(&message);
+                            let message = boundary::prefix(message.trim_matches(js_whitespace), 320);
+                            return Err(InvocationError::Setup(format!(
+                                "agent-browser was not installed: {message} Browser control is unavailable until it is. Retry with /dependencies."
+                            )));
+                        }
+                    }
+                }
+                Ok(detected?)
+            })
             .await
             .cloned()
+    }
+}
+
+enum InvocationError {
+    Tool(String),
+    Setup(String),
+}
+impl From<String> for InvocationError {
+    fn from(message: String) -> Self {
+        Self::Tool(message)
+    }
+}
+impl From<InvocationError> for String {
+    fn from(error: InvocationError) -> Self {
+        match error {
+            InvocationError::Tool(message) | InvocationError::Setup(message) => message,
+        }
     }
 }
 #[derive(Default)]
@@ -101,6 +155,7 @@ impl Extension for BrowserExtension {
             optional: vec![
                 BROWSER_AUTHORIZATION_SERVICE.key(),
                 BROWSER_LIVE_VIEW_SERVICE.key(),
+                RUNTIME_DEPENDENCIES_SERVICE.key(),
             ],
             ..Default::default()
         }
@@ -122,6 +177,7 @@ impl Extension for BrowserExtension {
             runtime: runtime.clone(),
             host: host.clone(),
             invocation: OnceCell::new(),
+            dependencies: init.api.services.get(&RUNTIME_DEPENDENCIES_SERVICE)?,
         });
         let state = Arc::new(tool::State::new(cache, policy, live));
         for cap in &DEFINITIONS.capabilities {
@@ -154,13 +210,13 @@ impl Extension for BrowserExtension {
                     } else {
                         None
                     },
-                    execute: Arc::new(move |_, args, signal, _, ctx| {
+                    execute: Arc::new(move |_, args, signal, update, ctx| {
                         let state = state.clone();
                         Box::pin(async move {
                             if authorization {
-                                state.authorize(args, &ctx, signal).await
+                                state.authorize(args, &ctx, signal, update).await
                             } else {
-                                state.browser(args, &ctx, signal).await
+                                state.browser(args, &ctx, signal, update).await
                             }
                         })
                     }),

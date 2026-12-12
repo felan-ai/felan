@@ -6,7 +6,7 @@
 
 Load `MarkitdownExtension::default()` with the session's `AgentRuntime`, UI notifications and the existing `read` tool. The runtime must support bounded file reads, process execution, and agent and session storage. The host can keep the extension instance and call `set_active` with the same runtime when ordinary `read` is disabled or enabled. PDF consumers send `felan_extension::named_events::PdfRequest` on the registered channel. The optional savings reporter receives measurements only for attributable reads with visible text.
 
-Only `/markitdown install` requests setup through `RUNTIME_DEPENDENCIES_SERVICE`. Without that provider, status and conversion still work and the command reports that setup is unavailable. The host can use `detect_version` and `install_managed` to implement its `markitdown` dependency provider. Registration never installs Python packages.
+A conversion that cannot find MarkItDown requests setup through `RUNTIME_DEPENDENCIES_SERVICE`. `/markitdown install` can request setup before the first conversion. Without the service, an installed converter still works and the install command reports that setup is unavailable. Caller cancellation or session shutdown cancels conversion requests. The host can use `detect_version` and `install_managed` to implement its `markitdown` dependency provider. Registration never installs Python packages.
 
 ## TypeScript test map
 

@@ -427,9 +427,15 @@ impl SavingsReporter for Host {
 struct InstallPlan {
     outcomes: Vec<Value>,
     calls: Mutex<Vec<Value>>,
+    pending: std::sync::atomic::AtomicBool,
+    checks: Mutex<Vec<Value>>,
 }
 #[async_trait]
 impl RuntimeDependenciesService for InstallPlan {
+    async fn installing(&self, id: &str) -> bool {
+        self.checks.lock().unwrap().push(json!({"id":id}));
+        self.pending.load(std::sync::atomic::Ordering::SeqCst)
+    }
     async fn install(&self, id: &str, signal: Option<&CancellationToken>) -> Result<InstallResult> {
         let mut calls = self.calls.lock().unwrap();
         let outcome = string(&self.outcomes[calls.len()]);
@@ -459,10 +465,12 @@ async fn replay_typescript_host_cases() {
         if spec["savings"] == true {
             binding.automation.savings = Some(host.clone());
         }
-        let install = spec["installs"].as_array().map(|outcomes| {
+        let install = (spec["installs"].is_array() || spec["hostSetup"] == true).then(|| {
             Arc::new(InstallPlan {
-                outcomes: outcomes.clone(),
+                outcomes: spec["installs"].as_array().cloned().unwrap_or_default(),
                 calls: Mutex::default(),
+                pending: (spec["hostSetup"] == true).into(),
+                checks: Mutex::default(),
             })
         });
         if let Some(plan) = &install {
@@ -517,6 +525,13 @@ async fn replay_typescript_host_cases() {
         let mut paths = NormalizedPaths::default();
         for (index, step) in spec["steps"].as_array().unwrap().iter().enumerate() {
             let trace = &timeline[index];
+            if !step["hostSetup"].is_null() {
+                install
+                    .as_ref()
+                    .unwrap()
+                    .pending
+                    .store(false, std::sync::atomic::Ordering::SeqCst);
+            }
             *runtime.execs.lock().unwrap() = trace["exec"].as_array().unwrap().clone().into();
             ctx.model = step.get("model").map(|m| {
                 let mut model = json!({"id":"unused","provider":"unused","name":"unused","api":"unused","baseUrl":"","reasoning":false,"input":[],"cost":{"input":0,"output":0,"cacheRead":0,"cacheWrite":0},"contextWindow":0,"maxTokens":0});
@@ -658,6 +673,15 @@ async fn replay_typescript_host_cases() {
             let reply = paths.normalize(reply);
             let notifications = json!(std::mem::take(&mut *host.notifications.lock().unwrap()));
             let saves = json!(std::mem::take(&mut *host.saves.lock().unwrap()));
+            if spec["hostSetup"] == true {
+                let checks = std::mem::take(&mut *install.as_ref().unwrap().checks.lock().unwrap());
+                assert_eq!(
+                    json!(checks),
+                    trace["installing"],
+                    "{} {index} {op} installing",
+                    spec["id"]
+                );
+            }
             for (key, value) in [
                 ("reply", reply),
                 ("notifications", notifications),

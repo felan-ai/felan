@@ -1,10 +1,11 @@
 use super::{
-    InvocationCache,
+    InvocationCache, InvocationError,
     cli::{self, CliResult, Options, Scope},
     installer::Invocation,
     js_whitespace,
 };
 use async_trait::async_trait;
+use felan_agent::ToolUpdate;
 use felan_extension::{ExtensionContext, services::ServiceContract};
 use felan_runtime::{AgentRuntime, CancellationToken};
 use futures::{
@@ -24,7 +25,7 @@ use std::{
 use tokio::time::{sleep, timeout};
 use tokio::{
     runtime::Handle,
-    sync::{Mutex as AsyncMutex, watch},
+    sync::{Mutex as AsyncMutex, mpsc, oneshot, watch},
 };
 use url::Url;
 
@@ -88,10 +89,14 @@ impl Outcome {
         }
     }
 }
-fn host_message(value: &str) -> Option<String> {
+pub(super) fn strip_controls(value: &str) -> std::borrow::Cow<'_, str> {
     static CONTROLS: LazyLock<Regex> =
         LazyLock::new(|| Regex::new(r"[\p{Cc}\p{Cf}]+").expect("valid regex"));
-    let cleaned = CONTROLS.replace_all(value, " ");
+    CONTROLS.replace_all(value, " ")
+}
+
+fn host_message(value: &str) -> Option<String> {
+    let cleaned = strip_controls(value);
     let message = cleaned.trim_matches(js_whitespace);
     (!message.is_empty() && message.encode_utf16().take(501).count() <= 500)
         .then(|| message.to_owned())
@@ -122,6 +127,7 @@ pub(crate) struct Attachment {
     pub signal: CancellationToken,
     lease: OnceLock<Arc<dyn Lease>>,
     invocation: OnceLock<Invocation>,
+    dependency_failure: OnceLock<String>,
     inner: Mutex<Mutable>,
     open: AsyncMutex<()>,
     cleanup: AsyncMutex<()>,
@@ -227,6 +233,7 @@ impl Attachments {
         context: &ExtensionContext,
         caller: &CancellationToken,
         reason: &str,
+        update: &ToolUpdate<'_>,
     ) -> Outcome {
         let Some(host) = self.host.clone() else {
             return Outcome::new(
@@ -266,6 +273,7 @@ impl Attachments {
                         signal: CancellationToken::new(),
                         lease: Default::default(),
                         invocation: Default::default(),
+                        dependency_failure: Default::default(),
                         inner: Default::default(),
                         open: Default::default(),
                         cleanup: Default::default(),
@@ -277,6 +285,7 @@ impl Attachments {
             }
         };
         let mut answer = a.answer.subscribe();
+        let (progress, mut pending) = mpsc::channel::<oneshot::Sender<()>>(1);
         if leader {
             let mgr = self.clone();
             let att = a.clone();
@@ -295,13 +304,14 @@ impl Attachments {
                         let a = a.clone();
                         let origin = origin.clone();
                         let owner = owner.clone();
+                        let progress = progress.clone();
                         async move {
                             if Handle::try_current().is_ok_and(|current| current.id() == owner.id()) {
-                                return mgr.attach(&a, &origin, connection, lease).await;
+                                return mgr.attach(&a, &origin, connection, lease, &progress).await;
                             }
                             let attached_lease = lease.clone();
                             match owner
-                                .spawn(async move { mgr.attach(&a, &origin, connection, attached_lease).await })
+                                .spawn(async move { mgr.attach(&a, &origin, connection, attached_lease, &progress).await })
                                 .await
                             {
                                 Ok(result) => result,
@@ -356,6 +366,8 @@ impl Attachments {
                             "cancelled",
                             Some("Existing-browser authorization was cancelled."),
                         )
+                    } else if let Some(message) = att.dependency_failure.get() {
+                        Outcome::new("unavailable", Some(message))
                     } else if response.is_none() || aborted {
                         Outcome::new(
                             "unavailable",
@@ -387,7 +399,17 @@ impl Attachments {
                 .expect("authorization settled")
         };
         if leader {
-            wait.await
+            tokio::pin!(wait);
+            tokio::select! {
+                r = pending.recv() => {
+                    if let Some(ack) = r {
+                        super::tool::install_update(update, json!({"operation":"authorize","state":"pending"}));
+                        let _ = ack.send(());
+                    }
+                    wait.await
+                }
+                r = &mut wait => r,
+            }
         } else {
             tokio::select! {_ = caller.cancelled()=>Outcome::new("cancelled",Some("This authorization request was cancelled.")),r=wait=>r}
         }
@@ -398,6 +420,7 @@ impl Attachments {
         origin: &str,
         connection: Connection,
         lease: Option<Arc<dyn Lease>>,
+        progress: &mpsc::Sender<oneshot::Sender<()>>,
     ) -> AttachmentResult {
         let denied = |reason: &str| AttachmentResult {
             ready: false,
@@ -459,7 +482,27 @@ impl Attachments {
             }
             let endpoint = format!("ws://127.0.0.1:{}{}", connection.port, p);
             let _ = a.endpoint.set(endpoint.clone());
-            let inv = self.cache.get(Some(&a.signal)).await?;
+            let inv = match self
+                .cache
+                .get(&a.signal, async || {
+                    let (ack, delivered) = oneshot::channel();
+                    progress
+                        .send(ack)
+                        .await
+                        .map_err(|_| "Authorization request is no longer active.")?;
+                    delivered
+                        .await
+                        .map_err(|_| "Authorization request is no longer active.".to_owned())
+                })
+                .await
+            {
+                Ok(inv) => inv,
+                Err(InvocationError::Setup(message)) => {
+                    let _ = a.dependency_failure.set(message.clone());
+                    return Err(message);
+                }
+                Err(error) => return Err(error.into()),
+            };
             {
                 let _open = a.open.lock().await;
                 if !self.current_generation(a) {
@@ -562,7 +605,10 @@ impl Attachments {
             }
         } else {
             self.invalidate(a).await;
-            denied("Chrome did not complete the verified existing-browser connection.")
+            denied(a.dependency_failure.get().map_or(
+                "Chrome did not complete the verified existing-browser connection.",
+                String::as_str,
+            ))
         }
     }
     async fn reject_lease(&self, a: &Arc<Attachment>, lease: Arc<dyn Lease>) {

@@ -389,7 +389,7 @@ pub async fn inspect_with_env(
         failed.push(format!("{source}: {err}"));
     }
     Err(format!(
-        "agent-browser is unavailable ({}). Use Felan dependency onboarding or install agent-browser on PATH.",
+        "agent-browser is unavailable ({}). Use /dependencies or install agent-browser on PATH.",
         prefix(&diagnostic(&failed.join("; ")), 320)
     ))
 }

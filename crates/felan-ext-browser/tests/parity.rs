@@ -7,6 +7,7 @@ use felan_extension::{
     Binding, Extension, HostActions, Runner,
     config::ConfigOverride,
     hooks::{SessionShutdown, ShutdownReason},
+    services::RUNTIME_DEPENDENCIES_SERVICE,
 };
 use serde_json::{Value, json};
 use std::{
@@ -60,6 +61,12 @@ async fn recording_host_cases() {
                 .set(&BROWSER_AUTHORIZATION_SERVICE, h.clone())
                 .unwrap();
         }
+        if !c["setup"].is_null() {
+            binding
+                .services
+                .set(&RUNTIME_DEPENDENCIES_SERVICE, h.clone())
+                .unwrap();
+        }
         if c["live"] == true {
             binding
                 .services
@@ -96,6 +103,16 @@ async fn recording_host_cases() {
             );
         }
         for (i, r) in c["rows"].as_array().unwrap().iter().enumerate() {
+            let remaining_probes = || {
+                h.calls
+                    .lock()
+                    .unwrap()
+                    .iter()
+                    .filter(|e| e["args"] == json!(["--version"]))
+                    .map(|e| e["exec"].as_str().unwrap().to_owned())
+                    .collect::<Vec<_>>()
+            };
+            let before = remaining_probes();
             let step = &r["step"];
             *h.step.lock().unwrap() = step.clone();
             let token = CancellationToken::new();
@@ -148,12 +165,27 @@ async fn recording_host_cases() {
                         .collect(),
                 );
                 Some(
-                    t.execute("call", t.prepare_arguments(args).unwrap(), &token, &|_| {
-                        panic!("unexpected update")
-                    })
+                    t.execute(
+                        "call",
+                        t.prepare_arguments(args).unwrap(),
+                        &token,
+                        &|update| h.event(json!({"update":update})),
+                    )
                     .await,
                 )
             };
+            let expected = r["events"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .filter(|e| e["args"] == json!(["--version"]))
+                .map(|e| e["exec"].as_str().unwrap().to_owned())
+                .collect::<Vec<_>>();
+            assert_eq!(
+                before.strip_suffix(&remaining_probes()[..]),
+                Some(expected.as_slice()),
+                "{name} step {i}: --version calls"
+            );
             if let Some(a) = actual {
                 let (k, v) = match a {
                     Ok(v) => ("result", Value::Object(v)),

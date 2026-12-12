@@ -60,11 +60,11 @@ impl State {
                 .notify(Warning, "Usage: /markitdown [install]")
                 .await;
         }
-        let (level, status) = match self.detect(true).await {
+        let (level, status) = match self.detect(true, None).await? {
             Ok(i) => (Info, format!("ready ({}, version {})", i.source, i.version)),
             Err(e) => (Warning, format!("unavailable ({e})")),
         };
-        self.ui.notify(level,&format!("MarkItDown document reader\nStatus: {status}\nConverted: {}\nExcluded images: .jpg, .jpeg, .png, .bmp, .tiff, .tif, .gif, .webp\nInput limit: 20 MiB\nOutput limit: 10 MiB\nTimeout: 60 seconds\nSession cache: {}\n\nInstallation is never automatic. Use /markitdown install to install the managed version.",conversion::EXTENSIONS.join(", "),conversion::cache_directory(self.runtime.as_ref()))).await
+        self.ui.notify(level,&format!("MarkItDown document reader\nStatus: {status}\nConverted: {}\nExcluded images: .jpg, .jpeg, .png, .bmp, .tiff, .tif, .gif, .webp\nInput limit: 20 MiB\nOutput limit: 10 MiB\nTimeout: 60 seconds\nSession cache: {}\n\nFelan installs the managed version on the first PDF or Office document read that needs it when host policy allows. Use /markitdown install or /dependencies to request installation.",conversion::EXTENSIONS.join(", "),conversion::cache_directory(self.runtime.as_ref()))).await
     }
 
     async fn install(
@@ -95,7 +95,7 @@ impl State {
             InstallResult::Cancelled(message) | InstallResult::Unavailable(message) => {
                 self.ui.notify(Warning, &message).await
             }
-            InstallResult::Installed => match self.detect(true).await {
+            InstallResult::Installed => match self.detect(true, None).await? {
                 Ok(i) => {
                     self.ui
                         .notify(

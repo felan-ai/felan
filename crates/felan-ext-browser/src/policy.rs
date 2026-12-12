@@ -203,7 +203,7 @@ pub(crate) fn validate(args: &[String]) -> Result<&str, String> {
     }
     if blocked(cmd) {
         return Err(format!(
-            "The browser tool does not run {cmd}; use Felan's explicit dependency onboarding or host controls."
+            "The browser tool does not run {cmd}; use /dependencies or host controls."
         ));
     }
     if matches!(cmd, "connect" | "autoconnect") {

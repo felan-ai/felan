@@ -107,7 +107,18 @@ impl RuntimeDependenciesService for Host {
             "provider-failure" if self.installs.lock().unwrap().len() > 1 => {
                 Ok(InstallResult::Cancelled("Host denied setup.".into()))
             }
-            "provider-ok" => Ok(InstallResult::Installed),
+            "provider-ok" | "provider-read-success" => Ok(InstallResult::Installed),
+            "provider-read-abort-event" if self.installs.lock().unwrap().len() == 1 => {
+                self.entered.notify_one();
+                signal.unwrap().cancelled().await;
+                Ok(InstallResult::Cancelled("Caller cancelled.".into()))
+            }
+            "provider-read-denied" | "provider-read-office" | "provider-read-abort-event" => Ok(
+                InstallResult::Unavailable(" No\x1b[34m setup\u{7}\t permitted. ".into()),
+            ),
+            "provider-read-cancelled" => Ok(InstallResult::Cancelled(
+                " No\x1b[34m setup\u{7}\t permitted. ".into(),
+            )),
             "provider-cancelled" => Ok(InstallResult::Cancelled("Host denied setup.".into())),
             "provider-unavailable" => Ok(InstallResult::Unavailable("Host denied setup.".into())),
             _ => Err("Provider failed".into()),
@@ -219,7 +230,7 @@ async fn replays_recorded_extension() {
             }
         };
         if name.starts_with("parallel-read") {
-            let read = |id: &'static str| {
+            let read = |id: &'static str, signal| {
                 let row = &row;
                 let r = &r;
                 let ctx = &ctx;
@@ -232,21 +243,44 @@ async fn replays_recorded_extension() {
                         },
                         input: json!({"path": row["path"]}).as_object().unwrap().clone(),
                     };
-                    let result = r.tool_call(&mut call, ctx).await.unwrap();
-                    json!({"result":result,"path":call.input["path"]})
+                    let ctx = ExtensionContext {
+                        signal,
+                        ..ctx.clone()
+                    };
+                    match r.tool_call(&mut call, &ctx).await {
+                        Ok(result) => json!({"result":result,"path":call.input["path"]}),
+                        Err(error) => json!({"error":error,"path":call.input["path"]}),
+                    }
                 }
             };
             let race = async {
-                let (first, second) = tokio::join!(read("overlap-1"), async {
+                let (first, second) = tokio::join!(read("overlap-1", None), async {
                     fake.started.notified().await;
-                    if name == "parallel-reads" {
-                        let second = read("overlap-2");
-                        tokio::pin!(second);
-                        assert!(futures::poll!(&mut second).is_pending());
-                        fake.release.notify_one();
-                        second.await
-                    } else {
+                    if name == "parallel-read-event" {
                         let second = request(b"%PDF-1.7\nreport", CancellationToken::new());
+                        fake.release.notify_one();
+                        return second.await;
+                    }
+                    let caller = CancellationToken::new();
+                    let second = read("overlap-2", Some(caller.clone()));
+                    tokio::pin!(second);
+                    assert!(futures::poll!(&mut second).is_pending());
+                    if name == "parallel-read-cancel" {
+                        caller.cancel();
+                        let result = second.await;
+                        fake.release.notify_one();
+                        result
+                    } else {
+                        if name == "parallel-read-shutdown" {
+                            r.notify(
+                                &mut SessionShutdown {
+                                    reason: ShutdownReason::Quit,
+                                    target_session_file: None,
+                                },
+                                &ctx,
+                            )
+                            .await;
+                        }
                         fake.release.notify_one();
                         second.await
                     }
@@ -312,6 +346,10 @@ async fn replays_recorded_extension() {
         };
         let first = CancellationToken::new();
         let work = request(bytes, first.clone());
+        if name == "provider-read-abort-event" {
+            host.entered.notified().await;
+            first.cancel();
+        }
         let mut extra = Value::Null;
         if name.starts_with("cancel-") {
             tokio::time::timeout(std::time::Duration::from_secs(10), fake.started.notified())
@@ -336,9 +374,17 @@ async fn replays_recorded_extension() {
         } else if name == "parallel" {
             extra = request(bytes, CancellationToken::new()).await;
         }
-        same(extra, &row["extra"]);
+        assert_eq!(
+            felan_json::to_string(&extra),
+            felan_json::to_string(&row["extra"]),
+            "{name}: concurrent PDF event result"
+        );
         let result = work.await;
-        same(result, &row["eventReply"]);
+        assert_eq!(
+            felan_json::to_string(&result),
+            felan_json::to_string(&row["eventReply"]),
+            "{name}: PDF event result"
+        );
         let mut errors = vec![];
         if matches!(name, "provider-join" | "provider-reject") {
             let handler = commands[0].command.handler.clone();

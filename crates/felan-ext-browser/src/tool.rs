@@ -7,7 +7,7 @@ use super::{
     live_view::{BrowserLiveViewService, Reporter},
     policy,
 };
-use felan_agent::AgentToolResult;
+use felan_agent::{AgentToolResult, ToolUpdate};
 use felan_extension::{ExtensionContext, Result};
 use felan_runtime::CancellationToken;
 use futures::future::join_all;
@@ -48,6 +48,7 @@ impl State {
         args: Value,
         ctx: &ExtensionContext,
         signal: &CancellationToken,
+        update: &ToolUpdate<'_>,
     ) -> Result<AgentToolResult> {
         let root = cli::scope(self.cache.runtime.as_ref(), &ctx.session_id);
         let op = args["operation"].as_str().unwrap_or("authorize");
@@ -69,7 +70,7 @@ impl State {
                     .origin()
                     .ascii_serialization();
                 self.attachments
-                    .authorize(&root, &origin, ctx, signal, reason)
+                    .authorize(&root, &origin, ctx, signal, reason, update)
                     .await
             }
         };
@@ -89,6 +90,7 @@ impl State {
         args: Value,
         ctx: &ExtensionContext,
         signal: &CancellationToken,
+        update: &ToolUpdate<'_>,
     ) -> Result<AgentToolResult> {
         check_signal(signal)?;
         let rt = self.cache.runtime.as_ref();
@@ -99,7 +101,13 @@ impl State {
                 .filter(|s| !s.is_empty())
                 .ok_or("browser skill operation requires skill")?;
             let full = args["full"].as_bool() == Some(true);
-            let inv = self.cache.get(Some(signal)).await?;
+            let inv = self
+                .cache
+                .get(signal, async || {
+                    install_update(update, json!({"operation":"skill"}));
+                    Ok(())
+                })
+                .await?;
             let cli = cli::skill(rt, &inv, name, full, Some(signal), timeout).await?;
             check_signal(signal)?;
             if cli.killed || cli.code != 0 {
@@ -127,9 +135,20 @@ impl State {
         if args.iter().any(|a| a.contains('\0')) {
             return Err("browser args cannot contain NUL bytes".into());
         }
-        let inv = self.cache.get(Some(signal)).await?;
         let id = &ctx.session_id;
         let root = cli::scope(rt, id);
+        let inv = self
+            .cache
+            .get(signal, async || {
+                if self.attachments.current(&root)?.is_some() {
+                    policy::normalize_attached(&args)?;
+                } else {
+                    policy::validate(&args)?;
+                }
+                install_update(update, json!({"operation":"run"}));
+                Ok(())
+            })
+            .await?;
         let attachment = self.attachments.current(&root)?;
         let args = if attachment.is_some() {
             policy::normalize_attached(&args)?
@@ -345,4 +364,11 @@ fn command_error(cli: &CliResult, endpoint: Option<&str>) -> String {
         || text.clone(),
         |e| text.replace(e, "[redacted browser endpoint]"),
     ))
+}
+
+pub(super) fn install_update(update: &ToolUpdate<'_>, details: Value) {
+    update(result(
+        "Installing browser control (first use)…".into(),
+        details,
+    ));
 }

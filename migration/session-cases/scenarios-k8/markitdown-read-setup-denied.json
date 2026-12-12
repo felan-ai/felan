@@ -1,0 +1,143 @@
+{
+  "name": "markitdown-read-setup-denied",
+  "steps": [
+    {
+      "send": {
+        "op": "hello",
+        "params": {
+          "clientVersion": "$version",
+          "protocol": 1,
+          "kind": "headless",
+          "interactionKinds": [
+            "form"
+          ],
+          "capabilities": [],
+          "target": "$target"
+        }
+      }
+    },
+    {
+      "send": {
+        "op": "host.status",
+        "params": {}
+      }
+    },
+    {
+      "send": {
+        "op": "sessions.create",
+        "params": {
+          "cwd": "$cwd"
+        }
+      },
+      "save": {
+        "session": "result.sessionId"
+      }
+    },
+    {
+      "send": {
+        "op": "attach",
+        "session": "$session",
+        "params": {
+          "expected": "$identity"
+        }
+      },
+      "save": {
+        "attachment": "result.attachmentId",
+        "branch": "result.snapshot.branch"
+      }
+    },
+    {
+      "send": {
+        "op": "prompt",
+        "session": "$session",
+        "params": {
+          "text": "Read the PDF and DOCX fixtures without a converter."
+        }
+      },
+      "save": {
+        "run": "result.runId"
+      }
+    },
+    {
+      "wait": {
+        "change.type": "message.completed",
+        "change.message.role": "tool",
+        "change.message.content.0.id": "call_pdf_first"
+      }
+    },
+    {
+      "release": "after-first-read"
+    },
+    {
+      "wait": {
+        "change.type": "message.completed",
+        "change.message.role": "tool",
+        "change.message.content.0.id": "call_pdf_second"
+      }
+    },
+    {
+      "release": "after-second-read"
+    },
+    {
+      "wait": {
+        "change.type": "message.completed",
+        "change.message.role": "assistant",
+        "change.message.content.0.text": "The PDF was blocked and the DOCX used ordinary read."
+      },
+      "save": {
+        "finalAnswer1": "change.message.entryId"
+      }
+    },
+    {
+      "wait": {
+        "change.type": "branch.updated",
+        "change.branch": "$finalAnswer1"
+      }
+    },
+    {
+      "wait": {
+        "change.type": "run.updated",
+        "change.run.state": "idle",
+        "change.run.id": "$run"
+      }
+    }
+  ],
+  "provider": [
+    {
+      "parts": [
+        {
+          "tool": "read",
+          "args": {
+            "path": "report.pdf"
+          },
+          "id": "call_pdf_first"
+        }
+      ],
+      "finish": "tool_calls"
+    },
+    {
+      "startAfter": "after-first-read",
+      "parts": [
+        {
+          "tool": "read",
+          "args": {
+            "path": "report.docx"
+          },
+          "id": "call_pdf_second"
+        }
+      ],
+      "finish": "tool_calls"
+    },
+    {
+      "startAfter": "after-second-read",
+      "parts": [
+        {
+          "text": "The PDF was blocked and the DOCX used ordinary read."
+        }
+      ]
+    }
+  ],
+  "tools": {
+    "rtk": "0.40.0"
+  }
+}

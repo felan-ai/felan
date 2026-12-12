@@ -103,6 +103,7 @@ fn state(rt: Arc<Fake>, live: Option<Arc<dyn BrowserLiveViewService>>) -> (Arc<S
                 runtime: rt,
                 host: Some(Arc::new(Host(tx))),
                 invocation: Default::default(),
+                dependencies: None,
             }),
             "ask",
             live,
@@ -129,7 +130,7 @@ fn call_for(
             session_id: id,
             ..Default::default()
         };
-        state.authorize(args, &ctx, &signal).await.unwrap()["details"]["state"]
+        state.authorize(args, &ctx, &signal, &|_| {}).await.unwrap()["details"]["state"]
             .as_str()
             .unwrap()
             .to_string()
@@ -149,6 +150,7 @@ fn run(
             json!({"operation":"run","args":[cmd]}),
             &ExtensionContext::default(),
             &sig,
+            &|_| {},
         )
         .await
         .map(|_| ())

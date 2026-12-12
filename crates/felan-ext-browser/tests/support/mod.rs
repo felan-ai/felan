@@ -1,5 +1,6 @@
 use async_trait::async_trait;
 use felan_ext_browser::{BrowserLiveViewService, attachment::*};
+use felan_extension::services::{InstallResult, RuntimeDependenciesService};
 use felan_extension::{self as ext, ExtensionContext, HostActions, MessageOptions, hooks};
 use felan_runtime::{self as rt, *};
 use serde_json::{Value, json};
@@ -44,6 +45,7 @@ impl AgentRuntimeStorage for Storage {
 }
 pub struct Fixture {
     pub mode: String,
+    setup: String,
     host_message: Option<String>,
     pub session: Storage,
     pub agent: Storage,
@@ -60,6 +62,7 @@ pub struct Fixture {
 impl Fixture {
     pub fn new(c: &Value) -> Self {
         Self {
+            setup: c["setup"].as_str().unwrap_or_default().into(),
             mode: c["auth"].as_str().unwrap_or("").into(),
             host_message: c["hostMessage"].as_str().map(str::to_owned),
             session: Storage("/session", Default::default()),
@@ -96,7 +99,7 @@ impl Fixture {
             ),
         }
     }
-    fn event(&self, v: Value) {
+    pub fn event(&self, v: Value) {
         self.host_events.lock().unwrap().push(v)
     }
     pub fn normalize(&self, s: &str) -> String {
@@ -376,5 +379,28 @@ impl BrowserLiveViewService for Fixture {
     async fn withdraw(&self, id: &str) -> ext::Result<()> {
         self.event(json!({"withdraw":{"sessionId":id}}));
         Ok(())
+    }
+}
+
+#[async_trait]
+impl RuntimeDependenciesService for Fixture {
+    async fn install(
+        &self,
+        id: &str,
+        signal: Option<&CancellationToken>,
+    ) -> felan_extension::Result<InstallResult> {
+        self.event(json!({"install":id,"hasSignal":signal.is_some()}));
+        let answer = match self.setup.as_str() {
+            "installed" => InstallResult::Installed,
+            "cancelled" => InstallResult::Cancelled(" No\u{7}\u{200d} setup allowed. ".into()),
+            "unavailable" => InstallResult::Unavailable(" No\u{7}\u{200d} setup allowed. ".into()),
+            "abort" => {
+                self.token.lock().unwrap().cancel();
+                signal.unwrap().cancelled().await;
+                InstallResult::Cancelled("Caller cancelled.".into())
+            }
+            other => panic!("unexpected setup: {other}"),
+        };
+        Ok(answer)
     }
 }

@@ -130,6 +130,7 @@
   },
   "optional": [
     "felan.browser.authorization@1",
-    "felan.browser.live-view@1"
+    "felan.browser.live-view@1",
+    "felan.runtime.dependencies@1"
   ]
 }

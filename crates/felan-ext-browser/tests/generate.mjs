@@ -3,6 +3,7 @@ import crypto from 'node:crypto';
 import { syncBuiltinESMExports } from 'node:module';
 import { helpers } from './helpers.mjs';
 import { policies } from './policies.mjs';
+import { offlineEnvironment } from '../../../migration/tools/offline-environment.mjs';
 import { cases, collect } from './cases.mjs';
 const root = new URL('../../../packages/ext-browser/dist/', import.meta.url);
 const temp = await mkdtemp('/tmp/felan-browser-oracle-');
@@ -17,6 +18,7 @@ try {
     process.env[key] = `${temp}/${key}`;
     await mkdir(process.env[key]);
   }
+  Object.assign(process.env, offlineEnvironment(temp));
   let sequence = 0;
   crypto.randomUUID = () =>
     `aabbccdd-${(++sequence).toString(16).padStart(4, '0')}-4000-8000-000000000000`;

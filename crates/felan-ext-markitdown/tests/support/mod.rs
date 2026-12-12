@@ -159,13 +159,17 @@ impl AgentRuntime for Runtime {
         }
         assert_eq!(actual, *options, "exec {i}: {}", self.row["name"]);
         let res: ExecResult = serde_json::from_value(self.row["execResults"][i].clone()).unwrap();
+        if i == 0 && self.row["name"] == "parallel-read-probe" {
+            self.started.notify_one();
+            self.release.notified().await;
+        }
         if let Some(n) = args.iter().position(|x| x == "-o") {
             let out = args[n + 1].replace('\\', "/");
             let input = args[n + 2].replace('\\', "/");
             if input.contains("/staging/")
                 && self.row["name"]
                     .as_str()
-                    .is_some_and(|s| s.starts_with("cancel-"))
+                    .is_some_and(|s| s.starts_with("cancel-") || s == "parallel-read-shutdown")
             {
                 self.started.notify_one();
                 opt.signal.as_ref().unwrap().cancelled().await;
@@ -181,7 +185,7 @@ impl AgentRuntime for Runtime {
             }
             let mut files = self.files.lock().unwrap();
             let bytes = files.get(&input).expect("must stage source before exec");
-            if input.contains("/staging/") && opt.signal.is_some() {
+            if input.contains("/staging/") && input.ends_with(".pdf") && opt.signal.is_some() {
                 assert_eq!(bytes, b"%PDF-1.7\nreport");
             }
             if input.contains("/probe/") {

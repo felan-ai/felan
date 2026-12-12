@@ -76,6 +76,16 @@ export const cases = [
     auth: 'cancelled',
     steps: [authorize],
   })),
+  { name: 'missing browser without a setup service', missing: true, steps: [skill] },
+  { name: 'blocked command does not install', missing: true, setup: 'installed', steps: [run('install'), skill] },
+  { name: 'browser installs on first run', missing: true, setup: 'installed', steps: [open, skill, snap] },
+  { name: 'browser setup denied', missing: true, setup: 'unavailable', steps: [open, skill] },
+  { name: 'browser setup cancelled by host', missing: true, setup: 'cancelled', steps: [skill] },
+  { name: 'browser caller cancels setup', missing: true, setup: 'abort', steps: [skill] },
+  { name: 'authorization installs at attachment', auth: 'attach', missing: true, setup: 'installed', steps: [status, revoke, authorize, status, skill] },
+  { name: 'authorization reports setup failure', auth: 'attach', missing: true, setup: 'unavailable', steps: [status, authorize, revoke] },
+  { name: 'authorization cancels attachment setup', auth: 'attach', missing: true, setup: 'abort', steps: [authorize, status] },
+  { name: 'authorization refused before setup', auth: 'cancelled', missing: true, setup: 'installed', steps: [authorize, revoke] },
   { name: 'host guard', auth: 'denied', steps: [skill, open] },
   ...[
     'unavailable',
@@ -223,7 +233,8 @@ export const cases = [
 ];
 
 export async function collect(extension, services, scenario) {
-  const { name, steps, auth, live, policy, hostMessage } = scenario;
+  const { name, steps, auth, live, policy, hostMessage, missing, setup } = scenario;
+  let available = !missing;
   const events = [], tools = new Map(), hooks = new Map(), capabilities = [];
   let step = {}, currentSession, lease, signal;
   const sessions = new Map();
@@ -261,7 +272,7 @@ export async function collect(extension, services, scenario) {
       let reply;
       if (command === 'ldd') return { stdout: 'glibc', stderr: '', killed: false, code: 0 };
       if (command !== 'agent-browser') throw Error(`Unexpected program: ${command}`);
-      if (op === '--version') reply = { stdout: 'agent-browser 0.37.1' };
+      if (op === '--version') reply = available ? { stdout: 'agent-browser 0.37.1' } : { code: 127, stderr: 'not found' };
       else if (step.reply && (op === step.args?.[0] || op === 'skills')) reply = step.reply;
       else if (op === 'skills') reply = { stdout: '# core skill from installed CLI' };
       else if (op === 'stream') {
@@ -372,6 +383,22 @@ export async function collect(extension, services, scenario) {
       return { status: attachment.ready ? 'authorized' : 'unavailable' };
     },
   };
+  const dependencyService = {
+    async install({ id }, options) {
+      events.push({ install: id, hasSignal: !!options?.signal });
+      if (setup === 'abort') {
+        const aborted = new Promise((resolve) => options.signal.addEventListener('abort', resolve, { once: true }));
+        signal.abort();
+        await aborted;
+        return { status: 'cancelled', message: 'Caller cancelled.' };
+      }
+      if (setup === 'installed') {
+        available = true;
+        return { status: setup };
+      }
+      return { status: setup, message: ' No\u0007\u200d setup allowed. ' };
+    },
+  };
   const liveService = {
     async report(v) {
       events.push({ report: v });
@@ -388,6 +415,7 @@ export async function collect(extension, services, scenario) {
       get(c) {
         if (c === services.BROWSER_AUTHORIZATION_SERVICE) return auth ? authService : undefined;
         if (c === services.BROWSER_LIVE_VIEW_SERVICE) return live ? liveService : undefined;
+        if (c.key === 'felan.runtime.dependencies@1') return setup ? dependencyService : undefined;
         throw Error(c.key);
       },
     },
@@ -442,7 +470,7 @@ export async function collect(extension, services, scenario) {
           'call',
           tool.prepareArguments?.(args) ?? args,
           signal.signal,
-          undefined,
+          (update) => events.push({ update }),
           ctx,
         );
         outcome = { result };
@@ -452,5 +480,5 @@ export async function collect(extension, services, scenario) {
     }
     rows.push({ step, events: events.splice(0), ...outcome });
   }
-  return { registrations, scenario: { name, auth, live, policy, hostMessage, rows } };
+  return { registrations, scenario: { name, auth, live, policy, hostMessage, setup, rows } };
 }

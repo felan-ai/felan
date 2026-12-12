@@ -77,7 +77,7 @@ pub(crate) fn validate_pdf(bytes: &[u8]) -> Result<()> {
 fn diagnostic(s: &str) -> String {
     diagnostic::clean(s, 1000, "no diagnostic output")
 }
-fn check(signal: Option<&CancellationToken>) -> Result<()> {
+pub(crate) fn check(signal: Option<&CancellationToken>) -> Result<()> {
     if signal.is_some_and(CancellationToken::is_cancelled) {
         Err(CANCELLED.into())
     } else {
@@ -100,6 +100,7 @@ pub(crate) async fn document(
     invocation: &Invocation,
     path: &str,
     ext: &str,
+    signal: &CancellationToken,
 ) -> Result<Conversion> {
     let description = diagnostic::json(&Value::String(path.to_owned()));
     let source = runtime
@@ -117,7 +118,15 @@ pub(crate) async fn document(
             )
         })?;
     validate(&source, ext)?;
-    convert(runtime, invocation, &source, ext, &description, None).await
+    convert(
+        runtime,
+        invocation,
+        &source,
+        ext,
+        &description,
+        Some(signal),
+    )
+    .await
 }
 
 fn cache_key(version: &str, ext: &str, source: &[u8]) -> String {

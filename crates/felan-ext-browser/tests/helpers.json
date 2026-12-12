@@ -472,7 +472,7 @@
       },
       "detection": {
         "available": false,
-        "reason": "agent-browser is unavailable (managed: no verified managed installation was found; path: did not report an agent-browser semantic version). Use Felan dependency onboarding or install agent-browser on PATH."
+        "reason": "agent-browser is unavailable (managed: no verified managed installation was found; path: did not report an agent-browser semantic version). Use /dependencies or install agent-browser on PATH."
       }
     },
     {
@@ -485,7 +485,7 @@
       },
       "detection": {
         "available": false,
-        "reason": "agent-browser is unavailable (managed: no verified managed installation was found; path: version 0.1.1 does not match reviewed 0.37.1). Use Felan dependency onboarding or install agent-browser on PATH."
+        "reason": "agent-browser is unavailable (managed: no verified managed installation was found; path: version 0.1.1 does not match reviewed 0.37.1). Use /dependencies or install agent-browser on PATH."
       }
     },
     {
@@ -498,7 +498,7 @@
       },
       "detection": {
         "available": false,
-        "reason": "agent-browser is unavailable (managed: no verified managed installation was found; path: missing xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx). Use Felan dependency onboarding or install agent-browser on PATH."
+        "reason": "agent-browser is unavailable (managed: no verified managed installation was found; path: missing xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx). Use /dependencies or install agent-browser on PATH."
       }
     },
     {
@@ -511,7 +511,7 @@
       },
       "detection": {
         "available": false,
-        "reason": "agent-browser is unavailable (managed: no verified managed installation was found; path: command timed out or was terminated). Use Felan dependency onboarding or install agent-browser on PATH."
+        "reason": "agent-browser is unavailable (managed: no verified managed installation was found; path: command timed out or was terminated). Use /dependencies or install agent-browser on PATH."
       }
     },
     {
@@ -541,7 +541,7 @@
       },
       "detection": {
         "available": false,
-        "reason": "agent-browser is unavailable (path: did not report an agent-browser semantic version). Use Felan dependency onboarding or install agent-browser on PATH."
+        "reason": "agent-browser is unavailable (path: did not report an agent-browser semantic version). Use /dependencies or install agent-browser on PATH."
       }
     },
     {
@@ -554,7 +554,7 @@
       },
       "detection": {
         "available": false,
-        "reason": "agent-browser is unavailable (path: version 0.1.1 does not match reviewed 0.37.1). Use Felan dependency onboarding or install agent-browser on PATH."
+        "reason": "agent-browser is unavailable (path: version 0.1.1 does not match reviewed 0.37.1). Use /dependencies or install agent-browser on PATH."
       }
     },
     {
@@ -567,7 +567,7 @@
       },
       "detection": {
         "available": false,
-        "reason": "agent-browser is unavailable (path: missing xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx). Use Felan dependency onboarding or install agent-browser on PATH."
+        "reason": "agent-browser is unavailable (path: missing xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx). Use /dependencies or install agent-browser on PATH."
       }
     },
     {
@@ -580,7 +580,7 @@
       },
       "detection": {
         "available": false,
-        "reason": "agent-browser is unavailable (path: command timed out or was terminated). Use Felan dependency onboarding or install agent-browser on PATH."
+        "reason": "agent-browser is unavailable (path: command timed out or was terminated). Use /dependencies or install agent-browser on PATH."
       }
     }
   ],

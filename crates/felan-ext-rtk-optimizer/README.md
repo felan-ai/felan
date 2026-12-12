@@ -1,6 +1,6 @@
 # RTK optimizer
 
-`RtkOptimizerExtension` ports `@felan-ai/ext-rtk-optimizer`. It registers `/rtk`, the `rtkOptimizer` configuration, and nine hooks. It registers no model tools or capabilities. It inspects RTK and asks it to rewrite commands with literal arguments through `AgentRuntime::exec`. Installation starts only on an explicit `/rtk install` and depends on the optional `felan.runtime.dependencies` service.
+`RtkOptimizerExtension` ports `@felan-ai/ext-rtk-optimizer`. It registers `/rtk`, the `rtkOptimizer` configuration, and nine hooks. It registers no model tools or capabilities. It inspects RTK and asks it to rewrite commands with literal arguments through `AgentRuntime::exec`. The host can start setup before `/rtk install` runs. The optional `felan.runtime.dependencies` service also reports when setup is in progress. The extension stays quiet while setup runs and checks for RTK again when setup ends.
 
 A host dependency provider can use `RtkOptimizerExtension::inspect_runtime` and `RtkOptimizerExtension::install_managed_rtk`. The installer pins RTK and verifies the reviewed installer digest before it runs a script.
 

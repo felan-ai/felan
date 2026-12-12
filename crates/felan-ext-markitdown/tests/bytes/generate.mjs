@@ -1,7 +1,9 @@
+import { offlineEnvironment } from '../../../../migration/tools/offline-environment.mjs';
 import { access, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 
 const dir = await mkdtemp('/tmp/felan-markitdown-bytes-');
 try {
+  Object.assign(process.env, offlineEnvironment(dir));
   for (const [k,v] of Object.entries({ HOME:'home', FELAN_AGENT_DIR:'agent', PI_CODING_AGENT_DIR:'pi', TMPDIR:'tmp' })) {
     process.env[k] = `${dir}/${v}`;
     await mkdir(process.env[k]);

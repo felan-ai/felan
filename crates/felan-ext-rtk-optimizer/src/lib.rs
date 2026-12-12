@@ -118,10 +118,11 @@ impl Extension for RtkOptimizerExtension {
                 session.suggestions.clear();
                 session.clear_commands();
                 session.missing_warning = false;
+                session.deferred_warning = false;
             }
             if s.config.enabled {
                 s.refresh(false).await;
-                s.warn_missing(ctx)?;
+                s.warn_missing(ctx).await?;
             }
             Ok(None)
         });
@@ -150,7 +151,7 @@ impl Extension for RtkOptimizerExtension {
             if s.config.guard {
                 s.refresh(true).await;
             }
-            s.warn_missing(ctx)?;
+            s.warn_missing(ctx).await?;
             if s.config.source_filter_note() {
                 event.edit_options(|o| {
                     if !o.prompt_guidelines.iter().any(|g| g == SOURCE_FILTER_NOTE) {
@@ -231,6 +232,7 @@ struct Session {
     status: Status,
     revision: u64,
     missing_warning: bool,
+    deferred_warning: bool,
     warnings: Notices,
     suggestions: Notices,
     codex: HashMap<i64, CodexSession>,
@@ -289,7 +291,7 @@ impl Optimizer {
         session.status = status.clone();
         session.revision = session.revision.wrapping_add(1);
         if status.available {
-            session.missing_warning = false;
+            session.deferred_warning = false;
         }
         status
     }
@@ -301,12 +303,32 @@ impl Optimizer {
         Ok(())
     }
 
-    fn warn_missing(&self, ctx: &ExtensionContext) -> Result<()> {
+    async fn warn_missing(&self, ctx: &ExtensionContext) -> Result<()> {
         if !self.config.enabled || !self.config.guard {
             return Ok(());
         }
+        {
+            let session = self.session.lock().unwrap();
+            if session.status.available || session.missing_warning {
+                return Ok(());
+            }
+        }
+        if let Some(dependencies) = &self.dependencies
+            && dependencies.installing("rtk").await
+        {
+            let mut session = self.session.lock().unwrap();
+            if !session.status.available && !session.missing_warning {
+                session.deferred_warning = true;
+            }
+            return Ok(());
+        }
+        let deferred = self.session.lock().unwrap().deferred_warning;
+        if deferred {
+            self.refresh(false).await;
+        }
         let message = {
             let mut s = self.session.lock().unwrap();
+            s.deferred_warning = false;
             if s.status.available || s.missing_warning {
                 return Ok(());
             }
@@ -317,9 +339,11 @@ impl Optimizer {
                 .as_deref()
                 .filter(|e| !e.is_empty())
                 .map_or(String::new(), |e| format!(" ({e})"));
-            format!("{NAME}: rtk is unavailable; command rewriting is bypassed{reason}.")
+            format!(
+                "{NAME}: rtk is unavailable; command rewriting is bypassed{reason}. Install it with /dependencies."
+            )
         };
-        self.warn_once(ctx, &message)
+        notify_context(ctx, UiStatusSeverity::Warning, &message)
     }
 
     async fn rewrite_call(&self, event: &mut ToolCall, ctx: &ExtensionContext) -> Result<()> {
@@ -342,13 +366,13 @@ impl Optimizer {
         let Some(command) = read_command(name, &event.input) else {
             return Ok(());
         };
-        let status = if self.config.guard {
-            self.refresh(true).await
-        } else {
-            self.status()
-        };
+        if self.config.guard {
+            self.refresh(true).await;
+            self.warn_missing(ctx).await?;
+        }
+        let status = self.status();
         if self.config.guard && !status.available {
-            return self.warn_missing(ctx);
+            return Ok(());
         }
         let rewritten =
             match rewrite(self.runtime.as_ref(), command, status.command.as_deref()).await {

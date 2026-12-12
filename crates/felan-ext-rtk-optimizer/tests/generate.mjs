@@ -1,6 +1,7 @@
 import { access, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import crypto from 'node:crypto';
 import { syncBuiltinESMExports } from 'node:module';
+import { offlineEnvironment } from '../../../migration/tools/offline-environment.mjs';
 import { cases } from './cases.mjs';
 
 const original = new URL('../../../packages/ext-rtk-optimizer/dist/', import.meta.url);
@@ -12,6 +13,7 @@ try {
     process.env[key] = `${temp}/${name}`;
     await mkdir(process.env[key]);
   }
+  Object.assign(process.env, offlineEnvironment(temp));
   let available = true;
   try { await Promise.all([access(core), access(new URL('index.js', original))]); }
   catch { available = false; console.warn('SKIP: ext-rtk-optimizer or agent-core dist is missing.'); }
@@ -66,6 +68,7 @@ async function scenario(extension, contract, spec) {
   const commands = {};
   const tools = [], capabilities = [], exec = [], notifications = [], saves = [], setup = [], writes = [];
   const scopes = {};
+  let pending = spec.hostSetup, checks = [];
   let version = spec.version ?? 'rtk 1.0.0';
   const storage = () => {
     const files = new Map(), root = '/agent-storage';
@@ -100,7 +103,11 @@ async function scenario(extension, contract, spec) {
       return reply;
     },
   };
-  const provider = spec.installs && {
+  const provider = (spec.installs || spec.hostSetup) && {
+    ...(spec.hostSetup ? { async installing(request) {
+      checks.push(request);
+      return pending;
+    } } : {}),
     async install(request, { signal }) {
       const outcome = spec.installs[setup.length];
       setup.push({ request, aborted: signal.aborted });
@@ -125,6 +132,10 @@ async function scenario(extension, contract, spec) {
   for (const step of spec.steps) {
     const { op, model, ...event } = structuredClone(step);
     ctx.model = model;
+    if (step.hostSetup) {
+      pending = false;
+      if (step.hostSetup === 'ready') version = 'rtk 0.45.0';
+    }
     let reply;
     if (op === 'command') {
       try { await commands.rtk.handler(step.args, ctx); reply = null; } catch (e) { reply = { error: e.message }; }
@@ -138,7 +149,7 @@ async function scenario(extension, contract, spec) {
       if (op === 'tool_execution_end') reply = event.result;
       if (op === 'before_agent_start') reply = guidelines = event.systemPromptOptions.promptGuidelines;
     }
-    traces.push({ reply, exec: exec.splice(0), notifications: notifications.splice(0), saves: saves.splice(0), writes: writes.splice(0) });
+    traces.push({ reply, exec: exec.splice(0), notifications: notifications.splice(0), saves: saves.splice(0), writes: writes.splice(0), ...(spec.hostSetup ? { installing: checks.splice(0) } : {}) });
   }
   return { spec, registration: { hooks: Object.keys(hooks), commands: Object.entries(commands).map(([name, c]) => [name, c.description]), tools, capabilities }, traces, setup };
 }
