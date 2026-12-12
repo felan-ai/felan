@@ -8,7 +8,7 @@ The coordinating session adds an entry in the commit that fixes the defect or th
 
 | Group | Entries |
 | --- | ---: |
-| Defects of the Rust port | 157 |
+| Defects of the Rust port | 160 |
 | Bugs of the TypeScript original | 19 |
 | Defects of comparison tools, fixtures and recordings | 54 |
 
@@ -23,7 +23,7 @@ Counts by crate or tool are below. The shared WAL readiness check appears under 
 | `felan-catalog` | 2 | 0 | 0 |
 | `felan-cli` | 0 | 1 | 1 |
 | `felan-client` | 2 | 0 | 0 |
-| `felan-daemon` | 64 | 4 | 2 |
+| `felan-daemon` | 67 | 4 | 2 |
 | `felan-daemon-bin` | 5 | 1 | 0 |
 | `felan-engine` | 12 | 0 | 0 |
 | `felan-ext-background-bash` | 2 | 1 | 0 |
@@ -1787,6 +1787,39 @@ Counts by crate or tool are below. The shared WAL readiness check appears under 
 | Cause | The reload did not hold the lock that serializes the opening of sessions, so a restore found the old entry still registered. With one thread the reload does not yield at that point. |
 | Fix | `f06cb4cb` (unit PF3h). With several threads the reload holds the opening lock until the old entry is removed. |
 | Held by | `restore_waits_until_reload_has_removed_the_old_entry` in the same test file, which failed before the fix. |
+
+### R-158 A subagent's result was marked as delivered as soon as its notice was written
+
+| Field | Record |
+| --- | --- |
+| Found | 2026-12-12. The stress run with one root (`stress.mjs --roots 1`): a root session got 31 revisions where the original sends 30, a child 15 where the original sends 13, four times of four. Unit K48 recorded the flow from the original and found the cause. No recording had the flow. |
+| Where | `crates/felan-daemon/src/executions.rs` |
+| Symptom | When a subagent finished, the Rust daemon sent one `run.updated` more to the clients of the subagent's session and one `executions.changed` more to those of both sessions, and it did so before a client that closes the parent at once could do it. The stored revision of both sessions was one higher than the original's. A revision more or fewer is the most frequent difference the check on a copy of the user's store found. |
+| Cause | The original queues the completion notice for the parent and clears `completionPending` on a later delivery attempt, which a timer of 100 ms starts while the parent stays open (`apps/daemon/src/daemon/executions.ts`, `deliver`). The port cleared the flag in the event that wrote the notice into the transcript. |
+| Fix | In the commit of the unit K48. The notice is acknowledged by the next delivery attempt, with the same retry of 100 ms, and not at all when the parent is closed first. |
+| Held by | `migration/session-cases/k48`: `root-and-child` (the client closes the parent at once: 30 and 13 revisions) and `root-and-child-acknowledged` (the parent stays open: 31 and 15), both recorded twice from the original. |
+
+### R-159 A subagent's last messages were sent before its outcome
+
+| Field | Record |
+| --- | --- |
+| Found | 2026-12-12. Unit K48, the same recorded flow: in the first attachment to the child the original sends `run.updated`, `run.updated`, `executions.changed` and then the three last `message.completed`, the Rust daemon the messages first. |
+| Where | `crates/felan-daemon/src/executions.rs` (`run_execution`) |
+| Symptom | A client attached to a subagent saw its final messages, tool status and cursor before the update that says the execution is complete, where the original sends the outcome first. The revisions of those frames differed accordingly. |
+| Cause | The original saves the outcome after the run settles and refreshes the projection after that (`apps/daemon/src/daemon/executions.ts:303-333`). The port refreshed the projection inside `run_execution` before it wrote the outcome. |
+| Fix | In the commit of the unit K48. The outcome is recorded first, then the projection is refreshed, then the completion is delivered to the parent. |
+| Held by | Both cases of `migration/session-cases/k48`, which compare every frame of both attachments. |
+
+### R-160 A notice that displaced a held run did not record the interruption
+
+| Field | Record |
+| --- | --- |
+| Found | 2026-12-12. Unit K48: with R-158 fixed, the recorded case `held-work-resumes` of `migration/session-cases/k37` was one revision short, and a trace of the original's frames showed a `run.updated` with the state `interrupted` that the port did not send. The early acknowledgement of R-158 had made up for the missing revision. |
+| Where | `crates/felan-daemon/src/run_hold.rs` |
+| Symptom | After a restart, when a subagent's completion notice reached a parent whose held run was about to continue, the held run vanished without the update that says it was interrupted. |
+| Cause | The original commits an interruption when a notice has changed the transcript before recovery continues the held run (`apps/daemon/src/daemon/registry.ts:514-534`). The port returned without writing anything. |
+| Fix | In the commit of the unit K48. Recovery interrupts the held run through the path it already has for a failed restore. |
+| Held by | `held-work-resumes` in `migration/session-cases/k37`, which matches on both daemons. |
 
 ## Bugs of the TypeScript original found while porting
 

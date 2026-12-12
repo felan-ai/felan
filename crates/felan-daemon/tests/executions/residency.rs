@@ -249,6 +249,13 @@ async fn pending_completion(evict_child_directly: bool) -> Result<()> {
             observed.send_replace(true);
         }
     }));
+    let (observed, mut changed) = watch::channel(());
+    let unsubscribe = r.subscribe_executions(
+        &root,
+        Arc::new(move |_| {
+            observed.send_replace(());
+        }),
+    );
     parent.closing.store(false, Ordering::Release);
     r.deliver_completions(&root, false)?;
     r.deliver_completions(&root, false)?;
@@ -256,8 +263,15 @@ async fn pending_completion(evict_child_directly: bool) -> Result<()> {
         .await
         .expect("parent did not receive the completion")
         .unwrap();
-    r.deliver_completions(&root, false)?;
-    assert_eq!(f.row(&child)?["execution"]["completionPending"], false);
+    tokio::time::timeout(Duration::from_secs(5), async {
+        while f.row(&child)?["execution"]["completionPending"] == true {
+            changed.changed().await.unwrap();
+        }
+        Ok::<(), Error>(())
+    })
+    .await
+    .expect("parent did not acknowledge the completion")?;
+    unsubscribe();
 
     r.evict_idle_at(|| detached + 60_000).await?;
     assert_eq!(f.row(&child)?["residency"], "evicted");

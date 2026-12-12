@@ -193,9 +193,9 @@ impl Registry {
         } else {
             self.restore(sid).await?
         };
-        // A completion can start a turn as soon as the parent is restored. That turn takes the held run's place.
+        // A completion can change the transcript before recovery continues the held run.
         if !is_execution && self.delivering_execution_completion(sid)? {
-            return Ok(());
+            return self.interrupt_held_run(sid, record["run"]["id"].as_str().unwrap());
         }
         if !e
             .engine

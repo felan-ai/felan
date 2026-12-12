@@ -24,7 +24,7 @@ use sha2::{Digest, Sha256};
 use std::{
     collections::HashMap,
     path::Path,
-    sync::{Arc, Mutex, atomic::Ordering},
+    sync::{Arc, Mutex, Weak, atomic::Ordering},
     time::Duration,
 };
 use time::{OffsetDateTime, format_description::well_known::Rfc3339};
@@ -32,6 +32,7 @@ use tokio::sync::{Mutex as AsyncMutex, watch};
 use uuid::Uuid;
 
 const COMPLETION: &str = "felan-execution-completion";
+const COMPLETION_RETRY: Duration = Duration::from_millis(100);
 const SYNTHESIS: &str = "Stop using tools. Summarize the work completed, findings, and any remaining uncertainty in a concise final response.";
 const PROMPT_BYTES: usize = 128 * 1024;
 
@@ -69,6 +70,11 @@ struct Job {
     turns: u64,
 }
 
+struct QueuedDelivery {
+    id: String,
+    binding: Weak<Entry>,
+}
+
 #[derive(Clone, Copy)]
 enum ExecutionStart {
     Queued { concurrency: usize },
@@ -79,7 +85,7 @@ pub(crate) struct Executions {
     control: AsyncMutex<()>,
     jobs: Mutex<IndexMap<String, Job>>,
     listeners: Arc<Mutex<IndexMap<Uuid, (String, Listener)>>>,
-    deliveries: Mutex<IndexMap<String, String>>,
+    deliveries: Mutex<IndexMap<String, QueuedDelivery>>,
     summaries: records::Summaries,
     pub(crate) previews: Mutex<HashMap<String, String>>,
     key: [u8; 32],
@@ -202,9 +208,7 @@ impl Registry {
         let row = self.direct_execution(parent, id)?;
         let result = records::view(self, &row);
         if acknowledge && row["execution"]["completionPending"] == true {
-            let mut execution = row["execution"].clone();
-            execution["completionPending"] = false.into();
-            self.update_execution(&row, execution)
+            self.acknowledge_execution_completion(&row)
                 .map_err(unavailable)?;
         }
         Ok(result)
@@ -524,7 +528,7 @@ impl Registry {
         self.spawn_execution(&row, entry, ExecutionStart::Held { turns })
     }
 
-    pub(crate) fn abandon_held_execution(&self, id: &str) -> Result<()> {
+    pub(crate) fn abandon_held_execution(self: &Arc<Self>, id: &str) -> Result<()> {
         let row = self.input.store.lock().unwrap().session_metadata(id)?;
         if row
             .get("execution")
@@ -719,10 +723,12 @@ impl Registry {
             if !entry.held.load(Ordering::Acquire) {
                 p.settle_run(s, v, s.session_metadata(id)?["run"]["id"].as_str())?;
             }
-            p.refresh(v, s)
+            Ok(())
         })?;
         let row = self.input.store.lock().unwrap().session_metadata(id)?;
-        if !entry.held.load(Ordering::Acquire) && row["execution"].get("completedAt").is_none() {
+        let finishes =
+            !entry.held.load(Ordering::Acquire) && row["execution"].get("completedAt").is_none();
+        if finishes {
             let response = engine.read_transcript(|t| {
                 t.entries()
                     .skip(start)
@@ -734,18 +740,18 @@ impl Registry {
                 _ if reached_limit => {
                     let message =
                         format!("Execution reached its {} turn limit", request["maxTurns"]);
-                    self.finish_execution(
+                    self.record_execution_outcome(
                         &row,
                         "cancelled",
                         Some(("turn_limit_reached", &message)),
                     )?;
                 }
-                _ if result.is_err() => self.finish_execution(
+                _ if result.is_err() => self.record_execution_outcome(
                     &row,
                     "failed",
                     Some(("internal_error", "Execution failed unexpectedly")),
                 )?,
-                None => self.finish_execution(
+                None => self.record_execution_outcome(
                     &row,
                     "failed",
                     Some((
@@ -763,7 +769,7 @@ impl Registry {
                         "Model request failed: {}",
                         error.chars().take(300).collect::<String>().trim()
                     );
-                    self.finish_execution(
+                    self.record_execution_outcome(
                         &row,
                         "failed",
                         Some(("model_request_failed", &message)),
@@ -774,23 +780,42 @@ impl Registry {
                         "Execution ended without a final response ({})",
                         text(&m["stopReason"])
                     );
-                    self.finish_execution(&row, "failed", Some(("internal_error", &message)))?;
+                    self.record_execution_outcome(
+                        &row,
+                        "failed",
+                        Some(("internal_error", &message)),
+                    )?;
                 }
-                Some(m) if records::result_text(m).trim().is_empty() => self.finish_execution(
-                    &row,
-                    "failed",
-                    Some((
-                        "internal_error",
-                        "Execution completed without a final result",
-                    )),
-                )?,
-                Some(_) => self.finish_execution(&row, "completed", None)?,
+                Some(m) if records::result_text(m).trim().is_empty() => self
+                    .record_execution_outcome(
+                        &row,
+                        "failed",
+                        Some((
+                            "internal_error",
+                            "Execution completed without a final result",
+                        )),
+                    )?,
+                Some(_) => self.record_execution_outcome(&row, "completed", None)?,
             }
+        }
+        entry.projection.with_state(|p, v, s| p.refresh(v, s))?;
+        if finishes {
+            self.deliver_completions(text(&row["parent"]), false)?;
         }
         Ok(())
     }
 
     fn finish_execution(
+        self: &Arc<Self>,
+        row: &Value,
+        outcome: &str,
+        failure: Option<(&str, &str)>,
+    ) -> Result<()> {
+        self.record_execution_outcome(row, outcome, failure)?;
+        self.deliver_completions(text(&row["parent"]), false)
+    }
+
+    fn record_execution_outcome(
         &self,
         row: &Value,
         outcome: &str,
@@ -806,8 +831,7 @@ impl Registry {
             e["error"] = json!({"code":code,"message":message});
         }
         e["completionPending"] = json!(e["request"]["notifyOnCompletion"] == true);
-        self.update_execution(row, e)?;
-        self.deliver_completions(text(&row["parent"]), false)
+        self.update_execution(row, e)
     }
 
     pub(crate) async fn steer_execution(
@@ -914,7 +938,7 @@ impl Registry {
     }
 
     pub(crate) async fn cancel_execution_tree(
-        &self,
+        self: &Arc<Self>,
         id: &str,
         outcome: &str,
         code: &str,
@@ -952,7 +976,7 @@ impl Registry {
         Ok(())
     }
 
-    pub(crate) async fn close_tree(&self, id: &str) -> Result<()> {
+    pub(crate) async fn close_tree(self: &Arc<Self>, id: &str) -> Result<()> {
         let descendants = {
             let _opening = self.opening.lock().await;
             let children = self.execution_rows(id, true)?;
@@ -1035,9 +1059,7 @@ impl Registry {
             };
             let turn = event["type"] == "turn_end";
             let settled = event["type"] == "agent_settled";
-            let completion =
-                event["type"] == "message_end" && event["message"]["customType"] == COMPLETION;
-            if !turn && !settled && !completion {
+            if !turn && !settled {
                 return;
             }
             let aborted = event["message"]["stopReason"] == "aborted";
@@ -1100,15 +1122,20 @@ impl Registry {
         Ok(rows.iter().any(|row| {
             deliveries
                 .get(text(&row["id"]))
-                .is_some_and(|delivery| row["execution"]["deliveryId"] == delivery.as_str())
+                .is_some_and(|delivery| row["execution"]["deliveryId"] == delivery.id)
         }))
     }
 
-    fn deliver_completions(&self, parent: &str, at_turn_end: bool) -> Result<()> {
+    fn deliver_completions(self: &Arc<Self>, parent: &str, at_turn_end: bool) -> Result<()> {
         self.deliver_completions_at(parent, at_turn_end, false)
     }
 
-    fn deliver_completions_at(&self, parent: &str, at_turn_end: bool, aborted: bool) -> Result<()> {
+    fn deliver_completions_at(
+        self: &Arc<Self>,
+        parent: &str,
+        at_turn_end: bool,
+        aborted: bool,
+    ) -> Result<()> {
         let Ok(entry) = self.entry(parent) else {
             return Ok(());
         };
@@ -1130,6 +1157,7 @@ impl Registry {
             return Ok(());
         }
         let mut notices = Vec::new();
+        let binding = Arc::downgrade(&entry);
         for row in rows
             .iter()
             .filter(|r| r["execution"]["completionPending"] == true)
@@ -1137,33 +1165,30 @@ impl Registry {
             let e = &row["execution"];
             let id = text(&row["id"]);
             let delivery = text(&e["deliveryId"]);
-            let persisted = entry.engine.read_transcript(|t| {
-                t.entries().any(|m| {
-                    if m["type"] != "custom_message" || m["customType"] != COMPLETION {
-                        return false;
-                    }
-                    let details = &m["details"];
-                    details["notice"]["deliveryId"] == delivery
-                        || details["notices"]
-                            .as_array()
-                            .is_some_and(|a| a.iter().any(|n| n["deliveryId"] == delivery))
-                })
-            });
-            if persisted && !closing {
-                self.executions.deliveries.lock().unwrap().shift_remove(id);
-                let mut updated = e.clone();
-                updated["completionPending"] = false.into();
-                self.update_execution(row, updated)?;
-            } else if !persisted
-                && (at_turn_end || !active && !closing)
+            if self
+                .executions
+                .deliveries
+                .lock()
+                .unwrap()
+                .get(id)
+                .is_some_and(|queued| queued.id == delivery && queued.binding.ptr_eq(&binding))
+            {
+                continue;
+            }
+            if completion_persisted(&entry, delivery) {
+                if !closing {
+                    self.acknowledge_execution_completion(row)?;
+                }
+            } else if (at_turn_end || !active && !closing)
                 && !(closing && e["error"]["code"] == "host_shutdown")
             {
-                let mut deliveries = self.executions.deliveries.lock().unwrap();
-                if deliveries.get(id).is_some_and(|d| d == delivery) {
-                    continue;
-                }
-                deliveries.insert(id.into(), delivery.into());
-                drop(deliveries);
+                self.executions.deliveries.lock().unwrap().insert(
+                    id.into(),
+                    QueuedDelivery {
+                        id: delivery.into(),
+                        binding: binding.clone(),
+                    },
+                );
                 let view = records::view(self, row);
                 let mut notice = json!({"deliveryId":delivery,"executionId":id,"parentSessionId":parent,"label":view.label,"status":e["outcome"]});
                 if matches!(view.state, ExecutionState::Completed)
@@ -1228,10 +1253,102 @@ impl Registry {
                     },
                 )
                 .map_err(|e| Error::new("unavailable", e))?;
+            self.retry_completion_receipts(parent, &entry, &notices);
             if aborted {
                 entry.projection.with_state(|p, v, s| p.refresh(v, s))?;
             }
         }
         Ok(())
     }
+
+    fn acknowledge_execution_completion(&self, row: &Value) -> Result<()> {
+        self.executions
+            .deliveries
+            .lock()
+            .unwrap()
+            .shift_remove(text(&row["id"]));
+        let mut updated = row["execution"].clone();
+        updated["completionPending"] = false.into();
+        self.update_execution(row, updated)
+    }
+
+    fn retry_completion_receipts(
+        self: &Arc<Self>,
+        parent: &str,
+        entry: &Arc<Entry>,
+        notices: &[Value],
+    ) {
+        // A queued notice is acknowledged by the next delivery attempt, not by the event that writes it.
+        let registry = Arc::downgrade(self);
+        let binding = Arc::downgrade(entry);
+        let parent = parent.to_owned();
+        let mut pending = notices
+            .iter()
+            .map(|n| {
+                (
+                    text(&n["executionId"]).to_owned(),
+                    text(&n["deliveryId"]).to_owned(),
+                )
+            })
+            .collect::<Vec<_>>();
+        tokio::spawn(async move {
+            while !pending.is_empty() {
+                tokio::time::sleep(COMPLETION_RETRY).await;
+                let (Some(r), Some(entry)) = (registry.upgrade(), binding.upgrade()) else {
+                    break;
+                };
+                if entry.closing.load(Ordering::Acquire)
+                    || !r.entry(&parent).is_ok_and(|e| Arc::ptr_eq(&e, &entry))
+                {
+                    break;
+                }
+                pending.retain(|(id, delivery)| {
+                    let Ok(row) = r.direct_execution(&parent, id) else {
+                        return false;
+                    };
+                    if row["execution"]["completionPending"] != true
+                        || row["execution"]["deliveryId"] != *delivery
+                    {
+                        return false;
+                    }
+                    if !completion_persisted(&entry, delivery) {
+                        return true;
+                    }
+                    if let Err(error) = r.acknowledge_execution_completion(&row) {
+                        eprintln!(
+                            "Execution receipt failed: {}",
+                            crate::admission::diagnostic_message(&error.message)
+                        );
+                    }
+                    false
+                });
+            }
+            if let Some(r) = registry.upgrade() {
+                let mut deliveries = r.executions.deliveries.lock().unwrap();
+                for (id, delivery) in pending {
+                    if deliveries
+                        .get(&id)
+                        .is_some_and(|d| d.id == delivery && d.binding.ptr_eq(&binding))
+                    {
+                        deliveries.shift_remove(&id);
+                    }
+                }
+            }
+        });
+    }
+}
+
+fn completion_persisted(entry: &Entry, delivery: &str) -> bool {
+    entry.engine.read_transcript(|t| {
+        t.entries().any(|m| {
+            if m["type"] != "custom_message" || m["customType"] != COMPLETION {
+                return false;
+            }
+            let details = &m["details"];
+            details["notice"]["deliveryId"] == delivery
+                || details["notices"]
+                    .as_array()
+                    .is_some_and(|a| a.iter().any(|n| n["deliveryId"] == delivery))
+        })
+    })
 }
