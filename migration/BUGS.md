@@ -8,7 +8,7 @@ The coordinating session adds an entry in the commit that fixes the defect or th
 
 | Group | Entries |
 | --- | ---: |
-| Defects of the Rust port | 147 |
+| Defects of the Rust port | 148 |
 | Bugs of the TypeScript original | 19 |
 | Defects of comparison tools, fixtures and recordings | 52 |
 
@@ -41,6 +41,7 @@ Counts by crate or tool are below. The shared WAL readiness check appears under 
 | `felan-models-google` | 0 | 0 | 1 |
 | `felan-models-responses` | 2 | 0 | 0 |
 | `felan-runtime` | 1 | 0 | 0 |
+| `felan-tls` | 1 | 0 | 0 |
 | `felan-tui` | 32 | 4 | 0 |
 | `felan-tui-agents` | 0 | 1 | 0 |
 | `felan-tui-dialogs` | 0 | 2 | 0 |
@@ -1673,6 +1674,17 @@ Counts by crate or tool are below. The shared WAL readiness check appears under 
 | Cause | The subscription of the sessions service registered the execution listener only. The original also registers a listener on the session and reports `history` for every update the session publishes. |
 | Fix | `5e930555`. That commit made one call for a burst of updates and declared it as a difference; a measurement showed no gain (`migration/tools/perf-compare/README.md`), so the commit after it calls the extension for every update, as the original does. |
 | Held by | The test `sessions_subscription_notifies_only_its_session_after_commit` of the daemon. |
+
+### R-148 The port ignored `NODE_EXTRA_CA_CERTS`
+
+| Field | Record |
+| --- | --- |
+| Found | 2026-12-12. Unit L1d, asked what the port does with the variable before the TLS library changed on Linux. |
+| Where | Every crate that builds an HTTP client or opens a WebSocket, now `felan-tls` |
+| Symptom | A user behind a proxy that re-signs TLS sets `NODE_EXTRA_CA_CERTS` to the proxy's certificate authority, and the original then reaches its providers. The Rust build did not read the variable, so every provider call failed with a certificate error unless the authority was also in the system's store. |
+| Cause | Node adds the certificates of that file to its trust at start. The port built its clients with the trust of native-tls alone, and no code named the variable. |
+| Fix | In the commit of the unit L1d. `felan_tls::http_client_builder()` and `felan_tls::connect_websocket()` add the certificates of the file to the system's, on both TLS libraries. |
+| Held by | The probe `packaging/tls.sh`, which starts an HTTPS and a WebSocket server with an authority made for the run: rejected by default and accepted with the variable set, 4 checks on native-tls and 8 on rustls, against Node 22 as the reference. |
 
 ## Bugs of the TypeScript original found while porting
 
