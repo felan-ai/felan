@@ -1,0 +1,32 @@
+{
+  "caseSensitive": {
+    "events": [
+      "entered",
+      "second write",
+      "independent",
+      "first write"
+    ],
+    "content": "first"
+  },
+  "windows": {
+    "events": [
+      "entered",
+      "independent",
+      "first write",
+      "second write"
+    ],
+    "content": "second"
+  },
+  "canonicalWindows": [
+    {
+      "verbatim": "\\\\?\\C:\\Some\\Äntwort.txt",
+      "ordinary": "C:/Some/Äntwort.txt",
+      "key": "c:\\some\\äntwort.txt"
+    },
+    {
+      "verbatim": "\\\\?\\UNC\\Server\\Share\\Äntwort.txt",
+      "ordinary": "//Server/Share/Äntwort.txt",
+      "key": "\\\\server\\share\\äntwort.txt"
+    }
+  ]
+}

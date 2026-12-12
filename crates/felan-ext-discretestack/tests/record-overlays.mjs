@@ -56,7 +56,7 @@ try {
   console.log(`DiscreteStack: ${cases.length} overlay cases, ${cases.reduce((n, c) => n + c.models.length, 0)} models.`);
 } catch (error) {
   if (error.code !== 'ERR_MODULE_NOT_FOUND') throw error;
-  console.log('Skipping regeneration: built Felan or Pi 1.7.0 is missing.');
+  console.log('Skipping regeneration: built Felan or Pi 1.10.0 is missing.');
 } finally {
   await rm(temp, { recursive: true, force: true });
 }

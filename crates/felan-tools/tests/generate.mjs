@@ -10,12 +10,17 @@ import {
 } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { crc32, deflateSync } from 'node:zlib';
+import { offlineEnvironment } from '../../../migration/tools/offline-environment.mjs';
 
 const tmp = await realpath(await mkdtemp('/tmp/felan-tools-'));
 try {
   const cwd = join(tmp, 'workspace');
+  Object.assign(process.env, offlineEnvironment(tmp, { path: process.env.PATH }));
+  process.env.PI_OFFLINE = '1';
   process.env.HOME = join(tmp, 'home');
   process.env.FELAN_AGENT_DIR = join(tmp, 'agent');
+  process.env.PI_CODING_AGENT_DIR = process.env.FELAN_AGENT_DIR;
+  globalThis.fetch = async () => { throw Error('Unexpected network request'); };
   await mkdir(process.env.HOME);
   await mkdir(process.env.FELAN_AGENT_DIR);
   await mkdir(join(tmp, 'session'));
@@ -441,6 +446,9 @@ try {
   const { withFileMutationQueue } = await import(
     '../../../packages/agent-core/node_modules/@earendil-works/pi-coding-agent/dist/core/tools/file-mutation-queue.js'
   );
+  const { getPathComparisonKey } = await import(
+    '../../../packages/agent-core/node_modules/@earendil-works/pi-coding-agent/dist/utils/paths.js'
+  );
   const events = [];
   const start = Promise.withResolvers(), resume = Promise.withResolvers();
   const target = join(tmp, 'target'), alias = join(tmp, 'alias');
@@ -468,6 +476,58 @@ try {
   resume.resolve();
   await second;
   await save('./queue.json', { events, error: await first });
+  async function recordMissing(windows) {
+    const root = join(tmp, windows ? 'windows-queue' : 'unix-queue');
+    await mkdir(root);
+    const target = join(root, 'Äntwort.txt');
+    const alternate = join(root, 'äNTWORT.TXT');
+    const events = [];
+    const start = Promise.withResolvers(), resume = Promise.withResolvers();
+    const first = withFileMutationQueue(target, async () => {
+      events.push('entered');
+      start.resolve();
+      await resume.promise;
+      events.push('first write');
+      await writeFile(target, 'first');
+    });
+    let second;
+    try {
+      await Promise.race([start.promise, first]);
+      second = withFileMutationQueue(alternate, async () => {
+        events.push('second write');
+        // Keep the writes on one file even when the recording runs on a case-sensitive volume.
+        await writeFile(target, 'second');
+      });
+      if (!windows) await second;
+      await withFileMutationQueue(
+        join(root, 'independent'),
+        async () => events.push('independent'),
+      );
+      resume.resolve();
+      await Promise.all([first, second]);
+      return { events, content: await readFile(target, 'utf8') };
+    } finally {
+      resume.resolve();
+      await Promise.allSettled([first, second]);
+    }
+  }
+  const platform = Object.getOwnPropertyDescriptor(process, 'platform');
+  try {
+    Object.defineProperty(process, 'platform', { value: 'linux' });
+    const caseSensitive = await recordMissing(false);
+    Object.defineProperty(process, 'platform', { value: 'win32' });
+    const canonicalWindows = [
+      [String.raw`\\?\C:\Some\Äntwort.txt`, 'C:/Some/Äntwort.txt'],
+      [String.raw`\\?\UNC\Server\Share\Äntwort.txt`, '//Server/Share/Äntwort.txt'],
+    ].map(([verbatim, ordinary]) => ({ verbatim, ordinary, key: getPathComparisonKey(ordinary) }));
+    await save('./queue-missing.json', {
+      caseSensitive,
+      windows: await recordMissing(true),
+      canonicalWindows,
+    });
+  } finally {
+    Object.defineProperty(process, 'platform', platform);
+  }
   await save('./oracle.json', { tree, cases });
   console.log(
     `Recorded ${tools.length} definitions and ${cases.length} cases.`,
