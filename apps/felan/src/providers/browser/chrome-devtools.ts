@@ -48,7 +48,12 @@ export async function inspectChromeRemoteDebugging(
     : undefined);
   if (!run) return unavailable('This host cannot verify ownership of local Chrome.');
   try {
-    const processes = await run('/bin/ps', ['-ww', '-u', String(userId), '-o', 'pid=,uid=,comm='], signal);
+    // Listing every user process can exceed the inspection output limit on a busy machine.
+    const candidates = (await run('/usr/bin/pgrep', ['-x', '-U', String(userId), 'Google Chrome'], signal)).split('\n').filter(Boolean);
+    if (!candidates.every(id => /^[1-9][0-9]*$/u.test(id))) return unavailable('Chrome process ownership could not be verified.');
+    const processes = candidates.length
+      ? await run('/bin/ps', ['-ww', '-p', candidates.join(','), '-o', 'pid=,uid=,comm='], signal)
+      : '';
     const applications = [
       '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
       join(home, 'Applications', 'Google Chrome.app', 'Contents', 'MacOS', 'Google Chrome'),
@@ -159,7 +164,7 @@ async function runReadOnlyCommand(runtime: AgentRuntime, command: string, args: 
   signal.throwIfAborted();
   if (result.killed || result.truncated) throw new Error('Chrome process inspection was interrupted.');
   if (result.code === 0) return result.stdout;
-  if (command === '/usr/sbin/lsof' && result.code === 1 && !result.stdout) return '';
+  if ((command === '/usr/sbin/lsof' || command === '/usr/bin/pgrep') && result.code === 1 && !result.stdout) return '';
   throw new Error('Chrome process inspection failed.');
 }
 

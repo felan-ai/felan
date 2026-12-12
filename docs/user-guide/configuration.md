@@ -85,7 +85,7 @@ browser and Powerline extensions:
     }
   },
   "felanSubagents": {
-    "concurrency": 4,
+    "concurrency": 10,
     "maxDepth": 3
   },
   "felanClassifier": {
@@ -110,7 +110,7 @@ Defaults:
   Felan Code next constructs a root session;
 - response output style is `concise`;
 - classifier model selection is `auto`;
-- subagent concurrency is `4` and maximum nesting depth is `3`;
+- subagent concurrency is `10` and maximum nesting depth is `3`;
 - editor horizontal padding is `1`;
 - tool display is `grouped`;
 - Fusion has no participant models until selected in the interactive TUI;
@@ -610,7 +610,7 @@ deny the request instead of waiting for input. Explicit `/prewalk` is already
 user intent and bypasses this gate. The local `/settings` screen edits these
 values and persists them to `settings.json`.
 
-`entryApproval` accepts `ask`, `allow`, or `deny`. `planReview` accepts
+`entryApproval` accepts `ask`, `allow`, or `deny`, and defaults to `deny`. `planReview` accepts
 `inherit`, `ask`, or `skip`: `inherit` asks when `entryApproval` is `ask` and
 skips otherwise. The example above uses the unattended policy explicitly, so
 model entry is allowed and plan review is skipped.

@@ -3,18 +3,28 @@ import type { UiInput, UiValues } from '@felan-ai/session-protocol';
 import type { InteractionPresenterUi } from '../client/presenters.js';
 import { uiText, type GenericUiDriver } from '../client/ui.js';
 
+type Choice = { readonly id: string; readonly label: string };
+
 export function createGenericTuiDriver(ui: InteractionPresenterUi): GenericUiDriver {
-  const choose = async (message: string, choices: readonly { id: string; label: string }[], signal: AbortSignal) => {
-    if (!await readText(ui, message, signal)) return undefined;
-    const labels = choices.map((choice, index) => `${index + 1}. ${choice.label}`);
-    const result = await ui.select('Choose an action', labels, { signal });
+  const pick = async (title: string, choices: readonly Choice[], labels: string[], signal: AbortSignal) => {
+    const result = await ui.select(title, labels, { signal });
     if (signal.aborted || result === undefined) return undefined;
     const index = labels.indexOf(result);
     if (index < 0) throw new Error('Unknown UI selection.');
     return choices[index]!.id;
   };
+  const numbered = (choices: readonly Choice[]) => choices.map((choice, index) => `${index + 1}. ${choice.label}`);
   return {
-    choose,
+    choose: async (message, choices, signal) => {
+      if (!await readText(ui, message, signal)) return undefined;
+      return pick('Choose an action', choices, numbered(choices), signal);
+    },
+    decide: async (title, message, choices, signal) => {
+      const plain = choices.map(choice => choice.label);
+      // The selector returns the chosen label, so repeated labels need numbers to stay distinct.
+      const labels = new Set(plain).size === plain.length ? plain : numbered(choices);
+      return pick(message ? `${title}\n\n${message}` : title, choices, labels, signal);
+    },
     display: async (message, signal) => { await readText(ui, message, signal); },
     fields: async (message: string, input: UiInput, signal: AbortSignal): Promise<UiValues | undefined> => {
       const values: UiValues = Object.create(null);

@@ -99,7 +99,7 @@ export const PREWALK_CONFIG = defineExtensionConfig({
     }),
     restorePlanner: configField.boolean({ default: true, description: 'Restore the planner after implementation' }),
     entryApproval: configField.enum(['ask', 'allow', 'deny'], {
-      default: 'ask', description: 'Approval policy for model-entered Prewalk',
+      default: 'deny', description: 'Approval policy for model-entered Prewalk',
     }),
     planReview: configField.enum(['inherit', 'ask', 'skip'], {
       default: 'inherit', description: 'Plan review policy; inherit asks when entry approval asks',
