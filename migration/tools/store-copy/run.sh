@@ -9,6 +9,7 @@ usage() {
     echo '       run.sh --reuse PREFIX --output /tmp/NEW-DIRECTORY [--show SESSION VIEW]' >&2
     echo '       --pace MILLISECONDS waits that long after each session, so that a fast daemon does not hold every session loaded at once.' >&2
     echo '       --rust-env NAME=VALUE sets a variable for the Rust daemon only, for an experiment. The report names it.' >&2
+    echo '       --rejection-sample prints the raw message of the first rejection of each code and class, on standard error.' >&2
     echo '       run.sh --remove PREFIX' >&2
     exit 2
 }
@@ -21,6 +22,7 @@ input= output= synthetic=0 timeout=300 keep_cache=0 keep_volumes=0 reuse= remove
 taken=()
 rust_env=()
 pace=0
+sample=0
 selected=()
 while (($#)); do
     case $1 in
@@ -36,6 +38,7 @@ while (($#)); do
         --take) (($# >= 2)) || usage; taken+=("$2"); shift ;;
         --rust-env) (($# >= 2)) || usage; rust_env+=("$2"); shift ;;
         --pace) (($# >= 2)) || usage; pace=$2; shift ;;
+        --rejection-sample) sample=1 ;;
         --show) (($# >= 3)) || usage; selected=("$2" "$3"); shift 2 ;;
         --synthetic) synthetic=1 ;;
         -*) usage ;;
@@ -209,7 +212,7 @@ run_one() {
         return 0
     fi
     [[ -z $only || ,$only, == *,$name,* ]] || return 1
-    private_run -e "RUST_DAEMON_ENV=${rust_env[*]-}" -e "SESSION_PACE_MS=$pace" --mount "type=volume,source=$source,target=/base,readonly" \
+    private_run -e "RUST_DAEMON_ENV=${rust_env[*]-}" -e "SESSION_PACE_MS=$pace" -e "REJECTION_SAMPLE=$sample" --mount "type=volume,source=$source,target=/base,readonly" \
         --mount "type=volume,source=$prefix-$name,target=/out" "$image" bash -euc \
         'chmod 700 /out; exec node "$@"' bash "$program" run "$kind" "$((timeout * 1000))" "$persist" $limit
 }

@@ -146,6 +146,9 @@ made. Only `--show SESSION VIEW` prints the normalized values at the first
 matching difference, on standard output. Do not redirect that output to a shared
 log or use it without permission to see those values. To use it after a run,
 rerun the comparison with the session label and view from the report.
+`--rejection-sample` prints the raw message of the first rejection of each code and
+class on standard error, under the same condition: a daemon's message can name a
+path or a session.
 
 ## Check with a synthetic store
 

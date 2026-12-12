@@ -9,6 +9,7 @@ import { digest, sessionLabel } from './canonical.mjs';
 const codes = new Set(`invalid_request unsupported_operation protocol_mismatch unavailable authentication_required busy
  request_conflict stale_request expired not_found forbidden already_resolved storage_failure ownership_lost resync_required
  indeterminate request_capacity target_mismatch worker_failed invalid_target internal`.trim().split(/\s+/));
+const sampled = new Set();
 function observed(frame) {
   if (frame.outcome === 'accepted') return { outcome: frame.outcome, result: frame.result };
   const { code, message } = frame.error ?? {};
@@ -18,6 +19,10 @@ function observed(frame) {
     [/permission|forbidden|owned/i, 'permission'], [/model|provider/i, 'model-provider'],
     [/worker/i, 'worker'], [/unavailable/i, 'unavailable'], [/revision|resync/i, 'resync'],
   ].find(([re]) => re.test(message))?.[1] ?? 'other';
+  if (process.env.REJECTION_SAMPLE === '1' && !sampled.has(`${code} ${messageClass}`)) {
+    sampled.add(`${code} ${messageClass}`);
+    console.error(`rejection sample, ${code}, ${messageClass}: ${String(message).slice(0, 400)}`);
+  }
   return {
     outcome: frame.outcome,
     error: { code: codes.has(code) ? code : typeof code === 'string' ? `code-${digest(code).slice(0, 16)}` : 'unknown', messageClass },
