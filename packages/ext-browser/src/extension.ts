@@ -1,4 +1,4 @@
-import { associateExtensionConfig, type ConfiguredFelanExtension, type FelanExtensionAPI } from '@felan-ai/agent-core';
+import { associateExtensionConfig, RUNTIME_DEPENDENCIES_SERVICE, type ConfiguredFelanExtension, type FelanExtensionAPI } from '@felan-ai/agent-core';
 import { createBrowserExtension } from './index.js';
 import { BROWSER_CONFIG } from './config.js';
 import { BROWSER_AUTHORIZATION_SERVICE, BROWSER_LIVE_VIEW_SERVICE } from './service.js';
@@ -20,7 +20,7 @@ const extension = Object.assign((pi: FelanExtensionAPI) => {
     },
     ...liveViewOption,
   })(pi);
-}, { serviceRequirements: { optional: [BROWSER_AUTHORIZATION_SERVICE, BROWSER_LIVE_VIEW_SERVICE] } }) satisfies ConfiguredFelanExtension;
+}, { serviceRequirements: { optional: [BROWSER_AUTHORIZATION_SERVICE, BROWSER_LIVE_VIEW_SERVICE, RUNTIME_DEPENDENCIES_SERVICE] } }) satisfies ConfiguredFelanExtension;
 
 associateExtensionConfig(extension, BROWSER_CONFIG);
 export default extension;

@@ -114,7 +114,7 @@ def interrupted(signum, frame):
 
 def dismiss_dialog():
     global plain_tail
-    if re.search(r'manage optional extensions|escape decides later|enter\s+select', plain_tail, re.I):
+    if re.search(r'enter\s+select', plain_tail, re.I):
         os.write(fd, b'\x1b')
         plain_tail = ''
         return True

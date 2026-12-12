@@ -51,7 +51,6 @@ browser and Powerline extensions:
     "claudeCode": true,
     "discretestack": true,
     "rtkOptimizer": true,
-    "codebaseMemory": true,
     "markitdown": true,
     "context": true,
     "contextView": true,
@@ -66,7 +65,6 @@ browser and Powerline extensions:
   "extensionConfig": {
     "prewalk": { "entryApproval": "allow", "planReview": "skip" },
     "outputStyle": { "style": "concise" },
-    "codebaseMemory": { "maxCacheBytes": 0 },
     "codex": { "verbosity": "low", "forceCachedWebSockets": true, "postAgentRunCompaction": true, "imageGeneration": true },
     "claude-code": { "plan": "pro", "longContextExtraUsage": false },
     "sessionCompaction": {
@@ -202,10 +200,17 @@ Felan model tools remain available through their normal policy-governed paths.
 Nested calls use the normal validation, tool hooks, cancellation, and audit
 pipeline; code mode does not isolate tools from the host's permissions.
 
-The configuration keeps Pi's object shape and preserves other native fields,
-such as `codemode.inlineBudget`. Avoid loading a second code-mode factory through
-an explicit Pi extension when using the built-in integration. `off` controls
-Felan's integration, not separately loaded extensions.
+Pi lists callable tools in a `codemode` system-prompt section, not in the tool
+description. `codemode.inlineBudget` defaults to `0`, so declarations are looked
+up with `api()` unless already shown. In `only` mode, declarations for active
+direct tools hidden from the model's tool list are still included in that section.
+Felan preserves an explicit `codemode.inlineBudget` setting.
+
+Avoid loading a second code-mode factory through an explicit Pi extension when
+using the built-in integration. `off` controls Felan's integration, not separately
+loaded extensions. If an external extension used `codemode`'s `reachesTools` in
+its `tool_call` handler to register tools late, migrate it to Pi's
+[`registerPendingNamespace()` API](https://github.com/earendil-works/pi/blob/v1.10.0/packages/coding-agent/docs/extensions.md#piregisterpendingnamespacenamespace-ready--pigetpendingnamespaces).
 
 ### Runtime resources and session behavior
 
@@ -346,16 +351,14 @@ persistent save controls while session selection and local display remain usable
 The local provider supports global writes, not project writes. No cloud provider
 is included.
 
-The dependency manager stores its revisioned onboarding manifest under
-`felanTui.onboarding`. It is internal state; prefer `/dependencies` over editing
-it directly. During interactive startup, before the login prompt, missing managed
-installers appear in one checklist with recommended items preselected; submitting
-a checked item authorizes installation and unchecked items use their safe
-fallback. Escape leaves the current pass pending.
-Available and non-installable dependencies resolve without another prompt. A
-complete manifest prevents the onboarding manager from probing external
-dependencies during normal startup. The full resource view reports extensions as
-enabled, disabled, or setup required without probing them.
+The host controls managed installation through `policy.dependencyInstalls`
+in `host.json`. Felan's packaged configuration uses `allow`; a configuration
+that omits the field uses `ask`. Setting `FELAN_DEPENDENCY_INSTALLS` to `ask`
+or `deny` in the environment that starts the daemon tightens the policy without
+editing `host.json`. Use `/dependencies` to see add-on status,
+request an install or retry, and change built-in extension enablement. See
+[runtime dependencies](../reference/runtime-dependencies.md) for all policy
+values and install timing.
 
 ## Application prompt append
 
@@ -804,11 +807,10 @@ are not provider-specific.
 
 ### Claude Code provider
 
-`builtinExtensions.claudeCode` enables the built-in, but models register only
-when the managed Agent SDK is installed on a supported host. Run
-`/claude-code install`, then start a new session or reload. Claude Code login
-is separate from Felan provider credentials: run `claude`, then `/login`, on
-the machine running the daemon.
+`builtinExtensions.claudeCode` enables the built-in. Models require Claude
+Code 2.1.322 or later, installed and signed in on the macOS or Linux machine
+running the daemon. Felan does not install it. Sign in by running `claude`,
+then `/login` in Claude Code. Start a new Felan session or reload afterward.
 
 Use `/settings` or `extensionConfig["claude-code"]` for these fields:
 
@@ -819,14 +821,14 @@ Use `/settings` or `extensionConfig["claude-code"]` for these fields:
 | `forceTwoHundredK` | `[]` | Array of model IDs limited to 200K context, without `claude-code/` or `[1m]`. |
 | `strictMcpConfig` | `true` | Ignore local Claude Code MCP configuration and use Felan's tools. Claude.ai-connected MCP servers remain disabled. |
 | `autoMemoryEnabled` | `false` | Enable Claude Code auto-memory in addition to Felan memory. |
-| `pathToClaudeCodeExecutable` | unset | Optional absolute path to `claude` instead of the SDK-bundled binary. |
+| `pathToClaudeCodeExecutable` | unset | Absolute path to the `claude` executable Felan runs instead of looking on `PATH`. |
 | `inheritAnthropicEnvironment` | `false` | Preserve exported `ANTHROPIC_API_KEY`, `ANTHROPIC_AUTH_TOKEN`, and `ANTHROPIC_BASE_URL` in the child; otherwise remove them to use Claude plan login. |
 
 Unknown fields and invalid values are rejected. Settings apply on activation
 in a new session or reload; the bridge uses process-wide settings, so the
 latest activation governs subsequent queries in a shared daemon. Environment
-inheritance can change authentication, destination, and billing. Zero model
-prices in Felan do not mean free usage or guaranteed plan eligibility.
+inheritance can change authentication, destination, and billing. Felan's cost
+estimate does not determine your bill or guarantee plan eligibility.
 
 See the [Claude Code guide](claude-code.md) for setup, compatibility, privacy,
 long-context behavior, and troubleshooting.
@@ -962,25 +964,6 @@ unflushed RTK command-output savings. These are API-equivalent estimates, not
 provider billing; see [Efficient execution and savings](../concepts/efficient-execution.md).
 Large lossy results use a recoverable head-and-tail preview; failed results and
 complete JSON payloads are protected from false-success or mid-document cuts.
-
-### Codebase Memory
-
-`extensionConfig.codebaseMemory.maxCacheBytes` is a non-negative integer. The
-default `0` selects the runtime policy: 2 GiB for the local host and 500 MiB for
-Docker or Daytona. A positive value overrides that limit. Codebase Memory uses
-agent-scoped cache storage on the local host and session-scoped storage in
-cloud workspaces, starts one background index without delaying session startup,
-and refreshes only after `/codebase-memory refresh` or a model
-`index_repository` request; it does not watch files. Set the optional
-`extensionConfig.codebaseMemory.autoIndexPath` to an absolute directory when a
-host should index an aggregate such as `/work/repos` instead of its Git root.
-Daemon coordination is derived from the agent-storage root and uses a bounded
-owner-private temporary path on POSIX so Unix socket paths remain portable. The
-exact reviewed 0.11.0 executable is required. Use `/dependencies` or
-`/codebase-memory install` for an explicit local install.
-Known fatal daemon-coordination failures are recovered by participating current
-sessions through a bounded graceful daemon stop and one index retry. Restart
-Felan Code once after upgrading so existing sessions load this recovery behavior.
 
 ## Secrets
 

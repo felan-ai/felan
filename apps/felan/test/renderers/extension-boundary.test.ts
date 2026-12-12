@@ -1,7 +1,7 @@
 import { readFile } from 'node:fs/promises';
 import { expect, it } from 'vitest';
 
-const extensions = ['ask-user', 'background-bash', 'codebase-memory', 'codex', 'context-view', 'fusion', 'powerline', 'prewalk', 'prompt-history', 'tasks'];
+const extensions = ['ask-user', 'background-bash', 'codex', 'context-view', 'fusion', 'powerline', 'prewalk', 'prompt-history', 'tasks'];
 
 it('publishes extensions without terminal entrypoints or renderer dependencies', async () => {
   for (const name of extensions) {

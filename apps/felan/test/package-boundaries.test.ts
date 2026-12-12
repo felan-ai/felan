@@ -22,7 +22,7 @@ const renderer = (name: string) => `apps/felan/src/tui/renderers/${name}`;
 const noHostIo = /node:(?:child_process|fs)/u;
 const noCloud = /@felan-cloud|felan-platform|daytona-sdk/u;
 const noTui = /@earendil-works\/pi-tui/u;
-const rendering = ['ask-user', 'background-bash', 'codebase-memory', 'codex', 'context-view', 'fusion', 'powerline', 'prewalk', 'prompt-history', 'tasks'];
+const rendering = ['ask-user', 'background-bash', 'codex', 'context-view', 'fusion', 'powerline', 'prewalk', 'prompt-history', 'tasks'];
 
 const boundaries: Boundary[] = [
   {
@@ -41,11 +41,7 @@ const boundaries: Boundary[] = [
   { reason: 'Fusion rendering must not load model execution or storage', paths: [renderer('fusion.ts')], graph: true, forbidden: [/from\s*['"]node:(?:fs|child_process|net|https?)|streamSimple|readFile|writeFile/u], forbiddenFiles: /\/(?:index|models|orchestration|session-state)\.ts$/u },
   { reason: 'Prewalk execution must not load terminal rendering', paths: [`${extension('prewalk')}/index.ts`], graph: true, forbidden: [noTui], forbiddenFiles: /\/plan-review\.ts$/u },
   { reason: 'Prewalk rendering must not load execution or classification', paths: [renderer('prewalk/plan-review.ts')], graph: true, forbiddenFiles: /\/(?:index|state|classification)\.ts$/u },
-  ...['codex', 'codebase-memory'].map(name => ({
-    reason: `${name} execution must load runtime without terminal modules`, paths: [`${extension(name)}/index.ts`], graph: true,
-    forbidden: [noTui], forbiddenFiles: name === 'codex' ? /\/tui\.ts$/u : /\/(?:tui|tools)\.ts$/u, requiredFiles: [/\/runtime\.ts$/u],
-  })),
-  { reason: 'Codebase-memory rendering must not construct clients or installers', paths: [renderer('codebase-memory.ts')], forbidden: [/import (?!type)[^;]*from ['"]\.\/(?:client|services|installer)/u] },
+  { reason: 'codex execution must load runtime without terminal modules', paths: [`${extension('codex')}/index.ts`], graph: true, forbidden: [noTui], forbiddenFiles: /\/tui\.ts$/u, requiredFiles: [/\/runtime\.ts$/u] },
   { reason: 'Powerline contracts must not construct host I/O or footers', paths: [`${extension('powerline')}/extension.ts`, `${extension('powerline')}/runtime.ts`], forbidden: [/node:|process\.|fetch\(|setFooter\(|new PowerlineFooter/u] },
   { reason: 'Powerline execution loads only portable core services', paths: [`${extension('powerline')}/extension.ts`], graph: true, forbidden: [noTui], forbiddenFiles: /\/(?:tui|footer|footer-renderer|projected-footer|colors|service)\.ts$/u, requiredFiles: [/\/runtime\.ts$/u, /\/core-services\.ts$/u] },
   { reason: 'Projected powerline rendering must not fetch data or construct runtimes', paths: ['projected-footer.ts', 'footer-renderer.ts', 'colors.ts', 'symbols.ts'].map(name => renderer(`powerline/${name}`)), forbidden: [/from ['"].*\/(git|subscription|savings|index|footer)\.js['"]/u, /\b(exec|fetch|setInterval)\(/u] },
@@ -74,8 +70,6 @@ const boundaries: Boundary[] = [
   { reason: 'MCP native credentials and browser launching belong to host providers', paths: [`${extension('mcp')}/index.ts`], forbidden: [/@napi-rs\/keyring|from 'open'/u] },
   { reason: 'MCP callbacks must not bind listeners or discover ambient credentials', paths: [`${extension('mcp')}/oauth-host.ts`], forbidden: [/process\.env|node:http/u] },
   { reason: 'MCP credential storage must not use native keyrings', paths: [`${extension('mcp')}/oauth-store.ts`], forbidden: [/@napi-rs\/keyring/u] },
-  { reason: 'Codebase-memory routes storage and commands through Runtime', paths: [extension('codebase-memory')], forbidden: [/node:child_process|\bspawn\s*\(/u, /process\.env|node:os|\btmpdir\s*\(/u], required: [/'bash'/u, /'exec_command'/u, /runtime\.storage\('agent'\)/u] },
-  { reason: 'Codebase-memory installers must not modify host configuration', paths: [`${extension('codebase-memory')}/installer.ts`], forbidden: [/settings\.json|mcp\.json|AGENTS\.md/u], required: [/--skip-config/u, /8972ea69c6ad94b1ef1d4ffbf0a92d78d2db1798/u, /13049c7cc51bc508d68b8ecb8a9fd9574ecb7c6f2c9dd5a19bf7d4c187321145/u, /HOME: installerHome/u, /CBM_CACHE_DIR:/u] },
   { reason: 'RTK host I/O uses Runtime and supports both command families', paths: [extension('rtk-optimizer')], forbidden: [noHostIo, /@earendil-works\/pi-coding-agent/u], required: [/'exec_command'/u, /'write_stdin'/u, /record\.cmd = command/u, /CODEX_OUTPUT_MARKER/u] },
   { reason: 'Web access owns only bounded remote search and content delivery', paths: [extension('web-access')], forbidden: [noHostIo, /\.\/(?:github|source-check|storage|promise-try)\.js/u, /(?:unpdf|pdfjs|PDF_WORKER_SOURCE)/u, /fetch_image|image-resize|native image|image-capable/iu, /@felan-ai\/ext-markitdown|documents\.pdf\/v1|getExtensionService/u, /schedulePdfDeliveries|deliverScheduledPdfs|scheduledPdfCount|sendMessage/u, /\b(?:get_search_content|source_check|registerCapability|appendEntry)\b/u, /runtime\.storage|storage\(['"]session['"]\)|session_(?:start|shutdown)|before_agent_start/u], required: [/MARKITDOWN_PDF_EVENT = 'felan:markitdown:pdf-convert:v1'/u] },
   { reason: 'Session protocol must remain browser-safe and runtime-neutral', paths: ['packages/session-protocol/src'], allowedImports: /^(?:\.\/|typebox$|typebox\/value$)/u, forbidden: [/\bprocess\.(?:env|cwd|chdir|pid|platform|stdout|stdin|stderr)\b|\b(?:Buffer|require)\s*[.(]/u] },

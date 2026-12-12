@@ -28,9 +28,13 @@ exact even when read compaction is enabled.
 
 ## Requirements
 
-Install [RTK](https://github.com/rtk-ai/rtk) in the execution runtime and make
-the `rtk` executable available on its `PATH`, or run `/rtk install`. The
-explicit install command downloads a commit-pinned copy of RTK's official
+With `policy.dependencyInstalls` set to `allow`, the daemon can install
+[RTK](https://github.com/rtk-ai/rtk) in the background at startup. While
+installation is in progress, the optimizer leaves
+commands unchanged without a warning and checks again after it settles. If
+RTK is still unavailable, use `/dependencies`, run `/rtk install`, or put
+`rtk` on the execution runtime's `PATH`. The managed installer downloads a
+commit-pinned copy of RTK's official
 installer, verifies its reviewed SHA-256 digest, and asks that installer for
 the pinned RTK 0.45.0 release. The upstream installer verifies the release
 archive checksum before placing the executable in Felan agent storage. It
@@ -40,8 +44,8 @@ place `rtk.exe` on `PATH` manually.
 Managed RTK is preferred over `PATH`. Rewritten shell commands receive its bin
 directory through a command-scoped `PATH`, so no shell-profile change is
 required and compound rewrites can resolve every `rtk` invocation. Use
-`/rtk verify` to check the same `AgentRuntime` used by coding tools. Installation
-never runs during extension startup or from a model-initiated tool call.
+`/rtk verify` to check the same `AgentRuntime` used by coding tools. The
+extension itself requests installation only through `/rtk install`.
 
 The default `/rtk install` delegates `{ id: 'rtk' }` to optional
 `RUNTIME_DEPENDENCIES_SERVICE`. Authorization belongs to the trusted host
@@ -144,12 +148,12 @@ See [NOTICE](NOTICE) and [LICENSE](LICENSE) for source provenance.
 The extension owns rewrite decisions at the tool boundary, command/result
 association, output compaction, configuration validation, and savings metrics.
 The host supplies `AgentRuntime`, the agent-scoped storage root, interactive
-settings presentation, and explicit installation policy. Output compaction can
+settings presentation, and installation policy. Output compaction can
 operate without the executable; command rewriting requires a compatible `rtk`
 on the active runtime.
 
 It requires a compatible `@felan-ai/agent-core` peer. Managed installation is
-explicit, digest-verified, and never runs during startup or a model tool call.
+host-owned and digest-verified.
 Lossy read compaction remains opt-in and explicit ranges remain exact.
 
 ## Related documentation

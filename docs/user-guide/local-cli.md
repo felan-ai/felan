@@ -462,8 +462,8 @@ session header and JSONL events, including assistant, tool, and usage events.
 Stdout contains only the requested response/event stream; diagnostics and
 failures go to stderr. Missing prompts, unavailable models, model errors, and
 extension failures return a non-zero status. `--resume` and UI-only commands are
-interactive-only. Headless startup does not open the TUI, run the update check,
-or wait for dependency onboarding.
+interactive-only. Headless startup does not open the TUI or run the update
+check. The daemon can still install add-ons under its host policy.
 
 ### Restart the daemon
 

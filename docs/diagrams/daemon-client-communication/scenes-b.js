@@ -337,7 +337,7 @@
       b.note('bars: before (gray) vs after (green)');
       b.staticText({ x: 24, y: 56, text: 'Cold start to first TUI frame', font: 'serif', size: 20, fill: C.ink });
       b.staticText({ x: 616, y: 56, text: 'Round trips', font: 'serif', size: 20, fill: C.ink });
-      b.beat(0, 'Load fewer modules before the first frame', `<p>Cold start includes loading and compiling every ES module the first frame imports. Modules it doesn't need are now imported where they are used: command-line option definitions (only when flags need parsing), the updater, dependency onboarding, preference screens, the session and tree navigators, and the daemon process code. The client reads the daemon version and host config through small public exports such as <code>@felan-ai/daemon/version</code> and <code>@felan-ai/daemon/host-config</code>.</p>`);
+      b.beat(0, 'Load fewer modules before the first frame', `<p>Cold start includes loading and compiling every ES module the first frame imports. Modules it doesn't need are now imported where they are used: command-line option definitions (only when flags need parsing), the updater, the add-ons status view, preference screens, the session and tree navigators, and the daemon process code. The client reads the daemon version and host config through small public exports such as <code>@felan-ai/daemon/version</code> and <code>@felan-ai/daemon/host-config</code>.</p>`);
       b.bars({ x: 24, y: 96, w: 560, t: 500, labelW: 140, valueW: 120, rows: [
         { label: 'empty session', b: 660, a: 394, bText: '620–700 ms', aText: '394 ms' },
         { label: '30-turn session', b: 1250, a: 896, bText: '1.2–1.3 s', aText: '896 ms' },

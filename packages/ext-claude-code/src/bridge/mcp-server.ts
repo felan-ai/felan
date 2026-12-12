@@ -1,4 +1,4 @@
-// In-process MCP server that exposes pi tools to Claude Code.
+// MCP tool definitions for Claude Code.
 //
 // Pi declares tool parameters as TypeBox objects, which are already JSON
 // Schema at runtime — the same thing MCP puts on the wire. This serves them
@@ -10,22 +10,10 @@
 // The one exception is a top-level combinator, flattened below because Claude
 // Code drops a tool whose schema has one.
 //
-// Handlers go on the underlying protocol server rather than through
-// `McpServer.registerTool`, which is the Zod-only path. Skipping registerTool
-// also skips its argument validation, which is what we want: pi validates and
-// executes tools itself, and the arguments MCP sees are discarded. A rejection
-// there would only prevent the handler from running, stranding the call.
-//
-// This rests on the Agent SDK treating what we hand it as an opaque JSON-RPC
-// endpoint: `connectSdkMcpServer` in sdk.mjs calls `instance.connect(transport)`
-// and nothing else, so none of McpServer's higher-level machinery is required.
-// The `McpServer` wrapper is kept only because the SDK's `mcpServers` option is
-// typed against that class. If this breaks after an SDK update, check whether
-// the SDK began inspecting the instance — reading registered tools, or expecting
-// tools/list_changed notifications we never send.
+// Pi validates and executes tools itself, so the arguments MCP sees are
+// discarded. Rejecting arguments here would strand the call.
 
-import { claudeAgentSdk } from "../sdk/runtime.js";
-import type { SdkMcpServer } from "../sdk/types.js";
+import type { McpToolServer } from "../cli/tool-bridge.js";
 import type { McpResult } from "./extract-tool-results.js";
 
 // Claude Code stamps every tools/call with the id of the tool_use block it came
@@ -136,13 +124,11 @@ function flattenRootCombinators(schema: Record<string, unknown>): { schema: Reco
 	return { schema: flat, note: combinatorNote(combinators, branchesOf) };
 }
 
-export function createToolServer(name: string, tools: McpToolDef[]): SdkMcpServer {
-	const { McpServer, CallToolRequestSchema, ListToolsRequestSchema } = claudeAgentSdk();
-	const server = new McpServer({ name, version: "1.0.0" }, { capabilities: { tools: {} } });
+export function createToolServer(name: string, tools: McpToolDef[]): McpToolServer {
 	const byName = new Map(tools.map((tool) => [tool.name, tool]));
 	for (const tool of tools) assertObjectSchema(tool);
 
-	server.server.setRequestHandler(ListToolsRequestSchema, () => ({
+	const catalog = {
 		tools: tools.map((tool) => {
 			const { schema, note } = flattenRootCombinators(tool.inputSchema as Record<string, unknown>);
 			return {
@@ -151,20 +137,22 @@ export function createToolServer(name: string, tools: McpToolDef[]): SdkMcpServe
 				inputSchema: schema,
 			};
 		}),
-	}));
+	};
 
-	server.server.setRequestHandler(CallToolRequestSchema, async (request) => {
-		const tool = byName.get(request.params.name);
-		if (!tool) throw new Error(`Unknown tool: ${request.params.name}`);
-		const toolCallId = request.params._meta?.[TOOL_USE_ID_META];
-		if (typeof toolCallId !== "string") {
-			throw new Error(`${tool.name}: tools/call is missing _meta["${TOOL_USE_ID_META}"] — cannot pair the result with its tool call`);
-		}
-		// Narrowed deliberately: McpResult also carries `toolCallId`, which is our
-		// own bookkeeping for pairing and not part of MCP's CallToolResult.
-		const { content, isError } = await tool.handler(toolCallId);
-		return { content, isError };
-	});
-
-	return { type: "sdk" as const, name, instance: server };
+	return {
+		name,
+		listTools: () => catalog,
+		async callTool(params) {
+			const toolName = typeof params?.name === "string" ? params.name : "";
+			const tool = byName.get(toolName);
+			if (!tool) throw new Error(`Unknown tool: ${toolName}`);
+			const toolCallId = isRecord(params._meta) ? params._meta[TOOL_USE_ID_META] : undefined;
+			if (typeof toolCallId !== "string") {
+				throw new Error(`${tool.name}: tools/call is missing _meta["${TOOL_USE_ID_META}"] — cannot pair the result with its tool call`);
+			}
+			// McpResult's toolCallId is our bookkeeping, not part of MCP's CallToolResult.
+			const { content, isError } = await tool.handler(toolCallId);
+			return { content, isError };
+		},
+	};
 }

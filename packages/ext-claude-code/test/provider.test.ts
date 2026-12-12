@@ -20,6 +20,10 @@ async function hostModels() {
 }
 
 describe('Claude Code host provider', () => {
+  it('leaves streaming to the session provider that checks for the installed CLI', () => {
+    expect(claudeCodeHostProvider()).not.toHaveProperty('streamSimple');
+  });
+
   it('lists the bridge models only while a claude-code credential is stored', async () => {
     const host = await hostModels();
     expect(await host.claudeCode()).toEqual([]);

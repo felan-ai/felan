@@ -140,7 +140,7 @@ export async function inspectAgentBrowserRuntime(
     : '';
   const detection: AgentBrowserDetection = {
     available: false,
-    reason: `agent-browser is unavailable${detail}. Use Felan dependency onboarding or install agent-browser on PATH.`,
+    reason: `agent-browser is unavailable${detail}. Use /dependencies or install agent-browser on PATH.`,
   };
   if (cacheable) {
     unavailableDetectionCache.set(runtime, {

@@ -1,9 +1,9 @@
 # ADR 0003: Cooperatively recover Codebase Memory sessions
 
-> Status: Accepted
+> Status: Superseded by [ADR 0051](0051-retire-codebase-memory.md)
 > Date: 2026-09-10
 > Deciders: Felan maintainers
-> Related: [Codebase Memory session transport](../maintainers/codebase-memory-stdio.md), [upstream issue #2015](https://github.com/DeusData/codebase-memory-mcp/issues/2015)
+> Related: [upstream issue #2015](https://github.com/DeusData/codebase-memory-mcp/issues/2015)
 
 ## Context
 

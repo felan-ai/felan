@@ -1,13 +1,16 @@
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, symlinkSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, beforeEach, expect } from 'vitest';
 import { setBridgeAgentDir } from '../src/bridge/log-paths.js';
-import { setClaudeAgentSdk } from '../src/sdk/runtime.js';
-import { fakeSdk } from './upstream/lib/fake-sdk.mjs';
 
 const root = mkdtempSync(join(tmpdir(), 'felan-claude-bridge-test-'));
 const agentDir = join(root, 'agent');
+const bin = join(root, 'bin');
+mkdirSync(bin);
+if (process.platform !== 'win32') symlinkSync(process.execPath, join(bin, 'node'));
+const originalPath = process.env.PATH;
+process.env.PATH = bin;
 process.env.HOME = root;
 process.env.USERPROFILE = root;
 process.env.FELAN_HOME = join(root, '.felan');
@@ -19,16 +22,15 @@ delete process.env.CLAUDE_BRIDGE_RECORD_STREAM;
 delete process.env.CLAUDE_BRIDGE_DEBUG;
 setBridgeAgentDir(agentDir);
 const upstream = expect.getState().testPath?.includes('/upstream/');
-if (upstream) setClaudeAgentSdk(fakeSdk());
 
 beforeEach(async () => {
   if (!upstream) return;
   const { __test } = await import('../src/bridge/index.js');
   __test.resetSharedSession();
-  __test.setQuery(null);
-  setClaudeAgentSdk(fakeSdk());
+  __test.setQuery(() => { throw new Error('Unexpected Claude Code query: inject a test query first'); });
 });
 afterAll(() => {
-  setClaudeAgentSdk(undefined);
+  if (originalPath === undefined) delete process.env.PATH;
+  else process.env.PATH = originalPath;
   rmSync(root, { recursive: true, force: true });
 });

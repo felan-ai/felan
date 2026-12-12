@@ -41,10 +41,15 @@ fallback.
 > The local host uses the current user's filesystem and process permissions. It
 > is not a sandbox.
 
-Felan Code uses Pi 1.8.0 for its agent, provider, and TUI runtime. Pi's model
-catalog and terminal color detection are available through that runtime.
-Pi-native MCP, codemode, and tool search are not automatically loaded in Felan:
-MCP remains the explicit OAuth-only HTTP gateway described in
+Felan Code uses Pi 1.10.0 for its agent, provider, and TUI runtime. Its model
+catalog includes GPT-6.3 Astra (`gpt-6.3-astra`) on `openai` and `openai-codex`.
+That model does not support turning reasoning off. Pi also retired Radius's
+`balanced` model; if you selected it explicitly, choose another Radius model.
+Felan now defaults to `deepseek-v4.1-flash` for Radius.
+
+[Code mode](../../docs/user-guide/configuration.md#code-mode) is opt-in.
+Pi-native MCP and tool search are not automatically loaded in Felan. MCP
+remains the explicit OAuth-only HTTP gateway described in
 [Remote MCP](../../docs/user-guide/web-mcp-and-browser.md#remote-mcp).
 Pi's native stdio servers, bearer tokens, custom headers, and direct MCP tools
 are not supported by Felan's built-in gateway.
@@ -166,9 +171,10 @@ emits Pi-compatible JSONL session events. JSONL stdout is machine-readable, whil
 diagnostics and failures go to stderr with a non-zero exit status. Both modes
 require a prompt, support `--continue` and `--session`, and accept `--provider`,
 `--model`, and `--thinking` for reproducible model selection. `--resume` remains
-interactive-only. Headless startup never runs dependency onboarding or the
-interactive update check. It detaches on completion; CI must use an explicit
-isolated `--daemon-runtime` and stop that daemon explicitly.
+interactive-only. Headless runs do not present setup prompts or check for
+Felan updates. The daemon still applies its installation policy. Headless mode
+detaches on completion; CI must use an explicit isolated `--daemon-runtime`
+and stop that daemon explicitly.
 
 ## Daemon lifecycle
 
@@ -378,8 +384,9 @@ are reported as blocked; delegated subagent completions remain part of the
 root workflow.
 
 All built-ins are enabled by default, including the Powerline footer in TUI
-sessions. Binary-backed features can remain inactive until their dependency is
-installed or the feature is disabled through `/dependencies`.
+sessions. Under the packaged host policy, the daemon can install RTK at startup
+and MarkItDown and `agent-browser` on first use. Open `/dependencies` to check
+add-on status, request installation, or turn a built-in off or on.
 
 Session compaction is also enabled by default and uses the verified summary
 method. Set `extensionConfig.sessionCompaction.method` to `classifier` to drop
@@ -428,18 +435,6 @@ recommends entry, sets planning exploration depth, may raise the implementation
 tier or thinking level, and checks completion at the agent-run boundary.
 Without a classifier, or when a call fails, the model follows the persistent delegation
 and Prewalk guidance, and the configured defaults apply.
-
-Codebase Memory is a default built-in. It provides structural code
-search, symbol reads, and bounded grep augmentation, backed by the
-`codebase-memory-mcp` binary.
-
-The binary is a separate download and is not installed automatically.
-Run `/codebase-memory install` to fetch the reviewed managed binary.
-Once it is available, Felan Code indexes the active repository at session
-start and re-uses the index across sessions.
-
-Run `/codebase-memory refresh` to rebuild the index after significant
-edits.
 
 The local TUI provides `felan-light` and `felan-dark` as host-owned Pi themes.
 JSON files in `$FELAN_AGENT_DIR/themes` (default `~/.felan/themes`) load as user

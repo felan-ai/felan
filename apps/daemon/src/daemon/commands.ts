@@ -50,7 +50,7 @@ export class SessionCommands {
     'config.get', 'config.set', 'processes.list', 'processes.read', 'processes.write', 'processes.stop', 'executions.list', 'executions.read', 'executions.steer', 'executions.cancel',
     'session.delete', 'session.reload', 'session.import', 'session.export', 'queue.clear', 'ui.action']);
   constructor(private readonly options: CommandOptions) {
-    if (options.setup) for (const op of ['host.setup.catalog', 'host.setup.start', 'host.setup.read', 'host.setup.answer', 'host.setup.cancel', 'host.setup.open_link'] as const) this.operations.add(op);
+    if (options.setup) for (const op of ['host.setup.catalog', 'host.setup.status', 'host.setup.start', 'host.setup.read', 'host.setup.answer', 'host.setup.cancel', 'host.setup.open_link'] as const) this.operations.add(op);
     if (options.prepareOpenInteraction) this.operations.add('host.open_interaction');
     if (options.subscriptions) this.operations.add('host.subscriptions');
   }
@@ -69,6 +69,10 @@ export class SessionCommands {
       case 'host.setup.catalog': {
         if (!this.options.setup) throw commandError('unavailable');
         return accepted(request, await this.options.setup.catalog());
+      }
+      case 'host.setup.status': {
+        if (!this.options.setup) throw commandError('unavailable');
+        return accepted(request, await this.options.setup.status());
       }
       case 'host.subscriptions': {
         if (!this.options.subscriptions) throw commandError('unavailable');

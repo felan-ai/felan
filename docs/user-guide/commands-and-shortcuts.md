@@ -12,7 +12,7 @@ and first-party extensions.
 | `/restart` | Restart the daemon and Felan Code, then resume the current session |
 | `/reload` | Reload the session configuration; detached jobs keep running, promoted foreground jobs stop |
 | `/reconnect` | Reconnect to the daemon now, starting it if none is running |
-| `/dependencies` | Inspect, install, enable, or disable external runtime dependencies |
+| `/dependencies` | Open Add-ons status; request an install or retry, or turn an add-on off or on |
 | `/memory` | Show project-memory status and inspect retained runs |
 | `/memory run` | Process pending memory evidence now, recovering backoff when needed |
 | `/memory open` | Open canonical project memory in the local TUI |
@@ -62,8 +62,7 @@ backoff until the daemon is back. Automatic retries never start a daemon;
 | `/mcp [status\|tools\|reconnect\|auth\|logout] [server]` | Inspect and manage configured remote MCP servers |
 | `/markitdown` | Show document-converter status |
 | `/markitdown install` | Explicitly install the managed converter |
-| `/claude-code [status]` | Show managed Claude Agent SDK availability, provider registration, and plan settings |
-| `/claude-code install` | Request explicit installation of the managed SDK; start a new session or reload afterward |
+| `/claude-code [status]` | Show Claude Code CLI availability, provider registration, and plan settings |
 | `/progressive-context` | Show progressively loaded nested instructions |
 | `/context` | Show estimated current context-window usage inline (or in the configured overlay) |
 | `/insights` | Open a local Felan Code session analytics dashboard (Overview, Models, Projects, Sessions, Rage). `o` opens the static HTML snapshot after local confirmation |

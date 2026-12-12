@@ -37,11 +37,10 @@ The separate `piExtensions.llamaCpp` opt-in remains root-only for any client.
 | [`@felan-ai/ext-markitdown`](../../packages/ext-markitdown/README.md) | Bounded document conversion through ordinary `read` | `/markitdown` | Managed `markitdown` executable |
 | [`@felan-ai/ext-background-bash`](../../packages/ext-background-bash/README.md) | Provider-neutral foreground/background Bash, PTY input, process registry and logs | `/processes`, `Ctrl+Shift+J` | POSIX process utilities; PTY only when requested; programmatic consumers supply a presentation host |
 | [`@felan-ai/ext-codex`](../../packages/ext-codex/README.md) | GPT-specific `apply_patch` replacement, OpenAI request controls, and Codex image models | Model-selected editing replacement; images through `generate_images` | Editing requires a GPT model on exact `openai`/`openai-codex`; images require the Models service, `imageGeneration`, and legacy `openai-codex` login |
-| [`@felan-ai/ext-claude-code`](../../packages/ext-claude-code/README.md) | Claude plan transport; Felan retains its loop, tools, and history | `/claude-code [status\|install]`, `/model claude-code/<model-id>` | macOS/Linux host, explicitly installed managed Agent SDK, and local Claude Code login; see the [guide](../user-guide/claude-code.md) |
+| [`@felan-ai/ext-claude-code`](../../packages/ext-claude-code/README.md) | Claude plan transport; Felan retains its loop, tools, and history | `/claude-code [status]`, `/model claude-code/<model-id>` | Claude Code CLI 2.1.322 or later, installed and signed in on the macOS or Linux Felan host; see the [guide](../user-guide/claude-code.md) |
 | [`@felan-ai/ext-antigravity`](../../packages/ext-antigravity/README.md) | Antigravity models through `agy`. Felan keeps its loop, tools, and history. | `/model antigravity/<model-id>` | On by default. Requires a macOS or Linux host and `agy` 1.5.0 or newer with a local login. See the [guide](../user-guide/antigravity.md). |
 | [`@felan-ai/ext-discretestack`](../../packages/ext-discretestack/README.md) | DiscreteStack model provider | `/login` and `/model`; no model-facing tools | Enabled by default; requires a stored API key or `DISCRETESTACK_API_KEY`. See [configuration](../user-guide/configuration.md#discretestack-provider) |
 | [`@felan-ai/ext-rtk-optimizer`](../../packages/ext-rtk-optimizer/README.md) | Command rewriting and output compaction | `/rtk` | Compaction ships; rewriting needs `rtk` |
-| [`@felan-ai/ext-codebase-memory`](../../packages/ext-codebase-memory/README.md) | Structural code index, symbol reads, and bounded grep augmentation | `/codebase-memory` and four model tools | Exact reviewed `codebase-memory-mcp` 0.11.0 binary |
 | [`@felan-ai/ext-powerline`](../../packages/ext-powerline/README.md) | ANSI-aware local status footer | TUI footer | TUI sessions only; enabled by default locally |
 | [`@felan-ai/ext-session-title`](../../packages/ext-session-title/README.md) | Automatic first-prompt session names | Persisted Pi session name | Host-controlled root-session modes; enabled by default locally |
 | [`@felan-ai/ext-session-compaction`](../../packages/ext-session-compaction/README.md) | Bounded verified compaction and active-lineage recall | `session_recall` | Pi session lifecycle; enabled by default locally |
@@ -64,9 +63,9 @@ The package README for each extension is the API and development reference.
 
 Every listed built-in is enabled unless its key is explicitly set to `false` in
 `$FELAN_AGENT_DIR/settings.json`. Binary-backed features can still remain
-inactive when their runtime dependency is unavailable. The local host offers
-interactive dependency onboarding; cloud and headless hosts should preinstall
-dependencies or disable the affected feature.
+inactive when their runtime dependency is unavailable. The daemon manages
+installation under host policy; non-host runtimes must provide any required
+dependencies in their runtime image.
 
 The Powerline package is hostless by default, but the local TUI binds it to
 local subscription usage and enables it by default. Set

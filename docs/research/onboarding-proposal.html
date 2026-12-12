@@ -1,0 +1,763 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Felan onboarding proposal: first run without decisions</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif&amp;family=Geist:wght@400;500;600&amp;family=Geist+Mono:wght@400;500;600&amp;display=swap" rel="stylesheet">
+  <style>
+    :root {
+      color-scheme: light dark;
+      --paper: #fcfcfc;
+      --surface: #f8f7f6;
+      --surface-strong: #f1f0ee;
+      --card: #ffffff;
+      --core: #edf3ef;
+      --ink: #282522;
+      --muted: #706b67;
+      --border: #bcb7b2;
+      --border-soft: #dedbd7;
+      --brand: #356b50;
+      --brand-strong: #255f44;
+      --warn: #8f5416;
+      --warn-soft: #f6ecdf;
+      --on-brand: #ffffff;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      background: var(--paper);
+      color: var(--ink);
+      font-family: Geist, ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      font-size: 16px;
+      line-height: 1.6;
+    }
+
+    main {
+      width: min(1040px, calc(100% - 48px));
+      margin: 0 auto;
+      padding: 48px 0 40px;
+    }
+
+    .eyebrow {
+      margin: 0 0 12px;
+      color: var(--brand-strong);
+      font: 600 12px "Geist Mono", ui-monospace, SFMono-Regular, Consolas, monospace;
+      letter-spacing: 0.18em;
+      text-transform: uppercase;
+    }
+
+    h1 {
+      margin: 0;
+      font: 400 clamp(36px, 6vw, 56px)/1 "Instrument Serif", Georgia, serif;
+    }
+
+    h2 {
+      margin: 56px 0 8px;
+      font: 400 32px/1.15 "Instrument Serif", Georgia, serif;
+    }
+
+    h3 {
+      margin: 0 0 8px;
+      font: 600 16px/1.4 Geist, ui-sans-serif, sans-serif;
+    }
+
+    p { margin: 0 0 16px; }
+
+    a { color: var(--brand-strong); }
+
+    .lede {
+      max-width: 720px;
+      margin: 16px 0 8px;
+      color: var(--muted);
+      font-size: 18px;
+    }
+
+    .meta {
+      margin: 0 0 32px;
+      color: var(--muted);
+      font: 500 12px "Geist Mono", ui-monospace, monospace;
+      letter-spacing: 0.06em;
+    }
+
+    .intro { max-width: 760px; color: var(--muted); }
+
+    code {
+      padding: 1px 5px;
+      border-radius: 4px;
+      background: var(--surface-strong);
+      font: 500 0.875em "Geist Mono", ui-monospace, monospace;
+    }
+
+    .grid {
+      display: grid;
+      gap: 16px;
+      margin: 24px 0;
+    }
+    .grid-2 { grid-template-columns: 1.05fr 0.95fr; }
+    .grid-even { grid-template-columns: 1fr 1fr; }
+
+    .card {
+      padding: 20px;
+      border: 1px solid var(--border-soft);
+      border-radius: 8px;
+      background: var(--card);
+    }
+    .card p:last-child, .card ol:last-child, .card ul:last-child { margin-bottom: 0; }
+    .card-focus { border-color: var(--brand); background: var(--core); }
+
+    .tag {
+      display: block;
+      margin-bottom: 8px;
+      color: var(--muted);
+      font: 600 12px "Geist Mono", ui-monospace, monospace;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+    }
+    .tag-brand { color: var(--brand-strong); }
+
+    ol.steps { margin: 0 0 16px; padding: 0; list-style: none; counter-reset: step; }
+    ol.steps li {
+      position: relative;
+      padding: 8px 0 8px 36px;
+      border-top: 1px solid var(--border-soft);
+      counter-increment: step;
+    }
+    ol.steps li:first-child { border-top: 0; }
+    ol.steps li::before {
+      content: counter(step);
+      position: absolute;
+      left: 0;
+      top: 10px;
+      width: 24px;
+      height: 24px;
+      border: 1px solid var(--border);
+      border-radius: 50%;
+      color: var(--muted);
+      font: 600 12px/22px "Geist Mono", ui-monospace, monospace;
+      text-align: center;
+    }
+
+    .chip {
+      display: inline-block;
+      margin-left: 6px;
+      padding: 0 8px;
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      color: var(--muted);
+      font: 600 11px/20px "Geist Mono", ui-monospace, monospace;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      white-space: nowrap;
+    }
+    .chip-block { border-color: var(--warn); background: var(--warn-soft); color: var(--warn); }
+    .chip-ok { border-color: var(--brand); background: var(--core); color: var(--brand-strong); }
+
+    .count {
+      margin: 0;
+      padding-top: 12px;
+      border-top: 1px solid var(--border-soft);
+      font-weight: 600;
+    }
+
+    .table-wrap { margin: 24px 0; overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; font-size: 14px; line-height: 1.5; }
+    th, td { padding: 10px 12px; border-bottom: 1px solid var(--border-soft); text-align: left; vertical-align: top; }
+    th {
+      border-bottom-color: var(--border);
+      color: var(--muted);
+      font: 600 12px "Geist Mono", ui-monospace, monospace;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      white-space: nowrap;
+    }
+    td:first-child { font-weight: 600; white-space: nowrap; }
+    table.wrap-first td:first-child { width: 24%; white-space: normal; }
+    td small { display: block; color: var(--muted); font-weight: 400; }
+    th small { display: block; margin-top: 2px; font-size: 11px; font-weight: 500; letter-spacing: 0.04em; text-transform: none; }
+    th code { text-transform: none; }
+
+    figure { margin: 24px 0; }
+    figcaption { margin-top: 12px; color: var(--muted); font-size: 14px; }
+
+    svg { display: block; width: 100%; height: auto; }
+    .s-name { font: 600 14px Geist, ui-sans-serif, sans-serif; fill: var(--ink); }
+    .s-sub { font: 400 12px "Geist Mono", ui-monospace, monospace; fill: var(--muted); }
+    .s-tag { font: 600 12px "Geist Mono", ui-monospace, monospace; letter-spacing: 1.4px; fill: var(--muted); }
+    .s-tag-brand { fill: var(--brand-strong); }
+    .s-rule { stroke: var(--border-soft); stroke-width: 1; }
+    .s-probe { fill: var(--surface-strong); stroke: var(--border); }
+    .s-bar { fill: var(--core); stroke: var(--brand); }
+    .s-bar-strong { fill: var(--brand); stroke: var(--brand-strong); }
+    .s-bar-text { font: 600 12px "Geist Mono", ui-monospace, monospace; fill: var(--brand-strong); }
+    .s-bar-strong-text { font: 600 12px "Geist Mono", ui-monospace, monospace; fill: var(--on-brand); }
+    .s-idle { stroke: var(--border); stroke-width: 1; stroke-dasharray: 4 4; }
+    .s-marker { stroke: var(--brand); stroke-width: 2; }
+    .s-mask { fill: var(--paper); }
+
+    pre.term {
+      margin: 0;
+      padding: 16px 20px;
+      overflow-x: auto;
+      border: 1px solid #343743;
+      border-radius: 8px;
+      background: #16171d;
+      color: #d7d9e2;
+      font: 400 13px/1.6 "Geist Mono", ui-monospace, SFMono-Regular, Consolas, monospace;
+    }
+    pre.term .g { color: #87b398; }
+    pre.term .m { color: #8b8e9b; }
+    pre.term .w { color: #d9a55f; }
+    pre.term .b { color: #ffffff; font-weight: 600; }
+    .shot { margin: 0 0 24px; }
+    .shot h3 { margin-bottom: 4px; }
+    .shot p { margin-bottom: 12px; color: var(--muted); font-size: 14px; }
+
+    blockquote {
+      margin: 0 0 12px;
+      padding: 8px 16px;
+      border-left: 2px solid var(--border);
+      color: var(--muted);
+      font-size: 14px;
+    }
+    blockquote cite { display: block; margin-top: 4px; font: 500 12px "Geist Mono", ui-monospace, monospace; font-style: normal; }
+
+    ul.plain { margin: 0 0 16px; padding-left: 20px; }
+    ul.plain li { margin-bottom: 6px; }
+
+    .note {
+      margin: 24px 0;
+      padding: 16px 20px;
+      border: 1px solid var(--warn);
+      border-radius: 8px;
+      background: var(--warn-soft);
+      font-size: 14px;
+    }
+    .note strong { color: var(--warn); }
+
+    footer {
+      margin-top: 56px;
+      padding-top: 16px;
+      border-top: 1px solid var(--border-soft);
+      color: var(--muted);
+      font: 500 12px "Geist Mono", ui-monospace, monospace;
+      letter-spacing: 0.08em;
+    }
+
+    @media (max-width: 760px) {
+      .grid-2, .grid-even { grid-template-columns: 1fr; }
+    }
+
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --paper: #1a1b26;
+        --surface: #1e202b;
+        --surface-strong: #242631;
+        --card: #1e202b;
+        --core: #213029;
+        --ink: #d7d9e2;
+        --muted: #9699a6;
+        --border: #484b58;
+        --border-soft: #343743;
+        --brand: #75a58a;
+        --brand-strong: #87b398;
+        --warn: #d9a55f;
+        --warn-soft: #2e2820;
+        --on-brand: #1a1b26;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <p class="eyebrow">Proposal · Onboarding</p>
+    <h1>First run without decisions</h1>
+    <p class="lede">Today a new user's first screen is a six-row install checklist. This proposal removes it. Felan installs in the background only what every session uses, installs the rest the first time a task needs it, and opens the existing <code>/login</code> only when it cannot find a model.</p>
+    <p class="meta">DRAFT 4 FOR REVIEW · 12 DECEMBER 2026 · FELAN CODE 0.42.x</p>
+
+    <div class="grid grid-even">
+      <div class="card">
+        <span class="tag tag-brand">Every session uses it</span>
+        <h3>Installs in the background</h3>
+        <p>RTK works on shell commands in every session, so it installs when the daemon starts, with no prompt. It is the only dependency that does.</p>
+      </div>
+      <div class="card">
+        <span class="tag tag-brand">Some tasks use it</span>
+        <h3>Installs on first use</h3>
+        <p>MarkItDown and agent-browser install the first time a tool call needs them. That call waits. A user who never needs them never downloads them.</p>
+      </div>
+      <div class="card">
+        <span class="tag tag-brand">Claude Code</span>
+        <h3>Uses the CLI that is already there</h3>
+        <p>If <code>claude</code> is on <code>PATH</code>, Felan runs it directly for Claude models. Nothing is downloaded, and the Claude Agent SDK is no longer used.</p>
+      </div>
+      <div class="card card-focus">
+        <span class="tag tag-brand">Preinstalled</span>
+        <h3>Already there means nothing happens</h3>
+        <p>Every trigger probes first. A compatible copy in agent storage or on <code>PATH</code> is used as is, so cloud images behave exactly as they do today.</p>
+      </div>
+    </div>
+    <p class="intro">Codebase Memory leaves the product, so it has no place in this plan. <a href="#drop">What removing it involves</a> is covered further down.</p>
+
+    <h2>Today and proposed</h2>
+    <p class="intro">The checklist currently runs before a session exists, and before the user has a model. The proposal moves every install out of the user's way.</p>
+
+    <div class="grid grid-2">
+      <div class="card">
+        <span class="tag">Today · first interactive launch</span>
+        <ol class="steps">
+          <li>Daemon starts.</li>
+          <li>Checklist with six rows. Each row shows installer mechanics and the raw detection error, and the first row offers to disable a working feature. <span class="chip chip-block">blocks</span></li>
+          <li>Second dialog: “Apply extension changes?” <span class="chip chip-block">blocks</span></li>
+          <li>Wait for the installs. The Claude Agent SDK alone is about 330 MB. <span class="chip chip-block">blocks</span></li>
+          <li>“No model is available. Use /login, then /new.” <span class="chip chip-block">blocks</span></li>
+          <li>First prompt.</li>
+        </ol>
+        <p class="count">Before the first prompt: six choices and a confirmation.</p>
+      </div>
+      <div class="card card-focus">
+        <span class="tag tag-brand">Proposed</span>
+        <ol class="steps">
+          <li>Daemon starts, probes what is already installed and installs RTK in the background. <span class="chip chip-ok">background</span></li>
+          <li>The prompt is ready. Only if no model can be found, <code>/login</code> opens. <span class="chip">only if needed</span></li>
+          <li>First prompt.</li>
+          <li>MarkItDown and agent-browser install when a task first needs them. <span class="chip chip-ok">on first use</span></li>
+        </ol>
+        <p class="count">Before the first prompt: nothing, or <code>/login</code>.</p>
+      </div>
+    </div>
+
+    <h2>Background or first use</h2>
+    <p class="intro">One test decides the timing: does every session use it? If so, it installs in the background when the daemon starts. If only some tasks use it, it installs the first time a tool call needs it.</p>
+
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th></th><th>In the background, at daemon start</th><th>On first use</th></tr></thead>
+        <tbody>
+          <tr><td>The user gains</td><td>The feature is ready before the first task needs it</td><td>Nothing is downloaded, and nothing can fail, for a feature they never touch</td></tr>
+          <tr><td>The user pays</td><td>A download for something they may never use, and a failure line for it when a prerequisite is missing</td><td>One wait, once, inside the call that needed it</td></tr>
+          <tr><td>Right for</td><td>What every session uses</td><td>What only some tasks use</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Dependency</th><th>Used by</th><th>Cost of installing it early</th><th>Timing</th></tr></thead>
+        <tbody>
+          <tr><td>RTK</td><td>Shell commands, in every session</td><td>One pinned download. Its size has not been measured.</td><td>Background</td></tr>
+          <tr><td>MarkItDown</td><td>Reads of PDF and Office files, and PDFs fetched by the web tools</td><td>Needs Python 3.10 or newer. On the Mac this was checked on, <code>/usr/bin/python3</code> is 3.9.6, so an early install would fail there and report an error for a feature the user has not touched.</td><td>First use</td></tr>
+          <tr><td>agent-browser</td><td>Browser tool calls</td><td>The CLI may also need Chrome for Testing, a second download.</td><td>First use</td></tr>
+          <tr><td>Claude Code</td><td>Claude models</td><td>Nothing to install. Felan runs the <code>claude</code> the user already has.</td><td>None. <a href="#claude-cli">How that works</a>.</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <h2>Where each install happens</h2>
+    <p class="intro">Every install runs in the daemon's host setup manager, on the job machinery that <code>/dependencies</code> uses today. The TUI process, extension activation and the model never run an installer. A trigger only asks the daemon to make a dependency ready.</p>
+
+    <figure>
+      <svg viewBox="0 0 960 400" role="img" aria-labelledby="map-title map-desc">
+        <title id="map-title">Where each install happens</title>
+        <desc id="map-desc">At launch the daemon only probes for existing copies. After the prompt is ready, RTK installs in the background. MarkItDown is not installed until a PDF or Office file is first read, and agent-browser not until the first browser tool call. Claude Code and background processes are never installed; they are used when already present.</desc>
+
+        <line class="s-marker" x1="404" y1="28" x2="404" y2="328"/>
+        <text class="s-tag s-tag-brand" x="404" y="20" text-anchor="middle">PROMPT READY</text>
+
+        <text class="s-tag" x="224" y="48">1 · LAUNCH</text>
+        <text class="s-sub" x="224" y="68">daemon starts</text>
+        <text class="s-tag" x="424" y="48">2 · WHILE YOU WORK</text>
+        <text class="s-sub" x="424" y="68">background, the prompt never waits</text>
+        <text class="s-tag" x="760" y="48">3 · FIRST USE</text>
+        <text class="s-sub" x="760" y="68">that tool call waits</text>
+
+        <line class="s-rule" x1="32" y1="84" x2="928" y2="84"/>
+        <line class="s-rule" x1="32" y1="136" x2="216" y2="136"/>
+        <line class="s-rule" x1="416" y1="136" x2="928" y2="136"/>
+        <line class="s-rule" x1="32" y1="184" x2="216" y2="184"/>
+        <line class="s-rule" x1="416" y1="184" x2="928" y2="184"/>
+        <line class="s-rule" x1="32" y1="232" x2="216" y2="232"/>
+        <line class="s-rule" x1="416" y1="232" x2="928" y2="232"/>
+        <line class="s-rule" x1="32" y1="280" x2="216" y2="280"/>
+        <line class="s-rule" x1="416" y1="280" x2="928" y2="280"/>
+        <line class="s-rule" x1="32" y1="328" x2="928" y2="328"/>
+
+        <text class="s-name" x="32" y="108">RTK</text>
+        <text class="s-sub" x="32" y="124">command rewriting</text>
+        <text class="s-name" x="32" y="156">MarkItDown</text>
+        <text class="s-sub" x="32" y="172">PDF and Office files</text>
+        <text class="s-name" x="32" y="204">agent-browser</text>
+        <text class="s-sub" x="32" y="220">browser control</text>
+        <text class="s-name" x="32" y="252">Claude Code</text>
+        <text class="s-sub" x="32" y="268">Claude models</text>
+        <text class="s-name" x="32" y="300">Background processes</text>
+        <text class="s-sub" x="32" y="316">detached commands</text>
+
+        <rect class="s-probe" x="224" y="92" width="160" height="228" rx="8"/>
+        <text class="s-tag" x="240" y="120">PROBE ONLY</text>
+        <text class="s-sub" x="240" y="144">agent storage,</text>
+        <text class="s-sub" x="240" y="160">then PATH</text>
+        <text class="s-sub" x="240" y="284">found a copy:</text>
+        <text class="s-sub" x="240" y="300">ready, no install</text>
+
+        <rect class="s-bar" x="424" y="100" width="112" height="24" rx="6"/>
+        <text class="s-bar-text" x="480" y="116" text-anchor="middle">install</text>
+        <text class="s-sub" x="548" y="116">every session uses it</text>
+
+        <line class="s-idle" x1="424" y1="160" x2="752" y2="160"/>
+        <rect class="s-mask" x="464" y="148" width="248" height="24"/>
+        <text class="s-sub" x="588" y="164" text-anchor="middle">nothing until a document is read</text>
+        <rect class="s-bar-strong" x="760" y="148" width="160" height="24" rx="6"/>
+        <text class="s-bar-strong-text" x="840" y="164" text-anchor="middle">install, then read</text>
+
+        <line class="s-idle" x1="424" y1="208" x2="752" y2="208"/>
+        <rect class="s-mask" x="478" y="196" width="220" height="24"/>
+        <text class="s-sub" x="588" y="212" text-anchor="middle">nothing until a browser call</text>
+        <rect class="s-bar-strong" x="760" y="196" width="160" height="24" rx="6"/>
+        <text class="s-bar-strong-text" x="840" y="212" text-anchor="middle">install, then run</text>
+
+        <text class="s-sub" x="424" y="260">no installer · used when claude is on PATH and signed in</text>
+
+        <text class="s-sub" x="424" y="308">no installer · used when the POSIX utilities exist</text>
+
+        <line class="s-rule" x1="32" y1="344" x2="928" y2="344"/>
+        <text class="s-tag" x="32" y="372">LEGEND</text>
+        <rect class="s-probe" x="120" y="360" width="24" height="16" rx="4"/>
+        <text class="s-sub" x="152" y="372">probe only</text>
+        <rect class="s-bar" x="264" y="360" width="24" height="16" rx="4"/>
+        <text class="s-sub" x="296" y="372">automatic, background</text>
+        <rect class="s-bar-strong" x="488" y="360" width="24" height="16" rx="4"/>
+        <text class="s-sub" x="520" y="372">on first use</text>
+      </svg>
+      <figcaption>Bar lengths show order, not measured duration. Install durations and download sizes have not been measured.</figcaption>
+    </figure>
+
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr><th>Dependency</th><th>Trigger</th><th>What waits</th><th>Already present</th><th>If it cannot install</th></tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>RTK <small>0.45.0</small></td>
+            <td>Daemon start</td>
+            <td>Nothing</td>
+            <td>Managed copy, or any working <code>rtk</code> on <code>PATH</code></td>
+            <td>Commands run unrewritten; output compaction still works. The installer covers Linux and macOS only.</td>
+          </tr>
+          <tr>
+            <td>MarkItDown <small>0.1.7</small></td>
+            <td>First read of a PDF or Office file, or first PDF fetched by a web tool</td>
+            <td>That tool call</td>
+            <td>Managed virtual environment, or <code>markitdown</code> 0.1.7 on <code>PATH</code></td>
+            <td>A PDF read fails with the reason and Office files are read as ordinary files, as today. Needs Python 3.10 or newer.</td>
+          </tr>
+          <tr>
+            <td>agent-browser <small>0.37.1</small></td>
+            <td>First browser tool call</td>
+            <td>That tool call</td>
+            <td>Managed copy, or <code>agent-browser</code> 0.37.1 on <code>PATH</code></td>
+            <td>The tool call fails with the reason, as it does today.</td>
+          </tr>
+          <tr>
+            <td>Claude Code <small>the user's own CLI</small></td>
+            <td>None, detect only</td>
+            <td>Nothing</td>
+            <td>Used when <code>claude</code> is on <code>PATH</code> and signed in</td>
+            <td>Felan installs nothing for it. Without the CLI there are no <code>claude-code</code> models; other providers are unaffected.</td>
+          </tr>
+          <tr>
+            <td>Background processes</td>
+            <td>None, detect only</td>
+            <td>Nothing</td>
+            <td>Used when the POSIX utilities exist</td>
+            <td>Ordinary Bash is unchanged. There is no installer and no row to show.</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <h2>One rule for every trigger</h2>
+    <p class="intro">Daemon start and a first-use tool call both ask the daemon to make a dependency ready. It runs these steps in order and stops at the first that applies.</p>
+
+    <div class="card">
+      <ol class="steps">
+        <li><strong>Turned off.</strong> The extension is disabled in settings, so stop. Felan never installs for a disabled extension.</li>
+        <li><strong>Already there.</strong> Probe agent storage, then <code>PATH</code>. A compatible copy is ready as it is: no download, no write, no prompt. In a cloud image this is the whole flow.</li>
+        <li><strong>Cannot install here.</strong> The session runtime is not the host (<code>docker</code>, <code>daytona</code>), host policy says <code>deny</code>, the platform is unsupported or a prerequisite is missing. Stay unavailable and degrade as today.</li>
+        <li><strong>Install.</strong> One job per dependency per host, the pinned version, a verified download, into agent storage. Then probe again.</li>
+        <li><strong>Report.</strong> On success the sessions pick it up. On failure show one line with the consequence and the fix, and remember the failure: later requests get the same answer at once, until the next daemon start or a retry from <code>/dependencies</code>.</li>
+      </ol>
+    </div>
+
+    <p class="intro">Step 4 needs one new guarantee. The RTK and MarkItDown installers take no lock of their own, so the setup manager must hold a single in-flight job per dependency. Two sessions that need the same dependency at once then wait on the same job. The daemon is already one process per account, so an in-process guard is enough.</p>
+
+    <h3>Host policy decides whether step 4 may run</h3>
+    <p class="intro"><code>policy.dependencyInstalls</code> is in the <code>host.json</code> schema and the packaged default sets it to <code>ask</code>, but no code reads it today. This proposal gives it a meaning and changes the packaged default to <code>allow</code>.</p>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Value</th><th>At daemon start <small>RTK</small></th><th>On first use <small>MarkItDown, agent-browser</small></th><th>Meant for</th></tr></thead>
+        <tbody>
+          <tr><td><code>allow</code> <small>new packaged default</small></td><td>Install automatically</td><td>Install inside the tool call</td><td>A developer's own machine</td></tr>
+          <tr><td><code>ask</code></td><td>Never automatic; one quiet line points at <code>/dependencies</code></td><td>The existing local-console question, then install</td><td>Users who want to approve each download</td></tr>
+          <tr><td><code>deny</code></td><td>Never installed</td><td>Never installed</td><td>Cloud images and locked-down hosts that ship everything they need</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <h2>What the user sees</h2>
+
+    <div class="grid grid-even">
+      <div class="shot">
+        <h3>First launch, a model was found</h3>
+        <p>The prompt is usable at once. A signed-in Claude Code counts as a model. RTK installs without a line on screen; only a failure is reported.</p>
+<pre class="term"><span class="g">◉ Felan Code</span>
+  <span class="m">get the job done · waste less</span>
+
+  <span class="m">Try</span>  explain how this project is built and tested
+       find and fix the failing test
+       <span class="m">/help for commands</span>
+
+<span class="b">&gt;</span> ▌</pre>
+      </div>
+      <div class="shot">
+        <h3>First launch, no model was found</h3>
+        <p>The existing <code>/login</code> opens by itself, in place of today's “No model is available” notice. It is the same dialog, with nothing added. When sign-in completes, Felan creates the session instead of asking for <code>/new</code>. Anything typed earlier stays in the editor, unsent.</p>
+<pre class="term"><span class="g">◉ Felan Code</span>
+  <span class="m">get the job done · waste less</span>
+
+<span class="m">──────────────────────────────────────────────</span>
+ <span class="b">Select authentication method:</span>
+
+ <span class="g">→ Sign in with an account</span>
+   Sign in with an API key
+
+ <span class="m">↑↓ navigate · enter select · escape cancel</span>
+<span class="m">──────────────────────────────────────────────</span></pre>
+      </div>
+      <div class="shot">
+        <h3>First use</h3>
+        <p>The install is part of the tool call. The model receives the result of the command it asked for. A first PDF or Office read looks the same.</p>
+<pre class="term"><span class="b">&gt;</span> open localhost:3000 and check the signup form
+
+<span class="g">●</span> browser open http://localhost:3000
+  <span class="m">Installing browser control (first use)…</span> <span class="m">⠋</span>
+  <span class="g">✓</span> agent-browser 0.37.1 installed
+  <span class="g">✓</span> page opened</pre>
+      </div>
+      <div class="shot">
+        <h3>A first-use install failed</h3>
+        <p>The tool call that asked for it fails once, saying what it means and what to do. The model is told the same thing and the session carries on. Felan does not try again until the next daemon start or a retry from <code>/dependencies</code>.</p>
+<pre class="term"><span class="b">&gt;</span> summarise docs/spec.pdf
+
+<span class="g">●</span> read docs/spec.pdf
+  <span class="w">!</span> MarkItDown was not installed:
+    Python 3.10 or newer was not found.
+    PDF and Office documents cannot be
+    converted until it is.
+    <span class="m">Retry with /dependencies</span></pre>
+      </div>
+    </div>
+
+    <div class="shot">
+      <h3><code>/dependencies</code> becomes a status view</h3>
+      <p>It lists what each add-on does and its state, with actions on the selected row, instead of a list of operations to apply.</p>
+<pre class="term"><span class="b">Add-ons</span>
+  <span class="g">✓</span> Shorter command output   RTK 0.45.0      installed by Felan
+  <span class="m">○</span> Read PDF and Office      MarkItDown      <span class="m">installs on first use</span>
+  <span class="m">○</span> Browser control          agent-browser   <span class="m">installs on first use</span>
+  <span class="g">✓</span> Claude models            Claude Code     found on PATH
+  <span class="g">✓</span> Background processes                     <span class="m">nothing to install</span>
+
+  <span class="m">↑↓ navigate · i install now · r retry · d turn off · escape close</span></pre>
+    </div>
+    <p class="intro">The <code>/login</code> frame is drawn from the dialog's own strings in <code>apps/felan/src/tui/setup.ts</code>; the border and spacing are approximate. The other screens are new.</p>
+
+    <h2>How a session picks up an install</h2>
+    <p class="intro">A first-use install runs inside the tool call that asked for it, so that session has the result when the call returns. Only RTK, the one background install, has to reach sessions that are already running.</p>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Dependency</th><th>Today</th><th>Change needed</th></tr></thead>
+        <tbody>
+          <tr><td>RTK</td><td>By default a command runs unrewritten while RTK is missing, and RTK re-probes when its status is more than 30 seconds old. No call waits; it starts working by itself once it is installed. It also warns once per session that it is unavailable.</td><td>Hold that warning while the daemon's install is running. Otherwise it appears on a new user's first prompt.</td></tr>
+          <tr><td>MarkItDown</td><td>Probes on the first document read and keeps a miss for the rest of the session. Only <code>/markitdown install</code> asks the daemon to install.</td><td>On a miss, make that same request from the read, then probe again. Stop keeping the miss for the session; the daemon remembers a failed install.</td></tr>
+          <tr><td>agent-browser</td><td>Probes on each call and caches a miss for 5 seconds. It never asks the daemon to install.</td><td>On a miss, ask the daemon to install, then probe again.</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <h2>By client</h2>
+    <p class="intro">Only the interactive TUI runs onboarding today. Under the proposal the daemon does the work, so every local client benefits and no client needs a dialog.</p>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Client</th><th>At daemon start <small>RTK</small></th><th>On first use <small>MarkItDown, agent-browser</small></th><th>What it shows</th></tr></thead>
+        <tbody>
+          <tr><td>TUI</td><td>Background</td><td>Inside the first tool call</td><td>Nothing for RTK, and one line on a failure</td></tr>
+          <tr><td>Headless <small><code>--mode text|json</code></small></td><td>Same daemon, same background pass</td><td>Inside the first tool call</td><td>Nothing on stdout. A background failure goes to the daemon log; a first-use failure reaches the model as the tool error.</td></tr>
+          <tr><td>ACP <small>editor</small></td><td>Same daemon, same background pass</td><td>Inside the first tool call</td><td>Tool progress on that call</td></tr>
+          <tr><td>Cloud and remote <small><code>docker</code>, <code>daytona</code></small></td><td>Never installed; the image's copies are probed and used</td><td>Never installed; the image's copies are probed and used</td><td>Unchanged from today</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="intro">The point-of-need service currently installs through the daemon's host runtime whatever runtime the requesting session uses. First-use installs must check the session's runtime kind and refuse anything that is not <code>host</code>, so a cloud session never causes a download on the machine running the daemon.</p>
+
+    <h2>What has to change</h2>
+
+    <div class="grid grid-2">
+      <div class="card">
+        <span class="tag">Rules written down today</span>
+        <blockquote>“Runtime dependency installation is an explicit provider-owned operation: apply host policy, then obtain an eligible local-console answer when required. … never install during extension startup or an ordinary model tool call.”<cite>apps/felan/AGENTS.md</cite></blockquote>
+        <blockquote>“They never run during startup checks or model tool calls.”<cite>docs/reference/runtime-dependencies.md</cite></blockquote>
+        <blockquote>“Installation is never started by a model tool call.”<cite>docs/getting-started.md</cite></blockquote>
+      </div>
+      <div class="card card-focus">
+        <span class="tag tag-brand">Proposed replacement</span>
+        <p>Runtime dependency installation is a host-owned operation run by the daemon's setup manager. Host policy is the authorization: <code>allow</code> installs pinned, verified dependencies automatically, <code>ask</code> requires an eligible local-console answer, <code>deny</code> never installs.</p>
+        <p>Never install on a runtime that is not the host, inside extension activation, or in a client process. A tool call may request an install; the daemon performs it. Unavailability stays graceful everywhere.</p>
+      </div>
+    </div>
+
+    <h3>Work, in order</h3>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Step</th><th>What</th><th>Where</th></tr></thead>
+        <tbody>
+          <tr><td>1 · Drop Codebase Memory</td><td>Independent of the rest. Doing it first means the new engine never has to classify it. <a href="#drop">Scope below</a>.</td><td><code>packages/ext-codebase-memory</code>, <code>apps/felan/src/host.json</code>, <code>providers/dependencies.ts</code></td></tr>
+          <tr><td>2 · Ensure engine</td><td>Give each dependency a timing (daemon start, first use, detected). Add the single-flight job and the remembered failure, read <code>policy.dependencyInstalls</code>, and schedule the start pass after host services are built, without awaiting it. Hold RTK's “unavailable” warning while its install is running.</td><td><code>apps/felan/src/providers/setup/manager.ts</code>, <code>providers/dependencies.ts</code>, <code>apps/daemon/src/setup/dependencies.ts</code>, <code>apps/daemon/src/daemon/service.ts</code>, <code>packages/ext-rtk-optimizer/src/index.ts</code></td></tr>
+          <tr><td>3 · First use</td><td>Add <code>agent-browser</code> to the point-of-need service; MarkItDown is already in it. Skip the console question under <code>allow</code> and check the session runtime kind. Have the browser tool and the document read request the install when their probe misses.</td><td><code>apps/felan/src/providers/runtime-dependencies.ts</code>, <code>apps/daemon/src/daemon/runtime-dependencies.ts</code>, <code>packages/ext-browser/src/index.ts</code>, <code>packages/ext-markitdown/src/index.ts</code></td></tr>
+          <tr><td>4 · Claude Code through the CLI</td><td>Replace the managed SDK with a transport that runs the user's <code>claude</code>, move the tools to a local MCP server and remove the installer. <a href="#claude-cli">Scope below</a>. It does not depend on the onboarding steps. Until it lands, the SDK stays behind today's explicit <code>/claude-code install</code> and is not part of any automatic install.</td><td><code>packages/ext-claude-code/src</code>, <code>apps/felan/src/providers/dependencies.ts</code>, a decision record superseding <code>docs/decisions/0044</code></td></tr>
+          <tr><td>5 · TUI</td><td>Remove the automatic checklist from both call sites. When no model is found, call the existing login flow, <code>TerminalSetup.login()</code>, instead of setting the notice, and create the session when it completes. Add the starter prompts and the <code>/dependencies</code> status view.</td><td><code>apps/felan/src/tui/run.ts</code>, <code>tui/setup.ts</code>, <code>dependency-onboarding.ts</code>, <code>tui/startup-header.ts</code></td></tr>
+          <tr><td>6 · Rules, docs, tests</td><td>Replace the rules quoted above and rewrite the first-start section. <code>/markitdown</code> prints “Installation is never automatic”, which stops being true. Tests that encode the old contract: <code>tui-startup</code>, <code>tui-setup</code>, <code>tui-setup-ui</code>, <code>daemon-setup</code>, <code>global-settings</code>, <code>providers/dependencies</code> and <code>daemon-runtime-dependencies</code>.</td><td><code>apps/felan/AGENTS.md</code>, <code>docs/reference/runtime-dependencies.md</code>, <code>docs/getting-started.md</code>, <code>packages/ext-markitdown/src/index.ts</code></td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <h2 id="drop">Dropping Codebase Memory</h2>
+    <p class="intro">The extension goes as a whole: the package, its four model tools (<code>codebase_memory</code>, <code>read_symbol</code>, <code>search_and_read_symbols</code>, <code>search_code</code>), the grep augmentation and the <code>/codebase-memory</code> command. Nothing in the onboarding work depends on it.</p>
+
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Area</th><th>What goes</th><th>Where</th></tr></thead>
+        <tbody>
+          <tr><td>Package</td><td>Source, tests, README and NOTICE, and its entries in the workspace tooling</td><td><code>packages/ext-codebase-memory</code>, <code>knip.json</code>, <code>scripts/package-paths.mjs</code>, <code>scripts/check-third-party-licenses.mjs</code>, <code>scripts/test-packed-bin.mjs</code>, the root, <code>apps/felan</code> and <code>apps/daemon</code> NOTICE files</td></tr>
+          <tr><td>Host wiring</td><td>The extension entry, the four tool names in <code>approvalExemptTools</code>, the dependency row, the catalog entry and the point-of-need allowlist entry</td><td><code>apps/felan/src/host.json</code>, <code>apps/felan/package.json</code>, <code>providers/dependencies.ts</code>, <code>providers/extension-catalog.ts</code>, <code>providers/runtime-dependencies.ts</code></td></tr>
+          <tr><td>Presentation</td><td>The tool renderer and the argument preview</td><td><code>apps/felan/src/tui/renderers/codebase-memory.ts</code>, <code>tui/tool-presentation.ts</code>, <code>tool-activity/presentation.ts</code></td></tr>
+          <tr><td>Tests</td><td>Two renderer test files, and assertions in eight more</td><td><code>apps/felan/test/renderers/codebase-memory-*.test.ts</code>; <code>package-boundaries</code>, <code>dependency-onboarding</code>, <code>providers/dependencies</code>, <code>providers/tool-policy</code>, <code>renderers/extension-boundary</code>, <code>runtime</code>, <code>tool-activity</code>, <code>tui-parity</code>; <code>scripts/tui-parity</code></td></tr>
+          <tr><td>Docs</td><td>Catalog and guide entries, plus a decision record that retires it, as ADR 0010 did for Code Mode</td><td><code>README.md</code>, <code>apps/felan/README.md</code>, <code>docs/reference/extension-catalog.md</code>, <code>docs/reference/runtime-dependencies.md</code>, <code>docs/user-guide/configuration.md</code>, <code>docs/getting-started.md</code>, <code>docs/maintainers/codebase-memory-stdio.md</code>, <code>docs/decisions/0003</code>, and passing mentions in other maintainer docs</td></tr>
+          <tr><td>Evals</td><td>The live cases, their suites and the runtime image step</td><td><code>evals/cases/codebase-memory</code>, <code>evals/felan-extension-evals.yaml</code>, <code>evals/runtimes/felan/Dockerfile</code></td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <h3>To settle while doing it</h3>
+    <ul class="plain">
+      <li><strong>The benchmark.</strong> The README lists Codebase Memory at 27.8% lower cost with quality at 100% of baseline, over three cases. That row goes with the extension. Leave <code>evals/results/2026-09-felan-extensions</code> untouched: it is a dated, checksummed record.</li>
+      <li><strong>The published package.</strong> <code>@felan-ai/ext-codebase-memory</code> is on npm at 0.13.0. Deprecate it there once a release ships without it.</li>
+      <li><strong>Existing installs.</strong> A user's settings may still hold a <code>codebaseMemory</code> entry. Check that it is ignored and not rejected. The managed binary stays in agent storage unless a cleanup is added; leaving it and saying so in the release notes is the cheap option.</li>
+      <li><strong>Agent Core.</strong> The stdio process support and the private runtime directory were added for this extension, and <code>host-agent-runtime.ts</code> still names a <code>codebase-memory</code> directory on Windows. Check for another consumer before touching them. Removing a public Agent Core contract is a breaking change; leaving it costs nothing.</li>
+    </ul>
+
+    <h2 id="claude-cli">Claude Code through the installed CLI</h2>
+    <p class="intro">Felan stops installing the Claude Agent SDK and runs the <code>claude</code> the user already has, as the Antigravity extension runs <code>agy</code>. The SDK is a wrapper: it starts a <code>claude</code> process and exchanges stream-JSON with it. Felan can do that itself.</p>
+
+    <div class="grid grid-even">
+      <div class="card">
+        <span class="tag">What goes away</span>
+        <ul class="plain">
+          <li>The 356 MB download, about 640 MB of binaries on Linux, with its <code>npm</code> prerequisite and pinned lockfile.</li>
+          <li>Anthropic's proprietary SDK from everything Felan fetches.</li>
+          <li>The wait at first launch for Claude Code users, the SDK row in <code>/dependencies</code>, and approving each new SDK version.</li>
+        </ul>
+      </div>
+      <div class="card card-focus">
+        <span class="tag tag-brand">The Antigravity extension already works this way</span>
+        <ul class="plain">
+          <li>It finds <code>agy</code> on <code>PATH</code> and requires 1.5.0 or newer, with no pin.</li>
+          <li>It lists models through the CLI and runs it with stream-JSON input and output.</li>
+          <li>It offers Felan's tools through a local MCP server on a socket, which the CLI reaches through a small stdio shim.</li>
+        </ul>
+      </div>
+    </div>
+
+    <h3>What Felan takes over from the SDK</h3>
+    <div class="table-wrap">
+      <table class="wrap-first">
+        <thead><tr><th>The SDK does today</th><th>Replacement</th><th>Where</th></tr></thead>
+        <tbody>
+          <tr><td>Start <code>claude</code> and exchange messages</td><td>Felan spawns <code>claude --print</code> with stream-JSON input and output and the flags the SDK passes today. The bridge reaches the SDK through one function type, <code>Query</code>, so the new transport is another implementation of it.</td><td><code>packages/ext-claude-code/src/sdk/types.ts</code>, <code>src/bridge/index.ts</code></td></tr>
+          <tr><td>Offer Felan's tools through an in-process MCP server</td><td>A local MCP server that Claude Code connects to through <code>--mcp-config</code>, built like the Antigravity tool bridge</td><td><code>src/bridge/mcp-server.ts</code>; model: <code>packages/ext-antigravity/src/tool-bridge.ts</code></td></tr>
+          <tr><td>Interrupt a turn, list the account's models, change effort mid-session</td><td>The control messages the SDK writes to the process: <code>interrupt</code> and <code>apply_flag_settings</code>. The SDK holds the model list from session start-up, so the transport has to read it from there too.</td><td>The new transport</td></tr>
+          <tr><td>Install, verify and load itself</td><td>Deleted, with <code>/claude-code install</code> and the dependency row</td><td><code>src/managed</code>, <code>src/sdk/runtime.ts</code>, <code>src/command.ts</code>, <code>apps/felan/src/providers/dependencies.ts</code></td></tr>
+          <tr><td>Decide whether the provider is available</td><td><code>claude</code> on <code>PATH</code>, or the path already configurable in settings, and a model listing that succeeds. When Claude Code is not signed in, say so; today that is only logged.</td><td><code>src/index.ts</code>, <code>apps/felan/src/providers/dependencies.ts</code></td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <h3>No pinned version</h3>
+    <p class="intro">Felan runs whatever <code>claude</code> is installed. When it rejects an option or answers in a shape Felan does not understand, the provider fails with one message that names the Claude Code version and asks for a GitHub issue. Other providers keep working.</p>
+<pre class="term"><span class="w">!</span> Claude Code 2.1.332 did not accept Felan's options: unknown option '--thinking-display'.
+  Claude models are unavailable in Felan until this is fixed. Other providers still work.
+  <span class="m">Please report it: https://github.com/felan-ai/felan/issues/new</span></pre>
+    <p class="intro" style="margin-top: 16px;">A version floor is still worth having, as <code>agy</code> has. Below it Felan can say “update Claude Code”, which the user can act on, instead of asking for an issue.</p>
+
+    <h3>What it costs</h3>
+    <ul class="plain">
+      <li><strong>Version drift.</strong> Claude Code updates itself, so Felan will regularly meet versions nobody tested. The SDK avoids that by shipping a matching binary. Two flags the bridge uses, <code>--max-turns</code> and <code>--thinking-display</code>, are not listed in <code>claude --help</code> on 2.1.332, and the control messages are not a published contract. When one changes, Claude models stop working in Felan until a release catches up.</li>
+      <li><strong>Upstream sync.</strong> The vendored bridge follows pi-claude-bridge, which uses the SDK. Keeping the change behind <code>Query</code> and <code>mcp-server.ts</code> leaves the rest of <code>src/bridge</code> diffable against upstream.</li>
+      <li><strong>Plan terms.</strong> ADR 0044 leans on an Anthropic support note that allows plan usage through the Agent SDK and third-party apps. Confirm that it also covers an app running <code>claude</code> directly.</li>
+      <li><strong>Decision record.</strong> This supersedes ADR 0044. The rules in <code>packages/ext-claude-code/AGENTS.md</code>, its NOTICE and README, <code>docs/user-guide/claude-code.md</code> and <code>docs/reference/runtime-dependencies.md</code> change with it.</li>
+    </ul>
+
+    <h3>Options weighed</h3>
+    <div class="table-wrap">
+      <table class="wrap-first">
+        <thead><tr><th>Option</th><th>Download</th><th>Outcome</th></tr></thead>
+        <tbody>
+          <tr><td>Run the installed CLI directly</td><td>None</td><td>Proposed</td></tr>
+          <tr><td>SDK JavaScript only, pointed at the user's <code>claude</code></td><td>67 MB, for Claude Code users</td><td>The fallback if the direct transport runs into trouble. The setting that points the SDK at another binary already exists. Anthropic keeps maintaining the protocol code, but the proprietary package and a managed install remain.</td></tr>
+          <tr><td>Managed SDK, installed in the background when <code>claude</code> is found</td><td>356 MB, for Claude Code users</td><td>Dropped: a download and a wait that the installed CLI makes unnecessary</td></tr>
+          <tr><td>SDK as a package dependency</td><td>356 MB, for every install</td><td>Dropped: it more than doubles Felan's 243 MB install, and ADR 0044 bars the proprietary SDK from dependency fields</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="intro">Sizes were measured on macOS arm64 with SDK 0.3.322.</p>
+
+    <h2>Risks and open decisions</h2>
+
+    <div class="note">
+      <strong>Fix before MarkItDown installs without a prompt.</strong> Its installer runs <code>pip install</code> on pinned versions but without hashes or a lockfile, so it is the only installer in the set whose downloads are not integrity-checked. Add a hash-locked requirements file first.
+    </div>
+
+    <div class="table-wrap">
+      <table class="wrap-first">
+        <thead><tr><th>Decision</th><th>Recommendation</th><th>Why</th></tr></thead>
+        <tbody>
+          <tr><td>Lowest Claude Code version Felan accepts</td><td>Set a floor, not a pin</td><td><code>agy</code> has one. Below the floor the message is “update Claude Code”, which the user can act on. Above it, an unexpected failure asks for an issue.</td></tr>
+          <tr><td>Plan terms for running <code>claude</code> directly</td><td>Confirm before shipping</td><td>The allowance ADR 0044 cites names the Agent SDK and third-party apps. Whether it covers this path is Anthropic's call.</td></tr>
+          <tr><td>Chrome for the browser</td><td>Fetch it in the same first-use step when no usable browser is found</td><td>agent-browser drives Chrome. Chrome for Testing is a separate download today, through <code>agent-browser install</code>, and the browser tool refuses to run that command for the model. Its size has not been measured.</td></tr>
+          <tr><td>How long the first document read waits</td><td>Time it before shipping</td><td>MarkItDown creates a Python environment and installs packages, which takes longer than fetching a binary, and nobody has timed it. The call says it is installing while it does.</td></tr>
+          <tr><td>Users who declined a row in the old checklist</td><td>Honour it</td><td>A recorded decision for a dependency that is still missing means the user said no. Show it as “not installed” in <code>/dependencies</code> rather than installing it now.</td></tr>
+          <tr><td>Headless on a fresh machine</td><td>Same as the TUI</td><td>The daemon is shared by all local clients, and <code>deny</code> covers hosts that must not download.</td></tr>
+          <tr><td>Pinned version changes in a Felan update</td><td>Update where the install would happen</td><td>RTK updates at daemon start, MarkItDown and agent-browser at their next use. Anything the user turned off stays off.</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <h2>What other tools do</h2>
+    <p class="intro">Gathered in a research pass from the tools' documentation and source. The sources are linked; they were not re-checked for this document.</p>
+    <ul class="plain">
+      <li>The research found no first-run checklist of components in Claude Code, Codex CLI, Gemini CLI, Copilot CLI, Aider or opencode. They bundle, install at the point of need, or leave it to a later command.</li>
+      <li><a href="https://github.com/Aider-AI/aider/blob/main/aider/scrape.py">Aider</a> asks “Install playwright?” with yes as the default at the moment a task needs it, and prints the manual command if that fails.</li>
+      <li><a href="https://docs.astral.sh/uv/concepts/python-versions/">uv</a> and <a href="https://github.com/rust-lang/rustup/blob/master/CHANGELOG.md">rustup</a> download toolchains automatically by default and document a switch to turn that off.</li>
+      <li><a href="https://code.claude.com/docs/en/plugins/code-intelligence.md">Claude Code</a> offers a language-server plugin only when the binary is already on <code>PATH</code>, which is the detect-first pattern proposed here for Claude Code.</li>
+      <li><a href="https://clig.dev/">Command Line Interface Guidelines</a>: “Never require a prompt.”</li>
+    </ul>
+
+    <footer>FELAN · PROBE FIRST → INSTALL IN THE DAEMON → ASK ONLY FOR A MODEL</footer>
+  </main>
+</body>
+</html>

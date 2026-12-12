@@ -1,13 +1,15 @@
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { setImmediate } from 'node:timers/promises';
 import { join } from 'node:path';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
+import { SessionManager, SettingsManager } from '@felan-ai/agent-core';
 import { activateClaudeCodeBridge, claudeCodeSupportedModels, registerClaudeCodeWorkerHooks, supportsPerTurnEffort, __test } from '../src/bridge/index.js';
 import { PI_PREAMBLE } from '../src/bridge/prompt-capture.js';
 import { QueryContext, resetCtx } from '../src/bridge/query-state.js';
 import { rememberSessionCwd, sessionCwdFor } from '../src/bridge/session-cwd.js';
-import { setClaudeAgentSdk } from '../src/sdk/runtime.js';
-import { fakeSdk } from './upstream/lib/fake-sdk.mjs';
 import { catalogModelRows } from './upstream/lib/catalog-models.mjs';
+import { createTestSession } from './upstream/lib/session.mjs';
 
 const user = { role: 'user', content: 'Give one recommendation.', timestamp: 0 };
 const context = { systemPrompt: 'You are an advisor.', messages: [user] };
@@ -141,7 +143,7 @@ async function consumeRateLimitEvent(model, piSessionId, status = 'rejected') {
 beforeEach(() => {
   resetCtx();
   __test.resetSharedSession();
-  setClaudeAgentSdk(fakeSdk());
+  __test.setQuery(() => { throw new Error('Unexpected Claude Code query: inject a test query first'); });
 });
 
 afterEach(async () => {
@@ -150,7 +152,6 @@ afterEach(async () => {
   __test.resetSharedSession();
   __test.resetSupportedModels();
   __test.setQuery(null);
-  setClaudeAgentSdk(undefined);
   vi.unstubAllEnvs();
   expect(__test.activeQueryContexts.size).toBe(0);
 });
@@ -186,7 +187,7 @@ describe('Claude Code supported models', () => {
   it('keeps telemetry off for the probe when the daemon environment opts out', async () => {
     vi.stubEnv('CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC', 'true');
     vi.stubEnv('DISABLE_TELEMETRY', '1');
-    const calls = injectModelsQuery([]);
+    const calls = injectModelsQuery([{ value: 'claude-opus-4-6' }]);
 
     await claudeCodeSupportedModels({});
 
@@ -966,6 +967,40 @@ describe('Felan prompt-only calls', () => {
     const bridge = activate();
     injectQuery();
     expect((await run(bridge, { ...context, systemPrompt })).stopReason).toBe('stop');
+  });
+});
+
+describe('Felan prompt capture against a real Pi session', () => {
+  // The bridge ranks Pi's built-in prompt sections by name. This turn fails with a prompt-capture error
+  // whenever Pi's builder renders a built-in section the bridge does not rank where Pi puts it.
+  it('answers the first turn of a session whose prompt Pi itself rendered', async () => {
+    const cwd = mkdtempSync(join(tmpdir(), 'claude-bridge-pi-prompt-'));
+    const agentDir = process.env.PI_CODING_AGENT_DIR;
+    const calls = injectLiveQuery();
+    const { session } = await createTestSession({
+      cwd, agentDir,
+      sessionManager: SessionManager.inMemory(cwd),
+      settingsManager: SettingsManager.inMemory({ compaction: { enabled: false }, retry: { enabled: false } }),
+      extensionFactories: [(pi) => activateClaudeCodeBridge(pi, { settings: {}, agentDir, supportedModels: catalogModelRows })],
+      model: {
+        id: 'claude-sonnet-4-6', name: 'Claude Sonnet 4.6', api: 'claude-code', provider: 'claude-code', baseUrl: 'claude-code',
+        reasoning: false, input: ['text'], contextWindow: 200000, maxTokens: 8192, cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 },
+      },
+    });
+    onTestFinished(async () => {
+      await session.extensionRunner.emit({ type: 'session_shutdown' });
+      session.dispose();
+      rmSync(cwd, { recursive: true, force: true });
+    });
+    await session.bindExtensions({ onError: (error) => { throw new Error(error.error); } });
+    expect(session.systemPrompt).toMatch(/<model>[^]*<cwd>/u);
+
+    await session.prompt('ping');
+
+    const answer = session.messages.at(-1);
+    expect(answer.errorMessage).toBeUndefined();
+    expect(answer).toMatchObject({ role: 'assistant', content: [{ type: 'text', text: 'Answer 1.' }] });
+    expect(calls).toHaveLength(1);
   });
 });
 

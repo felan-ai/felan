@@ -13,9 +13,9 @@ Adapted portions include the Claude Code provider, transcript conversion,
 session synchronization, MCP tool bridge, prompt projection, streaming,
 usage reporting, and isolated summary queries. Felan removes the legacy
 delegation tool, supplies extension settings and storage paths, imports Pi
-through Agent Core, and loads the separately managed SDK at runtime.
+through Agent Core, and drives the user's installed Claude Code through its
+stream-JSON CLI with a local MCP tool server.
 
-The proprietary Claude Agent SDK and Claude Code executable are not bundled
-or dependencies of this package. Their optional managed installation is
-subject to Anthropic's terms. The managed MCP SDK is loaded from the same
-installation as the Claude Agent SDK.
+Claude Code is not bundled and remains subject to Anthropic's terms. The
+extension does not download the Claude Agent SDK and has no Anthropic or MCP
+package dependencies. Tests use a fake CLI and never run the real executable.

@@ -139,12 +139,14 @@ be reset to `ask`. A managed CLI install does not install Chrome.
 
 ## Dependency installation
 
-Binary-backed extensions degrade safely when dependencies are absent. The local
-TUI offers one installation checklist at startup with recommended items
-preselected; submitting a checked item is the explicit authorization for that
-reviewed installation, while unchecked items use their safe fallback. It never installs during non-interactive runs or model
-tool calls. Managed installers use reviewed versions, verify download/binary
-integrity, avoid package lifecycle scripts, and stage candidates in agent storage.
+Binary-backed extensions degrade safely when dependencies are absent. The daemon
+owns installation and applies `policy.dependencyInstalls` in `host.json`.
+With `allow`, it can install at daemon startup or when a tool first needs a
+dependency. With `ask`, authorization comes from an eligible local console,
+not an ordinary session form. With `deny`, it does not install. The packaged
+configuration uses `allow`; if the field is absent, the daemon uses `ask`.
+Managed installers use reviewed versions and verify downloads or installed
+dependencies. A session using a non-host runtime never installs there.
 
 POSIX utilities required for detached background processes are probed but not
 installed by Felan Code. Binary-backed extensions may use the optional runtime

@@ -9,7 +9,7 @@ import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { JsonLineDecoder, LIMITS, encodeFrame, parseServerEnvelope, type Operation, type OperationParams, type SessionSnapshot } from '@felan-ai/session-protocol';
 import { SessionClient, newRequestId } from '../../felan/src/client/client.js';
-import { TestHostConfiguration as DaemonConfiguration } from './fixtures/host-services.js';
+import { createTestHostServices, TestHostConfiguration as DaemonConfiguration } from './fixtures/host-services.js';
 import { accepted, SessionCommands } from '../src/daemon/commands.js';
 import type { AdmittedCommand } from '../src/daemon/admission.js';
 import { connectLocalIpc } from '../src/daemon/ipc.js';
@@ -24,7 +24,7 @@ afterEach(async () => { for (const cleanup of cleanups.splice(0).reverse()) awai
 const configDefinition = defineExtensionConfig({ id: 'codex', title: 'Synthetic config', fields: { fast: configField.boolean({ default: false, description: 'Synthetic value' }) } });
 
 async function fixture(options: { processAdapter?: ProcessAdapter; onStream?: () => Promise<void>; release?: () => void; broker?: BrokerDispatchPort; now?: () => number; extension?: (pi: ExtensionAPI) => void;
-  prepareRoot?: SessionServerOptions['prepareRoot']; subscriptions?: SessionServerOptions['subscriptions'];
+  prepareRoot?: SessionServerOptions['prepareRoot']; setup?: boolean; subscriptions?: SessionServerOptions['subscriptions'];
   compaction?: { reserveTokens: number; keepRecentTokens: number }; skill?: boolean; storeOwnership?: boolean;
   composition?: { managerPackage: string; managerVersion: string; providerDigest: string; configDigest: string };
   currentComposition?: () => Promise<{ managerPackage: string; managerVersion: string; providerDigest: string; configDigest: string }> } = {}) {
@@ -35,7 +35,8 @@ async function fixture(options: { processAdapter?: ProcessAdapter; onStream?: ()
   const configuration = new DaemonConfiguration({ definitions: [configDefinition], assertCurrent: () => f.registry.assertAdmission() });
   const server = new SessionServer({ registry: f.registry, configuration, models: f.root.runtime.session.modelRuntime, version: 'fixture',
     ...(options.composition ? { composition: options.composition } : {}), ...(options.currentComposition ? { currentComposition: options.currentComposition } : {}),
-    ...(options.prepareRoot ? { prepareRoot: options.prepareRoot } : {}), ...(options.subscriptions ? { subscriptions: options.subscriptions } : {}),
+    ...(options.prepareRoot ? { prepareRoot: options.prepareRoot } : {}), ...(options.setup ? { setup: createTestHostServices(configuration).setup } : {}),
+    ...(options.subscriptions ? { subscriptions: options.subscriptions } : {}),
     ...(options.broker ? { broker: options.broker } : {}), ...(options.now ? { now: options.now } : {}) });
   cleanups.push(async () => { options.release?.(); for (const client of clients) client.close(); for (const socket of sockets) socket.destroy(); server.close(); await storeOwner?.release(); await f.dispose(); });
   if (options.storeOwnership) {
@@ -256,12 +257,29 @@ it('negotiates the same operations for equally capable local TUI and ACP clients
   expect(acp.capabilities?.operations).not.toContain('ui.action');
 });
 
+const headlessHello = (f: Awaited<ReturnType<typeof fixture>>) => ({ v: 1, id: newRequestId(), op: 'hello', params: { clientVersion: 'fixture', protocol: 1, kind: 'headless',
+  interactionKinds: [], target: protocolTarget(f.owner.target) } });
+
+it('advertises and authorizes setup status exactly like the legacy catalog', async () => {
+  const f = await fixture({ setup: true }); const client = await f.client('headless'); const unidentified = await f.raw();
+  const plain = await fixture(); const unsupported = await plain.raw();
+  const hello = await unsupported.exchange(headlessHello(plain));
+  expect(hello).toMatchObject({ outcome: 'accepted', result: { operations: expect.any(Array) } });
+  for (const op of ['host.setup.catalog', 'host.setup.status'] as const) {
+    const request = { v: 1, id: newRequestId(), op, params: {} } as const;
+    expect(await unidentified.exchange(request)).toMatchObject({ outcome: 'rejected', error: { code: 'forbidden' } });
+    expect(await f.server.submitRemote(request, { command: 'fixture', user: 'user' })).toMatchObject({ outcome: 'rejected', error: { code: 'forbidden' } });
+    expect(client.capabilities?.operations).toContain(op);
+    expect(await client.request(op, {})).toMatchObject({ outcome: 'accepted', result: { providers: [], credentials: [], dependencies: [] } });
+    expect(hello.result).toMatchObject({ operations: expect.not.arrayContaining([op]) });
+    expect(await unsupported.exchange(request)).toMatchObject({ outcome: 'rejected', error: { code: 'unavailable' } });
+  }
+});
+
 it('advertises and serves host subscription usage only when the host provides it', async () => {
-  const hello = (f: Awaited<ReturnType<typeof fixture>>) => ({ v: 1, id: newRequestId(), op: 'hello', params: { clientVersion: 'fixture', protocol: 1, kind: 'headless',
-    interactionKinds: [], target: protocolTarget(f.owner.target) } });
   const poll = { v: 1, id: 'poll', op: 'host.subscriptions', params: {} };
   const plain = await fixture(); const unsupported = await plain.raw();
-  expect((await unsupported.exchange(hello(plain))).result).toMatchObject({ operations: expect.not.arrayContaining(['host.subscriptions']) });
+  expect((await unsupported.exchange(headlessHello(plain))).result).toMatchObject({ operations: expect.not.arrayContaining(['host.subscriptions']) });
   expect(await unsupported.exchange(poll)).toMatchObject({ outcome: 'rejected', error: { code: 'unavailable' } });
 
   const usage = { subscriptions: [{ provider: 'codex', modelProvider: 'openai-codex', label: 'Codex Plan',
@@ -269,7 +287,7 @@ it('advertises and serves host subscription usage only when the host provides it
   { provider: 'anthropic', modelProvider: 'anthropic', label: 'Claude Plan', windows: [], error: { code: 'HTTP_ERROR', httpStatus: 429 } }] };
   const read = vi.fn(async () => structuredClone(usage) as Awaited<ReturnType<NonNullable<SessionServerOptions['subscriptions']>['read']>>);
   const f = await fixture({ subscriptions: { read } }); const peer = await f.raw();
-  expect((await peer.exchange(hello(f))).result).toMatchObject({ operations: expect.arrayContaining(['host.subscriptions']) });
+  expect((await peer.exchange(headlessHello(f))).result).toMatchObject({ operations: expect.arrayContaining(['host.subscriptions']) });
   expect(await peer.exchange(poll)).toEqual({ v: 1, re: 'poll', outcome: 'accepted', result: usage });
   expect(read).toHaveBeenCalledOnce();
   read.mockResolvedValueOnce({ subscriptions: [{ ...usage.subscriptions[0]!, token: 'secret' } as never] });

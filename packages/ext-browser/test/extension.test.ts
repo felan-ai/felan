@@ -1,4 +1,13 @@
-import type { ExecOptions, ExecResult, ExtensionContext, FelanExtensionAPI } from '@felan-ai/agent-core';
+import {
+  createExtensionServiceAccess,
+  createFelanServiceRegistry,
+  RUNTIME_DEPENDENCIES_SERVICE,
+  type ExecOptions,
+  type ExecResult,
+  type ExtensionContext,
+  type FelanExtensionAPI,
+  type RuntimeDependenciesService,
+} from '@felan-ai/agent-core';
 import { describe, expect, it, vi } from 'vitest';
 import browserExtension, { createBrowserExtension } from '../src/index.js';
 import type {
@@ -178,6 +187,124 @@ describe('browser extension', () => {
       skill: 'core',
     }, controller.signal, undefined, harness.context)).rejects.toThrow('detection aborted');
     expect(harness.runtime.calls.some((call) => call.args[0] === 'skills')).toBe(false);
+  });
+
+  it('does not request installation or progress when the first probe succeeds', async () => {
+    const install = vi.fn<RuntimeDependenciesService['install']>();
+    const harness = await createHarness({ dependencies: { install } });
+    const onUpdate = vi.fn();
+    await expect(harness.tools.get('browser').execute('skill', { operation: 'skill', skill: 'core' }, undefined, onUpdate, harness.context))
+      .resolves.toMatchObject({ details: { operation: 'skill' } });
+    expect(install).not.toHaveBeenCalled();
+    expect(onUpdate).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    { params: { operation: 'skill', skill: 'core' }, command: 'skills', output: { type: 'text', text: expect.stringContaining('# core skill') } },
+    { params: { operation: 'run', args: ['screenshot'] }, command: 'screenshot', output: { type: 'image' } },
+  ])('installs for $command, clears the probe miss, and completes the same call', async ({ params, command, output }) => {
+    const entered = deferred<void>();
+    const finish = deferred<void>();
+    const install = vi.fn<RuntimeDependenciesService['install']>(async () => {
+      entered.resolve();
+      await finish.promise;
+      harness.enable();
+      return { status: 'installed' };
+    });
+    const harness = await createHarness({ available: false, dependencies: { install } });
+    const controller = new AbortController();
+    const onUpdate = vi.fn();
+    const tool = harness.tools.get('browser');
+    const pending = tool.execute('first-use', params, controller.signal, onUpdate, harness.context);
+    const waitForInstall = Promise.race([entered.promise, pending.then(() => { throw new Error('Tool finished without requesting setup'); })]);
+    await waitForInstall;
+    try {
+      expect(onUpdate).toHaveBeenCalledExactlyOnceWith({
+        content: [{ type: 'text', text: 'Installing browser control (first use)…' }], details: { operation: params.operation },
+      });
+      expect(harness.runtime.calls.some(({ args }) => args[0] === command)).toBe(false);
+    } finally {
+      finish.resolve();
+    }
+    await expect(pending).resolves.toMatchObject({ content: expect.arrayContaining([expect.objectContaining(output)]) });
+    expect(install).toHaveBeenCalledExactlyOnceWith({ id: 'agent-browser' }, { signal: controller.signal });
+    expect(harness.runtime.calls.filter(({ args }) => args[0] === '--version')).toHaveLength(2);
+    expect(onUpdate).toHaveBeenCalledOnce();
+  });
+
+  it.each(['unavailable', 'cancelled'] as const)('reports a host %s result with dependency guidance', async status => {
+    const install = vi.fn<RuntimeDependenciesService['install']>(async () => ({ status, message: 'Host policy did not allow setup.' }));
+    const harness = await createHarness({ available: false, dependencies: { install } });
+    await expect(harness.tools.get('browser').execute('missing', { operation: 'skill', skill: 'core' }, undefined, undefined, harness.context))
+      .rejects.toThrow('agent-browser was not installed: Host policy did not allow setup. Browser control is unavailable until it is. Retry with /dependencies.');
+    expect(install).toHaveBeenCalledOnce();
+    expect(harness.runtime.calls.some(({ args }) => args[0] === 'skills')).toBe(false);
+  });
+
+  it('reports the probe miss directly without a dependency provider', async () => {
+    const harness = await createHarness({ available: false });
+    const onUpdate = vi.fn();
+    await expect(harness.tools.get('browser').execute('missing', { operation: 'skill', skill: 'core' }, undefined, onUpdate, harness.context))
+      .rejects.toThrow(/agent-browser is unavailable.*Use \/dependencies or install agent-browser on PATH/u);
+    expect(onUpdate).not.toHaveBeenCalled();
+    expect(harness.runtime.calls.some(({ args }) => args[0] === 'skills')).toBe(false);
+  });
+
+  it('does not request host installation for a blocked native installation command', async () => {
+    const install = vi.fn<RuntimeDependenciesService['install']>();
+    const harness = await createHarness({ available: false, dependencies: { install } });
+    const onUpdate = vi.fn();
+    await expect(harness.tools.get('browser').execute('install', { operation: 'run', args: ['install'] }, undefined, onUpdate, harness.context))
+      .rejects.toThrow('The browser tool does not run install; use /dependencies or host controls.');
+    expect(install).not.toHaveBeenCalled();
+    expect(onUpdate).not.toHaveBeenCalled();
+  });
+
+  it('propagates caller abort rather than formatting the cancelled install as a failure', async () => {
+    const entered = deferred<void>();
+    const install = vi.fn<RuntimeDependenciesService['install']>(async (_request, options) => {
+      const signal = options!.signal!;
+      entered.resolve();
+      if (!signal.aborted) await new Promise<void>(resolve => signal.addEventListener('abort', () => resolve(), { once: true }));
+      return { status: 'cancelled', message: 'Caller cancelled.' };
+    });
+    const harness = await createHarness({ available: false, dependencies: { install } });
+    const controller = new AbortController();
+    const pending: Promise<unknown> = harness.tools.get('browser').execute('missing', { operation: 'skill', skill: 'core' }, controller.signal, undefined, harness.context);
+    const reason = new Error('Browser call aborted by caller');
+    await Promise.race([entered.promise, pending.then(() => { throw new Error('Tool finished without requesting setup'); })]);
+    controller.abort(reason);
+    await expect(pending).rejects.toBe(reason);
+    expect(install).toHaveBeenCalledExactlyOnceWith({ id: 'agent-browser' }, { signal: controller.signal });
+    expect(harness.runtime.calls.some(({ args }) => args[0] === 'skills')).toBe(false);
+  });
+
+  it.each([true, false])('uses first-use installation during approved attachment (installed: %s)', async installed => {
+    const lease = createLease();
+    const install = vi.fn<RuntimeDependenciesService['install']>(async () => {
+      if (!installed) return { status: 'unavailable', message: 'Host policy did not allow setup.' };
+      harness.enable();
+      return { status: 'installed' };
+    });
+    const harness = await createHarness({ available: false, dependencies: { install }, authorizationHost: createAuthorizationHost(lease) });
+    const authorize = harness.tools.get('browser_authorize');
+    const onUpdate = vi.fn();
+    await authorize.execute('status', { operation: 'status' }, undefined, onUpdate, harness.context);
+    expect(install).not.toHaveBeenCalled();
+    const outcome = await authorize.execute('authorize', {
+      operation: 'authorize', origin: 'https://example.com', reason: 'Read the authenticated page.',
+    }, undefined, onUpdate, harness.context);
+    expect(outcome.details.state).toBe(installed ? 'authorized' : 'unavailable');
+    expect(install).toHaveBeenCalledExactlyOnceWith({ id: 'agent-browser' }, { signal: expect.any(AbortSignal) });
+    expect(onUpdate).toHaveBeenCalledExactlyOnceWith({
+      content: [{ type: 'text', text: 'Installing browser control (first use)…' }], details: { operation: 'authorize', state: 'pending' },
+    });
+    expect(harness.runtime.calls.some(({ args }) => args[0] === 'open')).toBe(installed);
+    if (!installed) {
+      expect(JSON.parse(outcome.content[0].text).message).toBe('agent-browser was not installed: Host policy did not allow setup. Browser control is unavailable until it is. Retry with /dependencies.');
+      expect(lease.close).toHaveBeenCalledOnce();
+    }
+    await harness.emit('session_shutdown');
   });
 
   it('authorizes, reuses, and revokes an existing browser session', async () => {
@@ -1250,6 +1377,8 @@ type BrowserCommandHook = (call: {
 
 async function createHarness(options: {
   image?: boolean;
+  available?: boolean;
+  dependencies?: RuntimeDependenciesService;
   onProbe?: (options: ExecOptions | undefined) => void | Promise<void>;
   onSkill?: () => void;
   authorizationHost?: BrowserAuthorizationHost;
@@ -1257,12 +1386,13 @@ async function createHarness(options: {
   commands?: Readonly<Record<string, BrowserCommandHook>>;
 } = {}) {
   const state = { sessionId: 'session-1' };
+  let browserAvailable = options.available ?? true;
   const browserSessions = new Map<string, FakeBrowserSession>();
   const runtime: BrowserTestRuntime = new BrowserTestRuntime(async (command, args, execOptions): Promise<ExecResult> => {
     if (command === 'agent-browser') {
       if (args[0] === '--version') {
         await options.onProbe?.(execOptions);
-        return result('agent-browser 0.37.1');
+        return browserAvailable ? result('agent-browser 0.37.1') : result('', 127, 'not found');
       }
       if (args[0] === 'skills') {
         options.onSkill?.();
@@ -1317,8 +1447,11 @@ async function createHarness(options: {
     sessionManager: { getSessionId },
   } as unknown as ExtensionContext);
   const context = createContext(() => state.sessionId);
+  const registry = createFelanServiceRegistry();
+  if (options.dependencies) registry.set(RUNTIME_DEPENDENCIES_SERVICE, options.dependencies);
   const pi = {
     runtime,
+    services: createExtensionServiceAccess(registry, browserExtension.serviceRequirements),
     registerCapability: (capability: { id: string; instructions: string }) => capabilities.push(capability),
     registerTool: (tool: any) => tools.set(tool.name, tool),
     on: (event: string, handler: (event: unknown, ctx: ExtensionContext) => unknown) => {
@@ -1333,6 +1466,7 @@ async function createHarness(options: {
     capabilities,
     context,
     state,
+    enable() { browserAvailable = true; },
     contextFor: (sessionId: string) => createContext(() => sessionId),
     async emit(event: string, ctx = context): Promise<void> {
       for (const handler of handlers.get(event) ?? []) await handler({}, ctx);

@@ -11,7 +11,7 @@ import type { Execution, Presentation, Prompt } from '@felan-ai/session-protocol
 import { AgentRailEditor } from '../subagents/agent-navigator.js';
 import { clientSelectListTheme, defaultClientTheme } from './theme.js';
 import { isPowerlinePresentation, processStatus } from '../client/powerline-presenter.js';
-import { startupHeader } from './startup-header.js';
+import { startupHeader, startupPrompts } from './startup-header.js';
 import { ToolInspector, inspectTools } from './tool-inspector.js';
 import { CommandHelp, commandHelp } from './command-help.js';
 import { remoteHistoryInput } from './remote.js';
@@ -79,7 +79,10 @@ export class DaemonTuiScreen {
     this.editor.setAutocompleteProvider(createCommandAutocomplete(controller, options.cwd));
     this.transcript = new AgentTranscript(tui, this.keys, options.toolPresentation, theme);
     const content = new Container();
-    content.addChild(this.header); content.addChild(this.transcript); content.addChild(this.notices);
+    content.addChild(this.header);
+    content.addChild({ render: width => this.controller.history.length || this.controller.snapshot?.history.entries.length || this.controller.promptEchoes.length
+      ? [] : startupPrompts(this.theme(), width, options.quietStartup?.()), invalidate() {} });
+    content.addChild(this.transcript); content.addChild(this.notices);
     this.scroll = new ScrollView(content, { follow: 'end', primary: true, scrollbar: 'auto' });
     // Session updates can arrive faster than frames; the first entry applies them once per frame, before the rest render.
     const stack = new VStack([{ component: { render: () => { if (this.stale) this.applyUpdates(); return []; }, invalidate() {} } },

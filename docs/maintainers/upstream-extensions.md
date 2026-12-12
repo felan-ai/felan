@@ -22,10 +22,9 @@ use the reviewed path revision.
 | --- | --- | --- | --- | --- |
 | `@felan-ai/ext-ask-user` | Adapted source; the snapshot originates from `edlsh/pi-ask-user` | [`pi-ask-user` 0.11.2 at `7e72e509`][ask-user-baseline] | Origin [`pi-ask-user` 0.14.0 at `2de7e145`][ask-user-reviewed]; Felan fork remains at `7e72e509` | Ported proxy-safe option handling and bounded TUI improvements; retained Felan's portable host contract. |
 | `@felan-ai/ext-background-bash` | Adapted source | [`pi-background-bash` 0.1.0 at `7e72e509`][background-bash-baseline] | Same release and revision | No upstream change; Felan now probes required POSIX runtime utilities and keeps the feature inactive when they are unavailable. |
-| `@felan-ai/ext-browser` | External CLI integration; no upstream source copied | [`agent-browser` 0.37.1 at `72007a67`][agent-browser-reviewed] | Same release and revision; Felan direct-CDP workaround for upstream auto-connect prompt bug | Felan exposes version-matched skills and CLI through portable browser tools, adds host-owned onboarding and existing-browser authorization, isolates sessions, and converts safe screenshots to native image content; it does not vendor the upstream daemon or install Chrome automatically. |
+| `@felan-ai/ext-browser` | External CLI integration; no upstream source copied | [`agent-browser` 0.37.1 at `72007a67`][agent-browser-reviewed] | Same release and revision; Felan direct-CDP workaround for upstream auto-connect prompt bug | Felan exposes version-matched skills and CLI through portable browser tools, requests host installation on first use, owns existing-browser authorization, isolates sessions, and converts safe screenshots to native image content; it does not vendor the upstream daemon or install Chrome automatically. |
 | `@felan-ai/ext-codex` | Adapted selected code and behavior | [`@howaboua/pi-codex-conversion` 3.0.8 at `62d1501a`][codex-baseline] | Conversion release [`3.0.26` at `f16fee5`][codex-latest-reviewed]; image contract [`@howaboua/pi-codex-imagegen` 0.0.12 at `d67cb69b`][codex-imagegen-reviewed], reviewed 2026-11-04 | Ported structured skill-prompt preservation, delete-and-readd patch replacement, shutdown fencing, and the narrow `strict: null` to `strict: false` compatibility normalization for direct Responses function tools. Added an image-only provider using the imagegen request contract; excluded the upstream chat provider, voice, native compaction, Code/Notebook modes, context windows, and display sidecar. |
-| `@felan-ai/ext-claude-code` | Vendored MIT source with Felan adapters | [`pi-claude-bridge` 0.9.3 at `874fa7c2`][claude-code-baseline] | Same release and revision; reviewed 2026-10-21 | Removed AskClaude; added managed SDK loading, Felan settings, per-session lifecycle/UI isolation, per-session Claude Code processes kept between prompts, child-environment filtering, and isolated prompt-only requests. See [sync procedure](#claude-code-bridge). |
-| `@felan-ai/ext-codebase-memory` | Adapted behavior and prompt guidance plus external native CLI integration | [`pi-cbm` 1.2.1 at `921a749d`][codebase-memory-adaptation] and [`codebase-memory-mcp` 0.10.8 at `46ae198f`][codebase-memory-runtime-baseline] | Runtime [`codebase-memory-mcp` 0.11.0 at `8972ea69`][codebase-memory-runtime] reviewed 2026-09-26 | Retained the bounded four-tool `AgentRuntime` surface and exact-binary/no-config installation; adopted the v0.11 compact output contract and nested `.gitignore` fix while continuing to exclude watchers, LSP, ambient configuration, and automatic installation. |
+| `@felan-ai/ext-claude-code` | Vendored MIT source with Felan adapters | [`pi-claude-bridge` 0.9.3 at `874fa7c2`][claude-code-baseline] | Same release and revision; reviewed 2026-10-21 | Removed AskClaude; uses the installed CLI and a Felan-owned MCP shim, with Felan settings, per-session lifecycle/UI isolation, per-session Claude Code processes kept between prompts, child-environment filtering, and isolated prompt-only requests. See [sync procedure](#claude-code-bridge). |
 | `@felan-ai/ext-context` | Adapted source | [`pi-progressive-context` 0.1.0 at `9571293d`][context-baseline] | [`0.1.0` at monorepo `7e72e509`][context-reviewed] | No path changes since the adaptation source. |
 | `@felan-ai/ext-context-view` | Adapted source | [`pi-context` 0.1.0 at `7e72e509`][context-view-baseline] | Same revision | Ported the context estimate and overlay to Felan's public Agent Core surface; adapted prompt markup, tool attribution, and TUI boundaries. |
 | `@felan-ai/ext-insights` | Adapted source with host-owned local storage | [`pi-insights` at `7e72e509`][insights-baseline] | Same revision | Ported bounded factual analytics and a self-contained Felan HTML report; filesystem discovery and report opening remain local-host responsibilities, while temporal, recommendation, and model-facet surfaces are excluded. |
@@ -95,9 +94,9 @@ Upstream `src/*.ts` is vendored into
 `models.ts`, `prompt-capture.ts`, `prompt-stream.ts`, `query-state.ts`,
 `rate-limit.ts`, `session-cwd.ts`, `session-verify.ts`, `skills.ts`,
 `transcript.ts`, and `usage.ts`. `askclaude-schema.ts` and `askclaude-ui.ts`
-are deliberately omitted. Felan's entry, settings, command, `src/managed/`,
-and `src/sdk/` are owned adapters, not upstream source copies. The proprietary
-SDK and its declarations are not vendored.
+are deliberately omitted. Felan's entry, settings, command, `src/cli/`,
+and the local protocol types in `src/sdk/` are Felan-owned, not upstream
+source copies. The query and MCP boundaries differ from upstream.
 
 To sync:
 
@@ -105,15 +104,15 @@ To sync:
    `src/` against Felan's `src/bridge/`. Keep upstream tabs and double quotes
    in the bridge to make the comparison useful; identify intentional Felan
    deviations marked `// Felan:` before applying changes.
-2. Preserve removal of AskClaude, Agent Core-only Pi imports, managed SDK
-   injection, Felan configuration/log paths, the `claude-code` provider ID,
+2. Preserve removal of AskClaude, Agent Core-only Pi imports, the direct CLI
+   query and stdio MCP bridge, Felan configuration/log paths, the `claude-code` provider ID,
    per-session lifecycle, per-session processes kept between prompts, child
    environment filtering, and prompt safeguards.
-   Review SDK/runtime compatibility separately; do not introduce Anthropic or
+   Review CLI compatibility separately; do not introduce Anthropic or
    MCP packages into Felan package dependency fields.
 3. Re-run every ported test listed in
    [`test/upstream/README.md`](../../packages/ext-claude-code/test/upstream/README.md),
-   plus Felan's SDK, installer, command, activation, and runtime adaptation
+   plus Felan's CLI transport, command, activation, and runtime adaptation
    tests. That inventory explains dropped/rewritten cases and the exclusion of
    real-Claude integration and diagnostic runs; offline tests do not establish
    live service compatibility.
@@ -122,8 +121,8 @@ To sync:
    for cross-package or release-facing changes. Update the package `NOTICE`,
    this baseline, and the test inventory with the reviewed revision/outcome.
 
-The [ADR](../decisions/0044-bridge-claude-code-through-managed-agent-sdk.md)
-records why Felan vendors the bridge without a companion mod or bundled SDK.
+[ADR 0053](../decisions/0053-run-claude-code-through-the-installed-cli.md)
+records why Felan runs the user's installed CLI and the compatibility risks.
 
 ## Future reviews
 
@@ -147,9 +146,6 @@ outcome even when the decision is "do not port."
 [codex-latest-reviewed]: https://github.com/IgorWarzocha/howaboua-pi-stuff/commit/f16fee563f71849cc2b9a94be2b6f70e12fca804
 [codex-imagegen-reviewed]: https://github.com/IgorWarzocha/howaboua-pi-stuff/tree/d67cb69b22decc4ea024236ba59dc4ddae9a2334/packages/pi-codex-imagegen
 [claude-code-baseline]: https://github.com/elidickinson/pi-claude-bridge/tree/874fa7c2678456336f23b64e784e2057e608d83e
-[codebase-memory-adaptation]: https://github.com/alexykn/pi-cbm/tree/921a749d5cea74bda8f647542627ef9518fec272
-[codebase-memory-runtime-baseline]: https://github.com/DeusData/codebase-memory-mcp/tree/46ae198fc11cda80e817acbc5f5908d7c2de7032
-[codebase-memory-runtime]: https://github.com/DeusData/codebase-memory-mcp/tree/8972ea69c6ad94b1ef1d4ffbf0a92d78d2db1798
 [context-baseline]: https://github.com/mslavov/pi-extensions/tree/9571293d422db11de893fa80ed0fc3e39945c657/packages/pi-progressive-context
 [context-reviewed]: https://github.com/mslavov/pi-extensions/tree/7e72e509fe45a5a87c4c2e176cb711de994a8c1d/packages/pi-progressive-context
 [context-view-baseline]: https://github.com/mslavov/pi-extensions/tree/7e72e509fe45a5a87c4c2e176cb711de994a8c1d/packages/pi-context

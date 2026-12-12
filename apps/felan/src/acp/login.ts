@@ -149,12 +149,7 @@ function nodeSetupUi(terminal: AcpLoginTerminal, lifetime: AbortSignal, secrets:
       if (result) secrets.add(result);
       return result;
     },
-    confirm: async (title, message, options) => {
-      const selected = await select(`${title}\n${message}`, [{ value: 'no', label: 'No' }, { value: 'yes', label: 'Yes' }], options);
-      if (selected !== 'yes' && !options?.signal?.aborted && !lifetime.aborted) state.cancelled = true;
-      return selected === 'yes';
-    },
-    checklist: async () => undefined,
+    dependencies: () => ({ result: Promise.resolve(undefined), update() {} }),
     progress: async (job, signal) => {
       terminal.writeLine(safePromptMessage(job.message || 'Waiting for daemon authentication…', secrets));
       if (job.links?.length) {

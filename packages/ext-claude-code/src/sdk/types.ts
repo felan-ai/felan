@@ -1,3 +1,6 @@
+import type { DetectedClaudeCodeCli } from '../cli/detect.js';
+import type { McpToolServer } from '../cli/tool-bridge.js';
+
 export type EffortLevel = 'low' | 'medium' | 'high' | 'xhigh' | 'max';
 export type SettingSource = 'user' | 'project' | 'local';
 
@@ -36,26 +39,11 @@ interface SdkQuery extends AsyncIterable<SDKMessage> {
   applyFlagSettings?(settings: { effortLevel?: EffortLevel | null }): Promise<void>;
 }
 
-/** @internal */
-export interface McpRequest {
-  params: { name: string; _meta?: Record<string, unknown> };
-}
-
-interface McpServerInstance {
-  server: {
-    setRequestHandler(schema: unknown, handler: (request: McpRequest) => unknown): void;
-  };
-}
-
-export interface SdkMcpServer {
-  type: 'sdk';
-  name: string;
-  instance: McpServerInstance;
-}
-
-interface SdkQueryOptions {
+export interface QueryOptions {
   cwd?: string;
   env?: Record<string, string | undefined>;
+  signal?: AbortSignal;
+  cli?: DetectedClaudeCodeCli;
   tools?: string[];
   permissionMode?: 'bypassPermissions';
   includePartialMessages?: boolean;
@@ -68,7 +56,7 @@ interface SdkQueryOptions {
   extraArgs?: Record<string, string | null>;
   effort?: EffortLevel;
   thinking?: { type: 'disabled' };
-  mcpServers?: Record<string, SdkMcpServer>;
+  mcpServers?: Record<string, McpToolServer>;
   resume?: string;
   pathToClaudeCodeExecutable?: string;
   strictMcpConfig?: boolean;
@@ -84,15 +72,5 @@ interface SdkQueryOptions {
 
 export type Query = (request: {
   prompt: string | AsyncIterable<SDKUserMessage>;
-  options?: SdkQueryOptions;
+  options?: QueryOptions;
 }) => SdkQuery;
-
-export interface ClaudeAgentSdk {
-  query: Query;
-  McpServer: new (
-    info: { name: string; version: string },
-    options: { capabilities: { tools: Record<string, never> } },
-  ) => McpServerInstance;
-  CallToolRequestSchema: object;
-  ListToolsRequestSchema: object;
-}

@@ -7,7 +7,7 @@ This is the home for Felan extension tests and benchmarks, powered by
 Portable extension behavior belongs here when it can be exercised without
 Felan Cloud: enabled/disabled effects, output quality, cost, tokens, latency,
 and portable lifecycle contracts. The catalog contains cases across
-Codebase Memory, MarkItDown, Memory, Output Style, Prewalk, RTK, Session
+MarkItDown, Memory, Output Style, Prewalk, RTK, Session
 Compaction, Subagents, Tasks, and Web Access. Session compaction also has a
 classifier-only method arm that requires
 `TYPESAFE_API_KEY` or `OPENROUTER_API_KEY` and is not a savings claim until its

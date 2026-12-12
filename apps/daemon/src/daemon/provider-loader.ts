@@ -370,7 +370,8 @@ function sessionInputs(context: SessionInputs): SessionInputs {
       || context.sessions.current.root !== context.rootSessionId || typeof context.sessions.history !== 'function'
       || typeof context.sessions.create !== 'function' || typeof context.sessions.setTitleIfMissing !== 'function')
     || context.openWorker !== undefined && typeof context.openWorker !== 'function'
-    || context.runtimeDependencies !== undefined && typeof context.runtimeDependencies.install !== 'function'
+    || context.runtimeDependencies !== undefined && (!context.runtimeDependencies || typeof context.runtimeDependencies.install !== 'function'
+      || context.runtimeDependencies.installing !== undefined && typeof context.runtimeDependencies.installing !== 'function')
     || typeof context.sessionId !== 'string' || !context.sessionId.trim()
     || typeof context.rootSessionId !== 'string' || !context.rootSessionId.trim()
     || context.allowedModels !== undefined && !Array.isArray(context.allowedModels)) {

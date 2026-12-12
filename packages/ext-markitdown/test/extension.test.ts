@@ -5,10 +5,12 @@ import {
   HostAgentRuntime,
   createExtensionServiceAccess,
   createFelanServiceRegistry,
+  RUNTIME_DEPENDENCIES_SERVICE,
   type AgentRuntime,
   type ExecOptions,
   type ExtensionContext,
   type FelanExtensionAPI,
+  type RuntimeDependenciesService,
 } from '@felan-ai/agent-core';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import markitdownExtension, {
@@ -248,6 +250,85 @@ describe('MarkItDown extension', () => {
       .rejects.toThrow('/markitdown install');
   });
 
+  it.each(['office-read', 'pdf-read', 'pdf-event'] as const)('installs on a %s miss and converts in the same call', async source => {
+    const fixture = await createFixture({ markitdownAvailable: false });
+    const install = vi.fn<RuntimeDependenciesService['install']>(async () => {
+      fixture.enable();
+      return { status: 'installed' };
+    });
+    const harness = createHarness(fixture.runtime, { dependencies: { install } });
+    markitdownExtension(harness.pi);
+    expect(install).not.toHaveBeenCalled();
+
+    const pdf = Buffer.from('%PDF-1.7\nfirst use');
+    if (source === 'pdf-event') {
+      await expect(harness.convertPdf(pdf)).resolves.toMatchObject({ converter: 'MarkItDown' });
+    } else {
+      const path = join(fixture.workspace, source === 'office-read' ? 'report.docx' : 'report.pdf');
+      await writeFile(path, source === 'office-read' ? 'office data' : pdf);
+      const call = readCall('first-use', path);
+      await expect(harness.emit('tool_call', call)).resolves.toBeUndefined();
+      expect(call.input.path).toContain(join(fixture.session, 'markitdown', 'cache'));
+    }
+    expect(install).toHaveBeenCalledExactlyOnceWith({ id: 'markitdown' }, { signal: expect.any(AbortSignal) });
+    expect(fixture.conversions).toHaveLength(1);
+    const probes = fixture.exec.mock.calls.filter(([, args]) => args.includes('--version')).length;
+    await expect(harness.convertPdf(pdf)).resolves.toMatchObject({ converter: 'MarkItDown' });
+    expect(fixture.exec.mock.calls.filter(([, args]) => args.includes('--version'))).toHaveLength(probes);
+    expect(install).toHaveBeenCalledOnce();
+  });
+
+  it('does not ask the service to install when the first probe succeeds', async () => {
+    const fixture = await createFixture();
+    const install = vi.fn<RuntimeDependenciesService['install']>();
+    const harness = createHarness(fixture.runtime, { dependencies: { install } });
+    markitdownExtension(harness.pi);
+    await expect(harness.convertPdf(Buffer.from('%PDF-1.7\nprobe hit'))).resolves.toMatchObject({ converter: 'MarkItDown' });
+    expect(install).not.toHaveBeenCalled();
+  });
+
+  it.each(['unavailable', 'cancelled'] as const)('retries a failed %s request, with guidance for PDF and ordinary Office reads', async status => {
+    const fixture = await createFixture({ markitdownAvailable: false });
+    const message = 'Python 3.10 or newer was not found.';
+    const install = vi.fn<RuntimeDependenciesService['install']>(async () => ({ status, message }));
+    const harness = createHarness(fixture.runtime, { dependencies: { install } });
+    markitdownExtension(harness.pi);
+    const reason = `MarkItDown was not installed: ${message} PDF and Office documents cannot be converted until it is. Retry with /dependencies.`;
+    for (const id of ['first', 'second']) {
+      await expect(harness.emit('tool_call', readCall(id, 'report.pdf'))).resolves.toEqual({
+        block: true, reason: `MarkItDown read blocked: ${reason}`,
+      });
+    }
+    expect(install).toHaveBeenCalledTimes(2);
+    const office = readCall('office', 'report.docx');
+    await expect(harness.emit('tool_call', office)).resolves.toBeUndefined();
+    expect(office.input.path).toBe('report.docx');
+    await expect(harness.convertPdf(Buffer.from('%PDF-1.7\nremote'))).rejects.toThrow(reason);
+    expect(install).toHaveBeenCalledTimes(4);
+    expect(fixture.conversions).toEqual([]);
+  });
+
+  it.each(['read', 'pdf-event'] as const)('propagates %s cancellation while waiting for installation', async source => {
+    const fixture = await createFixture({ markitdownAvailable: false });
+    const install = vi.fn<RuntimeDependenciesService['install']>(async (_request, options) => {
+      const signal = options!.signal!;
+      if (!signal.aborted) await new Promise<void>(resolve => signal.addEventListener('abort', () => resolve(), { once: true }));
+      return { status: 'cancelled', message: 'Caller cancelled.' };
+    });
+    const harness = createHarness(fixture.runtime, { dependencies: { install } });
+    markitdownExtension(harness.pi);
+    const controller = new AbortController();
+    const pending = source === 'read'
+      ? harness.emit('tool_call', readCall('cancelled', 'report.pdf'), controller.signal)
+      : harness.convertPdf(Buffer.from('%PDF-1.7\nremote'), controller.signal);
+    const rejected = expect(pending).rejects.toThrow('MarkItDown conversion was cancelled');
+    await vi.waitFor(() => expect(install).toHaveBeenCalledOnce());
+    controller.abort();
+    await rejected;
+    expect(install.mock.calls[0]?.[1]?.signal?.aborted).toBe(true);
+    expect(fixture.conversions).toEqual([]);
+  });
+
   it('fails closed on path errors after MarkItDown is available', async () => {
 
     const fixture = await createFixture();
@@ -475,14 +556,15 @@ describe('MarkItDown extension', () => {
     await vi.waitFor(() => expect(fixture.conversions).toHaveLength(1));
   });
 
-  it('reports only explicit installation and supported-format status through /markitdown', async () => {
+  it('reports policy-gated first-use installation, manual setup and supported formats through /markitdown', async () => {
     const fixture = await createFixture({ markitdownAvailable: false });
     const harness = createHarness(fixture.runtime);
     markitdownExtension(harness.pi);
 
     await harness.commands.get('markitdown')!('', context(harness.notifications, harness.statuses));
     expect(harness.statuses).toEqual([]);
-    expect(harness.notifications.at(-1)?.message).toContain('Installation is never automatic');
+    expect(harness.notifications.at(-1)?.message).toContain('first PDF or Office document read that needs it when host policy allows');
+    expect(harness.notifications.at(-1)?.message).toContain('/markitdown install or /dependencies');
     expect(harness.notifications.at(-1)?.message).toContain('Converted: .pdf, .docx');
     expect(harness.notifications.at(-1)?.message).toContain('Excluded images: .jpg');
   });
@@ -507,11 +589,12 @@ async function createFixture(options: {
     agentStorageRoot: agent,
   });
   const conversions: Array<{ inputPath: string; outputPath: string; input: Buffer }> = [];
+  let markitdownAvailable = options.markitdownAvailable ?? true;
   let outputBytes = 0;
   const exec = vi.fn(async (command: string, args: readonly string[], execOptions?: ExecOptions) => {
     if (args.at(-1) === '--version') {
       await options.detectionGate;
-      const available = options.markitdownAvailable !== false && command === 'markitdown';
+      const available = markitdownAvailable && command === 'markitdown';
       return available
         ? { stdout: 'markitdown 0.1.7\n', stderr: '', code: 0, killed: false }
         : { stdout: '', stderr: 'not found', code: 127, killed: false };
@@ -573,6 +656,7 @@ async function createFixture(options: {
     runtime,
     exec,
     conversions,
+    enable() { markitdownAvailable = true; },
     get outputBytes() { return outputBytes; },
   };
 }
@@ -580,6 +664,7 @@ async function createFixture(options: {
 function createHarness(runtime: AgentRuntime, options: {
   model?: { provider: string; id: string };
   savings?: { report(measurement: unknown): Promise<void> };
+  dependencies?: RuntimeDependenciesService;
 } = {}) {
   const handlers = new Map<string, Handler[]>();
   const eventHandlers = new Map<string, Set<(data: unknown) => void>>();
@@ -590,9 +675,11 @@ function createHarness(runtime: AgentRuntime, options: {
   const tools = new Map<string, { execute: (...args: any[]) => Promise<unknown> }>();
   const toolRegistrations: string[] = [];
   const activeTools = ['read'];
+  const registry = createFelanServiceRegistry();
+  if (options.dependencies) registry.set(RUNTIME_DEPENDENCIES_SERVICE, options.dependencies);
   const pi = {
     runtime,
-    services: createExtensionServiceAccess(createFelanServiceRegistry(), markitdownExtension.serviceRequirements!),
+    services: createExtensionServiceAccess(registry, markitdownExtension.serviceRequirements!),
     ui: { notify: async ({ text, level }: { text: string; level: string }) => { notifications.push({ message: text, type: level }); } },
     agentDir: '/agent',
     ...(options.savings === undefined ? {} : { savings: options.savings }),
@@ -657,10 +744,10 @@ function createHarness(runtime: AgentRuntime, options: {
       });
       return response ?? Promise.reject(new Error('MarkItDown PDF event was not handled'));
     },
-    async emit(name: string, event: unknown) {
+    async emit(name: string, event: unknown, signal?: AbortSignal) {
       let result: unknown;
       for (const handler of handlers.get(name) ?? []) {
-        const next = await handler(event, context(notifications, statuses, options.model));
+        const next = await handler(event, { ...context(notifications, statuses, options.model), signal });
         if (next !== undefined) result = next;
       }
       return result;

@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { ScrollView, TuiAltScreen, stripTerminalSequences, type ProgramStatus, type Terminal } from '@earendil-works/pi-tui';
 import { identityFor } from '../../daemon/src/daemon/target.js';
-import type { Interaction, Operation, SetupCatalog, SetupJob } from '@felan-ai/session-protocol';
+import type { Interaction, Operation, SetupJob } from '@felan-ai/session-protocol';
 import { SessionClient } from '../src/client/client.js';
 import { TuiSessionController } from '../src/tui/controller.js';
 import type { TuiPreferencesUpdate } from '../src/tui/preferences-schema.js';
@@ -25,7 +25,7 @@ const cleanups: Array<() => Promise<void>> = [];
 afterEach(async () => { for (const cleanup of cleanups.splice(0).reverse()) await cleanup(); vi.restoreAllMocks(); });
 const question: Interaction = { id: 'model-question', scope: { kind: 'host' }, createdAt: 1, state: 'waiting', request: { kind: 'input', title: 'Model question must wait' } };
 
-async function fixture(options: { provider?: boolean; statusAvailable?: boolean; createError?: boolean; askBeforeAttach?: boolean; dependencies?: boolean; dependency?: SetupCatalog['dependencies'][number]; dependencyModels?: boolean; preferences?: TuiPreferencesUpdate; incompatibleWork?: number; compositionMismatch?: boolean; buildMismatch?: 'version' | 'composition'; remote?: boolean; pairing?: boolean; remoteNeed?: string } = {}) {
+async function fixture(options: { provider?: boolean; statusAvailable?: boolean; createError?: boolean; askBeforeAttach?: boolean; dependencies?: boolean; blocked?: boolean; loginFailure?: boolean; catalogGate?: Promise<void>; preferences?: TuiPreferencesUpdate; incompatibleWork?: number; compositionMismatch?: boolean; buildMismatch?: 'version' | 'composition'; remote?: boolean; pairing?: boolean; remoteNeed?: string } = {}) {
   const directory = await mkdtemp(join(tmpdir(), 'tui-startup-')); const fake = new FakeTransport();
   await mkdir(join(directory, 'tui'));
   await writeFile(join(directory, 'tui/settings.json'), JSON.stringify({ showImages: false, ...options.preferences }));
@@ -41,7 +41,7 @@ async function fixture(options: { provider?: boolean; statusAvailable?: boolean;
       ...(options.buildMismatch === 'composition' ? { managerVersion: 'installed' } : {}) } });
   let daemonVersion = 'fixture'; let identity = identityFor(client.target, 'instance'); const controller = new TuiSessionController(client);
   const terminal = new TestTerminal(); const tui = new TuiAltScreen(terminal); const abort = new AbortController();
-  let loggedIn = options.provider ?? false; let cancelled = false; let decided = false;
+  let loggedIn = options.provider ?? false; let cancelled = false;
   const openBrowser = vi.fn(async (_url: string) => undefined);
   const waiting: SetupJob = { id: 'login-job', kind: 'login', state: 'waiting', message: 'Waiting for credentials',
     prompt: { id: 'key', kind: 'input', message: 'Secret API key', secret: true } };
@@ -49,7 +49,8 @@ async function fixture(options: { provider?: boolean; statusAvailable?: boolean;
     switch (request.op) {
       case 'hello': fake.reply(request, { attachmentId: 'client', principal: 'principal', daemonVersion, protocol: 1, composition,
         identity, operations, interactionKinds: [...TERMINAL_INTERACTION_KINDS] }, connection); break;
-      case 'host.status': fake.reply(request, { identity, daemonVersion, protocol: 1, state: 'ready',
+      case 'host.status': fake.reply(request, { identity, daemonVersion, protocol: 1, state: options.blocked ? 'blocked' : 'ready',
+        ...(options.blocked ? { blocked: { recoverable: true, since: 1, message: 'Fixture cleanup failed.' } } : {}),
         active: { sessions: 0, runs: 0, work: options.incompatibleWork ?? 0, attachments: 0 }, setupNeeds: [
           ...loggedIn ? [] : [{ code: 'provider', message: 'No model available' }],
           ...options.remoteNeed ? [{ code: 'remote', message: options.remoteNeed }] : [],
@@ -61,13 +62,16 @@ async function fixture(options: { provider?: boolean; statusAvailable?: boolean;
       case 'attach':
         if (options.askBeforeAttach) fake.frame({ v: 1, interaction: question }, connection);
         fake.reply(request, { attachmentId: 'binding', snapshot: snapshot() }, connection); break;
-      case 'host.setup.catalog': fake.reply(request, { providers: [{ id: 'provider', label: 'Fixture provider', configured: loggedIn, subscription: false, apiKeyLogin: true, methods: ['api_key'] }],
-        credentials: [], dependencies: options.dependency ? [{ ...options.dependency, ...(decided ? { available: true, needsSetup: false } : {}) }]
-          : options.dependencies ? [{ id: 'dependency', label: 'Optional dependency', description: 'Reviewed install', enabled: true, available: decided, installable: true, needsSetup: !decided }] : [] }, connection); break;
+      case 'host.setup.catalog': {
+        const reply = () => fake.reply(request, { providers: [{ id: 'provider', label: 'Fixture provider', configured: loggedIn, subscription: false, apiKeyLogin: true, methods: ['api_key'] }],
+          credentials: [], dependencies: options.dependencies
+            ? [{ id: 'dependency', label: 'Optional dependency', description: 'Reviewed install', enabled: true, available: false, installable: true, needsSetup: true }] : [] }, connection);
+        if (options.catalogGate) void options.catalogGate.then(reply); else reply();
+        break;
+      }
       case 'host.setup.start':
-        if ((request.params as { kind?: string }).kind !== 'dependencies') { fake.reply(request, waiting, connection); break; }
-        decided = true; if (options.dependencyModels) loggedIn = true;
-        fake.reply(request, { id: 'dependency-job', kind: 'dependencies', state: 'completed', message: 'Dependencies updated.' }, connection); break;
+        cancelled = false;
+        fake.reply(request, options.loginFailure ? { ...waiting, state: 'failed', message: 'Authentication failed' } : waiting, connection); break;
       case 'host.setup.cancel': cancelled = true; fake.reply(request, {}, connection); break;
       case 'host.setup.read': fake.reply(request, cancelled ? { id: 'login-job', kind: 'login', state: 'cancelled', message: 'Cancelled' } : loggedIn ? { id: 'login-job', kind: 'login', state: 'completed', message: 'Done' } : waiting, connection); break;
       case 'host.setup.answer': loggedIn = true; fake.reply(request, {}, connection); break;
@@ -95,8 +99,7 @@ async function fixture(options: { provider?: boolean; statusAvailable?: boolean;
   };
 }
 
-async function openLogin(f: Awaited<ReturnType<typeof fixture>>) {
-  f.terminal.input('\x03'); f.terminal.input('/login'); f.terminal.input('\r');
+async function selectLoginProvider(f: Awaited<ReturnType<typeof fixture>>) {
   await vi.waitFor(() => expect(f.text()).toContain('Select authentication method:'));
   f.terminal.input('\x1b[B'); f.terminal.input('\r');
   await vi.waitFor(() => expect(f.text()).toContain('Select provider to configure:'));
@@ -120,7 +123,7 @@ it('applies persisted fullscreen controls and quiet startup to the active termin
   f.start(); await vi.waitFor(() => expect(f.controller.sessionId).toBe('session'));
   expect(scroll).toHaveBeenCalledWith('hidden'); expect(wheel).toHaveBeenCalledWith(5);
   expect(cursor).toHaveBeenCalledWith(true); expect(clear).toHaveBeenCalledWith(true);
-  expect(f.tui.getCopyOnSelect()).toBe(false); expect(f.text()).not.toContain('Felan Code');
+  expect(f.tui.getCopyOnSelect()).toBe(false); expect(f.text()).not.toContain('Felan Code'); expect(f.text()).not.toContain('find and fix the failing test');
 });
 
 it('shows an update notice without waiting for the version check before attaching', async () => {
@@ -162,43 +165,84 @@ it('cancels the update check on exit and ignores late results', async () => {
   expect(f.controller.notice).not.toContain('99.0.0');
 });
 
-it('keeps first-run startup connected without creating or submitting and retains both initial inputs', async () => {
-  const f = await fixture(); f.start({ initialDraft: 'retained draft', initialMessage: 'original prompt' });
-  await vi.waitFor(() => expect(f.controller.notice).toContain('No model is available'));
+it('opens login once and starts a session without sending either initial input', async () => {
+  const history = vi.spyOn(AgentRailEditor.prototype, 'addToHistory');
+  const f = await fixture({ dependencies: true }); f.start({ initialDraft: 'retained draft', initialMessage: 'original prompt' });
+  await selectLoginProvider(f);
   expect(f.terminal.active).toBe(true); expect(f.client.status).toBe('ready'); expect(f.controller.sessionId).toBeUndefined();
-  expect(f.text()).toContain('retained draft');
   expect(f.fake.requests.some(request => request.op === 'sessions.create' || request.op === 'prompt')).toBe(false);
-  await openLogin(f); f.terminal.input('test-api-key'); f.terminal.input('\r');
-  await vi.waitFor(() => expect(f.controller.notice).toContain('Login completed. Use /new'), { timeout: 3_000 });
-  expect(f.fake.requests.some(request => request.op === 'sessions.create' || request.op === 'prompt')).toBe(false);
-  const history: string[] = [];
-  for (let index = 0; index < 6; index++) { f.terminal.input('\x1b[A'); history.push(f.text()); }
-  expect(history.some(text => text.includes('original prompt'))).toBe(true);
-  expect(history.some(text => text.includes('retained draft'))).toBe(true);
-  f.terminal.input('\x03'); f.terminal.input('/new'); f.terminal.input('\r');
+  f.terminal.input('test-api-key'); f.terminal.input('\r');
   await vi.waitFor(() => expect(f.controller.sessionId).toBe('session'));
+  expect(f.text()).toContain('retained draft'); expect(f.text()).not.toContain('Select authentication method:');
+  expect(f.fake.requests.filter(request => request.op === 'host.setup.catalog')).toHaveLength(1);
+  expect(f.fake.requests.filter(request => request.op === 'host.setup.start').map(request => request.params)).toEqual([
+    { kind: 'login', provider: 'provider', method: 'api_key' },
+  ]);
   expect(f.fake.requests.filter(request => request.op === 'sessions.create')).toHaveLength(1);
+  expect(f.fake.requests.filter(request => request.op === 'prompt')).toHaveLength(0);
+  expect(history).toHaveBeenCalledWith('original prompt'); expect(history).toHaveBeenCalledWith('retained draft');
+});
+
+it('retains the initial message when login is dismissed and starts a session after a later manual login', async () => {
+  const f = await fixture(); f.start({ initialMessage: 'review before sending', resume: true });
+  await vi.waitFor(() => expect(f.text()).toContain('Select authentication method:'));
+  f.terminal.input('\x1b');
+  await vi.waitFor(() => expect(f.controller.notice).toContain('No model is available. Use /login, then /new.'));
+  expect(f.terminal.active).toBe(true); expect(f.text()).toContain('review before sending');
+  expect(f.fake.requests.some(request => request.op === 'sessions.create')).toBe(false);
+  f.terminal.input('\x03'); f.terminal.input('/login'); f.terminal.input('\r');
+  await selectLoginProvider(f);
+  f.terminal.input('test-api-key'); f.terminal.input('\r');
+  await vi.waitFor(() => expect(f.controller.sessionId).toBe('session'));
+  expect(f.text()).toContain('review before sending');
   expect(f.fake.requests.filter(request => request.op === 'prompt')).toHaveLength(0);
 });
 
-it('retains an initial message visibly and does not exit an unavailable resume into setup', async () => {
-  const f = await fixture(); f.start({ initialMessage: 'review before sending', resume: true });
-  await vi.waitFor(() => expect(f.controller.notice).toContain('No model is available'));
-  expect(f.terminal.active).toBe(true); expect(f.text()).toContain('review before sending');
-  expect(f.fake.requests.some(request => request.op === 'sessions.create')).toBe(false);
-});
-
-it('keeps initial input recoverable and never submits it when login is cancelled', async () => {
+it('keeps initial input recoverable and never submits it when an active login job is cancelled', async () => {
   const f = await fixture(); f.start({ initialMessage: 'unsent initial request' });
-  await vi.waitFor(() => expect(f.controller.notice).toContain('No model is available'));
-  await openLogin(f); f.terminal.input('\x1b');
+  await selectLoginProvider(f); f.terminal.input('\x1b');
   await vi.waitFor(() => expect(f.fake.requests.some(request => request.op === 'host.setup.cancel')).toBe(true));
   await vi.waitFor(() => expect(f.text()).toContain('Select provider to configure:'));
   f.terminal.input('\x1b');
   await vi.waitFor(() => expect(f.text()).toContain('Select authentication method:')); f.terminal.input('\x1b');
-  f.terminal.input('\x03'); f.terminal.input('\x1b[A'); f.terminal.input('\x1b[A');
+  await vi.waitFor(() => expect(f.controller.notice).toContain('No model is available. Use /login, then /new.'));
   expect(f.text()).toContain('unsent initial request');
   expect(f.fake.requests.some(request => request.op === 'sessions.create' || request.op === 'prompt')).toBe(false);
+});
+
+it('shows manual login instructions after a failed automatic login', async () => {
+  const f = await fixture({ loginFailure: true }); f.start({ initialDraft: 'save this draft' });
+  await vi.waitFor(() => expect(f.text()).toContain('Select authentication method:'));
+  f.terminal.input('\x1b[B'); f.terminal.input('\r');
+  await vi.waitFor(() => expect(f.text()).toContain('Select provider to configure:')); f.terminal.input('\r');
+  await vi.waitFor(() => expect(f.controller.notice).toContain('No model is available. Use /login, then /new.'));
+  expect(f.text()).toContain('save this draft');
+  expect(f.fake.requests.some(request => request.op === 'sessions.create' || request.op === 'prompt')).toBe(false);
+});
+
+it('keeps a blocked host on the existing recovery path even with no provider', async () => {
+  const f = await fixture({ blocked: true, dependencies: true }); f.start({ initialMessage: 'unsent initial request' });
+  await vi.waitFor(() => expect(f.controller.notice).toBe('Daemon shutdown failed: Fixture cleanup failed. Use /daemon restart force to retry cleanup.'));
+  expect(f.text()).toContain('unsent initial request');
+  expect(f.fake.requests.some(request => request.op.startsWith('host.setup.') || request.op === 'sessions.create' || request.op === 'prompt')).toBe(false);
+});
+
+it.each(['overlay', 'shutdown'] as const)('does not open automatic login when startup meets %s during catalog loading', async interruption => {
+  let releaseCatalog!: () => void;
+  const f = await fixture({ catalogGate: new Promise(resolve => { releaseCatalog = resolve; }) });
+  const running = f.start();
+  await vi.waitFor(() => expect(f.fake.requests.some(request => request.op === 'host.setup.catalog')).toBe(true));
+  if (interruption === 'overlay') {
+    const overlay = f.tui.showOverlay({ render: () => ['Other dialog'], invalidate() {} });
+    releaseCatalog();
+    await vi.waitFor(() => expect(f.controller.notice).toContain('No model is available.'));
+    expect(f.text()).toContain('Other dialog'); expect(f.text()).not.toContain('Select authentication method:');
+    overlay.hide();
+  } else {
+    f.abort.abort(); releaseCatalog(); await running;
+    expect(f.terminal.active).toBe(false);
+  }
+  expect(f.fake.requests.some(request => request.op === 'host.setup.start' || request.op === 'sessions.create')).toBe(false);
 });
 
 it('keeps the capability-absence fallback and propagates unrelated session-creation errors', async () => {
@@ -216,8 +260,7 @@ it('does not swallow fatal connection errors as provider setup', async () => {
 });
 
 it.each(['complete', 'cancel'] as const)('queues an arriving model question until secret setup %ss', async finish => {
-  const f = await fixture(); f.start(); await vi.waitFor(() => expect(f.controller.notice).toContain('No model is available'));
-  await openLogin(f);
+  const f = await fixture(); f.start(); await selectLoginProvider(f);
   f.fake.frame({ v: 1, interaction: question });
   await vi.waitFor(() => expect(f.client.getInteractions()).toHaveLength(1));
   expect(f.text()).toContain('Secret API key'); expect(f.text()).not.toContain('Model question must wait');
@@ -237,92 +280,17 @@ it.each(['complete', 'cancel'] as const)('queues an arriving model question unti
   expect(JSON.stringify(f.fake.requests.filter(request => request.op === 'interaction.answer'))).not.toContain('private-credential');
 });
 
-async function acceptOnboarding(f: Awaited<ReturnType<typeof fixture>>) {
-  await vi.waitFor(() => expect(f.text()).toContain('Manage optional extensions'));
-  expect(f.text()).toContain('[✓] install: Optional dependency');
-  f.terminal.input('\r');
-  await vi.waitFor(() => expect(f.text()).toContain('Apply extension changes?'));
-  f.terminal.input('\x1b[B'); f.terminal.input('\r');
-}
-
-it('offers dependency onboarding before attaching and does not reopen it after it is deferred', async () => {
-  const f = await fixture({ provider: true, askBeforeAttach: true, dependencies: true }); f.start();
-  await vi.waitFor(() => expect(f.text()).toContain('Manage optional extensions'));
-  expect(f.fake.requests.some(request => request.op === 'sessions.create')).toBe(false);
-  f.terminal.input('\x1b');
+it.each([true, false])('opens no add-on dialog before or after attachment (host.status supported: %s)', async statusAvailable => {
+  const f = await fixture({ provider: true, statusAvailable, dependencies: true, askBeforeAttach: true }); f.start();
   await vi.waitFor(() => expect(f.text()).toContain('Model question must wait'));
-  expect(f.controller.sessionId).toBe('session');
-  expect(f.text()).not.toContain('Manage optional extensions');
-  expect(f.fake.requests.some(request => request.op === 'host.setup.start')).toBe(false);
-});
-
-it('starts a first-run session without login when onboarding installs a model provider', async () => {
-  const f = await fixture({ dependencies: true, dependencyModels: true }); f.start({ initialMessage: 'first request' });
-  await acceptOnboarding(f);
-  await vi.waitFor(() => expect(f.fake.requests.some(request => request.op === 'prompt')).toBe(true));
-  expect(f.controller.sessionId).toBe('session');
-  expect(f.controller.notice ?? '').not.toContain('No model is available');
-  expect(f.fake.requests.find(request => request.op === 'host.setup.start')?.params).toEqual({ kind: 'dependencies', choices: [{ id: 'dependency', action: 'install' }] });
-  expect(f.fake.requests.filter(request => request.op === 'host.status')).toHaveLength(2);
-  expect(f.fake.requests.filter(request => request.op === 'sessions.create')).toHaveLength(1);
-});
-
-it('asks first-run users to log in after onboarding when no model provider becomes available', async () => {
-  const f = await fixture({ dependencies: true }); f.start({ initialMessage: 'first request' });
-  await vi.waitFor(() => expect(f.text()).toContain('Manage optional extensions'));
-  expect(f.controller.notice ?? '').not.toContain('No model is available');
-  await acceptOnboarding(f);
-  await vi.waitFor(() => expect(f.controller.notice).toContain('No model is available'));
-  expect(f.fake.requests.some(request => request.op === 'sessions.create' || request.op === 'prompt')).toBe(false);
-  await openLogin(f); f.terminal.input('test-api-key'); f.terminal.input('\r');
-  await vi.waitFor(() => expect(f.controller.notice).toContain('Login completed. Use /new'), { timeout: 3_000 });
-  f.terminal.input('\x03'); f.terminal.input('/new'); f.terminal.input('\r');
-  await vi.waitFor(() => expect(f.controller.sessionId).toBe('session'));
-  expect(f.fake.requests.filter(request => request.op === 'host.setup.start' && (request.params as { kind?: string }).kind === 'dependencies')).toHaveLength(1);
-});
-
-it('shows the login notice when first-run onboarding is deferred and does not reopen it on /new', async () => {
-  const f = await fixture({ dependencies: true }); f.start();
-  await vi.waitFor(() => expect(f.text()).toContain('Manage optional extensions'));
   f.terminal.input('\x1b');
-  await vi.waitFor(() => expect(f.controller.notice).toContain('No model is available'));
-  expect(f.fake.requests.some(request => request.op === 'host.setup.start' || request.op === 'sessions.create')).toBe(false);
-  await openLogin(f); f.terminal.input('test-api-key'); f.terminal.input('\r');
-  await vi.waitFor(() => expect(f.controller.notice).toContain('Login completed. Use /new'), { timeout: 3_000 });
-  f.terminal.input('\x03'); f.terminal.input('/new'); f.terminal.input('\r');
-  await vi.waitFor(() => expect(f.controller.sessionId).toBe('session'));
-  expect(f.text()).not.toContain('Manage optional extensions');
-  expect(f.fake.requests.some(request => request.op === 'host.setup.start' && (request.params as { kind?: string }).kind === 'dependencies')).toBe(false);
-});
-
-it('shows pending dependency onboarding once before creating a session for a logged-in user', async () => {
-  const f = await fixture({ provider: true, dependencies: true }); f.start();
-  await vi.waitFor(() => expect(f.text()).toContain('Manage optional extensions'));
-  expect(f.fake.requests.some(request => request.op === 'sessions.create')).toBe(false);
-  await acceptOnboarding(f);
-  await vi.waitFor(() => expect(f.controller.sessionId).toBe('session'));
-  expect(f.fake.requests.filter(request => request.op === 'sessions.create')).toHaveLength(1);
-  expect(f.fake.requests.filter(request => request.op === 'host.setup.start' && (request.params as { kind?: string }).kind === 'dependencies')).toHaveLength(1);
-});
-
-it('asks a returning user to approve a runtime update before creating the next session', async () => {
-  const f = await fixture({ provider: true, dependency: {
-    id: 'claude-code', label: 'Claude Code', description: 'Download the reviewed Claude Agent SDK 0.3.322 installer.',
-    version: '0.3.293', reason: 'Claude Agent SDK 0.3.293 is installed; 0.3.322 is required.',
-    enabled: true, available: false, installable: true, needsSetup: true,
-  } }); f.start();
-  await vi.waitFor(() => expect(f.text()).toContain('[✓] update: Claude Code (0.3.293)'));
-  expect(f.text()).toContain('0.3.322');
-  expect(f.fake.requests.some(request => request.op === 'host.setup.start' || request.op === 'sessions.create')).toBe(false);
-  f.terminal.input('\r');
-  await vi.waitFor(() => expect(f.text()).toContain('Apply extension changes?'));
-  expect(f.text()).toContain('update: Claude Code (0.3.293)');
-  expect(f.fake.requests.some(request => request.op === 'host.setup.start')).toBe(false);
-  f.terminal.input('\x1b[B'); f.terminal.input('\r');
-  await vi.waitFor(() => expect(f.controller.sessionId).toBe('session'));
-  expect(f.fake.requests.find(request => request.op === 'host.setup.start')?.params).toEqual({
-    kind: 'dependencies', choices: [{ id: 'claude-code', action: 'install' }],
-  });
+  await vi.waitFor(() => expect(f.fake.requests.some(request => request.op === 'interaction.answer')).toBe(true));
+  expect(f.controller.sessionId).toBe('session');
+  expect(f.text()).toContain('Try  explain how this project is built and tested');
+  expect(f.text()).toContain('find and fix the failing test'); expect(f.text()).toContain('/help for commands');
+  expect(f.text()).not.toContain('Add-ons');
+  expect(f.fake.requests.some(request => request.op === 'host.status')).toBe(statusAvailable);
+  expect(f.fake.requests.some(request => request.op.startsWith('host.setup.'))).toBe(false);
 });
 
 it.each([
@@ -338,7 +306,7 @@ it.each([
 
 it('keeps remote warnings alongside provider setup when startup is deferred', async () => {
   const f = await fixture({ remoteNeed: 'Felan rejected the access token; run /remote login' }); f.start();
-  await vi.waitFor(() => expect(f.controller.notice).toContain('No model is available'));
+  await vi.waitFor(() => expect(f.text()).toContain('Select authentication method:'));
   expect(f.controller.notes).toContainEqual(expect.objectContaining({ level: 'warning', text: 'Felan rejected the access token; run /remote login' }));
   expect(f.fake.requests.some(request => request.op === 'sessions.create')).toBe(false);
 });

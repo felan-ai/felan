@@ -63,14 +63,19 @@ the manual 0.0.0 bootstrap and trusted-publisher setup in the
 `host.json` selects providers, extensions and policy. Precedence is an explicit
 absolute path, the agent-directory file, then a packaged default supplied by
 the manager. The generic daemon has no implicit local provider configuration.
-On Windows, configuration trust checks the file's DACL rather than POSIX mode
-bits. Write grants outside the account, SYSTEM, Administrators and
-TrustedInstaller cause `unsafe_host_config`. Native security-descriptor read
-failures and unsupported ACEs propagate `unsafe_path` instead.
+The file must be a regular file, but the loader does not check permission bits
+or ACLs. An unopenable or non-regular file produces `unsafe_host_config`.
 Provider changes require restart. Session configuration and storage identities
 are checked on restore; changed or missing identities require explicit reload.
 Control state uses version 1. Invalid or unsupported data fails closed and is
 preserved for recovery; there is no automatic migration, reset or replay.
+
+`policy.dependencyInstalls` controls managed installs by the host setup provider.
+If the field is omitted, the daemon passes `ask`; Felan's packaged `host.json`
+sets `allow`. With `deny`, the daemon does not install dependencies.
+`FELAN_DEPENDENCY_INSTALLS` in the launch environment can tighten the
+configured value and never loosen it. See
+[runtime dependencies](../../docs/reference/runtime-dependencies.md).
 
 Stdio transports and their persistent readers are session infrastructure, not
 active work. Their consumers report in-flight requests through the runtime

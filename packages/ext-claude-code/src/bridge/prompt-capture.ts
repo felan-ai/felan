@@ -379,8 +379,8 @@ function projectCapture(
 		if (skills) parts.push({ label: "the skills block", text: skills });
 		if (custom) parts.push({ label: "the custom prompt", text: custom });
 		if (capture.append) parts.push({ label: "the appended instructions", text: capture.append });
-		// pi's builder renders custom sections last, after `cwd` — the one built-in section
-		// with nothing portable to forward — so they follow the append here.
+		// pi's builder renders custom sections last, after `model` and `cwd` — the built-in
+		// sections with nothing portable to forward — so they follow the append here.
 		for (const [name, content] of Object.entries(capture.sections ?? {})) {
 			if (!content) continue;
 			parts.push({ label: `the ${name} section`, text: `<${name}>\n${content}\n</${name}>` });

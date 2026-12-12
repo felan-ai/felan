@@ -1,6 +1,6 @@
 import type { AgentRuntime, FelanExtension, Model } from '@felan-ai/agent-core';
-import { associateExtensionConfig } from '@felan-ai/agent-core';
-import { inspectAgentBrowserRuntime } from './installer.js';
+import { associateExtensionConfig, RUNTIME_DEPENDENCIES_SERVICE } from '@felan-ai/agent-core';
+import { inspectAgentBrowserRuntime, invalidateAgentBrowserRuntimeCache } from './installer.js';
 import type { AgentBrowserInvocation } from './installer.js';
 import {
   createBrowserSessionScope,
@@ -8,8 +8,8 @@ import {
   runBrowserSkill,
 } from './cli.js';
 import type { BrowserCliResult, BrowserSessionScope } from './cli.js';
-import { BrowserAttachments, successData } from './attachment.js';
-import { normalizeAttachedBrowserCommand } from './command-policy.js';
+import { BrowserAttachments, BrowserDependencyInstallError, successData } from './attachment.js';
+import { normalizeAttachedBrowserCommand, validateBrowserCommand } from './command-policy.js';
 import {
   BROWSER_CAPABILITY_INSTRUCTION,
   formatBrowserFailure,
@@ -90,11 +90,12 @@ interface BrowserToolDetails {
   };
 }
 
-export function createBrowserExtension(options: BrowserExtensionOptions = {}): FelanExtension {
+export function createBrowserExtension(options: BrowserExtensionOptions = {}) {
   const extension: FelanExtension = (pi) => {
+    const dependencies = pi.services.get(RUNTIME_DEPENDENCIES_SERVICE);
     let invocation: AgentBrowserInvocation | undefined;
     const isolatedScopes = new Map<string, BrowserSessionScope>();
-    const attachments = new BrowserAttachments(pi.runtime, options.authorizationHost, signal => getInvocation(pi.runtime, signal));
+    const attachments = new BrowserAttachments(pi.runtime, options.authorizationHost);
     const liveView = options.liveView && new BrowserLiveViewReporter(options.liveView, pi.runtime.logger);
     let pendingPortRead: Promise<void> = Promise.resolve();
 
@@ -121,12 +122,21 @@ export function createBrowserExtension(options: BrowserExtensionOptions = {}): F
       ],
       executionMode: 'sequential',
       parameters: BrowserParameters,
-      async execute(_toolCallId, params: BrowserParams, signal, _onUpdate, ctx) {
+      async execute(_toolCallId, params: BrowserParams, signal, onUpdate, ctx) {
         if (signal?.aborted) throw new Error('browser tool aborted');
         const normalized = validateBrowserParams(params);
-        const currentInvocation = await getInvocation(pi.runtime, signal);
         const sessionId = ctx.sessionManager.getSessionId();
         const requestedScope = createBrowserSessionScope(pi.runtime, sessionId);
+        const currentInvocation = await getInvocation(signal, () => {
+          if (normalized.operation === 'run') {
+            if (attachments.current(requestedScope)) normalizeAttachedBrowserCommand(normalized.args);
+            else validateBrowserCommand(normalized.args);
+          }
+          onUpdate?.({
+            content: [{ type: 'text', text: 'Installing browser control (first use)…' }],
+            details: { operation: normalized.operation },
+          });
+        });
 
         if (normalized.operation === 'skill') {
           const result = await runBrowserSkill(
@@ -281,7 +291,7 @@ export function createBrowserExtension(options: BrowserExtensionOptions = {}): F
         parameters: BrowserAuthorizationParameters,
         prepareArguments: prepareBrowserAuthorizationArguments,
         executionMode: 'sequential',
-        async execute(_toolCallId, params: BrowserAuthorizationParams, signal, _onUpdate, ctx) {
+        async execute(_toolCallId, params: BrowserAuthorizationParams, signal, onUpdate, ctx) {
           const scope = createBrowserSessionScope(pi.runtime, ctx.sessionManager.getSessionId());
           if (params.operation === 'status') {
             const outcome = await attachments.status(scope);
@@ -296,7 +306,13 @@ export function createBrowserExtension(options: BrowserExtensionOptions = {}): F
           }
           const origin = validateAuthorizationOrigin(params.origin);
           if (!origin) throw new Error('browser_authorize requires an http or https origin.');
-          const outcome = await attachments.authorize(scope, origin, ctx, signal, params.reason);
+          const outcome = await attachments.authorize(scope, origin, ctx, (attachmentSignal) => getInvocation(
+            attachmentSignal,
+            () => onUpdate?.({
+              content: [{ type: 'text', text: 'Installing browser control (first use)…' }],
+              details: { operation: 'authorize', state: 'pending' },
+            }),
+          ), signal, params.reason);
           return authorizationResult('authorize', outcome.state, outcome.message, outcome.reused);
         },
       });
@@ -340,19 +356,36 @@ export function createBrowserExtension(options: BrowserExtensionOptions = {}): F
     }
 
     async function getInvocation(
-      runtime: typeof pi.runtime,
-      signal?: AbortSignal,
+      signal: AbortSignal | undefined,
+      onInstall: () => void,
     ): Promise<AgentBrowserInvocation> {
       await options.authorizationHost?.checkExecution?.();
+      signal?.throwIfAborted();
       if (invocation) return invocation;
-      const detected = await inspectAgentBrowserRuntime(runtime, {}, signal);
+      let detected = await inspectAgentBrowserRuntime(pi.runtime, {}, signal);
+      if (!detected.available && dependencies) {
+        signal?.throwIfAborted();
+        onInstall();
+        const outcome = await dependencies.install({ id: 'agent-browser' }, signal === undefined ? undefined : { signal })
+          .catch((error: unknown) => {
+            signal?.throwIfAborted();
+            throw error;
+          });
+        signal?.throwIfAborted();
+        if (outcome.status !== 'installed') {
+          const message = outcome.message.replace(/[\p{Cc}\p{Cf}]+/gu, ' ').trim().slice(0, 320);
+          throw new BrowserDependencyInstallError(`agent-browser was not installed: ${message} Browser control is unavailable until it is. Retry with /dependencies.`);
+        }
+        invalidateAgentBrowserRuntimeCache(pi.runtime);
+        detected = await inspectAgentBrowserRuntime(pi.runtime, {}, signal);
+      }
       if (!detected.available) throw new Error(detected.reason);
       invocation = detected.invocation;
       return invocation;
     }
   };
   associateExtensionConfig(extension, BROWSER_CONFIG);
-  return extension;
+  return Object.assign(extension, { serviceRequirements: { optional: [RUNTIME_DEPENDENCIES_SERVICE] } });
 }
 
 const browserExtension = createBrowserExtension();

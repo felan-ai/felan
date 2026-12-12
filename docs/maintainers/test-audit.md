@@ -58,7 +58,7 @@ were not enough to remove coverage.
 | Session protocol, title and compaction | Removed internal schema-shape, copy and call-count checks and verified duplicates. Retained hostile prototypes, accessors, byte limits, invalid tails, cancellation and distinct ordinary versus expiry failure behavior. |
 | Claude Code and Codex | Removed copy and diagnostic pins, duplicate cases and the installed-Pi layout canary. Deferred query, write and acknowledgement gates replace several sleeps. The upstream README records every removed upstream case and the retained file mapping. |
 | Background bash | Controlled snapshots test foreground deadlines and aborts. PTY grace checks advance the clock instead of waiting five seconds. Input triggers late output. An explicit completion promise replaces message polling. A controlled liveness fixture replaces the seven-second delayed-exit shell matrix. |
-| Other extensions | In-memory JSON-RPC handles replace Codebase Memory child fixtures. OAuth refresh, UI shutdown, Prewalk review, RTK reporting and Insights reads use entry or completion gates. Savings tests no longer pin benchmark ratios as correctness assertions. |
+| Other extensions | OAuth refresh, UI shutdown, Prewalk review, RTK reporting and Insights reads use entry or completion gates. Savings tests no longer pin benchmark ratios as correctness assertions. |
 
 Several new noncompletion assertions needed another check during independent
 review. A synchronous assertion immediately after attaching a promise callback

@@ -58,7 +58,7 @@ it('declares optional setup authority and keeps status/capability available with
   expect(h.notify).toHaveBeenLastCalledWith(expect.objectContaining({ text: expect.stringContaining('Converted: .pdf') }));
 });
 
-it('routes only an explicit install to host authority and rechecks availability afterwards', async () => {
+it('does not request setup from status, but delegates explicit install and rechecks availability afterwards', async () => {
   let h!: ReturnType<typeof fixture>;
   const install = vi.fn<RuntimeDependenciesService['install']>(async () => { h.enable(); return { status: 'installed' }; });
   h = fixture({ install });

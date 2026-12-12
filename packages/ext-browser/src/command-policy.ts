@@ -58,7 +58,7 @@ export function validateBrowserCommand(args: readonly string[]): string {
   }
   if (args.some(arg => arg.includes('\0'))) throw new Error('browser args cannot contain NUL bytes');
   if (BLOCKED_COMMANDS.has(command)) {
-    throw new Error(`The browser tool does not run ${command}; use Felan's explicit dependency onboarding or host controls.`);
+    throw new Error(`The browser tool does not run ${command}; use /dependencies or host controls.`);
   }
   if (command === 'connect' || command === 'autoconnect') {
     throw new Error('Existing-browser attachment requires browser_authorize; do not pass connection commands to browser.');

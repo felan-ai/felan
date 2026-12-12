@@ -13,7 +13,7 @@ Every run lives under `/tmp/felan-parity/<run-id>/`. The real home is resolved w
 - **OAuth:** by default only the default model's provider and providers referenced by the settings' default model or Fusion lineup are seeded. `--providers NAME,NAME` overrides this set. Any seeded OAuth credential without a valid expiry, or expiring within `--max-run-hours` (default 4) plus a one-hour margin, causes refusal. The maximum duration is enforced at step/wait boundaries. At cleanup every sandbox auth file is compared with the in-memory seed, including removals and additions. Changes FAIL the run with `credentials were refreshed in the sandbox; the real login for <provider> may need /login`. Never bypass this check or copy a sandbox credential back.
 - **Old side:** `FELAN_AGENT_DIR=<run>/old-agent`. **New side:** explicit `--daemon-runtime <run>/new`; bootstrap creates the target before seeding. The daemon stops after every scenario and starts cold before the next, against the same target. Settings on both sides are reseeded before each scenario. Session/history files and the ordinary scratch workspace persist; `B-trust` uses its own fresh workspace. Auth is not silently reseeded after logout.
 - **Launch and timing:** both panes wait behind private tmux gates while raw recording is attached, then are released together. Each side records its own pre-exec launch timestamp. Frames measure elapsed time from that timestamp; polling resolution is about 150 ms, not event-level precision. `run.json` records versions, environment keys, `PI_OFFLINE`, git HEAD/dirty status, dist/CLI mtimes, daemon cold-start policy and launch times.
-- **Entry guard:** in-memory before/after path, size and mtime snapshots identify additions, removals and metadata changes. Only the diff is published. Additions/removals under `sessions/`, `subagents/`, `storage/sessions/`, subscription-usage reclaim/release lease paths, rotating `storage/agent/savings/v1/writers/<id>/<n>.json` files, codebase-memory `.worker-log-*`/`.worker-response-*` cache scratch files, and `storage/agent/codebase-memory/cache/logs/*.log` files are reported as concurrent activity, not fatal. All other additions/removals remain fatal.
+- **Entry guard:** in-memory before/after path, size and mtime snapshots identify additions, removals and metadata changes. Only the diff is published. Additions/removals under `sessions/`, `subagents/`, `storage/sessions/`, subscription-usage reclaim/release lease paths, and rotating `storage/agent/savings/v1/writers/<id>/<n>.json` files are reported as concurrent activity, not fatal. All other additions/removals remain fatal.
 - **Content guard:** added and metadata-modified regular files, including concurrent-activity additions, are scanned for the run ID, run root, fake homes and workspaces. Hits and read errors FAIL. Files that vanish before inspection FAIL unless their paths match the same concurrent-activity rules; those are recorded separately as `concurrentVanished`, not silently ignored. Files over 16 MiB are explicitly excluded; directories and symlinks are not read. This detects only marker-bearing writes: settings toggles, usage counters and unrelated credential changes without a marker can be invisible. Metadata sampling is not continuous filesystem auditing.
 - **Process guard:** sampled every 250 ms and at lifecycle boundaries. Environments are read only for new identities; a final batched `ps -E` sweep finds surviving detached processes containing the run root. Both TUI clients and the new daemon must have been observed with verified HOME/agent directory. On macOS, an unreadable environment is reported as `inherited, not inspectable` only when the executable is under `/bin/`, `/usr/bin/`, `/sbin/`, `/usr/sbin/` or `/System/` and its current same-UID parent chain reaches a process whose environment was verified for the same sandbox side. The executable comes from `ps comm`; for a bare name such as `sleep`, the first `lsof -a -p PID -d txt -Fn` file must match that name and PID. These rows are not violations and cannot satisfy required roles. An unreadable process without that ancestor, a non-platform executable, or a readable environment with invalid HOME/agent directory still FAILS. PID, UID, start time, command and sandbox environment are rechecked before signalling. Unverified and inherited-but-uninspectable processes are never signalled; survivors or inspection failures retain the sandbox without credentials/private raw captures. Short-lived processes between samples cannot be certified.
 
@@ -116,7 +116,7 @@ Timing resolution is the frame poll interval (about 150 ms). Model output differ
 - **A — shell and basics:** startup header, editor borders, scroll and resize, footer, autocomplete and skills, Esc / Ctrl+C / Ctrl+D / Ctrl+O, streaming, working indicator, thinking, tool display, `!` and `!!`, notices.
 - **B — sessions and configuration:** `/model` (Enter vs Ctrl+S), `/thinking`, `/settings`, `/login` and `/logout` (navigate and cancel only), session commands, prompt history (Ctrl+R), themes, folder trust.
 - **C — agents and processes:** subagents (spawn, rail, Alt+A navigator, completion notice), background processes (`/processes`, Ctrl+Shift+J), tasks (`/tasks`, Ctrl+Shift+T), `ask_user`, Prewalk, tool inspector (`/tools`, Alt+T).
-- **D — extension views:** memory, `/context`, `/insights`, `/savings`, `/fusion-models` and one short `/fusion`, web search (browser not covered), `/mcp`, `/markitdown`, `/progressive-context`, `/rtk`, codebase-memory, `/dependencies` (Codex tools not covered).
+- **D — extension views:** memory, `/context`, `/insights`, `/savings`, `/fusion-models` and one short `/fusion`, web search (browser not covered), `/mcp`, `/markitdown`, `/progressive-context`, `/rtk`, `/dependencies` (Codex tools not covered).
 
 
 ## Command comparison
@@ -136,7 +136,6 @@ The table includes commands only; both lists also contain 29/29 skill rows (old/
 | `/changelog` | yes | no | old-only in live list |
 | `/clone` | yes | no | old-only in live list |
 | `/close` | no | yes | new-only in live list |
-| `/codebase-memory` | yes | yes |  |
 | `/compact` | yes | yes |  |
 | `/context` | yes | yes |  |
 | `/copy` | yes | no | old-only in live list |
@@ -242,8 +241,7 @@ Scenario IDs are stable across runs. Each row is implemented in `scripts/tui-par
 | D-mcp | D | `/mcp status` | status layout, empty-state wording |
 | D-markitdown | D | `/markitdown` | status layout |
 | D-rtk | D | `/rtk show` | status layout |
-| D-codebase-memory | D | `/codebase-memory` | status layout |
-| D-dependencies | D | `/dependencies`, Esc | checklist layout and wording |
+| D-dependencies | D | `/dependencies`, Esc | Add-ons status layout and wording |
 | D-progressive-context | D | `/progressive-context` | list layout |
 
 The harness owns the exact keys and waits. A scenario that cannot run on one side is recorded as `blocked` with the reason, not dropped.

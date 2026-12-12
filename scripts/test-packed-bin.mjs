@@ -116,7 +116,6 @@ try {
   assertPackedDaemonBoundary();
   assertSingleAgentCoreInstallation();
   assertPackedToolBoundary();
-  assertManagedClaudeSdkIsNotBundled();
   await assertPackedDaemonOnly(tarballs);
 
   const runtimeSmoke = join(installDir, 'runtime-smoke.mjs');
@@ -158,8 +157,8 @@ try {
       }
       {
         const claudeCode = await import('@felan-ai/ext-claude-code');
-        for (const name of ['inspectClaudeCodeRuntime', 'installManagedClaudeAgentSdk', 'loadClaudeAgentSdk', 'managedClaudeAgentSdkDirectory']) {
-          if (typeof claudeCode[name] !== 'function') throw new Error('Packed Claude Code is missing ' + name);
+        if (typeof claudeCode.inspectClaudeCodeCli !== 'function' || typeof claudeCode.MINIMUM_CLAUDE_CODE_VERSION !== 'string') {
+          throw new Error('Packed Claude Code is missing its CLI detection API');
         }
         if (agentCore.getExtensionConfigDefinition(claudeCode.default)?.id !== 'claude-code') {
           throw new Error('Packed Claude Code is missing its configuration definition');
@@ -167,16 +166,15 @@ try {
         const commands = [];
         const runtime = {
           kind: 'host',
-          storage: () => ({ root: process.env.FELAN_AGENT_DIR + '/storage', readFile: async () => { throw new Error('No managed SDK'); } }),
-          logger: { warn: () => {}, error: () => { throw new Error('Packed Claude Code activation failed'); } },
+          logger: { debug: () => {}, warn: () => {}, error: () => { throw new Error('Packed Claude Code activation failed'); } },
           exec: async () => { throw new Error('Packed Claude Code must not install during activation'); },
         };
-        if ((await claudeCode.inspectClaudeCodeRuntime(runtime)).available) throw new Error('Packed Claude Code bundled its managed SDK');
+        const config = { pathToClaudeCodeExecutable: join(process.env.PACKED_SMOKE_WORKSPACE, 'missing-claude') };
+        if ((await claudeCode.inspectClaudeCodeCli(runtime, config)).available) throw new Error('Packed Claude Code found a missing CLI');
         await claudeCode.default({
-          config: {}, runtime,
-          services: agentCore.createExtensionServiceAccess(agentCore.createFelanServiceRegistry(), claudeCode.default.serviceRequirements),
+          config, runtime,
           registerCommand: name => commands.push(name),
-          registerProvider: () => { throw new Error('Packed Claude Code registered a provider without the SDK'); },
+          registerProvider: () => { throw new Error('Packed Claude Code registered a provider without the CLI'); },
         });
         if (JSON.stringify(commands) !== JSON.stringify(['claude-code'])) throw new Error('Packed Claude Code command is unavailable');
       }
@@ -317,34 +315,6 @@ try {
       const customStyledPrompt = customOutputStyleHandler?.({ systemPrompt: 'Packed base prompt' })?.systemPrompt;
       if (!customStyledPrompt?.includes('<output_style>\\nPacked custom instructions.\\n</output_style>')) {
         throw new Error('Packed output-style extension did not apply custom instructions');
-      }
-      const codebaseMemory = await import('@felan-ai/ext-codebase-memory');
-      const codebaseMemoryTools = [];
-      const codebaseMemoryCapabilities = [];
-      const codebaseMemoryLogs = [];
-      const codebaseMemoryExtension = codebaseMemory.createCodebaseMemoryExtension({
-        log: (level, message) => codebaseMemoryLogs.push({ level, message }),
-      });
-      await codebaseMemoryExtension({
-        ui: agentCore.createUnavailableExtensionUi(),
-        services: agentCore.createExtensionServiceAccess(agentCore.createFelanServiceRegistry(), codebaseMemoryExtension.serviceRequirements),
-        runtime: {
-          kind: 'docker',
-          cwd: process.env.PACKED_SMOKE_WORKSPACE,
-          storage: () => ({ root: process.env.FELAN_AGENT_DIR }),
-          exec: async () => ({ code: 127, killed: false, stdout: '', stderr: 'not found' }),
-        },
-        config: { maxCacheBytes: 0 },
-        registerTool: (tool) => codebaseMemoryTools.push(tool.name),
-        registerCapability: (capability) => codebaseMemoryCapabilities.push(capability.id),
-        registerCommand: () => {},
-        on: () => {},
-      });
-      if (codebaseMemoryTools.length !== 0 || codebaseMemoryCapabilities.length !== 0) {
-        throw new Error('Packed Codebase Memory exposed model behavior without its binary');
-      }
-      if (!codebaseMemoryLogs.some(({ level, message }) => level === 'error' && message.includes('unavailable'))) {
-        throw new Error('Packed Codebase Memory did not hard-log its nonfatal cloud unavailability');
       }
       const subagents = await import('@felan-ai/ext-subagents');
       const canonicalTools = [];
@@ -968,7 +938,7 @@ async function assertPackedDaemonOnly(tarballs) {
             secretStorage: { read: unavailable, write: unavailable, remove: unavailable },
             createHostServices: async () => ({
               configuration: { get: unavailable, set: unavailable, prepare: unavailable, sessionOverrides: unavailable, sessionValues: unavailable },
-              setup: { dependency: unavailable, installApprovedDependency: unavailable, catalog: unavailable,
+              setup: { dependency: unavailable, ensureDependency: unavailable, dependencyInstalling: () => false, startDependencyInstalls() {}, catalog: unavailable, status: unavailable,
                 validateStart: unavailable, start: unavailable, read: unavailable, answer: unavailable,
                 cancel: unavailable, prepareOpenLink: unavailable, disconnected() {}, beginDrain() {}, async drain() {} },
             }),
@@ -1189,18 +1159,6 @@ function filesBelow(directory) {
     const path = join(directory, entry.name);
     return entry.isDirectory() ? filesBelow(path) : entry.isFile() ? [path] : [];
   });
-}
-
-function assertManagedClaudeSdkIsNotBundled() {
-  for (const path of [
-    join(installDir, 'package-lock.json'),
-    join(installDir, 'node_modules', '@felan-ai', 'felan', 'npm-shrinkwrap.json'),
-  ]) {
-    const lock = JSON.parse(readFileSync(path, 'utf8'));
-    if (Object.keys(lock.packages).some(name => name.endsWith('node_modules/@anthropic-ai/claude-agent-sdk'))) {
-      throw new Error('Packed production closure contains the managed-only Claude Agent SDK');
-    }
-  }
 }
 
 function validateInstalledPackage(sourcePackage) {

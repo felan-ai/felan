@@ -4,7 +4,7 @@ import { join, resolve } from 'node:path';
 import { HostAgentRuntime, ModelRuntime, type HostRuntimeService } from '@felan-ai/agent-core';
 import { isAntigravityReady } from '@felan-ai/ext-antigravity';
 import { afterEach, expect, it, vi } from 'vitest';
-import { setupDependencies } from '../../src/providers/dependencies.js';
+import * as dependencies from '../../src/providers/dependencies.js';
 import { createLocalModelRuntime } from '../../src/providers/local-model-runtime.js';
 import { createLocalSessionRuntime } from '../../src/providers/session-runtime.js';
 
@@ -44,11 +44,13 @@ it('initializes the configured session provider once before startup model discov
 
 async function createDiscreteStackHost(agentDir: string, settingsJson?: string) {
   if (settingsJson !== undefined) await writeFile(join(agentDir, 'settings.json'), settingsJson);
-  for (const dependency of setupDependencies) vi.spyOn(dependency, 'check').mockResolvedValue({ available: false });
+  const { setupDependencies } = dependencies;
+  vi.spyOn(dependencies, 'setupDependencies').mockImplementation(readSettings =>
+    setupDependencies(readSettings).map(dependency => ({ ...dependency, check: async () => ({ available: false }) })));
   const runtimeService = { create: (...args: Parameters<HostRuntimeService['create']>) => new HostAgentRuntime(...args) };
   const local = createLocalSessionRuntime({ runtimeService, initializeProcess: async () => ({ diagnostics: [], assertConfiguration: () => [] }) });
   const models = await local.createModelRuntime(agentDir);
-  const host = await local.createHostServices({ agentDir, homeDir: agentDir, models,
+  const host = await local.createHostServices({ agentDir, homeDir: agentDir, models, dependencyInstalls: 'ask',
     runtime: runtimeService.create(agentDir, { agentStorageRoot: agentDir, sessionStorageRoot: agentDir }),
     definitions: [], interactions: { request: vi.fn() }, refreshModelAvailability: vi.fn(), assertCurrent() {},
   });
@@ -115,7 +117,7 @@ it('propagates lost ownership while reading DiscreteStack host settings', async 
     const runtimeService = { create: (...args: Parameters<HostRuntimeService['create']>) => new HostAgentRuntime(...args) };
     const local = createLocalSessionRuntime({ runtimeService, initializeProcess: async () => ({ diagnostics: [], assertConfiguration: () => [] }) });
     const models = await local.createModelRuntime(agentDir);
-    await expect(local.createHostServices({ agentDir, homeDir: agentDir, models,
+    await expect(local.createHostServices({ agentDir, homeDir: agentDir, models, dependencyInstalls: 'ask',
       runtime: runtimeService.create(agentDir, { agentStorageRoot: agentDir, sessionStorageRoot: agentDir }),
       definitions: [], interactions: { request: vi.fn() }, refreshModelAvailability: vi.fn(),
       assertCurrent() { throw new Error('ownership lost'); },

@@ -2,6 +2,8 @@ import { describe, expect, it, vi } from 'vitest';
 import {
   selectDynamicThinkingLevel,
   supportsDynamicThinking,
+  builtinProviders,
+  getSupportedThinkingLevels,
   type Api,
   type Classifier,
   type Model,
@@ -22,6 +24,17 @@ function classifier(choice: string): Classifier & { classify: ReturnType<typeof 
 }
 
 describe('dynamic thinking selection', () => {
+  it.each(['openai', 'openai-codex'])('uses the real %s GPT-6.3 Astra catalog and excludes off', async (provider) => {
+    const astra = builtinProviders().find(candidate => candidate.id === provider)?.getModels()
+      .find(candidate => candidate.id === 'gpt-6.3-astra');
+    expect(astra).toBeDefined();
+    expect(astra!.thinkingLevelMap?.off).toBeNull();
+    expect(getSupportedThinkingLevels(astra!)).not.toContain('off');
+    const effort = classifier('low');
+    expect(await selectDynamicThinkingLevel(effort, astra!, 'Help', evidence, 'high')).toBe('low');
+    expect(Object.keys(effort.classify.mock.calls[0]?.[1].effort.criteria)).not.toContain('off');
+    expect(await selectDynamicThinkingLevel(classifier('off'), astra!, 'Help', evidence, 'high')).toBeUndefined();
+  });
   it('selects model-supported efforts using provider-specific guidance and bounded evidence', async () => {
     const codex = classifier('high');
     const selected = await selectDynamicThinkingLevel(

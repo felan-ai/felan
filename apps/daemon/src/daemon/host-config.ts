@@ -5,7 +5,7 @@ import { lstat, open } from 'node:fs/promises';
 import { isAbsolute, join, resolve } from 'node:path';
 import { Type, type Static } from 'typebox';
 import { HostProjectSchema, JsonValueSchema, assertJson, parseSchema, text } from '@felan-ai/session-protocol';
-import { DaemonSecurityError, isWritableByOthers } from './native-ownership.js';
+import { DaemonSecurityError } from './native-ownership.js';
 
 const ServiceSchema = Type.Object({
   id: Type.String({ minLength: 1, maxLength: 128, pattern: '^[a-z][a-z0-9]*(?:[.-][a-z0-9]+)*$' }),
@@ -33,6 +33,17 @@ export const HostConfigSchema = Type.Object({
   remote: Type.Optional(RemoteConfigSchema),
 }, { additionalProperties: false });
 export type HostConfig = Static<typeof HostConfigSchema>;
+export type DependencyInstallPolicy = NonNullable<NonNullable<HostConfig['policy']>['dependencyInstalls']>;
+
+/**
+ * `FELAN_DEPENDENCY_INSTALLS` in the daemon's launch environment can only tighten the configured policy, so it can
+ * turn installs off but never on. A value other than `allow` or `ask` denies them.
+ */
+export function dependencyInstallPolicy(config: HostConfig, limit = process.env.FELAN_DEPENDENCY_INSTALLS): DependencyInstallPolicy {
+  const configured = config.policy?.dependencyInstalls ?? 'ask';
+  if (!limit || limit === 'allow') return configured;
+  return limit === 'ask' && configured !== 'deny' ? 'ask' : 'deny';
+}
 
 export interface HostConfigSource {
   readonly path: string;
@@ -116,14 +127,14 @@ export async function loadHostConfig(options: {
       await lstat(agentPath);
       source = { kind: 'agent-directory', path: agentPath };
     } catch (error) {
-      if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
+      if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw unavailableConfigFile(agentPath, error);
       if (!options.packagedDefaultPath || !isAbsolute(options.packagedDefaultPath)) {
         throw new DaemonSecurityError('host_config_missing', 'No host.json exists and the managing package supplied no default configuration.');
       }
       source = { kind: 'packaged-default', path: options.packagedDefaultPath };
     }
   }
-  const bytes = await readTrustedConfigFile(source);
+  const bytes = await readConfigFile(source.path);
   let raw: unknown;
   try { raw = JSON.parse(bytes.toString('utf8')); }
   catch { throw new DaemonSecurityError('invalid_host_config', 'host.json is not valid JSON.'); }
@@ -182,15 +193,17 @@ export function validPackageSpecifier(specifier: string): boolean {
 
 function isExportSegment(value: string): boolean { return /^[A-Za-z0-9._~-]+$/u.test(value); }
 
-/** host.json selects executable providers, so only its owner may be able to change it. */
-async function readTrustedConfigFile(source: HostConfigSource): Promise<Buffer> {
+function unavailableConfigFile(path: string, error: unknown): DaemonSecurityError {
+  const code = (error as NodeJS.ErrnoException).code;
+  return new DaemonSecurityError('unsafe_host_config', `Cannot open host.json at ${path}${code ? ` (${code})` : ''}.`);
+}
+
+async function readConfigFile(path: string): Promise<Buffer> {
   let bytes: Buffer;
-  const handle = await open(source.path, constants.O_RDONLY).catch(() => { throw new DaemonSecurityError('unsafe_host_config', 'host.json path is unavailable.'); });
+  const handle = await open(path, constants.O_RDONLY).catch(error => { throw unavailableConfigFile(path, error); });
   try {
-    const stat = await handle.stat({ bigint: true });
-    if (!stat.isFile() || isWritableByOthers(source.path, stat)) throw new DaemonSecurityError('unsafe_host_config', process.platform === 'win32'
-      ? 'host.json must be a regular file whose ACL does not grant write access to another account.'
-      : 'host.json must be a regular file that is not group or world writable.');
+    const stat = await handle.stat();
+    if (!stat.isFile()) throw new DaemonSecurityError('unsafe_host_config', `host.json must be a regular file: ${path}.`);
     bytes = await handle.readFile();
   } finally { await handle.close(); }
   if (!isUtf8(bytes)) throw new DaemonSecurityError('invalid_host_config', 'host.json must be valid UTF-8.');

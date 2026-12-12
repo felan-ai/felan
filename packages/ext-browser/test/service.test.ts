@@ -2,6 +2,7 @@ import {
   createExtensionServiceAccess,
   createFelanServiceRegistry,
   getExtensionConfigDefinition,
+  RUNTIME_DEPENDENCIES_SERVICE,
   type ExtensionContext,
   type FelanExtensionAPI,
   type ToolDefinition,
@@ -17,11 +18,11 @@ import {
 import { BrowserTestRuntime, result } from './test-runtime.js';
 
 describe('browser service-backed package entry', () => {
-  it('declares optional authorization and preserves config and factory exports', () => {
+  it('declares optional host services and preserves config and factory exports', () => {
     expect(BROWSER_AUTHORIZATION_SERVICE).toMatchObject({
       id: 'felan.browser.authorization', major: 1, key: 'felan.browser.authorization@1',
     });
-    expect(extension.serviceRequirements.optional).toEqual([BROWSER_AUTHORIZATION_SERVICE, BROWSER_LIVE_VIEW_SERVICE]);
+    expect(extension.serviceRequirements.optional).toEqual([BROWSER_AUTHORIZATION_SERVICE, BROWSER_LIVE_VIEW_SERVICE, RUNTIME_DEPENDENCIES_SERVICE]);
     expect(getExtensionConfigDefinition(extension)).toBe(BROWSER_CONFIG);
     expect(typeof createBrowserExtension).toBe('function');
   });

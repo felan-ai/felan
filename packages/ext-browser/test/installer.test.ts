@@ -143,7 +143,7 @@ describe('agent-browser runtime installation', () => {
     });
     expect(detected).toMatchObject({ available: false });
     if (!detected.available) {
-      expect(detected.reason).toContain('dependency onboarding');
+      expect(detected.reason).toContain('/dependencies');
       expect(detected.reason.length).toBeLessThanOrEqual(700);
       expect(detected.reason).not.toContain('\u0000');
     }

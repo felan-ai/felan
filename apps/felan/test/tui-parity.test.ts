@@ -34,7 +34,7 @@ function fixture() {
     readAttachment: () => ({ state: { status: 'live', snapshot: current } }),
     subscribe: (listener: () => void) => { listeners.add(listener); return () => { listeners.delete(listener); }; } };
   const controller = { client, get snapshot() { return current; }, get state() { return client.readAttachment().state; },
-    sessionId: 'session', history: [] as Message[], busy: false, notice: '', subscribe: client.subscribe,
+    sessionId: 'session', history: [] as Message[], promptEchoes: [], busy: false, notice: '', subscribe: client.subscribe,
     notes: [{ text: 'Memory processing disabled for this project.', level: 'warning' as const }],
     cancel: vi.fn(async () => ({})), submit: vi.fn(async () => true), perform: vi.fn(async () => ({ outcome: 'accepted' })),
     setNotice(text: string) { this.notice = text; for (const listener of listeners) listener(); },
@@ -82,13 +82,13 @@ it('matches the released header, accented editor and three-line footer without d
 it('places every extension status in the footer, not above the editor or in a UI-surface counter', () => {
   const f = fixture();
   f.change({ presentation: [...f.controller.snapshot.presentation,
-    { id: 'codebase-memory', kind: 'status', key: 'codebase-memory', value: { kind: 'text', text: 'Index: ready' }, fallback: 'Index ready' },
+    { id: 'fixture-status', kind: 'status', key: 'fixture-status', value: { kind: 'text', text: 'Fixture: ready' }, fallback: 'Fixture ready' },
   ] });
   const lines = f.lines();
-  expect(lines.at(-1)).toContain('Index: ready');
+  expect(lines.at(-1)).toContain('Fixture: ready');
   expect(lines.at(-1)).toContain('Memory: disabled');
   expect(lines.at(-1)).not.toContain(`Felan ${FELAN_VERSION}`);
-  expect(lines.slice(0, -1).join('\n')).not.toMatch(/Index: ready|Memory: disabled|UI surfaces/u);
+  expect(lines.slice(0, -1).join('\n')).not.toMatch(/Fixture: ready|Memory: disabled|UI surfaces/u);
 });
 
 it('renders a running execution in the subagent rail and its canonical completion in the transcript', () => {

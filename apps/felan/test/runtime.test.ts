@@ -545,7 +545,6 @@ describe('local provider runtime', () => {
         prewalk: false,
         context: false,
         contextView: false,
-        codebaseMemory: false,
         markitdown: false,
         mcp: false,
         webAccess: false,

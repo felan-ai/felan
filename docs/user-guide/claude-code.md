@@ -2,8 +2,8 @@
 
 Use Claude models in Felan through Claude Code and your Claude plan login.
 Felan keeps the agent loop, tools, approvals, conversation history, and user
-interface. Claude Code is the model transport, launched through Anthropic's
-Agent SDK. No Claude Code companion mod is needed.
+interface. Felan runs the installed `claude` CLI as the model transport. No
+Claude Code companion mod is needed.
 
 This is separate from the API-key `anthropic` provider. Select
 `claude-code/<model-id>` to use the bridge; selecting `anthropic/<model-id>`
@@ -11,71 +11,51 @@ continues to use the ordinary Anthropic provider.
 
 ## Requirements and setup
 
-- A macOS or Linux Felan host. The managed Claude Code installation does not
-  support native Windows or non-host runtimes; the Felan daemon and other model
-  providers support native Windows. WSL is an alternative when Felan and Node.js
-  both run inside its Linux environment. A `docker` or `daytona` runtime can load
-  an SDK preinstalled in its image, and then runs Claude Code in agent storage
-  rather than the session workspace; see the
-  [extension README](https://github.com/felan-ai/felan/blob/main/packages/ext-claude-code/README.md#non-host-runtimes).
-- `npm` on that host's `PATH` and network access for the managed installation.
-- Claude Code installed and signed in on the same machine with a compatible
-  Claude plan. In a terminal, run `claude`, then run `/login` inside Claude Code.
-  Felan's `/login` does not sign in this provider.
+- A macOS or Linux Felan host. WSL works when Felan and Node.js both run inside
+  its Linux environment. For a `docker` or `daytona` workspace, the CLI still
+  runs on the Felan host, in local agent storage rather than the workspace. See
+  the [extension README](../../packages/ext-claude-code/README.md#non-host-runtimes).
+- Claude Code **2.1.322 or later**, installed and signed in on that host with a
+  compatible Claude plan. Felan looks for `claude` on `PATH` unless you set
+  `pathToClaudeCodeExecutable`. Felan does not download the CLI. Run `claude`,
+  then `/login` inside Claude Code; Felan's `/login` does not sign in this provider.
 
 In Felan:
 
-1. Run `/claude-code install` and approve the installation. The managed Agent
-   SDK download includes an approximately **330 MB per-platform binary** and is
-   subject to [Anthropic's SDK license and terms][sdk]. Linux downloads both
-   glibc and musl variants, roughly **640 MB** in total. It is not bundled with
-   Felan or installed automatically at startup.
-2. Start a new session or use `/reload` to load the provider.
-3. Run `/model claude-code/claude-opus-5-5`, or choose an available `claude-code`
+1. Start a new session or use `/reload` to load the provider.
+2. Run `/model claude-code/claude-opus-5-5`, or choose an available `claude-code`
    model in `/model`.
-4. Run `/claude-code status` to inspect the SDK version, provider registration,
-   and plan/long-context settings. `/claude-code` alone also shows status.
+3. Run `/claude-code status` to inspect the CLI path and version, provider
+   registration, and plan/long-context settings. `/claude-code` alone also
+   shows status.
 
 The `claude-code` models are the Agent Core Anthropic catalog models that Claude
 Code lists in its own `/model` picker for your login, excluding dated snapshot
-aliases. A model newer than the pinned Claude Code, or one your plan or managed
-settings exclude, does not appear. Felan asks Claude Code for this list once per
-process. If Claude Code is not signed in or does not answer, the provider stays
-unregistered and the next session asks again. Claude Code receives most of this
-list through its telemetry service, so the list request runs with Claude Code
+aliases. Models that the installed CLI does not list, or that your plan or
+managed settings exclude, do not appear. Felan reuses a successful model list
+while the CLI path, version, and environment inheritance setting stay the same.
+If the probe fails, the provider stays unregistered and the next activation
+tries again. Claude Code receives most of this list through its telemetry
+service, so the list request runs with Claude Code
 telemetry enabled; set `DISABLE_TELEMETRY=1` or
 `CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1` in Felan's environment to turn it
 off and get only the base models. Models keep
 the catalog's API prices, so the session cost in the footer is an
-**API-equivalent estimate at list prices, not your bill**. Anthropic's [October 7, 2026 support update][plan-usage] says Agent SDK,
-`claude -p`, and third-party apps can still use subscription limits. Plan limits,
-Extra Usage, and billing classification remain Anthropic's responsibility;
-Felan does not guarantee quota eligibility or savings.
-
-If a Felan update requires a newer SDK, local interactive startup offers an
-update for an enabled Claude Code provider. The prompt shows the installed
-version and the required version. Nothing is installed without confirmation.
-Leaving the update unchanged skips it for that required version; cancelling
-lets startup ask again. `/dependencies` and `/claude-code install` remain
-available to update later.
+**API-equivalent estimate at list prices, not your bill**. Anthropic determines
+plan limits, Extra Usage, and billing classification. Felan does not guarantee
+quota eligibility or savings.
 
 Fable 5.2 uses 1M context, as shown in Claude Code. Felan requests its `[1m]`
 variant so the model picker, context accounting, and request agree.
-
-The managed runtime lives at
-`<agent-storage>/claude-code/agent-sdk-0.3.322`. See
-[Runtime dependencies](../reference/runtime-dependencies.md#claude-code-managed-runtime)
-for its pinned packages and installation behavior. Installation requires the
-local host's runtime-dependency service; status remains available without it.
 
 ## How it works
 
 1. The bridge projects project context, skills, custom/appended instructions,
    and structured prompt sections onto Claude Code's own prompt. It does not
    forward Felan/Pi's coding harness prompt.
-2. Claude Code runs with its native tools disabled (`tools: []`). An in-process
-   MCP server exposes the active Felan tools. A tool request waits while Felan
-   performs its normal validation, approval, execution, and result handling.
+2. Claude Code runs with its native tools disabled. A stdio MCP shim connects
+   the CLI to the active Felan tools over a private Unix socket. A tool request
+   waits while Felan validates, approves, and executes it as usual.
 3. Felan history remains canonical. The bridge mirrors it into Claude Code
    session JSONL files and resumes that conversation while the histories agree.
    Each Felan session, including a subagent, has its own conversation mirror.
@@ -86,10 +66,9 @@ local host's runtime-dependency service; status remains available without it.
    switching thinking off or back on, or rewriting history (compaction, tree
    navigation, or an abort), starts a new process that resumes the conversation. The process
    stops when the session closes, switches to a non-Claude Code model, or is
-   evicted by the daemon after it has been idle with no attached client. An
-   idle process uses roughly 200–260 MB of memory.
+   evicted by the daemon after it has been idle with no attached client.
 5. Claude Code auto-compaction is disabled. Felan owns compaction; summary and
-   other tool-free one-shot requests use isolated, non-persistent SDK queries.
+   other tool-free one-shot requests use isolated, non-persistent CLI queries.
    Prompt-only, tool-free calls with a single user message and no captured
    session prompt also take this path, including Fusion through Felan's Models
    service.
@@ -122,7 +101,7 @@ Use `/settings`, or edit `extensionConfig["claude-code"]` in
 | `forceTwoHundredK` | `[]` | Model IDs to limit to 200K context, without `claude-code/` or `[1m]`. |
 | `strictMcpConfig` | `true` | Ignore local Claude Code MCP configurations; use Felan's tools. Claude.ai-connected MCP servers are always disabled. |
 | `autoMemoryEnabled` | `false` | Enable Claude Code's own auto-memory in addition to Felan memory. |
-| `pathToClaudeCodeExecutable` | unset | Optional absolute path to `claude` instead of the SDK-bundled binary. |
+| `pathToClaudeCodeExecutable` | unset | Absolute path to the `claude` executable Felan runs instead of looking on `PATH`. |
 | `inheritAnthropicEnvironment` | `false` | Preserve exported `ANTHROPIC_API_KEY`, `ANTHROPIC_AUTH_TOKEN`, and `ANTHROPIC_BASE_URL` in Claude Code's child environment. Otherwise only those three variables are removed. |
 
 Other Claude Code variables still pass through, including
@@ -152,7 +131,7 @@ follow the bridge's compatibility table; unknown models default to 200K. Use
 | Model Fusion | Prompt-only, tool-free single-user-message participant, comparison, and synthesis calls through Felan's Models service use isolated queries when there is no captured session prompt, not the active conversation. |
 | Subagents and Prewalk | Keep Felan's lifecycle and model selection; each child has its own Claude Code conversation. |
 | Images and reasoning | Image inputs are preserved; Felan thinking levels map to model-supported Claude effort levels, and `off` disables thinking on models that allow it. On Claude models with Claude Code per-turn effort (Fable 5.1, Opus 5, Opus 5.5, Sonnet 5.5, and Haiku 5.5), a level change keeps the prompt cache and [dynamic thinking](configuration.md#dynamic-thinking-level) applies, unless Claude Code reports per-turn effort as inactive for the model. On other models a level change rewrites the cached prefix, and turning thinking on from `off` starts a new process. |
-| Powerline | Shows Claude Plan usage from SDK rate-limit events when available; no separate credential fetch. It shows no usage error before the first headers arrive. |
+| Powerline | Shows Claude Plan usage from CLI rate-limit events when available; no separate credential fetch. It shows no usage error before the first headers arrive. |
 
 Compaction, tree navigation, aborts, and model switches can force a history
 rebuild. Rebuilding resends history and can miss the prompt cache. Frequent
@@ -168,9 +147,11 @@ upstream AskClaude tool is not included; use Felan subagents.
 
 ## Troubleshooting
 
-- **No `claude-code` models:** check `/claude-code status`, install if missing,
-  then start a new session or reload. A missing, incomplete, or unloadable SDK
-  leaves the provider unregistered; other providers remain usable.
+- **No `claude-code` models:** check `/claude-code status`. If the CLI is
+  missing or older than 2.1.322, install or update it on the Felan host, then
+  start a new session or reload. Other providers remain usable.
+- **`Claude Code <version> did not accept Felan's options:`** report it using
+  the link in the error. A newer CLI may not accept the options Felan uses.
 - **Authentication failure:** on the host running the daemon, run `claude` and
   `/login`, then retry. Keep `inheritAnthropicEnvironment: false` for plan login.
   Restart the daemon if you changed exported environment variables after it
@@ -179,13 +160,6 @@ upstream AskClaude tool is not included; use Felan subagents.
   Claude Plan usage when available. Wait for the window to reset or review your
   plan/Extra Usage settings. Choosing `plan: "max"` does not upgrade an account.
   For an unavailable 1M variant, add the bare model ID to `forceTwoHundredK`.
-- **Install failure:** ensure `npm` is available to the host and agent storage
-  is writable, then retry `/claude-code install`. Installation uses a reviewed
-  lockfile with integrity hashes and `npm ci --ignore-scripts`. Completed installs
-  are verified in staging, including pinned versions and the host's platform and
-  libc-matched binary, before being moved into place. A valid installation is
-  never removed or replaced; reinstalling it is a no-op. npm registry and proxy
-  configuration still applies, but integrity is enforced.
 - **Resume or prompt-capture failure:** start a fresh session. For diagnosis,
   enable the logs below and inspect `syncResult:` entries with the matching CLI
   log. Do not work around the error by disabling prompt safeguards.
@@ -196,13 +170,13 @@ Set debug variables **before starting the daemon**:
 | --- | --- |
 | `CLAUDE_BRIDGE_DEBUG=1` | Enables bridge logs and per-query Claude Code CLI logs. |
 | `CLAUDE_BRIDGE_DEBUG_PATH` | Overrides the bridge log path; otherwise `claude-bridge.log` is under the extension's activation `agentDir`. CLI logs go in `cc-cli-logs/` beside the bridge log. |
-| `CLAUDE_BRIDGE_RECORD_STREAM=<path>` | Appends raw SDK messages as JSONL for main conversation queries; use only for deliberate debugging. |
+| `CLAUDE_BRIDGE_RECORD_STREAM=<path>` | Appends raw CLI messages as JSONL for main conversation queries; use only for deliberate debugging. |
 | `claude-bridge-diag.log` | Records exceptional invariant failures under `agentDir`, even without debug logging enabled. |
 
 ## Privacy and host access
 
 Conversation text, projected instructions, images, and tool results go through
-Claude Code to the configured service. The SDK spawns local processes;
+Claude Code to the configured service. Felan spawns the CLI locally;
 `cc-session-io` reads and writes a Claude Code session JSONL copy for every Felan
 session using `claude-code`, including subagents. Copies live under
 `~/.claude/projects/<cwd>/` (or `$CLAUDE_CONFIG_DIR/projects/<cwd>/`), separate
@@ -227,6 +201,3 @@ memory surface beyond Felan memory.
 See the [package README](../../packages/ext-claude-code/README.md) for public
 APIs and [upstream tracking](../maintainers/upstream-extensions.md#claude-code-bridge)
 for provenance and maintenance.
-
-[sdk]: https://github.com/anthropics/claude-agent-sdk-typescript
-[plan-usage]: https://support.claude.com/en/articles/15036540-use-the-claude-agent-sdk-with-your-claude-plan

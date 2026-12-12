@@ -5,7 +5,7 @@ Source: `pi-claude-bridge` 0.9.3, commit `874fa7c2678456336f23b64e784e2057e608d8
 Baseline: `cd /tmp/pi-claude-bridge && npm run test:unit`: **330 passed**.
 Initial port: **306 passed in 40 files**. The initial difference is 17 removed AskClaude tests and 7 removed file-config/notice tests. Later removals are listed below. No retained tests are skipped.
 
-Run from the repository root with `scripts/test-isolated.sh pnpm --filter @felan-ai/ext-claude-code run test --maxWorkers=2`. Run the package's `type-check` separately. The package suite also includes SDK, managed-install, and other Felan-owned tests.
+Run from the repository root with `scripts/test-isolated.sh pnpm --filter @felan-ai/ext-claude-code run test --maxWorkers=2`. Run the package's `type-check` separately. The package suite also covers the fake CLI transport and the legacy managed installer.
 
 Historical verification with Node 22.20.0 and pnpm 9.15.5:
 
@@ -19,9 +19,9 @@ Historical verification with Node 22.20.0 and pnpm 9.15.5:
 ## Common adaptations
 
 - Every retained `unit-*.mjs` maps to the same basename plus `.test.mjs` below. `node:test` hooks become Vitest hooks; `t.after` becomes `onTestFinished`. The 10-second suite timeout covers upstream per-test timeouts.
-- Source imports use `../../src/bridge/*.ts`; SDK setup uses the local runtime injection seam. Provider IDs/API/base URL become `claude-code`; internal upstream symbols and diagnostic filenames retain their names.
-- Activations use `activateClaudeCodeBridge(pi, { settings, agentDir })`, directly or via `lib/mock-pi.mjs`. SDK queries are explicit fakes via `__test.setQuery`; `lib/fake-sdk.mjs` injects MCP handler registration and rejects any unexpected query. No Claude Code process or managed SDK is loaded.
-- Vitest isolates files in fork workers. `test/setup.ts` gives each file temporary HOME, USERPROFILE, FELAN_HOME, Pi agent/session dirs, CLAUDE_CONFIG_DIR and debug paths. Before each upstream test it resets mirrors/rewrite marks/query overrides and reinstalls the fake SDK.
+- Source imports use `../../src/bridge/*.ts`. Provider IDs/API/base URL become `claude-code`; internal upstream symbols and diagnostic filenames retain their names.
+- Activations use `activateClaudeCodeBridge(pi, { settings, agentDir })`, directly or via `lib/mock-pi.mjs`. Tests inject query functions via `__test.setQuery` and exercise MCP handlers directly. The separate fake CLI suite covers MCP serialization.
+- Vitest isolates files in fork workers. `test/setup.ts` gives each file temporary HOME, USERPROFILE, FELAN_HOME, PATH, Pi agent/session dirs, CLAUDE_CONFIG_DIR and debug paths. Before each upstream test it resets mirrors and installs a query override that rejects unexpected queries.
 - Pi package API imports use `@felan-ai/agent-core`. Models use `builtinProviders()` instead of compatibility `getModels()`.
 
 ## Dropped unit tests
@@ -164,7 +164,7 @@ The counts below describe the initial port. Shared import/provider/hook/API migr
 
 
 ### Injected MCP boundary (14 + 8)
-`unit-mcp-server.test.mjs` retains all 14 schema/routing assertions but calls the real bridge handlers through the injected fake MCP server, not the proprietary managed SDK transport. Actual SDK JSON-RPC serialization is not claimed by these tests.
+`unit-mcp-server.test.mjs` retains all 14 schema/routing assertions but calls the real bridge handlers through the injected fake MCP server. The CLI query tests exercise stdio JSON-RPC separately.
 
 - rejects a non-object parameter schema at construction, naming the tool
 - preserves top-level properties and required

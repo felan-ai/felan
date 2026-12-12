@@ -55,19 +55,19 @@ interface RewrittenRead extends MarkitdownConversion {
   readonly model?: { readonly provider: string; readonly id: string };
 }
 
-type InstallationState =
-  | { readonly status: 'idle' }
-  | { readonly status: 'checking' }
-  | { readonly status: 'ready'; readonly invocation: MarkitdownInvocation }
-  | { readonly status: 'unavailable'; readonly reason: string };
+type ConversionDetection = MarkitdownDetection | {
+  readonly available: false;
+  readonly reason: string;
+  readonly installFailed: true;
+};
 
 const markitdownExtension: FelanExtension = (pi) => {
   const dependencies = pi.services.get(RUNTIME_DEPENDENCIES_SERVICE);
   let active = true;
-  let installation: InstallationState = { status: 'idle' };
-  let installationPromise: Promise<MarkitdownDetection> | undefined;
+  let invocation: MarkitdownInvocation | undefined;
+  let detectionPromise: Promise<MarkitdownDetection> | undefined;
   let conversionQueue = Promise.resolve();
-  const eventJobController = new AbortController();
+  const sessionController = new AbortController();
   let installJob: Promise<void> | undefined;
   const rewrittenReads = new Map<string, RewrittenRead>();
   activeMarkitdownControllers.set(pi.runtime, (enabled) => {
@@ -79,66 +79,77 @@ const markitdownExtension: FelanExtension = (pi) => {
     instructions: MARKITDOWN_CAPABILITY_INSTRUCTION,
   });
 
-  const applyDetection = (result: MarkitdownDetection): MarkitdownDetection => {
-    if (result.available) {
-      installation = { status: 'ready', invocation: result.invocation };
-    } else {
-      installation = { status: 'unavailable', reason: result.reason };
-    }
-    return result;
-  };
-
   const detect = async (
     force = false,
     signal?: AbortSignal,
   ): Promise<MarkitdownDetection> => {
     throwIfAborted(signal);
-    if (!force && installation.status === 'ready') {
-      return { available: true, invocation: installation.invocation };
-    }
-    if (!force && installation.status === 'unavailable') {
-      return { available: false, reason: installation.reason };
-    }
-    if (installationPromise) {
-      const pending = await waitForDetection(installationPromise, signal);
-      if (!force) return pending;
+    if (!force && invocation) return { available: true, invocation };
+    if (force && detectionPromise) {
+      await waitForDetection(detectionPromise, signal);
+      throwIfAborted(signal);
     }
 
-    installation = { status: 'checking' };
-    installationPromise = detectMarkitdown(pi.runtime)
+    detectionPromise ??= detectMarkitdown(pi.runtime)
       .catch((error): MarkitdownDetection => ({
         available: false,
         reason: `MarkItDown detection failed: ${sanitizeDiagnostic(errorMessage(error))}`,
       }))
-      .then(applyDetection)
+      .then(result => {
+        invocation = result.available ? result.invocation : undefined;
+        return result;
+      })
       .finally(() => {
-        installationPromise = undefined;
+        detectionPromise = undefined;
       });
-    return waitForDetection(installationPromise, signal);
+    return waitForDetection(detectionPromise, signal);
   };
+
+  const detectForConversion = async (signal: AbortSignal): Promise<ConversionDetection> => {
+    const detected = await detect(false, signal);
+    if (detected.available || !dependencies) return detected;
+
+    throwIfAborted(signal);
+    const outcome = await dependencies.install({ id: 'markitdown' }, { signal }).catch((error: unknown) => {
+      throwIfAborted(signal);
+      throw error;
+    });
+    throwIfAborted(signal);
+    if (outcome.status === 'installed') return detect(true, signal);
+    return {
+      available: false,
+      installFailed: true,
+      reason: `MarkItDown was not installed: ${sanitizeDiagnostic(outcome.message).slice(0, 1_000)} PDF and Office documents cannot be converted until it is. Retry with /dependencies.`,
+    };
+  };
+
+  const conversionSignal = (caller?: AbortSignal): AbortSignal => caller === undefined
+    ? sessionController.signal
+    : AbortSignal.any([caller, sessionController.signal]);
 
   const convertPdf = async (
     bytes: Uint8Array,
-    options: MarkitdownPdfConversionOptions = {},
+    options: MarkitdownPdfConversionOptions,
   ): Promise<MarkitdownPdfConversionResult> => {
     if (!active) throw new Error('MarkItDown PDF conversion is disabled');
     if (!(bytes instanceof Uint8Array)) throw new TypeError('MarkItDown PDF conversion requires Uint8Array bytes');
     const ownedBytes = Uint8Array.from(bytes);
     validatePdfBytes(ownedBytes);
-    throwIfAborted(options.signal);
-    const detected = await detect(false, options.signal);
-    throwIfAborted(options.signal);
+    const signal = conversionSignal(options.signal);
+    const detected = await detectForConversion(signal);
+    throwIfAborted(signal);
     if (!detected.available) {
-      throw new Error(`MarkItDown PDF conversion is unavailable: ${sanitizeDiagnostic(detected.reason)}`);
+      throw new Error('installFailed' in detected ? detected.reason
+        : `MarkItDown PDF conversion is unavailable: ${sanitizeDiagnostic(detected.reason)}`);
     }
     let converted;
     try {
       converted = await enqueue(
-        () => convertPdfBytes(pi.runtime, detected.invocation, ownedBytes, options),
-        options.signal,
+        () => convertPdfBytes(pi.runtime, detected.invocation, ownedBytes, { signal }),
+        signal,
       );
     } catch (error) {
-      if (options.signal?.aborted) throw error;
+      if (signal.aborted) throw error;
       throw new Error(`${errorMessage(error)} Run /markitdown install to ensure PDF support is available.`);
     }
     return {
@@ -150,10 +161,7 @@ const markitdownExtension: FelanExtension = (pi) => {
   };
   pi.events.on(MARKITDOWN_PDF_EVENT, (data) => {
     if (!isPdfConversionRequest(data) || !data.claim()) return;
-    const signal = data.signal === undefined
-      ? eventJobController.signal
-      : AbortSignal.any([data.signal, eventJobController.signal]);
-    const conversion = convertPdf(data.bytes, { signal });
+    const conversion = convertPdf(data.bytes, data);
     try {
       data.respond(conversion);
     } catch {
@@ -162,7 +170,7 @@ const markitdownExtension: FelanExtension = (pi) => {
   });
 
   pi.on('session_shutdown', async () => {
-    eventJobController.abort(new Error('MarkItDown PDF conversion was cancelled by session shutdown'));
+    sessionController.abort(new Error('MarkItDown PDF conversion was cancelled by session shutdown'));
     await installJob;
   });
 
@@ -171,14 +179,17 @@ const markitdownExtension: FelanExtension = (pi) => {
     const path = event.input.path;
     if (typeof path !== 'string' || !isMarkitdownDocument(path)) return undefined;
 
+    const signal = conversionSignal(ctx.signal);
     try {
-      const detected = await detect();
+      const detected = await detectForConversion(signal);
+      throwIfAborted(signal);
       if (!detected.available) {
         return getDocumentExtension(path) === '.pdf'
-          ? blocked(`PDF conversion requires MarkItDown. ${detected.reason}`)
+          ? blocked('installFailed' in detected ? detected.reason : `PDF conversion requires MarkItDown. ${detected.reason}`)
           : undefined;
       }
-      const converted = await enqueue(async () => convertDocument(pi.runtime, detected.invocation, path));
+      const converted = await enqueue(() => convertDocument(pi.runtime, detected.invocation, path, { signal }), signal);
+      throwIfAborted(signal);
       const { markdown: _markdown, ...conversion } = converted;
       rewrittenReads.set(event.toolCallId, {
         ...conversion,
@@ -188,6 +199,7 @@ const markitdownExtension: FelanExtension = (pi) => {
       event.input.path = converted.cachePath;
       return undefined;
     } catch (error) {
+      if (signal.aborted) throw error;
       const guidance = getDocumentExtension(path) === '.pdf'
         ? ' Run /markitdown install to ensure PDF support is available.'
         : '';
@@ -238,7 +250,7 @@ const markitdownExtension: FelanExtension = (pi) => {
           await pi.ui.notify({ text: 'MarkItDown installation is already in progress.', level: 'warning' });
           return;
         }
-        const signal = AbortSignal.any([eventJobController.signal, ...(ctx.signal ? [ctx.signal] : [])]);
+        const signal = conversionSignal(ctx.signal);
         const job = (async () => {
           signal.throwIfAborted();
           const outcome = await dependencies.install({ id: 'markitdown' }, { signal }).catch((error: unknown) => {
@@ -274,7 +286,7 @@ const markitdownExtension: FelanExtension = (pi) => {
         `Timeout: ${MARKITDOWN_CONVERSION_TIMEOUT_MS / 1_000} seconds`,
         `Session cache: ${getMarkitdownCacheDirectory(pi.runtime)}`,
         '',
-        'Installation is never automatic. Use /markitdown install to install the managed version.',
+        'Felan installs the managed version on the first PDF or Office document read that needs it when host policy allows. Use /markitdown install or /dependencies to request installation.',
       ].join('\n'), level: result.available ? 'info' : 'warning' });
     },
   });

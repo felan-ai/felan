@@ -24,7 +24,6 @@ export const packagePaths = [
   'packages/ext-antigravity',
   'packages/ext-discretestack',
   'packages/ext-rtk-optimizer',
-  'packages/ext-codebase-memory',
   'packages/ext-powerline',
   'packages/ext-session-title',
   'packages/ext-session-compaction',

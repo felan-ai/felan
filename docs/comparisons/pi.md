@@ -40,11 +40,11 @@ See the [feature matrix](feature-matrix.md), especially its [planning](feature-m
 
 ### Felan packages a host policy; Pi leaves it to the host
 
-Felan Code's local TUI owns credentials, settings, storage path mapping, model scope,
-built-in allowlisting, dependency onboarding, local subagent execution, and
-presentation. It filters ambient Pi resources and exposes explicit Felan Code
-skills, agents, and cwd instructions. External extensions use explicit local
-paths or the host's opt-in user/project directories.
+The Felan host owns credentials, settings, storage path mapping, model scope,
+built-in allowlisting, dependency installation policy, and local subagent
+execution. The TUI owns presentation. Felan filters ambient Pi resources and
+exposes explicit Felan Code skills, agents, and cwd instructions. External
+extensions use explicit local paths or the host's opt-in user/project directories.
 
 Pi is valuable precisely because those choices remain open. A Pi application
 can select a different extension discovery policy, storage model, UI, or

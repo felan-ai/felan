@@ -1,6 +1,5 @@
 import {
   associateExtensionConfig,
-  RUNTIME_DEPENDENCIES_SERVICE,
   type ConfiguredFelanExtension,
   type FelanExtension,
   type InlineExtension,
@@ -11,48 +10,49 @@ import {
   registerClaudeCodeWorkerHooks,
   supportsPerTurnEffort,
 } from './bridge/index.js';
-import { registerClaudeCodeCommand } from './command.js';
+import { inspectClaudeCodeCli } from './cli/detect.js';
+import { ClaudeCliOptionsError } from './cli/query.js';
+import { registerClaudeCodeCommand, type ClaudeCodeActivation } from './command.js';
 import { CLAUDE_CODE_CONFIG, claudeCodeSettingsFromConfig } from './config.js';
-import { ensureClaudeCodeLocalWorkspace, inspectClaudeCodeRuntime } from './managed/index.js';
-import { loadClaudeAgentSdk, setClaudeAgentSdk } from './sdk/runtime.js';
+import { ensureClaudeCodeLocalWorkspace } from './cli/workspace.js';
 
 const claudeCodeExtension: FelanExtension = async (pi) => {
   const settings = claudeCodeSettingsFromConfig(pi.config ?? {});
-  let providerRegistered = false;
-  registerClaudeCodeCommand(pi, {
-    getSettings: () => settings,
-    isProviderRegistered: () => providerRegistered,
-  });
+  let activation: ClaudeCodeActivation = { reason: 'Checking Claude Code.' };
+  registerClaudeCodeCommand(pi, settings, () => activation);
   try {
-    const status = await inspectClaudeCodeRuntime(pi.runtime);
-    if (status.available === false) {
-      pi.runtime.logger.warn({ reason: status.reason }, 'Claude Code provider not registered: SDK unavailable');
+    const cli = await inspectClaudeCodeCli(pi.runtime, settings);
+    if (cli.available === false) {
+      activation = { reason: cli.reason };
+      const level = cli.reason.startsWith('Claude Code was not found') ? 'debug' : 'warn';
+      pi.runtime.logger[level]({ reason: cli.reason }, 'Claude Code provider not registered: CLI unavailable');
       return;
     }
-    // Loading reaches the filesystem directly, so an SDK that agent storage can read but
-    // this process cannot import fails here rather than at the first model call.
-    const sdk = await loadClaudeAgentSdk(status.entryPath);
-    setClaudeAgentSdk(sdk);
-    const supportedModels = await claudeCodeSupportedModels(settings).catch((error: unknown) => {
+    let supportedModels;
+    try {
+      supportedModels = await claudeCodeSupportedModels(settings, cli);
+    } catch (error) {
+      activation = { cli, modelsListed: false, registered: false, diagnostic: error instanceof ClaudeCliOptionsError ? error.message : undefined };
       pi.runtime.logger.warn(
         { error: errorMessage(error) },
-        'Claude Code provider not registered: Claude Code did not list its models; check that Claude Code is signed in',
+        'Claude Code provider not registered: Claude Code did not list its models',
       );
-      return undefined;
-    });
-    if (!supportedModels) return;
+      return;
+    }
+    activation = { cli, modelsListed: true, registered: false };
     const sessionCwd = pi.runtime.kind === 'host' ? undefined : await ensureClaudeCodeLocalWorkspace(pi.runtime);
     activateClaudeCodeBridge(pi, {
       settings,
       agentDir: pi.agentDir,
       supportedModels,
+      cli,
       ...(sessionCwd ? { sessionCwd } : {}),
     });
-    providerRegistered = true;
+    activation.registered = true;
   } catch (error) {
     pi.runtime.logger.error(
       { error: errorMessage(error), runtime: pi.runtime.kind },
-      'Claude Code provider not registered: could not activate the bridge; run /claude-code install',
+      'Claude Code provider not registered: could not activate the bridge',
     );
   }
 };
@@ -62,7 +62,6 @@ function errorMessage(error: unknown): string {
 }
 
 export default Object.assign(claudeCodeExtension, {
-  serviceRequirements: { optional: [RUNTIME_DEPENDENCIES_SERVICE] },
   execution: (() => ({
     supportsNativeThinkingUpdates: supportsPerTurnEffort,
   })) satisfies NonNullable<ConfiguredFelanExtension['execution']>,
@@ -78,18 +77,4 @@ export const claudeCodeWorkerExtension: InlineExtension = {
 export { activateClaudeCodeBridge, claudeCodeSupportedModels } from './bridge/index.js';
 export type { ClaudeCodeSettings } from './bridge/config.js';
 export { CLAUDE_CODE_CONFIG, claudeCodeSettingsFromConfig } from './config.js';
-export {
-  MANAGED_CLAUDE_AGENT_SDK_VERSION,
-  managedClaudeAgentSdkDirectory,
-  inspectClaudeCodeRuntime,
-  installManagedClaudeAgentSdk,
-} from './managed/index.js';
-export type { ClaudeCodeRuntimeStatus } from './managed/index.js';
-export {
-  CLAUDE_AGENT_SDK_ENTRY_FILE,
-  CLAUDE_AGENT_SDK_ENTRY_SOURCE,
-  claudeAgentSdk,
-  loadClaudeAgentSdk,
-  setClaudeAgentSdk,
-} from './sdk/runtime.js';
-export type { ClaudeAgentSdk } from './sdk/runtime.js';
+export { inspectClaudeCodeCli, MINIMUM_CLAUDE_CODE_VERSION } from './cli/detect.js';

@@ -8,7 +8,6 @@ adapters:
     module: ./adapters/felan-compaction.mjs
 
 tests:
-  - cases/codebase-memory/**/*.eval.yaml
   - cases/output-style/**/*.eval.yaml
   - cases/prewalk/**/*.eval.yaml
   - cases/rtk/**/*.eval.yaml
@@ -57,7 +56,6 @@ agents:
           askUser: false
           backgroundBash: false
           browser: false
-          codebaseMemory: false
           codex: true
           context: true
           contextView: false
@@ -98,7 +96,6 @@ agents:
           askUser: false
           backgroundBash: false
           browser: false
-          codebaseMemory: false
           codex: false
           context: true
           contextView: false
@@ -136,7 +133,6 @@ agents:
           askUser: false
           backgroundBash: false
           browser: false
-          codebaseMemory: false
           codex: false
           context: true
           contextView: false
@@ -174,7 +170,6 @@ agents:
           askUser: false
           backgroundBash: false
           browser: false
-          codebaseMemory: false
           codex: true
           context: true
           contextView: false
@@ -221,7 +216,6 @@ agents:
           askUser: false
           backgroundBash: false
           browser: false
-          codebaseMemory: false
           codex: true
           context: true
           contextView: false
@@ -269,7 +263,6 @@ agents:
           askUser: false
           backgroundBash: false
           browser: false
-          codebaseMemory: false
           codex: true
           context: true
           contextView: false
@@ -316,7 +309,6 @@ agents:
           askUser: false
           backgroundBash: false
           browser: false
-          codebaseMemory: false
           codex: true
           context: true
           contextView: false
@@ -359,7 +351,6 @@ agents:
           askUser: false
           backgroundBash: false
           browser: false
-          codebaseMemory: false
           codex: true
           context: true
           contextView: false
@@ -431,7 +422,6 @@ agents:
           askUser: false
           backgroundBash: false
           browser: false
-          codebaseMemory: false
           codex: true
           context: true
           contextView: false
@@ -473,7 +463,6 @@ agents:
           askUser: false
           backgroundBash: false
           browser: false
-          codebaseMemory: false
           codex: true
           context: true
           contextView: false
@@ -517,7 +506,6 @@ agents:
           askUser: false
           backgroundBash: false
           browser: false
-          codebaseMemory: false
           codex: true
           context: true
           contextView: false
@@ -565,7 +553,6 @@ agents:
           askUser: false
           backgroundBash: false
           browser: false
-          codebaseMemory: false
           codex: true
           context: true
           contextView: false
@@ -637,7 +624,6 @@ agents:
           askUser: false
           backgroundBash: false
           browser: false
-          codebaseMemory: false
           codex: true
           context: true
           contextView: false
@@ -679,7 +665,6 @@ agents:
           askUser: false
           backgroundBash: false
           browser: false
-          codebaseMemory: false
           codex: true
           context: true
           contextView: false
@@ -721,7 +706,6 @@ agents:
           askUser: false
           backgroundBash: false
           browser: false
-          codebaseMemory: false
           codex: true
           context: true
           contextView: false
@@ -763,7 +747,6 @@ agents:
           askUser: false
           backgroundBash: false
           browser: false
-          codebaseMemory: false
           codex: true
           context: true
           contextView: false
@@ -805,7 +788,6 @@ agents:
           askUser: false
           backgroundBash: false
           browser: false
-          codebaseMemory: false
           codex: true
           context: true
           contextView: false
@@ -849,7 +831,6 @@ agents:
           askUser: false
           backgroundBash: false
           browser: false
-          codebaseMemory: false
           codex: true
           context: true
           contextView: false
@@ -893,7 +874,6 @@ agents:
           askUser: false
           backgroundBash: false
           browser: false
-          codebaseMemory: false
           codex: false
           context: false
           contextView: false
@@ -934,7 +914,6 @@ agents:
           askUser: false
           backgroundBash: false
           browser: false
-          codebaseMemory: false
           codex: false
           context: false
           contextView: false
@@ -985,7 +964,6 @@ agents:
           askUser: false
           backgroundBash: false
           browser: false
-          codebaseMemory: false
           codex: true
           context: true
           contextView: false
@@ -1038,7 +1016,6 @@ agents:
           askUser: false
           backgroundBash: false
           browser: false
-          codebaseMemory: false
           codex: true
           context: true
           contextView: false
@@ -1095,7 +1072,6 @@ agents:
           askUser: false
           backgroundBash: false
           browser: false
-          codebaseMemory: false
           codex: true
           context: true
           contextView: false
@@ -1120,188 +1096,6 @@ agents:
           sessionCompaction:
             model: inherit
             method: classifier
-        felanTui:
-          memoryProcessing: false
-
-  felan-cbm-off:
-    adapter: felan
-    label: Felan · Codebase Memory off
-    comparisonId: felan-cbm-off
-    provider: openai-codex
-    model: gpt-5.6-sol
-    thinking: medium
-    timeoutMs: 900000
-    auth:
-      type: oauth
-    useCurrentConfig: false
-    config:
-      useCurrentConfig: false
-      settings:
-        builtinExtensions:
-          askUser: false
-          backgroundBash: false
-          browser: false
-          codebaseMemory: false
-          codex: true
-          context: true
-          contextView: false
-          felanApi: false
-          insights: false
-          markitdown: false
-          mcp: false
-          memory: false
-          outputStyle: false
-          powerline: false
-          prewalk: false
-          promptHistory: false
-          rtkOptimizer: false
-          sessionTitle: false
-          subagents: false
-          tasks: true
-          webAccess: false
-        extensionConfig:
-          sessionCompaction:
-            method: classifier
-          codex:
-            fast: true
-        felanTui:
-          memoryProcessing: false
-
-  felan-cbm-curated:
-    adapter: felan
-    label: Felan · Codebase Memory curated
-    comparisonId: felan-cbm-curated
-    provider: openai-codex
-    model: gpt-5.6-sol
-    thinking: medium
-    timeoutMs: 900000
-    auth:
-      type: oauth
-    useCurrentConfig: false
-    config:
-      useCurrentConfig: false
-      settings:
-        builtinExtensions:
-          askUser: false
-          backgroundBash: false
-          browser: false
-          codebaseMemory: true
-          codex: true
-          context: true
-          contextView: false
-          felanApi: false
-          insights: false
-          markitdown: false
-          mcp: false
-          memory: false
-          outputStyle: false
-          powerline: false
-          prewalk: false
-          promptHistory: false
-          rtkOptimizer: false
-          sessionTitle: false
-          subagents: false
-          tasks: true
-          webAccess: false
-        extensionConfig:
-          sessionCompaction:
-            method: classifier
-          codex:
-            fast: true
-          codebaseMemory:
-            mode: curated
-        felanTui:
-          memoryProcessing: false
-
-  felan-cbm-direct:
-    adapter: felan
-    label: Felan · Codebase Memory direct tools
-    comparisonId: felan-cbm-direct
-    provider: openai-codex
-    model: gpt-5.6-sol
-    thinking: medium
-    timeoutMs: 900000
-    auth:
-      type: oauth
-    useCurrentConfig: false
-    config:
-      useCurrentConfig: false
-      settings:
-        builtinExtensions:
-          askUser: false
-          backgroundBash: false
-          browser: false
-          codebaseMemory: true
-          codex: true
-          context: true
-          contextView: false
-          felanApi: false
-          insights: false
-          markitdown: false
-          mcp: false
-          memory: false
-          outputStyle: false
-          powerline: false
-          prewalk: false
-          promptHistory: false
-          rtkOptimizer: false
-          sessionTitle: false
-          subagents: false
-          tasks: true
-          webAccess: false
-        extensionConfig:
-          sessionCompaction:
-            method: classifier
-          codex:
-            fast: true
-          codebaseMemory:
-            mode: direct
-        felanTui:
-          memoryProcessing: false
-
-  felan-cbm-single-proxy:
-    adapter: felan
-    label: Felan · Codebase Memory single proxy
-    comparisonId: felan-cbm-single-proxy
-    provider: openai-codex
-    model: gpt-5.6-sol
-    thinking: medium
-    timeoutMs: 900000
-    auth:
-      type: oauth
-    useCurrentConfig: false
-    config:
-      useCurrentConfig: false
-      settings:
-        builtinExtensions:
-          askUser: false
-          backgroundBash: false
-          browser: false
-          codebaseMemory: true
-          codex: true
-          context: true
-          contextView: false
-          felanApi: false
-          insights: false
-          markitdown: false
-          mcp: false
-          memory: false
-          outputStyle: false
-          powerline: false
-          prewalk: false
-          promptHistory: false
-          rtkOptimizer: false
-          sessionTitle: false
-          subagents: false
-          tasks: true
-          webAccess: false
-        extensionConfig:
-          sessionCompaction:
-            method: classifier
-          codex:
-            fast: true
-          codebaseMemory:
-            mode: proxy
         felanTui:
           memoryProcessing: false
 
@@ -1342,71 +1136,6 @@ benchmarks:
     aggregation:
       trials: median
       cases: macroMean
-
-  codebase-memory:
-    revision: 6
-    label: Codebase Memory retrieval cost
-    description: Compare Codebase Memory enabled against disabled on Felan-repository tasks that must locate and understand code, with or without changing it.
-    select:
-      suites: [codebase-memory]
-    arms:
-      baseline: felan-cbm-off
-      candidate: felan-cbm-curated
-    trials: 3
-    qualityGates:
-      - metric: quality.passRate
-        min: 0.8
-    objective:
-      - metric: cost.total
-        goal: minimize
-      # duration.stepsMs sums the agent steps only. The whole-run duration.ms
-      # also carries workspace setup (a networked pnpm install of the Felan
-      # tree), image probes and the verifier, whose variance would swamp the
-      # agent-speed signal this objective is after. Requires harness-evals
-      # 0.2.15 or newer.
-      - metric: duration.stepsMs
-        goal: minimize
-
-  codebase-memory-direct:
-    revision: 2
-    label: Codebase Memory direct tool surface
-    description: Compare direct 1:1 Codebase Memory tools against Codebase Memory off on the same Felan-repository tasks.
-    select:
-      suites: [codebase-memory]
-    arms:
-      baseline: felan-cbm-off
-      candidate: felan-cbm-direct
-    trials: 3
-    qualityGates:
-      - metric: quality.passRate
-        min: 0.8
-    objective:
-      - metric: cost.total
-        goal: minimize
-      - metric: duration.stepsMs
-        goal: minimize
-
-  codebase-memory-single-proxy:
-    revision: 2
-    label: Codebase Memory single proxy surface
-    description: Compare the single-proxy Codebase Memory tool against Codebase Memory off on the same Felan-repository tasks.
-    select:
-      suites: [codebase-memory]
-    arms:
-      baseline: felan-cbm-off
-      candidate: felan-cbm-single-proxy
-    trials: 3
-    qualityGates:
-      - metric: quality.passRate
-        min: 0.8
-    objective:
-      - metric: cost.total
-        goal: minimize
-      - metric: duration.stepsMs
-        goal: minimize
-    aggregation:
-      trials: median
-      cases: ratioOfReducedSums
 
   subagents:
     revision: 5

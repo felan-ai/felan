@@ -172,9 +172,10 @@ Bare screenshots can be returned as native model images after signature, size,
 containment, and model-capability checks. Model-selected arbitrary screenshot
 paths remain text-only.
 
-The local dependency wizard can install the integrity-pinned CLI. It does not
-install Chrome; a separate explicit `agent-browser install` action is required
-for Chrome for Testing.
+The first browser operation that needs a missing `agent-browser` CLI requests
+installation from the daemon. The host can install the verified CLI when its
+policy permits. It does not install Chrome; a separate explicit
+`agent-browser install` action is required for Chrome for Testing.
 
 ## Local document conversion
 
@@ -190,8 +191,9 @@ MarkItDown extends ordinary `read` calls for:
 
 Images, audio, and generic archives remain outside this converter. Inputs,
 conversion time, and output are bounded; extracted text is labelled as
-untrusted. Use `/markitdown` for status and `/markitdown install` for an
-explicit managed installation.
+untrusted. The first PDF or Office document read or PDF conversion request
+asks the daemon to install a missing converter. Use `/markitdown` for status
+and `/markitdown install` to request installation manually.
 
 Conversion always uses ordinary `read`, regardless of the selected model. If
 the converter is unavailable, Office reads can bypass interception while PDF
@@ -199,8 +201,10 @@ reads fail closed with installation guidance.
 
 ## Dependency management
 
-Run `/dependencies` to install, enable, or disable binary-backed features. No
-installation occurs during a model tool call or non-interactive startup.
+Run `/dependencies` to check add-on status, request installation or retry, or
+turn a feature off or on. The daemon applies host policy regardless of which
+client or tool requested the dependency. For non-host runtimes, preinstall
+the required dependencies in the runtime image.
 
 See [Runtime dependencies](../reference/runtime-dependencies.md) for reviewed
 versions and [Runtime and security](../concepts/runtime-and-security.md) for the

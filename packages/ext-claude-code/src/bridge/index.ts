@@ -1,6 +1,7 @@
 import { createAssistantMessageEventStream, type AssistantMessage, type AssistantMessageEventStream, type Context, type ImageContent, type Model, type SimpleStreamOptions, type TextContent, type Tool, type UserMessage } from "@felan-ai/agent-core";
 import type { ExtensionAPI, ExtensionUIContext } from "@felan-ai/agent-core";
-import { claudeAgentSdk } from "../sdk/runtime.js";
+import { ClaudeCliOptionsError, queryClaudeCode } from "../cli/query.js";
+import type { DetectedClaudeCodeCli } from "../cli/detect.js";
 import type { Query, EffortLevel, SDKMessage, SdkModelInfo, SettingSource, Base64ImageSource, ContentBlockParam } from "../sdk/types.js";
 import { createSession, deleteSession, openSession, repairToolPairing } from "cc-session-io";
 import { appendFileSync, mkdirSync, realpathSync, statSync } from "fs";
@@ -97,9 +98,8 @@ function debug(...args: unknown[]) {
 
 // Per-query CLI debug capture. When CLAUDE_BRIDGE_DEBUG=1, ask the Claude Code
 // CLI subprocess to write its own debug log to a file we choose, and also
-// forward its stderr into our debug stream. Drops straight into the real SDK's
-// debug, debugFile, and stderr options. Without this, CC's internal view is invisible to us
-// and "No conversation found" / empty-error reports are unactionable.
+// forward its stderr into our debug stream. Without this, CC's internal view is
+// invisible to us and "No conversation found" / empty-error reports are unactionable.
 let nextCliDebugSeq = 1;
 function makeCliDebugOptions(tag: string): { debug?: boolean; debugFile?: string; stderr?: (data: string) => void } {
 	if (!DEBUG) return {};
@@ -149,6 +149,7 @@ export function supportsPerTurnEffort(model: Pick<Model<any>, "provider" | "id" 
 }
 // Felan: activations share one daemon module; the latest settings govern subsequent queries.
 let providerSettings: ClaudeCodeSettings = {};
+let providerCli: DetectedClaudeCodeCli | undefined;
 let longContextSettings: LongContextSettings = { plan: "pro", longContextExtraUsage: false };
 let bridgeActivated = false;
 
@@ -612,7 +613,7 @@ async function runIsolatedSummary(
 		debug(`compact summary: spawn model=${cliModel} registeredModel=${model.id} effort=${effort ?? "default"} promptLen=${prompt.length}`);
 
 		sdkQuery = queryImpl({
-			// Felan: prompt-only calls can carry images; the SDK needs streaming input to preserve them.
+			// Felan: prompt-only calls can carry images, which require streaming input.
 			prompt: typeof prompt === "string" ? prompt : (async function* () { yield userMessage(prompt); })(),
 			options: {
 				cwd,
@@ -627,6 +628,7 @@ async function runIsolatedSummary(
 				model: cliModel,
 				maxTurns: 1,
 				...(effort ? { effort } : {}),
+				...(providerCli ? { cli: providerCli } : {}),
 				...(claudeExecutable ? { pathToClaudeCodeExecutable: claudeExecutable } : {}),
 				...makeCliDebugOptions("compact-summary"),
 			},
@@ -681,7 +683,8 @@ async function runIsolatedSummary(
 		stream.push({ type: "done", reason: "stop", message: newAssistantOutput(model, text, "stop") });
 		stream.end();
 	} catch (err) {
-		const msg = describeClaudeCodeFailure(errorMessage(err), inheritedAnthropicEnvironment);
+		const msg = err instanceof ClaudeCliOptionsError
+			? err.message : describeClaudeCodeFailure(errorMessage(err), inheritedAnthropicEnvironment);
 		debug("runIsolatedSummary threw; pushing terminal error", err);
 		stream.push({ type: "error", reason: "error", error: newAssistantOutput(model, "", "error", msg) });
 		stream.end();
@@ -880,14 +883,12 @@ function debugSessionPaths(label: string, cwd: string, jsonlPath: string): void 
 	return { sessionId: session.sessionId };
 }
 
-// The SDK's query(), or a test double (see setQuery).
-const managedQuery: Query = (request) => claudeAgentSdk().query(request);
-let queryImpl: Query = managedQuery;
+let queryImpl: Query = queryClaudeCode;
 
 // @internal
 export const __test = {
 	setQuery(fn: Query | null) {
-		queryImpl = fn ?? managedQuery;
+		queryImpl = fn ?? queryClaudeCode;
 	},
 	resetSupportedModels() {
 		supportedModelsProbe = undefined;
@@ -1656,16 +1657,8 @@ function steerMissedSession(c: QueryContext, text: string): void {
 /** Releases this turn's tool results to their MCP handlers, after first pushing
  *  any steer to CC.
  *
- *  The ordering is mandatory, not an optimization. The steer and the MCP tool
- *  result travel back to CC over the same stdin FIFO. Awaiting the push ack
- *  (which resolves only once the SDK's write to stdin completed) before
- *  resolving any handler guarantees CC enqueues the steer *before* it reads the
- *  tool result, so its post-tool-call drain sees it and acts on it this turn.
- *  Resolve first and the steer misses the drain, silently degrading to
- *  follow-up semantics.
- *
- *  Both the post-tool-call drain and the FIFO ordering are CC CLI internals,
- *  not SDK contract — tests/int-tool-message.mjs is the tripwire if they move. */
+ *  Await the CLI acknowledgment before releasing results on the MCP pipe, or
+ *  the steer can miss Claude Code's post-tool-call drain and become a follow-up. */
 async function deliverToolResults(
 	c: QueryContext,
 	results: McpResult[],
@@ -2242,11 +2235,8 @@ function streamClaudeAgentSdk(model: Model<any>, context: Context, options?: Sim
 		promptText = "[continue]";
 	}
 
-	// Always stream the prompt rather than passing a string: a parked input
-	// generator is what lets us write steers to CC's stdin mid-turn. The cost is
-	// that `isSingleUserTurn` is false, so the SDK no longer closes stdin on the
-	// first result — consumeQuery ends the stream explicitly instead, or the
-	// query would never terminate.
+	// Keep input open for mid-turn steers and reuse. consumeQuery ends it when
+	// the turn is not reusable, and retirement ends it when a live query is done.
 	const promptStream = makePromptStream();
 	void promptStream.push(userMessage(promptBlocks ?? [{ type: "text", text: promptText }]))
 		.catch((error) => debug(`provider: initial prompt push rejected:`, error));
@@ -2310,6 +2300,7 @@ function streamClaudeAgentSdk(model: Model<any>, context: Context, options?: Sim
 		...(noThinking ? { thinking: { type: "disabled" as const } } : {}),
 		...(mcpServers ? { mcpServers } : {}),
 		...(resumeSessionId ? { resume: resumeSessionId } : {}),
+		...(providerCli ? { cli: providerCli } : {}),
 		...(claudeExecutable ? { pathToClaudeCodeExecutable: claudeExecutable } : {}),
 		...makeCliDebugOptions("provider"),
 	};
@@ -2342,8 +2333,7 @@ function streamClaudeAgentSdk(model: Model<any>, context: Context, options?: Sim
 	const abortCtx = queryCtx;
 
 	const requestAbort = () => {
-		// interrupt() asks the CLI to stop gracefully; close() kills it immediately.
-		// Both are needed — interrupt alone lets the current API call finish.
+		// Interrupt gives the CLI a chance to finish writing before shutdown.
 		void sdkQuery.interrupt().catch(() => {});
 		try { sdkQuery.close(); } catch {}
 	};
@@ -2518,7 +2508,8 @@ function streamClaudeAgentSdk(model: Model<any>, context: Context, options?: Sim
 				queryCtx.turnOutput.stopReason = queryCtx.turnSignal?.aborted ? "aborted" : "error";
 				// The SDK drops its copy of the result text if any message follows the error
 				// result, so prefer the cause consumeQuery recorded off the result itself.
-				queryCtx.turnOutput.errorMessage ??= describeClaudeCodeFailure(errorMessage(error), queryCtx.inheritedAnthropicEnvironment);
+				queryCtx.turnOutput.errorMessage ??= error instanceof ClaudeCliOptionsError
+					? error.message : describeClaudeCodeFailure(errorMessage(error), queryCtx.inheritedAnthropicEnvironment);
 			}
 			if (!isReentrant && queryCtx.activeQuery === sdkQuery) {
 				queryCtx.releasePendingToolCalls("Query ended");
@@ -2569,10 +2560,10 @@ function streamClaudeAgentSdk(model: Model<any>, context: Context, options?: Sim
 const SUPPORTED_MODELS_TIMEOUT_MS = 20_000;
 let supportedModelsProbe: { key: string; models: Promise<SdkModelInfo[]> } | undefined;
 
-export function claudeCodeSupportedModels(settings: ClaudeCodeSettings): Promise<SdkModelInfo[]> {
-	const key = JSON.stringify([settings.inheritAnthropicEnvironment ?? false, settings.pathToClaudeCodeExecutable ?? null]);
+export function claudeCodeSupportedModels(settings: ClaudeCodeSettings, cli?: DetectedClaudeCodeCli): Promise<SdkModelInfo[]> {
+	const key = JSON.stringify([settings.inheritAnthropicEnvironment ?? false, cli?.path ?? settings.pathToClaudeCodeExecutable ?? null, cli?.version]);
 	if (supportedModelsProbe?.key !== key) {
-		const probe = { key, models: probeSupportedModels(settings) };
+		const probe = { key, models: probeSupportedModels(settings, cli) };
 		probe.models.catch(() => {
 			if (supportedModelsProbe === probe) supportedModelsProbe = undefined;
 		});
@@ -2594,7 +2585,7 @@ function supportedModelsEnv(settings: ClaudeCodeSettings): Record<string, string
 	return env;
 }
 
-async function probeSupportedModels(settings: ClaudeCodeSettings): Promise<SdkModelInfo[]> {
+async function probeSupportedModels(settings: ClaudeCodeSettings, cli?: DetectedClaudeCodeCli): Promise<SdkModelInfo[]> {
 	const promptStream = makePromptStream();
 	const claudeExecutable = settings.pathToClaudeCodeExecutable;
 	const sdkQuery = queryImpl({
@@ -2605,6 +2596,7 @@ async function probeSupportedModels(settings: ClaudeCodeSettings): Promise<SdkMo
 			tools: [],
 			strictMcpConfig: true,
 			persistSession: false,
+			...(cli ? { cli } : {}),
 			...(claudeExecutable ? { pathToClaudeCodeExecutable: claudeExecutable } : {}),
 			...makeCliDebugOptions("supported-models"),
 		},
@@ -2621,6 +2613,7 @@ async function probeSupportedModels(settings: ClaudeCodeSettings): Promise<SdkMo
 		const models = rows
 			.filter((row): row is SdkModelInfo => typeof row?.value === "string")
 			.map(({ value, resolvedModel }) => typeof resolvedModel === "string" ? { value, resolvedModel } : { value });
+		if (models.length === 0) throw new Error("Claude Code did not list any models");
 		debug(`supported models: ${models.map((m) => `${m.value}=${m.resolvedModel ?? "?"}`).join(", ")}`);
 		return models;
 	} finally {
@@ -2637,6 +2630,7 @@ export function activateClaudeCodeBridge(
 		settings: ClaudeCodeSettings;
 		agentDir: string;
 		supportedModels: readonly SdkModelInfo[];
+		cli?: DetectedClaudeCodeCli;
 		/** Felan: directory Claude Code runs in when the session workspace is not on this
 		 *  process's filesystem. Claude Code gets no tools here, so it never reads the
 		 *  workspace; the pi session cwd would simply not exist for the child. */
@@ -2646,6 +2640,7 @@ export function activateClaudeCodeBridge(
 	setBridgeAgentDir(options.agentDir);
 	setSessionCwdOverride(options.sessionCwd);
 	providerSettings = options.settings;
+	providerCli = options.cli;
 	// We need these settings to know if we're eligible for 1M context on certain models
 	longContextSettings = resolveLongContextSettings(providerSettings);
 	const registeredModels = applyLongContext(selectOfferedModels(CLAUDE_CODE_MODELS, options.supportedModels), longContextSettings);

@@ -7,7 +7,7 @@ import { InteractionAnswerSchema, InteractionKindSchema, UserCancellationSchema 
 import { LIMITS } from './limits.js';
 import { RemoteConfigureParamsSchema, RemoteStatusSchema } from './remote.js';
 import { UiActionRequestSchema, UiCapabilitySchema } from './ui.js';
-import { SetupCatalogSchema, SetupJobSchema, SetupStartSchema } from './setup.js';
+import { SetupCatalogSchema, SetupJobSchema, SetupStartSchema, SetupStatusSchema } from './setup.js';
 import { HostSubscriptionsSchema } from './subscriptions.js';
 import { AbsolutePathSchema, ClientKindSchema, CounterSchema, DaemonIdentitySchema, DaemonTargetSchema, DiagnosticTextSchema, HostBlockedSchema, HostHeldSchema, HostModeSchema, IdSchema, StepTimeoutSchema, ModelSchema, NameSchema, PageRequestSchema, ThinkingSchema, enumOf, text, unboundedText } from './schema.js';
 
@@ -78,6 +78,7 @@ export const OperationSchemas = {
   'config.get': Type.Object({ scope: ConfigScopeSchema }),
   'config.set': Type.Object({ scope: ConfigScopeSchema, values: ConfigValuesSchema }),
   'host.setup.catalog': empty,
+  'host.setup.status': empty,
   'host.setup.start': SetupStartSchema,
   'host.setup.read': Type.Object({ jobId: IdSchema }),
   'host.setup.answer': Type.Object({ jobId: IdSchema, promptId: IdSchema, text: unboundedText() }),
@@ -118,7 +119,7 @@ export const OPERATION_CATALOG = Object.freeze({
   'session.clone': definition('session'), 'session.import': definition('host'), 'session.export': definition('session'), 'session.delete': definition('session'),
   'session.history': definition('session', false, 'none'), 'queue.update': definition('session'), 'queue.clear': definition('session'), 'shell.execute': definition('session'),
   'config.get': definition('either', false, 'none'), 'config.set': definition('either'), 'session.reload': definition('session'),
-  'host.setup.catalog': definition('host', false, 'none'), 'host.setup.start': definition('host'),
+  'host.setup.catalog': definition('host', false, 'none'), 'host.setup.status': definition('host', false, 'none'), 'host.setup.start': definition('host'),
   'host.setup.read': definition('host', false, 'none'), 'host.setup.answer': definition('host', true, 'connection'),
   'host.setup.cancel': definition('host', true, 'connection'), 'host.open_interaction': definition('host'),
   'host.setup.open_link': definition('host'), 'host.subscriptions': definition('host', false, 'none'),
@@ -159,7 +160,7 @@ export const ResultSchemas = {
     followUp: Type.Array(PromptSchema.properties.text, { maxItems: LIMITS.pageEntries }) }),
   'config.get': Type.Object({ writable: Type.Boolean(), values: ConfigValuesSchema, extensions: Type.Optional(ExtensionSettingsSchema), catalog: Type.Optional(CatalogSchema), credentialSetup: Type.Optional(Type.Object({ provisioningId: IdSchema })) }),
   'config.set': emptyResult, 'session.reload': emptyResult, 'processes.list': ProcessPageSchema,
-  'host.setup.catalog': SetupCatalogSchema, 'host.setup.start': SetupJobSchema, 'host.setup.read': SetupJobSchema,
+  'host.setup.catalog': SetupCatalogSchema, 'host.setup.status': SetupStatusSchema, 'host.setup.start': SetupJobSchema, 'host.setup.read': SetupJobSchema,
   'host.setup.answer': emptyResult, 'host.setup.cancel': emptyResult, 'host.open_interaction': emptyResult,
   'host.setup.open_link': emptyResult, 'host.subscriptions': HostSubscriptionsSchema,
   'processes.read': Type.Object({ resourceId: IdSchema, offset: CounterSchema, nextOffset: CounterSchema, data: bytes(LIMITS.processReadBytes),

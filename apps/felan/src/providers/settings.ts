@@ -9,15 +9,13 @@ import {
   type ExtensionConfigValue,
 } from '@felan-ai/agent-core';
 import {
-  isBuiltinExtensionEnabled,
-  isDependencyOnboardingComplete,
   parsePiExtensionSettings,
   parseClassifierModelSetting,
   updateDaemonGlobalSettings,
   type DaemonGlobalSettings,
   type ResolvedPiExtensionSettings,
 } from './global-settings.js';
-import { validateBuiltinExtensionKeys, type BuiltinExtensionName, type BuiltinExtensionSettings } from './extension-catalog.js';
+import { validateBuiltinExtensionKeys, type BuiltinExtensionSettings } from './extension-catalog.js';
 
 export type FelanSettings = DaemonGlobalSettings & {
   readonly codemode?: { readonly mode?: LocalCodemodeMode; readonly inlineBudget?: number };
@@ -25,7 +23,6 @@ export type FelanSettings = DaemonGlobalSettings & {
   readonly outputStyle?: OutputStyle;
   readonly felanThinking?: { readonly dynamic?: boolean };
   readonly felanClassifier?: { readonly model?: string };
-  readonly felanTui?: FelanTuiSettings;
   readonly piExtensions?: PiExtensionSettings;
   readonly extensionConfig?: Readonly<Record<string, Readonly<Record<string, unknown>>>>;
 };
@@ -38,9 +35,6 @@ interface PiExtensionSettings {
   readonly project?: boolean;
   readonly llamaCpp?: boolean;
 }
-
-/** @internal */
-export { isBuiltinExtensionEnabled, isDependencyOnboardingComplete };
 
 export interface ResolvedExtensionConfigSettings {
   readonly overrides: readonly ExtensionConfigOverride[];
@@ -87,23 +81,6 @@ export function executionExtensionSettings(id: string, configured: Record<string
   }
   for (const key of ['style', 'charset', 'autoWrap', 'padding', 'lines']) delete fields[key];
   return fields;
-}
-
-interface FelanTuiSettings {
-  readonly onboarding?: FelanOnboardingSettings;
-}
-
-const FELAN_ONBOARDING_SCHEMA_VERSION = 1;
-
-interface FelanOnboardingSettings {
-  readonly schemaVersion: number;
-  readonly extensions: Readonly<Record<string, number>>;
-}
-
-interface DependencyOnboardingDecision {
-  readonly extension: BuiltinExtensionName;
-  readonly revision: number;
-  readonly enabled: boolean;
 }
 
 export function createLocalSettingsManager(cwd: string, agentDir: string): SettingsManager {
@@ -166,24 +143,6 @@ export function getPiExtensionSettings(settingsManager: SettingsManager): Resolv
   return parsePiExtensionSettings((settingsManager.getGlobalSettings() as Record<string, unknown>).piExtensions);
 }
 
-/** @internal */
-export async function setDependencyOnboardingDecision(agentDir: string, decision: DependencyOnboardingDecision): Promise<void> {
-  if (!Number.isSafeInteger(decision.revision) || decision.revision < 1) throw new Error('Dependency onboarding revision must be a positive safe integer');
-  await updateFelanSettings(agentDir, settings => {
-    const rawBuiltins = settings.builtinExtensions;
-    if (rawBuiltins !== undefined && !isRecord(rawBuiltins)) throw new Error('builtinExtensions must be an object');
-    const rawTui = settings.felanTui;
-    if (rawTui !== undefined && !isRecord(rawTui)) throw new Error('felanTui must be an object');
-    const tui = { ...(rawTui ?? {}) };
-    const extensions = currentOnboardingExtensions(tui.onboarding);
-    extensions[decision.extension] = decision.revision;
-    settings.builtinExtensions = { ...(rawBuiltins ?? {}), [decision.extension]: decision.enabled };
-    tui.onboarding = { schemaVersion: FELAN_ONBOARDING_SCHEMA_VERSION, extensions };
-    delete tui.dependencyOnboarding;
-    settings.felanTui = tui;
-  });
-}
-
 async function updateFelanSettings(agentDir: string, update: (settings: Record<string, unknown>) => void): Promise<void> {
   await updateDaemonGlobalSettings(agentDir, () => {}, settings => {
     update(settings);
@@ -195,14 +154,6 @@ function parseLocalCodemodeMode(value: unknown): LocalCodemodeMode {
   if (value === undefined) return 'off';
   if (value === 'off' || value === 'on' || value === 'only') return value;
   throw new Error('codemode.mode must be "off", "on", or "only"');
-}
-
-function currentOnboardingExtensions(value: unknown): Record<string, unknown> {
-  return isCurrentOnboardingSettings(value) ? { ...value.extensions } : {};
-}
-
-function isCurrentOnboardingSettings(value: unknown): value is { readonly schemaVersion: typeof FELAN_ONBOARDING_SCHEMA_VERSION; readonly extensions: Readonly<Record<string, unknown>> } {
-  return isRecord(value) && value.schemaVersion === FELAN_ONBOARDING_SCHEMA_VERSION && isRecord(value.extensions);
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {

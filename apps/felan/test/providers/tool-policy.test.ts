@@ -8,9 +8,9 @@ describe('configured tool approval exemptions', () => {
       services: Array<{ id: string; options?: unknown }>;
     };
     expect(parseApprovalExemptTools(config.services.find(service => service.id === 'felan.session-runtime')?.options)).toEqual([
-      'TaskGet', 'TaskList', 'ask_user', 'codebase_memory', 'enter_prewalk', 'exit_plan_mode',
+      'TaskGet', 'TaskList', 'ask_user', 'enter_prewalk', 'exit_plan_mode',
       'find', 'get_subagent_result', 'grep', 'list_background_bash', 'list_subagents', 'ls',
-      'read', 'read_background_bash', 'read_symbol', 'search_and_read_symbols', 'search_code',
+      'read', 'read_background_bash',
       'session_recall', 'wait_background_bash',
     ]);
   });

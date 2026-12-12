@@ -26,11 +26,11 @@ optimizations.
 > is a host application, not a sandbox. Use an isolated host for untrusted
 > projects or commands.
 
-## 41.9% lower aggregate AI model cost in controlled benchmarks
+## 46.7% lower aggregate AI model cost in controlled benchmarks
 
-Across seven controlled, extension-specific comparisons, candidate
-configurations used `$13.1193` versus `$22.5774` for their baselines when
-summing median-reduced case costs—a **41.9% reduction**. Individual results
+Across the six controlled, extension-specific comparisons below, candidate
+configurations used `$8.9836` versus `$16.8503` for their baselines when
+summing median-reduced case costs—a **46.7% reduction**. Individual results
 ranged from 14.5% to 66.0%. Each extension was measured separately against its
 disabled baseline, not as one all-enabled configuration. Every candidate met
 its configured quality gate.
@@ -42,7 +42,6 @@ its configured quality gate.
 | [Concise output](https://felan-ai.github.io/felan/results/2026-09-felan-extensions/benchmarks/output-style-concise/results.html) | 100% | **14.5% lower** | 16.4% fewer output tokens |
 | [Prewalk](https://felan-ai.github.io/felan/results/2026-09-felan-extensions/benchmarks/prewalk/results.html) | 100% | **66.0% lower** | — |
 | [RTK](https://felan-ai.github.io/felan/results/2026-09-felan-extensions/benchmarks/rtk/results.html) | 83.3% | **26.6% lower** | 40.6% fewer prompt tokens |
-| [Codebase Memory](https://felan-ai.github.io/felan/results/2026-09-felan-extensions/benchmarks/codebase-memory/results.html) | 100% | **27.8% lower** | 7.8% shorter agent-step duration |
 | [Session Compaction](https://felan-ai.github.io/felan/results/2026-09-felan-extensions/benchmarks/session-compaction/results.html) | 100% | **45.2% lower** | 52.1% fewer prompt tokens |
 
 **[View the methodology, cases, and full benchmark results](https://felan-ai.github.io/felan/results/2026-09-felan-extensions/)**
@@ -170,8 +169,8 @@ Felan Code keeps the local host narrow in some places on purpose:
 - model credentials and MCP OAuth tokens belong to the local host;
 - web, document, browser, MCP, memory, and model-facing remote content are
   bounded and treated as untrusted; and
-- missing binary dependencies degrade safely and require explicit interactive
-  installation or disablement.
+- the daemon [installs optional dependencies under host policy](docs/reference/runtime-dependencies.md);
+  features degrade safely when dependencies are unavailable.
 
 Use repeatable `--extension`/`-e` flags to load local Pi extension files or
 directories for the interactive TUI, or set `piExtensions.user` /
@@ -255,7 +254,6 @@ The [documentation hub](docs/README.md) routes readers by audience:
 | [`@felan-ai/ext-codex`](packages/ext-codex/README.md) | GPT-specific structured tools and request controls | [Configuration](docs/user-guide/configuration.md) |
 | [`@felan-ai/ext-discretestack`](packages/ext-discretestack/README.md) | DiscreteStack model provider | [Configuration](docs/user-guide/configuration.md#discretestack-provider) |
 | [`@felan-ai/ext-rtk-optimizer`](packages/ext-rtk-optimizer/README.md) | RTK command rewriting and output compaction | [Runtime dependencies](docs/reference/runtime-dependencies.md) |
-| [`@felan-ai/ext-codebase-memory`](packages/ext-codebase-memory/README.md) | Structural code search, symbol reads, and bounded grep augmentation | [Runtime dependencies](docs/reference/runtime-dependencies.md) |
 | [`@felan-ai/ext-powerline`](packages/ext-powerline/README.md) | ANSI-aware local TUI footer | [Local CLI](docs/user-guide/local-cli.md) |
 | [`@felan-ai/ext-session-title`](packages/ext-session-title/README.md) | Automatic first-prompt session names | [Local CLI](docs/user-guide/local-cli.md) |
 | [`@felan-ai/ext-session-compaction`](packages/ext-session-compaction/README.md) | Bounded verified session compaction and active-lineage recall | [Context and memory](docs/user-guide/context-and-memory.md) |

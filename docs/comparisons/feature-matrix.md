@@ -281,8 +281,8 @@ The RTK optimizer has two layers:
   a final cap, and records estimated savings;
 - command rewriting delegates to a managed or `PATH` `rtk` executable. If it is
   unavailable, the default guard leaves commands unchanged while compaction
-  continues; the local TUI offers explicit installation or a persisted
-  missing-dependency acknowledgement through dependency onboarding.
+  continues. The daemon can install RTK at startup under `allow`; `/dependencies`
+  shows status and offers install or retry when host policy permits.
 
 OpenCode and Claude Code preserve large raw output in files and return a bounded
 preview; Codex exposes a model-settable output token budget. Those are useful,
