@@ -28,6 +28,13 @@ pub struct Props {
     pub models_autoload: Option<bool>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub chat_template: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub chat_template_caps: Option<ChatTemplateCaps>,
+}
+
+#[derive(Debug, PartialEq, Serialize)]
+pub struct ChatTemplateCaps {
+    pub reasoning_effort_levels: Vec<String>,
 }
 
 #[derive(Debug, PartialEq, Serialize)]
@@ -148,6 +155,15 @@ impl<'a> LlamaClient<'a> {
         Ok(Props {
             models_autoload: payload["models_autoload"].as_bool(),
             chat_template: payload["chat_template"].as_str().map(str::to_owned),
+            chat_template_caps: payload["chat_template_caps"]["reasoning_effort_levels"]
+                .as_array()
+                .map(|levels| ChatTemplateCaps {
+                    reasoning_effort_levels: levels
+                        .iter()
+                        .filter_map(Value::as_str)
+                        .map(str::to_owned)
+                        .collect(),
+                }),
         })
     }
 

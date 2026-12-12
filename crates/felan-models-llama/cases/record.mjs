@@ -8,17 +8,15 @@ import { cases } from './inputs.mjs';
 
 assert.equal(process.versions.node.split('.')[0], '22', 'Use Node 22 to record.');
 const packageRoot = fileURLToPath(new URL('../../../node_modules/.pnpm/', import.meta.url));
-const pi = (await readdir(packageRoot)).find(name => name.startsWith('@earendil-works+pi-coding-agent@1.8.0_'));
+const pi = (await readdir(packageRoot)).find(name => name.startsWith('@earendil-works+pi-coding-agent@1.10.0_'));
 assert.ok(pi, 'Install the existing workspace before recording.');
-const extension = join(packageRoot, pi, 'node_modules/@earendil-works/pi-coding-agent/dist/extensions/llama');
+const piModules = join(packageRoot, pi, 'node_modules/@earendil-works');
+const extension = join(piModules, 'pi-coding-agent/dist/extensions/llama');
 const fixedTime = 1760000000456;
 const defaultLlama = 'http://127.0.0.1:9931';
 const nativeFetch = globalThis.fetch;
 const oldNow = Date.now;
 const root = await mkdtemp('/tmp/felan-llama-record-');
-process.env.HOME = root;
-delete process.env.LLAMA_BASE_URL;
-for (const name of ['HTTP_PROXY', 'HTTPS_PROXY', 'ALL_PROXY', 'http_proxy', 'https_proxy', 'all_proxy']) delete process.env[name];
 let active;
 let origins;
 let gone;
@@ -40,6 +38,7 @@ const bind = async (server) => {
   return `http://127.0.0.1:${server.address().port}`;
 };
 const stop = async (server) => {
+  if (!server.listening) return;
   server.closeAllConnections();
   await new Promise((ok, reject) => server.close(err => err ? reject(err) : ok()));
 };
@@ -56,6 +55,7 @@ async function handle(request, response) {
   active.requests.push({ method: request.method, path: request.url, headers: Object.fromEntries(
     ['authorization', 'content-type'].filter(name => request.headers[name] !== undefined).map(name => [name, request.headers[name]])),
   body: body || null });
+  if (active.requests.length === active.requestCount) active.allRequests.resolve();
   const script = active.routes[route]?.shift();
   if (!script) {
     active.unexpected.push(route);
@@ -65,6 +65,7 @@ async function handle(request, response) {
   if (script.abort) { active.cancellation.abort(); return; }
   if (script.hang) return;
   if (script.afterProgress) await active.progress.promise;
+  if (script.afterRequests) await active.allRequests.promise;
   if (script.delay) await wait(script.delay, response);
   const text = script.json === undefined ? script.text ?? '' : JSON.stringify(script.json);
   const headers = { ...script.headers };
@@ -88,15 +89,24 @@ const hf = server();
 const closed = createServer();
 
 try {
+  const bin = join(root, 'bin');
+  await mkdir(bin);
+  for (const cli of ['claude', 'agy']) await writeFile(join(bin, cli), '#!/bin/sh\nexit 127\n', { mode: 0o700 });
+  for (const key of Object.keys(process.env)) delete process.env[key];
+  Object.assign(process.env, {
+    HOME: root, TMPDIR: root, PATH: bin, FELAN_DEPENDENCY_INSTALLS: 'deny', PI_OFFLINE: '1',
+    FELAN_AGENT_DIR: join(root, 'felan'), PI_CODING_AGENT_DIR: join(root, 'pi'),
+  });
   const llamaUrl = await bind(llama);
   const hfUrl = await bind(hf);
   gone = await bind(closed);
   await stop(closed);
   origins = new Map([['$LLAMA', llamaUrl], ['$HF', hfUrl], ['$GONE', gone]]);
   globalThis.fetch = (input, options) => {
+    assert.ok(active, 'No fixture is running');
     const url = new URL(input);
     if (url.origin === defaultLlama) {
-      if (active.name !== 'login-default') throw new Error('Unexpected use of default llama.cpp address');
+      assert.equal(active.name, 'login-default', 'Unexpected use of default llama.cpp address');
       return nativeFetch(`${llamaUrl}${url.pathname}${url.search}`, { ...options, redirect: 'error' });
     }
     if (![llamaUrl, hfUrl, gone].includes(url.origin)) {
@@ -108,8 +118,8 @@ try {
   Date.now = () => fixedTime;
 
   const load = name => import(pathToFileURL(join(extension, `${name}.js`)).href);
-  const [{ LlamaClient, formatBytes, llamaInferenceUrl, normalizeLlamaServerUrl }, { HuggingFaceClient, findHuggingFaceToken }, { createLlamaProvider }] =
-    await Promise.all(['client', 'huggingface', 'provider'].map(load));
+  const [{ LlamaClient, formatBytes, llamaInferenceUrl, normalizeLlamaServerUrl }, { HuggingFaceClient, findHuggingFaceToken }, { createLlamaProvider }, { getSupportedThinkingLevels }] =
+    await Promise.all([...['client', 'huggingface', 'provider'].map(load), import(pathToFileURL(join(piModules, 'pi-ai/dist/models.js')).href)]);
 
   async function runCase(test, tokenHome) {
     const a = rewrite(test.args, origins);
@@ -119,7 +129,11 @@ try {
     const routes = structuredClone(test.routes);
     const cancellation = new AbortController();
     const progress = Promise.withResolvers();
-    active = { name: test.name, routes, requests, unexpected, cancellation, progress };
+    const requestCount = Object.values(routes).reduce((count, replies) => count + replies.length, 0);
+    active = { name: test.name, routes, requests, unexpected, cancellation, progress, requestCount, allRequests: Promise.withResolvers() };
+    process.env.HOME = root;
+    if (a.envUrl !== undefined) process.env.LLAMA_BASE_URL = a.envUrl;
+    if (a.envKey !== undefined) process.env.LLAMA_API_KEY = a.envKey;
     if (a.aborted) cancellation.abort();
     const signal = cancellation.signal;
     const update = value => { updates.push(value); progress.resolve(); };
@@ -154,23 +168,38 @@ try {
               return snapshot();
             case 'check': return auth.check({ ctx, credential: a.credential });
             case 'resolve': return auth.resolve({ ctx, credential: a.credential });
-            case 'login': {
-              if (a.envUrl !== undefined) process.env.LLAMA_BASE_URL = a.envUrl;
-              const result = await auth.login({ signal, prompt: async ({ type }) => type === 'secret' ? a.enteredKey : a.enteredUrl });
-              delete process.env.LLAMA_BASE_URL;
-              return result;
+            case 'login': return auth.login({ signal, prompt: async ({ type }) => type === 'secret' ? a.enteredKey : a.enteredUrl });
+            default: {
+              let stored = a.stored ? { models: a.stored } : undefined;
+              for (let i = 0; i < (a.refreshes ?? 1); i++) {
+                await provider.refreshModels({
+                  signal, allowNetwork: !a.offline, credential: a.credential, stored,
+                  publish: async ({ update: publish, persist }) => {
+                    if (!persist && a.rejectRestore) return false;
+                    publish();
+                    update({ catalog: snapshot(), ...(persist ? { persist } : {}) });
+                    if (persist) stored = persist;
+                    return true;
+                  },
+                });
+              }
+              if (!a.requestLevels) return;
+              const model = provider.getModels()[0];
+              const payloads = [];
+              for (const reasoning of a.requestLevels) {
+                const marker = 'Captured payload before sending';
+                const result = await provider.streamSimple(model, { messages: [] }, {
+                  apiKey: 'fixture-inference-key', reasoning,
+                  onPayload: payload => {
+                    const { reasoning_effort, chat_template_kwargs } = payload;
+                    payloads.push({ reasoning_effort, chat_template_kwargs });
+                    throw new Error(marker);
+                  },
+                }).result();
+                assert.equal(result.errorMessage, marker);
+              }
+              return { levels: getSupportedThinkingLevels(model), payloads };
             }
-            default:
-              return provider.refreshModels({
-                signal, allowNetwork: !a.offline, credential: a.credential,
-                stored: a.stored ? { models: a.stored } : undefined,
-                publish: async ({ update: publish, persist }) => {
-                  if (!persist && a.rejectRestore) return false;
-                  publish();
-                  update({ catalog: snapshot(), ...(persist ? { persist } : {}) });
-                  return true;
-                },
-              });
           }
         }
         default: {
@@ -189,8 +218,15 @@ try {
     }
     let result;
     try { result = { value: (await run()) ?? null }; }
-    catch (err) { result = { error: { name: err.name, message: err.message } }; }
-    finally { progress.resolve(); delete process.env.LLAMA_BASE_URL; }
+    catch (err) {
+      if (err instanceof assert.AssertionError) throw err;
+      result = { error: { name: err.name, message: err.message } };
+    }
+    finally {
+      progress.resolve();
+      delete process.env.LLAMA_BASE_URL;
+      delete process.env.LLAMA_API_KEY;
+    }
     assert.deepEqual(unexpected, [], `${test.name} sent unexpected requests`);
     for (const [route, unused] of Object.entries(routes)) assert.equal(unused.length, 0, `${test.name} left unused replies for ${route}`);
     const replacements = [...origins].map(([key, value]) => [value, key]);
@@ -211,6 +247,6 @@ try {
 } finally {
   globalThis.fetch = nativeFetch;
   Date.now = oldNow;
-  await Promise.all([stop(llama), stop(hf)]);
-  await rm(root, { recursive: true, force: true });
+  try { await Promise.all([stop(llama), stop(hf)]); }
+  finally { await rm(root, { recursive: true, force: true }); }
 }

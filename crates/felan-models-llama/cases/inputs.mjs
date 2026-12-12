@@ -21,7 +21,8 @@ const credential = { type: 'api_key', key: 'llama-fixture-key', env: { LLAMA_BAS
 const router = '/router';
 const ly = '/llama';
 const hf = '/hf';
-const props = `/props?${new URLSearchParams({ model: loaded.id, autoload: 'false' })}`;
+const modelProps = ({ id }) => `/props?${new URLSearchParams({ model: id, autoload: 'false' })}`;
+const props = modelProps(loaded);
 const reply = (json, extra = {}) => ({ json, ...extra });
 const list = (data, extra) => reply({ data }, extra);
 const status = (status, extra) => ({ status, ...extra });
@@ -31,7 +32,25 @@ const h = (name, op, args = {}, routes = {}) => ({ module: 'huggingface', name, 
 const p = (name, op, args = {}, routes = {}) => ({ module: 'provider', name, op, args, routes });
 const routerRoutes = (global, local = reply({ chat_template: '{{ enable_thinking }}' })) => ({
   [`GET ${router}/models`]: [list(catalog)], [`GET ${router}/props`]: [global], [`GET ${router}${props}`]: [local],
+  [`GET ${router}${modelProps(sleeping)}`]: [reply({})], [`GET ${router}${modelProps(hybrid)}`]: [reply({})],
 });
+const routerList = (data = []) => ({ [`GET ${router}/models`]: [list(data)] });
+const effortCaps = (...levels) => ({ chat_template_caps: { reasoning_effort_levels: levels } });
+const thinkingRoutes = (...templates) => ({ ...routerList([loaded]), [`GET ${router}${props}`]: templates.map(template => reply(template)) });
+const kindCatalog = [
+  model('org/draft:Q8', 'unloaded', { source: 'cache' }),
+  model('org/model:Q4', 'unloaded', { source: 'cache' }),
+  model('org/draft:Q4', 'unloaded', { source: 'cache' }),
+  model('a-file', 'unloaded', { source: 'models_dir' }),
+  model('z-preset', 'unloaded', { source: 'preset' }, { args: ['--hf-repo', 'Org/MODEL', '--hf-repo-draft', 'Org/Draft:q8', '--hf-repo'] }),
+  model('org/model', 'unloaded', { source: 'cache' }),
+  model('a-unknown', 'unloaded'),
+  model('z-cache', 'loaded', { source: 'cache' }),
+  model('ä-cache', 'sleeping', { source: 'cache' }),
+  model('hidden', 'unloaded', { source: 'preset' }, { failed: true, args: ['--hf-repo', 'org/hidden'] }),
+  model('org/hidden:q8', 'unloaded', { source: 'cache' }),
+  model('A-preset', 'unloaded', { source: 'preset' }, { args: ['--hf-repo', 'org/model:q4', '--hf-repo-draft', 'org/model'] }),
+];
 const search = (query) => `${hf}/api/models?${new URLSearchParams({ search: query, filter: 'gguf', sort: 'downloads', direction: '-1', limit: '20' })}`;
 const details = (id) => `${hf}/api/models/${id.split('/').map(encodeURIComponent).join('/')}?blobs=true`;
 const hfResults = [{ id: 'owner/public', downloads: 100 }, { id: 'owner/private' }, { id: 'owner/not-number', downloads: '4' }, { id: 8 }, 'nope', null];
@@ -73,6 +92,9 @@ export const cases = [
   c('props-without-autoload', 'props', { model: loaded.id }, { [`GET ${ly}${props}`]: [reply({ chat_template: 'enable_thinking' })] }),
   c('props-autoload-false', 'props', {}, { [`GET ${ly}/props`]: [reply({ models_autoload: false })] }),
   c('props-missing-and-mistyped', 'props', {}, { [`GET ${ly}/props`]: [reply({ models_autoload: 'false', chat_template: 17 })] }),
+  c('props-effort-levels', 'props', { model: loaded.id }, { [`GET ${ly}${props}`]: [reply({ chat_template: '{{ enable_thinking }}', ...effortCaps('none', 3, 'low', null, 'max') })] }),
+  c('props-mistyped-effort-levels', 'props', {}, { [`GET ${ly}/props`]: [reply({ chat_template_caps: { reasoning_effort_levels: 'low' } })] }),
+  c('props-empty-effort-levels', 'props', {}, { [`GET ${ly}/props`]: [reply(effortCaps())] }),
   c('props-malformed-json', 'props', {}, { [`GET ${ly}/props`]: [{ text: 'not JSON' }] }),
   c('props-cancelled-before-request', 'props', { aborted: true }),
   c('post-load', 'load', { model: 'repo/引号"\\ Q4', key: 'fixture-key' }, { [`POST ${ly}/models/load`]: [status(204)] }),
@@ -117,6 +139,10 @@ export const cases = [
   h('token-absent', 'token', { env: { HF_TOKEN_PATH: 'hf-home/token', HF_HOME: 'hf-home' }, files: { 'hf-home/token': ' ' } }),
   p('set-catalog-default', 'set', { catalog, base: '$LLAMA/llama' }),
   p('set-catalog-autoload', 'set', { catalog, base: '$LLAMA/llama/v1/', autoload: true }),
+  p('set-catalog-model-kinds', 'set', { catalog: kindCatalog, base: '$LLAMA/llama', autoload: true }),
+  ...[null, false].map(repo => p(`set-catalog-invalid-preset-repo-${repo}`, 'set', {
+    catalog: [model('invalid', 'loaded', { source: 'preset' }, { args: ['--hf-repo', repo] })], base: '$LLAMA/llama',
+  })),
   p('auth-check-no-default', 'check'),
   p('auth-check-env', 'check', { envUrl: '$LLAMA/v1' }),
   p('auth-check-credential', 'check', { credential }),
@@ -132,17 +158,45 @@ export const cases = [
   p('refresh-props-autoload-and-cache', 'refresh', { credential, stored }, routerRoutes(reply({ models_autoload: true }))),
   p('refresh-props-autoload-off', 'refresh', { credential, stored }, routerRoutes(reply({ models_autoload: false }), reply({ chat_template: 'enable tools only' }))),
   p('refresh-router-props-unavailable', 'refresh', { credential }, routerRoutes(status(404))),
-  p('refresh-loaded-props-error', 'refresh', { credential, stored }, routerRoutes(reply({ models_autoload: true }), reply({ error: { message: 'model props error' } }, { status: 500 }))),
-  p('refresh-skips-router-props-without-unloaded', 'refresh', { credential }, { [`GET ${router}/models`]: [list([sleeping, decision])] }),
+  p('refresh-loaded-props-error', 'refresh', { credential, stored }, routerRoutes(reply({ models_autoload: true }), reply({ error: { message: 'model props error' } }, { status: 500, afterRequests: true }))),
+  p('refresh-skips-router-props-without-unloaded', 'refresh', { credential }, {
+    ...routerList([sleeping, decision]), [`GET ${router}${modelProps(sleeping)}`]: [reply(effortCaps('low', 'xhigh'))],
+  }),
+  p('refresh-effort-levels', 'refresh', { credential, requestLevels: ['off', 'low', 'medium', 'xhigh', 'max'] }, thinkingRoutes({ chat_template: '{{ enable_thinking }}', ...effortCaps('max', 'none', 'xhigh', 'low', 'unrecognized') })),
+  p('refresh-effort-levels-without-none', 'refresh', { credential, requestLevels: ['off', 'medium'] }, thinkingRoutes(effortCaps('medium'))),
+  p('refresh-toggle-only-template', 'refresh', { credential, requestLevels: ['off', 'medium'] }, thinkingRoutes({ chat_template: '{{ enable_thinking }}' })),
+  p('refresh-no-thinking-template', 'refresh', { credential, requestLevels: ['off', 'medium'] }, thinkingRoutes({ chat_template: 'enable tools only', ...effortCaps('none', 'unknown') })),
+  p('refresh-unloaded-retains-thinking', 'refresh', { credential, refreshes: 2, requestLevels: ['off', 'xhigh'] }, {
+    [`GET ${router}/models`]: [list([loaded]), list([model(loaded.id, 'unloaded')])],
+    [`GET ${router}${props}`]: [reply(effortCaps('none', 'medium', 'xhigh'))],
+    [`GET ${router}/props`]: [reply({ models_autoload: true })],
+  }),
+  p('refresh-live-props-replace-cached-thinking', 'refresh', { credential, refreshes: 2, requestLevels: ['off', 'medium'] }, {
+    ...thinkingRoutes(effortCaps('none', 'low'), {}), [`GET ${router}/models`]: [list([loaded]), list([sleeping, loaded])],
+    [`GET ${router}${modelProps(sleeping)}`]: [reply({ chat_template: '{{ enable_thinking }}' })],
+  }),
+  p('refresh-cached-thinking-keeps-only-thinking-fields', 'refresh', { credential, stored: [{
+    ...stored[0], reasoning: true, thinkingLevelMap: { high: 'high' },
+    compat: { supportsReasoningEffort: true, thinkingFormat: 'qwen', supportsStore: true },
+  }] }, { ...routerList([preset]), [`GET ${router}/props`]: [reply({ models_autoload: true })] }),
   ...[true, false].map(models_autoload => p(`refresh-non-preset-autoload-${models_autoload}`, 'refresh', { credential }, {
     [`GET ${router}/models`]: [list([nonPreset, failedNonPreset])],
     [`GET ${router}/props`]: [reply({ models_autoload })],
   })),
   p('refresh-offline-restores', 'refresh', { credential, stored, offline: true }),
+  p('refresh-offline-with-environment', 'refresh', { envUrl: '$LLAMA/router', envKey: 'env-key', stored, offline: true }),
   p('refresh-rejected-publication', 'refresh', { credential, stored, rejectRestore: true }),
   p('refresh-already-aborted', 'refresh', { credential, stored, aborted: true }),
-  p('refresh-missing-stored-url', 'refresh', { credential: { type: 'api_key' }, envUrl: '$LLAMA/router' }),
-  p('refresh-without-credential', 'refresh', { envUrl: '$LLAMA/router' }),
+  p('refresh-missing-stored-url', 'refresh', { credential: { type: 'api_key' }, envUrl: '$LLAMA/router' }, routerList()),
+  p('refresh-without-credential', 'refresh', { envUrl: ' $LLAMA/router/v1 ' }, thinkingRoutes({})),
+  p('refresh-env-only-with-key', 'refresh', { envUrl: '$LLAMA/router', envKey: 'env-key' }, thinkingRoutes({})),
+  p('refresh-env-key-without-url', 'refresh', { envKey: 'env-key' }),
+  p('refresh-stored-only', 'refresh', { credential }, thinkingRoutes({})),
+  p('refresh-stored-over-environment', 'refresh', { credential, envUrl: '$LLAMA/wrong', envKey: 'env-key' }, thinkingRoutes({})),
+  p('refresh-env-url-with-stored-key', 'refresh', { credential: { type: 'api_key', key: credential.key }, envUrl: '$LLAMA/router', envKey: 'env-key' }, routerList()),
+  p('refresh-stored-url-with-env-key', 'refresh', { credential: { type: 'api_key', env: credential.env }, envKey: 'env-key' }, routerList()),
+  p('refresh-empty-stored-key-over-env-key', 'refresh', { credential: { ...credential, key: '' }, envKey: 'env-key' }, routerList()),
   p('refresh-non-api-key', 'refresh', { credential: { ...credential, type: 'oauth' } }),
+  p('refresh-non-api-key-with-environment', 'refresh', { credential: { ...credential, type: 'oauth', env: { LLAMA_BASE_URL: '$LLAMA/wrong' } }, envKey: 'env-key', envUrl: '$LLAMA/router' }, routerList()),
   p('refresh-refused', 'refresh', { credential: { type: 'api_key', env: { LLAMA_BASE_URL: '$GONE' } }, stored }),
 ];

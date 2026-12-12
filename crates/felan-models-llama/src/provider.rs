@@ -2,7 +2,9 @@ use crate::{
     LlamaClient, Props,
     client::truthy,
     http::{self, Error, Result, Transport},
-    llama_inference_url, normalize_llama_server_url,
+    llama_inference_url,
+    model_kind::{self, Entry, llama_model_is_loaded},
+    normalize_llama_server_url,
 };
 use felan_models::CancellationToken;
 use futures::future::try_join_all;
@@ -108,24 +110,26 @@ impl Catalog {
     }
 
     pub fn from_list(catalog: &[Value], server_url: &str, router_autoload: bool) -> Result<Self> {
-        let selectable = catalog
-            .iter()
-            .filter(|model| is_selectable(model, router_autoload));
+        let selectable = selectable_entries(catalog, router_autoload)?;
         let mut result = Self::default();
-        for model in selectable.clone() {
-            let arch = Architecture::new(model)?;
+        for entry in &selectable {
+            let arch = Architecture::new(entry.model)?;
             if arch.is_chat() {
-                result
-                    .chat
-                    .push(chat_model(model, server_url, None, None, arch.image)?);
+                result.chat.push(chat_model(
+                    entry,
+                    server_url,
+                    Thinking::default(),
+                    None,
+                    arch.image,
+                )?);
             }
         }
-        for model in selectable {
+        for entry in &selectable {
             result.classifiers.push(classifier_model(
-                model,
+                entry,
                 server_url,
                 None,
-                Architecture::new(model)?,
+                Architecture::new(entry.model)?,
             )?);
         }
         Ok(result)
@@ -167,15 +171,31 @@ pub struct Publication {
 pub async fn refresh_models(
     transport: &dyn Transport,
     context: RefreshContext<'_>,
+    publish: impl FnMut(Publication) -> bool,
+) -> Result<()> {
+    refresh_models_with_env(transport, context, None, None, publish).await
+}
+
+pub async fn refresh_models_with_env(
+    transport: &dyn Transport,
+    context: RefreshContext<'_>,
+    env_url: Option<&str>,
+    env_key: Option<&str>,
     mut publish: impl FnMut(Publication) -> bool,
 ) -> Result<()> {
     let signal = context.signal;
     let mut cached = HashMap::new();
+    let mut cached_thinking = HashMap::new();
     if let Some(stored) = context.stored_models {
         let restored = Catalog::restore(stored);
         for model in restored.all() {
             if let Some(id) = model["id"].as_str() {
                 cached.insert(id.to_owned(), model["contextWindow"].clone());
+            }
+        }
+        for model in &restored.chat {
+            if let Some(id) = model["id"].as_str() {
+                cached_thinking.insert(id.to_owned(), Thinking::from_stored(model));
             }
         }
         if !publish(Publication {
@@ -185,20 +205,15 @@ pub async fn refresh_models(
             return Ok(());
         }
     }
-    let Some(credential) = context
-        .credential
-        .filter(|c| c["type"] == "api_key" && context.allow_network && !signal.is_cancelled())
-    else {
+    if !context.allow_network || signal.is_cancelled() {
+        return Ok(());
+    }
+    let credential = context.credential.filter(|c| c["type"] == "api_key");
+    let Some(server_url) = resolve_server_url(credential, env_url)? else {
         return Ok(());
     };
-    let Some(server_url) = credential_server_url(credential)? else {
-        return Ok(());
-    };
-    let client = LlamaClient::new(
-        transport,
-        &server_url,
-        credential["key"].as_str().map(str::to_owned),
-    )?;
+    let key = credential.and_then(|c| c["key"].as_str()).or(env_key);
+    let client = LlamaClient::new(transport, &server_url, key.map(str::to_owned))?;
     let catalog = client.list(false, signal).await?;
     if signal.is_cancelled() {
         return Ok(());
@@ -212,34 +227,37 @@ pub async fn refresh_models(
         return Ok(());
     }
     let mut selectable = Vec::new();
-    for model in catalog
-        .iter()
-        .filter(|model| is_selectable(model, router_autoload))
-    {
+    for entry in selectable_entries(&catalog, router_autoload)? {
         selectable.push((
-            model,
-            Architecture::new(model)?,
-            model["id"].as_str().and_then(|id| cached.get(id)),
+            Architecture::new(entry.model)?,
+            entry.model["id"].as_str().and_then(|id| cached.get(id)),
+            entry,
         ));
     }
-    let chat = try_join_all(selectable.iter().filter(|(_, arch, _)| arch.is_chat()).map(
-        |&(model, arch, cached)| {
+    let chat = try_join_all(selectable.iter().filter(|(arch, ..)| arch.is_chat()).map(
+        |(arch, cached, entry)| {
             let client = &client;
             let server_url = &server_url;
+            let cached_thinking = &cached_thinking;
             async move {
-                let props = if model["status"]["value"] == "loaded" {
-                    Some(client.props(model["id"].as_str(), signal).await?)
+                let id = entry.model["id"].as_str();
+                let thinking = if llama_model_is_loaded(entry.model) {
+                    // A sleeping model answers /props from its cache without waking.
+                    let props = client.props(id, signal).await?;
+                    Thinking::from_props(&props)
                 } else {
-                    None
+                    id.and_then(|id| cached_thinking.get(id))
+                        .cloned()
+                        .unwrap_or_default()
                 };
-                chat_model(model, server_url, props.as_ref(), cached, arch.image)
+                chat_model(entry, server_url, thinking, *cached, arch.image)
             }
         },
     ))
     .await?;
     let classifiers = selectable
         .into_iter()
-        .map(|(model, arch, cached)| classifier_model(model, &server_url, cached, arch))
+        .map(|(arch, cached, entry)| classifier_model(&entry, &server_url, cached, arch))
         .collect::<Result<_>>()?;
     if !signal.is_cancelled() {
         publish(Publication {
@@ -255,10 +273,15 @@ fn is_unloaded(model: &Value) -> bool {
 }
 
 pub fn is_selectable(model: &Value, router_autoload: bool) -> bool {
-    matches!(
-        model["status"]["value"].as_str(),
-        Some("loaded" | "sleeping")
-    ) || router_autoload && is_unloaded(model) && !truthy(&model["status"]["failed"])
+    llama_model_is_loaded(model)
+        || router_autoload && is_unloaded(model) && !truthy(&model["status"]["failed"])
+}
+
+fn selectable_entries(catalog: &[Value], router_autoload: bool) -> Result<Vec<Entry<'_>>> {
+    let mut entries = model_kind::classify(catalog)?;
+    entries.retain(|entry| is_selectable(entry.model, router_autoload));
+    entries.sort_by(Entry::compare);
+    Ok(entries)
 }
 
 #[derive(Clone, Copy)]
@@ -348,11 +371,12 @@ fn cost() -> Value {
 }
 
 fn classifier_model(
-    model: &Value,
+    entry: &Entry<'_>,
     server_url: &str,
     cached: Option<&Value>,
     arch: Architecture,
 ) -> Result<Value> {
+    let model = entry.model;
     let image = arch.decisions && arch.image;
     let mut definition = json!({
         "type": "classifier", "id": model["id"], "name": model["id"],
@@ -361,40 +385,129 @@ fn classifier_model(
         "baseUrl": if arch.decisions { llama_inference_url(server_url)? } else { server_url.into() },
         "input": input(image), "cost": cost(), "contextWindow": window(model, cached),
     });
+    entry.add_metadata(&mut definition);
     if image {
         definition["compat"] = json!({"imageInput": "images", "sendImageOptInHeader": false});
     }
     Ok(definition)
 }
 
+#[derive(Clone)]
+struct Thinking {
+    reasoning: Option<Value>,
+    level_map: Option<Value>,
+    supports_reasoning_effort: Value,
+    format: Option<Value>,
+    kwargs: Option<Value>,
+}
+
+impl Default for Thinking {
+    fn default() -> Self {
+        Self {
+            reasoning: Some(Value::Bool(false)),
+            level_map: None,
+            supports_reasoning_effort: Value::Bool(false),
+            format: None,
+            kwargs: None,
+        }
+    }
+}
+
+impl Thinking {
+    fn from_props(props: &Props) -> Self {
+        const EFFORTS: [&str; 6] = ["minimal", "low", "medium", "high", "xhigh", "max"];
+        let reported = props
+            .chat_template_caps
+            .as_ref()
+            .map(|caps| caps.reasoning_effort_levels.as_slice())
+            .unwrap_or_default();
+        let has_effort = |effort: &str| reported.iter().any(|level| level == effort);
+        if EFFORTS.iter().any(|effort| has_effort(effort)) {
+            let mut level_map = json!({});
+            if has_effort("none") {
+                level_map["off"] = json!("none");
+            }
+            for effort in EFFORTS {
+                level_map[effort] = json!(has_effort(effort).then_some(effort));
+            }
+            Self {
+                reasoning: Some(Value::Bool(true)),
+                level_map: Some(level_map),
+                format: Some(json!("chat-template")),
+                kwargs: Some(json!({
+                    "enable_thinking": {"$var": "thinking.enabled"},
+                    "reasoning_effort": {"$var": "thinking.effort"},
+                })),
+                ..Self::default()
+            }
+        } else if props
+            .chat_template
+            .as_ref()
+            .is_some_and(|s| s.contains("enable_thinking"))
+        {
+            Self {
+                reasoning: Some(Value::Bool(true)),
+                level_map: Some(
+                    json!({"off": "off", "minimal": null, "low": null, "medium": "medium", "high": null, "xhigh": null}),
+                ),
+                format: Some(json!("qwen-chat-template")),
+                ..Self::default()
+            }
+        } else {
+            Self::default()
+        }
+    }
+
+    fn from_stored(model: &Value) -> Self {
+        let compat = &model["compat"];
+        let truthy_field = |value: &Value, key| value.get(key).filter(|v| truthy(v)).cloned();
+        Self {
+            reasoning: model.get("reasoning").cloned(),
+            level_map: truthy_field(model, "thinkingLevelMap"),
+            supports_reasoning_effort: compat
+                .get("supportsReasoningEffort")
+                .filter(|value| !value.is_null())
+                .cloned()
+                .unwrap_or(Value::Bool(false)),
+            format: truthy_field(compat, "thinkingFormat"),
+            kwargs: truthy_field(compat, "chatTemplateKwargs"),
+        }
+    }
+}
+
 fn chat_model(
-    model: &Value,
+    entry: &Entry<'_>,
     server_url: &str,
-    props: Option<&Props>,
+    thinking: Thinking,
     cached: Option<&Value>,
     image: bool,
 ) -> Result<Value> {
-    let reasoning = props
-        .and_then(|p| p.chat_template.as_deref())
-        .is_some_and(|s| s.contains("enable_thinking"));
+    let model = entry.model;
     let window = window(model, cached);
     let mut definition = json!({
         "id": model["id"], "name": model["id"], "api": "openai-completions", "provider": LLAMA_PROVIDER_ID,
-        "baseUrl": llama_inference_url(server_url)?, "reasoning": reasoning,
+        "baseUrl": llama_inference_url(server_url)?,
     });
-    if reasoning {
-        definition["thinkingLevelMap"] = json!({"off": "off", "minimal": null, "low": null, "medium": "medium", "high": null, "xhigh": null});
+    if let Some(reasoning) = thinking.reasoning {
+        definition["reasoning"] = reasoning;
+    }
+    if let Some(level_map) = thinking.level_map {
+        definition["thinkingLevelMap"] = level_map;
     }
     definition["input"] = input(image);
     definition["cost"] = cost();
     definition["contextWindow"] = window.clone();
     definition["maxTokens"] = window;
+    entry.add_metadata(&mut definition);
     definition["compat"] = json!({
-        "supportsStore": false, "supportsReasoningEffort": false, "supportsUsageInStreaming": true,
-        "supportsStrictMode": false, "maxTokensField": "max_tokens",
+        "supportsStore": false, "supportsUsageInStreaming": true,
+        "supportsStrictMode": false, "maxTokensField": "max_tokens", "supportsReasoningEffort": thinking.supports_reasoning_effort,
     });
-    if reasoning {
-        definition["compat"]["thinkingFormat"] = json!("qwen-chat-template");
+    if let Some(format) = thinking.format {
+        definition["compat"]["thinkingFormat"] = format;
+    }
+    if let Some(kwargs) = thinking.kwargs {
+        definition["compat"]["chatTemplateKwargs"] = kwargs;
     }
     Ok(definition)
 }

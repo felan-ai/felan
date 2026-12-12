@@ -1,9 +1,11 @@
 use async_trait::async_trait;
-use felan_models::CancellationToken;
+use felan_models::{
+    CancellationToken, Context, Model, StreamOptions, build_request, clamp_thinking_level,
+};
 use felan_models_llama::{
     Catalog, Error, FetchError, HuggingFaceClient, LlamaClient, RefreshContext, Request, Response,
     Result, Transport, check_auth, find_hugging_face_token, format_bytes, llama_inference_url,
-    login, normalize_llama_server_url, refresh_models, resolve_auth,
+    login, normalize_llama_server_url, refresh_models_with_env, resolve_auth,
 };
 use futures::{StreamExt, stream};
 use hyper::body::Bytes;
@@ -44,6 +46,8 @@ struct Reply {
     abort: Option<bool>,
     #[serde(rename = "afterProgress")]
     after_progress: Option<bool>,
+    #[serde(rename = "afterRequests")]
+    after_requests: Option<bool>,
 }
 
 type Routes = BTreeMap<String, VecDeque<Reply>>;
@@ -53,6 +57,8 @@ struct Script {
     routes: Mutex<Routes>,
     requests: Mutex<Vec<Value>>,
     progress: tokio::sync::Notify,
+    request_count: usize,
+    all_requests: tokio::sync::Notify,
     signal: CancellationToken,
 }
 
@@ -78,9 +84,15 @@ impl Transport for Script {
             parsed.origin().ascii_serialization()
         );
         let route = format!("{} {path}", request.method);
-        self.requests.lock().unwrap().push(json!({
-            "method": request.method, "path": path, "headers": request.headers, "body": request.body,
-        }));
+        {
+            let mut requests = self.requests.lock().unwrap();
+            requests.push(json!({
+                "method": request.method, "path": path, "headers": request.headers, "body": request.body,
+            }));
+            if requests.len() == self.request_count {
+                self.all_requests.notify_one();
+            }
+        }
         let reply = self
             .routes
             .lock()
@@ -94,6 +106,9 @@ impl Transport for Script {
         }
         if reply.after_progress == Some(true) {
             self.progress.notified().await;
+        }
+        if reply.after_requests == Some(true) {
+            self.all_requests.notified().await;
         }
         if reply.hang == Some(true) {
             std::future::pending::<()>().await;
@@ -248,24 +263,34 @@ async fn call(
             .await
         }
         "refresh" => {
-            let context = RefreshContext {
-                stored_models: a["stored"].as_array().map(Vec::as_slice),
-                allow_network: !flag("offline"),
-                credential,
-                signal,
-                now_ms: || 1760000000456,
-            };
-            refresh_models(transport, context, |publication| {
-                let mut value = json!({"catalog": publication.catalog});
-                if let Some(checked_at) = publication.checked_at {
-                    value["persist"] = json!({"models": publication.catalog.all().collect::<Vec<_>>(), "checkedAt": checked_at});
-                } else if flag("rejectRestore") {
-                    return false;
+            let mut stored = a["stored"].as_array().cloned();
+            for _ in 0..a["refreshes"].as_u64().unwrap_or(1) {
+                let context = RefreshContext {
+                    stored_models: stored.as_deref(),
+                    allow_network: !flag("offline"),
+                    credential,
+                    signal,
+                    now_ms: || 1760000000456,
+                };
+                let mut next = None;
+                refresh_models_with_env(transport, context, env_url, a["envKey"].as_str(), |publication| {
+                    let mut value = json!({"catalog": publication.catalog});
+                    if let Some(checked_at) = publication.checked_at {
+                        value["persist"] = json!({"models": publication.catalog.all().collect::<Vec<_>>(), "checkedAt": checked_at});
+                        next = Some(publication.catalog.chat.into_iter().chain(publication.catalog.classifiers).collect());
+                    } else if flag("rejectRestore") {
+                        return false;
+                    }
+                    update(value);
+                    true
+                }).await?;
+                if next.is_some() {
+                    stored = next;
                 }
-                update(value);
-                true
-            }).await?;
-            Ok(Value::Null)
+            }
+            Ok(a["requestLevels"].as_array().map_or(Value::Null, |levels| {
+                thinking_payloads(stored.unwrap().into_iter().next().unwrap(), levels)
+            }))
         }
         _ => {
             let base = format!("{LLAMA}/llama/v1");
@@ -314,10 +339,38 @@ async fn call(
     }
 }
 
+fn thinking_payloads(model: Value, requested: &[Value]) -> Value {
+    let model: Model = serde_json::from_value(model).unwrap();
+    let levels: Vec<_> = ["off", "minimal", "low", "medium", "high", "xhigh", "max"]
+        .into_iter()
+        .filter(|level| clamp_thinking_level(&model, level) == *level)
+        .collect();
+    let payloads: Vec<_> = requested
+        .iter()
+        .map(|reasoning| {
+            let options = StreamOptions {
+                reasoning: reasoning.as_str().map(str::to_owned),
+                cache_retention: Some("none".into()),
+                ..StreamOptions::default()
+            };
+            let request = build_request(&model, &Context::default(), &options).unwrap();
+            let mut payload = json!({});
+            for key in ["reasoning_effort", "chat_template_kwargs"] {
+                if let Some(value) = request.get(key) {
+                    payload[key] = value.clone();
+                }
+            }
+            payload
+        })
+        .collect();
+    json!({"levels": levels, "payloads": payloads})
+}
+
 async fn check_module(module: &str) {
     let mut matched = 0;
     for case in cases().filter(|case| case.module == module) {
         let script = Script {
+            request_count: case.routes.values().map(VecDeque::len).sum(),
             routes: Mutex::new(case.routes),
             ..Script::default()
         };
