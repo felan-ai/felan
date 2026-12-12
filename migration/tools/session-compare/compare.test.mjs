@@ -934,6 +934,29 @@ test('the llama rule compares only the built-in command source in snapshot and u
   const frame = JSON.parse(applyDeclared(candidate(), declared)[key].split('\n')[2]).frame;
   assert.equal(frame.result.snapshot.catalog.commands.find(({ name }) => name === 'llama').source, inline);
 });
+test('the Ultra rule drops only that provider from a list of setup providers', options, () => {
+  const declared = JSON.parse(readFileSync(new URL('../../session-cases/declared-differences.json', import.meta.url)));
+  const ref = read('setup-status', new URL('../../session-cases/reference-k7b/', import.meta.url));
+  const key = 'server-frames.jsonl';
+  const rows = ref[key].trim().split('\n').map((line) => JSON.parse(line));
+  const lists = rows.map(({ frame }) => frame.result?.providers).filter((list) => list?.some(({ id }) => id === 'google-ai-ultra'));
+  assert(lists.length > 0);
+  const without = (edit) => ({ ...ref, [key]: rows.map(({ connection, frame }) => {
+    const providers = frame.result?.providers;
+    if (!providers?.some(({ id }) => id === 'google-ai-ultra')) return jsonLine({ connection, frame });
+    return jsonLine({ connection, frame: { ...frame, result: { ...frame.result, providers: edit(providers) } } });
+  }).join('') });
+  const dropped = without((providers) => providers.filter(({ id }) => id !== 'google-ai-ultra'));
+  const used = new Set();
+  assert(differences(ref, dropped).length > 0);
+  assert.deepEqual(differences(ref, dropped, declared, used), []);
+  assert(used.has('ultra-setup-provider'));
+  // Another provider that is missing, or one in another place, is still a difference.
+  const other = without((providers) => providers.filter(({ id }) => id !== 'google-ai-ultra').slice(1));
+  assert(differences(ref, other, declared).length > 0);
+  const moved = without((providers) => { const rest = providers.filter(({ id }) => id !== 'google-ai-ultra'); return [...rest.slice(1), rest[0]]; });
+  assert(differences(ref, moved, declared).length > 0);
+});
 test('the client build probe rule drops only a status request that follows hello on the real client', options, () => {
   const declared = JSON.parse(readFileSync(new URL('../../session-cases/declared-differences.json', import.meta.url)));
   const ref = read('s09'), client = 'client-frames.jsonl', server = 'server-frames.jsonl';

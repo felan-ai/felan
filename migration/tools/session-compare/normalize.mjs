@@ -682,6 +682,7 @@ export function applyDeclared(files, declared, used = new Set()) {
   if (!declared?.serverFrames?.length || typeof files[name] !== 'string') return files;
   const source = declared.serverFrames.some((item) => item.name === 'llama-command-source')
     ? llamaSource(captureMetadata(files)) : undefined;
+  const ultra = declared.serverFrames.some((item) => item.name === 'ultra-setup-provider');
   // The real TypeScript client asks for host.status right after hello when the daemon's provider
   // digest differs from its own. Drop exactly those requests and their replies.
   const probes = new Set(), previous = new Map();
@@ -715,6 +716,13 @@ export function applyDeclared(files, declared, used = new Set()) {
     if (typeof result?.composition?.providerDigest === 'string') {
       result.composition.providerDigest = '<declared:provider-digest>';
       used.add('provider-digest');
+      changed = true;
+    }
+    // The original lists a provider that Pi's runtime registers and Felan did not ask for. The Rust
+    // build does not offer it. The entry is dropped from a list of setup providers, and nothing else.
+    if (ultra && Array.isArray(result?.providers) && result.providers.some((provider) => provider?.id === 'google-ai-ultra')) {
+      result.providers = result.providers.filter((provider) => provider?.id !== 'google-ai-ultra');
+      used.add('ultra-setup-provider');
       changed = true;
     }
     if (source) {

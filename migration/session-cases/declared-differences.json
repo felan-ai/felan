@@ -26,6 +26,16 @@
       "when": "the built-in llama extension command in an attached snapshot or a catalog.updated frame",
       "reason": "TypeScript reports its installed module path. Rust reports an inline source because it compiles the command into the daemon.",
       "status": "accepted (ADR-037)"
+    },
+    {
+      "name": "ultra-setup-provider",
+      "when": "an accepted result with a list of setup providers that holds the provider google-ai-ultra",
+      "path": [
+        "result",
+        "providers"
+      ],
+      "reason": "Pi 1.10 registers a Google AI Ultra provider inside the runtime call that the TypeScript client makes, so the original lists it for sign-in. Felan did not opt in, and the Rust build has neither the sign-in nor the API for it. The entry is dropped from the list; every other provider and its order are compared.",
+      "status": "accepted (ADR-049)"
     }
   ],
   "platformRequests": [
